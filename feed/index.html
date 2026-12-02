@@ -370,6 +370,38 @@
       pointer-events: none;
     }
 
+    /* 脸上口红印叠加层 */
+    .kiss-marks {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .kiss-mark {
+      position: absolute;
+      width: 24px;
+      height: 18px;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(1.8) rotate(var(--rot, -12deg));
+      transition: opacity 0.12s ease;
+    }
+
+    .kiss-mark.stamped {
+      opacity: 0.92;
+      animation: kissStamp 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes kissStamp {
+      0%   { opacity: 0; transform: translate(-50%, -50%) scale(2.2) rotate(var(--rot, -12deg)); }
+      65%  { opacity: 1; transform: translate(-50%, -50%) scale(0.88) rotate(var(--rot, -12deg)); }
+      100% { opacity: 0.92; transform: translate(-50%, -50%) scale(1) rotate(var(--rot, -12deg)); }
+    }
+
+    .character-area.kissable {
+      cursor: pointer;
+    }
+
     .shasha-sprites[data-mood="eating"] {
       transform-origin: bottom center;
       animation: eatingWobble 0.56s ease-in-out infinite;
@@ -878,6 +910,7 @@
       <div class="character-area" id="character-area">
         <div class="shasha-sprites" id="shasha-sprites" data-mood="idle">
           <img class="shasha-img" id="shasha-img" src="./assets/shasha-idle.webp" fetchpriority="high" alt="沙沙" />
+          <div class="kiss-marks" id="kiss-marks"></div>
         </div>
       </div>
 
@@ -960,9 +993,9 @@
     <!-- 吃完结局弹窗 -->
     <div class="ending-modal" id="ending-modal">
       <div class="ending-card">
-        <div class="ending-emoji">🤢🍚</div>
-        <h2 style="font-size:19px; color:#4a3531;">投喂完成（？）</h2>
-        <div class="ending-quote">“这饭真难吃，yue 🤮”</div>
+        <div class="ending-emoji">💋💖🍚</div>
+        <h2 style="font-size:19px; color:#4a3531;">投喂 & 亲亲大成功！</h2>
+        <div class="ending-quote" style="color:#c2274b; background:#fff0f4; border-color:#ff9eb5;">“哥哥最好了~ 原谅你啦 💋”</div>
         <div class="ending-stats" id="ending-stats"></div>
         <button class="primary-btn" id="restart-btn">再盛一碗继续哄 🍚</button>
       </div>
@@ -1069,9 +1102,23 @@
       ];
 
       const MAX_BITES = 5;
+      const MAX_KISSES = 6;
+
+      // 沙沙脸部口红印精准坐标（相对立绘容器百分比）
+      const KISS_SPOTS = [
+        { left: "34%", top: "45%", rot: "-16deg" },
+        { left: "60%", top: "44%", rot: "18deg" },
+        { left: "41%", top: "27%", rot: "-10deg" },
+        { left: "56%", top: "28%", rot: "14deg" },
+        { left: "39%", top: "53%", rot: "12deg" },
+        { left: "56%", top: "53%", rot: "-14deg" },
+        { left: "48%", top: "38%", rot: "6deg" }
+      ];
 
       // 游戏状态
       let bites = 0;
+      let kisses = 0;
+      let kissPhase = false;
       let askedCount = 0;
       let angryCount = 0;
       let deck = [];
@@ -1106,6 +1153,7 @@
       const nextBtn = document.getElementById("next-btn");
       const scoopFx = document.getElementById("scoop-fx");
       const bowlWrap = document.getElementById("bowl-wrap");
+      const kissMarks = document.getElementById("kiss-marks");
       const floatLayer = document.getElementById("float-layer");
       const attackFx = document.getElementById("attack-fx");
       const phoneShell = document.querySelector(".phone-shell");
@@ -1163,6 +1211,15 @@
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
             osc.start(now);
             osc.stop(now + 0.5);
+          } else if (type === "kiss") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(680, now);
+            osc.frequency.exponentialRampToValueAtTime(1120, now + 0.08);
+            osc.frequency.exponentialRampToValueAtTime(520, now + 0.16);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.start(now);
+            osc.stop(now + 0.19);
           }
         } catch (_) {}
       }
@@ -1339,32 +1396,98 @@
         }, 1050);
       }
 
+      function createLipSvg() {
+        return `<svg viewBox="0 0 36 26" width="100%" height="100%">
+          <path d="M3,13 C8,5 14,5 18,9 C22,5 28,5 33,13 C26,11 22,12 18,14 C14,12 10,11 3,13 Z" fill="#ff3b6b" />
+          <path d="M5,14 C10,23 26,23 31,14 C25,16 21,16 18,15 C15,16 11,16 5,14 Z" fill="#e62253" />
+        </svg>`;
+      }
+
+      function addKissMark(index) {
+        const spot = KISS_SPOTS[index % KISS_SPOTS.length];
+        const mark = document.createElement("div");
+        mark.className = "kiss-mark";
+        mark.style.left = spot.left;
+        mark.style.top = spot.top;
+        mark.style.setProperty("--rot", spot.rot);
+        mark.innerHTML = createLipSvg();
+        kissMarks.appendChild(mark);
+        void mark.offsetWidth;
+        mark.classList.add("stamped");
+      }
+
+      function giveKiss() {
+        if (!kissPhase || kisses >= MAX_KISSES) return;
+        kisses++;
+        playTone("kiss");
+        setMood("happy");
+        addKissMark(kisses - 1);
+        const tips = ["mua~ 💋", "啵唧~ 💖", "亲一口 ❤️", "贴贴~ 😘"];
+        spawnFloatTip(tips[kisses % tips.length], "#ff3b6b");
+
+        if (kisses < MAX_KISSES) {
+          setBubble("亲亲补偿中", `还要再亲 ${MAX_KISSES - kisses} 口才能哄好哦 💋`);
+          nextBtn.textContent = `💋 给沙沙亲亲（${kisses} / ${MAX_KISSES}）`;
+        } else {
+          kissPhase = false;
+          charArea.classList.remove("kissable");
+          nextWrap.classList.remove("show");
+          setBubble("沙沙甜笑", "哥哥最好了~ 满脸都是亲亲，原谅你啦 💖");
+          controlsHint.textContent = "满脸口红印达成！";
+
+          setTimeout(() => {
+            endingStats.innerHTML = `
+              <div>🍚 干掉米饭：<strong>${bites} / ${MAX_BITES} 口（光盘！）</strong></div>
+              <div>💋 亲亲次数：<strong>${kisses} 个（满脸口红印！）</strong></div>
+              <div>💬 哄她次数：<strong>${askedCount} 次</strong></div>
+              <div>💢 惹毛次数：<strong>${angryCount} 次</strong></div>
+              <div>⭐ 沙沙评价：<strong>嘴上说 yue，亲完乖乖贴贴 💖</strong></div>
+            `;
+            endingModal.classList.add("show");
+          }, 1150);
+        }
+      }
+
       function triggerEnding() {
         playTone("yue");
         setMood("yue");
         setBubble("沙沙吃完表示", "这饭真难吃，yue 🤮", "yue");
         spawnFloatTip("yue 🤮", "#3e8e41");
-        controlsHint.textContent = "投喂结束！";
+        controlsHint.textContent = "快用亲亲哄好沙沙！";
 
         setTimeout(() => {
-          endingStats.innerHTML = `
-            <div>🍚 干掉米饭：<strong>${bites} / ${MAX_BITES} 口（光盘！）</strong></div>
-            <div>💬 哄她次数：<strong>${askedCount} 次</strong></div>
-            <div>💢 惹毛次数：<strong>${angryCount} 次</strong></div>
-            <div>⭐ 沙沙评价：<strong>嘴上说 yue，碗却吃得干干净净</strong></div>
-          `;
-          endingModal.classList.add("show");
-        }, 1250);
+          kissPhase = true;
+          kisses = 0;
+          charArea.classList.add("kissable");
+          setMood("tsundere");
+          setBubble("沙沙索吻", "这饭真难吃！给沙沙很多个亲亲才原谅你 💋");
+          controlsHint.textContent = "点击下方按钮或直接点沙沙脸蛋亲亲 👇";
+          optionsList.style.display = "none";
+          nextWrap.classList.add("show");
+          nextBtn.textContent = `💋 给沙沙亲亲（0 / ${MAX_KISSES}）`;
+        }, 1350);
       }
 
+      charArea.addEventListener("click", () => {
+        if (kissPhase) giveKiss();
+      });
+
       nextBtn.addEventListener("click", () => {
-        renderQuestion();
+        if (kissPhase) {
+          giveKiss();
+        } else {
+          renderQuestion();
+        }
       });
 
       restartBtn.addEventListener("click", () => {
         bites = 0;
+        kisses = 0;
+        kissPhase = false;
         askedCount = 0;
         angryCount = 0;
+        kissMarks.innerHTML = "";
+        charArea.classList.remove("kissable");
         deck = shuffle(QUESTIONS);
         endingModal.classList.remove("show");
         updateMeters();
