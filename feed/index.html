@@ -120,7 +120,7 @@
 
     .meters {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr;
       gap: 8px;
     }
 
@@ -542,27 +542,65 @@
       transform: translateY(8px) scale(0.75);
     }
 
-    /* 喂饭小勺子动画 */
-    .flying-spoon {
+    /* 筷子扒饭动作与飞饭动画 */
+    .bowl-wrap.scooping {
+      animation: bowlShake 0.48s ease-in-out;
+    }
+
+    @keyframes bowlShake {
+      0%, 100% { transform: rotate(0deg) translateY(0); }
+      20% { transform: rotate(-6deg) translateY(-2px); }
+      45% { transform: rotate(6deg) translateY(1px); }
+      70% { transform: rotate(-4deg) translateY(-1px); }
+    }
+
+    .scoop-fx {
       position: absolute;
       left: 50%;
-      bottom: 62px;
-      font-size: 28px;
+      bottom: 58px;
       z-index: 30;
       pointer-events: none;
       opacity: 0;
-      transform: translate(-50%, 0) scale(0.8);
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      transform: translate(-50%, 0);
     }
 
-    .flying-spoon.active {
-      animation: feedFly 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    .scoop-fx .scoop-chopsticks {
+      font-size: 30px;
+      display: inline-block;
     }
 
-    @keyframes feedFly {
-      0% { opacity: 0; transform: translate(-50%, 25px) scale(0.8) rotate(-20deg); }
-      25% { opacity: 1; transform: translate(-50%, -15px) scale(1.15) rotate(-10deg); }
-      70% { opacity: 1; transform: translate(-50%, -88px) scale(1.1) rotate(12deg); }
-      100% { opacity: 0; transform: translate(-50%, -98px) scale(0.6) rotate(20deg); }
+    .scoop-fx .scoop-rice {
+      font-size: 24px;
+      display: inline-block;
+    }
+
+    .scoop-fx.active {
+      animation: scoopToMouth 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .scoop-fx.active .scoop-chopsticks {
+      animation: chopstickDig 1.05s ease-in-out forwards;
+    }
+
+    @keyframes scoopToMouth {
+      0%   { opacity: 0; transform: translate(-50%, 34px) scale(0.85); }
+      14%  { opacity: 1; transform: translate(-42%, 22px) scale(1.05); }
+      28%  { opacity: 1; transform: translate(-58%, 26px) scale(1.05); }
+      42%  { opacity: 1; transform: translate(-46%, 16px) scale(1.1); }
+      76%  { opacity: 1; transform: translate(-50%, -94px) scale(1.16); }
+      100% { opacity: 0; transform: translate(-50%, -108px) scale(0.55); }
+    }
+
+    @keyframes chopstickDig {
+      0%   { transform: rotate(-28deg); }
+      18%  { transform: rotate(12deg); }
+      32%  { transform: rotate(-20deg); }
+      46%  { transform: rotate(8deg); }
+      76%  { transform: rotate(22deg); }
+      100% { transform: rotate(30deg); }
     }
 
     /* 飘字特效 */
@@ -799,22 +837,12 @@
       <div class="meters">
         <div class="meter-card">
           <div class="meter-head">
-            <span>当前好感度</span>
-            <span class="meter-val" id="affection-text">0 / 3</span>
-          </div>
-          <div class="hearts-row" id="hearts-row">
-            <span class="heart-slot">❤️</span>
-            <span class="heart-slot">❤️</span>
-            <span class="heart-slot">❤️</span>
-          </div>
-        </div>
-
-        <div class="meter-card">
-          <div class="meter-head">
-            <span>干饭进度</span>
-            <span class="meter-val" id="bites-text">0 / 3 口</span>
+            <span>干饭进度（答对就吃1口）</span>
+            <span class="meter-val" id="bites-text">0 / 5 口</span>
           </div>
           <div class="rice-dots" id="rice-dots">
+            <span class="rice-dot"></span>
+            <span class="rice-dot"></span>
             <span class="rice-dot"></span>
             <span class="rice-dot"></span>
             <span class="rice-dot"></span>
@@ -833,7 +861,10 @@
 
       <div class="float-layer" id="float-layer"></div>
       <div class="attack-fx" id="attack-fx"></div>
-      <div class="flying-spoon" id="flying-spoon">🥄</div>
+      <div class="scoop-fx" id="scoop-fx">
+        <span class="scoop-chopsticks">🥢</span>
+        <span class="scoop-rice">🍚</span>
+      </div>
 
       <!-- 对话气泡 -->
       <div class="bubble-wrap">
@@ -866,7 +897,7 @@
           </div>
 
           <!-- 中间主碗：米饭（5层随进度减少） -->
-          <div class="bowl-wrap">
+          <div class="bowl-wrap" id="bowl-wrap">
             <svg width="108" height="76" viewBox="0 0 108 76">
               <!-- 筷子 -->
               <line x1="84" y1="14" x2="105" y2="54" stroke="#8d5524" stroke-width="3.2" stroke-linecap="round" />
@@ -878,17 +909,23 @@
               <ellipse cx="52" cy="34" rx="37" ry="12" fill="#fff5f7" stroke="#f4b6c2" stroke-width="2" />
               <text x="52" y="38" text-anchor="middle" font-size="11" fill="#ff8fa3" font-weight="bold">光盘啦</text>
 
-              <!-- 3 口米饭分层 -->
+              <!-- 5 口米饭分层 -->
+              <g class="rice-layer" id="rice-5">
+                <ellipse cx="52" cy="34" rx="33" ry="10" fill="#ffffff" stroke="#eee" stroke-width="1" />
+              </g>
+              <g class="rice-layer" id="rice-4">
+                <ellipse cx="52" cy="30" rx="30" ry="10" fill="#ffffff" stroke="#f0f0f0" stroke-width="1" />
+              </g>
               <g class="rice-layer" id="rice-3">
-                <ellipse cx="52" cy="33" rx="33" ry="11" fill="#ffffff" stroke="#eee" stroke-width="1" />
+                <ellipse cx="52" cy="26" rx="26" ry="9" fill="#ffffff" stroke="#f2f2f2" stroke-width="1" />
               </g>
               <g class="rice-layer" id="rice-2">
-                <ellipse cx="52" cy="26" rx="26" ry="9.5" fill="#ffffff" stroke="#f2f2f2" stroke-width="1" />
+                <ellipse cx="52" cy="22" rx="21" ry="8" fill="#ffffff" stroke="#f3f3f3" stroke-width="1" />
               </g>
               <g class="rice-layer" id="rice-1">
-                <ellipse cx="52" cy="19" rx="17" ry="7" fill="#ffffff" stroke="#f4f4f4" stroke-width="1" />
-                <circle cx="52" cy="18" r="2.2" fill="#4a3531" opacity="0.55" />
-                <circle cx="46" cy="20" r="1.5" fill="#4a3531" opacity="0.45" />
+                <ellipse cx="52" cy="18" rx="14" ry="6" fill="#ffffff" stroke="#f4f4f4" stroke-width="1" />
+                <circle cx="52" cy="17" r="2.2" fill="#4a3531" opacity="0.55" />
+                <circle cx="46" cy="19" r="1.5" fill="#4a3531" opacity="0.45" />
               </g>
 
               <!-- 瓷碗外壳 -->
@@ -938,6 +975,7 @@
       const QUESTIONS = [
         {
           q: "给我一个小目标",
+          qMood: "doge",
           options: [
             { text: "先给你52000块，等你成了我老婆， 剩下的再慢慢补", delta: 1, reply: "哥哥最好了~ ", mood: "happy" },
             { text: "那我给你当前的小目标就是先亲我一下", delta: -1, reply: "亲你妹啊！", mood: "angry" }
@@ -945,6 +983,7 @@
         },
         {
           q: "哥哥，今天的小剧场呢",
+          qMood: "doge",
           options: [
             { text: "好吧，那我构思一下", delta: 1, reply: "哥哥最好了", mood: "happy" },
             { text: "剧场老板老板和小姨子跑路了，今天暂停营业", delta: -1, reply: "你真讨厌！不给你看了！", mood: "angry" }
@@ -959,6 +998,7 @@
         },
         {
           q: "我今天在小蜜蜂没电的情况下，在最讨厌的班上课，感觉他们在霸凌我！[裂开]",
+          qMood: "cry",
           options: [
             { text: "别放心上，放宽心，别跟弱智们一般计较", delta: 1, reply: "哥哥最好了！终于有人心疼我了 🎉", mood: "happy" },
             { text: "那奖励你再来一节", delta: -1, reply: "你滚吧！你是魔鬼吗！", mood: "angry" }
@@ -966,8 +1006,9 @@
         },
         {
           q: "今晚的麻将又泡汤了，人不齐打不了[大哭]",
+          qMood: "cry",
           options: [
-            { text: "打不了就早点睡呗，你要不嫌我菜，我也可以陪你啊", delta: 1, reply: "哥哥最好了！那我输了不给你钱，你输了得给我钱", mood: "happy" },
+            { text: "打不了就早点睡呗，你要不嫌我菜，我也可以陪你啊", delta: 1, reply: "哥哥最好了！那我输了不给你钱，你输了得给我钱", mood: "doge" },
             { text: "就知道打麻将，人菜瘾大，慈善家沙沙", delta: -1, reply: "你真讨厌！你欺负我！", mood: "angry" }
           ]
         },
@@ -980,6 +1021,7 @@
         },
         {
           q: "这菜长得跟“学校的养殖餐”似的，吃完我能再点个烧烤吗？🤔",
+          qMood: "tsundere",
           options: [
             { text: "吃！只要宝子别吃太辣睡不着，哥哥给你点！", delta: 1, reply: "哥哥最好了！爱吃烧烤怎么了嘛~", mood: "happy" },
             { text: "刚吃完又点烧烤，太重了怕你背不动我", delta: -1, reply: "我要闹了，我开始闹了, 我已经在闹了！你真讨厌！", mood: "angry" }
@@ -987,6 +1029,7 @@
         },
         {
           q: "吃完这顿又要我洗碗吗？[撇嘴]",
+          qMood: "tsundere",
           options: [
             { text: "哪能啊，老公负责洗碗，程宝躺着玩手机就行！", delta: 1, reply: "哥哥最好了！算老公懂事，贴贴~", mood: "happy" },
             { text: "我全程监督、全程指挥，这不算一起洗吗？", delta: -1, reply: "你滚吧！干嘛揭穿我！", mood: "angry" }
@@ -994,6 +1037,7 @@
         },
         {
           q: "明早又要升旗不能睡懒觉了🥺",
+          qMood: "cry",
           options: [
             { text: "心疼我的宝宝", delta: 1, reply: "哎呀，想你哥哥", mood: "tsundere" },
             { text: "起来，不愿做奴隶的沙沙", delta: -1, reply: "我要闹了，我开始闹了, 我已经在闹了！你真讨厌！", mood: "angry" }
@@ -1008,13 +1052,15 @@
         },
         {
           q: "我早上边玩手机边吃早饭又迟到了，学生问我咋迟到了怎么办？",
+          qMood: "doge",
           options: [
-            { text: "程老师这叫压轴登场！慢慢吃别噎着", delta: 1, reply: " 嘻嘻", mood: "tsundere" },
+            { text: "程老师这叫压轴登场！慢慢吃别噎着", delta: 1, reply: " 嘻嘻", mood: "doge" },
             { text: "你迟到不是很正常吗，早到才会被学生问呢", delta: -1, reply: "你滚吧！", mood: "angry" }
           ]
         },
         {
-          q: "警告！我现在心情一般，有点想无理取闹了, 可以吗",
+          q: "我有点想无理取闹了, 可以吗",
+          qMood: "angry",
           options: [
             { text: "求求你闹吧", delta: 1, reply: "哥哥最好了~ 好吧，是我无理取闹行了吧", mood: "happy" },
             { text: "三天不打，你就要揭瓦了是吧，臭妹妹", delta: -1, reply: "我要闹了，我开始闹了, 我已经在闹了！你真讨厌！", mood: "angry" }
@@ -1022,11 +1068,9 @@
         }
       ];
 
-      const MAX_AFFECTION = 3;
-      const MAX_BITES = 3;
+      const MAX_BITES = 5;
 
       // 游戏状态
-      let affection = 0;
       let bites = 0;
       let askedCount = 0;
       let angryCount = 0;
@@ -1037,8 +1081,6 @@
       let audioCtx = null;
 
       // DOM 引用
-      const affectionText = document.getElementById("affection-text");
-      const heartsRow = document.getElementById("hearts-row");
       const bitesText = document.getElementById("bites-text");
       const riceDots = document.getElementById("rice-dots");
       const speechBubble = document.getElementById("speech-bubble");
@@ -1051,7 +1093,10 @@
         happy: "./assets/shasha-happy.webp",
         tsundere: "./assets/shasha-tsundere.webp",
         angry: "./assets/shasha-angry.webp",
+        cry: "./assets/shasha-cry.webp",
+        doge: "./assets/shasha-doge.webp",
         eating: "./assets/shasha-eating.webp",
+        dislike: "./assets/shasha-dislike.webp",
         yue: "./assets/shasha-yue.webp"
       };
       const charArea = document.getElementById("character-area");
@@ -1059,7 +1104,8 @@
       const controlsHint = document.getElementById("controls-hint");
       const nextWrap = document.getElementById("next-wrap");
       const nextBtn = document.getElementById("next-btn");
-      const flyingSpoon = document.getElementById("flying-spoon");
+      const scoopFx = document.getElementById("scoop-fx");
+      const bowlWrap = document.getElementById("bowl-wrap");
       const floatLayer = document.getElementById("float-layer");
       const attackFx = document.getElementById("attack-fx");
       const phoneShell = document.querySelector(".phone-shell");
@@ -1158,9 +1204,9 @@
         shashaSprites.setAttribute("data-mood", mood);
         charArea.classList.remove("shake", "bounce", "punch", "kick");
         void charArea.offsetWidth;
-        if (mood === "yue") {
+        if (mood === "yue" || mood === "cry" || mood === "dislike") {
           charArea.classList.add("shake");
-        } else if (mood === "happy" || mood === "eating") {
+        } else if (mood === "happy" || mood === "eating" || mood === "doge") {
           charArea.classList.add("bounce");
         }
       }
@@ -1194,12 +1240,6 @@
       }
 
       function updateMeters() {
-        affectionText.textContent = `${affection} / ${MAX_AFFECTION}`;
-        const heartSlots = heartsRow.querySelectorAll(".heart-slot");
-        heartSlots.forEach((slot, idx) => {
-          slot.classList.toggle("filled", idx < affection);
-        });
-
         bitesText.textContent = `${bites} / ${MAX_BITES} 口`;
         const dots = riceDots.querySelectorAll(".rice-dot");
         dots.forEach((dot, idx) => {
@@ -1219,7 +1259,7 @@
         currentQ = drawQuestion();
         askedCount++;
 
-        setMood("idle");
+        setMood(currentQ.qMood || "idle");
         setBubble("沙沙发问", currentQ.q);
         controlsHint.textContent = "选一句好听的话哄哄沙沙吧 👇";
         nextWrap.classList.remove("show");
@@ -1247,34 +1287,21 @@
 
         if (opt.delta > 0) {
           btnEl.classList.add("picked-good");
-          affection = Math.min(MAX_AFFECTION, affection + opt.delta);
           playTone("good");
-          spawnFloatTip(`好感度 +${opt.delta} ❤️`, "#ff4d79");
+          spawnFloatTip("哄开心啦 ❤️", "#ff4d79");
           setMood(opt.mood || "happy");
           setBubble("沙沙说", opt.reply);
+          controlsHint.textContent = "沙沙开心了！准备端碗扒饭 🥢";
+          setTimeout(triggerEatBite, 720);
         } else {
           btnEl.classList.add("picked-bad");
-          if (opt.delta < 0) {
-            affection = Math.max(0, affection + opt.delta);
-            spawnFloatTip("好感度 -1 💔", "#d9363e");
-          } else {
-            spawnFloatTip("好感度 +0 😤", "#d97706");
-          }
+          spawnFloatTip("惹毛她了 💢", "#d9363e");
           angryCount++;
           playTone("bad");
           setMood("angry");
           triggerAngryAttack(currentQ && currentQ.q.includes("踢"));
           setBubble("沙沙生气了", opt.reply, "angry");
-        }
-
-        updateMeters();
-
-        if (affection >= MAX_AFFECTION) {
-          // 满 3 点好感度，触发吃 1 口饭！
-          controlsHint.textContent = "好感度满啦！准备喂饭 🥄";
-          setTimeout(triggerEatBite, 950);
-        } else {
-          controlsHint.textContent = opt.delta > 0 ? "继续加油，好感快满啦~" : "快再哄哄她！";
+          controlsHint.textContent = "快再哄哄她！";
           nextWrap.classList.add("show");
           nextBtn.textContent = "下一题继续哄 →";
         }
@@ -1282,29 +1309,34 @@
 
       function triggerEatBite() {
         bites++;
-        affection = 0;
 
-        flyingSpoon.classList.remove("active");
-        void flyingSpoon.offsetWidth;
-        flyingSpoon.classList.add("active");
+        scoopFx.classList.remove("active");
+        bowlWrap.classList.remove("scooping");
+        void scoopFx.offsetWidth;
+        scoopFx.classList.add("active");
+        bowlWrap.classList.add("scooping");
 
         playTone("eat");
         setMood("eating");
-        setBubble("干饭时间", `啊呜~ 沙沙吃掉了第 ${bites} 口饭！`);
-        spawnFloatTip(`干饭 +1 口 🍚`, "#ff8c00");
+        setBubble("干饭时间", `哗啦哗啦~ 沙沙扒完第 ${bites} 口饭！`);
+        spawnFloatTip(`扒饭 +1 口 🥢🍚`, "#ff8c00");
         updateMeters();
 
-        if (bites >= MAX_BITES) {
-          // 全部吃完，触发结局台词
-          controlsHint.textContent = "碗见底了……等等，沙沙好像有话要说？";
-          setTimeout(triggerEnding, 1300);
-        } else {
-          setTimeout(() => {
+        // 每次吃完 1 口都触发嫌弃吐槽，配专属嫌弃表情
+        setTimeout(() => {
+          setMood("dislike");
+          setBubble("沙沙吐槽", "真不是我挑食，学校的饭是真难吃 😣", "angry");
+          spawnFloatTip("嫌弃 😣", "#6b7280");
+
+          if (bites >= MAX_BITES) {
+            controlsHint.textContent = "碗见底了……等等，沙沙好像有话要说？";
+            setTimeout(triggerEnding, 1150);
+          } else {
             controlsHint.textContent = `还剩 ${MAX_BITES - bites} 口饭，继续哄！`;
             nextWrap.classList.add("show");
             nextBtn.textContent = "继续哄下一口 →";
-          }, 950);
-        }
+          }
+        }, 1050);
       }
 
       function triggerEnding() {
@@ -1330,7 +1362,6 @@
       });
 
       restartBtn.addEventListener("click", () => {
-        affection = 0;
         bites = 0;
         askedCount = 0;
         angryCount = 0;
