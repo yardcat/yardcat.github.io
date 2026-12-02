@@ -1,46 +1,907 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#100d21">
-    <meta name="description" content="烟花夜空下，沙沙和男孩的一幕告白小剧场。">
-    <title>烟花下的告白</title>
-    <link rel="stylesheet" href="night.css">
-    <script src="fireworks.js" defer></script>
-  </head>
-  <body>
-    <main class="theater">
-      <header class="masthead">
-        <span class="brand"><span class="brand-mark" aria-hidden="true">✦</span>烟花小剧场</span>
-        <button class="motion-button" id="motion" type="button" data-paused="false">
-          <span class="motion-icon" aria-hidden="true"></span><span id="motion-label">暂停烟花</span>
-        </button>
-      </header>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>夜空烟花 · 沙沙我爱你</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
 
-      <div class="title">
-        <span class="title-flourish" aria-hidden="true">✧</span>
-        <h1>烟花下的<em>告白</em></h1>
-        <span class="title-flourish" aria-hidden="true">✧</span>
+    html, body {
+      width: 100%;
+      background: #070919;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    #stage {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 440px;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 105%, #231942 0%, #12102e 45%, #070919 100%);
+      cursor: crosshair;
+    }
+
+    #fireworks-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* 弯月 */
+    .moon {
+      position: absolute;
+      top: 26px;
+      right: 46px;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      box-shadow: -11px 6px 0 0 #fff3c4;
+      filter: drop-shadow(0 0 14px rgba(255, 240, 175, 0.55));
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0.92;
+    }
+
+    /* 远处城市剪影与草地 */
+    .scenery {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 135px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* 人物舞台容器 */
+    .characters-wrap {
+      position: absolute;
+      left: 50%;
+      bottom: clamp(10px, 2.2vh, 28px);
+      transform: translateX(-50%) scale(var(--scene-scale, 1));
+      transform-origin: center bottom;
+      width: 440px;
+      height: 295px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .scene-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .clickable-char {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    /* 人物动画 */
+    @keyframes boySway {
+      0%, 100% { transform: rotate(0deg) translateY(0px); }
+      50% { transform: rotate(-2.2deg) translateY(-2px); }
+    }
+
+    @keyframes boyHugTight {
+      0% { transform: scale(1) translateX(0); }
+      35% { transform: scale(1.04) translateX(6px); }
+      70% { transform: scale(0.99) translateX(2px); }
+      100% { transform: scale(1) translateX(0); }
+    }
+
+    @keyframes girlBreathe {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-2.5px); }
+    }
+
+    @keyframes girlHmph {
+      0% { transform: rotate(0deg); }
+      25% { transform: rotate(3.5deg) translateY(-3px); }
+      60% { transform: rotate(-1.5deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    @keyframes hairFlow {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(4deg); }
+    }
+
+    @keyframes heartFloat {
+      0% { transform: translateY(0) scale(0.6); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-34px) scale(1.15); opacity: 0; }
+    }
+
+    @keyframes sweatDrop {
+      0%, 100% { transform: translateY(0); opacity: 0.9; }
+      50% { transform: translateY(4px); opacity: 0.45; }
+    }
+
+    #boy-group {
+      transform-origin: 185px 255px;
+      animation: boySway 2.4s ease-in-out infinite;
+    }
+
+    #boy-group.hug-burst {
+      animation: boyHugTight 0.55s ease-out;
+    }
+
+    #girl-group {
+      transform-origin: 270px 265px;
+      animation: girlBreathe 3.2s ease-in-out infinite;
+    }
+
+    #girl-group.hmph-burst {
+      animation: girlHmph 0.55s ease-out;
+    }
+
+    #girl-ponytail {
+      transform-origin: 292px 86px;
+      animation: hairFlow 3.6s ease-in-out infinite;
+    }
+
+    .mini-heart-1 { animation: heartFloat 2.4s ease-out infinite; }
+    .mini-heart-2 { animation: heartFloat 2.4s ease-out 0.8s infinite; }
+    .mini-heart-3 { animation: heartFloat 2.4s ease-out 1.6s infinite; }
+    .disgust-lines { animation: sweatDrop 1.8s ease-in-out infinite; }
+
+    /* 对话气泡 */
+    .bubble {
+      position: absolute;
+      padding: 10px 16px;
+      border-radius: 18px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      line-height: 1.35;
+      white-space: nowrap;
+      opacity: 0;
+      transform: scale(0.75) translateY(10px);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: auto;
+      cursor: pointer;
+      z-index: 8;
+    }
+
+    .bubble.show {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    .bubble.pop {
+      animation: bubblePop 0.38s ease-out;
+    }
+
+    @keyframes bubblePop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    .bubble-boy {
+      left: 6px;
+      top: 98px;
+      background: linear-gradient(135deg, #ff5e9c 0%, #ff7eb3 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(255, 94, 156, 0.42), 0 0 0 2px rgba(255, 255, 255, 0.25);
+    }
+
+    .bubble-boy::after {
+      content: "";
+      position: absolute;
+      right: 22px;
+      bottom: -9px;
+      width: 0;
+      height: 0;
+      border-left: 9px solid transparent;
+      border-right: 9px solid transparent;
+      border-top: 11px solid #ff76ad;
+      transform: rotate(-16deg);
+    }
+
+    .bubble-girl {
+      right: -8px;
+      top: 4px;
+      background: linear-gradient(135deg, #ffffff 0%, #f3e8ff 100%);
+      color: #3b1d5e;
+      box-shadow: 0 8px 24px rgba(15, 10, 40, 0.45), 0 0 0 2px rgba(216, 180, 254, 0.7);
+    }
+
+    .bubble-girl::after {
+      content: "";
+      position: absolute;
+      left: 34px;
+      bottom: -9px;
+      width: 0;
+      height: 0;
+      border-left: 9px solid transparent;
+      border-right: 9px solid transparent;
+      border-top: 11px solid #f5ecff;
+      transform: rotate(14deg);
+    }
+
+    .bubble .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0.82;
+      margin-right: 5px;
+      vertical-align: 1px;
+    }
+
+    /* 顶部提示与控制栏 */
+    .hud-tip {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      z-index: 10;
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 12px;
+      background: rgba(15, 16, 40, 0.48);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 6px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .controls {
+      position: absolute;
+      right: 14px;
+      bottom: 12px;
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(20, 18, 48, 0.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #f8f7ff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 107, 165, 0.32);
+      border-color: rgba(255, 150, 195, 0.65);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    /* 点击飘出的小表情特效 */
+    .float-emote {
+      position: absolute;
+      z-index: 12;
+      font-size: 18px;
+      pointer-events: none;
+      animation: emoteRise 1.1s ease-out forwards;
+    }
+
+    @keyframes emoteRise {
+      0% { transform: translate(-50%, 0) scale(0.6); opacity: 1; }
+      100% { transform: translate(-50%, -56px) scale(1.25); opacity: 0; }
+    }
+
+    @media (min-width: 1024px) {
+      .moon {
+        top: 38px;
+        right: 68px;
+        width: 72px;
+        height: 72px;
+        box-shadow: -15px 8px 0 0 #fff3c4;
+      }
+
+      .scenery {
+        height: clamp(145px, 16vh, 210px);
+      }
+
+      .hud-tip {
+        top: 22px;
+        left: 26px;
+        font-size: 14px;
+        padding: 8px 16px;
+      }
+
+      .controls {
+        right: 26px;
+        bottom: 22px;
+        gap: 12px;
+      }
+
+      .btn {
+        font-size: 14px;
+        padding: 10px 18px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .bubble { font-size: 13px; padding: 8px 12px; }
+      .bubble-boy { left: 4px; top: 108px; }
+      .bubble-girl { right: 4px; top: 8px; }
+      .hud-tip { font-size: 11px; padding: 5px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="fireworks-canvas"></canvas>
+    <div class="moon" aria-hidden="true"></div>
+
+    <div class="hud-tip">点击夜空放烟花 · 点击人物触发互动</div>
+
+    <!-- 远景城市与地面剪影 -->
+    <svg class="scenery" viewBox="0 0 1200 135" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="hillGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#171436" />
+          <stop offset="100%" stop-color="#090818" />
+        </linearGradient>
+      </defs>
+      <!-- 远景建筑剪影 -->
+      <path d="M0,110 L0,84 L38,84 L38,68 L74,68 L74,90 L118,90 L118,54 L156,54 L156,82 L210,82 L210,72 L248,72 L248,96 L310,96 L310,60 L345,60 L345,88 L410,88 L410,75 L460,75 L460,96 L740,96 L740,70 L785,70 L785,88 L838,88 L838,52 L878,52 L878,84 L940,84 L940,66 L985,66 L985,90 L1050,90 L1050,58 L1095,58 L1095,86 L1150,86 L1150,74 L1200,74 L1200,110 Z" fill="#100e28" opacity="0.88" />
+      <!-- 柔和草坡地面 -->
+      <path d="M0,104 Q300,82 600,98 T1200,96 L1200,135 L0,135 Z" fill="url(#hillGrad)" />
+      <!-- 暖色地灯微光 -->
+      <ellipse cx="600" cy="116" rx="220" ry="18" fill="#ff7eb3" opacity="0.12" />
+    </svg>
+
+    <!-- 人物与对话气泡 -->
+    <div class="characters-wrap">
+      <div id="bubble-boy" class="bubble bubble-boy" title="点我再表白一次">
+        沙沙我爱你 ❤️
+      </div>
+      <div id="bubble-girl" class="bubble bubble-girl" title="点我看傲娇反应">
+        <span class="tag">沙沙</span>哼，不过如此，我嫌弃你 😤
       </div>
 
-      <section class="stage" aria-label="湖畔告白">
-        <img class="scene" src="scene.jpg" width="1536" height="1024" alt="烟花照亮湖畔，男孩蹲在沙沙身边，双手抱着她的腿。沙沙抱着胳膊，神气地撇着嘴。">
-        <canvas id="sky" aria-hidden="true"></canvas>
-        <div class="dialogue dialogue-boy">
-          <span class="speaker">男孩</span>
-          <blockquote>沙沙我爱你</blockquote>
-        </div>
-        <div class="dialogue dialogue-girl">
-          <span class="speaker">沙沙</span>
-          <blockquote>哼不过如此，<br>我嫌弃你</blockquote>
-        </div>
-      </section>
+      <svg class="scene-svg" viewBox="0 0 440 295" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="groundShadow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#050410" stop-opacity="0.72" />
+            <stop offset="100%" stop-color="#050410" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="dressGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f472b6" />
+            <stop offset="100%" stop-color="#c084fc" />
+          </linearGradient>
+          <linearGradient id="boyHoodie" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#60a5fa" />
+            <stop offset="100%" stop-color="#3b82f6" />
+          </linearGradient>
+          <linearGradient id="girlHair" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#2e1f3d" />
+            <stop offset="100%" stop-color="#171024" />
+          </linearGradient>
+        </defs>
 
-      <div class="controls">
-        <button class="replay" id="replay" type="button"><span aria-hidden="true">↻</span>重播对白</button>
-        <button class="launch" id="launch" type="button"><span aria-hidden="true">✦</span>再放一束</button>
-      </div>
-    </main>
-  </body>
+        <!-- 地面投影 -->
+        <ellipse cx="222" cy="276" rx="115" ry="14" fill="url(#groundShadow)" />
+
+        <!-- ==================== 女孩（沙沙） ==================== -->
+        <g id="girl-group" class="clickable-char">
+          <!-- 飘逸高马尾 -->
+          <g id="girl-ponytail">
+            <path d="M292,78 C326,64 345,98 334,136 C327,156 312,165 304,158 C314,142 315,116 298,100 Z" fill="url(#girlHair)" />
+            <!-- 发圈 -->
+            <ellipse cx="294" cy="84" rx="7" ry="10" transform="rotate(-22 294 84)" fill="#f472b6" />
+          </g>
+
+          <!-- 沙沙人物箭头标注 -->
+          <g id="shasha-marker" pointer-events="none">
+            <!-- 弯曲指示箭头指向沙沙 -->
+            <path d="M360,104 Q346,120 326,112" fill="none" stroke="#f9a8d4" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="4 3" />
+            <polygon points="321,109 331,106 328,117" fill="#f9a8d4" />
+            <!-- 沙沙名牌胶囊 -->
+            <rect x="358" y="84" width="54" height="26" rx="13" fill="rgba(244, 114, 182, 0.22)" stroke="#f472b6" stroke-width="1.6" />
+            <text x="385" y="101.5" text-anchor="middle" fill="#ffe4f2" font-size="13" font-weight="700" letter-spacing="1">沙沙</text>
+          </g>
+
+          <!-- 女孩双腿（先画腿，男孩的手臂将环抱在腿外侧） -->
+          <!-- 右腿（后腿） -->
+          <path d="M272,206 L276,266" stroke="#fde2cf" stroke-width="14" stroke-linecap="round" />
+          <!-- 右袜与鞋 -->
+          <path d="M275,248 L276,266" stroke="#ffffff" stroke-width="14.5" stroke-linecap="round" />
+          <ellipse cx="281" cy="271" rx="13" ry="6.5" fill="#4c1d95" />
+
+          <!-- 左腿（前腿，被男孩紧紧抱住的腿） -->
+          <path d="M250,206 L248,266" stroke="#ffeadb" stroke-width="14.5" stroke-linecap="round" />
+          <!-- 左袜与鞋 -->
+          <path d="M249,248 L248,266" stroke="#ffffff" stroke-width="15" stroke-linecap="round" />
+          <ellipse cx="243" cy="271" rx="13" ry="6.5" fill="#4c1d95" />
+
+          <!-- 连衣裙裙摆 -->
+          <path d="M244,148 L280,148 L298,214 Q262,224 226,214 Z" fill="url(#dressGrad)" />
+          <!-- 裙摆褶皱高光 -->
+          <path d="M252,164 L244,214 M264,162 L264,217 M276,164 L284,214" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-linecap="round" />
+          <!-- 白色娃娃领 -->
+          <path d="M248,144 Q262,158 276,144 L270,138 L254,138 Z" fill="#ffffff" />
+
+          <!-- 脖子 -->
+          <rect x="255" y="124" width="14" height="18" rx="6" fill="#ffeadb" />
+
+          <!-- 双臂交叉抱胸（傲娇姿势） -->
+          <!-- 左上臂 -->
+          <path d="M245,148 C230,158 232,174 248,176 L278,172" fill="none" stroke="#ffeadb" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- 右上臂叠在上面 -->
+          <path d="M279,148 C294,158 292,175 275,177 L244,172" fill="none" stroke="#fde2cf" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- 泡泡袖 -->
+          <circle cx="243" cy="150" r="10" fill="#f472b6" />
+          <circle cx="281" cy="150" r="10" fill="#f472b6" />
+
+          <!-- 女孩头部（微微扬起、傲娇侧脸） -->
+          <g transform="rotate(5 262 100)">
+            <!-- 后发 -->
+            <circle cx="263" cy="96" r="34" fill="url(#girlHair)" />
+            <!-- 脸蛋 -->
+            <ellipse cx="259" cy="100" rx="27" ry="28" fill="#ffeadb" />
+            <!-- 刘海 -->
+            <path d="M232,94 C234,68 258,61 284,72 C292,78 294,95 290,104 C284,90 278,82 269,84 C264,92 254,94 247,84 C240,89 236,96 232,94 Z" fill="url(#girlHair)" />
+            <!-- 鬓角碎发 -->
+            <path d="M233,94 Q230,114 236,124" stroke="#1e1530" stroke-width="5" stroke-linecap="round" fill="none" />
+            <path d="M286,94 Q291,112 285,122" stroke="#1e1530" stroke-width="5" stroke-linecap="round" fill="none" />
+
+            <!-- 傲娇嫌弃眉毛（微微拧起） -->
+            <path d="M240,93 L251,96" stroke="#2e1f3d" stroke-width="2.4" stroke-linecap="round" />
+            <path d="M262,96 L274,92" stroke="#2e1f3d" stroke-width="2.4" stroke-linecap="round" />
+
+            <!-- 半眯嫌弃眼（斜眼向左下看男孩） -->
+            <path d="M239,101 L252,101" stroke="#2e1f3d" stroke-width="2.6" stroke-linecap="round" />
+            <circle cx="243" cy="104.5" r="3" fill="#2e1f3d" />
+            <circle cx="242" cy="103.5" r="1" fill="#ffffff" />
+
+            <path d="M262,101 L275,101" stroke="#2e1f3d" stroke-width="2.6" stroke-linecap="round" />
+            <circle cx="266" cy="104.5" r="3" fill="#2e1f3d" />
+            <circle cx="265" cy="103.5" r="1" fill="#ffffff" />
+
+            <!-- 傲娇小腮红 -->
+            <ellipse cx="239" cy="111" rx="5" ry="2.8" fill="#ff8fab" opacity="0.55" />
+            <ellipse cx="275" cy="111" rx="5" ry="2.8" fill="#ff8fab" opacity="0.55" />
+
+            <!-- 撇着的傲娇小嘴（“哼”） -->
+            <path d="M252,116 Q257,113 263,117" stroke="#c2416b" stroke-width="2.3" stroke-linecap="round" fill="none" />
+
+            <!-- 嫌弃黑线 / 傲娇符号 -->
+            <g class="disgust-lines" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" opacity="0.85">
+              <line x1="296" y1="68" x2="296" y2="79" />
+              <line x1="302" y1="71" x2="302" y2="82" />
+              <line x1="308" y1="69" x2="308" y2="78" />
+            </g>
+          </g>
+        </g>
+
+        <!-- ==================== 男孩（跪趴抱腿） ==================== -->
+        <g id="boy-group" class="clickable-char">
+          <!-- 男孩背后伸过去环抱女孩腿的左手臂（在女孩腿后方视觉层次） -->
+          <path d="M214,224 C232,216 254,218 262,226" fill="none" stroke="#2563eb" stroke-width="11" stroke-linecap="round" />
+
+          <!-- 男孩跪在地上的双腿（牛仔裤） -->
+          <path d="M126,262 C138,244 166,246 184,256 C168,268 140,270 126,262 Z" fill="#1e3a8a" />
+          <path d="M148,266 L188,264" stroke="#1e40af" stroke-width="15" stroke-linecap="round" />
+          <!-- 运动鞋 -->
+          <ellipse cx="122" cy="264" rx="12" ry="7" transform="rotate(-12 122 264)" fill="#f8fafc" />
+          <path d="M113,266 L130,263" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" />
+
+          <!-- 男孩前倾的身体（蓝色卫衣） -->
+          <path d="M156,242 C164,216 196,204 218,214 C228,220 226,244 212,256 C194,264 164,260 156,242 Z" fill="url(#boyHoodie)" />
+          <!-- 卫衣帽子细节 -->
+          <path d="M174,216 C168,205 182,198 194,207" fill="#3b82f6" stroke="#93c5fd" stroke-width="1.5" />
+
+          <!-- 男孩紧紧抱住女孩小腿的右手臂（在前侧环绕抱住！） -->
+          <path d="M206,225 C224,230 245,232 258,225 C262,222 262,231 255,236 C242,243 218,241 200,235 Z" fill="#60a5fa" />
+          <!-- 紧紧抓住的手掌 -->
+          <circle cx="257" cy="229" r="6.5" fill="#ffeadb" />
+          <path d="M254,225 L260,226 M255,229 L261,230 M254,233 L259,233" stroke="#e5b89b" stroke-width="1.3" stroke-linecap="round" />
+
+          <!-- 男孩仰起的头（深情望着沙沙） -->
+          <g transform="rotate(-18 208 190)">
+            <!-- 短发 -->
+            <circle cx="206" cy="186" r="27" fill="#1e293b" />
+            <!-- 脸蛋 -->
+            <ellipse cx="211" cy="190" rx="23" ry="23" fill="#ffeadb" />
+            <!-- 蓬松刘海 -->
+            <path d="M186,184 C190,162 214,158 232,172 C226,178 218,179 213,173 C208,180 198,182 194,176 C191,181 189,184 186,184 Z" fill="#1e293b" />
+
+            <!-- 深情星星眼 / 泪眼汪汪 -->
+            <circle cx="210" cy="187" r="4.2" fill="#1e293b" />
+            <circle cx="211.5" cy="185.5" r="1.6" fill="#ffffff" />
+            <circle cx="209" cy="188.5" r="0.9" fill="#93c5fd" />
+
+            <circle cx="225" cy="187" r="4.2" fill="#1e293b" />
+            <circle cx="226.5" cy="185.5" r="1.6" fill="#ffffff" />
+            <circle cx="224" cy="188.5" r="0.9" fill="#93c5fd" />
+
+            <!-- 激动的大红脸颊 -->
+            <ellipse cx="204" cy="195" rx="5.5" ry="3.2" fill="#ff6b9d" opacity="0.65" />
+            <ellipse cx="229" cy="195" rx="4.5" ry="3" fill="#ff6b9d" opacity="0.65" />
+
+            <!-- 大喊“沙沙我爱你”的张开小嘴 -->
+            <ellipse cx="218" cy="201" rx="5.5" ry="4.5" fill="#e11d48" />
+            <path d="M214,203 Q218,200 222,203" fill="#fda4af" />
+          </g>
+
+          <!-- 男孩身边飘起的小爱心 -->
+          <text x="166" y="176" font-size="14" class="mini-heart-1">💖</text>
+          <text x="186" y="156" font-size="12" class="mini-heart-2">💕</text>
+          <text x="150" y="196" font-size="11" class="mini-heart-3">💗</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- 右下角控制按钮 -->
+    <div class="controls">
+      <button id="btn-finale" class="btn" type="button">🎆 放波大烟花</button>
+      <button id="btn-replay" class="btn" type="button">🔁 重播对话</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const stage = document.getElementById('stage');
+      const canvas = document.getElementById('fireworks-canvas');
+      const ctx = canvas.getContext('2d');
+      const bubbleBoy = document.getElementById('bubble-boy');
+      const bubbleGirl = document.getElementById('bubble-girl');
+      const boyGroup = document.getElementById('boy-group');
+      const girlGroup = document.getElementById('girl-group');
+      const btnFinale = document.getElementById('btn-finale');
+      const btnReplay = document.getElementById('btn-replay');
+
+      let width = 0;
+      let height = 0;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // 独立浏览器窗口打开时自动全屏，内嵌在聊天框时保持 440px 高度
+      function adjustStageSize() {
+        const isStandalone = window.self === window.top && window.innerHeight > 520;
+        if (isStandalone) {
+          stage.style.height = window.innerHeight + 'px';
+        } else {
+          stage.style.height = '440px';
+        }
+        const rect = stage.getBoundingClientRect();
+        width = rect.width;
+        height = rect.height;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        // 按舞台宽高自适应缩放人物舞台（兼顾手机小屏与桌面大屏）
+        const scaleByWidth = (width * 0.9) / 440;
+        const scaleByHeight = (height * 0.54) / 295;
+        const sceneScale = Math.max(0.68, Math.min(scaleByWidth, scaleByHeight, 1.9));
+        stage.style.setProperty('--scene-scale', sceneScale.toFixed(3));
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        initStars();
+      }
+
+      // 闪烁星空
+      let stars = [];
+      function initStars() {
+        stars = [];
+        const count = Math.floor((width * height) / 4800);
+        for (let i = 0; i < count; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height * 0.72,
+            r: Math.random() * 1.4 + 0.4,
+            phase: Math.random() * Math.PI * 2,
+            speed: Math.random() * 0.03 + 0.01
+          });
+        }
+      }
+
+      // 烟花颜色方案
+      const palettes = [
+        ['#ff5e9c', '#ff99c8', '#fff0f6'],
+        ['#ffd166', '#ff9f1c', '#fff7d6'],
+        ['#60a5fa', '#38bdf8', '#e0f2fe'],
+        ['#c084fc', '#f472b6', '#fae8ff'],
+        ['#34d399', '#a7f3d0', '#fef08a'],
+        ['#fb7185', '#f43f5e', '#ffe4e6']
+      ];
+
+      const rockets = [];
+      const particles = [];
+
+      function randomFrom(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      // 发射烟花
+      function launchFirework(targetX, targetY, forceHeart = false) {
+        const startX = targetX !== undefined
+          ? targetX + (Math.random() - 0.5) * 60
+          : width * (0.14 + Math.random() * 0.72);
+        const tx = targetX !== undefined ? targetX : startX + (Math.random() - 0.5) * 70;
+        const ty = targetY !== undefined ? targetY : height * (0.14 + Math.random() * 0.36);
+
+        const dx = tx - startX;
+        const dy = ty - height;
+        const dist = Math.hypot(dx, dy);
+        const speed = 7.5 + Math.random() * 2.4;
+
+        rockets.push({
+          x: startX,
+          y: height,
+          tx,
+          ty,
+          vx: (dx / dist) * speed,
+          vy: (dy / dist) * speed,
+          palette: randomFrom(palettes),
+          isHeart: forceHeart || Math.random() < 0.24,
+          trail: []
+        });
+      }
+
+      // 烟花炸裂
+      function explode(x, y, palette, isHeart) {
+        const fwScale = Math.max(1, Math.min(width / 960, 1.45));
+        if (isHeart) {
+          // 爱心烟花
+          const count = 64;
+          for (let i = 0; i < count; i++) {
+            const t = (Math.PI * 2 * i) / count;
+            const hx = 16 * Math.pow(Math.sin(t), 3);
+            const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+            const scale = (0.21 + Math.random() * 0.03) * fwScale;
+            particles.push({
+              x,
+              y,
+              vx: hx * scale,
+              vy: hy * scale,
+              color: palette[i % palette.length],
+              alpha: 1,
+              decay: 0.011 + Math.random() * 0.008,
+              size: (2.3 + Math.random() * 1.4) * (0.85 + fwScale * 0.15),
+              gravity: 0.035,
+              friction: 0.968,
+              twinkle: Math.random() < 0.45
+            });
+          }
+        } else {
+          // 绚丽多层菊花弹
+          const count = 56 + Math.floor(Math.random() * 28);
+          const doubleRing = Math.random() < 0.45;
+          for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.14;
+            const speed = ((doubleRing && i % 2 === 0)
+              ? 2.0 + Math.random() * 1.1
+              : 3.4 + Math.random() * 2.8) * fwScale;
+            particles.push({
+              x,
+              y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              color: randomFrom(palette),
+              alpha: 1,
+              decay: 0.012 + Math.random() * 0.012,
+              size: (1.8 + Math.random() * 1.8) * (0.85 + fwScale * 0.15),
+              gravity: 0.052,
+              friction: 0.965,
+              twinkle: Math.random() < 0.35
+            });
+          }
+        }
+      }
+
+      // 渲染循环
+      let lastAutoLaunch = 0;
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        // 半透明清屏制造烟花余辉拖尾
+        ctx.fillStyle = 'rgba(7, 9, 25, 0.22)';
+        ctx.fillRect(0, 0, width, height);
+
+        // 画闪烁的星星
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          s.phase += s.speed;
+          const a = 0.32 + 0.55 * (0.5 + 0.5 * Math.sin(s.phase));
+          ctx.fillStyle = `rgba(255, 252, 240, ${a.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 自动定时放烟花
+        if (now - lastAutoLaunch > 850) {
+          lastAutoLaunch = now + (Math.random() * 450 - 150);
+          launchFirework();
+        }
+
+        // 更新火箭
+        for (let i = rockets.length - 1; i >= 0; i--) {
+          const r = rockets[i];
+          r.trail.push({ x: r.x, y: r.y });
+          if (r.trail.length > 7) r.trail.shift();
+
+          r.x += r.vx;
+          r.y += r.vy;
+
+          // 绘制尾迹
+          for (let j = 0; j < r.trail.length; j++) {
+            const p = r.trail[j];
+            const ratio = (j + 1) / r.trail.length;
+            ctx.fillStyle = `rgba(255, 232, 180, ${ratio * 0.85})`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 1.8 * ratio, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (Math.hypot(r.tx - r.x, r.ty - r.y) < 12 || r.y <= r.ty) {
+            explode(r.x, r.y, r.palette, r.isHeart);
+            rockets.splice(i, 1);
+          }
+        }
+
+        // 更新粒子
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.vx *= p.friction;
+          p.vy *= p.friction;
+          p.vy += p.gravity;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.alpha -= p.decay;
+
+          if (p.alpha <= 0.02) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          const flicker = p.twinkle ? (0.55 + Math.random() * 0.45) : 1;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.alpha * flicker);
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 飘字/表情特效
+      function spawnEmote(x, y, text) {
+        const el = document.createElement('div');
+        el.className = 'float-emote';
+        el.textContent = text;
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        stage.appendChild(el);
+        setTimeout(() => el.remove(), 1100);
+      }
+
+      // 对话演出
+      let dialogueTimers = [];
+      function playDialogue() {
+        dialogueTimers.forEach(clearTimeout);
+        dialogueTimers = [];
+        bubbleBoy.classList.remove('show', 'pop');
+        bubbleGirl.classList.remove('show', 'pop');
+
+        dialogueTimers.push(setTimeout(() => {
+          bubbleBoy.classList.add('show');
+          launchFirework(width * 0.34, height * 0.24, true);
+        }, 420));
+
+        dialogueTimers.push(setTimeout(() => {
+          bubbleGirl.classList.add('show');
+          launchFirework(width * 0.68, height * 0.22, false);
+        }, 1650));
+      }
+
+      function triggerBoyAction(e) {
+        if (e) e.stopPropagation();
+        boyGroup.classList.remove('hug-burst');
+        void boyGroup.offsetWidth;
+        boyGroup.classList.add('hug-burst');
+
+        bubbleBoy.classList.add('show');
+        bubbleBoy.classList.remove('pop');
+        void bubbleBoy.offsetWidth;
+        bubbleBoy.classList.add('pop');
+
+        const rect = stage.getBoundingClientRect();
+        const cx = e ? e.clientX - rect.left : width * 0.45;
+        const cy = e ? e.clientY - rect.top : height * 0.62;
+        spawnEmote(cx, cy, '❤️');
+        launchFirework(width * (0.25 + Math.random() * 0.5), height * 0.22, true);
+      }
+
+      function triggerGirlAction(e) {
+        if (e) e.stopPropagation();
+        girlGroup.classList.remove('hmph-burst');
+        void girlGroup.offsetWidth;
+        girlGroup.classList.add('hmph-burst');
+
+        bubbleGirl.classList.add('show');
+        bubbleGirl.classList.remove('pop');
+        void bubbleGirl.offsetWidth;
+        bubbleGirl.classList.add('pop');
+
+        const rect = stage.getBoundingClientRect();
+        const cx = e ? e.clientX - rect.left : width * 0.58;
+        const cy = e ? e.clientY - rect.top : height * 0.42;
+        spawnEmote(cx, cy, '😤');
+        launchFirework(width * (0.3 + Math.random() * 0.4), height * 0.2, false);
+      }
+
+      function launchFinale() {
+        const spots = [0.18, 0.34, 0.5, 0.66, 0.82];
+        spots.forEach((ratio, idx) => {
+          setTimeout(() => {
+            launchFirework(
+              width * ratio,
+              height * (0.15 + Math.random() * 0.22),
+              idx === 2
+            );
+          }, idx * 180);
+        });
+      }
+
+      // 事件绑定
+      stage.addEventListener('click', (e) => {
+        if (e.target.closest('.controls')) return;
+        const rect = stage.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = Math.min(e.clientY - rect.top, height * 0.68);
+        launchFirework(x, y, Math.random() < 0.35);
+      });
+
+      boyGroup.addEventListener('click', triggerBoyAction);
+      bubbleBoy.addEventListener('click', triggerBoyAction);
+      girlGroup.addEventListener('click', triggerGirlAction);
+      bubbleGirl.addEventListener('click', triggerGirlAction);
+
+      btnFinale.addEventListener('click', (e) => {
+        e.stopPropagation();
+        launchFinale();
+      });
+
+      btnReplay.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playDialogue();
+      });
+
+      window.addEventListener('resize', adjustStageSize);
+
+      // 初始化启动
+      adjustStageSize();
+      requestAnimationFrame(animate);
+      playDialogue();
+      setTimeout(() => launchFirework(width * 0.5, height * 0.2, true), 250);
+    })();
+  </script>
+</body>
 </html>
