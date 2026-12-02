@@ -6,6 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>哄沙沙吃饭 · 投喂大作战</title>
+  <link rel="preload" as="image" href="./assets/shasha-idle.webp" fetchpriority="high" />
   <style>
     :root {
       --bg-top: #fff6ed;
@@ -851,12 +852,12 @@
       <!-- 沙沙 Q 版图片序列角色 -->
       <div class="character-area" id="character-area">
         <div class="shasha-sprites" id="shasha-sprites" data-mood="idle">
-          <img class="sprite-img sprite-idle" src="./assets/shasha-idle.png" alt="沙沙" />
-          <img class="sprite-img sprite-happy" src="./assets/shasha-happy.png" alt="沙沙开心" />
-          <img class="sprite-img sprite-tsundere" src="./assets/shasha-tsundere.png" alt="沙沙傲娇" />
-          <img class="sprite-img sprite-angry" src="./assets/shasha-angry.png" alt="沙沙生气" />
-          <img class="sprite-img sprite-eating" src="./assets/shasha-eating.png" alt="沙沙吃饭" />
-          <img class="sprite-img sprite-yue" src="./assets/shasha-yue.png" alt="沙沙yue" />
+          <img class="sprite-img sprite-idle" src="./assets/shasha-idle.webp" fetchpriority="high" alt="沙沙" />
+          <img class="sprite-img sprite-happy" data-src="./assets/shasha-happy.webp" decoding="async" alt="沙沙开心" />
+          <img class="sprite-img sprite-tsundere" data-src="./assets/shasha-tsundere.webp" decoding="async" alt="沙沙傲娇" />
+          <img class="sprite-img sprite-angry" data-src="./assets/shasha-angry.webp" decoding="async" alt="沙沙生气" />
+          <img class="sprite-img sprite-eating" data-src="./assets/shasha-eating.webp" decoding="async" alt="沙沙吃饭" />
+          <img class="sprite-img sprite-yue" data-src="./assets/shasha-yue.webp" decoding="async" alt="沙沙yue" />
         </div>
       </div>
 
@@ -1153,6 +1154,11 @@
       }
 
       function setMood(mood) {
+        const targetImg = shashaSprites.querySelector(`.sprite-${mood}`);
+        if (targetImg && targetImg.hasAttribute("data-src")) {
+          targetImg.src = targetImg.getAttribute("data-src");
+          targetImg.removeAttribute("data-src");
+        }
         shashaSprites.setAttribute("data-mood", mood);
         charArea.classList.remove("shake", "bounce", "punch", "kick");
         void charArea.offsetWidth;
@@ -1338,10 +1344,24 @@
         renderQuestion();
       });
 
+      // 首屏渲染后静默预加载其余表情图，确保切换零卡顿
+      function preloadSprites() {
+        const imgs = shashaSprites.querySelectorAll("img[data-src]");
+        imgs.forEach((img) => {
+          img.src = img.getAttribute("data-src");
+          img.removeAttribute("data-src");
+        });
+      }
+
       // 初始化
       deck = shuffle(QUESTIONS);
       updateMeters();
       renderQuestion();
+      if ("requestIdleCallback" in window) {
+        requestIdleCallback(preloadSprites, { timeout: 600 });
+      } else {
+        setTimeout(preloadSprites, 150);
+      }
     })();
   </script>
 </body>
