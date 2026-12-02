@@ -249,9 +249,10 @@
       position: relative;
       z-index: 15;
       width: calc(100% - 32px);
-      margin: auto 16px 6px;
+      margin: auto 16px 4px;
       display: flex;
       justify-content: center;
+      flex-shrink: 0;
     }
 
     .speech-bubble {
@@ -337,10 +338,12 @@
     /* 沙沙角色容器 */
     .character-area {
       position: relative;
-      z-index: 6;
-      width: 215px;
-      height: 215px;
-      margin-bottom: -14px;
+      z-index: 11;
+      width: 100%;
+      flex: 1 1 150px;
+      min-height: 130px;
+      max-height: 220px;
+      margin-bottom: -8px;
       display: flex;
       align-items: flex-end;
       justify-content: center;
@@ -349,31 +352,22 @@
 
     .shasha-sprites {
       position: relative;
-      width: 100%;
       height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
       animation: breathe 3.2s ease-in-out infinite;
     }
 
-    .sprite-img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
+    .shasha-img {
+      display: block;
+      width: auto;
       height: 100%;
+      max-width: 220px;
+      max-height: 100%;
       object-fit: contain;
       object-position: bottom center;
-      opacity: 0;
       pointer-events: none;
-      transition: opacity 0.14s ease;
-      filter: drop-shadow(0 6px 14px rgba(130, 75, 55, 0.14));
-    }
-
-    .shasha-sprites[data-mood="idle"] .sprite-idle,
-    .shasha-sprites[data-mood="happy"] .sprite-happy,
-    .shasha-sprites[data-mood="tsundere"] .sprite-tsundere,
-    .shasha-sprites[data-mood="angry"] .sprite-angry,
-    .shasha-sprites[data-mood="eating"] .sprite-eating,
-    .shasha-sprites[data-mood="yue"] .sprite-yue {
-      opacity: 1;
     }
 
     .shasha-sprites[data-mood="eating"] {
@@ -852,12 +846,7 @@
       <!-- 沙沙 Q 版图片序列角色 -->
       <div class="character-area" id="character-area">
         <div class="shasha-sprites" id="shasha-sprites" data-mood="idle">
-          <img class="sprite-img sprite-idle" src="./assets/shasha-idle.webp" fetchpriority="high" alt="沙沙" />
-          <img class="sprite-img sprite-happy" data-src="./assets/shasha-happy.webp" decoding="async" alt="沙沙开心" />
-          <img class="sprite-img sprite-tsundere" data-src="./assets/shasha-tsundere.webp" decoding="async" alt="沙沙傲娇" />
-          <img class="sprite-img sprite-angry" data-src="./assets/shasha-angry.webp" decoding="async" alt="沙沙生气" />
-          <img class="sprite-img sprite-eating" data-src="./assets/shasha-eating.webp" decoding="async" alt="沙沙吃饭" />
-          <img class="sprite-img sprite-yue" data-src="./assets/shasha-yue.webp" decoding="async" alt="沙沙yue" />
+          <img class="shasha-img" id="shasha-img" src="./assets/shasha-idle.webp" fetchpriority="high" alt="沙沙" />
         </div>
       </div>
 
@@ -948,80 +937,80 @@
       // 问题与选项库（全部取材自“貳柒为何”与“Yao./老公”真实聊天记录名场面，每题二选一）
       const QUESTIONS = [
         {
-          q: "昨天你给我的“彩礼定金”就转了4块钱，给我气笑了，啥意思啊？🐶",
+          q: "给我一个小目标",
           options: [
-            { text: "先付4块定金锁死程宝，剩下的以后爆金币补齐！", delta: 1, reply: "哥哥最好了~ 谢谢帅气心善又大气的老公 🐶", mood: "happy" },
-            { text: "一首歌88，4块钱够买两包小零食了", delta: -1, reply: "你滚吧！给我就四块吗！", mood: "angry" }
+            { text: "先给你52000块，等你成了我老婆， 剩下的再慢慢补", delta: 1, reply: "哥哥最好了~ ", mood: "happy" },
+            { text: "那我给你当前的小目标就是先亲我一下", delta: -1, reply: "亲你妹啊！", mood: "angry" }
           ]
         },
         {
-          q: "快看我拍的训小年糕握手视频！你到底想不想看？[旺柴]",
+          q: "哥哥，今天的小剧场呢",
           options: [
-            { text: "必须看！不过我不看猫，我只想看看你 😘", delta: 1, reply: "哥哥最好了~ [撇嘴]那勉强露个脸给你看吧", mood: "happy" },
-            { text: "那明显是你手伸太近，它给你按下了吧", delta: -1, reply: "你真讨厌！不给你看了！", mood: "angry" }
+            { text: "好吧，那我构思一下", delta: 1, reply: "哥哥最好了", mood: "happy" },
+            { text: "剧场老板老板和小姨子跑路了，今天暂停营业", delta: -1, reply: "你真讨厌！不给你看了！", mood: "angry" }
           ]
         },
         {
-          q: "刚上秤回到96斤了，结果这顿又是米饭，我是不是要营造大胃王人设了？[囧]",
+          q: "刚上秤99斤了，结果这顿又吃了很多，我是不是吃得有点多了？[囧]",
           options: [
-            { text: "程宝哪胖了，多吃两口漂亮饭才有力气打麻将！", delta: 1, reply: "哼，不过如此~ 但是我吃饭很慢哦", mood: "tsundere" },
-            { text: "吃这点米饭就大胃王？你就是太挑剔了", delta: -1, reply: "你真讨厌！你在嘲笑我！", mood: "angry" }
+            { text: "程宝哪胖了，多吃两口才有力气打麻将！", delta: 1, reply: "但是我吃饭很慢哦", mood: "tsundere" },
+            { text: "这点哪够，你平时吃得比这多多了", delta: -1, reply: "你真烦人，哼！", mood: "angry" }
           ]
         },
         {
           q: "我今天在小蜜蜂没电的情况下，在最讨厌的班上课，感觉他们在霸凌我！[裂开]",
           options: [
-            { text: "宝子太温柔了！下课哥哥去门口接你吃漂亮饭", delta: 1, reply: "哥哥最好了！终于有人心疼我了 🎉", mood: "happy" },
-            { text: "小孩子都能管得住，逃班以后怎么养你呀", delta: -1, reply: "你滚吧！你是教导主任吗！", mood: "angry" }
+            { text: "别放心上，放宽心，别跟弱智们一般计较", delta: 1, reply: "哥哥最好了！终于有人心疼我了 🎉", mood: "happy" },
+            { text: "那奖励你再来一节", delta: -1, reply: "你滚吧！你是魔鬼吗！", mood: "angry" }
           ]
         },
         {
-          q: "昨晚的麻将又泡汤了，人不齐打不了，快哄我！[大哭]",
+          q: "今晚的麻将又泡汤了，人不齐打不了[大哭]",
           options: [
-            { text: "打不了更好，老公陪程宝打！输了全算我的", delta: 1, reply: "哥哥最好了！那我多吃一口攒手气 🥳", mood: "happy" },
-            { text: "打麻将哪有学习有意义，给你个壳变沙龟吧", delta: -1, reply: "你真讨厌！你欺负我！", mood: "angry" }
+            { text: "打不了就早点睡呗，你要不嫌我菜，我也可以陪你啊", delta: 1, reply: "哥哥最好了！那我输了不给你钱，你输了得给我钱", mood: "happy" },
+            { text: "就知道打麻将，人菜瘾大，慈善家沙沙", delta: -1, reply: "你真讨厌！你欺负我！", mood: "angry" }
           ]
         },
         {
-          q: "你老实说，昨天说给我一个壳我就变“沙龟”了，是不是找踢？🦶",
+          q: "哥哥，我想你了",
           options: [
-            { text: "我错啦程宝！腿伸过来随便你踢，老公皮厚耐造", delta: 1, reply: "哼，不过如此~ 看你这么乖就轻点踢", mood: "tsundere" },
-            { text: "达咩，踢坏了以后谁全程监督你洗碗", delta: -1, reply: "你滚吧！吃我一记沙沙飞踢！", mood: "angry" }
+            { text: "我也想你了，宝子", delta: 1, reply: "你就嘴上说得好听（心里偷偷开心）", mood: "tsundere" },
+            { text: "沙沙今天抽什么风啦，突然想起来我号人了", delta: -1, reply: "哼，撤回想你，撤回哥哥", mood: "angry" }
           ]
         },
         {
           q: "这菜长得跟“学校的养殖餐”似的，吃完我能再点个烧烤吗？🤔",
           options: [
             { text: "吃！只要宝子别吃太辣睡不着，哥哥给你点！", delta: 1, reply: "哥哥最好了！爱吃烧烤怎么了嘛~", mood: "happy" },
-            { text: "刚吃完又点烧烤，太重了怕你背不动我", delta: -1, reply: "你真讨厌！我要闹了！", mood: "angry" }
+            { text: "刚吃完又点烧烤，太重了怕你背不动我", delta: -1, reply: "我要闹了，我开始闹了, 我已经在闹了！你真讨厌！", mood: "angry" }
           ]
         },
         {
-          q: "你做饭还没我洗碗次数多呢！吃完这顿又要我洗碗吗？[撇嘴]",
+          q: "吃完这顿又要我洗碗吗？[撇嘴]",
           options: [
             { text: "哪能啊，老公负责洗碗，程宝躺着玩手机就行！", delta: 1, reply: "哥哥最好了！算老公懂事，贴贴~", mood: "happy" },
             { text: "我全程监督、全程指挥，这不算一起洗吗？", delta: -1, reply: "你滚吧！干嘛揭穿我！", mood: "angry" }
           ]
         },
         {
-          q: "明早又要升旗不能睡懒觉了，睡懒觉不香吗？🥺",
+          q: "明早又要升旗不能睡懒觉了🥺",
           options: [
-            { text: "香！明早升旗老公替你去，宝子睡到自然醒", delta: 1, reply: "哼，不过如此~ 算你有良心", mood: "tsundere" },
-            { text: "不行，早睡早起每天2w步起才健康", delta: -1, reply: "你真讨厌！我要闹了！", mood: "angry" }
+            { text: "心疼我的宝宝", delta: 1, reply: "哎呀，想你哥哥", mood: "tsundere" },
+            { text: "起来，不愿做奴隶的沙沙", delta: -1, reply: "我要闹了，我开始闹了, 我已经在闹了！你真讨厌！", mood: "angry" }
           ]
         },
         {
-          q: "你天天在微信上说“她不爱我”，你是不是在阴阳怪气我？？？？？",
+          q: "你天天说“她不爱我”，你是不是在阴阳怪气我？？？？？",
           options: [
-            { text: "哪敢啊，主要是太想宝子了才撒娇求亲亲 😘", delta: 1, reply: "哼，不过如此~ 勉强亲你一下吧", mood: "tsundere" },
-            { text: "你的眼神说出了你的心，就是没想我", delta: -1, reply: "我要闹了！你真讨厌！", mood: "angry" }
+            { text: "哪敢啊，是太想你了", delta: 1, reply: "勉强亲你一下吧", mood: "tsundere" },
+            { text: "她不爱我", delta: -1, reply: "我要闹了，我开始闹了, 我已经在闹了！你真讨厌！", mood: "angry" }
           ]
         },
         {
           q: "我早上边玩手机边吃早饭又迟到了，学生问我咋迟到了怎么办？",
           options: [
-            { text: "程老师这叫压轴登场！慢慢吃别噎着", delta: 1, reply: "哼，不过如此~ 嘴还挺甜的嘛", mood: "tsundere" },
-            { text: "早点比迟到好，明天必须28打卡不许迟到", delta: -1, reply: "你滚吧！不想听！", mood: "angry" }
+            { text: "程老师这叫压轴登场！慢慢吃别噎着", delta: 1, reply: " 嘻嘻", mood: "tsundere" },
+            { text: "你迟到不是很正常吗，早到才会被学生问呢", delta: -1, reply: "你滚吧！", mood: "angry" }
           ]
         },
         {
@@ -1056,6 +1045,15 @@
       const speechTag = document.getElementById("speech-tag");
       const speechText = document.getElementById("speech-text");
       const shashaSprites = document.getElementById("shasha-sprites");
+      const shashaImg = document.getElementById("shasha-img");
+      const SPRITES = {
+        idle: "./assets/shasha-idle.webp",
+        happy: "./assets/shasha-happy.webp",
+        tsundere: "./assets/shasha-tsundere.webp",
+        angry: "./assets/shasha-angry.webp",
+        eating: "./assets/shasha-eating.webp",
+        yue: "./assets/shasha-yue.webp"
+      };
       const charArea = document.getElementById("character-area");
       const optionsList = document.getElementById("options-list");
       const controlsHint = document.getElementById("controls-hint");
@@ -1154,10 +1152,8 @@
       }
 
       function setMood(mood) {
-        const targetImg = shashaSprites.querySelector(`.sprite-${mood}`);
-        if (targetImg && targetImg.hasAttribute("data-src")) {
-          targetImg.src = targetImg.getAttribute("data-src");
-          targetImg.removeAttribute("data-src");
+        if (SPRITES[mood] && shashaImg.getAttribute("src") !== SPRITES[mood]) {
+          shashaImg.src = SPRITES[mood];
         }
         shashaSprites.setAttribute("data-mood", mood);
         charArea.classList.remove("shake", "bounce", "punch", "kick");
@@ -1344,12 +1340,13 @@
         renderQuestion();
       });
 
-      // 首屏渲染后静默预加载其余表情图，确保切换零卡顿
+      // 首屏渲染后静默预加载其余表情图
       function preloadSprites() {
-        const imgs = shashaSprites.querySelectorAll("img[data-src]");
-        imgs.forEach((img) => {
-          img.src = img.getAttribute("data-src");
-          img.removeAttribute("data-src");
+        Object.keys(SPRITES).forEach((k) => {
+          if (k !== "idle") {
+            const img = new Image();
+            img.src = SPRITES[k];
+          }
         });
       }
 
@@ -1358,7 +1355,7 @@
       updateMeters();
       renderQuestion();
       if ("requestIdleCallback" in window) {
-        requestIdleCallback(preloadSprites, { timeout: 600 });
+        requestIdleCallback(preloadSprites, { timeout: 500 });
       } else {
         setTimeout(preloadSprites, 150);
       }
