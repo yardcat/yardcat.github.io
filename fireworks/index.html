@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#100d21">
+    <meta name="description" content="烟花夜空下，沙沙和男孩的一幕告白小剧场。">
+    <title>烟花下的告白</title>
+    <link rel="stylesheet" href="night.css">
+    <script src="fireworks.js" defer></script>
+  </head>
+  <body>
+    <main class="theater">
+      <header class="masthead">
+        <span class="brand"><span class="brand-mark" aria-hidden="true">✦</span>烟花小剧场</span>
+        <button class="motion-button" id="motion" type="button" data-paused="false">
+          <span class="motion-icon" aria-hidden="true"></span><span id="motion-label">暂停烟花</span>
+        </button>
+      </header>
+
+      <div class="title">
+        <span class="title-flourish" aria-hidden="true">✧</span>
+        <h1>烟花下的<em>告白</em></h1>
+        <span class="title-flourish" aria-hidden="true">✧</span>
+      </div>
+
+      <section class="stage" aria-label="湖畔告白">
+        <img class="scene" src="scene.jpg" width="1536" height="1024" alt="烟花照亮湖畔，男孩蹲在沙沙身边，双手抱着她的腿。沙沙抱着胳膊，神气地撇着嘴。">
+        <canvas id="sky" aria-hidden="true"></canvas>
+        <div class="dialogue dialogue-boy">
+          <span class="speaker">男孩</span>
+          <blockquote>沙沙我爱你</blockquote>
+        </div>
+        <div class="dialogue dialogue-girl">
+          <span class="speaker">沙沙</span>
+          <blockquote>哼不过如此，<br>我嫌弃你</blockquote>
+        </div>
+      </section>
+
+      <div class="controls">
+        <button class="replay" id="replay" type="button"><span aria-hidden="true">↻</span>重播对白</button>
+        <button class="launch" id="launch" type="button"><span aria-hidden="true">✦</span>再放一束</button>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,229 @@
+:root {
+  color-scheme: dark;
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  color: #f6e9f4;
+  background: #100d21;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 50% 38%, #34234b, #161026 58%, #100d21 88%);
+}
+
+.theater {
+  width: min(100% - 56px, 1072px);
+  margin: 0 auto;
+  padding: 21px 0 30px;
+}
+
+.masthead, .title, .controls {
+  display: flex;
+  align-items: center;
+}
+
+.masthead {
+  justify-content: space-between;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #d0a3d125;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #e2cfeb;
+  font-size: 13px;
+  letter-spacing: .16em;
+}
+
+.brand-mark {
+  display: grid;
+  width: 31px;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid #cda4da61;
+  border-radius: 50%;
+  color: #f3a6c8;
+  background: #54345546;
+  font-size: 17px;
+  letter-spacing: 0;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 17px;
+  border: 1px solid #d9b2de55;
+  border-radius: 999px;
+  color: #f3e2f2;
+  background: #32203c;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color .2s, border-color .2s;
+}
+
+button:hover { background: #4b3354; border-color: #dfbbdf91; }
+button:focus-visible { outline: 2px solid #ffb6d1; outline-offset: 4px; }
+
+.motion-button { min-height: 36px; color: #e2cfeb; background: #1c142b; }
+
+.motion-icon {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-inline: 3px solid currentColor;
+}
+
+.motion-button[data-paused="true"] .motion-icon {
+  border: 5px solid transparent;
+  border-left: 8px solid currentColor;
+  border-right: 0;
+}
+
+.title {
+  justify-content: center;
+  gap: clamp(13px, 3vw, 35px);
+  padding: 19px 0 22px;
+}
+
+h1 {
+  margin: 0;
+  padding-left: .07em;
+  font-family: "Songti SC", SimSun, "Noto Serif CJK SC", serif;
+  font-size: clamp(35px, 5.8vw, 69px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: .07em;
+  color: #fff2ed;
+  text-shadow: 0 0 32px #fa9fc346;
+}
+
+h1 em { color: #f5a8c7; font-style: normal; }
+
+.title-flourish { color: #b68ab7; font-size: clamp(19px, 2.4vw, 28px); }
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1.8;
+  border: 1px solid #b999c77a;
+  border-radius: 24px;
+  background: #171934;
+  box-shadow: 0 18px 65px #080515a0, 0 0 40px #a86da629;
+}
+
+.scene, #sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scene { object-fit: cover; object-position: 50% 71%; }
+#sky { pointer-events: none; }
+
+.stage::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 72px #11102461;
+  pointer-events: none;
+  content: "";
+}
+
+.dialogue {
+  position: absolute;
+  z-index: 2;
+  padding: 11px 20px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 17px;
+  color: #241c37;
+  background: var(--paper);
+  box-shadow: 0 8px 30px #100b314d;
+}
+
+.dialogue::after {
+  position: absolute;
+  top: var(--tail-y);
+  width: 14px;
+  height: 14px;
+  transform: rotate(45deg);
+  background: var(--paper);
+  content: "";
+}
+
+.dialogue-boy {
+  --paper: #eeedff;
+  --edge: #cabafa;
+  --ink: #5a4b8b;
+  --tail-y: 36%;
+  top: 44%;
+  right: 63%;
+}
+
+.dialogue-boy::after { right: -8px; border-top: 1px solid var(--edge); border-right: 1px solid var(--edge); }
+
+.dialogue-girl {
+  --paper: #fff0ed;
+  --edge: #f3bbce;
+  --ink: #874662;
+  --tail-y: 32%;
+  top: 14%;
+  left: 63%;
+}
+
+.dialogue-girl::after { left: -8px; border-bottom: 1px solid var(--edge); border-left: 1px solid var(--edge); }
+
+.speaker {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .15em;
+}
+
+blockquote {
+  margin: 0;
+  font-size: clamp(17px, 2.15vw, 25px);
+  font-weight: 700;
+  line-height: 1.38;
+  letter-spacing: .035em;
+  white-space: nowrap;
+}
+
+.controls { justify-content: center; gap: 12px; margin-top: 18px; }
+.controls button { min-height: 43px; padding-inline: 19px; }
+.controls span { font-size: 19px; line-height: 1; }
+.launch { border-color: #ffc5dc; color: #391d34; background: #f8b9d3; }
+.launch:hover { border-color: #ffe6ec; background: #ffd4e3; }
+
+@media (max-width: 680px) {
+  .theater { width: calc(100% - 28px); padding-top: 14px; }
+  .masthead { padding-bottom: 11px; }
+  .title { padding: 21px 0 18px; }
+  .stage { aspect-ratio: .94; border-radius: 18px; }
+  .scene { object-position: 50% 50%; }
+  .dialogue { padding: 8px 9px 9px; border-radius: 12px; }
+  .dialogue::after { width: 10px; height: 10px; }
+  .dialogue-boy { top: 47%; right: 65%; }
+  .dialogue-boy::after { right: -6px; }
+  .dialogue-girl { top: 25%; left: 69%; }
+  .dialogue-girl::after { left: -6px; }
+  .speaker { margin-bottom: 2px; font-size: 10px; }
+  blockquote { font-size: clamp(11px, 3.1vw, 19px); }
+  .controls { margin-top: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
