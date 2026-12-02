@@ -1162,64 +1162,105 @@
       const restartBtn = document.getElementById("restart-btn");
       const soundBtn = document.getElementById("sound-btn");
 
-      // Web Audio API 轻音效
+      // Web Audio API 轻音效（兼容 iOS Safari 解锁与异步调度）
+      let audioUnlocked = false;
+
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          audioCtx = new Ctx();
+        }
+        return audioCtx;
+      }
+
+      function unlockAudio() {
+        if (audioUnlocked) return;
+        const ctx = ensureAudioCtx();
+        if (!ctx) return;
+        try {
+          if (ctx.state === "suspended" || ctx.state === "interrupted") {
+            ctx.resume();
+          }
+          // 播放极短静音 buffer 解锁 iOS WebKit 音频通道
+          const buf = ctx.createBuffer(1, 1, 22050);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+          audioUnlocked = true;
+        } catch (_) {}
+      }
+
+      ["touchstart", "pointerdown", "click"].forEach((evt) => {
+        document.addEventListener(evt, unlockAudio, { capture: true, passive: true });
+      });
+
+      function scheduleTone(ctx, type) {
+        const now = ctx.currentTime + 0.01;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === "good") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.14);
+          gain.gain.setValueAtTime(0.32, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === "bad") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.linearRampToValueAtTime(150, now + 0.2);
+          gain.gain.setValueAtTime(0.36, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === "eat") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(587.33, now + 0.09);
+          osc.frequency.setValueAtTime(880, now + 0.18);
+          gain.gain.setValueAtTime(0.34, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        } else if (type === "yue") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(310, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.45);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        } else if (type === "kiss") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(680, now);
+          osc.frequency.exponentialRampToValueAtTime(1120, now + 0.08);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.16);
+          gain.gain.setValueAtTime(0.36, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.start(now);
+          osc.stop(now + 0.21);
+        }
+      }
+
       function playTone(type) {
         if (!soundEnabled) return;
         try {
-          if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (!Ctx) return;
-            audioCtx = new Ctx();
-          }
-          if (audioCtx.state === "suspended") audioCtx.resume();
-          const now = audioCtx.currentTime;
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-
-          if (type === "good") {
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(523.25, now);
-            osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.14);
-            gain.gain.setValueAtTime(0.12, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-            osc.start(now);
-            osc.stop(now + 0.23);
-          } else if (type === "bad") {
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(240, now);
-            osc.frequency.linearRampToValueAtTime(160, now + 0.18);
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-            osc.start(now);
-            osc.stop(now + 0.23);
-          } else if (type === "eat") {
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(440, now);
-            osc.frequency.setValueAtTime(587.33, now + 0.09);
-            osc.frequency.setValueAtTime(880, now + 0.18);
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-            osc.start(now);
-            osc.stop(now + 0.38);
-          } else if (type === "yue") {
-            osc.type = "sawtooth";
-            osc.frequency.setValueAtTime(310, now);
-            osc.frequency.exponentialRampToValueAtTime(110, now + 0.45);
-            gain.gain.setValueAtTime(0.09, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
-            osc.start(now);
-            osc.stop(now + 0.5);
-          } else if (type === "kiss") {
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(680, now);
-            osc.frequency.exponentialRampToValueAtTime(1120, now + 0.08);
-            osc.frequency.exponentialRampToValueAtTime(520, now + 0.16);
-            gain.gain.setValueAtTime(0.15, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-            osc.start(now);
-            osc.stop(now + 0.19);
+          const ctx = ensureAudioCtx();
+          if (!ctx) return;
+          if (ctx.state === "running") {
+            scheduleTone(ctx, type);
+          } else {
+            ctx.resume().then(() => {
+              if (ctx.state === "running") {
+                scheduleTone(ctx, type);
+              }
+            }).catch(() => {});
           }
         } catch (_) {}
       }
@@ -1227,6 +1268,7 @@
       soundBtn.addEventListener("click", () => {
         soundEnabled = !soundEnabled;
         soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+        if (soundEnabled) playTone("good");
       });
 
       function shuffle(arr) {
