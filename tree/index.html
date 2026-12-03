@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f1ea">
-  <title>银杏小院</title>
+  <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
   <script src="./garden.js" type="module"></script>
@@ -13,7 +13,7 @@
   <main class="garden">
     <header class="garden-header">
       <p class="eyebrow">GINKGO GARDEN</p>
-      <h1>银杏小院</h1>
+      <h1 id="garden-title">沙沙的后院</h1>
       <p class="lede">照料一棵银杏，等它满树金黄，在枝头留一句话。</p>
     </header>
 
@@ -79,7 +79,7 @@
         <div class="tint" aria-hidden="true"></div>
         <div class="pointer-glow" aria-hidden="true"></div>
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
-        <div class="time-switch" role="group" aria-label="切换时间">
+        <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
           <button type="button" data-period="auto" aria-pressed="true">实时</button>
           <button type="button" data-period="morning" aria-pressed="false">早晨</button>
           <button type="button" data-period="noon" aria-pressed="false">中午</button>

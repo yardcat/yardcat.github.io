@@ -319,6 +319,20 @@ for (let i = 0; i < 46; i += 1) {
   stars.append(star);
 }
 
+const titleEl = document.querySelector('#garden-title');
+const timeSwitch = document.querySelector('#time-switch');
+let titleClicks = 0;
+let lastTitleClick = 0;
+titleEl.addEventListener('click', () => {
+  const now = Date.now();
+  titleClicks = now - lastTitleClick < 600 ? titleClicks + 1 : 1;
+  lastTitleClick = now;
+  if (titleClicks >= 5) {
+    titleClicks = 0;
+    timeSwitch.hidden = !timeSwitch.hidden;
+  }
+});
+
 const switchButtons = [...document.querySelectorAll('.time-switch button')];
 function pressPeriod(period) {
   switchButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.period === period)));

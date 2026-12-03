@@ -158,9 +158,14 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .chime-body::after { box-shadow: 0 0 calc(var(--night, 0) * 14px) calc(var(--night, 0) * 4px) #ffd36a; }
 
 /* ---------- 小动物 ---------- */
-.pet { position: absolute; pointer-events: auto; cursor: pointer; translate: -50% 0; transition: translate 1s cubic-bezier(.5, 0, .8, .4); }
+.pet { position: absolute; pointer-events: auto; cursor: pointer; translate: -50% 0; isolation: isolate; will-change: left, bottom; transition: translate 1s cubic-bezier(.5, 0, .8, .4); }
 .pet:hover { filter: brightness(1.06); }
 .pet-inner { transform: scaleX(var(--facing, 1)); transform-origin: center 65%; }
+.critter svg.pose-roll, .critter svg.pose-nap { display: none; }
+.b-roll:has(.pose-roll) svg.pose-default { display: none; }
+.b-roll:has(.pose-roll) svg.pose-roll { display: block; }
+.b-nap:has(.pose-nap) svg.pose-default { display: none; }
+.b-nap:has(.pose-nap) svg.pose-nap { display: block; }
 .tail { transform-box: fill-box; }
 .dog-tail { transform-origin: 0 100%; animation: wag .45s ease-in-out infinite alternate; }
 .cat-tail { transform-origin: 0 100%; animation: swish 3.2s ease-in-out infinite; }
@@ -202,9 +207,9 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .b-wash .head { animation: head-wash .55s ease-in-out infinite alternate; }
 .b-wash .eye { animation: none; transform: scaleY(.25); }
 
-.b-roll { animation: roll-over 1.4s ease-in-out infinite; }
-.b-roll .eye { animation: none; transform: scaleY(.2); }
-.b-roll .pet-shadow { opacity: .45; }
+.b-roll .roll-body { transform-box: fill-box; transform-origin: center 75%; animation: belly-rock .65s ease-in-out infinite alternate; }
+.b-roll .kick-a { transform-box: fill-box; transform-origin: center; animation: kick-a .28s ease-in-out infinite alternate; }
+.b-roll .kick-b { transform-box: fill-box; transform-origin: center; animation: kick-b .28s ease-in-out infinite alternate; }
 
 .b-nap { animation: breathe 1.8s ease-in-out infinite; }
 .b-nap .eye { animation: none; transform: scaleY(.12); }
@@ -225,7 +230,9 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 @keyframes paw-wash { 0%, 100% { translate: -6px -22px; rotate: -20deg; } 50% { translate: 0 -28px; rotate: 10deg; } }
 @keyframes paw-wash-l { 0%, 100% { translate: 2px -14px; } 50% { translate: -2px -18px; } }
 @keyframes head-wash { from { rotate: -6deg; } to { rotate: 6deg; } }
-@keyframes roll-over { 0% { rotate: 0deg; translate: 0 0; } 25% { rotate: -110deg; translate: -6px -.3rem; } 50% { rotate: -185deg; translate: 0 -.45rem; } 75% { rotate: -260deg; translate: 6px -.25rem; } 100% { rotate: -360deg; translate: 0 0; } }
+@keyframes belly-rock { from { rotate: -9deg; translate: -3px 0; } to { rotate: 9deg; translate: 3px -.15rem; } }
+@keyframes kick-a { from { translate: 0 0; rotate: -10deg; } to { translate: 0 -4px; rotate: 12deg; } }
+@keyframes kick-b { from { translate: 0 -4px; rotate: 12deg; } to { translate: 0 0; rotate: -10deg; } }
 @keyframes munch { from { translate: 0 0; rotate: 0deg; } to { translate: -2px -4px; rotate: -8deg; } }
 @keyframes munch-head { from { rotate: -2deg; translate: 0 0; } to { rotate: 3deg; translate: 0 1.5px; } }
 
