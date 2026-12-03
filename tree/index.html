@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f3e8">
+  <title>桃树小院</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="./meadow.webp" as="image">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./garden.js" type="module"></script>
+</head>
+<body>
+  <main class="garden">
+    <header class="garden-header">
+      <h1>桃树小院</h1>
+      <p>照料桃树，在枝头留一句话。</p>
+    </header>
+
+    <div class="garden-layout">
+      <section class="scene" aria-label="阳光下的桃树，远处有小溪和雪山">
+        <img class="landscape" src="./meadow.webp" alt="" width="1536" height="1024" fetchpriority="high">
+        <div class="tree-stage" id="tree-stage" data-phase="growing">
+          <div class="tree-art" id="tree-art">
+            <canvas id="peach-tree" width="640" height="540" aria-hidden="true"></canvas>
+            <div class="branch-chimes" id="branch-chimes"></div>
+          </div>
+          <div class="water-splash" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+      </section>
+
+      <div class="garden-controls">
+        <section class="panel care" aria-labelledby="care-title">
+          <div class="care-header">
+            <h2 id="care-title">我的桃树</h2>
+            <span class="phase" id="phase">树苗生长</span>
+          </div>
+          <div class="growth-label">
+            <label for="growth-meter">成长进度</label>
+            <span id="growth-value">0%</span>
+          </div>
+          <progress id="growth-meter" value="0" max="100"></progress>
+          <p class="countdown" id="countdown">正在读取成长进度…</p>
+          <div class="actions">
+            <button class="button water" id="water" type="button" disabled>浇水</button>
+            <button class="button hang" id="add-chime" type="button" disabled>挂风铃</button>
+          </div>
+          <p class="feedback" id="feedback" role="status"></p>
+          <noscript>请启用 JavaScript 来照料桃树和编辑风铃。</noscript>
+        </section>
+
+        <section class="panel chimes" aria-labelledby="chime-title">
+          <div class="chimes-header">
+            <h2 id="chime-title">枝头风铃</h2>
+            <span id="chime-count"></span>
+          </div>
+          <p class="empty-chimes" id="empty-chimes">还没有风铃。挂上一个，写下想留的话。</p>
+          <ul id="chime-list" class="chime-list"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="chime-dialog" aria-labelledby="dialog-title">
+    <form id="chime-form">
+      <h2 id="dialog-title">挂上风铃</h2>
+      <label for="chime-text">风铃文字</label>
+      <textarea id="chime-text" maxlength="80" rows="3" required autofocus></textarea>
+      <p class="character-count" id="character-count">0 / 80</p>
+      <div class="dialog-actions">
+        <button class="button hang" id="cancel-chime" type="button">取消</button>
+        <button class="button water" type="submit">保存文字</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
