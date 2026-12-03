@@ -1,12 +1,12 @@
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.8.0';
-import { createLeafLayer } from './leaves.js?v=2.8.0';
-import { createCritters } from './animals.js?v=2.8.0';
-import { createSky } from './sky.js?v=2.8.0';
-import { createFx } from './fx.js?v=2.8.0';
-import { requestGarden, requestFeed, requestId } from './shared-garden.js?v=2.8.0';
-import { createBarrage } from './barrage.js?v=2.8.0';
-import { chimeArt } from './chime-art.js?v=2.8.0';
-import { createFeed, readCache, writeCache } from './feed.js?v=2.8.0';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.8.1';
+import { createLeafLayer } from './leaves.js?v=2.8.1';
+import { createCritters } from './animals.js?v=2.8.1';
+import { createSky } from './sky.js?v=2.8.1';
+import { createFx } from './fx.js?v=2.8.1';
+import { requestGarden, requestFeed, requestId } from './shared-garden.js?v=2.8.1';
+import { createBarrage } from './barrage.js?v=2.8.1';
+import { chimeArt } from './chime-art.js?v=2.8.1';
+import { createFeed, readCache, writeCache } from './feed.js?v=2.8.1';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -456,7 +456,8 @@ for (let i = 0; i < 46; i += 1) {
   stars.append(star);
 }
 
-const titleEl = document.querySelector('#garden-title');
+// 页面标题已并入控制面板，找不到旧节点时退回到面板标题，别让尾部的彩蛋代码整段抛错。
+const titleEl = document.querySelector('#garden-title') ?? document.querySelector('#care-title');
 const timeSwitch = document.querySelector('#time-switch');
 const versionBadge = document.querySelector('#version-badge');
 const debugMode = new URLSearchParams(location.search).has('debug');

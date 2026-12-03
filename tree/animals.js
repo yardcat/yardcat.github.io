@@ -1,4 +1,4 @@
-import { TREE_BASE_Y, VIEW } from './tree-art.js?v=2.8.0';
+import { TREE_BASE_Y, VIEW } from './tree-art.js?v=2.8.1';
 
 const LINES = [
   { text: '沙沙，来一起玩呀', act: 'play' },
