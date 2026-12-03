@@ -1,27 +1,3 @@
-﻿// 小动物：小鸟、蝴蝶（SVG）+ 毛绒小狗、小猫、熊猫、卡皮巴拉、水獭（10帧手绘 Sprite Atlas + 真实自主行为）
-import { buildAtlases } from './atlas.js';
-
-const art = {
-  bird: `<svg viewBox="0 0 34 24" aria-hidden="true">
-    <path class="wing" d="M15 11C11 3 5 3 2 5c4 1 6 4 9 8Z" fill="#5e7f95"/>
-    <ellipse cx="17" cy="13" rx="9" ry="5.5" fill="#6f95ae"/>
-    <circle cx="25" cy="10" r="4.2" fill="#6f95ae"/>
-    <path d="M28.6 9.4l4.4 1.4-4.4 1.6Z" fill="#e9a93b"/>
-    <circle cx="26" cy="9.4" r=".9" fill="#1f2a24"/>
-    <path d="M9 14L1 19l9-1.5Z" fill="#5e7f95"/>
-    <ellipse cx="18" cy="15" rx="5" ry="2.6" fill="#f2ead8"/>
-  </svg>`,
-  butterfly: `<svg viewBox="0 0 24 20" aria-hidden="true">
-    <g class="wings">
-      <path d="M12 10C8 1 1 1 1 6s5 7 11 4Z" fill="#f2a65a"/>
-      <path d="M12 10C16 1 23 1 23 6s-5 7-11 4Z" fill="#f2a65a"/>
-      <path d="M12 10C6 12 4 18 8 18s4-4 4-8Z" fill="#e4813c"/>
-      <path d="M12 10c6 2 8 8 4 8s-4-4-4-8Z" fill="#e4813c"/>
-    </g>
-    <rect x="11.2" y="5" width="1.6" height="11" rx=".8" fill="#4a3a2c"/>
-  </svg>`,
-};
-
 const LINES = [
   { text: '沙沙，来一起玩呀', act: 'play' },
   { text: '沙沙，今天心情好吗', act: 'tilt' },
@@ -43,10 +19,10 @@ const PETS = [
   { kind: 'otter', label: '水獭', x: 18, y: 21, facing: 1, width: 'clamp(4.6rem, 10.5vw, 7.0rem)', area: [10, 88, 19.5, 22.5] },
 ];
 
-function make(kind, className) {
+function makeFlyingCritter(className) {
   const box = document.createElement('div');
-  box.className = `critter ${className ?? kind}`;
-  box.innerHTML = art[kind];
+  box.className = `critter critter-sprite ${className}`;
+  box.setAttribute('aria-hidden', 'true');
   return box;
 }
 
@@ -54,7 +30,6 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
-  const atlases = buildAtlases();
   const sceneBox = () => scene.getBoundingClientRect();
   const agents = [];
   const byKind = {};
@@ -185,8 +160,7 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
     const inner = document.createElement('div');
     inner.className = 'pet-inner';
     const sprite = document.createElement('div');
-    sprite.className = 'pet-sprite';
-    sprite.style.backgroundImage = `url(${atlases[config.kind]})`;
+    sprite.className = 'critter-sprite pet-sprite';
     inner.append(sprite);
     el.append(inner);
     el.tabIndex = 0;
@@ -217,7 +191,7 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
   });
 
   // 停在枝头的小鸟：受惊会飞走，过一会儿回来
-  const perched = make('bird', 'bird perch');
+  const perched = makeFlyingCritter('bird perch');
   perchedHost.append(perched);
   let away = false;
   function scare() {
@@ -233,7 +207,7 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
   // 天上飞过的小鸟
   function flyBird() {
     const box = sceneBox();
-    const bird = make('bird', 'bird flying');
+    const bird = makeFlyingCritter('bird flying');
     const fromLeft = Math.random() > .5;
     bird.style.top = `${box.height * (.1 + Math.random() * .25)}px`;
     bird.style.left = '0';
@@ -252,7 +226,7 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
   // 蝴蝶：白天在草地与树周围漫游
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const butterflies = [0, 1, 2].map(index => {
-    const el = make('butterfly');
+    const el = makeFlyingCritter('butterfly');
     el.style.setProperty('--flap', `${.28 + index * .06}s`);
     host.append(el);
     const box = sceneBox();

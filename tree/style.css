@@ -98,17 +98,29 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 /* ---------- 小动物 ---------- */
 .critters { inset: 0; pointer-events: none; z-index: 7; }
 .critter { position: absolute; pointer-events: none; }
-.critter svg { display: block; width: 100%; height: auto; overflow: visible; }
-.butterfly { left: 0; top: 0; width: 1.35rem; z-index: 7; }
-.butterfly .wings { transform-origin: 50% 50%; transform-box: fill-box; animation: flap var(--flap, .3s) ease-in-out infinite alternate; }
-@keyframes flap { from { transform: scaleX(1); } to { transform: scaleX(.25); } }
+.critter-sprite {
+  aspect-ratio: 5 / 4;
+  background: url('./animals.webp') no-repeat 0 var(--sprite-row);
+  background-size: 500% 600%;
+}
+.bird, .butterfly { --sprite-row: 100%; }
+.butterfly {
+  left: 0;
+  top: 0;
+  width: 1.35rem;
+  z-index: 7;
+  background-position-x: 75%;
+  animation: flap var(--flap, .3s) step-end infinite;
+}
+@keyframes flap { 50% { background-position-x: 100%; } }
 .bird.flying { width: 2.1rem; }
-.bird .wing { transform-origin: 90% 80%; transform-box: fill-box; animation: wing .35s ease-in-out infinite alternate; }
-.bird.perch .wing { animation: none; }
-@keyframes wing { from { transform: rotate(-24deg); } to { transform: rotate(26deg); } }
+.bird.flying, .bird.perch.is-away {
+  background-position-x: 25%;
+  animation: wing .35s step-end infinite;
+}
+@keyframes wing { 50% { background-position-x: 50%; } }
 .bird.perch { left: 65.8%; top: 33.7%; width: 7%; transform: translate(-50%, -82%); transition: transform 1.6s ease-in, opacity 1.6s; }
-.bird.perch.is-away { opacity: 0; transform: translate(260%, -420%) scale(.8); }
-.bird.perch.is-away .wing { animation: wing .2s ease-in-out infinite alternate; }
+.bird.perch.is-away { opacity: 0; transform: translate(260%, -420%) scale(.8); animation-duration: .2s; }
 
 /* ---------- 天空、日月、云、雾 ---------- */
 .scene {
@@ -161,19 +173,40 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 /* ---------- 小动物 ---------- */
 .pet { position: absolute; pointer-events: auto; cursor: pointer; translate: -50% 0; isolation: isolate; will-change: left, bottom; transition: translate 1s cubic-bezier(.5, 0, .8, .4); }
 .pet:hover { filter: brightness(1.06); }
+.pet::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 22% 4% 22%;
+  height: 8%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #1f2a2455, transparent 72%);
+}
+.pet.otter::before {
+  inset-inline: 17%;
+  bottom: 5%;
+  height: 10%;
+  border: 1px solid #f4fbffaa;
+  background: transparent;
+}
 .pet-inner { transform: scaleX(var(--facing, 1)); transform-origin: center 65%; }
-.pet-sprite { width: 100%; aspect-ratio: 5 / 4; background-repeat: no-repeat; background-size: 1000% 100%; background-position: 0% 0; }
+.pet-sprite { width: 100%; transform-origin: center 88%; }
+.pet.dog { --sprite-row: 0%; }
+.pet.panda { --sprite-row: 20%; }
+.pet.cat { --sprite-row: 40%; }
+.pet.capybara { --sprite-row: 60%; }
+.pet.otter { --sprite-row: 80%; }
 
-/* 自主行为（10帧 Sprite Atlas：0待机, 1-2走跑, 3打盹, 4-9地上打滚） */
+/* 每只宠物的五格依次是待机、两帧走跑、打盹和仰躺。 */
 .b-walk .pet-sprite, .b-waddle .pet-sprite, .b-swim .pet-sprite { animation: atlas-walk .55s steps(2) infinite; }
 .b-run .pet-sprite { animation: atlas-walk .32s steps(2) infinite; }
-.b-nap .pet-sprite, .a-sleep .pet-sprite { background-position: 33.3333% 0; animation: breathe 1.8s ease-in-out infinite; }
-.b-roll .pet-sprite { animation: atlas-roll 1.05s steps(6) infinite; }
+.b-nap .pet-sprite, .a-sleep .pet-sprite { background-position-x: 75%; animation: breathe 1.8s ease-in-out infinite; }
+.b-roll .pet-sprite { background-position-x: 100%; animation: rock-back 1.05s ease-in-out infinite; }
 .b-lick .pet-sprite { animation: head-lick .65s ease-in-out infinite; }
 .b-wash .pet-sprite { animation: head-wash .55s ease-in-out infinite alternate; }
 
-@keyframes atlas-walk { from { background-position: 11.1111% 0; } to { background-position: 33.3333% 0; } }
-@keyframes atlas-roll { from { background-position: 44.4444% 0; } to { background-position: 111.1111% 0; } }
+@keyframes atlas-walk { from { background-position-x: 25%; } to { background-position-x: 75%; } }
+@keyframes rock-back { 25% { rotate: -14deg; translate: -4% 0; } 75% { rotate: 14deg; translate: 4% 0; } }
 @keyframes head-lick { 0%, 100% { rotate: 3deg; translate: 0 2px; } 50% { rotate: 8deg; translate: 0 4px; } }
 @keyframes head-wash { from { rotate: -5deg; } to { rotate: 5deg; } }
 
@@ -195,7 +228,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 @keyframes fairy { 0%, 100% { scale: 1; rotate: 0deg; } 30% { scale: 1.18; rotate: -6deg; } 60% { scale: 1.18; rotate: 6deg; } }
 @keyframes run-bob { from { rotate: -6deg; } to { rotate: 6deg; } }
 @keyframes breathe { 0%, 100% { scale: 1 1; } 50% { scale: 1.03 .94; } }
-.critter-bubble { position: absolute; z-index: 11; translate: -50% -100%; padding: .3rem .8rem; border-radius: 1rem; background: #fffdf8; color: var(--ink); box-shadow: 0 10px 22px -8px #1f2a2466; font: 600 .88rem/1.4 var(--serif); letter-spacing: .04em; white-space: nowrap; pointer-events: none; animation: bubble 2.8s ease-out forwards; }
+.critter-bubble { position: absolute; z-index: 3000; translate: -50% -100%; padding: .3rem .8rem; border-radius: 1rem; background: #fffdf8; color: var(--ink); box-shadow: 0 10px 22px -8px #1f2a2466; font: 600 .88rem/1.4 var(--serif); letter-spacing: .04em; white-space: nowrap; pointer-events: none; animation: bubble 2.8s ease-out forwards; }
 .critter-bubble::after { content: ""; position: absolute; left: 50%; bottom: -.35rem; width: .7rem; height: .7rem; background: inherit; rotate: 45deg; translate: -50% 0; border-radius: 0 0 .2rem 0; }
 @keyframes bubble { 0% { opacity: 0; margin-top: .6rem; scale: .85; } 10% { opacity: 1; margin-top: 0; scale: 1; } 85% { opacity: 1; } 100% { opacity: 0; margin-top: -.7rem; } }
 
