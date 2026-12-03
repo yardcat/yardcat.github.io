@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>留言板 · Yardcat</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./comments.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>留言板</h1>
+      <p>给 Yardcat 留句话吧。留言会公开展示。</p>
+    </header>
+
+    <form id="comment-form" aria-label="发表留言">
+      <fieldset id="comment-fields" disabled>
+        <label for="name">昵称</label>
+        <input id="name" name="name" autocomplete="nickname" maxlength="40" required>
+        <label for="content">留言</label>
+        <textarea id="content" name="content" rows="5" maxlength="1000" required></textarea>
+        <div class="form-actions">
+          <button type="submit">发表留言</button>
+          <span id="form-status" role="status"></span>
+        </div>
+      </fieldset>
+      <noscript>请启用 JavaScript 来发表和阅读留言。</noscript>
+    </form>
+
+    <section aria-labelledby="comments-heading">
+      <h2 id="comments-heading">最新留言</h2>
+      <p id="list-status" role="status"></p>
+      <button id="retry" type="button" hidden>重新加载</button>
+      <ul id="comment-list"></ul>
+    </section>
+  </main>
+</body>
+</html>
