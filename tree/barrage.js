@@ -1,4 +1,4 @@
-import { requestBarrage, requestId } from './shared-garden.js';
+import { requestBarrage, requestId } from './shared-garden.js?v=2.1.1';
 
 const DAY = 24 * 60 * 60 * 1000;
 const PLAY_INTERVAL = 2700;

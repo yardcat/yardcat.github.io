@@ -3,8 +3,8 @@ import { createLeafLayer } from './leaves.js';
 import { createCritters } from './animals.js';
 import { createSky } from './sky.js';
 import { createFx } from './fx.js';
-import { requestGarden, requestId } from './shared-garden.js';
-import { createBarrage } from './barrage.js';
+import { requestGarden, requestId } from './shared-garden.js?v=2.1.1';
+import { createBarrage } from './barrage.js?v=2.1.1';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
