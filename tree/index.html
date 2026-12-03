@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
@@ -17,7 +17,7 @@
         <h1 id="garden-title">沙沙的后院</h1>
         <p class="lede">照料一棵银杏，等它满树金黄，在枝头留一句话。</p>
       </div>
-      <span class="version" id="version-badge" aria-label="当前版本 1.2.1" hidden>v1.2.1</span>
+      <span class="version" id="version-badge" aria-label="当前版本 2.0.0" hidden>v2.0.0</span>
     </header>
 
     <div class="garden-layout">
@@ -40,7 +40,7 @@
         <div class="mist m3" aria-hidden="true"></div>
         <svg class="river" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
           <defs>
-            <linearGradient id="water" x1="0" x2="0" y1="0" y2="1">
+            <linearGradient id="river-gradient" x1="0" x2="0" y1="0" y2="1">
               <stop class="wa" offset="0"/>
               <stop class="wb" offset="1"/>
             </linearGradient>
@@ -49,7 +49,7 @@
             </clipPath>
           </defs>
           <g clip-path="url(#river-shape)">
-            <rect width="1200" height="120" fill="url(#water)"/>
+            <rect width="1200" height="120" fill="url(#river-gradient)"/>
             <g class="flow" fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke">
               <path class="f1" d="M-20 34C200 24 400 44 600 34S1000 24 1220 36"/>
               <path class="f2" d="M-20 54C200 44 400 64 600 54S1000 44 1220 56"/>
@@ -94,7 +94,7 @@
       <div class="garden-controls">
         <section class="panel care" aria-labelledby="care-title">
           <div class="care-header">
-            <h2 id="care-title">我的银杏</h2>
+            <h2 id="care-title">大家的银杏</h2>
             <span class="phase" id="phase">树苗生长</span>
           </div>
           <div class="growth-label">
@@ -102,12 +102,14 @@
             <span id="growth-value">0%</span>
           </div>
           <progress id="growth-meter" value="0" max="100"></progress>
-          <p class="countdown" id="countdown">正在读取成长进度…</p>
-          <div class="actions">
-            <button class="button water" id="water" type="button" disabled>浇水</button>
-            <button class="button hang" id="add-chime" type="button" disabled>挂风铃</button>
+          <p class="countdown" id="countdown">正在读取共享庭院…</p>
+          <div class="garden-actions">
+            <div class="actions">
+              <button class="button water" id="water" type="button" disabled>浇水</button>
+              <button class="button hang" id="add-chime" type="button" disabled>挂风铃</button>
+            </div>
+            <p class="feedback" id="feedback" role="status"></p>
           </div>
-          <p class="feedback" id="feedback" role="status"></p>
           <noscript>请启用 JavaScript 来照料银杏和编辑风铃。</noscript>
         </section>
 
@@ -116,7 +118,7 @@
             <h2 id="chime-title">枝头风铃</h2>
             <span id="chime-count"></span>
           </div>
-          <p class="empty-chimes" id="empty-chimes">还没有风铃。挂上一个，写下想留的话。</p>
+          <p class="empty-chimes" id="empty-chimes" hidden>还没有风铃。挂上一个，写下想留的话。</p>
           <ul id="chime-list" class="chime-list"></ul>
         </section>
       </div>
@@ -127,11 +129,13 @@
     <form id="chime-form">
       <h2 id="dialog-title">挂上风铃</h2>
       <label for="chime-text">风铃文字（最多 6 个字）</label>
-      <input id="chime-text" type="text" maxlength="12" autocomplete="off" required autofocus>
+      <input id="chime-text" type="text" maxlength="12" autocomplete="off" aria-describedby="character-count chime-feedback" required autofocus>
       <p class="character-count" id="character-count">0 / 6</p>
+      <p class="chime-notice">所有访客都可以查看和编辑风铃。</p>
+      <p class="chime-feedback" id="chime-feedback" role="status"></p>
       <div class="dialog-actions">
         <button class="button hang" id="cancel-chime" type="button">取消</button>
-        <button class="button water" type="submit">保存文字</button>
+        <button class="button water" id="save-chime" type="submit">保存文字</button>
       </div>
     </form>
   </dialog>

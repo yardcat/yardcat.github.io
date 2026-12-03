@@ -1,9 +1,11 @@
+import { handleGarden } from './garden.js';
+
 const MAX_BODY_BYTES = 8192;
 const GITHUB_PAGES_ORIGIN = 'https://yardcat.github.io';
 
-async function readComment(request) {
+async function readJson(request, missingMessage) {
   const reader = request.body?.getReader();
-  if (!reader) return { error: '请输入评论内容。', status: 400 };
+  if (!reader) return { error: missingMessage, status: 400 };
 
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let bytes = 0;
@@ -27,6 +29,17 @@ async function readComment(request) {
     reader.releaseLock();
   }
 
+  return { data };
+}
+
+function isJson(request) {
+  return request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json';
+}
+
+async function readComment(request) {
+  const result = await readJson(request, '请输入评论内容。');
+  if (result.error) return result;
+  const { data } = result;
   const name = typeof data?.name === 'string' ? data.name.trim() : '';
   const content = typeof data?.content === 'string' ? data.content.trim() : '';
   if (!name || name.length > 40 || !content || content.length > 1000 || /\u0000/.test(name + content)) {
@@ -38,7 +51,8 @@ async function readComment(request) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname !== '/api/comments') return new Response('Not found', { status: 404 });
+    const garden = url.pathname === '/api/garden';
+    if (!garden && url.pathname !== '/api/comments') return new Response('Not found', { status: 404 });
 
     const origin = request.headers.get('Origin');
     const headers = {
@@ -53,7 +67,7 @@ export default {
     });
 
     if (origin && origin !== url.origin && origin !== GITHUB_PAGES_ORIGIN) {
-      return json({ error: '请从评论页面访问。' }, 403);
+      return json({ error: garden ? '请从庭院页面访问。' : '请从评论页面访问。' }, 403);
     }
 
     if (request.method === 'OPTIONS') {
@@ -63,9 +77,16 @@ export default {
           ...headers,
           Allow: 'GET, POST, OPTIONS',
           'Access-Control-Allow-Methods': 'GET, POST',
-          'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Headers': 'Content-Type',
         },
       });
+    }
+
+    if (garden) {
+      if (request.method !== 'GET' && request.method !== 'POST') {
+        return json({ error: '不支持此请求方法。' }, 405, { Allow: 'GET, POST, OPTIONS' });
+      }
+      return handleGarden(request, env.DB, json, readJson, isJson);
     }
 
     try {
@@ -80,8 +101,7 @@ export default {
         return json({ error: '不支持此请求方法。' }, 405, { Allow: 'GET, POST, OPTIONS' });
       }
 
-      const contentType = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
-      if (contentType !== 'application/json') {
+      if (!isJson(request)) {
         return json({ error: '提交内容必须为 JSON。' }, 415);
       }
 

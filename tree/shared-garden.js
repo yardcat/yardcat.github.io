@@ -1,0 +1,43 @@
+const PAGES_API_ORIGIN = 'https://yardcat-comments.cssly.workers.dev';
+const api = location.hostname === 'yardcat.github.io'
+  ? `${PAGES_API_ORIGIN}/api/garden`
+  : '/api/garden';
+
+export function requestId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export async function requestGarden(operation) {
+  const headers = new Headers({ Accept: 'application/json' });
+  if (operation) headers.set('Content-Type', 'application/json');
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  let response;
+  let snapshot;
+  try {
+    response = await fetch(api, {
+      method: operation ? 'POST' : 'GET',
+      body: operation ? JSON.stringify(operation) : undefined,
+      headers,
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    snapshot = await response.json();
+  } catch {
+    throw new Error('暂时无法连接共享庭院，请重试。');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!response.ok) {
+    const error = new Error(snapshot.error ?? '庭院暂时无法保存或读取，请重试。');
+    error.snapshot = snapshot;
+    throw error;
+  }
+  return snapshot;
+}
