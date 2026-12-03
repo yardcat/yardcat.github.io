@@ -1,4 +1,7 @@
-const PAGES_API_ORIGIN = 'https://yardcat-comments.cssly.workers.dev';
+// CloudBase HTTP 网关默认域名（<envId>.service.tcloudbase.com）
+const CLOUDBASE_ORIGIN = 'https://cssly-d1gmi4ctxa813545e.service.tcloudbase.com';
+const LEGACY_WORKERS_ORIGIN = 'https://yardcat-comments.cssly.workers.dev';
+const PAGES_API_ORIGIN = CLOUDBASE_ORIGIN.includes('<envId>') ? LEGACY_WORKERS_ORIGIN : CLOUDBASE_ORIGIN;
 const origin = location.hostname === 'yardcat.github.io' ? PAGES_API_ORIGIN : '';
 
 export function requestId() {

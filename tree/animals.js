@@ -1,3 +1,5 @@
+import { TREE_BASE_Y, VIEW } from './tree-art.js?v=2.2.0';
+
 const LINES = [
   { text: '沙沙，来一起玩呀', act: 'play' },
   { text: '沙沙，今天心情好吗', act: 'tilt' },
@@ -28,10 +30,17 @@ function makeFlyingCritter(className) {
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
+const ATLAS_BASE_INSET = .08;
+// 同一深度从下到上留给树、飘叶和五只动物。
+const LAYERS_PER_DEPTH = 8;
+const depthIndex = bottom => Math.round(Math.max(0, Math.min(100, 100 - bottom)) * 100) * LAYERS_PER_DEPTH;
 
-export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
+export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   const sceneBox = () => scene.getBoundingClientRect();
   const agents = [];
+  const treeBase = TREE_BASE_Y / VIEW.h;
+  stage.style.setProperty('--tree-base', `${treeBase * 100}%`);
+  let treeDepth;
   let bag = [];
 
   function center(el, top = false) {
@@ -172,6 +181,7 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
       mode: 'idle', pose: null,
       timer: rand(1.2, 3.8),
       target: null,
+      groundInset: 0,
       lastX: '', lastY: '', lastZ: '', lastF: '',
     };
 
@@ -324,14 +334,30 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
   function renderPet(agent) {
     const lx = `${agent.x.toFixed(2)}%`;
     const ly = `${agent.y.toFixed(2)}%`;
-    const lz = String(Math.round((30 - agent.y) * 100) + agent.index);
+    const lz = String(depthIndex(agent.y + agent.groundInset) + agent.index + 2);
     const lf = String(agent.facing);
     if (lx !== agent.lastX) { agent.el.style.left = lx; agent.lastX = lx; }
     if (ly !== agent.lastY) { agent.el.style.bottom = ly; agent.lastY = ly; }
     if (lz !== agent.lastZ) { agent.el.style.zIndex = lz; agent.lastZ = lz; }
     if (lf !== agent.lastF) { agent.el.style.setProperty('--facing', lf); agent.lastF = lf; }
   }
-  agents.forEach(renderPet);
+  function measureDepth() {
+    const ground = host.getBoundingClientRect();
+    if (!ground.height) return;
+    const tree = stage.getBoundingClientRect();
+    const rootY = tree.top + tree.height * treeBase;
+    treeDepth = depthIndex((ground.bottom - rootY) / ground.height * 100);
+    stage.parentElement.style.setProperty('--tree-depth', treeDepth);
+    for (const agent of agents) {
+      agent.groundInset = agent.el.offsetHeight * ATLAS_BASE_INSET / ground.height * 100;
+      renderPet(agent);
+    }
+  }
+  measureDepth();
+  const depthObserver = new ResizeObserver(measureDepth);
+  depthObserver.observe(host);
+  depthObserver.observe(stage);
+  agents.forEach(agent => depthObserver.observe(agent.el));
 
   let last = performance.now();
   function step(now) {
@@ -383,5 +409,5 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
   if (!reduced) requestAnimationFrame(step);
   else butterflies.forEach(b => { b.el.style.transform = `translate(${b.x}px, ${b.y}px)`; });
 
-  return { scare };
+  return { scare, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }

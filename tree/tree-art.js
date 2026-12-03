@@ -1,4 +1,5 @@
 export const VIEW = { w: 640, h: 540 };
+export const TREE_BASE_Y = 510;
 const SCALE = 2;
 
 export const branchPositions = [
@@ -79,7 +80,7 @@ export function paintGinkgoLeaf(context, x, y, size, angle, color, vein = true) 
 }
 
 function paintGround(context) {
-  ellipse(context, 322, 509, 120, 18, '#1d2b2214', -.03);
+  ellipse(context, 322, TREE_BASE_Y - 1, 120, 18, '#1d2b2214', -.03);
   ellipse(context, 326, 507, 76, 11, '#1d2b2222');
   ellipse(context, 326, 506, 40, 6, '#1d2b2233');
 }

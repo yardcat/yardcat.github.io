@@ -1,10 +1,10 @@
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.2.0';
 import { createLeafLayer } from './leaves.js';
-import { createCritters } from './animals.js';
+import { createCritters } from './animals.js?v=2.2.0';
 import { createSky } from './sky.js';
 import { createFx } from './fx.js';
-import { requestGarden, requestId } from './shared-garden.js?v=2.1.1';
-import { createBarrage } from './barrage.js?v=2.1.1';
+import { requestGarden, requestId } from './shared-garden.js?v=2.2.0';
+import { createBarrage } from './barrage.js?v=2.2.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -36,7 +36,7 @@ function ripple(x, y) {
   scene.append(ring);
   ring.addEventListener('animationend', () => ring.remove());
 }
-const critters = createCritters(scene, document.querySelector('#critters'), artwork, artwork, { fx, leaves, ripple });
+const critters = createCritters(scene, document.querySelector('#critters'), stage, document.querySelector('#perched-bird'), { fx, leaves, ripple });
 const chimesOnTree = document.querySelector('#branch-chimes');
 const chimeList = document.querySelector('#chime-list');
 const chimeCount = document.querySelector('#chime-count');
@@ -324,8 +324,17 @@ function showRustleWord(event) {
   word.addEventListener('animationend', () => word.remove());
 }
 
-artwork.addEventListener('click', event => {
-  if (event.target.closest('.tree-chime')) return;
+scene.addEventListener('click', event => {
+  if (event.target.closest('.tree-chime, .time-switch')) return;
+  const pet = event.target.closest('.pet');
+  if (pet && (event.detail === 0 || !critters.isBehindTree(pet))) return;
+  const tree = canvas.getBoundingClientRect();
+  const x = (event.clientX - tree.left) / tree.width;
+  const y = (event.clientY - tree.top) / tree.height;
+  if (x < 0 || x >= 1 || y < 0 || y >= 1) return;
+  const pixel = canvas.getContext('2d').getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height), 1, 1);
+  if (pixel.data[3] < 128) return;
+  event.stopPropagation();
   artwork.classList.remove('is-shaking');
   void artwork.offsetWidth;
   artwork.classList.add('is-shaking');
@@ -335,7 +344,7 @@ artwork.addEventListener('click', event => {
   leaves.burstAt(event.clientX - box.left, event.clientY - box.top);
   critters.scare();
   fx.burst(event.clientX - box.left, event.clientY - box.top, 'spark', 8);
-});
+}, true);
 artwork.addEventListener('animationend', event => {
   if (event.target === artwork) artwork.classList.remove('is-shaking', 'is-breeze');
 });

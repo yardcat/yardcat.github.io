@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=2.1.1">
-  <script src="./garden.js?v=2.1.1" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=2.2.0">
+  <script src="./garden.js?v=2.2.0" type="module"></script>
 </head>
 <body>
   <main class="garden">
@@ -17,7 +17,7 @@
         <h1 id="garden-title">沙沙的后院</h1>
         <p class="lede">照料一棵银杏，等它满树金黄，在枝头留一句话。</p>
       </div>
-      <span class="version" id="version-badge" aria-label="当前版本 2.1.1" hidden>v2.1.1</span>
+      <span class="version" id="version-badge" aria-label="当前版本 2.2.0" hidden>v2.2.0</span>
     </header>
 
     <div class="garden-layout">
@@ -68,17 +68,19 @@
         </svg>
         <div class="meadow"></div>
 
-        <div class="tree-stage" id="tree-stage" data-phase="growing">
-          <div class="tree-art" id="tree-art">
-            <canvas id="ginkgo-tree" width="1280" height="1080" aria-hidden="true"></canvas>
-            <div class="perched" id="perched-bird" aria-hidden="true"></div>
-            <div class="branch-chimes" id="branch-chimes"></div>
+        <div class="scene-depth" id="scene-depth">
+          <div class="tree-stage" id="tree-stage" data-phase="growing">
+            <div class="tree-art" id="tree-art">
+              <canvas id="ginkgo-tree" width="1280" height="1080" aria-hidden="true"></canvas>
+              <div class="perched" id="perched-bird" aria-hidden="true"></div>
+              <div class="branch-chimes" id="branch-chimes"></div>
+            </div>
+            <div class="water-splash" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
-          <div class="water-splash" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="critters" id="critters"></div>
+          <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
         </div>
 
-        <div class="critters" id="critters"></div>
-        <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
         <div class="tint" aria-hidden="true"></div>
         <div class="pointer-glow" aria-hidden="true"></div>
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>

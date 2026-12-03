@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.cloudbase.net/cli/cloudbaserc.schema.json",
+  "envId": "cssly-d1gmi4ctxa813545e",
+  "functionRoot": "./functions",
+  "functions": [
+    {
+      "name": "api",
+      "type": "Event",
+      "runtime": "Nodejs18.15",
+      "handler": "index.main",
+      "timeout": 20,
+      "memorySize": 256,
+      "installDependency": true,
+      "envVariables": {
+        "PAGES_ORIGIN": "https://yardcat.github.io",
+        "PGHOST": "{{env.PGHOST}}",
+        "PGPORT": "{{env.PGPORT}}",
+        "PGDATABASE": "{{env.PGDATABASE}}",
+        "PGUSER": "{{env.PGUSER}}",
+        "PGPASSWORD": "{{env.PGPASSWORD}}"
+      }
+    }
+  ],
+  "gateway": {
+    "routes": [
+      {
+        "path": "/api",
+        "target": "function:api",
+        "enableAuth": false
+      }
+    ]
+  }
+}
