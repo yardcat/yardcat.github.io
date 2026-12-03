@@ -4,3 +4,4 @@ node_modules/
 .cloudbase/
 cloudbase/api.zip
 .playwright-mcp/
+.workbuddy/
