@@ -6,18 +6,15 @@
     {
       "name": "api",
       "type": "Event",
-      "runtime": "Nodejs18.15",
+      "runtime": "Nodejs24.11",
       "handler": "index.main",
       "timeout": 20,
-      "memorySize": 256,
+      "memorySize": 1024,
       "installDependency": true,
       "envVariables": {
         "PAGES_ORIGIN": "https://yardcat.github.io",
-        "PGHOST": "{{env.PGHOST}}",
-        "PGPORT": "{{env.PGPORT}}",
-        "PGDATABASE": "{{env.PGDATABASE}}",
-        "PGUSER": "{{env.PGUSER}}",
-        "PGPASSWORD": "{{env.PGPASSWORD}}"
+        "PG_ENV_ID": "cssly-d1gmi4ctxa813545e",
+        "CLOUDBASE_API_KEY": "{{env.CLOUDBASE_API_KEY}}"
       }
     }
   ],
@@ -26,7 +23,8 @@
       {
         "path": "/api",
         "target": "function:api",
-        "enableAuth": false
+        "enableAuth": false,
+        "enablePathTransmission": true
       }
     ]
   }

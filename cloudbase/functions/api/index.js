@@ -23,7 +23,30 @@ function respond(status, data, headers = {}) {
   };
 }
 
-exports.main = async event => {
+// CBF 环境的 HTTP 请求信息在 context.httpContext，event 只是解析后的 JSON body。
+// 还原成统一的 API 网关风格 event，使 http.js 的 pathOf/originOf/readJson 可直接复用。
+function normalizeEvent(rawEvent, context) {
+  const source = rawEvent && typeof rawEvent === 'object' ? rawEvent : {};
+  const http = context?.httpContext;
+  if (!http) return source;
+  let path = '/';
+  try {
+    path = new URL(http.url).pathname;
+  } catch {
+    path = String(http.url || '/').split('?')[0];
+  }
+  return {
+    ...source,
+    path,
+    httpMethod: http.httpMethod || 'GET',
+    headers: http.headers || {},
+    body: Object.keys(source).length ? JSON.stringify(source) : '',
+    isBase64Encoded: false,
+  };
+}
+
+exports.main = async function (rawEvent, context) {
+  const event = normalizeEvent(rawEvent, context);
   const path = pathOf(event);
   const method = String(event.httpMethod || 'GET').toUpperCase();
   const origin = originOf(event);

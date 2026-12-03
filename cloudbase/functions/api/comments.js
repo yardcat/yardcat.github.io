@@ -1,14 +1,18 @@
-const { pool } = require('./db');
+const { rest } = require('./db');
 const { HttpError, isJson, readJson } = require('./http');
 
-const CREATED_AT = `to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+function toComment(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    content: row.content,
+    created_at: new Date(row.created_at).toISOString(),
+  };
+}
 
 async function listComments() {
-  const { rows } = await pool.query(
-    `SELECT id, name, content, ${CREATED_AT} AS created_at
-     FROM comments ORDER BY id DESC LIMIT 50`,
-  );
-  return { status: 200, body: { comments: rows } };
+  const rows = await rest('/comments?select=id,name,content,created_at&order=id.desc&limit=50');
+  return { status: 200, body: { comments: (Array.isArray(rows) ? rows : []).map(toComment) } };
 }
 
 async function createComment(event) {
@@ -21,7 +25,11 @@ async function createComment(event) {
     throw new HttpError(400, '请输入 1–40 字的昵称和 1–1000 字的评论。');
   }
 
-  await pool.query('INSERT INTO comments (name, content) VALUES ($1, $2)', [name, content]);
+  await rest('/comments', {
+    method: 'POST',
+    body: { name, content },
+    prefer: 'return=minimal',
+  });
   return { status: 201, body: { ok: true } };
 }
 

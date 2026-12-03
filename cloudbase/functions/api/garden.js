@@ -1,20 +1,109 @@
-const { pool, withTransaction } = require('./db');
+const { rest } = require('./db');
 const { HttpError, isJson, readJson } = require('./http');
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const DAY = 24 * 60 * 60 * 1000;
+const SLOTS = [0, 1, 2, 3, 4, 5];
+const BARRAGE_WINDOW_LIMIT = 200;
+const BARRAGE_RETURN_LIMIT = 40;
 
-async function readSnapshot(client) {
-  const garden = await client.query(
-    'SELECT planted_at::double precision AS "plantedAt", waters, revision FROM garden WHERE id = 1',
-  );
-  const chimes = await client.query('SELECT id, slot, text FROM garden_chimes ORDER BY slot');
-  return { ...garden.rows[0], chimes: chimes.rows };
+function shuffle(list) {
+  const items = list.slice();
+  for (let i = items.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+function toChime(row) {
+  return { id: row.id, slot: Number(row.slot), text: row.text };
+}
+
+function toBarrage(row) {
+  return { id: row.id, text: row.text, createdAt: Number(row.created_at) };
+}
+
+async function readSnapshot() {
+  const [gardenRows, chimeRows] = await Promise.all([
+    rest('/garden?select=planted_at,waters,revision&id=eq.1&limit=1'),
+    rest('/garden_chimes?select=id,slot,text&order=slot.asc'),
+  ]);
+
+  const row = Array.isArray(gardenRows) ? gardenRows[0] : null;
+  if (!row) throw new Error('garden 初始行不存在，请先执行 sql/0001_init.sql');
+
+  return {
+    plantedAt: Number(row.planted_at),
+    waters: Number(row.waters),
+    revision: Number(row.revision),
+    chimes: Array.isArray(chimeRows) ? chimeRows.map(toChime) : [],
+  };
+}
+
+function readCaption(text) {
+  const caption = typeof text === 'string' ? text.trim() : '';
+  if (!caption || Array.from(caption).length > 6 || /[\u0000-\u001f\u007f]/u.test(caption)) {
+    throw new HttpError(400, '请输入 1–6 个字的风铃文字。');
+  }
+  return caption;
+}
+
+async function water(id) {
+  // 主键冲突时静默忽略，等价于 ON CONFLICT DO NOTHING：
+  // 重复提交不会重复触发 garden_on_water，waters 不会被多浇一次。
+  await rest('/garden_watering', {
+    method: 'POST',
+    body: { id },
+    prefer: 'resolution=ignore-duplicates,return=minimal',
+  });
+  return readSnapshot();
+}
+
+async function hang(id, caption) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const snapshot = await readSnapshot();
+    const used = new Set(snapshot.chimes.map(entry => entry.slot));
+    const slot = SLOTS.find(candidate => !used.has(candidate));
+
+    if (slot === undefined) {
+      return { status: 409, body: { ...snapshot, error: '枝头已经挂满六只风铃。' } };
+    }
+
+    try {
+      await rest('/garden_chimes', {
+        method: 'POST',
+        body: { id, slot, text: caption },
+        prefer: 'return=minimal',
+      });
+      return { status: 200, body: await readSnapshot() };
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      // 可能是 id 重放，也可能是 slot 被并发占用。
+      const current = await readSnapshot();
+      if (current.chimes.some(entry => entry.id === id)) {
+        return { status: 200, body: current };
+      }
+    }
+  }
+  throw new HttpError(409, '枝头有点挤，请再试一次。');
+}
+
+async function edit(id, caption) {
+  const updated = await rest(`/garden_chimes?id=eq.${encodeURIComponent(id)}&select=id`, {
+    method: 'PATCH',
+    body: { text: caption },
+    prefer: 'return=representation',
+  });
+  if (!Array.isArray(updated) || updated.length === 0) {
+    throw new HttpError(404, '没有找到这只风铃。');
+  }
+  return { status: 200, body: await readSnapshot() };
 }
 
 async function garden(event) {
   if (event.httpMethod === 'GET') {
-    return { status: 200, body: await withTransaction(readSnapshot) };
+    return { status: 200, body: await readSnapshot() };
   }
 
   if (!isJson(event)) throw new HttpError(415, '提交内容必须为 JSON。');
@@ -24,63 +113,31 @@ async function garden(event) {
     throw new HttpError(400, '无法识别这次操作，请重试。');
   }
 
-  let sql;
-  let params;
-
   if (action === 'water') {
-    sql = 'INSERT INTO garden_watering (id) VALUES ($1::uuid) ON CONFLICT (id) DO NOTHING';
-    params = [id];
-  } else if (action === 'hang' || action === 'edit') {
-    const caption = typeof text === 'string' ? text.trim() : '';
-    if (!caption || Array.from(caption).length > 6 || /[\u0000-\u001f\u007f]/u.test(caption)) {
-      throw new HttpError(400, '请输入 1–6 个字的风铃文字。');
-    }
-    if (action === 'hang') {
-      sql = `
-        WITH slots(slot) AS (VALUES (0), (1), (2), (3), (4), (5))
-        INSERT INTO garden_chimes (id, slot, text)
-        SELECT id, slot, text FROM (
-          SELECT $1::uuid AS id, slots.slot AS slot, $2::text AS text
-          FROM slots
-          WHERE NOT EXISTS (SELECT 1 FROM garden_chimes WHERE garden_chimes.slot = slots.slot)
-          ORDER BY slots.slot
-          LIMIT 1
-        ) picked
-        ON CONFLICT DO NOTHING`;
-      params = [id, caption];
-    } else {
-      sql = 'UPDATE garden_chimes SET text = $1 WHERE id = $2::uuid';
-      params = [caption, id];
-    }
-  } else {
-    throw new HttpError(400, '不支持这项庭院操作。');
+    return { status: 200, body: await water(id) };
   }
 
-  const snapshot = await withTransaction(async client => {
-    await client.query(sql, params);
-    return readSnapshot(client);
-  });
-
-  if (action !== 'water') {
-    const chime = snapshot.chimes.find(entry => entry.id === id);
-    if (!chime && action === 'hang') {
-      return { status: 409, body: { ...snapshot, error: '枝头已经挂满六只风铃。' } };
-    }
-    if (!chime) throw new HttpError(404, '没有找到这只风铃。');
+  if (action === 'hang') {
+    return hang(id, readCaption(text));
   }
-  return { status: 200, body: snapshot };
+
+  if (action === 'edit') {
+    return edit(id, readCaption(text));
+  }
+
+  throw new HttpError(400, '不支持这项庭院操作。');
 }
 
 async function barrage(event) {
   const now = Date.now();
 
   if (event.httpMethod === 'GET') {
-    const { rows } = await pool.query(
-      `SELECT id, text, created_at::double precision AS "createdAt" FROM garden_barrage
-       WHERE created_at > $1 AND created_at <= $2 ORDER BY random() LIMIT 40`,
-      [now - DAY, now],
+    const rows = await rest(
+      `/garden_barrage?select=id,text,created_at&created_at=gt.${now - DAY}&created_at=lte.${now}`
+      + `&order=created_at.desc&limit=${BARRAGE_WINDOW_LIMIT}`,
     );
-    return { status: 200, body: { messages: rows, serverTime: now } };
+    const messages = shuffle(Array.isArray(rows) ? rows : []).slice(0, BARRAGE_RETURN_LIMIT).map(toBarrage);
+    return { status: 200, body: { messages, serverTime: now } };
   }
 
   if (!isJson(event)) throw new HttpError(415, '提交内容必须为 JSON。');
@@ -94,19 +151,17 @@ async function barrage(event) {
     throw new HttpError(400, '请输入 1–32 个字的弹幕。');
   }
 
-  const saved = await withTransaction(async client => {
-    await client.query(
-      'INSERT INTO garden_barrage (id, text, created_at) VALUES ($1::uuid, $2, $3) ON CONFLICT (id) DO NOTHING',
-      [id, message, now],
-    );
-    const row = await client.query(
-      'SELECT id, text, created_at::double precision AS "createdAt" FROM garden_barrage WHERE id = $1::uuid',
-      [id],
-    );
-    return row.rows[0];
+  await rest('/garden_barrage', {
+    method: 'POST',
+    body: { id, text: message, created_at: now },
+    prefer: 'resolution=ignore-duplicates,return=minimal',
   });
 
-  return { status: 201, body: { message: saved, serverTime: now } };
+  const rows = await rest(`/garden_barrage?select=id,text,created_at&id=eq.${encodeURIComponent(id)}&limit=1`);
+  const saved = Array.isArray(rows) ? rows[0] : null;
+  if (!saved) throw new Error('弹幕写入后未能读回');
+
+  return { status: 201, body: { message: toBarrage(saved), serverTime: now } };
 }
 
 module.exports = { garden, barrage };
