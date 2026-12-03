@@ -60,7 +60,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .meadow { left: -5%; bottom: 0; width: 110%; height: 23%; border-radius: 50% 50% 0 0 / 2.2rem 2.2rem 0 0; background: linear-gradient(var(--meadow-a), var(--meadow-b)); }
 .meadow::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(ellipse at 50% 0, #ffffff40, transparent 60%); }
 
-.tree-stage { left: 50%; bottom: 9%; width: min(66%, 36rem); transform: translateX(-50%); }
+.tree-stage { left: 50%; bottom: 8%; width: min(78%, 44rem); transform: translateX(-50%); }
 .tree-art { position: relative; cursor: pointer; transform: scale(var(--tree-scale, .62)); transform-origin: center 94%; transition: transform .8s ease-out; }
 #ginkgo-tree { display: block; width: 100%; height: auto; }
 .branch-chimes { position: absolute; inset: 0; pointer-events: none; }
@@ -99,10 +99,10 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .critters { inset: 0; pointer-events: none; z-index: 7; }
 .critter { position: absolute; pointer-events: none; }
 .critter svg { display: block; width: 100%; height: auto; overflow: visible; }
-.butterfly { left: 0; top: 0; width: 1.1rem; z-index: 7; }
+.butterfly { left: 0; top: 0; width: 1.35rem; z-index: 7; }
 .butterfly .wings { transform-origin: 50% 50%; transform-box: fill-box; animation: flap var(--flap, .3s) ease-in-out infinite alternate; }
 @keyframes flap { from { transform: scaleX(1); } to { transform: scaleX(.25); } }
-.bird.flying { width: 1.7rem; }
+.bird.flying { width: 2.1rem; }
 .bird .wing { transform-origin: 90% 80%; transform-box: fill-box; animation: wing .35s ease-in-out infinite alternate; }
 .bird.perch .wing { animation: none; }
 @keyframes wing { from { transform: rotate(-24deg); } to { transform: rotate(26deg); } }
@@ -162,80 +162,20 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .pet { position: absolute; pointer-events: auto; cursor: pointer; translate: -50% 0; isolation: isolate; will-change: left, bottom; transition: translate 1s cubic-bezier(.5, 0, .8, .4); }
 .pet:hover { filter: brightness(1.06); }
 .pet-inner { transform: scaleX(var(--facing, 1)); transform-origin: center 65%; }
-.critter svg.pose-roll, .critter svg.pose-nap { display: none; }
-.b-roll:has(.pose-roll) svg.pose-default { display: none; }
-.b-roll:has(.pose-roll) svg.pose-roll { display: block; }
-.b-nap:has(.pose-nap) svg.pose-default { display: none; }
-.b-nap:has(.pose-nap) svg.pose-nap { display: block; }
-.tail { transform-box: fill-box; }
-.dog-tail { transform-origin: 0 100%; animation: wag .45s ease-in-out infinite alternate; }
-.cat-tail { transform-origin: 0 100%; animation: swish 3.2s ease-in-out infinite; }
-.otter .tail { transform-origin: 100% 50%; animation: swish 2.4s ease-in-out infinite; }
-.otter svg { animation: bob 3s ease-in-out infinite; }
-.ripple-a, .ripple-b { transform-box: fill-box; transform-origin: center; animation: pulse-ring 3s ease-in-out infinite; }
-.ripple-b { animation-delay: -1.5s; }
-.capybara .head, .panda .head { transform-box: fill-box; transform-origin: 50% 100%; animation: nod 4s ease-in-out infinite; }
-.cat-tongue, .groom-paw, .bamboo { opacity: 0; transition: opacity .2s; }
-.head, .paw-l, .paw-r, .arm, .groom-paw, .orange { transform-box: fill-box; transform-origin: center; }
+.pet-sprite { width: 100%; aspect-ratio: 5 / 4; background-repeat: no-repeat; background-size: 1000% 100%; background-position: 0% 0; }
 
-@keyframes wag { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
-@keyframes swish { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(14deg); } }
-@keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 .22rem; } }
-@keyframes pulse-ring { 0%, 100% { scale: 1; opacity: .8; } 50% { scale: 1.12; opacity: .4; } }
-@keyframes nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(3deg); } }
-.eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
-@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
-.cheek { opacity: 0; transition: opacity .3s; }
+/* 自主行为（10帧 Sprite Atlas：0待机, 1-2走跑, 3打盹, 4-9地上打滚） */
+.b-walk .pet-sprite, .b-waddle .pet-sprite, .b-swim .pet-sprite { animation: atlas-walk .55s steps(2) infinite; }
+.b-run .pet-sprite { animation: atlas-walk .32s steps(2) infinite; }
+.b-nap .pet-sprite, .a-sleep .pet-sprite { background-position: 33.3333% 0; animation: breathe 1.8s ease-in-out infinite; }
+.b-roll .pet-sprite { animation: atlas-roll 1.05s steps(6) infinite; }
+.b-lick .pet-sprite { animation: head-lick .65s ease-in-out infinite; }
+.b-wash .pet-sprite { animation: head-wash .55s ease-in-out infinite alternate; }
 
-/* 自主行为动画 */
-.b-walk { animation: walk-bob .38s ease-in-out infinite alternate; }
-.b-walk .paw-l { animation: step-l .38s ease-in-out infinite alternate; }
-.b-walk .paw-r { animation: step-r .38s ease-in-out infinite alternate; }
-.b-run { animation: run-stride .22s ease-in-out infinite alternate; }
-.b-run .dog-tail { animation-duration: .18s; }
-.b-run .paw-l { animation: step-l .22s ease-in-out infinite alternate; }
-.b-run .paw-r { animation: step-r .22s ease-in-out infinite alternate; }
-.b-waddle { animation: waddle .55s ease-in-out infinite alternate; }
-.b-swim { animation: swim-glide .7s ease-in-out infinite alternate; }
-
-.b-lick .groom-paw { opacity: 1; animation: paw-lick .65s ease-in-out infinite; }
-.b-lick .head { animation: head-lick .65s ease-in-out infinite; }
-.b-lick .cat-tongue { opacity: 1; animation: tongue-lick .32s ease-in-out infinite alternate; }
-.b-lick .eye { animation: none; transform: scaleY(.35); }
-
-.b-wash .groom-paw { opacity: 1; animation: paw-wash .55s ease-in-out infinite; }
-.b-wash .paw-l { animation: paw-wash-l .55s ease-in-out infinite; }
-.b-wash .head { animation: head-wash .55s ease-in-out infinite alternate; }
-.b-wash .eye { animation: none; transform: scaleY(.25); }
-
-.b-roll .roll-body { transform-box: fill-box; transform-origin: center 75%; animation: belly-rock .65s ease-in-out infinite alternate; }
-.b-roll .kick-a { transform-box: fill-box; transform-origin: center; animation: kick-a .28s ease-in-out infinite alternate; }
-.b-roll .kick-b { transform-box: fill-box; transform-origin: center; animation: kick-b .28s ease-in-out infinite alternate; }
-
-.b-nap { animation: breathe 1.8s ease-in-out infinite; }
-.b-nap .eye { animation: none; transform: scaleY(.12); }
-
-.b-snack .bamboo { opacity: 1; animation: munch .45s ease-in-out infinite alternate; }
-.b-snack .head { animation: munch-head .45s ease-in-out infinite alternate; }
-.b-snack .arm-r { animation: munch .45s ease-in-out infinite alternate; }
-
-@keyframes walk-bob { from { translate: 0 0; rotate: -1.5deg; } to { translate: 0 -.24rem; rotate: 1.5deg; } }
-@keyframes run-stride { from { translate: 0 0; rotate: -4deg; } to { translate: 0 -.45rem; rotate: 4deg; } }
-@keyframes step-l { from { translate: -2px 0; } to { translate: 2px -2px; } }
-@keyframes step-r { from { translate: 2px -2px; } to { translate: -2px 0; } }
-@keyframes waddle { from { rotate: -5deg; translate: 0 0; } to { rotate: 5deg; translate: 0 -.2rem; } }
-@keyframes swim-glide { from { translate: 0 -.15rem; rotate: -2deg; } to { translate: 0 .15rem; rotate: 2deg; } }
-@keyframes paw-lick { 0%, 100% { translate: -2px -12px; rotate: -18deg; } 50% { translate: -6px -17px; rotate: -8deg; } }
-@keyframes head-lick { 0%, 100% { rotate: 4deg; translate: 0 2px; } 50% { rotate: 10deg; translate: 0 4px; } }
-@keyframes tongue-lick { from { scale: 1 .7; } to { scale: 1.15 1.25; } }
-@keyframes paw-wash { 0%, 100% { translate: -6px -22px; rotate: -20deg; } 50% { translate: 0 -28px; rotate: 10deg; } }
-@keyframes paw-wash-l { 0%, 100% { translate: 2px -14px; } 50% { translate: -2px -18px; } }
-@keyframes head-wash { from { rotate: -6deg; } to { rotate: 6deg; } }
-@keyframes belly-rock { from { rotate: -9deg; translate: -3px 0; } to { rotate: 9deg; translate: 3px -.15rem; } }
-@keyframes kick-a { from { translate: 0 0; rotate: -10deg; } to { translate: 0 -4px; rotate: 12deg; } }
-@keyframes kick-b { from { translate: 0 -4px; rotate: 12deg; } to { translate: 0 0; rotate: -10deg; } }
-@keyframes munch { from { translate: 0 0; rotate: 0deg; } to { translate: -2px -4px; rotate: -8deg; } }
-@keyframes munch-head { from { rotate: -2deg; translate: 0 0; } to { rotate: 3deg; translate: 0 1.5px; } }
+@keyframes atlas-walk { from { background-position: 11.1111% 0; } to { background-position: 33.3333% 0; } }
+@keyframes atlas-roll { from { background-position: 44.4444% 0; } to { background-position: 111.1111% 0; } }
+@keyframes head-lick { 0%, 100% { rotate: 3deg; translate: 0 2px; } 50% { rotate: 8deg; translate: 0 4px; } }
+@keyframes head-wash { from { rotate: -5deg; } to { rotate: 5deg; } }
 
 /* 点击互动动画 */
 .a-hop { animation: hop .7s ease-out; }
@@ -301,7 +241,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .garden-header { margin-bottom: 1rem; }
   .garden-layout { grid-template-columns: 1fr; gap: .9rem; }
   .scene { min-height: 17rem; height: min(52svh, 28rem); border-radius: 1.25rem; }
-  .tree-stage { width: min(96%, 30rem); bottom: 8%; }
+  .tree-stage { width: min(104%, 34rem); bottom: 7%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

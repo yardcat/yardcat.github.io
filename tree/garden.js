@@ -93,7 +93,7 @@ function renderTree() {
   const cycleAge = elapsed % CYCLE;
   const growth = Math.min(1, elapsed / BLOOM + state.waters * .01);
   const progress = Math.floor(growth * 100);
-  artwork.style.setProperty('--tree-scale', (.62 + growth * .38).toFixed(3));
+  artwork.style.setProperty('--tree-scale', (.76 + growth * .28).toFixed(3));
   growthMeter.value = progress;
   growthValue.textContent = `${progress}%`;
 
@@ -321,6 +321,12 @@ for (let i = 0; i < 46; i += 1) {
 
 const titleEl = document.querySelector('#garden-title');
 const timeSwitch = document.querySelector('#time-switch');
+const versionBadge = document.querySelector('#version-badge');
+const debugMode = new URLSearchParams(location.search).has('debug');
+if (debugMode) {
+  timeSwitch.hidden = false;
+  versionBadge.hidden = false;
+}
 let titleClicks = 0;
 let lastTitleClick = 0;
 titleEl.addEventListener('click', () => {
@@ -329,7 +335,9 @@ titleEl.addEventListener('click', () => {
   lastTitleClick = now;
   if (titleClicks >= 5) {
     titleClicks = 0;
-    timeSwitch.hidden = !timeSwitch.hidden;
+    const nextHidden = !timeSwitch.hidden;
+    timeSwitch.hidden = nextHidden;
+    versionBadge.hidden = nextHidden;
   }
 });
 

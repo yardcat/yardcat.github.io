@@ -1,4 +1,6 @@
-﻿// 小动物：小鸟、蝴蝶、毛绒小狗、小猫、熊猫、卡皮巴拉、水獭（多姿态 Sprite + 真实自主行为）
+﻿// 小动物：小鸟、蝴蝶（SVG）+ 毛绒小狗、小猫、熊猫、卡皮巴拉、水獭（10帧手绘 Sprite Atlas + 真实自主行为）
+import { buildAtlases } from './atlas.js';
+
 const art = {
   bird: `<svg viewBox="0 0 34 24" aria-hidden="true">
     <path class="wing" d="M15 11C11 3 5 3 2 5c4 1 6 4 9 8Z" fill="#5e7f95"/>
@@ -20,228 +22,6 @@ const art = {
   </svg>`,
 };
 
-// ---- 毛绒玩偶风：大头小身、蓬松绒边、亮晶晶的豆豆眼、腮红、多姿态 Sprite ----
-const DEFS_SVG = `<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs>
-  <filter id="fuzz" x="-15%" y="-15%" width="130%" height="130%">
-    <feTurbulence type="fractalNoise" baseFrequency="0.22" numOctaves="2" seed="3" result="noise"/>
-    <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
-  </filter>
-  <radialGradient id="g-dog" cx="40%" cy="32%" r="68%"><stop offset="0%" stop-color="#f5cc96"/><stop offset="60%" stop-color="#d89b58"/><stop offset="100%" stop-color="#b47438"/></radialGradient>
-  <radialGradient id="g-dogdark" cx="40%" cy="30%" r="70%"><stop offset="0%" stop-color="#b97b44"/><stop offset="100%" stop-color="#8c5629"/></radialGradient>
-  <radialGradient id="g-cream" cx="45%" cy="35%" r="65%"><stop offset="0%" stop-color="#fff8ec"/><stop offset="100%" stop-color="#f0dab8"/></radialGradient>
-  <radialGradient id="g-cat" cx="40%" cy="32%" r="68%"><stop offset="0%" stop-color="#cfd4dd"/><stop offset="60%" stop-color="#a2a9b6"/><stop offset="100%" stop-color="#7e8592"/></radialGradient>
-  <radialGradient id="g-white" cx="40%" cy="30%" r="70%"><stop offset="0%" stop-color="#ffffff"/><stop offset="65%" stop-color="#f3f0e8"/><stop offset="100%" stop-color="#ded8cc"/></radialGradient>
-  <radialGradient id="g-black" cx="40%" cy="30%" r="70%"><stop offset="0%" stop-color="#4b4952"/><stop offset="65%" stop-color="#2c2a30"/><stop offset="100%" stop-color="#1b191e"/></radialGradient>
-  <radialGradient id="g-cap" cx="40%" cy="32%" r="68%"><stop offset="0%" stop-color="#d59f6d"/><stop offset="60%" stop-color="#b67f4c"/><stop offset="100%" stop-color="#905e34"/></radialGradient>
-  <radialGradient id="g-capdark" cx="40%" cy="30%" r="70%"><stop offset="0%" stop-color="#ac7648"/><stop offset="100%" stop-color="#80512c"/></radialGradient>
-  <radialGradient id="g-otter" cx="40%" cy="32%" r="68%"><stop offset="0%" stop-color="#ae7954"/><stop offset="60%" stop-color="#8a5837"/><stop offset="100%" stop-color="#683e24"/></radialGradient>
-  <radialGradient id="g-otterdark" cx="40%" cy="30%" r="70%"><stop offset="0%" stop-color="#7f5031"/><stop offset="100%" stop-color="#58341c"/></radialGradient>
-</defs></svg>`;
-
-const eye = (x, y, r = 3.2) => `<g transform="translate(${x} ${y})"><g class="eye"><ellipse rx="${r}" ry="${r * 1.15}" fill="#1d1a1f"/><circle cx="${-r * .3}" cy="${-r * .4}" r="${r * .38}" fill="#fff"/><circle cx="${r * .35}" cy="${r * .4}" r="${r * .2}" fill="#fff"/></g></g>`;
-const happyEye = (x, y, color = '#2b2420') => `<path d="M${x - 3.5} ${y + 1}q3.5-4.5 7 0" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/>`;
-const sleepEye = (x, y, color = '#2b2420') => `<path d="M${x - 3.5} ${y}q3.5 3.2 7 0" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round"/>`;
-const blush = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="4.2" ry="2.7" fill="#ff8fa8" opacity=".45"/><ellipse class="cheek" cx="${x}" cy="${y}" rx="4.6" ry="3" fill="#ff6f93"/>`;
-const shadow = (cx, cy, rx) => `<ellipse class="pet-shadow" cx="${cx}" cy="${cy}" rx="${rx}" ry="${rx * .13}" fill="#1d2b2230"/>`;
-const stitch = d => `<path d="${d}" fill="none" stroke="#00000026" stroke-width=".8" stroke-dasharray="1.6 1.6" stroke-linecap="round"/>`;
-const fuzz = inner => `<g filter="url(#fuzz)">${inner}</g>`;
-
-Object.assign(art, {
-  dog: `<svg class="pose pose-default" viewBox="0 0 80 84" aria-hidden="true">${shadow(40, 82, 28)}
-    <path class="tail dog-tail" d="M58 70C72 68 76 54 70 46" fill="none" stroke="#d49a5a" stroke-width="9" stroke-linecap="round" filter="url(#fuzz)"/>
-    ${fuzz(`<ellipse cx="40" cy="65" rx="21" ry="16" fill="url(#g-dog)"/><ellipse cx="40" cy="69" rx="11" ry="9" fill="url(#g-cream)"/>
-      <ellipse class="paw-l" cx="29" cy="78" rx="8" ry="5.5" fill="url(#g-cream)"/><ellipse class="paw-r" cx="51" cy="78" rx="8" ry="5.5" fill="url(#g-cream)"/>`)}
-    ${stitch('M40 56V80')}
-    <g class="head">
-      ${fuzz(`<ellipse class="ear-l" cx="17" cy="30" rx="8.5" ry="16" transform="rotate(16 17 30)" fill="url(#g-dogdark)"/><ellipse class="ear-r" cx="63" cy="30" rx="8.5" ry="16" transform="rotate(-16 63 30)" fill="url(#g-dogdark)"/>
-        <ellipse cx="40" cy="38" rx="27" ry="23" fill="url(#g-dog)"/><ellipse cx="53" cy="31" rx="8.5" ry="8" fill="#b97a44" opacity=".75"/>
-        <ellipse cx="40" cy="47" rx="13" ry="9.5" fill="url(#g-cream)"/>`)}
-      ${eye(29, 37)}${eye(51, 37)}
-      <ellipse cx="40" cy="42.5" rx="4.4" ry="3.2" fill="#2b2420"/><ellipse cx="38.8" cy="41.4" rx="1.4" ry=".8" fill="#fff" opacity=".8"/>
-      <path d="M40 45.5v2.5M40 48q-3.4 3.4-6.4 0M40 48q3.4 3.4 6.4 0" fill="none" stroke="#6b4328" stroke-width="1.3" stroke-linecap="round"/>
-      <ellipse class="tongue" cx="40" cy="53" rx="3" ry="3.6" fill="#ff8fa0"/>
-      ${blush(21, 46)}${blush(59, 46)}
-    </g></svg>
-  <svg class="pose pose-roll" viewBox="0 0 92 76" aria-hidden="true">${shadow(46, 72, 36)}
-    <g class="roll-body">
-      <path class="tail dog-tail" d="M74 56C86 52 88 40 80 34" fill="none" stroke="#d49a5a" stroke-width="8" stroke-linecap="round" filter="url(#fuzz)"/>
-      ${fuzz(`<ellipse cx="54" cy="50" rx="25" ry="16" fill="url(#g-dog)"/>
-        <ellipse cx="54" cy="48" rx="16" ry="10" fill="url(#g-cream)"/>
-        <ellipse class="kick-a" cx="44" cy="32" rx="6.5" ry="9" transform="rotate(-18 44 32)" fill="url(#g-cream)"/>
-        <ellipse class="kick-b" cx="62" cy="31" rx="6.5" ry="9" transform="rotate(14 62 31)" fill="url(#g-cream)"/>
-        <ellipse class="kick-b" cx="38" cy="60" rx="7" ry="5.5" fill="url(#g-cream)"/>
-        <ellipse class="kick-a" cx="68" cy="58" rx="7" ry="5.5" fill="url(#g-cream)"/>`)}
-      ${stitch('M40 48H68')}
-      <g class="head">
-        ${fuzz(`<ellipse cx="14" cy="48" rx="13" ry="7" transform="rotate(-22 14 48)" fill="url(#g-dogdark)"/>
-          <ellipse cx="32" cy="24" rx="12" ry="6.5" transform="rotate(24 32 24)" fill="url(#g-dogdark)"/>
-          <ellipse cx="26" cy="40" rx="21" ry="18" transform="rotate(-20 26 40)" fill="url(#g-dog)"/>
-          <ellipse cx="29" cy="44" rx="10" ry="7.5" fill="url(#g-cream)"/>`)}
-        ${happyEye(20, 35)}${happyEye(33, 33)}
-        <ellipse cx="28" cy="41" rx="3.8" ry="2.8" fill="#2b2420"/>
-        <ellipse cx="32" cy="48" rx="2.8" ry="3.4" transform="rotate(-15 32 48)" fill="#ff8fa0"/>
-        ${blush(16, 42)}${blush(38, 40)}
-      </g>
-    </g></svg>
-  <svg class="pose pose-nap" viewBox="0 0 88 68" aria-hidden="true">${shadow(44, 65, 34)}
-    <g class="nap-body">
-      ${fuzz(`<ellipse cx="48" cy="48" rx="28" ry="15" fill="url(#g-dog)"/>
-        <ellipse cx="28" cy="42" rx="19" ry="15" fill="url(#g-dog)"/>
-        <ellipse cx="15" cy="46" rx="7" ry="11" transform="rotate(18 15 46)" fill="url(#g-dogdark)"/>
-        <ellipse cx="41" cy="42" rx="7" ry="11" transform="rotate(-18 41 42)" fill="url(#g-dogdark)"/>
-        <ellipse cx="28" cy="48" rx="10" ry="6" fill="url(#g-cream)"/>
-        <ellipse cx="21" cy="58" rx="7.5" ry="4.5" fill="url(#g-cream)"/><ellipse cx="36" cy="58" rx="7.5" ry="4.5" fill="url(#g-cream)"/>`)}
-      <path class="tail dog-tail" d="M72 48C82 46 82 36 74 34" fill="none" stroke="#d49a5a" stroke-width="7" stroke-linecap="round" filter="url(#fuzz)"/>
-      ${sleepEye(21, 41)}${sleepEye(34, 41)}
-      <ellipse cx="28" cy="46" rx="3.6" ry="2.5" fill="#2b2420"/>
-      ${blush(17, 47)}${blush(39, 47)}
-    </g></svg>`,
-
-  cat: `<svg class="pose pose-default" viewBox="0 0 80 84" aria-hidden="true">${shadow(40, 82, 27)}
-    <path class="tail cat-tail" d="M58 72C78 74 78 50 66 44" fill="none" stroke="#9aa1ad" stroke-width="9" stroke-linecap="round" filter="url(#fuzz)"/>
-    ${fuzz(`<ellipse cx="40" cy="66" rx="20" ry="15.5" fill="url(#g-cat)"/><ellipse cx="40" cy="70" rx="10.5" ry="8.5" fill="url(#g-cream)"/>
-      <ellipse class="paw-l" cx="30" cy="78" rx="7.5" ry="5.2" fill="url(#g-cat)"/><ellipse class="paw-r" cx="50" cy="78" rx="7.5" ry="5.2" fill="url(#g-cat)"/>`)}
-    ${stitch('M40 58V80')}
-    <g class="head">
-      ${fuzz(`<path d="M13 28L16 5Q18 2 21 4L35 17Z" fill="url(#g-cat)"/><path d="M67 28L64 5Q62 2 59 4L45 17Z" fill="url(#g-cat)"/>
-        <path d="M18 22L19 10 29 18Z" fill="#ffb3c0"/><path d="M62 22L61 10 51 18Z" fill="#ffb3c0"/>
-        <ellipse cx="40" cy="39" rx="28" ry="22" fill="url(#g-cat)"/><ellipse cx="40" cy="48" rx="10" ry="6.5" fill="url(#g-cream)"/>`)}
-      <path d="M34 20q1.5 5 0 9M40 18v10M46 20q-1.5 5 0 9" fill="none" stroke="#7f8692" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>
-      ${eye(28, 38, 3.5)}${eye(52, 38, 3.5)}
-      <path d="M37.4 44h5.2L40 47Z" fill="#ff8fa0"/>
-      <path d="M40 47q-2.6 3-5.4 .6M40 47q2.6 3 5.4 .6" fill="none" stroke="#7a5560" stroke-width="1.1" stroke-linecap="round"/>
-      <ellipse class="cat-tongue" cx="40" cy="51.5" rx="2.3" ry="2.8" fill="#ff8fa8"/>
-      <path d="M21 44l-11-2.5M21 47.5l-11 2.5M59 44l11-2.5M59 47.5l11 2.5" stroke="#fff" stroke-width="1" opacity=".85" stroke-linecap="round"/>
-      ${blush(19, 47)}${blush(61, 47)}
-    </g>
-    <g class="groom-paw">
-      <ellipse cx="52" cy="64" rx="6.2" ry="5.5" fill="url(#g-cat)"/>
-      <ellipse cx="52" cy="63" rx="3.4" ry="2.6" fill="#ffb3c0"/>
-    </g></svg>
-  <svg class="pose pose-roll" viewBox="0 0 92 76" aria-hidden="true">${shadow(46, 72, 35)}
-    <g class="roll-body">
-      <path class="tail cat-tail" d="M74 56C88 54 88 38 78 34" fill="none" stroke="#9aa1ad" stroke-width="8" stroke-linecap="round" filter="url(#fuzz)"/>
-      ${fuzz(`<ellipse cx="54" cy="50" rx="24" ry="15.5" fill="url(#g-cat)"/>
-        <ellipse cx="54" cy="48" rx="15" ry="9.5" fill="url(#g-cream)"/>
-        <g class="kick-a"><ellipse cx="44" cy="31" rx="6" ry="8.5" transform="rotate(-16 44 31)" fill="url(#g-cat)"/><ellipse cx="44" cy="27" rx="3.2" ry="2.4" fill="#ffb3c0"/></g>
-        <g class="kick-b"><ellipse cx="62" cy="30" rx="6" ry="8.5" transform="rotate(14 62 30)" fill="url(#g-cat)"/><ellipse cx="62" cy="26" rx="3.2" ry="2.4" fill="#ffb3c0"/></g>
-        <ellipse class="kick-b" cx="40" cy="60" rx="6.5" ry="5" fill="url(#g-cat)"/>
-        <ellipse class="kick-a" cx="68" cy="59" rx="6.5" ry="5" fill="url(#g-cat)"/>`)}
-      ${stitch('M42 48H66')}
-      <g class="head">
-        ${fuzz(`<path d="M10 38L4 22L20 26Z" fill="url(#g-cat)"/><path d="M26 22L34 8L38 24Z" fill="url(#g-cat)"/>
-          <ellipse cx="26" cy="40" rx="21" ry="17" transform="rotate(-18 26 40)" fill="url(#g-cat)"/>
-          <ellipse cx="28" cy="45" rx="8.5" ry="5.5" fill="url(#g-cream)"/>`)}
-        ${happyEye(20, 35)}${happyEye(33, 33)}
-        <path d="M25 41h4l-2 2.5Z" fill="#ff8fa0"/>
-        <path d="M27 43.5q-2 2.4-4 .4M27 43.5q2 2.4 4 .4" fill="none" stroke="#7a5560" stroke-width="1.1" stroke-linecap="round"/>
-        ${blush(15, 42)}${blush(37, 40)}
-      </g>
-    </g></svg>
-  <svg class="pose pose-nap" viewBox="0 0 84 66" aria-hidden="true">${shadow(42, 62, 32)}
-    <g class="nap-body">
-      ${fuzz(`<ellipse cx="42" cy="44" rx="28" ry="17" fill="url(#g-cat)"/>
-        <path d="M18 30L18 14L29 24Z" fill="url(#g-cat)"/><path d="M46 24L57 14L57 30Z" fill="url(#g-cat)"/>
-        <path d="M20 26L20 18L26 23Z" fill="#ffb3c0"/><path d="M55 26L55 18L49 23Z" fill="#ffb3c0"/>
-        <ellipse cx="38" cy="40" rx="20" ry="15" fill="url(#g-cat)"/>`)}
-      <path class="tail cat-tail" d="M62 48C72 54 44 60 28 54" fill="none" stroke="#9aa1ad" stroke-width="8" stroke-linecap="round" filter="url(#fuzz)"/>
-      ${sleepEye(30, 39)}${sleepEye(45, 39)}
-      <path d="M35.5 44h4l-2 2.4Z" fill="#ff8fa0"/>
-      ${blush(24, 44)}${blush(51, 44)}
-    </g></svg>`,
-
-  panda: `<svg class="pose pose-default" viewBox="0 0 80 84" aria-hidden="true">${shadow(40, 82, 28)}
-    ${fuzz(`<ellipse cx="40" cy="65" rx="22" ry="16.5" fill="url(#g-white)"/>
-      <ellipse class="paw-l" cx="27" cy="78" rx="9" ry="6" fill="url(#g-black)"/><ellipse class="paw-r" cx="53" cy="78" rx="9" ry="6" fill="url(#g-black)"/>
-      <ellipse class="arm arm-l" cx="17" cy="64" rx="7.5" ry="13" transform="rotate(14 17 64)" fill="url(#g-black)"/><ellipse class="arm arm-r" cx="63" cy="64" rx="7.5" ry="13" transform="rotate(-14 63 64)" fill="url(#g-black)"/>`)}
-    ${stitch('M40 56V78')}
-    <g class="bamboo">
-      <path d="M58 64L68 42" stroke="#5b9b49" stroke-width="3.6" stroke-linecap="round"/>
-      <path d="M64 50q6-5 9-1-4 4-9 1Z" fill="#77b85e"/>
-    </g>
-    <g class="head">
-      ${fuzz(`<circle cx="19" cy="18" r="10" fill="url(#g-black)"/><circle cx="61" cy="18" r="10" fill="url(#g-black)"/>
-        <ellipse cx="40" cy="39" rx="28" ry="23" fill="url(#g-white)"/>
-        <ellipse cx="28" cy="38" rx="7.5" ry="10" transform="rotate(22 28 38)" fill="url(#g-black)"/><ellipse cx="52" cy="38" rx="7.5" ry="10" transform="rotate(-22 52 38)" fill="url(#g-black)"/>`)}
-      <circle cx="29" cy="37.5" r="3.9" fill="#fff"/><circle cx="51" cy="37.5" r="3.9" fill="#fff"/>
-      ${eye(29.4, 37.8, 2.6)}${eye(50.6, 37.8, 2.6)}
-      <ellipse cx="40" cy="47" rx="4.6" ry="3.3" fill="#26252a"/><ellipse cx="38.7" cy="45.9" rx="1.5" ry=".8" fill="#fff" opacity=".7"/>
-      <path d="M40 50q-3.6 3.6-7 0M40 50q3.6 3.6 7 0" fill="none" stroke="#26252a" stroke-width="1.3" stroke-linecap="round"/>
-      ${blush(19, 49)}${blush(61, 49)}
-    </g></svg>
-  <svg class="pose pose-roll" viewBox="0 0 92 76" aria-hidden="true">${shadow(46, 72, 36)}
-    <g class="roll-body">
-      ${fuzz(`<ellipse cx="54" cy="50" rx="25" ry="17" fill="url(#g-white)"/>
-        <ellipse class="kick-a" cx="44" cy="30" rx="7" ry="9.5" transform="rotate(-16 44 30)" fill="url(#g-black)"/>
-        <ellipse class="kick-b" cx="62" cy="29" rx="7" ry="9.5" transform="rotate(14 62 29)" fill="url(#g-black)"/>
-        <ellipse class="kick-b" cx="42" cy="61" rx="8" ry="6" fill="url(#g-black)"/>
-        <ellipse class="kick-a" cx="68" cy="60" rx="8" ry="6" fill="url(#g-black)"/>`)}
-      ${stitch('M40 48H68')}
-      <g class="head">
-        ${fuzz(`<circle cx="10" cy="28" r="8" fill="url(#g-black)"/><circle cx="34" cy="18" r="8" fill="url(#g-black)"/>
-          <ellipse cx="26" cy="40" rx="22" ry="18" transform="rotate(-18 26 40)" fill="url(#g-white)"/>
-          <ellipse cx="18" cy="36" rx="6" ry="8" transform="rotate(10 18 36)" fill="url(#g-black)"/>
-          <ellipse cx="33" cy="34" rx="6" ry="8" transform="rotate(-30 33 34)" fill="url(#g-black)"/>`)}
-        ${happyEye(19, 36, '#fff')}${happyEye(33, 34, '#fff')}
-        <ellipse cx="28" cy="43" rx="3.8" ry="2.8" fill="#26252a"/>
-        ${blush(15, 45)}${blush(38, 43)}
-      </g>
-    </g></svg>`,
-
-  capybara: `<svg class="pose pose-default" viewBox="0 0 104 72" aria-hidden="true">${shadow(52, 70, 40)}
-    ${fuzz(`<ellipse cx="42" cy="50" rx="35" ry="19" fill="url(#g-cap)"/>
-      <ellipse class="paw-l" cx="22" cy="65" rx="7.5" ry="6" fill="url(#g-capdark)"/><ellipse class="paw-r" cx="58" cy="65" rx="7.5" ry="6" fill="url(#g-capdark)"/>
-      <ellipse cx="42" cy="58" rx="22" ry="10" fill="#d7ab7c" opacity=".55"/>`)}
-    ${stitch('M18 46Q42 36 66 46')}
-    <g class="head">
-      ${fuzz(`<ellipse cx="62" cy="22" rx="5" ry="4.4" fill="url(#g-capdark)"/>
-        <ellipse cx="74" cy="39" rx="25" ry="21" fill="url(#g-cap)"/>
-        <ellipse cx="91" cy="44" rx="13" ry="11" fill="url(#g-capdark)"/>`)}
-      <g class="orange">
-        <circle cx="77" cy="14" r="7.2" fill="#ffb02e"/><circle cx="75" cy="12" r="2" fill="#ffd77a"/>
-        <path d="M77 7q2-4 6-3-1 4-6 3Z" fill="#5fa04e"/>
-      </g>
-      ${eye(79, 34, 3.4)}
-      <ellipse cx="99" cy="40" rx="3.6" ry="2.8" fill="#2b2420"/><ellipse cx="98" cy="39" rx="1.2" ry=".7" fill="#fff" opacity=".8"/>
-      <path d="M88 51q4 3.4 8.4 0" fill="none" stroke="#5c3a20" stroke-width="1.4" stroke-linecap="round"/>
-      ${blush(86, 44)}
-    </g></svg>`,
-
-  otter: `<svg class="pose pose-default" viewBox="0 0 80 68" aria-hidden="true">
-    <ellipse class="ripple-a" cx="40" cy="58" rx="36" ry="7" fill="#ffffff55"/><ellipse class="ripple-b" cx="40" cy="58" rx="26" ry="5" fill="#ffffff66"/>
-    <path class="tail" d="M16 52C2 52 0 38 8 33" fill="none" stroke="#7a4e30" stroke-width="8" stroke-linecap="round" filter="url(#fuzz)"/>
-    ${fuzz(`<ellipse cx="40" cy="52" rx="24" ry="13" fill="url(#g-otter)"/><ellipse cx="40" cy="54" rx="14" ry="9" fill="url(#g-cream)" opacity=".85"/>`)}
-    <g class="head">
-      ${fuzz(`<circle cx="23" cy="14" r="5" fill="url(#g-otterdark)"/><circle cx="57" cy="14" r="5" fill="url(#g-otterdark)"/>
-        <ellipse cx="40" cy="30" rx="23" ry="19" fill="url(#g-otter)"/><ellipse cx="40" cy="37" rx="14" ry="10.5" fill="url(#g-cream)"/>`)}
-      ${eye(29, 28, 3.3)}${eye(51, 28, 3.3)}
-      <ellipse cx="40" cy="33.5" rx="4.4" ry="3.2" fill="#2b2420"/><ellipse cx="38.8" cy="32.4" rx="1.4" ry=".8" fill="#fff" opacity=".8"/>
-      <path d="M40 36.5v2M40 38.5q-3.4 3.6-6.6 0M40 38.5q3.4 3.6 6.6 0" fill="none" stroke="#6b4328" stroke-width="1.3" stroke-linecap="round"/>
-      <path d="M28 36l-10-2M28 39l-10 2.5M52 36l10-2M52 39l10 2.5" stroke="#fff" stroke-width="1" opacity=".85" stroke-linecap="round"/>
-      ${blush(22, 36)}${blush(58, 36)}
-    </g>
-    ${fuzz(`<ellipse class="paw-l" cx="31" cy="50" rx="6.5" ry="5" fill="url(#g-otterdark)"/><ellipse class="paw-r" cx="49" cy="50" rx="6.5" ry="5" fill="url(#g-otterdark)"/>`)}
-  </svg>
-  <svg class="pose pose-roll" viewBox="0 0 92 68" aria-hidden="true">
-    <ellipse class="ripple-a" cx="46" cy="56" rx="40" ry="7" fill="#ffffff55"/><ellipse class="ripple-b" cx="46" cy="56" rx="28" ry="5" fill="#ffffff66"/>
-    <g class="roll-body">
-      <path class="tail" d="M74 48C86 48 88 36 80 32" fill="none" stroke="#7a4e30" stroke-width="7" stroke-linecap="round" filter="url(#fuzz)"/>
-      ${fuzz(`<ellipse cx="52" cy="46" rx="24" ry="13" fill="url(#g-otter)"/>
-        <ellipse cx="52" cy="44" rx="15" ry="8.5" fill="url(#g-cream)" opacity=".9"/>
-        <ellipse class="kick-a" cx="42" cy="31" rx="5.5" ry="6.5" fill="url(#g-otterdark)"/>
-        <ellipse class="kick-b" cx="62" cy="31" rx="5.5" ry="6.5" fill="url(#g-otterdark)"/>`)}
-      <circle cx="52" cy="37" r="4.5" fill="#ffd2dc"/><path d="M48 39h8l-4 3Z" fill="#f2a7b8"/>
-      <g class="head">
-        ${fuzz(`<circle cx="14" cy="24" r="4.5" fill="url(#g-otterdark)"/><circle cx="34" cy="22" r="4.5" fill="url(#g-otterdark)"/>
-          <ellipse cx="26" cy="37" rx="18" ry="15" fill="url(#g-otter)"/><ellipse cx="26" cy="42" rx="11" ry="8" fill="url(#g-cream)"/>`)}
-        ${happyEye(19, 34)}${happyEye(32, 34)}
-        <ellipse cx="26" cy="39" rx="3.6" ry="2.6" fill="#2b2420"/>
-        ${blush(14, 40)}${blush(37, 40)}
-      </g>
-    </g>
-  </svg>`,
-});
-
 const LINES = [
   { text: '沙沙，来一起玩呀', act: 'play' },
   { text: '沙沙，今天心情好吗', act: 'tilt' },
@@ -256,11 +36,11 @@ const LINES = [
 ];
 
 const PETS = [
-  { kind: 'dog', label: '小狗', x: 14, y: 6, facing: 1, width: 'clamp(3.4rem, 8vw, 5.2rem)', area: [6, 92, 2, 16] },
-  { kind: 'panda', label: '熊猫', x: 27, y: 3, facing: 1, width: 'clamp(3.4rem, 8vw, 5rem)', area: [10, 88, 2, 13] },
-  { kind: 'cat', label: '小猫', x: 82, y: 6, facing: -1, width: 'clamp(3.2rem, 7.5vw, 4.8rem)', area: [8, 94, 2, 16] },
-  { kind: 'capybara', label: '卡皮巴拉', x: 68, y: 14, facing: -1, width: 'clamp(3.4rem, 8.5vw, 5.4rem)', area: [14, 88, 7, 17] },
-  { kind: 'otter', label: '水獭', x: 18, y: 21, facing: 1, width: 'clamp(3rem, 7vw, 4.4rem)', area: [10, 88, 19.5, 22.5] },
+  { kind: 'dog', label: '小狗', x: 14, y: 6, facing: 1, width: 'clamp(5.2rem, 12vw, 8.0rem)', area: [6, 92, 2, 16] },
+  { kind: 'panda', label: '熊猫', x: 27, y: 3, facing: 1, width: 'clamp(5.2rem, 12vw, 7.8rem)', area: [10, 88, 2, 13] },
+  { kind: 'cat', label: '小猫', x: 82, y: 6, facing: -1, width: 'clamp(4.8rem, 11vw, 7.4rem)', area: [8, 94, 2, 16] },
+  { kind: 'capybara', label: '卡皮巴拉', x: 68, y: 14, facing: -1, width: 'clamp(5.4rem, 12.5vw, 8.4rem)', area: [14, 88, 7, 17] },
+  { kind: 'otter', label: '水獭', x: 18, y: 21, facing: 1, width: 'clamp(4.6rem, 10.5vw, 7.0rem)', area: [10, 88, 19.5, 22.5] },
 ];
 
 function make(kind, className) {
@@ -274,7 +54,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
-  host.insertAdjacentHTML('afterbegin', DEFS_SVG);
+  const atlases = buildAtlases();
   const sceneBox = () => scene.getBoundingClientRect();
   const agents = [];
   const byKind = {};
@@ -404,7 +184,10 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
     el.style.width = config.width;
     const inner = document.createElement('div');
     inner.className = 'pet-inner';
-    inner.innerHTML = art[config.kind];
+    const sprite = document.createElement('div');
+    sprite.className = 'pet-sprite';
+    sprite.style.backgroundImage = `url(${atlases[config.kind]})`;
+    inner.append(sprite);
     el.append(inner);
     el.tabIndex = 0;
     el.setAttribute('role', 'button');
@@ -483,7 +266,7 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
   }
   butterflies.forEach(retarget);
 
-  // ---- 动物自主行为决策（走动、追猫、追蝴蝶、舔爪、洗脸、露肚皮打滚、蜷缩睡觉、吃竹子、游泳等） ----
+  // ---- 动物自主行为决策 ----
   function pickWalk(agent) {
     const [x0, x1, y0, y1] = agent.area;
     agent.tx = rand(x0, x1);
@@ -499,8 +282,8 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
 
     if (agent.kind === 'cat') {
       if (roll < .30) { pickWalk(agent); return; }
-      if (roll < .52) { agent.mode = 'pose'; agent.timer = rand(3.2, 4.5); setPose(agent, 'lick'); return; }
-      if (roll < .72) { agent.mode = 'pose'; agent.timer = rand(3.0, 4.2); setPose(agent, 'wash'); return; }
+      if (roll < .50) { agent.mode = 'pose'; agent.timer = rand(3.0, 4.2); setPose(agent, 'lick'); return; }
+      if (roll < .68) { agent.mode = 'pose'; agent.timer = rand(3.0, 4.0); setPose(agent, 'wash'); return; }
       if (roll < .88) {
         agent.mode = 'pose'; agent.timer = rand(2.8, 3.8); setPose(agent, 'roll');
         hooks.fx?.burst(...center(agent.el), 'heart', 3);
@@ -530,30 +313,29 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
     }
 
     if (agent.kind === 'panda') {
-      if (roll < .32) { pickWalk(agent); return; }
-      if (roll < .56) {
+      if (roll < .34) { pickWalk(agent); return; }
+      if (roll < .64) {
         agent.mode = 'pose'; agent.timer = rand(2.8, 3.8); setPose(agent, 'roll');
         hooks.fx?.burst(...center(agent.el), 'spark', 4);
         return;
       }
-      if (roll < .82) { agent.mode = 'pose'; agent.timer = rand(3.8, 5.5); setPose(agent, 'snack'); return; }
       agent.mode = 'pose'; agent.timer = rand(4.0, 6.0); setPose(agent, 'nap'); return;
     }
 
     if (agent.kind === 'capybara') {
-      if (roll < .30) { pickWalk(agent); return; }
-      if (roll < .65) { agent.mode = 'pose'; agent.timer = rand(4.5, 7.0); setPose(agent, 'nap'); return; }
+      if (roll < .32) { pickWalk(agent); return; }
+      if (roll < .68) { agent.mode = 'pose'; agent.timer = rand(4.5, 7.0); setPose(agent, 'nap'); return; }
       agent.mode = 'idle'; agent.timer = rand(3.0, 5.0); setPose(agent, null); return;
     }
 
     if (agent.kind === 'otter') {
       if (roll < .52) { pickWalk(agent); return; }
-      if (roll < .82) {
+      if (roll < .84) {
         agent.mode = 'pose'; agent.timer = rand(3.0, 4.0); setPose(agent, 'roll');
         hooks.ripple?.(...center(agent.el));
         return;
       }
-      agent.mode = 'pose'; agent.timer = rand(3.0, 4.2); setPose(agent, 'wash'); return;
+      agent.mode = 'pose'; agent.timer = rand(3.5, 5.0); setPose(agent, 'nap'); return;
     }
   }
 
