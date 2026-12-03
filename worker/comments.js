@@ -1,7 +1,11 @@
-import { handleGarden } from './garden.js';
+import { handleBarrage, handleGarden } from './garden.js';
 
 const MAX_BODY_BYTES = 8192;
 const GITHUB_PAGES_ORIGIN = 'https://yardcat.github.io';
+const gardenRoutes = new Map([
+  ['/api/garden', handleGarden],
+  ['/api/garden/barrage', handleBarrage],
+]);
 
 async function readJson(request, missingMessage) {
   const reader = request.body?.getReader();
@@ -51,7 +55,7 @@ async function readComment(request) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const garden = url.pathname === '/api/garden';
+    const garden = gardenRoutes.get(url.pathname);
     if (!garden && url.pathname !== '/api/comments') return new Response('Not found', { status: 404 });
 
     const origin = request.headers.get('Origin');
@@ -86,7 +90,7 @@ export default {
       if (request.method !== 'GET' && request.method !== 'POST') {
         return json({ error: '不支持此请求方法。' }, 405, { Allow: 'GET, POST, OPTIONS' });
       }
-      return handleGarden(request, env.DB, json, readJson, isJson);
+      return garden(request, env.DB, json, readJson, isJson);
     }
 
     try {

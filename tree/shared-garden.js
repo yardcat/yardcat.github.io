@@ -1,7 +1,5 @@
 const PAGES_API_ORIGIN = 'https://yardcat-comments.cssly.workers.dev';
-const api = location.hostname === 'yardcat.github.io'
-  ? `${PAGES_API_ORIGIN}/api/garden`
-  : '/api/garden';
+const origin = location.hostname === 'yardcat.github.io' ? PAGES_API_ORIGIN : '';
 
 export function requestId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -12,7 +10,7 @@ export function requestId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export async function requestGarden(operation) {
+async function request(path, operation) {
   const headers = new Headers({ Accept: 'application/json' });
   if (operation) headers.set('Content-Type', 'application/json');
 
@@ -21,7 +19,7 @@ export async function requestGarden(operation) {
   let response;
   let snapshot;
   try {
-    response = await fetch(api, {
+    response = await fetch(`${origin}${path}`, {
       method: operation ? 'POST' : 'GET',
       body: operation ? JSON.stringify(operation) : undefined,
       headers,
@@ -41,3 +39,6 @@ export async function requestGarden(operation) {
   }
   return snapshot;
 }
+
+export const requestGarden = operation => request('/api/garden', operation);
+export const requestBarrage = operation => request('/api/garden/barrage', operation);

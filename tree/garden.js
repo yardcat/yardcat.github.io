@@ -4,6 +4,7 @@ import { createCritters } from './animals.js';
 import { createSky } from './sky.js';
 import { createFx } from './fx.js';
 import { requestGarden, requestId } from './shared-garden.js';
+import { createBarrage } from './barrage.js';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -274,6 +275,7 @@ editor.addEventListener('close', () => {
 
 drawTree(canvas, 'growing');
 refreshGarden();
+createBarrage(feedback);
 setInterval(renderTree, 1000);
 setInterval(() => { if (!document.hidden) refreshGarden(); }, 15000);
 document.addEventListener('visibilitychange', () => {

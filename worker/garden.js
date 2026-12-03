@@ -1,4 +1,5 @@
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const DAY = 24 * 60 * 60 * 1000;
 
 export async function handleGarden(request, db, json, readJson, isJson) {
   try {
@@ -52,5 +53,37 @@ export async function handleGarden(request, db, json, readJson, isJson) {
   } catch (error) {
     console.error('Garden database request failed', error);
     return json({ error: '庭院暂时无法保存或读取，请稍后重试。' }, 503);
+  }
+}
+
+export async function handleBarrage(request, db, json, readJson, isJson) {
+  try {
+    const now = Date.now();
+    if (request.method === 'GET') {
+      const { results } = await db.prepare(`
+        SELECT id, text, created_at AS createdAt FROM garden_barrage
+        WHERE created_at > ? AND created_at <= ? ORDER BY random() LIMIT 40
+      `).bind(now - DAY, now).all();
+      return json({ messages: results, serverTime: now });
+    }
+    if (!isJson(request)) return json({ error: '提交内容必须为 JSON。' }, 415);
+    const payload = await readJson(request, '请输入弹幕文字。');
+    if (payload.error) return json({ error: payload.error }, payload.status);
+    const { id, text } = payload.data ?? {};
+    const message = typeof text === 'string' ? text.trim() : '';
+    if (typeof id !== 'string' || !UUID.test(id)) {
+      return json({ error: '无法识别这次发送，请重试。' }, 400);
+    }
+    if (!message || Array.from(message).length > 32 || /[\u0000-\u001f\u007f]/u.test(message)) {
+      return json({ error: '请输入 1–32 个字的弹幕。' }, 400);
+    }
+    const [, saved] = await db.batch([
+      db.prepare('INSERT OR IGNORE INTO garden_barrage (id, text, created_at) VALUES (?, ?, ?)').bind(id, message, now),
+      db.prepare('SELECT id, text, created_at AS createdAt FROM garden_barrage WHERE id = ?').bind(id),
+    ]);
+    return json({ message: saved.results[0], serverTime: now }, 201);
+  } catch (error) {
+    console.error('Garden barrage request failed', error);
+    return json({ error: '弹幕暂时无法保存或读取，请稍后重试。' }, 503);
   }
 }

@@ -17,7 +17,7 @@
         <h1 id="garden-title">沙沙的后院</h1>
         <p class="lede">照料一棵银杏，等它满树金黄，在枝头留一句话。</p>
       </div>
-      <span class="version" id="version-badge" aria-label="当前版本 2.0.0" hidden>v2.0.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 2.1.0" hidden>v2.1.0</span>
     </header>
 
     <div class="garden-layout">
@@ -82,6 +82,7 @@
         <div class="tint" aria-hidden="true"></div>
         <div class="pointer-glow" aria-hidden="true"></div>
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
+        <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
         <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
           <button type="button" data-period="auto" aria-pressed="true">实时</button>
           <button type="button" data-period="morning" aria-pressed="false">早晨</button>
@@ -107,6 +108,7 @@
             <div class="actions">
               <button class="button water" id="water" type="button" disabled>浇水</button>
               <button class="button hang" id="add-chime" type="button" disabled>挂风铃</button>
+              <button class="button hang" id="open-barrage" type="button">发弹幕</button>
             </div>
             <p class="feedback" id="feedback" role="status"></p>
           </div>
@@ -136,6 +138,22 @@
       <div class="dialog-actions">
         <button class="button hang" id="cancel-chime" type="button">取消</button>
         <button class="button water" id="save-chime" type="submit">保存文字</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="barrage-dialog" aria-labelledby="barrage-title">
+    <form id="barrage-form">
+      <h2 id="barrage-title">发弹幕</h2>
+      <label for="barrage-input">弹幕文字（最多 32 个字）</label>
+      <input id="barrage-input" type="text" maxlength="64" autocomplete="off" aria-describedby="barrage-count barrage-feedback" required autofocus>
+      <p class="character-count" id="barrage-count">0 / 32</p>
+      <p class="barrage-notice">访客可以看到过去 24 小时的弹幕。</p>
+      <p class="chime-feedback" id="barrage-feedback" role="status"></p>
+      <label class="barrage-playback"><input id="barrage-enabled" type="checkbox" checked>播放弹幕</label>
+      <div class="dialog-actions">
+        <button class="button hang" id="close-barrage" type="button">关闭</button>
+        <button class="button water" id="send-barrage" type="submit">发送</button>
       </div>
     </form>
   </dialog>
