@@ -1,4 +1,8 @@
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js';
+import { createLeafLayer } from './leaves.js';
+import { createCritters } from './animals.js';
+import { createSky } from './sky.js';
+import { createFx } from './fx.js';
 
 const STORAGE_KEY = 'yardcat.peach-garden.v1';
 const HOUR = 60 * 60 * 1000;
@@ -10,7 +14,7 @@ const clock = new Intl.NumberFormat('zh-CN', { minimumIntegerDigits: 2 });
 
 const stage = document.querySelector('#tree-stage');
 const artwork = document.querySelector('#tree-art');
-const canvas = document.querySelector('#peach-tree');
+const canvas = document.querySelector('#ginkgo-tree');
 const phaseLabel = document.querySelector('#phase');
 const growthMeter = document.querySelector('#growth-meter');
 const growthValue = document.querySelector('#growth-value');
@@ -18,6 +22,20 @@ const countdown = document.querySelector('#countdown');
 const waterButton = document.querySelector('#water');
 const addButton = document.querySelector('#add-chime');
 const feedback = document.querySelector('#feedback');
+const scene = document.querySelector('#scene');
+const leaves = createLeafLayer(document.querySelector('#leaf-layer'), scene, artwork);
+const sky = createSky(scene);
+const fx = createFx(document.querySelector('#fx-layer'), scene, sky);
+
+function ripple(x, y) {
+  const ring = document.createElement('i');
+  ring.className = 'ripple';
+  ring.style.left = `${x}px`;
+  ring.style.top = `${y}px`;
+  scene.append(ring);
+  ring.addEventListener('animationend', () => ring.remove());
+}
+const critters = createCritters(scene, document.querySelector('#critters'), artwork, artwork, { fx, leaves, ripple });
 const chimesOnTree = document.querySelector('#branch-chimes');
 const chimeList = document.querySelector('#chime-list');
 const chimeCount = document.querySelector('#chime-count');
@@ -81,22 +99,23 @@ function renderTree() {
 
   let phase = 'growing';
   let name = growth < .3 ? '树苗生长' : '枝叶生长';
-  let next = '距离开花';
+  let next = '距离转黄';
   let remaining = BLOOM - cycleAge;
   if (cycleAge >= FRUIT) {
     phase = 'fruiting';
-    name = '桃子成熟';
+    name = '金叶满树';
     next = '距离新周期';
     remaining = CYCLE - cycleAge;
   } else if (cycleAge >= BLOOM) {
     phase = 'flowering';
-    name = '桃花盛开';
-    next = '距离结果';
+    name = '银杏渐黄';
+    next = '距离金黄';
     remaining = FRUIT - cycleAge;
   }
 
   if (phase !== lastPhase) {
     drawTree(canvas, phase);
+    leaves.setPhase(phase);
     stage.dataset.phase = phase;
     phaseLabel.dataset.phase = phase;
     lastPhase = phase;
@@ -166,7 +185,10 @@ function openEditor(index, trigger) {
 waterButton.addEventListener('click', () => {
   state.waters += 1;
   renderTree();
-  saveState(growthMeter.value === 100 ? '浇好啦，桃树已经长成。' : '浇好啦，桃树又长大了一点。');
+  saveState(growthMeter.value === 100 ? '浇好啦，银杏已经长成。' : '浇好啦，银杏又长大了一点。');
+  const rect = artwork.getBoundingClientRect();
+  const box = scene.getBoundingClientRect();
+  fx.burst(rect.left - box.left + rect.width * .5, rect.top - box.top + rect.height * .9, 'drop', 14);
   stage.classList.remove('is-watering');
   requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add('is-watering')));
 });
@@ -267,8 +289,91 @@ artwork.addEventListener('click', event => {
   artwork.classList.add('is-shaking');
   showRustleWord(event);
   playRustle();
+  const box = scene.getBoundingClientRect();
+  leaves.burstAt(event.clientX - box.left, event.clientY - box.top);
+  critters.scare();
+  fx.burst(event.clientX - box.left, event.clientY - box.top, 'spark', 8);
 });
 artwork.addEventListener('animationend', event => {
-  if (event.target === artwork) artwork.classList.remove('is-shaking');
+  if (event.target === artwork) artwork.classList.remove('is-shaking', 'is-breeze');
 });
+
+// 阵风：树轻轻摇动，叶子飘落，小鸟受惊
+leaves.onGust(strength => {
+  if (strength > .9) critters.scare();
+  if (artwork.classList.contains('is-shaking')) return;
+  artwork.classList.remove('is-breeze');
+  void artwork.offsetWidth;
+  artwork.classList.add('is-breeze');
+});
+
+// ---- 昼夜切换、星星、点击河面/天空/草地、鼠标光晕 ----
+const stars = document.querySelector('#stars');
+for (let i = 0; i < 46; i += 1) {
+  const star = document.createElement('i');
+  star.className = 'star';
+  star.style.left = `${Math.random() * 100}%`;
+  star.style.top = `${Math.random() * 100}%`;
+  star.style.animationDelay = `${-Math.random() * 3}s`;
+  star.style.animationDuration = `${2 + Math.random() * 3}s`;
+  stars.append(star);
+}
+
+const switchButtons = [...document.querySelectorAll('.time-switch button')];
+function pressPeriod(period) {
+  switchButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.period === period)));
+}
+for (const button of switchButtons) {
+  button.addEventListener('click', () => {
+    const period = button.dataset.period === 'auto' ? null : button.dataset.period;
+    sky.setOverride(period);
+    pressPeriod(button.dataset.period);
+  });
+}
+pressPeriod(sky.current() ?? 'auto');
+
+function fishJump(x, y) {
+  const fish = document.createElement('i');
+  fish.className = 'fish';
+  scene.append(fish);
+  const dir = Math.random() > .5 ? 1 : -1;
+  const frames = [0, .25, .5, .75, 1].map(t => {
+    const dx = dir * t * 60;
+    const dy = -Math.sin(t * Math.PI) * 40;
+    const angle = dir * (-50 + t * 100);
+    return { transform: `translate(${x + dx}px, ${y + dy}px) rotate(${angle}deg) scaleX(${dir})`, opacity: t === 0 || t === 1 ? 0 : 1 };
+  });
+  fish.animate(frames, { duration: 900, easing: 'ease-out' }).onfinish = () => {
+    fish.remove();
+    ripple(x + dir * 60, y);
+    fx.burst(x + dir * 60, y, 'drop', 8);
+  };
+}
+
+scene.addEventListener('click', event => {
+  if (event.target.closest('.tree-art, .pet, .time-switch')) return;
+  const box = scene.getBoundingClientRect();
+  const x = event.clientX - box.left;
+  const y = event.clientY - box.top;
+  const ratio = y / box.height;
+  if (ratio > .66 && ratio < .82) {
+    ripple(x, y);
+    fx.burst(x, y, 'drop', 8);
+    if (Math.random() > .4) fishJump(x, y);
+  } else if (ratio < .6) {
+    fx.burst(x, y, 'star', 14);
+    leaves.gust(.8);
+  } else {
+    fx.burst(x, y, 'spark', 10);
+    ripple(x, y);
+  }
+});
+
+scene.addEventListener('pointermove', event => {
+  const box = scene.getBoundingClientRect();
+  scene.style.setProperty('--mx', `${event.clientX - box.left}px`);
+  scene.style.setProperty('--my', `${event.clientY - box.top}px`);
+  scene.style.setProperty('--glow-o', '1');
+});
+scene.addEventListener('pointerleave', () => scene.style.setProperty('--glow-o', '0'));
 

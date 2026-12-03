@@ -3,36 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f3e8">
-  <title>桃树小院</title>
+  <meta name="theme-color" content="#f4f1ea">
+  <title>银杏小院</title>
   <link rel="icon" href="data:,">
-  <link rel="preload" href="./meadow.webp" as="image">
   <link rel="stylesheet" href="./style.css">
   <script src="./garden.js" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <h1>桃树小院</h1>
-      <p>照料桃树，在枝头留一句话。</p>
+      <p class="eyebrow">GINKGO GARDEN</p>
+      <h1>银杏小院</h1>
+      <p class="lede">照料一棵银杏，等它满树金黄，在枝头留一句话。</p>
     </header>
 
     <div class="garden-layout">
-      <section class="scene" aria-label="阳光下的桃树，远处有小溪和雪山">
-        <img class="landscape" src="./meadow.webp" alt="" width="1536" height="1024" fetchpriority="high">
+      <section class="scene" id="scene" aria-label="河边的一棵银杏，远处是群山和雾气，院里住着小动物">
+        <div class="sky"></div>
+        <div class="stars" id="stars" aria-hidden="true"></div>
+        <div class="rays" aria-hidden="true"></div>
+        <div class="sun" aria-hidden="true"></div>
+        <div class="moon" aria-hidden="true"></div>
+        <div class="cloud c1" aria-hidden="true"></div>
+        <div class="cloud c2" aria-hidden="true"></div>
+        <div class="cloud c3" aria-hidden="true"></div>
+        <svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+          <path class="m-far" d="M0 300V150L120 90l110 70 120-110 130 120 100-60 140 90 120-100 140 120 110-60 110 70v90Z"/>
+          <path class="m-mid" d="M0 300V200l140-70 120 60 150-90 130 90 130-50 160 80 120-70 250 110v40Z"/>
+          <path class="m-near" d="M0 300V235c150-50 260-30 400-10s260 20 400-10 280-40 400 10v75Z"/>
+        </svg>
+        <div class="mist m1" aria-hidden="true"></div>
+        <div class="mist m2" aria-hidden="true"></div>
+        <div class="mist m3" aria-hidden="true"></div>
+        <svg class="river" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="water" x1="0" x2="0" y1="0" y2="1">
+              <stop class="wa" offset="0"/>
+              <stop class="wb" offset="1"/>
+            </linearGradient>
+            <clipPath id="river-shape">
+              <path d="M0 16C200 4 400 26 600 14S1000 2 1200 16V106C1000 118 800 100 600 112S200 120 0 106Z"/>
+            </clipPath>
+          </defs>
+          <g clip-path="url(#river-shape)">
+            <rect width="1200" height="120" fill="url(#water)"/>
+            <g class="flow" fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke">
+              <path class="f1" d="M-20 34C200 24 400 44 600 34S1000 24 1220 36"/>
+              <path class="f2" d="M-20 54C200 44 400 64 600 54S1000 44 1220 56"/>
+              <path class="f3" d="M-20 74C200 64 400 84 600 74S1000 64 1220 76"/>
+              <path class="f4" d="M-20 94C200 84 400 104 600 94S1000 84 1220 96"/>
+            </g>
+            <rect class="shine" width="1200" height="120" fill="url(#shine-grad)"/>
+          </g>
+          <defs>
+            <linearGradient id="shine-grad" x1="0" x2="1" y1="0" y2="0" gradientUnits="objectBoundingBox">
+              <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+              <stop offset=".5" stop-color="#fff" stop-opacity=".22"/>
+              <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="meadow"></div>
+
         <div class="tree-stage" id="tree-stage" data-phase="growing">
           <div class="tree-art" id="tree-art">
-            <canvas id="peach-tree" width="640" height="540" aria-hidden="true"></canvas>
+            <canvas id="ginkgo-tree" width="1280" height="1080" aria-hidden="true"></canvas>
+            <div class="perched" id="perched-bird" aria-hidden="true"></div>
             <div class="branch-chimes" id="branch-chimes"></div>
           </div>
           <div class="water-splash" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+
+        <div class="critters" id="critters"></div>
+        <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
+        <div class="tint" aria-hidden="true"></div>
+        <div class="pointer-glow" aria-hidden="true"></div>
+        <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
+        <div class="time-switch" role="group" aria-label="切换时间">
+          <button type="button" data-period="auto" aria-pressed="true">实时</button>
+          <button type="button" data-period="morning" aria-pressed="false">早晨</button>
+          <button type="button" data-period="noon" aria-pressed="false">中午</button>
+          <button type="button" data-period="dusk" aria-pressed="false">黄昏</button>
+          <button type="button" data-period="night" aria-pressed="false">夜晚</button>
         </div>
       </section>
 
       <div class="garden-controls">
         <section class="panel care" aria-labelledby="care-title">
           <div class="care-header">
-            <h2 id="care-title">我的桃树</h2>
+            <h2 id="care-title">我的银杏</h2>
             <span class="phase" id="phase">树苗生长</span>
           </div>
           <div class="growth-label">
@@ -46,7 +105,7 @@
             <button class="button hang" id="add-chime" type="button" disabled>挂风铃</button>
           </div>
           <p class="feedback" id="feedback" role="status"></p>
-          <noscript>请启用 JavaScript 来照料桃树和编辑风铃。</noscript>
+          <noscript>请启用 JavaScript 来照料银杏和编辑风铃。</noscript>
         </section>
 
         <section class="panel chimes" aria-labelledby="chime-title">
