@@ -1,4 +1,4 @@
-import { requestBarrage, requestId } from './shared-garden.js?v=2.7.0';
+import { requestBarrage, requestId } from './shared-garden.js?v=2.8.0';
 
 const PLAY_INTERVAL = 2700;
 const MAX_LENGTH = 32;
@@ -24,7 +24,7 @@ function shuffled(messages) {
   return order;
 }
 
-export function createBarrage(feedback) {
+export function createBarrage(feedback, { poll = true } = {}) {
   const layer = document.querySelector('#barrage-layer');
   const open = document.querySelector('#open-barrage');
   const editor = document.querySelector('#barrage-dialog');
@@ -131,6 +131,12 @@ export function createBarrage(feedback) {
     finally { refreshing = false; }
   }
 
+  // 由庭院轮询顺带喂进来，省掉一条独立的弹幕请求。
+  function setMessages(list) {
+    if (!Array.isArray(list)) return;
+    messages = new Map(list.map(message => [message.id, message]));
+  }
+
   function updateCount() {
     const chars = Array.from(input.value);
     if (chars.length > MAX_LENGTH) input.value = chars.slice(0, MAX_LENGTH).join('');
@@ -146,8 +152,9 @@ export function createBarrage(feedback) {
   });
   input.addEventListener('input', updateCount);
   playback.addEventListener('change', () => {
-    if (playback.checked) refresh();
-    else layer.replaceChildren();
+    if (!playback.checked) layer.replaceChildren();
+    else if (poll) refresh();
+    else playNext();
   });
   reduced.addEventListener?.('change', () => layer.replaceChildren());
 
@@ -182,11 +189,13 @@ export function createBarrage(feedback) {
     }
   });
 
-  refresh();
-  setInterval(refresh, 30000);
+  if (poll) refresh();
   setInterval(playNext, PLAY_INTERVAL);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) layer.replaceChildren();
-    else refresh();
+    else if (poll) refresh();
+    else playNext();
   });
+
+  return { setMessages };
 }

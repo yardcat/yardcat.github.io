@@ -44,4 +44,6 @@ async function request(path, operation) {
 }
 
 export const requestGarden = operation => request('/api/garden', operation);
+// 一次取回庭院与弹幕，页面轮询只发这一个请求。
+export const requestFeed = () => request('/api/garden?with=barrage');
 export const requestBarrage = operation => request('/api/garden/barrage', operation);

@@ -31,6 +31,19 @@ async function readSnapshot() {
   };
 }
 
+async function readBarrage() {
+  const rows = await rest(
+    `/garden_barrage?select=id,text,created_at&order=created_at.desc&limit=${BARRAGE_LIMIT}`,
+  );
+  return (Array.isArray(rows) ? rows : []).map(toBarrage);
+}
+
+// 庭院 + 弹幕一次取回，页面轮询只发一个请求。
+async function readFeed() {
+  const [snapshot, messages] = await Promise.all([readSnapshot(), readBarrage()]);
+  return { ...snapshot, messages, serverTime: Date.now() };
+}
+
 function readCaption(text) {
   const caption = typeof text === 'string' ? text.trim() : '';
   if (!caption || Array.from(caption).length > 6 || /[\u0000-\u001f\u007f]/u.test(caption)) {
@@ -104,7 +117,9 @@ async function remove(id) {
 
 async function garden(event) {
   if (event.httpMethod === 'GET') {
-    return { status: 200, body: await readSnapshot() };
+    const query = event.queryStringParameters || {};
+    const withBarrage = query.with === 'barrage' || query.with === 'all';
+    return { status: 200, body: withBarrage ? await readFeed() : await readSnapshot() };
   }
 
   if (!isJson(event)) throw new HttpError(415, '提交内容必须为 JSON。');
@@ -137,11 +152,7 @@ async function barrage(event) {
   const now = Date.now();
 
   if (event.httpMethod === 'GET') {
-    const rows = await rest(
-      `/garden_barrage?select=id,text,created_at&order=created_at.desc&limit=${BARRAGE_LIMIT}`,
-    );
-    const messages = (Array.isArray(rows) ? rows : []).map(toBarrage);
-    return { status: 200, body: { messages, serverTime: now } };
+    return { status: 200, body: { messages: await readBarrage(), serverTime: now } };
   }
 
   if (!isJson(event)) throw new HttpError(415, '提交内容必须为 JSON。');

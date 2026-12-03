@@ -30,8 +30,11 @@ function normalizeEvent(rawEvent, context) {
   const http = context?.httpContext;
   if (!http) return source;
   let path = '/';
+  let query = {};
   try {
-    path = new URL(http.url).pathname;
+    const url = new URL(http.url);
+    path = url.pathname;
+    query = Object.fromEntries(url.searchParams);
   } catch {
     path = String(http.url || '/').split('?')[0];
   }
@@ -40,6 +43,7 @@ function normalizeEvent(rawEvent, context) {
     path,
     httpMethod: http.httpMethod || 'GET',
     headers: http.headers || {},
+    queryStringParameters: { ...(source.queryStringParameters || {}), ...query },
     body: Object.keys(source).length ? JSON.stringify(source) : '',
     isBase64Encoded: false,
   };

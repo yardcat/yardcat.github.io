@@ -1,11 +1,12 @@
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.7.0';
-import { createLeafLayer } from './leaves.js?v=2.7.0';
-import { createCritters } from './animals.js?v=2.7.0';
-import { createSky } from './sky.js?v=2.7.0';
-import { createFx } from './fx.js?v=2.7.0';
-import { requestGarden, requestId } from './shared-garden.js?v=2.7.0';
-import { createBarrage } from './barrage.js?v=2.7.0';
-import { chimeArt } from './chime-art.js?v=2.7.0';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.8.0';
+import { createLeafLayer } from './leaves.js?v=2.8.0';
+import { createCritters } from './animals.js?v=2.8.0';
+import { createSky } from './sky.js?v=2.8.0';
+import { createFx } from './fx.js?v=2.8.0';
+import { requestGarden, requestFeed, requestId } from './shared-garden.js?v=2.8.0';
+import { createBarrage } from './barrage.js?v=2.8.0';
+import { chimeArt } from './chime-art.js?v=2.8.0';
+import { createFeed, readCache, writeCache } from './feed.js?v=2.8.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -59,7 +60,10 @@ let chimeRequestId;
 let editorTrigger;
 let watering = false;
 let waterRequestId;
-let readingGarden = false;
+// 最近一次拿到的弹幕，和庭院快照一起写进本地缓存。
+let barrageMessages = [];
+let barrage;
+let feed;
 
 function renderTree() {
   if (!state) return;
@@ -218,21 +222,34 @@ function applyGarden(snapshot) {
     greeted = true;
     setTimeout(() => critters.greet(), 900);
   }
+  writeCache({
+    garden: { plantedAt: state.plantedAt, waters: state.waters, revision: state.revision, chimes: state.chimes },
+    messages: barrageMessages,
+  });
 }
 
-async function refreshGarden() {
-  if (readingGarden) return;
-  readingGarden = true;
-  try {
-    applyGarden(await requestGarden());
-  } catch {
-    if (!state) {
-      feedback.dataset.loadingError = 'true';
-      feedback.textContent = '共享庭院暂时无法读取，页面会自动重试。';
+// 轮询失败时不清空已有内容：能画出什么就先画什么，只在连续失败后提示。
+function reportLink(failures) {
+  if (!failures) {
+    if (feedback.dataset.loadingError) {
+      feedback.textContent = '';
+      delete feedback.dataset.loadingError;
     }
-  } finally {
-    readingGarden = false;
+    return;
   }
+  if (failures < 2) return;
+  feedback.dataset.loadingError = 'true';
+  feedback.textContent = state
+    ? '共享庭院暂时连不上，正在重试；页面上是上次保存的样子。'
+    : '共享庭院暂时无法读取，页面会自动重试。';
+}
+
+function applyFeed(data) {
+  if (Array.isArray(data?.messages)) {
+    barrageMessages = data.messages;
+    barrage.setMessages(barrageMessages);
+  }
+  applyGarden(data);
 }
 
 function updateCharacterCount() {
@@ -326,16 +343,33 @@ editor.addEventListener('close', () => {
 });
 
 drawTree(canvas, 'growing');
-refreshGarden();
-createBarrage(feedback);
+barrage = createBarrage(feedback, { poll: false });
+feed = createFeed({ request: requestFeed, onData: applyFeed, onState: reportLink });
+
+// 先拿本地快照把树和风铃画出来，再去服务器核对；首次访问才等网络。
+const cached = readCache();
+if (cached?.garden) {
+  barrageMessages = Array.isArray(cached.messages) ? cached.messages : [];
+  barrage.setMessages(barrageMessages);
+  applyGarden(cached.garden);
+}
+feed.start();
+
 setInterval(renderTree, 1000);
-setInterval(() => { if (!document.hidden) refreshGarden(); }, 15000);
+
+// 页面重新可见、网络恢复时立刻补一次；平时交给 feed 自己按空闲程度降频。
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
+  if (document.hidden) feed.pause();
+  else {
     renderTree();
-    refreshGarden();
+    feed.resume();
   }
 });
+window.addEventListener('online', () => feed.resume());
+// 用户一动就回到高频档，避免别人刚挂的风铃要等一分半才出现。
+for (const type of ['pointerdown', 'keydown', 'focusin']) {
+  document.addEventListener(type, () => feed.touch(), { passive: true });
+}
 
 // ---- 点击树：摇晃 + “沙沙”声 ----
 let audioContext;

@@ -15,7 +15,10 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; }
+/* 微信内置浏览器双击会放大页面，touch-action 关掉这个手势，单指平移和双指缩放照旧。 */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+body { margin: 0; touch-action: manipulation; }
+button, input, label, a, [role="button"], .critter { touch-action: manipulation; }
 [hidden] { display: none !important; }
 button, input { font: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -332,7 +335,10 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, #6f9a5c, #d3a83
 .chime-feedback { color: #8b3e31; font-size: .82rem; }
 .chime-feedback:not(:empty) { margin-top: .4rem; }
 .actions, .dialog-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1rem; }
-.garden-actions .actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.garden-actions .actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: 1.55rem; }
+/* 面板里的三颗按钮压小一号、往下靠，把上方留给成长进度 */
+.garden-actions .button { min-height: 2.35rem; padding: .3rem .5rem; font-size: .88rem; letter-spacing: .05em; }
+.panel.care { padding-bottom: .85rem; }
 .button { min-height: 2.9rem; padding: .45rem .65rem; border: 1px solid transparent; border-radius: 999px; font-weight: 600; letter-spacing: .08em; transition: background .2s, transform .1s; }
 .water { background: var(--green); color: #fff; }
 .water:hover:enabled { background: #243c2e; }
