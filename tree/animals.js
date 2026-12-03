@@ -32,7 +32,6 @@ const rand = (a, b) => a + Math.random() * (b - a);
 export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
   const sceneBox = () => scene.getBoundingClientRect();
   const agents = [];
-  const byKind = {};
   let bag = [];
 
   function center(el, top = false) {
@@ -187,7 +186,6 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
     });
     host.append(el);
     agents.push(agent);
-    byKind[config.kind] = agent;
   });
 
   // 停在枝头的小鸟：受惊会飞走，过一会儿回来
@@ -267,11 +265,7 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
     }
 
     if (agent.kind === 'dog') {
-      if (roll < .26) { pickWalk(agent); return; }
-      if (roll < .50 && byKind.cat && byKind.cat.mode !== 'busy') {
-        agent.mode = 'chase-cat'; agent.target = byKind.cat; agent.timer = rand(4.5, 6.5);
-        setPose(agent, 'run'); return;
-      }
+      if (roll < .50) { pickWalk(agent); return; }
       if (roll < .72 && !night) {
         agent.mode = 'chase-butterfly';
         agent.target = butterflies[Math.floor(Math.random() * butterflies.length)];
@@ -367,20 +361,6 @@ export function createCritters(scene, host, tree, perchedHost, hooks = {}) {
         if (moveToward(a, a.tx, a.ty, speed, dt) || a.timer <= 0) {
           a.mode = 'idle'; a.timer = rand(1.5, 3.5); setPose(a, null);
         }
-      } else if (a.mode === 'chase-cat' && a.target) {
-        const cat = a.target;
-        const dist = Math.hypot(cat.x - a.x, cat.y - a.y);
-        if (dist < 11 && cat.mode !== 'busy') {
-          const [x0, x1, y0, y1] = cat.area;
-          cat.tx = cat.x < 50 ? rand(58, x1) : rand(x0, 42);
-          cat.ty = rand(y0, y1);
-          cat.mode = 'walk';
-          cat.timer = 2.6;
-          setPose(cat, 'run');
-          play(a.el, 'hop', 600);
-        }
-        moveToward(a, cat.x, cat.y, 13, dt);
-        if (a.timer <= 0) { a.mode = 'idle'; a.timer = rand(2, 3.5); setPose(a, null); }
       } else if (a.mode === 'chase-butterfly' && a.target && box.width > 0) {
         const b = a.target;
         const bx = Math.max(8, Math.min(92, (b.x / box.width) * 100));
