@@ -4,11 +4,14 @@ const formStatus = document.querySelector('#form-status');
 const list = document.querySelector('#comment-list');
 const listStatus = document.querySelector('#list-status');
 const retry = document.querySelector('#retry');
+const commentsApi = window.location.origin === 'https://yardcat.github.io'
+  ? 'https://yardcat-comments.cssly.workers.dev/api/comments'
+  : '/api/comments';
 const formatter = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 let listRequest;
 
 async function requestComments(options) {
-  const response = await fetch('/api/comments', options);
+  const response = await fetch(commentsApi, options);
   const data = await response.json();
   if (!response.ok) throw new Error(data.error);
   return data;

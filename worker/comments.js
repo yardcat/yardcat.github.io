@@ -1,11 +1,5 @@
 const MAX_BODY_BYTES = 8192;
-
-function json(data, status = 200, headers = {}) {
-  return Response.json(data, {
-    status,
-    headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
-  });
-}
+const GITHUB_PAGES_ORIGIN = 'https://yardcat.github.io';
 
 async function readComment(request) {
   const reader = request.body?.getReader();
@@ -46,6 +40,34 @@ export default {
     const url = new URL(request.url);
     if (url.pathname !== '/api/comments') return new Response('Not found', { status: 404 });
 
+    const origin = request.headers.get('Origin');
+    const headers = {
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      Vary: 'Origin',
+    };
+    if (origin === GITHUB_PAGES_ORIGIN) headers['Access-Control-Allow-Origin'] = origin;
+    const json = (data, status = 200, extraHeaders = {}) => Response.json(data, {
+      status,
+      headers: { ...headers, ...extraHeaders },
+    });
+
+    if (origin && origin !== url.origin && origin !== GITHUB_PAGES_ORIGIN) {
+      return json({ error: '请从评论页面访问。' }, 403);
+    }
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          ...headers,
+          Allow: 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, POST',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        },
+      });
+    }
+
     try {
       if (request.method === 'GET') {
         const { results } = await env.DB.prepare(
@@ -55,13 +77,9 @@ export default {
       }
 
       if (request.method !== 'POST') {
-        return json({ error: '不支持此请求方法。' }, 405, { Allow: 'GET, POST' });
+        return json({ error: '不支持此请求方法。' }, 405, { Allow: 'GET, POST, OPTIONS' });
       }
 
-      const origin = request.headers.get('Origin');
-      if (origin && origin !== url.origin) {
-        return json({ error: '请从评论页面提交。' }, 403);
-      }
       const contentType = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
       if (contentType !== 'application/json') {
         return json({ error: '提交内容必须为 JSON。' }, 415);
