@@ -1,10 +1,11 @@
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.4.1';
-import { createLeafLayer } from './leaves.js?v=2.4.1';
-import { createCritters } from './animals.js?v=2.4.1';
-import { createSky } from './sky.js?v=2.4.1';
-import { createFx } from './fx.js?v=2.4.1';
-import { requestGarden, requestId } from './shared-garden.js?v=2.4.1';
-import { createBarrage } from './barrage.js?v=2.4.1';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.6.0';
+import { createLeafLayer } from './leaves.js?v=2.6.0';
+import { createCritters } from './animals.js?v=2.6.0';
+import { createSky } from './sky.js?v=2.6.0';
+import { createFx } from './fx.js?v=2.6.0';
+import { requestGarden, requestId } from './shared-garden.js?v=2.6.0';
+import { createBarrage } from './barrage.js?v=2.6.0';
+import { chimeArt } from './chime-art.js?v=2.6.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -52,6 +53,7 @@ const saveChime = document.querySelector('#save-chime');
 
 let state;
 let lastPhase;
+let greeted;
 let editingId;
 let chimeRequestId;
 let editorTrigger;
@@ -106,20 +108,28 @@ function renderChimes() {
   chimeList.replaceChildren();
   state.chimes.forEach(({ id, slot, text }) => {
     const [x, y] = branchPositions[slot];
+    const art = chimeArt(id);
     const chime = document.createElement('button');
     const body = document.createElement('span');
-    const bell = document.createElement('img');
+    const bell = document.createElement('span');
     const caption = document.createElement('span');
     chime.className = 'tree-chime';
     chime.style.setProperty('--branch-x', `${x / VIEW.w * 100}%`);
     chime.style.setProperty('--branch-y', `${y / VIEW.h * 100}%`);
     chime.style.setProperty('--delay', `${slot * -.7}s`);
     chime.style.setProperty('--chime-period', `${4.6 + slot * .37}s`);
+    // 每只风铃的外形、配色、铃牌版式都由 id 散列决定，彼此不重样，刷新也不变。
+    chime.style.setProperty('--chime-a', art.colors.a);
+    chime.style.setProperty('--chime-b', art.colors.b);
+    chime.style.setProperty('--chime-c', art.colors.c);
+    chime.style.setProperty('--chime-ink', art.colors.ink);
+    chime.style.setProperty('--paper-tint', art.colors.a);
+    chime.style.setProperty('--paper-edge', art.colors.b);
+    chime.dataset.shape = art.shape;
+    chime.dataset.tag = art.tag;
     body.className = 'chime-body';
     bell.className = 'chime-bell';
-    bell.src = './wind-chime.webp';
-    bell.alt = '';
-    bell.draggable = false;
+    bell.innerHTML = art.svg;
     caption.className = 'chime-striker';
     caption.textContent = text;
     body.append(bell, caption);
@@ -134,13 +144,21 @@ function renderChimes() {
     const entry = document.createElement('button');
     const label = document.createElement('span');
     const action = document.createElement('span');
+    const remove = document.createElement('button');
     label.textContent = text;
     action.textContent = '编辑';
     entry.type = 'button';
+    entry.className = 'chime-open';
     entry.dataset.chimeId = id;
     entry.append(label, action);
     entry.addEventListener('click', () => openEditor({ id, text }, chimeList));
-    item.append(entry);
+    remove.type = 'button';
+    remove.className = 'chime-remove';
+    remove.dataset.chimeId = id;
+    remove.textContent = '删除';
+    remove.setAttribute('aria-label', `删除风铃：${text}`);
+    remove.addEventListener('click', () => deleteChime(id, remove));
+    item.append(entry, remove);
     chimeList.append(item);
   });
   emptyChimes.hidden = state.chimes.length > 0;
@@ -150,6 +168,35 @@ function renderChimes() {
   if (id && !focused.isConnected && !editor.open) {
     const parent = focused.classList.contains('tree-chime') ? chimesOnTree : chimeList;
     parent.querySelector(`[data-chime-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  }
+}
+
+// 删除风铃：第一次点变成「确认删除」，4 秒内再点一次才真的删，避免误触。
+const removeTimers = new WeakMap();
+
+async function deleteChime(id, button) {
+  if (!button.dataset.pending) {
+    button.dataset.pending = 'yes';
+    button.textContent = '确认删除';
+    removeTimers.set(button, setTimeout(() => {
+      delete button.dataset.pending;
+      button.textContent = '删除';
+    }, 4000));
+    return;
+  }
+  clearTimeout(removeTimers.get(button));
+  removeTimers.delete(button);
+  button.disabled = true;
+  button.textContent = '删除中';
+  try {
+    applyGarden(await requestGarden({ action: 'remove', id }));
+    feedback.textContent = '风铃已取下。';
+  } catch (error) {
+    applyGarden(error.snapshot);
+    button.disabled = false;
+    delete button.dataset.pending;
+    button.textContent = '删除';
+    feedback.textContent = error.message;
   }
 }
 
@@ -166,6 +213,11 @@ function applyGarden(snapshot) {
   }
   renderTree();
   if (changedChimes) renderChimes();
+  // 首次读到共享庭院后再打招呼，避免页面还没立起来就冒气泡。
+  if (!greeted) {
+    greeted = true;
+    setTimeout(() => critters.greet(), 900);
+  }
 }
 
 async function refreshGarden() {

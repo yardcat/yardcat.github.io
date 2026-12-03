@@ -2,19 +2,9 @@ const { rest } = require('./db');
 const { HttpError, isJson, readJson } = require('./http');
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const DAY = 24 * 60 * 60 * 1000;
 const SLOTS = [0, 1, 2, 3, 4, 5];
-const BARRAGE_WINDOW_LIMIT = 200;
-const BARRAGE_RETURN_LIMIT = 40;
-
-function shuffle(list) {
-  const items = list.slice();
-  for (let i = items.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [items[i], items[j]] = [items[j], items[i]];
-  }
-  return items;
-}
+// 弹幕不设过期，永远返回最新的 50 条。
+const BARRAGE_LIMIT = 50;
 
 function toChime(row) {
   return { id: row.id, slot: Number(row.slot), text: row.text };
@@ -101,6 +91,17 @@ async function edit(id, caption) {
   return { status: 200, body: await readSnapshot() };
 }
 
+async function remove(id) {
+  const deleted = await rest(`/garden_chimes?id=eq.${encodeURIComponent(id)}&select=id`, {
+    method: 'DELETE',
+    prefer: 'return=representation',
+  });
+  if (!Array.isArray(deleted) || deleted.length === 0) {
+    throw new HttpError(404, '没有找到这只风铃。');
+  }
+  return { status: 200, body: await readSnapshot() };
+}
+
 async function garden(event) {
   if (event.httpMethod === 'GET') {
     return { status: 200, body: await readSnapshot() };
@@ -125,6 +126,10 @@ async function garden(event) {
     return edit(id, readCaption(text));
   }
 
+  if (action === 'remove') {
+    return remove(id);
+  }
+
   throw new HttpError(400, '不支持这项庭院操作。');
 }
 
@@ -133,10 +138,9 @@ async function barrage(event) {
 
   if (event.httpMethod === 'GET') {
     const rows = await rest(
-      `/garden_barrage?select=id,text,created_at&created_at=gt.${now - DAY}&created_at=lte.${now}`
-      + `&order=created_at.desc&limit=${BARRAGE_WINDOW_LIMIT}`,
+      `/garden_barrage?select=id,text,created_at&order=created_at.desc&limit=${BARRAGE_LIMIT}`,
     );
-    const messages = shuffle(Array.isArray(rows) ? rows : []).slice(0, BARRAGE_RETURN_LIMIT).map(toBarrage);
+    const messages = (Array.isArray(rows) ? rows : []).map(toBarrage);
     return { status: 200, body: { messages, serverTime: now } };
   }
 

@@ -1,6 +1,5 @@
-import { requestBarrage, requestId } from './shared-garden.js?v=2.4.1';
+import { requestBarrage, requestId } from './shared-garden.js?v=2.6.0';
 
-const DAY = 24 * 60 * 60 * 1000;
 const PLAY_INTERVAL = 2700;
 const MAX_LENGTH = 32;
 const PALETTE = ['mint', 'rose', 'peach', 'lilac', 'blue'];
@@ -46,10 +45,6 @@ export function createBarrage(feedback) {
   let refreshing = false;
   let pending;
 
-  function withExpiry(message, serverTime) {
-    return { ...message, expires: performance.now() + DAY - (serverTime - message.createdAt) };
-  }
-
   // 速度不一致时，后发的快弹幕会追上前面的慢弹幕，所以要挑一条撞不上的泳道：
   // 用「追上所需时间 − 前一条完全离场时间」算余量，余量够就选，否则选余量最大的。
   function pickLane(speed, now) {
@@ -82,15 +77,12 @@ export function createBarrage(feedback) {
     const now = performance.now();
     if (!playback.checked || document.hidden || now - lastPlayed < PLAY_INTERVAL) return;
 
-    for (const [id, message] of messages) {
-      if (message.expires <= now) messages.delete(id);
-    }
     queue = queue.filter(id => messages.has(id));
     if (!queue.length) queue = shuffled(messages.keys());
     if (queue.length > 1 && queue[0] === lastId) queue.push(queue.shift());
     const visible = new Set([...layer.children].map(item => item.dataset.messageId));
     const ready = queue.findIndex(id => !visible.has(id));
-    const next = priority?.expires > now ? priority : messages.get(queue[ready]);
+    const next = priority ?? messages.get(queue[ready]);
     priority = undefined;
     if (!next) return;
     queue = queue.filter(id => id !== next.id);
@@ -121,7 +113,7 @@ export function createBarrage(feedback) {
     item.style.setProperty('--barrage-duration', `${Math.round(duration)}ms`);
     item.style.animationName = '';
 
-    const removal = setTimeout(() => item.remove(), Math.min(next.expires - now, reduced.matches ? PLAY_INTERVAL : duration + 900));
+    const removal = setTimeout(() => item.remove(), reduced.matches ? PLAY_INTERVAL : duration + 900);
     item.addEventListener('animationend', () => {
       clearTimeout(removal);
       item.remove();
@@ -132,8 +124,8 @@ export function createBarrage(feedback) {
     if (refreshing || !playback.checked || document.hidden) return;
     refreshing = true;
     try {
-      const { messages: latest, serverTime } = await requestBarrage();
-      messages = new Map(latest.map(message => [message.id, withExpiry(message, serverTime)]));
+      const { messages: latest } = await requestBarrage();
+      messages = new Map(latest.map(message => [message.id, message]));
       playNext();
     } catch { /* Keep the unexpired messages and retry on the next refresh. */ }
     finally { refreshing = false; }
@@ -172,8 +164,8 @@ export function createBarrage(feedback) {
     send.disabled = close.disabled = true;
     input.readOnly = true;
     try {
-      const { message, serverTime } = await requestBarrage(pending);
-      priority = withExpiry(message, serverTime);
+      const { message } = await requestBarrage(pending);
+      priority = message;
       messages.set(message.id, priority);
       pending = undefined;
       input.value = '';

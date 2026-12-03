@@ -135,8 +135,6 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   --paper-tint: #e4efd9;
   --paper-edge: #7d9c69;
 }
-.tree-chime:nth-child(3n + 2) { --paper-tint: #fae9cb; --paper-edge: #bd8e4b; }
-.tree-chime:nth-child(3n) { --paper-tint: #f0dfe0; --paper-edge: #b18080; }
 .chime-body {
   display: grid;
   justify-items: center;
@@ -147,9 +145,9 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .chime-bell {
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 3;
   filter: drop-shadow(0 .08rem .1rem #392a2a50) drop-shadow(0 0 calc(var(--night, 0) * .3rem) #ffd989);
 }
+.chime-bell svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chime-striker {
   margin-top: -.12rem;
   padding: .36rem .2rem .38rem;
@@ -157,7 +155,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   border-radius: .17rem .17rem .5rem .13rem;
   background: linear-gradient(105deg, var(--paper-tint), #fffdf0 56%, var(--paper-tint));
   box-shadow: .08rem .16rem .25rem #392a2a42;
-  color: #293b31;
+  color: var(--chime-ink, #293b31);
   font: 600 clamp(.82rem, 1.15vw, .95rem)/1 var(--serif);
   writing-mode: vertical-rl;
   text-orientation: upright;
@@ -166,6 +164,10 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   transform-origin: top center;
   animation: paper-flutter calc(var(--chime-period) * .7) ease-in-out var(--delay) infinite;
 }
+/* 铃牌版式也跟着换，避免六只风铃长得一模一样 */
+.tree-chime[data-tag="slip"] .chime-striker { border-radius: .1rem .1rem .7rem .1rem; padding: .42rem .18rem .56rem; }
+.tree-chime[data-tag="round"] .chime-striker { border-radius: .55rem .55rem .95rem .95rem; padding: .34rem .26rem .42rem; }
+.tree-chime[data-tag="card"] .chime-striker { border-radius: .28rem; border-left-width: .2rem; padding: .34rem .22rem .36rem; }
 .tree-chime:focus-visible :is(.chime-body, .chime-striker) { animation: none; }
 @keyframes chime-sway { 0%, 100% { rotate: calc(-1 * var(--swing)); } 52% { rotate: var(--swing); } }
 @keyframes paper-flutter {
@@ -341,10 +343,15 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, #6f9a5c, #d3a83
 .empty-chimes { margin-top: .6rem; }
 .chime-list { display: grid; gap: .4rem; padding: 0; margin: .6rem 0 0; list-style: none; }
 .chime-list:empty { display: none; }
-.chime-list button { display: flex; justify-content: space-between; align-items: center; gap: .7rem; width: 100%; min-height: 2.7rem; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: .8rem; color: inherit; background: #fff; text-align: left; }
+.chime-list li { display: flex; gap: .4rem; }
+.chime-list button { display: flex; justify-content: space-between; align-items: center; gap: .7rem; min-height: 2.7rem; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: .8rem; color: inherit; background: #fff; text-align: left; }
 .chime-list button:hover { border-color: #d6c692; }
-.chime-list button span:first-child { overflow-wrap: anywhere; font-family: var(--serif); }
-.chime-list button span:last-child { color: var(--gold); font-size: .8rem; white-space: nowrap; }
+.chime-list .chime-open { flex: 1; min-width: 0; }
+.chime-list .chime-open span:first-child { overflow-wrap: anywhere; font-family: var(--serif); }
+.chime-list .chime-open span:last-child { color: var(--gold); font-size: .8rem; white-space: nowrap; }
+.chime-list .chime-remove { flex: 0 0 auto; justify-content: center; width: 3.6rem; padding: .35rem .4rem; color: #9a5a4a; border-color: #e7d4cc; font-size: .82rem; }
+.chime-list .chime-remove:hover { border-color: #d9a08f; background: #fdf4f1; }
+.chime-list .chime-remove[data-pending] { color: #8c3f2c; background: #f9e3dc; border-color: #d9a08f; font-weight: 600; }
 dialog { width: min(24rem, 100% - 2rem); padding: 1.4rem; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--paper); color: inherit; box-shadow: 0 30px 80px -20px #1f2a2470; }
 dialog::backdrop { background: #1f2a2455; backdrop-filter: blur(3px); }
 dialog label { display: block; margin: .8rem 0 .4rem; font-size: .85rem; color: var(--muted); }

@@ -1,4 +1,4 @@
-import { TREE_BASE_Y, VIEW } from './tree-art.js?v=2.4.1';
+import { TREE_BASE_Y, VIEW } from './tree-art.js?v=2.6.0';
 
 const LINES = [
   { text: '沙沙，来一起玩呀', act: 'play' },
@@ -12,6 +12,63 @@ const LINES = [
   { text: '沙沙，陪我睡一会儿吧', act: 'sleep' },
   { text: '沙沙，去河边玩水吧', act: 'splash' },
 ];
+
+// 进门问候：按本地时间挑一句，白天活泼、深夜轻声。
+const GREETINGS = {
+  morning: ['沙沙，早上好呀', '沙沙早安，喝口水吧', '沙沙，太阳晒屁股啦'],
+  noon: ['沙沙，中午好呀', '沙沙，吃饭了没有', '沙沙，中午好，歇一会儿'],
+  afternoon: ['沙沙，下午好呀', '沙沙，风正好，出来玩', '沙沙，下午好，叶子在响'],
+  evening: ['沙沙，晚上好呀', '沙沙，晚上好，灯亮了', '沙沙，星星出来了'],
+  late: ['沙沙，夜深了，早点睡', '沙沙，晚安呀', '沙沙，这么晚还没睡'],
+};
+
+// 每句都对应一种真实习性，读起来像是它自己在碎碎念。
+const CHATTER = {
+  dog: [
+    { text: '我鼻子能闻出你三步前的脚印', act: 'tilt' },
+    { text: '我往右摇尾巴，是见到你高兴', act: 'blush' },
+    { text: '我的鼻纹跟你指纹一样独一份', act: 'stand' },
+    { text: '我不出汗，热了就吐舌头', act: 'stand' },
+    { text: '你出门多久，我闻一闻就知道', act: 'tilt' },
+    { text: '汪！我刚才在梦里追蝴蝶', act: 'play' },
+  ],
+  cat: [
+    { text: '慢眨眼是猫的亲吻，你试试', act: 'blush' },
+    { text: '我呼噜的频率能治骨头哦', act: 'tilt' },
+    { text: '我的胡须刚好能量出这道缝', act: 'stand' },
+    { text: '我尝不出甜味，别给我糖', act: 'tilt' },
+    { text: '我一天要睡十六个小时', act: 'sleep' },
+    { text: '喵是专门说给你一个人听的', act: 'blush' },
+  ],
+  panda: [
+    { text: '我一天要吃三十公斤竹子', act: 'stand' },
+    { text: '我有伪拇指，抓竹子很稳', act: 'stand' },
+    { text: '我一天能拉四十次便便', act: 'tremble' },
+    { text: '我咩咩叫，是心情很好', act: 'play' },
+    { text: '别看我胖，咬合力三百五十斤', act: 'stand' },
+    { text: '我一半时间在睡，一半在吃', act: 'sleep' },
+  ],
+  capybara: [
+    { text: '我是世界上最大的老鼠', act: 'stand' },
+    { text: '泡柚子温泉的时候别叫我', act: 'sleep' },
+    { text: '谁都能骑我背上，我不生气', act: 'tilt' },
+    { text: '我在水下能憋五分钟', act: 'splash' },
+    { text: '情绪稳定，是我的职业素养', act: 'tilt' },
+    { text: '跑起来我也能到三十五码', act: 'play' },
+  ],
+  otter: [
+    { text: '睡觉要牵手，不然会飘走', act: 'sleep' },
+    { text: '我腋下藏着一块最爱的石头', act: 'gift' },
+    { text: '我每平方厘米十几万根毛', act: 'stand' },
+    { text: '胸口碎大石，说的是我', act: 'play' },
+    { text: '我一天能吃五十只海胆', act: 'stand' },
+    { text: '前爪合十不是祈祷，是冷', act: 'tremble' },
+  ],
+};
+
+// 碎碎念的间隔：30–100 秒，随机，不打扰人。
+const CHATTER_MIN = 30;
+const CHATTER_MAX = 100;
 
 const PETS = [
   { kind: 'dog', label: '小狗', x: 14, y: 6, facing: 1, width: 'clamp(5.2rem, 12vw, 8.0rem)', area: [6, 92, 2, 16] },
@@ -160,6 +217,61 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     if (!bag.length) bag = LINES.map((_, index) => index).sort(() => Math.random() - .5);
     return LINES[bag.pop()];
   }
+
+  function greetingPool() {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 11) return GREETINGS.morning;
+    if (hour >= 11 && hour < 14) return GREETINGS.noon;
+    if (hour >= 14 && hour < 18) return GREETINGS.afternoon;
+    if (hour >= 18 && hour < 23) return GREETINGS.evening;
+    return GREETINGS.late;
+  }
+
+  // 已经有一只动物在说话，就先不插嘴，免得气泡叠在一起。
+  function quiet() {
+    return document.hidden || Boolean(host.querySelector('.critter-bubble'));
+  }
+
+  // 进门问候：随机挑一只动物开口，配一个小动作。
+  function greet() {
+    if (quiet()) return;
+    const agent = agents[Math.floor(Math.random() * agents.length)];
+    const pool = greetingPool();
+    say(agent.el, pool[Math.floor(Math.random() * pool.length)]);
+    pauseAI(agent, 1100);
+    play(agent.el, 'hop', 700);
+    hooks.fx?.burst(...center(agent.el, true), 'heart', 5);
+  }
+
+  // 每种动物各自抽签，抽完一轮再洗牌，短时间内不重复同一句。
+  const chatterBags = new Map();
+  function nextChatter(kind) {
+    const pool = CHATTER[kind];
+    if (!pool) return null;
+    let picked = chatterBags.get(kind);
+    if (!picked?.length) {
+      picked = pool.map((_, index) => index).sort(() => Math.random() - .5);
+      chatterBags.set(kind, picked);
+    }
+    return pool[picked.pop()];
+  }
+
+  function chatter() {
+    if (quiet()) return;
+    const agent = agents[Math.floor(Math.random() * agents.length)];
+    const line = nextChatter(agent.kind);
+    if (!line) return;
+    say(agent.el, line.text);
+    actions[line.act](agent.el, agent);
+  }
+
+  function scheduleChatter() {
+    setTimeout(() => {
+      chatter();
+      scheduleChatter();
+    }, rand(CHATTER_MIN, CHATTER_MAX) * 1000);
+  }
+  scheduleChatter();
 
   PETS.forEach((config, index) => {
     const el = document.createElement('div');
@@ -409,5 +521,5 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   if (!reduced) requestAnimationFrame(step);
   else butterflies.forEach(b => { b.el.style.transform = `translate(${b.x}px, ${b.y}px)`; });
 
-  return { scare, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  return { scare, greet, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }
