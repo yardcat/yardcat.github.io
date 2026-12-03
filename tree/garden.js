@@ -1,4 +1,4 @@
-import { branchPositions, drawTree } from './tree-art.js';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js';
 
 const STORAGE_KEY = 'yardcat.peach-garden.v1';
 const HOUR = 60 * 60 * 1000;
@@ -40,7 +40,7 @@ function readState(raw) {
       plantedAt: saved.plantedAt,
       waters: saved.waters,
       chimes: saved.chimes.filter(text => typeof text === 'string' && text.trim())
-        .slice(0, MAX_CHIMES).map(text => text.slice(0, chimeText.maxLength)),
+        .slice(0, MAX_CHIMES).map(text => Array.from(text.trim()).slice(0, 6).join("")),
     };
   } catch {
     return null;
@@ -73,7 +73,7 @@ let editorTrigger;
 function renderTree() {
   const elapsed = Math.max(0, Date.now() - state.plantedAt);
   const cycleAge = elapsed % CYCLE;
-  const growth = Math.min(1, elapsed / BLOOM + state.waters * .07);
+  const growth = Math.min(1, elapsed / BLOOM + state.waters * .01);
   const progress = Math.floor(growth * 100);
   artwork.style.setProperty('--tree-scale', (.62 + growth * .38).toFixed(3));
   growthMeter.value = progress;
@@ -119,8 +119,8 @@ function renderChimes() {
     const caption = document.createElement('span');
     chime.className = 'tree-chime';
     chime.type = 'button';
-    chime.style.setProperty('--branch-x', `${x / canvas.width * 100}%`);
-    chime.style.setProperty('--branch-y', `${y / canvas.height * 100}%`);
+    chime.style.setProperty('--branch-x', `${x / VIEW.w * 100}%`);
+    chime.style.setProperty('--branch-y', `${y / VIEW.h * 100}%`);
     chime.style.setProperty('--delay', `${index * -.7}s`);
     chime.setAttribute('aria-label', `编辑风铃：${text}`);
     body.className = 'chime-body';
@@ -148,7 +148,9 @@ function renderChimes() {
 }
 
 function updateCharacterCount() {
-  characterCount.textContent = `${chimeText.value.length} / ${chimeText.maxLength}`;
+  const chars = Array.from(chimeText.value);
+  if (chars.length > 6) chimeText.value = chars.slice(0, 6).join('');
+  characterCount.textContent = `${Array.from(chimeText.value).length} / 6`;
   chimeText.setCustomValidity('');
 }
 
@@ -175,7 +177,7 @@ document.querySelector('#cancel-chime').addEventListener('click', () => editor.c
 
 chimeForm.addEventListener('submit', event => {
   event.preventDefault();
-  const text = chimeText.value.trim();
+  const text = Array.from(chimeText.value.trim()).slice(0, 6).join('');
   if (!text) {
     chimeText.setCustomValidity('请写下风铃文字。');
     chimeText.reportValidity();
@@ -218,3 +220,55 @@ setInterval(renderTree, 1000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) renderTree();
 });
+
+// ---- 点击树：摇晃 + “沙沙”声 ----
+let audioContext;
+function playRustle() {
+  try {
+    audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioContext.state === 'suspended') audioContext.resume();
+    const length = Math.floor(audioContext.sampleRate * 1.1);
+    const buffer = audioContext.createBuffer(1, length, audioContext.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) {
+      const t = i / length;
+      const burst = .55 + .45 * Math.sin(t * Math.PI * 9);
+      data[i] = (Math.random() * 2 - 1) * burst * Math.sin(t * Math.PI);
+    }
+    const source = audioContext.createBufferSource();
+    const filter = audioContext.createBiquadFilter();
+    const gain = audioContext.createGain();
+    source.buffer = buffer;
+    filter.type = 'bandpass';
+    filter.frequency.value = 5200;
+    filter.Q.value = .8;
+    gain.gain.value = .22;
+    source.connect(filter).connect(gain).connect(audioContext.destination);
+    source.start();
+  } catch { /* 浏览器不支持音频时只保留文字和动画 */ }
+}
+
+function showRustleWord(event) {
+  const box = stage.getBoundingClientRect();
+  const word = document.createElement('span');
+  word.className = 'rustle-word';
+  word.textContent = ['沙沙', '沙沙沙', '沙~沙~'][Math.floor(Math.random() * 3)];
+  word.style.left = `${event.clientX - box.left + (Math.random() - .5) * 60}px`;
+  word.style.top = `${event.clientY - box.top - 10}px`;
+  word.style.setProperty('--drift', `${(Math.random() - .5) * 50}px`);
+  stage.append(word);
+  word.addEventListener('animationend', () => word.remove());
+}
+
+artwork.addEventListener('click', event => {
+  if (event.target.closest('.tree-chime')) return;
+  artwork.classList.remove('is-shaking');
+  void artwork.offsetWidth;
+  artwork.classList.add('is-shaking');
+  showRustleWord(event);
+  playRustle();
+});
+artwork.addEventListener('animationend', event => {
+  if (event.target === artwork) artwork.classList.remove('is-shaking');
+});
+

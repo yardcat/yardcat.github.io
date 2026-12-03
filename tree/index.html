@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -64,9 +64,9 @@
   <dialog id="chime-dialog" aria-labelledby="dialog-title">
     <form id="chime-form">
       <h2 id="dialog-title">挂上风铃</h2>
-      <label for="chime-text">风铃文字</label>
-      <textarea id="chime-text" maxlength="80" rows="3" required autofocus></textarea>
-      <p class="character-count" id="character-count">0 / 80</p>
+      <label for="chime-text">风铃文字（最多 6 个字）</label>
+      <input id="chime-text" type="text" maxlength="12" autocomplete="off" required autofocus>
+      <p class="character-count" id="character-count">0 / 6</p>
       <div class="dialog-actions">
         <button class="button hang" id="cancel-chime" type="button">取消</button>
         <button class="button water" type="submit">保存文字</button>
@@ -75,3 +75,4 @@
   </dialog>
 </body>
 </html>
+
