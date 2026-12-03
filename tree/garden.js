@@ -1,11 +1,11 @@
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.6.0';
-import { createLeafLayer } from './leaves.js?v=2.6.0';
-import { createCritters } from './animals.js?v=2.6.0';
-import { createSky } from './sky.js?v=2.6.0';
-import { createFx } from './fx.js?v=2.6.0';
-import { requestGarden, requestId } from './shared-garden.js?v=2.6.0';
-import { createBarrage } from './barrage.js?v=2.6.0';
-import { chimeArt } from './chime-art.js?v=2.6.0';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.6.1';
+import { createLeafLayer } from './leaves.js?v=2.6.1';
+import { createCritters } from './animals.js?v=2.6.1';
+import { createSky } from './sky.js?v=2.6.1';
+import { createFx } from './fx.js?v=2.6.1';
+import { requestGarden, requestId } from './shared-garden.js?v=2.6.1';
+import { createBarrage } from './barrage.js?v=2.6.1';
+import { chimeArt } from './chime-art.js?v=2.6.1';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -108,7 +108,7 @@ function renderChimes() {
   chimeList.replaceChildren();
   state.chimes.forEach(({ id, slot, text }) => {
     const [x, y] = branchPositions[slot];
-    const art = chimeArt(id);
+    const art = chimeArt(id, slot);
     const chime = document.createElement('button');
     const body = document.createElement('span');
     const bell = document.createElement('span');

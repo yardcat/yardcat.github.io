@@ -101,9 +101,11 @@ function hash(text, seed = 0) {
   return value >>> 0;
 }
 
-export function chimeArt(id) {
+export function chimeArt(id, slot) {
   const key = String(id ?? '');
-  const shape = SHAPES[hash(key) % SHAPES.length];
+  // 造型优先按挂位分配，六只风铃挂满时正好六种都不重样；
+  // 配色和铃牌版式按 id 散列，看起来仍是随机的。
+  const shape = SHAPES[(Number.isInteger(slot) ? slot : hash(key)) % SHAPES.length];
   const palette = PALETTES[hash(key, 0x9e37) % PALETTES.length];
   const tag = TAGS[hash(key, 0x51ed) % TAGS.length];
   return {
