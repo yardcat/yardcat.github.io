@@ -1,9 +1,11 @@
-import { requestBarrage, requestId } from './shared-garden.js?v=2.2.0';
+import { requestBarrage, requestId } from './shared-garden.js?v=2.4.0';
 
 const DAY = 24 * 60 * 60 * 1000;
 const PLAY_INTERVAL = 2700;
 const MAX_LENGTH = 32;
 const PALETTE = ['mint', 'rose', 'peach', 'lilac', 'blue'];
+// B 站弹幕以白字为主，彩色只作点缀，避免整屏花掉。
+const COLOR_RATE = .28;
 
 function shuffled(messages) {
   const order = [...messages];
@@ -61,7 +63,9 @@ export function createBarrage(feedback) {
     const item = document.createElement('span');
     item.className = 'barrage-item';
     item.dataset.messageId = next.id;
-    item.dataset.color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+    if (Math.random() < COLOR_RATE) {
+      item.dataset.color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+    }
     item.style.setProperty('--barrage-lane', lane);
     item.style.setProperty('--barrage-width', `${layer.clientWidth}px`);
     item.textContent = next.text;
