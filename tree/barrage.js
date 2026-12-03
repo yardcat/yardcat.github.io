@@ -1,4 +1,4 @@
-import { requestBarrage, requestId } from './shared-garden.js?v=2.6.1';
+import { requestBarrage, requestId } from './shared-garden.js?v=2.7.0';
 
 const PLAY_INTERVAL = 2700;
 const MAX_LENGTH = 32;
