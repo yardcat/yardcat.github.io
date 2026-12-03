@@ -1,10 +1,10 @@
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.4.0';
-import { createLeafLayer } from './leaves.js?v=2.4.0';
-import { createCritters } from './animals.js?v=2.4.0';
-import { createSky } from './sky.js?v=2.4.0';
-import { createFx } from './fx.js?v=2.4.0';
-import { requestGarden, requestId } from './shared-garden.js?v=2.4.0';
-import { createBarrage } from './barrage.js?v=2.4.0';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.4.1';
+import { createLeafLayer } from './leaves.js?v=2.4.1';
+import { createCritters } from './animals.js?v=2.4.1';
+import { createSky } from './sky.js?v=2.4.1';
+import { createFx } from './fx.js?v=2.4.1';
+import { requestGarden, requestId } from './shared-garden.js?v=2.4.1';
+import { createBarrage } from './barrage.js?v=2.4.1';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;

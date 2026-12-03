@@ -65,7 +65,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   /* 描边画在填充下面，字形内部保持实心白，不会被描边吃掉 */
   paint-order: stroke fill;
   text-shadow: 0 .08em .3em rgba(10, 18, 14, .35);
-  animation: barrage-cross 10s linear forwards;
+  animation: barrage-cross var(--barrage-duration, 10s) linear forwards;
   will-change: transform;
 }
 .barrage-item[data-color="mint"] { color: #dcf9e7; }

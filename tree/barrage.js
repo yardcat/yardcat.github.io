@@ -1,4 +1,4 @@
-import { requestBarrage, requestId } from './shared-garden.js?v=2.4.0';
+import { requestBarrage, requestId } from './shared-garden.js?v=2.4.1';
 
 const DAY = 24 * 60 * 60 * 1000;
 const PLAY_INTERVAL = 2700;
@@ -6,6 +6,15 @@ const MAX_LENGTH = 32;
 const PALETTE = ['mint', 'rose', 'peach', 'lilac', 'blue'];
 // B 站弹幕以白字为主，彩色只作点缀，避免整屏花掉。
 const COLOR_RATE = .28;
+// 每条弹幕的滚动速度在区间内随机（px/秒），时长由「路程 ÷ 速度」算出，
+// 这样长短不一的弹幕都能完整划出屏幕，不会被提前裁掉。
+const SPEED_MIN = 88;
+const SPEED_MAX = 152;
+const DURATION_MIN = 6500;
+const DURATION_MAX = 15000;
+const LANES = 4;
+// 同一泳道里新弹幕追上前一条的安全余量（秒），小于它就算会撞。
+const SAFE_GAP = .35;
 
 function shuffled(messages) {
   const order = [...messages];
@@ -41,6 +50,34 @@ export function createBarrage(feedback) {
     return { ...message, expires: performance.now() + DAY - (serverTime - message.createdAt) };
   }
 
+  // 速度不一致时，后发的快弹幕会追上前面的慢弹幕，所以要挑一条撞不上的泳道：
+  // 用「追上所需时间 − 前一条完全离场时间」算余量，余量够就选，否则选余量最大的。
+  function pickLane(speed, now) {
+    const width = layer.clientWidth;
+    let best = null;
+    for (let step = 0; step < LANES; step += 1) {
+      const index = (lane + step) % LANES;
+      let slack = Infinity;
+      for (const item of layer.children) {
+        if (Number(item.dataset.lane) !== index) continue;
+        const ahead = Number(item.dataset.speed);
+        const elapsed = (now - Number(item.dataset.started)) / 1000;
+        const left = width - ahead * elapsed;
+        const tail = item.offsetWidth;
+        const exit = (left + tail) / ahead;
+        const catchUp = speed > ahead ? (width - left - tail) / (speed - ahead) : Infinity;
+        slack = Math.min(slack, catchUp - exit);
+      }
+      if (slack > SAFE_GAP) {
+        lane = (index + 1) % LANES;
+        return index;
+      }
+      if (!best || slack > best.slack) best = { index, slack };
+    }
+    lane = (best.index + 1) % LANES;
+    return best.index;
+  }
+
   function playNext() {
     const now = performance.now();
     if (!playback.checked || document.hidden || now - lastPlayed < PLAY_INTERVAL) return;
@@ -66,13 +103,25 @@ export function createBarrage(feedback) {
     if (Math.random() < COLOR_RATE) {
       item.dataset.color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
     }
-    item.style.setProperty('--barrage-lane', lane);
-    item.style.setProperty('--barrage-width', `${layer.clientWidth}px`);
     item.textContent = next.text;
-    lane = (lane + 1) % 4;
+    // 先挂住动画量出真实宽度，再按随机速度反推时长，弹幕之间就不会一个速度。
+    item.style.animationName = 'none';
     if (reduced.matches) layer.replaceChildren();
     layer.append(item);
-    const removal = setTimeout(() => item.remove(), Math.min(next.expires - now, reduced.matches ? PLAY_INTERVAL : 10500));
+
+    const width = layer.clientWidth;
+    const speed = SPEED_MIN + Math.random() * (SPEED_MAX - SPEED_MIN);
+    const duration = Math.min(DURATION_MAX, Math.max(DURATION_MIN, (width + item.offsetWidth) / speed * 1000));
+    const index = pickLane(speed, now);
+    item.dataset.lane = index;
+    item.dataset.speed = speed;
+    item.dataset.started = now;
+    item.style.setProperty('--barrage-lane', index);
+    item.style.setProperty('--barrage-width', `${width}px`);
+    item.style.setProperty('--barrage-duration', `${Math.round(duration)}ms`);
+    item.style.animationName = '';
+
+    const removal = setTimeout(() => item.remove(), Math.min(next.expires - now, reduced.matches ? PLAY_INTERVAL : duration + 900));
     item.addEventListener('animationend', () => {
       clearTimeout(removal);
       item.remove();
