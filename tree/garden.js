@@ -6,7 +6,7 @@ import { createFx } from './fx.js?v=2.8.1';
 import { requestGarden, requestFeed, requestId } from './shared-garden.js?v=2.8.2';
 import { createBarrage } from './barrage.js?v=2.8.1';
 import { chimeArt } from './chime-art.js?v=2.8.1';
-import { createFeed, readCache, writeCache } from './feed.js?v=2.8.3';
+import { createFeed, readCache, writeCache } from './feed.js?v=2.8.4';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -357,9 +357,11 @@ feed.start();
 
 setInterval(renderTree, 1000);
 
-// 数据只在进入页面时拉一次，切回标签页仅重绘，不再发请求。
+// 数据只在进入页面时拉一次；切回前台再补一次（5 秒内不重复）。
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) renderTree();
+  if (document.hidden) return;
+  renderTree();
+  feed.refresh();
 });
 
 // ---- 点击树：摇晃 + “沙沙”声 ----

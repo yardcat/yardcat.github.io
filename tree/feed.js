@@ -27,9 +27,14 @@ export function writeCache(entry) {
 export function createFeed({ request, onData, onState }) {
   let inflight = false;
   let disposed = false;
+  let lastRun = 0;
+  // 切标签页、切回前台都可能触发，加个最小间隔，避免来回切时连着敲服务器。
+  const MIN_GAP = 5000;
 
-  async function run() {
+  async function run(force) {
     if (inflight || disposed) return;
+    if (!force && Date.now() - lastRun < MIN_GAP) return;
+    lastRun = Date.now();
     inflight = true;
     try {
       const data = await request();
@@ -44,7 +49,10 @@ export function createFeed({ request, onData, onState }) {
 
   return {
     start() {
-      run();
+      run(true);
+    },
+    refresh() {
+      run(false);
     },
     touch() {},
     pause() {},
