@@ -1,10 +1,19 @@
 const LOG_LIMIT = 40;
 const BARRAGE_LIMIT = 50;
+const TITLE_CLICKS = 5;
+const MAX_CLICK_GAP = 600;
 const time = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'medium', hour12: false });
 
 export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky }) {
   const panel = document.querySelector('#debug-panel');
-  const toggle = document.querySelector('#debug-toggle');
+  const title = document.querySelector('#care-title');
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'debug-title-trigger';
+  toggle.textContent = title.textContent;
+  toggle.setAttribute('aria-controls', panel.id);
+  toggle.setAttribute('aria-expanded', 'false');
+  title.replaceChildren(toggle);
   const version = document.querySelector('#version-badge');
   const periodPanel = document.querySelector('#time-switch');
   const age = document.querySelector('#debug-age-hours');
@@ -141,9 +150,27 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     }
   });
   barrageDetails.addEventListener('toggle', renderBarrage);
-  toggle.addEventListener('click', () => show(panel.hidden));
-  toggle.hidden = false;
-  show(new URLSearchParams(location.search).has('debug'));
+  let lastClickAt = -Infinity;
+  let titleClicks = 0;
+  toggle.addEventListener('click', () => {
+    const now = performance.now();
+    titleClicks = now - lastClickAt <= MAX_CLICK_GAP ? titleClicks + 1 : 1;
+    lastClickAt = now;
+    if (titleClicks < TITLE_CLICKS) return;
+
+    titleClicks = 0;
+    show(panel.hidden);
+    if (!panel.hidden) {
+      const { top, bottom } = panel.getBoundingClientRect();
+      if (top < 0 || bottom > window.innerHeight) panel.closest('.scene').scrollIntoView();
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || panel.hidden || document.querySelector('dialog[open], .is-postcard')) return;
+    const moveFocus = panel.contains(document.activeElement) || periodPanel.contains(document.activeElement);
+    show(false);
+    if (moveFocus) toggle.focus();
+  });
 
   return { record, render, renderBarrage };
 }

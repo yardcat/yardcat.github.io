@@ -509,7 +509,7 @@ async function debugRequestFeed() {
 
 feed = createFeed({ request: localDebugHost ? debugRequestFeed : requestFeed, onData: applyFeed, onState: reportLink });
 if (localDebugHost) {
-  const { mountGardenDebug } = await import('./debug.js?v=3.0.1');
+  const { mountGardenDebug } = await import('./debug.js?v=3.0.2');
   debug = mountGardenDebug({
     snapshot: () => ({
       version: document.querySelector('#version-badge').textContent,
