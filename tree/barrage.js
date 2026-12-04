@@ -1,4 +1,5 @@
 import { requestBarrage, requestId } from './shared-garden.js?v=3.0.0';
+import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 
 const PLAY_INTERVAL = 4500;
 const MAX_LENGTH = 32;
@@ -147,20 +148,15 @@ export function createBarrage(feedback, { poll = true, onMessages } = {}) {
     onMessages?.();
   }
 
-  function updateCount() {
-    const chars = Array.from(input.value);
-    if (chars.length > MAX_LENGTH) input.value = chars.slice(0, MAX_LENGTH).join('');
-    count.textContent = `${Math.min(chars.length, MAX_LENGTH)} / ${MAX_LENGTH}`;
-    input.setCustomValidity('');
+  const limit = bindCharacterLimit(input, count, MAX_LENGTH, () => {
     status.textContent = '';
-  }
+  });
 
   open.addEventListener('click', () => editor.showModal());
   close.addEventListener('click', () => editor.close());
   editor.addEventListener('cancel', event => {
     if (send.disabled) event.preventDefault();
   });
-  input.addEventListener('input', updateCount);
   playback.addEventListener('change', () => {
     toggle.setAttribute('aria-pressed', String(playback.checked));
     try {
@@ -178,8 +174,8 @@ export function createBarrage(feedback, { poll = true, onMessages } = {}) {
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (send.disabled) return;
-    const text = input.value.trim();
+    if (send.disabled || !limit.canSubmit()) return;
+    const text = limit.sync().trim();
     if (!text) {
       input.setCustomValidity('请输入弹幕文字。');
       input.reportValidity();
@@ -195,7 +191,7 @@ export function createBarrage(feedback, { poll = true, onMessages } = {}) {
       onMessages?.();
       pending = undefined;
       input.value = '';
-      updateCount();
+      limit.sync();
       editor.close();
       feedback.textContent = '弹幕已发送。';
       playNext();

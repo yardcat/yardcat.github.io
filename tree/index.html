@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.0.2">
-  <script src="./garden.js?v=3.0.2" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.0.3">
+  <script src="./garden.js?v=3.0.3" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.0.2" hidden>v3.0.2</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.0.3" hidden>v3.0.3</span>
     </header>
 
     <div class="garden-layout">
@@ -184,7 +184,7 @@
     <form id="chime-form">
       <h2 id="dialog-title">挂上风铃</h2>
       <label for="chime-text">风铃文字（最多 6 个字）</label>
-      <input id="chime-text" type="text" maxlength="12" autocomplete="off" aria-describedby="character-count chime-feedback" required autofocus>
+      <input id="chime-text" type="text" autocomplete="off" aria-describedby="character-count chime-feedback" required autofocus>
       <p class="character-count" id="character-count">0 / 6</p>
       <fieldset class="chime-styles">
         <legend>铃铛样式</legend>
@@ -230,7 +230,7 @@
     <form id="barrage-form">
       <h2 id="barrage-title">发弹幕</h2>
       <label for="barrage-input">弹幕文字（最多 32 个字）</label>
-      <input id="barrage-input" type="text" maxlength="64" autocomplete="off" aria-describedby="barrage-count barrage-feedback" required autofocus>
+      <input id="barrage-input" type="text" autocomplete="off" aria-describedby="barrage-count barrage-feedback" required autofocus>
       <p class="character-count" id="barrage-count">0 / 32</p>
       <p class="barrage-notice">弹幕会在共享庭院播放。</p>
       <p class="chime-feedback" id="barrage-feedback" role="status"></p>

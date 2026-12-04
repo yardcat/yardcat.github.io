@@ -4,10 +4,11 @@ import { createCritters } from './animals.js?v=3.0.0';
 import { createSky } from './sky.js?v=2.8.1';
 import { createFx } from './fx.js?v=2.8.1';
 import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.0.0';
-import { createBarrage } from './barrage.js?v=3.0.1';
+import { createBarrage } from './barrage.js?v=3.0.3';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.0.1';
 import { createJournal } from './journal.js?v=3.0.0';
+import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -239,6 +240,7 @@ function renderChimes() {
     bell.className = 'chime-bell';
     bell.append(chimeImage(art.shape));
     caption.className = 'chime-striker';
+    caption.textContent = text;
     caption.setAttribute('aria-hidden', 'true');
     body.append(bell, caption);
     chime.append(body);
@@ -372,12 +374,9 @@ function applyFeed(data) {
   applyGarden(data, '网络');
 }
 
-function updateCharacterCount() {
-  const chars = Array.from(chimeText.value);
-  if (chars.length > 6) chimeText.value = chars.slice(0, 6).join('');
-  characterCount.textContent = `${Array.from(chimeText.value).length} / 6`;
-  chimeText.setCustomValidity('');
-}
+const chimeLimit = bindCharacterLimit(chimeText, characterCount, 6, () => {
+  chimeFeedback.textContent = '';
+});
 
 function openEditor(chime, trigger) {
   editingId = chime?.id;
@@ -392,8 +391,7 @@ function openEditor(chime, trigger) {
   chimeText.value = chime?.text ?? '';
   // 没存过样式（老风铃）就停在「随机」，保存时会把样式一起补上。
   selectShape(chime?.shape ?? '');
-  chimeFeedback.textContent = '';
-  updateCharacterCount();
+  chimeLimit.sync();
   editor.showModal();
 }
 
@@ -423,10 +421,6 @@ waterButton.addEventListener('click', async () => {
 });
 
 addButton.addEventListener('click', () => openEditor(null, chimesOnTree));
-chimeText.addEventListener('input', () => {
-  updateCharacterCount();
-  chimeFeedback.textContent = '';
-});
 cancelChime.addEventListener('click', () => editor.close());
 editor.addEventListener('cancel', event => {
   if (saveChime.disabled) event.preventDefault();
@@ -434,8 +428,8 @@ editor.addEventListener('cancel', event => {
 
 chimeForm.addEventListener('submit', async event => {
   event.preventDefault();
-  if (saveChime.disabled) return;
-  const text = Array.from(chimeText.value.trim()).slice(0, 6).join('');
+  if (saveChime.disabled || !chimeLimit.canSubmit()) return;
+  const text = chimeLimit.sync().trim();
   if (!text) {
     chimeText.setCustomValidity('请写下风铃文字。');
     chimeText.reportValidity();

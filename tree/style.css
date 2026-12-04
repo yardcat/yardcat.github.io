@@ -169,7 +169,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .tree-chime[data-shape="classic"] .chime-bell img { width: 73.5%; margin: 5% auto 0; }
 .chime-striker {
   margin-top: -.12rem;
-  padding: .36rem .2rem .38rem;
+  padding: .28rem .2rem .32rem;
   border: 1px solid var(--paper-edge);
   border-radius: .17rem .17rem .5rem .13rem;
   background: linear-gradient(105deg, var(--paper-tint), #fffdf0 56%, var(--paper-tint));
@@ -179,15 +179,14 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   writing-mode: vertical-rl;
   text-orientation: upright;
   letter-spacing: .13em;
-  white-space: nowrap;
+  white-space: pre;
   transform-origin: top center;
   animation: paper-flutter calc(var(--chime-period) * .7) ease-in-out var(--delay) infinite;
 }
-.tree-chime .chime-striker { inline-size: .7rem; block-size: .46rem; padding: 0; }
 /* 铃牌版式也跟着换，避免六只风铃长得一模一样 */
-.tree-chime[data-tag="slip"] .chime-striker { border-radius: .1rem .1rem .7rem .1rem; padding: .42rem .18rem .56rem; }
-.tree-chime[data-tag="round"] .chime-striker { border-radius: .55rem .55rem .95rem .95rem; padding: .34rem .26rem .42rem; }
-.tree-chime[data-tag="card"] .chime-striker { border-radius: .28rem; border-left-width: .2rem; padding: .34rem .22rem .36rem; }
+.tree-chime[data-tag="slip"] .chime-striker { border-radius: .1rem .1rem .7rem .1rem; }
+.tree-chime[data-tag="round"] .chime-striker { border-radius: .55rem .55rem .95rem .95rem; }
+.tree-chime[data-tag="card"] .chime-striker { border-radius: .28rem; border-left-width: .2rem; }
 .tree-chime:not([data-shape="classic"]) .chime-striker {
   position: relative;
   left: var(--chime-tag-offset);
@@ -205,8 +204,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .tree-chime:focus-visible :is(.chime-body, .chime-striker) { animation: none; }
 @keyframes chime-sway { 0%, 100% { rotate: calc(-1 * var(--swing)); } 52% { rotate: var(--swing); } }
 @keyframes paper-flutter {
-  0%, 100% { transform: skewX(-7deg) scaleX(.95); }
-  48% { transform: skewX(8deg) scaleX(.82); }
+  0%, 100% { transform: skewX(-3deg) scaleX(.97); }
+  48% { transform: skewX(4deg) scaleX(.92); }
   73% { transform: skewX(1deg) scaleX(1); }
 }
 
