@@ -4,11 +4,11 @@ import { createCritters } from './animals.js?v=3.1.1';
 import { createSky } from './sky.js?v=3.1.0';
 import { createFx } from './fx.js?v=3.1.0';
 import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.1.1';
-import { createBarrage } from './barrage.js?v=3.2.1';
+import { createBarrage } from './barrage.js?v=3.3.0';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.1.1';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.2.4';
+import { mountTreasure } from './treasure.js?v=3.3.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -322,6 +322,22 @@ function openReading(id, trigger) {
   playChime(chime.slot);
 }
 
+for (const dialog of document.querySelectorAll('dialog')) {
+  function outside(event) {
+    const box = dialog.getBoundingClientRect();
+    return event.target === dialog && (event.clientX < box.left || event.clientX >= box.right
+      || event.clientY < box.top || event.clientY >= box.bottom);
+  }
+  let startedOutside = false;
+  dialog.addEventListener('pointerdown', event => { startedOutside = outside(event); });
+  dialog.addEventListener('click', event => {
+    if (startedOutside && outside(event) && dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) {
+      dialog.close();
+    }
+    startedOutside = false;
+  });
+}
+
 readingClose.addEventListener('click', () => reading.close());
 reading.addEventListener('close', () => {
   if (editor.open) return;
@@ -536,7 +552,7 @@ if (localDebugHost) {
       plantedAt: state?.plantedAt ?? null,
       chimes: state?.chimes.length ?? 0,
       archivedChimes: state?.archive?.length ?? 0,
-      barrage: { loaded: barrage.list().length, enabled: document.querySelector('#barrage-enabled').checked },
+      barrage: { loaded: barrage.list().length, enabled: true },
       sky: { period: sky.state.period, override: sky.current() },
       preview: { treeAgeHours: treeAgeOverride === null ? null : treeAgeOverride / HOUR, leafPhase: phaseOverride },
       tree: renderedTree,
@@ -645,7 +661,7 @@ function isTreeAt(clientX, clientY) {
 
 mountTreasure(scene, isTreeAt);
 scene.addEventListener('click', event => {
-  if (event.target.closest('button, .time-switch, .debug-panel, .scene-tools')) return;
+  if (event.target.closest('button, .time-switch, .debug-panel')) return;
   const pet = event.target.closest('.pet');
   if (pet && (event.detail === 0 || !critters.isBehindTree(pet))) return;
   if (!isTreeAt(event.clientX, event.clientY)) return;
@@ -704,7 +720,7 @@ function fishJump(x, y) {
 }
 
 scene.addEventListener('click', event => {
-  if (event.target.closest('button, .tree-art, .pet, .time-switch, .debug-panel, .scene-tools')) return;
+  if (event.target.closest('button, .tree-art, .pet, .time-switch, .debug-panel')) return;
   const box = scene.getBoundingClientRect();
   const x = event.clientX - box.left;
   const y = event.clientY - box.top;

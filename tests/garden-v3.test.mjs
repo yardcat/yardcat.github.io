@@ -40,17 +40,43 @@ function gardenDatabase(t) {
     },
   };
 
-  async function request(operation) {
+  async function request(operation, path = '/api/garden?with=barrage') {
     const options = operation && {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(operation),
     };
-    const response = await worker.fetch(new Request('https://example.test/api/garden?with=barrage', options), { DB: binding });
+    const response = await worker.fetch(new Request(new URL(path, 'https://example.test'), options), { DB: binding });
     return { status: response.status, data: await response.json() };
   }
   return { database, request };
 }
+
+test('treasure imports once, refills on the server, and commits concurrent actions once', async t => {
+  const { request } = gardenDatabase(t);
+  const ownerKey = randomUUID();
+  const call = operation => request({ ownerKey, ...operation }, '/api/garden/treasure');
+  const legacy = { coins: 19, items: { glass: 1 }, digs: 0, digRefilledAt: Date.now() - 3600200 };
+  const first = await call({ action: 'sync', legacy });
+  assert.equal(first.status, 200);
+  assert.equal(first.data.treasure.digs, 1);
+  assert.equal(first.data.treasure.digRefilledAt, legacy.digRefilledAt + 3600000);
+  const sell = { action: 'sell', item: 'glass', revision: 0 };
+  const sales = await Promise.all([call(sell), call(sell)]);
+  assert.deepEqual(sales.map(result => result.status).sort(), [200, 409]);
+  const dug = await call({ action: 'dig', revision: 1 });
+  assert.equal(dug.status, 200);
+  const saved = dug.data.treasure;
+  assert.deepEqual(saved.items, { [dug.data.found]: 1 });
+  assert.equal(saved.coins, 31);
+  assert.equal(saved.digs, 0);
+  assert.equal((await call({ action: 'dig', revision: 2 })).status, 409);
+  assert.deepEqual((await call({ action: 'sync', legacy })).data.treasure, saved);
+  const other = await call({ action: 'sync', ownerKey: randomUUID() });
+  assert.equal(other.data.treasure.digs, 6);
+  assert.deepEqual(other.data.treasure.items, {});
+  assert.equal(other.data.treasure.coins, 0);
+});
 
 test('a full branch archives once and never exposes or transfers ownership', async t => {
   const { database, request } = gardenDatabase(t);
@@ -100,11 +126,12 @@ test('the totals-only migration preserves the shared count and removes watering 
   const database = new DatabaseSync(':memory:');
   t.after(() => database.close());
   const files = readdirSync(migrations).filter(file => file.endsWith('.sql')).sort();
-  for (const file of files.slice(0, -1)) database.exec(readFileSync(new URL(file, migrations), 'utf8'));
+  const index = files.indexOf('0006_water_totals_only.sql');
+  for (const file of files.slice(0, index)) database.exec(readFileSync(new URL(file, migrations), 'utf8'));
   const previousWatering = database.prepare('INSERT INTO garden_watering (id) VALUES (?)');
   previousWatering.run(randomUUID());
   previousWatering.run(randomUUID());
-  database.exec(readFileSync(new URL(files.at(-1), migrations), 'utf8'));
+  database.exec(readFileSync(new URL(files[index], migrations), 'utf8'));
   assert.equal(database.prepare('SELECT waters FROM garden').get().waters, 2);
   assert.equal(database.prepare('PRAGMA table_info(garden)').all().some(column => column.name === 'last_watered_at'), false);
   assert.equal(database.prepare("SELECT name FROM sqlite_schema WHERE name = 'garden_watering'").get(), undefined);

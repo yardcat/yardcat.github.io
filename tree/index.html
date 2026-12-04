@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.2.4">
-  <script src="./garden.js?v=3.2.4" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.3.0">
+  <script src="./garden.js?v=3.3.0" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.2.4" hidden>v3.2.4</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.3.0" hidden>v3.3.0</span>
     </header>
 
     <div class="garden-layout">
@@ -90,9 +90,6 @@
         <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
         <button type="button" id="dig-ground" class="dig-ground" aria-label="在这里挖一铲" hidden>挖</button>
         <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
-        <div class="scene-tools">
-          <button type="button" id="barrage-toggle" aria-pressed="true">弹幕开</button>
-        </div>
         <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
           <button type="button" data-period="auto" aria-pressed="true">实时</button>
           <button type="button" data-period="morning" aria-pressed="false">早晨</button>
@@ -162,7 +159,7 @@
               <button class="button hang" id="open-barrage" type="button">发弹幕</button>
               <button class="button hang treasure-action" id="shovel" type="button" aria-pressed="false">
                 <span class="treasure-icon" data-sprite="shovel" aria-hidden="true"></span><span>小铲子</span>
-                <span class="dig-count" id="shovel-dig-count" aria-hidden="true">6</span>
+                <span class="dig-count" id="shovel-dig-count" aria-hidden="true">—</span>
               </button>
               <button class="button hang treasure-action" id="open-treasure" type="button" aria-controls="treasure" aria-haspopup="dialog">
                 <span class="treasure-icon" data-sprite="chest" aria-hidden="true"></span><span>宝箱</span>
@@ -223,21 +220,21 @@
     <div class="dialog-actions">
       <button class="button hang" id="reading-edit" type="button" hidden>编辑</button>
       <button class="button hang" id="reading-remove" type="button" hidden>取下</button>
-      <button class="button primary" id="reading-close" type="button" autofocus>合上</button>
+      <button class="button primary" id="reading-close" type="button" autofocus>关闭</button>
     </div>
   </dialog>
 
   <dialog id="treasure" aria-labelledby="treasure-title">
     <div class="treasure-head">
       <h2 id="treasure-title">宝箱</h2>
-      <p class="treasure-balance"><span id="treasure-balance">0</span> 沙币</p>
+      <p class="treasure-balance"><span id="treasure-balance">—</span> 沙币</p>
     </div>
     <p class="treasure-dig-quota" id="treasure-dig-quota"></p>
-    <p class="treasure-empty" id="treasure-empty">还没挖到东西。拿起小铲子去草地看看吧。</p>
+    <p class="treasure-empty" id="treasure-empty" hidden>还没挖到东西。拿起小铲子去草地看看吧。</p>
     <ul id="treasure-items" class="treasure-items"></ul>
-    <p id="treasure-storage" class="treasure-storage" hidden>浏览器无法保存宝箱，关闭页面后会失去本次所得。</p>
+    <p id="treasure-storage" class="treasure-storage" role="status" hidden></p>
     <p id="treasure-feedback" class="treasure-feedback" role="status"></p>
-    <div class="dialog-actions"><button class="button primary" id="close-treasure" type="button" autofocus>合上</button></div>
+    <div class="dialog-actions"><button class="button primary" id="close-treasure" type="button" autofocus>关闭</button></div>
   </dialog>
 
   <dialog id="barrage-dialog" aria-labelledby="barrage-title">
@@ -248,7 +245,6 @@
       <p class="character-count" id="barrage-count">0 / 32</p>
       <p class="barrage-notice">弹幕会在共享庭院播放。</p>
       <p class="chime-feedback" id="barrage-feedback" role="status"></p>
-      <label class="barrage-playback"><input id="barrage-enabled" type="checkbox" checked>播放弹幕</label>
       <div class="dialog-actions">
         <button class="button hang" id="close-barrage" type="button">关闭</button>
         <button class="button primary" id="send-barrage" type="submit">发送</button>

@@ -152,9 +152,11 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   display: block;
   width: 100%;
   filter:
-    drop-shadow(0 0 .055rem rgb(255 250 222 / calc(.82 + var(--night, 0) * .16)))
-    drop-shadow(0 0 var(--bell-halo-size, calc(.15rem + var(--night, 0) * .29rem))
-      rgb(255 223 151 / var(--bell-halo-opacity, calc(.36 + var(--night, 0) * .37))))
+    drop-shadow(0 0 .06rem #fff9dc)
+    drop-shadow(0 calc(.07rem * var(--day, 1)) .025rem rgb(255 249 220 / var(--day, 1)))
+    drop-shadow(0 0 .085rem rgb(104 61 17 / calc(.92 * var(--day, 1))))
+    drop-shadow(0 0 var(--bell-halo-size, calc(.31rem + var(--night, 0) * .13rem))
+      rgb(255 223 151 / var(--bell-halo-opacity, calc(.85 - var(--night, 0) * .12))))
     drop-shadow(0 .08rem .14rem #392a2a45);
 }
 .chime-bell img { display: block; width: 100%; height: auto; }
@@ -445,8 +447,6 @@ dialog::backdrop { background: #1f2a2455; backdrop-filter: blur(3px); }
 #chime-form footer .dialog-actions { margin-top: .65rem; }
 dialog label { display: block; margin: .8rem 0 .4rem; font-size: .85rem; color: var(--muted); }
 dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-radius: .8rem; padding: .65rem .85rem; background: #fff; color: inherit; font-size: 1.05rem; font-family: var(--serif); letter-spacing: .1em; }
-.barrage-playback { display: flex; align-items: center; gap: .4rem; }
-.barrage-playback input { width: auto; margin: 0; accent-color: var(--green); }
 .character-count { margin-top: .3rem; text-align: right; }
 
 /* 挂风铃弹窗里的样式挑选：第一格随机，后面一格格缩略图 */
@@ -574,9 +574,6 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .garden-actions .button { padding-inline: .3rem; }
 }
 
-.scene-tools { display: flex; gap: .35rem; top: max(.85rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); z-index: 12; }
-.scene-tools button { min-height: 2.75rem; border: 1px solid #f5f3e99c; border-radius: 999px; padding: .25rem .75rem; color: var(--ink); background: #fbf9efec; font-size: .76rem; }
-.scene-tools button[aria-pressed="false"]#barrage-toggle { background: #fbf9efa3; }
 .scene .debug-panel { top: 3.65rem; }
 @media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
   .scene .time-switch { top: calc(3.55rem + env(safe-area-inset-top)); }

@@ -1,16 +1,17 @@
+import { requestId, requestTreasure } from './shared-garden.js?v=3.3.0';
+
+const OWNER_KEY = 'garden-treasure-owner:v1';
 const STORAGE_KEY = 'garden-treasure:v1';
-const INITIAL_DIGS = 6;
 const REFILL_INTERVAL = 60 * 60 * 1000;
 const LOOT = [
-  { id: 'mahjong', name: '麻将', caption: '沙沙的宝贝', price: 16, weight: 17 },
-  { id: 'bone', name: '骨头', caption: '旺财谗哭了', price: 8, weight: 23 },
-  { id: 'glass', name: '海玻璃', caption: '河流磨圆了它的棱角', price: 12, weight: 16 },
-  { id: 'shell', name: '贝壳', caption: '把耳朵凑近，听一听', price: 10, weight: 15 },
-  { id: 'amethyst', name: '紫水晶', caption: '泥土里藏着一小片晚霞', price: 30, weight: 5 },
-  { id: 'old-coin', name: '旧铜钱', caption: '不知道是谁落下的零钱', price: 20, weight: 8 },
-  { id: 'pebble', name: '花纹石', caption: '石头上有一条小小的河', price: 5, weight: 16 },
+  { id: 'mahjong', name: '麻将', caption: '沙沙的宝贝' },
+  { id: 'bone', name: '骨头', caption: '旺财谗哭了' },
+  { id: 'glass', name: '海玻璃', caption: '河流磨圆了它的棱角' },
+  { id: 'shell', name: '贝壳', caption: '把耳朵凑近，听一听' },
+  { id: 'amethyst', name: '紫水晶', caption: '泥土里藏着一小片晚霞' },
+  { id: 'old-coin', name: '旧铜钱', caption: '不知道是谁落下的零钱' },
+  { id: 'pebble', name: '花纹石', caption: '石头上有一条小小的河' },
 ];
-const WEIGHT = LOOT.reduce((sum, item) => sum + item.weight, 0);
 
 export function mountTreasure(scene, isTreeAt) {
   const meadow = document.querySelector('#dig-meadow');
@@ -27,77 +28,102 @@ export function mountTreasure(scene, isTreeAt) {
   const empty = document.querySelector('#treasure-empty');
   const feedback = document.querySelector('#treasure-feedback');
   const storageWarning = document.querySelector('#treasure-storage');
-  let persistent = true;
-  let saved = read() ?? { coins: 0, items: {} };
+  let ownerKey;
+  let saved;
+  let prices;
+  let receivedAt;
+  let serverTime;
+  let loading;
+  let changing = false;
+  const updates = typeof BroadcastChannel === 'function' ? new BroadcastChannel('garden-treasure') : null;
+  updates?.addEventListener('message', ({ data }) => {
+    if (ownerKey && ownerKey === data.ownerKey) accept(data.result);
+  });
   let active = false;
   let nextDigAt = 0;
   let captionTimeout;
   let lastMark;
 
-  function read() {
-    let raw;
-    try {
-      raw = localStorage.getItem(STORAGE_KEY);
-    } catch {
-      persistent = false;
-      return null;
-    }
-    try {
-      const data = JSON.parse(raw);
-      const coins = Number.isSafeInteger(data?.coins) && data.coins >= 0 ? data.coins : 0;
-      const items = Object.fromEntries(LOOT.flatMap(({ id }) => {
-        const amount = data?.items?.[id];
-        return Number.isSafeInteger(amount) && amount > 0 ? [[id, amount]] : [];
-      }));
-      const digs = Number.isSafeInteger(data?.digs) && data.digs >= 0 ? data.digs : null;
-      const digRefilledAt = Number.isSafeInteger(data?.digRefilledAt) && data.digRefilledAt > 0 ? data.digRefilledAt : null;
-      return { coins, items, digs, digRefilledAt };
-    } catch {
-      return { coins: 0, items: {} };
-    }
+  function identity() {
+    const existing = localStorage.getItem(OWNER_KEY);
+    if (existing) return existing;
+    const key = requestId();
+    localStorage.setItem(OWNER_KEY, key);
+    return key;
   }
 
-  function refill(state, now) {
-    if (state.digs == null || state.digRefilledAt == null) {
-      return { ...state, digs: INITIAL_DIGS, digRefilledAt: now };
-    }
-    const hours = Math.floor((now - state.digRefilledAt) / REFILL_INTERVAL);
-    if (hours <= 0) return state;
-    return { ...state, digs: state.digs + hours, digRefilledAt: state.digRefilledAt + hours * REFILL_INTERVAL };
+  function accept(result) {
+    if (saved && result.treasure.revision < saved.revision) return;
+    saved = result.treasure;
+    prices = result.prices;
+    receivedAt = performance.now();
+    serverTime = result.serverTime;
+    storageWarning.hidden = true;
+    render();
   }
 
-  function update(change) {
-    function apply() {
-      const previous = persistent ? read() ?? saved : saved;
-      const current = refill(previous, Date.now());
-      const changed = change?.(current);
-      saved = changed || current;
-      if (persistent && saved !== previous) {
+  function reportError(error) {
+    if (error.snapshot?.treasure) accept(error.snapshot);
+    storageWarning.textContent = error.message;
+    storageWarning.hidden = false;
+  }
+
+  async function load() {
+    try {
+      if (!ownerKey) {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+          ownerKey = navigator.locks ? await navigator.locks.request(OWNER_KEY, identity) : identity();
         } catch {
-          persistent = false;
+          throw new Error('请允许浏览器保存访客标识，再打开宝箱。');
         }
       }
-      if (changed) render();
-      else renderQuota();
-      return Boolean(changed);
+      const raw = localStorage.getItem(STORAGE_KEY);
+      let legacy;
+      try { legacy = JSON.parse(raw); } catch { /* Ignore malformed old saves. */ }
+      accept(await requestTreasure({ ownerKey, action: 'sync', legacy }));
+      if (raw !== null) localStorage.removeItem(STORAGE_KEY);
+      return true;
+    } catch (error) {
+      reportError(error);
+      return false;
     }
-    return navigator.locks && persistent ? navigator.locks.request(STORAGE_KEY, apply) : apply();
   }
 
-  function nextRefillText() {
-    const remaining = (saved.digRefilledAt ?? Date.now()) + REFILL_INTERVAL - Date.now();
-    const minutes = Math.max(1, Math.ceil(remaining / 60000));
-    return `约 ${minutes} 分钟后补 1 次`;
+  function sync() {
+    loading ??= load().finally(() => { loading = undefined; });
+    return loading;
+  }
+
+  async function change(action, item) {
+    if (changing || !saved) return;
+    changing = true;
+    try {
+      const result = await requestTreasure({ ownerKey, action, item, revision: saved.revision });
+      accept(result);
+      updates?.postMessage({ ownerKey, result });
+      return result;
+    } catch (error) {
+      reportError(error);
+      if (action === 'dig') showCaption(error.message);
+    } finally {
+      changing = false;
+    }
+  }
+
+  function quotaNow() {
+    const elapsed = Math.max(0, serverTime - saved.digRefilledAt + performance.now() - receivedAt);
+    return {
+      count: saved.digs + Math.floor(elapsed / REFILL_INTERVAL),
+      minutes: Math.ceil((REFILL_INTERVAL - elapsed % REFILL_INTERVAL) / 60000),
+    };
   }
 
   function renderQuota() {
-    const count = saved.digs ?? INITIAL_DIGS;
+    if (!saved) return;
+    const { count, minutes } = quotaNow();
     shovelCount.textContent = String(count);
     shovel.setAttribute('aria-label', `小铲子，剩余 ${count} 次`);
-    quota.textContent = `剩余 ${count} 次 · ${nextRefillText()}`;
-    storageWarning.hidden = persistent;
+    quota.textContent = `剩余 ${count} 次 · 约 ${minutes} 分钟后补 1 次`;
   }
 
   function icon(id) {
@@ -119,13 +145,13 @@ export function mountTreasure(scene, isTreeAt) {
       name.textContent = item.name;
       const amount = document.createElement('small');
       amount.className = 'treasure-amount';
-      amount.textContent = `× ${saved.items[item.id]} · 单件 ${item.price} 沙币`;
+      amount.textContent = `× ${saved.items[item.id]} · 单件 ${prices[item.id]} 沙币`;
       details.append(name, amount);
       const sell = document.createElement('button');
       sell.type = 'button';
       sell.className = 'button hang treasure-sell';
       sell.textContent = '出售';
-      sell.setAttribute('aria-label', `出售一件${item.name}，获得 ${item.price} 沙币`);
+      sell.setAttribute('aria-label', `出售一件${item.name}，获得 ${prices[item.id]} 沙币`);
       sell.addEventListener('click', () => sellOne(item, sell));
       row.append(icon(item.id), details, sell);
       return row;
@@ -136,16 +162,12 @@ export function mountTreasure(scene, isTreeAt) {
 
   async function sellOne(item, button) {
     const returnFocus = button === document.activeElement;
+    feedback.textContent = '';
     button.disabled = true;
-    const sold = await update(state => {
-      if (!state.items[item.id]) return null;
-      const items = { ...state.items };
-      if (--items[item.id] === 0) delete items[item.id];
-      return { ...state, coins: state.coins + item.price, items };
-    });
-    if (!sold) render();
-    feedback.textContent = sold ? `已出售 ${item.name}，获得 ${item.price} 沙币。` : '这件物品已经售出。';
-    if (returnFocus) {
+    const sold = await change('sell', item.id);
+    button.disabled = false;
+    if (sold) feedback.textContent = `已出售 ${item.name}，获得 ${prices[item.id]} 沙币。`;
+    if (returnFocus && chest.open) {
       (list.querySelector(`[data-item="${item.id}"] button`) ?? list.querySelector('button') ?? close).focus();
     }
   }
@@ -172,23 +194,15 @@ export function mountTreasure(scene, isTreeAt) {
     scene.classList.toggle('is-digging', next);
     clearTimeout(captionTimeout);
     caption.replaceChildren();
-    if (next) showCaption('小铲子已拿起', `点草地挖一铲 · 剩余 ${saved.digs} 次`);
+    if (next) showCaption('小铲子已拿起', `点草地挖一铲 · 剩余 ${quotaNow().count} 次`);
   }
 
   async function dig(x, y) {
     if (performance.now() < nextDigAt) return;
     nextDigAt = performance.now() + 430;
-    let item;
-    const found = await update(state => {
-      if (!state.digs) return null;
-      let roll = Math.random() * WEIGHT;
-      item = LOOT.find(entry => (roll -= entry.weight) < 0) ?? LOOT.at(-1);
-      return { ...state, digs: state.digs - 1, items: { ...state.items, [item.id]: (state.items[item.id] ?? 0) + 1 } };
-    });
-    if (!found) {
-      showCaption('挖宝次数用完了', nextRefillText());
-      return;
-    }
+    const result = await change('dig');
+    if (!result) return;
+    const item = LOOT.find(entry => entry.id === result.found);
     const box = scene.getBoundingClientRect();
     lastMark?.remove();
     const mark = document.createElement('span');
@@ -224,42 +238,43 @@ export function mountTreasure(scene, isTreeAt) {
     dig(box.left + box.width / 2, box.bottom - 4);
   });
   shovel.addEventListener('click', async event => {
-    if (!active) {
-      await update();
-      if (saved.digs === 0) {
-        showCaption('挖宝次数用完了', nextRefillText());
+    if (active) {
+      setActive(false);
+    } else {
+      shovel.disabled = true;
+      const ready = await sync();
+      shovel.disabled = false;
+      if (!ready) {
+        showCaption(storageWarning.textContent);
         return;
       }
+      const { count, minutes } = quotaNow();
+      if (count === 0) {
+        showCaption('挖宝次数用完了', `约 ${minutes} 分钟后补 1 次`);
+        return;
+      }
+      if (chest.open) return;
+      setActive(true);
+      if (event.detail === 0) ground.focus({ preventScroll: true });
     }
-    setActive(!active);
-    if (active && event.detail === 0) ground.focus({ preventScroll: true });
   });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !active || document.querySelector('dialog[open]')) return;
     setActive(false);
     shovel.focus({ preventScroll: true });
   });
-  open.addEventListener('click', async () => {
+  open.addEventListener('click', () => {
     setActive(false);
-    await update();
     feedback.textContent = '';
-    render();
     chest.showModal();
+    sync();
   });
   close.addEventListener('click', () => chest.close());
-  window.addEventListener('storage', event => {
-    if (event.key === STORAGE_KEY && persistent) {
-      saved = read() ?? saved;
-      if (chest.open) render();
-      else renderQuota();
-    }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) sync();
   });
-  function refreshQuota() {
-    if (document.hidden) return;
-    if (Date.now() - saved.digRefilledAt >= REFILL_INTERVAL) update();
-    else renderQuota();
-  }
-  document.addEventListener('visibilitychange', refreshQuota);
-  setInterval(refreshQuota, 15_000);
-  update();
+  setInterval(() => {
+    if (!document.hidden) renderQuota();
+  }, 15000);
+  sync();
 }

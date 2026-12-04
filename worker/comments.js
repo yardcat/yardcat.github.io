@@ -1,8 +1,10 @@
 import { handleBarrage, handleGarden } from './garden.js';
+import { handleTreasure } from './treasure.js';
 
 const MAX_BODY_BYTES = 8192;
 const GITHUB_PAGES_ORIGIN = 'https://yardcat.github.io';
 const gardenRoutes = new Map([
+  ['/api/garden/treasure', handleTreasure],
   ['/api/garden', handleGarden],
   ['/api/garden/barrage', handleBarrage],
 ]);

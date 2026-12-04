@@ -1,10 +1,12 @@
 const { HttpError, originOf, pathOf } = require('./http');
 const { listComments, createComment } = require('./comments');
 const { garden, barrage } = require('./garden');
+const { treasure } = require('./treasure');
 
 const PAGES_ORIGIN = process.env.PAGES_ORIGIN || 'https://yardcat.github.io';
 
 const routes = new Map([
+  ['/api/garden/treasure', { POST: treasure, denied: '请从庭院页面访问。' }],
   ['/api/comments', { GET: listComments, POST: createComment, denied: '请从评论页面访问。' }],
   ['/api/garden', { GET: garden, POST: garden, denied: '请从庭院页面访问。' }],
   ['/api/garden/barrage', { GET: barrage, POST: barrage, denied: '请从庭院页面访问。' }],

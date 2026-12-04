@@ -33,8 +33,6 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
   const input = document.querySelector('#barrage-input');
   const count = document.querySelector('#barrage-count');
   const status = document.querySelector('#barrage-feedback');
-  const playback = document.querySelector('#barrage-enabled');
-  const toggle = document.querySelector('#barrage-toggle');
   const close = document.querySelector('#close-barrage');
   const send = document.querySelector('#send-barrage');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -46,17 +44,6 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
   let lane = 0;
   let refreshing = false;
   let pending;
-  const playbackKey = 'garden-barrage-enabled:v1';
-  try {
-    playback.checked = localStorage.getItem(playbackKey) !== 'off';
-  } catch { /* Respect the initial checkbox when storage is unavailable. */ }
-  function reflectPlayback() {
-    toggle.setAttribute('aria-pressed', String(playback.checked));
-    toggle.textContent = playback.checked ? '弹幕开' : '弹幕关';
-    toggle.setAttribute('aria-label', playback.checked ? '弹幕开启' : '弹幕关闭');
-  }
-  reflectPlayback();
-
   // 速度不一致时，后发的快弹幕会追上前面的慢弹幕，所以要挑一条撞不上的泳道：
   // 用「追上所需时间 − 前一条完全离场时间」算余量，余量够就选，否则选余量最大的。
   function pickLane(speed, now) {
@@ -87,7 +74,7 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
 
   function playNext(preview) {
     const now = performance.now();
-    if (document.hidden || (!preview && (!playback.checked || now - lastPlayed < PLAY_INTERVAL))) return;
+    if (document.hidden || (!preview && now - lastPlayed < PLAY_INTERVAL)) return;
 
     queue = queue.filter(id => messages.has(id));
     if (!queue.length) queue = shuffled(messages.keys());
@@ -135,7 +122,7 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
   }
 
   async function refresh() {
-    if (refreshing || !playback.checked || document.hidden) return;
+    if (refreshing || document.hidden) return;
     refreshing = true;
     try {
       const { messages: latest } = await requestBarrage();
@@ -160,19 +147,6 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
   close.addEventListener('click', () => editor.close());
   editor.addEventListener('cancel', event => {
     if (send.disabled) event.preventDefault();
-  });
-  playback.addEventListener('change', () => {
-    reflectPlayback();
-    try {
-      localStorage.setItem(playbackKey, playback.checked ? 'on' : 'off');
-    } catch { /* The toggle still applies to this page. */ }
-    if (!playback.checked) layer.replaceChildren();
-    else if (poll) refresh();
-    else playNext();
-  });
-  toggle.addEventListener('click', () => {
-    playback.checked = !playback.checked;
-    playback.dispatchEvent(new Event('change'));
   });
   reduced.addEventListener?.('change', () => layer.replaceChildren());
 
