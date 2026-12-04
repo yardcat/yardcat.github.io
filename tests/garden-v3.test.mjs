@@ -82,15 +82,34 @@ test('a full branch archives once and never exposes or transfers ownership', asy
   assert.equal((await request()).data.chimes.length, 5);
 });
 
-test('the shared tree records a single watering and retains its last watering time', async t => {
-  const { request } = gardenDatabase(t);
-  const water = { action: 'water', id: randomUUID() };
+test('the shared tree increments only its total and rejects a stale retry', async t => {
+  const { database, request } = gardenDatabase(t);
+  const water = { action: 'water', expectedWaters: 0 };
   const first = await request(water);
-  await request(water);
+  const stale = await request(water);
+  const second = await request({ ...water, expectedWaters: stale.data.waters });
   const reopened = await request();
   assert.equal(first.status, 200);
-  assert.equal(reopened.data.waters, 1);
-  assert.ok(first.data.lastWateredAt > Date.now() - 10000);
-  assert.equal(reopened.data.lastWateredAt, first.data.lastWateredAt);
+  assert.equal(stale.status, 409);
+  assert.equal(stale.data.code, 'water_count_changed');
+  assert.equal(stale.data.waters, 1);
+  assert.equal(second.status, 200);
+  assert.equal(reopened.data.waters, 2);
+  assert.equal(Object.hasOwn(reopened.data, 'lastWateredAt'), false);
+  assert.equal(database.prepare("SELECT name FROM sqlite_schema WHERE name = 'garden_watering'").get(), undefined);
   assert.deepEqual(reopened.data.messages, []);
+});
+
+test('the totals-only migration preserves the shared count and removes watering history', t => {
+  const database = new DatabaseSync(':memory:');
+  t.after(() => database.close());
+  const files = readdirSync(migrations).filter(file => file.endsWith('.sql')).sort();
+  for (const file of files.slice(0, -1)) database.exec(readFileSync(new URL(file, migrations), 'utf8'));
+  const previousWatering = database.prepare('INSERT INTO garden_watering (id) VALUES (?)');
+  previousWatering.run(randomUUID());
+  previousWatering.run(randomUUID());
+  database.exec(readFileSync(new URL(files.at(-1), migrations), 'utf8'));
+  assert.equal(database.prepare('SELECT waters FROM garden').get().waters, 2);
+  assert.equal(database.prepare('PRAGMA table_info(garden)').all().some(column => column.name === 'last_watered_at'), false);
+  assert.equal(database.prepare("SELECT name FROM sqlite_schema WHERE name = 'garden_watering'").get(), undefined);
 });

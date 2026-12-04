@@ -1,5 +1,5 @@
 ﻿// 氛围粒子：萤火虫、日间光尘、点击迸发的爱心/星星/水滴、流星
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function heart(context, x, y, s) {
   context.beginPath();
@@ -30,10 +30,10 @@ export function createFx(canvas, scene, sky) {
   const particles = [];
 
   const rand = (a, b) => a + Math.random() * (b - a);
-  const flies = Array.from({ length: 30 }, () => ({
+  const flies = Array.from({ length: 18 }, () => ({
     x: Math.random(), y: rand(.48, .92), vx: 0, vy: 0, phase: Math.random() * 6.28, speed: rand(.6, 1.4),
   }));
-  const motes = Array.from({ length: 26 }, () => ({
+  const motes = Array.from({ length: 14 }, () => ({
     x: Math.random(), y: Math.random(), size: rand(1, 2.6), speed: rand(.004, .012), phase: Math.random() * 6.28,
   }));
 
@@ -48,7 +48,7 @@ export function createFx(canvas, scene, sky) {
 
   // kind: heart | star | drop | note | spark | zzz
   function burst(x, y, kind = 'spark', count = 10, color) {
-    if (reduced) count = Math.min(count, 3);
+    if (motion.matches) return;
     const palette = {
       heart: ['#ff7a9a', '#ff9fb5', '#ffb8c8'],
       star: ['#fff2a8', '#ffe27a', '#ffffff', '#ffd1f0'],
@@ -73,7 +73,7 @@ export function createFx(canvas, scene, sky) {
   }
 
   function meteor() {
-    if (sky.state.night < .8 || document.hidden || reduced) return;
+    if (sky.state.night < .8 || document.hidden || motion.matches) return;
     const el = document.createElement('i');
     el.className = 'meteor';
     el.style.left = `${rand(10, 70)}%`;
@@ -97,6 +97,11 @@ export function createFx(canvas, scene, sky) {
     clock += dt;
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     context.clearRect(0, 0, width, height);
+    if (motion.matches) {
+      particles.length = 0;
+      requestAnimationFrame(frame);
+      return;
+    }
     context.globalCompositeOperation = 'lighter';
 
     const night = sky.state.night;
@@ -105,7 +110,8 @@ export function createFx(canvas, scene, sky) {
         fly.vx += (Math.random() - .5) * .5 * dt * fly.speed;
         fly.vy += (Math.random() - .5) * .35 * dt * fly.speed;
         fly.vx *= .985; fly.vy *= .985;
-        if (!reduced) { fly.x += fly.vx * dt * 3; fly.y += fly.vy * dt * 3; }
+        fly.x += fly.vx * dt * 3;
+        fly.y += fly.vy * dt * 3;
         if (fly.x < -.02) fly.x = 1.02; if (fly.x > 1.02) fly.x = -.02;
         if (fly.y < .4) fly.vy += dt * .3; if (fly.y > .95) fly.vy -= dt * .3;
         const blink = Math.max(0, Math.sin(clock * fly.speed * 2 + fly.phase));

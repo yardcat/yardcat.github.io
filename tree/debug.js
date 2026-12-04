@@ -2,6 +2,7 @@ const LOG_LIMIT = 40;
 const BARRAGE_LIMIT = 50;
 const TITLE_CLICKS = 5;
 const MAX_CLICK_GAP = 600;
+const TAP_SLOP = 10;
 const time = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'medium', hour12: false });
 
 export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky }) {
@@ -152,7 +153,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
   barrageDetails.addEventListener('toggle', renderBarrage);
   let lastClickAt = -Infinity;
   let titleClicks = 0;
-  toggle.addEventListener('click', () => {
+  function activateTitle() {
     const now = performance.now();
     titleClicks = now - lastClickAt <= MAX_CLICK_GAP ? titleClicks + 1 : 1;
     lastClickAt = now;
@@ -164,7 +165,32 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
       const { top, bottom } = panel.getBoundingClientRect();
       if (top < 0 || bottom > window.innerHeight) panel.closest('.scene').scrollIntoView();
     }
-  });
+  }
+  toggle.addEventListener('click', activateTitle);
+
+  // Cancel only stationary taps on the heading. Older mobile WebViews can
+  // still magnify on double-tap when the heading uses touch-action.
+  let tap;
+  function stayedOnTitle(touch) {
+    return tap && touch?.identifier === tap.id &&
+      Math.hypot(touch.clientX - tap.x, touch.clientY - tap.y) <= TAP_SLOP &&
+      toggle.contains(document.elementFromPoint(touch.clientX, touch.clientY));
+  }
+  toggle.addEventListener('touchstart', event => {
+    const touch = event.touches[0];
+    tap = event.touches.length === 1 ? { id: touch.identifier, x: touch.clientX, y: touch.clientY } : null;
+  }, { passive: true });
+  toggle.addEventListener('touchmove', event => {
+    if (event.touches.length !== 1 || !stayedOnTitle(event.touches[0])) tap = null;
+  }, { passive: true });
+  toggle.addEventListener('touchcancel', () => { tap = null; });
+  toggle.addEventListener('touchend', event => {
+    const tapped = event.cancelable && event.touches.length === 0 && stayedOnTitle(event.changedTouches[0]);
+    tap = null;
+    if (!tapped) return;
+    event.preventDefault();
+    activateTitle();
+  }, { passive: false });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || panel.hidden || document.querySelector('dialog[open], .is-postcard')) return;
     const moveFocus = panel.contains(document.activeElement) || periodPanel.contains(document.activeElement);

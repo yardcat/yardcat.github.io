@@ -32,26 +32,25 @@ function toBarrage(row) {
 }
 
 async function readSnapshot() {
-  let gardenRows;
+  const garden = rest('/garden?select=planted_at,waters,revision&id=eq.1&limit=1');
   try {
-    gardenRows = await rest('/garden?select=planted_at,waters,revision,last_watered_at&id=eq.1&limit=1');
+    const [gardenRows, chimeRows, archiveRows] = await Promise.all([
+      garden,
+      rest('/garden_chimes?select=id,slot,text,shape,owner_key&order=slot.asc'),
+      rest('/garden_chime_archive?select=id,text,archived_at&order=archived_at.desc,id&limit=30'),
+    ]);
+    return {
+      ...toSnapshot(gardenRows, chimeRows.map(row => ({ ...row, protected: Boolean(row.owner_key) }))),
+      archive: archiveRows.map(row => ({ id: row.id, text: row.text, archivedAt: Number(row.archived_at) })),
+    };
   } catch (error) {
-    if (!['42703', 'PGRST204'].includes(error.code)) throw error;
+    if (!['42703', '42P01', 'PGRST204', 'PGRST205'].includes(error.code)) throw error;
     const [legacyRows, legacyChimes] = await Promise.all([
-      rest('/garden?select=planted_at,waters,revision&id=eq.1&limit=1'),
+      garden,
       rest('/garden_chimes?select=*&order=slot.asc'),
     ]);
     return toSnapshot(legacyRows, legacyChimes);
   }
-  const [chimeRows, archiveRows] = await Promise.all([
-    rest('/garden_chimes?select=id,slot,text,shape,owner_key&order=slot.asc'),
-    rest('/garden_chime_archive?select=id,text,archived_at&order=archived_at.desc,id&limit=30'),
-  ]);
-  return {
-    ...toSnapshot(gardenRows, chimeRows.map(row => ({ ...row, protected: Boolean(row.owner_key) }))),
-    lastWateredAt: Number(gardenRows[0].last_watered_at) || null,
-    archive: archiveRows.map(row => ({ id: row.id, text: row.text, archivedAt: Number(row.archived_at) })),
-  };
 }
 
 function toSnapshot(gardenRows, chimeRows) {
@@ -88,15 +87,22 @@ function readCaption(text) {
   return caption;
 }
 
-async function water(id) {
-  // 主键冲突时静默忽略，等价于 ON CONFLICT DO NOTHING：
-  // 重复提交不会重复触发 garden_on_water，waters 不会被多浇一次。
-  await rest('/garden_watering', {
-    method: 'POST',
-    body: { id },
-    prefer: 'resolution=ignore-duplicates,return=minimal',
-  });
-  return readSnapshot();
+async function water(expectedWaters) {
+  if (!Number.isSafeInteger(expectedWaters) || expectedWaters < 0) {
+    throw new HttpError(400, '请刷新小院后再浇水。');
+  }
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const [current] = await rest('/garden?select=waters,revision&id=eq.1&limit=1');
+    if (Number(current.waters) !== expectedWaters) break;
+    const revision = Number(current.revision);
+    const rows = await rest(`/garden?id=eq.1&waters=eq.${expectedWaters}&revision=eq.${revision}&select=waters`, {
+      method: 'PATCH',
+      body: { waters: expectedWaters + 1, revision: revision + 1 },
+      prefer: 'return=representation',
+    });
+    if (rows.length) return { status: 200, body: await readSnapshot() };
+  }
+  return { status: 409, body: { ...await readSnapshot(), code: 'water_count_changed', error: '小院刚有变化，请再点一次浇水。' } };
 }
 
 async function insertChime(id, slot, caption, shape) {
@@ -195,13 +201,10 @@ async function garden(event) {
 
   if (!isJson(event)) throw new HttpError(415, '提交内容必须为 JSON。');
 
-  const { action, id, text, shape, ownerKey } = readJson(event, '请输入庭院操作。');
+  const { action, id, text, shape, ownerKey, expectedWaters } = readJson(event, '请输入庭院操作。');
+  if (action === 'water') return water(expectedWaters);
   if (typeof id !== 'string' || !UUID.test(id)) {
     throw new HttpError(400, '无法识别这次操作，请重试。');
-  }
-
-  if (action === 'water') {
-    return { status: 200, body: await water(id) };
   }
 
   const owner = typeof ownerKey === 'string' && UUID.test(ownerKey) ? ownerKey : null;

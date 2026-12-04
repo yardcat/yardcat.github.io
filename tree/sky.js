@@ -3,7 +3,7 @@ const N = {
   skyTop: '#0f1b3f', skyMid: '#1d2e5d', skyBot: '#3a4a7c',
   far: '#3b4b73', mid: '#303f63', near: '#2f4a4c',
   meadowA: '#3f5e4a', meadowB: '#2f4a3b', waterA: '#4a6a9c', waterB: '#27406e',
-  tint: '#6a78b4', mist: '#9fb2e0', sun: '#ffffff',
+  mist: '#9fb2e0', sun: '#ffffff',
   night: 1, mistO: .5, cloudO: .22,
 };
 
@@ -13,29 +13,29 @@ const KEYS = [
   [5.8, {
     skyTop: '#5d6fa5', skyMid: '#e8a79f', skyBot: '#fbd7a2', far: '#a6a4c2', mid: '#97a1bc', near: '#8aa398',
     meadowA: '#aab98b', meadowB: '#8fa67a', waterA: '#d3b8c0', waterB: '#8ea3bd',
-    tint: '#f6d2c4', mist: '#ffe6dc', sun: '#ffc48a', night: .3, mistO: .85, cloudO: .6,
+    mist: '#ffe6dc', sun: '#ffc48a', night: .3, mistO: .85, cloudO: .6,
   }],
   [7.5, {
     skyTop: '#a9d0ea', skyMid: '#f0ecd9', skyBot: '#fde9c4', far: '#cdd9de', mid: '#b8c9cf', near: '#a8bfae',
     meadowA: '#cad7a8', meadowB: '#aac08b', waterA: '#b3d3d2', waterB: '#78aab2',
-    tint: '#fff1e0', mist: '#ffffff', sun: '#fff0c0', night: 0, mistO: .65, cloudO: .85,
+    mist: '#ffffff', sun: '#fff0c0', night: 0, mistO: .65, cloudO: .85,
   }],
   [12, {
     skyTop: '#86c3ec', skyMid: '#cde8f2', skyBot: '#f1f6ee', far: '#c3d8e2', mid: '#a9c6d0', near: '#98bba0',
-    meadowA: '#bfd89a', meadowB: '#9fc07d', waterA: '#8ed0d8', waterB: '#54a3b3',
-    tint: '#ffffff', mist: '#ffffff', sun: '#fffbe6', night: 0, mistO: .12, cloudO: 1,
+    meadowA: '#bfd39e', meadowB: '#9fba83', waterA: '#a0c8c6', waterB: '#689c9f',
+    mist: '#ffffff', sun: '#fffbe6', night: 0, mistO: .12, cloudO: 1,
   }],
   [16.5, {
     skyTop: '#9fc9e6', skyMid: '#efe9cf', skyBot: '#fbe1ac', far: '#c6d4d6', mid: '#b0c2c6', near: '#9fb89c',
     meadowA: '#c4d29a', meadowB: '#a5ba81', waterA: '#a8cdca', waterB: '#6aa0a6',
-    tint: '#fff0d6', mist: '#fff6e6', sun: '#fff0b0', night: 0, mistO: .22, cloudO: .9,
+    mist: '#fff6e6', sun: '#fff0b0', night: 0, mistO: .22, cloudO: .9,
   }],
   [18.4, {
     skyTop: '#4a4f87', skyMid: '#e68e79', skyBot: '#fcc178', far: '#8a7fa0', mid: '#756e92', near: '#66767a',
     meadowA: '#8f9a6c', meadowB: '#76855c', waterA: '#d99b8b', waterB: '#6d7194',
-    tint: '#f0b494', mist: '#f6d3cc', sun: '#ff9a5c', night: .2, mistO: .4, cloudO: .7,
+    mist: '#f6d3cc', sun: '#ff9a5c', night: .2, mistO: .4, cloudO: .7,
   }],
-  [19.8, { ...N, night: .9, tint: '#7a7fb6' }],
+  [19.8, { ...N, night: .9 }],
   [24, N],
 ];
 
@@ -90,6 +90,7 @@ export function createSky(scene) {
   let override = null;
   let shown = realHour();
   let tween = null;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const state = { hour: shown, night: 0, period: periodOf(shown), onChange: () => {} };
 
   function apply(hour) {
@@ -99,7 +100,7 @@ export function createSky(scene) {
       'sky-top': p.skyTop, 'sky-mid': p.skyMid, 'sky-bot': p.skyBot,
       far: p.far, mid: p.mid, near: p.near,
       'meadow-a': p.meadowA, 'meadow-b': p.meadowB, 'water-a': p.waterA, 'water-b': p.waterB,
-      tint: p.tint, mist: p.mist, sun: p.sun,
+      mist: p.mist, sun: p.sun,
     };
     for (const [key, value] of Object.entries(vars)) style.setProperty(`--${key}`, value);
     style.setProperty('--night', p.night.toFixed(3));
@@ -137,6 +138,11 @@ export function createSky(scene) {
     const delta = (target - from + 24) % 24;
     const start = performance.now();
     cancelAnimationFrame(tween);
+    if (motion.matches) {
+      shown = target;
+      apply(shown);
+      return;
+    }
     const step = now => {
       const t = Math.min(1, (now - start) / 1800);
       shown = (from + delta * smooth(t)) % 24;

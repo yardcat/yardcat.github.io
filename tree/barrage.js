@@ -1,4 +1,4 @@
-import { requestBarrage, requestId } from './shared-garden.js?v=3.0.0';
+import { requestBarrage, requestId } from './shared-garden.js?v=3.1.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 
 const PLAY_INTERVAL = 4500;
@@ -25,7 +25,7 @@ function shuffled(messages) {
   return order;
 }
 
-export function createBarrage(feedback, { poll = true, onMessages } = {}) {
+export function createBarrage(notify, { poll = true, onMessages } = {}) {
   const layer = document.querySelector('#barrage-layer');
   const open = document.querySelector('#open-barrage');
   const editor = document.querySelector('#barrage-dialog');
@@ -51,7 +51,12 @@ export function createBarrage(feedback, { poll = true, onMessages } = {}) {
   try {
     playback.checked = localStorage.getItem(playbackKey) !== 'off';
   } catch { /* Respect the initial checkbox when storage is unavailable. */ }
-  toggle.setAttribute('aria-pressed', String(playback.checked));
+  function reflectPlayback() {
+    toggle.setAttribute('aria-pressed', String(playback.checked));
+    toggle.textContent = playback.checked ? '弹幕开' : '弹幕关';
+    toggle.setAttribute('aria-label', playback.checked ? '弹幕开启' : '弹幕关闭');
+  }
+  reflectPlayback();
 
   // 速度不一致时，后发的快弹幕会追上前面的慢弹幕，所以要挑一条撞不上的泳道：
   // 用「追上所需时间 − 前一条完全离场时间」算余量，余量够就选，否则选余量最大的。
@@ -158,7 +163,7 @@ export function createBarrage(feedback, { poll = true, onMessages } = {}) {
     if (send.disabled) event.preventDefault();
   });
   playback.addEventListener('change', () => {
-    toggle.setAttribute('aria-pressed', String(playback.checked));
+    reflectPlayback();
     try {
       localStorage.setItem(playbackKey, playback.checked ? 'on' : 'off');
     } catch { /* The toggle still applies to this page. */ }
@@ -183,6 +188,7 @@ export function createBarrage(feedback, { poll = true, onMessages } = {}) {
     }
     if (pending?.text !== text) pending = { id: requestId(), text };
     send.disabled = close.disabled = true;
+    send.textContent = '发送中…';
     input.readOnly = true;
     try {
       const { message } = await requestBarrage(pending);
@@ -193,13 +199,14 @@ export function createBarrage(feedback, { poll = true, onMessages } = {}) {
       input.value = '';
       limit.sync();
       editor.close();
-      feedback.textContent = '弹幕已发送。';
+      notify('弹幕已发送。');
       playNext();
     } catch (error) {
       status.textContent = error.message;
       input.focus();
     } finally {
       send.disabled = close.disabled = false;
+      send.textContent = '发送';
       input.readOnly = false;
     }
   });

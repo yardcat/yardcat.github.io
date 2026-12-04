@@ -1,13 +1,12 @@
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
-import { createLeafLayer } from './leaves.js?v=3.0.0';
-import { createCritters } from './animals.js?v=3.0.0';
-import { createSky } from './sky.js?v=2.8.1';
-import { createFx } from './fx.js?v=2.8.1';
-import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.0.0';
-import { createBarrage } from './barrage.js?v=3.0.3';
+import { createLeafLayer } from './leaves.js?v=3.1.0';
+import { createCritters } from './animals.js?v=3.1.0';
+import { createSky } from './sky.js?v=3.1.0';
+import { createFx } from './fx.js?v=3.1.0';
+import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.1.0';
+import { createBarrage } from './barrage.js?v=3.1.0';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.0.1';
-import { createJournal } from './journal.js?v=3.0.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 
 const HOUR = 60 * 60 * 1000;
@@ -27,6 +26,8 @@ const growthMeter = document.querySelector('#growth-meter');
 const growthValue = document.querySelector('#growth-value');
 const growthLabel = document.querySelector('#growth-label');
 const countdown = document.querySelector('#countdown');
+const mobileTreeSummary = document.querySelector('#mobile-tree-summary');
+const waterTotal = document.querySelector('#water-total');
 const waterButton = document.querySelector('#water');
 const addButton = document.querySelector('#add-chime');
 const feedback = document.querySelector('#feedback');
@@ -34,10 +35,22 @@ const scene = document.querySelector('#scene');
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), scene, artwork);
 const sky = createSky(scene);
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky);
-const journal = createJournal();
 const identity = createChimeIdentity();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+try {
+  localStorage.removeItem('garden-journal:v1');
+} catch { /* Storage can be disabled. */ }
+
+let feedbackTimer;
+function notify(text, tone = 'success') {
+  clearTimeout(feedbackTimer);
+  feedback.dataset.tone = tone;
+  feedback.textContent = text;
+  if (tone === 'success') feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, 3600);
+}
 
 function ripple(x, y) {
+  if (reducedMotion.matches) return;
   const ring = document.createElement('i');
   ring.className = 'ripple';
   ring.style.left = `${x}px`;
@@ -47,12 +60,15 @@ function ripple(x, y) {
 }
 const critters = createCritters(scene, document.querySelector('#critters'), stage, document.querySelector('#perched-bird'), {
   fx, leaves, ripple,
-  onEncounter: entry => journal.encounter(entry, scene.dataset.period),
 });
 const chimesOnTree = document.querySelector('#branch-chimes');
 const chimeList = document.querySelector('#chime-list');
 const chimeCount = document.querySelector('#chime-count');
 const emptyChimes = document.querySelector('#empty-chimes');
+const archiveDetails = document.querySelector('#chime-archive');
+const archiveList = document.querySelector('#chime-archive-list');
+const archiveCount = document.querySelector('#chime-archive-count');
+const archiveDate = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' });
 const editor = document.querySelector('#chime-dialog');
 const editorTitle = document.querySelector('#dialog-title');
 const chimeForm = document.querySelector('#chime-form');
@@ -60,6 +76,8 @@ const chimeText = document.querySelector('#chime-text');
 const characterCount = document.querySelector('#character-count');
 const styleGrid = document.querySelector('#chime-styles');
 const styleNote = document.querySelector('#chime-style-note');
+const stylePicker = document.querySelector('#chime-style-picker');
+const stylePreview = document.querySelector('#chime-style-preview');
 const chimeFeedback = document.querySelector('#chime-feedback');
 const cancelChime = document.querySelector('#cancel-chime');
 const saveChime = document.querySelector('#save-chime');
@@ -81,11 +99,9 @@ let editingId;
 let chimeRequestId;
 let editorTrigger;
 let watering = false;
-let waterRequestId;
 let localWateredAt = 0;
 // 弹窗里挑的铃铛样式；空字符串表示「随机」，跟没挑过一样。
 let pickedShape = '';
-const STYLE_NOTE_AUTO = styleNote.textContent;
 // 调试面板里强制切换的树叶阶段；null 表示跟随真实周期。
 let phaseOverride = null;
 let treeAgeOverride = null;
@@ -112,8 +128,7 @@ function renderTree() {
   growthMeter.value = progress;
   growthValue.textContent = `${progress}%`;
   growthMeter.hidden = growthLabel.hidden = progress === 100;
-  const wateredAt = Math.max(state?.lastWateredAt ?? 0, localWateredAt);
-  stage.dataset.wet = String(wateredAt > 0 && now - wateredAt < DEW_DURATION);
+  stage.dataset.wet = String(localWateredAt > 0 && now - localWateredAt < DEW_DURATION);
 
   let phase = 'growing';
   let name = growth < .3 ? '树苗生长' : '枝叶生长';
@@ -146,6 +161,9 @@ function renderTree() {
   const minutes = totalMinutes % 60;
   const time = remaining < 60000 ? '不到 1 分钟' : `约 ${hours ? `${hours} 小时` : ''}${minutes ? ` ${minutes} 分钟` : ''}`;
   countdown.textContent = state || previewing ? `${next}还有${time}` : '等网络连上，就能照料这棵银杏。';
+  mobileTreeSummary.textContent = state || previewing
+    ? `${phaseLabel.textContent} · ${progress < 100 ? `${progress}% · ` : ''}${countdown.textContent}`
+    : countdown.textContent;
   if (debug) {
     renderedTree = { growthPercent: progress, leafPhase: shown, cyclePhase: phase,
       ageHours: Number((elapsed / HOUR).toFixed(3)), nextPhaseInSeconds: Math.ceil(remaining / 1000),
@@ -207,7 +225,31 @@ function selectShape(shape) {
     tile.setAttribute('aria-pressed', String(tile.dataset.shape === pickedShape));
   }
   const name = CHIME_STYLES.find(style => style.key === pickedShape)?.name;
-  styleNote.textContent = name ? `已选：${name}（挂上去以后还能换）` : STYLE_NOTE_AUTO;
+  styleNote.textContent = name ?? '随机样式';
+  stylePreview.replaceChildren(name ? chimeImage(pickedShape) : document.createTextNode('?'));
+}
+
+function renderArchive(chimes = []) {
+  archiveDetails.hidden = !chimes.length;
+  archiveCount.textContent = String(chimes.length);
+  archiveList.replaceChildren(...chimes.map(chime => {
+    const item = document.createElement('li');
+    item.textContent = chime.text;
+    if (Number.isFinite(chime.archivedAt) && chime.archivedAt > 0) {
+      const date = document.createElement('time');
+      date.dateTime = new Date(chime.archivedAt).toISOString();
+      date.textContent = archiveDate.format(chime.archivedAt);
+      item.append(date);
+    }
+    return item;
+  }));
+}
+
+function highlightChime(id) {
+  const chime = chimesOnTree.querySelector(`[data-chime-id="${CSS.escape(id)}"]`);
+  if (!chime) return;
+  chime.classList.add('is-new');
+  setTimeout(() => chime.classList.remove('is-new'), 1350);
 }
 
 function renderChimes() {
@@ -289,7 +331,10 @@ function openReading(id, trigger) {
 
 readingClose.addEventListener('click', () => reading.close());
 reading.addEventListener('close', () => {
-  if (!editor.open && !readingTrigger?.isConnected) addButton.focus({ preventScroll: true });
+  if (editor.open) return;
+  const selector = `[data-chime-id="${CSS.escape(readingId)}"]`;
+  const origin = readingTrigger?.isConnected ? readingTrigger : chimesOnTree.querySelector(selector);
+  (origin ?? chimeList.querySelector(selector) ?? addButton).focus({ preventScroll: true });
 });
 reading.addEventListener('cancel', event => {
   if (readingRemove.disabled) event.preventDefault();
@@ -310,7 +355,7 @@ readingRemove.addEventListener('click', async () => {
   try {
     applyGarden(await requestGarden({ action: 'remove', id: readingId, ownerKey: identity.keyFor(readingId) }));
     reading.close();
-    feedback.textContent = '风铃已取下。';
+    notify('风铃已取下。');
   } catch (error) {
     applyGarden(error.snapshot);
     readingRemove.textContent = '取下';
@@ -326,17 +371,17 @@ function applyGarden(snapshot, source = '操作响应') {
       (state && snapshot.revision < state.revision)) return;
   const changedChimes = !state || Array.isArray(state.archive) !== Array.isArray(snapshot.archive) ||
     JSON.stringify(state.chimes) !== JSON.stringify(snapshot.chimes);
+  const changedArchive = !state || JSON.stringify(state.archive) !== JSON.stringify(snapshot.archive);
   state = snapshot;
   snapshotSource = source;
   waterButton.disabled = watering;
-  if (feedback.dataset.loadingError) {
-    feedback.textContent = '';
-    delete feedback.dataset.loadingError;
-  }
+  waterTotal.hidden = false;
+  waterTotal.textContent = `累计浇水 ${state.waters} 次`;
+  if (source === '本地缓存') notify('正在看上次的小院…', 'network');
   renderTree();
   if (changedChimes) renderChimes();
-  journal.setArchive(snapshot.archive ?? []);
-  debug?.record('应用庭院快照', { source, revision: state.revision, waters: state.waters,
+  if (changedArchive) renderArchive(snapshot.archive);
+  debug?.record('应用庭院快照', { source, revision: state.revision,
     chimes: state.chimes.length, archive: state.archive?.length ?? 0 });
   // 首次读到共享庭院后再打招呼，避免页面还没立起来就冒气泡。
   if (!greeted) {
@@ -345,7 +390,7 @@ function applyGarden(snapshot, source = '操作响应') {
   }
   writeCache({
     garden: { plantedAt: state.plantedAt, waters: state.waters, revision: state.revision,
-      lastWateredAt: state.lastWateredAt ?? localWateredAt, archive: state.archive, chimes: state.chimes },
+      archive: state.archive, chimes: state.chimes },
     messages: barrageMessages,
   });
 }
@@ -353,16 +398,15 @@ function applyGarden(snapshot, source = '操作响应') {
 // 联网失败时继续显示本地快照。
 function reportLink(failures) {
   if (!failures) {
-    if (feedback.dataset.loadingError) {
+    if (feedback.dataset.tone === 'network') {
       feedback.textContent = '';
-      delete feedback.dataset.loadingError;
     }
     return;
   }
-  feedback.dataset.loadingError = 'true';
-  feedback.textContent = state
+  if (feedback.dataset.tone === 'pending' || feedback.dataset.tone === 'error') return;
+  notify(state
     ? '暂时连不上，正在显示上次的小院。'
-    : '暂时连不上共享庭院，联网后会再试。';
+    : '暂时连不上小院，联网后会再试。', 'network');
   if (!state && treeAgeOverride === null && phaseOverride === null) countdown.textContent = '等网络连上，就能照料这棵银杏。';
 }
 
@@ -383,41 +427,68 @@ function openEditor(chime, trigger) {
   chimeRequestId = editingId ?? requestId();
   editorTrigger = trigger;
   editorTitle.textContent = chime ? '编辑风铃' : '挂上风铃';
+  saveChime.textContent = chime ? '保存修改' : '挂上风铃';
   chimeNotice.textContent = chime ? '保存后，所有访客都能看到新寄语。' : state?.archive
     ? state.chimes.length >= MAX_CHIMES
-      ? '枝头已满，挂上新风铃会把最早的寄语收进手记。'
+      ? '枝头已满，最早的寄语会移到「收好的风铃」。'
       : '寄语公开展示。用当前浏览器可以回来编辑。'
     : '风铃寄语会展示给所有访客。';
   chimeText.value = chime?.text ?? '';
+  stylePicker.open = false;
   // 没存过样式（老风铃）就停在「随机」，保存时会把样式一起补上。
   selectShape(chime?.shape ?? '');
   chimeLimit.sync();
+  fitChimeEditor();
   editor.showModal();
 }
 
+function fitChimeEditor() {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  editor.style.setProperty('--dialog-height', `${Math.max(160, viewport.height - 24)}px`);
+  editor.style.setProperty('--dialog-center', `${viewport.offsetTop + viewport.height / 2}px`);
+}
+window.visualViewport?.addEventListener('resize', fitChimeEditor);
+window.visualViewport?.addEventListener('scroll', fitChimeEditor);
+
 waterButton.addEventListener('click', async () => {
+  if (watering || !state) return;
   watering = true;
   waterButton.disabled = true;
-  waterRequestId ??= requestId();
+  waterButton.textContent = '浇水中…';
+  notify('正在给银杏浇水…', 'pending');
   try {
-    const snapshot = await requestGarden({ action: 'water', id: waterRequestId });
-    localWateredAt = snapshot.lastWateredAt ?? Date.now();
+    const requestWater = () => requestGarden({ action: 'water', expectedWaters: state.waters });
+    let snapshot;
+    try {
+      snapshot = await requestWater();
+    } catch (error) {
+      if (error.code !== 'water_count_changed') throw error;
+      applyGarden(error.snapshot);
+      snapshot = await requestWater();
+    }
+    localWateredAt = Date.now();
     applyGarden(snapshot);
-    waterRequestId = undefined;
-  } catch {
-    feedback.textContent = '这次浇水还未确认，请点浇水重试。';
+    waterButton.textContent = '浇水';
+  } catch (error) {
+    applyGarden(error.snapshot);
+    waterButton.textContent = '再浇一次';
+    notify(error.code === 'water_count_changed' ? error.message : '这次浇水未确认，请查看次数后再试。', 'error');
+    if (!Number.isSafeInteger(error.snapshot?.revision)) feed.refresh(true);
     return;
   } finally {
     watering = false;
     waterButton.disabled = false;
   }
-  feedback.textContent = growthMeter.value === 100 ? '浇好啦，树下的草叶挂上了水珠。' : '浇好啦，银杏又长大了一点。';
+  notify('已浇水，草叶挂上了水珠。');
   if (Math.random() < .35) critters.visitBird();
   const rect = artwork.getBoundingClientRect();
   const box = scene.getBoundingClientRect();
-  fx.burst(rect.left - box.left + rect.width * .5, rect.top - box.top + rect.height * .9, 'drop', 14);
-  stage.classList.remove('is-watering');
-  requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add('is-watering')));
+  if (!reducedMotion.matches) {
+    fx.burst(rect.left - box.left + rect.width * .5, rect.top - box.top + rect.height * .9, 'drop', 10);
+    stage.classList.remove('is-watering');
+    requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add('is-watering')));
+  }
 });
 
 addButton.addEventListener('click', () => openEditor(null, chimesOnTree));
@@ -438,6 +509,7 @@ chimeForm.addEventListener('submit', async event => {
   const isNew = !editingId;
   if (isNew) identity.remember(chimeRequestId);
   saveChime.disabled = cancelChime.disabled = true;
+  saveChime.textContent = '正在保存…';
   chimeText.readOnly = true;
   try {
     const snapshot = await requestGarden({
@@ -457,7 +529,7 @@ chimeForm.addEventListener('submit', async event => {
       return;
     }
     if (isNew && !saved) {
-      feedback.textContent = '这只风铃已经收进小院手记。';
+      notify('这只风铃已收好，可在风铃列表查看。');
       editor.close();
       return;
     }
@@ -468,11 +540,13 @@ chimeForm.addEventListener('submit', async event => {
     return;
   } finally {
     saveChime.disabled = cancelChime.disabled = false;
+    saveChime.textContent = editingId ? '保存修改' : '挂上风铃';
     chimeText.readOnly = false;
   }
-  feedback.textContent = isNew ? '风铃挂好啦。' : '风铃文字已保存。';
+  notify(isNew ? '风铃挂好啦。' : '风铃文字已保存。');
   editingId = chimeRequestId;
   editor.close();
+  if (isNew) highlightChime(editingId);
 });
 
 editor.addEventListener('close', () => {
@@ -482,7 +556,7 @@ editor.addEventListener('close', () => {
 
 drawTree(canvas, 'growing');
 buildStylePicker();
-barrage = createBarrage(feedback, { poll: false, onMessages: () => debug?.renderBarrage() });
+barrage = createBarrage(notify, { poll: false, onMessages: () => debug?.renderBarrage() });
 
 async function debugRequestFeed() {
   const start = performance.now();
@@ -503,7 +577,7 @@ async function debugRequestFeed() {
 
 feed = createFeed({ request: localDebugHost ? debugRequestFeed : requestFeed, onData: applyFeed, onState: reportLink });
 if (localDebugHost) {
-  const { mountGardenDebug } = await import('./debug.js?v=3.0.2');
+  const { mountGardenDebug } = await import('./debug.js?v=3.1.0');
   debug = mountGardenDebug({
     snapshot: () => ({
       version: document.querySelector('#version-badge').textContent,
@@ -512,7 +586,6 @@ if (localDebugHost) {
       revision: state?.revision ?? null,
       plantedAt: state?.plantedAt ?? null,
       waters: state?.waters ?? null,
-      lastWateredAt: state?.lastWateredAt ?? (localWateredAt || null),
       chimes: state?.chimes.length ?? 0,
       archivedChimes: state?.archive?.length ?? 0,
       barrage: { loaded: barrage.list().length, enabled: document.querySelector('#barrage-enabled').checked },
@@ -686,7 +759,7 @@ scene.addEventListener('click', event => {
   if (ratio > .66 && ratio < .82) {
     ripple(x, y);
     fx.burst(x, y, 'drop', 8);
-    if (Math.random() > .4) fishJump(x, y);
+    if (!reducedMotion.matches && Math.random() > .4) fishJump(x, y);
   } else if (ratio < .6) {
     fx.burst(x, y, 'star', 14);
     leaves.gust(.8);

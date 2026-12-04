@@ -1,14 +1,14 @@
 import { paintGinkgoLeaf, leafPalettes } from './tree-art.js?v=3.0.0';
 
-const GROUND_TARGET = { growing: 0, flowering: 22, fruiting: 100 };
-const RATE = { growing: .05, flowering: .7, fruiting: 1.8 };
-const BURST = { growing: 3, flowering: 10, fruiting: 22 };
-const MAX_GROUND = 180;
+const GROUND_TARGET = { growing: 0, flowering: 12, fruiting: 34 };
+const RATE = { growing: .04, flowering: .42, fruiting: .8 };
+const BURST = { growing: 3, flowering: 7, fruiting: 13 };
+const MAX_GROUND = 62;
 
 // 落叶图层：飘落中的叶子 + 落在地面的叶子 + 阵风
 export function createLeafLayer(canvas, scene, tree) {
   const context = canvas.getContext('2d');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let width = 1;
   let height = 1;
   let dpr = 1;
@@ -50,8 +50,8 @@ export function createLeafLayer(canvas, scene, tree) {
   function groundPoint() {
     const box = treeBox();
     const baseY = box.top + box.height * (506 / 540);
-    const x = box.left + box.width * (.5 + (Math.random() - .5) * 1.05);
-    const y = baseY + (Math.random() - .25) * height * .1;
+    const x = box.left + box.width * (.5 + (Math.random() - .5) * .62);
+    const y = baseY + (Math.random() - .25) * height * .07;
     return [x, y];
   }
 
@@ -73,7 +73,7 @@ export function createLeafLayer(canvas, scene, tree) {
         rotation: Math.random() * 6.28,
         spin: (Math.random() - .5) * 2.4,
         fall: 28 + Math.random() * 30,
-        sway: 14 + Math.random() * 22,
+        sway: 8 + Math.random() * 17,
         freq: 1.2 + Math.random() * 1.6,
         offset: Math.random() * 6.28,
         drift: .5 + Math.random() * .8,
@@ -95,21 +95,25 @@ export function createLeafLayer(canvas, scene, tree) {
   }
 
   function gust(strength = 1) {
+    if (motion.matches) return;
     windTarget = 150 * strength;
     spawn(Math.round(BURST[phase] * strength));
     onGust(strength);
   }
 
   function burstAt(x, y) {
-    spawn(Math.max(5, BURST[phase]), x);
-    for (const leaf of falling.slice(-BURST[phase])) leaf.y = y + (Math.random() - .5) * 40;
+    if (motion.matches) return;
+    const count = Math.max(4, BURST[phase]);
+    spawn(count, x);
+    for (const leaf of falling.slice(-count)) leaf.y = y + (Math.random() - .5) * 24;
   }
 
   function frame(now) {
     const dt = Math.min(.05, (now - last) / 1000);
     last = now;
     clock += dt;
-    if (!reduced) {
+    if (motion.matches) falling.length = 0;
+    else {
       nextGust -= dt;
       if (nextGust <= 0) {
         gust(.6 + Math.random() * .8);
