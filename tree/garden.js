@@ -5,7 +5,7 @@ import { createSky } from './sky.js?v=2.8.1';
 import { createFx } from './fx.js?v=2.8.1';
 import { requestGarden, requestFeed, requestId } from './shared-garden.js?v=2.8.2';
 import { createBarrage } from './barrage.js?v=2.8.6';
-import { chimeArt, chimePreview, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.0';
+import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=2.8.4';
 
 const HOUR = 60 * 60 * 1000;
@@ -173,8 +173,6 @@ function buildStylePicker() {
   tiles.push(random);
 
   for (const { key, name } of CHIME_STYLES) {
-    const art = chimePreview(key);
-    if (!art) continue;
     const tile = document.createElement('button');
     const bell = document.createElement('span');
     const caption = document.createElement('span');
@@ -184,13 +182,8 @@ function buildStylePicker() {
     tile.title = name;
     tile.setAttribute('aria-label', name);
     tile.setAttribute('aria-pressed', 'false');
-    // 缩略图统一用同一套颜色，比较的是造型本身。
-    tile.style.setProperty('--chime-a', art.colors.a);
-    tile.style.setProperty('--chime-b', art.colors.b);
-    tile.style.setProperty('--chime-c', art.colors.c);
-    tile.style.setProperty('--chime-ink', art.colors.ink);
     bell.className = 'chime-style-art';
-    bell.innerHTML = art.svg;
+    bell.append(chimeImage(key, true));
     caption.className = 'chime-style-name';
     caption.textContent = name;
     tile.append(bell, caption);
@@ -231,18 +224,18 @@ function renderChimes() {
     chime.style.setProperty('--branch-y', `${y / VIEW.h * 100}%`);
     chime.style.setProperty('--delay', `${slot * -.7}s`);
     chime.style.setProperty('--chime-period', `${4.6 + slot * .37}s`);
-    // 每只风铃的外形、配色、铃牌版式都由 id 散列决定，彼此不重样，刷新也不变。
-    chime.style.setProperty('--chime-a', art.colors.a);
-    chime.style.setProperty('--chime-b', art.colors.b);
-    chime.style.setProperty('--chime-c', art.colors.c);
     chime.style.setProperty('--chime-ink', art.colors.ink);
     chime.style.setProperty('--paper-tint', art.colors.a);
     chime.style.setProperty('--paper-edge', art.colors.b);
+    if (art.attachment) {
+      chime.style.setProperty('--chime-art-aspect', art.attachment.aspect);
+      chime.style.setProperty('--chime-tag-offset', `${art.attachment.offset}%`);
+    }
     chime.dataset.shape = art.shape;
     chime.dataset.tag = art.tag;
     body.className = 'chime-body';
     bell.className = 'chime-bell';
-    bell.innerHTML = art.svg;
+    bell.append(chimeImage(art.shape));
     caption.className = 'chime-striker';
     caption.textContent = text;
     body.append(bell, caption);
