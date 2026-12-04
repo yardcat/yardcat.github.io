@@ -197,5 +197,19 @@ export function createBarrage(feedback, { poll = true } = {}) {
     else playNext();
   });
 
-  return { setMessages };
+  // 调试用的两个口子：拿到全部弹幕原文，以及立刻播放指定的一条。
+  function list() {
+    return [...messages.values()];
+  }
+
+  function play(id) {
+    const message = messages.get(id);
+    if (!message) return;
+    priority = message;
+    lastId = message.id;
+    lastPlayed = -Infinity;
+    playNext();
+  }
+
+  return { setMessages, list, play };
 }

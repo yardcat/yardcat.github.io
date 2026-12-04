@@ -66,9 +66,9 @@ const CHATTER = {
   ],
 };
 
-// 碎碎念的间隔：30–100 秒，随机，不打扰人。
-const CHATTER_MIN = 30;
-const CHATTER_MAX = 100;
+// 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
+const CHATTER_MIN = 8;
+const CHATTER_MAX = 20;
 
 const PETS = [
   { kind: 'dog', label: '小狗', x: 14, y: 6, facing: 1, width: 'clamp(5.2rem, 12vw, 8.0rem)', area: [6, 92, 2, 16] },

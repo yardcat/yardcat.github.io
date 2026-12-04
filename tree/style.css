@@ -216,13 +216,37 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .stars { inset: 0 0 45% 0; opacity: var(--night); }
 .star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px #fff; animation: twinkle 3s ease-in-out infinite alternate; }
 @keyframes twinkle { from { opacity: .25; scale: .7; } to { opacity: 1; scale: 1.3; } }
-.rays { inset: 0; opacity: calc(var(--sun-o) * var(--day) * .55); pointer-events: none; transform-origin: var(--sun-x) var(--sun-y); background: repeating-conic-gradient(from 0deg at var(--sun-x) var(--sun-y), #fff8d800 0 6deg, #fff8d044 6deg 10deg); -webkit-mask-image: radial-gradient(circle at var(--sun-x) var(--sun-y), #000 0, transparent 62%); mask-image: radial-gradient(circle at var(--sun-x) var(--sun-y), #000 0, transparent 62%); animation: spin 140s linear infinite; }
+/* 光晕半径跟着场景宽度缩放；太阳靠边时按它留出安全边距，光晕和光芒都不会被场景左右边缘切掉 */
+.sun, .rays { --halo: clamp(2.6rem, 7cqw, 5rem); --halo-pad: calc(var(--halo) * 1.35 + .6rem); --sun-px: clamp(var(--halo-pad), var(--sun-x), calc(100% - var(--halo-pad))); }
+.rays { inset: 0; opacity: calc(var(--sun-o) * var(--day) * .55); pointer-events: none; transform-origin: var(--sun-px) var(--sun-y); background: repeating-conic-gradient(from 0deg at var(--sun-px) var(--sun-y), #fff8d800 0 6deg, #fff8d044 6deg 10deg); -webkit-mask-image: radial-gradient(circle at var(--sun-px) var(--sun-y), #000 0, transparent 62%); mask-image: radial-gradient(circle at var(--sun-px) var(--sun-y), #000 0, transparent 62%); animation: spin 140s linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
-.sun { left: var(--sun-x); top: var(--sun-y); width: clamp(3.4rem, 8vw, 6rem); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; background: var(--sun); opacity: var(--sun-o); box-shadow: 0 0 0 1rem color-mix(in srgb, var(--sun) 35%, transparent), 0 0 0 2.4rem color-mix(in srgb, var(--sun) 18%, transparent), 0 0 5rem 1rem var(--sun); animation: breathe-glow 6s ease-in-out infinite alternate; }
+.sun {
+  left: var(--sun-px);
+  top: var(--sun-y);
+  width: clamp(3.4rem, 8vw, 6rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: var(--sun);
+  opacity: var(--sun-o);
+  box-shadow: 0 0 0 1rem color-mix(in srgb, var(--sun) 35%, transparent), 0 0 0 2.4rem color-mix(in srgb, var(--sun) 18%, transparent), 0 0 var(--halo) 1rem var(--sun);
+  animation: breathe-glow 6s ease-in-out infinite alternate;
+}
 @keyframes breathe-glow { to { scale: 1.06; } }
-.moon { left: var(--moon-x); top: var(--moon-y); width: clamp(2.6rem, 6vw, 4.4rem); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; opacity: var(--moon-o);
+.moon {
+  --halo: clamp(2.2rem, 6cqw, 4rem);
+  --halo-pad: calc(var(--halo) * 1.1 + .4rem);
+  --moon-px: clamp(var(--halo-pad), var(--moon-x), calc(100% - var(--halo-pad)));
+  left: var(--moon-px);
+  top: var(--moon-y);
+  width: clamp(2.6rem, 6vw, 4.4rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  opacity: var(--moon-o);
   background: radial-gradient(circle at 32% 36%, #e5dfc4 0 9%, transparent 10%), radial-gradient(circle at 64% 60%, #e5dfc4 0 12%, transparent 13%), radial-gradient(circle at 55% 24%, #e5dfc4 0 6%, transparent 7%), #f8f4de;
-  box-shadow: 0 0 0 .8rem #f8f4de26, 0 0 0 1.8rem #f8f4de14, 0 0 4rem 1rem #cdd8ff88; }
+  box-shadow: 0 0 0 .8rem #f8f4de26, 0 0 0 1.8rem #f8f4de14, 0 0 var(--halo) 1rem #cdd8ff88;
+}
 .cloud { top: 12%; left: 0; width: 7rem; height: 1.7rem; border-radius: 2rem; background: #fff; opacity: calc(var(--cloud-o) * .85); animation: drift 90s linear infinite; }
 .cloud::before, .cloud::after { content: ""; position: absolute; bottom: .5rem; border-radius: 50%; background: inherit; }
 .cloud::before { left: 1.2rem; width: 3rem; height: 3rem; }
@@ -252,6 +276,19 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .time-switch button { padding: .25rem .7rem; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-size: .76rem; letter-spacing: .06em; transition: background .2s, color .2s; }
 .time-switch button:hover { background: #1f2a2412; }
 .time-switch button[aria-pressed="true"] { background: var(--green); color: #fff; }
+
+/* 调试面板：只在 ?debug 时出现，用来强制树叶阶段、翻看全部弹幕 */
+.debug-panel { top: .8rem; right: .8rem; z-index: 10; display: grid; gap: .3rem; width: min(19rem, calc(100% - 1.6rem)); padding: .45rem .5rem; border-radius: .85rem; background: #ffffffd9; backdrop-filter: blur(10px); box-shadow: 0 8px 24px -12px #1f2a2488; color: var(--ink); font-size: .74rem; }
+.debug-row { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; }
+.debug-label { margin-right: .1rem; color: var(--muted); letter-spacing: .06em; }
+.debug-label b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.debug-panel button { padding: .15rem .45rem; border: 1px solid #1f2a241f; border-radius: 999px; background: #fff; color: inherit; font-size: .72rem; transition: background .2s, color .2s, border-color .2s; }
+.debug-panel button:hover { border-color: #1f2a2455; }
+.debug-panel button[aria-pressed="true"] { background: var(--green); border-color: transparent; color: #fff; }
+.debug-barrage-list { display: grid; gap: .12rem; max-height: 8.5rem; margin: .1rem 0 0; padding: 0; list-style: none; overflow: auto; overscroll-behavior: contain; }
+.debug-barrage-list button { width: 100%; padding: .2rem .4rem; border: 0; border-radius: .4rem; background: #1f2a240a; text-align: left; white-space: normal; line-height: 1.35; }
+.debug-barrage-list button:hover { background: #1f2a2418; }
+.debug-barrage-list .is-empty { padding: .2rem .1rem; color: var(--muted); }
 
 /* ---------- 小动物 ---------- */
 .pet { position: absolute; pointer-events: auto; cursor: pointer; translate: -50% 0; isolation: isolate; will-change: left, bottom; transition: translate 1s cubic-bezier(.5, 0, .8, .4); }
@@ -395,6 +432,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .scene { min-height: 0; height: var(--scene-height); border-radius: 0; }
   .barrage-layer { top: max(9.75rem, calc(9rem + env(safe-area-inset-top))); }
   .time-switch { top: calc(7.6rem + env(safe-area-inset-top)); left: var(--scene-left-inset); }
+  .debug-panel { top: calc(7.6rem + env(safe-area-inset-top)); right: var(--scene-right-inset); width: min(15rem, 58%); }
   .tree-stage { width: min(116%, 37rem); bottom: 11%; }
   .critters { bottom: clamp(3.5rem, 8vh, 5rem); }
   .garden-controls {

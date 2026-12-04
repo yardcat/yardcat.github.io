@@ -1,10 +1,10 @@
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.8.1';
 import { createLeafLayer } from './leaves.js?v=2.8.1';
-import { createCritters } from './animals.js?v=2.8.1';
+import { createCritters } from './animals.js?v=2.8.5';
 import { createSky } from './sky.js?v=2.8.1';
 import { createFx } from './fx.js?v=2.8.1';
 import { requestGarden, requestFeed, requestId } from './shared-garden.js?v=2.8.2';
-import { createBarrage } from './barrage.js?v=2.8.1';
+import { createBarrage } from './barrage.js?v=2.8.6';
 import { chimeArt } from './chime-art.js?v=2.8.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=2.8.4';
 
@@ -14,6 +14,9 @@ const BLOOM = 16 * HOUR;
 const FRUIT = 22 * HOUR;
 const MAX_CHIMES = branchPositions.length;
 const clock = new Intl.NumberFormat('zh-CN', { minimumIntegerDigits: 2 });
+const PHASE_NAMES = { growing: '枝叶生长', flowering: '银杏渐黄', fruiting: '金叶满树' };
+// 调试面板最多列最新的 50 条弹幕，够看又不至于把面板撑爆。
+const DEBUG_BARRAGE_LIMIT = 50;
 
 const stage = document.querySelector('#tree-stage');
 const artwork = document.querySelector('#tree-art');
@@ -51,6 +54,11 @@ const characterCount = document.querySelector('#character-count');
 const chimeFeedback = document.querySelector('#chime-feedback');
 const cancelChime = document.querySelector('#cancel-chime');
 const saveChime = document.querySelector('#save-chime');
+const debugPanel = document.querySelector('#debug-panel');
+const debugBarrageList = document.querySelector('#debug-barrage-list');
+const debugBarrageTotal = document.querySelector('#debug-barrage-total');
+const debugBarrageToggle = document.querySelector('#debug-barrage-toggle');
+const leafButtons = [...document.querySelectorAll('.debug-panel [data-leaf]')];
 
 let state;
 let lastPhase;
@@ -60,6 +68,8 @@ let chimeRequestId;
 let editorTrigger;
 let watering = false;
 let waterRequestId;
+// 调试面板里强制切换的树叶阶段；null 表示跟随真实周期。
+let phaseOverride = null;
 // 最近一次拿到的弹幕，和庭院快照一起写进本地缓存。
 let barrageMessages = [];
 let barrage;
@@ -91,19 +101,50 @@ function renderTree() {
     remaining = FRUIT - cycleAge;
   }
 
-  if (phase !== lastPhase) {
-    drawTree(canvas, phase);
-    leaves.setPhase(phase);
-    stage.dataset.phase = phase;
-    phaseLabel.dataset.phase = phase;
-    lastPhase = phase;
+  // 调试面板可以强制某个阶段，只看叶子颜色，不影响真实周期的倒计时。
+  const shown = phaseOverride ?? phase;
+  if (shown !== lastPhase) {
+    drawTree(canvas, shown);
+    leaves.setPhase(shown);
+    stage.dataset.phase = shown;
+    phaseLabel.dataset.phase = shown;
+    lastPhase = shown;
   }
-  phaseLabel.textContent = name;
+  phaseLabel.textContent = phaseOverride ? `${PHASE_NAMES[phaseOverride]}（调试）` : name;
   const seconds = Math.ceil(remaining / 1000);
   const hours = clock.format(Math.floor(seconds / 3600));
   const minutes = clock.format(Math.floor(seconds / 60) % 60);
   const secondPart = clock.format(seconds % 60);
   countdown.textContent = `${next} ${hours}:${minutes}:${secondPart} · 24 小时一轮`;
+}
+
+// 调试面板：按时间倒序列出最新的 50 条弹幕，点一条就立刻播一条。
+function renderDebugBarrage() {
+  if (debugPanel.hidden) return;
+  const all = barrage.list();
+  const latest = [...all]
+    .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+    .slice(0, DEBUG_BARRAGE_LIMIT);
+  debugBarrageTotal.textContent = all.length > latest.length ? `${latest.length} / ${all.length}` : `${all.length}`;
+  if (debugBarrageList.hidden) return;
+  debugBarrageList.replaceChildren();
+  if (!latest.length) {
+    const empty = document.createElement('li');
+    empty.className = 'is-empty';
+    empty.textContent = '还没有读到弹幕。';
+    debugBarrageList.append(empty);
+    return;
+  }
+  for (const message of latest) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = message.text;
+    button.title = '点击立刻播放这条弹幕';
+    button.addEventListener('click', () => barrage.play(message.id));
+    item.append(button);
+    debugBarrageList.append(item);
+  }
 }
 
 function renderChimes() {
@@ -248,6 +289,7 @@ function applyFeed(data) {
   if (Array.isArray(data?.messages)) {
     barrageMessages = data.messages;
     barrage.setMessages(barrageMessages);
+    renderDebugBarrage();
   }
   applyGarden(data);
 }
@@ -351,6 +393,7 @@ const cached = readCache();
 if (cached?.garden) {
   barrageMessages = Array.isArray(cached.messages) ? cached.messages : [];
   barrage.setMessages(barrageMessages);
+  renderDebugBarrage();
   applyGarden(cached.garden);
 }
 feed.start();
@@ -404,7 +447,7 @@ function showRustleWord(event) {
 }
 
 scene.addEventListener('click', event => {
-  if (event.target.closest('.tree-chime, .time-switch')) return;
+  if (event.target.closest('.tree-chime, .time-switch, .debug-panel')) return;
   const pet = event.target.closest('.pet');
   if (pet && (event.detail === 0 || !critters.isBehindTree(pet))) return;
   const tree = canvas.getBoundingClientRect();
@@ -457,7 +500,29 @@ const debugMode = new URLSearchParams(location.search).has('debug');
 if (debugMode) {
   timeSwitch.hidden = false;
   versionBadge.hidden = false;
+  debugPanel.hidden = false;
+  renderDebugBarrage();
 }
+
+function pressLeaf(phase) {
+  leafButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.leaf === phase)));
+}
+for (const button of leafButtons) {
+  button.addEventListener('click', () => {
+    phaseOverride = button.dataset.leaf === 'auto' ? null : button.dataset.leaf;
+    pressLeaf(button.dataset.leaf);
+    renderTree();
+  });
+}
+pressLeaf(phaseOverride ?? 'auto');
+
+debugBarrageToggle.addEventListener('click', () => {
+  const open = debugBarrageList.hidden;
+  debugBarrageList.hidden = !open;
+  debugBarrageToggle.setAttribute('aria-expanded', String(open));
+  debugBarrageToggle.setAttribute('aria-pressed', String(open));
+  renderDebugBarrage();
+});
 let titleClicks = 0;
 let lastTitleClick = 0;
 titleEl.addEventListener('click', () => {
@@ -504,7 +569,7 @@ function fishJump(x, y) {
 }
 
 scene.addEventListener('click', event => {
-  if (event.target.closest('.tree-art, .pet, .time-switch')) return;
+  if (event.target.closest('.tree-art, .pet, .time-switch, .debug-panel')) return;
   const box = scene.getBoundingClientRect();
   const x = event.clientX - box.left;
   const y = event.clientY - box.top;

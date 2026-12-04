@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=2.8.1">
-  <script src="./garden.js?v=2.8.4" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=2.8.6">
+  <script src="./garden.js?v=2.8.6" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 2.8.4" hidden>v2.8.4</span>
+      <span class="version" id="version-badge" aria-label="当前版本 2.8.6" hidden>v2.8.6</span>
     </header>
 
     <div class="garden-layout">
@@ -86,6 +86,20 @@
           <button type="button" data-period="noon" aria-pressed="false">中午</button>
           <button type="button" data-period="dusk" aria-pressed="false">黄昏</button>
           <button type="button" data-period="night" aria-pressed="false">夜晚</button>
+        </div>
+        <div class="debug-panel" id="debug-panel" hidden>
+          <div class="debug-row" role="group" aria-label="强制树叶阶段">
+            <span class="debug-label">树叶</span>
+            <button type="button" data-leaf="growing" aria-pressed="false">新绿</button>
+            <button type="button" data-leaf="flowering" aria-pressed="false">渐黄</button>
+            <button type="button" data-leaf="fruiting" aria-pressed="false">金黄</button>
+            <button type="button" data-leaf="auto" aria-pressed="true">跟随</button>
+          </div>
+          <div class="debug-row">
+            <span class="debug-label">弹幕 <b id="debug-barrage-total">0</b></span>
+            <button type="button" id="debug-barrage-toggle" aria-expanded="false" aria-controls="debug-barrage-list">最新 50 条</button>
+          </div>
+          <ol class="debug-barrage-list" id="debug-barrage-list" hidden></ol>
         </div>
       </section>
 
