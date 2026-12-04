@@ -2,17 +2,17 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=2.9.1">
-  <script src="./garden.js?v=2.9.1" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.0.0">
+  <script src="./garden.js?v=3.0.0" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 2.9.0" hidden>v2.9.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.0.0" hidden>v3.0.0</span>
     </header>
 
     <div class="garden-layout">
@@ -26,8 +26,8 @@
         <div class="cloud c2" aria-hidden="true"></div>
         <div class="cloud c3" aria-hidden="true"></div>
         <svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
-          <path class="m-far" d="M0 300V150L120 90l110 70 120-110 130 120 100-60 140 90 120-100 140 120 110-60 110 70v90Z"/>
-          <path class="m-mid" d="M0 300V200l140-70 120 60 150-90 130 90 130-50 160 80 120-70 250 110v40Z"/>
+          <path class="m-far" d="M0 300V158Q65 132 116 110T230 162Q271 116 340 74 362 60 390 87l113 95 89-48q17-9 40 5l126 79 93-95q24-25 50 2l103 103 95-60q20-10 42 6l59 39v87Z"/>
+          <path class="m-mid" d="M0 300V205q49-15 122-60 17-10 33-2l109 63 113-71q22-10 41 4l117 72 101-34q22-8 44 5l144 83 102-49q21-10 41 0 141 63 233 63v21Z"/>
           <path class="m-near" d="M0 300V235c150-50 260-30 400-10s260 20 400-10 280-40 400 10v75Z"/>
         </svg>
         <div class="mist m1" aria-hidden="true"></div>
@@ -61,7 +61,8 @@
             </linearGradient>
           </defs>
         </svg>
-        <div class="meadow"></div>
+        <div class="meadow" aria-hidden="true"></div>
+        <img class="riverbank" src="./riverbank.svg" alt="" aria-hidden="true">
 
         <div class="scene-depth" id="scene-depth">
           <div class="tree-stage" id="tree-stage" data-phase="growing">
@@ -71,8 +72,20 @@
               <div class="branch-chimes" id="branch-chimes"></div>
             </div>
             <div class="water-splash" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="water-dew" aria-hidden="true">
+              <i style="--dew-x:18%;--dew-y:54%"></i><i style="--dew-x:32%;--dew-y:79%"></i><i style="--dew-x:43%;--dew-y:63%"></i>
+              <i style="--dew-x:58%;--dew-y:78%"></i><i style="--dew-x:66%;--dew-y:59%"></i><i style="--dew-x:78%;--dew-y:68%"></i><i style="--dew-x:85%;--dew-y:51%"></i>
+            </div>
           </div>
-          <div class="critters" id="critters"></div>
+          <div class="critters" id="critters">
+            <div class="grass-tufts" aria-hidden="true">
+              <i style="--x:9%;--y:10%"></i><i style="--x:33%;--y:14%;--s:.72"></i>
+              <i style="--x:44%;--y:4%;--s:.55"></i><i style="--x:64%;--y:13%;--s:.65"></i>
+              <i style="--x:84%;--y:5%;--s:1.15"></i><i style="--x:94%;--y:15%;--s:.73"></i>
+            </div>
+            <div class="garden-prop basking-stone" aria-hidden="true"></div>
+            <img class="garden-prop leaf-pile" src="./leaves-pile.svg" alt="" aria-hidden="true">
+          </div>
           <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
         </div>
 
@@ -80,6 +93,10 @@
         <div class="pointer-glow" aria-hidden="true"></div>
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
         <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
+        <div class="scene-tools" role="group" aria-label="庭院视图">
+          <button type="button" id="barrage-toggle" aria-pressed="true">弹幕</button>
+          <button type="button" id="postcard" aria-pressed="false">明信片</button>
+        </div>
         <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
           <button type="button" data-period="auto" aria-pressed="true">实时</button>
           <button type="button" data-period="morning" aria-pressed="false">早晨</button>
@@ -109,7 +126,7 @@
             <h2 id="care-title">沙沙的银杏</h2>
             <span class="phase" id="phase">树苗生长</span>
           </div>
-          <div class="growth-label">
+          <div class="growth-label" id="growth-label">
             <label for="growth-meter">成长进度</label>
             <span id="growth-value">0%</span>
           </div>
@@ -120,6 +137,7 @@
               <button class="button water" id="water" type="button" disabled>浇水</button>
               <button class="button hang" id="add-chime" type="button" disabled>挂风铃</button>
               <button class="button hang" id="open-barrage" type="button">发弹幕</button>
+              <button class="button hang" id="open-journal" type="button">手记</button>
             </div>
             <p class="feedback" id="feedback" role="status"></p>
           </div>
@@ -149,7 +167,7 @@
         <div class="chime-style-grid" id="chime-styles"></div>
         <p class="chime-style-note" id="chime-style-note">默认随机；挂上去以后还能回来换。</p>
       </fieldset>
-      <p class="chime-notice">所有访客都可以查看和编辑风铃。</p>
+      <p class="chime-notice" id="chime-notice">风铃寄语会展示给所有访客。</p>
       <p class="chime-feedback" id="chime-feedback" role="status"></p>
       <div class="dialog-actions">
         <button class="button hang" id="cancel-chime" type="button">取消</button>
@@ -158,13 +176,39 @@
     </form>
   </dialog>
 
+  <dialog id="chime-reading" aria-labelledby="chime-reading-title">
+    <h2 id="chime-reading-title">枝头寄语</h2>
+    <div id="reading-art" aria-hidden="true"></div>
+    <p id="reading-text" class="reading-text"></p>
+    <p id="reading-feedback" class="chime-feedback" role="status"></p>
+    <div class="dialog-actions">
+      <button class="button hang" id="reading-edit" type="button" hidden>编辑</button>
+      <button class="button hang" id="reading-remove" type="button" hidden>取下</button>
+      <button class="button water" id="reading-close" type="button" autofocus>合上</button>
+    </div>
+  </dialog>
+
+  <dialog id="journal" aria-labelledby="journal-title">
+    <h2 id="journal-title">小院手记</h2>
+    <section aria-labelledby="encounters-title">
+      <h3 id="encounters-title">我的相遇</h3>
+      <p class="journal-empty" id="encounters-empty">和小动物打个招呼，这里就会记下你们的相遇。</p>
+      <ul id="encounters" class="journal-list"></ul>
+    </section>
+    <section aria-labelledby="archive-title" id="archive-section" hidden>
+      <h3 id="archive-title">收好的风铃</h3>
+      <ul id="chime-archive" class="journal-list"></ul>
+    </section>
+    <div class="dialog-actions"><button class="button water" id="close-journal" type="button" autofocus>合上</button></div>
+  </dialog>
+
   <dialog id="barrage-dialog" aria-labelledby="barrage-title">
     <form id="barrage-form">
       <h2 id="barrage-title">发弹幕</h2>
       <label for="barrage-input">弹幕文字（最多 32 个字）</label>
       <input id="barrage-input" type="text" maxlength="64" autocomplete="off" aria-describedby="barrage-count barrage-feedback" required autofocus>
       <p class="character-count" id="barrage-count">0 / 32</p>
-      <p class="barrage-notice">访客可以看到过去 24 小时的弹幕。</p>
+      <p class="barrage-notice">弹幕会在共享庭院播放。</p>
       <p class="chime-feedback" id="barrage-feedback" role="status"></p>
       <label class="barrage-playback"><input id="barrage-enabled" type="checkbox" checked>播放弹幕</label>
       <div class="dialog-actions">

@@ -1,17 +1,12 @@
-import { TREE_BASE_Y, VIEW } from './tree-art.js?v=2.8.1';
+import { TREE_BASE_Y, VIEW } from './tree-art.js?v=3.0.0';
 
-const LINES = [
-  { text: '沙沙，来一起玩呀', act: 'play' },
-  { text: '沙沙，今天心情好吗', act: 'tilt' },
-  { text: '沙沙，记得起来站一站嗷', act: 'stand' },
-  { text: '沙沙，不要吃我', act: 'tremble' },
-  { text: '沙沙，你真好看', act: 'blush' },
-  { text: '看沙沙仙女来了', act: 'fairy' },
-  { text: '沙沙来啦，大家快跑呀', act: 'flee' },
-  { text: '沙沙，给你一片金叶子', act: 'gift' },
-  { text: '沙沙，陪我睡一会儿吧', act: 'sleep' },
-  { text: '沙沙，去河边玩水吧', act: 'splash' },
-];
+const ENCOUNTERS = {
+  dog: { text: '走呀，带你看蝴蝶！', night: '嘘，蝴蝶也睡啦。', act: 'butterfly', moment: '小狗邀你一起看蝴蝶。', nightMoment: '小狗靠过来陪你吹夜风。' },
+  cat: { text: '我对你慢慢眨了下眼。', act: 'blink', moment: '小猫朝你慢慢眨了眨眼。' },
+  panda: { text: '这片叶子送给你。', act: 'gift', moment: '熊猫送了你一片银杏叶。' },
+  capybara: { text: '晒暖的石头，还有一点位置。', night: '借你一点晚风。', act: 'stone', moment: '卡皮巴拉邀请你坐上暖石。', nightMoment: '卡皮巴拉和你在河边吹晚风。' },
+  otter: { text: '看，我最喜欢的圆石头。', act: 'hold', moment: '水獭抱起了最喜欢的圆石头。' },
+};
 
 // 进门问候：按本地时间挑一句，白天活泼、深夜轻声。
 const GREETINGS = {
@@ -98,7 +93,6 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   const treeBase = TREE_BASE_Y / VIEW.h;
   stage.style.setProperty('--tree-base', `${treeBase * 100}%`);
   let treeDepth;
-  let bag = [];
 
   function center(el, top = false) {
     const s = sceneBox();
@@ -115,7 +109,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     bubble.style.left = `${Math.min(s.width - 90, Math.max(90, x))}px`;
     bubble.style.top = `${Math.max(8, y - 6)}px`;
     host.append(bubble);
-    bubble.addEventListener('animationend', () => bubble.remove());
+    bubble.addEventListener('animationend', () => bubble.remove(), { once: true });
+    setTimeout(() => bubble.remove(), 3000);
   }
 
   function play(el, name, ms) {
@@ -139,6 +134,31 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   }
 
   const actions = {
+    butterfly(el, a) {
+      if (reduced || scene.dataset.period === 'night') {
+        pauseAI(a, 1500);
+        play(el, 'tilt', 1400);
+        return;
+      }
+      chaseButterfly(a);
+    },
+    blink(el, a) {
+      pauseAI(a, 2000);
+      play(el, 'slow-blink', 1850);
+      hooks.fx?.burst(...center(el, true), 'heart', 3);
+    },
+    hold(el, a) {
+      pauseAI(a, 2500);
+      play(el, 'hold-stone', 2400);
+    },
+    stone(el, a) {
+      if (reduced || scene.dataset.period === 'night') {
+        pauseAI(a, 1800);
+        play(el, 'tilt', 1600);
+        return;
+      }
+      headForProp(a, 'stone');
+    },
     async play() {
       for (const a of agents) {
         pauseAI(a, 900);
@@ -168,27 +188,6 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       play(el, 'hop', 700);
       hooks.fx?.burst(...center(el, true), 'heart', 12);
     },
-    fairy(el, a) {
-      pauseAI(a, 2700);
-      play(el, 'fairy', 2600);
-      const [x, y] = center(el);
-      hooks.fx?.burst(x, y, 'star', 22);
-      hooks.fx?.burst(x, y - 30, 'spark', 12);
-    },
-    async flee() {
-      const s = sceneBox();
-      for (const a of agents) {
-        pauseAI(a, 3800);
-        const r = a.el.getBoundingClientRect();
-        const mid = r.left + r.width / 2 - s.left;
-        const distance = mid < s.width / 2 ? -(r.right - s.left + 30) : s.right - r.left + 30;
-        a.el.style.setProperty('--run', `${distance}px`);
-        a.el.classList.add('a-flee');
-      }
-      scare();
-      await wait(3600);
-      for (const a of agents) a.el.classList.remove('a-flee');
-    },
     gift(el, a) {
       pauseAI(a, 900);
       const [x, y] = center(el, true);
@@ -212,11 +211,6 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       hooks.ripple?.(x, y + 18);
     },
   };
-
-  function nextLine() {
-    if (!bag.length) bag = LINES.map((_, index) => index).sort(() => Math.random() - .5);
-    return LINES[bag.pop()];
-  }
 
   function greetingPool() {
     const hour = new Date().getHours();
@@ -282,6 +276,18 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     const sprite = document.createElement('div');
     sprite.className = 'critter-sprite pet-sprite';
     inner.append(sprite);
+    if (config.kind === 'cat') {
+      const eyelids = document.createElement('i');
+      eyelids.className = 'cat-eyelids';
+      eyelids.setAttribute('aria-hidden', 'true');
+      sprite.append(eyelids);
+    }
+    if (config.kind === 'otter') {
+      const stone = document.createElement('i');
+      stone.className = 'pet-stone';
+      stone.setAttribute('aria-hidden', 'true');
+      inner.append(stone);
+    }
     el.append(inner);
     el.tabIndex = 0;
     el.setAttribute('role', 'button');
@@ -298,9 +304,12 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     };
 
     const react = () => {
-      const line = nextLine();
-      say(el, line.text);
+      const line = ENCOUNTERS[config.kind];
+      const night = scene.dataset.period === 'night';
+      host.querySelectorAll('.critter-bubble').forEach(bubble => bubble.remove());
+      say(el, (night && line.night) || line.text);
       actions[line.act](el, agent);
+      hooks.onEncounter?.({ kind: config.kind, label: config.label, moment: (night && line.nightMoment) || line.moment });
     };
     el.addEventListener('click', react);
     el.addEventListener('keydown', event => {
@@ -340,11 +349,13 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       { transform: `translate(${b}px, ${box.height * .04}px) scaleX(${flip})` },
     ], { duration: 9000 + Math.random() * 5000, easing: 'linear' }).onfinish = () => bird.remove();
   }
-  setTimeout(flyBird, 2500);
-  setInterval(() => { if (!document.hidden && scene.dataset.period !== 'night') flyBird(); }, 14000);
-
   // 蝴蝶：白天在草地与树周围漫游
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const visitBird = () => {
+    if (!document.hidden && !reduced && scene.dataset.period !== 'night') flyBird();
+  };
+  setTimeout(visitBird, 2500);
+  setInterval(visitBird, 16000);
   const butterflies = [0, 1, 2].map(index => {
     const el = makeFlyingCritter('butterfly');
     el.style.setProperty('--flap', `${.28 + index * .06}s`);
@@ -359,6 +370,20 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     b.wait = 2 + Math.random() * 3;
   }
   butterflies.forEach(retarget);
+
+  function chaseButterfly(agent) {
+    agent.mode = 'chase-butterfly';
+    agent.target = butterflies[Math.floor(Math.random() * butterflies.length)];
+    agent.timer = rand(4, 6);
+    setPose(agent, 'run');
+  }
+
+  function headForProp(agent, prop) {
+    agent.mode = 'follow-prop';
+    agent.target = prop;
+    agent.timer = 12;
+    setPose(agent, prop === 'stone' ? 'walk' : 'run');
+  }
 
   // ---- 动物自主行为决策 ----
   function pickWalk(agent) {
@@ -387,13 +412,9 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     }
 
     if (agent.kind === 'dog') {
-      if (roll < .50) { pickWalk(agent); return; }
-      if (roll < .72 && !night) {
-        agent.mode = 'chase-butterfly';
-        agent.target = butterflies[Math.floor(Math.random() * butterflies.length)];
-        agent.timer = rand(4.0, 6.0);
-        setPose(agent, 'run'); return;
-      }
+      if (roll < .34) { pickWalk(agent); return; }
+      if (roll < .49) { headForProp(agent, 'leaves'); return; }
+      if (roll < .72 && !night) { chaseButterfly(agent); return; }
       if (roll < .88) {
         agent.mode = 'pose'; agent.timer = rand(2.8, 3.8); setPose(agent, 'roll');
         hooks.fx?.burst(...center(agent.el), 'spark', 4);
@@ -413,7 +434,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     }
 
     if (agent.kind === 'capybara') {
-      if (roll < .32) { pickWalk(agent); return; }
+      if (roll < .20) { pickWalk(agent); return; }
+      if (roll < .46 && !night) { headForProp(agent, 'stone'); return; }
       if (roll < .68) { agent.mode = 'pose'; agent.timer = rand(4.5, 7.0); setPose(agent, 'nap'); return; }
       agent.mode = 'idle'; agent.timer = rand(3.0, 5.0); setPose(agent, null); return;
     }
@@ -499,6 +521,16 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
         if (moveToward(a, a.tx, a.ty, speed, dt) || a.timer <= 0) {
           a.mode = 'idle'; a.timer = rand(1.5, 3.5); setPose(a, null);
         }
+      } else if (a.mode === 'follow-prop') {
+        const stone = a.target === 'stone';
+        if (moveToward(a, stone ? 71 : 24, (stone ? 10.8 : 3) - a.groundInset, stone ? 8 : 14, dt)) {
+          a.mode = 'pose';
+          a.timer = stone ? 7 : 2.5;
+          setPose(a, stone ? 'nap' : 'roll');
+          if (!stone) hooks.leaves?.burstAt(...center(a.el));
+        } else if (a.timer <= 0) {
+          pickWalk(a);
+        }
       } else if (a.mode === 'chase-butterfly' && a.target && box.width > 0) {
         const b = a.target;
         const bx = Math.max(8, Math.min(92, (b.x / box.width) * 100));
@@ -521,5 +553,5 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   if (!reduced) requestAnimationFrame(step);
   else butterflies.forEach(b => { b.el.style.transform = `translate(${b.x}px, ${b.y}px)`; });
 
-  return { scare, greet, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  return { scare, greet, visitBird, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }

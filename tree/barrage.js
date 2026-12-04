@@ -1,6 +1,6 @@
-import { requestBarrage, requestId } from './shared-garden.js?v=2.8.2';
+import { requestBarrage, requestId } from './shared-garden.js?v=3.0.0';
 
-const PLAY_INTERVAL = 2700;
+const PLAY_INTERVAL = 4500;
 const MAX_LENGTH = 32;
 const PALETTE = ['mint', 'rose', 'peach', 'lilac', 'blue'];
 // B 站弹幕以白字为主，彩色只作点缀，避免整屏花掉。
@@ -33,6 +33,7 @@ export function createBarrage(feedback, { poll = true } = {}) {
   const count = document.querySelector('#barrage-count');
   const status = document.querySelector('#barrage-feedback');
   const playback = document.querySelector('#barrage-enabled');
+  const toggle = document.querySelector('#barrage-toggle');
   const close = document.querySelector('#close-barrage');
   const send = document.querySelector('#send-barrage');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -44,6 +45,12 @@ export function createBarrage(feedback, { poll = true } = {}) {
   let lane = 0;
   let refreshing = false;
   let pending;
+  let quiet = false;
+  const playbackKey = 'garden-barrage-enabled:v1';
+  try {
+    playback.checked = localStorage.getItem(playbackKey) !== 'off';
+  } catch { /* Respect the initial checkbox when storage is unavailable. */ }
+  toggle.setAttribute('aria-pressed', String(playback.checked));
 
   // 速度不一致时，后发的快弹幕会追上前面的慢弹幕，所以要挑一条撞不上的泳道：
   // 用「追上所需时间 − 前一条完全离场时间」算余量，余量够就选，否则选余量最大的。
@@ -75,7 +82,7 @@ export function createBarrage(feedback, { poll = true } = {}) {
 
   function playNext() {
     const now = performance.now();
-    if (!playback.checked || document.hidden || now - lastPlayed < PLAY_INTERVAL) return;
+    if (quiet || !playback.checked || document.hidden || now - lastPlayed < PLAY_INTERVAL) return;
 
     queue = queue.filter(id => messages.has(id));
     if (!queue.length) queue = shuffled(messages.keys());
@@ -152,9 +159,17 @@ export function createBarrage(feedback, { poll = true } = {}) {
   });
   input.addEventListener('input', updateCount);
   playback.addEventListener('change', () => {
+    toggle.setAttribute('aria-pressed', String(playback.checked));
+    try {
+      localStorage.setItem(playbackKey, playback.checked ? 'on' : 'off');
+    } catch { /* The toggle still applies to this page. */ }
     if (!playback.checked) layer.replaceChildren();
     else if (poll) refresh();
     else playNext();
+  });
+  toggle.addEventListener('click', () => {
+    playback.checked = !playback.checked;
+    playback.dispatchEvent(new Event('change'));
   });
   reduced.addEventListener?.('change', () => layer.replaceChildren());
 
@@ -211,5 +226,11 @@ export function createBarrage(feedback, { poll = true } = {}) {
     playNext();
   }
 
-  return { setMessages, list, play };
+  function setQuiet(value) {
+    quiet = value;
+    if (quiet) layer.replaceChildren();
+    else playNext();
+  }
+
+  return { setMessages, list, play, setQuiet };
 }

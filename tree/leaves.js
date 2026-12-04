@@ -1,4 +1,4 @@
-import { paintGinkgoLeaf, leafPalettes } from './tree-art.js?v=2.8.1';
+import { paintGinkgoLeaf, leafPalettes } from './tree-art.js?v=3.0.0';
 
 const GROUND_TARGET = { growing: 0, flowering: 22, fruiting: 100 };
 const RATE = { growing: .05, flowering: .7, fruiting: 1.8 };

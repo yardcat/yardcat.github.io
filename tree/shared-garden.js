@@ -13,6 +13,31 @@ export function requestId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+export function createChimeIdentity() {
+  const prefix = 'garden-chime-owner:v3:';
+  const session = new Map();
+
+  function keyFor(id) {
+    if (session.has(id)) return session.get(id);
+    try {
+      return localStorage.getItem(prefix + id);
+    } catch {
+      return null;
+    }
+  }
+
+  return {
+    keyFor,
+    remember(id) {
+      const ownerKey = keyFor(id) ?? requestId();
+      session.set(id, ownerKey);
+      try {
+        localStorage.setItem(prefix + id, ownerKey);
+      } catch { /* The current page still remembers its chimes. */ }
+    },
+  };
+}
+
 async function request(path, operation) {
   const headers = new Headers({ Accept: 'application/json' });
   if (operation) headers.set('Content-Type', 'application/json');

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 65">
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#455338" stop-opacity=".35"/><stop offset="1" stop-color="#455338" stop-opacity="0"/></radialGradient>
+    <path id="leaf" d="M0 0C-2-4-11-5-12-11Q-8-16-1-13L0-11l2-2q7-2 10 2C11-5 3-4 0 0l.8 4h-1.5z"/>
+  </defs>
+  <ellipse cx="80" cy="49" rx="76" ry="14" fill="url(#shadow)"/>
+  <g fill="#a08746"><use href="#leaf" transform="translate(32 46)rotate(-52)scale(1.4)"/><use href="#leaf" transform="translate(103 45)rotate(53)scale(1.5)"/><use href="#leaf" transform="translate(63 48)rotate(-6)scale(1.7)"/></g>
+  <g fill="#c7a34d"><use href="#leaf" transform="translate(50 40)rotate(-25)scale(1.48)"/><use href="#leaf" transform="translate(87 53)rotate(20)scale(1.5)"/><use href="#leaf" transform="translate(127 53)rotate(91)scale(1.1)"/></g>
+  <g fill="#e0bc62"><use href="#leaf" transform="translate(74 37)rotate(-18)scale(1.55)"/><use href="#leaf" transform="translate(99 41)rotate(45)scale(1.3)"/><use href="#leaf" transform="translate(25 53)rotate(-78)"/></g>
+  <g fill="#ead18b"><use href="#leaf" transform="translate(76 50)rotate(62)scale(1.2)"/><use href="#leaf" transform="translate(50 51)rotate(-43)"/></g>
+</svg>

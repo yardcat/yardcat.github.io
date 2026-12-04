@@ -80,9 +80,15 @@ export function paintGinkgoLeaf(context, x, y, size, angle, color, vein = true) 
 }
 
 function paintGround(context) {
-  ellipse(context, 322, TREE_BASE_Y - 1, 120, 18, '#1d2b2214', -.03);
-  ellipse(context, 326, 507, 76, 11, '#1d2b2222');
-  ellipse(context, 326, 506, 40, 6, '#1d2b2233');
+  context.save();
+  context.translate(323, TREE_BASE_Y);
+  context.scale(1, .16);
+  const shade = context.createRadialGradient(0, 0, 7, 0, 0, 104);
+  shade.addColorStop(0, '#263e365e');
+  shade.addColorStop(.43, '#263e363f');
+  shade.addColorStop(1, '#263e3600');
+  ellipse(context, 0, 0, 104, 104, shade);
+  context.restore();
 }
 
 function paintTrunk(context) {

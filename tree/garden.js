@@ -1,19 +1,20 @@
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=2.8.1';
-import { createLeafLayer } from './leaves.js?v=2.8.1';
-import { createCritters } from './animals.js?v=2.8.5';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
+import { createLeafLayer } from './leaves.js?v=3.0.0';
+import { createCritters } from './animals.js?v=3.0.0';
 import { createSky } from './sky.js?v=2.8.1';
 import { createFx } from './fx.js?v=2.8.1';
-import { requestGarden, requestFeed, requestId } from './shared-garden.js?v=2.8.2';
-import { createBarrage } from './barrage.js?v=2.8.6';
+import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.0.0';
+import { createBarrage } from './barrage.js?v=3.0.0';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=2.8.4';
+import { createJournal } from './journal.js?v=3.0.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
 const BLOOM = 16 * HOUR;
 const FRUIT = 22 * HOUR;
 const MAX_CHIMES = branchPositions.length;
-const clock = new Intl.NumberFormat('zh-CN', { minimumIntegerDigits: 2 });
+const DEW_DURATION = 35 * 60 * 1000;
 const PHASE_NAMES = { growing: '枝叶生长', flowering: '银杏渐黄', fruiting: '金叶满树' };
 // 调试面板最多列最新的 50 条弹幕，够看又不至于把面板撑爆。
 const DEBUG_BARRAGE_LIMIT = 50;
@@ -24,6 +25,7 @@ const canvas = document.querySelector('#ginkgo-tree');
 const phaseLabel = document.querySelector('#phase');
 const growthMeter = document.querySelector('#growth-meter');
 const growthValue = document.querySelector('#growth-value');
+const growthLabel = document.querySelector('#growth-label');
 const countdown = document.querySelector('#countdown');
 const waterButton = document.querySelector('#water');
 const addButton = document.querySelector('#add-chime');
@@ -32,6 +34,8 @@ const scene = document.querySelector('#scene');
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), scene, artwork);
 const sky = createSky(scene);
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky);
+const journal = createJournal();
+const identity = createChimeIdentity();
 
 function ripple(x, y) {
   const ring = document.createElement('i');
@@ -41,7 +45,10 @@ function ripple(x, y) {
   scene.append(ring);
   ring.addEventListener('animationend', () => ring.remove());
 }
-const critters = createCritters(scene, document.querySelector('#critters'), stage, document.querySelector('#perched-bird'), { fx, leaves, ripple });
+const critters = createCritters(scene, document.querySelector('#critters'), stage, document.querySelector('#perched-bird'), {
+  fx, leaves, ripple,
+  onEncounter: entry => journal.encounter(entry, scene.dataset.period),
+});
 const chimesOnTree = document.querySelector('#branch-chimes');
 const chimeList = document.querySelector('#chime-list');
 const chimeCount = document.querySelector('#chime-count');
@@ -56,6 +63,16 @@ const styleNote = document.querySelector('#chime-style-note');
 const chimeFeedback = document.querySelector('#chime-feedback');
 const cancelChime = document.querySelector('#cancel-chime');
 const saveChime = document.querySelector('#save-chime');
+const chimeNotice = document.querySelector('#chime-notice');
+const reading = document.querySelector('#chime-reading');
+const readingArt = document.querySelector('#reading-art');
+const readingText = document.querySelector('#reading-text');
+const readingEdit = document.querySelector('#reading-edit');
+const readingRemove = document.querySelector('#reading-remove');
+const readingClose = document.querySelector('#reading-close');
+const readingFeedback = document.querySelector('#reading-feedback');
+let readingId;
+let readingTrigger;
 const debugPanel = document.querySelector('#debug-panel');
 const debugBarrageList = document.querySelector('#debug-barrage-list');
 const debugBarrageTotal = document.querySelector('#debug-barrage-total');
@@ -70,6 +87,7 @@ let chimeRequestId;
 let editorTrigger;
 let watering = false;
 let waterRequestId;
+let localWateredAt = 0;
 // 弹窗里挑的铃铛样式；空字符串表示「随机」，跟没挑过一样。
 let pickedShape = '';
 const STYLE_NOTE_AUTO = styleNote.textContent;
@@ -89,6 +107,9 @@ function renderTree() {
   artwork.style.setProperty('--tree-scale', (.76 + growth * .28).toFixed(3));
   growthMeter.value = progress;
   growthValue.textContent = `${progress}%`;
+  growthMeter.hidden = growthLabel.hidden = progress === 100;
+  const wateredAt = Math.max(state.lastWateredAt ?? 0, localWateredAt);
+  stage.dataset.wet = String(wateredAt > 0 && Date.now() - wateredAt < DEW_DURATION);
 
   let phase = 'growing';
   let name = growth < .3 ? '树苗生长' : '枝叶生长';
@@ -116,11 +137,11 @@ function renderTree() {
     lastPhase = shown;
   }
   phaseLabel.textContent = phaseOverride ? `${PHASE_NAMES[phaseOverride]}（调试）` : name;
-  const seconds = Math.ceil(remaining / 1000);
-  const hours = clock.format(Math.floor(seconds / 3600));
-  const minutes = clock.format(Math.floor(seconds / 60) % 60);
-  const secondPart = clock.format(seconds % 60);
-  countdown.textContent = `${next} ${hours}:${minutes}:${secondPart} · 24 小时一轮`;
+  const totalMinutes = Math.ceil(remaining / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const time = remaining < 60000 ? '不到 1 分钟' : `约 ${hours ? `${hours} 小时` : ''}${minutes ? ` ${minutes} 分钟` : ''}`;
+  countdown.textContent = `${next}还有${time}`;
 }
 
 // 调试面板：按时间倒序列出最新的 50 条弹幕，点一条就立刻播一条。
@@ -213,6 +234,7 @@ function renderChimes() {
   chimesOnTree.replaceChildren();
   chimeList.replaceChildren();
   state.chimes.forEach(({ id, slot, text, shape }) => {
+    if (!branchPositions[slot]) return;
     const [x, y] = branchPositions[slot];
     const art = chimeArt(id, slot, state.plantedAt, shape);
     const chime = document.createElement('button');
@@ -237,39 +259,30 @@ function renderChimes() {
     bell.className = 'chime-bell';
     bell.append(chimeImage(art.shape));
     caption.className = 'chime-striker';
-    caption.textContent = text;
+    caption.setAttribute('aria-hidden', 'true');
     body.append(bell, caption);
     chime.append(body);
     chime.type = 'button';
     chime.dataset.chimeId = id;
-    chime.setAttribute('aria-label', `编辑风铃：${text}`);
-    chime.addEventListener('click', () => openEditor({ id, text, shape }, chimesOnTree));
+    chime.setAttribute('aria-label', `读风铃：${text}`);
+    chime.addEventListener('click', () => openReading(id, chime));
     chimesOnTree.append(chime);
 
     const item = document.createElement('li');
     const entry = document.createElement('button');
     const label = document.createElement('span');
-    const action = document.createElement('span');
-    const remove = document.createElement('button');
     label.textContent = text;
-    action.textContent = '编辑';
     entry.type = 'button';
     entry.className = 'chime-open';
     entry.dataset.chimeId = id;
-    entry.append(label, action);
-    entry.addEventListener('click', () => openEditor({ id, text, shape }, chimeList));
-    remove.type = 'button';
-    remove.className = 'chime-remove';
-    remove.dataset.chimeId = id;
-    remove.textContent = '删除';
-    remove.setAttribute('aria-label', `删除风铃：${text}`);
-    remove.addEventListener('click', () => deleteChime(id, remove));
-    item.append(entry, remove);
+    entry.append(label);
+    entry.addEventListener('click', () => openReading(id, entry));
+    item.append(entry);
     chimeList.append(item);
   });
   emptyChimes.hidden = state.chimes.length > 0;
   chimeCount.textContent = `${state.chimes.length} / ${MAX_CHIMES}`;
-  addButton.disabled = state.chimes.length >= MAX_CHIMES;
+  addButton.disabled = !Array.isArray(state.archive) && state.chimes.length >= MAX_CHIMES;
   const id = focused?.dataset?.chimeId;
   if (id && !focused.isConnected && !editor.open) {
     const parent = focused.classList.contains('tree-chime') ? chimesOnTree : chimeList;
@@ -277,40 +290,60 @@ function renderChimes() {
   }
 }
 
-// 删除风铃：第一次点变成「确认删除」，4 秒内再点一次才真的删，避免误触。
-const removeTimers = new WeakMap();
+function openReading(id, trigger) {
+  const chime = state?.chimes.find(entry => entry.id === id);
+  if (!chime) return;
+  const art = chimeArt(id, chime.slot, state.plantedAt, chime.shape);
+  readingId = id;
+  readingTrigger = trigger;
+  readingArt.replaceChildren(chimeImage(art.shape));
+  readingText.textContent = chime.text;
+  readingFeedback.textContent = '';
+  readingRemove.textContent = '取下';
+  readingEdit.hidden = readingRemove.hidden = chime.protected && !identity.keyFor(id);
+  reading.showModal();
+  playChime(chime.slot);
+}
 
-async function deleteChime(id, button) {
-  if (!button.dataset.pending) {
-    button.dataset.pending = 'yes';
-    button.textContent = '确认删除';
-    removeTimers.set(button, setTimeout(() => {
-      delete button.dataset.pending;
-      button.textContent = '删除';
-    }, 4000));
+readingClose.addEventListener('click', () => reading.close());
+reading.addEventListener('close', () => {
+  if (!editor.open && !readingTrigger?.isConnected) addButton.focus({ preventScroll: true });
+});
+reading.addEventListener('cancel', event => {
+  if (readingRemove.disabled) event.preventDefault();
+});
+readingEdit.addEventListener('click', () => {
+  const chime = state?.chimes.find(entry => entry.id === readingId);
+  if (!chime) return;
+  reading.close();
+  openEditor(chime, readingTrigger?.closest('.branch-chimes, .chime-list') ?? chimeList);
+});
+readingRemove.addEventListener('click', async () => {
+  if (readingRemove.textContent !== '确认取下') {
+    readingRemove.textContent = '确认取下';
+    readingFeedback.textContent = '取下后，这条寄语会从小院消失。';
     return;
   }
-  clearTimeout(removeTimers.get(button));
-  removeTimers.delete(button);
-  button.disabled = true;
-  button.textContent = '删除中';
+  readingClose.disabled = readingEdit.disabled = readingRemove.disabled = true;
   try {
-    applyGarden(await requestGarden({ action: 'remove', id }));
+    applyGarden(await requestGarden({ action: 'remove', id: readingId, ownerKey: identity.keyFor(readingId) }));
+    reading.close();
     feedback.textContent = '风铃已取下。';
   } catch (error) {
     applyGarden(error.snapshot);
-    button.disabled = false;
-    delete button.dataset.pending;
-    button.textContent = '删除';
-    feedback.textContent = error.message;
+    readingRemove.textContent = '取下';
+    readingFeedback.textContent = error.message;
+  } finally {
+    readingClose.disabled = readingEdit.disabled = readingRemove.disabled = false;
   }
-}
+});
 
 function applyGarden(snapshot) {
   if (!Number.isSafeInteger(snapshot?.revision) || !Number.isSafeInteger(snapshot.plantedAt) ||
       !Number.isSafeInteger(snapshot.waters) || !Array.isArray(snapshot.chimes) ||
       (state && snapshot.revision < state.revision)) return;
-  const changedChimes = !state || JSON.stringify(state.chimes) !== JSON.stringify(snapshot.chimes);
+  const changedChimes = !state || Array.isArray(state.archive) !== Array.isArray(snapshot.archive) ||
+    JSON.stringify(state.chimes) !== JSON.stringify(snapshot.chimes);
   state = snapshot;
   waterButton.disabled = watering;
   if (feedback.dataset.loadingError) {
@@ -319,18 +352,20 @@ function applyGarden(snapshot) {
   }
   renderTree();
   if (changedChimes) renderChimes();
+  journal.setArchive(snapshot.archive ?? []);
   // 首次读到共享庭院后再打招呼，避免页面还没立起来就冒气泡。
   if (!greeted) {
     greeted = true;
     setTimeout(() => critters.greet(), 900);
   }
   writeCache({
-    garden: { plantedAt: state.plantedAt, waters: state.waters, revision: state.revision, chimes: state.chimes },
+    garden: { plantedAt: state.plantedAt, waters: state.waters, revision: state.revision,
+      lastWateredAt: state.lastWateredAt ?? localWateredAt, archive: state.archive, chimes: state.chimes },
     messages: barrageMessages,
   });
 }
 
-// 轮询失败时不清空已有内容：能画出什么就先画什么，只在连续失败后提示。
+// 联网失败时继续显示本地快照。
 function reportLink(failures) {
   if (!failures) {
     if (feedback.dataset.loadingError) {
@@ -339,11 +374,11 @@ function reportLink(failures) {
     }
     return;
   }
-  if (failures < 2) return;
   feedback.dataset.loadingError = 'true';
   feedback.textContent = state
-    ? '共享庭院暂时连不上，正在重试；页面上是上次保存的样子。'
-    : '共享庭院暂时无法读取，页面会自动重试。';
+    ? '暂时连不上，正在显示上次的小院。'
+    : '暂时连不上共享庭院，联网后会再试。';
+  if (!state) countdown.textContent = '等网络连上，就能照料这棵银杏。';
 }
 
 function applyFeed(data) {
@@ -367,6 +402,11 @@ function openEditor(chime, trigger) {
   chimeRequestId = editingId ?? requestId();
   editorTrigger = trigger;
   editorTitle.textContent = chime ? '编辑风铃' : '挂上风铃';
+  chimeNotice.textContent = chime ? '保存后，所有访客都能看到新寄语。' : state?.archive
+    ? state.chimes.length >= MAX_CHIMES
+      ? '枝头已满，挂上新风铃会把最早的寄语收进手记。'
+      : '寄语公开展示。用当前浏览器可以回来编辑。'
+    : '风铃寄语会展示给所有访客。';
   chimeText.value = chime?.text ?? '';
   // 没存过样式（老风铃）就停在「随机」，保存时会把样式一起补上。
   selectShape(chime?.shape ?? '');
@@ -380,7 +420,9 @@ waterButton.addEventListener('click', async () => {
   waterButton.disabled = true;
   waterRequestId ??= requestId();
   try {
-    applyGarden(await requestGarden({ action: 'water', id: waterRequestId }));
+    const snapshot = await requestGarden({ action: 'water', id: waterRequestId });
+    localWateredAt = snapshot.lastWateredAt ?? Date.now();
+    applyGarden(snapshot);
     waterRequestId = undefined;
   } catch {
     feedback.textContent = '这次浇水还未确认，请点浇水重试。';
@@ -389,7 +431,8 @@ waterButton.addEventListener('click', async () => {
     watering = false;
     waterButton.disabled = false;
   }
-  feedback.textContent = growthMeter.value === 100 ? '浇好啦，银杏已经长成。' : '浇好啦，银杏又长大了一点。';
+  feedback.textContent = growthMeter.value === 100 ? '浇好啦，树下的草叶挂上了水珠。' : '浇好啦，银杏又长大了一点。';
+  if (Math.random() < .35) critters.visitBird();
   const rect = artwork.getBoundingClientRect();
   const box = scene.getBoundingClientRect();
   fx.burst(rect.left - box.left + rect.width * .5, rect.top - box.top + rect.height * .9, 'drop', 14);
@@ -417,6 +460,7 @@ chimeForm.addEventListener('submit', async event => {
     return;
   }
   const isNew = !editingId;
+  if (isNew) identity.remember(chimeRequestId);
   saveChime.disabled = cancelChime.disabled = true;
   chimeText.readOnly = true;
   try {
@@ -424,14 +468,21 @@ chimeForm.addEventListener('submit', async event => {
       action: isNew ? 'hang' : 'edit',
       id: chimeRequestId,
       text,
+      ownerKey: identity.keyFor(chimeRequestId),
       // null = 交还给散列去挑，和从没挑过一样。
       shape: pickedShape || null,
     });
     applyGarden(snapshot);
-    if (isNew && snapshot.chimes.find(chime => chime.id === chimeRequestId)?.text !== text) {
+    const saved = snapshot.chimes.find(chime => chime.id === chimeRequestId);
+    if (isNew && saved && saved.text !== text) {
       editingId = chimeRequestId;
       editorTitle.textContent = '编辑风铃';
       chimeFeedback.textContent = '上一次提交的风铃已挂好。可以再次保存以更新文字。';
+      return;
+    }
+    if (isNew && !saved) {
+      feedback.textContent = '这只风铃已经收进小院手记。';
+      editor.close();
       return;
     }
   } catch (error) {
@@ -476,13 +527,34 @@ document.addEventListener('visibilitychange', () => {
   renderTree();
   feed.refresh();
 });
+window.addEventListener('online', () => feed.refresh());
 
 // ---- 点击树：摇晃 + “沙沙”声 ----
 let audioContext;
+function playChime(slot) {
+  try {
+    audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    const start = audioContext.currentTime;
+    const fundamental = [523.25, 587.33, 659.25, 698.46, 783.99, 880][slot] ?? 659.25;
+    for (const [ratio, level, duration] of [[1, .06, .72], [2.01, .019, .46], [2.76, .006, .23]]) {
+      const tone = audioContext.createOscillator();
+      const envelope = audioContext.createGain();
+      tone.frequency.value = fundamental * ratio;
+      envelope.gain.setValueAtTime(.0001, start);
+      envelope.gain.exponentialRampToValueAtTime(level, start + .018);
+      envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+      tone.connect(envelope).connect(audioContext.destination);
+      tone.start(start);
+      tone.stop(start + duration);
+    }
+  } catch { /* Keep the written note available without audio. */ }
+}
+
 function playRustle() {
   try {
     audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (audioContext.state === 'suspended') audioContext.resume();
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
     const length = Math.floor(audioContext.sampleRate * 1.1);
     const buffer = audioContext.createBuffer(1, length, audioContext.sampleRate);
     const data = buffer.getChannelData(0);
@@ -514,10 +586,11 @@ function showRustleWord(event) {
   word.style.setProperty('--drift', `${(Math.random() - .5) * 50}px`);
   stage.append(word);
   word.addEventListener('animationend', () => word.remove());
+  setTimeout(() => word.remove(), 1900);
 }
 
 scene.addEventListener('click', event => {
-  if (event.target.closest('.tree-chime, .time-switch, .debug-panel')) return;
+  if (event.target.closest('.tree-chime, .time-switch, .debug-panel, .scene-tools')) return;
   const pet = event.target.closest('.pet');
   if (pet && (event.detail === 0 || !critters.isBehindTree(pet))) return;
   const tree = canvas.getBoundingClientRect();
@@ -639,7 +712,7 @@ function fishJump(x, y) {
 }
 
 scene.addEventListener('click', event => {
-  if (event.target.closest('.tree-art, .pet, .time-switch, .debug-panel')) return;
+  if (event.target.closest('.tree-art, .pet, .time-switch, .debug-panel, .scene-tools')) return;
   const box = scene.getBoundingClientRect();
   const x = event.clientX - box.left;
   const y = event.clientY - box.top;
@@ -664,4 +737,20 @@ scene.addEventListener('pointermove', event => {
   scene.style.setProperty('--glow-o', '1');
 });
 scene.addEventListener('pointerleave', () => scene.style.setProperty('--glow-o', '0'));
+
+const garden = document.querySelector('.garden');
+const postcard = document.querySelector('#postcard');
+function setPostcard(active) {
+  garden.classList.toggle('is-postcard', active);
+  postcard.setAttribute('aria-pressed', String(active));
+  postcard.textContent = active ? '返回小院' : '明信片';
+  barrage.setQuiet(active);
+}
+postcard.addEventListener('click', () => setPostcard(postcard.getAttribute('aria-pressed') === 'false'));
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !document.querySelector('dialog[open]') && garden.classList.contains('is-postcard')) {
+    setPostcard(false);
+    postcard.focus();
+  }
+});
 

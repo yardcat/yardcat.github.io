@@ -7,8 +7,90 @@ const SHAPES = [
   'classic', 'orb', 'drop', 'fan',
 ];
 
+function v3Snapshot([garden, chimes, archive]) {
+  return {
+    ...garden.results[0],
+    chimes: chimes.results.map(chime => ({ ...chime, protected: Boolean(chime.protected) })),
+    archive: archive.results,
+  };
+}
+
+const ACTIVE = 'SELECT id, slot, text, shape, owner_key IS NOT NULL AS protected FROM garden_chimes ORDER BY slot';
+const ARCHIVE = 'SELECT id, text, archived_at AS archivedAt FROM garden_chime_archive ORDER BY archived_at DESC, id LIMIT 30';
+const GARDEN = 'SELECT planted_at AS plantedAt, waters, revision, last_watered_at AS lastWateredAt FROM garden WHERE id = 1';
+
+async function gardenV3(request, db, json, readJson, isJson) {
+  const read = [GARDEN, ACTIVE, ARCHIVE].map(sql => db.prepare(sql));
+  if (request.method === 'GET') {
+    const query = new URL(request.url).searchParams.get('with');
+    if (query !== 'barrage' && query !== 'all') return json(v3Snapshot(await db.batch(read)));
+    const now = Date.now();
+    const messages = db.prepare(`SELECT id, text, created_at AS createdAt FROM garden_barrage
+      WHERE created_at > ? AND created_at <= ? ORDER BY created_at DESC LIMIT 50`).bind(now - DAY, now);
+    const result = await db.batch([...read, messages]);
+    return json({ ...v3Snapshot(result), messages: result[3].results, serverTime: now });
+  }
+  if (!isJson(request)) return json({ error: '提交内容必须为 JSON。' }, 415);
+  const payload = await readJson(request, '请输入庭院操作。');
+  if (payload.error) return json({ error: payload.error }, payload.status);
+  const { action, id, text, shape, ownerKey } = payload.data ?? {};
+  if (typeof id !== 'string' || !UUID.test(id)) {
+    return json({ error: '无法识别这次操作，请重试。' }, 400);
+  }
+  if (action === 'water') {
+    const water = db.prepare('INSERT OR IGNORE INTO garden_watering (id) VALUES (?)').bind(id);
+    const [, ...snapshot] = await db.batch([water, ...read]);
+    return json(v3Snapshot(snapshot));
+  }
+
+  const owner = typeof ownerKey === 'string' && UUID.test(ownerKey) ? ownerKey : null;
+  const style = typeof shape === 'string' && SHAPES.includes(shape) ? shape : null;
+  const caption = typeof text === 'string' ? text.trim() : '';
+  if (['hang', 'edit'].includes(action) &&
+      (!caption || Array.from(caption).length > 6 || /[\u0000-\u001f\u007f]/u.test(caption))) {
+    return json({ error: '请输入 1–6 个字的风铃文字。' }, 400);
+  }
+  if (action === 'hang') {
+    const now = Date.now();
+    const statements = owner ? [
+      db.prepare(`INSERT INTO garden_chime_archive (id, text, shape, archived_at)
+        SELECT id, text, shape, ? FROM garden_chimes
+        WHERE (SELECT COUNT(*) FROM garden_chimes) = 6
+          AND NOT EXISTS (SELECT 1 FROM garden_chimes WHERE id = ?)
+          AND NOT EXISTS (SELECT 1 FROM garden_chime_archive WHERE id = ?)
+        ORDER BY created_at, slot LIMIT 1`).bind(now, id, id),
+      db.prepare('DELETE FROM garden_chimes WHERE id IN (SELECT id FROM garden_chime_archive)'),
+    ] : [];
+    const insert = db.prepare(`WITH slots(slot) AS (VALUES (0),(1),(2),(3),(4),(5))
+      INSERT OR IGNORE INTO garden_chimes (id, slot, text, shape, owner_key, created_at)
+      SELECT ?, slot, ?, ?, ?, ? FROM slots
+      WHERE NOT EXISTS (SELECT 1 FROM garden_chimes WHERE garden_chimes.slot = slots.slot)
+        AND NOT EXISTS (SELECT 1 FROM garden_chime_archive WHERE id = ?)
+      ORDER BY slot LIMIT 1`).bind(id, caption, style, owner, now, id);
+    const lookup = db.prepare('SELECT id FROM garden_chime_archive WHERE id = ?').bind(id);
+    const result = await db.batch([...statements, insert, lookup, ...read]);
+    const snapshot = v3Snapshot(result.slice(-3));
+    if (snapshot.chimes.some(chime => chime.id === id) || result.at(-4).results.length) return json(snapshot);
+    return json({ ...snapshot, error: '枝头已经挂满六只风铃。' }, 409);
+  }
+  if (action !== 'edit' && action !== 'remove') return json({ error: '不支持这项庭院操作。' }, 400);
+
+  const target = 'WHERE id = ? AND (owner_key IS NULL OR owner_key = ?)';
+  const mutation = action === 'edit'
+    ? db.prepare(`UPDATE garden_chimes SET text = ?, shape = ? ${target}`).bind(caption, style, id, owner)
+    : db.prepare(`DELETE FROM garden_chimes ${target}`).bind(id, owner);
+  const [result, ...reads] = await db.batch([mutation, ...read]);
+  const snapshot = v3Snapshot(reads);
+  if (result.meta.changes) return json(snapshot);
+  return json({ ...snapshot, error: '这只风铃已收起，或你没有修改权限。' }, 403);
+}
+
 export async function handleGarden(request, db, json, readJson, isJson) {
   try {
+    const columns = await db.prepare('PRAGMA table_info(garden)').all();
+    if (columns.results.some(column => column.name === 'last_watered_at')) {
+      return await gardenV3(request, db, json, readJson, isJson);
+    }
     // shape 列可能还没迁移，先探一下，迁移前后都能用。
     let hasShape = true;
     try {
