@@ -6,7 +6,7 @@ import { createFx } from './fx.js?v=2.8.1';
 import { requestGarden, requestFeed, requestId } from './shared-garden.js?v=2.8.2';
 import { createBarrage } from './barrage.js?v=2.8.1';
 import { chimeArt } from './chime-art.js?v=2.8.1';
-import { createFeed, readCache, writeCache } from './feed.js?v=2.8.1';
+import { createFeed, readCache, writeCache } from './feed.js?v=2.8.3';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -357,19 +357,10 @@ feed.start();
 
 setInterval(renderTree, 1000);
 
-// 页面重新可见、网络恢复时立刻补一次；平时交给 feed 自己按空闲程度降频。
+// 数据只在进入页面时拉一次，切回标签页仅重绘，不再发请求。
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) feed.pause();
-  else {
-    renderTree();
-    feed.resume();
-  }
+  if (!document.hidden) renderTree();
 });
-window.addEventListener('online', () => feed.resume());
-// 用户一动就回到高频档，避免别人刚挂的风铃要等一分半才出现。
-for (const type of ['pointerdown', 'keydown', 'focusin']) {
-  document.addEventListener(type, () => feed.touch(), { passive: true });
-}
 
 // ---- 点击树：摇晃 + “沙沙”声 ----
 let audioContext;
