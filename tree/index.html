@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.0.0">
-  <script src="./garden.js?v=3.0.0" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.0.1">
+  <script src="./garden.js?v=3.0.1" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.0.0" hidden>v3.0.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.0.1" hidden>v3.0.1</span>
     </header>
 
     <div class="garden-layout">
@@ -96,6 +96,7 @@
         <div class="scene-tools" role="group" aria-label="庭院视图">
           <button type="button" id="barrage-toggle" aria-pressed="true">弹幕</button>
           <button type="button" id="postcard" aria-pressed="false">明信片</button>
+          <button type="button" id="debug-toggle" aria-controls="debug-panel" aria-expanded="false" hidden>调试</button>
         </div>
         <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
           <button type="button" data-period="auto" aria-pressed="true">实时</button>
@@ -104,7 +105,18 @@
           <button type="button" data-period="dusk" aria-pressed="false">黄昏</button>
           <button type="button" data-period="night" aria-pressed="false">夜晚</button>
         </div>
-        <div class="debug-panel" id="debug-panel" hidden>
+        <aside class="debug-panel" id="debug-panel" aria-label="本地调试" hidden>
+          <div class="debug-row" role="group" aria-label="预览树龄">
+            <span class="debug-label">树龄</span>
+            <button type="button" data-tree-age="0" aria-pressed="false">树苗</button>
+            <button type="button" data-tree-age="22" aria-pressed="false">成熟</button>
+            <button type="button" data-tree-age="auto" aria-pressed="true">实际</button>
+          </div>
+          <form class="debug-row" id="debug-custom-age">
+            <label for="debug-age-hours">自定义树龄（小时）</label>
+            <input id="debug-age-hours" type="number" min="0" max="87600" step="any" required>
+            <button type="submit">应用</button>
+          </form>
           <div class="debug-row" role="group" aria-label="强制树叶阶段">
             <span class="debug-label">树叶</span>
             <button type="button" data-leaf="growing" aria-pressed="false">新绿</button>
@@ -113,11 +125,24 @@
             <button type="button" data-leaf="auto" aria-pressed="true">跟随</button>
           </div>
           <div class="debug-row">
-            <span class="debug-label">弹幕 <b id="debug-barrage-total">0</b></span>
-            <button type="button" id="debug-barrage-toggle" aria-expanded="false" aria-controls="debug-barrage-list">最新 50 条</button>
+            <button type="button" id="debug-refresh">重新拉取</button>
+            <button type="button" id="debug-print">打印快照</button>
+            <button type="button" id="debug-reset">重置预览</button>
           </div>
-          <ol class="debug-barrage-list" id="debug-barrage-list" hidden></ol>
-        </div>
+          <details>
+            <summary>庭院状态</summary>
+            <pre id="debug-snapshot" class="debug-output"></pre>
+          </details>
+          <details id="debug-barrage">
+            <summary>弹幕 <b id="debug-barrage-total">0</b></summary>
+            <button type="button" id="debug-barrage-sample">试播示例</button>
+            <ol class="debug-barrage-list" id="debug-barrage-list"></ol>
+          </details>
+          <details>
+            <summary>调试日志 <b id="debug-log-total">0</b></summary>
+            <pre id="debug-log" class="debug-output"></pre>
+          </details>
+        </aside>
       </section>
 
       <div class="garden-controls">

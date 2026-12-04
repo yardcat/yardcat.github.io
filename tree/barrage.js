@@ -24,7 +24,7 @@ function shuffled(messages) {
   return order;
 }
 
-export function createBarrage(feedback, { poll = true } = {}) {
+export function createBarrage(feedback, { poll = true, onMessages } = {}) {
   const layer = document.querySelector('#barrage-layer');
   const open = document.querySelector('#open-barrage');
   const editor = document.querySelector('#barrage-dialog');
@@ -80,21 +80,23 @@ export function createBarrage(feedback, { poll = true } = {}) {
     return best.index;
   }
 
-  function playNext() {
+  function playNext(preview) {
     const now = performance.now();
-    if (quiet || !playback.checked || document.hidden || now - lastPlayed < PLAY_INTERVAL) return;
+    if (quiet || document.hidden || (!preview && (!playback.checked || now - lastPlayed < PLAY_INTERVAL))) return;
 
     queue = queue.filter(id => messages.has(id));
     if (!queue.length) queue = shuffled(messages.keys());
     if (queue.length > 1 && queue[0] === lastId) queue.push(queue.shift());
     const visible = new Set([...layer.children].map(item => item.dataset.messageId));
     const ready = queue.findIndex(id => !visible.has(id));
-    const next = priority ?? messages.get(queue[ready]);
-    priority = undefined;
+    const next = preview ?? priority ?? messages.get(queue[ready]);
     if (!next) return;
-    queue = queue.filter(id => id !== next.id);
-    lastId = next.id;
-    lastPlayed = now;
+    if (!preview) {
+      priority = undefined;
+      queue = queue.filter(id => id !== next.id);
+      lastId = next.id;
+      lastPlayed = now;
+    }
 
     const item = document.createElement('span');
     item.className = 'barrage-item';
@@ -132,7 +134,7 @@ export function createBarrage(feedback, { poll = true } = {}) {
     refreshing = true;
     try {
       const { messages: latest } = await requestBarrage();
-      messages = new Map(latest.map(message => [message.id, message]));
+      setMessages(latest);
       playNext();
     } catch { /* Keep the unexpired messages and retry on the next refresh. */ }
     finally { refreshing = false; }
@@ -142,6 +144,7 @@ export function createBarrage(feedback, { poll = true } = {}) {
   function setMessages(list) {
     if (!Array.isArray(list)) return;
     messages = new Map(list.map(message => [message.id, message]));
+    onMessages?.();
   }
 
   function updateCount() {
@@ -189,6 +192,7 @@ export function createBarrage(feedback, { poll = true } = {}) {
       const { message } = await requestBarrage(pending);
       priority = message;
       messages.set(message.id, priority);
+      onMessages?.();
       pending = undefined;
       input.value = '';
       updateCount();
@@ -212,18 +216,9 @@ export function createBarrage(feedback, { poll = true } = {}) {
     else playNext();
   });
 
-  // 调试用的两个口子：拿到全部弹幕原文，以及立刻播放指定的一条。
+  // 本机调试器可以查看已加载的弹幕和独立试播。
   function list() {
     return [...messages.values()];
-  }
-
-  function play(id) {
-    const message = messages.get(id);
-    if (!message) return;
-    priority = message;
-    lastId = message.id;
-    lastPlayed = -Infinity;
-    playNext();
   }
 
   function setQuiet(value) {
@@ -232,5 +227,5 @@ export function createBarrage(feedback, { poll = true } = {}) {
     else playNext();
   }
 
-  return { setMessages, list, play, setQuiet };
+  return { setMessages, list, preview: playNext, setQuiet };
 }

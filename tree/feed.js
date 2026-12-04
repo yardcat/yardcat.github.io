@@ -51,8 +51,8 @@ export function createFeed({ request, onData, onState }) {
     start() {
       run(true);
     },
-    refresh() {
-      run(false);
+    refresh(force = false) {
+      return run(force);
     },
     touch() {},
     pause() {},

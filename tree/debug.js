@@ -1,0 +1,149 @@
+const LOG_LIMIT = 40;
+const BARRAGE_LIMIT = 50;
+const time = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'medium', hour12: false });
+
+export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky }) {
+  const panel = document.querySelector('#debug-panel');
+  const toggle = document.querySelector('#debug-toggle');
+  const version = document.querySelector('#version-badge');
+  const periodPanel = document.querySelector('#time-switch');
+  const age = document.querySelector('#debug-age-hours');
+  const liveState = document.querySelector('#debug-snapshot');
+  const log = document.querySelector('#debug-log');
+  const logTotal = document.querySelector('#debug-log-total');
+  const barrageDetails = document.querySelector('#debug-barrage');
+  const barrageTotal = document.querySelector('#debug-barrage-total');
+  const barrageList = document.querySelector('#debug-barrage-list');
+  const reload = document.querySelector('#debug-refresh');
+  const history = [];
+  let lastRenderedEntry = null;
+
+  function show(canShow) {
+    panel.hidden = periodPanel.hidden = version.hidden = !canShow;
+    toggle.setAttribute('aria-expanded', String(canShow));
+    if (!canShow) return;
+    render();
+    renderBarrage();
+  }
+
+  function record(label, data = {}) {
+    const entry = { at: Date.now(), label, data };
+    history.unshift(entry);
+    if (history.length > LOG_LIMIT) history.pop();
+    if (!panel.hidden) console.debug('[garden:debug]', label, data);
+    render();
+  }
+
+  function render() {
+    if (panel.hidden) return;
+    const current = JSON.stringify(snapshot(), null, 2);
+    if (liveState.textContent !== current) liveState.textContent = current;
+    if (lastRenderedEntry === history[0]) return;
+    lastRenderedEntry = history[0];
+    logTotal.textContent = String(history.length);
+    log.textContent = history.map(entry =>
+      `${time.format(entry.at)} ${entry.label} ${JSON.stringify(entry.data)}`).join('\n');
+  }
+
+  function renderBarrage() {
+    if (panel.hidden) return;
+    const messages = barrage.list()
+      .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    barrageTotal.textContent = messages.length > BARRAGE_LIMIT
+      ? `${BARRAGE_LIMIT} / ${messages.length}` : String(messages.length);
+    if (!barrageDetails.open) return;
+
+    const items = messages.slice(0, BARRAGE_LIMIT).map(message => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = message.text;
+      button.title = '在小院里试播';
+      button.addEventListener('click', () => {
+        barrage.preview(message);
+        record('试播弹幕', { id: message.id });
+      });
+      const postedAt = new Date(Number(message.createdAt));
+      if (Number(message.createdAt) > 0 && Number.isFinite(postedAt.getTime())) {
+        const timestamp = document.createElement('time');
+        timestamp.dateTime = postedAt.toISOString();
+        timestamp.textContent = time.format(postedAt);
+        button.append(timestamp);
+      }
+      item.append(button);
+      return item;
+    });
+    if (!items.length) {
+      const empty = document.createElement('li');
+      empty.className = 'is-empty';
+      empty.textContent = '当前没有弹幕。可以重新拉取或试播示例。';
+      items.push(empty);
+    }
+    barrageList.replaceChildren(...items);
+  }
+
+  const ageButtons = [...panel.querySelectorAll('[data-tree-age]')];
+  const leafButtons = [...panel.querySelectorAll('[data-leaf]')];
+  const periodButtons = [...periodPanel.querySelectorAll('[data-period]')];
+
+  function press(buttons, key, value) {
+    buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset[key] === value)));
+  }
+
+  function changeAge(hours) {
+    age.value = hours ?? '';
+    press(ageButtons, 'treeAge', hours === null ? 'auto' : String(hours));
+    setTreeAge(hours);
+    record('预览树龄', { hours });
+  }
+
+  function changeLeaf(leaf) {
+    press(leafButtons, 'leaf', leaf);
+    setLeaf(leaf === 'auto' ? null : leaf);
+    record('预览树叶', { leaf });
+  }
+
+  function changePeriod(period) {
+    press(periodButtons, 'period', period);
+    sky.setOverride(period === 'auto' ? null : period);
+    record('预览时段', { period });
+  }
+
+  ageButtons.forEach(button => button.addEventListener('click', () => {
+    changeAge(button.dataset.treeAge === 'auto' ? null : Number(button.dataset.treeAge));
+  }));
+  leafButtons.forEach(button => button.addEventListener('click', () => changeLeaf(button.dataset.leaf)));
+  periodButtons.forEach(button => button.addEventListener('click', () => changePeriod(button.dataset.period)));
+  document.querySelector('#debug-custom-age').addEventListener('submit', event => {
+    event.preventDefault();
+    changeAge(age.valueAsNumber);
+  });
+  document.querySelector('#debug-reset').addEventListener('click', () => {
+    changeAge(null);
+    changeLeaf('auto');
+    changePeriod('auto');
+  });
+  document.querySelector('#debug-print').addEventListener('click', () => {
+    console.info('[garden:debug] 庭院快照', snapshot());
+    record('打印庭院快照');
+  });
+  document.querySelector('#debug-barrage-sample').addEventListener('click', () => {
+    barrage.preview({ id: 'local-debug-sample', text: '河风吹过，银杏轻轻响。' });
+    record('试播本地示例');
+  });
+  reload.addEventListener('click', async () => {
+    reload.disabled = true;
+    try {
+      record('手动重新拉取');
+      await refresh();
+    } finally {
+      reload.disabled = false;
+    }
+  });
+  barrageDetails.addEventListener('toggle', renderBarrage);
+  toggle.addEventListener('click', () => show(panel.hidden));
+  toggle.hidden = false;
+  show(new URLSearchParams(location.search).has('debug'));
+
+  return { record, render, renderBarrage };
+}

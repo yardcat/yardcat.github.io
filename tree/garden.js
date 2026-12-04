@@ -4,9 +4,9 @@ import { createCritters } from './animals.js?v=3.0.0';
 import { createSky } from './sky.js?v=2.8.1';
 import { createFx } from './fx.js?v=2.8.1';
 import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.0.0';
-import { createBarrage } from './barrage.js?v=3.0.0';
+import { createBarrage } from './barrage.js?v=3.0.1';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
-import { createFeed, readCache, writeCache } from './feed.js?v=2.8.4';
+import { createFeed, readCache, writeCache } from './feed.js?v=3.0.1';
 import { createJournal } from './journal.js?v=3.0.0';
 
 const HOUR = 60 * 60 * 1000;
@@ -16,8 +16,7 @@ const FRUIT = 22 * HOUR;
 const MAX_CHIMES = branchPositions.length;
 const DEW_DURATION = 35 * 60 * 1000;
 const PHASE_NAMES = { growing: '枝叶生长', flowering: '银杏渐黄', fruiting: '金叶满树' };
-// 调试面板最多列最新的 50 条弹幕，够看又不至于把面板撑爆。
-const DEBUG_BARRAGE_LIMIT = 50;
+const localDebugHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
 const stage = document.querySelector('#tree-stage');
 const artwork = document.querySelector('#tree-art');
@@ -73,11 +72,6 @@ const readingClose = document.querySelector('#reading-close');
 const readingFeedback = document.querySelector('#reading-feedback');
 let readingId;
 let readingTrigger;
-const debugPanel = document.querySelector('#debug-panel');
-const debugBarrageList = document.querySelector('#debug-barrage-list');
-const debugBarrageTotal = document.querySelector('#debug-barrage-total');
-const debugBarrageToggle = document.querySelector('#debug-barrage-toggle');
-const leafButtons = [...document.querySelectorAll('.debug-panel [data-leaf]')];
 
 let state;
 let lastPhase;
@@ -93,23 +87,32 @@ let pickedShape = '';
 const STYLE_NOTE_AUTO = styleNote.textContent;
 // 调试面板里强制切换的树叶阶段；null 表示跟随真实周期。
 let phaseOverride = null;
+let treeAgeOverride = null;
+let debug;
+let feedStatus = '等待首次请求';
+let snapshotSource = null;
+let renderedTree = null;
 // 最近一次拿到的弹幕，和庭院快照一起写进本地缓存。
 let barrageMessages = [];
 let barrage;
 let feed;
 
 function renderTree() {
-  if (!state) return;
-  const elapsed = Math.max(0, Date.now() - state.plantedAt);
+  const previewing = treeAgeOverride !== null || phaseOverride !== null;
+  if (!state && !previewing && !lastPhase) return;
+  const now = Date.now();
+  const actualAge = state ? Math.max(0, now - state.plantedAt) : 0;
+  const elapsed = treeAgeOverride ?? actualAge;
   const cycleAge = elapsed % CYCLE;
-  const growth = Math.min(1, elapsed / BLOOM + state.waters * .01);
+  const waters = treeAgeOverride === null ? state?.waters ?? 0 : 0;
+  const growth = Math.min(1, elapsed / BLOOM + waters * .01);
   const progress = Math.floor(growth * 100);
   artwork.style.setProperty('--tree-scale', (.76 + growth * .28).toFixed(3));
   growthMeter.value = progress;
   growthValue.textContent = `${progress}%`;
   growthMeter.hidden = growthLabel.hidden = progress === 100;
-  const wateredAt = Math.max(state.lastWateredAt ?? 0, localWateredAt);
-  stage.dataset.wet = String(wateredAt > 0 && Date.now() - wateredAt < DEW_DURATION);
+  const wateredAt = Math.max(state?.lastWateredAt ?? 0, localWateredAt);
+  stage.dataset.wet = String(wateredAt > 0 && now - wateredAt < DEW_DURATION);
 
   let phase = 'growing';
   let name = growth < .3 ? '树苗生长' : '枝叶生长';
@@ -136,40 +139,17 @@ function renderTree() {
     phaseLabel.dataset.phase = shown;
     lastPhase = shown;
   }
-  phaseLabel.textContent = phaseOverride ? `${PHASE_NAMES[phaseOverride]}（调试）` : name;
+  phaseLabel.textContent = previewing ? `${phaseOverride ? PHASE_NAMES[shown] : name}（预览）` : name;
   const totalMinutes = Math.ceil(remaining / 60000);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   const time = remaining < 60000 ? '不到 1 分钟' : `约 ${hours ? `${hours} 小时` : ''}${minutes ? ` ${minutes} 分钟` : ''}`;
-  countdown.textContent = `${next}还有${time}`;
-}
-
-// 调试面板：按时间倒序列出最新的 50 条弹幕，点一条就立刻播一条。
-function renderDebugBarrage() {
-  if (debugPanel.hidden) return;
-  const all = barrage.list();
-  const latest = [...all]
-    .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
-    .slice(0, DEBUG_BARRAGE_LIMIT);
-  debugBarrageTotal.textContent = all.length > latest.length ? `${latest.length} / ${all.length}` : `${all.length}`;
-  if (debugBarrageList.hidden) return;
-  debugBarrageList.replaceChildren();
-  if (!latest.length) {
-    const empty = document.createElement('li');
-    empty.className = 'is-empty';
-    empty.textContent = '还没有读到弹幕。';
-    debugBarrageList.append(empty);
-    return;
-  }
-  for (const message of latest) {
-    const item = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = message.text;
-    button.title = '点击立刻播放这条弹幕';
-    button.addEventListener('click', () => barrage.play(message.id));
-    item.append(button);
-    debugBarrageList.append(item);
+  countdown.textContent = state || previewing ? `${next}还有${time}` : '等网络连上，就能照料这棵银杏。';
+  if (debug) {
+    renderedTree = { growthPercent: progress, leafPhase: shown, cyclePhase: phase,
+      ageHours: Number((elapsed / HOUR).toFixed(3)), nextPhaseInSeconds: Math.ceil(remaining / 1000),
+      dew: stage.dataset.wet === 'true' };
+    debug.render();
   }
 }
 
@@ -338,13 +318,14 @@ readingRemove.addEventListener('click', async () => {
   }
 });
 
-function applyGarden(snapshot) {
+function applyGarden(snapshot, source = '操作响应') {
   if (!Number.isSafeInteger(snapshot?.revision) || !Number.isSafeInteger(snapshot.plantedAt) ||
       !Number.isSafeInteger(snapshot.waters) || !Array.isArray(snapshot.chimes) ||
       (state && snapshot.revision < state.revision)) return;
   const changedChimes = !state || Array.isArray(state.archive) !== Array.isArray(snapshot.archive) ||
     JSON.stringify(state.chimes) !== JSON.stringify(snapshot.chimes);
   state = snapshot;
+  snapshotSource = source;
   waterButton.disabled = watering;
   if (feedback.dataset.loadingError) {
     feedback.textContent = '';
@@ -353,6 +334,8 @@ function applyGarden(snapshot) {
   renderTree();
   if (changedChimes) renderChimes();
   journal.setArchive(snapshot.archive ?? []);
+  debug?.record('应用庭院快照', { source, revision: state.revision, waters: state.waters,
+    chimes: state.chimes.length, archive: state.archive?.length ?? 0 });
   // 首次读到共享庭院后再打招呼，避免页面还没立起来就冒气泡。
   if (!greeted) {
     greeted = true;
@@ -378,16 +361,15 @@ function reportLink(failures) {
   feedback.textContent = state
     ? '暂时连不上，正在显示上次的小院。'
     : '暂时连不上共享庭院，联网后会再试。';
-  if (!state) countdown.textContent = '等网络连上，就能照料这棵银杏。';
+  if (!state && treeAgeOverride === null && phaseOverride === null) countdown.textContent = '等网络连上，就能照料这棵银杏。';
 }
 
 function applyFeed(data) {
   if (Array.isArray(data?.messages)) {
     barrageMessages = data.messages;
     barrage.setMessages(barrageMessages);
-    renderDebugBarrage();
   }
-  applyGarden(data);
+  applyGarden(data, '网络');
 }
 
 function updateCharacterCount() {
@@ -506,16 +488,64 @@ editor.addEventListener('close', () => {
 
 drawTree(canvas, 'growing');
 buildStylePicker();
-barrage = createBarrage(feedback, { poll: false });
-feed = createFeed({ request: requestFeed, onData: applyFeed, onState: reportLink });
+barrage = createBarrage(feedback, { poll: false, onMessages: () => debug?.renderBarrage() });
+
+async function debugRequestFeed() {
+  const start = performance.now();
+  feedStatus = '拉取中';
+  debug.record('请求庭院数据');
+  try {
+    const data = await requestFeed();
+    feedStatus = '已连接';
+    debug.record('收到庭院数据', { durationMs: Math.round(performance.now() - start),
+      serverTime: data?.serverTime ?? null, messages: data?.messages?.length ?? 0 });
+    return data;
+  } catch (error) {
+    feedStatus = '拉取失败';
+    debug.record('庭院请求失败', { durationMs: Math.round(performance.now() - start), message: error.message });
+    throw error;
+  }
+}
+
+feed = createFeed({ request: localDebugHost ? debugRequestFeed : requestFeed, onData: applyFeed, onState: reportLink });
+if (localDebugHost) {
+  const { mountGardenDebug } = await import('./debug.js?v=3.0.1');
+  debug = mountGardenDebug({
+    snapshot: () => ({
+      version: document.querySelector('#version-badge').textContent,
+      network: feedStatus,
+      source: snapshotSource,
+      revision: state?.revision ?? null,
+      plantedAt: state?.plantedAt ?? null,
+      waters: state?.waters ?? null,
+      lastWateredAt: state?.lastWateredAt ?? (localWateredAt || null),
+      chimes: state?.chimes.length ?? 0,
+      archivedChimes: state?.archive?.length ?? 0,
+      barrage: { loaded: barrage.list().length, enabled: document.querySelector('#barrage-enabled').checked },
+      sky: { period: sky.state.period, override: sky.current() },
+      preview: { treeAgeHours: treeAgeOverride === null ? null : treeAgeOverride / HOUR, leafPhase: phaseOverride },
+      tree: renderedTree,
+    }),
+    refresh: () => feed.refresh(true),
+    barrage,
+    setTreeAge: hours => {
+      treeAgeOverride = hours === null ? null : hours * HOUR;
+      renderTree();
+    },
+    setLeaf: phase => {
+      phaseOverride = phase;
+      renderTree();
+    },
+    sky,
+  });
+}
 
 // 先拿本地快照把树和风铃画出来，再去服务器核对；首次访问才等网络。
 const cached = readCache();
 if (cached?.garden) {
   barrageMessages = Array.isArray(cached.messages) ? cached.messages : [];
   barrage.setMessages(barrageMessages);
-  renderDebugBarrage();
-  applyGarden(cached.garden);
+  applyGarden(cached.garden, '本地缓存');
 }
 feed.start();
 
@@ -634,64 +664,6 @@ for (let i = 0; i < 46; i += 1) {
   star.style.animationDuration = `${2 + Math.random() * 3}s`;
   stars.append(star);
 }
-
-// 页面标题已并入控制面板，找不到旧节点时退回到面板标题，别让尾部的彩蛋代码整段抛错。
-const titleEl = document.querySelector('#garden-title') ?? document.querySelector('#care-title');
-const timeSwitch = document.querySelector('#time-switch');
-const versionBadge = document.querySelector('#version-badge');
-const debugMode = new URLSearchParams(location.search).has('debug');
-if (debugMode) {
-  timeSwitch.hidden = false;
-  versionBadge.hidden = false;
-  debugPanel.hidden = false;
-  renderDebugBarrage();
-}
-
-function pressLeaf(phase) {
-  leafButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.leaf === phase)));
-}
-for (const button of leafButtons) {
-  button.addEventListener('click', () => {
-    phaseOverride = button.dataset.leaf === 'auto' ? null : button.dataset.leaf;
-    pressLeaf(button.dataset.leaf);
-    renderTree();
-  });
-}
-pressLeaf(phaseOverride ?? 'auto');
-
-debugBarrageToggle.addEventListener('click', () => {
-  const open = debugBarrageList.hidden;
-  debugBarrageList.hidden = !open;
-  debugBarrageToggle.setAttribute('aria-expanded', String(open));
-  debugBarrageToggle.setAttribute('aria-pressed', String(open));
-  renderDebugBarrage();
-});
-let titleClicks = 0;
-let lastTitleClick = 0;
-titleEl.addEventListener('click', () => {
-  const now = Date.now();
-  titleClicks = now - lastTitleClick < 600 ? titleClicks + 1 : 1;
-  lastTitleClick = now;
-  if (titleClicks >= 5) {
-    titleClicks = 0;
-    const nextHidden = !timeSwitch.hidden;
-    timeSwitch.hidden = nextHidden;
-    versionBadge.hidden = nextHidden;
-  }
-});
-
-const switchButtons = [...document.querySelectorAll('.time-switch button')];
-function pressPeriod(period) {
-  switchButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.period === period)));
-}
-for (const button of switchButtons) {
-  button.addEventListener('click', () => {
-    const period = button.dataset.period === 'auto' ? null : button.dataset.period;
-    sky.setOverride(period);
-    pressPeriod(button.dataset.period);
-  });
-}
-pressPeriod(sky.current() ?? 'auto');
 
 function fishJump(x, y) {
   const fish = document.createElement('i');
