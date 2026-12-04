@@ -1,10 +1,37 @@
-// 风铃造型：6 种手绘小铃 + 4 种「原版风格」玻璃铃（青玻璃 + 黄铜 + 银杏纹）。
+// 风铃造型：14 种手绘小铃 + 4 种「原版风格」玻璃铃（青玻璃 + 黄铜 + 银杏纹）。
 // 原版 wind-chime.webp 保留为 classic，其余三种按同一套材质语言新画。
-// 造型按挂位 + 花园种子轮转，六只挂满时六种不重样；配色与铃牌版式按 id 散列。
+// 挂风铃时可以在弹窗里挑样式；没挑就按挂位 + 花园种子轮转，六只挂满时六种不重样。
+// 配色与铃牌版式按 id 散列，和样式无关，所以同一种造型也会有两种颜色。
 
-const SHAPES = ['bell', 'tube', 'shell', 'star', 'ceramic', 'crystal', 'classic', 'orb', 'drop', 'fan'];
+const SHAPES = [
+  'bell', 'tube', 'shell', 'star', 'ceramic', 'crystal',
+  'ginkgo', 'gourd', 'lantern', 'feather', 'pinwheel', 'lily', 'fish', 'moon',
+  'classic', 'orb', 'drop', 'fan',
+];
 const GLASS_SHAPES = new Set(['classic', 'orb', 'drop', 'fan']);
 const TAGS = ['slip', 'round', 'card'];
+
+// 样式在弹窗里的中文名，顺序与 SHAPES 一致。
+const NAMES = {
+  bell: '玻璃铃',
+  tube: '竹管',
+  shell: '贝壳',
+  star: '星星',
+  ceramic: '陶罐',
+  crystal: '水晶',
+  ginkgo: '银杏叶',
+  gourd: '葫芦',
+  lantern: '灯笼',
+  feather: '羽毛',
+  pinwheel: '风车',
+  lily: '铃兰',
+  fish: '小鱼',
+  moon: '月亮',
+  classic: '原版',
+  orb: '玻璃球',
+  drop: '水滴',
+  fan: '折扇',
+};
 
 const PALETTES = [
   { a: '#b3d0ac', b: '#7d9c69', c: '#eaf4e2', ink: '#3d5340' },
@@ -33,6 +60,8 @@ const STROKE = {
   bead: 'fill="var(--chime-b)" stroke="var(--chime-ink)" stroke-width=".9"',
   shine: 'fill="none" stroke="var(--chime-c)" stroke-width="1.5" stroke-linecap="round" opacity=".95"',
 };
+// 铜口、木片一类的粗横条，比 STROKE 那几种粗。
+const CAP = 'fill="var(--chime-b)" stroke="var(--chime-ink)" stroke-width="2.2" stroke-linecap="round"';
 
 const hang = (to, ring = true) => `${ring ? `<circle cx="20" cy="3" r="2.1" ${STROKE.ring}/>` : ''}<path d="M20 5v${to}" ${STROKE.line}/>`;
 
@@ -102,6 +131,77 @@ const DRAW = {
     <g transform="translate(29 23)">
       <path d="M0-4.6l3.6 4.6-3.6 5.6-3.6-5.6z" ${STROKE.face}/>
     </g>`,
+
+  // 银杏叶：叶柄朝上、扇面朝下，叶面带中缝和下缘的小缺口
+  ginkgo: () => `${hang(12)}
+    <path d="M20 12v4.4" ${STROKE.line}/>
+    <path d="M20 16.6C15 18.6 9.4 23.4 8 29.8c3.6-1.2 8.4-1.4 12 1.2 3.6-2.6 8.4-2.4 12-1.2-1.4-6.4-7-11.2-12-13.2Z" ${STROKE.face}/>
+    <path d="M20 17v10.4" ${STROKE.line}/>
+    <path d="M20 27.4c-3.2 1-5.6 3.4-6.4 6.4M20 27.4c3.2 1 5.6 3.4 6.4 6.4" ${STROKE.line}/>
+    <path d="M18.4 21c-1.4.9-2.6 2.4-3 4.2" ${STROKE.shine}/>`,
+
+  // 葫芦：上小下大，腰间一道绳结
+  gourd: () => `${hang(12)}
+    <path d="M20 12c-2.6 0-4.2 1.8-4.2 4 0 1.6.6 2.8 1.7 3.7-3 1.5-4.9 4.2-4.9 7.7 0 5.8 3.3 8.4 7.4 8.4s7.4-2.6 7.4-8.4c0-3.5-1.9-6.2-4.9-7.7 1.1-.9 1.7-2.1 1.7-3.7 0-2.2-1.6-4-4.2-4Z" ${STROKE.face}/>
+    <path d="M15.9 19.7h8.2" ${STROKE.line}/>
+    <path d="M17.4 15.4c-.5.8-.7 1.7-.7 2.6" ${STROKE.shine}/>`,
+
+  // 灯笼：椭圆的灯身，上下铜口，底下垂一缕穗子
+  lantern: () => `${hang(9, false)}
+    <path d="M6 9h28" ${STROKE.line}/>
+    <path d="M20 9v3.4" ${STROKE.line}/>
+    <path d="M15.4 12.4h9.2" ${CAP}/>
+    <ellipse cx="20" cy="22.6" rx="8.6" ry="8.2" ${STROKE.face}/>
+    <path d="M20 14.6v16M14.6 16.8c1.3 3.4 1.3 8.2 0 11.6M25.4 16.8c-1.3 3.4-1.3 8.2 0 11.6" ${STROKE.line}/>
+    <path d="M15.4 32.8h9.2" ${CAP}/>
+    <path d="M20 32.8v3.6" ${STROKE.line}/>
+    <path d="M20 36.4l-2 6.2M20 36.4v6.6M20 36.4l2 6.2" ${STROKE.line}/>`,
+
+  // 羽毛：细长羽片，羽轴两侧排着羽枝
+  feather: () => `${hang(11)}
+    <path d="M20 11c-3.8 3.4-5.8 7.8-5.8 12.6 0 6 2.3 10.8 5.8 13.8 3.5-3 5.8-7.8 5.8-13.8C25.8 18.8 23.8 14.4 20 11Z" ${STROKE.face}/>
+    <path d="M20 12.6v24.6" ${STROKE.line}/>
+    <path d="M20 17.6l-2.9 3.4M20 17.6l2.9 3.4M20 24.4l-3.6 4.2M20 24.4l3.6 4.2M20 31.2l-2.9 3.4M20 31.2l2.9 3.4" ${STROKE.line}/>
+    <path d="M17.6 16.6c-1 1.8-1.6 3.8-1.8 5.6" ${STROKE.shine}/>`,
+
+  // 风车：四片叶子绕着铜钉，穿在一根细竹签上
+  pinwheel: () => `${hang(8, false)}
+    <path d="M20 8v32" ${STROKE.line}/>
+    <g transform="translate(20 16)">
+      <path d="M0 0v-8.6l5.8 3z" ${STROKE.face}/>
+      <path d="M0 0h8.6l-3 5.8z" ${STROKE.shade}/>
+      <path d="M0 0v8.6l-5.8-3z" ${STROKE.face}/>
+      <path d="M0 0h-8.6l3-5.8z" ${STROKE.shade}/>
+      <circle cx="0" cy="0" r="1.4" ${STROKE.bead}/>
+    </g>
+    <circle cx="20" cy="41.6" r="2" ${STROKE.bead}/>`,
+
+  // 铃兰：细茎垂下三只小钟花
+  lily: () => `${hang(6, false)}
+    <path d="M20 6c-.4 8-2.6 12.4-6.8 15.6M20 6c.4 8 2.6 12.4 6.8 15.6M20 6v21.4" ${STROKE.line}/>
+    <g transform="translate(13.2 23.4) rotate(-16)">
+      <path d="M0-3.6c-2.1 0-3.4 1.9-3.4 3.8 0 1.6 1.6 2.6 3.4 2.6s3.4-1 3.4-2.6c0-1.9-1.3-3.8-3.4-3.8Z" ${STROKE.face}/>
+    </g>
+    <g transform="translate(26.8 23.4) rotate(16)">
+      <path d="M0-3.6c-2.1 0-3.4 1.9-3.4 3.8 0 1.6 1.6 2.6 3.4 2.6s3.4-1 3.4-2.6c0-1.9-1.3-3.8-3.4-3.8Z" ${STROKE.shade}/>
+    </g>
+    <g transform="translate(20 32)">
+      <path d="M0-3.8c-2.2 0-3.6 2-3.6 4 0 1.7 1.7 2.8 3.6 2.8s3.6-1.1 3.6-2.8c0-2-1.4-4-3.6-4Z" ${STROKE.face}/>
+      <path d="M-1.6-1.4c-.4.7-.6 1.4-.6 2.2" ${STROKE.shine}/>
+    </g>`,
+
+  // 小鱼：圆身、扇尾，从背上垂下来
+  fish: () => `${hang(13)}
+    <path d="M20 13v6.4" ${STROKE.line}/>
+    <path d="M11.8 26.6c0-4.2 3.8-7.4 8.6-7.4 3.8 0 6.8 1.7 8.6 3.9l5.2-3.5c-.7 2.8-.7 5 0 7.6l-5.4-3.2c-1.8 2.1-4.8 3.3-8.4 3.3-4.8 0-8.6-3.2-8.6-7.3Z" ${STROKE.face}/>
+    <path d="M19.4 20.4c1.1 3.6 1.1 7.8 0 11.4" ${STROKE.line}/>
+    <circle cx="15" cy="24.4" r=".95" fill="var(--chime-ink)"/>
+    <path d="M14.6 19.6c-1.4 1.8-2.2 4-2.4 6.4" ${STROKE.shine}/>`,
+
+  // 月亮：一弯月牙，凹面朝右
+  moon: () => `${hang(13)}
+    <path d="M24.6 13.4a9.8 9.8 0 1 0 0 19.6 10.6 10.6 0 0 1 0-19.6Z" ${STROKE.face}/>
+    <path d="M19.4 19.6c-1.4 2.2-1.6 5.6-.4 8.2" ${STROKE.shine}/>`,
 };
 
 /* ---------- 原版风格：青玻璃 + 黄铜 + 银杏纹 ---------- */
@@ -197,21 +297,39 @@ function hash(text, seed = 0) {
   return value >>> 0;
 }
 
-export function chimeArt(id, slot, seed) {
+function svgFor(shape, uid) {
+  const wrapper = (inner) => `<svg viewBox="0 0 40 64" role="presentation" focusable="false" aria-hidden="true">${inner}</svg>`;
+  if (!GLASS_SHAPES.has(shape)) return wrapper(DRAW[shape]());
+  return wrapper(`${glassDefs(uid)}${shape === 'classic'
+    ? '<image href="./wind-chime.webp" x="5.3" y="2" width="29.4" height="44.1" preserveAspectRatio="xMidYMid meet"/>'
+    : glassBell(uid, shape)}`);
+}
+
+// 弹窗里的样式清单，顺序就是挑选面板的顺序。
+export const CHIME_STYLES = SHAPES.map(key => ({ key, name: NAMES[key] }));
+export const isChimeShape = value => SHAPES.includes(value);
+
+// 挑选面板的缩略图：统一用第一套配色，这样比较的是造型而不是颜色。
+export function chimePreview(shape) {
+  if (!isChimeShape(shape)) return null;
+  const glass = GLASS_SHAPES.has(shape);
+  return {
+    shape,
+    colors: (glass ? GLASS_PALETTES : PALETTES)[0],
+    svg: svgFor(shape, `p${shape}`),
+  };
+}
+
+export function chimeArt(id, slot, seed, preferred) {
   const key = String(id ?? '');
-  // 造型：挂位决定相对次序，花园种子决定整体轮转。
+  // 造型：挑过就用挑的；没挑过按挂位 + 花园种子轮转。
   // 六只挂满时取到的是六个连续下标，必然不重样；不同花园从不同造型起手。
   const index = Number.isInteger(slot) ? slot : hash(key);
   const turn = hash(String(seed ?? ''), 0x2f1d) % SHAPES.length;
-  const shape = SHAPES[(index + turn) % SHAPES.length];
+  const shape = isChimeShape(preferred) ? preferred : SHAPES[(index + turn) % SHAPES.length];
   const glass = GLASS_SHAPES.has(shape);
-  const palette = (glass ? GLASS_PALETTES : PALETTES)[hash(key, 0x9e37) % (glass ? GLASS_PALETTES : PALETTES).length];
+  const pool = glass ? GLASS_PALETTES : PALETTES;
+  const palette = pool[hash(key, 0x9e37) % pool.length];
   const tag = TAGS[hash(key, 0x51ed) % TAGS.length];
-  const uid = `${shape[0]}${hash(key).toString(36)}`;
-  const svg = glass
-    ? `<svg viewBox="0 0 40 64" role="presentation" focusable="false" aria-hidden="true">${glassDefs(uid)}${shape === 'classic'
-      ? `<image href="./wind-chime.webp" x="5.3" y="2" width="29.4" height="44.1" preserveAspectRatio="xMidYMid meet"/>`
-      : glassBell(uid, shape)}</svg>`
-    : `<svg viewBox="0 0 40 64" role="presentation" focusable="false" aria-hidden="true">${DRAW[shape]()}</svg>`;
-  return { shape, tag, colors: palette, svg };
+  return { shape, tag, colors: palette, svg: svgFor(shape, `${shape[0]}${hash(key).toString(36)}`) };
 }

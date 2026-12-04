@@ -1,11 +1,25 @@
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const DAY = 24 * 60 * 60 * 1000;
+// 与前端 tree/chime-art.js 的造型表保持一致；认不出的样式一律当没挑。
+const SHAPES = [
+  'bell', 'tube', 'shell', 'star', 'ceramic', 'crystal',
+  'ginkgo', 'gourd', 'lantern', 'feather', 'pinwheel', 'lily', 'fish', 'moon',
+  'classic', 'orb', 'drop', 'fan',
+];
 
 export async function handleGarden(request, db, json, readJson, isJson) {
   try {
+    // shape 列可能还没迁移，先探一下，迁移前后都能用。
+    let hasShape = true;
+    try {
+      await db.prepare('SELECT shape FROM garden_chimes LIMIT 1').all();
+    } catch {
+      hasShape = false;
+    }
+    const chimeColumns = hasShape ? 'id, slot, text, shape' : 'id, slot, text';
     const statements = [
       db.prepare('SELECT planted_at AS plantedAt, waters, revision FROM garden WHERE id = 1'),
-      db.prepare('SELECT id, slot, text FROM garden_chimes ORDER BY slot'),
+      db.prepare(`SELECT ${chimeColumns} FROM garden_chimes ORDER BY slot`),
     ];
     if (request.method === 'GET') {
       const [garden, chimes] = await db.batch(statements);
@@ -14,7 +28,8 @@ export async function handleGarden(request, db, json, readJson, isJson) {
     if (!isJson(request)) return json({ error: '提交内容必须为 JSON。' }, 415);
     const payload = await readJson(request, '请输入庭院操作。');
     if (payload.error) return json({ error: payload.error }, payload.status);
-    const { action, id, text } = payload.data ?? {};
+    const { action, id, text, shape } = payload.data ?? {};
+    const style = typeof shape === 'string' && SHAPES.includes(shape) ? shape : null;
     if (typeof id !== 'string' || !UUID.test(id)) {
       return json({ error: '无法识别这次操作，请重试。' }, 400);
     }
@@ -28,15 +43,25 @@ export async function handleGarden(request, db, json, readJson, isJson) {
         return json({ error: '请输入 1–6 个字的风铃文字。' }, 400);
       }
       if (action === 'hang') {
-        mutation = db.prepare(`
-          WITH slots(slot) AS (VALUES (0), (1), (2), (3), (4), (5))
-          INSERT OR IGNORE INTO garden_chimes (id, slot, text)
-          SELECT ?, slot, ? FROM slots
-          WHERE NOT EXISTS (SELECT 1 FROM garden_chimes WHERE garden_chimes.slot = slots.slot)
-          ORDER BY slot LIMIT 1
-        `).bind(id, caption);
+        mutation = hasShape
+          ? db.prepare(`
+              WITH slots(slot) AS (VALUES (0), (1), (2), (3), (4), (5))
+              INSERT OR IGNORE INTO garden_chimes (id, slot, text, shape)
+              SELECT ?, slot, ?, ? FROM slots
+              WHERE NOT EXISTS (SELECT 1 FROM garden_chimes WHERE garden_chimes.slot = slots.slot)
+              ORDER BY slot LIMIT 1
+            `).bind(id, caption, style)
+          : db.prepare(`
+              WITH slots(slot) AS (VALUES (0), (1), (2), (3), (4), (5))
+              INSERT OR IGNORE INTO garden_chimes (id, slot, text)
+              SELECT ?, slot, ? FROM slots
+              WHERE NOT EXISTS (SELECT 1 FROM garden_chimes WHERE garden_chimes.slot = slots.slot)
+              ORDER BY slot LIMIT 1
+            `).bind(id, caption);
       } else {
-        mutation = db.prepare('UPDATE garden_chimes SET text = ? WHERE id = ?').bind(caption, id);
+        mutation = hasShape
+          ? db.prepare('UPDATE garden_chimes SET text = ?, shape = ? WHERE id = ?').bind(caption, style, id)
+          : db.prepare('UPDATE garden_chimes SET text = ? WHERE id = ?').bind(caption, id);
       }
     } else {
       return json({ error: '不支持这项庭院操作。' }, 400);

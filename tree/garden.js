@@ -5,7 +5,7 @@ import { createSky } from './sky.js?v=2.8.1';
 import { createFx } from './fx.js?v=2.8.1';
 import { requestGarden, requestFeed, requestId } from './shared-garden.js?v=2.8.2';
 import { createBarrage } from './barrage.js?v=2.8.6';
-import { chimeArt } from './chime-art.js?v=2.8.1';
+import { chimeArt, chimePreview, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.0';
 import { createFeed, readCache, writeCache } from './feed.js?v=2.8.4';
 
 const HOUR = 60 * 60 * 1000;
@@ -51,6 +51,8 @@ const editorTitle = document.querySelector('#dialog-title');
 const chimeForm = document.querySelector('#chime-form');
 const chimeText = document.querySelector('#chime-text');
 const characterCount = document.querySelector('#character-count');
+const styleGrid = document.querySelector('#chime-styles');
+const styleNote = document.querySelector('#chime-style-note');
 const chimeFeedback = document.querySelector('#chime-feedback');
 const cancelChime = document.querySelector('#cancel-chime');
 const saveChime = document.querySelector('#save-chime');
@@ -68,6 +70,9 @@ let chimeRequestId;
 let editorTrigger;
 let watering = false;
 let waterRequestId;
+// 弹窗里挑的铃铛样式；空字符串表示「随机」，跟没挑过一样。
+let pickedShape = '';
+const STYLE_NOTE_AUTO = styleNote.textContent;
 // 调试面板里强制切换的树叶阶段；null 表示跟随真实周期。
 let phaseOverride = null;
 // 最近一次拿到的弹幕，和庭院快照一起写进本地缓存。
@@ -147,13 +152,76 @@ function renderDebugBarrage() {
   }
 }
 
+// 弹窗里的样式挑选：第一格「随机」，后面每格一张缩略图，点一下换一次选中。
+function buildStylePicker() {
+  const tiles = [];
+
+  const random = document.createElement('button');
+  random.type = 'button';
+  random.className = 'chime-style is-auto';
+  random.dataset.shape = '';
+  random.title = '随机样式';
+  random.setAttribute('aria-label', '随机样式');
+  random.setAttribute('aria-pressed', 'true');
+  const mark = document.createElement('span');
+  const markName = document.createElement('span');
+  mark.className = 'chime-style-art is-mark';
+  mark.textContent = '?';
+  markName.className = 'chime-style-name';
+  markName.textContent = '随机';
+  random.append(mark, markName);
+  tiles.push(random);
+
+  for (const { key, name } of CHIME_STYLES) {
+    const art = chimePreview(key);
+    if (!art) continue;
+    const tile = document.createElement('button');
+    const bell = document.createElement('span');
+    const caption = document.createElement('span');
+    tile.type = 'button';
+    tile.className = 'chime-style';
+    tile.dataset.shape = key;
+    tile.title = name;
+    tile.setAttribute('aria-label', name);
+    tile.setAttribute('aria-pressed', 'false');
+    // 缩略图统一用同一套颜色，比较的是造型本身。
+    tile.style.setProperty('--chime-a', art.colors.a);
+    tile.style.setProperty('--chime-b', art.colors.b);
+    tile.style.setProperty('--chime-c', art.colors.c);
+    tile.style.setProperty('--chime-ink', art.colors.ink);
+    bell.className = 'chime-style-art';
+    bell.innerHTML = art.svg;
+    caption.className = 'chime-style-name';
+    caption.textContent = name;
+    tile.append(bell, caption);
+    tiles.push(tile);
+  }
+
+  styleGrid.replaceChildren(...tiles);
+  styleGrid.addEventListener('click', event => {
+    const tile = event.target.closest('.chime-style');
+    if (!tile) return;
+    selectShape(tile.dataset.shape ?? '');
+    chimeFeedback.textContent = '';
+  });
+}
+
+function selectShape(shape) {
+  pickedShape = isChimeShape(shape) ? shape : '';
+  for (const tile of styleGrid.children) {
+    tile.setAttribute('aria-pressed', String(tile.dataset.shape === pickedShape));
+  }
+  const name = CHIME_STYLES.find(style => style.key === pickedShape)?.name;
+  styleNote.textContent = name ? `已选：${name}（挂上去以后还能换）` : STYLE_NOTE_AUTO;
+}
+
 function renderChimes() {
   const focused = document.activeElement;
   chimesOnTree.replaceChildren();
   chimeList.replaceChildren();
-  state.chimes.forEach(({ id, slot, text }) => {
+  state.chimes.forEach(({ id, slot, text, shape }) => {
     const [x, y] = branchPositions[slot];
-    const art = chimeArt(id, slot, state.plantedAt);
+    const art = chimeArt(id, slot, state.plantedAt, shape);
     const chime = document.createElement('button');
     const body = document.createElement('span');
     const bell = document.createElement('span');
@@ -182,7 +250,7 @@ function renderChimes() {
     chime.type = 'button';
     chime.dataset.chimeId = id;
     chime.setAttribute('aria-label', `编辑风铃：${text}`);
-    chime.addEventListener('click', () => openEditor({ id, text }, chimesOnTree));
+    chime.addEventListener('click', () => openEditor({ id, text, shape }, chimesOnTree));
     chimesOnTree.append(chime);
 
     const item = document.createElement('li');
@@ -196,7 +264,7 @@ function renderChimes() {
     entry.className = 'chime-open';
     entry.dataset.chimeId = id;
     entry.append(label, action);
-    entry.addEventListener('click', () => openEditor({ id, text }, chimeList));
+    entry.addEventListener('click', () => openEditor({ id, text, shape }, chimeList));
     remove.type = 'button';
     remove.className = 'chime-remove';
     remove.dataset.chimeId = id;
@@ -307,6 +375,8 @@ function openEditor(chime, trigger) {
   editorTrigger = trigger;
   editorTitle.textContent = chime ? '编辑风铃' : '挂上风铃';
   chimeText.value = chime?.text ?? '';
+  // 没存过样式（老风铃）就停在「随机」，保存时会把样式一起补上。
+  selectShape(chime?.shape ?? '');
   chimeFeedback.textContent = '';
   updateCharacterCount();
   editor.showModal();
@@ -357,7 +427,13 @@ chimeForm.addEventListener('submit', async event => {
   saveChime.disabled = cancelChime.disabled = true;
   chimeText.readOnly = true;
   try {
-    const snapshot = await requestGarden({ action: isNew ? 'hang' : 'edit', id: chimeRequestId, text });
+    const snapshot = await requestGarden({
+      action: isNew ? 'hang' : 'edit',
+      id: chimeRequestId,
+      text,
+      // null = 交还给散列去挑，和从没挑过一样。
+      shape: pickedShape || null,
+    });
     applyGarden(snapshot);
     if (isNew && snapshot.chimes.find(chime => chime.id === chimeRequestId)?.text !== text) {
       editingId = chimeRequestId;
@@ -385,6 +461,7 @@ editor.addEventListener('close', () => {
 });
 
 drawTree(canvas, 'growing');
+buildStylePicker();
 barrage = createBarrage(feedback, { poll: false });
 feed = createFeed({ request: requestFeed, onData: applyFeed, onState: reportLink });
 

@@ -3,11 +3,27 @@ const { HttpError, isJson, readJson } = require('./http');
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const SLOTS = [0, 1, 2, 3, 4, 5];
+// 与前端 tree/chime-art.js 的造型表保持一致；认不出的样式一律当没挑。
+const SHAPES = [
+  'bell', 'tube', 'shell', 'star', 'ceramic', 'crystal',
+  'ginkgo', 'gourd', 'lantern', 'feather', 'pinwheel', 'lily', 'fish', 'moon',
+  'classic', 'orb', 'drop', 'fan',
+];
 // 弹幕不设过期，永远返回最新的 50 条。
 const BARRAGE_LIMIT = 50;
 
+// shape 列可能还没迁移（undefined_column），迁移前后都要能读写。
+const MISSING_COLUMN = '42703';
+
+function readShape(value) {
+  return typeof value === 'string' && SHAPES.includes(value) ? value : null;
+}
+
 function toChime(row) {
-  return { id: row.id, slot: Number(row.slot), text: row.text };
+  const chime = { id: row.id, slot: Number(row.slot), text: row.text };
+  const shape = readShape(row.shape);
+  if (shape) chime.shape = shape;
+  return chime;
 }
 
 function toBarrage(row) {
@@ -17,7 +33,7 @@ function toBarrage(row) {
 async function readSnapshot() {
   const [gardenRows, chimeRows] = await Promise.all([
     rest('/garden?select=planted_at,waters,revision&id=eq.1&limit=1'),
-    rest('/garden_chimes?select=id,slot,text&order=slot.asc'),
+    rest('/garden_chimes?select=*&order=slot.asc'),
   ]);
 
   const row = Array.isArray(gardenRows) ? gardenRows[0] : null;
@@ -63,7 +79,22 @@ async function water(id) {
   return readSnapshot();
 }
 
-async function hang(id, caption) {
+async function insertChime(id, slot, caption, shape) {
+  const body = shape ? { id, slot, text: caption, shape } : { id, slot, text: caption };
+  try {
+    await rest('/garden_chimes', { method: 'POST', body, prefer: 'return=minimal' });
+  } catch (error) {
+    // shape 列还没迁移就退回旧字段，别让挂风铃整个失败。
+    if (!shape || error.code !== MISSING_COLUMN) throw error;
+    await rest('/garden_chimes', {
+      method: 'POST',
+      body: { id, slot, text: caption },
+      prefer: 'return=minimal',
+    });
+  }
+}
+
+async function hang(id, caption, shape) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const snapshot = await readSnapshot();
     const used = new Set(snapshot.chimes.map(entry => entry.slot));
@@ -74,11 +105,7 @@ async function hang(id, caption) {
     }
 
     try {
-      await rest('/garden_chimes', {
-        method: 'POST',
-        body: { id, slot, text: caption },
-        prefer: 'return=minimal',
-      });
+      await insertChime(id, slot, caption, shape);
       return { status: 200, body: await readSnapshot() };
     } catch (error) {
       if (error.status !== 409) throw error;
@@ -92,12 +119,16 @@ async function hang(id, caption) {
   throw new HttpError(409, '枝头有点挤，请再试一次。');
 }
 
-async function edit(id, caption) {
-  const updated = await rest(`/garden_chimes?id=eq.${encodeURIComponent(id)}&select=id`, {
-    method: 'PATCH',
-    body: { text: caption },
-    prefer: 'return=representation',
-  });
+async function edit(id, caption, shape) {
+  const target = `/garden_chimes?id=eq.${encodeURIComponent(id)}&select=id`;
+  const send = body => rest(target, { method: 'PATCH', body, prefer: 'return=representation' });
+  let updated;
+  try {
+    updated = await send({ text: caption, shape });
+  } catch (error) {
+    if (error.code !== MISSING_COLUMN) throw error;
+    updated = await send({ text: caption });
+  }
   if (!Array.isArray(updated) || updated.length === 0) {
     throw new HttpError(404, '没有找到这只风铃。');
   }
@@ -124,7 +155,7 @@ async function garden(event) {
 
   if (!isJson(event)) throw new HttpError(415, '提交内容必须为 JSON。');
 
-  const { action, id, text } = readJson(event, '请输入庭院操作。');
+  const { action, id, text, shape } = readJson(event, '请输入庭院操作。');
   if (typeof id !== 'string' || !UUID.test(id)) {
     throw new HttpError(400, '无法识别这次操作，请重试。');
   }
@@ -134,11 +165,11 @@ async function garden(event) {
   }
 
   if (action === 'hang') {
-    return hang(id, readCaption(text));
+    return hang(id, readCaption(text), readShape(shape));
   }
 
   if (action === 'edit') {
-    return edit(id, readCaption(text));
+    return edit(id, readCaption(text), readShape(shape));
   }
 
   if (action === 'remove') {
