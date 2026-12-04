@@ -46,7 +46,6 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
   let lane = 0;
   let refreshing = false;
   let pending;
-  let quiet = false;
   const playbackKey = 'garden-barrage-enabled:v1';
   try {
     playback.checked = localStorage.getItem(playbackKey) !== 'off';
@@ -88,7 +87,7 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
 
   function playNext(preview) {
     const now = performance.now();
-    if (quiet || document.hidden || (!preview && (!playback.checked || now - lastPlayed < PLAY_INTERVAL))) return;
+    if (document.hidden || (!preview && (!playback.checked || now - lastPlayed < PLAY_INTERVAL))) return;
 
     queue = queue.filter(id => messages.has(id));
     if (!queue.length) queue = shuffled(messages.keys());
@@ -224,11 +223,5 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
     return [...messages.values()];
   }
 
-  function setQuiet(value) {
-    quiet = value;
-    if (quiet) layer.replaceChildren();
-    else playNext();
-  }
-
-  return { setMessages, list, preview: playNext, setQuiet };
+  return { setMessages, list, preview: playNext };
 }

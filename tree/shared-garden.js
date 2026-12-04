@@ -63,7 +63,6 @@ async function request(path, operation) {
   if (!response.ok) {
     const error = new Error(snapshot.error ?? '庭院暂时无法保存或读取，请重试。');
     error.snapshot = snapshot;
-    error.code = snapshot.code;
     throw error;
   }
   return snapshot;

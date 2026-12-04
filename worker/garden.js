@@ -17,19 +17,7 @@ function v3Snapshot([garden, chimes, archive]) {
 
 const ACTIVE = 'SELECT id, slot, text, shape, owner_key IS NOT NULL AS protected FROM garden_chimes ORDER BY slot';
 const ARCHIVE = 'SELECT id, text, archived_at AS archivedAt FROM garden_chime_archive ORDER BY archived_at DESC, id LIMIT 30';
-const GARDEN = 'SELECT planted_at AS plantedAt, waters, revision FROM garden WHERE id = 1';
-
-async function waterGarden(db, json, expectedWaters, read, snapshot) {
-  if (!Number.isSafeInteger(expectedWaters) || expectedWaters < 0) {
-    return json({ error: '请刷新小院后再浇水。' }, 400);
-  }
-  const water = db.prepare('UPDATE garden SET waters = waters + 1, revision = revision + 1 WHERE id = 1 AND waters = ?')
-    .bind(expectedWaters);
-  const [result, ...reads] = await db.batch([water, ...read]);
-  const body = snapshot(reads);
-  if (result.meta.changes) return json(body);
-  return json({ ...body, code: 'water_count_changed', error: '小院刚有变化，请再点一次浇水。' }, 409);
-}
+const GARDEN = 'SELECT planted_at AS plantedAt, revision FROM garden WHERE id = 1';
 
 async function gardenV3(request, db, json, readJson, isJson) {
   const read = [GARDEN, ACTIVE, ARCHIVE].map(sql => db.prepare(sql));
@@ -45,8 +33,7 @@ async function gardenV3(request, db, json, readJson, isJson) {
   if (!isJson(request)) return json({ error: '提交内容必须为 JSON。' }, 415);
   const payload = await readJson(request, '请输入庭院操作。');
   if (payload.error) return json({ error: payload.error }, payload.status);
-  const { action, id, text, shape, ownerKey, expectedWaters } = payload.data ?? {};
-  if (action === 'water') return waterGarden(db, json, expectedWaters, read, v3Snapshot);
+  const { action, id, text, shape, ownerKey } = payload.data ?? {};
   if (typeof id !== 'string' || !UUID.test(id)) {
     return json({ error: '无法识别这次操作，请重试。' }, 400);
   }
@@ -117,11 +104,7 @@ export async function handleGarden(request, db, json, readJson, isJson) {
     if (!isJson(request)) return json({ error: '提交内容必须为 JSON。' }, 415);
     const payload = await readJson(request, '请输入庭院操作。');
     if (payload.error) return json({ error: payload.error }, payload.status);
-    const { action, id, text, shape, expectedWaters } = payload.data ?? {};
-    if (action === 'water') {
-      return waterGarden(db, json, expectedWaters, statements, ([garden, chimes]) =>
-        ({ ...garden.results[0], chimes: chimes.results }));
-    }
+    const { action, id, text, shape } = payload.data ?? {};
     const style = typeof shape === 'string' && SHAPES.includes(shape) ? shape : null;
     if (typeof id !== 'string' || !UUID.test(id)) {
       return json({ error: '无法识别这次操作，请重试。' }, 400);

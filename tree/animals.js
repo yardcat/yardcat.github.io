@@ -573,5 +573,5 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   motion.addEventListener('change', updateMotion);
   updateMotion();
 
-  return { scare, greet, visitBird, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  return { scare, greet, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }

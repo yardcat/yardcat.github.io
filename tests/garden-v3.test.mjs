@@ -82,19 +82,15 @@ test('a full branch archives once and never exposes or transfers ownership', asy
   assert.equal((await request()).data.chimes.length, 5);
 });
 
-test('the shared tree increments only its total and rejects a stale retry', async t => {
+test('watering is unavailable and the response omits saved watering data', async t => {
   const { database, request } = gardenDatabase(t);
-  const water = { action: 'water', expectedWaters: 0 };
-  const first = await request(water);
-  const stale = await request(water);
-  const second = await request({ ...water, expectedWaters: stale.data.waters });
+  database.prepare('UPDATE garden SET waters = 2 WHERE id = 1').run();
+  assert.equal((await request({ action: 'water', expectedWaters: 2 })).status, 400);
+  assert.equal((await request({ action: 'water', id: randomUUID() })).status, 400);
   const reopened = await request();
-  assert.equal(first.status, 200);
-  assert.equal(stale.status, 409);
-  assert.equal(stale.data.code, 'water_count_changed');
-  assert.equal(stale.data.waters, 1);
-  assert.equal(second.status, 200);
-  assert.equal(reopened.data.waters, 2);
+  assert.equal(reopened.status, 200);
+  assert.equal(database.prepare('SELECT waters FROM garden').get().waters, 2);
+  assert.equal(Object.hasOwn(reopened.data, 'waters'), false);
   assert.equal(Object.hasOwn(reopened.data, 'lastWateredAt'), false);
   assert.equal(database.prepare("SELECT name FROM sqlite_schema WHERE name = 'garden_watering'").get(), undefined);
   assert.deepEqual(reopened.data.messages, []);

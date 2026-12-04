@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.1.0">
-  <script src="./garden.js?v=3.1.0" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.2.4">
+  <script src="./garden.js?v=3.2.4" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.1.0" hidden>v3.1.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.2.4" hidden>v3.2.4</span>
     </header>
 
     <div class="garden-layout">
@@ -61,7 +61,7 @@
             </linearGradient>
           </defs>
         </svg>
-        <div class="meadow" aria-hidden="true"></div>
+        <div class="meadow" id="dig-meadow" aria-hidden="true"></div>
         <img class="riverbank" src="./riverbank.svg" alt="" aria-hidden="true">
 
         <div class="scene-depth" id="scene-depth">
@@ -71,11 +71,7 @@
               <div class="perched" id="perched-bird" aria-hidden="true"></div>
               <div class="branch-chimes" id="branch-chimes"></div>
             </div>
-            <div class="water-splash" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-            <div class="water-dew" aria-hidden="true">
-              <i style="--dew-x:18%;--dew-y:54%"></i><i style="--dew-x:32%;--dew-y:79%"></i><i style="--dew-x:43%;--dew-y:63%"></i>
-              <i style="--dew-x:58%;--dew-y:78%"></i><i style="--dew-x:66%;--dew-y:59%"></i><i style="--dew-x:78%;--dew-y:68%"></i><i style="--dew-x:85%;--dew-y:51%"></i>
-            </div>
+
           </div>
           <div class="critters" id="critters">
             <div class="grass-tufts" aria-hidden="true">
@@ -92,9 +88,10 @@
         <div class="pointer-glow" aria-hidden="true"></div>
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
         <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
-        <div class="scene-tools" role="group" aria-label="庭院视图">
+        <button type="button" id="dig-ground" class="dig-ground" aria-label="在这里挖一铲" hidden>挖</button>
+        <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
+        <div class="scene-tools">
           <button type="button" id="barrage-toggle" aria-pressed="true">弹幕开</button>
-          <button type="button" id="postcard" aria-pressed="false">明信片</button>
         </div>
         <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
           <button type="button" data-period="auto" aria-pressed="true">实时</button>
@@ -155,19 +152,24 @@
           </div>
           <progress id="growth-meter" value="0" max="100"></progress>
           <p class="countdown" id="countdown">正在读取共享庭院…</p>
-          <p class="water-total" id="water-total" hidden></p>
           <div class="garden-actions">
             <div class="garden-status">
               <p class="mobile-tree-summary" id="mobile-tree-summary">正在连接小院…</p>
               <p class="feedback" id="feedback" role="status"></p>
             </div>
             <div class="actions">
-              <button class="button water" id="water" type="button" disabled>浇水</button>
-              <button class="button hang" id="add-chime" type="button" disabled>挂风铃</button>
+              <button class="button primary" id="add-chime" type="button" disabled>挂风铃</button>
               <button class="button hang" id="open-barrage" type="button">发弹幕</button>
+              <button class="button hang treasure-action" id="shovel" type="button" aria-pressed="false">
+                <span class="treasure-icon" data-sprite="shovel" aria-hidden="true"></span><span>小铲子</span>
+                <span class="dig-count" id="shovel-dig-count" aria-hidden="true">6</span>
+              </button>
+              <button class="button hang treasure-action" id="open-treasure" type="button" aria-controls="treasure" aria-haspopup="dialog">
+                <span class="treasure-icon" data-sprite="chest" aria-hidden="true"></span><span>宝箱</span>
+              </button>
             </div>
           </div>
-          <noscript>请启用 JavaScript 来照料银杏和编辑风铃。</noscript>
+          <noscript>请启用 JavaScript 来查看银杏的变化和编辑风铃。</noscript>
         </section>
 
         <section class="panel chimes" aria-labelledby="chime-title">
@@ -207,7 +209,7 @@
         <p class="chime-feedback" id="chime-feedback" role="status"></p>
         <div class="dialog-actions">
           <button class="button hang" id="cancel-chime" type="button">取消</button>
-          <button class="button water" id="save-chime" type="submit">挂上风铃</button>
+          <button class="button primary" id="save-chime" type="submit">挂上风铃</button>
         </div>
       </footer>
     </form>
@@ -221,8 +223,21 @@
     <div class="dialog-actions">
       <button class="button hang" id="reading-edit" type="button" hidden>编辑</button>
       <button class="button hang" id="reading-remove" type="button" hidden>取下</button>
-      <button class="button water" id="reading-close" type="button" autofocus>合上</button>
+      <button class="button primary" id="reading-close" type="button" autofocus>合上</button>
     </div>
+  </dialog>
+
+  <dialog id="treasure" aria-labelledby="treasure-title">
+    <div class="treasure-head">
+      <h2 id="treasure-title">宝箱</h2>
+      <p class="treasure-balance"><span id="treasure-balance">0</span> 沙币</p>
+    </div>
+    <p class="treasure-dig-quota" id="treasure-dig-quota"></p>
+    <p class="treasure-empty" id="treasure-empty">还没挖到东西。拿起小铲子去草地看看吧。</p>
+    <ul id="treasure-items" class="treasure-items"></ul>
+    <p id="treasure-storage" class="treasure-storage" hidden>浏览器无法保存宝箱，关闭页面后会失去本次所得。</p>
+    <p id="treasure-feedback" class="treasure-feedback" role="status"></p>
+    <div class="dialog-actions"><button class="button primary" id="close-treasure" type="button" autofocus>合上</button></div>
   </dialog>
 
   <dialog id="barrage-dialog" aria-labelledby="barrage-title">
@@ -236,7 +251,7 @@
       <label class="barrage-playback"><input id="barrage-enabled" type="checkbox" checked>播放弹幕</label>
       <div class="dialog-actions">
         <button class="button hang" id="close-barrage" type="button">关闭</button>
-        <button class="button water" id="send-barrage" type="submit">发送</button>
+        <button class="button primary" id="send-barrage" type="submit">发送</button>
       </div>
     </form>
   </dialog>

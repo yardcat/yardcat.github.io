@@ -192,7 +192,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     activateTitle();
   }, { passive: false });
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || panel.hidden || document.querySelector('dialog[open], .is-postcard')) return;
+    if (event.key !== 'Escape' || panel.hidden || document.querySelector('dialog[open]')) return;
     const moveFocus = panel.contains(document.activeElement) || periodPanel.contains(document.activeElement);
     show(false);
     if (moveFocus) toggle.focus();

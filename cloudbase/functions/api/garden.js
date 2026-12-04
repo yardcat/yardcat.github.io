@@ -32,7 +32,7 @@ function toBarrage(row) {
 }
 
 async function readSnapshot() {
-  const garden = rest('/garden?select=planted_at,waters,revision&id=eq.1&limit=1');
+  const garden = rest('/garden?select=planted_at,revision&id=eq.1&limit=1');
   try {
     const [gardenRows, chimeRows, archiveRows] = await Promise.all([
       garden,
@@ -60,7 +60,6 @@ function toSnapshot(gardenRows, chimeRows) {
 
   return {
     plantedAt: Number(row.planted_at),
-    waters: Number(row.waters),
     revision: Number(row.revision),
     chimes: Array.isArray(chimeRows) ? chimeRows.map(toChime) : [],
   };
@@ -85,24 +84,6 @@ function readCaption(text) {
     throw new HttpError(400, '请输入 1–6 个字的风铃文字。');
   }
   return caption;
-}
-
-async function water(expectedWaters) {
-  if (!Number.isSafeInteger(expectedWaters) || expectedWaters < 0) {
-    throw new HttpError(400, '请刷新小院后再浇水。');
-  }
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const [current] = await rest('/garden?select=waters,revision&id=eq.1&limit=1');
-    if (Number(current.waters) !== expectedWaters) break;
-    const revision = Number(current.revision);
-    const rows = await rest(`/garden?id=eq.1&waters=eq.${expectedWaters}&revision=eq.${revision}&select=waters`, {
-      method: 'PATCH',
-      body: { waters: expectedWaters + 1, revision: revision + 1 },
-      prefer: 'return=representation',
-    });
-    if (rows.length) return { status: 200, body: await readSnapshot() };
-  }
-  return { status: 409, body: { ...await readSnapshot(), code: 'water_count_changed', error: '小院刚有变化，请再点一次浇水。' } };
 }
 
 async function insertChime(id, slot, caption, shape) {
@@ -201,8 +182,7 @@ async function garden(event) {
 
   if (!isJson(event)) throw new HttpError(415, '提交内容必须为 JSON。');
 
-  const { action, id, text, shape, ownerKey, expectedWaters } = readJson(event, '请输入庭院操作。');
-  if (action === 'water') return water(expectedWaters);
+  const { action, id, text, shape, ownerKey } = readJson(event, '请输入庭院操作。');
   if (typeof id !== 'string' || !UUID.test(id)) {
     throw new HttpError(400, '无法识别这次操作，请重试。');
   }

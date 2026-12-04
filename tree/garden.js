@@ -1,20 +1,20 @@
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.0';
-import { createCritters } from './animals.js?v=3.1.0';
+import { createCritters } from './animals.js?v=3.1.1';
 import { createSky } from './sky.js?v=3.1.0';
 import { createFx } from './fx.js?v=3.1.0';
-import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.1.0';
-import { createBarrage } from './barrage.js?v=3.1.0';
+import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.1.1';
+import { createBarrage } from './barrage.js?v=3.2.1';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
-import { createFeed, readCache, writeCache } from './feed.js?v=3.0.1';
+import { createFeed, readCache, writeCache } from './feed.js?v=3.1.1';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
+import { mountTreasure } from './treasure.js?v=3.2.4';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
 const BLOOM = 16 * HOUR;
 const FRUIT = 22 * HOUR;
 const MAX_CHIMES = branchPositions.length;
-const DEW_DURATION = 35 * 60 * 1000;
 const PHASE_NAMES = { growing: '枝叶生长', flowering: '银杏渐黄', fruiting: '金叶满树' };
 const localDebugHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
@@ -27,8 +27,6 @@ const growthValue = document.querySelector('#growth-value');
 const growthLabel = document.querySelector('#growth-label');
 const countdown = document.querySelector('#countdown');
 const mobileTreeSummary = document.querySelector('#mobile-tree-summary');
-const waterTotal = document.querySelector('#water-total');
-const waterButton = document.querySelector('#water');
 const addButton = document.querySelector('#add-chime');
 const feedback = document.querySelector('#feedback');
 const scene = document.querySelector('#scene');
@@ -98,8 +96,6 @@ let greeted;
 let editingId;
 let chimeRequestId;
 let editorTrigger;
-let watering = false;
-let localWateredAt = 0;
 // 弹窗里挑的铃铛样式；空字符串表示「随机」，跟没挑过一样。
 let pickedShape = '';
 // 调试面板里强制切换的树叶阶段；null 表示跟随真实周期。
@@ -121,14 +117,12 @@ function renderTree() {
   const actualAge = state ? Math.max(0, now - state.plantedAt) : 0;
   const elapsed = treeAgeOverride ?? actualAge;
   const cycleAge = elapsed % CYCLE;
-  const waters = treeAgeOverride === null ? state?.waters ?? 0 : 0;
-  const growth = Math.min(1, elapsed / BLOOM + waters * .01);
+  const growth = Math.min(1, elapsed / BLOOM);
   const progress = Math.floor(growth * 100);
   artwork.style.setProperty('--tree-scale', (.76 + growth * .28).toFixed(3));
   growthMeter.value = progress;
   growthValue.textContent = `${progress}%`;
   growthMeter.hidden = growthLabel.hidden = progress === 100;
-  stage.dataset.wet = String(localWateredAt > 0 && now - localWateredAt < DEW_DURATION);
 
   let phase = 'growing';
   let name = growth < .3 ? '树苗生长' : '枝叶生长';
@@ -160,14 +154,13 @@ function renderTree() {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   const time = remaining < 60000 ? '不到 1 分钟' : `约 ${hours ? `${hours} 小时` : ''}${minutes ? ` ${minutes} 分钟` : ''}`;
-  countdown.textContent = state || previewing ? `${next}还有${time}` : '等网络连上，就能照料这棵银杏。';
+  countdown.textContent = state || previewing ? `${next}还有${time}` : '等网络连上，就能看见银杏的变化。';
   mobileTreeSummary.textContent = state || previewing
     ? `${phaseLabel.textContent} · ${progress < 100 ? `${progress}% · ` : ''}${countdown.textContent}`
     : countdown.textContent;
   if (debug) {
     renderedTree = { growthPercent: progress, leafPhase: shown, cyclePhase: phase,
-      ageHours: Number((elapsed / HOUR).toFixed(3)), nextPhaseInSeconds: Math.ceil(remaining / 1000),
-      dew: stage.dataset.wet === 'true' };
+      ageHours: Number((elapsed / HOUR).toFixed(3)), nextPhaseInSeconds: Math.ceil(remaining / 1000) };
     debug.render();
   }
 }
@@ -367,16 +360,13 @@ readingRemove.addEventListener('click', async () => {
 
 function applyGarden(snapshot, source = '操作响应') {
   if (!Number.isSafeInteger(snapshot?.revision) || !Number.isSafeInteger(snapshot.plantedAt) ||
-      !Number.isSafeInteger(snapshot.waters) || !Array.isArray(snapshot.chimes) ||
+      !Array.isArray(snapshot.chimes) ||
       (state && snapshot.revision < state.revision)) return;
   const changedChimes = !state || Array.isArray(state.archive) !== Array.isArray(snapshot.archive) ||
     JSON.stringify(state.chimes) !== JSON.stringify(snapshot.chimes);
   const changedArchive = !state || JSON.stringify(state.archive) !== JSON.stringify(snapshot.archive);
   state = snapshot;
   snapshotSource = source;
-  waterButton.disabled = watering;
-  waterTotal.hidden = false;
-  waterTotal.textContent = `累计浇水 ${state.waters} 次`;
   if (source === '本地缓存') notify('正在看上次的小院…', 'network');
   renderTree();
   if (changedChimes) renderChimes();
@@ -389,7 +379,7 @@ function applyGarden(snapshot, source = '操作响应') {
     setTimeout(() => critters.greet(), 900);
   }
   writeCache({
-    garden: { plantedAt: state.plantedAt, waters: state.waters, revision: state.revision,
+    garden: { plantedAt: state.plantedAt, revision: state.revision,
       archive: state.archive, chimes: state.chimes },
     messages: barrageMessages,
   });
@@ -403,11 +393,10 @@ function reportLink(failures) {
     }
     return;
   }
-  if (feedback.dataset.tone === 'pending' || feedback.dataset.tone === 'error') return;
   notify(state
     ? '暂时连不上，正在显示上次的小院。'
     : '暂时连不上小院，联网后会再试。', 'network');
-  if (!state && treeAgeOverride === null && phaseOverride === null) countdown.textContent = '等网络连上，就能照料这棵银杏。';
+  if (!state && treeAgeOverride === null && phaseOverride === null) countdown.textContent = '等网络连上，就能看见银杏的变化。';
 }
 
 function applyFeed(data) {
@@ -450,46 +439,6 @@ function fitChimeEditor() {
 }
 window.visualViewport?.addEventListener('resize', fitChimeEditor);
 window.visualViewport?.addEventListener('scroll', fitChimeEditor);
-
-waterButton.addEventListener('click', async () => {
-  if (watering || !state) return;
-  watering = true;
-  waterButton.disabled = true;
-  waterButton.textContent = '浇水中…';
-  notify('正在给银杏浇水…', 'pending');
-  try {
-    const requestWater = () => requestGarden({ action: 'water', expectedWaters: state.waters });
-    let snapshot;
-    try {
-      snapshot = await requestWater();
-    } catch (error) {
-      if (error.code !== 'water_count_changed') throw error;
-      applyGarden(error.snapshot);
-      snapshot = await requestWater();
-    }
-    localWateredAt = Date.now();
-    applyGarden(snapshot);
-    waterButton.textContent = '浇水';
-  } catch (error) {
-    applyGarden(error.snapshot);
-    waterButton.textContent = '再浇一次';
-    notify(error.code === 'water_count_changed' ? error.message : '这次浇水未确认，请查看次数后再试。', 'error');
-    if (!Number.isSafeInteger(error.snapshot?.revision)) feed.refresh(true);
-    return;
-  } finally {
-    watering = false;
-    waterButton.disabled = false;
-  }
-  notify('已浇水，草叶挂上了水珠。');
-  if (Math.random() < .35) critters.visitBird();
-  const rect = artwork.getBoundingClientRect();
-  const box = scene.getBoundingClientRect();
-  if (!reducedMotion.matches) {
-    fx.burst(rect.left - box.left + rect.width * .5, rect.top - box.top + rect.height * .9, 'drop', 10);
-    stage.classList.remove('is-watering');
-    requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add('is-watering')));
-  }
-});
 
 addButton.addEventListener('click', () => openEditor(null, chimesOnTree));
 cancelChime.addEventListener('click', () => editor.close());
@@ -577,7 +526,7 @@ async function debugRequestFeed() {
 
 feed = createFeed({ request: localDebugHost ? debugRequestFeed : requestFeed, onData: applyFeed, onState: reportLink });
 if (localDebugHost) {
-  const { mountGardenDebug } = await import('./debug.js?v=3.1.0');
+  const { mountGardenDebug } = await import('./debug.js?v=3.2.1');
   debug = mountGardenDebug({
     snapshot: () => ({
       version: document.querySelector('#version-badge').textContent,
@@ -585,7 +534,6 @@ if (localDebugHost) {
       source: snapshotSource,
       revision: state?.revision ?? null,
       plantedAt: state?.plantedAt ?? null,
-      waters: state?.waters ?? null,
       chimes: state?.chimes.length ?? 0,
       archivedChimes: state?.archive?.length ?? 0,
       barrage: { loaded: barrage.list().length, enabled: document.querySelector('#barrage-enabled').checked },
@@ -686,16 +634,21 @@ function showRustleWord(event) {
   setTimeout(() => word.remove(), 1900);
 }
 
+function isTreeAt(clientX, clientY) {
+  const tree = canvas.getBoundingClientRect();
+  const x = (clientX - tree.left) / tree.width;
+  const y = (clientY - tree.top) / tree.height;
+  if (x < 0 || x >= 1 || y < 0 || y >= 1) return false;
+  const pixel = canvas.getContext('2d').getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height), 1, 1);
+  return pixel.data[3] >= 128;
+}
+
+mountTreasure(scene, isTreeAt);
 scene.addEventListener('click', event => {
-  if (event.target.closest('.tree-chime, .time-switch, .debug-panel, .scene-tools')) return;
+  if (event.target.closest('button, .time-switch, .debug-panel, .scene-tools')) return;
   const pet = event.target.closest('.pet');
   if (pet && (event.detail === 0 || !critters.isBehindTree(pet))) return;
-  const tree = canvas.getBoundingClientRect();
-  const x = (event.clientX - tree.left) / tree.width;
-  const y = (event.clientY - tree.top) / tree.height;
-  if (x < 0 || x >= 1 || y < 0 || y >= 1) return;
-  const pixel = canvas.getContext('2d').getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height), 1, 1);
-  if (pixel.data[3] < 128) return;
+  if (!isTreeAt(event.clientX, event.clientY)) return;
   event.stopPropagation();
   artwork.classList.remove('is-shaking');
   void artwork.offsetWidth;
@@ -751,7 +704,7 @@ function fishJump(x, y) {
 }
 
 scene.addEventListener('click', event => {
-  if (event.target.closest('.tree-art, .pet, .time-switch, .debug-panel, .scene-tools')) return;
+  if (event.target.closest('button, .tree-art, .pet, .time-switch, .debug-panel, .scene-tools')) return;
   const box = scene.getBoundingClientRect();
   const x = event.clientX - box.left;
   const y = event.clientY - box.top;
@@ -776,20 +729,4 @@ scene.addEventListener('pointermove', event => {
   scene.style.setProperty('--glow-o', '1');
 });
 scene.addEventListener('pointerleave', () => scene.style.setProperty('--glow-o', '0'));
-
-const garden = document.querySelector('.garden');
-const postcard = document.querySelector('#postcard');
-function setPostcard(active) {
-  garden.classList.toggle('is-postcard', active);
-  postcard.setAttribute('aria-pressed', String(active));
-  postcard.textContent = active ? '返回小院' : '明信片';
-  barrage.setQuiet(active);
-}
-postcard.addEventListener('click', () => setPostcard(postcard.getAttribute('aria-pressed') === 'false'));
-window.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !document.querySelector('dialog[open]') && garden.classList.contains('is-postcard')) {
-    setPostcard(false);
-    postcard.focus();
-  }
-});
 
