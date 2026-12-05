@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.15.0">
-  <script src="./garden.js?v=3.17.0" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.18.0">
+  <script src="./garden.js?v=3.18.0" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.17.0" hidden>v3.17.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.18.0" hidden>v3.18.0</span>
     </header>
 
     <div class="garden-layout">
@@ -227,21 +227,26 @@
           </div>
           <progress id="growth-meter" value="0" max="100"></progress>
           <p class="countdown" id="countdown">正在读取共享庭院…</p>
-          <div class="garden-actions">
-            <div class="garden-status">
-              <p class="mobile-tree-summary" id="mobile-tree-summary">正在连接小院…</p>
-              <p class="feedback" id="feedback" role="status"></p>
-            </div>
-            <div class="actions">
-              <button class="button primary" id="add-chime" type="button" disabled>挂风铃</button>
-              <button class="button hang" id="open-barrage" type="button">发弹幕</button>
-              <button class="button hang treasure-action" id="shovel" type="button" aria-pressed="false">
-                <span class="treasure-icon" data-sprite="shovel" aria-hidden="true"></span><span>小铲子</span>
-                <span class="dig-count" id="shovel-dig-count" aria-hidden="true">—</span>
-              </button>
-              <button class="button hang treasure-action" id="open-treasure" type="button" aria-controls="treasure" aria-haspopup="dialog">
-                <span class="treasure-icon" data-sprite="chest" aria-hidden="true"></span><span>宝箱</span>
-              </button>
+          <div class="garden-actions" id="garden-actions" data-collapsed="false">
+            <button class="actions-toggle" id="actions-toggle" type="button" aria-expanded="true" aria-controls="garden-actions-body" aria-label="收起菜单" title="收起菜单">
+              <span aria-hidden="true">☰</span>
+            </button>
+            <div class="garden-actions-body" id="garden-actions-body">
+              <div class="garden-status">
+                <p class="mobile-tree-summary" id="mobile-tree-summary">正在连接小院…</p>
+                <p class="feedback" id="feedback" role="status"></p>
+              </div>
+              <div class="actions">
+                <button class="button primary" id="add-chime" type="button" disabled>挂风铃</button>
+                <button class="button hang" id="open-barrage" type="button">发弹幕</button>
+                <button class="button hang treasure-action" id="shovel" type="button" aria-pressed="false">
+                  <span class="treasure-icon" data-sprite="shovel" aria-hidden="true"></span><span>小铲子</span>
+                  <span class="dig-count" id="shovel-dig-count" aria-hidden="true">—</span>
+                </button>
+                <button class="button hang treasure-action" id="open-treasure" type="button" aria-controls="treasure" aria-haspopup="dialog">
+                  <span class="treasure-icon" data-sprite="chest" aria-hidden="true"></span><span>宝箱</span>
+                </button>
+              </div>
             </div>
           </div>
           <noscript>请启用 JavaScript 来查看银杏的变化和编辑风铃。</noscript>

@@ -86,7 +86,7 @@ python3 -m http.server 8123
 当前实际值（2026-12-05，改动前先 `grep` 确认）：
 
 ```
-tree/index.html   style.css?v=3.15.0   garden.js?v=3.17.0
+tree/index.html   style.css?v=3.18.0   garden.js?v=3.18.0
 garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
                   fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.1.1 · barrage 3.4.0
                   chime-art 2.9.1 · feed 3.2.0 · character-limit 3.0.3

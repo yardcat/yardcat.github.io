@@ -34,6 +34,8 @@ const countdown = document.querySelector('#countdown');
 const mobileTreeSummary = document.querySelector('#mobile-tree-summary');
 const addButton = document.querySelector('#add-chime');
 const feedback = document.querySelector('#feedback');
+const actionsBar = document.querySelector('#garden-actions');
+const actionsToggle = document.querySelector('#actions-toggle');
 const scene = document.querySelector('#scene');
 const seasons = createSeasons(scene);
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), scene, artwork);
@@ -52,6 +54,40 @@ function notify(text, tone = 'success') {
   feedback.dataset.tone = tone;
   feedback.textContent = text;
   if (tone === 'success') feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, 3600);
+}
+
+// 手机底栏可以向左收成一枚把手，点一下再弹出来；桌面端菜单在面板里，始终展开。
+const MOBILE_LAYOUT = matchMedia('(max-width: 800px), (max-width: 950px) and (pointer: coarse)');
+const ACTIONS_COLLAPSED_KEY = 'garden-actions-collapsed:v1';
+
+function readActionsCollapsed() {
+  try {
+    return localStorage.getItem(ACTIONS_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function applyActionsCollapsed(collapsed) {
+  if (!actionsBar || !actionsToggle) return;
+  const value = MOBILE_LAYOUT.matches ? collapsed : false;
+  actionsBar.dataset.collapsed = String(value);
+  actionsToggle.setAttribute('aria-expanded', String(!value));
+  const label = value ? '展开菜单' : '收起菜单';
+  actionsToggle.setAttribute('aria-label', label);
+  actionsToggle.title = label;
+}
+
+if (actionsBar && actionsToggle) {
+  applyActionsCollapsed(readActionsCollapsed());
+  actionsToggle.addEventListener('click', () => {
+    const collapsed = actionsBar.dataset.collapsed !== 'true';
+    applyActionsCollapsed(collapsed);
+    try {
+      localStorage.setItem(ACTIONS_COLLAPSED_KEY, collapsed ? '1' : '0');
+    } catch { /* Storage can be disabled. */ }
+  });
+  MOBILE_LAYOUT.addEventListener('change', () => applyActionsCollapsed(readActionsCollapsed()));
 }
 
 function ripple(x, y) {

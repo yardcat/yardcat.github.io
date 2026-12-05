@@ -191,6 +191,12 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   animation: chime-sway var(--chime-period) ease-in-out var(--delay) infinite;
   --swing: 4deg;
 }
+/* 风铃挂在树冠上，纸牌做成半透明让枝叶透出来；铃铛留一点通透感但别糊掉。 */
+.chime-bell { opacity: .9; transition: opacity .18s ease; }
+.chime-striker { opacity: .74; transition: opacity .18s ease; }
+.tree-chime:hover :is(.chime-bell, .chime-striker),
+.tree-chime:focus-visible :is(.chime-bell, .chime-striker),
+.tree-chime.is-new :is(.chime-bell, .chime-striker) { opacity: 1; }
 .chime-bell {
   display: block;
   width: 100%;
@@ -446,7 +452,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 @keyframes stand { 0%, 100% { scale: 1 1; } 20%, 75% { scale: .92 1.32; } }
 @keyframes tremble { 0%, 100% { translate: -3px 0; } 50% { translate: 3px 0; } }
 @keyframes breathe { 0%, 100% { scale: 1 1; } 50% { scale: 1.03 .94; } }
-.critter-bubble { position: absolute; z-index: 82000; translate: -50% -100%; padding: .3rem .8rem; border-radius: 1rem; background: #fffdf8; color: var(--ink); box-shadow: 0 10px 22px -8px #1f2a2466; font: 600 .88rem/1.4 var(--serif); letter-spacing: .04em; white-space: nowrap; pointer-events: none; animation: bubble 2.8s ease-out forwards; }
+.critter-bubble { position: absolute; z-index: 82000; translate: -50% -100%; padding: .3rem .8rem; border-radius: 1rem; background: #fffdf8d6; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); color: var(--ink); box-shadow: 0 10px 22px -8px #1f2a2466; font: 600 .88rem/1.4 var(--serif); letter-spacing: .04em; white-space: nowrap; pointer-events: none; animation: bubble 2.8s ease-out forwards; }
 .critter-bubble::after { content: ""; position: absolute; left: var(--bubble-tail, 50%); bottom: -.35rem; width: .7rem; height: .7rem; background: inherit; rotate: 45deg; translate: -50% 0; border-radius: 0 0 .2rem 0; }
 @keyframes bubble { 0% { opacity: 0; margin-top: .6rem; scale: .85; } 10% { opacity: 1; margin-top: 0; scale: 1; } 85% { opacity: 1; } 100% { opacity: 0; margin-top: -.7rem; } }
 
@@ -472,6 +478,8 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, #6f9a5c, #d3a83
 .actions, .dialog-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1rem; }
 .garden-actions .actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; margin-top: .7rem; }
 .garden-actions .button { min-height: 2.35rem; padding: .3rem .5rem; font-size: .88rem; letter-spacing: .05em; }
+/* 收放把手只在手机底栏出现，桌面端菜单在面板里，不显示。 */
+.actions-toggle { display: none; }
 .panel.care { padding-bottom: .85rem; }
 .button { min-height: 2.9rem; padding: .45rem .65rem; border: 1px solid transparent; border-radius: 999px; font-weight: 600; letter-spacing: .08em; transition: background .2s, transform .1s; }
 .primary { background: var(--green); color: #fff; }
@@ -595,35 +603,79 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
     left: var(--scene-left-inset);
     right: var(--scene-right-inset);
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: .45rem;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: .34rem;
     transform: translateY(-100%);
     pointer-events: none;
   }
+  /* 火堆按屏幕高度定位，短屏会被菜单条压住，这里保证它始终在菜单条上方。 */
+  .garden .scene { --campfire-bottom: max(10.5%, calc(var(--scene-bottom-inset) + 5.05rem)); }
+  /* 收起后只剩左下角这枚把手，点一下再展开 */
+  .actions-toggle {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    padding: 0;
+    border: 1px solid #ded5b9;
+    border-radius: 999px;
+    background: #fbf9f4d9;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    color: #4e6256;
+    font-size: 1rem;
+    line-height: 1;
+    box-shadow: 0 .3rem 1rem #16251938;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease;
+  }
+  .actions-toggle:hover, .actions-toggle:focus-visible { background: #fffdf7f0; color: #2f4a3a; }
+  .garden-actions-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .22rem;
+    pointer-events: none;
+    animation: actions-pop .18s ease-out;
+  }
+  .garden-actions[data-collapsed="true"] .garden-actions-body { display: none; }
+  @keyframes actions-pop { from { opacity: 0; translate: -.6rem 0; } }
   .garden-actions .actions {
     width: min(100%, 24rem);
     margin: 0;
-    padding: .4rem;
+    padding: .28rem;
     border-radius: 999px;
-    background: #fbf9f4f2;
+    background: #fbf9f4e0;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     box-shadow: 0 .35rem 1.25rem #16251945;
     pointer-events: auto;
   }
-  .garden-actions .button { min-height: 2.75rem; }
+  .garden-actions .button { min-height: 2.45rem; }
   .garden-status, .garden-status:has(.feedback:empty) {
     display: grid;
     place-items: center;
-    min-height: 1.95rem;
+    min-height: 1.4rem;
     margin: 0;
-    padding: .18rem .65rem;
+    padding: .08rem .6rem;
     border-radius: 999px;
     color: var(--ink);
-    background: #fbf9f4f2;
-    font-size: .76rem;
+    background: #fbf9f4d6;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    font-size: .72rem;
     text-align: center;
   }
   .mobile-tree-summary { display: block; font-variant-numeric: tabular-nums; }
+  /* 提示只占一行，长文案省略，避免底栏长高压到火堆。 */
+  .garden-status { max-width: 100%; }
+  .mobile-tree-summary, .garden-status .feedback { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .garden-status:has(.feedback:not(:empty)) .mobile-tree-summary, .garden-status .feedback:empty { display: none; }
   .garden-status .feedback { font-size: inherit; }
 }
@@ -896,6 +948,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   position: absolute; left: 50%; bottom: 98%; translate: -50%; margin: 0; width: min(15rem, 59vw);
   padding: .48rem .66rem; border-top: 2px solid var(--visitor-accent); border-radius: .78rem; text-align: left;
   font: 600 .84rem/1.55 var(--serif); overflow-wrap: anywhere;
+  background: #fffcf1de; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
 }
 .visitor-speech:empty, .visitor.is-leaving .visitor-speech { display: none; }
 .visitor-gift {
@@ -1022,6 +1075,8 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 @media (max-width: 360px) {
   .garden-actions .actions { gap: .18rem; }
   .garden-actions .button { font-size: .78rem; }
+  .garden-actions { gap: .22rem; }
+  .actions-toggle { width: 2.4rem; height: 2.4rem; font-size: .9rem; }
   .treasure-action .treasure-icon { --treasure-icon-size: 1.05rem; }
   .dig-caption { left: 1rem; translate: none; }
 }
