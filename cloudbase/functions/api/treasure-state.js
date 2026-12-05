@@ -18,7 +18,17 @@ for (const [, , stars] of loot) tierSize.set(stars, (tierSize.get(stars) ?? 0) +
 const weightOf = stars => RARITY_SHARE[stars] / tierSize.get(stars);
 const totalWeight = [...tierSize].reduce((sum, [stars]) => sum + RARITY_SHARE[stars], 0);
 // 小卖部：花沙币买的一次性道具，买下的份数存在 goods 里。
-const shop = { fireworks: 10, dogfood: 3 };
+const shop = {
+  fireworks: 10,
+  dogfood: 3,
+  megaphone: 6,
+  'milk-tea': 5,
+  'luck-spray': 7,
+  'sunset-battery': 8,
+  'crying-horse': 5,
+  'sigh-pinwheel': 4,
+  'flower-hack': 8,
+};
 
 function count(value, fallback = 0) {
   return Number.isSafeInteger(value) && value >= 0 && value <= MAX ? value : fallback;

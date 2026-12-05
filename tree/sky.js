@@ -90,6 +90,8 @@ export function createSky(scene) {
   let override = null;
   let shown = realHour();
   let tween = null;
+  let temporary = null;
+  let temporaryTimer;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const state = { hour: shown, night: 0, period: periodOf(shown), onChange: () => {} };
 
@@ -131,9 +133,8 @@ export function createSky(scene) {
     state.onChange(state);
   }
 
-  function setOverride(period) {
+  function showPeriod(period) {
     const target = period ? PERIODS.find(item => item.id === period).hour : realHour();
-    override = period;
     const from = shown;
     const delta = (target - from + 24) % 24;
     const start = performance.now();
@@ -152,8 +153,27 @@ export function createSky(scene) {
     tween = requestAnimationFrame(step);
   }
 
+  function setOverride(period) {
+    override = period;
+    if (!temporary) showPeriod(period);
+  }
+
+  function showTemporarily(period, duration) {
+    clearTimeout(temporaryTimer);
+    temporary = period;
+    cancelAnimationFrame(tween);
+    shown = PERIODS.find(item => item.id === period).hour;
+    apply(shown);
+    temporaryTimer = setTimeout(() => {
+      temporary = null;
+      cancelAnimationFrame(tween);
+      shown = override ? PERIODS.find(item => item.id === override).hour : realHour();
+      apply(shown);
+    }, duration);
+  }
+
   setInterval(() => {
-    if (override || document.hidden) return;
+    if (temporary || override || document.hidden) return;
     shown = realHour();
     apply(shown);
   }, 15000);
@@ -164,5 +184,5 @@ export function createSky(scene) {
     shown = PERIODS.find(item => item.id === param).hour;
   }
   apply(shown);
-  return { state, setOverride, current: () => override };
+  return { state, setOverride, showTemporarily, current: () => override };
 }

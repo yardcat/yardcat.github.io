@@ -1,7 +1,7 @@
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.0';
-import { createCritters } from './animals.js?v=3.1.4';
-import { createSky } from './sky.js?v=3.1.0';
+import { createCritters } from './animals.js?v=3.1.5';
+import { createSky } from './sky.js?v=3.1.1';
 import { createFx } from './fx.js?v=3.1.0';
 import { createFireworks } from './fireworks.js?v=3.6.0';
 import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.1.1';
@@ -9,7 +9,8 @@ import { createBarrage } from './barrage.js?v=3.4.0';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.1.1';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.7.1';
+import { mountTreasure } from './treasure.js?v=3.7.3';
+import { createItemEffects } from './item-effects.js?v=1.1.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -661,12 +662,10 @@ function isTreeAt(clientX, clientY) {
   return pixel.data[3] >= 128;
 }
 
-mountTreasure(scene, isTreeAt, {
-  fireworks,
-  cheerDog: () => critters.cheer('dog'),
-});
+const useItem = createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion });
+mountTreasure(scene, isTreeAt, { useItem });
 scene.addEventListener('click', event => {
-  if (event.target.closest('button, .time-switch, .debug-panel')) return;
+  if (event.target.closest('button, .time-switch, .debug-panel, .item-pouch')) return;
   const pet = event.target.closest('.pet');
   if (pet && (event.detail === 0 || !critters.isBehindTree(pet))) return;
   if (!isTreeAt(event.clientX, event.clientY)) return;
@@ -725,7 +724,7 @@ function fishJump(x, y) {
 }
 
 scene.addEventListener('click', event => {
-  if (event.target.closest('button, .tree-art, .pet, .time-switch, .debug-panel')) return;
+  if (event.target.closest('button, .tree-art, .pet, .time-switch, .debug-panel, .item-pouch')) return;
   const box = scene.getBoundingClientRect();
   const x = event.clientX - box.left;
   const y = event.clientY - box.top;

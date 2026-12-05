@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.7.5">
-  <script src="./garden.js?v=3.7.3" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.7.7">
+  <script src="./garden.js?v=3.7.5" type="module"></script>
 </head>
 <body>
   <main class="garden">
@@ -90,6 +90,24 @@
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
         <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
         <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
+        <div class="item-pouch" id="item-pouch">
+          <button class="pouch-toggle" id="pouch-toggle" type="button" aria-expanded="false" aria-controls="pouch-panel">
+            <span aria-hidden="true">✦</span> 道具 <span id="pouch-count" hidden></span><span class="pouch-arrow" aria-hidden="true">⌄</span>
+          </button>
+          <div class="pouch-panel" id="pouch-panel" hidden>
+            <ul id="pouch-items" aria-label="已购买的道具"></ul>
+            <button class="pouch-shop button" id="pouch-shop" type="button" hidden>去商店看看</button>
+            <p class="pouch-status" id="pouch-status" role="status"></p>
+          </div>
+        </div>
+        <div class="yard-toys" hidden>
+          <button class="milk-tea" id="milk-tea" type="button" hidden>
+            <span aria-hidden="true">🧋</span><span id="milk-tea-sips"></span>
+          </button>
+          <button class="crying-horse" id="crying-horse" type="button" hidden>
+            <span aria-hidden="true">🐴</span><span id="horse-hugs">抱抱哭哭马</span>
+          </button>
+        </div>
         <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
           <button type="button" data-period="auto" aria-pressed="true">实时</button>
           <button type="button" data-period="morning" aria-pressed="false">早晨</button>

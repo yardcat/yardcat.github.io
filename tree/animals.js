@@ -249,6 +249,31 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     return document.hidden || Boolean(host.querySelector('.critter-bubble'));
   }
 
+  const praiseQueue = [];
+  let praising = false;
+  function playNextPraise() {
+    const next = praiseQueue.shift();
+    if (!next) {
+      praising = false;
+      return;
+    }
+    praising = true;
+    host.querySelector('.critter-bubble')?.remove();
+    const agent = agents.find(entry => entry.kind === next.kind);
+    say(agent.el, next.text);
+    actions.blush(agent.el, agent);
+    setTimeout(playNextPraise, 3100);
+  }
+
+  function praise() {
+    praiseQueue.push(
+      { kind: 'dog', text: '汪！今天也要夸夸漂亮的沙沙！' },
+      { kind: 'cat', text: '喵，沙沙一笑，整条河都亮了。' },
+      { kind: 'capybara', text: '我投沙沙全院第一可爱一票。' },
+    );
+    if (!praising) playNextPraise();
+  }
+
   // 进门问候：随机挑一只动物开口，配一个小动作。
   function greet() {
     if (quiet()) return;
@@ -289,7 +314,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   }
 
   function chatter() {
-    if (quiet()) return;
+    if (praising || quiet()) return;
     const agent = agents[Math.floor(Math.random() * agents.length)];
     const line = nextChatter(agent.kind);
     if (!line) return;
@@ -600,5 +625,5 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   motion.addEventListener('change', updateMotion);
   updateMotion();
 
-  return { scare, greet, cheer, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  return { scare, greet, cheer, praise, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }
