@@ -1,5 +1,5 @@
 import { requestId, requestTreasure } from './shared-garden.js?v=3.4.0';
-import { shopArt } from './shop-art.js?v=3.5.0';
+import { shopArt } from './shop-art.js?v=3.6.0';
 
 const OWNER_KEY = 'garden-treasure-owner:v1';
 const STORAGE_KEY = 'garden-treasure:v1';

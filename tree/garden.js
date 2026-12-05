@@ -3,13 +3,13 @@ import { createLeafLayer } from './leaves.js?v=3.1.0';
 import { createCritters } from './animals.js?v=3.1.2';
 import { createSky } from './sky.js?v=3.1.0';
 import { createFx } from './fx.js?v=3.1.0';
-import { createFireworks } from './fireworks.js?v=3.5.0';
+import { createFireworks } from './fireworks.js?v=3.6.0';
 import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.1.1';
 import { createBarrage } from './barrage.js?v=3.4.0';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.1.1';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.5.0';
+import { mountTreasure } from './treasure.js?v=3.6.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
