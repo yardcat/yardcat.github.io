@@ -764,6 +764,86 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .yard-flowers span { position: absolute; font-size: clamp(.85rem, 3vw, 1.4rem); line-height: 1; text-shadow: 0 1px 3px #3f533a88; animation: yard-flower-bloom .65s ease-out both; }
 @keyframes yard-flower-bloom { from { opacity: 0; transform: translateY(.55rem) scale(.16); } }
 
+/* 客人各走各的进场路线，礼物留在河岸边。 */
+.visitor-layer { inset: 0; z-index: 10; pointer-events: none; }
+.visitor {
+  --visitor-x: 32%; --visitor-bottom: 16%; --entry-x: -70vw; --entry-motion: guest-step;
+  position: absolute; left: var(--visitor-x); bottom: var(--visitor-bottom); translate: -50%;
+  width: clamp(5.25rem, 15vw, 10rem); text-align: center;
+}
+.visitor[data-guest="wukong"] { --visitor-x: 38%; --visitor-bottom: 37%; --entry-motion: guest-cloud; width: clamp(7.25rem, 19vw, 12.5rem); }
+.visitor[data-guest="guanyu"] { --visitor-x: 66%; --entry-x: 75vw; --entry-motion: guest-ride; width: clamp(7rem, 19vw, 12rem); }
+.visitor[data-guest="gojo"] { --visitor-x: 68%; --entry-motion: guest-portal; }
+.visitor[data-guest="naruto"] { --visitor-x: 37%; --entry-motion: guest-dash; }
+.visitor.is-arriving { animation: var(--entry-motion) var(--arrival) both; }
+.visitor.is-leaving { animation: guest-exit 1.45s ease-in both; }
+.visitor[data-guest="wukong"].is-leaving { animation-name: guest-cloud-exit; }
+.visitor[data-guest="gojo"].is-leaving { animation-name: guest-portal-exit; }
+.visitor[data-guest="naruto"].is-leaving { animation-name: guest-dash-exit; }
+.visitor-portrait {
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; padding: 0;
+  border: 0; border-radius: 1rem; background: transparent; pointer-events: auto;
+}
+.visitor-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 .25rem .3rem #2f39284d); }
+.visitor-portrait > span { font-size: 3.5rem; }
+.visitor[data-guest="wukong"] img { animation: guest-float 3.1s ease-in-out infinite; }
+.visitor[data-guest="gojo"].is-arriving::before, .visitor[data-guest="gojo"].is-leaving::before {
+  content: ''; position: absolute; inset: 8% 11% 14%; border: 2px solid #ebf6ff; border-radius: 50%;
+  box-shadow: 0 0 1.45rem #81b3ff, inset 0 0 1.4rem #81b3ffab; background: #78aeff38;
+}
+.visitor-name, .visitor-speech, .visitor-gift {
+  border: 1px solid #dcd4b9; background: #fffcf1; color: var(--ink);
+  box-shadow: 0 .32rem .9rem #263f3033;
+}
+.visitor-name { display: inline-block; margin-top: -.25rem; position: relative; padding: .15rem .57rem; border-radius: 999px; font-size: .74rem; font-weight: 650; }
+.visitor-speech {
+  position: absolute; left: 50%; bottom: 98%; translate: -50%; margin: 0; width: min(15rem, 59vw);
+  padding: .48rem .66rem; border-top: 2px solid var(--visitor-accent); border-radius: .78rem; text-align: left;
+  font: 600 .84rem/1.55 var(--serif); overflow-wrap: anywhere;
+}
+.visitor-speech:empty, .visitor.is-leaving .visitor-speech { display: none; }
+.visitor-gift {
+  position: absolute; left: 54%; bottom: 16%; translate: -50%; display: inline-flex; align-items: center; gap: .35rem;
+  min-height: 44px; padding: .31rem .75rem; border-radius: 999px; border-color: #dabe78; background: #fff3d5;
+  white-space: nowrap; font-size: .8rem; font-weight: 650; pointer-events: auto; animation: guest-gift-in .65s ease-out both;
+}
+.visitor-gift > span { font-size: 1.24rem; }
+@keyframes guest-step {
+  0% { opacity: 0; transform: translateX(var(--entry-x)); }
+  22% { opacity: 1; transform: translate(calc(var(--entry-x) * .65), -.28rem); }
+  52% { transform: translate(calc(var(--entry-x) * .29), 0); }
+  77% { transform: translate(calc(var(--entry-x) * .09), -.22rem); }
+  100% { transform: none; }
+}
+@keyframes guest-ride {
+  from { opacity: .2; transform: translate(var(--entry-x), -.6rem) rotate(6deg); }
+  50% { opacity: 1; transform: translate(18vw, -.45rem) rotate(-4deg); }
+  80% { transform: translate(2vw, -.15rem) rotate(2deg); }
+  to { transform: none; }
+}
+@keyframes guest-cloud { from { opacity: 0; transform: translate(-66vw, -24vh) scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes guest-cloud-exit { to { opacity: 0; transform: translate(58vw, -24vh) scale(.8); } }
+@keyframes guest-float { 50% { transform: translateY(-.38rem); } }
+@keyframes guest-portal { from { opacity: 0; transform: scale(.2); } 70% { opacity: 1; transform: scale(1.07); } to { transform: none; } }
+@keyframes guest-portal-exit { to { opacity: 0; transform: scale(.12); } }
+@keyframes guest-dash { from { opacity: 0; transform: translateX(-65vw) skewX(-12deg); } 70% { opacity: 1; transform: translateX(1.65rem) skewX(5deg); } to { transform: none; } }
+@keyframes guest-dash-exit { to { opacity: 0; transform: translateX(70vw) skewX(-12deg); } }
+@keyframes guest-exit { to { opacity: 0; transform: translateX(var(--entry-x)); } }
+@keyframes guest-gift-in { from { opacity: 0; transform: translateY(-2rem) scale(.7); } }
+
+.shasha-stage { z-index: 10; left: 52%; bottom: 17.5%; width: clamp(7rem, 19vw, 12rem); translate: -50%; pointer-events: none; }
+.shasha-dancer { display: block; width: 100%; height: auto; transform-origin: 50% 90%; filter: drop-shadow(0 .35rem .4rem #263f305a); }
+.shasha-stage > span { display: none; position: absolute; top: 12%; left: 0; color: #fff1bd; font: 800 1.5rem var(--serif); text-shadow: 0 2px 5px #714749; }
+.shasha-stage > span:last-child { top: 25%; left: auto; right: -.1rem; animation-delay: .6s; }
+.shasha-stage.is-dancing .shasha-dancer { animation: shasha-peach-dance 1.3s ease-in-out infinite; }
+.shasha-stage.is-dancing > span { display: block; animation: shasha-dance-note 1.8s ease-in-out infinite; }
+@keyframes shasha-peach-dance {
+  0%, 100% { transform: translateX(-.42rem) rotate(-8deg); }
+  25%, 75% { transform: translateY(-.85rem) rotate(0); }
+  50% { transform: translateX(.42rem) rotate(8deg); }
+}
+@keyframes shasha-dance-note { from { opacity: .35; transform: translateY(.55rem); } 60% { opacity: 1; } to { opacity: .2; transform: translateY(-.8rem); } }
+
 .dig-caption > span:not(.treasure-icon) { min-width: 0; }
 .dig-caption { width: max-content; min-width: 0; overflow-wrap: anywhere; }
 
@@ -784,6 +864,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 }
 @media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
   .dig-caption { bottom: calc(var(--scene-bottom-inset) + 6.15rem); }
+  .shasha-stage { bottom: 26%; }
 }
 @media (max-width: 360px) {
   .garden-actions .actions { gap: .18rem; }

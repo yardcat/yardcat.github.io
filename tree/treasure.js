@@ -33,6 +33,12 @@ const SHOP = [
   { id: 'flower-hack', name: '邪修种花券', caption: '拿落叶当肥料，此法竟然有用', note: '草地冒出 15 秒粉色小花', glyph: '🌸' },
 ];
 
+const GIFT_GOODS = [
+  { id: 'peach', name: '蟠桃', glyph: '🍑' },
+  { id: 'ninja-ramen', name: '忍者拉面', glyph: '🍜' },
+];
+const POUCH_GOODS = [...GIFT_GOODS, ...SHOP];
+
 export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const meadow = document.querySelector('#dig-meadow');
   const shovel = document.querySelector('#shovel');
@@ -93,6 +99,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     serverTime = result.serverTime;
     storageWarning.hidden = true;
     render();
+    hooks.onVisitor?.(result.visitor, serverTime);
   }
 
   function reportError(error) {
@@ -148,7 +155,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       return result;
     } catch (error) {
       reportError(error);
-      if (action === 'dig') showCaption(error.message);
+      if (action === 'dig' || action === 'claim-visitor') showCaption(error.message);
       else if (action === 'buy' || action === 'use') message.textContent = error.message;
     } finally {
       changing = false;
@@ -287,12 +294,12 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const focusedItem = pouchItems.contains(document.activeElement)
       ? document.activeElement.closest('[data-shop]')?.dataset.shop : null;
     const goods = saved.goods ?? {};
-    const owned = SHOP.filter(item => goods[item.id] > 0);
+    const owned = POUCH_GOODS.filter(item => goods[item.id] > 0);
     const total = owned.reduce((count, item) => count + goods[item.id], 0);
     pouchCount.textContent = total > 99 ? '99+' : String(total);
     pouchCount.hidden = !total;
     pouchShop.hidden = !!total;
-    pouchStatus.textContent = total ? '' : '买到的道具会放在这里。';
+    pouchStatus.textContent = total ? '' : '买来的道具和访客赠礼会放在这里。';
     pouchItems.replaceChildren(...owned.map(item => {
       const row = document.createElement('li');
       row.dataset.shop = item.id;
@@ -385,6 +392,19 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     }
     caption.replaceChildren(...(item ? [icon(item.id, item.stars), copy] : [copy]));
     captionTimeout = setTimeout(() => caption.replaceChildren(), 3200);
+  }
+
+  async function claimVisitor(slot) {
+    if (changing) {
+      showCaption('等一下，宝箱正在更新');
+      return false;
+    }
+    const result = await change('claim-visitor', slot);
+    if (!result?.claimed) return false;
+    const { id, collection } = result.claimed;
+    const item = (collection === 'items' ? LOOT : GIFT_GOODS).find(entry => entry.id === id);
+    showCaption(`收到了${item.name}`, collection === 'items' ? '已放进「我的宝物」' : '已放进右上角「道具」', item.stars ? item : null);
+    return true;
   }
 
   function setActive(next) {
@@ -533,4 +553,5 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (!document.hidden && (chest.open || !pouchPanel.hidden) && !changing) sync();
   }, 25000);
   sync();
+  return { sync, claimVisitor };
 }

@@ -10,18 +10,25 @@ const TEA_NOTES = [
   '爱你老己，明天见。',
 ];
 
+const SHASHA_EATING = new URL('../feed/assets/shasha-eating.webp', import.meta.url).href;
+const SHASHA_HAPPY = new URL('../feed/assets/shasha-happy.webp', import.meta.url).href;
+
 export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion }) {
   const toys = scene.querySelector('.yard-toys');
   const cup = scene.querySelector('#milk-tea');
   const cupLabel = scene.querySelector('#milk-tea-sips');
   const horse = scene.querySelector('#crying-horse');
   const horseLabel = scene.querySelector('#horse-hugs');
+  const danceStage = scene.querySelector('#shasha-stage');
+  const dancer = danceStage.querySelector('img');
   let sips = 0;
   let hugs = 0;
   let teaCaption;
   let horseCaption;
   let flowers;
   let flowerTimer;
+  let danceStart;
+  let danceEnd;
 
   function renderToys() {
     cup.hidden = sips === 0;
@@ -81,7 +88,33 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
     flowerTimer = setTimeout(() => flowers.remove(), 15000);
   }
 
+  function danceAfterPeach(say) {
+    clearTimeout(danceStart);
+    clearTimeout(danceEnd);
+    danceStage.classList.remove('is-dancing');
+    dancer.src = SHASHA_EATING;
+    danceStage.hidden = false;
+    say('沙沙咬了一口蟠桃', '孙悟空送的桃子，甜得刚刚好');
+    danceStart = setTimeout(() => {
+      dancer.src = SHASHA_HAPPY;
+      danceStage.classList.add('is-dancing');
+      heartsAbove(dancer, 18);
+      say('沙沙开心得跳起舞来', '♪ 沙沙仙女的蟠桃舞 ♫');
+      danceEnd = setTimeout(() => {
+        danceStage.hidden = true;
+        danceStage.classList.remove('is-dancing');
+      }, 7000);
+    }, 1150);
+  }
+
   const effects = {
+    peach: danceAfterPeach,
+    'ninja-ramen'(say) {
+      const { width, height } = scene.getBoundingClientRect();
+      fx.burst(width * .5, height * .65, 'heart', 22, '#ffb58c');
+      fx.burst(width * .5, height * .66, 'note', 9, '#ffe4a9');
+      say('沙沙的忍者拉面开盖啦', '鸣人的独门配方：加双倍叉烧和一大勺好心情！');
+    },
     fireworks(say) {
       fireworks.launch(5);
       say('放起了烟花', '五束，都放给沙沙看');

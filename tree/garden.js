@@ -9,8 +9,9 @@ import { createBarrage } from './barrage.js?v=3.4.0';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.1.1';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.7.3';
-import { createItemEffects } from './item-effects.js?v=1.1.0';
+import { mountTreasure } from './treasure.js?v=3.8.0';
+import { createItemEffects } from './item-effects.js?v=1.2.0';
+import { createVisitors } from './visitors.js?v=1.0.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -663,7 +664,12 @@ function isTreeAt(clientX, clientY) {
 }
 
 const useItem = createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion });
-mountTreasure(scene, isTreeAt, { useItem });
+const visitors = createVisitors(scene, {
+  fx,
+  refresh: () => treasure.sync(),
+  claim: slot => treasure.claimVisitor(slot),
+});
+const treasure = mountTreasure(scene, isTreeAt, { useItem, onVisitor: visitors.update });
 scene.addEventListener('click', event => {
   if (event.target.closest('button, .time-switch, .debug-panel, .item-pouch')) return;
   const pet = event.target.closest('.pet');

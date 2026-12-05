@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.7.7">
-  <script src="./garden.js?v=3.7.5" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.8.0">
+  <script src="./garden.js?v=3.8.0" type="module"></script>
 </head>
 <body>
   <main class="garden">
@@ -88,6 +88,11 @@
 
         <div class="pointer-glow" aria-hidden="true"></div>
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
+        <div class="visitor-layer" id="visitor-layer"></div>
+        <div class="shasha-stage" id="shasha-stage" hidden>
+          <img class="shasha-dancer" src="../feed/assets/shasha-happy.webp" alt="沙沙" loading="lazy" decoding="async">
+          <span aria-hidden="true">♪</span><span aria-hidden="true">♫</span>
+        </div>
         <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
         <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
         <div class="item-pouch" id="item-pouch">
@@ -95,7 +100,7 @@
             <span aria-hidden="true">✦</span> 道具 <span id="pouch-count" hidden></span><span class="pouch-arrow" aria-hidden="true">⌄</span>
           </button>
           <div class="pouch-panel" id="pouch-panel" hidden>
-            <ul id="pouch-items" aria-label="已购买的道具"></ul>
+            <ul id="pouch-items" aria-label="持有的道具"></ul>
             <button class="pouch-shop button" id="pouch-shop" type="button" hidden>去商店看看</button>
             <p class="pouch-status" id="pouch-status" role="status"></p>
           </div>
