@@ -619,11 +619,9 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   font-size: .65rem; line-height: 1.15; font-variant-numeric: tabular-nums;
 }
 .scene.is-digging { cursor: crosshair; }
-.dig-ground {
-  z-index: 10; top: 83%; left: 83%; translate: -50% -50%; min-width: 2.75rem; min-height: 2.75rem;
-  padding: .25rem; border: 1px dashed #526d48; border-radius: 999px;
-  background: #f7f4dfed; color: #30472f; font-size: .76rem;
-}
+/* 拿起铲子后焦点落在场景上（键盘挖宝），给一圈内嵌的金色焦点环，别用浏览器默认的方框。 */
+.scene:focus { outline: none; }
+.scene:focus-visible { outline: 2px solid var(--gold); outline-offset: -4px; }
 .dig-caption {
   z-index: 11; left: 50%; bottom: 1rem; translate: -50%; display: flex; align-items: center; gap: .45rem;
   max-width: calc(100% - 1.6rem); min-width: max-content; padding: .4rem .7rem; border: 1px solid #ded8be;

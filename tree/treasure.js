@@ -1,4 +1,4 @@
-import { requestId, requestTreasure } from './shared-garden.js?v=3.3.0';
+import { requestId, requestTreasure } from './shared-garden.js?v=3.3.1';
 
 const OWNER_KEY = 'garden-treasure-owner:v1';
 const STORAGE_KEY = 'garden-treasure:v1';
@@ -18,7 +18,6 @@ export function mountTreasure(scene, isTreeAt) {
   const shovel = document.querySelector('#shovel');
   const shovelCount = document.querySelector('#shovel-dig-count');
   const quota = document.querySelector('#treasure-dig-quota');
-  const ground = document.querySelector('#dig-ground');
   const caption = document.querySelector('#dig-caption');
   const open = document.querySelector('#open-treasure');
   const chest = document.querySelector('#treasure');
@@ -190,8 +189,10 @@ export function mountTreasure(scene, isTreeAt) {
   function setActive(next) {
     active = next;
     shovel.setAttribute('aria-pressed', String(next));
-    ground.hidden = !next;
     scene.classList.toggle('is-digging', next);
+    // 拿起铲子后整片草地都能挖，把焦点交给场景，键盘用户按回车就能挖一铲。
+    if (next) scene.setAttribute('tabindex', '-1');
+    else scene.removeAttribute('tabindex');
     clearTimeout(captionTimeout);
     caption.replaceChildren();
     if (next) showCaption('小铲子已拿起', `点草地挖一铲 · 剩余 ${quotaNow().count} 次`);
@@ -233,9 +234,12 @@ export function mountTreasure(scene, isTreeAt) {
     dig(x, y);
   }, true);
 
-  ground.addEventListener('click', () => {
-    const box = ground.getBoundingClientRect();
-    dig(box.left + box.width / 2, box.bottom - 4);
+  // 键盘挖宝：焦点在场景上时回车/空格，挖右侧草地那一小片（原虚线圆圈的位置）。
+  scene.addEventListener('keydown', event => {
+    if (!active || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    const box = scene.getBoundingClientRect();
+    dig(box.left + box.width * .83, box.top + box.height * .83);
   });
   shovel.addEventListener('click', async event => {
     if (active) {
@@ -255,7 +259,7 @@ export function mountTreasure(scene, isTreeAt) {
       }
       if (chest.open) return;
       setActive(true);
-      if (event.detail === 0) ground.focus({ preventScroll: true });
+      if (event.detail === 0) scene.focus({ preventScroll: true });
     }
   });
   document.addEventListener('keydown', event => {
