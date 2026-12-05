@@ -1,71 +1,61 @@
 import { TREE_BASE_Y, VIEW } from './tree-art.js?v=3.0.0';
 
-const ENCOUNTERS = {
-  dog: { text: '走呀，带你看蝴蝶！', night: '嘘，蝴蝶也睡啦。', act: 'butterfly' },
-  cat: { text: '我对你慢慢眨了下眼。', act: 'blink' },
-  panda: { text: '这片叶子送给你。', act: 'gift' },
-  capybara: { text: '晒暖的石头，还有一点位置。', night: '借你一点晚风。', act: 'stone' },
-  otter: { text: '看，我最喜欢的圆石头。', act: 'hold' },
-};
+const LINES = [
+  { text: '沙沙，来一起玩呀', act: 'play' },
+  { text: '沙沙，今天心情好吗', act: 'tilt' },
+  { text: '沙沙，记得起来站一站嗷', act: 'stand' },
+  { text: '沙沙，不要吃我', act: 'tremble' },
+  { text: '沙沙，你真好看', act: 'blush' },
+  { text: '看沙沙仙女来了', act: 'fairy' },
+  { text: '沙沙来啦，大家快跑呀', act: 'flee' },
+  { text: '沙沙，给你一片金叶子', act: 'gift' },
+  { text: '沙沙，陪我睡一会儿吧', act: 'sleep' },
+  { text: '沙沙，去河边玩水吧', act: 'splash' },
+];
 
 // 进门问候：按本地时间挑一句，白天活泼、深夜轻声。
 const GREETINGS = {
-  morning: ['沙沙，早上好呀', '沙沙早安，喝口水吧', '沙沙，太阳晒屁股啦'],
-  noon: ['沙沙，中午好呀', '沙沙，吃饭了没有', '沙沙，中午好，歇一会儿'],
-  afternoon: ['沙沙，下午好呀', '沙沙，风正好，出来玩', '沙沙，下午好，叶子在响'],
-  evening: ['沙沙，晚上好呀', '沙沙，晚上好，灯亮了', '沙沙，星星出来了'],
-  late: ['沙沙，夜深了，早点睡', '沙沙，晚安呀', '沙沙，这么晚还没睡'],
+  morning: ['沙沙，早上好，你的笑比晨光还暖', '沙沙仙女早安，今天也好漂亮呀', '沙沙，你一笑，院子里的花都精神啦'],
+  noon: ['沙沙，中午好，你比阳光还耀眼', '沙沙仙女来啦，午后的花都为你开', '沙沙，你一笑，中午的风都变甜啦'],
+  afternoon: ['沙沙，下午好，你的声音比风铃还好听', '沙沙，你笑起来真好看', '沙沙，你一来，连风都变温柔了'],
+  evening: ['沙沙，晚上好，星星都没你的眼睛亮', '沙沙，你一笑，整个院子都亮啦', '沙沙，月光底下的你真好看'],
+  late: ['沙沙，晚安，你今天也很棒呀', '沙沙，你的笑比月光还温柔', '晚安呀，最可爱的沙沙仙女'],
 };
 
-// 每句都对应一种真实习性，读起来像是它自己在碎碎念。
+// 动物主动开口时，也围着沙沙说些甜甜的话。
 const CHATTER = {
   dog: [
-    { text: '我鼻子能闻出你三步前的脚印', act: 'tilt' },
-    { text: '我往右摇尾巴，是见到你高兴', act: 'blush' },
-    { text: '我的鼻纹跟你指纹一样独一份', act: 'stand' },
-    { text: '我不出汗，热了就吐舌头', act: 'stand' },
-    { text: '你出门多久，我闻一闻就知道', act: 'tilt' },
-    { text: '汪！我刚才在梦里追蝴蝶', act: 'play' },
+    { text: '沙沙这么可爱，我一见你尾巴就停不下来啦', act: 'blush' },
+    { text: '沙沙，你笑起来比阳光还暖', act: 'tilt' },
+    { text: '沙沙是全世界最可爱的仙女', act: 'play' },
   ],
   cat: [
-    { text: '慢眨眼是猫的亲吻，你试试', act: 'blush' },
-    { text: '我呼噜的频率能治骨头哦', act: 'tilt' },
-    { text: '我的胡须刚好能量出这道缝', act: 'stand' },
-    { text: '我尝不出甜味，别给我糖', act: 'tilt' },
-    { text: '我一天要睡十六个小时', act: 'sleep' },
-    { text: '喵是专门说给你一个人听的', act: 'blush' },
+    { text: '沙沙，你的眼睛比星星还好看', act: 'blush' },
+    { text: '沙沙这么温柔，想一直窝在你身边', act: 'sleep' },
+    { text: '喵，今天也最喜欢漂亮的沙沙', act: 'tilt' },
   ],
   panda: [
-    { text: '我一天要吃三十公斤竹子', act: 'stand' },
-    { text: '我有伪拇指，抓竹子很稳', act: 'stand' },
-    { text: '我一天能拉四十次便便', act: 'tremble' },
-    { text: '我咩咩叫，是心情很好', act: 'play' },
-    { text: '别看我胖，咬合力三百五十斤', act: 'stand' },
-    { text: '我一半时间在睡，一半在吃', act: 'sleep' },
+    { text: '沙沙，你比我最爱的竹子还招人喜欢', act: 'gift' },
+    { text: '沙沙一笑，整个院子都亮起来啦', act: 'blush' },
+    { text: '沙沙仙女，今天也可爱得不得了', act: 'play' },
   ],
   capybara: [
-    { text: '我是世界上最大的老鼠', act: 'stand' },
-    { text: '泡柚子温泉的时候别叫我', act: 'sleep' },
-    { text: '谁都能骑我背上，我不生气', act: 'tilt' },
-    { text: '我在水下能憋五分钟', act: 'splash' },
-    { text: '情绪稳定，是我的职业素养', act: 'tilt' },
-    { text: '跑起来我也能到三十五码', act: 'play' },
+    { text: '沙沙，你一来，风都变温柔啦', act: 'tilt' },
+    { text: '沙沙，你真好，陪着你就很安心', act: 'sleep' },
+    { text: '沙沙这么可爱，连小花都想贴贴', act: 'blush' },
   ],
   otter: [
-    { text: '睡觉要牵手，不然会飘走', act: 'sleep' },
-    { text: '我腋下藏着一块最爱的石头', act: 'gift' },
-    { text: '我每平方厘米十几万根毛', act: 'stand' },
-    { text: '胸口碎大石，说的是我', act: 'play' },
-    { text: '我一天能吃五十只海胆', act: 'stand' },
-    { text: '前爪合十不是祈祷，是冷', act: 'tremble' },
+    { text: '沙沙，你比河面闪闪的光还漂亮', act: 'splash' },
+    { text: '最漂亮的小石头，要送给最漂亮的沙沙', act: 'gift' },
+    { text: '沙沙，你笑起来真好看，我都开心得打滚了', act: 'play' },
   ],
 };
 
 // 喂食之后的反应：只给狗写了台词，别的动物暂时用通用的一句。
 const CHEERS = {
-  dog: ['汪！这也太好吃啦', '尾巴停不下来了', '再来一碗嘛', '沙沙你最好了'],
+  dog: ['汪！沙沙挑的狗粮真好吃', '沙沙对我真好，尾巴都摇个不停啦', '沙沙最懂我爱吃什么啦', '沙沙你最好了'],
 };
-const CHEER_FALLBACK = ['好吃！谢谢你'];
+const CHEER_FALLBACK = ['沙沙真贴心，这一口太好吃啦'];
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
 const CHATTER_MIN = 8;
@@ -204,6 +194,23 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       play(el, 'hop', 700);
       hooks.fx?.burst(...center(el, true), 'heart', 12);
     },
+    fairy(el, a) {
+      pauseAI(a, 2600);
+      play(el, 'blush', 2400);
+      hooks.fx?.burst(...center(el, true), 'star', 14, '#ffd24a');
+      hooks.fx?.burst(...center(el), 'heart', 8);
+    },
+    flee() {
+      for (const a of agents) {
+        setPose(a, null);
+        a.tx = a.x < 50 ? a.area[1] : a.area[0];
+        a.ty = rand(a.area[2], a.area[3]);
+        a.mode = 'run';
+        a.timer = 2.5;
+        setPose(a, 'run');
+        play(a.el, 'hop', 700);
+      }
+    },
     gift(el, a) {
       pauseAI(a, 900);
       const [x, y] = center(el, true);
@@ -335,10 +342,9 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     };
 
     const react = () => {
-      const line = ENCOUNTERS[config.kind];
-      const night = scene.dataset.period === 'night';
+      const line = LINES[Math.floor(Math.random() * LINES.length)];
       host.querySelectorAll('.critter-bubble').forEach(bubble => bubble.remove());
-      say(el, (night && line.night) || line.text);
+      say(el, line.text);
       actions[line.act](el, agent);
     };
     el.addEventListener('click', react);
@@ -547,8 +553,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
         if (a.timer <= 0) { a.mode = 'idle'; a.timer = rand(.8, 2); }
         continue;
       }
-      if (a.mode === 'walk') {
-        const speed = a.kind === 'capybara' ? 3.2 : a.kind === 'panda' ? 4.2 : a.kind === 'otter' ? 7 : 6.2;
+      if (a.mode === 'walk' || a.mode === 'run') {
+        const speed = a.mode === 'run' ? 22 : a.kind === 'capybara' ? 3.2 : a.kind === 'panda' ? 4.2 : a.kind === 'otter' ? 7 : 6.2;
         if (moveToward(a, a.tx, a.ty, speed, dt) || a.timer <= 0) {
           a.mode = 'idle'; a.timer = rand(1.5, 3.5); setPose(a, null);
         }

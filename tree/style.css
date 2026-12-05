@@ -603,10 +603,9 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 /* 小铲子与宝箱 */
 .treasure-icon {
   display: inline-block; flex: 0 0 auto; width: var(--treasure-icon-size, 2.75rem); aspect-ratio: 1;
-  /* 两层背景：精灵图在上，稀有度光晕垫在下层，光只从物品周围透出来，不盖住物品 */
-  background-image: var(--sprite, url('./treasure-atlas.webp')), var(--sprite-glow, none);
-  background-position: var(--sprite-x, 0%) var(--sprite-y, 0%), center;
-  background-size: var(--sprite-size, 300% 300%), 100% 100%;
+  background-image: var(--sprite, url('./treasure-atlas.webp'));
+  background-position: var(--sprite-x, 0%) var(--sprite-y, 0%);
+  background-size: var(--sprite-size, 300% 300%);
   background-repeat: no-repeat;
 }
 .treasure-icon[data-sprite="bone"], .treasure-icon[data-sprite="amethyst"], .treasure-icon[data-sprite="shovel"] { --sprite-x: 50%; }
@@ -616,24 +615,16 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 /* 新挖到的几件单独出图 */
 .treasure-icon[data-sprite="soup"] { --sprite: url('./treasure-icons/soup.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
 .treasure-icon[data-sprite="medal"] { --sprite: url('./treasure-icons/medal.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
-.treasure-icon[data-sprite="lingerie"] { --sprite: url('./treasure-icons/lingerie.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
+.treasure-icon[data-sprite="lingerie"] { --sprite: url('./treasure-icons/lingerie-watercolor.png'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
 .treasure-icon[data-sprite="jelly"] { --sprite: url('./treasure-icons/jelly.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
-.treasure-icon[data-sprite="panties"] { --sprite: url('./treasure-icons/panties.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
-/* 稀有度：一星灰、二星蓝、三星绿、四星紫、五星金，光晕跟着星级走 */
-[data-rarity="1"] { --rarity: #a8b3bb; --rarity-glow: #a8b3bb99; }
-[data-rarity="2"] { --rarity: #4f9ef0; --rarity-glow: #4f9ef0aa; }
-[data-rarity="3"] { --rarity: #45b877; --rarity-glow: #45b877aa; }
-[data-rarity="4"] { --rarity: #986ae6; --rarity-glow: #986ae6b8; }
-[data-rarity="5"] { --rarity: #cf9a17; --rarity-glow: #ffc84ad0; }
-/* 稀有度：外围光晕 + 物品下面的发光圆底（在下层，不会盖住物品） */
-.treasure-icon[data-rarity] {
-  border-radius: 50%;
-  background-color: color-mix(in srgb, var(--rarity) 10%, #fffcef);
-  --sprite-glow: radial-gradient(circle at 50% 54%, var(--rarity-glow), transparent 72%);
-  box-shadow: 0 0 .8rem .1rem var(--rarity-glow);
-}
-.treasure-icon[data-rarity="4"] { box-shadow: 0 0 1rem .2rem var(--rarity-glow); }
-.treasure-icon[data-rarity="5"] { box-shadow: 0 0 1.15rem .3rem var(--rarity-glow); }
+.treasure-icon[data-sprite="panties"] { --sprite: url('./treasure-icons/panties-watercolor.png?v=2'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
+/* 稀有度：一星灰、二星蓝、三星绿、四星紫、五星金，用星星颜色区分 */
+[data-rarity="1"] { --rarity: #a8b3bb; }
+[data-rarity="2"] { --rarity: #4f9ef0; }
+[data-rarity="3"] { --rarity: #45b877; }
+[data-rarity="4"] { --rarity: #986ae6; }
+[data-rarity="5"] { --rarity: #cf9a17; }
+/* 稀有度只用星星颜色表达，插图保持透明底。 */
 .treasure-stars { display: block; margin-top: .05rem; color: var(--rarity); font-size: .72rem; letter-spacing: .1em; line-height: 1.35; }
 .treasure-stars .off { opacity: .26; }
 .garden-actions .treasure-action { display: flex; align-items: center; justify-content: center; gap: .05rem; padding-inline: .18rem; letter-spacing: 0; white-space: nowrap; }

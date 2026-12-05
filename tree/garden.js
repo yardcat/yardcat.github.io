@@ -1,6 +1,6 @@
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.0';
-import { createCritters } from './animals.js?v=3.1.2';
+import { createCritters } from './animals.js?v=3.1.4';
 import { createSky } from './sky.js?v=3.1.0';
 import { createFx } from './fx.js?v=3.1.0';
 import { createFireworks } from './fireworks.js?v=3.6.0';
