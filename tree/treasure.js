@@ -1,6 +1,7 @@
 import { requestId, requestTreasure } from './shared-garden.js?v=3.4.0';
 import { shopArt } from './shop-art.js?v=3.6.0';
 
+// 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
 const STORAGE_KEY = 'garden-treasure:v1';
 const REFILL_INTERVAL = 60 * 60 * 1000;
@@ -69,8 +70,8 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     return key;
   }
 
-  function accept(result) {
-    if (saved && result.treasure.revision < saved.revision) return;
+  function accept(result, force = false) {
+    if (!force && saved && result.treasure.revision < saved.revision) return;
     saved = result.treasure;
     prices = result.prices;
     shopPrices = result.shop ?? shopPrices;
@@ -98,7 +99,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const raw = localStorage.getItem(STORAGE_KEY);
       let legacy;
       try { legacy = JSON.parse(raw); } catch { /* Ignore malformed old saves. */ }
-      accept(await requestTreasure({ ownerKey, action: 'sync', legacy }));
+      accept(await requestTreasure({ ownerKey, action: 'sync', legacy }), !saved);
       if (raw !== null) localStorage.removeItem(STORAGE_KEY);
       return true;
     } catch (error) {
@@ -112,11 +113,22 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     return loading;
   }
 
+  // 宝箱全院共用，别的设备刚动过就会撞版本：接住最新状态，再用新版本重试一次。
+  async function send(action, item) {
+    try {
+      return await requestTreasure({ ownerKey, action, item, revision: saved.revision });
+    } catch (error) {
+      if (error.snapshot?.code !== 'conflict' || !error.snapshot.treasure) throw error;
+      accept(error.snapshot);
+      return requestTreasure({ ownerKey, action, item, revision: saved.revision });
+    }
+  }
+
   async function change(action, item) {
     if (changing || !saved) return;
     changing = true;
     try {
-      const result = await requestTreasure({ ownerKey, action, item, revision: saved.revision });
+      const result = await send(action, item);
       accept(result);
       updates?.postMessage({ ownerKey, result });
       return result;
@@ -429,8 +441,16 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sync();
   });
+  // 切回窗口时对一次表：别的电脑挖到的、卖掉的，这边也能跟上。
+  window.addEventListener('focus', () => {
+    if (chest.open || active) sync();
+  });
   setInterval(() => {
     if (!document.hidden) renderQuota();
   }, 15000);
+  // 宝箱是全院共用的一份，弹窗开着时每 25 秒对一次表。
+  setInterval(() => {
+    if (!document.hidden && chest.open && !changing) sync();
+  }, 25000);
   sync();
 }

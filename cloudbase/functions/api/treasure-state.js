@@ -1,5 +1,7 @@
 const HOUR = 3600000;
-const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const MAX = 2147483647;
+// 宝箱是全院共用的一份：所有设备读写同一行，不再按访客标识各存一份。
+const SHARED_OWNER = 'garden-shared';
 // [id, 单价, 星级]。星级按价格划分：1★ ≤11、2★ 12–19、3★ 20–34、4★ 35–59、5★ ≥60。
 const loot = [
   ['pebble', 5, 1], ['bone', 8, 1], ['shell', 10, 1],
@@ -18,21 +20,56 @@ const totalWeight = [...tierSize].reduce((sum, [stars]) => sum + RARITY_SHARE[st
 // 小卖部：花沙币买的一次性道具，买下的份数存在 goods 里。
 const shop = { fireworks: 10, dogfood: 3 };
 
-function initialState(legacy, now) {
-  const count = (n, fallback) => Number.isSafeInteger(n) && n >= 0 && n <= 2147483647 ? n : fallback;
+function count(value, fallback = 0) {
+  return Number.isSafeInteger(value) && value >= 0 && value <= MAX ? value : fallback;
+}
+
+// 把任意来源（老存档 / 云端旧行）读成统一形状。
+function readState(value, now) {
   const items = {};
   for (const [id] of loot) {
-    const quantity = count(legacy?.items?.[id], 0);
+    const quantity = count(value?.items?.[id]);
     if (quantity) items[id] = quantity;
   }
   const goods = {};
   for (const id of Object.keys(shop)) {
-    const quantity = count(legacy?.goods?.[id], 0);
+    const quantity = count(value?.goods?.[id]);
     if (quantity) goods[id] = quantity;
   }
-  const anchor = legacy?.digRefilledAt;
-  const digRefilledAt = Number.isSafeInteger(anchor) && anchor > 0 ? Math.min(anchor, now) : now;
-  return { coins: count(legacy?.coins, 0), items, goods, digs: count(legacy?.digs, 6), digRefilledAt };
+  const anchor = value?.digRefilledAt;
+  return {
+    coins: count(value?.coins),
+    items,
+    goods,
+    digs: value?.digs === undefined ? 6 : count(value.digs),
+    digRefilledAt: Number.isSafeInteger(anchor) && anchor > 0 ? Math.min(anchor, now) : now,
+  };
+}
+
+// 首次建共用宝箱时把各设备的历史数据并成一份：每项取最大值，挖掘次数按已补满的算。
+function mergeStates(states, now) {
+  const merged = { coins: 0, items: {}, goods: {}, digs: 0, digRefilledAt: now, adopted: true };
+  for (const state of states) {
+    merged.coins = Math.max(merged.coins, state.coins);
+    const available = state.digs + Math.max(0, Math.floor((now - state.digRefilledAt) / HOUR));
+    merged.digs = Math.max(merged.digs, available);
+    for (const [id, quantity] of Object.entries(state.items)) {
+      merged.items[id] = Math.max(merged.items[id] ?? 0, quantity);
+    }
+    for (const [id, quantity] of Object.entries(state.goods)) {
+      merged.goods[id] = Math.max(merged.goods[id] ?? 0, quantity);
+    }
+  }
+  return merged;
+}
+
+// 合并本地老存档 + 云端历史上按访客分开的那些行。
+async function adopt(store, legacy, now, extra = []) {
+  const states = [readState(legacy, now), ...extra];
+  try {
+    for (const row of await store.list()) states.push(readState(row.state, now));
+  } catch { /* 读不到旧行就只用本地存档建。 */ }
+  return mergeStates(states, now);
 }
 
 function snapshot(row, now) {
@@ -43,9 +80,8 @@ function snapshot(row, now) {
 }
 
 async function operateTreasure(store, input) {
-  const { ownerKey, action, revision, item } = input ?? {};
-  const fail = (status, error) => ({ status, body: { error } });
-  if (typeof ownerKey !== 'string' || !UUID.test(ownerKey)) return fail(400, '无法识别宝箱。');
+  const { action, revision, item } = input ?? {};
+  const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
   if (!['sync', 'dig', 'sell', 'buy', 'use'].includes(action)) return fail(400, '不支持这项宝箱操作。');
   if (action !== 'sync' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'sell' && (typeof item !== 'string' || !Object.hasOwn(prices, item))) return fail(400, '没有这种宝物。');
@@ -53,13 +89,20 @@ async function operateTreasure(store, input) {
     return fail(400, '小卖部里没有这件东西。');
   }
 
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ownerKey));
-  const key = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
   const now = Date.now();
-  let row = await store.read(key);
-  if (!row && action === 'sync') {
-    await store.create(key, initialState(input.legacy, now));
-    row = await store.read(key);
+  let row = await store.read(SHARED_OWNER);
+  if (!row) {
+    if (action !== 'sync') return fail(409, '请重新打开宝箱。');
+    await store.create(SHARED_OWNER, await adopt(store, input.legacy, now));
+    row = await store.read(SHARED_OWNER);
+  } else if (action === 'sync' && !row.state.adopted) {
+    // 上线共用宝箱后的第一次同步：把各设备分开存的历史数据并进来，只做一次。
+    const merged = await adopt(store, input.legacy, now, [readState(row.state, now)]);
+    if (await store.save(SHARED_OWNER, row.revision, merged)) {
+      row = { revision: row.revision + 1, state: merged };
+    } else {
+      row = await store.read(SHARED_OWNER);
+    }
   }
   if (!row) return fail(409, '请重新打开宝箱。');
   const state = snapshot(row, now);
@@ -67,7 +110,8 @@ async function operateTreasure(store, input) {
   const reply = (status, current, extra) => ({ status, body: { treasure: current, prices, shop, serverTime: now, ...extra } });
   if (action === 'sync') return reply(200, state);
   const conflict = '宝箱已更新，请再试一次。';
-  if (revision !== row.revision) return reply(409, state, { error: conflict });
+  // code 让前端认出这是版本冲突，可以自动拉最新版本重试；别的 409 是真做不了。
+  if (revision !== row.revision) return reply(409, state, { error: conflict, code: 'conflict' });
   let found;
   let used;
   if (action === 'dig') {
@@ -90,8 +134,8 @@ async function operateTreasure(store, input) {
     used = item;
   }
   const { revision: previous, ...values } = state;
-  if (!await store.save(key, previous, values)) {
-    return reply(409, snapshot(await store.read(key), Date.now()), { error: conflict });
+  if (!await store.save(SHARED_OWNER, previous, values)) {
+    return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
   }
   return reply(200, { ...values, revision: previous + 1 }, { found, used });
 }

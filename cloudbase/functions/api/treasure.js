@@ -19,6 +19,11 @@ const store = {
     });
     return rows.length === 1;
   },
+  // 只给首次建共用宝箱时合并历史数据用。
+  async list() {
+    const rows = await rest('/garden_treasure?select=owner,state');
+    return Array.isArray(rows) ? rows : [];
+  },
 };
 
 async function treasure(event) {
