@@ -61,6 +61,12 @@ const CHATTER = {
   ],
 };
 
+// 喂食之后的反应：只给狗写了台词，别的动物暂时用通用的一句。
+const CHEERS = {
+  dog: ['汪！这也太好吃啦', '尾巴停不下来了', '再来一碗嘛', '沙沙你最好了'],
+};
+const CHEER_FALLBACK = ['好吃！谢谢你'];
+
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
 const CHATTER_MIN = 8;
 const CHATTER_MAX = 20;
@@ -245,6 +251,21 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     pauseAI(agent, 1100);
     play(agent.el, 'hop', 700);
     hooks.fx?.burst(...center(agent.el, true), 'heart', 5);
+  }
+
+  // 投喂：指定动物蹦跳摇尾，冒爱心和星星。
+  function cheer(kind) {
+    const agent = agents.find(entry => entry.kind === kind);
+    if (!agent) return false;
+    host.querySelectorAll('.critter-bubble').forEach(bubble => bubble.remove());
+    pauseAI(agent, 2800);
+    setPose(agent, null);
+    const pool = CHEERS[kind] ?? CHEER_FALLBACK;
+    say(agent.el, pool[Math.floor(Math.random() * pool.length)]);
+    play(agent.el, 'wag', 2500);
+    hooks.fx?.burst(...center(agent.el, true), 'heart', 10);
+    hooks.fx?.burst(...center(agent.el), 'spark', 8);
+    return true;
   }
 
   // 每种动物各自抽签，抽完一轮再洗牌，短时间内不重复同一句。
@@ -573,5 +594,5 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   motion.addEventListener('change', updateMotion);
   updateMotion();
 
-  return { scare, greet, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  return { scare, greet, cheer, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }

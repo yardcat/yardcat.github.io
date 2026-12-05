@@ -1,14 +1,15 @@
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.0';
-import { createCritters } from './animals.js?v=3.1.1';
+import { createCritters } from './animals.js?v=3.1.2';
 import { createSky } from './sky.js?v=3.1.0';
 import { createFx } from './fx.js?v=3.1.0';
+import { createFireworks } from './fireworks.js?v=3.5.0';
 import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.1.1';
 import { createBarrage } from './barrage.js?v=3.4.0';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.1.1';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.4.0';
+import { mountTreasure } from './treasure.js?v=3.5.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -33,6 +34,7 @@ const scene = document.querySelector('#scene');
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), scene, artwork);
 const sky = createSky(scene);
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky);
+const fireworks = createFireworks(document.querySelector('#firework-layer'), scene);
 const identity = createChimeIdentity();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 try {
@@ -659,7 +661,10 @@ function isTreeAt(clientX, clientY) {
   return pixel.data[3] >= 128;
 }
 
-mountTreasure(scene, isTreeAt);
+mountTreasure(scene, isTreeAt, {
+  fireworks,
+  cheerDog: () => critters.cheer('dog'),
+});
 scene.addEventListener('click', event => {
   if (event.target.closest('button, .time-switch, .debug-panel')) return;
   const pet = event.target.closest('.pet');

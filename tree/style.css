@@ -662,6 +662,40 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .treasure-empty, .treasure-storage, .treasure-feedback { margin-top: .7rem; color: var(--muted); font-size: .84rem; }
 .treasure-feedback:empty { display: none; }
 #treasure .dialog-actions { grid-template-columns: 1fr; }
+
+/* 宝箱 / 小卖部分区 */
+.treasure-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; margin-top: .75rem; padding: .22rem; border-radius: 999px; background: #efe9da; }
+.treasure-tabs button { padding: .34rem .5rem; border: 0; border-radius: 999px; background: transparent; color: #6a6552; font-size: .82rem; letter-spacing: .04em; transition: background .2s, color .2s; }
+.treasure-tabs button[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 2px 6px #2f4a3a1f; font-weight: 600; }
+.shop-note { margin-top: .7rem; color: var(--muted); font-size: .8rem; }
+.shop-list { margin: .5rem 0 0; padding: 0; list-style: none; }
+.shop-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: .55rem; padding-block: .5rem; border-bottom: 1px solid var(--line); }
+.shop-icon { display: block; width: 2.9rem; height: 2.9rem; }
+.shop-icon svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.shop-details { display: grid; min-width: 0; }
+.shop-caption, .shop-owned { color: var(--muted); font-size: .74rem; line-height: 1.35; }
+.shop-caption { color: #4e6256; }
+.shop-owned { font-variant-numeric: tabular-nums; }
+.shop-actions { display: grid; gap: .25rem; }
+.shop-actions .button { min-height: 2.05rem; padding: .12rem .6rem; font-size: .78rem; letter-spacing: .02em; white-space: nowrap; }
+.shop-buy { background: #f5e7c3; border-color: #dcc48b; color: #6b5115; }
+.shop-use { background: #e6efdf; border-color: #b9cdae; color: #33502f; }
+
+/* 烟花画在场景里、树的后面 */
+.firework-layer { inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* 喂了狗粮之后：原地蹦跳、左右晃，像在摇尾巴 */
+.a-wag { animation: pet-wag 2.4s ease-in-out; }
+@keyframes pet-wag {
+  0%, 100% { rotate: 0deg; translate: 0 0; }
+  10% { rotate: -7deg; translate: 0 -.62rem; }
+  22% { rotate: 6deg; translate: 0 0; }
+  34% { rotate: -7deg; translate: 0 -.58rem; }
+  46% { rotate: 6deg; translate: 0 0; }
+  58% { rotate: -5deg; translate: 0 -.44rem; }
+  70% { rotate: 5deg; translate: 0 0; }
+  82% { rotate: -3deg; translate: 0 -.2rem; }
+}
 @media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
   .dig-caption { bottom: calc(var(--scene-bottom-inset) + 6.15rem); }
 }

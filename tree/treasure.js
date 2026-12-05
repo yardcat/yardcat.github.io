@@ -1,4 +1,5 @@
 import { requestId, requestTreasure } from './shared-garden.js?v=3.4.0';
+import { shopArt } from './shop-art.js?v=3.5.0';
 
 const OWNER_KEY = 'garden-treasure-owner:v1';
 const STORAGE_KEY = 'garden-treasure:v1';
@@ -18,7 +19,13 @@ const LOOT = [
   { id: 'pebble', name: '花纹石', caption: '石头上有一条小小的河', stars: 1 },
 ];
 
-export function mountTreasure(scene, isTreeAt) {
+// 小卖部：价格只是兜底，实际以服务端返回的为准。
+const SHOP = [
+  { id: 'fireworks', name: '烟花', price: 10, caption: '在后院的夜空里炸开', note: '一次放五束' },
+  { id: 'dogfood', name: '狗粮', price: 3, caption: '旺财闻到就坐不住了', note: '喂给院里的小狗' },
+];
+
+export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const meadow = document.querySelector('#dig-meadow');
   const shovel = document.querySelector('#shovel');
   const shovelCount = document.querySelector('#shovel-dig-count');
@@ -32,9 +39,15 @@ export function mountTreasure(scene, isTreeAt) {
   const empty = document.querySelector('#treasure-empty');
   const feedback = document.querySelector('#treasure-feedback');
   const storageWarning = document.querySelector('#treasure-storage');
+  const tabItems = document.querySelector('#treasure-tab-items');
+  const tabShop = document.querySelector('#treasure-tab-shop');
+  const panelItems = document.querySelector('#treasure-panel-items');
+  const panelShop = document.querySelector('#treasure-panel-shop');
+  const shopList = document.querySelector('#shop-list');
   let ownerKey;
   let saved;
   let prices;
+  let shopPrices;
   let receivedAt;
   let serverTime;
   let loading;
@@ -60,6 +73,7 @@ export function mountTreasure(scene, isTreeAt) {
     if (saved && result.treasure.revision < saved.revision) return;
     saved = result.treasure;
     prices = result.prices;
+    shopPrices = result.shop ?? shopPrices;
     receivedAt = performance.now();
     serverTime = result.serverTime;
     storageWarning.hidden = true;
@@ -109,6 +123,7 @@ export function mountTreasure(scene, isTreeAt) {
     } catch (error) {
       reportError(error);
       if (action === 'dig') showCaption(error.message);
+      else if (action === 'buy' || action === 'use') feedback.textContent = error.message;
     } finally {
       changing = false;
     }
@@ -178,6 +193,101 @@ export function mountTreasure(scene, isTreeAt) {
     });
     list.replaceChildren(...rows);
     empty.hidden = rows.length !== 0;
+    renderShop();
+  }
+
+  const priceOf = item => shopPrices?.[item.id] ?? item.price;
+
+  function renderShop() {
+    const goods = saved.goods ?? {};
+    const rows = SHOP.map(item => {
+      const owned = goods[item.id] ?? 0;
+      const price = priceOf(item);
+      const row = document.createElement('li');
+      row.dataset.shop = item.id;
+
+      const art = document.createElement('span');
+      art.className = 'shop-icon';
+      art.innerHTML = shopArt(item.id);
+      art.setAttribute('aria-hidden', 'true');
+
+      const details = document.createElement('span');
+      details.className = 'shop-details';
+      const name = document.createElement('strong');
+      name.textContent = item.name;
+      const caption = document.createElement('small');
+      caption.className = 'shop-caption';
+      caption.textContent = item.caption;
+      const ownedNode = document.createElement('small');
+      ownedNode.className = 'shop-owned';
+      ownedNode.textContent = `持有 × ${owned} · ${item.note}`;
+      details.append(name, caption, ownedNode);
+
+      const actions = document.createElement('span');
+      actions.className = 'shop-actions';
+      const buy = document.createElement('button');
+      buy.type = 'button';
+      buy.className = 'button hang shop-buy';
+      buy.textContent = `${price} 沙币`;
+      buy.disabled = saved.coins < price;
+      buy.setAttribute('aria-label', `花 ${price} 沙币买一份${item.name}`);
+      buy.addEventListener('click', () => buyOne(item, buy));
+      const use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'button hang shop-use';
+      use.textContent = '使用';
+      use.disabled = owned === 0;
+      use.setAttribute('aria-label', `使用一份${item.name}`);
+      use.addEventListener('click', () => useOne(item, use));
+      actions.append(buy, use);
+
+      row.append(art, details, actions);
+      return row;
+    });
+    shopList.replaceChildren(...rows);
+  }
+
+  function focusShop(id, which) {
+    const target = shopList.querySelector(`[data-shop="${id}"] .shop-${which}`);
+    if (target && !target.disabled) target.focus();
+  }
+
+  async function buyOne(item, button) {
+    const returnFocus = button === document.activeElement;
+    feedback.textContent = '';
+    button.disabled = true;
+    const result = await change('buy', item.id);
+    if (result) {
+      feedback.textContent = `买了一份${item.name}，花掉 ${priceOf(item)} 沙币。`;
+      if (returnFocus) focusShop(item.id, 'buy');
+    } else {
+      button.disabled = false;
+    }
+  }
+
+  async function useOne(item, button) {
+    const returnFocus = button === document.activeElement;
+    feedback.textContent = '';
+    button.disabled = true;
+    const result = await change('use', item.id);
+    if (!result) {
+      button.disabled = false;
+      return;
+    }
+    // 效果都在场景里，先收起弹窗，不然只能看到遮罩。
+    chest.close();
+    if (returnFocus) open.focus({ preventScroll: true });
+    if (item.id === 'fireworks') {
+      setTimeout(() => {
+        hooks.fireworks?.launch(5);
+        showCaption('放起了烟花', '五束，都放给沙沙看');
+      }, 140);
+    } else {
+      setTimeout(() => {
+        const happy = hooks.cheerDog?.();
+        showCaption(happy === false ? '狗粮放在碗里了' : '旺财吃得正香', happy === false ? '等它跑回来吃' : '尾巴摇成了小风扇');
+      }, 140);
+    }
   }
 
   async function sellOne(item, button) {
@@ -226,6 +336,7 @@ export function mountTreasure(scene, isTreeAt) {
     const result = await change('dig');
     if (!result) return;
     const item = LOOT.find(entry => entry.id === result.found);
+    if (!item) return;
     const box = scene.getBoundingClientRect();
     lastMark?.remove();
     const mark = document.createElement('span');
@@ -289,6 +400,25 @@ export function mountTreasure(scene, isTreeAt) {
     setActive(false);
     shovel.focus({ preventScroll: true });
   });
+  function selectTab(shopOpen) {
+    tabItems.setAttribute('aria-selected', String(!shopOpen));
+    tabShop.setAttribute('aria-selected', String(shopOpen));
+    tabItems.tabIndex = shopOpen ? -1 : 0;
+    tabShop.tabIndex = shopOpen ? 0 : -1;
+    panelItems.hidden = shopOpen;
+    panelShop.hidden = !shopOpen;
+    feedback.textContent = '';
+  }
+  tabItems.addEventListener('click', () => selectTab(false));
+  tabShop.addEventListener('click', () => selectTab(true));
+  [tabItems, tabShop].forEach(tab => tab.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next = tab === tabItems;
+    selectTab(next);
+    (next ? tabShop : tabItems).focus();
+  }));
+
   open.addEventListener('click', () => {
     setActive(false);
     feedback.textContent = '';
