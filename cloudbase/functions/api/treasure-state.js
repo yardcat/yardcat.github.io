@@ -1,11 +1,20 @@
 const HOUR = 3600000;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+// [id, 单价, 星级]。星级按价格划分：1★ ≤11、2★ 12–19、3★ 20–34、4★ 35–59、5★ ≥60。
 const loot = [
-  ['mahjong', 16, 17], ['bone', 8, 23], ['glass', 12, 16], ['shell', 10, 15],
-  ['amethyst', 30, 5], ['old-coin', 20, 8], ['pebble', 5, 16],
+  ['pebble', 5, 1], ['bone', 8, 1], ['shell', 10, 1],
+  ['glass', 12, 2], ['mahjong', 16, 2], ['medal', 12, 2],
+  ['old-coin', 20, 3], ['amethyst', 30, 3], ['soup', 20, 3],
+  ['jelly', 35, 4],
+  ['lingerie', 60, 5], ['panties', 100, 5],
 ];
+// 每一星的命中概率（%），同星级的物品平分这份概率。
+const RARITY_SHARE = { 1: 40, 2: 30, 3: 15, 4: 10, 5: 5 };
 const prices = Object.fromEntries(loot.map(([id, price]) => [id, price]));
-const totalWeight = loot.reduce((sum, [, , weight]) => sum + weight, 0);
+const tierSize = new Map();
+for (const [, , stars] of loot) tierSize.set(stars, (tierSize.get(stars) ?? 0) + 1);
+const weightOf = stars => RARITY_SHARE[stars] / tierSize.get(stars);
+const totalWeight = [...tierSize].reduce((sum, [stars]) => sum + RARITY_SHARE[stars], 0);
 
 function initialState(legacy, now) {
   const count = (n, fallback) => Number.isSafeInteger(n) && n >= 0 && n <= 2147483647 ? n : fallback;
@@ -51,7 +60,7 @@ async function operateTreasure(store, input) {
   if (action === 'dig') {
     if (!state.digs) return reply(409, state, { error: '挖宝次数用完了。' });
     let roll = Math.random() * totalWeight;
-    [found] = loot.find(([, , weight]) => (roll -= weight) < 0);
+    [found] = loot.find(([, , stars]) => (roll -= weightOf(stars)) < 0);
     state.digs -= 1;
     state.items[found] = (state.items[found] ?? 0) + 1;
   } else {

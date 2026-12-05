@@ -609,6 +609,23 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .treasure-icon[data-sprite="glass"], .treasure-icon[data-sprite="old-coin"], .treasure-icon[data-sprite="chest"] { --sprite-x: 100%; }
 .treasure-icon[data-sprite="shell"], .treasure-icon[data-sprite="amethyst"], .treasure-icon[data-sprite="old-coin"] { --sprite-y: 50%; }
 .treasure-icon[data-sprite="pebble"], .treasure-icon[data-sprite="shovel"], .treasure-icon[data-sprite="chest"] { --sprite-y: 100%; }
+/* 新挖到的几件单独出图 */
+.treasure-icon[data-sprite="soup"] { background: url('./treasure-icons/soup.webp') center / contain no-repeat; }
+.treasure-icon[data-sprite="medal"] { background: url('./treasure-icons/medal.webp') center / contain no-repeat; }
+.treasure-icon[data-sprite="lingerie"] { background: url('./treasure-icons/lingerie.webp') center / contain no-repeat; }
+.treasure-icon[data-sprite="jelly"] { background: url('./treasure-icons/jelly.webp') center / contain no-repeat; }
+.treasure-icon[data-sprite="panties"] { background: url('./treasure-icons/panties.webp') center / contain no-repeat; }
+/* 稀有度：一星灰、二星蓝、三星绿、四星紫、五星金，光晕跟着星级走 */
+[data-rarity="1"] { --rarity: #a8b3bb; --rarity-glow: #a8b3bb99; }
+[data-rarity="2"] { --rarity: #4f9ef0; --rarity-glow: #4f9ef0aa; }
+[data-rarity="3"] { --rarity: #45b877; --rarity-glow: #45b877aa; }
+[data-rarity="4"] { --rarity: #986ae6; --rarity-glow: #986ae6b8; }
+[data-rarity="5"] { --rarity: #cf9a17; --rarity-glow: #ffc84ad0; }
+.treasure-icon[data-rarity] { border-radius: 50%; box-shadow: 0 0 .8rem .1rem var(--rarity-glow); }
+.treasure-icon[data-rarity="4"] { box-shadow: 0 0 1rem .2rem var(--rarity-glow); }
+.treasure-icon[data-rarity="5"] { box-shadow: 0 0 1.15rem .3rem var(--rarity-glow); }
+.treasure-stars { display: block; margin-top: .05rem; color: var(--rarity); font-size: .72rem; letter-spacing: .1em; line-height: 1.35; }
+.treasure-stars .off { opacity: .26; }
 .garden-actions .treasure-action { display: flex; align-items: center; justify-content: center; gap: .05rem; padding-inline: .18rem; letter-spacing: 0; white-space: nowrap; }
 .treasure-action .treasure-icon { --treasure-icon-size: 1.35rem; }
 .actions #shovel[aria-pressed="true"] { background: #e8eedc; border-color: #637e58; color: #294330; }

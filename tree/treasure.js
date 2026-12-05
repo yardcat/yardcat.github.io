@@ -1,16 +1,21 @@
-import { requestId, requestTreasure } from './shared-garden.js?v=3.3.1';
+import { requestId, requestTreasure } from './shared-garden.js?v=3.4.0';
 
 const OWNER_KEY = 'garden-treasure-owner:v1';
 const STORAGE_KEY = 'garden-treasure:v1';
 const REFILL_INTERVAL = 60 * 60 * 1000;
 const LOOT = [
-  { id: 'mahjong', name: '麻将', caption: '沙沙的宝贝' },
-  { id: 'bone', name: '骨头', caption: '旺财谗哭了' },
-  { id: 'glass', name: '海玻璃', caption: '河流磨圆了它的棱角' },
-  { id: 'shell', name: '贝壳', caption: '把耳朵凑近，听一听' },
-  { id: 'amethyst', name: '紫水晶', caption: '泥土里藏着一小片晚霞' },
-  { id: 'old-coin', name: '旧铜钱', caption: '不知道是谁落下的零钱' },
-  { id: 'pebble', name: '花纹石', caption: '石头上有一条小小的河' },
+  { id: 'panties', name: '小裤裤', caption: '此物只因天上有，人间能得几回闻', stars: 5 },
+  { id: 'lingerie', name: '沙沙内衣', caption: '刘遥寻迹一声不可能之物', stars: 5 },
+  { id: 'jelly', name: '秀山冰粉', caption: '域外之物，神秘且酸爽', stars: 4 },
+  { id: 'soup', name: '鸡汤饭', caption: '沙沙捕获器', stars: 3 },
+  { id: 'amethyst', name: '紫水晶', caption: '泥土里藏着一小片晚霞', stars: 3 },
+  { id: 'old-coin', name: '旧铜钱', caption: '不知道是谁落下的零钱', stars: 3 },
+  { id: 'mahjong', name: '麻将', caption: '沙沙的宝贝', stars: 2 },
+  { id: 'glass', name: '海玻璃', caption: '河流磨圆了它的棱角', stars: 2 },
+  { id: 'medal', name: '迟到勋章', caption: '每一次迟到，都是沙沙我的荣耀', stars: 2 },
+  { id: 'shell', name: '贝壳', caption: '把耳朵凑近，听一听', stars: 1 },
+  { id: 'bone', name: '骨头', caption: '旺财谗哭了', stars: 1 },
+  { id: 'pebble', name: '花纹石', caption: '石头上有一条小小的河', stars: 1 },
 ];
 
 export function mountTreasure(scene, isTreeAt) {
@@ -125,11 +130,27 @@ export function mountTreasure(scene, isTreeAt) {
     quota.textContent = `剩余 ${count} 次 · 约 ${minutes} 分钟后补 1 次`;
   }
 
-  function icon(id) {
+  function icon(id, stars) {
     const element = document.createElement('span');
     element.className = 'treasure-icon';
     element.dataset.sprite = id;
+    if (stars) element.dataset.rarity = String(stars);
     element.setAttribute('aria-hidden', 'true');
+    return element;
+  }
+
+  // 五颗星，亮的按稀有度上色，没拿到的压暗。
+  function starsNode(stars) {
+    const element = document.createElement('span');
+    element.className = 'treasure-stars';
+    element.dataset.rarity = String(stars);
+    element.setAttribute('aria-label', `稀有度 ${stars} 星`);
+    const filled = document.createElement('span');
+    filled.textContent = '★'.repeat(stars);
+    const rest = document.createElement('span');
+    rest.className = 'off';
+    rest.textContent = '★'.repeat(5 - stars);
+    element.append(filled, rest);
     return element;
   }
 
@@ -145,14 +166,14 @@ export function mountTreasure(scene, isTreeAt) {
       const amount = document.createElement('small');
       amount.className = 'treasure-amount';
       amount.textContent = `× ${saved.items[item.id]} · 单件 ${prices[item.id]} 沙币`;
-      details.append(name, amount);
+      details.append(name, starsNode(item.stars), amount);
       const sell = document.createElement('button');
       sell.type = 'button';
       sell.className = 'button hang treasure-sell';
       sell.textContent = '出售';
       sell.setAttribute('aria-label', `出售一件${item.name}，获得 ${prices[item.id]} 沙币`);
       sell.addEventListener('click', () => sellOne(item, sell));
-      row.append(icon(item.id), details, sell);
+      row.append(icon(item.id, item.stars), details, sell);
       return row;
     });
     list.replaceChildren(...rows);
@@ -171,18 +192,19 @@ export function mountTreasure(scene, isTreeAt) {
     }
   }
 
-  function showCaption(title, line = '', itemId = '') {
+  function showCaption(title, line = '', item = null) {
     clearTimeout(captionTimeout);
     const titleNode = document.createElement('strong');
     titleNode.textContent = title;
     const copy = document.createElement('span');
     copy.append(titleNode);
+    if (item) copy.append(starsNode(item.stars));
     if (line) {
       const subtitle = document.createElement('span');
       subtitle.textContent = line;
       copy.append(subtitle);
     }
-    caption.replaceChildren(...(itemId ? [icon(itemId), copy] : [copy]));
+    caption.replaceChildren(...(item ? [icon(item.id, item.stars), copy] : [copy]));
     captionTimeout = setTimeout(() => caption.replaceChildren(), 3200);
   }
 
@@ -211,11 +233,11 @@ export function mountTreasure(scene, isTreeAt) {
     mark.setAttribute('aria-hidden', 'true');
     mark.style.left = `${(x - box.left) / box.width * 100}%`;
     mark.style.top = `${(y - box.top) / box.height * 100}%`;
-    mark.append(icon(item.id));
+    mark.append(icon(item.id, item.stars));
     scene.append(mark);
     lastMark = mark;
     setTimeout(() => mark.remove(), 1800);
-    showCaption(`挖到了${item.name}`, item.caption, item.id);
+    showCaption(`挖到了${item.name}`, item.caption, item);
   }
 
   scene.addEventListener('click', event => {
