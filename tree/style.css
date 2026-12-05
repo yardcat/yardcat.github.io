@@ -727,12 +727,16 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .treasure-icon[data-sprite="glass"], .treasure-icon[data-sprite="old-coin"], .treasure-icon[data-sprite="chest"] { --sprite-x: 100%; }
 .treasure-icon[data-sprite="shell"], .treasure-icon[data-sprite="amethyst"], .treasure-icon[data-sprite="old-coin"] { --sprite-y: 50%; }
 .treasure-icon[data-sprite="pebble"], .treasure-icon[data-sprite="shovel"], .treasure-icon[data-sprite="chest"] { --sprite-y: 100%; }
+/* 底部按钮上的铲子和宝箱单独出小图：这样首屏不用为两个 1.35rem 的图标
+   下载整张图集，图集只在真正打开宝箱、草地上出现掉落物时才加载。 */
+.treasure-icon[data-sprite="shovel"] { --sprite: url('./treasure-icons/shovel.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
+.treasure-icon[data-sprite="chest"] { --sprite: url('./treasure-icons/chest.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
 /* 新挖到的几件单独出图 */
 .treasure-icon[data-sprite="soup"] { --sprite: url('./treasure-icons/soup.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
 .treasure-icon[data-sprite="medal"] { --sprite: url('./treasure-icons/medal.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
-.treasure-icon[data-sprite="lingerie"] { --sprite: url('./treasure-icons/lingerie-watercolor.png'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
+.treasure-icon[data-sprite="lingerie"] { --sprite: url('./treasure-icons/lingerie-watercolor.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
 .treasure-icon[data-sprite="jelly"] { --sprite: url('./treasure-icons/jelly.webp'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
-.treasure-icon[data-sprite="panties"] { --sprite: url('./treasure-icons/panties-watercolor.png?v=2'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
+.treasure-icon[data-sprite="panties"] { --sprite: url('./treasure-icons/panties-watercolor.webp?v=2'); --sprite-x: 50%; --sprite-y: 50%; --sprite-size: contain; }
 /* 星星与插图轮廓共用稀有度颜色，透明区域保留原样。 */
 [data-rarity="1"] { --rarity: #a8b3bb; }
 [data-rarity="2"] { --rarity: #4f9ef0; }

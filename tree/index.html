@@ -6,13 +6,16 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.18.0">
-  <script src="./garden.js?v=3.18.0" type="module"></script>
+  <!-- 后端域名先握手：首帧的 /api 请求要等模块执行后才发，提前建好连接能省掉 DNS + TLS 的时间。
+       动物图集不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
+  <link rel="preconnect" href="https://cssly-d1gmi4ctxa813545e-1258631190.ap-shanghai.app.tcloudbase.com" crossorigin>
+  <link rel="stylesheet" href="./style.css?v=3.19.0">
+  <script src="./garden.js?v=3.19.0" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.18.0" hidden>v3.18.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.19.0" hidden>v3.19.0</span>
     </header>
 
     <div class="garden-layout">
