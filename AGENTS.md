@@ -68,6 +68,7 @@ python3 -m http.server 8123
 | `character-limit.js` | 输入框字数限制，**正确处理中文输入法 composition** |
 | `treasure.js` | 宝箱弹窗、挖掘、售卖、小卖部、道具栏 |
 | `item-effects.js` | 道具使用效果（签文、奶茶、锦鲤等） |
+| `shasha-performance.js` | 沙沙散步、唱歌和蟠桃舞的逐帧动画 |
 | `visitors.js` | 串门客人（悟空、黛玉、关羽…）与礼物 |
 | `shop-art.js` | 小卖部道具的 SVG 图标 |
 | `debug.js` | 连点标题打开的调试面板 |
@@ -85,11 +86,12 @@ python3 -m http.server 8123
 当前实际值（2026-12-05，改动前先 `grep` 确认）：
 
 ```
-tree/index.html   style.css?v=3.13.0   garden.js?v=3.13.0
+tree/index.html   style.css?v=3.15.0   garden.js?v=3.16.1
 garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
                   fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.1.1 · barrage 3.4.0
                   chime-art 2.9.1 · feed 3.1.1 · character-limit 3.0.3
-                  treasure 3.13.0 · item-effects 1.4.0 · visitors 1.2.0
+                  treasure 3.13.2 · item-effects 1.7.0 · visitors 1.2.0
+                  shasha-performance 1.3.1
                   debug 3.4.0 · seasons 1.0.0
 ```
 

@@ -42,6 +42,8 @@ const shop = {
   fireworks: 10,
   dogfood: 3,
   megaphone: 6,
+  microphone: 10,
+  latiao: 20,
   'milk-tea': 5,
   'luck-spray': 7,
   'sunset-battery': 8,

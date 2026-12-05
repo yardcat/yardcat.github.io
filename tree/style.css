@@ -927,18 +927,43 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 @keyframes guest-exit { to { opacity: 0; transform: translateX(var(--entry-x)); } }
 @keyframes guest-gift-in { from { opacity: 0; transform: translateY(-2rem) scale(.7); } }
 
-.shasha-stage { z-index: 10; left: 52%; bottom: 17.5%; width: clamp(7rem, 19vw, 12rem); translate: -50%; pointer-events: none; }
-.shasha-dancer { display: block; width: 100%; height: auto; transform-origin: 50% 90%; filter: drop-shadow(0 .35rem .4rem #263f305a); }
+.shasha-walker { z-index: 7; translate: -50%; width: clamp(4.5rem, 13vw, 7.15rem); pointer-events: none; }
+.shasha-walk-sway { transform-origin: center 89%; }
+.shasha-walk-sprite { aspect-ratio: 2 / 3; scale: var(--shasha-facing, 1) 1; background: no-repeat 0 0 / 600% 100%; filter: drop-shadow(0 .2rem .24rem #263f304d); }
+.shasha-walker.is-strolling .shasha-walk-sprite { animation: shasha-frames 1.22s steps(1, end) infinite; }
+.shasha-walker.is-strolling .shasha-walk-sway { animation: shasha-stroll-sway 1.22s ease-in-out infinite; }
+@keyframes shasha-stroll-sway {
+  0%, 100% { rotate: 0deg; translate: 0 0; }
+  25% { rotate: -4deg; translate: -.11rem -.11rem; }
+  75% { rotate: 4deg; translate: .11rem -.11rem; }
+}
+.shasha-stage { z-index: 10; left: 52%; bottom: 17.5%; width: clamp(7.75rem, 20vw, 12.25rem); translate: -50%; pointer-events: none; }
+.shasha-portrait, .shasha-frames { display: block; width: 100%; filter: drop-shadow(0 .3rem .36rem #263f305a); }
+.shasha-portrait { height: auto; }
+.shasha-frames { aspect-ratio: 2 / 3; background-repeat: no-repeat; background-size: 600% 100%; }
 .shasha-stage > span { display: none; position: absolute; top: 12%; left: 0; color: #fff1bd; font: 800 1.5rem var(--serif); text-shadow: 0 2px 5px #714749; }
-.shasha-stage > span:last-child { top: 25%; left: auto; right: -.1rem; animation-delay: .6s; }
-.shasha-stage.is-dancing .shasha-dancer { animation: shasha-peach-dance 1.3s ease-in-out infinite; }
-.shasha-stage.is-dancing > span { display: block; animation: shasha-dance-note 1.8s ease-in-out infinite; }
-@keyframes shasha-peach-dance {
-  0%, 100% { transform: translateX(-.42rem) rotate(-8deg); }
-  25%, 75% { transform: translateY(-.85rem) rotate(0); }
-  50% { transform: translateX(.42rem) rotate(8deg); }
+.shasha-stage > span:last-of-type { top: 25%; left: auto; right: -.1rem; animation-delay: .6s; }
+.shasha-stage[data-performance] .shasha-frames { animation: shasha-frames var(--frame-loop, 1.52s) steps(1, end) infinite; }
+.shasha-stage[data-performance="sing"] { --frame-loop: 2.16s; }
+.shasha-stage[data-performance] > span { display: block; animation: shasha-dance-note 1.8s ease-in-out infinite; }
+@keyframes shasha-frames {
+  0%, 100% { background-position: 0 0; }
+  16.667% { background-position: 20% 0; }
+  33.333% { background-position: 40% 0; }
+  50% { background-position: 60% 0; }
+  66.667% { background-position: 80% 0; }
+  83.333% { background-position: 100% 0; }
 }
 @keyframes shasha-dance-note { from { opacity: .35; transform: translateY(.55rem); } 60% { opacity: 1; } to { opacity: .2; transform: translateY(-.8rem); } }
+.shasha-lyrics {
+  position: absolute; bottom: calc(100% + .25rem); left: 50%; translate: -50%;
+  width: max-content; max-width: calc(100cqw - 2rem); text-align: center;
+  font: 800 clamp(1rem, 4.4cqw, 1.75rem)/1.55 system-ui, sans-serif;
+  color: #ffe46b; -webkit-text-stroke: .14em #281d38; paint-order: stroke fill;
+  text-shadow: 0 .13rem .26rem #281d38ab;
+}
+.shasha-lyrics span { animation: shasha-lyric-light .16s linear both; }
+@keyframes shasha-lyric-light { from { color: #fff7fb; } to { color: #ffe46b; } }
 
 .dig-caption > span:not(.treasure-icon) { min-width: 0; }
 .dig-caption { width: max-content; min-width: 0; overflow-wrap: anywhere; }
@@ -1003,6 +1028,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .shasha-stage[data-performance] .shasha-frames { background-position: 40% 0; }
   .barrage-item {
     top: 0;
     left: 50%;

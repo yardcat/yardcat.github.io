@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.13.0">
-  <script src="./garden.js?v=3.13.0" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.15.0">
+  <script src="./garden.js?v=3.16.1" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.13.0" hidden>v3.13.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.16.1" hidden>v3.16.1</span>
     </header>
 
     <div class="garden-layout">
@@ -104,9 +104,14 @@
           <span class="hotpot-pan" aria-hidden="true"></span>
         </button>
         <div class="visitor-layer" id="visitor-layer"></div>
+        <div class="shasha-walker" id="shasha-walker" role="img" aria-label="沙沙在院里散步" hidden>
+          <div class="shasha-walk-sway"><div class="shasha-walk-sprite"></div></div>
+        </div>
         <div class="shasha-stage" id="shasha-stage" hidden>
-          <img class="shasha-dancer" src="../feed/assets/shasha-happy.webp" alt="沙沙" loading="lazy" decoding="async">
+          <img class="shasha-portrait" src="../feed/assets/shasha-idle.webp" alt="沙沙" loading="lazy" decoding="async">
+          <div class="shasha-frames" role="img" aria-label="沙沙的全身立绘" hidden></div>
           <span aria-hidden="true">♪</span><span aria-hidden="true">♫</span>
+          <div class="shasha-lyrics" role="status" aria-atomic="true"></div>
         </div>
         <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
         <div class="season-weather-layer" id="season-weather-layer" aria-hidden="true"></div>

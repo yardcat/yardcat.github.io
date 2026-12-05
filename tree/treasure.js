@@ -26,6 +26,8 @@ const SHOP = [
   { id: 'fireworks', name: '烟花', caption: '在后院的夜空里炸开', note: '一次放五束', glyph: '🎆' },
   { id: 'dogfood', name: '狗粮', caption: '旺财闻到就坐不住了', note: '喂给院里的小狗', glyph: '🦴' },
   { id: 'megaphone', name: '夸夸扩音器', caption: '小动物的情绪价值拉满了', note: '三只小动物轮流夸沙沙', glyph: '📣' },
+  { id: 'microphone', name: '话筒', caption: '给沙沙递个麦', note: '请沙沙唱一句，歌词逐字点亮', glyph: '🎤' },
+  { id: 'latiao', name: '辣条', caption: '香香辣辣，越嚼越带劲', note: '请沙沙吃一口辣条，跳一支舞', glyph: '🌶️' },
   { id: 'milk-tea', name: '爱你老己奶茶', caption: '沙沙今天也值得喝杯好的', note: '在院里喝三口，每口都有惊喜', glyph: '🧋' },
   { id: 'luck-spray', name: '好运喷雾', caption: '接好运，锦鲤来送签', note: '撒一阵金星，抽一支今日好签', glyph: '✨' },
   { id: 'sunset-battery', name: '低电量充电包', caption: '累了就躺会儿，后院给你充电', note: '把小院变成 20 秒橘子晚霞', glyph: '🔋' },

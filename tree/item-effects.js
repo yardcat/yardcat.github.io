@@ -108,22 +108,18 @@ export function createCampfire(scene, say, openMeal) {
   return { sync, preview };
 }
 
-export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire }) {
+export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire, shasha }) {
   const toys = scene.querySelector('.yard-toys');
   const cup = scene.querySelector('#milk-tea');
   const cupLabel = scene.querySelector('#milk-tea-sips');
   const horse = scene.querySelector('#crying-horse');
   const horseLabel = scene.querySelector('#horse-hugs');
-  const danceStage = scene.querySelector('#shasha-stage');
-  const dancer = danceStage.querySelector('img');
   let sips = 0;
   let hugs = 0;
   let teaCaption;
   let horseCaption;
   let flowers;
   let flowerTimer;
-  let danceStart;
-  let danceEnd;
 
   function renderToys() {
     cup.hidden = sips === 0;
@@ -183,27 +179,10 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
     flowerTimer = setTimeout(() => flowers.remove(), 15000);
   }
 
-  function danceAfterPeach(say) {
-    clearTimeout(danceStart);
-    clearTimeout(danceEnd);
-    danceStage.classList.remove('is-dancing');
-    dancer.src = SHASHA_EATING;
-    danceStage.hidden = false;
-    say('沙沙咬了一口蟠桃', '孙悟空送的桃子，甜得刚刚好');
-    danceStart = setTimeout(() => {
-      dancer.src = SHASHA_HAPPY;
-      danceStage.classList.add('is-dancing');
-      heartsAbove(dancer, 18);
-      say('沙沙开心得跳起舞来', '♪ 沙沙仙女的蟠桃舞 ♫');
-      danceEnd = setTimeout(() => {
-        danceStage.hidden = true;
-        danceStage.classList.remove('is-dancing');
-      }, 7000);
-    }, 1150);
-  }
-
   const effects = {
-    peach: danceAfterPeach,
+    peach: say => shasha.dance(say, 'peach'),
+    latiao: say => shasha.dance(say, 'latiao'),
+    microphone: shasha.sing,
     'ninja-ramen'(say) {
       const { width, height } = scene.getBoundingClientRect();
       fx.burst(width * .5, height * .65, 'heart', 22, '#ffb58c');
