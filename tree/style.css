@@ -946,6 +946,38 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 /* 烟花画在场景里、树的后面 */
 .firework-layer { inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
+.scene { --campfire-x: 66%; --campfire-bottom: 10.5%; }
+.campfire { z-index: 8; left: var(--campfire-x); bottom: var(--campfire-bottom); translate: -50%; width: clamp(3.55rem, 9vw, 5.35rem); height: clamp(3.25rem, 8vw, 5rem); padding: 0; border: 0; border-radius: 1rem; background: transparent; }
+.campfire::before { content: ''; position: absolute; inset: -28% -60% -14%; background: radial-gradient(ellipse at 50% 66%, #ffe49dc9 5%, #f6a24a6e 26%, transparent 67%); opacity: calc(.63 + var(--night) * .37); pointer-events: none; }
+.campfire-flames, .campfire-logs, .campfire-embers { position: absolute; inset: 0; pointer-events: none; }
+.campfire-logs::before, .campfire-logs::after { content: ''; position: absolute; left: 16%; bottom: 13%; width: 68%; height: 13%; border-radius: 48% 25% 27% 45%; background: linear-gradient(180deg, #997044, #573928 62%, #3f2b22); box-shadow: 0 .12rem .2rem #55372971; transform: rotate(-18deg); }
+.campfire-logs::after { transform: rotate(21deg); background: linear-gradient(180deg, #b28351, #684330 64%, #493026); }
+.campfire-flames i { --lean: 13deg; position: absolute; left: 32%; bottom: 21%; width: 41%; height: 60%; transform-origin: 50% 90%; transform: rotate(var(--lean)); border-radius: 77% 35% 60% 43%; background: linear-gradient(150deg, #ffe5a2 7%, #ffc166 37%, #ed712f 73%, #bb4926); box-shadow: 0 0 .54rem #ec762e7f; animation: campfire-flicker .72s infinite alternate ease-in-out; }
+.campfire-flames i:nth-child(2) { --lean: -31deg; left: 23%; width: 33%; height: 45%; background: linear-gradient(#ffd793, #ee8943 64%, #be4d2d); animation-delay: -.36s; }
+.campfire-flames i:nth-child(3) { --lean: 16deg; left: 45%; width: 26%; height: 42%; background: linear-gradient(#fff3cf, #ffda87 71%, #efb15e); box-shadow: none; animation-delay: -.13s; }
+.campfire-embers i { position: absolute; left: 43%; bottom: 62%; width: .19rem; aspect-ratio: 1; border-radius: 50%; background: #ffda83; box-shadow: 0 0 .24rem #ed9b5d; animation: campfire-ember 1.65s linear infinite; }
+.campfire-embers i:nth-child(2) { left: 58%; animation-delay: -.5s; }
+.campfire-embers i:nth-child(3) { left: 32%; animation-delay: -1.05s; }
+.campfire-embers i:nth-child(4) { left: 61%; animation-delay: -.82s; }
+@keyframes campfire-flicker { to { transform: rotate(calc(var(--lean) - 7deg)) scale(.88, 1.11); } }
+@keyframes campfire-ember { 0% { transform: translate(0, 0) scale(.6); opacity: .15; } 20% { opacity: .95; } 100% { transform: translate(.55rem, -1.8rem) scale(.2); opacity: 0; } }
+
+.yard-hotpot { z-index: 9; left: var(--campfire-x); bottom: calc(var(--campfire-bottom) + clamp(2.15rem, 5vw, 3.5rem)); translate: -50%; width: clamp(3.65rem, 9vw, 5.2rem); height: clamp(2.75rem, 6vw, 3.75rem); border: 0; border-radius: .85rem; background: transparent; }
+.hotpot-pan { position: absolute; bottom: 10%; left: 9%; width: 82%; height: 49%; border: .11rem solid #8e6045; border-radius: 40% 40% 52% 52% / 24% 24% 80% 80%; background: linear-gradient(#ac7351, #6d4538 68%, #4f312d); box-shadow: 0 .19rem .2rem #42302f58, -1rem -.1rem 0 -.72rem #5b3931, 1rem -.1rem 0 -.72rem #5b3931; }
+.hotpot-pan::before { content: ''; position: absolute; inset: -34% -1% 37%; border-radius: 50%; border: .12rem solid #ae7951; background: radial-gradient(circle at 31% 48%, #fbdb8a 0 7%, transparent 9%), radial-gradient(circle at 65% 56%, #ebdca3 0 7%, transparent 9%), radial-gradient(circle at 50% 38%, #91a16b 0 8%, transparent 10%), linear-gradient(12deg, #be592c, #e99c51 72%); }
+.hotpot-steam { position: absolute; inset: 0; pointer-events: none; }
+.hotpot-steam i { position: absolute; left: 37%; bottom: 46%; height: .87rem; width: .32rem; border-left: 2px solid #fff4dc; border-radius: 50%; opacity: .6; animation: hotpot-steam-up 1.95s ease-out infinite; }
+.hotpot-steam i:nth-child(2) { left: 51%; animation-delay: -.65s; }
+.hotpot-steam i:nth-child(3) { left: 65%; animation-delay: -1.26s; }
+@keyframes hotpot-steam-up { from { translate: 0 .2rem; opacity: 0; } 25% { opacity: .8; } to { translate: .21rem -1.28rem; opacity: 0; } }
+.hotpot-meal { width: min(21rem, calc(100% - 2.8rem)); text-align: center; }
+.hotpot-table { position: relative; display: grid; place-items: end center; margin-top: .6rem; min-height: 9rem; border-radius: .85rem; background: radial-gradient(ellipse at 50% 80%, #f4d39a, #fbf3de 64%); overflow: hidden; }
+.hotpot-table img { display: block; width: auto; height: clamp(7.5rem, 24vh, 10.5rem); object-fit: contain; }
+.hotpot-table > span { position: absolute; bottom: -.1rem; left: 52%; font-size: 2rem; filter: drop-shadow(0 1px 2px #76351d76); }
+.hotpot-line { min-height: 2.5em; margin-top: .65rem; font: 600 .9rem/1.45 var(--serif); }
+.hotpot-meal progress { display: block; width: 100%; height: .5rem; margin: .45rem 0 .1rem; accent-color: #9b5b36; }
+.hotpot-meal .dialog-actions button { min-height: 44px; }
+
 /* 喂了狗粮之后：原地蹦跳、左右晃，像在摇尾巴 */
 .a-wag { animation: pet-wag 2.4s ease-in-out; }
 @keyframes pet-wag {

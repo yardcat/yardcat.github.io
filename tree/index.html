@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.11.0">
-  <script src="./garden.js?v=3.11.0" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.13.0">
+  <script src="./garden.js?v=3.13.0" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.11.0" hidden>v3.11.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.13.0" hidden>v3.13.0</span>
     </header>
 
     <div class="garden-layout">
@@ -94,6 +94,15 @@
 
         <div class="pointer-glow" aria-hidden="true"></div>
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
+        <button class="campfire" id="campfire" type="button" aria-label="查看火堆剩余时间" hidden>
+          <span class="campfire-flames" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="campfire-logs" aria-hidden="true"></span>
+          <span class="campfire-embers" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        </button>
+        <button class="yard-hotpot" id="yard-hotpot" type="button" aria-label="请沙沙吃火锅" aria-haspopup="dialog" aria-controls="hotpot-meal" hidden>
+          <span class="hotpot-steam" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="hotpot-pan" aria-hidden="true"></span>
+        </button>
         <div class="visitor-layer" id="visitor-layer"></div>
         <div class="shasha-stage" id="shasha-stage" hidden>
           <img class="shasha-dancer" src="../feed/assets/shasha-happy.webp" alt="沙沙" loading="lazy" decoding="async">
@@ -325,6 +334,20 @@
       <p id="treasure-storage" class="treasure-storage" role="status" hidden></p>
       <p id="treasure-feedback" class="treasure-feedback" role="status"></p>
       <div class="dialog-actions"><button class="button primary" id="close-treasure" type="button" autofocus>关闭</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="hotpot-meal" id="hotpot-meal" aria-labelledby="hotpot-title">
+    <h2 id="hotpot-title">和沙沙吃火锅</h2>
+    <div class="hotpot-table">
+      <img id="hotpot-shasha" src="../feed/assets/shasha-idle.webp" alt="沙沙" loading="lazy" decoding="async">
+      <span aria-hidden="true">🍲</span>
+    </div>
+    <p id="hotpot-line" class="hotpot-line" role="status"></p>
+    <progress max="3" value="0" aria-label="吃火锅进度"></progress>
+    <div class="dialog-actions">
+      <button class="button" id="hotpot-close" type="button">回后院</button>
+      <button class="button primary" id="hotpot-bite" type="button" autofocus>夹一口</button>
     </div>
   </dialog>
 

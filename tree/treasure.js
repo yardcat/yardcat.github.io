@@ -32,13 +32,16 @@ const SHOP = [
   { id: 'crying-horse', name: '哭哭马抱枕', caption: '嘴角缝反，抱抱管用', note: '点一下抱小马，把它哄笑', glyph: '🐴' },
   { id: 'sigh-pinwheel', name: '向上叹气风车', caption: '唉↗，连尾音都被风吹上去了', note: '吹过银杏，卷起一阵叶子和音符', glyph: '🍃' },
   { id: 'flower-hack', name: '邪修种花券', caption: '拿落叶当肥料，此法竟然有用', note: '草地冒出 15 秒粉色小花', glyph: '🌸' },
+  { id: 'campfire', name: '火堆装扮', caption: '给河边添一小圈暖光', note: '点燃后照亮后院 1 小时', glyph: '🔥' },
+  { id: 'hotpot', name: '火锅', caption: '咕嘟咕嘟，等沙沙来开饭', glyph: '🍲', placeOnFire: true },
 ];
 
 const GIFT_GOODS = [
   { id: 'peach', name: '蟠桃', glyph: '🍑' },
   { id: 'ninja-ramen', name: '忍者拉面', glyph: '🍜' },
 ];
-const POUCH_GOODS = [...GIFT_GOODS, ...SHOP];
+const CATALOG_GOODS = [...GIFT_GOODS, ...SHOP];
+const POUCH_GOODS = CATALOG_GOODS.filter(item => !item.placeOnFire);
 const PET_GROUPS = [{ id: 'dog', name: '旺财' }, { id: 'cat', name: '小猫' }];
 const OUTFIT_STYLES = [{ id: 'suit', name: '西装' }, { id: 'hanfu', name: '汉服' }];
 
@@ -86,6 +89,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   let serverTime;
   let loading;
   let changing = false;
+  let lastHotpotStatus;
   const updates = typeof BroadcastChannel === 'function' ? new BroadcastChannel('garden-treasure') : null;
   updates?.addEventListener('message', ({ data }) => {
     if (ownerKey && ownerKey === data.ownerKey) accept(data.result);
@@ -116,6 +120,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     render();
     hooks.onVisitor?.(result.visitor, serverTime, result.nextVisitAt, saved.visitorLog ?? []);
     hooks.onOutfits?.(saved.wardrobe?.equipped ?? {});
+    hooks.onCampfire?.(saved.campfireUntil ?? 0, serverTime, saved.hotpotUntil ?? 0);
   }
 
   function reportError(error) {
@@ -409,6 +414,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
 
   function renderShop() {
     const goods = saved.goods ?? {};
+    lastHotpotStatus = hotpotStatus();
     const rows = SHOP.filter(item => Number.isSafeInteger(priceOf(item))).map(item => {
       const owned = goods[item.id] ?? 0;
       const price = priceOf(item);
@@ -431,7 +437,9 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       caption.textContent = item.caption;
       const ownedNode = document.createElement('small');
       ownedNode.className = 'shop-owned';
-      ownedNode.textContent = `持有 × ${owned} · ${item.note}`;
+      ownedNode.textContent = item.placeOnFire ? {
+        cold: '要先点燃火堆', ready: '买下就架到火堆上', serving: '已架好 · 点院里的火锅开饭',
+      }[lastHotpotStatus] : `持有 × ${owned} · ${item.note}`;
       details.append(name, caption, ownedNode);
 
       const actions = document.createElement('span');
@@ -440,15 +448,22 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       buy.type = 'button';
       buy.className = 'button hang shop-buy';
       buy.textContent = `${price} 沙币`;
-      buy.disabled = saved.coins < price;
+      buy.disabled = saved.coins < price || (item.placeOnFire && lastHotpotStatus !== 'ready');
       buy.setAttribute('aria-label', `花 ${price} 沙币买一份${item.name}`);
       buy.addEventListener('click', () => buyOne(item, buy));
-      actions.append(buy, useButton(item, owned, feedback));
+      actions.append(buy);
+      if (!item.placeOnFire) actions.append(useButton(item, owned, feedback));
 
       row.append(art, details, actions);
       return row;
     });
     shopList.replaceChildren(...rows);
+  }
+
+  function hotpotStatus() {
+    const now = serverTime + performance.now() - receivedAt;
+    if (!(saved?.campfireUntil > now)) return 'cold';
+    return saved.hotpotUntil > now ? 'serving' : 'ready';
   }
 
   function renderPouch() {
@@ -499,7 +514,8 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     button.disabled = true;
     const result = await change('buy', item.id);
     if (result) {
-      setFeedback(purchaseMessage(item.name, priceOf(item)), 'purchase');
+      const placement = item.placeOnFire ? '已架在火堆上，回院点火锅开饭。' : '';
+      setFeedback(purchaseMessage(item.name, priceOf(item)) + placement, 'purchase');
       if (returnFocus) focusShop(item.id, 'buy');
     } else {
       button.disabled = false;
@@ -573,7 +589,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   function previewItem(id) {
     const item = LOOT.find(entry => entry.id === id);
     if (item) showCaption(`预览：${item.name}`, item.caption, item);
-    else if (POUCH_GOODS.some(entry => entry.id === id)) hooks.useItem?.(id, showCaption);
+    else if (CATALOG_GOODS.some(entry => entry.id === id)) hooks.useItem?.(id, showCaption, { preview: true });
   }
 
   function setActive(next) {
@@ -738,12 +754,14 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (chest.open || active || !pouchPanel.hidden) sync();
   });
   setInterval(() => {
-    if (!document.hidden) renderQuota();
+    if (document.hidden) return;
+    renderQuota();
+    if (saved && hotpotStatus() !== lastHotpotStatus) renderShop();
   }, 15000);
   // 宝箱和道具栏开着时，定期同步其他设备刚做的更动。
   setInterval(() => {
     if (!document.hidden && (chest.open || !pouchPanel.hidden) && !changing) sync();
   }, 25000);
   sync();
-  return { sync, claimVisitor, previewItem, catalog: { goods: POUCH_GOODS, loot: LOOT, treasureIcon: icon } };
+  return { sync, claimVisitor, previewItem, showCaption, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon } };
 }

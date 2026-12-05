@@ -48,6 +48,8 @@ const shop = {
   'crying-horse': 5,
   'sigh-pinwheel': 4,
   'flower-hack': 8,
+  campfire: 12,
+  hotpot: 9,
 };
 const skinShop = {
   'dog-suit': { pet: 'dog', price: 18 },
@@ -70,6 +72,7 @@ function readState(value, now) {
   }
   const goods = {};
   for (const id of Object.keys(shop)) {
+    if (id === 'hotpot') continue;
     const quantity = count(value?.goods?.[id]);
     if (quantity) goods[id] = quantity;
   }
@@ -113,7 +116,9 @@ function snapshot(row, now) {
   const { digs, digRefilledAt } = row.state;
   const hours = Math.max(0, Math.floor((now - digRefilledAt) / HOUR));
   // goods 是后加的字段，老存档里没有，读出来补一个空对象。
+  const campfireUntil = row.state.campfireUntil > now ? row.state.campfireUntil : 0;
   return { ...row.state, goods: row.state.goods ?? {}, wardrobe: row.state.wardrobe ?? { owned: [], equipped: {} },
+    campfireUntil, hotpotUntil: campfireUntil && row.state.hotpotUntil === campfireUntil ? campfireUntil : 0,
     digs: digs + hours, digRefilledAt: digRefilledAt + hours * HOUR, revision: row.revision };
 }
 
@@ -159,7 +164,7 @@ async function operateTreasure(store, input) {
   if (action === 'sell' && (typeof item !== 'string' || !Object.hasOwn(prices, item))) return fail(400, '没有这种宝物。');
   if (action === 'sell-set' && !setsById.has(item)) return fail(400, '没有这套宝物。');
   if (action === 'buy' && (typeof item !== 'string' || !Object.hasOwn(shop, item))) return fail(400, '小卖部里没有这件东西。');
-  if (action === 'use' && (typeof item !== 'string' || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
+  if (action === 'use' && (typeof item !== 'string' || item === 'hotpot' || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
   if (action === 'claim-visitor' && (!Number.isSafeInteger(item) || item < 0)) return fail(400, '找不到这次拜访。');
   if (action === 'buy-skin' || action === 'equip-skin') {
     if (typeof item !== 'string' || !(Object.hasOwn(skinShop, item) || (action === 'equip-skin' && Object.hasOwn(defaultOutfits, item)))) {
@@ -222,9 +227,12 @@ async function operateTreasure(store, input) {
     }
     state.coins += soldFor;
   } else if (action === 'buy') {
+    if (item === 'hotpot' && !state.campfireUntil) return reply(409, state, { error: '要先点燃火堆，才能买火锅。' });
+    if (item === 'hotpot' && state.hotpotUntil) return reply(409, state, { error: '火堆上已经有一锅啦，点它就能开饭。' });
     if (state.coins < shop[item]) return reply(409, state, { error: '沙币不够了，先去挖点宝物吧。' });
     state.coins -= shop[item];
-    state.goods[item] = (state.goods[item] ?? 0) + 1;
+    if (item === 'hotpot') state.hotpotUntil = state.campfireUntil;
+    else state.goods[item] = (state.goods[item] ?? 0) + 1;
   } else if (action === 'buy-skin' || action === 'equip-skin') {
     const outfit = Object.hasOwn(skinShop, item) ? skinShop[item] : null;
     const pet = outfit?.pet ?? defaultOutfits[item];
@@ -253,7 +261,9 @@ async function operateTreasure(store, input) {
     claimed = visit.gift;
   } else {
     if (!state.goods[item]) return reply(409, state, { error: '这一份已经用完了。' });
+    if (item === 'campfire' && state.campfireUntil > now) return reply(409, state, { error: '院里的火堆还亮着，等它熄灭后再点下一堆。' });
     if (--state.goods[item] === 0) delete state.goods[item];
+    if (item === 'campfire') state.campfireUntil = now + HOUR;
     used = item;
   }
   const { revision: previous, ...values } = state;

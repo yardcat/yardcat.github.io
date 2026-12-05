@@ -9,8 +9,8 @@ import { createBarrage } from './barrage.js?v=3.4.0';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.1.1';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.10.2';
-import { createItemEffects } from './item-effects.js?v=1.2.0';
+import { mountTreasure } from './treasure.js?v=3.13.0';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.4.0';
 import { createVisitors } from './visitors.js?v=1.2.0';
 import { mountGardenDebug } from './debug.js?v=3.4.0';
 import { createSeasons } from './seasons.js?v=1.0.0';
@@ -533,14 +533,16 @@ drawTree(canvas, 'growing');
 buildStylePicker();
 barrage = createBarrage(notify, { poll: false, onMessages: () => debug?.renderBarrage() });
 
-const useItem = createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion });
+const openHotpotMeal = createHotpotMeal(document.querySelector('#hotpot-meal'));
+const campfire = createCampfire(scene, (title, line) => treasure.showCaption(title, line), openHotpotMeal);
+const useItem = createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire });
 const visitors = createVisitors(scene, {
   fx,
   refresh: () => treasure.sync(),
   claim: slot => treasure.claimVisitor(slot),
   previewItem: id => treasure.previewItem(id),
 });
-const treasure = mountTreasure(scene, isTreeAt, { useItem, onVisitor: visitors.update, onOutfits: critters.dress });
+const treasure = mountTreasure(scene, isTreeAt, { useItem, onVisitor: visitors.update, onOutfits: critters.dress, onCampfire: campfire.sync });
 
 async function requestTrackedFeed() {
   const start = performance.now();

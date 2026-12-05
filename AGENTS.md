@@ -85,11 +85,11 @@ python3 -m http.server 8123
 当前实际值（2026-12-05，改动前先 `grep` 确认）：
 
 ```
-tree/index.html   style.css?v=3.11.0   garden.js?v=3.11.0
+tree/index.html   style.css?v=3.13.0   garden.js?v=3.13.0
 garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
                   fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.1.1 · barrage 3.4.0
                   chime-art 2.9.1 · feed 3.1.1 · character-limit 3.0.3
-                  treasure 3.10.2 · item-effects 1.2.0 · visitors 1.2.0
+                  treasure 3.13.0 · item-effects 1.4.0 · visitors 1.2.0
                   debug 3.4.0 · seasons 1.0.0
 ```
 
@@ -112,6 +112,7 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
 - 宝箱单独一套：`visibilitychange` 同步；弹窗/道具栏打开时每 25 秒对表；窗口 `focus` 时同步。版本冲突（`code: "conflict"`）会自动拿最新状态重试一次。
 - 正式访客由宝箱接口按整点排期。页面在开场和收场时核对排期，离线时段的来访在下次读取时补记（最多补最近 48 小时），调试访客不走领取接口。正式来访记在共享宝箱的 `visitorLog`，保留近期记录和所有未领取的礼物。领取与入库使用同一次版本写入。
 - 宝物套装由宝箱接口返回。每套消耗各成员一件，按单件总价的两倍结算，在同一次版本写入中扣库存、加沙币。
+- 火堆到期时间写入共享宝箱的 `campfireUntil`。消耗一份道具同时点燃一小时，已点燃时不会重复扣库存。火锅只能在火堆燃烧时购买，扣款和架锅同时写入，`hotpotUntil` 与火堆一起到期。
 - 宠物衣柜的已购皮肤与当前穿搭保存在共享宝箱的 `wardrobe`，购买扣款与首次穿上在同一次写入中完成。
 - 四季按北京时间零点轮换，2026-12-05 为冬天，依次进入春、夏、秋。调试切换只影响当前页面。
 - 首帧用 `localStorage` 里的旧快照先画，避免白屏（`garden-feed:v1`，7 天 TTL）。

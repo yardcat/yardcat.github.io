@@ -12,8 +12,103 @@ const TEA_NOTES = [
 
 const SHASHA_EATING = new URL('../feed/assets/shasha-eating.webp', import.meta.url).href;
 const SHASHA_HAPPY = new URL('../feed/assets/shasha-happy.webp', import.meta.url).href;
+const SHASHA_IDLE = new URL('../feed/assets/shasha-idle.webp', import.meta.url).href;
+const HOTPOT_BITES = ['这片牛肉烫得刚刚好，真香！', '豆腐吸满了汤，给你也留一块。', '吃饱啦，有你陪我，心里也暖乎乎的。'];
 
-export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion }) {
+export function createHotpotMeal(dialog) {
+  const portrait = dialog.querySelector('#hotpot-shasha');
+  const line = dialog.querySelector('#hotpot-line');
+  const progress = dialog.querySelector('progress');
+  const bite = dialog.querySelector('#hotpot-bite');
+  const close = dialog.querySelector('#hotpot-close');
+  let timer;
+
+  bite.addEventListener('click', () => {
+    const next = progress.value + 1;
+    if (timer || next > HOTPOT_BITES.length) return;
+    bite.setAttribute('aria-busy', 'true');
+    portrait.src = SHASHA_EATING;
+    progress.value = next;
+    line.textContent = HOTPOT_BITES[next - 1];
+    timer = setTimeout(() => {
+      timer = null;
+      bite.removeAttribute('aria-busy');
+      portrait.src = SHASHA_HAPPY;
+      const finished = next === HOTPOT_BITES.length;
+      bite.disabled = finished;
+      if (finished) {
+        bite.textContent = '吃饱啦';
+        close.focus({ preventScroll: true });
+      }
+    }, 640);
+  });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    clearTimeout(timer);
+    timer = null;
+    bite.removeAttribute('aria-busy');
+  });
+
+  return () => {
+    if (dialog.open) return;
+    portrait.src = SHASHA_IDLE;
+    line.textContent = '火锅咕嘟咕嘟的，给沙沙夹一口吧！';
+    progress.value = 0;
+    bite.textContent = '夹一口';
+    bite.disabled = false;
+    dialog.showModal();
+  };
+}
+
+export function createCampfire(scene, say, openMeal) {
+  const fire = scene.querySelector('#campfire');
+  const pot = scene.querySelector('#yard-hotpot');
+  let deadline = 0;
+  let previewDeadline = 0;
+  let sharedHotpot = false;
+  let previewHotpot = false;
+  let timer;
+
+  function render() {
+    clearTimeout(timer);
+    const now = performance.now();
+    const live = deadline > now;
+    const previewing = previewDeadline > now;
+    fire.hidden = !live && !previewing;
+    pot.hidden = !(live && sharedHotpot) && !(previewing && previewHotpot);
+    if ((fire.hidden && document.activeElement === fire) || (pot.hidden && document.activeElement === pot)) {
+      scene.querySelector('#pouch-toggle').focus({ preventScroll: true });
+    }
+    const next = Math.min(live ? deadline : Infinity, previewing ? previewDeadline : Infinity);
+    if (Number.isFinite(next)) timer = setTimeout(render, next - now);
+  }
+
+  function sync(until, serverTime, hotpotUntil) {
+    deadline = performance.now() + Math.max(0, until - serverTime);
+    sharedHotpot = hotpotUntil > serverTime;
+    render();
+  }
+
+  function preview(withHotpot = false) {
+    previewDeadline = performance.now() + 15000;
+    previewHotpot = withHotpot;
+    render();
+  }
+
+  fire.addEventListener('click', () => {
+    const remaining = deadline - performance.now();
+    if (remaining > 0) say('火堆还亮着', `还能暖 ${Math.ceil(remaining / 60000)} 分钟`);
+    else if (previewDeadline > performance.now()) say('火堆预览', '只在当前页面亮 15 秒');
+  });
+  pot.addEventListener('click', () => {
+    render();
+    if (!pot.hidden) openMeal();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  return { sync, preview };
+}
+
+export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire }) {
   const toys = scene.querySelector('.yard-toys');
   const cup = scene.querySelector('#milk-tea');
   const cupLabel = scene.querySelector('#milk-tea-sips');
@@ -159,6 +254,17 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
       growFlowers();
       say('沙沙的邪修种花成功', '草地上的小花会开 15 秒');
     },
+    campfire(say, { preview } = {}) {
+      if (preview) {
+        campfire.preview();
+        say('火堆预览', '只在当前页面亮 15 秒');
+      } else say('火堆点亮啦', '一小时的暖光，留在沙沙的后院');
+    },
+    hotpot(say, { preview } = {}) {
+      if (!preview) return;
+      campfire.preview(true);
+      say('火锅预览', '点火堆上的锅，请沙沙吃火锅');
+    },
   };
-  return (id, say) => effects[id]?.(say);
+  return (id, say, options) => effects[id]?.(say, options);
 }
