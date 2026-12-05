@@ -190,10 +190,13 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const details = document.createElement('span');
       const name = document.createElement('strong');
       name.textContent = item.name;
+      const caption = document.createElement('small');
+      caption.className = 'treasure-caption';
+      caption.textContent = item.caption;
       const amount = document.createElement('small');
       amount.className = 'treasure-amount';
       amount.textContent = `× ${saved.items[item.id]} · 单件 ${prices[item.id]} 沙币`;
-      details.append(name, starsNode(item.stars), amount);
+      details.append(name, starsNode(item.stars), caption, amount);
       const sell = document.createElement('button');
       sell.type = 'button';
       sell.className = 'button hang treasure-sell';

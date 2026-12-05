@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.6.0">
-  <script src="./garden.js?v=3.7.0" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.7.1">
+  <script src="./garden.js?v=3.7.1" type="module"></script>
 </head>
 <body>
   <main class="garden">
@@ -233,18 +233,22 @@
       <button type="button" role="tab" id="treasure-tab-items" aria-controls="treasure-panel-items" aria-selected="true">我的宝物</button>
       <button type="button" role="tab" id="treasure-tab-shop" aria-controls="treasure-panel-shop" aria-selected="false" tabindex="-1">商店</button>
     </div>
-    <div id="treasure-panel-items" role="tabpanel" aria-labelledby="treasure-tab-items">
-      <p class="treasure-dig-quota" id="treasure-dig-quota"></p>
-      <p class="treasure-empty" id="treasure-empty" hidden>还没挖到东西。拿起小铲子去草地看看吧。</p>
-      <ul id="treasure-items" class="treasure-items"></ul>
+    <div class="treasure-body">
+      <div id="treasure-panel-items" role="tabpanel" aria-labelledby="treasure-tab-items">
+        <p class="treasure-dig-quota" id="treasure-dig-quota"></p>
+        <p class="treasure-empty" id="treasure-empty" hidden>还没挖到东西。拿起小铲子去草地看看吧。</p>
+        <ul id="treasure-items" class="treasure-items"></ul>
+      </div>
+      <div id="treasure-panel-shop" role="tabpanel" aria-labelledby="treasure-tab-shop" hidden>
+        <p class="shop-note">挖到宝物、卖掉换沙币，再来这里买点好玩的。</p>
+        <ul id="shop-list" class="shop-list"></ul>
+      </div>
     </div>
-    <div id="treasure-panel-shop" role="tabpanel" aria-labelledby="treasure-tab-shop" hidden>
-      <p class="shop-note">挖到宝物、卖掉换沙币，再来这里买点好玩的。</p>
-      <ul id="shop-list" class="shop-list"></ul>
+    <div class="treasure-foot">
+      <p id="treasure-storage" class="treasure-storage" role="status" hidden></p>
+      <p id="treasure-feedback" class="treasure-feedback" role="status"></p>
+      <div class="dialog-actions"><button class="button primary" id="close-treasure" type="button" autofocus>关闭</button></div>
     </div>
-    <p id="treasure-storage" class="treasure-storage" role="status" hidden></p>
-    <p id="treasure-feedback" class="treasure-feedback" role="status"></p>
-    <div class="dialog-actions"><button class="button primary" id="close-treasure" type="button" autofocus>关闭</button></div>
   </dialog>
 
   <dialog id="barrage-dialog" aria-labelledby="barrage-title">
