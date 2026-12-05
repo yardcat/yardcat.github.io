@@ -130,9 +130,8 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
   document.addEventListener('click', event => {
     if (!logToggle.contains(event.target) && !logPanel.contains(event.target)) showLog(false);
   });
-  setInterval(() => {
-    if (!document.hidden && (!logPanel.hidden || groundSlot != null)) refresh();
-  }, 15000);
+  // 访客按整点排期，开场/收场由 update() 排好定时器；不再每 15 秒轮询。
+  // 云函数 V2 按实例存活时长计费，周期性请求会让实例一直不销毁。
 
   function sparkle(node, color, kind = 'star') {
     const box = node.getBoundingClientRect();
@@ -249,9 +248,17 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
     cues.push(setTimeout(clearActor, guest.arrival + 13200));
   }
 
+  // 断网时按 30/60/120/240 秒退避，别用固定的 12 秒重试去反复拉起实例。
+  let retryFailures = 0;
   async function refreshWhenDue() {
     if (document.hidden) return;
-    if (!await refresh()) refreshTimer = setTimeout(refreshWhenDue, 12000);
+    const ok = await refresh();
+    if (ok) {
+      retryFailures = 0;
+      return;
+    }
+    retryFailures += 1;
+    refreshTimer = setTimeout(refreshWhenDue, Math.min(30000 * 2 ** (retryFailures - 1), 240000));
   }
 
   function stopPreview() {
@@ -299,6 +306,7 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
     if (Number.isFinite(nextCheck)) refreshTimer = setTimeout(refreshWhenDue, Math.max(250, nextCheck - serverTime + 125));
   }
 
-  refreshTimer = setTimeout(refreshWhenDue, 12000);
+  // 首屏同步会由 update() 排好下一次整点；万一失败，隔 90 秒再兜底一次。
+  refreshTimer = setTimeout(refreshWhenDue, 90000);
   return { update, preview, stopPreview, guests: Object.entries(GUESTS).map(([id, guest]) => ({ id, name: guest.name })) };
 }

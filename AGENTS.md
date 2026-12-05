@@ -86,13 +86,12 @@ python3 -m http.server 8123
 当前实际值（2026-12-05，改动前先 `grep` 确认）：
 
 ```
-tree/index.html   style.css?v=3.15.0   garden.js?v=3.16.1
+tree/index.html   style.css?v=3.15.0   garden.js?v=3.17.0
 garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
                   fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.1.1 · barrage 3.4.0
-                  chime-art 2.9.1 · feed 3.1.1 · character-limit 3.0.3
-                  treasure 3.13.2 · item-effects 1.7.0 · visitors 1.2.0
-                  shasha-performance 1.3.1
-                  debug 3.4.0 · seasons 1.0.0
+                  chime-art 2.9.1 · feed 3.2.0 · character-limit 3.0.3
+                  treasure 3.14.0 · item-effects 1.7.0 · visitors 1.3.0
+                  shasha-performance 1.3.1 · debug 3.4.0 · seasons 1.0.0
 ```
 
 规矩：
@@ -110,8 +109,9 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
 
 - **进入页面拉一次**：`GET /api/garden?with=barrage` 一次拿回庭院快照 + 最新 50 条弹幕 + `serverTime`。**不轮询**（`feed.js` 顶部的注释写明了原因）。
 - 写操作（挂风铃、发弹幕、挖宝、买卖）的响应里**带最新快照**，前端直接拿来更新，不额外请求。
-- 重新拉取的时机：`visibilitychange`（切回页面）、`online`（网络恢复）；`feed.js` 内部有 5 秒最小间隔，防止来回切标签刷请求。
-- 宝箱单独一套：`visibilitychange` 同步；弹窗/道具栏打开时每 25 秒对表；窗口 `focus` 时同步。版本冲突（`code: "conflict"`）会自动拿最新状态重试一次。
+- 重新拉取的时机：`visibilitychange`（切回页面）、`online`（网络恢复）；`feed.js` 内部有 **60 秒**最小间隔，失败时按 30/60/120/240 秒退避，防止来回切标签刷请求。
+- 宝箱没有定时轮询：显式打开宝箱/道具栏会同步一次；`visibilitychange` / `focus` 只在弹窗开着时同步，且 60 秒内最多一次；写操作返回最新状态。跨设备改动在「下次打开 / 切回 / 自己操作」时看到。版本冲突（`code: "conflict"`）会自动拿最新状态重试一次。
+- 访客按整点排期，由宝箱响应的 `nextVisitAt` / `endsAt` 排下一次定时器；失败才按 30/60/120/240 秒退避重试。没有周期性轮询。
 - 正式访客由宝箱接口按整点排期。页面在开场和收场时核对排期，离线时段的来访在下次读取时补记（最多补最近 48 小时），调试访客不走领取接口。正式来访记在共享宝箱的 `visitorLog`，保留近期记录和所有未领取的礼物。领取与入库使用同一次版本写入。
 - 宝物套装由宝箱接口返回。每套消耗各成员一件，按单件总价的两倍结算，在同一次版本写入中扣库存、加沙币。
 - 火堆到期时间写入共享宝箱的 `campfireUntil`。消耗一份道具同时点燃一小时，已点燃时不会重复扣库存。火锅只能在火堆燃烧时购买，扣款和架锅同时写入，`hotpotUntil` 与火堆一起到期。
@@ -142,6 +142,35 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
 - 打开方式：连点标题「沙沙的银杏」**5 次**（每次间隔 ≤1.2 秒），面板显示/隐藏；Esc 关闭。标题被换成了按钮，触摸端还额外挡了老 WebView 的双击放大。
 - 面板能看：版本、网络状态、快照来源、`revision`、风铃/归档/弹幕数量、天空时段、请求耗时日志；能改树龄、改叶片状态、切时段、强制刷新、重置、打印日志、抽样弹幕。
 - 改 `debug.js` 也要升 `garden.js` 里 import 的 `?v=`。
+
+### 3.7 请求成本约束（重要，别再加轮询）
+
+本环境的云函数是 **V2 / CBF**，计费方式和常见 Serverless 不同：
+
+| 规则 | 说明 |
+| --- | --- |
+| 计费口径 | **按实例存活时长（CU）**，不按调用次数、也不按代码执行了几毫秒 |
+| 规格 | CPU:内存 = 1:2，最小档 **0.5 核 1 GB**（`memorySize: 1024`，已是最低） |
+| 单价 | 220 资源点 / CU；1 CU = 1 核 2 GB 跑 1 小时；用量明细 3600 核秒 = 1 CU |
+| 存活时长 | 从实例启动到**销毁**为止，**包含请求结束后的实例保留时间**；冷启动不计费 |
+| 最低消费 | 单个实例不足 1 分钟按 1 分钟计；保留期内新请求复用实例，不重复计费 |
+| 出网流量 | 800 点 / GB（实际占比很小） |
+
+```bash
+# 看账单构成
+cd cloudbase && tcb env usage -e cssly-d1gmi4ctxa813545e --yes
+cd cloudbase && tcb env info  -e cssly-d1gmi4ctxa813545e --yes
+# 看调用次数（CLS 聚合）
+tcb logs search -e cssly-d1gmi4ctxa813545e -q 'function_name:"api" | select count(*) as cnt' -t 1d --json
+```
+
+**因此优化目标是「让实例有机会销毁」，不是压缩 SQL 或减少调用次数。** 具体约束：
+
+1. **不要新增任何 `setInterval` 形式的后端请求**。哪怕是 60 秒一次，只要间隔短于实例保留期，实例就一直不销毁，按整个时段计费。
+2. 自动触发只在 `visibilitychange` / `focus` / `online` / 整点事件，且必须节流（当前 60 秒）与失败退避（30→240 秒）。
+3. 请求越集中越便宜：页面加载时的 `feed` 与 `treasure sync` 并发落在同一个实例，不要再拆成间隔几秒的多次调用。
+4. 本地 UI 刷新（树、剩余次数、火堆状态）只重绘 DOM，不要顺手发请求。
+5. 2026-12-03~05 实测：3 天用掉 814.5 / 3000 点，其中 CBF 759 点（`CU 12330 核秒 = 753 点`），出网仅 5.7 点；24 小时 1183 次调用。按此速度一个月约 8000 点，会超出免费版 3000 点。
 
 ---
 
@@ -426,6 +455,7 @@ tcb db execute -e $E --sql "DELETE FROM garden_chimes"
 | 页面上出现两套样式 / 事件绑两次 | 同一模块被不同 `?v=` 引用，加载了两份 | `grep -rn "模块名.js?v=" tree/` 统一版本 |
 | 宝箱数据「不同步」 | 历史遗留：曾按设备 UUID 分行存储 | 现为 `owner='garden-shared'` 单行，确认表里没有其它 owner 的行还在被读写 |
 | 中文输入到一半被截断 | 没处理输入法 composition | 输入限制一律走 `character-limit.js`，别自己监听 `input` 截断 |
+| 资源点掉得飞快 | CBF 按实例存活时长计费，定时任务让实例一直不销毁 | 见 3.7；用 `tcb env usage` / `env info` 看构成，检查前端有没有新加的轮询 |
 
 日志：
 

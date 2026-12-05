@@ -92,6 +92,9 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   let loading;
   let changing = false;
   let lastHotpotStatus;
+  let lastSyncAt = 0;
+  let syncFailures = 0;
+  const SYNC_GAP = 60000;
   const updates = typeof BroadcastChannel === 'function' ? new BroadcastChannel('garden-treasure') : null;
   updates?.addEventListener('message', ({ data }) => {
     if (ownerKey && ownerKey === data.ownerKey) accept(data.result);
@@ -163,6 +166,8 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   }
 
   function sync() {
+    // 用户主动打开宝箱/道具栏也是一次同步，别让紧接着的 focus 事件再发一次。
+    lastSyncAt = Date.now();
     loading ??= load().finally(() => { loading = undefined; });
     return loading;
   }
@@ -748,22 +753,36 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   document.addEventListener('click', event => {
     if (!pouchPanel.contains(event.target) && !pouchToggle.contains(event.target)) setPouchOpen(false);
   });
+  // 云函数 V2 按实例存活时长计费：自动触发要节流，也不再定时轮询。
+  // 别的设备改过的数据，在「打开宝箱/道具栏」「切回窗口」「自己写操作」时都会对表。
+  function syncThrottled() {
+    const now = Date.now();
+    if (now - lastSyncAt < SYNC_GAP) return Promise.resolve(true);
+    lastSyncAt = now;
+    return sync().then(ok => {
+      if (ok) {
+        syncFailures = 0;
+      } else {
+        // 失败时才允许提前重试，且按 30/60/120/240 秒退避，别把断网变成请求风暴。
+        syncFailures += 1;
+        lastSyncAt = now - SYNC_GAP + Math.min(30000 * 2 ** (syncFailures - 1), 240000);
+      }
+      return ok;
+    });
+  }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) sync();
+    if (!document.hidden && (chest.open || active || !pouchPanel.hidden)) syncThrottled();
   });
   // 切回窗口时对一次表：别的电脑挖到的、卖掉的，这边也能跟上。
   window.addEventListener('focus', () => {
-    if (chest.open || active || !pouchPanel.hidden) sync();
+    if (chest.open || active || !pouchPanel.hidden) syncThrottled();
   });
+  // 只刷本地计时文案，不发请求。
   setInterval(() => {
     if (document.hidden) return;
     renderQuota();
     if (saved && hotpotStatus() !== lastHotpotStatus) renderShop();
   }, 15000);
-  // 宝箱和道具栏开着时，定期同步其他设备刚做的更动。
-  setInterval(() => {
-    if (!document.hidden && (chest.open || !pouchPanel.hidden) && !changing) sync();
-  }, 25000);
-  sync();
-  return { sync, claimVisitor, previewItem, showCaption, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon } };
+  syncThrottled();
+  return { sync, syncThrottled, claimVisitor, previewItem, showCaption, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon } };
 }

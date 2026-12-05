@@ -7,12 +7,12 @@ import { createFireworks } from './fireworks.js?v=3.6.0';
 import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.1.1';
 import { createBarrage } from './barrage.js?v=3.4.0';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
-import { createFeed, readCache, writeCache } from './feed.js?v=3.1.1';
+import { createFeed, readCache, writeCache } from './feed.js?v=3.2.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.13.2';
+import { mountTreasure } from './treasure.js?v=3.14.0';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.7.0';
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.1';
-import { createVisitors } from './visitors.js?v=1.2.0';
+import { createVisitors } from './visitors.js?v=1.3.0';
 import { mountGardenDebug } from './debug.js?v=3.4.0';
 import { createSeasons } from './seasons.js?v=1.0.0';
 
@@ -540,7 +540,7 @@ const shashaPerformance = createShashaPerformance(scene, { fx });
 const useItem = createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire, shasha: shashaPerformance });
 const visitors = createVisitors(scene, {
   fx,
-  refresh: () => treasure.sync(),
+  refresh: () => treasure.syncThrottled(),
   claim: slot => treasure.claimVisitor(slot),
   previewItem: id => treasure.previewItem(id),
 });
