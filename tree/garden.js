@@ -12,7 +12,8 @@ import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import { mountTreasure } from './treasure.js?v=3.10.2';
 import { createItemEffects } from './item-effects.js?v=1.2.0';
 import { createVisitors } from './visitors.js?v=1.2.0';
-import { mountGardenDebug } from './debug.js?v=3.3.0';
+import { mountGardenDebug } from './debug.js?v=3.4.0';
+import { createSeasons } from './seasons.js?v=1.0.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -33,6 +34,7 @@ const mobileTreeSummary = document.querySelector('#mobile-tree-summary');
 const addButton = document.querySelector('#add-chime');
 const feedback = document.querySelector('#feedback');
 const scene = document.querySelector('#scene');
+const seasons = createSeasons(scene);
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), scene, artwork);
 const sky = createSky(scene);
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky);
@@ -52,6 +54,10 @@ function notify(text, tone = 'success') {
 }
 
 function ripple(x, y) {
+  if (seasons.current() === 'winter') {
+    fx.burst(x, y, 'star', 8, '#d3efff');
+    return;
+  }
   if (reducedMotion.matches) return;
   const ring = document.createElement('i');
   ring.className = 'ripple';
@@ -565,6 +571,7 @@ debug = mountGardenDebug({
     archivedChimes: state?.archive?.length ?? 0,
     barrage: { loaded: barrage.list().length, enabled: true },
     sky: { period: sky.state.period, override: sky.current() },
+    season: seasons.current(),
     preview: { treeAgeHours: treeAgeOverride === null ? null : treeAgeOverride / HOUR, leafPhase: phaseOverride },
     tree: renderedTree,
   }),
@@ -579,6 +586,7 @@ debug = mountGardenDebug({
     renderTree();
   },
   sky,
+  seasons,
   visitors,
   catalog: treasure.catalog,
   previewItem: treasure.previewItem,
@@ -714,6 +722,10 @@ for (let i = 0; i < 46; i += 1) {
 }
 
 function fishJump(x, y) {
+  if (seasons.current() === 'winter') {
+    fx.burst(x, y, 'star', 12, '#d3efff');
+    return;
+  }
   const fish = document.createElement('i');
   fish.className = 'fish';
   scene.append(fish);
@@ -739,8 +751,10 @@ scene.addEventListener('click', event => {
   const ratio = y / box.height;
   if (ratio > .66 && ratio < .82) {
     ripple(x, y);
-    fx.burst(x, y, 'drop', 8);
-    if (!reducedMotion.matches && Math.random() > .4) fishJump(x, y);
+    if (seasons.current() !== 'winter') {
+      fx.burst(x, y, 'drop', 8);
+      if (!reducedMotion.matches && Math.random() > .4) fishJump(x, y);
+    }
   } else if (ratio < .6) {
     fx.burst(x, y, 'star', 14);
     leaves.gust(.8);

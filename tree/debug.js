@@ -1,11 +1,11 @@
 const LOG_LIMIT = 40;
 const BARRAGE_LIMIT = 50;
 const TITLE_CLICKS = 5;
-const MAX_CLICK_GAP = 600;
+const MAX_CLICK_GAP = 1200;
 const TAP_SLOP = 10;
 const time = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'medium', hour12: false });
 
-export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky, visitors, catalog, previewItem }) {
+export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky, seasons, visitors, catalog, previewItem }) {
   const panel = document.querySelector('#debug-panel');
   const title = document.querySelector('#care-title');
   const toggle = document.createElement('button');
@@ -142,6 +142,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
   const ageButtons = [...panel.querySelectorAll('[data-tree-age]')];
   const leafButtons = [...panel.querySelectorAll('[data-leaf]')];
   const periodButtons = [...periodPanel.querySelectorAll('[data-period]')];
+  const seasonButtons = [...panel.querySelectorAll('button[data-season]')];
 
   function press(buttons, key, value) {
     buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset[key] === value)));
@@ -166,11 +167,18 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     record('预览时段', { period });
   }
 
+  function changeSeason(season) {
+    press(seasonButtons, 'season', season);
+    seasons.setOverride(season);
+    record('预览四季', { season });
+  }
+
   ageButtons.forEach(button => button.addEventListener('click', () => {
     changeAge(button.dataset.treeAge === 'auto' ? null : Number(button.dataset.treeAge));
   }));
   leafButtons.forEach(button => button.addEventListener('click', () => changeLeaf(button.dataset.leaf)));
   periodButtons.forEach(button => button.addEventListener('click', () => changePeriod(button.dataset.period)));
+  seasonButtons.forEach(button => button.addEventListener('click', () => changeSeason(button.dataset.season)));
   document.querySelector('#debug-custom-age').addEventListener('submit', event => {
     event.preventDefault();
     changeAge(age.valueAsNumber);
@@ -180,6 +188,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     changeAge(null);
     changeLeaf('auto');
     changePeriod('auto');
+    changeSeason('auto');
   });
   document.querySelector('#debug-print').addEventListener('click', () => {
     console.info('[garden:debug] 庭院快照', snapshot());

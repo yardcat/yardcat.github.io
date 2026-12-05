@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.10.3">
-  <script src="./garden.js?v=3.10.2" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.11.0">
+  <script src="./garden.js?v=3.11.0" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.10.3" hidden>v3.10.3</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.11.0" hidden>v3.11.0</span>
     </header>
 
     <div class="garden-layout">
@@ -53,6 +53,12 @@
               <path class="f4" d="M-20 94C200 84 400 104 600 94S1000 84 1220 96"/>
             </g>
             <rect class="shine" width="1200" height="120" fill="url(#shine-grad)"/>
+            <g class="river-ice">
+              <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
+              <path class="ice-edge" d="M0 16C200 4 400 26 600 14S1000 2 1200 16M1200 106C1000 118 800 100 600 112S200 120 0 106"/>
+              <path class="ice-cracks" d="m78 38 92 8 53 21 70-9 39 15m-109-6-10 11 33 9m165-53 42 17 47 3 62 24 61-12 39 17m-209-32 20-13 41 6m235-21 21 16 65 11 36 19 69-10m-105-9-8 14 27 16m158-46 57 17 70-9 51 14"/>
+              <path class="ice-glints" d="M28 57h58m43 24h42m105-48h47m68 52h64m78-28h52m116 49h61m52-56h39m105 44h83m48-33h54"/>
+            </g>
           </g>
           <defs>
             <linearGradient id="shine-grad" x1="0" x2="1" y1="0" y2="0" gradientUnits="objectBoundingBox">
@@ -94,6 +100,11 @@
           <span aria-hidden="true">♪</span><span aria-hidden="true">♫</span>
         </div>
         <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
+        <div class="season-weather-layer" id="season-weather-layer" aria-hidden="true"></div>
+        <div class="season-badge" id="season-badge">
+          <span class="season-icon" id="season-icon" aria-hidden="true"></span>
+          <span><strong id="season-name"></strong><small id="season-weather"></small></span>
+        </div>
         <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
         <div class="item-pouch" id="item-pouch">
           <button class="pouch-toggle" id="pouch-toggle" type="button" aria-expanded="false" aria-controls="pouch-panel">
@@ -129,6 +140,14 @@
         </div>
         <button type="button" class="debug-reopen" id="debug-reopen" aria-controls="debug-panel" hidden>返回调试</button>
         <aside class="debug-panel" id="debug-panel" aria-label="调试模式" hidden>
+          <div class="debug-row" role="group" aria-label="预览四季">
+            <span class="debug-label">四季</span>
+            <button type="button" data-season="auto" aria-pressed="true">跟随</button>
+            <button type="button" data-season="spring" aria-pressed="false">春</button>
+            <button type="button" data-season="summer" aria-pressed="false">夏</button>
+            <button type="button" data-season="autumn" aria-pressed="false">秋</button>
+            <button type="button" data-season="winter" aria-pressed="false">冬</button>
+          </div>
           <form class="debug-row" id="debug-visitor-form">
             <label for="debug-visitor">访客</label>
             <select id="debug-visitor"></select>

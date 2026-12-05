@@ -95,6 +95,49 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .meadow { left: -5%; bottom: 0; width: 110%; height: 22.5%; border-radius: 52% 46% 0 0 / 1.75rem 1.5rem 0 0; background: linear-gradient(var(--meadow-a), var(--meadow-b)); }
 .meadow::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(ellipse at 52% 0, #f6f2cb54, transparent 68%), radial-gradient(ellipse at 9% 80%, #49664727, transparent 29%), radial-gradient(ellipse at 88% 78%, #49664736, transparent 28%); }
 .riverbank { width: 100%; height: 11.7%; bottom: 20%; object-fit: fill; opacity: calc(.94 - var(--night, 0) * .33); pointer-events: none; }
+
+.season-badge { top: calc(.85rem + env(safe-area-inset-top)); left: var(--scene-left-inset, .85rem); z-index: 11; display: flex; align-items: center; gap: .48rem; padding: .32rem .64rem; border: 1px solid #ded5b9; border-radius: .85rem; background: #fffbeced; color: var(--ink); box-shadow: 0 .25rem .75rem #243c2e29; pointer-events: none; }
+.season-icon { color: var(--season-accent, #557651); font-size: 1.34rem; line-height: 1; }
+.season-badge strong, .season-badge small { display: block; line-height: 1.3; }
+.season-badge strong { font: 650 .9rem/1.3 var(--serif); }
+.season-badge small { color: #4e6256; font-size: .68rem; }
+.scene[data-season="spring"] { --season-accent: #b36582; }
+.scene[data-season="spring"] .meadow { background: linear-gradient(color-mix(in srgb, var(--meadow-a) 70%, #bfd999), color-mix(in srgb, var(--meadow-b) 76%, #abd093)); }
+.scene[data-season="summer"] { --season-accent: #ad761f; }
+.scene[data-season="summer"] .meadow { background: linear-gradient(color-mix(in srgb, var(--meadow-a) 60%, #a1cf6e), color-mix(in srgb, var(--meadow-b) 60%, #72ae68)); }
+.scene[data-season="summer"] .wa { stop-color: color-mix(in srgb, var(--water-a) 68%, #81dee0); }
+.scene[data-season="summer"] .wb { stop-color: color-mix(in srgb, var(--water-b) 65%, #4aa2ae); }
+.scene[data-season="summer"] .shine { opacity: 1.45; }
+.scene[data-season="autumn"] { --season-accent: #a46731; }
+.scene[data-season="autumn"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 88%, #d4a477), color-mix(in srgb, var(--sky-mid) 73%, #f5cfaa) 55%, var(--sky-bot)); }
+.scene[data-season="autumn"] .meadow { background: linear-gradient(color-mix(in srgb, var(--meadow-a) 51%, #dfb268), color-mix(in srgb, var(--meadow-b) 59%, #bc8657)); }
+.scene[data-season="autumn"] #ginkgo-tree, .scene[data-season="autumn"] .leaf-layer { filter: hue-rotate(-42deg) saturate(1.35) brightness(calc(1 - var(--night) * .22)); }
+
+.scene[data-season="winter"] { --season-accent: #456989; }
+.scene[data-season="winter"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 75%, #a8bfda), color-mix(in srgb, var(--sky-mid) 72%, #dbe8f4) 55%, var(--sky-bot)); }
+.scene[data-season="winter"] .m-near { fill: color-mix(in srgb, var(--near) 65%, #cfdee6); }
+.scene[data-season="winter"] .meadow { background: linear-gradient(color-mix(in srgb, #f3f9fc, #687a9a calc(var(--night) * 65%)), color-mix(in srgb, #cbdce8, #465873 calc(var(--night) * 72%))); }
+.scene[data-season="winter"] .meadow::after { background: radial-gradient(ellipse at 45% 0, #fff9, transparent 63%), radial-gradient(ellipse at 90% 45%, #879fbb4a, transparent 27%); }
+.scene[data-season="winter"] .riverbank { filter: grayscale(.85) brightness(1.47); opacity: calc(.85 - var(--night) * .48); }
+.scene[data-season="winter"] .wa { stop-color: color-mix(in srgb, #d6eaf4, #60749d calc(var(--night) * 66%)); }
+.scene[data-season="winter"] .wb { stop-color: color-mix(in srgb, #9ec4db, #3a5579 calc(var(--night) * 77%)); }
+.scene[data-season="winter"] .river :is(.flow, .shine) { display: none; }
+.river-ice { display: none; }
+.scene[data-season="winter"] .river-ice { display: inline; }
+.ice-facets { fill: #e9f6ff; opacity: calc(.48 - var(--night) * .15); }
+.ice-edge { fill: none; stroke: #f0f7ff; stroke-width: 7; opacity: calc(.86 - var(--night) * .35); }
+.ice-cracks { fill: none; stroke: #5d91ad; opacity: calc(.58 - var(--night) * .24); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.ice-glints { fill: none; stroke: #f9fdff; opacity: .85; stroke-width: 1.45; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.scene[data-season="winter"] #ginkgo-tree { filter: saturate(.5) brightness(calc(1.04 - var(--night) * .22)) drop-shadow(0 -.12rem .08rem #f6fbffc7); }
+.scene[data-season="winter"] :is(.grass-tufts, .leaf-layer) { opacity: .35; }
+
+.season-weather-layer { inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
+.season-weather-layer i { position: absolute; left: var(--x); }
+.season-flake { top: -1rem; width: var(--flake-size); height: var(--flake-size); border-radius: 50%; background: #f8fdff; box-shadow: 0 0 .18rem #96bdda; opacity: .84; animation: season-snow var(--fall-time) var(--fall-delay) linear infinite; }
+.season-blossom { bottom: var(--y); color: #f4c4d9; font: 650 clamp(.75rem, 2.4vw, 1.15rem) var(--serif); text-shadow: 0 1px 2px #49664788; }
+.season-blossom:nth-child(3n) { color: #fff1ce; }
+@keyframes season-snow { from { transform: translate(0, 0); } to { transform: translate(var(--drift), min(102vh, 48rem)); } }
+@media (prefers-reduced-motion: reduce) { .season-flake { top: var(--rest-y); } }
 .garden-prop { position: absolute; pointer-events: none; isolation: isolate; }
 .basking-stone { left: 71%; bottom: 9%; width: clamp(3rem, 11vw, 7.5rem); height: clamp(.85rem, 2.6vw, 1.8rem); translate: -50%; z-index: 7200; border-radius: 48% 55% 41% 46% / 74% 67% 34% 29%; background: linear-gradient(165deg, #dadbc6 11%, #b6bfaa 43%, #929e8c 51%, #778872 100%); box-shadow: 0 .27rem .44rem #344d405e, inset 0 .1rem .12rem #eff1dc9e; }
 .leaf-pile { left: 24%; bottom: 3%; width: clamp(3.4rem, 12vw, 8.5rem); translate: -50%; z-index: 7520; }
@@ -306,7 +349,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .fish { z-index: 5; width: 1.2rem; height: .55rem; border-radius: 60% 40% 40% 60%; background: #ff9a5c; pointer-events: none; }
 .fish::after { content: ""; position: absolute; right: -.35rem; top: 0; border-left: .45rem solid #ff9a5c; border-top: .27rem solid transparent; border-bottom: .27rem solid transparent; }
 
-.time-switch { top: .8rem; left: .8rem; z-index: 10; display: flex; gap: .15rem; padding: .22rem; border-radius: 999px; background: #ffffffb8; backdrop-filter: blur(10px); box-shadow: 0 8px 24px -12px #1f2a2488; }
+.time-switch { top: 3.55rem; left: .8rem; z-index: 10; display: flex; gap: .15rem; padding: .22rem; border-radius: 999px; background: #ffffffb8; backdrop-filter: blur(10px); box-shadow: 0 8px 24px -12px #1f2a2488; }
 .time-switch button { padding: .25rem .7rem; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-size: .76rem; letter-spacing: .06em; transition: background .2s, color .2s; }
 .time-switch button:hover { background: #1f2a2412; }
 .time-switch button[aria-pressed="true"] { background: var(--green); color: #fff; }
@@ -326,7 +369,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .debug-catalog li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: .4rem; min-height: 2.45rem; padding-block: .25rem; border-top: 1px solid var(--line); }
 .debug-catalog .treasure-icon { --treasure-icon-size: 2rem; }
 .debug-catalog button { min-height: 2rem; }
-.debug-reopen { top: calc(.85rem + env(safe-area-inset-top)); left: var(--scene-left-inset, .85rem); z-index: 13; min-height: 44px; padding: .3rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); }
+.debug-reopen { top: calc(3.65rem + env(safe-area-inset-top)); left: var(--scene-left-inset, .85rem); z-index: 13; min-height: 44px; padding: .3rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); }
 .debug-output { margin: .2rem 0 0; padding: .35rem .45rem; max-height: 12rem; overflow: auto; border-radius: .35rem; background: #1f2a240a; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .73rem; }
 .debug-panel button { padding: .15rem .45rem; border: 1px solid #1f2a241f; border-radius: 999px; background: #fff; color: inherit; font-size: .72rem; transition: background .2s, color .2s, border-color .2s; }
 .debug-panel button:hover { border-color: #1f2a2455; }

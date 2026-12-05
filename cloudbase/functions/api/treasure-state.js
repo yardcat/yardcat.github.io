@@ -3,6 +3,7 @@ const MAX = 2147483647;
 const MINUTE = 60000;
 const VISIT_WINDOW = MINUTE;
 const VISIT_HISTORY_LIMIT = 48;
+const SLOTS_PER_HOUR = HOUR / MINUTE;
 const VISITORS = [
   { id: 'wukong', gift: { id: 'peach', collection: 'goods' } },
   { id: 'daiyu' },
@@ -124,18 +125,24 @@ function visitAt(state, slot) {
   return { id, slot, endsAt: slot * MINUTE + VISIT_WINDOW, gift: slot - lastClaim >= cooldown ? gift ?? null : null };
 }
 
-async function recordVisit(store, row, slot) {
+async function recordVisits(store, row, slot) {
   // 礼物和领取状态放在同一行，版本检查能让跨设备领取只成功一次。
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const log = row.state.visitorLog ?? [];
-    if (log.some(entry => entry.slot === slot)) return row;
-    const visit = visitAt(row.state, slot);
-    const claimed = row.state.visitorClaims?.[visit.id] === slot;
-    const gift = claimed ? VISITORS.find(entry => entry.id === visit.id).gift : visit.gift;
-    const record = { id: visit.id, slot, at: slot * MINUTE, gift: gift ?? null, claimed };
+    const latest = log.reduce((max, entry) => Math.max(max, entry.slot), -1);
+    if (latest >= slot) return row;
+    // 无人在线也按整点排期，下一次同步时补回近期漏记的来访。
+    const earliest = latest < 0 ? slot : Math.max(latest + SLOTS_PER_HOUR, slot - (VISIT_HISTORY_LIMIT - 1) * SLOTS_PER_HOUR);
+    const missed = [];
+    for (let hour = slot; hour >= earliest; hour -= SLOTS_PER_HOUR) {
+      const visit = visitAt(row.state, hour);
+      const claimed = row.state.visitorClaims?.[visit.id] === hour;
+      const gift = claimed ? VISITORS.find(entry => entry.id === visit.id).gift : visit.gift;
+      missed.push({ id: visit.id, slot: hour, at: hour * MINUTE, gift: gift ?? null, claimed });
+    }
     // 旧记录可以收起，未领取的礼物要一直留在库里。
     let completed = 0;
-    const visitorLog = [record, ...log].filter(entry => (entry.gift && !entry.claimed) || ++completed <= VISIT_HISTORY_LIMIT);
+    const visitorLog = [...missed, ...log].filter(entry => (entry.gift && !entry.claimed) || ++completed <= VISIT_HISTORY_LIMIT);
     const state = { ...row.state, visitorLog };
     if (await store.save(SHARED_OWNER, row.revision, state)) return { revision: row.revision + 1, state };
     row = await store.read(SHARED_OWNER);
@@ -179,10 +186,8 @@ async function operateTreasure(store, input) {
   const hourStart = Math.floor(now / HOUR) * HOUR;
   const slot = hourStart / MINUTE;
   const visitInProgress = now < hourStart + VISIT_WINDOW;
-  if (visitInProgress) {
-    row = await recordVisit(store, row, slot);
-    if (!row) return fail(503, '暂时没能记下来访，请稍后再试。');
-  }
+  row = await recordVisits(store, row, slot);
+  if (!row) return fail(503, '暂时没能记下来访，请稍后再试。');
   const state = snapshot(row, now);
   const reply = (status, current, extra) => {
     const record = visitInProgress && current.visitorLog?.find(entry => entry.slot === slot);
