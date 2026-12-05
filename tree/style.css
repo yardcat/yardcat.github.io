@@ -621,9 +621,14 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 [data-rarity="3"] { --rarity: #45b877; --rarity-glow: #45b877aa; }
 [data-rarity="4"] { --rarity: #986ae6; --rarity-glow: #986ae6b8; }
 [data-rarity="5"] { --rarity: #cf9a17; --rarity-glow: #ffc84ad0; }
-.treasure-icon[data-rarity] { border-radius: 50%; box-shadow: 0 0 .8rem .1rem var(--rarity-glow); }
-.treasure-icon[data-rarity="4"] { box-shadow: 0 0 1rem .2rem var(--rarity-glow); }
-.treasure-icon[data-rarity="5"] { box-shadow: 0 0 1.15rem .3rem var(--rarity-glow); }
+/* 稀有度：外围光晕 + 物品底下的发光圆底，让光也落在物品身上 */
+.treasure-icon[data-rarity] {
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--rarity) 14%, #fffcef);
+  box-shadow: 0 0 .8rem .1rem var(--rarity-glow), inset 0 0 1rem -.1rem var(--rarity-glow);
+}
+.treasure-icon[data-rarity="4"] { box-shadow: 0 0 1rem .2rem var(--rarity-glow), inset 0 0 1.1rem -.1rem var(--rarity-glow); }
+.treasure-icon[data-rarity="5"] { box-shadow: 0 0 1.15rem .3rem var(--rarity-glow), inset 0 0 1.25rem 0 var(--rarity-glow); }
 .treasure-stars { display: block; margin-top: .05rem; color: var(--rarity); font-size: .72rem; letter-spacing: .1em; line-height: 1.35; }
 .treasure-stars .off { opacity: .26; }
 .garden-actions .treasure-action { display: flex; align-items: center; justify-content: center; gap: .05rem; padding-inline: .18rem; letter-spacing: 0; white-space: nowrap; }
@@ -656,7 +661,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 #treasure[open] { display: flex; flex-direction: column; overflow: hidden; max-height: min(88dvh, 42rem); padding: 1.15rem 1.15rem .95rem; }
 .treasure-head { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: .5rem; }
 .treasure-balance { padding: .24rem .6rem; border-radius: 999px; background: #f0e5c6; color: #574522; font-size: .8rem; font-variant-numeric: tabular-nums; }
-.treasure-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.treasure-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; -webkit-overflow-scrolling: touch; padding: .15rem .5rem .3rem .7rem; margin: -.15rem -.5rem -.3rem -.7rem; }
 .treasure-body::-webkit-scrollbar { width: .4rem; }
 .treasure-body::-webkit-scrollbar-track { background: transparent; }
 .treasure-body::-webkit-scrollbar-thumb { border-radius: 999px; background: #d3cbb6; }
