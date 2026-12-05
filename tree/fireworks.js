@@ -61,7 +61,7 @@ export function createFireworks(canvas, scene) {
   // 找一块没被树挡住的天空：树上方优先，其次左右两侧。
   function skySpot() {
     const radius = Math.min(width, height) * rand(.13, .17);
-    const tree = document.querySelector('#tree-stage');
+    const tree = document.querySelector('#ginkgo-tree');
     let top = height * .4;
     let left = width * .3;
     let right = width * .7;
@@ -73,9 +73,9 @@ export function createFireworks(canvas, scene) {
       right = Math.min(width, box.right - sceneBox.left);
     }
     const zones = [];
-    if (top > radius * 1.5) zones.push([width * .12, width * .88, radius * .8, Math.max(radius * .9, top - radius * .45)]);
-    if (left > radius * 1.6) zones.push([radius * .5, Math.max(radius * .6, left - radius * .45), height * .1, height * .4]);
-    if (width - right > radius * 1.6) zones.push([Math.min(width - radius * .6, right + radius * .45), width - radius * .5, height * .1, height * .4]);
+    if (top > radius * 2.1) zones.push([width * .12, width * .88, radius * .7, top - radius * 1.05]);
+    if (left > radius * 1.8) zones.push([radius * .5, Math.max(radius * .6, left - radius * .55), height * .1, height * .4]);
+    if (width - right > radius * 1.8) zones.push([Math.min(width - radius * .6, right + radius * .55), width - radius * .5, height * .1, height * .4]);
     const [x0, x1, y0, y1] = zones.length ? pick(zones) : [width * .2, width * .8, height * .06, height * .18];
     return { x: rand(Math.min(x0, x1), Math.max(x0, x1)), y: rand(Math.min(y0, y1), Math.max(y0, y1)), radius };
   }
