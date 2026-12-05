@@ -45,6 +45,7 @@ export function createFireworks(canvas, scene) {
   }
 
   function resize() {
+    canopy = null;
     const box = scene.getBoundingClientRect();
     dpr = Math.min(2, devicePixelRatio || 1);
     width = Math.max(1, box.width);
@@ -58,25 +59,59 @@ export function createFireworks(canvas, scene) {
     timers.add(id);
   }
 
-  // 找一块没被树挡住的天空：树上方优先，其次左右两侧。
-  function skySpot() {
-    const radius = Math.min(width, height) * rand(.13, .17);
-    const tree = document.querySelector('#ginkgo-tree');
-    let top = height * .4;
-    let left = width * .3;
-    let right = width * .7;
-    if (tree) {
-      const sceneBox = scene.getBoundingClientRect();
-      const box = tree.getBoundingClientRect();
-      top = Math.max(0, box.top - sceneBox.top);
-      left = Math.max(0, box.left - sceneBox.left);
-      right = Math.min(width, box.right - sceneBox.left);
+  // 树画布比树冠大一圈，直接量画布会把整片天空都算成树，
+  // 所以从像素里量一次树冠的真实范围，量完缓存起来。
+  let canopy;
+  function canopyBox() {
+    if (canopy) return canopy;
+    const art = document.querySelector('#ginkgo-tree');
+    if (!art) return null;
+    const sceneBox = scene.getBoundingClientRect();
+    const box = art.getBoundingClientRect();
+    const { width: w, height: h } = art;
+    if (!w || !h) return null;
+    let data;
+    try {
+      data = art.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+    } catch {
+      return null;
     }
+    const step = Math.max(4, Math.round(w / 160));
+    let minX = w;
+    let maxX = 0;
+    let minY = h;
+    for (let y = 0; y < h; y += step) {
+      for (let x = 0; x < w; x += step) {
+        if (data[(y * w + x) * 4 + 3] > 60) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+        }
+      }
+    }
+    if (maxX < minX || minY >= h) return null;
+    const sx = box.width / w;
+    const sy = box.height / h;
+    canopy = {
+      top: Math.max(0, box.top - sceneBox.top + minY * sy),
+      left: Math.max(0, box.left - sceneBox.left + minX * sx),
+      right: Math.min(width, box.left - sceneBox.left + maxX * sx),
+    };
+    return canopy;
+  }
+
+  // 找一块没被树挡住的天空：树上方优先，其次左右两侧，最后退到顶部两角。
+  function skySpot() {
+    const radius = Math.min(width, height) * rand(.12, .155);
+    const box = canopyBox();
+    const top = box ? box.top : height * .4;
+    const left = box ? box.left : width * .3;
+    const right = box ? box.right : width * .7;
     const zones = [];
     if (top > radius * 2.1) zones.push([width * .12, width * .88, radius * .7, top - radius * 1.05]);
     if (left > radius * 1.8) zones.push([radius * .5, Math.max(radius * .6, left - radius * .55), height * .1, height * .4]);
     if (width - right > radius * 1.8) zones.push([Math.min(width - radius * .6, right + radius * .55), width - radius * .5, height * .1, height * .4]);
-    const [x0, x1, y0, y1] = zones.length ? pick(zones) : [width * .2, width * .8, height * .06, height * .18];
+    const [x0, x1, y0, y1] = zones.length ? pick(zones) : [width * .03, width * .2, height * .06, height * .3];
     return { x: rand(Math.min(x0, x1), Math.max(x0, x1)), y: rand(Math.min(y0, y1), Math.max(y0, y1)), radius };
   }
 
