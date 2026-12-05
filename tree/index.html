@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f1ea">
   <title>沙沙的后院</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3.8.0">
-  <script src="./garden.js?v=3.8.0" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=3.10.3">
+  <script src="./garden.js?v=3.10.2" type="module"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.6.0" hidden>v3.6.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.10.3" hidden>v3.10.3</span>
     </header>
 
     <div class="garden-layout">
@@ -104,6 +104,13 @@
             <button class="pouch-shop button" id="pouch-shop" type="button" hidden>去商店看看</button>
             <p class="pouch-status" id="pouch-status" role="status"></p>
           </div>
+          <button class="pouch-toggle visit-log-toggle" id="visit-log-toggle" type="button" aria-expanded="false" aria-controls="visit-log-panel">
+            访客记录 <span class="pouch-arrow" aria-hidden="true">⌄</span>
+          </button>
+          <div class="pouch-panel visit-log-panel" id="visit-log-panel" hidden>
+            <p class="pouch-status" id="visit-log-status" role="status">正在查看来访记录…</p>
+            <ul id="visit-log-list" aria-label="后院访客记录"></ul>
+          </div>
         </div>
         <div class="yard-toys" hidden>
           <button class="milk-tea" id="milk-tea" type="button" hidden>
@@ -120,7 +127,22 @@
           <button type="button" data-period="dusk" aria-pressed="false">黄昏</button>
           <button type="button" data-period="night" aria-pressed="false">夜晚</button>
         </div>
-        <aside class="debug-panel" id="debug-panel" aria-label="本地调试" hidden>
+        <button type="button" class="debug-reopen" id="debug-reopen" aria-controls="debug-panel" hidden>返回调试</button>
+        <aside class="debug-panel" id="debug-panel" aria-label="调试模式" hidden>
+          <form class="debug-row" id="debug-visitor-form">
+            <label for="debug-visitor">访客</label>
+            <select id="debug-visitor"></select>
+            <button type="submit">预览入场</button>
+          </form>
+          <p class="debug-preview-note">预览只在当前页面生效，不扣沙币或改变库存。</p>
+          <details>
+            <summary>全部道具 <b id="debug-goods-total"></b></summary>
+            <ul class="debug-catalog" id="debug-goods"></ul>
+          </details>
+          <details>
+            <summary>全部宝物 <b id="debug-loot-total"></b></summary>
+            <ul class="debug-catalog" id="debug-loot"></ul>
+          </details>
           <div class="debug-row" role="group" aria-label="预览树龄">
             <span class="debug-label">树龄</span>
             <button type="button" data-tree-age="0" aria-pressed="false">树苗</button>
@@ -260,11 +282,24 @@
       <div id="treasure-panel-items" role="tabpanel" aria-labelledby="treasure-tab-items">
         <p class="treasure-dig-quota" id="treasure-dig-quota"></p>
         <p class="treasure-empty" id="treasure-empty" hidden>还没挖到东西。拿起小铲子去草地看看吧。</p>
-        <ul id="treasure-items" class="treasure-items"></ul>
+        <div id="treasure-items" class="treasure-groups"></div>
       </div>
       <div id="treasure-panel-shop" role="tabpanel" aria-labelledby="treasure-tab-shop" hidden>
-        <p class="shop-note">挖到宝物、卖掉换沙币，再来这里买点好玩的。</p>
-        <ul id="shop-list" class="shop-list"></ul>
+        <div class="shop-categories" role="tablist" aria-label="商店分类">
+          <button id="shop-tab-goods" type="button" role="tab" aria-controls="shop-panel-goods" aria-selected="true">道具</button>
+          <button id="shop-tab-clothes" type="button" role="tab" aria-controls="pet-wardrobe" aria-selected="false" tabindex="-1">服装</button>
+        </div>
+        <div id="shop-panel-goods" role="tabpanel" aria-labelledby="shop-tab-goods">
+          <p class="shop-note">挖到宝物、卖掉换沙币，再来这里买点好玩的。</p>
+          <ul id="shop-list" class="shop-list"></ul>
+        </div>
+        <div class="pet-wardrobe" id="pet-wardrobe" role="tabpanel" aria-labelledby="shop-tab-clothes" hidden>
+          <p class="shop-note" id="wardrobe-status" role="status">正在读取服装…</p>
+          <div id="wardrobe-stock" hidden>
+            <p class="shop-note">买下一次，就能随时切换穿搭。</p>
+            <div id="wardrobe-pets"></div>
+          </div>
+        </div>
       </div>
     </div>
     <div class="treasure-foot">

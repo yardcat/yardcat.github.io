@@ -5,7 +5,7 @@ const MAX_CLICK_GAP = 600;
 const TAP_SLOP = 10;
 const time = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'medium', hour12: false });
 
-export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky }) {
+export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky, visitors, catalog, previewItem }) {
   const panel = document.querySelector('#debug-panel');
   const title = document.querySelector('#care-title');
   const toggle = document.createElement('button');
@@ -25,16 +25,63 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
   const barrageTotal = document.querySelector('#debug-barrage-total');
   const barrageList = document.querySelector('#debug-barrage-list');
   const reload = document.querySelector('#debug-refresh');
+  const reopen = document.querySelector('#debug-reopen');
+  const guestSelect = document.querySelector('#debug-visitor');
   const history = [];
   let lastRenderedEntry = null;
 
   function show(canShow) {
     panel.hidden = periodPanel.hidden = version.hidden = !canShow;
+    reopen.hidden = true;
     toggle.setAttribute('aria-expanded', String(canShow));
     if (!canShow) return;
     render();
     renderBarrage();
   }
+
+  function runPreview(action) {
+    show(false);
+    reopen.hidden = false;
+    reopen.focus({ preventScroll: true });
+    action();
+  }
+
+  visitors.guests.forEach(guest => guestSelect.add(new Option(guest.name, guest.id)));
+  document.querySelector('#debug-visitor-form').addEventListener('submit', event => {
+    event.preventDefault();
+    runPreview(() => visitors.preview(guestSelect.value));
+  });
+  reopen.addEventListener('click', () => {
+    show(true);
+    guestSelect.focus({ preventScroll: true });
+  });
+
+  function buildCatalog(listId, entries, label, artwork) {
+    document.querySelector(`#${listId}-total`).textContent = String(entries.length);
+    const rows = entries.map(entry => {
+      const row = document.createElement('li');
+      const art = artwork(entry);
+      art.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span');
+      name.textContent = entry.name;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.setAttribute('aria-label', `${label}${entry.name}`);
+      button.addEventListener('click', () => runPreview(() => previewItem(entry.id)));
+      row.append(art, name, button);
+      return row;
+    });
+    document.querySelector(`#${listId}`).replaceChildren(...rows);
+  }
+
+  buildCatalog('debug-goods', catalog.goods, '试用', entry => {
+    const glyph = document.createElement('span');
+    glyph.className = 'pouch-glyph';
+    glyph.textContent = entry.glyph;
+    return glyph;
+  });
+  buildCatalog('debug-loot', catalog.loot, '预览', entry => catalog.treasureIcon(entry.id, entry.stars));
 
   function record(label, data = {}) {
     const entry = { at: Date.now(), label, data };
@@ -129,6 +176,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     changeAge(age.valueAsNumber);
   });
   document.querySelector('#debug-reset').addEventListener('click', () => {
+    visitors.stopPreview();
     changeAge(null);
     changeLeaf('auto');
     changePeriod('auto');

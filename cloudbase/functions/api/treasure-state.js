@@ -1,11 +1,12 @@
 const HOUR = 3600000;
 const MAX = 2147483647;
-const VISIT_INTERVAL = 60000;
-const VISIT_GRACE = 22000;
+const MINUTE = 60000;
+const VISIT_WINDOW = MINUTE;
+const VISIT_HISTORY_LIMIT = 48;
 const VISITORS = [
   { id: 'wukong', gift: { id: 'peach', collection: 'goods' } },
   { id: 'daiyu' },
-  { id: 'guanyu', gift: { id: 'old-coin', collection: 'items' }, cooldown: HOUR / VISIT_INTERVAL },
+  { id: 'guanyu', gift: { id: 'old-coin', collection: 'items' }, cooldown: HOUR / MINUTE },
   { id: 'gojo' },
   { id: 'naruto', gift: { id: 'ninja-ramen', collection: 'goods' } },
 ];
@@ -23,6 +24,14 @@ const loot = [
 // 每一星的命中概率（%），同星级的物品平分这份概率。
 const RARITY_SHARE = { 1: 40, 2: 30, 3: 15, 4: 10, 5: 5 };
 const prices = Object.fromEntries(loot.map(([id, price]) => [id, price]));
+const treasureSets = [
+  { id: 'night-outfit', name: '沙沙的夜间穿搭', items: ['lingerie', 'panties'] },
+  { id: 'shasha-snacks', name: '沙沙的加餐', items: ['soup', 'jelly'] },
+  { id: 'yard-keepsakes', name: '后院纪念册', items: ['mahjong', 'medal'] },
+  { id: 'river-finds', name: '河边拾趣', items: ['shell', 'glass', 'pebble'] },
+  { id: 'buried-finds', name: '泥土秘藏', items: ['amethyst', 'old-coin', 'bone'] },
+].map(set => ({ ...set, price: 2 * set.items.reduce((sum, id) => sum + prices[id], 0) }));
+const setsById = new Map(treasureSets.map(set => [set.id, set]));
 const tierSize = new Map();
 for (const [, , stars] of loot) tierSize.set(stars, (tierSize.get(stars) ?? 0) + 1);
 const weightOf = stars => RARITY_SHARE[stars] / tierSize.get(stars);
@@ -39,6 +48,13 @@ const shop = {
   'sigh-pinwheel': 4,
   'flower-hack': 8,
 };
+const skinShop = {
+  'dog-suit': { pet: 'dog', price: 18 },
+  'dog-hanfu': { pet: 'dog', price: 24 },
+  'cat-suit': { pet: 'cat', price: 18 },
+  'cat-hanfu': { pet: 'cat', price: 24 },
+};
+const defaultOutfits = { 'dog-default': 'dog', 'cat-default': 'cat' };
 
 function count(value, fallback = 0) {
   return Number.isSafeInteger(value) && value >= 0 && value <= MAX ? value : fallback;
@@ -96,24 +112,53 @@ function snapshot(row, now) {
   const { digs, digRefilledAt } = row.state;
   const hours = Math.max(0, Math.floor((now - digRefilledAt) / HOUR));
   // goods 是后加的字段，老存档里没有，读出来补一个空对象。
-  return { ...row.state, goods: row.state.goods ?? {}, digs: digs + hours, digRefilledAt: digRefilledAt + hours * HOUR, revision: row.revision };
+  return { ...row.state, goods: row.state.goods ?? {}, wardrobe: row.state.wardrobe ?? { owned: [], equipped: {} },
+    digs: digs + hours, digRefilledAt: digRefilledAt + hours * HOUR, revision: row.revision };
 }
 
 function visitAt(state, slot) {
-  const { id, gift, cooldown = 1 } = VISITORS[slot % VISITORS.length];
+  // 保留分钟序号，旧版已领取的记录仍可参与冷却判断。
+  const hour = Math.floor(slot * MINUTE / HOUR);
+  const { id, gift, cooldown = 1 } = VISITORS[hour % VISITORS.length];
   const lastClaim = state.visitorClaims?.[id] ?? -Infinity;
-  return { id, slot, endsAt: (slot + 1) * VISIT_INTERVAL, gift: slot - lastClaim >= cooldown ? gift ?? null : null };
+  return { id, slot, endsAt: slot * MINUTE + VISIT_WINDOW, gift: slot - lastClaim >= cooldown ? gift ?? null : null };
+}
+
+async function recordVisit(store, row, slot) {
+  // 礼物和领取状态放在同一行，版本检查能让跨设备领取只成功一次。
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const log = row.state.visitorLog ?? [];
+    if (log.some(entry => entry.slot === slot)) return row;
+    const visit = visitAt(row.state, slot);
+    const claimed = row.state.visitorClaims?.[visit.id] === slot;
+    const gift = claimed ? VISITORS.find(entry => entry.id === visit.id).gift : visit.gift;
+    const record = { id: visit.id, slot, at: slot * MINUTE, gift: gift ?? null, claimed };
+    // 旧记录可以收起，未领取的礼物要一直留在库里。
+    let completed = 0;
+    const visitorLog = [record, ...log].filter(entry => (entry.gift && !entry.claimed) || ++completed <= VISIT_HISTORY_LIMIT);
+    const state = { ...row.state, visitorLog };
+    if (await store.save(SHARED_OWNER, row.revision, state)) return { revision: row.revision + 1, state };
+    row = await store.read(SHARED_OWNER);
+    if (!row) break;
+  }
+  return row?.state.visitorLog?.some(entry => entry.slot === slot) ? row : null;
 }
 
 async function operateTreasure(store, input) {
   const { action, revision, item } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'dig', 'sell', 'buy', 'use', 'claim-visitor'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (!['sync', 'dig', 'sell', 'sell-set', 'buy', 'use', 'claim-visitor', 'buy-skin', 'equip-skin'].includes(action)) return fail(400, '不支持这项宝箱操作。');
   if (action !== 'sync' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'sell' && (typeof item !== 'string' || !Object.hasOwn(prices, item))) return fail(400, '没有这种宝物。');
+  if (action === 'sell-set' && !setsById.has(item)) return fail(400, '没有这套宝物。');
   if (action === 'buy' && (typeof item !== 'string' || !Object.hasOwn(shop, item))) return fail(400, '小卖部里没有这件东西。');
   if (action === 'use' && (typeof item !== 'string' || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
   if (action === 'claim-visitor' && (!Number.isSafeInteger(item) || item < 0)) return fail(400, '找不到这次拜访。');
+  if (action === 'buy-skin' || action === 'equip-skin') {
+    if (typeof item !== 'string' || !(Object.hasOwn(skinShop, item) || (action === 'equip-skin' && Object.hasOwn(defaultOutfits, item)))) {
+      return fail(400, '没有这套穿搭。');
+    }
+  }
 
   const now = Date.now();
   let row = await store.read(SHARED_OWNER);
@@ -131,13 +176,20 @@ async function operateTreasure(store, input) {
     }
   }
   if (!row) return fail(409, '请重新打开宝箱。');
+  const hourStart = Math.floor(now / HOUR) * HOUR;
+  const slot = hourStart / MINUTE;
+  const visitInProgress = now < hourStart + VISIT_WINDOW;
+  if (visitInProgress) {
+    row = await recordVisit(store, row, slot);
+    if (!row) return fail(503, '暂时没能记下来访，请稍后再试。');
+  }
   const state = snapshot(row, now);
-  state.goods ??= {};
-  const slot = Math.floor(now / VISIT_INTERVAL);
-  const reply = (status, current, extra) => ({
-    status,
-    body: { treasure: current, prices, shop, serverTime: now, visitor: visitAt(current, slot), ...extra },
-  });
+  const reply = (status, current, extra) => {
+    const record = visitInProgress && current.visitorLog?.find(entry => entry.slot === slot);
+    const visitor = record ? { id: record.id, slot, endsAt: hourStart + VISIT_WINDOW, gift: record.claimed ? null : record.gift } : null;
+    return { status, body: { treasure: current, prices, treasureSets, shop, skinShop, serverTime: now, visitor,
+      nextVisitAt: hourStart + HOUR, ...extra } };
+  };
   if (action === 'sync') return reply(200, state);
   const conflict = '宝箱已更新，请再试一次。';
   // code 让前端认出这是版本冲突，可以自动拉最新版本重试；别的 409 是真做不了。
@@ -145,32 +197,54 @@ async function operateTreasure(store, input) {
   let found;
   let used;
   let claimed;
+  let soldFor;
   if (action === 'dig') {
     if (!state.digs) return reply(409, state, { error: '挖宝次数用完了。' });
     let roll = Math.random() * totalWeight;
     [found] = loot.find(([, , stars]) => (roll -= weightOf(stars)) < 0);
     state.digs -= 1;
     state.items[found] = (state.items[found] ?? 0) + 1;
-  } else if (action === 'sell') {
-    if (!state.items[item]) return reply(409, state, { error: '这件物品已经售出。' });
-    if (--state.items[item] === 0) delete state.items[item];
-    state.coins += prices[item];
+  } else if (action === 'sell' || action === 'sell-set') {
+    const set = action === 'sell-set' ? setsById.get(item) : null;
+    const items = set?.items ?? [item];
+    if (items.some(id => !state.items[id])) {
+      return reply(409, state, { error: set ? '这套宝物还没集齐，暂时不能整套出售。' : '这件物品已经售出。' });
+    }
+    soldFor = set?.price ?? prices[item];
+    if (state.coins + soldFor > MAX) return reply(409, state, { error: '沙币已经放不下了。' });
+    for (const id of items) {
+      if (--state.items[id] === 0) delete state.items[id];
+    }
+    state.coins += soldFor;
   } else if (action === 'buy') {
     if (state.coins < shop[item]) return reply(409, state, { error: '沙币不够了，先去挖点宝物吧。' });
     state.coins -= shop[item];
     state.goods[item] = (state.goods[item] ?? 0) + 1;
-  } else if (action === 'claim-visitor') {
-    // 上一轮留一点时间给在换场前已经点下去的领取请求。
-    if (item !== slot && (item !== slot - 1 || now - slot * VISIT_INTERVAL >= VISIT_GRACE)) {
-      return reply(409, state, { code: 'visit-ended', error: '这位客人的礼物已经收走啦。' });
+  } else if (action === 'buy-skin' || action === 'equip-skin') {
+    const outfit = Object.hasOwn(skinShop, item) ? skinShop[item] : null;
+    const pet = outfit?.pet ?? defaultOutfits[item];
+    const wardrobe = state.wardrobe;
+    if (action === 'buy-skin') {
+      if (wardrobe.owned.includes(item)) return reply(409, state, { error: '这套皮肤已经买过啦。' });
+      if (state.coins < outfit.price) return reply(409, state, { error: '沙币不够买这套皮肤。' });
+      state.coins -= outfit.price;
+    } else if (outfit && !wardrobe.owned.includes(item)) {
+      return reply(409, state, { error: '先买下这套皮肤，才能给它换上。' });
     }
-    const visit = visitAt(state, item);
-    if (!visit.gift) return reply(409, state, { code: 'gift-unavailable', error: '这份访客礼物已经领过啦。' });
+    const equipped = { ...wardrobe.equipped };
+    if (outfit) equipped[pet] = item;
+    else delete equipped[pet];
+    state.wardrobe = { owned: action === 'buy-skin' ? [...wardrobe.owned, item] : wardrobe.owned, equipped };
+  } else if (action === 'claim-visitor') {
+    const visit = state.visitorLog?.find(entry => entry.slot === item);
+    if (!visit?.gift || visit.claimed) return reply(409, state, { code: 'gift-unavailable', error: '找不到可领取的礼物，或这份礼物已经被领走啦。' });
     const { id, collection } = visit.gift;
     const quantity = state[collection][id] ?? 0;
     if (quantity >= MAX) return reply(409, state, { error: '这件礼物已经放不下了。' });
     state[collection] = { ...state[collection], [id]: quantity + 1 };
-    state.visitorClaims = { ...state.visitorClaims, [visit.id]: item };
+    state.visitorLog = state.visitorLog.map(entry => entry.slot === item ? { ...entry, claimed: true } : entry);
+    const previousClaim = state.visitorClaims?.[visit.id] ?? -Infinity;
+    state.visitorClaims = { ...state.visitorClaims, [visit.id]: Math.max(item, previousClaim) };
     claimed = visit.gift;
   } else {
     if (!state.goods[item]) return reply(409, state, { error: '这一份已经用完了。' });
@@ -181,7 +255,7 @@ async function operateTreasure(store, input) {
   if (!await store.save(SHARED_OWNER, previous, values)) {
     return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
   }
-  return reply(200, { ...values, revision: previous + 1 }, { found, used, claimed });
+  return reply(200, { ...values, revision: previous + 1 }, { found, used, claimed, soldFor });
 }
 
 module.exports = { operateTreasure };

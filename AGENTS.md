@@ -43,7 +43,7 @@ python3 -m http.server 8123
 
 - 必须走 HTTP，`file://` 下 ESM 与 `fetch` 都跑不起来。
 - 但**本地 origin 会被后端拒绝**（CORS 白名单只有 `https://yardcat.github.io`），所以本地只能验静态与交互，联调请直接对线上站点。
-- 例外：`localhost` / `127.0.0.1` 会自动启用调试面板（见 3.6）。
+- 调试面板不依赖后端（见 3.6）。
 
 ---
 
@@ -70,7 +70,7 @@ python3 -m http.server 8123
 | `item-effects.js` | 道具使用效果（签文、奶茶、锦鲤等） |
 | `visitors.js` | 串门客人（悟空、黛玉、关羽…）与礼物 |
 | `shop-art.js` | 小卖部道具的 SVG 图标 |
-| `debug.js` | 本机调试面板，仅 localhost 动态加载 |
+| `debug.js` | 连点标题打开的调试面板 |
 
 约定：
 
@@ -85,12 +85,12 @@ python3 -m http.server 8123
 当前实际值（2026-12-05，改动前先 `grep` 确认）：
 
 ```
-tree/index.html   style.css?v=3.8.0   garden.js?v=3.8.0      ← 跟随"发布号"
-garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.1.5 · sky 3.1.1
+tree/index.html   style.css?v=3.10.3   garden.js?v=3.10.2
+garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
                   fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.1.1 · barrage 3.4.0
                   chime-art 2.9.1 · feed 3.1.1 · character-limit 3.0.3
-                  treasure 3.8.0 · item-effects 1.2.0 · visitors 1.0.0
-                  debug 3.2.1（动态 import，仅 localhost）
+                  treasure 3.10.2 · item-effects 1.2.0 · visitors 1.2.0
+                  debug 3.3.0
 ```
 
 规矩：
@@ -102,7 +102,7 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.1.5 · sky 3.1.1
 
 ⚠️ 已知不一致：`shared-garden.js` 被三处以不同版本引用（`garden.js` 3.1.1 / `barrage.js` 3.1.0 / `treasure.js` 3.4.0），浏览器会**加载三份实例**。它目前只导出纯函数，没有共享状态，所以无副作用；但改它时必须三处一起升。
 
-⚠️ `tree/index.html` 里的 `#version-badge` 带 `hidden`，内容停在 `v3.6.0`，且没有任何代码更新它。**不要拿它判断线上版本**，看 `index.html` 的 `?v=`。
+⚠️ `tree/index.html` 的 `#version-badge` 只在调试面板打开时显示，需随发布号手动更新。判断线上版本时以 `index.html` 的 `?v=` 为准。
 
 ### 3.3 数据流与同步
 
@@ -110,6 +110,9 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.1.5 · sky 3.1.1
 - 写操作（挂风铃、发弹幕、挖宝、买卖）的响应里**带最新快照**，前端直接拿来更新，不额外请求。
 - 重新拉取的时机：`visibilitychange`（切回页面）、`online`（网络恢复）；`feed.js` 内部有 5 秒最小间隔，防止来回切标签刷请求。
 - 宝箱单独一套：`visibilitychange` 同步；弹窗/道具栏打开时每 25 秒对表；窗口 `focus` 时同步。版本冲突（`code: "conflict"`）会自动拿最新状态重试一次。
+- 正式访客由宝箱接口按整点排期。页面在开场和收场时核对排期，调试访客不走领取接口。正式来访记在共享宝箱的 `visitorLog`，保留近期记录和所有未领取的礼物。领取与入库使用同一次版本写入。
+- 宝物套装由宝箱接口返回。每套消耗各成员一件，按单件总价的两倍结算，在同一次版本写入中扣库存、加沙币。
+- 宠物衣柜的已购皮肤与当前穿搭保存在共享宝箱的 `wardrobe`，购买扣款与首次穿上在同一次写入中完成。
 - 首帧用 `localStorage` 里的旧快照先画，避免白屏（`garden-feed:v1`，7 天 TTL）。
 
 ### 3.4 样式
@@ -129,12 +132,12 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.1.5 · sky 3.1.1
 - 底部留白用 `env(safe-area-inset-bottom)`，刘海屏不压按钮。
 - 图标/装饰性元素一律 `aria-hidden="true"`；状态提示用 `role="status"`。
 
-### 3.6 本机调试面板
+### 3.6 调试面板
 
-- 只在 `localhost` / `127.0.0.1` / `[::1]` 下动态 `import('./debug.js')`，**线上不加载**。
+- 本地和线上都能连点标题打开。访客、道具和宝物预览只在当前页面生效，不改共享库存。
 - 打开方式：连点标题「沙沙的银杏」**5 次**（每次间隔 ≤600 ms），面板显示/隐藏；Esc 关闭。标题被换成了按钮，触摸端还额外挡了老 WebView 的双击放大。
 - 面板能看：版本、网络状态、快照来源、`revision`、风铃/归档/弹幕数量、天空时段、请求耗时日志；能改树龄、改叶片状态、切时段、强制刷新、重置、打印日志、抽样弹幕。
-- 改 `debug.js` 也要升 `garden.js` 里动态 import 的 `?v=`。
+- 改 `debug.js` 也要升 `garden.js` 里 import 的 `?v=`。
 
 ---
 
@@ -147,6 +150,7 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.1.5 · sky 3.1.1
 | 风铃插画 | 160×224 WebP | `tree/chimes/` |
 | 原版风铃 | 整图 184×276 WebP，`classic` 造型直接用 `<img>` 铺 | `tree/wind-chime.webp` |
 | 场景道具 | SVG，随视口缩放 | `tree/riverbank.svg`、`tree/leaves-pile.svg` |
+| 宠物皮肤 | 500×400 WebP，透明底，沿用宠物图集单格的比例和站位 | `tree/pet-skins/` |
 | 沙沙形象 | WebP，`feed/assets/` 下 9 张表情 | `feed/assets/shasha-*.webp` |
 
 出图流程（新增宝物图标时照做）：

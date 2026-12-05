@@ -625,5 +625,14 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   motion.addEventListener('change', updateMotion);
   updateMotion();
 
-  return { scare, greet, cheer, praise, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  function dress(equipped) {
+    for (const pet of agents) {
+      if (pet.kind !== 'dog' && pet.kind !== 'cat') continue;
+      const outfit = equipped[pet.kind];
+      if (outfit === `${pet.kind}-suit` || outfit === `${pet.kind}-hanfu`) pet.el.dataset.skin = outfit;
+      else delete pet.el.dataset.skin;
+    }
+  }
+
+  return { scare, greet, cheer, praise, dress, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }

@@ -1,6 +1,6 @@
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.0';
-import { createCritters } from './animals.js?v=3.1.5';
+import { createCritters } from './animals.js?v=3.2.0';
 import { createSky } from './sky.js?v=3.1.1';
 import { createFx } from './fx.js?v=3.1.0';
 import { createFireworks } from './fireworks.js?v=3.6.0';
@@ -9,9 +9,10 @@ import { createBarrage } from './barrage.js?v=3.4.0';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.1.1';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.8.0';
+import { mountTreasure } from './treasure.js?v=3.10.2';
 import { createItemEffects } from './item-effects.js?v=1.2.0';
-import { createVisitors } from './visitors.js?v=1.0.0';
+import { createVisitors } from './visitors.js?v=1.2.0';
+import { mountGardenDebug } from './debug.js?v=3.3.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -19,7 +20,6 @@ const BLOOM = 16 * HOUR;
 const FRUIT = 22 * HOUR;
 const MAX_CHIMES = branchPositions.length;
 const PHASE_NAMES = { growing: '枝叶生长', flowering: '银杏渐黄', fruiting: '金叶满树' };
-const localDebugHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
 const stage = document.querySelector('#tree-stage');
 const artwork = document.querySelector('#tree-art');
@@ -527,7 +527,16 @@ drawTree(canvas, 'growing');
 buildStylePicker();
 barrage = createBarrage(notify, { poll: false, onMessages: () => debug?.renderBarrage() });
 
-async function debugRequestFeed() {
+const useItem = createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion });
+const visitors = createVisitors(scene, {
+  fx,
+  refresh: () => treasure.sync(),
+  claim: slot => treasure.claimVisitor(slot),
+  previewItem: id => treasure.previewItem(id),
+});
+const treasure = mountTreasure(scene, isTreeAt, { useItem, onVisitor: visitors.update, onOutfits: critters.dress });
+
+async function requestTrackedFeed() {
   const start = performance.now();
   feedStatus = '拉取中';
   debug.record('请求庭院数据');
@@ -544,36 +553,36 @@ async function debugRequestFeed() {
   }
 }
 
-feed = createFeed({ request: localDebugHost ? debugRequestFeed : requestFeed, onData: applyFeed, onState: reportLink });
-if (localDebugHost) {
-  const { mountGardenDebug } = await import('./debug.js?v=3.2.1');
-  debug = mountGardenDebug({
-    snapshot: () => ({
-      version: document.querySelector('#version-badge').textContent,
-      network: feedStatus,
-      source: snapshotSource,
-      revision: state?.revision ?? null,
-      plantedAt: state?.plantedAt ?? null,
-      chimes: state?.chimes.length ?? 0,
-      archivedChimes: state?.archive?.length ?? 0,
-      barrage: { loaded: barrage.list().length, enabled: true },
-      sky: { period: sky.state.period, override: sky.current() },
-      preview: { treeAgeHours: treeAgeOverride === null ? null : treeAgeOverride / HOUR, leafPhase: phaseOverride },
-      tree: renderedTree,
-    }),
-    refresh: () => feed.refresh(true),
-    barrage,
-    setTreeAge: hours => {
-      treeAgeOverride = hours === null ? null : hours * HOUR;
-      renderTree();
-    },
-    setLeaf: phase => {
-      phaseOverride = phase;
-      renderTree();
-    },
-    sky,
-  });
-}
+feed = createFeed({ request: requestTrackedFeed, onData: applyFeed, onState: reportLink });
+debug = mountGardenDebug({
+  snapshot: () => ({
+    version: document.querySelector('#version-badge').textContent,
+    network: feedStatus,
+    source: snapshotSource,
+    revision: state?.revision ?? null,
+    plantedAt: state?.plantedAt ?? null,
+    chimes: state?.chimes.length ?? 0,
+    archivedChimes: state?.archive?.length ?? 0,
+    barrage: { loaded: barrage.list().length, enabled: true },
+    sky: { period: sky.state.period, override: sky.current() },
+    preview: { treeAgeHours: treeAgeOverride === null ? null : treeAgeOverride / HOUR, leafPhase: phaseOverride },
+    tree: renderedTree,
+  }),
+  refresh: () => feed.refresh(true),
+  barrage,
+  setTreeAge: hours => {
+    treeAgeOverride = hours === null ? null : hours * HOUR;
+    renderTree();
+  },
+  setLeaf: phase => {
+    phaseOverride = phase;
+    renderTree();
+  },
+  sky,
+  visitors,
+  catalog: treasure.catalog,
+  previewItem: treasure.previewItem,
+});
 
 // 先拿本地快照把树和风铃画出来，再去服务器核对；首次访问才等网络。
 const cached = readCache();
@@ -663,13 +672,6 @@ function isTreeAt(clientX, clientY) {
   return pixel.data[3] >= 128;
 }
 
-const useItem = createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion });
-const visitors = createVisitors(scene, {
-  fx,
-  refresh: () => treasure.sync(),
-  claim: slot => treasure.claimVisitor(slot),
-});
-const treasure = mountTreasure(scene, isTreeAt, { useItem, onVisitor: visitors.update });
 scene.addEventListener('click', event => {
   if (event.target.closest('button, .time-switch, .debug-panel, .item-pouch')) return;
   const pet = event.target.closest('.pet');

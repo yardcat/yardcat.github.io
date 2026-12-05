@@ -19,6 +19,7 @@ const LOOT = [
   { id: 'bone', name: '骨头', caption: '旺财谗哭了', stars: 1 },
   { id: 'pebble', name: '花纹石', caption: '石头上有一条小小的河', stars: 1 },
 ];
+const lootById = new Map(LOOT.map(item => [item.id, item]));
 
 // 商店价格和可购买的商品以服务端返回的为准。
 const SHOP = [
@@ -38,6 +39,8 @@ const GIFT_GOODS = [
   { id: 'ninja-ramen', name: '忍者拉面', glyph: '🍜' },
 ];
 const POUCH_GOODS = [...GIFT_GOODS, ...SHOP];
+const PET_GROUPS = [{ id: 'dog', name: '旺财' }, { id: 'cat', name: '小猫' }];
+const OUTFIT_STYLES = [{ id: 'suit', name: '西装' }, { id: 'hanfu', name: '汉服' }];
 
 export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const meadow = document.querySelector('#dig-meadow');
@@ -57,7 +60,15 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const tabShop = document.querySelector('#treasure-tab-shop');
   const panelItems = document.querySelector('#treasure-panel-items');
   const panelShop = document.querySelector('#treasure-panel-shop');
+  const treasureBody = chest.querySelector('.treasure-body');
+  const shopTabGoods = document.querySelector('#shop-tab-goods');
+  const shopTabClothes = document.querySelector('#shop-tab-clothes');
+  const shopPanelGoods = document.querySelector('#shop-panel-goods');
   const shopList = document.querySelector('#shop-list');
+  const wardrobePanel = document.querySelector('#pet-wardrobe');
+  const wardrobeStatus = document.querySelector('#wardrobe-status');
+  const wardrobeStock = document.querySelector('#wardrobe-stock');
+  const wardrobePets = document.querySelector('#wardrobe-pets');
   const pouch = document.querySelector('#item-pouch');
   const pouchToggle = document.querySelector('#pouch-toggle');
   const pouchPanel = document.querySelector('#pouch-panel');
@@ -68,7 +79,9 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   let ownerKey;
   let saved;
   let prices;
+  let treasureSets = [];
   let shopPrices;
+  let skinShop;
   let receivedAt;
   let serverTime;
   let loading;
@@ -94,18 +107,31 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (!force && saved && result.treasure.revision < saved.revision) return;
     saved = result.treasure;
     prices = result.prices;
+    treasureSets = result.treasureSets ?? treasureSets;
     shopPrices = result.shop ?? shopPrices;
+    skinShop = result.skinShop ?? skinShop;
     receivedAt = performance.now();
     serverTime = result.serverTime;
     storageWarning.hidden = true;
     render();
-    hooks.onVisitor?.(result.visitor, serverTime);
+    hooks.onVisitor?.(result.visitor, serverTime, result.nextVisitAt, saved.visitorLog ?? []);
+    hooks.onOutfits?.(saved.wardrobe?.equipped ?? {});
   }
 
   function reportError(error) {
     if (error.snapshot?.treasure) accept(error.snapshot);
     storageWarning.textContent = error.message;
     storageWarning.hidden = false;
+    if (!skinShop) wardrobeStatus.textContent = error.message;
+  }
+
+  function setFeedback(text = '', tone = '') {
+    feedback.dataset.tone = tone;
+    feedback.textContent = text;
+  }
+
+  function purchaseMessage(name, price) {
+    return `已购买${name}，花费 ${price} 沙币。`;
   }
 
   async function load() {
@@ -156,7 +182,8 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     } catch (error) {
       reportError(error);
       if (action === 'dig' || action === 'claim-visitor') showCaption(error.message);
-      else if (action === 'buy' || action === 'use') message.textContent = error.message;
+      else if (message === feedback) setFeedback(error.message);
+      else message.textContent = error.message;
     } finally {
       changing = false;
     }
@@ -205,32 +232,166 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   function render() {
     balance.textContent = String(saved.coins);
     renderQuota();
-    const rows = LOOT.filter(item => saved.items[item.id]).map(item => {
-      const row = document.createElement('li');
-      row.dataset.item = item.id;
-      const details = document.createElement('span');
-      const name = document.createElement('strong');
-      name.textContent = item.name;
+    renderLoot();
+    renderShop();
+    renderWardrobe();
+    renderPouch();
+  }
+
+  function lootRow(item) {
+    const quantity = saved.items[item.id] ?? 0;
+    const row = document.createElement('li');
+    row.dataset.item = item.id;
+    row.classList.toggle('is-missing', !quantity);
+    const details = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = item.name;
+    const amount = document.createElement('small');
+    amount.className = 'treasure-amount';
+    amount.textContent = quantity ? `× ${quantity} · 单件 ${prices[item.id]} 沙币` : '未收集';
+    details.append(name);
+    row.append(icon(item.id, quantity ? item.stars : null), details);
+    if (quantity) {
       const caption = document.createElement('small');
       caption.className = 'treasure-caption';
       caption.textContent = item.caption;
-      const amount = document.createElement('small');
-      amount.className = 'treasure-amount';
-      amount.textContent = `× ${saved.items[item.id]} · 单件 ${prices[item.id]} 沙币`;
-      details.append(name, starsNode(item.stars), caption, amount);
+      details.append(starsNode(item.stars), caption);
       const sell = document.createElement('button');
       sell.type = 'button';
       sell.className = 'button hang treasure-sell';
+      sell.dataset.sell = item.id;
       sell.textContent = '出售';
       sell.setAttribute('aria-label', `出售一件${item.name}，获得 ${prices[item.id]} 沙币`);
-      sell.addEventListener('click', () => sellOne(item, sell));
-      row.append(icon(item.id, item.stars), details, sell);
-      return row;
+      sell.addEventListener('click', () => sellLoot('sell', item, sell));
+      row.append(sell);
+    }
+    details.append(amount);
+    return row;
+  }
+
+  function lootList(items) {
+    const node = document.createElement('ul');
+    node.className = 'treasure-items';
+    node.append(...items.map(lootRow));
+    return node;
+  }
+
+  function renderLoot() {
+    const owned = LOOT.filter(item => saved.items[item.id]);
+    const grouped = new Set();
+    const groups = [];
+    for (const set of treasureSets) {
+      const items = set.items.map(id => lootById.get(id));
+      if (items.some(item => !item)) continue;
+      const counts = items.map(item => saved.items[item.id] ?? 0);
+      const collected = counts.filter(Boolean).length;
+      if (!collected) continue;
+      for (const item of items) grouped.add(item.id);
+      const complete = Math.min(...counts);
+      const group = document.createElement('section');
+      group.className = 'treasure-set';
+      group.dataset.set = set.id;
+      const header = document.createElement('div');
+      header.className = 'treasure-set-head';
+      const details = document.createElement('div');
+      const title = document.createElement('h3');
+      title.textContent = set.name;
+      const progress = document.createElement('small');
+      progress.textContent = complete ? `已集齐 · 可卖 ${complete} 套` : `已收集 ${collected}/${items.length} 件`;
+      details.append(title, progress);
+      const sell = document.createElement('button');
+      sell.type = 'button';
+      sell.className = 'button hang treasure-set-sell';
+      sell.dataset.sell = set.id;
+      sell.disabled = !complete;
+      sell.setAttribute('aria-label', `整套出售${set.name}，获得 ${set.price} 沙币`);
+      const payout = document.createElement('small');
+      payout.textContent = `${set.price} 沙币 / 套`;
+      sell.append(complete ? '出售一套' : '未集齐', payout);
+      sell.addEventListener('click', () => sellLoot('sell-set', set, sell));
+      header.append(details, sell);
+      group.append(header, lootList(items));
+      groups.push(group);
+    }
+    const ungrouped = owned.filter(item => !grouped.has(item.id));
+    if (ungrouped.length) groups.push(lootList(ungrouped));
+    list.replaceChildren(...groups);
+    empty.hidden = owned.length !== 0;
+  }
+
+  function renderWardrobe() {
+    wardrobeStatus.hidden = Boolean(skinShop);
+    wardrobeStock.hidden = !skinShop;
+    if (!skinShop) wardrobeStatus.textContent = '暂时无法读取服装。';
+    if (!skinShop) return;
+    const { owned = [], equipped = {} } = saved.wardrobe ?? {};
+    const focused = wardrobePets.contains(document.activeElement) ? document.activeElement.dataset.skin : null;
+    const groups = PET_GROUPS.map(pet => {
+      const group = document.createElement('section');
+      const header = document.createElement('div');
+      header.className = 'wardrobe-pet-heading';
+      const title = document.createElement('h3');
+      title.textContent = pet.name;
+      const original = createWardrobeButton(`${pet.id}-default`, equipped[pet.id] ? '换回原样' : '原样', `给${pet.name}换回原样`, !equipped[pet.id]);
+      original.addEventListener('click', () => changeOutfit(original, 'equip-skin', `${pet.name}换回原样啦。`));
+      header.append(title, original);
+      const cards = document.createElement('ul');
+      cards.className = 'wardrobe-grid';
+      for (const style of OUTFIT_STYLES) {
+        const id = `${pet.id}-${style.id}`;
+        const price = skinShop[id]?.price;
+        if (!Number.isSafeInteger(price)) continue;
+        const wearing = equipped[pet.id] === id;
+        const purchased = owned.includes(id);
+        const card = document.createElement('li');
+        const image = document.createElement('img');
+        image.src = `./pet-skins/${id}.webp`;
+        image.alt = `${pet.name}穿${style.name}`;
+        image.loading = 'lazy';
+        const name = document.createElement('strong');
+        name.textContent = style.name;
+        const label = wearing ? '穿着中' : purchased ? '换上' : `${price} 沙币`;
+        const actionName = wearing ? `${pet.name}穿着${style.name}` : purchased ? `给${pet.name}换上${style.name}` : `花 ${price} 沙币买${pet.name}的${style.name}`;
+        const button = createWardrobeButton(id, label, actionName, wearing || (!purchased && saved.coins < price));
+        button.classList.add(purchased ? 'shop-use' : 'shop-buy');
+        const message = purchased ? `${pet.name}已换上${style.name}。` : `${purchaseMessage(`${pet.name}的${style.name}`, price)}已自动穿上。`;
+        button.addEventListener('click', () => changeOutfit(button, purchased ? 'equip-skin' : 'buy-skin', message));
+        card.append(image, name, button);
+        cards.append(card);
+      }
+      group.append(header, cards);
+      return group;
     });
-    list.replaceChildren(...rows);
-    empty.hidden = rows.length !== 0;
-    renderShop();
-    renderPouch();
+    wardrobePets.replaceChildren(...groups);
+    if (focused && chest.open && !wardrobePanel.hidden && !panelShop.hidden) {
+      (wardrobePets.querySelector(`[data-skin="${focused}"]:not(:disabled)`) ?? shopTabClothes).focus({ preventScroll: true });
+    }
+  }
+
+  function createWardrobeButton(id, label, accessibleName, disabled) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button hang wardrobe-action';
+    button.dataset.skin = id;
+    button.textContent = label;
+    button.setAttribute('aria-label', accessibleName);
+    button.disabled = disabled;
+    return button;
+  }
+
+  async function changeOutfit(button, action, message) {
+    if (changing) return;
+    const returnFocus = button === document.activeElement;
+    setFeedback();
+    button.disabled = true;
+    const result = await change(action, button.dataset.skin);
+    if (result) {
+      setFeedback(message, action === 'buy-skin' ? 'purchase' : '');
+      if (returnFocus && chest.open && !wardrobePanel.hidden && !panelShop.hidden) shopTabClothes.focus({ preventScroll: true });
+    } else if (button.isConnected) {
+      button.disabled = false;
+      if (returnFocus) button.focus({ preventScroll: true });
+    }
   }
 
   const priceOf = item => shopPrices?.[item.id];
@@ -334,11 +495,11 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   async function buyOne(item, button) {
     const returnFocus = button === document.activeElement;
     if (changing) return;
-    feedback.textContent = '';
+    setFeedback();
     button.disabled = true;
     const result = await change('buy', item.id);
     if (result) {
-      feedback.textContent = `买了一份${item.name}，花掉 ${priceOf(item)} 沙币。`;
+      setFeedback(purchaseMessage(item.name, priceOf(item)), 'purchase');
       if (returnFocus) focusShop(item.id, 'buy');
     } else {
       button.disabled = false;
@@ -349,7 +510,8 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (changing) return;
     const returnFocus = button === document.activeElement;
     const fromPouch = message === pouchStatus;
-    message.textContent = `正在使用${item.name}…`;
+    if (fromPouch) message.textContent = `正在使用${item.name}…`;
+    else setFeedback(`正在使用${item.name}…`);
     button.disabled = true;
     const result = await change('use', item.id, message);
     if (!result) {
@@ -366,15 +528,16 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     hooks.useItem?.(result.used ?? item.id, showCaption);
   }
 
-  async function sellOne(item, button) {
+  async function sellLoot(action, item, button) {
+    if (changing) return;
     const returnFocus = button === document.activeElement;
-    feedback.textContent = '';
+    setFeedback();
     button.disabled = true;
-    const sold = await change('sell', item.id);
-    button.disabled = false;
-    if (sold) feedback.textContent = `已出售 ${item.name}，获得 ${prices[item.id]} 沙币。`;
-    if (returnFocus && chest.open) {
-      (list.querySelector(`[data-item="${item.id}"] button`) ?? list.querySelector('button') ?? close).focus();
+    const sold = await change(action, item.id);
+    if (button.isConnected) button.disabled = false;
+    if (sold) setFeedback(`已出售${action === 'sell-set' ? '一套' : '一件'}${item.name}，获得 ${sold.soldFor ?? prices[item.id]} 沙币。`);
+    if (returnFocus && chest.open && !panelItems.hidden) {
+      (list.querySelector(`[data-sell="${item.id}"]:not(:disabled)`) ?? list.querySelector('button:not(:disabled)') ?? close).focus();
     }
   }
 
@@ -405,6 +568,12 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const item = (collection === 'items' ? LOOT : GIFT_GOODS).find(entry => entry.id === id);
     showCaption(`收到了${item.name}`, collection === 'items' ? '已放进「我的宝物」' : '已放进右上角「道具」', item.stars ? item : null);
     return true;
+  }
+
+  function previewItem(id) {
+    const item = LOOT.find(entry => entry.id === id);
+    if (item) showCaption(`预览：${item.name}`, item.caption, item);
+    else if (POUCH_GOODS.some(entry => entry.id === id)) hooks.useItem?.(id, showCaption);
   }
 
   function setActive(next) {
@@ -496,7 +665,30 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     tabShop.tabIndex = shopOpen ? 0 : -1;
     panelItems.hidden = shopOpen;
     panelShop.hidden = !shopOpen;
-    feedback.textContent = '';
+    treasureBody.scrollTop = 0;
+    setFeedback();
+  }
+
+  const shopCategories = [[shopTabGoods, shopPanelGoods], [shopTabClothes, wardrobePanel]];
+  function selectCategory(selected) {
+    for (const [tab, panel] of shopCategories) {
+      const active = tab === selected;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      panel.hidden = !active;
+    }
+    treasureBody.scrollTop = 0;
+    setFeedback();
+  }
+  for (const [tab] of shopCategories) {
+    tab.addEventListener('click', () => selectCategory(tab));
+    tab.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? shopTabGoods : event.key === 'End' ? shopTabClothes : tab === shopTabGoods ? shopTabClothes : shopTabGoods;
+      selectCategory(next);
+      next.focus();
+    });
   }
   tabItems.addEventListener('click', () => selectTab(false));
   tabShop.addEventListener('click', () => selectTab(true));
@@ -511,7 +703,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   open.addEventListener('click', () => {
     setActive(false);
     setPouchOpen(false);
-    feedback.textContent = '';
+    setFeedback();
     chest.showModal();
     sync();
   });
@@ -536,7 +728,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     pouchToggle.focus();
   });
   document.addEventListener('click', event => {
-    if (!pouch.contains(event.target)) setPouchOpen(false);
+    if (!pouchPanel.contains(event.target) && !pouchToggle.contains(event.target)) setPouchOpen(false);
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sync();
@@ -553,5 +745,5 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (!document.hidden && (chest.open || !pouchPanel.hidden) && !changing) sync();
   }, 25000);
   sync();
-  return { sync, claimVisitor };
+  return { sync, claimVisitor, previewItem, catalog: { goods: POUCH_GOODS, loot: LOOT, treasureIcon: icon } };
 }
