@@ -1,15 +1,199 @@
 # AGENTS.md
 
-给在这个仓库里干活的 AI / 人类协作者看。这里只讲**云端怎么连、怎么部署、数据库怎么建和改**；前端视觉与交互细节直接读 `tree/` 下的代码。
+给在这个仓库里干活的 AI / 人类协作者看。先读第 1–2 节搞清楚**这是什么、怎么跑**，再按需跳到前端（3–6）、后端（7–11）、排障（12）、已知问题（13）。
 
 ---
 
-## 1. 架构
+## 1. 仓库全貌
+
+这个仓库同时托管了**四套互不相干的静态站点**，外加一套云函数。改哪一块，别碰其它块。
+
+| 路径 | 是什么 | 入口 | 有无后端 |
+| --- | --- | --- | --- |
+| `index.html` + `assets/` | **成都市地方史资源库**，单文件应用（HTML 内联全部 CSS/JS，162 KB），检索数据 8.2 MB | `/index.html` | 无，纯本地检索 |
+| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | `/tree/index.html` | 有，走 CloudBase |
+| `feed/` | **哄沙沙吃饭 · 投喂大作战**，独立小游戏页 | `/feed/index.html` | 无 |
+| `fireworks/` | **夜空烟花 · 沙沙我爱你**，独立烟花页 | `/fireworks/index.html` | 无 |
+| `cloudbase/` | 云函数 `api` + PostgreSQL 建表 SQL | — | 就是 tree 的后端 |
+
+补充关系：
+
+- `tree/` 里引用了一张 `../feed/assets/shasha-happy.webp`（沙沙形象），**跨目录依赖**，别随手删 `feed/assets/`。
+- 四个页面之间**没有任何链接跳转**，各自独立访问。
+- `GitHub-Pages部署说明.md` 是根站（地方史库）的发布说明，与 `tree/` 无关。
+- `worker/`、`migrations/`、`tests/`、`wrangler.toml` 是 **Cloudflare Worker + D1 时代的遗留**，已不再部署。不要拿 `migrations/*.sql`（SQLite 语法）去 PG 执行。
+
+---
+
+## 2. 技术栈与运行方式
+
+- **零构建**：没有 `package.json`、没有打包器、没有 lint/format 配置。改完文件就是最终产物。
+- **原生 ESM**：`tree/` 用 `<script type="module">` + 相对路径 `import`，靠 `?v=` 做缓存失效（见 3.2）。
+- **零运行时依赖**：云函数 `package.json` 的 `dependencies` 是空的。
+- **代码风格**：2 空格缩进、单引号、行尾分号；不引入框架、不用 TypeScript，状态放在工厂闭包里（`createXxx()` 返回一组方法）。
+- **浏览器基线**：现代常青浏览器 + 微信内置浏览器（X5）。代码里用了 `overflow: clip`、`color-mix()`、`clamp()`、WebP、Canvas 2D、ESM，不支持 IE / 老安卓。
+
+本地预览：
+
+```bash
+cd /Users/yao/codes/yardcat.github.io
+python3 -m http.server 8123
+# 打开 http://localhost:8123/tree/
+```
+
+- 必须走 HTTP，`file://` 下 ESM 与 `fetch` 都跑不起来。
+- 但**本地 origin 会被后端拒绝**（CORS 白名单只有 `https://yardcat.github.io`），所以本地只能验静态与交互，联调请直接对线上站点。
+- 例外：`localhost` / `127.0.0.1` 会自动启用调试面板（见 3.6）。
+
+---
+
+## 3. 前端工程约定（tree/）
+
+### 3.1 模块装配
+
+`garden.js` 是唯一入口，负责查 DOM、装配各模块、绑定事件；其它文件都是 `createXxx(...)` 工厂或纯函数，需要 DOM 元素时由入口传进来。
+
+| 模块 | 职责 |
+| --- | --- |
+| `tree-art.js` | 银杏树绘制（canvas）、树形坐标、叶片配色，导出 `VIEW` / `branchPositions` |
+| `leaves.js` | 落叶层：按生长阶段飘落、堆在地面 |
+| `animals.js` | 院里的小动物：猫、狗、鸟，含 `cheer(kind)` 逗狗 |
+| `sky.js` | 昼夜插值：天空色、日月位置、雾气，支持调试覆盖时段 |
+| `fx.js` | 氛围粒子：萤火虫、光尘、点击爱心/星星、流星 |
+| `fireworks.js` | 商店烟花的 canvas 动画，按树冠像素求空位 |
+| `chime-art.js` | 风铃造型表与 SVG 绘制，导出 `CHIME_STYLES` |
+| `barrage.js` | 弹幕层：泳道分配、防追尾、速度随机 |
+| `shared-garden.js` | 所有 HTTP 请求 + 访客标识（`requestId` / `createChimeIdentity`） |
+| `feed.js` | 庭院快照的拉取调度 + `localStorage` 缓存 |
+| `character-limit.js` | 输入框字数限制，**正确处理中文输入法 composition** |
+| `treasure.js` | 宝箱弹窗、挖掘、售卖、小卖部、道具栏 |
+| `item-effects.js` | 道具使用效果（签文、奶茶、锦鲤等） |
+| `visitors.js` | 串门客人（悟空、黛玉、关羽…）与礼物 |
+| `shop-art.js` | 小卖部道具的 SVG 图标 |
+| `debug.js` | 本机调试面板，仅 localhost 动态加载 |
+
+约定：
+
+- 注释用中文，解释「为什么」而不是「做了什么」。
+- 模块之间不互相 `import` DOM 元素，靠参数传入（`createCritters(scene, layer, stage, bird, { fx, leaves, ripple })`）。
+- 新增模块记得在 `garden.js` 顶部 import 时带 `?v=`，并同步更新所有引用它的地方。
+
+### 3.2 版本号与缓存（最容易踩）
+
+**每个模块有自己的版本号，改哪个升哪个**，不是全站统一。
+
+当前实际值（2026-12-05，改动前先 `grep` 确认）：
+
+```
+tree/index.html   style.css?v=3.8.0   garden.js?v=3.8.0      ← 跟随"发布号"
+garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.1.5 · sky 3.1.1
+                  fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.1.1 · barrage 3.4.0
+                  chime-art 2.9.1 · feed 3.1.1 · character-limit 3.0.3
+                  treasure 3.8.0 · item-effects 1.2.0 · visitors 1.0.0
+                  debug 3.2.1（动态 import，仅 localhost）
+```
+
+规矩：
+
+1. 改了 `tree/x.js` → 把**所有 import 它的地方**的 `?v=` 一起升（`grep -rn "x.js?v=" tree/`）。
+2. 改了 `style.css` → 升 `tree/index.html` 里的 `style.css?v=`。
+3. 改了 `garden.js` → 升 `tree/index.html` 里的 `garden.js?v=`。
+4. 一次功能改动通常同时升「发布号」（`style.css` + `garden.js`）和一个模块号，提交信息里写 `(v3.8.0)`。
+
+⚠️ 已知不一致：`shared-garden.js` 被三处以不同版本引用（`garden.js` 3.1.1 / `barrage.js` 3.1.0 / `treasure.js` 3.4.0），浏览器会**加载三份实例**。它目前只导出纯函数，没有共享状态，所以无副作用；但改它时必须三处一起升。
+
+⚠️ `tree/index.html` 里的 `#version-badge` 带 `hidden`，内容停在 `v3.6.0`，且没有任何代码更新它。**不要拿它判断线上版本**，看 `index.html` 的 `?v=`。
+
+### 3.3 数据流与同步
+
+- **进入页面拉一次**：`GET /api/garden?with=barrage` 一次拿回庭院快照 + 最新 50 条弹幕 + `serverTime`。**不轮询**（`feed.js` 顶部的注释写明了原因）。
+- 写操作（挂风铃、发弹幕、挖宝、买卖）的响应里**带最新快照**，前端直接拿来更新，不额外请求。
+- 重新拉取的时机：`visibilitychange`（切回页面）、`online`（网络恢复）；`feed.js` 内部有 5 秒最小间隔，防止来回切标签刷请求。
+- 宝箱单独一套：`visibilitychange` 同步；弹窗/道具栏打开时每 25 秒对表；窗口 `focus` 时同步。版本冲突（`code: "conflict"`）会自动拿最新状态重试一次。
+- 首帧用 `localStorage` 里的旧快照先画，避免白屏（`garden-feed:v1`，7 天 TTL）。
+
+### 3.4 样式
+
+- 设计变量集中在 `tree/style.css` 顶部 `:root`：米白 `#f4f1ea`、纸色 `--paper`、墨绿 `--ink`、金 `--gold`、衬线 `--serif`。
+- 排版以 `clamp()` 做流体字号，不写死 px 断点字号。
+- 响应式断点：`500`、`800`（配合 `(pointer: coarse)` 的 `950`）、`480`、`360`。
+- `prefers-reduced-motion: reduce` 有两处：关掉眨眼/装饰动画，JS 侧（`fx.js` / `fireworks.js` / `garden.js`）也各自判断。
+- 场景元素靠 `z-index` 分层：背景 1–13，动物/道具 7000–7600，粒子层 81000–82000；弹窗用原生 `<dialog>` 顶层，不参与这套数字。新增元素先看邻居再定值，别随手写 9999。
+
+### 3.5 可访问性与移动端
+
+- 所有可交互元素有 `focus-visible` 金色描边（`outline: 2px solid var(--gold)`），键盘可走通。
+- 弹窗用原生 `<dialog>`，焦点与 Esc 交给浏览器；标签页用 `tabIndex` 切换（`tabItems` / `tabShop`）。
+- 键盘挖宝：拿起铲子后 `#scene` 会被设成 `tabindex="-1"` 并聚焦，Enter / 空格挖一铲。
+- 微信双击放大：`viewport` 加 `maximum-scale=1, user-scalable=no`，全局 `touch-action: manipulation`（单指平移、双指缩放仍然保留）。
+- 底部留白用 `env(safe-area-inset-bottom)`，刘海屏不压按钮。
+- 图标/装饰性元素一律 `aria-hidden="true"`；状态提示用 `role="status"`。
+
+### 3.6 本机调试面板
+
+- 只在 `localhost` / `127.0.0.1` / `[::1]` 下动态 `import('./debug.js')`，**线上不加载**。
+- 打开方式：连点标题「沙沙的银杏」**5 次**（每次间隔 ≤600 ms），面板显示/隐藏；Esc 关闭。标题被换成了按钮，触摸端还额外挡了老 WebView 的双击放大。
+- 面板能看：版本、网络状态、快照来源、`revision`、风铃/归档/弹幕数量、天空时段、请求耗时日志；能改树龄、改叶片状态、切时段、强制刷新、重置、打印日志、抽样弹幕。
+- 改 `debug.js` 也要升 `garden.js` 里动态 import 的 `?v=`。
+
+---
+
+## 4. 素材与出图
+
+| 类型 | 规格 | 位置 |
+| --- | --- | --- |
+| 宝物图标 | 320×320 WebP，透明底，单件 16–25 KB | `tree/treasure-icons/` |
+| 旧宝物图集 | 768×768，3×3 九宫格，用 `background-position` 切 | `tree/treasure-atlas.webp` |
+| 风铃插画 | 160×224 WebP | `tree/chimes/` |
+| 原版风铃 | 整图 184×276 WebP，`classic` 造型直接用 `<img>` 铺 | `tree/wind-chime.webp` |
+| 场景道具 | SVG，随视口缩放 | `tree/riverbank.svg`、`tree/leaves-pile.svg` |
+| 沙沙形象 | WebP，`feed/assets/` 下 9 张表情 | `feed/assets/shasha-*.webp` |
+
+出图流程（新增宝物图标时照做）：
+
+1. 生成图**必须用纯白底**，不要用「透明背景」——模型会把棋盘格烤进图里。
+2. 用 Pillow 泛洪抠白底（阈值约 42）+ 边缘羽化。
+3. 缩到 320×320 存 WebP，单件控制在 25 KB 以内。
+4. 后端 `treasure-state.js` 的 `loot` 加 `[id, 单价, 星级]`（决定掉落概率与售价）；前端 `treasure.js` 的 `LOOT` 加 `{ id, name, caption, stars }`（决定展示与文案），**两边星级必须一致**。
+5. `style.css` 里加 `.treasure-icon[data-sprite="<id>"]` 的背景图。
+6. 单价决定星级：1★ ≤11、2★ 12–19、3★ 20–34、4★ 35–59、5★ ≥60；每星命中率 5/10/15/30/40（5★→1★），同星级平分。
+
+`tree/chimes/` 与 `tree/treasure-icons/` 里还留着几张 `*-watercolor.png` 源图，是出图中间产物，别当运行资源引用。
+
+---
+
+## 5. 测试
+
+仓库只有一个测试文件，且**只覆盖遗留的 Cloudflare Worker**（用 `node:sqlite` 内存库跑 `migrations/`）：
+
+```bash
+node --test tests/garden-v3.test.mjs
+# 当前结果：pass 3 / fail 1
+```
+
+- 必须**指定文件路径**：`node --test tests/` 会把 `tests` 当模块解析，直接 `MODULE_NOT_FOUND`。
+- `node:sqlite` 在 Node 22 早期版本要加 `--experimental-sqlite`；当前环境（22.23.4）已默认可用，只打一条 ExperimentalWarning。
+- 失败的那条是 `treasure imports once, refills on the server...`，断言 `digRefilledAt` 精确相等，与遗留 worker 实现漂移了 200 ms 左右。**已知问题，不是回归**。
+- CloudBase 函数没有单元测试。验证方式是对线上接口发 `curl`（见 10.4），或用无头浏览器看真实页面。
+
+前端回归建议：`--headless=new` 的 Chrome + CDP（`Runtime.evaluate` 量 `getBoundingClientRect`、`Page.captureScreenshot` 截图）。注意本机 sandbox 下必须加 `--no-sandbox --disable-gpu --disable-dev-shm-usage` 才能起来。
+
+---
+
+## 6. Git 约定
+
+- 单分支 `main`，直接提交推送，没有 PR 流程。
+- 提交信息前缀：`tree:`（后院功能/样式）、`docs:`（文档）、`chore:`（杂项）；功能类在末尾带版本号 `(v3.8.0)`。
+- 版本 tag 只有一个 `tree-v3.0.0`，之后没再打；发版靠提交信息里的版本号。
+- `.workbuddy/`、`.cloudbase/`、`node_modules/`、`.env` 已写进 `.gitignore`；`.DS_Store` 没写进去，只是恰好没被 add，别提交它。
+
+---
+
+## 7. 架构与连接（CloudBase）
 
 ```
 GitHub Pages（纯静态，无构建）
-  ├─ index.html / assets/       站点首页
-  └─ tree/                      沙沙的银杏后院
+  └─ tree/  沙沙的银杏后院
         │  fetch（Origin 白名单校验）
         ▼
 CloudBase 云函数 api            CBF 运行时，Nodejs24.11，单函数按路径分发
@@ -17,15 +201,6 @@ CloudBase 云函数 api            CBF 运行时，Nodejs24.11，单函数按路
         ▼
 CloudBase PostgreSQL            garden / garden_chimes / garden_barrage / garden_treasure / comments
 ```
-
-- 前端没有打包步骤，改完直接 push。
-- 后端只有 `cloudbase/functions/api` 一个函数，路由表写在 `index.js`。
-- `worker/` 和 `migrations/` 是 Cloudflare Worker + D1 时代的遗留物，**不要再改**，也不要拿 `migrations/*.sql` 去 PG 执行（那是 SQLite 语法）。
-- `tests/garden-v3.test.mjs` 测的是遗留 worker，跟 CloudBase 函数无关。
-
----
-
-## 2. 连接信息（唯一真相）
 
 | 项 | 值 | 出处 |
 | --- | --- | --- |
@@ -50,7 +225,7 @@ CloudBase PostgreSQL            garden / garden_chimes / garden_barrage / garden
 
 ---
 
-## 3. 首次搭建（从零到能跑）
+## 8. 首次搭建（从零到能跑）
 
 ```bash
 # 0. 前置
@@ -82,16 +257,16 @@ tcb deploy --yes
 curl -s -o /dev/null -w '%{http_code}\n' \
   -H 'Origin: https://yardcat.github.io' \
   'https://cssly-d1gmi4ctxa813545e-1258631190.ap-shanghai.app.tcloudbase.com/api/garden'
-# 期望 200；503 说明 Key 或网关有问题，见第 7 节
+# 期望 200；503 说明 Key 或网关有问题，见第 11 节
 ```
 
 第 7 步（换环境时才需要）：同步改三处 —— `cloudbaserc.json` 的 `envId`、`tree/shared-garden.js` 的 `CLOUDBASE_ORIGIN`、`cloudbase/.env` 里的 Key。
 
 ---
 
-## 4. 日常部署
+## 9. 日常部署
 
-### 4.1 云函数
+### 9.1 云函数
 
 ```bash
 cd cloudbase
@@ -103,7 +278,7 @@ tcb deploy --dry-run          # 只看部署计划，不动线上
 - **只有 `tcb deploy` 会按 `gateway.routes` 创建/更新网关路由**。单独 `tcb fn deploy api` 只更新函数代码，新环境上路由不存在 → 所有请求返回网关级 `404 INVALID_PATH`（`server: tcbgw`）。
 - 改完函数**必须部署**才生效，本地改文件对线上零影响。
 
-### 4.2 前端
+### 9.2 前端
 
 ```bash
 git push origin main          # GitHub Pages 自动发布
@@ -111,27 +286,15 @@ git push origin main          # GitHub Pages 自动发布
 
 CDN 有 **30–60 秒**延迟，刚 push 就验证大概率拿到旧 HTML，别急着判定失败。
 
-### 4.3 版本号（硬规矩）
+### 9.3 只改数据
 
-`tree/` 下任何 `.js` / `.css` 改动，都要把引用处的 `?v=` 一起升：
-
-```bash
-# 改完先看现有版本
-grep -o 'style\.css?v=[0-9.]*\|garden\.js?v=[0-9.]*' tree/index.html
-grep -n "?v=" tree/garden.js
-```
-
-规则：`tree/index.html` 里的 `style.css?v=` 和 `garden.js?v=`、以及 `garden.js` 里所有 `import './xxx.js?v='` 必须同版本。漏升 = 浏览器继续吃旧缓存，线上"改了没反应"。
-
-### 4.4 只改数据
-
-不需要部署，直接跑 SQL（见 5.4）。浏览器下次同步（加载页面、开宝箱、切回窗口）即可看到。
+不需要部署，直接跑 SQL（见 10.4）。浏览器下次同步（加载页面、开宝箱、切回窗口）即可看到。
 
 ---
 
-## 5. 数据库
+## 10. 数据库
 
-### 5.1 表结构
+### 10.1 表结构
 
 | 表 | 用途 | 主键 / 要点 |
 | --- | --- | --- |
@@ -160,7 +323,7 @@ grep -n "?v=" tree/garden.js
 - `digs`：当前可用挖掘次数，每小时 +1（按 `digRefilledAt` 起算，离线多久就补多少次，不设上限）
 - `adopted`：首次建共用行时的合并标记，防止重复补次数
 
-### 5.2 迁移
+### 10.2 迁移
 
 `cloudbase/sql/` 必须按序执行，全部幂等（`IF NOT EXISTS` / `CREATE OR REPLACE`）：
 
@@ -181,15 +344,15 @@ tcb db execute -e cssly-d1gmi4ctxa813545e --sql "$(cat cloudbase/sql/0001_init.s
 # 或控制台「SQL 型数据库 → SQL 编辑器」整段粘贴执行
 ```
 
-### 5.3 设计要点（改之前先读）
+### 10.3 设计要点（改之前先读）
 
-- **`revision` 是前端轮询的"有没有变化"信号**，由触发器维护（浇水、挂/改/删风铃都会 +1）。不要手工改它去骗前端，除非确实改了数据。
+- **`revision` 是前端判断「有没有变化」的信号**，由触发器维护（浇水、挂/改/删风铃都会 +1）。不要手工改它去骗前端，除非确实改了数据。
 - **风铃挂载**：`garden_chime_placement` 触发器自动分配最小空 slot，满了就归档最旧的；`garden_chime_lock` 用 `pg_advisory_xact_lock` 防并发抢同一 slot。函数侧不要自己算 slot。
 - **宝箱乐观锁**：`PATCH /garden_treasure?owner=eq.<key>&revision=eq.<N>`，返回行数为 1 才算成功；否则回 `409` + `code: "conflict"`，前端拿最新状态自动重试一次。
 - **RLS**：`garden_treasure` 开了行级安全，云函数用 service_role API Key 绕过。这个 Key 只能待在服务端，**绝不能出现在前端代码里**。
 - **`garden` 的 `id = 1` 行不能删**，删了 `toSnapshot()` 直接抛错，整个庭院读不出来。
 
-### 5.4 常用运维 SQL
+### 10.4 常用运维 SQL
 
 ```bash
 E=cssly-d1gmi4ctxa813545e
@@ -218,15 +381,15 @@ tcb db execute -e $E --sql "DELETE FROM garden_chimes"
 - 改 JSONB 用 `jsonb_set` 或 `||` 合并，**不要** `SET state = '{...}'` 整行覆盖，会把没写的字段（`goods`、`adopted`）抹掉。
 - 改完可回读验证：`curl -s -X POST <域名>/api/garden/treasure -H 'Content-Type: application/json' -H 'Origin: https://yardcat.github.io' -d '{"action":"sync"}'`
 
-### 5.5 备份与回滚
+### 10.5 备份与回滚
 
 - 动生产数据前先 `SELECT` 一份存下来（`tcb db execute ... --json > backup.json`）。
 - **结构变更一律新增 `0006_xxx.sql`**，不要改已经跑过的老迁移文件 —— 线上库不会重跑，改了只会让新老环境结构分叉。
-- 回滚靠新迁移写反向语句（`DROP COLUMN IF EXISTS` 等），不要依赖"重跑旧文件"。
+- 回滚靠新迁移写反向语句（`DROP COLUMN IF EXISTS` 等），不要依赖「重跑旧文件」。
 
 ---
 
-## 6. 接口约定
+## 11. 接口约定
 
 | 路由 | 方法 | 说明 |
 | --- | --- | --- |
@@ -236,23 +399,25 @@ tcb db execute -e $E --sql "DELETE FROM garden_chimes"
 | `/api/comments` | GET / POST | 留言 |
 
 - 响应固定 `{ statusCode, headers, body: JSON 字符串 }`，`Cache-Control: no-store`。
-- CORS：只有 `Origin === PAGES_ORIGIN` 才回 `Access-Control-Allow-Origin`，其它 Origin 直接 403（不是靠浏览器拦，是服务端拒）。
+- CORS：只有 `Origin === PAGES_ORIGIN` 才回 `Access-Control-Allow-Origin`，其它 Origin 直接 403（服务端拒，不是靠浏览器拦）。
 - **CBF 的坑**：Event 函数的 `event` 只是解析后的 JSON body，路径/方法/头都在 `context.httpContext`。`index.js#normalizeEvent` 负责还原成网关风格 event，改路由逻辑前先确认没绕过它。
 - 网关路由必须带 `enablePathTransmission: true`，否则函数拿不到完整路径。
 
 ---
 
-## 7. 排障
+## 12. 排障
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
 | 所有路径 `404 INVALID_PATH`，响应头 `server: tcbgw` | 网关 `/api` 路由没建 | `cd cloudbase && tcb deploy` |
-| `503` + "庭院暂时无法保存或读取" | 函数抛错，多为 `CLOUDBASE_API_KEY` 缺失或 PG 网关不可达 | `tcb logs search -e <envId> --query '*' -t 1h --json` |
-| `403` "请从庭院页面访问" | 请求 Origin 不在白名单（`http://localhost:8123` 这类本地调试也会被拒） | 临时把 `PAGES_ORIGIN` 改成调试地址后 deploy，或直接用无头浏览器对线上站点调试 |
+| `503` + 「庭院暂时无法保存或读取」 | 函数抛错，多为 `CLOUDBASE_API_KEY` 缺失或 PG 网关不可达 | `tcb logs search -e <envId> --query '*' -t 1h --json` |
+| `403`「请从庭院页面访问」 | 请求 Origin 不在白名单（`http://localhost:8123` 这类本地调试也会被拒） | 临时把 `PAGES_ORIGIN` 改成调试地址后 deploy，或直接用无头浏览器对线上站点调试 |
 | `InvalidParameterValue.EnvironmentSystemProtect` | 环境变量名用了 `TCB_ENV_ID`（平台保留） | 改用 `PG_ENV_ID` |
 | `tcb deploy` / `tcb db execute` / `tcb env list` 报 `socket hang up` 或「请求超时」 | CLI 偶发网络问题 | 重试 1–3 次；持续失败再检查代理 |
-| 前端改了但线上没变 | `?v=` 没升 / Pages CDN 未刷新 | 升版本号 + 等 60 秒，或带 `?cb=时间戳` 验证 |
-| 宝箱数据"不同步" | 历史遗留：曾按设备 UUID 分行存储 | 现为 `owner='garden-shared'` 单行，确认表里没有其它 owner 的行还在被读写 |
+| 前端改了但线上没变 | 对应模块的 `?v=` 没升 / Pages CDN 未刷新 | 升该模块版本号 + 等 60 秒，或带 `?cb=时间戳` 验证 |
+| 页面上出现两套样式 / 事件绑两次 | 同一模块被不同 `?v=` 引用，加载了两份 | `grep -rn "模块名.js?v=" tree/` 统一版本 |
+| 宝箱数据「不同步」 | 历史遗留：曾按设备 UUID 分行存储 | 现为 `owner='garden-shared'` 单行，确认表里没有其它 owner 的行还在被读写 |
+| 中文输入到一半被截断 | 没处理输入法 composition | 输入限制一律走 `character-limit.js`，别自己监听 `input` 截断 |
 
 日志：
 
@@ -262,13 +427,25 @@ tcb logs search -e cssly-d1gmi4ctxa813545e --query '*' -t 1h --json
 
 ---
 
-## 8. 协作者守则
+## 13. 已知问题
+
+1. `#version-badge` 隐藏且文本停在 `v3.6.0`，没有代码更新它。
+2. `shared-garden.js` 被三处以不同版本引用，浏览器加载三份实例（当前无副作用）。
+3. 遗留测试 `tests/garden-v3.test.mjs` 稳定 1 例失败（`digRefilledAt` 精确断言漂移）。
+4. 宝箱全站共享、**没有鉴权**：任何访客打开页面都能挖、能卖、能花沙币。
+5. 根站（地方史库）与 `tree/` 零共享代码，样式与变量各写各的，别互相套用。
+6. `tree/` 依赖 `../feed/assets/shasha-happy.webp`，删 `feed/` 会让后院少一张图。
+
+---
+
+## 14. 协作者守则
 
 1. **不提交** `cloudbase/.env`、任何 API Key 明文、`.cloudbase/`、`node_modules/`。
 2. 改云函数 → 必须 `tcb deploy` 才算完成；只改本地文件等于没做。
-3. 改 `tree/` 下模块 → 必须同步升 `?v=`。
+3. 改 `tree/` 下模块 → 必须同步升所有引用处的 `?v=`。
 4. 数据库结构变更 → 新开 `0006_xxx.sql`，不改历史迁移。
 5. 改生产数据 → 先 `SELECT` 备份，只 `jsonb_set` / `||` 必要字段。
 6. 不删 `garden` 的 `id = 1` 行。
-7. `worker/`、`migrations/`、`tests/` 属遗留体系，除非明确要迁移回去，否则不动。
+7. `worker/`、`migrations/`、`tests/`、`wrangler.toml` 属遗留体系，除非明确要迁移回去，否则不动。
 8. 前端代码里绝不出现 `CLOUDBASE_API_KEY`。
+9. 四个站点互不相干，改动前先确认自己在改哪一个。
