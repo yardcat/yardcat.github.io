@@ -86,9 +86,9 @@ python3 -m http.server 8123
 当前实际值（2026-12-05，改动前先 `grep` 确认）：
 
 ```
-tree/index.html   style.css?v=3.18.0   garden.js?v=3.18.0
+tree/index.html   style.css?v=3.19.0   garden.js?v=3.19.0
 garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
-                  fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.1.1 · barrage 3.4.0
+                  fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.4.0 · barrage 3.4.1
                   chime-art 2.9.1 · feed 3.2.0 · character-limit 3.0.3
                   treasure 3.14.0 · item-effects 1.7.0 · visitors 1.3.0
                   shasha-performance 1.3.1 · debug 3.4.0 · seasons 1.0.0
@@ -101,7 +101,7 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
 3. 改了 `garden.js` → 升 `tree/index.html` 里的 `garden.js?v=`。
 4. 一次功能改动通常同时升「发布号」（`style.css` + `garden.js`）和一个模块号，提交信息里写 `(v3.8.0)`。
 
-⚠️ 已知不一致：`shared-garden.js` 被三处以不同版本引用（`garden.js` 3.1.1 / `barrage.js` 3.1.0 / `treasure.js` 3.4.0），浏览器会**加载三份实例**。它目前只导出纯函数，没有共享状态，所以无副作用；但改它时必须三处一起升。
+`shared-garden.js` 被 `garden.js`、`barrage.js`、`treasure.js` 三处 import，**版本号必须一致**（当前都是 3.4.0）——曾经写成三个不同版本，浏览器就把同一个文件下了三份。改它时要三处一起升。
 
 ⚠️ `tree/index.html` 的 `#version-badge` 只在调试面板打开时显示，需随发布号手动更新。判断线上版本时以 `index.html` 的 `?v=` 为准。
 
@@ -172,14 +172,41 @@ tcb logs search -e cssly-d1gmi4ctxa813545e -q 'function_name:"api" | select coun
 4. 本地 UI 刷新（树、剩余次数、火堆状态）只重绘 DOM，不要顺手发请求。
 5. 2026-12-03~05 实测：3 天用掉 814.5 / 3000 点，其中 CBF 759 点（`CU 12330 核秒 = 753 点`），出网仅 5.7 点；24 小时 1183 次调用。按此速度一个月约 8000 点，会超出免费版 3000 点。
 
+**代价**：没有轮询维持实例，冷启动会变多，接口首次响应约 0.9–1.2 秒（实测冷 1.14s / 热 0.22s）。首屏先用 `localStorage` 快照渲染，网络回来再替换。
+
+### 3.8 首屏性能预算
+
+`tree/` 是纯静态站，没有构建步骤，也没有 CDN 之外的优化手段，所以**首屏重量全靠素材尺寸控制**。改动前先跑一遍测量：
+
+```bash
+# 本地起服务 + 无头浏览器，4G 模拟（1.6Mbps / 150ms RTT / 4x CPU 降速）
+python3 -m http.server 8123
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --no-sandbox \
+  --disable-gpu --disable-dev-shm-usage --remote-debugging-port=9260 --user-data-dir=/tmp/cdp about:blank
+# 然后用 CDP 的 Network.emulateNetworkConditions + Page.navigate 抓 performance.getEntriesByType('resource')
+```
+
+当前基线（2026-12-06，4G 模拟，线上）：**FCP 1.1s / DCL 2.1s / load 4.1s / 传输 429 KB / 35 个请求**。
+
+约束：
+
+1. **首屏单张图不超过 200 KB**。现在最大的是 `animals.webp` 173 KB，它已经是 3x 屏的最小可用分辨率（每格 250px），只能压质量不能缩尺寸。
+2. **非首屏的大图不要写进 `style.css` 的默认规则**。`treasure-atlas.webp` 就是反例：它原本是 `.treasure-icon` 的默认背景，底部两个按钮一渲染就触发 195 KB 下载。现在铲子/宝箱各自用 4–5 KB 的小图，图集只在打开宝箱时才加载。
+3. **不要给大图加 `preload`**。实测 `animals.webp`（207 KB）加 `preload` 后，在 1.6Mbps 下会跟 `style.css` 抢带宽，FCP 从 1156 ms 退到 1556 ms。它写在 CSS 里，等样式表下完自然被发现，那时带宽正好空出来。
+4. **`preconnect` 可以加**，只建连接不占带宽。后端域名已加，首帧 `/api` 请求省掉 DNS + TLS。
+5. **别用 PNG**。同样 320×320 的宝物图，PNG 100 KB、WebP 12 KB。
+6. 静态资源走 GitHub Pages，`Cache-Control` 是 `max-age=600`，改不了；只能靠 `?v=` 让新版本立刻生效。
+
 ---
 
 ## 4. 素材与出图
 
 | 类型 | 规格 | 位置 |
 | --- | --- | --- |
-| 宝物图标 | 320×320 WebP，透明底，单件 16–25 KB | `tree/treasure-icons/` |
-| 旧宝物图集 | 768×768，3×3 九宫格，用 `background-position` 切 | `tree/treasure-atlas.webp` |
+| 宝物图标 | 320×320 WebP，透明底，单件 12–16 KB | `tree/treasure-icons/` |
+| 宝物图集 | 510×510，3×3 九宫格（每格 170px），用 `background-position` 切 | `tree/treasure-atlas.webp` |
+| 按钮小图 | 128×128 WebP，铲子/宝箱各一张，避免首屏为图集付 170KB | `tree/treasure-icons/shovel.webp`、`chest.webp` |
+| 动物图集 | 1250×1200，5×6 格（每格 250×200），3x 屏最小可用尺寸 | `tree/animals.webp` |
 | 风铃插画 | 160×224 WebP | `tree/chimes/` |
 | 原版风铃 | 整图 184×276 WebP，`classic` 造型直接用 `<img>` 铺 | `tree/wind-chime.webp` |
 | 场景道具 | SVG，随视口缩放 | `tree/riverbank.svg`、`tree/leaves-pile.svg` |
@@ -190,12 +217,14 @@ tcb logs search -e cssly-d1gmi4ctxa813545e -q 'function_name:"api" | select coun
 
 1. 生成图**必须用纯白底**，不要用「透明背景」——模型会把棋盘格烤进图里。
 2. 用 Pillow 泛洪抠白底（阈值约 42）+ 边缘羽化。
-3. 缩到 320×320 存 WebP，单件控制在 25 KB 以内。
+3. 缩到 320×320 存 **WebP**（不要留 PNG，320 的 PNG 能到 100 KB，转 WebP 只要 12 KB），单件控制在 16 KB 以内。
 4. 后端 `treasure-state.js` 的 `loot` 加 `[id, 单价, 星级]`（决定掉落概率与售价）；前端 `treasure.js` 的 `LOOT` 加 `{ id, name, caption, stars }`（决定展示与文案），**两边星级必须一致**。
 5. `style.css` 里加 `.treasure-icon[data-sprite="<id>"]` 的背景图。
 6. 单价决定星级：1★ ≤11、2★ 12–19、3★ 20–34、4★ 35–59、5★ ≥60；每星命中率 5/10/15/30/40（5★→1★），同星级平分。
 
-`tree/chimes/` 与 `tree/treasure-icons/` 里还留着几张 `*-watercolor.png` 源图，是出图中间产物，别当运行资源引用。
+**压缩参数**：`Image.save(..., 'WEBP', quality=82, method=6, alpha_quality=80)` 在观感无损的前提下能省 25–40%。
+`alpha_quality` 是体积大头 —— 从 90 降到 80 能省三成，降到 70 再省一成但透明边缘会出现块状，别低于 75。
+改完图记得升 `style.css` 或对应模块的 `?v=`，否则浏览器吃旧缓存。
 
 ---
 
@@ -468,7 +497,7 @@ tcb logs search -e cssly-d1gmi4ctxa813545e --query '*' -t 1h --json
 ## 13. 已知问题
 
 1. `#version-badge` 隐藏且文本停在 `v3.6.0`，没有代码更新它。
-2. `shared-garden.js` 被三处以不同版本引用，浏览器加载三份实例（当前无副作用）。
+2. `shared-garden.js` 被三处 import，版本号必须同步（现统一为 3.4.0）。
 3. 遗留测试 `tests/garden-v3.test.mjs` 稳定 1 例失败（`digRefilledAt` 精确断言漂移）。
 4. 宝箱全站共享、**没有鉴权**：任何访客打开页面都能挖、能卖、能花沙币。
 5. 根站（地方史库）与 `tree/` 零共享代码，样式与变量各写各的，别互相套用。
