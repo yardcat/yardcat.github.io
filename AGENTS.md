@@ -14,7 +14,8 @@
 | `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | `/tree/index.html` | 有，走 CloudBase |
 | `feed/` | **哄沙沙吃饭 · 投喂大作战**，独立小游戏页 | `/feed/index.html` | 无 |
 | `fireworks/` | **夜空烟花 · 沙沙我爱你**，独立烟花页 | `/fireworks/index.html` | 无 |
-| `cloudbase/` | 云函数 `api` + PostgreSQL 建表 SQL | — | 就是 tree 的后端 |
+| `cloudbase/` | 云函数 `api` + PostgreSQL 建表 SQL | — | 就是 tree 的后端（CloudBase 版） |
+| `edge-functions/` | 同一套后端的 **EdgeOne Makers 版**（KV/Blob 存储） | — | 就是 tree 的后端（EdgeOne 版） |
 
 补充关系：
 
@@ -27,9 +28,9 @@
 
 ## 2. 技术栈与运行方式
 
-- **零构建**：没有 `package.json`、没有打包器、没有 lint/format 配置。改完文件就是最终产物。
+- **零构建**：静态站没有 `package.json`、没有打包器、没有 lint/format 配置，改完文件就是最终产物。**唯一例外**是 `edge-functions/`，它需要 esbuild 打包（见 15.4）。
 - **原生 ESM**：`tree/` 用 `<script type="module">` + 相对路径 `import`，靠 `?v=` 做缓存失效（见 3.2）。
-- **零运行时依赖**：云函数 `package.json` 的 `dependencies` 是空的。
+- **零运行时依赖**：`cloudbase/functions/api` 的 `dependencies` 是空的；`edge-functions` 只依赖 `@edgeone/pages-blob`，且被打进产物。
 - **代码风格**：2 空格缩进、单引号、行尾分号；不引入框架、不用 TypeScript，状态放在工厂闭包里（`createXxx()` 返回一组方法）。
 - **浏览器基线**：现代常青浏览器 + 微信内置浏览器（X5）。代码里用了 `overflow: clip`、`color-mix()`、`clamp()`、WebP、Canvas 2D、ESM，不支持 IE / 老安卓。
 
@@ -553,3 +554,88 @@ tcb logs search -e cssly-d1gmi4ctxa813545e --query '*' -t 1h --json
 7. `worker/`、`migrations/`、`tests/`、`wrangler.toml` 属遗留体系，除非明确要迁移回去，否则不动。
 8. 前端代码里绝不出现 `CLOUDBASE_API_KEY`。
 9. 四个站点互不相干，改动前先确认自己在改哪一个。
+
+---
+
+## 15. EdgeOne Makers 部署（免备案备选）
+
+`cloudbase/` 与 `edge-functions/` 是**同一套业务逻辑的两份后端**，接口路径、请求体、响应体完全一致，前端靠 `shared-garden.js` 里的 hostname 判断走哪一份：
+
+```js
+const origin = location.hostname === 'yardcat.github.io' ? CLOUDBASE_ORIGIN : '';
+```
+
+- 访问 `yardcat.github.io` → 走 CloudBase 绝对地址
+- 访问 EdgeOne 域名 / 任何其它域名 → `origin = ''`，走同域 `/api/*`（天然无 CORS）
+
+### 15.1 线上地址与项目
+
+| 项 | 值 |
+| --- | --- |
+| 访问地址 | `https://shasha-garden-d9ssimkb.edgeone.dev` |
+| 项目名 | `shasha-garden` |
+| 加速区域 | `overseas`（全球不含中国大陆，**免备案**） |
+| Zone | `zone-3y9qjvn7cs4s`（makers-workspace，Free） |
+| 账号 | 与 CloudBase 同一个腾讯云账号（APPID `1258631190`） |
+
+### 15.2 目录与路由约定
+
+`edge-functions/` 下**文件路径即 URL**，`_` 开头的目录不暴露为路由：
+
+| 文件 | 路由 |
+| --- | --- |
+| `edge-functions/api/garden.js` | `/api/garden` |
+| `edge-functions/api/garden/barrage.js` | `/api/garden/barrage` |
+| `edge-functions/api/garden/treasure.js` | `/api/garden/treasure` |
+| `edge-functions/api/comments.js` | `/api/comments` |
+| `edge-functions/_shared/*.js` | 不暴露（打包进上面四个） |
+
+函数签名：`export default async function onRequest(context)`，`context` 为 `{ request, env, params }`，`request` 是标准 Web `Request`，返回标准 `Response`。
+
+### 15.3 存储：KV 与 Blob 双通道
+
+`_shared/kv.js` 的 `resolveKv(env)` 优先返回 `env.GARDEN_KV`，没有绑定则退回 `@edgeone/pages-blob`。
+
+| | KV | Blob |
+| --- | --- | --- |
+| 开通 | 控制台申请 + 人工审批 | `getStore()` 首次调用自动创建 |
+| 绑定 | 必须绑定，变量名 `GARDEN_KV` | 无需绑定 |
+| 一致性 | 最终一致，跨节点最长 60 秒 | 支持 `consistency: 'strong'` |
+| 当前状态 | 申请中（未通过） | **在用** |
+
+**当前实际走 Blob。** 两者对外都只暴露 `get(key)` / `put(key, value)`，上层四个接口不感知底层。KV 审批通过后只需在控制台绑定 `GARDEN_KV` 即可自动切换，不用改代码。
+
+数据只有两个 key：`treasure`（宝箱 revision + state）、`garden`（plantedAt + revision + chimes + archive + barrage）。评论是第三个 key `comments`。
+
+### 15.4 构建与部署
+
+```bash
+# 1. 装依赖（仅首次）
+cd edge-functions && npm install
+
+# 2. 构建 dist/（静态站全量拷贝 + 函数用 esbuild 打成自包含单文件）
+cd .. && ./scripts/build-edgeone.sh
+
+# 3. 部署
+edgeone makers deploy ./dist -n shasha-garden -a overseas
+```
+
+**为什么必须用 esbuild 打包**：边缘运行时无法解析 `node_modules`，`@edgeone/pages-blob` 必须内联进每个函数产物。`dist/edge-functions/**` 里看到的每个 `.js` 都是打包后的单文件。
+
+`dist/` 与 `edge-functions/node_modules/` 都在 `.gitignore` 里，不入库。
+
+### 15.5 已验证与未验证
+
+已验证：静态站与全部静态资源 200、四个接口路由命中、`_shared` 未暴露、宝箱 sync/dig/sell/buy、乐观锁冲突返回 409、风铃挂载与归档、评论读写、12 个单测全通过（`node --test tests/edgeone-kv.test.mjs`）。
+
+未验证 / 已知偏差：
+
+- **自定义域名与国内访问质量未测**。当前只有 `edgeone.dev` 默认域名。
+- **未备案域名在微信内可能被拦截**，这条没有实测过。
+- **Blob 强一致读比静态文件慢约 0.25 秒**（热态 API ~1.05s，静态 ~0.8s，其中网络基线约 0.8s）。
+- **数据是两份**：CloudBase 的 PG 与 EdgeOne 的 Blob 各自独立，切域名前必须重新灌一次数据，否则会丢进度。
+
+### 15.6 迁移数据的手法（需要时重做）
+
+`tcb` CLI 的凭证是受限密钥，`teo:CreateEdgeKVNamespace` / `EdgeKVPut` 一律被 CAM 拒绝，所以**建命名空间与写数据都不能走 CLI**。当时的做法是临时加一个 `edge-functions/api/admin/seed.js`（带 `x-seed-token` 头），部署后 POST 灌数据，**灌完立刻删除并重新部署**。不要把这个接口留在仓库里。
+

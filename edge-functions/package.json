@@ -1,0 +1,11 @@
+{
+  "name": "yardcat-edge-functions",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@edgeone/pages-blob": "^0.0.21"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

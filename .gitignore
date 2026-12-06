@@ -5,3 +5,10 @@ node_modules/
 cloudbase/api.zip
 .playwright-mcp/
 .workbuddy/
+dist/
+
+# Tencent Cloud EdgeOne
+.env
+.edgeone/*
+.tef_dist/*
+  edgeone.schema.json
