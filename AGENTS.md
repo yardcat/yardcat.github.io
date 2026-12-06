@@ -11,7 +11,7 @@
 | 路径 | 是什么 | 入口 | 有无后端 |
 | --- | --- | --- | --- |
 | `index.html` + `assets/` | **成都市地方史资源库**，单文件应用（HTML 内联全部 CSS/JS，162 KB），检索数据 8.2 MB | `/index.html` | 无，纯本地检索 |
-| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | 线上 `https://garden.cssly.top/tree/`；Pages 上的 `/tree/` 只做跳转 | 有，EdgeOne 线上；阿里云 ECS 也已部署（`http://8.156.79.45:8080/tree/`，见 16.4.1） |
+| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | **默认发布到 ECS** `http://8.156.79.45:8080/tree/`（见 16.4.1）；`garden.cssly.top` 是 EdgeOne 上的旧镜像，不再跟发 | 有，ECS 为默认（`server/` 复用 edge-functions handler）；EdgeOne 版停在 v3.20.1 |
 | `feed/` | **哄沙沙吃饭 · 投喂大作战**，独立小游戏页 | `/feed/index.html` | 无 |
 | `fireworks/` | **夜空烟花 · 沙沙我爱你**，独立烟花页 | `/fireworks/index.html` | 无 |
 | `cloudbase/` | 云函数 `api` + PostgreSQL 建表 SQL | — | 就是 tree 的后端（CloudBase 版） |
@@ -723,8 +723,29 @@ edgeone makers deploy ./dist -n shasha-garden -a overseas
 
 ### 16.4 部署
 
+**日常发布默认只发 ECS**（2026-12-06 用户确定）：`garden.cssly.top` 停在 v3.20.1，不再跟发，
+等备案通过、域名切过来再统一。发布走 git，三条命令：
+
 ```bash
-# 本地：推代码（data/ 也要带上，首次迁移靠它）
+# 本地：提交并推送（服务器从 GitHub 拉）
+git add -A && git commit -m "..." && git push origin main
+
+# 服务器：拉取（免密 SSH 已配好）
+ssh root@8.156.79.45 'cd /opt/garden && git fetch --depth 1 origin main && git reset --hard FETCH_HEAD'
+```
+
+**不用重启 `garden`**：静态文件每次请求都 `stat` + `readFile`，HTML 走 `no-cache`、JS 靠 `?v=`，
+拉完即生效。自检：
+
+```bash
+curl -s http://8.156.79.45:8080/tree/ | grep -o 'garden.js?v=[0-9.]*'
+```
+
+`data/` 在 `.gitignore` 里，`reset --hard` 不会动宝箱/弹幕数据。
+
+**首次迁移/备用方案**（rsync，会整目录覆盖）：
+
+```bash
 rsync -avz --delete \
   --exclude .git --exclude node_modules --exclude dist \
   --exclude .workbuddy --exclude .vscode \
@@ -828,7 +849,7 @@ node --test tests/edgeone-kv.test.mjs  # 12 个用例，测 handler 逻辑
 | 入口 | `cloudbase/functions/api/` | `edge-functions/` | `server/` + 复用 edge-functions |
 | 存储 | PostgreSQL | KV / Blob | JSON 文件 |
 | 节点 | 上海 | 新加坡 | 成都 |
-| 状态 | 已停用 | 线上在跑 | 已部署，等域名/备案 |
+| 状态 | 已停用 | 停在 v3.20.1，不再跟发 | **默认发布目标**，等域名/备案 |
 | 前端怎么选 | hostname 是 `yardcat.github.io` | 其它域名同域 | 其它域名同域 |
 
 `shared-garden.js` 只有一行判断：
