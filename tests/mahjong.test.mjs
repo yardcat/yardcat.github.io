@@ -259,3 +259,82 @@ test('真实牌桌处理器用入场券还原 9 张开局并阻止无效凭证',
   assert.deepEqual(await (await api(mahjong, kv, { action: 'status', token: otherToken })).json(),
     { coins: 20, tickets: 0, table: 'busy', walletRevision: 1 });
 });
+
+test('旧版未结算牌局在 status 时自动安全结算，不返回残缺手牌', async () => {
+  const kv = memoryKv(147, 0);
+  const store = createTreasureStore(kv);
+  const token = '55555555-5555-4555-8555-555555555555';
+  const now = 1_700_000_000_000;
+  await store.transact(() => ({
+    value: {
+      revision: 1,
+      state: {
+        coins: 147,
+        goods: {},
+        mahjong: {
+          active: {
+            id: operationId(9),
+            token,
+            version: 0,
+            updatedAt: now,
+            hand: Array.from({ length: 15 }, (_, id) => id),
+            deck: Array.from({ length: 93 }, (_, id) => id + 15),
+            round: 0,
+            points: 0,
+            cleared: 0,
+            roundPoints: 0,
+            plays: 3,
+            discards: 0,
+          },
+          receipts: [],
+        },
+      },
+    },
+    result: true,
+  }));
+  const res = await api(mahjong, kv, { action: 'status', token });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.table, 'open');
+  assert.equal(body.game, undefined);
+  assert.equal(body.receipt?.reason, 'expired');
+  assert.equal(body.receipt?.jokersCount, 0);
+});
+
+test('重开操作放弃当前牌局与数据，不返还入场券或沙币', async () => {
+  const kv = memoryKv(20, 2);
+  const started = await api(mahjong, kv, { action: 'start', walletRevision: 0, operationId: operationId(1), token });
+  assert.equal(started.status, 200);
+  const restarted = await api(mahjong, kv, { action: 'restart', operationId: operationId(2), token: otherToken });
+  assert.equal(restarted.status, 200);
+  const body = await restarted.json();
+  assert.equal(body.table, 'open');
+  assert.equal(body.game, undefined);
+  assert.equal(body.receipt, undefined);
+  assert.equal(body.coins, 20);
+  assert.equal(body.tickets, 1);
+});
+
+test('本地牌局模式：远端只扣入场券与结算沙币，不存牌堆与手牌', async () => {
+  const kv = memoryKv(20, 1);
+  const started = await api(mahjong, kv, { action: 'start', local: true, walletRevision: 0, operationId: operationId(1), token });
+  assert.equal(started.status, 200);
+  const startBody = await started.json();
+  assert.equal(startBody.table, 'open');
+  assert.equal(startBody.tickets, 0);
+  assert.equal(startBody.game, undefined);
+
+  const settled = await api(mahjong, kv, {
+    action: 'settle', local: true, operationId: operationId(2), token, points: 360, cleared: 2, jokersCount: 1, reason: 'left',
+  });
+  assert.equal(settled.status, 200);
+  const settleBody = await settled.json();
+  assert.equal(settleBody.coins, 35);
+  assert.equal(settleBody.receipt.payout, 15);
+  assert.equal(settleBody.receipt.cleared, 2);
+
+  const dup = await api(mahjong, kv, {
+    action: 'settle', local: true, operationId: operationId(2), token, points: 360, cleared: 2, jokersCount: 1, reason: 'left',
+  });
+  assert.equal((await dup.json()).coins, 35);
+});

@@ -1,4 +1,5 @@
 import { requestId, requestMahjong } from './shared-garden.js?v=3.5.0';
+import { createRun, moveRun, publicRun } from './mahjong-engine.mjs?v=1.0.0';
 import {
   BLINDS, BOSS_MODIFIERS, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_JOKERS,
   MELD_BY_ID, MELDS, PLANET_COST, RANKS, SUITS, TAROTS,
@@ -7,6 +8,7 @@ import {
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
+const RUN_KEY = 'garden-mahjong-run:v1';
 const END_TITLES = { cleared: '五局全通 · 花开半夏', failed: '本局未过', left: '见好就收', expired: '牌桌久未落子，已结算' };
 const RARITY_LABELS = { common: '雅致', rare: '珍稀', legendary: '绝品' };
 
@@ -44,10 +46,11 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
   const buyTicketButton = find('buy-ticket');
   const selection = new Set();
   const buttons = Object.fromEntries(
-    ['start', 'draw', 'discard', 'play', 'hint', 'clear', 'settle', 'reroll', 'next-round'].map(action => [action, find(action)]),
+    ['start', 'restart', 'draw', 'discard', 'play', 'hint', 'clear', 'settle', 'reroll', 'next-round'].map(action => [action, find(action)]),
   );
   let token;
   let state;
+  let localRun = null;
   let pending;
   let busy = false;
   let dirtyWallet = false;
@@ -64,6 +67,16 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     }));
   }
   renderMeldGuide();
+
+  function readRun() {
+    try { return JSON.parse(localStorage.getItem(RUN_KEY)); }
+    catch { return null; }
+  }
+
+  function writeRun(run) {
+    if (run) localStorage.setItem(RUN_KEY, JSON.stringify(run));
+    else localStorage.removeItem(RUN_KEY);
+  }
 
   function readPending() {
     try { return JSON.parse(sessionStorage.getItem(PENDING_KEY)); }
@@ -187,7 +200,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
   }
 
   function renderJokers(game, blocked) {
-    find('joker-count').textContent = `锦囊栏 ${game.jokers.length}/${MAX_JOKERS}`;
+    const jokers = game.jokers ?? [];
+    find('joker-count').textContent = `锦囊栏 ${jokers.length}/${MAX_JOKERS}`;
     const enhanced = game.enhancedCounts ?? {};
     const parts = [
       enhanced.gold ? `金×${enhanced.gold}` : '',
@@ -196,8 +210,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     ].filter(Boolean);
     find('deck-enhances').textContent = parts.length ? `已点化：${parts.join(' ')}` : '';
 
-    const nodes = game.jokers.length
-      ? game.jokers.map(id => {
+    const nodes = jokers.length
+      ? jokers.map(id => {
         const joker = JOKERS[id];
         const card = make('div', '', `mahjong-joker is-${joker.rarity}`);
         const head = make('div', '', 'mahjong-joker-title');
@@ -296,6 +310,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
       : state?.table === 'busy' ? '有访客正在打牌，结算后才能开新一把。本次未消耗入场券。' : '');
     retry.hidden = busy || (!pending && Boolean(state));
     retry.textContent = pending ? '重试本次操作' : '重试连接';
+    buttons.restart.hidden = state?.table !== 'playing' && state?.table !== 'busy';
+    buttons.restart.disabled = busy || Boolean(confirmAction);
     find('lobby').hidden = state?.table !== 'open';
     buttons.start.disabled = blocked || tickets < 1;
     buttons.start.textContent = tickets > 0 ? `使用入场券开局（剩 ${tickets} 张）` : '暂无花开半夏入场券';
@@ -316,15 +332,15 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     }
     if (!game) return;
 
-    renderMeldGuide(game.levels);
-    const blind = BLINDS[game.round];
+    renderMeldGuide(game.levels ?? {});
+    const blind = BLINDS[game.round] ?? BLINDS[0];
     const inShop = game.phase === 'shop';
     find('round').textContent = inShop ? `${blind.name} · 已过局` : blind.name;
-    find('score').textContent = `${game.roundPoints} / ${blind.target} 分`;
+    find('score').textContent = `${game.roundPoints ?? 0} / ${blind.target} 分`;
     find('progress').max = blind.target;
-    find('progress').value = Math.min(game.roundPoints, blind.target);
+    find('progress').value = Math.min(game.roundPoints ?? 0, blind.target);
     find('counts').replaceChildren(
-      statPill('花币', String(game.gold), 'gold'),
+      statPill('花币', String(game.gold ?? 0), 'gold'),
       statPill('总分', String(game.points)),
       statPill('出牌', `${game.plays} 次`),
       statPill('换牌', `${game.discards} 次`),
@@ -361,7 +377,20 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     if (mutation) setPending(operation);
     render();
     try {
-      state = await requestMahjong({ ...operation, token });
+      const response = await requestMahjong({ ...operation, token });
+      if (operation.action === 'start') {
+        localRun = createRun(operation.operationId);
+        writeRun(localRun);
+        state = { ...response, table: 'playing', game: publicRun(localRun), receipt: undefined };
+      } else if (operation.action === 'settle') {
+        localRun = null;
+        writeRun(null);
+        state = response;
+      } else {
+        state = localRun
+          ? { ...response, table: 'playing', game: publicRun(localRun) }
+          : response;
+      }
       if (state.receipt?.reason === 'expired') dirtyWallet = true;
       if (mutation) {
         dirtyWallet = true;
@@ -371,7 +400,9 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
       return state;
     } catch (error) {
       if (error.snapshot?.table) {
-        state = error.snapshot;
+        state = localRun
+          ? { ...error.snapshot, table: 'playing', game: publicRun(localRun) }
+          : error.snapshot;
         const ids = new Set(state.game?.hand.map(entry => entry.id));
         for (const id of selection) if (!ids.has(id)) selection.delete(id);
       }
@@ -388,24 +419,76 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     }
   }
 
+  function settleRun(reason) {
+    if (!localRun) return;
+    localRun.settledReason = reason;
+    localRun.settleOpId ??= requestId();
+    writeRun(localRun);
+    state = { ...(state ?? {}), table: 'playing', game: publicRun(localRun) };
+    send({
+      action: 'settle',
+      local: true,
+      operationId: localRun.settleOpId,
+      points: localRun.points,
+      cleared: localRun.cleared,
+      jokersCount: localRun.jokers.length,
+      reason,
+    });
+  }
+
   function act(action, details) {
-    if (busy || pending) return;
-    const operation = { action, operationId: requestId(), ...details };
-    if (action === 'start') {
-      operation.walletRevision = state.walletRevision;
-    } else {
-      if (!state?.game) return;
-      operation.runId = state.game.id;
-      operation.version = state.game.version;
+    if (busy || (pending && action !== 'restart')) return;
+    if (action === 'restart') {
+      if (localRun) {
+        localRun = null;
+        writeRun(null);
+        setPending(null);
+        selection.clear();
+        message = '';
+        state = { ...(state ?? {}), table: 'open', game: undefined };
+        render();
+        return;
+      }
+      send({ action: 'restart', operationId: requestId() });
+      return;
     }
-    send(operation);
+    if (action === 'start') {
+      send({ action: 'start', local: true, operationId: requestId(), walletRevision: state?.walletRevision ?? 0 });
+      return;
+    }
+    if (!localRun) return;
+    if (action === 'settle') {
+      settleRun('left');
+      return;
+    }
+    const next = { ...localRun };
+    const { error, reason } = moveRun(next, { action, ...details });
+    if (error) {
+      message = error;
+      render();
+      return;
+    }
+    next.version += 1;
+    next.updatedAt = Date.now();
+    localRun = next;
+    selection.clear();
+    message = '';
+    if (reason) {
+      settleRun(reason);
+      return;
+    }
+    writeRun(localRun);
+    state = { ...(state ?? {}), table: 'playing', game: publicRun(localRun) };
+    render();
   }
 
   function confirm(action) {
     confirmAction = action;
     find('confirm-text').textContent = action === 'start'
       ? '使用 1 张「花开半夏入场券」开新局？过局可得花币，在小铺收锦囊、读牌谱、点化手牌。'
-      : '现在见好就收？本场得分会折算为沙币返还，当前锦囊与手牌将收起。';
+      : action === 'restart'
+        ? '确定放弃之前的数据并重开？当前牌局进度、花币、锦囊与手牌将全部清空，不会返还入场券或沙币。'
+        : '现在见好就收？本场得分会折算为沙币返还，当前锦囊与手牌将收起。';
     find('confirm').hidden = false;
     find('cancel').focus({ preventScroll: true });
     render();
@@ -418,11 +501,15 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     try {
       token ??= getToken();
       pending = readPending();
+      localRun = readRun();
     } catch {
       message = '浏览器无法保存续局凭证，请允许本站保存数据后再进入。';
       render();
       retry.hidden = true;
       return;
+    }
+    if (localRun) {
+      state = { ...(state ?? {}), table: 'playing', game: publicRun(localRun) };
     }
     if (pending) {
       render();
@@ -430,9 +517,13 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     }
     const latest = await send();
     if (!latest) return;
-    if (useTicket && latest.table === 'open' && (latest.tickets ?? 0) > 0) {
+    if (localRun?.settledReason) {
+      settleRun(localRun.settledReason);
+      return;
+    }
+    if (useTicket && !localRun && latest.table === 'open' && (latest.tickets ?? 0) > 0) {
       act('start');
-    } else if (useTicket && latest.table === 'playing') {
+    } else if (useTicket && localRun) {
       message = '已回到进行中的牌局，本次未消耗入场券。';
       render();
     }
@@ -476,6 +567,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     if (tarot && !tarot.disabled) return act('buy-tarot', { item: tarot.dataset.buyTarot });
   });
   buttons.start.addEventListener('click', () => confirm('start'));
+  buttons.restart.addEventListener('click', () => confirm('restart'));
   buttons.settle.addEventListener('click', () => confirm('settle'));
   buttons.draw.addEventListener('click', () => act('draw'));
   buttons.discard.addEventListener('click', () => act('discard', { ids: [...selection] }));

@@ -17,12 +17,12 @@
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.34.0">
-  <script type="module" src="./garden.js?v=3.33.3"></script>
+  <script type="module" src="./garden.js?v=3.34.2"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.34.0" hidden>v3.34.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.34.2" hidden>v3.34.2</span>
     </header>
 
     <div class="garden-layout">
@@ -559,6 +559,7 @@
         </div>
       </div>
       <button class="button hang" id="mahjong-retry" type="button" hidden>重试</button>
+      <button class="button hang" id="mahjong-restart" type="button" hidden>放弃本局并重开</button>
       <details class="mahjong-guide">
         <summary>玩法与牌型说明</summary>
         <p>每局 9 张起手，出牌后自动免费补回 9 张。付费加摸最多扩至 12 张，单局费用按 1→2→4→6 花币递增，摸来的「手气牌（运）」计分自带 +15 底分、+1 倍；留着花币不摸，过局每满 5 花币可多领 1 花币存钱红利（上限 5）。每局重洗整副点化后的 108 张牌。</p>
