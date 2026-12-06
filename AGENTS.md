@@ -170,9 +170,46 @@ tcb logs search -e cssly-d1gmi4ctxa813545e -q 'function_name:"api" | select coun
 2. 自动触发只在 `visibilitychange` / `focus` / `online` / 整点事件，且必须节流（当前 60 秒）与失败退避（30→240 秒）。
 3. 请求越集中越便宜：页面加载时的 `feed` 与 `treasure sync` 并发落在同一个实例，不要再拆成间隔几秒的多次调用。
 4. 本地 UI 刷新（树、剩余次数、火堆状态）只重绘 DOM，不要顺手发请求。
-5. 2026-12-03~05 实测：3 天用掉 814.5 / 3000 点，其中 CBF 759 点（`CU 12330 核秒 = 753 点`），出网仅 5.7 点；24 小时 1183 次调用。按此速度一个月约 8000 点，会超出免费版 3000 点。
+5. **POST 一律用 `Content-Type: text/plain;charset=UTF-8` 提交 JSON**（见 3.7.1），别改回 `application/json`。
+6. 2026-12-03~05 实测：3 天用掉 814.5 / 3000 点，其中 CBF 759 点（`CU 12330 核秒 = 753 点`），出网仅 5.7 点；24 小时 1183 次调用。
 
 **代价**：没有轮询维持实例，冷启动会变多，接口首次响应约 0.9–1.2 秒（实测冷 1.14s / 热 0.22s）。首屏先用 `localStorage` 快照渲染，网络回来再替换。
+
+### 3.7.1 CORS 预检也是云函数调用
+
+`/api/garden/treasure` 是 POST，`application/json` 会触发浏览器发 `OPTIONS` 预检——**预检本身就是一次云函数调用**，按实例存活时长计费，纯属白烧。
+
+2026-12-06 实测 24 小时：`POST 666 / OPTIONS 462 / GET 170`，**36% 的调用是预检**。
+
+修法（v3.19.1 已落地）：
+
+- 前端 `shared-garden.js` 用 `text/plain;charset=UTF-8` 提交 JSON。`text/plain` 属于 CORS 简单请求头，**不触发预检**。
+- 后端 `http.js` 的 `isJson()` 同时接受 `application/json` 和 `text/plain`；`index.js` 的 `normalizeEvent()` 要在 `rawEvent` 是字符串时透传 body——**CBF 按 Content-Type 决定解不解析 body，`text/plain` 时 `rawEvent` 就是原始字符串**。
+- `OPTIONS` 响应补 `Access-Control-Max-Age: 7200` 兜底（Chrome 上限），老页面或别的客户端也能少发。
+
+验证：无头 Chrome 打开页面，`/api/` 请求应为 `GET /api/garden` + `POST /api/garden/treasure` 两条，`OPTIONS` 0 次。
+
+### 3.7.2 PostgreSQL 才是最大头，且省不掉
+
+2026-12-06 账单构成：**PG 计算 1682 点（65%）** > CBF 838 点（32%）> 环境调用 51 > 日志 18。
+
+PG 是**微型规格**，计费规则见 [官方文档](https://docs.cloudbase.net/database/postgresql/database-management#shared-compute-billing)：
+
+- 以 **5 分钟**为一个计量单位，每个实例按 **0.5 核**计
+- **这 5 分钟内只要有任意一次数据库访问**（连接、读写、定时任务、函数、事务），整段就计 `0.5 * 5 / 60 = 0.04167 CU`
+- 一小时全有访问 = 0.5 CU
+
+实测 17704 核秒 ÷ 150 = **118 个计费窗口**，反推约 **14.3 点/窗口**。
+
+**关键推论：加大缓存救不了 PG。** 计费单位是「窗口内有没有访问」，不是「访问了几次」。当前流量约 1.3 次/分钟，任何 15–60 秒的缓存都仍会在每个窗口留下至少一次真实查询，窗口照旧计费。要让某个窗口免费，必须让**整个 5 分钟**零数据库访问——那需要 5 分钟以上的缓存，对跨设备共用的宝箱来说太陈旧。
+
+所以 PG 这块只有三条路：
+
+1. **升套餐**（19.9 元/月 40000 点）——最省事，按 2595 点 / 3.4 天估算月耗约 23000 点，够用。
+2. **把数据搬出 PG 微型规格**——整个宝箱就是一行 JSONB + 几张几十行的表，存储才 142 MB（几乎全是默认表）。迁到 CloudBase NoSQL 或 KV 能从根上绕开窗口计费。
+3. 减少真实访问量——不现实，也不该做。
+
+排查时别只看 CBF：`tcb env usage` 里 PG 那行往往比云函数大。
 
 ### 3.8 首屏性能预算
 
