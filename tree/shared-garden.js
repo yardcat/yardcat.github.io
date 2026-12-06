@@ -38,9 +38,13 @@ export function createChimeIdentity() {
   };
 }
 
+// 用 text/plain 提交 JSON：这个 Content-Type 属于 CORS 简单请求头，浏览器不会先发 OPTIONS 预检。
+// 每次 POST 少一次云函数调用（云函数按实例存活时长计费，预检纯属白烧），后端照常 JSON.parse。
+const JSON_BODY_TYPE = 'text/plain;charset=UTF-8';
+
 async function request(path, operation) {
   const headers = new Headers({ Accept: 'application/json' });
-  if (operation) headers.set('Content-Type', 'application/json');
+  if (operation) headers.set('Content-Type', JSON_BODY_TYPE);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);

@@ -13,8 +13,12 @@ function contentType(event) {
   return raw.split(';')[0].trim().toLowerCase();
 }
 
+// 前端故意用 text/plain 提交 JSON，好让请求落在 CORS 简单请求里、不发 OPTIONS 预检。
+// 所以这里只判断「body 是不是 JSON」，不强制 Content-Type 必须是 application/json。
+const JSON_BODY_TYPES = new Set(['application/json', 'text/plain']);
+
 function isJson(event) {
-  return contentType(event) === 'application/json';
+  return JSON_BODY_TYPES.has(contentType(event));
 }
 
 function rawBody(event) {

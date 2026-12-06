@@ -46,7 +46,11 @@ function normalizeEvent(rawEvent, context) {
     httpMethod: http.httpMethod || 'GET',
     headers: http.headers || {},
     queryStringParameters: { ...(source.queryStringParameters || {}), ...query },
-    body: Object.keys(source).length ? JSON.stringify(source) : '',
+    // CBF 只按 Content-Type 决定要不要把 body 解析成对象。前端故意用 text/plain 躲开
+    // CORS 预检，这时 rawEvent 是原始字符串，直接透传给 readJson 自己解析。
+    body: typeof rawEvent === 'string'
+      ? rawEvent
+      : (Object.keys(source).length ? JSON.stringify(source) : ''),
     isBase64Encoded: false,
   };
 }
@@ -75,6 +79,9 @@ exports.main = async function (rawEvent, context) {
         Allow: 'GET, POST, OPTIONS',
         'Access-Control-Allow-Methods': 'GET, POST',
         'Access-Control-Allow-Headers': 'Content-Type',
+        // 浏览器默认只缓存 5 秒预检，等于每次 POST 都重发一次 OPTIONS（一次云函数调用）。
+        // 这里拉到 Chrome 允许的上限，老页面或别的客户端也能少发。
+        'Access-Control-Max-Age': '7200',
       },
       body: '',
     };
