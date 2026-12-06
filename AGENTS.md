@@ -22,7 +22,6 @@
 - `tree/` 里引用了一张 `../feed/assets/shasha-happy.webp`（沙沙形象），**跨目录依赖**，别随手删 `feed/assets/`。
 - 四个页面之间**没有任何链接跳转**，各自独立访问。
 - `GitHub-Pages部署说明.md` 是根站（地方史库）的发布说明，与 `tree/` 无关。
-- `worker/`、`migrations/`、`tests/`、`wrangler.toml` 是 **Cloudflare Worker + D1 时代的遗留**，已不再部署。不要拿 `migrations/*.sql`（SQLite 语法）去 PG 执行。
 
 ---
 
@@ -268,17 +267,17 @@ python3 -m http.server 8123
 
 ## 5. 测试
 
-仓库只有一个测试文件，且**只覆盖遗留的 Cloudflare Worker**（用 `node:sqlite` 内存库跑 `migrations/`）：
+后端测试集中在 `tests/`，两套，都在 Node 上跑（不需要浏览器、不需要数据库）：
 
 ```bash
-node --test tests/garden-v3.test.mjs
-# 当前结果：pass 3 / fail 1
+node --test tests/edgeone-kv.test.mjs   # 12 个用例，测 edge-functions 四个 handler
+node --test tests/server.test.mjs       # 15 个用例，起真实进程 + HTTP 端到端
 ```
 
-- 必须**指定文件路径**：`node --test tests/` 会把 `tests` 当模块解析，直接 `MODULE_NOT_FOUND`。
-- `node:sqlite` 在 Node 22 早期版本要加 `--experimental-sqlite`；当前环境（22.23.4）已默认可用，只打一条 ExperimentalWarning。
-- 失败的那条是 `treasure imports once, refills on the server...`，断言 `digRefilledAt` 精确相等，与遗留 worker 实现漂移了 200 ms 左右。**已知问题，不是回归**。
-- CloudBase 函数没有单元测试。验证方式是对线上接口发 `curl`（见 10.4），或用无头浏览器看真实页面。
+- 必须**逐个指定文件路径**：`node --test tests/` 会把 `tests` 当目录模块解析，直接 `MODULE_NOT_FOUND`。
+- `edgeone-kv` 用内存假 KV 顶掉 `env.GARDEN_KV`，覆盖风铃挂载与归档、弹幕、宝箱 sync/dig/sell/buy、乐观锁冲突 409、评论读写。
+- `server` 起真实子进程、用 `fetch` 打 HTTP，覆盖静态白名单、目录穿越、gzip、四个接口读写与数据落盘。
+- `cloudbase/functions/api`（已停用）没有单元测试，验证方式是对线上接口发 `curl`（见 10.4）。
 
 前端回归建议：`--headless=new` 的 Chrome + CDP（`Runtime.evaluate` 量 `getBoundingClientRect`、`Page.captureScreenshot` 截图）。注意本机 sandbox 下必须加 `--no-sandbox --disable-gpu --disable-dev-shm-usage` 才能起来。
 
@@ -536,10 +535,9 @@ tcb logs search -e cssly-d1gmi4ctxa813545e --query '*' -t 1h --json
 
 1. `#version-badge` 隐藏且文本停在 `v3.6.0`，没有代码更新它。
 2. `shared-garden.js` 被三处 import，版本号必须同步（现统一为 3.4.0）。
-3. 遗留测试 `tests/garden-v3.test.mjs` 稳定 1 例失败（`digRefilledAt` 精确断言漂移）。
-4. 宝箱全站共享、**没有鉴权**：任何访客打开页面都能挖、能卖、能花沙币。
-5. 根站（地方史库）与 `tree/` 零共享代码，样式与变量各写各的，别互相套用。
-6. `tree/` 依赖 `../feed/assets/shasha-happy.webp`，删 `feed/` 会让后院少一张图。
+3. 宝箱全站共享、**没有鉴权**：任何访客打开页面都能挖、能卖、能花沙币。
+4. 根站（地方史库）与 `tree/` 零共享代码，样式与变量各写各的，别互相套用。
+5. `tree/` 依赖 `../feed/assets/shasha-happy.webp`，删 `feed/` 会让后院少一张图。
 
 ---
 
@@ -551,9 +549,8 @@ tcb logs search -e cssly-d1gmi4ctxa813545e --query '*' -t 1h --json
 4. 数据库结构变更 → 新开 `0006_xxx.sql`，不改历史迁移。
 5. 改生产数据 → 先 `SELECT` 备份，只 `jsonb_set` / `||` 必要字段。
 6. 不删 `garden` 的 `id = 1` 行。
-7. `worker/`、`migrations/`、`tests/`、`wrangler.toml` 属遗留体系，除非明确要迁移回去，否则不动。
-8. 前端代码里绝不出现 `CLOUDBASE_API_KEY`。
-9. 四个站点互不相干，改动前先确认自己在改哪一个。
+7. 前端代码里绝不出现 `CLOUDBASE_API_KEY`。
+8. 四个站点互不相干，改动前先确认自己在改哪一个。
 
 ---
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 生成 EdgeOne Makers 的部署产物：静态站 + edge-functions，输出到 dist/。
-# 只收静态站需要的目录，cloudbase/、worker/、tests/、migrations/ 等不进产物。
+# 只收静态站需要的目录，cloudbase/、tests/、server/ 等不进产物。
 #
 # 边缘函数运行时只有 Web 标准 API，不能靠 node_modules 解析依赖，
 # 所以用 esbuild 把每个入口打成自包含单文件（@edgeone/pages-blob 会被内联）。

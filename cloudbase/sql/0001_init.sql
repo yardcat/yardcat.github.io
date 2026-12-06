@@ -1,4 +1,4 @@
--- CloudBase PostgreSQL 版 schema（对应 migrations/0001~0003 的 sqlite 版本）
+-- CloudBase PostgreSQL 版 schema（由早期 SQLite 版改写而来）
 -- 在云开发控制台「SQL 型数据库 → SQL 编辑器」里整段执行一次即可。
 
 CREATE TABLE IF NOT EXISTS comments (
