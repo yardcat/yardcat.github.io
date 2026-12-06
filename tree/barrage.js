@@ -16,13 +16,13 @@ const LANES = 4;
 // 同一泳道里新弹幕追上前一条的安全余量（秒），小于它就算会撞。
 const SAFE_GAP = .35;
 
-function shuffled(messages) {
-  const order = [...messages];
-  for (let i = order.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  return order;
+// 后端返回的 50 条本来就是最新在前，这里再按 createdAt 倒序兜底一次：
+// 本地缓存和旧快照的顺序不一定可靠，缺时间戳时保持数组里的原顺序。
+function latestFirst(list) {
+  return list
+    .map((message, index) => ({ id: message.id, at: Number(message.createdAt) || 0, index }))
+    .sort((a, b) => b.at - a.at || a.index - b.index)
+    .map(entry => entry.id);
 }
 
 export function createBarrage(notify, { poll = true, onMessages } = {}) {
@@ -77,7 +77,8 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
     if (document.hidden || (!preview && now - lastPlayed < PLAY_INTERVAL)) return;
 
     queue = queue.filter(id => messages.has(id));
-    if (!queue.length) queue = shuffled(messages.keys());
+    // 一轮播完再从最新的一条重新开始，而不是随机抽。
+    if (!queue.length) queue = latestFirst([...messages.values()]);
     if (queue.length > 1 && queue[0] === lastId) queue.push(queue.shift());
     const visible = new Set([...layer.children].map(item => item.dataset.messageId));
     const ready = queue.findIndex(id => !visible.has(id));
@@ -132,10 +133,15 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
     finally { refreshing = false; }
   }
 
-  // 由庭院轮询顺带喂进来，省掉一条独立的弹幕请求。
+  // 由庭院快照顺带喂进来，省掉一条独立的弹幕请求。
   function setMessages(list) {
     if (!Array.isArray(list)) return;
+    const previous = messages;
     messages = new Map(list.map(message => [message.id, message]));
+    // 刷新带回来的新弹幕排到队首，保证最新的先播；队列里还没播的保持原有先后。
+    const arrived = [...new Set(latestFirst(list))].filter(id => !previous.has(id));
+    const fresh = new Set(arrived);
+    queue = [...arrived, ...queue.filter(id => messages.has(id) && !fresh.has(id))];
     onMessages?.();
   }
 

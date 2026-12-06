@@ -62,7 +62,7 @@ python3 -m http.server 8123
 | `fx.js` | 氛围粒子：萤火虫、光尘、点击爱心/星星、流星 |
 | `fireworks.js` | 商店烟花的 canvas 动画，按树冠像素求空位 |
 | `chime-art.js` | 风铃造型表与 SVG 绘制，导出 `CHIME_STYLES` |
-| `barrage.js` | 弹幕层：泳道分配、防追尾、速度随机 |
+| `barrage.js` | 弹幕层：按最新优先播放、泳道分配、防追尾、速度随机 |
 | `shared-garden.js` | 所有 HTTP 请求 + 访客标识（`requestId` / `createChimeIdentity`） |
 | `feed.js` | 庭院快照的拉取调度 + `localStorage` 缓存 |
 | `character-limit.js` | 输入框字数限制，**正确处理中文输入法 composition** |
@@ -86,9 +86,9 @@ python3 -m http.server 8123
 当前实际值（2026-12-05，改动前先 `grep` 确认）：
 
 ```
-tree/index.html   style.css?v=3.19.0   garden.js?v=3.20.0
+tree/index.html   style.css?v=3.19.0   garden.js?v=3.20.1
 garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
-                  fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.4.1 · barrage 3.4.1
+                  fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.4.1 · barrage 3.4.2
                   chime-art 2.9.1 · feed 3.3.0 · character-limit 3.0.3
                   treasure 3.15.0 · item-effects 1.7.0 · visitors 1.3.1
                   shasha-performance 1.3.1 · debug 3.4.0 · seasons 1.0.0
