@@ -147,7 +147,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .season-weather-layer { inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
 .scene[data-season="spring"] .season-weather-layer { z-index: 6; }
 .season-weather-layer i { position: absolute; left: var(--x); }
-.season-flake { top: -1rem; width: var(--flake-size); height: var(--flake-size); border-radius: 50%; background: #f8fdff; box-shadow: 0 0 .18rem #96bdda; opacity: .84; animation: season-snow var(--fall-time) var(--fall-delay) linear infinite; }
+.season-flake { top: -1rem; width: var(--flake-size); height: var(--flake-size); border-radius: 50%; background: radial-gradient(circle, #f8fdff 55%, #96bdda66 100%); opacity: .84; animation: season-snow var(--fall-time) var(--fall-delay) linear infinite; }
 .season-blossom { bottom: var(--y); color: #f4c4d9; font: 650 clamp(.75rem, 2.4vw, 1.15rem) var(--serif); text-shadow: 0 1px 2px #49664788; }
 .season-blossom:nth-child(3n) { color: #fff1ce; }
 @keyframes season-snow { from { transform: translate(0, 0); } to { transform: translate(var(--drift), min(102vh, 48rem)); } }
@@ -215,11 +215,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   display: block;
   width: 100%;
   filter:
-    drop-shadow(0 0 .06rem #fff9dc)
-    drop-shadow(0 calc(.07rem * var(--day, 1)) .025rem rgb(255 249 220 / var(--day, 1)))
-    drop-shadow(0 0 .085rem rgb(104 61 17 / calc(.92 * var(--day, 1))))
-    drop-shadow(0 0 var(--bell-halo-size, calc(.31rem + var(--night, 0) * .13rem))
-      rgb(255 223 151 / var(--bell-halo-opacity, calc(.85 - var(--night, 0) * .12))))
+    drop-shadow(0 0 var(--bell-halo-size, calc(.28rem + var(--night, 0) * .12rem))
+      rgb(255 223 151 / var(--bell-halo-opacity, calc(.82 - var(--night, 0) * .12))))
     drop-shadow(0 .08rem .14rem #392a2a45);
 }
 .chime-bell img { display: block; width: 100%; height: auto; }
@@ -313,6 +310,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 .stars { inset: 0 0 45% 0; opacity: var(--night); }
 .star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px #fff; animation: twinkle 3s ease-in-out infinite alternate; }
+.scene:not([data-period="night"]):not([data-period="dusk"]) .star { animation: none; }
 @keyframes twinkle { from { opacity: .25; scale: .7; } to { opacity: 1; scale: 1.3; } }
 /* 光晕半径跟着场景宽度缩放；太阳靠边时按它留出安全边距，光晕和光芒都不会被场景左右边缘切掉 */
 .sun, .rays { --halo: clamp(2.6rem, 7cqw, 5rem); --halo-pad: calc(var(--halo) * 1.35 + .6rem); --sun-px: clamp(var(--halo-pad), var(--sun-x), calc(100% - var(--halo-pad))); }
@@ -330,6 +328,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   animation: breathe-glow 6s ease-in-out infinite alternate;
 }
 @keyframes breathe-glow { to { scale: 1.06; } }
+.scene[data-period="night"] .sun { animation: none; }
 .moon {
   --halo: clamp(2.2rem, 6cqw, 4rem);
   --halo-pad: calc(var(--halo) * 1.1 + .4rem);
@@ -352,7 +351,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .c3 { top: 8%; scale: 1.2; opacity: calc(var(--cloud-o) * .5); animation-duration: 170s; animation-delay: -110s; }
 @keyframes drift { from { translate: -12rem 0; } to { translate: calc(100cqw + 12rem) 0; } }
 .scene { container-type: inline-size; }
-.mist { left: -20%; width: 140%; bottom: 30%; height: 18%; border-radius: 50%; pointer-events: none; opacity: var(--mist-o); background: radial-gradient(ellipse at center, color-mix(in srgb, var(--mist) 90%, transparent) 0, color-mix(in srgb, var(--mist) 40%, transparent) 40%, transparent 70%); filter: blur(8px); animation: mist-drift 40s ease-in-out infinite alternate; }
+.mist { left: -20%; width: 140%; bottom: 30%; height: 18%; border-radius: 50%; pointer-events: none; opacity: var(--mist-o); background: radial-gradient(ellipse at center, color-mix(in srgb, var(--mist) 90%, transparent) 0, color-mix(in srgb, var(--mist) 40%, transparent) 40%, transparent 70%); animation: mist-drift 40s ease-in-out infinite alternate; }
 .m2 { bottom: 37%; height: 13%; animation-duration: 56s; animation-direction: alternate-reverse; }
 .m3 { bottom: 24%; height: 14%; opacity: calc(var(--mist-o) * .75); animation-duration: 48s; }
 @keyframes mist-drift { from { translate: -7% 0; } to { translate: 7% 0; } }
@@ -401,7 +400,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .debug-barrage-list .is-empty { padding: .2rem .1rem; color: var(--muted); }
 
 /* ---------- 小动物 ---------- */
-.pet { position: absolute; pointer-events: auto; cursor: pointer; translate: -50% 0; isolation: isolate; will-change: left, bottom; transition: translate 1s cubic-bezier(.5, 0, .8, .4); }
+.pet { position: absolute; pointer-events: auto; cursor: pointer; translate: -50% 0; isolation: isolate; transition: translate 1s cubic-bezier(.5, 0, .8, .4); }
 .pet { scale: var(--depth-scale, 1); transform-origin: center bottom; }
 .pet:hover { filter: brightness(1.06); }
 .pet::before {
@@ -1381,6 +1380,9 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
     overflow-wrap: anywhere;
   }
 }
+
+.scene.is-hidden { pointer-events: none; }
+.scene.is-hidden *, .scene.is-hidden *::before, .scene.is-hidden *::after { animation-play-state: paused !important; }
 
 
 

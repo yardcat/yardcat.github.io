@@ -1,6 +1,6 @@
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.2.0';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.3.0';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.0';
-import { shopArt } from './shop-art.js?v=3.7.0';
+import { shopArt } from './shop-art.js?v=3.8.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -44,6 +44,7 @@ const SHOP = [
   { id: 'campfire', glyph: '🔥' },
   { id: 'hotpot', glyph: '🍲', placeOnFire: true },
   { id: 'mahjong-ticket', glyph: '🀄', opensMahjong: true },
+  { id: 'shasha-call', glyph: '💬' },
 ].map(item => ({ ...item, ...SHOP_COPY[item.id] }));
 
 const GIFT_GOODS = [

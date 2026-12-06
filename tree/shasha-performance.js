@@ -1,4 +1,4 @@
-import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.2.0';
+import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.3.0';
 const ASSETS = {
   dance: new URL('./shasha-frames/dance.webp?v=2', import.meta.url).href,
   sing: new URL('./shasha-frames/sing.webp?v=2', import.meta.url).href,
@@ -65,24 +65,28 @@ function createStroll(scene, loading, loadSheet, critters) {
 
   function trackDepth() {
     cancelAnimationFrame(depthFrame);
-    const update = () => {
+    let lastCheck = 0;
+    const update = now => {
       if (!leg) return;
-      syncDepth();
-      const target = findTouchTarget();
-      if (!target) {
-        touchedKey = null;
-      } else if (target.key !== touchedKey && performance.now() >= petCooldownUntil) {
-        // 每次新碰到动物或火堆只判定一次，避免走路穿过时每帧重复触发。
-        touchedKey = target.key;
-        if (Math.random() < .5) {
-          stopWalking();
-          startActivity('pet');
-          return;
+      if (now - lastCheck >= 80) {
+        lastCheck = now;
+        syncDepth();
+        const target = findTouchTarget();
+        if (!target) {
+          touchedKey = null;
+        } else if (target.key !== touchedKey && performance.now() >= petCooldownUntil) {
+          // 每次新碰到动物或火堆只判定一次，避免走路穿过时每帧重复触发。
+          touchedKey = target.key;
+          if (Math.random() < .5) {
+            stopWalking();
+            startActivity('pet');
+            return;
+          }
         }
       }
       depthFrame = requestAnimationFrame(update);
     };
-    update();
+    update(performance.now());
   }
 
   function place() {
@@ -165,7 +169,7 @@ function createStroll(scene, loading, loadSheet, critters) {
   }
 
   function update() {
-    const visible = ready && !performing && !document.hidden;
+    const visible = ready && !performing && !document.hidden && document.documentElement.dataset.scenePaused !== '1';
     if (!visible || motion.matches) stopWalking();
     walker.hidden = !visible;
     if (visible) syncDepth();
@@ -185,6 +189,7 @@ function createStroll(scene, loading, loadSheet, critters) {
   });
   motion.addEventListener('change', update);
   document.addEventListener('visibilitychange', update);
+  document.addEventListener('garden:pause', update);
   return active => { performing = active; update(); };
 }
 

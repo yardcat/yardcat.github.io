@@ -176,6 +176,7 @@ export const SHOP_COPY = {
   campfire: { name: '火堆装扮', caption: '怕冷的沙沙啊', note: '烧起来啦' },
   hotpot: { name: '火锅', caption: '咕嘟咕嘟，等沙沙来开饭' },
   'mahjong-ticket': { name: '花开半夏入场券', caption: '花开半夏麻将馆的入场凭证', note: '使用后进入麻将模式' },
+  'shasha-call': { name: '沙沙的呼唤', caption: '微信消息：「我想你了」', note: '召唤柳随风来院里看沙沙' },
 };
 
 export const GIFT_NAMES = {
@@ -249,6 +250,7 @@ export const ITEM_EFFECT_COPY = {
   campfireLit: ['火堆点亮啦', '一小时的暖光，留在沙沙的后院'],
   hotpotPreview: ['火锅预览', '点火堆上的锅，请沙沙吃火锅'],
   fortuneTitle: '锦鲤给沙沙送好运',
+  shashaCall: ['沙沙发出了一条消息', '「我想你了」——柳随风马上赶来'],
 };
 
 // 四季、银杏与风铃

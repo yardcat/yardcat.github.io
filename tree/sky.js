@@ -173,7 +173,7 @@ export function createSky(scene) {
   }
 
   setInterval(() => {
-    if (temporary || override || document.hidden) return;
+    if (temporary || override || document.hidden || document.documentElement.dataset.scenePaused === '1') return;
     shown = realHour();
     apply(shown);
   }, 15000);

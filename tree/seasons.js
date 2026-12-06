@@ -1,4 +1,4 @@
-import { SEASON_COPY } from './garden-copy.mjs?v=1.2.0';
+import { SEASON_COPY } from './garden-copy.mjs?v=1.3.0';
 const DAY = 24 * 60 * 60 * 1000;
 const BEIJING_OFFSET = 8 * 60 * 60 * 1000;
 // 以北京时间 2026-12-05 的冬天为轮换起点。
@@ -26,7 +26,7 @@ export function createSeasons(scene) {
   let current;
 
   function makeWeather(season) {
-    const count = season === 'winter' ? 46 : season === 'spring' ? 18 : 0;
+    const count = season === 'winter' ? 26 : season === 'spring' ? 18 : 0;
     return Array.from({ length: count }, (_, index) => {
       const speck = document.createElement('i');
       // 给雪花错开的初始高度和速度，切到冬天时不用等第一场雪慢慢落下来。

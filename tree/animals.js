@@ -1,7 +1,9 @@
-import { ANIMAL_COPY } from './garden-copy.mjs?v=1.2.0';
+import { ANIMAL_COPY } from './garden-copy.mjs?v=1.3.0';
 import { TREE_BASE_Y, VIEW } from './tree-art.js?v=3.0.0';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
+const FRAME_MS = 1000 / 30;
+const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
 const CHATTER_MIN = 8;
 const CHATTER_MAX = 20;
 
@@ -354,7 +356,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   // 蝴蝶：白天在草地与树周围漫游
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const visitBird = () => {
-    if (!document.hidden && !motion.matches && scene.dataset.period !== 'night') flyBird();
+    if (!isPaused() && !motion.matches && scene.dataset.period !== 'night') flyBird();
   };
   setTimeout(visitBird, 2500);
   setInterval(visitBird, 16000);
@@ -508,21 +510,34 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   agents.forEach(agent => depthObserver.observe(agent.el));
 
   let last = performance.now();
-  let motionFrame;
+  let lastDraw = 0;
+  let motionFrame = 0;
+  let butterfliesHidden = false;
   function step(now) {
-    const dt = Math.min(.05, (now - last) / 1000);
+    motionFrame = requestAnimationFrame(step);
+    if (lastDraw && now - lastDraw < FRAME_MS - 1) return;
+    lastDraw = now;
+    const dt = Math.min(.08, (now - last) / 1000);
     last = now;
     const box = sceneBox();
     const night = Number.parseFloat(scene.style.getPropertyValue('--night')) || 0;
+    const butterflyOpacity = Math.max(0, 1 - night * 1.3);
 
-    for (const b of butterflies) {
-      b.wait -= dt;
-      if (b.wait <= 0) retarget(b);
-      b.phase += dt * 3;
-      b.x += (b.tx - b.x) * dt * .5 + Math.cos(b.phase * 1.3) * 18 * dt;
-      b.y += (b.ty - b.y) * dt * .5 + Math.sin(b.phase) * 22 * dt;
-      b.el.style.transform = `translate(${b.x}px, ${b.y}px) rotate(${Math.sin(b.phase) * 12}deg)`;
-      b.el.style.opacity = String(Math.max(0, 1 - night * 1.3));
+    if (butterflyOpacity > 0) {
+      butterfliesHidden = false;
+      const opacityText = String(butterflyOpacity);
+      for (const b of butterflies) {
+        b.wait -= dt;
+        if (b.wait <= 0) retarget(b);
+        b.phase += dt * 3;
+        b.x += (b.tx - b.x) * dt * .5 + Math.cos(b.phase * 1.3) * 18 * dt;
+        b.y += (b.ty - b.y) * dt * .5 + Math.sin(b.phase) * 22 * dt;
+        b.el.style.transform = `translate(${b.x}px, ${b.y}px) rotate(${Math.sin(b.phase) * 12}deg)`;
+        b.el.style.opacity = opacityText;
+      }
+    } else if (!butterfliesHidden) {
+      butterfliesHidden = true;
+      for (const b of butterflies) b.el.style.opacity = '0';
     }
 
     for (const a of agents) {
@@ -563,11 +578,12 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       }
       renderPet(a);
     }
-
-    motionFrame = requestAnimationFrame(step);
   }
   function updateMotion() {
     cancelAnimationFrame(motionFrame);
+    motionFrame = 0;
+    lastDraw = 0;
+    if (isPaused()) return;
     if (motion.matches) {
       butterflies.forEach(b => { b.el.style.transform = `translate(${b.x}px, ${b.y}px)`; });
     } else {
@@ -575,6 +591,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       motionFrame = requestAnimationFrame(step);
     }
   }
+  document.addEventListener('visibilitychange', updateMotion);
+  document.addEventListener('garden:pause', updateMotion);
   motion.addEventListener('change', updateMotion);
   updateMotion();
 

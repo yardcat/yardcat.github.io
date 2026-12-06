@@ -95,7 +95,19 @@ const mahjongTicket = uid => `
   </g>
 </svg>`;
 
-const ART = { fireworks: firework, dogfood, 'mahjong-ticket': mahjongTicket };
+const shashaCall = uid => `
+<svg viewBox="0 0 48 48" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="wx-bg-${uid}" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#a7f27b"/><stop offset="1" stop-color="#87dc56"/>
+    </linearGradient>
+  </defs>
+  <path d="M8 13h28a4 4 0 0 1 4 4v5.2l4.5 2.3-4.5 2.3V31a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V17a4 4 0 0 1 4-4Z" fill="url(#wx-bg-${uid})" stroke="#6ebe40" stroke-width="1"/>
+  <path d="M8 14.3h28a2.7 2.7 0 0 1 2.7 2.7v1" fill="none" stroke="#d8fcc0" stroke-width=".9" stroke-linecap="round" opacity=".7"/>
+  <text x="22" y="26.5" text-anchor="middle" fill="#172710" font-size="7.2" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif">我想你了</text>
+</svg>`;
+
+const ART = { fireworks: firework, dogfood, 'mahjong-ticket': mahjongTicket, 'shasha-call': shashaCall };
 
 export function shopArt(id) {
   const draw = ART[id];

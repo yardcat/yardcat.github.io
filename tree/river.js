@@ -1,4 +1,5 @@
 const FRAME_MS = 1000 / 30;
+const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
 const TAU = Math.PI * 2;
 const FISH_COLORS = ['#d58153', '#547d72', '#dcb076', '#487986', '#cf785e', '#668d8b', '#e1ac72'];
 const WOODEN_BOATS = [[.17, .48, 1, 5.3], [.75, .36, .72, 4.2]];
@@ -200,7 +201,7 @@ export function createRiver(canvas, scene, sky, bank) {
     cancelAnimationFrame(frameId);
     frameId = 0;
     lastFrame = 0;
-    if (!width || !height || document.hidden) return;
+    if (!width || !height || isPaused()) return;
     draw();
     if (!motion.matches) frameId = requestAnimationFrame(frame);
   }
@@ -218,9 +219,10 @@ export function createRiver(canvas, scene, sky, bank) {
 
   new ResizeObserver(resize).observe(canvas);
   document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('garden:pause', refresh);
   motion.addEventListener('change', refresh);
   sky.onChange = () => {
-    if (motion.matches && width && height && !document.hidden) draw();
+    if (motion.matches && width && height && !isPaused()) draw();
   };
   resize();
 }

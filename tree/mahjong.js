@@ -35,7 +35,7 @@ function getToken() {
   return token;
 }
 
-export function mountMahjong(dialog, { syncWallet, openShop }) {
+export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
   const find = name => dialog.querySelector(`#mahjong-${name}`);
   const hand = find('hand');
   const status = find('status');
@@ -414,6 +414,7 @@ export function mountMahjong(dialog, { syncWallet, openShop }) {
   async function open({ useTicket = false, returnFocus = null } = {}) {
     lastTrigger = returnFocus;
     if (!dialog.open) dialog.showModal();
+    onToggle?.(true);
     try {
       token ??= getToken();
       pending = readPending();
@@ -438,6 +439,7 @@ export function mountMahjong(dialog, { syncWallet, openShop }) {
   }
 
   dialog.addEventListener('close', () => {
+    onToggle?.(false);
     dismissConfirm();
     if (lastTrigger?.isConnected) lastTrigger.focus({ preventScroll: true });
     lastTrigger = null;

@@ -1,5 +1,7 @@
 import { paintGinkgoLeaf, leafPalettes } from './tree-art.js?v=3.0.0';
 
+const FRAME_MS = 1000 / 30;
+const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
 const GROUND_TARGET = { growing: 0, flowering: 12, fruiting: 34 };
 const RATE = { growing: .04, flowering: .42, fruiting: .8 };
 const BURST = { growing: 3, flowering: 7, fruiting: 13 };
@@ -8,6 +10,8 @@ const MAX_GROUND = 62;
 // 落叶图层：飘落中的叶子 + 落在地面的叶子 + 阵风
 export function createLeafLayer(canvas, scene, tree) {
   const context = canvas.getContext('2d');
+  const groundCanvas = document.createElement('canvas');
+  const groundContext = groundCanvas.getContext('2d');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let width = 1;
   let height = 1;
@@ -18,7 +22,11 @@ export function createLeafLayer(canvas, scene, tree) {
   let nextGust = 4 + Math.random() * 4;
   let spawnCredit = 0;
   let last = performance.now();
+  let lastDraw = 0;
+  let frameId = 0;
   let clock = 0;
+  let groundDirty = true;
+  let needsRedraw = true;
   const falling = [];
   const ground = [];
   let onGust = () => {};
@@ -28,8 +36,10 @@ export function createLeafLayer(canvas, scene, tree) {
     dpr = Math.min(2, devicePixelRatio || 1);
     width = box.width;
     height = box.height;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    canvas.width = groundCanvas.width = Math.round(width * dpr);
+    canvas.height = groundCanvas.height = Math.round(height * dpr);
+    groundDirty = true;
+    needsRedraw = true;
   }
 
   function treeBox() {
@@ -58,6 +68,8 @@ export function createLeafLayer(canvas, scene, tree) {
   function addGround(x, y, color, size = 7 + Math.random() * 4, rotation = Math.random() * 6.28) {
     ground.push({ nx: x / width, ny: y / height, size, rotation, color });
     if (ground.length > MAX_GROUND) ground.shift();
+    groundDirty = true;
+    needsRedraw = true;
   }
 
   function spawn(count, fromX) {
@@ -86,12 +98,17 @@ export function createLeafLayer(canvas, scene, tree) {
     if (next === phase && ground.length) return;
     const previous = phase;
     phase = next;
-    if (previous === 'fruiting' && next === 'growing') ground.length = 0;
+    if (previous === 'fruiting' && next === 'growing') {
+      ground.length = 0;
+      groundDirty = true;
+      needsRedraw = true;
+    }
     const palette = leafPalettes[phase];
     while (ground.length < GROUND_TARGET[phase]) {
       const [x, y] = groundPoint();
       addGround(x, y, pick(palette));
     }
+    if (motion.matches && !isPaused()) drawStatic();
   }
 
   function gust(strength = 1) {
@@ -108,28 +125,43 @@ export function createLeafLayer(canvas, scene, tree) {
     for (const leaf of falling.slice(-count)) leaf.y = y + (Math.random() - .5) * 24;
   }
 
+  function syncGround() {
+    if (!groundDirty) return;
+    groundContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+    groundContext.clearRect(0, 0, width, height);
+    for (const leaf of ground) {
+      paintGinkgoLeaf(groundContext, leaf.nx * width, leaf.ny * height, leaf.size, leaf.rotation, leaf.color, false);
+    }
+    groundDirty = false;
+  }
+
+  function drawStatic() {
+    syncGround();
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, width, height);
+    context.drawImage(groundCanvas, 0, 0, width, height);
+    needsRedraw = false;
+  }
+
   function frame(now) {
+    frameId = requestAnimationFrame(frame);
+    if (lastDraw && now - lastDraw < FRAME_MS - 1) return;
+    lastDraw = now;
     const dt = Math.min(.05, (now - last) / 1000);
     last = now;
     clock += dt;
-    if (motion.matches) falling.length = 0;
-    else {
-      nextGust -= dt;
-      if (nextGust <= 0) {
-        gust(.6 + Math.random() * .8);
-        nextGust = 9 + Math.random() * 9;
-      }
-      windTarget *= Math.pow(.35, dt);
-      wind += (windTarget - wind) * Math.min(1, dt * 3);
-      spawnCredit += RATE[phase] * dt;
-      if (spawnCredit >= 1) { spawn(Math.floor(spawnCredit)); spawnCredit %= 1; }
-    }
 
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    context.clearRect(0, 0, width, height);
-    for (const leaf of ground) {
-      paintGinkgoLeaf(context, leaf.nx * width, leaf.ny * height, leaf.size, leaf.rotation, leaf.color, false);
+    nextGust -= dt;
+    if (nextGust <= 0) {
+      gust(.6 + Math.random() * .8);
+      nextGust = 9 + Math.random() * 9;
     }
+    windTarget *= Math.pow(.35, dt);
+    wind += (windTarget - wind) * Math.min(1, dt * 3);
+    spawnCredit += RATE[phase] * dt;
+    if (spawnCredit >= 1) { spawn(Math.floor(spawnCredit)); spawnCredit %= 1; }
+
+    const hadFalling = falling.length > 0;
     for (let i = falling.length - 1; i >= 0; i -= 1) {
       const leaf = falling[i];
       leaf.y += (leaf.fall + wind * .12) * dt;
@@ -140,15 +172,40 @@ export function createLeafLayer(canvas, scene, tree) {
         if (leaf.x > 0 && leaf.x < width) addGround(leaf.x, leaf.landingY, leaf.color, leaf.size, leaf.rotation);
         continue;
       }
-      if (leaf.x < -30 || leaf.x > width + 30) { falling.splice(i, 1); continue; }
+      if (leaf.x < -30 || leaf.x > width + 30) { falling.splice(i, 1); }
+    }
+
+    // 地面落叶已缓存到离屏画布；没有空中飘叶且地面未变化时跳过重绘。
+    if (!hadFalling && !falling.length && !needsRedraw && !groundDirty) return;
+    syncGround();
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, width, height);
+    context.drawImage(groundCanvas, 0, 0, width, height);
+    for (const leaf of falling) {
       paintGinkgoLeaf(context, leaf.x, leaf.y, leaf.size, leaf.rotation, leaf.color);
     }
-    requestAnimationFrame(frame);
+    needsRedraw = falling.length > 0;
   }
 
-  new ResizeObserver(resize).observe(scene);
+  function refresh() {
+    cancelAnimationFrame(frameId);
+    frameId = 0;
+    lastDraw = 0;
+    if (motion.matches) falling.length = 0;
+    if (isPaused() || !width || !height) return;
+    drawStatic();
+    if (!motion.matches) {
+      last = performance.now();
+      frameId = requestAnimationFrame(frame);
+    }
+  }
+
+  new ResizeObserver(() => { resize(); refresh(); }).observe(scene);
+  document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('garden:pause', refresh);
+  motion.addEventListener('change', refresh);
   resize();
-  requestAnimationFrame(frame);
+  refresh();
 
   return {
     setPhase,

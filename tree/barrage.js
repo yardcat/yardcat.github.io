@@ -2,6 +2,7 @@ import { requestBarrage, requestId } from './shared-garden.js?v=3.5.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 
 const PLAY_INTERVAL = 4500;
+const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
 const MAX_LENGTH = 32;
 const PALETTE = ['mint', 'rose', 'peach', 'lilac', 'blue'];
 // B 站弹幕以白字为主，彩色只作点缀，避免整屏花掉。
@@ -74,7 +75,7 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
 
   function playNext(preview) {
     const now = performance.now();
-    if (document.hidden || (!preview && now - lastPlayed < PLAY_INTERVAL)) return;
+    if (isPaused() || (!preview && now - lastPlayed < PLAY_INTERVAL)) return;
 
     queue = queue.filter(id => messages.has(id));
     // 一轮播完再从最新的一条重新开始，而不是随机抽。
@@ -192,11 +193,13 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
 
   if (poll) refresh();
   setInterval(playNext, PLAY_INTERVAL);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) layer.replaceChildren();
+  function syncPause() {
+    if (isPaused()) layer.replaceChildren();
     else if (poll) refresh();
     else playNext();
-  });
+  }
+  document.addEventListener('visibilitychange', syncPause);
+  document.addEventListener('garden:pause', syncPause);
 
   // 本机调试器可以查看已加载的弹幕和独立试播。
   function list() {

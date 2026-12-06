@@ -1,4 +1,5 @@
 const FRAME_MS = 1000 / 30;
+const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
 const COLORS = [
   [0, 127, 28, 8, 0],
   [.17, 172, 38, 7, 34],
@@ -93,12 +94,13 @@ export function createCampfireFlame(canvas) {
   function refresh() {
     cancelAnimationFrame(frameId);
     lastFrame = 0;
-    if (!visible || document.hidden) return;
+    if (!visible || isPaused()) return;
     draw();
     if (!motion.matches) frameId = requestAnimationFrame(frame);
   }
 
   document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('garden:pause', refresh);
   motion.addEventListener('change', refresh);
   return active => {
     if (visible === active) return;

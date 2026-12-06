@@ -1,5 +1,5 @@
-import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.2.0';
-import { createCampfireFlame } from './campfire-flame.js?v=1.0.0';
+import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.3.0';
+import { createCampfireFlame } from './campfire-flame.js?v=1.0.1';
 const SHASHA_EATING = new URL('../feed/assets/shasha-eating.webp', import.meta.url).href;
 const SHASHA_HAPPY = new URL('../feed/assets/shasha-happy.webp', import.meta.url).href;
 const SHASHA_IDLE = new URL('../feed/assets/shasha-idle.webp', import.meta.url).href;
@@ -100,7 +100,7 @@ export function createCampfire(scene, say, openMeal) {
   return { sync, preview };
 }
 
-export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire, shasha }) {
+export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire, shasha, summonLiu }) {
   const toys = scene.querySelector('.yard-toys');
   const cup = scene.querySelector('#milk-tea');
   const cupLabel = scene.querySelector('#milk-tea-sips');
@@ -235,6 +235,10 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
       if (!preview) return;
       campfire.preview(true);
       say(...ITEM_EFFECT_COPY.hotpotPreview);
+    },
+    'shasha-call'(say) {
+      summonLiu?.();
+      say(...ITEM_EFFECT_COPY.shashaCall);
     },
   };
   return (id, say, options) => effects[id]?.(say, options);

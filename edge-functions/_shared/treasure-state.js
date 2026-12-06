@@ -56,6 +56,7 @@ const shop = {
   campfire: 12,
   hotpot: 9,
   'mahjong-ticket': 20,
+  'shasha-call': 200,
 };
 const skinShop = {
   'dog-suit': { pet: 'dog', price: 18 },

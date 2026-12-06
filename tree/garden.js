@@ -1,24 +1,24 @@
-import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.2.0';
+import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.0';
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
-import { createLeafLayer } from './leaves.js?v=3.1.0';
-import { createCritters } from './animals.js?v=3.2.6';
-import { createSky } from './sky.js?v=3.1.1';
-import { createFx } from './fx.js?v=3.1.0';
+import { createLeafLayer } from './leaves.js?v=3.1.1';
+import { createCritters } from './animals.js?v=3.2.7';
+import { createSky } from './sky.js?v=3.1.2';
+import { createFx } from './fx.js?v=3.1.1';
 import { createFireworks } from './fireworks.js?v=3.6.0';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.0';
-import { createBarrage } from './barrage.js?v=3.4.4';
+import { createBarrage } from './barrage.js?v=3.4.5';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.3';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.21.0';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.8.0';
-import { createShashaPerformance } from './shasha-performance.js?v=1.3.9';
+import { mountTreasure } from './treasure.js?v=3.22.0';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.1';
+import { createShashaPerformance } from './shasha-performance.js?v=1.3.10';
 import { createVisitors } from './visitors.js?v=1.7.1';
 import { mountGardenDebug } from './debug.js?v=3.4.1';
-import { createSeasons } from './seasons.js?v=1.0.2';
-import { createRiver } from './river.js?v=1.0.0';
+import { createSeasons } from './seasons.js?v=1.0.3';
+import { createRiver } from './river.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.0';
-import { mountMahjong } from './mahjong.js?v=3.2.0';
+import { mountMahjong } from './mahjong.js?v=3.2.1';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -590,8 +590,13 @@ barrage = createBarrage(notify, { poll: false, onMessages: () => debug?.renderBa
 const openHotpotMeal = createHotpotMeal(document.querySelector('#hotpot-meal'));
 const campfire = createCampfire(scene, (title, line) => treasure.showCaption(title, line), openHotpotMeal);
 const shashaPerformance = createShashaPerformance(scene, { fx, critters });
-const useItem = createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire, shasha: shashaPerformance });
-const visitors = createVisitors(scene, {
+let visitors;
+const useItem = createItemEffects(scene, {
+  fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire,
+  shasha: shashaPerformance,
+  summonLiu: () => visitors?.preview('liu-suifeng'),
+});
+visitors = createVisitors(scene, {
   fx,
   refresh: () => treasure.syncThrottled(),
   fetchVisits: before => requestTreasure({ action: 'visits', before }),
@@ -616,9 +621,19 @@ const treasure = mountTreasure(scene, isTreeAt, {
   },
   onFeedFailed: () => ensureFeed(),
 });
+const isScenePaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
+function syncScenePause() {
+  scene.classList.toggle('is-hidden', isScenePaused());
+}
+function setScenePaused(paused) {
+  document.documentElement.dataset.scenePaused = paused ? '1' : '';
+  syncScenePause();
+  document.dispatchEvent(new Event('garden:pause'));
+}
 mahjong = mountMahjong(document.querySelector('#mahjong'), {
   syncWallet: treasure.sync,
   openShop: treasure.openShop,
+  onToggle: setScenePaused,
 });
 
 async function requestTrackedFeed() {
@@ -681,10 +696,13 @@ if (cached?.garden) {
 // 宝箱同步会带回首屏数据（见 mountTreasure 的 onFeed）；4 秒还没回来就单独拉一次兜底。
 setTimeout(ensureFeed, 4000);
 
-setInterval(renderTree, 1000);
+setInterval(() => {
+  if (!isScenePaused()) renderTree();
+}, 15000);
 
 // 数据只在进入页面时拉一次；切回前台再补一次（5 分钟内不重复）。
 document.addEventListener('visibilitychange', () => {
+  syncScenePause();
   if (document.hidden) return;
   renderTree();
   feed.refresh();
