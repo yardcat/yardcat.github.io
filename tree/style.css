@@ -94,7 +94,24 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   pointer-events: none;
 }
 .yard-scenery { bottom: 29%; }
-.mountain-art, .waterfall-art {
+.m-far { fill: url(#m-grad-far); }
+.m-mid { fill: url(#m-grad-mid); }
+.m-near { fill: url(#m-grad-near); }
+.m-far-top { stop-color: var(--far); }
+.m-far-bot { stop-color: color-mix(in srgb, var(--far) 52%, var(--sky-bot)); }
+.m-mid-top { stop-color: var(--mid); }
+.m-mid-bot { stop-color: color-mix(in srgb, var(--mid) 58%, var(--sky-bot)); }
+.m-near-top { stop-color: var(--near); }
+.m-near-bot { stop-color: color-mix(in srgb, var(--near) 72%, var(--sky-bot)); }
+.m-shade { fill: #192638; pointer-events: none; }
+.m-shade-far { opacity: calc(.08 + var(--night, 0) * .05); }
+.m-shade-mid { opacity: calc(.11 + var(--night, 0) * .06); }
+.m-ridge { fill: none; stroke: #fff7e2; stroke-linecap: round; pointer-events: none; }
+.m-ridge-far { stroke-width: 1.6; opacity: calc(.28 - var(--night, 0) * .16); }
+.m-ridge-mid { stroke-width: 1.8; opacity: calc(.25 - var(--night, 0) * .15); }
+.m-ridge-near { stroke-width: 1.6; opacity: calc(.22 - var(--night, 0) * .14); }
+.m-mist { opacity: calc(.65 - var(--night, 0) * .42); pointer-events: none; }
+.waterfall-art {
   filter: brightness(calc(var(--scenery-light, 1) - var(--night) * .48))
     saturate(calc(var(--scenery-saturation, .94) - var(--night) * .18))
     hue-rotate(calc(var(--scenery-hue, 0deg) + var(--night) * 22deg));
@@ -110,7 +127,12 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   animation: waterfall-flow 2.3s linear infinite;
 }
 @keyframes waterfall-flow { to { stroke-dashoffset: -27; } }
-.building-art { filter: brightness(calc(1 - var(--night) * .42)) saturate(.88); }
+.wood-distant { fill: var(--wood-distant, color-mix(in srgb, var(--near) 76%, var(--sky-bot))); }
+.wood-near { fill: var(--wood-near, color-mix(in srgb, var(--near) 60%, #507357)); }
+.wood-trunk { fill: color-mix(in srgb, var(--near) 45%, #6f624e); }
+.wood-light { fill: #fff4d9; opacity: calc(.20 - var(--night) * .1); }
+
+.scenery-building { filter: brightness(calc(1 - var(--night) * .42)) saturate(.88); }
 .scenery-shadow { fill: #19292346; }
 .scenery-lamplight { fill: url(#scenery-lamplight); opacity: calc(var(--night) * .85); }
 .cabin-smoke {
@@ -141,6 +163,16 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   .railway-train { left: 50%; translate: -50%; }
 }
 .river, .river-motion { left: 0; bottom: 19%; width: 100%; height: 15%; }
+.river { overflow: visible; }
+.far-bank-stones { opacity: calc(.9 - var(--night) * .35); }
+.bank-stone-base { fill: color-mix(in srgb, var(--near) 48%, #7e8075); }
+.bank-stone-top { fill: color-mix(in srgb, var(--mist) 27%, #a4a598); }
+.bank-stone-edge { fill: color-mix(in srgb, var(--near) 36%, #626e64); }
+.river-drinkers {
+  fill: color-mix(in srgb, var(--near) 48%, #544e42);
+  opacity: calc(.82 - var(--night) * .34);
+  filter: blur(1.15px);
+}
 .mountain-reflection { opacity: .21; pointer-events: none; }
 .river-motion { pointer-events: none; }
 .meadow { left: -5%; bottom: 0; width: 110%; height: 22.5%; border-radius: 52% 46% 0 0 / 1.75rem 1.5rem 0 0; background: linear-gradient(var(--meadow-a), var(--meadow-b)); }
@@ -161,6 +193,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .scene[data-season="autumn"] {
   --season-accent: #a46731;
   --scenery-hue: -20deg;
+  --wood-distant: color-mix(in srgb, var(--near) 62%, #bf935d);
+  --wood-near: color-mix(in srgb, var(--near) 50%, #a67642);
   --scenery-saturation: 1.06;
 }
 .scene[data-season="autumn"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 88%, #d4a477), color-mix(in srgb, var(--sky-mid) 73%, #f5cfaa) 55%, var(--sky-bot)); }
@@ -170,10 +204,14 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .scene[data-season="winter"] {
   --season-accent: #456989;
   --scenery-hue: 13deg;
+  --wood-distant: color-mix(in srgb, var(--near) 60%, #beceda);
+  --wood-near: color-mix(in srgb, var(--near) 54%, #91a9bc);
   --scenery-saturation: .5;
   --scenery-light: 1.13;
 }
 .scene[data-season="winter"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 75%, #a8bfda), color-mix(in srgb, var(--sky-mid) 72%, #dbe8f4) 55%, var(--sky-bot)); }
+.scene[data-season="winter"] .m-near-top { stop-color: color-mix(in srgb, var(--near) 65%, #cfdee6); }
+.scene[data-season="winter"] .m-near-bot { stop-color: color-mix(in srgb, var(--near) 48%, #e4eff5); }
 .scene[data-season="winter"] .meadow { background: linear-gradient(color-mix(in srgb, #f3f9fc, #687a9a calc(var(--night) * 65%)), color-mix(in srgb, #cbdce8, #465873 calc(var(--night) * 72%))); }
 .scene[data-season="winter"] .meadow::after { background: radial-gradient(ellipse at 45% 0, #fff9, transparent 63%), radial-gradient(ellipse at 90% 45%, #879fbb4a, transparent 27%); }
 .scene[data-season="winter"] .riverbank { filter: grayscale(.85) brightness(1.47); opacity: calc(.85 - var(--night) * .48); }

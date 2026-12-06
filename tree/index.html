@@ -16,19 +16,19 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.34.9">
+  <link rel="stylesheet" href="./style.css?v=3.34.10">
   <script type="module" src="./garden.js?v=3.34.21"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.34.21" hidden>v3.34.21</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.34.22" hidden>v3.34.22</span>
     </header>
 
     <div class="garden-layout">
       <div class="scene-frame">
       <div class="scene-scroll" id="scene-scroll">
-      <section class="scene" id="scene" aria-label="河边的一棵银杏，远处山林间有瀑布、小屋和瞭望塔，院里住着小动物">
+      <section class="scene" id="scene" aria-label="河边的一棵银杏，远处山林间有瀑布和小屋，河对岸有动物饮水，院里住着小动物">
         <div class="sky"></div>
         <div class="stars" id="stars" aria-hidden="true"></div>
         <div class="rays" aria-hidden="true"></div>
@@ -38,8 +38,35 @@
         <div class="cloud c2" aria-hidden="true"></div>
         <div class="cloud c3" aria-hidden="true"></div>
         <svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
-          <!-- 林带随山势绘制，和远山共用河面倒影。 -->
-          <image id="mountain-art" class="mountain-art" href="./scenery/mountains-illustrated.webp" width="1200" height="300" preserveAspectRatio="none"/>
+          <defs>
+            <linearGradient id="m-grad-far" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="m-far-top"/>
+              <stop offset="1" class="m-far-bot"/>
+            </linearGradient>
+            <linearGradient id="m-grad-mid" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="m-mid-top"/>
+              <stop offset="1" class="m-mid-bot"/>
+            </linearGradient>
+            <linearGradient id="m-grad-near" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="m-near-top"/>
+              <stop offset="1" class="m-near-bot"/>
+            </linearGradient>
+            <linearGradient id="m-valley-mist" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="white" stop-opacity="0"/>
+              <stop offset=".55" stop-color="white" stop-opacity=".38"/>
+              <stop offset="1" stop-color="white" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path id="mountain-far" class="m-far" d="M0 300V162C52 142 86 112 124 114c38 2 72 44 106 46 38 2 84-66 122-86 24-12 42-6 62 12l88 84c26-16 62-44 86-48 22-4 40 6 58 20l104 68c34-34 72-86 102-100 24-11 40-2 58 18l90 88c34-24 72-52 96-56 22-4 40 6 58 20l46 28V300Z"/>
+          <path class="m-shade m-shade-far" d="M124 114c18 14 34 38 56 62l-52 8c-12-24-16-48-4-70ZM352 74c20 26 42 58 76 92l44 16-70-88c-14-14-30-26-50-20ZM852 110c22 30 48 64 82 96l38 14-72-92c-14-16-28-24-48-18Z"/>
+          <path class="m-ridge m-ridge-far" d="M10 162c38-18 76-46 114-48M236 160c38-20 80-66 116-86M504 170c26-16 60-44 84-48M752 210c34-36 70-86 100-100M1002 216c34-24 70-52 94-56"/>
+          <rect class="m-mist" x="0" y="168" width="1200" height="58" fill="url(#m-valley-mist)"/>
+          <path id="mountain-mid" class="m-mid" d="M0 300V206c48-14 90-42 126-58 22-10 38-6 58 8l82 54c38-24 84-62 116-68 22-4 38 4 56 18l94 58c38-16 74-34 104-36 22-2 40 6 60 18l118 68c38-20 74-42 106-48 22-4 40 2 62 14 78 38 148 56 218 52V300Z"/>
+          <path class="m-shade m-shade-mid" d="M142 148c20 20 44 44 74 66l32 8-64-66c-14-10-26-12-42-8ZM382 142c22 22 50 48 84 74l40 12-74-70c-16-12-32-18-50-16ZM636 182c26 20 56 44 92 64l42 10-76-62c-20-12-38-16-58-12ZM920 220c26 18 58 38 98 54l44 8-82-52c-20-10-38-12-60-10Z"/>
+          <path class="m-ridge m-ridge-mid" d="M6 205c44-14 86-40 120-57M270 208c36-24 80-60 112-66M534 216c36-16 72-32 102-34M816 266c36-20 72-40 104-46"/>
+          <rect class="m-mist" x="0" y="210" width="1200" height="48" fill="url(#m-valley-mist)"/>
+          <path id="mountain-near" class="m-near" d="M0 300V238c124-38 232-24 374-8 142 16 264 14 416-12 136-23 274-34 410 12v70Z"/>
+          <path class="m-ridge m-ridge-near" d="M12 235c116-34 222-22 362-6M640 238c52-4 102-10 150-18 130-22 262-32 394 10"/>
         </svg>
         <div class="mist m1" aria-hidden="true"></div>
         <div class="mist m2" aria-hidden="true"></div>
@@ -51,7 +78,52 @@
               <stop offset=".4" stop-color="#ffd58c" stop-opacity=".35"/>
               <stop offset="1" stop-color="#ffd58c" stop-opacity="0"/>
             </radialGradient>
+            <g id="scenery-fir">
+              <path d="M-2 0v-9h4V0Z" class="wood-trunk"/>
+              <path d="M0-58 11-37 7-37 16-23 11-24 20-9 4-5-18-10-9-24-14-23-5-38-9-36Z"/>
+              <path d="M0-58 3-34 0-27 7-15 4-5-18-10-9-24-14-23-5-38-9-36Z" class="wood-light"/>
+            </g>
+            <g id="scenery-broadleaf">
+              <path d="M-2 0-3-17h5l2 17Z" class="wood-trunk"/>
+              <path d="m-22-16 4-15 14-11 13 2 11 7 5 13-8 10-18 1-16-3Z"/>
+              <path d="m-22-16 4-15 14-11 13 2 2 13-13 10-15 5Z" class="wood-light"/>
+            </g>
           </defs>
+          <!-- 两层树冠错开，给山脚留下林间空地。 -->
+          <g class="scenery-forest">
+            <g class="wood-distant">
+              <use href="#scenery-broadleaf" transform="translate(20 300) scale(1.15 .95)"/>
+              <use href="#scenery-fir" transform="translate(52 304) scale(.95 .92)"/>
+              <use href="#scenery-broadleaf" transform="translate(76 306) scale(.93 .78)"/>
+              <use href="#scenery-broadleaf" transform="translate(189 307) scale(.8 .77)"/>
+              <use href="#scenery-fir" transform="translate(219 309) scale(.8 1.06)"/>
+              <use href="#scenery-fir" transform="translate(246 305) scale(.67 .78)"/>
+              <use href="#scenery-broadleaf" transform="translate(275 313) scale(1.12 .76)"/>
+              <use href="#scenery-broadleaf" transform="translate(313 313) scale(.71 .6)"/>
+              <use href="#scenery-fir" transform="translate(912 306) scale(.69 .94)"/>
+              <use href="#scenery-broadleaf" transform="translate(940 307) scale(.97 .8)"/>
+              <use href="#scenery-fir" transform="translate(968 305) scale(.69 .72)"/>
+              <use href="#scenery-broadleaf" transform="translate(1100 305) scale(.85 .75)"/>
+              <use href="#scenery-fir" transform="translate(1130 307) scale(.9 1.04)"/>
+              <use href="#scenery-fir" transform="translate(1160 308) scale(.86 .82)"/>
+              <use href="#scenery-broadleaf" transform="translate(1190 311) scale(1.11 .92)"/>
+            </g>
+            <g class="wood-near">
+              <use href="#scenery-fir" transform="translate(8 318) scale(.82 .88)"/>
+              <use href="#scenery-broadleaf" transform="translate(39 320) scale(1.02 .76)"/>
+              <use href="#scenery-fir" transform="translate(82 318) scale(.82 .73)"/>
+              <use href="#scenery-broadleaf" transform="translate(206 320) scale(.93 .8)"/>
+              <use href="#scenery-broadleaf" transform="translate(240 321) scale(.83 .61)"/>
+              <use href="#scenery-fir" transform="translate(269 321) scale(.82 .9)"/>
+              <use href="#scenery-broadleaf" transform="translate(297 322) scale(.9 .65)"/>
+              <use href="#scenery-broadleaf" transform="translate(914 320) scale(.94 .76)"/>
+              <use href="#scenery-fir" transform="translate(948 321) scale(.76 .82)"/>
+              <use href="#scenery-broadleaf" transform="translate(970 320) scale(.65 .69)"/>
+              <use href="#scenery-broadleaf" transform="translate(1111 320) scale(.95 .8)"/>
+              <use href="#scenery-fir" transform="translate(1150 320) scale(.87 .88)"/>
+              <use href="#scenery-broadleaf" transform="translate(1184 322) scale(1 .78)"/>
+            </g>
+          </g>
 
           <!-- 瀑布下端伸进河层，水面会盖住贴图边缘。 -->
           <g class="waterfall" transform="translate(820 158)">
@@ -59,17 +131,23 @@
             <path class="waterfall-gleam" d="M39 13c-11 2-13 13-14 24s-4 28-5 49m10 16c-13 9-13 24-13 39s-1 22-1 32"/>
           </g>
 
-          <g class="watchtower" transform="translate(116 161)">
-            <ellipse class="scenery-shadow" cx="27" cy="150" rx="28" ry="4"/>
-            <image class="building-art" href="./scenery/watchtower-illustrated.webp" width="55" height="151" preserveAspectRatio="none"/>
-            <ellipse class="scenery-lamplight" cx="24" cy="26" rx="10" ry="8"/>
-          </g>
-
           <g class="yard-cabin" transform="translate(982 237)">
             <ellipse class="scenery-shadow" cx="50" cy="71" rx="48" ry="5"/>
-            <path class="cabin-smoke" d="M77 2c-3-6 2-8 2-13s-3-6 0-12"/>
-            <image class="building-art" href="./scenery/cottage-illustrated.webp" width="102" height="72" preserveAspectRatio="none"/>
-            <ellipse class="scenery-lamplight" cx="49" cy="53" rx="10" ry="9"/>
+            <path class="cabin-smoke" d="M72 5c-3-6 2-8 2-13s-3-6 0-12"/>
+            <g class="scenery-building">
+              <path fill="#f1dec0" d="m11 33 22-19 38 20v30l-30 8-30-7Z"/>
+              <path fill="#d6bd99" d="m71 34 23-8v34l-23 4Z"/>
+              <path fill="#b79b78" d="m11 62 30 7 30-8 23-4v5l-23 5-30 7-30-6Z"/>
+              <path fill="#a87857" d="m22 46 13-2 3 4v22l-16-3Z"/>
+              <path fill="#e7af69" d="m47 44 13-2v14l-13 3Z"/>
+              <path fill="#a87857" d="m52 43 2-.4v15l-2 .4Zm-5 7 13-2v2l-13 2Z"/>
+              <path fill="#c88769" d="M5 36 31 10l52-1 16 20-28 9-39-18-18 18Z"/>
+              <path fill="#a36550" d="m31 10 52-1 16 20-28 9Z"/>
+              <path fill="#d39979" d="m42 13 15-1 7 4-16 1Zm14 11 18-2 6 4-17 3Z"/>
+              <path fill="#dec4a2" d="m67 6 13-1v16l-13 2Z"/>
+              <path fill="#a76e54" d="m65 4 16-1 2 4-17 2Z"/>
+            </g>
+            <ellipse class="scenery-lamplight" cx="54" cy="50" rx="12" ry="10"/>
           </g>
         </svg>
         <div class="railway" id="railway" aria-hidden="true">
@@ -92,11 +170,47 @@
             <mask id="reflection-mask" maskContentUnits="objectBoundingBox">
               <rect width="1" height="1" fill="url(#reflection-fade)"/>
             </mask>
+            <g id="far-bank-stone">
+              <path class="bank-stone-base" d="m-15 0 3-7 10-5 10 1 7 5 3 6-13 2Z"/>
+              <path class="bank-stone-top" d="m-12-7 10-5 10 1 7 5-13 1Z"/>
+              <path class="bank-stone-edge" d="m2-5 13-1 3 6-13 2Z"/>
+            </g>
+            <g id="drinking-deer">
+              <path d="m-27-19 5 3 8-4 18 1 9 4 7 9 6 6 6 1v4l-6 1-8-4-7-8-5-3-11 1-12-2-7-4Z"/>
+              <path d="m-18-14 4 1-3 9 1 4h-3l-2-5Zm7 2 3 1-1 7 1 3h-3l-1-5Zm17-3 4 1 1 8 3 6h-3L8-5Zm5 3 4 1 2 6 3 4h-3l-3-4Z"/>
+              <path d="m25 1-1-6 4 3 2 3Z"/>
+            </g>
+            <g id="drinking-boar">
+              <path d="m-22-13 3-4 12-4 13 1 8 5 3 7 4 6 5 3-1 3-8-1-7-5-13-1-11-3-6-5Z"/>
+              <path d="m-15-8 4 1-2 8h-3Zm7 2 4 1-1 5h-4Zm14 0 4 1 2 6H8Zm5-7 2-5 4 6-1 4Z"/>
+            </g>
           </defs>
+          <!-- 石头和饮水剪影与河面共用坐标，让浪边盖住贴水的部分。 -->
+          <g class="far-bank-stones">
+            <use href="#far-bank-stone" transform="translate(98 13) scale(.9 .57)"/>
+            <use href="#far-bank-stone" transform="translate(117 14) scale(.43 .32)"/>
+            <use href="#far-bank-stone" transform="translate(244 13) scale(1.26 .83)"/>
+            <use href="#far-bank-stone" transform="translate(269 15) scale(.7 .53)"/>
+            <use href="#far-bank-stone" transform="translate(481 16) scale(1.1 .71)"/>
+            <use href="#far-bank-stone" transform="translate(504 16) scale(.57 .41)"/>
+            <use href="#far-bank-stone" transform="translate(735 13) scale(.86 .59)"/>
+            <use href="#far-bank-stone" transform="translate(904 11) scale(1.16 .75)"/>
+            <use href="#far-bank-stone" transform="translate(885 11) scale(.61 .44)"/>
+            <use href="#far-bank-stone" transform="translate(1115 13) scale(.97 .64)"/>
+          </g>
+          <g class="river-drinkers">
+            <use href="#drinking-deer" transform="translate(337 12) scale(.84 .83)"/>
+            <use href="#drinking-deer" transform="translate(403 13) scale(-.61 .63)"/>
+            <use href="#drinking-boar" transform="translate(790 9) scale(.92 .69)"/>
+          </g>
           <g clip-path="url(#river-shape)">
             <rect width="1200" height="120" fill="url(#river-gradient)"/>
             <g class="mountain-reflection" mask="url(#reflection-mask)">
-              <use href="#mountain-art" transform="translate(0 111) scale(1 -.32)"/>
+              <g transform="translate(0 111) scale(1 -.32)">
+                <use href="#mountain-far"/>
+                <use href="#mountain-mid"/>
+                <use href="#mountain-near"/>
+              </g>
             </g>
             <g class="river-ice">
               <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
