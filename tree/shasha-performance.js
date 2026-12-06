@@ -1,8 +1,10 @@
-import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.0.0';
+import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.1.0';
 const ASSETS = {
   dance: new URL('./shasha-frames/dance.webp?v=2', import.meta.url).href,
   sing: new URL('./shasha-frames/sing.webp?v=2', import.meta.url).href,
   walk: new URL('./shasha-frames/walk.webp?v=2', import.meta.url).href,
+  pet: new URL('./shasha-frames/pet.webp?v=1', import.meta.url).href,
+  mirror: new URL('./shasha-frames/mirror.webp?v=1', import.meta.url).href,
 };
 const IDLE = new URL('../feed/assets/shasha-idle.webp', import.meta.url).href;
 const EATING = new URL('../feed/assets/shasha-eating.webp', import.meta.url).href;
@@ -14,7 +16,10 @@ const STROLL_POINTS = [
   { x: 43, bottom: 12 },
 ];
 
-function createStroll(scene, loading) {
+// 与动物和树共用脚下位置的景深刻度。
+const strollDepth = bottom => Math.round((100 - bottom) * 100) * 8 + 7;
+
+function createStroll(scene, loading, loadSheet, critters) {
   const walker = scene.querySelector('#shasha-walker');
   const sprite = walker.querySelector('.shasha-walk-sprite');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -24,14 +29,20 @@ function createStroll(scene, loading) {
   let performing = false;
   let timer;
   let leg;
+  let activity = 0;
+  let walkSheet;
 
   function place() {
     walker.style.left = `${spot.x}%`;
     walker.style.bottom = `${spot.bottom}%`;
+    walker.style.zIndex = strollDepth(spot.bottom);
   }
 
   function stopWalking() {
     clearTimeout(timer);
+    activity += 1;
+    walker.classList.remove('is-petting', 'is-mirroring');
+    if (walkSheet) sprite.style.backgroundImage = `url("${walkSheet.src}")`;
     if (!leg) return;
     // 表演或切后台时停在当前脚下，恢复以后继续走完这一段。
     const progress = Math.min(1, Math.max(0, (leg.animation.currentTime ?? 0) / leg.duration));
@@ -53,8 +64,8 @@ function createStroll(scene, loading) {
     walker.style.setProperty('--shasha-facing', destination.x < spot.x ? '-1' : '1');
     walker.classList.add('is-strolling');
     const animation = walker.animate([
-      { left: `${spot.x}%`, bottom: `${spot.bottom}%` },
-      { left: `${destination.x}%`, bottom: `${destination.bottom}%` },
+      { left: `${spot.x}%`, bottom: `${spot.bottom}%`, zIndex: strollDepth(spot.bottom) },
+      { left: `${destination.x}%`, bottom: `${destination.bottom}%`, zIndex: strollDepth(destination.bottom) },
     ], { duration, fill: 'forwards' });
     leg = { animation, destination, duration };
     animation.onfinish = () => {
@@ -65,8 +76,30 @@ function createStroll(scene, loading) {
       animation.cancel();
       walker.classList.remove('is-strolling');
       next = (next + 1) % STROLL_POINTS.length;
-      timer = setTimeout(walk, 1100 + next * 210);
+      timer = setTimeout(rest, 1100 + next * 210);
     };
+  }
+
+  async function rest() {
+    if (Math.random() >= .6) { walk(); return; }
+    const nearby = critters?.petNear(spot.x, spot.bottom, walker.offsetWidth * .85);
+    const kind = nearby && Math.random() < .75 ? 'pet' : 'mirror';
+    const current = ++activity;
+    const sheet = await loadSheet(kind);
+    if (current !== activity || performing || document.hidden || motion.matches) return;
+    if (!sheet) { walk(); return; }
+    if (kind === 'pet') {
+      const pet = critters.petNear(spot.x, spot.bottom, walker.offsetWidth * .85, true);
+      if (!pet) { walk(); return; }
+      walker.style.setProperty('--shasha-facing', pet.direction);
+    }
+    sprite.style.backgroundImage = `url("${sheet.src}")`;
+    walker.classList.add(kind === 'pet' ? 'is-petting' : 'is-mirroring');
+    timer = setTimeout(() => {
+      walker.classList.remove('is-petting', 'is-mirroring');
+      sprite.style.backgroundImage = `url("${walkSheet.src}")`;
+      walk();
+    }, 3200);
   }
 
   function update() {
@@ -82,6 +115,7 @@ function createStroll(scene, loading) {
   place();
   loading.then(sheet => {
     if (!sheet) return;
+    walkSheet = sheet;
     sprite.style.backgroundImage = `url("${sheet.src}")`;
     ready = true;
     update();
@@ -91,7 +125,7 @@ function createStroll(scene, loading) {
   return active => { performing = active; update(); };
 }
 
-export function createShashaPerformance(scene, { fx }) {
+export function createShashaPerformance(scene, { fx, critters }) {
   const stage = scene.querySelector('#shasha-stage');
   const portrait = stage.querySelector('.shasha-portrait');
   const frames = stage.querySelector('.shasha-frames');
@@ -112,7 +146,7 @@ export function createShashaPerformance(scene, { fx }) {
     return loading;
   }
 
-  const setPerforming = createStroll(scene, loadSheet('walk'));
+  const setPerforming = createStroll(scene, loadSheet('walk'), loadSheet, critters);
 
   function stop() {
     sequence += 1;
@@ -156,6 +190,7 @@ export function createShashaPerformance(scene, { fx }) {
       return;
     }
     frames.style.backgroundImage = `url("${sheet.src}")`;
+    if (id === 'dance') frames.style.setProperty('--dance-sheet', `url("${sheet.src}")`);
     portrait.hidden = true;
     frames.hidden = false;
     stage.dataset.performance = id;

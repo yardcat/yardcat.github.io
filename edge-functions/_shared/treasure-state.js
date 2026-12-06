@@ -1,7 +1,7 @@
 import { TREASURE_GROUP_NAMES } from '../../tree/garden-copy.mjs';
+import { TREASURE_COIN_LIMIT as MAX } from './store.js';
 import { GIFT_GOODS, HOUR, LIU_GIFTS, MINUTE, SLOTS_PER_HOUR, VISIT_WINDOW, visitForSlot, visitSlotAt } from '../../tree/visitor-schedule.mjs';
 
-const MAX = 2147483647;
 const VISIT_HISTORY_LIMIT = 48;
 const VISIT_PAGE_SIZE = 24;
 const liuGiftPrices = {
@@ -187,7 +187,7 @@ async function operateTreasure(store, input) {
     row = await store.read(SHARED_OWNER);
   } else if (action === 'sync' && !row.state.adopted) {
     // 上线共用宝箱后的第一次同步：把各设备分开存的历史数据并进来，只做一次。
-    const merged = await adopt(store, input.legacy, now, [readState(row.state, now)]);
+    const merged = { ...row.state, ...await adopt(store, input.legacy, now, [readState(row.state, now)]) };
     if (await store.save(SHARED_OWNER, row.revision, merged)) {
       row = { revision: row.revision + 1, state: merged };
     } else {
@@ -203,7 +203,8 @@ async function operateTreasure(store, input) {
   if (action === 'visits') return { status: 200, body: visitPage(row, before) };
   const state = snapshot(row, now);
   const reply = (status, current, extra) => {
-    const { visitorLog = [], ...treasure } = current;
+    // 普通宝箱快照和错误响应都不会带出牌堆、续局凭证或结算账本。
+    const { visitorLog = [], mahjong, ...treasure } = current;
     const record = visitInProgress && visitorLog.find(entry => entry.slot === slot);
     const visitor = record ? { id: record.id, slot, endsAt: hourStart + VISIT_WINDOW, gift: record.claimed ? null : record.gift } : null;
     const pending = [];
@@ -216,6 +217,7 @@ async function operateTreasure(store, input) {
     // 老页面仍能显示最近一页，新页面只用摘要，完整记录走分页。
     if (visitorHistory !== 'paged') treasure.visitorLog = visitorLog.slice(0, VISIT_PAGE_SIZE);
     return { status, body: { treasure, prices, treasureSets, shop, skinShop, serverTime: now, visitor,
+      mahjongActive: Boolean(mahjong?.active),
       visitSummary: { latestSlot: visitorLog[0]?.slot ?? slot, pending, pendingCount }, nextVisitAt: hourStart + HOUR, ...extra } };
   };
   if (action === 'sync') return reply(200, state);

@@ -26,6 +26,7 @@ npx esbuild \
   api/garden.js \
   api/garden/barrage.js \
   api/garden/treasure.js \
+  api/garden/mahjong.js \
   api/comments.js \
   --bundle --format=esm --platform=neutral --target=es2022 \
   --outbase=. --outdir="$OUT/edge-functions" --log-level=warning

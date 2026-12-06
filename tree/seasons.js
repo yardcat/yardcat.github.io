@@ -1,4 +1,4 @@
-import { SEASON_COPY } from './garden-copy.mjs?v=1.0.0';
+import { SEASON_COPY } from './garden-copy.mjs?v=1.1.0';
 const DAY = 24 * 60 * 60 * 1000;
 const BEIJING_OFFSET = 8 * 60 * 60 * 1000;
 // 以北京时间 2026-12-05 的冬天为轮换起点。

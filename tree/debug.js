@@ -75,12 +75,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     document.querySelector(`#${listId}`).replaceChildren(...rows);
   }
 
-  buildCatalog('debug-goods', catalog.goods, '试用', entry => {
-    const glyph = document.createElement('span');
-    glyph.className = 'pouch-glyph';
-    glyph.textContent = entry.glyph;
-    return glyph;
-  });
+  buildCatalog('debug-goods', catalog.goods, '试用', catalog.goodsIcon);
   buildCatalog('debug-loot', catalog.loot, '预览', entry => catalog.treasureIcon(entry.id, entry.stars));
 
   function record(label, data = {}) {

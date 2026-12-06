@@ -1,5 +1,5 @@
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.0.0';
-import { requestId, requestTreasure } from './shared-garden.js?v=3.4.2';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.1.0';
+import { requestId, requestTreasure } from './shared-garden.js?v=3.5.0';
 import { shopArt } from './shop-art.js?v=3.6.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
@@ -34,7 +34,7 @@ const SHOP = [
   { id: 'dogfood', glyph: '🦴' },
   { id: 'megaphone', glyph: '📣' },
   { id: 'microphone', glyph: '🎤' },
-  { id: 'latiao', glyph: '🌶️' },
+  { id: 'latiao', image: './shop-icons/weilong-latiao.webp' },
   { id: 'milk-tea', glyph: '🧋' },
   { id: 'luck-spray', glyph: '✨' },
   { id: 'sunset-battery', glyph: '🔋' },
@@ -53,6 +53,21 @@ const CATALOG_GOODS = [...GIFT_GOODS, ...SHOP];
 const POUCH_GOODS = CATALOG_GOODS.filter(item => !item.placeOnFire);
 const PET_GROUPS = Object.entries(WARDROBE_COPY.pets).map(([id, name]) => ({ id, name }));
 const OUTFIT_STYLES = Object.entries(WARDROBE_COPY.styles).map(([id, name]) => ({ id, name }));
+
+function goodsIcon(item, className = 'pouch-glyph') {
+  const icon = document.createElement('span');
+  icon.className = className;
+  icon.setAttribute('aria-hidden', 'true');
+  if (item.image) {
+    icon.classList.add('goods-icon-art');
+    icon.style.backgroundImage = `url('${item.image}')`;
+  } else {
+    const drawing = className === 'shop-icon' ? shopArt(item.id) : '';
+    if (drawing) icon.innerHTML = drawing;
+    else icon.textContent = item.glyph;
+  }
+  return icon;
+}
 
 export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const meadow = document.querySelector('#dig-meadow');
@@ -446,12 +461,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const row = document.createElement('li');
       row.dataset.shop = item.id;
 
-      const art = document.createElement('span');
-      art.className = 'shop-icon';
-      const drawing = shopArt(item.id);
-      if (drawing) art.innerHTML = drawing;
-      else art.textContent = item.glyph;
-      art.setAttribute('aria-hidden', 'true');
+      const art = goodsIcon(item, 'shop-icon');
 
       const details = document.createElement('span');
       details.className = 'shop-details';
@@ -504,10 +514,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     pouchItems.replaceChildren(...owned.map(item => {
       const row = document.createElement('li');
       row.dataset.shop = item.id;
-      const icon = document.createElement('span');
-      icon.className = 'pouch-glyph';
-      icon.textContent = item.glyph;
-      icon.setAttribute('aria-hidden', 'true');
+      const icon = goodsIcon(item);
       const details = document.createElement('span');
       const name = document.createElement('strong');
       name.textContent = item.name;
@@ -802,5 +809,5 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (saved && hotpotStatus() !== lastHotpotStatus) renderShop();
   }, 15000);
   syncThrottled();
-  return { sync, syncThrottled, claimVisitor, previewItem, showCaption, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon } };
+  return { sync, syncThrottled, claimVisitor, previewItem, showCaption, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
 }

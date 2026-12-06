@@ -1,4 +1,5 @@
-import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.0.0';
+import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.1.0';
+import { createCampfireFlame } from './campfire-flame.js?v=1.0.0';
 const SHASHA_EATING = new URL('../feed/assets/shasha-eating.webp', import.meta.url).href;
 const SHASHA_HAPPY = new URL('../feed/assets/shasha-happy.webp', import.meta.url).href;
 const SHASHA_IDLE = new URL('../feed/assets/shasha-idle.webp', import.meta.url).href;
@@ -52,6 +53,7 @@ export function createHotpotMeal(dialog) {
 export function createCampfire(scene, say, openMeal) {
   const fire = scene.querySelector('#campfire');
   const pot = scene.querySelector('#yard-hotpot');
+  const setFlameVisible = createCampfireFlame(fire.querySelector('.campfire-flames'));
   let deadline = 0;
   let previewDeadline = 0;
   let sharedHotpot = false;
@@ -64,6 +66,7 @@ export function createCampfire(scene, say, openMeal) {
     const live = deadline > now;
     const previewing = previewDeadline > now;
     fire.hidden = !live && !previewing;
+    setFlameVisible(!fire.hidden);
     pot.hidden = !(live && sharedHotpot) && !(previewing && previewHotpot);
     if ((fire.hidden && document.activeElement === fire) || (pot.hidden && document.activeElement === pot)) {
       scene.querySelector('#pouch-toggle').focus({ preventScroll: true });

@@ -1,23 +1,24 @@
-import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.0.0';
+import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.1.0';
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.0';
-import { createCritters } from './animals.js?v=3.2.1';
+import { createCritters } from './animals.js?v=3.2.3';
 import { createSky } from './sky.js?v=3.1.1';
 import { createFx } from './fx.js?v=3.1.0';
 import { createFireworks } from './fireworks.js?v=3.6.0';
-import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.4.2';
-import { createBarrage } from './barrage.js?v=3.4.3';
-import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.2';
+import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.0';
+import { createBarrage } from './barrage.js?v=3.4.4';
+import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.3';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.19.0';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.7.1';
-import { createShashaPerformance } from './shasha-performance.js?v=1.3.2';
-import { createVisitors } from './visitors.js?v=1.7.0';
-import { mountGardenDebug } from './debug.js?v=3.4.0';
-import { createSeasons } from './seasons.js?v=1.0.1';
+import { mountTreasure } from './treasure.js?v=3.20.0';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.8.0';
+import { createShashaPerformance } from './shasha-performance.js?v=1.3.6';
+import { createVisitors } from './visitors.js?v=1.7.1';
+import { mountGardenDebug } from './debug.js?v=3.4.1';
+import { createSeasons } from './seasons.js?v=1.0.2';
 import { createRiver } from './river.js?v=1.0.0';
 import { createRailway } from './railway.js?v=1.0.0';
+import { mountMahjong } from './mahjong.js?v=1.0.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -588,7 +589,7 @@ barrage = createBarrage(notify, { poll: false, onMessages: () => debug?.renderBa
 
 const openHotpotMeal = createHotpotMeal(document.querySelector('#hotpot-meal'));
 const campfire = createCampfire(scene, (title, line) => treasure.showCaption(title, line), openHotpotMeal);
-const shashaPerformance = createShashaPerformance(scene, { fx });
+const shashaPerformance = createShashaPerformance(scene, { fx, critters });
 const useItem = createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire, shasha: shashaPerformance });
 const visitors = createVisitors(scene, {
   fx,
@@ -613,6 +614,7 @@ const treasure = mountTreasure(scene, isTreeAt, {
   },
   onFeedFailed: () => ensureFeed(),
 });
+mountMahjong(document.querySelector('#mahjong'), document.querySelector('#open-mahjong'), document.querySelector('#treasure'), treasure.sync);
 
 async function requestTrackedFeed() {
   const start = performance.now();

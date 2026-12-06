@@ -63,6 +63,7 @@ async function request(path, operation) {
   }
   if (!response.ok) {
     const error = new Error(snapshot.error ?? '庭院暂时无法保存或读取，请重试。');
+    error.status = response.status;
     error.snapshot = snapshot;
     throw error;
   }
@@ -74,3 +75,4 @@ export const requestGarden = operation => request('/api/garden', operation);
 export const requestFeed = () => request('/api/garden?with=barrage');
 export const requestBarrage = operation => request('/api/garden/barrage', operation);
 export const requestTreasure = operation => request('/api/garden/treasure', operation);
+export const requestMahjong = operation => request('/api/garden/mahjong', operation);

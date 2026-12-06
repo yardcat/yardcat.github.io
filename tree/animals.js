@@ -1,4 +1,4 @@
-import { ANIMAL_COPY } from './garden-copy.mjs?v=1.0.0';
+import { ANIMAL_COPY } from './garden-copy.mjs?v=1.1.0';
 import { TREE_BASE_Y, VIEW } from './tree-art.js?v=3.0.0';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
@@ -574,5 +574,21 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     }
   }
 
-  return { scare, greet, cheer, praise, dress, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  function petNear(x, bottom, reach, react = false) {
+    const ground = host.getBoundingClientRect();
+    const candidates = agents.filter(agent => agent.kind !== 'otter' && agent.mode !== 'busy')
+      .map(agent => ({ agent, dx: (agent.x - x) * ground.width / 100, dy: (agent.y + agent.groundInset - bottom) * ground.height / 100 }))
+      .filter(({ dx, dy }) => Math.abs(dx) > reach * .3 && Math.abs(dx) < reach && Math.abs(dy) < reach * .35)
+      .sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx));
+    const nearby = candidates[0];
+    if (!nearby) return null;
+    if (react) {
+      pauseAI(nearby.agent, 3200);
+      play(nearby.agent.el, 'wag', 2400);
+      hooks.fx?.burst(...center(nearby.agent.el, true), 'heart', 5);
+    }
+    return { direction: nearby.dx < 0 ? -1 : 1 };
+  }
+
+  return { scare, greet, cheer, praise, dress, petNear, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }

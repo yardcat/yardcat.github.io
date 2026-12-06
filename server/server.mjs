@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { onRequest as garden } from '../edge-functions/api/garden.js';
 import { onRequest as barrage } from '../edge-functions/api/garden/barrage.js';
 import { onRequest as treasure } from '../edge-functions/api/garden/treasure.js';
+import { onRequest as mahjong } from '../edge-functions/api/garden/mahjong.js';
 import { onRequest as comments } from '../edge-functions/api/comments.js';
 import { createFileKv } from './file-kv.js';
 
@@ -35,6 +36,7 @@ const routes = new Map([
   ['/api/garden', garden],
   ['/api/garden/barrage', barrage],
   ['/api/garden/treasure', treasure],
+  ['/api/garden/mahjong', mahjong],
   ['/api/comments', comments],
 ]);
 

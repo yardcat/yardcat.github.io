@@ -118,6 +118,7 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
 - 访客按整点排期，前后端共用 `tree/visitor-schedule.mjs`。页面用服务端时间校准本地计时，开场和退场无需请求。切回页面时按当前时段重新计算。
 - 服务端在同步、查看记录或领取时补记最近 48 小时的来访，保留近期记录和所有未领取礼物。宝箱快照只带当前来访和待领摘要。访客记录通过宝箱接口的 `visits` 操作按时段游标分页。正式礼物以服务端核验为准，领取与入库使用同一次版本写入，调试访客不走领取接口。
 - 宝物套装由宝箱接口返回。每套消耗各成员一件，按单件总价的两倍结算，在同一次版本写入中扣库存、加沙币。
+- 麻将馆通过宝箱进入，只在打开牌桌和玩家操作时请求 `/api/garden/mahjong`。牌桌在宝箱存档内与沙币一起原子提交。前后端共用 `tree/mahjong-rules.mjs` 计分；牌堆、凭证和结算账本只存在私有存档。麻将未结算时使用服务器文件备份，走公开接口的导出脚本会提示先结算。
 - 火堆到期时间写入共享宝箱的 `campfireUntil`。消耗一份道具同时点燃一小时，已点燃时不会重复扣库存。火锅只能在火堆燃烧时购买，扣款和架锅同时写入，`hotpotUntil` 与火堆一起到期。
 - 宠物衣柜的已购皮肤与当前穿搭保存在共享宝箱的 `wardrobe`，购买扣款与首次穿上在同一次写入中完成。
 - 四季按北京时间零点轮换，2026-12-05 为冬天，依次进入春、夏、秋。调试切换只影响当前页面。
@@ -358,6 +359,7 @@ if (location.hostname === 'yardcat.github.io') {
 | `edge-functions/api/garden.js` | `/api/garden` |
 | `edge-functions/api/garden/barrage.js` | `/api/garden/barrage` |
 | `edge-functions/api/garden/treasure.js` | `/api/garden/treasure` |
+| `edge-functions/api/garden/mahjong.js` | `/api/garden/mahjong` |
 | `edge-functions/api/comments.js` | `/api/comments` |
 | `edge-functions/_shared/*.js` | 不暴露（打包进上面四个） |
 

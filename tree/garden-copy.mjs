@@ -39,14 +39,15 @@ export const VISITOR_COPY = {
     naruto: {
       name: '漩涡鸣人',
       lines: [
-        '沙沙！我沿着河跑过来的，这里真适合修炼！',
-        '不过今天的任务是让沙沙开心，先休息一下吧！',
+        '我沿着河跑过来的，这里真适合修炼！',
+        '你相信吗, 我一定会当上火影的！',
+        '沙沙, 你也要努力哦, 我们一起加油！',
       ],
       parting: '这碗忍者拉面留给你，记得趁热吃！',
     },
     'liu-suifeng': {
       name: '柳随风',
-      lines: ['沙沙，我对你的爱，犹如这河水连绵不绝'],
+      lines: ['沙沙，你看这河水, 像不像我对你的仰慕, 连绵不绝'],
     },
   },
   farewell: '沙沙再见！',
@@ -141,18 +142,18 @@ export const ANIMAL_COPY = {
 
 // 宝箱、访客礼物与小卖部
 export const TREASURE_COPY = {
-  'liu-integrity': { name: '柳随风的节操', caption: '玉佩裂了一道缝，柳纹还在。' },
-  'liu-fried-rice': { name: '柳随风的蛋炒饭', caption: '饭粒裹着蛋香，还有几圈葱花。' },
-  panties: { name: '小裤裤', caption: '此物只因天上有，人间能得几回闻' },
-  lingerie: { name: '沙沙内衣', caption: '柳随风寻迹一声不可能之物' },
+  'liu-integrity': { name: '柳随风的节操', caption: '柳随风的节操裂开了' },
+  'liu-fried-rice': { name: '柳随风的蛋炒饭', caption: '蛋炒饭没有糟辣椒,不如不吃' },
+  panties: { name: '沙沙小裤裤', caption: '此物只因天上有，人间能得几回闻' },
+  lingerie: { name: '沙沙内衣', caption: '柳随风寻迹一生不可得之物' },
   jelly: { name: '秀山冰粉', caption: '域外之物，神秘且酸爽' },
-  'liu-peanut-cake': { name: '柳随风的花生饼', caption: '掰开一块，里头全是烤香的花生碎。' },
-  'liu-lamb-noodles': { name: '柳随风的羊肉粉', caption: '热汤里卧着米粉和薄薄的羊肉。' },
+  'liu-peanut-cake': { name: '随风花生饼', caption: '掰开一块，里头全是烤香的花生碎' },
+  'liu-lamb-noodles': { name: '习水羊肉粉', caption: '吃过一次, 便忘却人间烦恼' },
   soup: { name: '鸡汤饭', caption: '沙沙捕获器' },
   amethyst: { name: '紫水晶', caption: '泥土里藏着一小片晚霞' },
   'old-coin': { name: '旧铜钱', caption: '不知道是谁落下的零钱' },
-  'liu-keyboard': { name: '柳随风的键盘', caption: '轻轻一敲，听见熟悉的哒哒声。' },
-  mahjong: { name: '麻将', caption: '沙沙的宝贝' },
+  'liu-keyboard': { name: '柳随风的键盘', caption: '拿起键盘没法抱你, 放下键盘没法养你' },
+  mahjong: { name: '麻将', caption: '沙沙爱它胜过所有' },
   glass: { name: '海玻璃', caption: '河流磨圆了它的棱角' },
   medal: { name: '迟到勋章', caption: '每一次迟到，都是沙沙我的荣耀' },
   shell: { name: '贝壳', caption: '把耳朵凑近，听一听' },
@@ -161,18 +162,18 @@ export const TREASURE_COPY = {
 };
 
 export const SHOP_COPY = {
-  fireworks: { name: '烟花', caption: '在后院的夜空里炸开', note: '一次放五束' },
+  fireworks: { name: '烟花', caption: '在后院的夜空里炸开', note: '堵上耳朵' },
   dogfood: { name: '狗粮', caption: '旺财闻到就坐不住了', note: '喂给院里的小狗' },
-  megaphone: { name: '夸夸扩音器', caption: '小动物的情绪价值拉满了', note: '三只小动物轮流夸沙沙' },
-  microphone: { name: '话筒', caption: '给沙沙递个麦', note: '请沙沙唱一句，歌词逐字点亮' },
-  latiao: { name: '辣条', caption: '香香辣辣，越嚼越带劲', note: '请沙沙吃一口辣条，跳一支舞' },
-  'milk-tea': { name: '爱你老己奶茶', caption: '沙沙今天也值得喝杯好的', note: '在院里喝三口，每口都有惊喜' },
-  'luck-spray': { name: '好运喷雾', caption: '接好运，锦鲤来送签', note: '撒一阵金星，抽一支今日好签' },
+  megaphone: { name: '沙沙彩虹屁', caption: '小动物的情绪价值拉满了', note: '三只小动物轮流夸沙沙' },
+  microphone: { name: '话筒', caption: '给沙沙递个麦', note: '聆听沙沙的萝莉音' },
+  latiao: { name: '卫龙辣条', caption: '辣妹沙沙', note: '沙沙吃了开心得跳起舞来' },
+  'milk-tea': { name: '茉莉奶白', caption: '我chovy, 给我沙沙喝点好的呀', note: '谁是茉莉?' },
+  'luck-spray': { name: '好运喷雾', caption: '好运附体', note: '打麻将之前来一瓶' },
   'sunset-battery': { name: '低电量充电包', caption: '累了就躺会儿，后院给你充电', note: '把小院变成 20 秒橘子晚霞' },
   'crying-horse': { name: '哭哭马抱枕', caption: '嘴角缝反，抱抱管用', note: '点一下抱小马，把它哄笑' },
   'sigh-pinwheel': { name: '向上叹气风车', caption: '唉↗，连尾音都被风吹上去了', note: '吹过银杏，卷起一阵叶子和音符' },
   'flower-hack': { name: '邪修种花券', caption: '拿落叶当肥料，此法竟然有用', note: '草地冒出 15 秒粉色小花' },
-  campfire: { name: '火堆装扮', caption: '给河边添一小圈暖光', note: '点燃后照亮后院 1 小时' },
+  campfire: { name: '火堆装扮', caption: '怕冷的沙沙啊', note: '烧起来啦' },
   hotpot: { name: '火锅', caption: '咕嘟咕嘟，等沙沙来开饭' },
 };
 
@@ -182,8 +183,8 @@ export const GIFT_NAMES = {
 };
 
 export const TREASURE_GROUP_NAMES = {
-  'night-outfit': '沙沙的夜间穿搭',
-  'shasha-snacks': '沙沙的加餐',
+  'night-outfit': '沙沙穿搭',
+  'shasha-snacks': '沙沙零食铺',
   'yard-keepsakes': '后院纪念册',
   'river-finds': '河边拾趣',
   'buried-finds': '泥土秘藏',
@@ -204,11 +205,11 @@ export const PERFORMANCE_COPY = {
   ],
   dance: {
     peach: {
-      intro: ['沙沙咬了一口蟠桃', '孙悟空送的桃子，甜得刚刚好'],
-      finale: ['沙沙开心得跳起舞来', '♪ 沙沙仙女的蟠桃舞 ♫'],
+      intro: ['沙沙咬了一口蟠桃', '孙大圣送的桃子，甜得刚刚好'],
+      finale: ['沙沙开心得跳起舞来', '♪ 沙沙仙女真好看呀 ♫'],
     },
     latiao: {
-      intro: ['沙沙咬了一口辣条', '好香！咦，后劲有点大'],
+      intro: ['沙沙咬了一口卫龙辣条', '好香！咦，后劲有点大'],
       finale: ['沙沙被辣得跳起舞来', '♪ 第一口香，第二口上场 ♫'],
     },
   },
@@ -216,7 +217,7 @@ export const PERFORMANCE_COPY = {
 
 export const ITEM_EFFECT_COPY = {
   fortunes: [
-    '今日上上签：今天的快乐加倍，奶茶多一颗珍珠。',
+    '今日上上签：今天的快乐加倍， 打麻将赢钱多多。',
     '今日上上签：出门有好天气，回家有小狗等你。',
     '今日上上签：沙沙想要的好事，正在路上。',
   ],

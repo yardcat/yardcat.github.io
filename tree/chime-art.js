@@ -1,4 +1,4 @@
-import { CHIME_NAMES } from './garden-copy.mjs?v=1.0.0';
+import { CHIME_NAMES } from './garden-copy.mjs?v=1.1.0';
 // 原版与新插画共用样式键，已经挂好的风铃会按原先选择显示。
 const STYLES = {
   bell: { paper: 'jade', tie: [80, 184] },

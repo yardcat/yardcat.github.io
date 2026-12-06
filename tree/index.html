@@ -16,13 +16,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.25.0">
-  <script type="module" src="./garden.js?v=3.27.0"></script>
+  <link rel="stylesheet" href="./style.css?v=3.29.3">
+  <script type="module" src="./garden.js?v=3.29.3"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.27.0" hidden>v3.27.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.29.3" hidden>v3.29.3</span>
     </header>
 
     <div class="garden-layout">
@@ -36,9 +36,9 @@
         <div class="cloud c2" aria-hidden="true"></div>
         <div class="cloud c3" aria-hidden="true"></div>
         <svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
-          <path class="m-far" d="M0 300V158Q65 132 116 110T230 162Q271 116 340 74 362 60 390 87l113 95 89-48q17-9 40 5l126 79 93-95q24-25 50 2l103 103 95-60q20-10 42 6l59 39v87Z"/>
-          <path class="m-mid" d="M0 300V205q49-15 122-60 17-10 33-2l109 63 113-71q22-10 41 4l117 72 101-34q22-8 44 5l144 83 102-49q21-10 41 0 141 63 233 63v21Z"/>
-          <path class="m-near" d="M0 300V235c150-50 260-30 400-10s260 20 400-10 280-40 400 10v75Z"/>
+          <path id="mountain-far" class="m-far" d="M0 300V158Q65 132 116 110T230 162Q271 116 340 74 362 60 390 87l113 95 89-48q17-9 40 5l126 79 93-95q24-25 50 2l103 103 95-60q20-10 42 6l59 39v87Z"/>
+          <path id="mountain-mid" class="m-mid" d="M0 300V205q49-15 122-60 17-10 33-2l109 63 113-71q22-10 41 4l117 72 101-34q22-8 44 5l144 83 102-49q21-10 41 0 141 63 233 63v21Z"/>
+          <path id="mountain-near" class="m-near" d="M0 300V235c150-50 260-30 400-10s260 20 400-10 280-40 400 10v75Z"/>
         </svg>
         <div class="mist m1" aria-hidden="true"></div>
         <div class="mist m2" aria-hidden="true"></div>
@@ -56,9 +56,23 @@
             <clipPath id="river-shape">
               <path d="M0 16C200 4 400 26 600 14S1000 2 1200 16V106C1000 118 800 100 600 112S200 120 0 106Z"/>
             </clipPath>
+            <linearGradient id="reflection-fade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="white" stop-opacity=".9"/>
+              <stop offset="1" stop-color="white" stop-opacity="0"/>
+            </linearGradient>
+            <mask id="reflection-mask" maskContentUnits="objectBoundingBox">
+              <rect width="1" height="1" fill="url(#reflection-fade)"/>
+            </mask>
           </defs>
           <g clip-path="url(#river-shape)">
             <rect width="1200" height="120" fill="url(#river-gradient)"/>
+            <g class="mountain-reflection" mask="url(#reflection-mask)">
+              <g transform="translate(0 111) scale(1 -.32)">
+                <use href="#mountain-far"/>
+                <use href="#mountain-mid"/>
+                <use href="#mountain-near"/>
+              </g>
+            </g>
             <g class="river-ice">
               <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
               <path class="ice-edge" d="M0 16C200 4 400 26 600 14S1000 2 1200 16M1200 106C1000 118 800 100 600 112S200 120 0 106"/>
@@ -90,12 +104,15 @@
             <img class="garden-prop leaf-pile" src="./leaves-pile.svg" alt="" aria-hidden="true">
           </div>
           <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
+          <div class="shasha-walker" id="shasha-walker" role="img" aria-label="沙沙在院里散步" hidden>
+            <div class="shasha-walk-sway"><div class="shasha-walk-sprite"></div></div>
+          </div>
         </div>
 
         <div class="pointer-glow" aria-hidden="true"></div>
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
         <button class="campfire" id="campfire" type="button" aria-label="查看火堆剩余时间" hidden>
-          <span class="campfire-flames" aria-hidden="true"><i></i><i></i><i></i></span>
+          <canvas class="campfire-flames" width="68" height="80" aria-hidden="true"></canvas>
           <span class="campfire-logs" aria-hidden="true"></span>
           <span class="campfire-embers" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         </button>
@@ -104,9 +121,6 @@
           <span class="hotpot-pan" aria-hidden="true"></span>
         </button>
         <div class="visitor-layer" id="visitor-layer"></div>
-        <div class="shasha-walker" id="shasha-walker" role="img" aria-label="沙沙在院里散步" hidden>
-          <div class="shasha-walk-sway"><div class="shasha-walk-sprite"></div></div>
-        </div>
         <div class="shasha-stage" id="shasha-stage" hidden>
           <img class="shasha-portrait" src="../feed/assets/shasha-idle.webp" alt="沙沙" loading="lazy" decoding="async">
           <div class="shasha-frames" role="img" aria-label="沙沙的全身立绘" hidden></div>
@@ -344,7 +358,63 @@
     <div class="treasure-foot">
       <p id="treasure-storage" class="treasure-storage" role="status" hidden></p>
       <p id="treasure-feedback" class="treasure-feedback" role="status"></p>
-      <div class="dialog-actions"><button class="button primary" id="close-treasure" type="button" autofocus>关闭</button></div>
+      <div class="dialog-actions">
+        <button class="button hang" id="open-mahjong" type="button" aria-haspopup="dialog" aria-controls="mahjong">麻将馆</button>
+        <button class="button primary" id="close-treasure" type="button" autofocus>关闭</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="mahjong" class="mahjong" aria-labelledby="mahjong-title">
+    <header class="mahjong-header">
+      <div><h2 id="mahjong-title">沙沙的麻将馆</h2><p id="mahjong-balance" class="mahjong-balance"></p></div>
+      <button id="close-mahjong" class="button hang" type="button" autofocus>回宝箱</button>
+    </header>
+    <div class="mahjong-body">
+      <p id="mahjong-status" class="mahjong-status" role="status"></p>
+      <section id="mahjong-lobby" class="mahjong-lobby" hidden>
+        <p>12 张起手，三关冲分。<br>之后每摸一张花 1 沙币，过关可选强化。</p>
+        <button id="mahjong-start" class="button primary" type="button">开一把 · 20 沙币</button>
+      </section>
+      <section id="mahjong-receipt" class="mahjong-receipt" aria-labelledby="mahjong-receipt-title" hidden>
+        <h3 id="mahjong-receipt-title"></h3>
+        <dl id="mahjong-receipt-totals"></dl>
+      </section>
+      <section id="mahjong-table" class="mahjong-table" aria-label="当前牌局" hidden>
+        <div class="mahjong-round">
+          <strong id="mahjong-round"></strong>
+          <span id="mahjong-score"></span>
+        </div>
+        <progress id="mahjong-progress" aria-label="本关得分进度"></progress>
+        <p id="mahjong-counts" class="mahjong-counts"></p>
+        <p id="mahjong-last-play" class="mahjong-last-play"></p>
+        <ul id="mahjong-perks" class="mahjong-perks" aria-label="已选强化" hidden></ul>
+        <div id="mahjong-offers" hidden>
+          <h3>过关了，选一项强化</h3>
+          <div id="mahjong-choices" class="mahjong-choices"></div>
+        </div>
+        <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
+        <p id="mahjong-selection" class="mahjong-selection" aria-live="polite"></p>
+        <div id="mahjong-waits" class="mahjong-waits" hidden></div>
+        <div class="mahjong-actions">
+          <button class="button hang" id="mahjong-draw" type="button">摸一张 · 1 沙币</button>
+          <button class="button hang" id="mahjong-discard" type="button">弃牌</button>
+          <button class="button primary" id="mahjong-play" type="button">出牌</button>
+          <button class="button hang" id="mahjong-settle" type="button">收手结算</button>
+        </div>
+      </section>
+      <div class="mahjong-confirm" id="mahjong-confirm" hidden>
+        <p id="mahjong-confirm-text"></p>
+        <button class="button hang" id="mahjong-cancel" type="button">取消</button>
+        <button class="button primary" id="mahjong-confirm-action" type="button">确认</button>
+      </div>
+      <button class="button hang" id="mahjong-retry" type="button" hidden>重试</button>
+      <details class="mahjong-guide">
+        <summary>牌型与结算</summary>
+        <p>每次打出 2–5 张。相邻两手的牌型类别不同，倍率 +1。每关可免费弃两次，每次 1–3 张。</p>
+        <dl id="mahjong-melds"></dl>
+        <p>总分除以 12 向下取整，再加通关奖金。过 0–3 关的奖金依次为 0、2、5、12 沙币，返还上限依次为 4、12、24、90 沙币。</p>
+      </details>
     </div>
   </dialog>
 
