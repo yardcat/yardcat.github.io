@@ -959,8 +959,8 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   display: grid; gap: .2rem; align-content: space-between; padding: .42rem .5rem;
   border-radius: .55rem; border: 1px solid #d4b97c80; background: #234638; font-size: .74rem;
 }
-.mahjong-joker.is-common { border-color: #9ec0d980; background: linear-gradient(160deg, #274a44, #1c3736); }
-.mahjong-joker.is-rare { border-color: #e47b8c99; background: linear-gradient(160deg, #4b2435, #2d1a26); }
+.mahjong-joker.is-common { border-color: #9ba5a099; background: linear-gradient(160deg, #3c4240, #282d2b); }
+.mahjong-joker.is-rare { border-color: #6eaef0a6; background: linear-gradient(160deg, #214063, #172b45); }
 .mahjong-joker.is-legendary { border-color: #f6cf6c; background: linear-gradient(160deg, #5c4218, #36250f); box-shadow: 0 0 .6rem #f5cb6640; }
 .mahjong-joker-empty {
   grid-column: 1 / -1; margin: 0; font-size: .74rem; color: #a7c7b5;
@@ -991,9 +991,12 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   display: grid; gap: .28rem; align-content: space-between; padding: .52rem .58rem;
   border-radius: .62rem; border: 1px solid #9dc3ad44; background: #1e4234;
 }
-.mahjong-shop-card.is-common { border-color: #9ec0d980; }
-.mahjong-shop-card.is-rare { border-color: #e47b8c99; background: #3c2130; }
-.mahjong-shop-card.is-legendary { border-color: #f6cf6c; background: #493514; }
+.mahjong-shop-card.is-common { border-color: #9ba5a099; background: linear-gradient(160deg, #3c4240, #282d2b); }
+.mahjong-shop-card.is-rare { border-color: #6eaef0a6; background: linear-gradient(160deg, #214063, #172b45); }
+.mahjong-shop-card.is-legendary { border-color: #f6cf6c; background: linear-gradient(160deg, #5c4218, #36250f); box-shadow: 0 0 .5rem #f5cb6633; }
+.mahjong-joker.is-common em, .mahjong-shop-card.is-common em { color: #c5cdca; }
+.mahjong-joker.is-rare em, .mahjong-shop-card.is-rare em { color: #9bd0ff; }
+.mahjong-joker.is-legendary em, .mahjong-shop-card.is-legendary em { color: #ffe08a; }
 .mahjong-shop-card.is-planet { border-color: #7ab8f088; background: #1c354c; }
 .mahjong-shop-card.is-tarot { border-color: #c696f288; background: #322449; }
 .mahjong-card-head { display: flex; justify-content: space-between; gap: .3rem; align-items: baseline; }
@@ -1013,16 +1016,14 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong-tile {
   position: relative; flex: 0 0 auto;
   width: clamp(2.55rem, 12.2vw, 3.25rem); height: clamp(3.45rem, 15.8vw, 4.35rem);
-  display: grid; align-content: center; justify-items: center; gap: .06rem; line-height: 1;
+  padding: .16rem; display: grid; place-items: center; line-height: 1;
   border: 1px solid #d5c4a1; border-bottom: .28rem solid #2d664c; border-radius: .44rem;
   background: linear-gradient(180deg, #fffdf6 0%, #faf0d7 100%);
-  color: #b13128; box-shadow: 0 .2rem .4rem #0d211970, inset 0 1px 0 #ffffff;
+  box-shadow: 0 .2rem .4rem #0d211970, inset 0 1px 0 #ffffff;
   transition: translate .14s ease, box-shadow .14s ease, background .14s ease;
 }
-.mahjong-tile strong { font: 750 clamp(1.12rem, 4.6vw, 1.48rem)/1 var(--serif); }
-.mahjong-tile span { font-size: clamp(.72rem, 2.8vw, .82rem); font-weight: 600; opacity: .9; }
-.mahjong-tile[data-suit="1"] { color: #284f82; }
-.mahjong-tile[data-suit="2"] { color: #2b6e49; }
+.mahjong-tile-face { display: block; width: 100%; height: 100%; pointer-events: none; }
+.mahjong-tile-face svg { display: block; width: 100%; height: 100%; }
 .mahjong-tile[data-enhance="gold"] { background: linear-gradient(180deg, #fff9d6 0%, #f5d87e 100%); border-color: #d99f2b; border-bottom-color: #9e6b12; }
 .mahjong-tile[data-enhance="ruby"] { background: linear-gradient(180deg, #fff0f2 0%, #f8c6cd 100%); border-color: #d45b6e; border-bottom-color: #942b3c; }
 .mahjong-tile[data-enhance="jade"] { background: linear-gradient(180deg, #ecfff5 0%, #b3edd0 100%); border-color: #369e6d; border-bottom-color: #1f6845; }

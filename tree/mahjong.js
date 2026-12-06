@@ -1,16 +1,17 @@
 import { requestId, requestMahjong } from './shared-garden.js?v=3.5.0';
-import { createRun, moveRun, publicRun } from './mahjong-engine.mjs?v=1.0.0';
+import { createRun, moveRun, publicRun } from './mahjong-engine.mjs?v=1.2.2';
+import { mahjongTileSvg } from './mahjong-art.js?v=1.0.4';
 import {
   BLINDS, BOSS_MODIFIERS, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_JOKERS,
-  MELD_BY_ID, MELDS, PLANET_COST, RANKS, SUITS, TAROTS,
-  bestMeldInHand, evaluateMeld, extraDrawCost, jokerSellValue, meldStats, tileName, tileRank, tileSuit, waitingTiles,
-} from './mahjong-rules.mjs?v=3.2.0';
+  MELD_BY_ID, MELDS, PLANET_COST, SUITS, TAROTS,
+  bestMeldInHand, evaluateMeld, extraDrawCost, jokerSellValue, meldStats, tileName, tileSuit, waitingTiles,
+} from './mahjong-rules.mjs?v=3.4.2';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
 const RUN_KEY = 'garden-mahjong-run:v1';
-const END_TITLES = { cleared: '五局全通 · 花开半夏', failed: '本局未过', left: '见好就收', expired: '牌桌久未落子，已结算' };
-const RARITY_LABELS = { common: '雅致', rare: '珍稀', legendary: '绝品' };
+const END_TITLES = { cleared: '五局全通 · 花开半夏', failed: '本局未过', left: '收手计算', expired: '牌桌久未落子，已结算' };
+const RARITY_LABELS = { common: '普通', rare: '稀有', legendary: '传说' };
 
 function make(tag, text, className) {
   const element = document.createElement(tag);
@@ -128,7 +129,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
         ? (boss === 'minThree' && selectedCount < 3
           ? `已选 ${selectedCount} 张 · 「重手令」需至少 3 张`
           : `已选 ${selectedCount} 张 · 还未组成有效牌型`)
-        : '点选 2–5 张手牌组成牌型，或点「推荐一手」';
+        : '点选 2–5 张手牌或 8/11/14 张川麻胡牌，或点「推荐一手」';
       formula.replaceChildren(make('span', text, 'mahjong-placeholder'));
       triggers.textContent = '';
     }
@@ -149,7 +150,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     const drawCost = game.nextDrawCost ?? extraDrawCost(game.roundDraws ?? 0);
     buttons.draw.textContent = game.hand.length >= HAND_LIMIT
       ? `手牌已满 (${HAND_LIMIT})`
-      : `加摸 · ${drawCost} 花币`;
+      : `加摸 · ${drawCost} 积分`;
     buttons.draw.disabled = blocked || game.hand.length >= HAND_LIMIT || !game.deckCount || game.gold < drawCost;
     buttons.discard.disabled = blocked || !game.discards || !selected.length || selected.length > 3;
     buttons.discard.textContent = selected.length >= 1 && selected.length <= 3 ? `换牌 (${selected.length})` : '换牌';
@@ -163,7 +164,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     renderFormula(meld, selected.length, game.boss);
 
     const waits = find('waits');
-    waits.hidden = !selected.length || selected.length > 4;
+    const len = selected.length;
+    waits.hidden = !((len >= 1 && len <= 4) || len === 7 || len === 10 || len === 13);
     waits.replaceChildren(...(waits.hidden ? [] : [
       make('p', waiting.hits
         ? `听口 · ${waiting.hits}/${waiting.total} 张有效牌 · ${(waiting.chance * 100).toFixed(1)}% 命中`
@@ -178,7 +180,6 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     const sorted = [...game.hand].sort((a, b) => a.kind - b.kind || a.id - b.id);
     hand.replaceChildren(...sorted.map(({ id, kind, enhance, paid }) => {
       const suit = tileSuit(kind);
-      const rank = tileRank(kind);
       const button = make('button', '', 'mahjong-tile');
       button.type = 'button';
       button.dataset.tile = id;
@@ -186,10 +187,12 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
       if (enhance) button.dataset.enhance = enhance;
       const tags = [];
       if (enhance) tags.push(ENHANCEMENTS[enhance].name);
-      if (paid) tags.push('手气牌 +15底+1倍');
+      if (paid) tags.push('手气牌 +10底');
       if (recent.has(id)) tags.push('新摸');
       button.setAttribute('aria-label', tileName(kind) + (tags.length ? `，${tags.join('、')}` : ''));
-      button.append(make('strong', RANKS[rank - 1]), make('span', SUITS[suit]));
+      const face = make('span', '', 'mahjong-tile-face');
+      face.innerHTML = mahjongTileSvg(kind);
+      button.append(face);
       if (enhance) button.append(make('i', ENHANCEMENTS[enhance].tag, 'mahjong-tile-tag'));
       if (paid) button.append(make('i', '运', 'mahjong-tile-paid'));
       if (recent.has(id)) button.classList.add('is-recent');
@@ -217,7 +220,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
         const head = make('div', '', 'mahjong-joker-title');
         head.append(make('strong', joker.name), make('em', RARITY_LABELS[joker.rarity]));
         const desc = make('small', joker.description);
-        const sell = make('button', `退换 +${jokerSellValue(id)}花币`, 'mahjong-joker-sell');
+        const sell = make('button', `退换 +${jokerSellValue(id)}积分`, 'mahjong-joker-sell');
         sell.type = 'button';
         sell.dataset.sellJoker = id;
         sell.disabled = blocked;
@@ -233,7 +236,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     if (!shop) return;
     const summary = shop.rewardSummary;
     find('shop-reward').textContent = summary
-      ? `过局 +${summary.base} · 余手 +${summary.handsBonus} · 存钱红利 +${summary.interest} = +${summary.total} 花币`
+      ? `过局 +${summary.base} · 余手 +${summary.handsBonus} · 利息 +${summary.interest} = +${summary.total} 积分`
       : '';
     find('shop-notice').textContent = shop.notice || '';
 
@@ -244,7 +247,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
         const head = make('div', '', 'mahjong-card-head');
         head.append(make('strong', joker.name), make('em', RARITY_LABELS[joker.rarity]));
         const desc = make('small', joker.description);
-        const btn = make('button', `收下 · ${joker.cost} 花币`, 'button hang');
+        const btn = make('button', `收下 · ${joker.cost} 积分`, 'button hang');
         btn.type = 'button';
         btn.dataset.buyJoker = id;
         btn.disabled = blocked || game.gold < joker.cost || game.jokers.length >= MAX_JOKERS;
@@ -252,7 +255,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
         card.append(head, desc, btn);
         return card;
       })
-      : [make('p', '这批锦囊已挑完，可点下方换一批。', 'mahjong-shop-empty')];
+      : [make('p', '这批锦囊已挑完，可点下方刷新。', 'mahjong-shop-empty')];
     find('shop-jokers').replaceChildren(...jokerCards);
 
     const planetCards = shop.planets.length
@@ -263,7 +266,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
         const head = make('div', '', 'mahjong-card-head');
         head.append(make('strong', `${meld.name}牌谱`), make('em', `${stats.level}阶 → ${stats.level + 1}阶`));
         const desc = make('small', `永久 +${meld.levelChips} 底分、+${meld.levelMult} 倍`);
-        const btn = make('button', `研读 · ${PLANET_COST} 花币`, 'button hang');
+        const btn = make('button', `研读 · ${PLANET_COST} 积分`, 'button hang');
         btn.type = 'button';
         btn.dataset.buyPlanet = id;
         btn.disabled = blocked || game.gold < PLANET_COST;
@@ -280,7 +283,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
         const head = make('div', '', 'mahjong-card-head');
         head.append(make('strong', tarot.name), make('em', '点化符'));
         const desc = make('small', tarot.description);
-        const btn = make('button', `施展 · ${tarot.cost} 花币`, 'button hang');
+        const btn = make('button', `施展 · ${tarot.cost} 积分`, 'button hang');
         btn.type = 'button';
         btn.dataset.buyTarot = id;
         btn.disabled = blocked || game.gold < tarot.cost;
@@ -290,7 +293,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
       : [make('p', '这批点化符已用完。', 'mahjong-shop-empty')];
     find('shop-tarots').replaceChildren(...tarotCards);
 
-    buttons.reroll.textContent = `换一批 · ${shop.rerollCost} 花币`;
+    buttons.reroll.textContent = `刷新 · ${shop.rerollCost} 积分`;
     buttons.reroll.disabled = blocked || game.gold < shop.rerollCost;
     const nextBlind = BLINDS[game.round + 1];
     buttons['next-round'].textContent = nextBlind
@@ -340,8 +343,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     find('progress').max = blind.target;
     find('progress').value = Math.min(game.roundPoints ?? 0, blind.target);
     find('counts').replaceChildren(
-      statPill('花币', String(game.gold ?? 0), 'gold'),
-      statPill('总分', String(game.points)),
+      statPill('积分', String(game.gold ?? 0), 'gold'),
+      statPill('总得分', String(game.points)),
       statPill('出牌', `${game.plays} 次`),
       statPill('换牌', `${game.discards} 次`),
       statPill('余牌', `${game.deckCount} 张`),
@@ -485,10 +488,10 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
   function confirm(action) {
     confirmAction = action;
     find('confirm-text').textContent = action === 'start'
-      ? '使用 1 张「花开半夏入场券」开新局？过局可得花币，在小铺收锦囊、读牌谱、点化手牌。'
+      ? '使用 1 张「花开半夏入场券」开新局？过局可得积分，在小铺收锦囊、读牌谱、点化手牌。'
       : action === 'restart'
-        ? '确定放弃之前的数据并重开？当前牌局进度、花币、锦囊与手牌将全部清空，不会返还入场券或沙币。'
-        : '现在见好就收？本场得分会折算为沙币返还，当前锦囊与手牌将收起。';
+        ? '确定放弃之前的数据并重开？当前牌局进度、积分、锦囊与手牌将全部清空，不会返还入场券或沙币。'
+        : '现在收手计算？本场得分会折算为沙币返还，当前锦囊与手牌将收起。';
     find('confirm').hidden = false;
     find('cancel').focus({ preventScroll: true });
     render();
@@ -550,7 +553,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle }) {
     if (!button || button.disabled) return;
     const id = Number(button.dataset.tile);
     if (selection.has(id)) selection.delete(id);
-    else if (selection.size < 5) selection.add(id);
+    else if (selection.size < HAND_LIMIT) selection.add(id);
     else return;
     renderSelection();
   });

@@ -75,13 +75,13 @@ test('小丑牌计分：筹码×倍率、牌面点数、牌型升级、牌面强
   assert.equal(enhScore.chips, 81);
   assert.equal(enhScore.score, Math.round(81 * 1.5 * 1.96));
 
-  // 搏运牌（付费加摸）自带 +15 筹 +1 倍，搭配「搏运客」牌灵再 ×1.3
+  // 手气牌（付费加摸）自带 +10 底分，搭配「好运签」锦囊 +1 倍且 ×1.25 倍
   const paidPair = [{ ...copy(0), paid: true }, copy(0, 1)];
   const paidScore = evaluateMeld(paidPair, { jokers: ['gambler'] });
-  // chips = 15 + 4 + 15 = 34; mult = (1 + 1) * 1.3 = 2.6 -> 88
-  assert.equal(paidScore.chips, 34);
-  assert.equal(paidScore.multiplier, 2.6);
-  assert.equal(paidScore.score, 88);
+  // chips = 15 + 4 + 10 = 29; mult = (1 + 1) * 1.25 = 2.5 -> 73
+  assert.equal(paidScore.chips, 29);
+  assert.equal(paidScore.multiplier, 2.5);
+  assert.equal(paidScore.score, 73);
 
   // Boss 规则：断万局（万字牌面筹码归 0）与重手令（少于 3 张不可出）
   assert.equal(evaluateMeld([copy(0), copy(0, 1)], { boss: 'sealWan' }).chips, 15);
@@ -92,17 +92,68 @@ test('小丑牌计分：筹码×倍率、牌面点数、牌型升级、牌面强
   assert.equal(best.meld.id, 'pureHouse');
 });
 
+test('四川麻将番型：平胡、对对胡、清一色、带幺九、清幺九、将对、清对、七对与龙七对家族', () => {
+  // 8 张平胡：123万 + 456筒 + 77条
+  const pingHu8 = [copy(0), copy(1), copy(2), copy(12), copy(13), copy(14), copy(24), copy(24, 1)];
+  assert.equal(evaluateMeld(pingHu8).id, 'pingHu');
+
+  // 8 张对对胡：111万 + 555筒 + 88条
+  const duiDui8 = [copy(0), copy(0, 1), copy(0, 2), copy(13), copy(13, 1), copy(13, 2), copy(25), copy(25, 1)];
+  assert.equal(evaluateMeld(duiDui8).id, 'duiDuiHu');
+
+  // 8 张带幺九：123万 + 789筒 + 99条
+  const yaoJiu8 = [copy(0), copy(1), copy(2), copy(15), copy(16), copy(17), copy(26), copy(26, 1)];
+  assert.equal(evaluateMeld(yaoJiu8).id, 'daiYaoJiu');
+
+  // 8 张将对：222万 + 555筒 + 88条
+  const jiangDui8 = [copy(1), copy(1, 1), copy(1, 2), copy(13), copy(13, 1), copy(13, 2), copy(25), copy(25, 1)];
+  assert.equal(evaluateMeld(jiangDui8).id, 'jiangDui');
+
+  // 8 张清一色 & 清对 & 清幺九
+  const qingYiSe8 = [copy(0), copy(1), copy(2), copy(3), copy(4), copy(5), copy(7), copy(7, 1)];
+  assert.equal(evaluateMeld(qingYiSe8).id, 'qingYiSe');
+  const qingDui8 = [copy(1), copy(1, 1), copy(1, 2), copy(2), copy(2, 1), copy(2, 2), copy(4), copy(4, 1)];
+  assert.equal(evaluateMeld(qingDui8).id, 'qingDui');
+  const qingYaoJiu8 = [copy(0), copy(0, 1), copy(0, 2), copy(9), copy(9, 1), copy(9, 2), copy(26), copy(26, 1)];
+  assert.equal(evaluateMeld(qingYaoJiu8).id, 'qingYaoJiu');
+
+  // 14 张七对、龙七对、清七对、将七对、清龙七对
+  const qiDui = [0, 2, 10, 12, 19, 21, 25].flatMap(k => [copy(k, 0), copy(k, 1)]);
+  assert.equal(evaluateMeld(qiDui).id, 'sevenPairs');
+
+  const longQiDui = [...[0, 0, 10, 12, 19, 21, 25].flatMap((k, i) => [copy(k, i < 2 ? i * 2 : 0), copy(k, i < 2 ? i * 2 + 1 : 1)])];
+  assert.equal(evaluateMeld(longQiDui).id, 'longQiDui');
+
+  const qingQiDui = [0, 1, 2, 3, 4, 5, 6].flatMap(k => [copy(k, 0), copy(k, 1)]);
+  assert.equal(evaluateMeld(qingQiDui).id, 'qingQiDui');
+
+  const jiangQiDui = [1, 4, 7, 10, 13, 16, 19].flatMap(k => [copy(k, 0), copy(k, 1)]);
+  assert.equal(evaluateMeld(jiangQiDui).id, 'jiangQiDui');
+
+  const qingLongQiDui = [0, 0, 1, 2, 3, 4, 5].flatMap((k, i) => [copy(k, i < 2 ? i * 2 : 0), copy(k, i < 2 ? i * 2 + 1 : 1)]);
+  assert.equal(evaluateMeld(qingLongQiDui).id, 'qingLongQiDui');
+
+  // 推荐一手支持 14 张整胡推荐
+  assert.equal(bestMeldInHand(qingLongQiDui).meld.id, 'qingLongQiDui');
+
+  // 13 张听胡
+  const counts = Array(27).fill(0);
+  counts[6] = 2;
+  const wait13 = waitingTiles(qingQiDui.slice(0, 13), counts);
+  assert.ok(wait13.matches.some(m => m.kind === 6 && m.meld.id === 'qingQiDui'));
+});
+
 test('发牌保底与听口统计', () => {
   let deals = 0;
-  const bad = [0, 1, 3, 4, 6, 7, 9, 10, 12].map(kind => kind * 4);
-  const good = [...bad.slice(0, 8), 1];
+  const bad = [0, 1, 3, 4, 6, 7, 9, 10, 12, 13, 15].map(kind => kind * 4);
+  const good = [...bad.slice(0, 10), 1];
   const { hand, deck } = dealOpening(tiles => {
     const front = deals++ === 0 ? bad : good;
     return [...front, ...tiles.filter(id => !front.includes(id))];
   });
   assert.equal(deals, 2);
-  assert.equal(hand.length, 9);
-  assert.equal(deck.length, 99);
+  assert.equal(hand.length, 11);
+  assert.equal(deck.length, 97);
   const counts = Array(27).fill(0);
   counts[9] = 3;
   counts[12] = 1;
@@ -118,48 +169,48 @@ test('完整肉鸽循环：过关进商店、买牌灵/升级秘籍/强化灵符
   assert.equal(result.body.tickets, 1);
   let game = result.body.game;
   assert.equal(game.phase, 'playing');
-  assert.equal(game.gold, 4);
+  assert.equal(game.gold, 6);
 
   // 第一关目标 120：出 5-8万四连顺 [16, 20, 24, 28]
   // chips = 40 + (10+12+14+16=52) = 92; mult = 3 -> 276 >= 120，直接过第一关！
   game = (await act(game, 'play', { ids: [16, 20, 24, 28] })).body.game;
   assert.equal(game.phase, 'shop');
   assert.equal(game.cleared, 1);
-  // 过关赏金：base 5 + 剩手 3 + 利息 0 = +8 -> gold 12
-  assert.equal(game.gold, 12);
+  // 过关赏金：base 5 + 余手 3 + 利息 1 = +9 -> gold 15
+  assert.equal(game.gold, 15);
   assert.equal(game.shop.jokers.length, 3);
   assert.equal(game.shop.planets.length, 2);
   assert.equal(game.shop.tarots.length, 2);
 
-  // 买第一张牌灵（银杏签，4 花币）
+  // 买第一张锦囊（银杏签，4 积分）
   const jokerId = game.shop.jokers[0];
   game = (await act(game, 'buy-joker', { item: jokerId })).body.game;
   assert.ok(game.jokers.includes(jokerId));
-  assert.equal(game.gold, 8);
+  assert.equal(game.gold, 11);
 
-  // 买牌型秘籍（3 花币）
+  // 买牌谱（3 积分）
   const planetId = game.shop.planets[0];
   game = (await act(game, 'buy-planet', { item: planetId })).body.game;
   assert.equal(game.levels[planetId], 2);
-  assert.equal(game.gold, 5);
+  assert.equal(game.gold, 8);
 
-  // 买点金符（3 花币，强化 3 张普通牌为金牌）
+  // 买点金符（3 积分，强化 3 张普通牌为金边牌）
   game = (await act(game, 'buy-tarot', { item: 'gild' })).body.game;
   assert.equal(game.enhancedCounts.gold, 3);
-  assert.equal(game.gold, 2);
+  assert.equal(game.gold, 5);
 
-  // 卖掉牌灵收回花币，再刷新商店
+  // 退换锦囊收回积分，再刷新商店
   const refund = jokerSellValue(jokerId);
   game = (await act(game, 'sell-joker', { item: jokerId })).body.game;
   assert.equal(game.jokers.length, 0);
-  assert.equal(game.gold, 2 + refund);
+  assert.equal(game.gold, 5 + refund);
   if (game.gold >= 3) {
     const beforeCost = game.shop.rerollCost;
     game = (await act(game, 'reroll')).body.game;
     assert.equal(game.shop.rerollCost, beforeCost + 1);
   }
 
-  // 进入第二关，重洗牌库为 9 张且强化牌被带入
+  // 进入第二关，重洗牌库且点化牌被带入
   game = (await act(game, 'next-round')).body.game;
   assert.equal(game.phase, 'playing');
   assert.equal(game.round, 1);
@@ -167,7 +218,7 @@ test('完整肉鸽循环：过关进商店、买牌灵/升级秘籍/强化灵符
   assert.equal(game.nextDrawCost, 1);
   assert.ok(game.hand.some(tile => tile.enhance === 'gold'));
 
-  // 递增费用加摸：第 1 次 1 花币、第 2 次 2 花币，摸上来的牌带 paid 搏运标记
+  // 递增费用加摸：第 1 次 1 积分、第 2 次 2 积分，摸上来的牌带 paid 手气标记
   const goldBeforeDraw = game.gold;
   if (goldBeforeDraw >= 3) {
     game = (await act(game, 'draw')).body.game;
@@ -178,15 +229,18 @@ test('完整肉鸽循环：过关进商店、买牌灵/升级秘籍/强化灵符
     game = (await act(game, 'draw')).body.game;
     assert.equal(game.hand.length, 11);
     assert.equal(game.gold, goldBeforeDraw - 3);
-    assert.equal(game.nextDrawCost, 4);
+    assert.equal(game.nextDrawCost, 3);
   }
   const countBeforeDiscard = game.hand.length;
   game = (await act(game, 'discard', { ids: [game.hand[0].id, game.hand[1].id] })).body.game;
   assert.equal(game.hand.length, countBeforeDiscard);
   assert.equal(game.discards, 2);
 
-  // 打过第二关进入第三关（Boss 关）
+  // 打过第二关（目标 300）：四连顺 276 + 对子 [0, 1] 19 -> 295，再出顺子 [36, 40, 44] 过第二关
   game = (await act(game, 'play', { ids: [16, 20, 24, 28] })).body.game;
+  if (game.phase === 'playing') {
+    game = (await act(game, 'play', { ids: [36, 40, 44] })).body.game;
+  }
   assert.equal(game.phase, 'shop');
   game = (await act(game, 'next-round')).body.game;
   assert.equal(game.round, 2);
@@ -240,11 +294,13 @@ test('四次出牌未达标自动结算，奖金按 0-5 关封顶', async () => 
   }
   assert.equal(result.body.receipt.reason, 'failed');
   assert.equal(result.body.receipt.cleared, 0);
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(cleared => calculateReward(99999, cleared)), [5, 14, 24, 42, 68, 120]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(cleared => calculateReward(99999, cleared)), [0, 150, 150, 150, 150, 150]);
+  assert.equal(calculateReward(200, 1), 2);
+  assert.equal(calculateReward(3600, 1), 21);
   assert.equal(BLINDS.length, 5);
 });
 
-test('真实牌桌处理器用入场券还原 9 张开局并阻止无效凭证', async () => {
+test('真实牌桌处理器用入场券还原 11 张开局并阻止无效凭证', async () => {
   const kv = memoryKv(20, 1);
   assert.equal((await api(mahjong, kv, { action: 'status' })).status, 400);
   const started = await api(mahjong, kv, { action: 'start', walletRevision: 0, operationId: operationId(1), token });
@@ -253,7 +309,7 @@ test('真实牌桌处理器用入场券还原 9 张开局并阻止无效凭证',
   assert.equal(table, 'playing');
   assert.equal(coins, 20);
   assert.equal(tickets, 0);
-  assert.equal(game.hand.length, 9);
+  assert.equal(game.hand.length, 11);
   assert.equal(game.nextDrawCost, 1);
   assert.equal(game.phase, 'playing');
   assert.deepEqual(await (await api(mahjong, kv, { action: 'status', token: otherToken })).json(),
@@ -329,12 +385,12 @@ test('本地牌局模式：远端只扣入场券与结算沙币，不存牌堆�
   });
   assert.equal(settled.status, 200);
   const settleBody = await settled.json();
-  assert.equal(settleBody.coins, 35);
-  assert.equal(settleBody.receipt.payout, 15);
+  assert.equal(settleBody.coins, 25);
+  assert.equal(settleBody.receipt.payout, 5);
   assert.equal(settleBody.receipt.cleared, 2);
 
   const dup = await api(mahjong, kv, {
     action: 'settle', local: true, operationId: operationId(2), token, points: 360, cleared: 2, jokersCount: 1, reason: 'left',
   });
-  assert.equal((await dup.json()).coins, 35);
+  assert.equal((await dup.json()).coins, 25);
 });

@@ -3,7 +3,7 @@ import {
   STARTING_HAND, HAND_LIMIT, PLAYS_PER_ROUND, DISCARDS_PER_ROUND, PLANET_COST,
   BLINDS, BOSS_MODIFIERS, ENHANCEMENTS, JOKERS, MELDS, TAROTS,
   evaluateMeld, extraDrawCost, jokerSellValue, tileKind, tileName,
-} from './mahjong-rules.mjs?v=3.2.0';
+} from './mahjong-rules.mjs?v=3.4.2';
 
 const DAY = 86400000;
 
@@ -103,8 +103,8 @@ function selectTiles(hand, ids, min, max) {
 }
 
 function play(run, ids, shuffleItems) {
-  const selected = selectTiles(run.hand, ids, 2, 5);
-  if (!selected) return { error: '请选择 2–5 张手牌出牌。' };
+  const selected = selectTiles(run.hand, ids, 2, HAND_LIMIT);
+  if (!selected) return { error: `请选择 2–${HAND_LIMIT} 张手牌出牌。` };
   if (run.boss === 'minThree' && selected.length < 3) return { error: '本关「重手令」生效：每次至少选择 3 张牌。' };
   const meld = evaluateMeld(selected, {
     jokers: run.jokers, levels: run.levels, lastFamily: run.lastFamily,
@@ -152,7 +152,7 @@ export function moveRun(run, input, {
     run.jokers = run.jokers.filter((_, i) => i !== index);
     const refund = jokerSellValue(item);
     run.gold += refund;
-    if (run.shop) run.shop = { ...run.shop, notice: `已退换「${JOKERS[item].name}」，收回 ${refund} 花币。` };
+    if (run.shop) run.shop = { ...run.shop, notice: `已退换「${JOKERS[item].name}」，收回 ${refund} 积分。` };
     return {};
   }
 
@@ -161,7 +161,7 @@ export function moveRun(run, input, {
       if (!run.shop?.jokers.includes(item)) return { error: '小铺里没有这枚锦囊。' };
       if (run.jokers.length >= MAX_JOKERS) return { error: `锦囊栏已满（最多 ${MAX_JOKERS} 枚），可先退换一枚。` };
       const cost = JOKERS[item].cost;
-      if (run.gold < cost) return { error: `花币不够，请「${JOKERS[item].name}」需要 ${cost} 花币。` };
+      if (run.gold < cost) return { error: `积分不够，请「${JOKERS[item].name}」需要 ${cost} 积分。` };
       run.gold -= cost;
       run.jokers = [...run.jokers, item];
       run.shop = { ...run.shop, jokers: run.shop.jokers.filter(id => id !== item), notice: `已收入锦囊「${JOKERS[item].name}」。` };
@@ -169,7 +169,7 @@ export function moveRun(run, input, {
     }
     if (action === 'buy-planet') {
       if (!run.shop?.planets.includes(item)) return { error: '小铺里没有这卷牌谱。' };
-      if (run.gold < PLANET_COST) return { error: `花币不够，研读牌谱需要 ${PLANET_COST} 花币。` };
+      if (run.gold < PLANET_COST) return { error: `积分不够，研读牌谱需要 ${PLANET_COST} 积分。` };
       const meld = MELDS.find(entry => entry.id === item);
       run.gold -= PLANET_COST;
       const nextLevel = (run.levels[item] ?? 1) + 1;
@@ -180,12 +180,12 @@ export function moveRun(run, input, {
     if (action === 'buy-tarot') {
       if (!run.shop?.tarots.includes(item)) return { error: '小铺里没有这张点化符。' };
       const tarot = TAROTS[item];
-      if (run.gold < tarot.cost) return { error: `花币不够，请「${tarot.name}」需要 ${tarot.cost} 花币。` };
+      if (run.gold < tarot.cost) return { error: `积分不够，请「${tarot.name}」需要 ${tarot.cost} 积分。` };
       run.gold -= tarot.cost;
       let notice = `已施展「${tarot.name}」。`;
       if (tarot.grantGold) {
         run.gold += tarot.grantGold;
-        notice = `「${tarot.name}」生财：收获 ${tarot.grantGold} 花币！`;
+        notice = `「${tarot.name}」生财：收获 ${tarot.grantGold} 积分！`;
       } else if (tarot.enhance) {
         const enhancements = { ...run.enhancements };
         const pool = Array.from({ length: 108 }, (_, id) => id).filter(id => !enhancements[id]);
@@ -202,10 +202,10 @@ export function moveRun(run, input, {
     }
     if (action === 'reroll') {
       const cost = run.shop?.rerollCost ?? REROLL_BASE_COST;
-      if (run.gold < cost) return { error: `换一批货品需要 ${cost} 花币。` };
+      if (run.gold < cost) return { error: `刷新商店需要 ${cost} 积分。` };
       run.gold -= cost;
       run.shop = rollShop(run, shuffleItems, run.shop.rewardSummary, cost + 1);
-      run.shop.notice = '已换上一批新货。';
+      run.shop.notice = '已刷新商店货品。';
       return {};
     }
     if (action === 'next-round') {
@@ -234,7 +234,7 @@ export function moveRun(run, input, {
     if (run.hand.length >= HAND_LIMIT) return { error: `手牌已达 ${HAND_LIMIT} 张上限，先出牌或换牌。` };
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
     const cost = extraDrawCost(run.roundDraws ?? 0);
-    if (run.gold < cost) return { error: `本次加摸需要 ${cost} 花币。` };
+    if (run.gold < cost) return { error: `本次加摸需要 ${cost} 积分。` };
     run.gold -= cost;
     run.roundDraws = (run.roundDraws ?? 0) + 1;
     run.recentIds = drawFromDeck(run, 1, true);
