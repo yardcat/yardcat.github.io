@@ -10,3 +10,4 @@ dist/
 .tef_dist/*
   edgeone.schema.json
 data/
+data-dev/

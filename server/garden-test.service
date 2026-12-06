@@ -1,0 +1,22 @@
+[Unit]
+Description=Shasha Garden TEST (static + api, isolated data)
+After=network.target
+
+[Service]
+Type=simple
+# 调试实例：8081 + 自己的代码目录和数据目录。
+# 代码在 /opt/garden-test（可以随意 rsync 本地未提交的改动），数据在 /opt/garden-test/data，
+# 与线上 /opt/garden 完全隔离，随便挖宝买东西都不会动到真实存档。
+Environment=PORT=8081
+Environment=HOST=0.0.0.0
+Environment=NODE_ENV=production
+Environment=DATA_DIR=/opt/garden-test/data
+WorkingDirectory=/opt/garden-test
+ExecStart=/usr/bin/env node /opt/garden-test/server/server.mjs
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
