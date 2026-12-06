@@ -15,7 +15,7 @@ import { createCampfire, createHotpotMeal, createItemEffects } from './item-effe
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.10';
 import { createVisitors } from './visitors.js?v=1.7.1';
 import { mountGardenDebug } from './debug.js?v=3.4.1';
-import { createSeasons } from './seasons.js?v=1.0.3';
+import { createSeasons } from './seasons.js?v=1.0.4';
 import { createRiver } from './river.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.0';
 import { mountMahjong } from './mahjong.js?v=3.3.0';
@@ -68,18 +68,11 @@ function notify(text, tone = 'success') {
 const MOBILE_LAYOUT = matchMedia('(max-width: 800px), (max-width: 950px) and (pointer: coarse)');
 const sceneScroll = document.querySelector('#scene-scroll');
 if (sceneScroll) {
-  const syncScenePan = () => {
-    const pan = MOBILE_LAYOUT.matches ? sceneScroll.scrollLeft : 0;
-    scene.style.setProperty('--scene-pan', `${pan}px`);
-  };
   const centerSceneScroll = () => {
-    if (MOBILE_LAYOUT.matches) {
-      const overflow = sceneScroll.scrollWidth - sceneScroll.clientWidth;
-      if (overflow > 0) sceneScroll.scrollLeft = overflow / 2;
-    }
-    syncScenePan();
+    if (!MOBILE_LAYOUT.matches) return;
+    const overflow = sceneScroll.scrollWidth - sceneScroll.clientWidth;
+    if (overflow > 0) sceneScroll.scrollLeft = overflow / 2;
   };
-  sceneScroll.addEventListener('scroll', syncScenePan, { passive: true });
   MOBILE_LAYOUT.addEventListener('change', centerSceneScroll);
   requestAnimationFrame(centerSceneScroll);
 }

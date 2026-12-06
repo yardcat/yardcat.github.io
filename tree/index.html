@@ -16,16 +16,17 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.34.0">
-  <script type="module" src="./garden.js?v=3.34.2"></script>
+  <link rel="stylesheet" href="./style.css?v=3.34.1">
+  <script type="module" src="./garden.js?v=3.34.3"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.34.2" hidden>v3.34.2</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.34.3" hidden>v3.34.3</span>
     </header>
 
     <div class="garden-layout">
+      <div class="scene-frame">
       <div class="scene-scroll" id="scene-scroll">
       <section class="scene" id="scene" aria-label="河边的一棵银杏，远处是群山和雾气，院里住着小动物">
         <div class="sky"></div>
@@ -232,31 +233,7 @@
           <span aria-hidden="true">♪</span><span aria-hidden="true">♫</span>
           <div class="shasha-lyrics" role="status" aria-atomic="true"></div>
         </div>
-        <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
         <div class="season-weather-layer" id="season-weather-layer" aria-hidden="true"></div>
-        <div class="season-badge" id="season-badge">
-          <span class="season-icon" id="season-icon" aria-hidden="true"></span>
-          <span><strong id="season-name"></strong><small id="season-weather"></small></span>
-        </div>
-        <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
-        <div class="item-pouch" id="item-pouch">
-          <button class="pouch-toggle" id="pouch-toggle" type="button" aria-expanded="false" aria-controls="pouch-panel">
-            <span aria-hidden="true">✦</span> 道具 <span id="pouch-count" hidden></span><span class="pouch-arrow" aria-hidden="true">⌄</span>
-          </button>
-          <div class="pouch-panel" id="pouch-panel" hidden>
-            <ul id="pouch-items" aria-label="持有的道具"></ul>
-            <button class="pouch-shop button" id="pouch-shop" type="button" hidden>去商店看看</button>
-            <p class="pouch-status" id="pouch-status" role="status"></p>
-          </div>
-          <button class="pouch-toggle visit-log-toggle" id="visit-log-toggle" type="button" aria-expanded="false" aria-controls="visit-log-panel">
-            访客记录 <span class="pouch-arrow" aria-hidden="true">⌄</span>
-          </button>
-          <div class="pouch-panel visit-log-panel" id="visit-log-panel" hidden>
-            <p class="pouch-status" id="visit-log-status" role="status">正在查看来访记录…</p>
-            <ul id="visit-log-list" aria-label="后院访客记录"></ul>
-            <button class="pouch-shop button" id="visit-log-more" type="button" hidden>加载更早的来访</button>
-          </div>
-        </div>
         <div class="yard-toys" hidden>
           <button class="milk-tea" id="milk-tea" type="button" hidden>
             <span aria-hidden="true">🧋</span><span id="milk-tea-sips"></span>
@@ -265,75 +242,100 @@
             <span aria-hidden="true">🐴</span><span id="horse-hugs">抱抱哭哭马</span>
           </button>
         </div>
-        <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
-          <button type="button" data-period="auto" aria-pressed="true">实时</button>
-          <button type="button" data-period="morning" aria-pressed="false">早晨</button>
-          <button type="button" data-period="noon" aria-pressed="false">中午</button>
-          <button type="button" data-period="dusk" aria-pressed="false">黄昏</button>
-          <button type="button" data-period="night" aria-pressed="false">夜晚</button>
-        </div>
-        <button type="button" class="debug-reopen" id="debug-reopen" aria-controls="debug-panel" hidden>返回调试</button>
-        <aside class="debug-panel" id="debug-panel" aria-label="调试模式" hidden>
-          <div class="debug-row" role="group" aria-label="预览四季">
-            <span class="debug-label">四季</span>
-            <button type="button" data-season="auto" aria-pressed="true">跟随</button>
-            <button type="button" data-season="spring" aria-pressed="false">春</button>
-            <button type="button" data-season="summer" aria-pressed="false">夏</button>
-            <button type="button" data-season="autumn" aria-pressed="false">秋</button>
-            <button type="button" data-season="winter" aria-pressed="false">冬</button>
-          </div>
-          <form class="debug-row" id="debug-visitor-form">
-            <label for="debug-visitor">访客</label>
-            <select id="debug-visitor"></select>
-            <button type="submit">预览入场</button>
-          </form>
-          <p class="debug-preview-note" data-garden-copy="debugPreview"></p>
-          <details>
-            <summary>全部道具 <b id="debug-goods-total"></b></summary>
-            <ul class="debug-catalog" id="debug-goods"></ul>
-          </details>
-          <details>
-            <summary>全部宝物 <b id="debug-loot-total"></b></summary>
-            <ul class="debug-catalog" id="debug-loot"></ul>
-          </details>
-          <div class="debug-row" role="group" aria-label="预览树龄">
-            <span class="debug-label">树龄</span>
-            <button type="button" data-tree-age="0" aria-pressed="false">树苗</button>
-            <button type="button" data-tree-age="22" aria-pressed="false">成熟</button>
-            <button type="button" data-tree-age="auto" aria-pressed="true">实际</button>
-          </div>
-          <form class="debug-row" id="debug-custom-age">
-            <label for="debug-age-hours">自定义树龄（小时）</label>
-            <input id="debug-age-hours" type="number" min="0" max="87600" step="any" required>
-            <button type="submit">应用</button>
-          </form>
-          <div class="debug-row" role="group" aria-label="强制树叶阶段">
-            <span class="debug-label">树叶</span>
-            <button type="button" data-leaf="growing" aria-pressed="false">新绿</button>
-            <button type="button" data-leaf="flowering" aria-pressed="false">渐黄</button>
-            <button type="button" data-leaf="fruiting" aria-pressed="false">金黄</button>
-            <button type="button" data-leaf="auto" aria-pressed="true">跟随</button>
-          </div>
-          <div class="debug-row">
-            <button type="button" id="debug-refresh">重新拉取</button>
-            <button type="button" id="debug-print">打印快照</button>
-            <button type="button" id="debug-reset">重置预览</button>
-          </div>
-          <details>
-            <summary>庭院状态</summary>
-            <pre id="debug-snapshot" class="debug-output"></pre>
-          </details>
-          <details id="debug-barrage">
-            <summary>弹幕 <b id="debug-barrage-total">0</b></summary>
-            <button type="button" id="debug-barrage-sample">试播示例</button>
-            <ol class="debug-barrage-list" id="debug-barrage-list"></ol>
-          </details>
-          <details>
-            <summary>调试日志 <b id="debug-log-total">0</b></summary>
-            <pre id="debug-log" class="debug-output"></pre>
-          </details>
-        </aside>
       </section>
+      </div>
+      <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
+      <div class="season-badge" id="season-badge">
+        <span class="season-icon" id="season-icon" aria-hidden="true"></span>
+        <span><strong id="season-name"></strong><small id="season-weather"></small></span>
+      </div>
+      <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
+      <div class="item-pouch" id="item-pouch">
+        <button class="pouch-toggle" id="pouch-toggle" type="button" aria-expanded="false" aria-controls="pouch-panel">
+          <span aria-hidden="true">✦</span> 道具 <span id="pouch-count" hidden></span><span class="pouch-arrow" aria-hidden="true">⌄</span>
+        </button>
+        <div class="pouch-panel" id="pouch-panel" hidden>
+          <ul id="pouch-items" aria-label="持有的道具"></ul>
+          <button class="pouch-shop button" id="pouch-shop" type="button" hidden>去商店看看</button>
+          <p class="pouch-status" id="pouch-status" role="status"></p>
+        </div>
+        <button class="pouch-toggle visit-log-toggle" id="visit-log-toggle" type="button" aria-expanded="false" aria-controls="visit-log-panel">
+          访客记录 <span class="pouch-arrow" aria-hidden="true">⌄</span>
+        </button>
+        <div class="pouch-panel visit-log-panel" id="visit-log-panel" hidden>
+          <p class="pouch-status" id="visit-log-status" role="status">正在查看来访记录…</p>
+          <ul id="visit-log-list" aria-label="后院访客记录"></ul>
+          <button class="pouch-shop button" id="visit-log-more" type="button" hidden>加载更早的来访</button>
+        </div>
+      </div>
+      <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
+        <button type="button" data-period="auto" aria-pressed="true">实时</button>
+        <button type="button" data-period="morning" aria-pressed="false">早晨</button>
+        <button type="button" data-period="noon" aria-pressed="false">中午</button>
+        <button type="button" data-period="dusk" aria-pressed="false">黄昏</button>
+        <button type="button" data-period="night" aria-pressed="false">夜晚</button>
+      </div>
+      <button type="button" class="debug-reopen" id="debug-reopen" aria-controls="debug-panel" hidden>返回调试</button>
+      <aside class="debug-panel" id="debug-panel" aria-label="调试模式" hidden>
+        <div class="debug-row" role="group" aria-label="预览四季">
+          <span class="debug-label">四季</span>
+          <button type="button" data-season="auto" aria-pressed="true">跟随</button>
+          <button type="button" data-season="spring" aria-pressed="false">春</button>
+          <button type="button" data-season="summer" aria-pressed="false">夏</button>
+          <button type="button" data-season="autumn" aria-pressed="false">秋</button>
+          <button type="button" data-season="winter" aria-pressed="false">冬</button>
+        </div>
+        <form class="debug-row" id="debug-visitor-form">
+          <label for="debug-visitor">访客</label>
+          <select id="debug-visitor"></select>
+          <button type="submit">预览入场</button>
+        </form>
+        <p class="debug-preview-note" data-garden-copy="debugPreview"></p>
+        <details>
+          <summary>全部道具 <b id="debug-goods-total"></b></summary>
+          <ul class="debug-catalog" id="debug-goods"></ul>
+        </details>
+        <details>
+          <summary>全部宝物 <b id="debug-loot-total"></b></summary>
+          <ul class="debug-catalog" id="debug-loot"></ul>
+        </details>
+        <div class="debug-row" role="group" aria-label="预览树龄">
+          <span class="debug-label">树龄</span>
+          <button type="button" data-tree-age="0" aria-pressed="false">树苗</button>
+          <button type="button" data-tree-age="22" aria-pressed="false">成熟</button>
+          <button type="button" data-tree-age="auto" aria-pressed="true">实际</button>
+        </div>
+        <form class="debug-row" id="debug-custom-age">
+          <label for="debug-age-hours">自定义树龄（小时）</label>
+          <input id="debug-age-hours" type="number" min="0" max="87600" step="any" required>
+          <button type="submit">应用</button>
+        </form>
+        <div class="debug-row" role="group" aria-label="强制树叶阶段">
+          <span class="debug-label">树叶</span>
+          <button type="button" data-leaf="growing" aria-pressed="false">新绿</button>
+          <button type="button" data-leaf="flowering" aria-pressed="false">渐黄</button>
+          <button type="button" data-leaf="fruiting" aria-pressed="false">金黄</button>
+          <button type="button" data-leaf="auto" aria-pressed="true">跟随</button>
+        </div>
+        <div class="debug-row">
+          <button type="button" id="debug-refresh">重新拉取</button>
+          <button type="button" id="debug-print">打印快照</button>
+          <button type="button" id="debug-reset">重置预览</button>
+        </div>
+        <details>
+          <summary>庭院状态</summary>
+          <pre id="debug-snapshot" class="debug-output"></pre>
+        </details>
+        <details id="debug-barrage">
+          <summary>弹幕 <b id="debug-barrage-total">0</b></summary>
+          <button type="button" id="debug-barrage-sample">试播示例</button>
+          <ol class="debug-barrage-list" id="debug-barrage-list"></ol>
+        </details>
+        <details>
+          <summary>调试日志 <b id="debug-log-total">0</b></summary>
+          <pre id="debug-log" class="debug-output"></pre>
+        </details>
+      </aside>
       </div>
 
       <div class="garden-controls">

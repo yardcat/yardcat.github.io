@@ -80,6 +80,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 @keyframes barrage-cross {
   to { transform: translate3d(calc(-1 * var(--barrage-width) - 100%), 0, 0); }
 }
+.scene-frame { position: relative; min-width: 0; }
+.scene-frame > :not(.scene-scroll) { position: absolute; }
 .scene-scroll { display: contents; }
 .sky { inset: 0; background: linear-gradient(var(--sky-top), var(--sky-mid) 55%, var(--sky-bot)); }
 .mountains { left: 0; bottom: 31%; width: 100%; height: 36%; }
@@ -636,10 +638,11 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .garden-header .lede { margin-top: .35rem; color: #fffdf3e8; font-size: .8rem; }
   #garden-title { pointer-events: auto; }
   .garden-layout { position: relative; grid-template-columns: 1fr; gap: 0; }
+  .scene-frame { width: 100%; height: var(--scene-height); }
   .scene-scroll {
     display: block;
     width: 100%;
-    height: var(--scene-height);
+    height: 100%;
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
@@ -648,10 +651,9 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   }
   .scene-scroll::-webkit-scrollbar { display: none; }
   .scene { width: clamp(46rem, 200vw, 66rem); min-height: 0; height: 100%; border-radius: 0; }
-  .season-badge, .time-switch { transform: translate3d(var(--scene-pan, 0px), 0, 0); }
-  .barrage-layer { top: max(3.9rem, calc(3.5rem + env(safe-area-inset-top))); left: 0; right: auto; width: 100vw; height: min(18vh, 8rem); transform: translate3d(var(--scene-pan, 0px), 0, 0); }
-  .dig-caption { left: 50vw; transform: translate3d(var(--scene-pan, 0px), 0, 0); }
-  .item-pouch, .debug-panel, .debug-reopen { left: calc(100vw - var(--scene-right-inset)); right: auto; translate: -100% 0; transform: translate3d(var(--scene-pan, 0px), 0, 0); }
+  .barrage-layer { top: max(3.9rem, calc(3.5rem + env(safe-area-inset-top))); left: 0; right: 0; width: 100%; height: min(18vh, 8rem); }
+  .dig-caption { left: 50%; }
+  .item-pouch, .debug-panel, .debug-reopen { right: var(--scene-right-inset); left: auto; translate: none; }
   .time-switch { top: calc(7.6rem + env(safe-area-inset-top)); left: var(--scene-left-inset); }
   .debug-panel { max-height: calc(100% - 11rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   .tree-stage { width: min(76%, 32rem); bottom: max(12%, 6.5rem); }
@@ -756,10 +758,10 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .garden-actions .button { padding-inline: .3rem; }
 }
 
-.scene .debug-panel { top: 3.65rem; }
+.scene-frame .debug-panel { top: 3.65rem; }
 @media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
-  .scene .time-switch { top: calc(3.55rem + env(safe-area-inset-top)); }
-  .scene .debug-panel { top: calc(6.1rem + env(safe-area-inset-top)); }
+  .scene-frame .time-switch { top: calc(3.55rem + env(safe-area-inset-top)); }
+  .scene-frame .debug-panel { top: calc(6.1rem + env(safe-area-inset-top)); }
 }
 .critter-bubble { max-width: min(17rem, 80cqw); white-space: normal; text-align: center; }
 .pet::before { inset-inline: 16%; height: 11%; background: radial-gradient(ellipse, #283f344c, transparent 73%); }

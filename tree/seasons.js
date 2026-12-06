@@ -16,7 +16,7 @@ export function seasonAt(now) {
 }
 
 export function createSeasons(scene) {
-  const badge = scene.querySelector('#season-badge');
+  const badge = document.querySelector('#season-badge');
   const name = badge.querySelector('#season-name');
   const icon = badge.querySelector('#season-icon');
   const weather = badge.querySelector('#season-weather');
