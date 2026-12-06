@@ -23,11 +23,11 @@ const visitTime = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numer
 
 export function createVisitors(scene, { fx, refresh, fetchVisits, claim, previewItem }) {
   const layer = scene.querySelector('#visitor-layer');
-  const logToggle = scene.querySelector('#visit-log-toggle');
-  const logPanel = scene.querySelector('#visit-log-panel');
-  const logList = scene.querySelector('#visit-log-list');
-  const logStatus = scene.querySelector('#visit-log-status');
-  const logMore = scene.querySelector('#visit-log-more');
+  const logToggle = document.querySelector('#visit-log-toggle');
+  const logPanel = document.querySelector('#visit-log-panel');
+  const logList = document.querySelector('#visit-log-list');
+  const logStatus = document.querySelector('#visit-log-status');
+  const logMore = document.querySelector('#visit-log-more');
   let current;
   let pending = [];
   let latestSlot;
