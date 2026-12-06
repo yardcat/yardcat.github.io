@@ -190,8 +190,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     waits.hidden = !((len >= 1 && len <= 4) || len === 7 || len === 10 || len === 13);
     waits.replaceChildren(...(waits.hidden ? [] : [
       make('p', waiting.hits
-        ? `听口 · ${waiting.hits}/${waiting.total} 张有效牌 · ${(waiting.chance * 100).toFixed(1)}% 命中`
-        : '听口 · 再摸一张也暂时凑不成牌型'),
+        ? `再摸 1 张可成牌 · 牌堆还剩 ${waiting.hits}/${waiting.total} 张（${(waiting.chance * 100).toFixed(1)}%）`
+        : '再摸 1 张暂无法成牌'),
       ...waiting.matches.slice(0, 10).map(match => make('span', `${tileName(match.kind)} ×${match.count} · ${match.meld.name}`)),
     ]));
   }

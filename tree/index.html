@@ -16,19 +16,19 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.34.8">
-  <script type="module" src="./garden.js?v=3.34.20"></script>
+  <link rel="stylesheet" href="./style.css?v=3.34.9">
+  <script type="module" src="./garden.js?v=3.34.21"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.34.20" hidden>v3.34.20</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.34.21" hidden>v3.34.21</span>
     </header>
 
     <div class="garden-layout">
       <div class="scene-frame">
       <div class="scene-scroll" id="scene-scroll">
-      <section class="scene" id="scene" aria-label="河边的一棵银杏，远处群山间有瀑布、小屋和瞭望塔，院里住着小动物">
+      <section class="scene" id="scene" aria-label="河边的一棵银杏，远处山林间有瀑布、小屋和瞭望塔，院里住着小动物">
         <div class="sky"></div>
         <div class="stars" id="stars" aria-hidden="true"></div>
         <div class="rays" aria-hidden="true"></div>
@@ -38,7 +38,8 @@
         <div class="cloud c2" aria-hidden="true"></div>
         <div class="cloud c3" aria-hidden="true"></div>
         <svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
-          <image id="mountain-art" class="mountain-art" href="./scenery/mountains.webp" width="1200" height="300" preserveAspectRatio="none"/>
+          <!-- 林带随山势绘制，和远山共用河面倒影。 -->
+          <image id="mountain-art" class="mountain-art" href="./scenery/mountains-illustrated.webp" width="1200" height="300" preserveAspectRatio="none"/>
         </svg>
         <div class="mist m1" aria-hidden="true"></div>
         <div class="mist m2" aria-hidden="true"></div>
@@ -53,53 +54,22 @@
           </defs>
 
           <!-- 瀑布下端伸进河层，水面会盖住贴图边缘。 -->
-          <g class="waterfall" transform="translate(813 145)">
-            <image class="waterfall-art" href="./scenery/waterfall.webp" width="72" height="199" preserveAspectRatio="none"/>
-            <path class="waterfall-gleam" d="M47 14c-8 10-12 20-15 32s-6 23-7 33m18 22c-5 11-2 23-3 38s-5 23-2 43"/>
+          <g class="waterfall" transform="translate(820 158)">
+            <image class="waterfall-art" href="./scenery/waterfall-illustrated.webp" width="61" height="186" preserveAspectRatio="none"/>
+            <path class="waterfall-gleam" d="M39 13c-11 2-13 13-14 24s-4 28-5 49m10 16c-13 9-13 24-13 39s-1 22-1 32"/>
           </g>
 
-          <!-- 左侧树林 -->
-          <g class="scenery-woods">
-            <g class="woods-back">
-              <path d="M18 320v-44l-14 4 18-32-11 2 16-28 16 28-11-2 18 32-14-4v44Z"/>
-              <path d="M52 320v-52l-16 5 20-38-12 3 18-34 18 34-12-3 20 38-16-5v52Z"/>
-              <path d="M88 320v-48l-15 4 19-34-11 2 17-30 17 30-11-2 19 34-15-4v48Z"/>
-              <path d="M210 322v-42l-13 4 17-30-10 2 15-26 15 26-10-2 17 30-13-4v42Z"/>
-              <path d="M244 322v-50l-15 4 19-36-11 3 17-32 17 32-11-3 19 36-15-4v50Z"/>
-              <path d="M282 324v-40l-12 3 16-28-9 2 14-24 14 24-9-2 16 28-12-3v40Z"/>
-            </g>
-            <g class="woods-front">
-              <circle cx="38" cy="292" r="18"/><circle cx="56" cy="284" r="21"/><circle cx="74" cy="294" r="17"/>
-              <circle cx="192" cy="296" r="16"/><circle cx="226" cy="288" r="20"/><circle cx="262" cy="295" r="18"/>
-            </g>
+          <g class="watchtower" transform="translate(116 161)">
+            <ellipse class="scenery-shadow" cx="27" cy="150" rx="28" ry="4"/>
+            <image class="building-art" href="./scenery/watchtower-illustrated.webp" width="55" height="151" preserveAspectRatio="none"/>
+            <ellipse class="scenery-lamplight" cx="24" cy="26" rx="10" ry="8"/>
           </g>
 
-          <g class="watchtower" transform="translate(112 154)">
-            <ellipse class="scenery-shadow" cx="30" cy="154" rx="32" ry="5"/>
-            <image class="building-art" href="./scenery/watchtower.webp" width="62" height="157" preserveAspectRatio="none"/>
-            <ellipse class="scenery-lamplight" cx="19.5" cy="33" rx="12" ry="13"/>
-          </g>
-
-          <!-- 右侧树林 -->
-          <g class="scenery-woods">
-            <g class="woods-back">
-              <path d="M918 322v-46l-14 4 18-32-11 2 16-28 16 28-11-2 18 32-14-4v46Z"/>
-              <path d="M954 322v-54l-16 5 20-38-12 3 18-34 18 34-12-3 20 38-16-5v54Z"/>
-              <path d="M1112 320v-48l-15 4 19-34-11 2 17-30 17 30-11-2 19 34-15-4v48Z"/>
-              <path d="M1148 320v-56l-16 5 20-40-12 3 18-35 18 35-12-3 20 40-16-5v56Z"/>
-              <path d="M1182 320v-42l-13 4 17-30-10 2 15-26 15 26-10-2 17 30-13-4v42Z"/>
-            </g>
-            <g class="woods-front">
-              <circle cx="934" cy="296" r="18"/><circle cx="972" cy="292" r="17"/>
-              <circle cx="1096" cy="295" r="18"/><circle cx="1132" cy="288" r="20"/><circle cx="1166" cy="296" r="16"/>
-            </g>
-          </g>
-
-          <g class="yard-cabin" transform="translate(978 233)">
-            <ellipse class="scenery-shadow" cx="56" cy="76" rx="53" ry="6"/>
-            <path class="cabin-smoke" d="M88 2c-3-6 2-8 2-13s-3-6 0-12"/>
-            <image class="building-art" href="./scenery/cottage.webp" width="112" height="76" preserveAspectRatio="none"/>
-            <ellipse class="scenery-lamplight" cx="63" cy="49" rx="16" ry="13"/>
+          <g class="yard-cabin" transform="translate(982 237)">
+            <ellipse class="scenery-shadow" cx="50" cy="71" rx="48" ry="5"/>
+            <path class="cabin-smoke" d="M77 2c-3-6 2-8 2-13s-3-6 0-12"/>
+            <image class="building-art" href="./scenery/cottage-illustrated.webp" width="102" height="72" preserveAspectRatio="none"/>
+            <ellipse class="scenery-lamplight" cx="49" cy="53" rx="10" ry="9"/>
           </g>
         </svg>
         <div class="railway" id="railway" aria-hidden="true">

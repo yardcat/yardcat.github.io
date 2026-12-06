@@ -99,19 +99,17 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
     saturate(calc(var(--scenery-saturation, .94) - var(--night) * .18))
     hue-rotate(calc(var(--scenery-hue, 0deg) + var(--night) * 22deg));
 }
-.waterfall-art { opacity: .94; }
+.waterfall-art { opacity: .86; }
 .waterfall-gleam {
   fill: none;
-  stroke: #ebf8ffb3;
-  stroke-width: 1.8;
+  stroke: #ebf8ff9e;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-dasharray: 5 22;
   opacity: calc(.72 - var(--night) * .38);
   animation: waterfall-flow 2.3s linear infinite;
 }
 @keyframes waterfall-flow { to { stroke-dashoffset: -27; } }
-.woods-back { fill: color-mix(in srgb, var(--near) 72%, #2c4a39); opacity: .82; }
-.woods-front { fill: color-mix(in srgb, var(--near) 58%, #3c6045); opacity: .9; }
 .building-art { filter: brightness(calc(1 - var(--night) * .42)) saturate(.88); }
 .scenery-shadow { fill: #19292346; }
 .scenery-lamplight { fill: url(#scenery-lamplight); opacity: calc(var(--night) * .85); }
@@ -123,10 +121,6 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   animation: smoke-rise 5s ease-in-out infinite;
 }
 @keyframes smoke-rise { 0%, 100% { opacity: .22; translate: 0 0; } 50% { opacity: .58; translate: 2px -3px; } }
-.scene[data-season="autumn"] .woods-back { fill: color-mix(in srgb, #a36835 65%, var(--near)); }
-.scene[data-season="autumn"] .woods-front { fill: color-mix(in srgb, #c8863d 68%, var(--near)); }
-.scene[data-season="winter"] .woods-back { fill: color-mix(in srgb, #8ea5b6 75%, var(--near)); }
-.scene[data-season="winter"] .woods-front { fill: color-mix(in srgb, #adc2d1 78%, var(--near)); }
 .scene[data-season="winter"] .waterfall-gleam { animation: none; opacity: .25; }
 .railway { left: 0; bottom: 33.5%; width: 100%; height: 4px; pointer-events: none; }
 .railway::before {
