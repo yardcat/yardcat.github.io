@@ -778,6 +778,10 @@ systemctl status garden          # 状态
 - 安全组要在控制台加规则，**实例内改不了**。表单里的下拉是自研组件，`el.click()` 和 `dispatchEvent(new MouseEvent(...))` 都不生效，必须派发 **`mousedown`**（不是 `click`）才会展开；提交按钮则相反，要用真实鼠标事件（CDP `Input.dispatchMouseEvent`）才触发。
 - 仓库 `data/` 在 `.gitignore` 里，`git clone` 拿不到数据，必须单独传。8KB 用 base64 贴进终端比折腾 scp 快。
 
+**数据备份**：`/etc/cron.d/garden-backup`，每天 4:00 打一个 `tar.gz` 到 `/opt/garden-backups/`，保留 14 天。数据只有 8KB，压缩后 4KB，不用担心占空间。
+
+⚠️ Workbench 会话会假死：页面还显示「已连接」，但输入完全没反应（`Input.insertText` 和逐字符 `char` 事件都无效）。**判断方法**是发一条 `echo XXX` 看有没有回显；没回显就关掉标签页重开，别怀疑自己的脚本。重开时点「登录」会复用旧会话，要先关掉旧的 workbench 标签。
+
 ### 16.5 数据迁移
 
 **从 CloudBase 迁**（旧路径）：
