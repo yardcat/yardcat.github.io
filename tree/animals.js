@@ -1,72 +1,16 @@
+import { ANIMAL_COPY } from './garden-copy.mjs?v=1.0.0';
 import { TREE_BASE_Y, VIEW } from './tree-art.js?v=3.0.0';
-
-const LINES = [
-  { text: '沙沙，来一起玩呀', act: 'play' },
-  { text: '沙沙，今天心情好吗', act: 'tilt' },
-  { text: '沙沙，记得起来站一站嗷', act: 'stand' },
-  { text: '沙沙，不要吃我', act: 'tremble' },
-  { text: '沙沙，你真好看', act: 'blush' },
-  { text: '看沙沙仙女来了', act: 'fairy' },
-  { text: '沙沙来啦，大家快跑呀', act: 'flee' },
-  { text: '沙沙，给你一片金叶子', act: 'gift' },
-  { text: '沙沙，陪我睡一会儿吧', act: 'sleep' },
-  { text: '沙沙，去河边玩水吧', act: 'splash' },
-];
-
-// 进门问候：按本地时间挑一句，白天活泼、深夜轻声。
-const GREETINGS = {
-  morning: ['沙沙，早上好，你的笑比晨光还暖', '沙沙仙女早安，今天也好漂亮呀', '沙沙，你一笑，院子里的花都精神啦'],
-  noon: ['沙沙，中午好，你比阳光还耀眼', '沙沙仙女来啦，午后的花都为你开', '沙沙，你一笑，中午的风都变甜啦'],
-  afternoon: ['沙沙，下午好，你的声音比风铃还好听', '沙沙，你笑起来真好看', '沙沙，你一来，连风都变温柔了'],
-  evening: ['沙沙，晚上好，星星都没你的眼睛亮', '沙沙，你一笑，整个院子都亮啦', '沙沙，月光底下的你真好看'],
-  late: ['沙沙，晚安，你今天也很棒呀', '沙沙，你的笑比月光还温柔', '晚安呀，最可爱的沙沙仙女'],
-};
-
-// 动物主动开口时，也围着沙沙说些甜甜的话。
-const CHATTER = {
-  dog: [
-    { text: '沙沙这么可爱，我一见你尾巴就停不下来啦', act: 'blush' },
-    { text: '沙沙，你笑起来比阳光还暖', act: 'tilt' },
-    { text: '沙沙是全世界最可爱的仙女', act: 'play' },
-  ],
-  cat: [
-    { text: '沙沙，你的眼睛比星星还好看', act: 'blush' },
-    { text: '沙沙这么温柔，想一直窝在你身边', act: 'sleep' },
-    { text: '喵，今天也最喜欢漂亮的沙沙', act: 'tilt' },
-  ],
-  panda: [
-    { text: '沙沙，你比我最爱的竹子还招人喜欢', act: 'gift' },
-    { text: '沙沙一笑，整个院子都亮起来啦', act: 'blush' },
-    { text: '沙沙仙女，今天也可爱得不得了', act: 'play' },
-  ],
-  capybara: [
-    { text: '沙沙，你一来，风都变温柔啦', act: 'tilt' },
-    { text: '沙沙，你真好，陪着你就很安心', act: 'sleep' },
-    { text: '沙沙这么可爱，连小花都想贴贴', act: 'blush' },
-  ],
-  otter: [
-    { text: '沙沙，你比河面闪闪的光还漂亮', act: 'splash' },
-    { text: '最漂亮的小石头，要送给最漂亮的沙沙', act: 'gift' },
-    { text: '沙沙，你笑起来真好看，我都开心得打滚了', act: 'play' },
-  ],
-};
-
-// 喂食之后的反应：只给狗写了台词，别的动物暂时用通用的一句。
-const CHEERS = {
-  dog: ['汪！沙沙挑的狗粮真好吃', '沙沙对我真好，尾巴都摇个不停啦', '沙沙最懂我爱吃什么啦', '沙沙你最好了'],
-};
-const CHEER_FALLBACK = ['沙沙真贴心，这一口太好吃啦'];
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
 const CHATTER_MIN = 8;
 const CHATTER_MAX = 20;
 
 const PETS = [
-  { kind: 'dog', label: '小狗', x: 14, y: 6, facing: 1, width: 'clamp(5.2rem, 12vw, 8.0rem)', area: [6, 92, 2, 16] },
-  { kind: 'panda', label: '熊猫', x: 27, y: 3, facing: 1, width: 'clamp(5.2rem, 12vw, 7.8rem)', area: [10, 88, 2, 13] },
-  { kind: 'cat', label: '小猫', x: 82, y: 6, facing: -1, width: 'clamp(4.8rem, 11vw, 7.4rem)', area: [8, 94, 2, 16] },
-  { kind: 'capybara', label: '卡皮巴拉', x: 68, y: 14, facing: -1, width: 'clamp(5.4rem, 12.5vw, 8.4rem)', area: [14, 88, 7, 17] },
-  { kind: 'otter', label: '水獭', x: 18, y: 21, facing: 1, width: 'clamp(4.6rem, 10.5vw, 7.0rem)', area: [10, 88, 19.5, 22.5] },
+  { kind: 'dog', x: 14, y: 6, facing: 1, width: 'clamp(5.2rem, 12vw, 8.0rem)', area: [6, 92, 2, 16] },
+  { kind: 'panda', x: 27, y: 3, facing: 1, width: 'clamp(5.2rem, 12vw, 7.8rem)', area: [10, 88, 2, 13] },
+  { kind: 'cat', x: 82, y: 6, facing: -1, width: 'clamp(4.8rem, 11vw, 7.4rem)', area: [8, 94, 2, 16] },
+  { kind: 'capybara', x: 68, y: 14, facing: -1, width: 'clamp(5.4rem, 12.5vw, 8.4rem)', area: [14, 88, 7, 17] },
+  { kind: 'otter', x: 18, y: 21, facing: 1, width: 'clamp(4.6rem, 10.5vw, 7.0rem)', area: [10, 88, 19.5, 22.5] },
 ];
 
 function makeFlyingCritter(className) {
@@ -237,11 +181,11 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
 
   function greetingPool() {
     const hour = new Date().getHours();
-    if (hour >= 5 && hour < 11) return GREETINGS.morning;
-    if (hour >= 11 && hour < 14) return GREETINGS.noon;
-    if (hour >= 14 && hour < 18) return GREETINGS.afternoon;
-    if (hour >= 18 && hour < 23) return GREETINGS.evening;
-    return GREETINGS.late;
+    if (hour >= 5 && hour < 11) return ANIMAL_COPY.greetings.morning;
+    if (hour >= 11 && hour < 14) return ANIMAL_COPY.greetings.noon;
+    if (hour >= 14 && hour < 18) return ANIMAL_COPY.greetings.afternoon;
+    if (hour >= 18 && hour < 23) return ANIMAL_COPY.greetings.evening;
+    return ANIMAL_COPY.greetings.late;
   }
 
   // 已经有一只动物在说话，就先不插嘴，免得气泡叠在一起。
@@ -266,11 +210,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   }
 
   function praise() {
-    praiseQueue.push(
-      { kind: 'dog', text: '汪！今天也要夸夸漂亮的沙沙！' },
-      { kind: 'cat', text: '喵，沙沙一笑，整条河都亮了。' },
-      { kind: 'capybara', text: '我投沙沙全院第一可爱一票。' },
-    );
+    praiseQueue.push(...ANIMAL_COPY.praise);
     if (!praising) playNextPraise();
   }
 
@@ -292,7 +232,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     host.querySelectorAll('.critter-bubble').forEach(bubble => bubble.remove());
     pauseAI(agent, 2800);
     setPose(agent, null);
-    const pool = CHEERS[kind] ?? CHEER_FALLBACK;
+    const pool = ANIMAL_COPY.cheers[kind] ?? ANIMAL_COPY.cheerFallback;
     say(agent.el, pool[Math.floor(Math.random() * pool.length)]);
     play(agent.el, 'wag', 2500);
     hooks.fx?.burst(...center(agent.el, true), 'heart', 10);
@@ -303,7 +243,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   // 每种动物各自抽签，抽完一轮再洗牌，短时间内不重复同一句。
   const chatterBags = new Map();
   function nextChatter(kind) {
-    const pool = CHATTER[kind];
+    const pool = ANIMAL_COPY.chatter[kind];
     if (!pool) return null;
     let picked = chatterBags.get(kind);
     if (!picked?.length) {
@@ -354,7 +294,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     el.append(inner);
     el.tabIndex = 0;
     el.setAttribute('role', 'button');
-    el.setAttribute('aria-label', `和${config.label}说话`);
+    el.setAttribute('aria-label', `和${ANIMAL_COPY.names[config.kind]}说话`);
 
     const agent = {
       ...config, index, el, inner,
@@ -367,7 +307,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     };
 
     const react = () => {
-      const line = LINES[Math.floor(Math.random() * LINES.length)];
+      const line = ANIMAL_COPY.lines[Math.floor(Math.random() * ANIMAL_COPY.lines.length)];
       host.querySelectorAll('.critter-bubble').forEach(bubble => bubble.remove());
       say(el, line.text);
       actions[line.act](el, agent);

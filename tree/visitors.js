@@ -1,49 +1,48 @@
+import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.0.0';
+import { HOUR, LIU_GIFTS, MINUTE, VISIT_WINDOW, visitForSlot, visitSlotAt } from './visitor-schedule.mjs?v=1.0.0';
+
 const GUESTS = {
-  wukong: {
-    name: '孙悟空', fallback: '🐵', arrival: 2100, color: '#ffdc7a', previewGift: 'peach',
-    lines: ['俺老孙听说沙沙的后院很漂亮，特来参观一下！', '好一棵银杏！连俺的筋斗云都想在这儿多歇一会儿。'],
-    parting: '顺便带个蟠桃给沙沙仙女，尝尝鲜！',
-  },
-  daiyu: {
-    name: '林黛玉', fallback: '🌸', arrival: 3800, color: '#ffd1df',
-    lines: ['我沿着河慢慢走来，倒数沙沙院里的风最温柔。', '这样的好景，合该坐一会儿，听听树叶说话。', '沙沙若得空，咱们下回一起看花。'],
-  },
-  guanyu: {
-    name: '关羽', fallback: '🐎', arrival: 1900, color: '#f6ce9e', previewGift: 'old-coin',
-    lines: ['关某路过此地，赤兔听见风铃，自己便慢了下来。', '沙沙姑娘好。此处风景甚好，值得驻足。'],
-    parting: '这枚旧铜钱随关某走过不少地方，今日留在沙沙的院中。',
-  },
-  gojo: {
-    name: '五条悟', fallback: '🕶️', arrival: 1000, color: '#a9d3ff',
-    lines: ['哟，沙沙！这就是传说中让人想翘课的后院？', '我宣布，这里的松弛感是特级。', '连我都想在树下放个假，下次带甜点来。'],
-  },
-  naruto: {
-    name: '漩涡鸣人', fallback: '🍥', arrival: 1000, color: '#ffb375', previewGift: 'ninja-ramen',
-    lines: ['沙沙！我沿着河跑过来的，这里真适合修炼！', '不过今天的任务是让沙沙开心，先休息一下吧！'],
-    parting: '这碗忍者拉面留给你，记得趁热吃！',
-  },
+  wukong: { fallback: '🐵', arrival: 2100, color: '#ffdc7a', previewGift: 'peach' },
+  daiyu: { fallback: '🌸', arrival: 3800, color: '#ffd1df' },
+  guanyu: { fallback: '🐎', arrival: 1900, color: '#f6ce9e', previewGift: 'old-coin' },
+  gojo: { fallback: '🕶️', arrival: 1000, color: '#a9d3ff' },
+  naruto: { fallback: '🍥', arrival: 1000, color: '#ffb375', previewGift: 'ninja-ramen' },
+  'liu-suifeng': { fallback: '👓', arrival: 1600, color: '#f19ab9', previewGifts: LIU_GIFTS },
 };
 
 const GIFTS = {
-  peach: { name: '蟠桃', glyph: '🍑' },
-  'old-coin': { name: '旧铜钱', glyph: '🪙' },
-  'ninja-ramen': { name: '忍者拉面', glyph: '🍜' },
+  peach: { name: GIFT_NAMES.peach, glyph: '🍑' },
+  'old-coin': { name: TREASURE_COPY['old-coin'].name, glyph: '🪙' },
+  'ninja-ramen': { name: GIFT_NAMES['ninja-ramen'], glyph: '🍜' },
+  ...Object.fromEntries(LIU_GIFTS.map(sprite => [sprite, { name: TREASURE_COPY[sprite].name, sprite }])),
 };
+const SPEECH_DURATION = 3800;
+const EXIT_DURATION = 1500;
+const KISS_DURATION = 1250;
 const visitTime = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
-export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
+export function createVisitors(scene, { fx, refresh, fetchVisits, claim, previewItem }) {
   const layer = scene.querySelector('#visitor-layer');
   const logToggle = scene.querySelector('#visit-log-toggle');
   const logPanel = scene.querySelector('#visit-log-panel');
   const logList = scene.querySelector('#visit-log-list');
   const logStatus = scene.querySelector('#visit-log-status');
+  const logMore = scene.querySelector('#visit-log-more');
   let current;
-  let records = [];
-  let renderedLog;
+  let pending = [];
+  let latestSlot;
+  let projectedGift;
+  let visitorClaims;
+  let legacyLog = [];
   let latestTime = 0;
+  let clockOffset;
+  let history = [];
+  let nextBefore = null;
+  let historyLoading = false;
   let shownSlot;
   let refreshTimer;
   let startTimer;
+  let nextVisitTimer;
   let previewTimer;
   let previewing = false;
   let actor;
@@ -73,25 +72,28 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
     logToggle.setAttribute('aria-expanded', String(open));
   }
 
-  function renderHistory(log) {
-    logStatus.textContent = log.length ? '' : '还没有访客来过。';
-    const data = JSON.stringify(log);
-    if (data === renderedLog) return;
-    renderedLog = data;
-    records = [...log].sort((a, b) => b.slot - a.slot);
+  function renderHistory() {
+    logStatus.textContent = history.length ? '' : '还没有访客来过。';
+    if (nextBefore === null && document.activeElement === logMore) logToggle.focus({ preventScroll: true });
+    logMore.hidden = nextBefore === null;
     const focusedSlot = logList.contains(document.activeElement) ? document.activeElement.dataset.visitSlot : null;
-    const rows = records.map(record => {
+    const rows = history.map(record => {
       const row = document.createElement('li');
       const details = document.createElement('span');
       const name = document.createElement('strong');
-      name.textContent = GUESTS[record.id]?.name ?? '访客';
+      name.textContent = VISITOR_COPY.guests[record.id]?.name ?? '访客';
       const timestamp = document.createElement('time');
       const date = new Date(record.at);
       timestamp.dateTime = date.toISOString();
       timestamp.textContent = visitTime.format(date);
       const status = document.createElement('small');
       const gift = GIFTS[record.gift?.id];
-      status.textContent = gift ? `${gift.glyph} ${gift.name} · ${record.claimed ? '已领取' : '待领取'}` : '来院里坐了坐';
+      if (gift) {
+        const label = gift.glyph ? `${gift.glyph} ${gift.name}` : gift.name;
+        status.textContent = `${label} · ${record.claimed ? '已领取' : '待领取'}`;
+      } else {
+        status.textContent = VISITOR_COPY.noGift;
+      }
       details.append(name, timestamp, status);
       row.append(details);
       if (gift && !record.claimed) {
@@ -103,7 +105,10 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
         button.dataset.visitSlot = record.slot;
         button.addEventListener('click', async () => {
           button.disabled = true;
-          await claim(record.slot);
+          if (await claim(record.slot)) {
+            history = history.map(entry => entry.slot === record.slot ? { ...entry, claimed: true } : entry);
+            renderHistory();
+          }
           if (button.isConnected) button.disabled = false;
         });
         row.append(button);
@@ -116,11 +121,37 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
     }
   }
 
-  logToggle.addEventListener('click', async () => {
+  async function loadHistory(more = false) {
+    if (historyLoading || (more && nextBefore === null)) return;
+    if (!more && latestSlot === undefined && latestTime) {
+      history = legacyLog;
+      renderHistory();
+      return;
+    }
+    historyLoading = true;
+    logMore.disabled = true;
+    logStatus.textContent = '正在查看来访记录…';
+    try {
+      const page = await fetchVisits(more ? nextBefore : undefined);
+      const visits = new Map((more ? history : []).map(entry => [entry.slot, entry]));
+      for (const entry of page.visits) visits.set(entry.slot, entry);
+      history = [...visits.values()];
+      nextBefore = page.nextBefore;
+      renderHistory();
+    } catch {
+      logStatus.textContent = '暂时没能更新访客记录，请稍后再试。';
+    } finally {
+      historyLoading = false;
+      logMore.disabled = false;
+    }
+  }
+
+  logToggle.addEventListener('click', () => {
     const open = logPanel.hidden;
     showLog(open);
-    if (open && !await refresh() && !logPanel.hidden) logStatus.textContent = '暂时没能更新访客记录，请稍后再试。';
+    if (open) loadHistory();
   });
+  logMore.addEventListener('click', () => loadHistory(true));
   logToggle.parentElement.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || logPanel.hidden) return;
     event.stopPropagation();
@@ -130,9 +161,6 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
   document.addEventListener('click', event => {
     if (!logToggle.contains(event.target) && !logPanel.contains(event.target)) showLog(false);
   });
-  // 访客按整点排期，开场/收场由 update() 排好定时器；不再每 15 秒轮询。
-  // 云函数 V2 按实例存活时长计费，周期性请求会让实例一直不销毁。
-
   function sparkle(node, color, kind = 'star') {
     const box = node.getBoundingClientRect();
     const yard = scene.getBoundingClientRect();
@@ -147,7 +175,12 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
     button.className = 'visitor-gift';
     const glyph = document.createElement('span');
     glyph.setAttribute('aria-hidden', 'true');
-    glyph.textContent = gift.glyph;
+    if (gift.sprite) {
+      glyph.className = 'treasure-icon';
+      glyph.dataset.sprite = gift.sprite;
+    } else {
+      glyph.textContent = gift.glyph;
+    }
     button.append(glyph, `${label}${gift.name}`);
     button.addEventListener('click', async () => {
       button.disabled = true;
@@ -167,7 +200,9 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
 
   function showGroundGift() {
     if (previewing) return;
-    const record = records.find(entry => entry.gift && !entry.claimed && (entry.slot !== current?.slot || entry.slot === departedSlot));
+    const currentIsLive = current && current.endsAt > Date.now() + clockOffset;
+    const liveSlot = actor ? shownSlot : currentIsLive ? current.slot : null;
+    const record = projectedGift ?? pending.find(entry => entry.slot !== liveSlot || entry.slot === departedSlot);
     if (record?.slot === groundSlot || (!record && !giftButton)) return;
     clearGift();
     if (record) {
@@ -177,31 +212,71 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
   }
 
   function startVisit(visit, deadline) {
-    const guest = GUESTS[visit.id];
-    if (previewing || document.hidden || deadline - performance.now() < guest.arrival + 14000 || shownSlot === visit.slot) return;
+    if (previewing || document.hidden || deadline <= performance.now() || shownSlot === visit.slot) return;
     if (document.querySelector('dialog[open]')) {
-      startTimer = setTimeout(() => startVisit(current, deadline), 1400);
+      startTimer = setTimeout(() => startVisit(visit, deadline), 1400);
       return;
     }
+    if (actor) clearActor();
     shownSlot = visit.slot;
-    drawVisit(visit.id, Boolean(visit.gift), () => {
+    drawVisit(visit.id, Boolean(visit.gift), deadline, () => {
       departedSlot = visit.slot;
+      // 本地排到的礼物先显示，领取时仍由服务端补记来访并校验资格。
+      if (visit.gift && visit.slot > latestSlot) projectedGift = visit;
       showGroundGift();
     });
   }
 
-  function drawVisit(id, hasGift, leaveGift) {
+  function createLiuSendoff(figure, portrait, bubble) {
+    const kiss = document.createElement('img');
+    kiss.className = 'visitor-kiss';
+    kiss.alt = '';
+    kiss.hidden = true;
+    kiss.src = './visitors/liu-suifeng-kiss.webp';
+    const runner = new Image();
+    runner.alt = '';
+    runner.src = './visitors/liu-suifeng-run.webp';
+    const hearts = document.createElement('span');
+    hearts.className = 'visitor-hearts';
+    hearts.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 4; i += 1) {
+      const heart = document.createElement('i');
+      heart.textContent = '♥';
+      hearts.append(heart);
+    }
+    figure.append(kiss, hearts);
+    return depart => {
+      bubble.textContent = VISITOR_COPY.liuSendoff;
+      if (kiss.naturalWidth) {
+        kiss.hidden = false;
+        figure.classList.add('is-kissing');
+      }
+      cues.push(setTimeout(() => {
+        figure.classList.remove('is-kissing');
+        kiss.hidden = true;
+        if (runner.naturalWidth) portrait.replaceWith(runner);
+        depart();
+      }, KISS_DURATION));
+    };
+  }
+
+  function drawVisit(id, hasGift, deadline, leaveGift) {
     const guest = GUESTS[id];
-    const lines = hasGift && guest.parting ? [...guest.lines, guest.parting] : guest.lines;
+    const { name: guestName, lines: greeting, parting } = VISITOR_COPY.guests[id];
+    const lines = hasGift && parting ? [...greeting, parting] : greeting;
+    const stay = Math.max(0, deadline - performance.now());
+    // 快到告别时间时直接显示访客，给告别留出完整的展示时间。
+    const arrival = stay >= guest.arrival + SPEECH_DURATION ? guest.arrival : 0;
     const figure = document.createElement('div');
-    figure.className = 'visitor is-arriving';
+    figure.className = 'visitor';
+    if (arrival) figure.classList.add('is-arriving');
     figure.dataset.guest = id;
-    figure.style.setProperty('--arrival', `${guest.arrival}ms`);
+    figure.style.setProperty('--arrival', `${arrival}ms`);
     figure.style.setProperty('--visitor-accent', guest.color);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'visitor-portrait';
-    button.setAttribute('aria-label', `和${guest.name}说话`);
+    button.setAttribute('aria-label', `和${guestName}说话`);
     const image = document.createElement('img');
     image.alt = '';
     image.decoding = 'async';
@@ -215,17 +290,18 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
     button.append(image);
     const name = document.createElement('span');
     name.className = 'visitor-name';
-    name.textContent = guest.name;
+    name.textContent = guestName;
     name.setAttribute('aria-hidden', 'true');
     const bubble = document.createElement('p');
     bubble.className = 'visitor-speech';
     bubble.setAttribute('role', 'status');
     figure.append(button, name, bubble);
+    const sendoff = id === 'liu-suifeng' ? createLiuSendoff(figure, image, bubble) : null;
     layer.append(figure);
     actor = figure;
     let line = 0;
     nextLine = () => {
-      bubble.textContent = `${guest.name}：${lines[line]}`;
+      bubble.textContent = `${guestName}：${lines[line]}`;
       line = (line + 1) % lines.length;
     };
     button.addEventListener('click', () => {
@@ -235,22 +311,35 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
     cues.push(setTimeout(() => {
       figure.classList.remove('is-arriving');
       sparkle(button, guest.color, id === 'daiyu' ? 'heart' : 'star');
-      nextLine();
-    }, guest.arrival));
+      nextLine?.();
+    }, arrival));
     for (let i = 1; i < lines.length; i += 1) {
-      cues.push(setTimeout(() => nextLine(), guest.arrival + i * 3800));
+      const at = arrival + i * SPEECH_DURATION;
+      if (at < stay) cues.push(setTimeout(() => nextLine?.(), at));
     }
     cues.push(setTimeout(() => {
-      leaveGift();
-      figure.classList.add('is-leaving');
+      nextLine = null;
       button.disabled = true;
-    }, guest.arrival + 11700));
-    cues.push(setTimeout(clearActor, guest.arrival + 13200));
+      bubble.textContent = `${guestName}：${VISITOR_COPY.farewell}`;
+      function depart() {
+        if (!sendoff) leaveGift();
+        figure.classList.add('is-leaving');
+        cues.push(setTimeout(() => {
+          if (sendoff) leaveGift();
+          clearActor();
+        }, EXIT_DURATION));
+      }
+      cues.push(setTimeout(() => {
+        if (sendoff) sendoff(depart);
+        else depart();
+      }, SPEECH_DURATION));
+    }, stay));
   }
 
   // 断网时按 30/60/120/240 秒退避，别用固定的 12 秒重试去反复拉起实例。
   let retryFailures = 0;
   async function refreshWhenDue() {
+    refreshTimer = undefined;
     if (document.hidden) return;
     const ok = await refresh();
     if (ok) {
@@ -268,6 +357,7 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
     clearActor();
     clearGift();
     showGroundGift();
+    scheduleVisit();
   }
 
   function preview(id) {
@@ -277,37 +367,60 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
     clearActor();
     clearGift();
     previewing = true;
-    const gift = GUESTS[id].previewGift;
-    drawVisit(id, Boolean(gift), () => dropGift(gift, () => {
-      previewItem(gift);
-      return true;
-    }, '试领'));
-    previewTimer = setTimeout(stopPreview, 45000);
+    const { arrival, previewGift, previewGifts } = GUESTS[id];
+    const gift = previewGifts ? previewGifts[Math.floor(Math.random() * previewGifts.length)] : previewGift;
+    drawVisit(id, Boolean(gift), performance.now() + arrival + VISIT_WINDOW, () => {
+      dropGift(gift, () => {
+        previewItem(gift);
+        return true;
+      }, '试领');
+      previewTimer = setTimeout(stopPreview, 30000);
+    });
   }
 
-  function update(visit, serverTime, nextVisitAt, log) {
-    renderHistory(log);
-    if (serverTime < latestTime) return;
-    clearTimeout(refreshTimer);
+  function scheduleVisit() {
+    clearTimeout(nextVisitTimer);
     clearTimeout(startTimer);
-    if (!Number.isFinite(serverTime)) return;
+    if (document.hidden || clockOffset === undefined) return;
+    const now = Date.now() + clockOffset;
+    if (latestSlot === undefined) {
+      if (current) startVisit(current, performance.now() + current.endsAt - now);
+      return;
+    }
+    const slot = visitSlotAt(now);
+    const start = slot * MINUTE;
+    nextVisitTimer = setTimeout(scheduleVisit, start + HOUR - now);
+    const endsAt = start + VISIT_WINDOW;
+    if (now >= endsAt) return;
+    // 已入库的场次以服务器快照为准，新场次用同一份排期本地开场。
+    const planned = slot > latestSlot ? visitForSlot(slot, visitorClaims) : current?.slot === slot ? current : null;
+    if (planned) startVisit(planned, performance.now() + endsAt - now);
+  }
+
+  function update(result) {
+    const { visitor, serverTime, visitSummary, treasure } = result;
+    if (!Number.isFinite(serverTime) || serverTime < latestTime) return;
+    clearTimeout(refreshTimer);
+    refreshTimer = undefined;
     latestTime = serverTime;
-    const live = Object.hasOwn(GUESTS, visit?.id) ? visit : null;
-    if (current?.slot !== live?.slot) {
-      if (live) stopPreview();
-      if (!previewing) clearActor();
-    }
-    current = live;
-    if (live && !previewing) {
-      startVisit(live, performance.now() + live.endsAt - serverTime);
-    }
+    clockOffset = serverTime - Date.now();
+    current = Object.hasOwn(GUESTS, visitor?.id) ? visitor : null;
+    latestSlot = visitSummary?.latestSlot;
+    visitorClaims = treasure.visitorClaims;
+    legacyLog = treasure.visitorLog ?? [];
+    pending = visitSummary?.pending ?? legacyLog.filter(entry => entry.gift && !entry.claimed);
+    if (projectedGift && projectedGift.slot <= latestSlot) projectedGift = null;
+    scheduleVisit();
     showGroundGift();
   }
 
-  // 访客只在「打开宝箱 / 切回窗口 / 查看记录」时同步，不再按整点定时请求。
-  // 整点那一下虽然能让访客准点出现，但每小时都会点亮一个 PG 计费窗口（5 分钟粒度），
-  // 而服务端 recordVisits 会补记最近 48 小时的来访，晚一点同步数据一样不会丢。
-  // 首屏同步失败时，隔 90 秒再兜底一次。
+  document.addEventListener('visibilitychange', () => {
+    scheduleVisit();
+    showGroundGift();
+    if (!document.hidden && !latestTime && !refreshTimer) refreshTimer = setTimeout(refreshWhenDue, 90000);
+  });
+  // 仅首屏失败时兜底重试。整点入场由本地排期驱动。
   refreshTimer = setTimeout(refreshWhenDue, 90000);
-  return { update, preview, stopPreview, guests: Object.entries(GUESTS).map(([id, guest]) => ({ id, name: guest.name })) };
+  const guests = Object.keys(GUESTS).map(id => ({ id, name: VISITOR_COPY.guests[id].name }));
+  return { update, preview, stopPreview, guests };
 }

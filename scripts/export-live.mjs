@@ -25,14 +25,26 @@ async function getJson(url, init) {
 console.log(`源站：${base}`);
 
 // 一次 sync 同时带回宝箱、庭院快照和弹幕，线上首屏也是这么拿的。
-const sync = await getJson(`${base}/api/garden/treasure`, {
+const treasureRequest = body => getJson(`${base}/api/garden/treasure`, {
   method: 'POST',
   headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-  body: JSON.stringify({ action: 'sync', withFeed: true }),
+  body: JSON.stringify(body),
 });
+const sync = await treasureRequest({ action: 'sync', withFeed: true, visitorHistory: 'paged' });
 
 const t = sync.treasure;
 if (!t) throw new Error('响应里没有 treasure，接口结构变了？');
+if (sync.visitSummary) {
+  const visitorLog = [];
+  let before;
+  do {
+    const page = await treasureRequest({ action: 'visits', before });
+    if (page.revision !== t.revision) throw new Error('导出期间宝箱已更新，请重试。');
+    visitorLog.push(...page.visits);
+    before = page.nextBefore;
+  } while (before !== null);
+  t.visitorLog = visitorLog;
+}
 
 // 接口返回的是扁平 state + revision，存储要的是 { revision, state }。
 const treasure = { revision: Number(t.revision) || 0, state: { ...t } };

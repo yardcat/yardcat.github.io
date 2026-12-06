@@ -1,17 +1,17 @@
-const HOUR = 3600000;
+import { TREASURE_GROUP_NAMES } from '../../tree/garden-copy.mjs';
+import { GIFT_GOODS, HOUR, LIU_GIFTS, MINUTE, SLOTS_PER_HOUR, VISIT_WINDOW, visitForSlot, visitSlotAt } from '../../tree/visitor-schedule.mjs';
+
 const MAX = 2147483647;
-const MINUTE = 60000;
-const VISIT_WINDOW = MINUTE;
 const VISIT_HISTORY_LIMIT = 48;
-const SLOTS_PER_HOUR = HOUR / MINUTE;
-const VISITORS = [
-  { id: 'wukong', gift: { id: 'peach', collection: 'goods' } },
-  { id: 'daiyu' },
-  { id: 'guanyu', gift: { id: 'old-coin', collection: 'items' }, cooldown: HOUR / MINUTE },
-  { id: 'gojo' },
-  { id: 'naruto', gift: { id: 'ninja-ramen', collection: 'goods' } },
-];
-const giftGoods = new Set(VISITORS.filter(({ gift }) => gift?.collection === 'goods').map(({ gift }) => gift.id));
+const VISIT_PAGE_SIZE = 24;
+const liuGiftPrices = {
+  'liu-integrity': 80,
+  'liu-peanut-cake': 40,
+  'liu-fried-rice': 70,
+  'liu-keyboard': 32,
+  'liu-lamb-noodles': 45,
+};
+const giftGoods = new Set(GIFT_GOODS);
 // 宝箱是全院共用的一份：所有设备读写同一行，不再按访客标识各存一份。
 const SHARED_OWNER = 'garden-shared';
 // [id, 单价, 星级]。星级按价格划分：1★ ≤11、2★ 12–19、3★ 20–34、4★ 35–59、5★ ≥60。
@@ -24,15 +24,18 @@ const loot = [
 ];
 // 每一星的命中概率（%），同星级的物品平分这份概率。
 const RARITY_SHARE = { 1: 40, 2: 30, 3: 15, 4: 10, 5: 5 };
-const prices = Object.fromEntries(loot.map(([id, price]) => [id, price]));
+// 柳随风的礼物和挖宝各有自己的掉落池，共用宝箱的出售流程。
+const prices = { ...Object.fromEntries(loot.map(([id, price]) => [id, price])), ...liuGiftPrices };
 const treasureSets = [
-  { id: 'night-outfit', name: '沙沙的夜间穿搭', items: ['lingerie', 'panties'] },
-  { id: 'shasha-snacks', name: '沙沙的加餐', items: ['soup', 'jelly'] },
-  { id: 'yard-keepsakes', name: '后院纪念册', items: ['mahjong', 'medal'] },
-  { id: 'river-finds', name: '河边拾趣', items: ['shell', 'glass', 'pebble'] },
-  { id: 'buried-finds', name: '泥土秘藏', items: ['amethyst', 'old-coin', 'bone'] },
-].map(set => ({ ...set, price: 2 * set.items.reduce((sum, id) => sum + prices[id], 0) }));
-const setsById = new Map(treasureSets.map(set => [set.id, set]));
+  { id: 'night-outfit', items: ['lingerie', 'panties'] },
+  { id: 'shasha-snacks', items: ['soup', 'jelly'] },
+  { id: 'yard-keepsakes', items: ['mahjong', 'medal'] },
+  { id: 'river-finds', items: ['shell', 'glass', 'pebble'] },
+  { id: 'buried-finds', items: ['amethyst', 'old-coin', 'bone'] },
+  // 收到的纪念宝物归在同一组，按单件价格结算。
+  { id: 'liu-memories', items: LIU_GIFTS, price: null },
+].map(({ price, ...set }) => ({ ...set, name: TREASURE_GROUP_NAMES[set.id], price: price === undefined ? 2 * set.items.reduce((sum, id) => sum + prices[id], 0) : price }));
+const setsById = new Map(treasureSets.filter(set => set.price !== null).map(set => [set.id, set]));
 const tierSize = new Map();
 for (const [, , stars] of loot) tierSize.set(stars, (tierSize.get(stars) ?? 0) + 1);
 const weightOf = stars => RARITY_SHARE[stars] / tierSize.get(stars);
@@ -68,7 +71,7 @@ function count(value, fallback = 0) {
 // 把任意来源（老存档 / 云端旧行）读成统一形状。
 function readState(value, now) {
   const items = {};
-  for (const [id] of loot) {
+  for (const id of Object.keys(prices)) {
     const quantity = count(value?.items?.[id]);
     if (quantity) items[id] = quantity;
   }
@@ -119,17 +122,9 @@ function snapshot(row, now) {
   const hours = Math.max(0, Math.floor((now - digRefilledAt) / HOUR));
   // goods 是后加的字段，老存档里没有，读出来补一个空对象。
   const campfireUntil = row.state.campfireUntil > now ? row.state.campfireUntil : 0;
-  return { ...row.state, goods: row.state.goods ?? {}, wardrobe: row.state.wardrobe ?? { owned: [], equipped: {} },
+  return { ...row.state, items: { ...row.state.items }, goods: { ...row.state.goods }, wardrobe: row.state.wardrobe ?? { owned: [], equipped: {} },
     campfireUntil, hotpotUntil: campfireUntil && row.state.hotpotUntil === campfireUntil ? campfireUntil : 0,
     digs: digs + hours, digRefilledAt: digRefilledAt + hours * HOUR, revision: row.revision };
-}
-
-function visitAt(state, slot) {
-  // 保留分钟序号，旧版已领取的记录仍可参与冷却判断。
-  const hour = Math.floor(slot * MINUTE / HOUR);
-  const { id, gift, cooldown = 1 } = VISITORS[hour % VISITORS.length];
-  const lastClaim = state.visitorClaims?.[id] ?? -Infinity;
-  return { id, slot, endsAt: slot * MINUTE + VISIT_WINDOW, gift: slot - lastClaim >= cooldown ? gift ?? null : null };
 }
 
 async function recordVisits(store, row, slot) {
@@ -142,10 +137,7 @@ async function recordVisits(store, row, slot) {
     const earliest = latest < 0 ? slot : Math.max(latest + SLOTS_PER_HOUR, slot - (VISIT_HISTORY_LIMIT - 1) * SLOTS_PER_HOUR);
     const missed = [];
     for (let hour = slot; hour >= earliest; hour -= SLOTS_PER_HOUR) {
-      const visit = visitAt(row.state, hour);
-      const claimed = row.state.visitorClaims?.[visit.id] === hour;
-      const gift = claimed ? VISITORS.find(entry => entry.id === visit.id).gift : visit.gift;
-      missed.push({ id: visit.id, slot: hour, at: hour * MINUTE, gift: gift ?? null, claimed });
+      missed.push(visitForSlot(hour, row.state.visitorClaims));
     }
     // 旧记录可以收起，未领取的礼物要一直留在库里。
     let completed = 0;
@@ -158,11 +150,23 @@ async function recordVisits(store, row, slot) {
   return row?.state.visitorLog?.some(entry => entry.slot === slot) ? row : null;
 }
 
+function visitPage(row, before) {
+  // 存档按来访时间倒序追加，游标使用分钟序号，插入新访客也不会挤乱旧页。
+  const visits = [];
+  for (const visit of row.state.visitorLog ?? []) {
+    if (before !== undefined && visit.slot >= before) continue;
+    if (visits.length === VISIT_PAGE_SIZE) return { visits, nextBefore: visits.at(-1).slot, revision: row.revision };
+    visits.push(visit);
+  }
+  return { visits, nextBefore: null, revision: row.revision };
+}
+
 async function operateTreasure(store, input) {
-  const { action, revision, item } = input ?? {};
+  const { action, revision, item, before, visitorHistory } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'dig', 'sell', 'sell-set', 'buy', 'use', 'claim-visitor', 'buy-skin', 'equip-skin'].includes(action)) return fail(400, '不支持这项宝箱操作。');
-  if (action !== 'sync' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
+  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'buy', 'use', 'claim-visitor', 'buy-skin', 'equip-skin'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (action !== 'sync' && action !== 'visits' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
+  if (action === 'visits' && before !== undefined && (!Number.isSafeInteger(before) || before < 0)) return fail(400, '无效的访客记录页码。');
   if (action === 'sell' && (typeof item !== 'string' || !Object.hasOwn(prices, item))) return fail(400, '没有这种宝物。');
   if (action === 'sell-set' && !setsById.has(item)) return fail(400, '没有这套宝物。');
   if (action === 'buy' && (typeof item !== 'string' || !Object.hasOwn(shop, item))) return fail(400, '小卖部里没有这件东西。');
@@ -177,6 +181,7 @@ async function operateTreasure(store, input) {
   const now = Date.now();
   let row = await store.read(SHARED_OWNER);
   if (!row) {
+    if (action === 'visits') return { status: 200, body: { visits: [], nextBefore: null, revision: null } };
     if (action !== 'sync') return fail(409, '请重新打开宝箱。');
     await store.create(SHARED_OWNER, await adopt(store, input.legacy, now));
     row = await store.read(SHARED_OWNER);
@@ -190,17 +195,28 @@ async function operateTreasure(store, input) {
     }
   }
   if (!row) return fail(409, '请重新打开宝箱。');
-  const hourStart = Math.floor(now / HOUR) * HOUR;
-  const slot = hourStart / MINUTE;
+  const slot = visitSlotAt(now);
+  const hourStart = slot * MINUTE;
   const visitInProgress = now < hourStart + VISIT_WINDOW;
   row = await recordVisits(store, row, slot);
   if (!row) return fail(503, '暂时没能记下来访，请稍后再试。');
+  if (action === 'visits') return { status: 200, body: visitPage(row, before) };
   const state = snapshot(row, now);
   const reply = (status, current, extra) => {
-    const record = visitInProgress && current.visitorLog?.find(entry => entry.slot === slot);
+    const { visitorLog = [], ...treasure } = current;
+    const record = visitInProgress && visitorLog.find(entry => entry.slot === slot);
     const visitor = record ? { id: record.id, slot, endsAt: hourStart + VISIT_WINDOW, gift: record.claimed ? null : record.gift } : null;
-    return { status, body: { treasure: current, prices, treasureSets, shop, skinShop, serverTime: now, visitor,
-      nextVisitAt: hourStart + HOUR, ...extra } };
+    const pending = [];
+    let pendingCount = 0;
+    for (const entry of visitorLog) {
+      if (!entry.gift || entry.claimed) continue;
+      pendingCount += 1;
+      if (pending.length < 2) pending.push(entry);
+    }
+    // 老页面仍能显示最近一页，新页面只用摘要，完整记录走分页。
+    if (visitorHistory !== 'paged') treasure.visitorLog = visitorLog.slice(0, VISIT_PAGE_SIZE);
+    return { status, body: { treasure, prices, treasureSets, shop, skinShop, serverTime: now, visitor,
+      visitSummary: { latestSlot: visitorLog[0]?.slot ?? slot, pending, pendingCount }, nextVisitAt: hourStart + HOUR, ...extra } };
   };
   if (action === 'sync') return reply(200, state);
   const conflict = '宝箱已更新，请再试一次。';

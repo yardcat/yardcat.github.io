@@ -1,3 +1,4 @@
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.0.0';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.4.2';
 import { shopArt } from './shop-art.js?v=3.6.0';
 
@@ -6,46 +7,52 @@ const OWNER_KEY = 'garden-treasure-owner:v1';
 const STORAGE_KEY = 'garden-treasure:v1';
 const REFILL_INTERVAL = 60 * 60 * 1000;
 const LOOT = [
-  { id: 'panties', name: '小裤裤', caption: '此物只因天上有，人间能得几回闻', stars: 5 },
-  { id: 'lingerie', name: '沙沙内衣', caption: '刘遥寻迹一声不可能之物', stars: 5 },
-  { id: 'jelly', name: '秀山冰粉', caption: '域外之物，神秘且酸爽', stars: 4 },
-  { id: 'soup', name: '鸡汤饭', caption: '沙沙捕获器', stars: 3 },
-  { id: 'amethyst', name: '紫水晶', caption: '泥土里藏着一小片晚霞', stars: 3 },
-  { id: 'old-coin', name: '旧铜钱', caption: '不知道是谁落下的零钱', stars: 3 },
-  { id: 'mahjong', name: '麻将', caption: '沙沙的宝贝', stars: 2 },
-  { id: 'glass', name: '海玻璃', caption: '河流磨圆了它的棱角', stars: 2 },
-  { id: 'medal', name: '迟到勋章', caption: '每一次迟到，都是沙沙我的荣耀', stars: 2 },
-  { id: 'shell', name: '贝壳', caption: '把耳朵凑近，听一听', stars: 1 },
-  { id: 'bone', name: '骨头', caption: '旺财谗哭了', stars: 1 },
-  { id: 'pebble', name: '花纹石', caption: '石头上有一条小小的河', stars: 1 },
-];
+  ['liu-integrity', 5],
+  ['liu-fried-rice', 5],
+  ['panties', 5],
+  ['lingerie', 5],
+  ['jelly', 4],
+  ['liu-peanut-cake', 4],
+  ['liu-lamb-noodles', 4],
+  ['soup', 3],
+  ['amethyst', 3],
+  ['old-coin', 3],
+  ['liu-keyboard', 3],
+  ['mahjong', 2],
+  ['glass', 2],
+  ['medal', 2],
+  ['shell', 1],
+  ['bone', 1],
+  ['pebble', 1],
+].map(([id, stars]) => ({ id, stars, ...TREASURE_COPY[id] }));
 const lootById = new Map(LOOT.map(item => [item.id, item]));
 
 // 商店价格和可购买的商品以服务端返回的为准。
+
 const SHOP = [
-  { id: 'fireworks', name: '烟花', caption: '在后院的夜空里炸开', note: '一次放五束', glyph: '🎆' },
-  { id: 'dogfood', name: '狗粮', caption: '旺财闻到就坐不住了', note: '喂给院里的小狗', glyph: '🦴' },
-  { id: 'megaphone', name: '夸夸扩音器', caption: '小动物的情绪价值拉满了', note: '三只小动物轮流夸沙沙', glyph: '📣' },
-  { id: 'microphone', name: '话筒', caption: '给沙沙递个麦', note: '请沙沙唱一句，歌词逐字点亮', glyph: '🎤' },
-  { id: 'latiao', name: '辣条', caption: '香香辣辣，越嚼越带劲', note: '请沙沙吃一口辣条，跳一支舞', glyph: '🌶️' },
-  { id: 'milk-tea', name: '爱你老己奶茶', caption: '沙沙今天也值得喝杯好的', note: '在院里喝三口，每口都有惊喜', glyph: '🧋' },
-  { id: 'luck-spray', name: '好运喷雾', caption: '接好运，锦鲤来送签', note: '撒一阵金星，抽一支今日好签', glyph: '✨' },
-  { id: 'sunset-battery', name: '低电量充电包', caption: '累了就躺会儿，后院给你充电', note: '把小院变成 20 秒橘子晚霞', glyph: '🔋' },
-  { id: 'crying-horse', name: '哭哭马抱枕', caption: '嘴角缝反，抱抱管用', note: '点一下抱小马，把它哄笑', glyph: '🐴' },
-  { id: 'sigh-pinwheel', name: '向上叹气风车', caption: '唉↗，连尾音都被风吹上去了', note: '吹过银杏，卷起一阵叶子和音符', glyph: '🍃' },
-  { id: 'flower-hack', name: '邪修种花券', caption: '拿落叶当肥料，此法竟然有用', note: '草地冒出 15 秒粉色小花', glyph: '🌸' },
-  { id: 'campfire', name: '火堆装扮', caption: '给河边添一小圈暖光', note: '点燃后照亮后院 1 小时', glyph: '🔥' },
-  { id: 'hotpot', name: '火锅', caption: '咕嘟咕嘟，等沙沙来开饭', glyph: '🍲', placeOnFire: true },
-];
+  { id: 'fireworks', glyph: '🎆' },
+  { id: 'dogfood', glyph: '🦴' },
+  { id: 'megaphone', glyph: '📣' },
+  { id: 'microphone', glyph: '🎤' },
+  { id: 'latiao', glyph: '🌶️' },
+  { id: 'milk-tea', glyph: '🧋' },
+  { id: 'luck-spray', glyph: '✨' },
+  { id: 'sunset-battery', glyph: '🔋' },
+  { id: 'crying-horse', glyph: '🐴' },
+  { id: 'sigh-pinwheel', glyph: '🍃' },
+  { id: 'flower-hack', glyph: '🌸' },
+  { id: 'campfire', glyph: '🔥' },
+  { id: 'hotpot', glyph: '🍲', placeOnFire: true },
+].map(item => ({ ...item, ...SHOP_COPY[item.id] }));
 
 const GIFT_GOODS = [
-  { id: 'peach', name: '蟠桃', glyph: '🍑' },
-  { id: 'ninja-ramen', name: '忍者拉面', glyph: '🍜' },
+  { id: 'peach', name: GIFT_NAMES.peach, glyph: '🍑' },
+  { id: 'ninja-ramen', name: GIFT_NAMES['ninja-ramen'], glyph: '🍜' },
 ];
 const CATALOG_GOODS = [...GIFT_GOODS, ...SHOP];
 const POUCH_GOODS = CATALOG_GOODS.filter(item => !item.placeOnFire);
-const PET_GROUPS = [{ id: 'dog', name: '旺财' }, { id: 'cat', name: '小猫' }];
-const OUTFIT_STYLES = [{ id: 'suit', name: '西装' }, { id: 'hanfu', name: '汉服' }];
+const PET_GROUPS = Object.entries(WARDROBE_COPY.pets).map(([id, name]) => ({ id, name }));
+const OUTFIT_STYLES = Object.entries(WARDROBE_COPY.styles).map(([id, name]) => ({ id, name }));
 
 export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const meadow = document.querySelector('#dig-meadow');
@@ -124,7 +131,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     serverTime = result.serverTime;
     storageWarning.hidden = true;
     render();
-    hooks.onVisitor?.(result.visitor, serverTime, result.nextVisitAt, saved.visitorLog ?? []);
+    hooks.onVisitor?.(result);
     hooks.onOutfits?.(saved.wardrobe?.equipped ?? {});
     hooks.onCampfire?.(saved.campfireUntil ?? 0, serverTime, saved.hotpotUntil ?? 0);
     // 首屏的庭院快照跟着宝箱同步一起回来，省掉一次独立的云函数调用（见 load() 的 withFeed）。
@@ -161,7 +168,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       try { legacy = JSON.parse(raw); } catch { /* Ignore malformed old saves. */ }
       // 首屏只发这一个请求：宝箱同步顺带把庭院快照和弹幕带回来（withFeed）。
       // 拿到过 snapshot 之后的同步不再附带，避免每次挖宝都多读四张表。
-      accept(await requestTreasure({ ownerKey, action: 'sync', legacy, withFeed: !saved }), !saved);
+      accept(await requestTreasure({ ownerKey, action: 'sync', legacy, withFeed: !saved, visitorHistory: 'paged' }), !saved);
       if (raw !== null) localStorage.removeItem(STORAGE_KEY);
       return true;
     } catch (error) {
@@ -181,12 +188,13 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
 
   // 宝箱全院共用，别的设备刚动过就会撞版本：接住最新状态，再用新版本重试一次。
   async function send(action, item) {
+    const operation = { ownerKey, action, item, visitorHistory: 'paged' };
     try {
-      return await requestTreasure({ ownerKey, action, item, revision: saved.revision });
+      return await requestTreasure({ ...operation, revision: saved.revision });
     } catch (error) {
       if (error.snapshot?.code !== 'conflict' || !error.snapshot.treasure) throw error;
       accept(error.snapshot);
-      return requestTreasure({ ownerKey, action, item, revision: saved.revision });
+      return requestTreasure({ ...operation, revision: saved.revision });
     }
   }
 
@@ -316,19 +324,22 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const title = document.createElement('h3');
       title.textContent = set.name;
       const progress = document.createElement('small');
-      progress.textContent = complete ? `已集齐 · 可卖 ${complete} 套` : `已收集 ${collected}/${items.length} 件`;
+      progress.textContent = set.price !== null && complete ? `已集齐 · 可卖 ${complete} 套` : `已收集 ${collected}/${items.length} 件`;
       details.append(title, progress);
-      const sell = document.createElement('button');
-      sell.type = 'button';
-      sell.className = 'button hang treasure-set-sell';
-      sell.dataset.sell = set.id;
-      sell.disabled = !complete;
-      sell.setAttribute('aria-label', `整套出售${set.name}，获得 ${set.price} 沙币`);
-      const payout = document.createElement('small');
-      payout.textContent = `${set.price} 沙币 / 套`;
-      sell.append(complete ? '出售一套' : '未集齐', payout);
-      sell.addEventListener('click', () => sellLoot('sell-set', set, sell));
-      header.append(details, sell);
+      header.append(details);
+      if (set.price !== null) {
+        const sell = document.createElement('button');
+        sell.type = 'button';
+        sell.className = 'button hang treasure-set-sell';
+        sell.dataset.sell = set.id;
+        sell.disabled = !complete;
+        sell.setAttribute('aria-label', `整套出售${set.name}，获得 ${set.price} 沙币`);
+        const payout = document.createElement('small');
+        payout.textContent = `${set.price} 沙币 / 套`;
+        sell.append(complete ? '出售一套' : '未集齐', payout);
+        sell.addEventListener('click', () => sellLoot('sell-set', set, sell));
+        header.append(sell);
+      }
       group.append(header, lootList(items));
       groups.push(group);
     }

@@ -1,27 +1,29 @@
+import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.0.0';
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.0';
-import { createCritters } from './animals.js?v=3.2.0';
+import { createCritters } from './animals.js?v=3.2.1';
 import { createSky } from './sky.js?v=3.1.1';
 import { createFx } from './fx.js?v=3.1.0';
 import { createFireworks } from './fireworks.js?v=3.6.0';
-import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.4.2';
+import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.4.2';
 import { createBarrage } from './barrage.js?v=3.4.3';
-import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
+import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.2';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.15.1';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.7.0';
-import { createShashaPerformance } from './shasha-performance.js?v=1.3.1';
-import { createVisitors } from './visitors.js?v=1.3.1';
+import { mountTreasure } from './treasure.js?v=3.19.0';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.7.1';
+import { createShashaPerformance } from './shasha-performance.js?v=1.3.2';
+import { createVisitors } from './visitors.js?v=1.7.0';
 import { mountGardenDebug } from './debug.js?v=3.4.0';
-import { createSeasons } from './seasons.js?v=1.0.0';
+import { createSeasons } from './seasons.js?v=1.0.1';
+import { createRiver } from './river.js?v=1.0.0';
+import { createRailway } from './railway.js?v=1.0.0';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
 const BLOOM = 16 * HOUR;
 const FRUIT = 22 * HOUR;
 const MAX_CHIMES = branchPositions.length;
-const PHASE_NAMES = { growing: '枝叶生长', flowering: '银杏渐黄', fruiting: '金叶满树' };
 
 const stage = document.querySelector('#tree-stage');
 const artwork = document.querySelector('#tree-art');
@@ -37,9 +39,14 @@ const feedback = document.querySelector('#feedback');
 const actionsBar = document.querySelector('#garden-actions');
 const actionsToggle = document.querySelector('#actions-toggle');
 const scene = document.querySelector('#scene');
+for (const description of document.querySelectorAll('[data-garden-copy]')) {
+  description.textContent = PAGE_DESCRIPTIONS[description.dataset.gardenCopy];
+}
 const seasons = createSeasons(scene);
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), scene, artwork);
 const sky = createSky(scene);
+createRiver(document.querySelector('#river-motion'), scene, sky.state, document.querySelector('#river-shape path'));
+createRailway(document.querySelector('#railway'));
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky);
 const fireworks = createFireworks(document.querySelector('#firework-layer'), scene);
 const identity = createChimeIdentity();
@@ -181,18 +188,18 @@ function renderTree() {
   growthMeter.hidden = growthLabel.hidden = progress === 100;
 
   let phase = 'growing';
-  let name = growth < .3 ? '树苗生长' : '枝叶生长';
-  let next = '距离转黄';
+  let name = growth < .3 ? TREE_COPY.stages.seedling : TREE_COPY.stages.growing;
+  let next = TREE_COPY.next.growing;
   let remaining = BLOOM - cycleAge;
   if (cycleAge >= FRUIT) {
     phase = 'fruiting';
-    name = '金叶满树';
-    next = '距离新周期';
+    name = TREE_COPY.stages.fruiting;
+    next = TREE_COPY.next.fruiting;
     remaining = CYCLE - cycleAge;
   } else if (cycleAge >= BLOOM) {
     phase = 'flowering';
-    name = '银杏渐黄';
-    next = '距离金黄';
+    name = TREE_COPY.stages.flowering;
+    next = TREE_COPY.next.flowering;
     remaining = FRUIT - cycleAge;
   }
 
@@ -205,12 +212,12 @@ function renderTree() {
     phaseLabel.dataset.phase = shown;
     lastPhase = shown;
   }
-  phaseLabel.textContent = previewing ? `${phaseOverride ? PHASE_NAMES[shown] : name}（预览）` : name;
+  phaseLabel.textContent = previewing ? `${phaseOverride ? TREE_COPY.stages[shown] : name}（预览）` : name;
   const totalMinutes = Math.ceil(remaining / 60000);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   const time = remaining < 60000 ? '不到 1 分钟' : `约 ${hours ? `${hours} 小时` : ''}${minutes ? ` ${minutes} 分钟` : ''}`;
-  countdown.textContent = state || previewing ? `${next}还有${time}` : '等网络连上，就能看见银杏的变化。';
+  countdown.textContent = state || previewing ? `${next}还有${time}` : TREE_COPY.offline;
   mobileTreeSummary.textContent = state || previewing
     ? `${phaseLabel.textContent} · ${progress < 100 ? `${progress}% · ` : ''}${countdown.textContent}`
     : countdown.textContent;
@@ -468,7 +475,7 @@ function reportLink(failures) {
   notify(state
     ? '暂时连不上，正在显示上次的小院。'
     : '暂时连不上小院，联网后会再试。', 'network');
-  if (!state && treeAgeOverride === null && phaseOverride === null) countdown.textContent = '等网络连上，就能看见银杏的变化。';
+  if (!state && treeAgeOverride === null && phaseOverride === null) countdown.textContent = TREE_COPY.offline;
 }
 
 function applyFeed(data) {
@@ -489,11 +496,11 @@ function openEditor(chime, trigger) {
   editorTrigger = trigger;
   editorTitle.textContent = chime ? '编辑风铃' : '挂上风铃';
   saveChime.textContent = chime ? '保存修改' : '挂上风铃';
-  chimeNotice.textContent = chime ? '保存后，所有访客都能看到新寄语。' : state?.archive
+  chimeNotice.textContent = chime ? PAGE_DESCRIPTIONS.chimeEdit : state?.archive
     ? state.chimes.length >= MAX_CHIMES
-      ? '枝头已满，最早的寄语会移到「收好的风铃」。'
-      : '寄语公开展示。用当前浏览器可以回来编辑。'
-    : '风铃寄语会展示给所有访客。';
+      ? PAGE_DESCRIPTIONS.chimeFull
+      : PAGE_DESCRIPTIONS.chimeEditable
+    : PAGE_DESCRIPTIONS.chimeNotice;
   chimeText.value = chime?.text ?? '';
   stylePicker.open = false;
   // 没存过样式（老风铃）就停在「随机」，保存时会把样式一起补上。
@@ -586,6 +593,7 @@ const useItem = createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
 const visitors = createVisitors(scene, {
   fx,
   refresh: () => treasure.syncThrottled(),
+  fetchVisits: before => requestTreasure({ action: 'visits', before }),
   claim: slot => treasure.claimVisitor(slot),
   previewItem: id => treasure.previewItem(id),
 });
@@ -727,7 +735,7 @@ function showRustleWord(event) {
   const box = stage.getBoundingClientRect();
   const word = document.createElement('span');
   word.className = 'rustle-word';
-  word.textContent = ['沙沙', '沙沙沙', '沙~沙~'][Math.floor(Math.random() * 3)];
+  word.textContent = TREE_COPY.rustle[Math.floor(Math.random() * TREE_COPY.rustle.length)];
   word.style.left = `${event.clientX - box.left + (Math.random() - .5) * 60}px`;
   word.style.top = `${event.clientY - box.top - 10}px`;
   word.style.setProperty('--drift', `${(Math.random() - .5) * 50}px`);

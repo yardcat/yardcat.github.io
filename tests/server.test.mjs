@@ -3,10 +3,11 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createFileKv } from '../server/file-kv.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 18080;
@@ -147,6 +148,20 @@ describe('庭院接口', () => {
     assert.ok(Array.isArray(body.messages));
     assert.ok(body.serverTime > 0);
   });
+
+  it('挂风铃与发弹幕同时提交时两笔都落盘', async () => {
+    const id = '22222222-3333-4444-8555-666666666666';
+    const messageId = '33333333-4444-4555-8666-777777777777';
+    const [chime, message] = await Promise.all([
+      post('/api/garden', { action: 'hang', id, text: '风铃' }),
+      post('/api/garden/barrage', { id: messageId, text: '弹幕' }),
+    ]);
+    assert.equal(chime.status, 200);
+    assert.equal(message.status, 201);
+    const feed = await (await fetch(`${BASE}/api/garden?with=barrage`)).json();
+    assert.ok(feed.chimes.some(entry => entry.id === id));
+    assert.ok(feed.messages.some(entry => entry.id === messageId));
+  });
 });
 
 describe('宝箱接口', () => {
@@ -179,6 +194,18 @@ describe('宝箱接口', () => {
     assert.equal(stale.status, 409);
     assert.equal((await stale.json()).code, 'conflict');
   });
+
+  it('两笔同版本的购买只提交一笔，库存和扣款一致', async () => {
+    const sync = () => post('/api/garden/treasure', { action: 'sync' }).then(response => response.json());
+    const before = (await sync()).treasure;
+    const buy = () => post('/api/garden/treasure', { action: 'buy', item: 'dogfood', revision: before.revision });
+    const responses = await Promise.all([buy(), buy()]);
+    assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
+    const after = (await sync()).treasure;
+    assert.equal(after.revision, before.revision + 1);
+    assert.equal(after.coins, before.coins - 3);
+    assert.equal(after.goods.dogfood, (before.goods.dogfood ?? 0) + 1);
+  });
 });
 
 describe('数据落盘', () => {
@@ -193,5 +220,37 @@ describe('数据落盘', () => {
 
     const info = await stat(path.join(dataDir, 'treasure.json'));
     assert.ok(info.size > 20);
+  });
+});
+
+describe('文件 KV', () => {
+  it('坏档保留原文，修复文件后可重读', async t => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'garden-invalid-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const file = path.join(dir, 'treasure.json');
+    const broken = '{"revision":5,"state":';
+    await writeFile(file, broken);
+    const kv = createFileKv(dir);
+    await assert.rejects(kv.get('treasure'), SyntaxError);
+    assert.equal(await readFile(file, 'utf8'), broken);
+    await writeFile(file, '{"revision":5}');
+    assert.deepEqual(await kv.get('treasure'), { revision: 5 });
+  });
+
+  it('落盘失败时仍读取旧值，失败队列随后可以重试', async t => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'garden-write-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const kv = createFileKv(dir);
+    const obstruction = path.join(dir, `treasure.json.${process.pid}.tmp`);
+    await kv.put('treasure', { revision: 1 });
+    await mkdir(obstruction);
+    await assert.rejects(kv.put('treasure', { revision: 2 }));
+    const snapshot = await kv.get('treasure');
+    assert.deepEqual(snapshot, { revision: 1 });
+    snapshot.revision = 10;
+    assert.deepEqual(await kv.get('treasure'), { revision: 1 });
+    await rm(obstruction, { recursive: true });
+    await kv.put('treasure', { revision: 2 });
+    assert.deepEqual(await kv.get('treasure'), { revision: 2 });
   });
 });

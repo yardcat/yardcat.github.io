@@ -1,12 +1,4 @@
-// 本地 JSON 文件版的 KV，给自建服务器用。
-//
-// 为什么不装数据库：全部状态就是 3 个 key（treasure / garden / comments），
-// 加起来不到 10 KB。一个进程、两个用户，SQLite 的索引和事务在这里没有收益，
-// 反而多一层依赖和编译。JSON + 原子 rename 已经够用，备份就是 cp 一个目录。
-//
-// 并发：读走内存缓存（零成本），写按 key 串行排队。
-// read → 改 → put 之间仍有窗口，但宝箱有 revision 乐观锁兜底（冲突返回 409），
-// 风铃是追加操作，两人同时挂的概率可以忽略。
+// 本地 JSON 文件版的 KV。读取只看到已落盘的值，写操作通过 rename 原子替换文件。
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -26,12 +18,13 @@ export function createFileKv(dir) {
     let value = null;
     try {
       value = JSON.parse(await readFile(fileOf(key), 'utf8'));
+      if (!value || typeof value !== 'object') throw new Error(`存档 ${key} 格式无效`);
     } catch (error) {
-      // 文件不存在是正常情况（首次启动）；解析失败说明文件损坏，让上层当空处理。
-      if (error.code !== 'ENOENT') console.error(`读取 ${key} 失败`, error);
+      // 只有 ENOENT 表示新存档。其余错误向上返回，避免初始化覆盖原文件。
+      if (error.code !== 'ENOENT') throw error;
     }
-    cache.set(key, value);
-    return value;
+    if (!cache.has(key)) cache.set(key, value);
+    return cache.get(key);
   }
 
   // 串行化同一个 key 的写入，避免两个请求同时 rename 造成半截文件。
@@ -44,20 +37,21 @@ export function createFileKv(dir) {
 
   return {
     async get(key) {
-      return await load(key);
+      return structuredClone(await load(key));
     },
 
     async put(key, value) {
       const payload = typeof value === 'string' ? JSON.parse(value) : value;
-      cache.set(key, payload);
+      const encoded = JSON.stringify(payload);
 
       return enqueue(key, async () => {
         await mkdir(dir, { recursive: true });
         const target = fileOf(key);
         const temp = `${target}.${process.pid}.tmp`;
         // 先写临时文件再 rename：进程被杀也不会留下半个 JSON。
-        await writeFile(temp, JSON.stringify(payload), 'utf8');
+        await writeFile(temp, encoded, 'utf8');
         await rename(temp, target);
+        cache.set(key, JSON.parse(encoded));
       });
     },
   };

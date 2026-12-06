@@ -216,6 +216,93 @@ test('treasure: sync 带 withFeed 时附上庭院与弹幕', async () => {
   assert.ok(Array.isArray(body.feed.messages));
 });
 
+test('treasure: 柳随风每次留一件固定礼物，领取后可以按单件价格出售', async t => {
+  const kv = createKV();
+  const operate = async body => read(await call(treasure, kv, { method: 'POST', body }));
+  const prices = {
+    'liu-integrity': 80,
+    'liu-peanut-cake': 40,
+    'liu-fried-rice': 70,
+    'liu-keyboard': 32,
+    'liu-lamb-noodles': 45,
+  };
+  const firstHour = Date.parse('2026-12-06T05:00:00Z');
+  const hour = 60 * 60 * 1000;
+  let now = firstHour;
+  t.mock.method(Date, 'now', () => now);
+  const collected = new Set();
+  for (let visit = 0; visit < 12; visit += 1) {
+    now = firstHour + visit * 6 * hour;
+    const { body } = await operate({ action: 'sync' });
+    assert.equal(body.visitor.id, 'liu-suifeng');
+    const { gift, slot } = body.visitor;
+    assert.equal(gift.collection, 'items');
+    assert.equal(body.prices[gift.id], prices[gift.id]);
+    const group = body.treasureSets.find(set => set.id === 'liu-memories');
+    assert.equal(group.name, '柳随风的思念');
+    assert.deepEqual(group.items, Object.keys(prices));
+    const repeat = await operate({ action: 'sync' });
+    assert.deepEqual(repeat.body.visitor.gift, gift);
+    if (collected.has(gift.id)) continue;
+    collected.add(gift.id);
+
+    const won = await operate({ action: 'claim-visitor', revision: body.treasure.revision, item: slot });
+    assert.equal(won.status, 200);
+    assert.equal(won.body.treasure.items[gift.id], 1);
+    assert.equal(won.body.visitor.gift, null);
+    const duplicate = await operate({ action: 'claim-visitor', revision: won.body.treasure.revision, item: slot });
+    assert.equal(duplicate.body.code, 'gift-unavailable');
+    const sold = await operate({ action: 'sell', revision: won.body.treasure.revision, item: gift.id });
+    assert.equal(sold.status, 200);
+    assert.equal(sold.body.soldFor, prices[gift.id]);
+  }
+  assert.deepEqual(collected, new Set(Object.keys(prices)));
+});
+
+test('treasure: 首屏只返回待领摘要，旧礼物可翻页和领取', async t => {
+  const kv = createKV();
+  const operate = async body => read(await call(treasure, kv, { method: 'POST', body }));
+  const hour = 3600000;
+  let now = Date.parse('2026-12-06T05:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  await operate({ action: 'sync' });
+  for (let day = 0; day < 5; day += 1) {
+    now += 24 * hour;
+    await operate({ action: 'sync' });
+  }
+  const { body } = await operate({ action: 'sync', visitorHistory: 'paged' });
+  assert.equal(Object.hasOwn(body.treasure, 'visitorLog'), false);
+  assert.equal(body.visitSummary.pending.length, 2);
+  assert.ok(body.visitSummary.pendingCount > 24);
+  const legacy = await operate({ action: 'sync' });
+  assert.equal(legacy.body.treasure.visitorLog.length, 24);
+
+  const collected = new Set();
+  let cursor;
+  let oldestGift;
+  do {
+    const page = await operate({ action: 'visits', before: cursor });
+    assert.equal(page.status, 200);
+    assert.ok(page.body.visits.length <= 24);
+    for (const visit of page.body.visits) {
+      assert.ok(cursor === undefined || visit.slot < cursor);
+      assert.equal(collected.has(visit.slot), false);
+      collected.add(visit.slot);
+      if (visit.gift && !visit.claimed) oldestGift = visit;
+    }
+    cursor = page.body.nextBefore;
+  } while (cursor !== null);
+  const stored = JSON.parse(kv.map.get('treasure')).state.visitorLog;
+  assert.equal(collected.size, stored.length);
+  assert.ok(oldestGift.slot < legacy.body.treasure.visitorLog.at(-1).slot);
+  assert.equal((await operate({ action: 'visits', before: -1 })).status, 400);
+
+  const claimed = await operate({ action: 'claim-visitor', revision: body.treasure.revision, item: oldestGift.slot, visitorHistory: 'paged' });
+  assert.equal(claimed.status, 200);
+  assert.deepEqual(claimed.body.claimed, oldestGift.gift);
+  assert.equal(claimed.body.visitSummary.pendingCount, body.visitSummary.pendingCount - 1);
+});
+
 test('comments: 写入后能按时间倒序读回', async () => {
   const kv = createKV();
   const created = await read(await call(comments, kv, { method: 'POST', body: { name: '沙沙', content: '今天也很好' } }));

@@ -1,19 +1,7 @@
-const FORTUNES = [
-  '今日上上签：今天的快乐加倍，奶茶多一颗珍珠。',
-  '今日上上签：出门有好天气，回家有小狗等你。',
-  '今日上上签：沙沙想要的好事，正在路上。',
-];
-
-const TEA_NOTES = [
-  '沙沙今天已经很棒啦。',
-  '别赶时间，珍珠要慢慢嚼。',
-  '爱你老己，明天见。',
-];
-
+import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.0.0';
 const SHASHA_EATING = new URL('../feed/assets/shasha-eating.webp', import.meta.url).href;
 const SHASHA_HAPPY = new URL('../feed/assets/shasha-happy.webp', import.meta.url).href;
 const SHASHA_IDLE = new URL('../feed/assets/shasha-idle.webp', import.meta.url).href;
-const HOTPOT_BITES = ['这片牛肉烫得刚刚好，真香！', '豆腐吸满了汤，给你也留一块。', '吃饱啦，有你陪我，心里也暖乎乎的。'];
 
 export function createHotpotMeal(dialog) {
   const portrait = dialog.querySelector('#hotpot-shasha');
@@ -22,19 +10,20 @@ export function createHotpotMeal(dialog) {
   const bite = dialog.querySelector('#hotpot-bite');
   const close = dialog.querySelector('#hotpot-close');
   let timer;
+  progress.max = ITEM_EFFECT_COPY.hotpotBites.length;
 
   bite.addEventListener('click', () => {
     const next = progress.value + 1;
-    if (timer || next > HOTPOT_BITES.length) return;
+    if (timer || next > ITEM_EFFECT_COPY.hotpotBites.length) return;
     bite.setAttribute('aria-busy', 'true');
     portrait.src = SHASHA_EATING;
     progress.value = next;
-    line.textContent = HOTPOT_BITES[next - 1];
+    line.textContent = ITEM_EFFECT_COPY.hotpotBites[next - 1];
     timer = setTimeout(() => {
       timer = null;
       bite.removeAttribute('aria-busy');
       portrait.src = SHASHA_HAPPY;
-      const finished = next === HOTPOT_BITES.length;
+      const finished = next === ITEM_EFFECT_COPY.hotpotBites.length;
       bite.disabled = finished;
       if (finished) {
         bite.textContent = '吃饱啦';
@@ -52,7 +41,7 @@ export function createHotpotMeal(dialog) {
   return () => {
     if (dialog.open) return;
     portrait.src = SHASHA_IDLE;
-    line.textContent = '火锅咕嘟咕嘟的，给沙沙夹一口吧！';
+    line.textContent = ITEM_EFFECT_COPY.hotpotIntro;
     progress.value = 0;
     bite.textContent = '夹一口';
     bite.disabled = false;
@@ -98,7 +87,7 @@ export function createCampfire(scene, say, openMeal) {
   fire.addEventListener('click', () => {
     const remaining = deadline - performance.now();
     if (remaining > 0) say('火堆还亮着', `还能暖 ${Math.ceil(remaining / 60000)} 分钟`);
-    else if (previewDeadline > performance.now()) say('火堆预览', '只在当前页面亮 15 秒');
+    else if (previewDeadline > performance.now()) say(...ITEM_EFFECT_COPY.campfirePreview);
   });
   pot.addEventListener('click', () => {
     render();
@@ -141,13 +130,13 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
 
   cup.addEventListener('click', () => {
     if (!sips) return;
-    const index = (TEA_NOTES.length - sips % TEA_NOTES.length) % TEA_NOTES.length;
-    const note = TEA_NOTES[index];
+    const index = (ITEM_EFFECT_COPY.teaNotes.length - sips % ITEM_EFFECT_COPY.teaNotes.length) % ITEM_EFFECT_COPY.teaNotes.length;
+    const note = ITEM_EFFECT_COPY.teaNotes[index];
     heartsAbove(cup, 12);
     sips -= 1;
     if (!sips) restoreFocus(cup);
     renderToys();
-    teaCaption(sips ? '奶茶甜甜的' : '奶茶喝完啦', note);
+    teaCaption(sips ? ITEM_EFFECT_COPY.teaSip : ITEM_EFFECT_COPY.teaFinished, note);
   });
 
   horse.addEventListener('click', () => {
@@ -156,7 +145,7 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
     hugs -= 1;
     if (!hugs) restoreFocus(horse);
     renderToys();
-    horseCaption('哭哭马变笑笑马啦', '小马被沙沙哄好啦，也回你一个大大的抱抱。');
+    horseCaption(...ITEM_EFFECT_COPY.horseHug);
   });
 
   function growFlowers() {
@@ -187,62 +176,62 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
       const { width, height } = scene.getBoundingClientRect();
       fx.burst(width * .5, height * .65, 'heart', 22, '#ffb58c');
       fx.burst(width * .5, height * .66, 'note', 9, '#ffe4a9');
-      say('沙沙的忍者拉面开盖啦', '鸣人的独门配方：加双倍叉烧和一大勺好心情！');
+      say(...ITEM_EFFECT_COPY.ramen);
     },
     fireworks(say) {
       fireworks.launch(5);
-      say('放起了烟花', '五束，都放给沙沙看');
+      say(...ITEM_EFFECT_COPY.fireworks);
     },
     dogfood(say) {
       critters.cheer('dog');
-      say('旺财吃得正香', '尾巴摇成了小风扇');
+      say(...ITEM_EFFECT_COPY.dogfood);
     },
     megaphone(say) {
       critters.praise();
-      say('沙沙夸夸大会开场啦', '听三只小动物接力');
+      say(...ITEM_EFFECT_COPY.megaphone);
     },
     'milk-tea'(say) {
-      sips += TEA_NOTES.length;
+      sips += ITEM_EFFECT_COPY.teaNotes.length;
       teaCaption = say;
       renderToys();
-      say('沙沙的奶茶到了', '点院里的奶茶，慢慢喝');
+      say(...ITEM_EFFECT_COPY.milkTea);
     },
     'luck-spray'(say) {
       const { width, height } = scene.getBoundingClientRect();
       for (const x of [.28, .5, .72]) fx.burst(x * width, height * .52, 'star', 18, '#ffd66b');
       if (!reducedMotion.matches) fishJump(width * .5, height * .74);
-      say('锦鲤给沙沙送好运', FORTUNES[Math.floor(Math.random() * FORTUNES.length)]);
+      say(ITEM_EFFECT_COPY.fortuneTitle, ITEM_EFFECT_COPY.fortunes[Math.floor(Math.random() * ITEM_EFFECT_COPY.fortunes.length)]);
     },
     'sunset-battery'(say) {
       sky.showTemporarily('dusk', 20000);
-      say('正在给沙沙充电', '橘子味晚霞，陪你歇 20 秒');
+      say(...ITEM_EFFECT_COPY.sunset);
     },
     'crying-horse'(say) {
       hugs += 1;
       horseCaption = say;
       renderToys();
-      say('哭哭马来找沙沙了', '点院里的小马，给它一个抱抱');
+      say(...ITEM_EFFECT_COPY.horseArrives);
     },
     'sigh-pinwheel'(say) {
       const { width, height } = scene.getBoundingClientRect();
       leaves.gust(1.25);
       for (const x of [.34, .5, .66]) fx.burst(x * width, height * .42, 'note', 7, '#ffe4a9');
-      say('唉↗', '沙沙的烦恼和尾音一起飞走啦');
+      say(...ITEM_EFFECT_COPY.pinwheel);
     },
     'flower-hack'(say) {
       growFlowers();
-      say('沙沙的邪修种花成功', '草地上的小花会开 15 秒');
+      say(...ITEM_EFFECT_COPY.flowers);
     },
     campfire(say, { preview } = {}) {
       if (preview) {
         campfire.preview();
-        say('火堆预览', '只在当前页面亮 15 秒');
-      } else say('火堆点亮啦', '一小时的暖光，留在沙沙的后院');
+        say(...ITEM_EFFECT_COPY.campfirePreview);
+      } else say(...ITEM_EFFECT_COPY.campfireLit);
     },
     hotpot(say, { preview } = {}) {
       if (!preview) return;
       campfire.preview(true);
-      say('火锅预览', '点火堆上的锅，请沙沙吃火锅');
+      say(...ITEM_EFFECT_COPY.hotpotPreview);
     },
   };
   return (id, say, options) => effects[id]?.(say, options);

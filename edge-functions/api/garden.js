@@ -1,5 +1,5 @@
 import { HttpError, json, readJson } from '../_shared/http.js';
-import { resolveKv } from '../_shared/kv.js';
+import { resolveKv, updateKv } from '../_shared/kv.js';
 
 // 整座庭院存一个 KV key：风铃、归档、弹幕都是小数组，合在一起省读写次数。
 const GARDEN_KEY = 'garden';
@@ -10,7 +10,6 @@ const SHAPES = [
   'ginkgo', 'gourd', 'lantern', 'feather', 'pinwheel', 'lily', 'fish', 'moon',
   'classic', 'orb', 'drop', 'fan',
 ];
-const BARRAGE_LIMIT = 50;
 const ARCHIVE_LIMIT = 30;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -28,21 +27,20 @@ function normalize(data) {
   };
 }
 
-async function readGarden(kv) {
+export async function readGarden(kv) {
   const data = await kv.get(GARDEN_KEY, 'json');
-  if (!data) {
-    const init = blank();
-    await kv.put(GARDEN_KEY, JSON.stringify(init));
-    return init;
-  }
-  return normalize(data);
+  if (data) return normalize(data);
+  return updateGarden(kv, () => ({}));
 }
 
-// KV 没有原子 CAS：同一节点写完立即可读，2 个用户的场景下读-改-写足够。
-async function commit(kv, data, patch) {
-  const next = { ...data, ...patch, revision: data.revision + 1 };
-  await kv.put(GARDEN_KEY, JSON.stringify(next));
-  return next;
+// 风铃和弹幕共用一个 key，必须在同一个队列里完成读、改、写。
+export function updateGarden(kv, change) {
+  return updateKv(kv, GARDEN_KEY, stored => {
+    const data = stored ? normalize(stored) : blank();
+    const { patch, result } = change(data);
+    const next = patch ? { ...data, ...patch, revision: data.revision + 1 } : data;
+    return { value: patch || !stored ? next : undefined, result: result ?? next };
+  });
 }
 
 function snapshot(data) {
@@ -77,23 +75,22 @@ function assertOwned(chime, owner, action) {
   }
 }
 
-async function hang(kv, data, id, caption, shape, owner) {
+function hang(data, id, caption, shape, owner) {
   if (data.chimes.some(entry => entry.id === id)) {
-    return { status: 200, body: snapshot(data) };
+    return {};
   }
   const used = new Set(data.chimes.map(entry => entry.slot));
   const slot = SLOTS.find(candidate => !used.has(candidate));
   if (slot === undefined) {
-    return { status: 409, body: { ...snapshot(data), error: '枝头已经挂满六只风铃。' } };
+    return { result: { status: 409, body: { ...snapshot(data), error: '枝头已经挂满六只风铃。' } } };
   }
   const chime = { id, slot, text: caption };
   if (shape) chime.shape = shape;
   if (owner) chime.owner = owner;
-  const next = await commit(kv, data, { chimes: [...data.chimes, chime] });
-  return { status: 200, body: snapshot(next) };
+  return { patch: { chimes: [...data.chimes, chime] } };
 }
 
-async function edit(kv, data, id, caption, shape, owner) {
+function edit(data, id, caption, shape, owner) {
   const index = data.chimes.findIndex(entry => entry.id === id);
   if (index < 0) throw new HttpError(404, '没有找到这只风铃。');
   const chime = data.chimes[index];
@@ -102,19 +99,17 @@ async function edit(kv, data, id, caption, shape, owner) {
   if (shape) updated.shape = shape;
   else delete updated.shape;
   const chimes = data.chimes.map((entry, at) => (at === index ? updated : entry));
-  const next = await commit(kv, data, { chimes });
-  return { status: 200, body: snapshot(next) };
+  return { patch: { chimes } };
 }
 
-async function remove(kv, data, id, owner) {
+function remove(data, id, owner) {
   const chime = data.chimes.find(entry => entry.id === id);
   if (!chime) throw new HttpError(404, '没有找到这只风铃。');
   assertOwned(chime, owner, '取下它');
   const chimes = data.chimes.filter(entry => entry.id !== id);
   const archived = { id: chime.id, text: chime.text, archivedAt: Date.now() };
   const archive = [archived, ...data.archive.filter(entry => entry.id !== chime.id)].slice(0, ARCHIVE_LIMIT);
-  const next = await commit(kv, data, { chimes, archive });
-  return { status: 200, body: snapshot(next) };
+  return { patch: { chimes, archive } };
 }
 
 // 庭院 + 弹幕一次取回，首屏只发一个请求。
@@ -140,22 +135,14 @@ export async function onRequest(context) {
     if (typeof id !== 'string' || !UUID.test(id)) {
       throw new HttpError(400, '无法识别这次操作，请重试。');
     }
-    const data = await readGarden(kv);
     const owner = readOwner(ownerKey);
-
-    if (action === 'hang') {
-      const result = await hang(kv, data, id, readCaption(text), readShape(shape), owner);
-      return json(result.body, result.status);
-    }
-    if (action === 'edit') {
-      const result = await edit(kv, data, id, readCaption(text), readShape(shape), owner);
-      return json(result.body, result.status);
-    }
-    if (action === 'remove') {
-      const result = await remove(kv, data, id, owner);
-      return json(result.body, result.status);
-    }
-    throw new HttpError(400, '不支持这项庭院操作。');
+    const next = await updateGarden(kv, data => {
+      if (action === 'hang') return hang(data, id, readCaption(text), readShape(shape), owner);
+      if (action === 'edit') return edit(data, id, readCaption(text), readShape(shape), owner);
+      if (action === 'remove') return remove(data, id, owner);
+      throw new HttpError(400, '不支持这项庭院操作。');
+    });
+    return json(next.body ?? snapshot(next), next.status ?? 200);
   } catch (error) {
     if (error instanceof HttpError) return json({ error: error.message }, error.status);
     console.error('garden failed', error);

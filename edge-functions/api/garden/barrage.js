@@ -1,15 +1,9 @@
 import { HttpError, json, readJson } from '../../_shared/http.js';
 import { resolveKv } from '../../_shared/kv.js';
+import { readGarden, updateGarden } from '../garden.js';
 
-const GARDEN_KEY = 'garden';
 const BARRAGE_LIMIT = 50;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-
-async function readGarden(kv) {
-  const data = await kv.get(GARDEN_KEY, 'json');
-  if (!data) return { plantedAt: Date.now(), revision: 0, chimes: [], archive: [], barrage: [] };
-  return { ...data, barrage: Array.isArray(data.barrage) ? data.barrage : [] };
-}
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -35,18 +29,13 @@ export async function onRequest(context) {
       throw new HttpError(400, '请输入 1–32 个字的弹幕。');
     }
 
-    const data = await readGarden(kv);
-    // 同一个 id 重发时保持幂等，不重复插入。
-    const existing = data.barrage.find(entry => entry.id === id);
-    if (existing) return json({ message: existing, serverTime: now }, 201);
-
-    const entry = { id, text: message, createdAt: now };
-    const barrage = [entry, ...data.barrage].slice(0, BARRAGE_LIMIT);
-    await kv.put(GARDEN_KEY, JSON.stringify({
-      ...data,
-      barrage,
-      revision: (Number(data.revision) || 0) + 1,
-    }));
+    const entry = await updateGarden(kv, data => {
+      // 同一个 id 重发时保持幂等，不重复插入。
+      const existing = data.barrage.find(entry => entry.id === id);
+      if (existing) return { result: existing };
+      const created = { id, text: message, createdAt: now };
+      return { patch: { barrage: [created, ...data.barrage].slice(0, BARRAGE_LIMIT) }, result: created };
+    });
     return json({ message: entry, serverTime: now }, 201);
   } catch (error) {
     if (error instanceof HttpError) return json({ error: error.message }, error.status);

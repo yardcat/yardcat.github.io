@@ -1,3 +1,4 @@
+import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.0.0';
 const ASSETS = {
   dance: new URL('./shasha-frames/dance.webp?v=2', import.meta.url).href,
   sing: new URL('./shasha-frames/sing.webp?v=2', import.meta.url).href,
@@ -5,21 +6,6 @@ const ASSETS = {
 };
 const IDLE = new URL('../feed/assets/shasha-idle.webp', import.meta.url).href;
 const EATING = new URL('../feed/assets/shasha-eating.webp', import.meta.url).href;
-const LYRICS = [
-  '有生之年, 狭路相逢终不能幸免',
-  '我知道她不爱我',
-  '用尽伤人的话去说',
-];
-const DANCE_LINES = {
-  peach: {
-    intro: ['沙沙咬了一口蟠桃', '孙悟空送的桃子，甜得刚刚好'],
-    finale: ['沙沙开心得跳起舞来', '♪ 沙沙仙女的蟠桃舞 ♫'],
-  },
-  latiao: {
-    intro: ['沙沙咬了一口辣条', '好香！咦，后劲有点大'],
-    finale: ['沙沙被辣得跳起舞来', '♪ 第一口香，第二口上场 ♫'],
-  },
-};
 
 const STROLL_POINTS = [
   { x: 29, bottom: 13 },
@@ -138,7 +124,7 @@ export function createShashaPerformance(scene, { fx }) {
   }
 
   function showLyrics() {
-    const line = LYRICS[Math.floor(Math.random() * LYRICS.length)];
+    const line = PERFORMANCE_COPY.lyrics[Math.floor(Math.random() * PERFORMANCE_COPY.lyrics.length)];
     const characters = Array.from(line);
     const beat = 6500 / characters.length;
     lyrics.replaceChildren(...characters.map((character, index) => {
@@ -182,7 +168,7 @@ export function createShashaPerformance(scene, { fx }) {
   }
 
   return {
-    dance: (caption, food = 'peach') => play('dance', caption, DANCE_LINES[food]),
+    dance: (caption, food = 'peach') => play('dance', caption, PERFORMANCE_COPY.dance[food]),
     sing: caption => play('sing', caption),
   };
 }

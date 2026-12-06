@@ -1,13 +1,14 @@
+import { SEASON_COPY } from './garden-copy.mjs?v=1.0.0';
 const DAY = 24 * 60 * 60 * 1000;
 const BEIJING_OFFSET = 8 * 60 * 60 * 1000;
 // 以北京时间 2026-12-05 的冬天为轮换起点。
 const FIRST_DAY = Date.UTC(2026, 11, 5) / DAY;
 const SEASONS = [
-  { id: 'winter', name: '冬天', icon: '❄', weather: '落雪 · 河面结冰' },
-  { id: 'spring', name: '春天', icon: '✿', weather: '春风 · 河岸开花' },
-  { id: 'summer', name: '夏天', icon: '☀', weather: '晴暖 · 水波闪亮' },
-  { id: 'autumn', name: '秋天', icon: '🍂', weather: '清秋 · 银杏泛金' },
-];
+  { id: 'winter', icon: '❄' },
+  { id: 'spring', icon: '✿' },
+  { id: 'summer', icon: '☀' },
+  { id: 'autumn', icon: '🍂' },
+].map(season => ({ ...season, ...SEASON_COPY[season.id] }));
 
 export function seasonAt(now) {
   const day = Math.floor((now + BEIJING_OFFSET) / DAY) - FIRST_DAY;

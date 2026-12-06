@@ -1,5 +1,5 @@
 import { HttpError, json, readJson } from '../_shared/http.js';
-import { resolveKv } from '../_shared/kv.js';
+import { resolveKv, updateKv } from '../_shared/kv.js';
 
 const COMMENTS_KEY = 'comments';
 const LIMIT = 50;
@@ -38,8 +38,7 @@ export async function onRequest(context) {
       content,
       created_at: new Date().toISOString(),
     };
-    const comments = [entry, ...(await readComments(kv))].slice(0, LIMIT);
-    await kv.put(COMMENTS_KEY, JSON.stringify(comments));
+    await updateKv(kv, COMMENTS_KEY, stored => ({ value: [entry, ...normalize(stored)].slice(0, LIMIT) }));
     return json({ ok: true }, 201);
   } catch (error) {
     if (error instanceof HttpError) return json({ error: error.message }, error.status);

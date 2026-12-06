@@ -1,23 +1,24 @@
+import { CHIME_NAMES } from './garden-copy.mjs?v=1.0.0';
 // 原版与新插画共用样式键，已经挂好的风铃会按原先选择显示。
 const STYLES = {
-  bell: { name: '玻璃铃', paper: 'jade', tie: [80, 184] },
-  tube: { name: '竹管', paper: 'honey', tie: [81, 205] },
-  shell: { name: '贝壳', paper: 'rose', tie: [81, 193] },
-  star: { name: '星星', paper: 'blue', tie: [83, 184] },
-  ceramic: { name: '陶罐', paper: 'blue', tie: [82, 205] },
-  crystal: { name: '水晶', paper: 'lilac', tie: [80, 205] },
-  ginkgo: { name: '银杏叶', paper: 'olive', tie: [81, 166] },
-  gourd: { name: '葫芦', paper: 'honey', tie: [81, 205] },
-  lantern: { name: '灯笼', paper: 'rose', tie: [81, 198] },
-  feather: { name: '羽毛', paper: 'jade', tie: [73, 205] },
-  pinwheel: { name: '风车', paper: 'jade', tie: [80, 192] },
-  lily: { name: '铃兰', paper: 'olive', tie: [97, 189] },
-  fish: { name: '小鱼', paper: 'rose', tie: [72, 186] },
-  moon: { name: '月亮', paper: 'blue', tie: [76, 205] },
-  classic: { name: '原版' },
-  orb: { name: '玻璃球', paper: 'lilac', tie: [85, 205] },
-  drop: { name: '水滴', paper: 'jade', tie: [80, 205] },
-  fan: { name: '折扇', paper: 'rose', tie: [81, 145] },
+  bell: { paper: 'jade', tie: [80, 184] },
+  tube: { paper: 'honey', tie: [81, 205] },
+  shell: { paper: 'rose', tie: [81, 193] },
+  star: { paper: 'blue', tie: [83, 184] },
+  ceramic: { paper: 'blue', tie: [82, 205] },
+  crystal: { paper: 'lilac', tie: [80, 205] },
+  ginkgo: { paper: 'olive', tie: [81, 166] },
+  gourd: { paper: 'honey', tie: [81, 205] },
+  lantern: { paper: 'rose', tie: [81, 198] },
+  feather: { paper: 'jade', tie: [73, 205] },
+  pinwheel: { paper: 'jade', tie: [80, 192] },
+  lily: { paper: 'olive', tie: [97, 189] },
+  fish: { paper: 'rose', tie: [72, 186] },
+  moon: { paper: 'blue', tie: [76, 205] },
+  classic: {},
+  orb: { paper: 'lilac', tie: [85, 205] },
+  drop: { paper: 'jade', tie: [80, 205] },
+  fan: { paper: 'rose', tie: [81, 145] },
 };
 
 // 保持挂位轮转的顺序，兼容没有保存过样式的风铃。
@@ -35,7 +36,7 @@ const CLASSIC_PAPERS = Object.values(PAPER);
 const SPRITE_WIDTH = 160;
 
 export const CHIME_STYLES = ['classic', ...SHAPES.filter(key => key !== 'classic')]
-  .map(key => ({ key, name: STYLES[key].name }));
+  .map(key => ({ key, name: CHIME_NAMES[key] }));
 export const isChimeShape = value => typeof value === 'string' && Object.hasOwn(STYLES, value);
 
 function hash(text, seed = 0) {

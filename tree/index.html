@@ -16,13 +16,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.19.0">
-  <script type="module" src="./garden.js?v=3.20.2"></script>
+  <link rel="stylesheet" href="./style.css?v=3.25.0">
+  <script type="module" src="./garden.js?v=3.27.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.20.2" hidden>v3.20.2</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.27.0" hidden>v3.27.0</span>
     </header>
 
     <div class="garden-layout">
@@ -43,6 +43,9 @@
         <div class="mist m1" aria-hidden="true"></div>
         <div class="mist m2" aria-hidden="true"></div>
         <div class="mist m3" aria-hidden="true"></div>
+        <div class="railway" id="railway" aria-hidden="true">
+          <div class="railway-train" hidden></div>
+        </div>
         <canvas class="firework-layer" id="firework-layer" aria-hidden="true"></canvas>
         <svg class="river" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
           <defs>
@@ -56,13 +59,6 @@
           </defs>
           <g clip-path="url(#river-shape)">
             <rect width="1200" height="120" fill="url(#river-gradient)"/>
-            <g class="flow" fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke">
-              <path class="f1" d="M-20 34C200 24 400 44 600 34S1000 24 1220 36"/>
-              <path class="f2" d="M-20 54C200 44 400 64 600 54S1000 44 1220 56"/>
-              <path class="f3" d="M-20 74C200 64 400 84 600 74S1000 64 1220 76"/>
-              <path class="f4" d="M-20 94C200 84 400 104 600 94S1000 84 1220 96"/>
-            </g>
-            <rect class="shine" width="1200" height="120" fill="url(#shine-grad)"/>
             <g class="river-ice">
               <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
               <path class="ice-edge" d="M0 16C200 4 400 26 600 14S1000 2 1200 16M1200 106C1000 118 800 100 600 112S200 120 0 106"/>
@@ -70,14 +66,8 @@
               <path class="ice-glints" d="M28 57h58m43 24h42m105-48h47m68 52h64m78-28h52m116 49h61m52-56h39m105 44h83m48-33h54"/>
             </g>
           </g>
-          <defs>
-            <linearGradient id="shine-grad" x1="0" x2="1" y1="0" y2="0" gradientUnits="objectBoundingBox">
-              <stop offset="0" stop-color="#fff" stop-opacity="0"/>
-              <stop offset=".5" stop-color="#fff" stop-opacity=".22"/>
-              <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
         </svg>
+        <canvas class="river-motion" id="river-motion" aria-hidden="true"></canvas>
         <div class="meadow" id="dig-meadow" aria-hidden="true"></div>
         <img class="riverbank" src="./riverbank.svg" alt="" aria-hidden="true">
 
@@ -145,6 +135,7 @@
           <div class="pouch-panel visit-log-panel" id="visit-log-panel" hidden>
             <p class="pouch-status" id="visit-log-status" role="status">正在查看来访记录…</p>
             <ul id="visit-log-list" aria-label="后院访客记录"></ul>
+            <button class="pouch-shop button" id="visit-log-more" type="button" hidden>加载更早的来访</button>
           </div>
         </div>
         <div class="yard-toys" hidden>
@@ -177,7 +168,7 @@
             <select id="debug-visitor"></select>
             <button type="submit">预览入场</button>
           </form>
-          <p class="debug-preview-note">预览只在当前页面生效，不扣沙币或改变库存。</p>
+          <p class="debug-preview-note" data-garden-copy="debugPreview"></p>
           <details>
             <summary>全部道具 <b id="debug-goods-total"></b></summary>
             <ul class="debug-catalog" id="debug-goods"></ul>
@@ -267,7 +258,7 @@
             <h2 id="chime-title">枝头风铃</h2>
             <span id="chime-count"></span>
           </div>
-          <p class="empty-chimes" id="empty-chimes" hidden>还没有风铃。挂上一个，写下想留的话。</p>
+          <p class="empty-chimes" id="empty-chimes" hidden data-garden-copy="emptyChimes"></p>
           <ul id="chime-list" class="chime-list"></ul>
           <details class="chime-archive" id="chime-archive" hidden>
             <summary>收好的风铃 <span id="chime-archive-count"></span></summary>
@@ -295,7 +286,7 @@
         </details>
       </div>
       <footer>
-        <p class="chime-notice" id="chime-notice">风铃寄语会展示给所有访客。</p>
+        <p class="chime-notice" id="chime-notice" data-garden-copy="chimeNotice"></p>
         <p class="chime-feedback" id="chime-feedback" role="status"></p>
         <div class="dialog-actions">
           <button class="button hang" id="cancel-chime" type="button">取消</button>
@@ -329,7 +320,7 @@
     <div class="treasure-body">
       <div id="treasure-panel-items" role="tabpanel" aria-labelledby="treasure-tab-items">
         <p class="treasure-dig-quota" id="treasure-dig-quota"></p>
-        <p class="treasure-empty" id="treasure-empty" hidden>还没挖到东西。拿起小铲子去草地看看吧。</p>
+        <p class="treasure-empty" id="treasure-empty" hidden data-garden-copy="emptyTreasure"></p>
         <div id="treasure-items" class="treasure-groups"></div>
       </div>
       <div id="treasure-panel-shop" role="tabpanel" aria-labelledby="treasure-tab-shop" hidden>
@@ -338,13 +329,13 @@
           <button id="shop-tab-clothes" type="button" role="tab" aria-controls="pet-wardrobe" aria-selected="false" tabindex="-1">服装</button>
         </div>
         <div id="shop-panel-goods" role="tabpanel" aria-labelledby="shop-tab-goods">
-          <p class="shop-note">挖到宝物、卖掉换沙币，再来这里买点好玩的。</p>
+          <p class="shop-note" data-garden-copy="shop"></p>
           <ul id="shop-list" class="shop-list"></ul>
         </div>
         <div class="pet-wardrobe" id="pet-wardrobe" role="tabpanel" aria-labelledby="shop-tab-clothes" hidden>
           <p class="shop-note" id="wardrobe-status" role="status">正在读取服装…</p>
           <div id="wardrobe-stock" hidden>
-            <p class="shop-note">买下一次，就能随时切换穿搭。</p>
+            <p class="shop-note" data-garden-copy="wardrobe"></p>
             <div id="wardrobe-pets"></div>
           </div>
         </div>
@@ -377,7 +368,7 @@
       <label for="barrage-input">弹幕文字（最多 32 个字）</label>
       <input id="barrage-input" type="text" autocomplete="off" aria-describedby="barrage-count barrage-feedback" required autofocus>
       <p class="character-count" id="barrage-count">0 / 32</p>
-      <p class="barrage-notice">弹幕会在共享庭院播放。</p>
+      <p class="barrage-notice" data-garden-copy="barrageNotice"></p>
       <p class="chime-feedback" id="barrage-feedback" role="status"></p>
       <div class="dialog-actions">
         <button class="button hang" id="close-barrage" type="button">关闭</button>
