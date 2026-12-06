@@ -765,7 +765,11 @@ systemctl status garden          # 状态
 
 **为什么用 8080 而不是 80**：域名未备案，境内节点的 80/443 会被拦截。IP 直连 + 非标端口不受影响，实测首字节 **29ms**（EdgeOne 海外节点是 900–2400ms）。
 
-**这次是怎么部署的**（SSH 密钥没配，走的是网页通道）：
+**首次是怎么部署的**（当时 SSH 密钥没配，走的是网页通道；2026-12-06 16:56 已配好免密，见下）：
+
+> 现在 `ssh root@8.156.79.45` 免密可用。日常发布：本地 commit + push → 服务器
+> `cd /opt/garden && git fetch --depth 1 origin main && git reset --hard FETCH_HEAD`。
+> 静态文件每次请求都 `stat` + `readFile`，拉完即生效，**不用重启 garden**。
 
 1. 阿里云控制台 → 实例 → 远程连接 → Workbench → 免密登录（会自动创建一个 `AliyunServiceRoleForEcsWorkbench` 服务关联角色）
 2. `dnf install -y git tar xz` + `dnf install -y nodejs`
