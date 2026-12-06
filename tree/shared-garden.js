@@ -1,8 +1,5 @@
-// CloudBase HTTP 网关默认域名（<envId>-<appId>.ap-shanghai.app.tcloudbase.com）
-const CLOUDBASE_ORIGIN = 'https://cssly-d1gmi4ctxa813545e-1258631190.ap-shanghai.app.tcloudbase.com';
-const LEGACY_WORKERS_ORIGIN = 'https://yardcat-comments.cssly.workers.dev';
-const PAGES_API_ORIGIN = CLOUDBASE_ORIGIN.includes('<envId>') ? LEGACY_WORKERS_ORIGIN : CLOUDBASE_ORIGIN;
-const origin = location.hostname === 'yardcat.github.io' ? PAGES_API_ORIGIN : '';
+// 所有请求都走同源相对路径：ECS 与 EdgeOne 都是「静态站 + /api」同域，天然没有跨域。
+// 旧的 CloudBase 绝对地址是 GitHub Pages 时代的遗留，后端移除后已不再需要。
 
 export function requestId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -39,7 +36,7 @@ export function createChimeIdentity() {
 }
 
 // 用 text/plain 提交 JSON：这个 Content-Type 属于 CORS 简单请求头，浏览器不会先发 OPTIONS 预检。
-// 每次 POST 少一次云函数调用（云函数按实例存活时长计费，预检纯属白烧），后端照常 JSON.parse。
+// 同源请求本来就不会预检，这里沿用旧约定即可；后端 isJson() 两种 Content-Type 都收。
 const JSON_BODY_TYPE = 'text/plain;charset=UTF-8';
 
 async function request(path, operation) {
@@ -51,7 +48,7 @@ async function request(path, operation) {
   let response;
   let snapshot;
   try {
-    response = await fetch(`${origin}${path}`, {
+    response = await fetch(path, {
       method: operation ? 'POST' : 'GET',
       body: operation ? JSON.stringify(operation) : undefined,
       headers,

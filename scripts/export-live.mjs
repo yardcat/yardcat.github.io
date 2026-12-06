@@ -46,7 +46,7 @@ const garden = {
   revision: Number(feed.revision) || 0,
   chimes: feed.chimes || [],
   archive: feed.archive || [],
-  // 前端叫 messages，存储里沿用 cloudbase 时代的 barrage。
+  // 前端叫 messages，存储里沿用早期的 barrage 字段名。
   barrage: feed.messages || [],
 };
 

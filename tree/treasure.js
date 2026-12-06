@@ -1,4 +1,4 @@
-import { requestId, requestTreasure } from './shared-garden.js?v=3.4.1';
+import { requestId, requestTreasure } from './shared-garden.js?v=3.4.2';
 import { shopArt } from './shop-art.js?v=3.6.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。

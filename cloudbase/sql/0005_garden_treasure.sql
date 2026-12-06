@@ -1,8 +1,0 @@
-BEGIN;
-CREATE TABLE IF NOT EXISTS garden_treasure (
-    owner TEXT PRIMARY KEY,
-    revision BIGINT NOT NULL DEFAULT 0,
-    state JSONB NOT NULL
-);
-ALTER TABLE garden_treasure ENABLE ROW LEVEL SECURITY;
-COMMIT;

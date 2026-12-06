@@ -1,7 +1,5 @@
 node_modules/
 .env
-.cloudbase/
-cloudbase/api.zip
 .playwright-mcp/
 .workbuddy/
 dist/

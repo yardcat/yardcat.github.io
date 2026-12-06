@@ -60,7 +60,7 @@ const MIME = {
 const COMPRESSIBLE = /^(text\/|application\/(json|javascript)|image\/svg)/;
 const gzipCache = new Map(); // 绝对路径 -> { mtimeMs, size, body }
 
-// 只暴露站点内容。仓库里还有 cloudbase/ edge-functions/ server/ tests/ AGENTS.md
+// 只暴露站点内容。仓库里还有 edge-functions/ server/ tests/ AGENTS.md
 // 这些源码与文档，一律不对外，避免把接口实现和运维细节泄露出去。
 const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 
