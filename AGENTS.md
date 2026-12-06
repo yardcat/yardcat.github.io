@@ -572,7 +572,8 @@ const origin = location.hostname === 'yardcat.github.io' ? CLOUDBASE_ORIGIN : ''
 
 | 项 | 值 |
 | --- | --- |
-| 访问地址 | `https://shasha-garden-d9ssimkb.edgeone.dev`（**仅临时预览，见 15.1.1**） |
+| 访问地址 | `https://garden.cssly.top/tree/`（**生产入口**，见 15.1.2） |
+| 临时预览 | `https://shasha-garden-d9ssimkb.edgeone.dev`（3 小时票，见 15.1.1） |
 | 项目名 | `shasha-garden` |
 | 加速区域 | `overseas`（全球不含中国大陆，**免备案**） |
 | Zone | `zone-3y9qjvn7cs4s`（makers-workspace，Free） |
@@ -589,6 +590,21 @@ const origin = location.hostname === 'yardcat.github.io' ? CLOUDBASE_ORIGIN : ''
 唯一解是**绑定自定义域名**：该区域绑自定义域名**不要求 ICP 备案**，绑完走自己的域名，没有 3 小时令牌，生产环境始终指向最新一次成功部署。
 
 **验证时的注意**：部署后立刻 `curl` 拿到 200 是预览票还没过期，**不能当作「已可长期访问」的证据**。判断标准只有一个——用自己的域名在国内网络打开。
+
+#### 15.1.2 自定义域名已绑定（2026-12-06）
+
+| 项 | 值 |
+| --- | --- |
+| 访问地址 | `https://garden.cssly.top/tree/`（**生产入口**） |
+| 域名注册 | 阿里云 HiChina，NS `dns19/dns20.hichina.com`（云解析） |
+| CNAME | `garden` → `garden.cssly.top.pages.dnsoe4.com` |
+| 归属权验证 | TXT `edgeonereclaim.garden.cssly.top`（阿里云云解析，**别删**，续期/重绑可能还要用） |
+| 证书 | TrustAsia DV 免费证书，自动续签，`2027-03-05` 到期 |
+| 强制 HTTPS | 已开启，HTTP 302 → HTTPS |
+
+坑：EdgeOne 的「解析内容」是**相对域名前缀**（`edgeonereclaim.garden`），阿里云云解析的主机记录会自动补 `.cssly.top` 后缀，照着填即可。验证失败时看接口返回能直接定位——`VerifyDomainOwnership` 的 `Message` 里会写 expected / actual 两个值，比肉眼比对 TXT 值可靠（我第一次就是抄错了 3 个字符）。
+
+根域名 `cssly.top` 与 `www` 仍是阿里云停放的 A 记录 `8.156.79.45`，没动。
 
 ### 15.2 目录与路由约定
 
@@ -640,7 +656,7 @@ edgeone makers deploy ./dist -n shasha-garden -a overseas
 
 已验证（**在预览票有效期内**）：静态站与全部静态资源 200、四个接口路由命中、`_shared` 未暴露、宝箱 sync/dig/sell/buy、乐观锁冲突返回 409、风铃挂载与归档、评论读写、12 个单测全通过（`node --test tests/edgeone-kv.test.mjs`）。
 
-**当前阻断问题**：默认域名预览票过期后国内访问一律 401（见 15.1.1）。项目处于「后端可用、前端无法对外」状态，必须绑自定义域名才能上线。
+**当前状态**：默认域名预览票过期后国内访问一律 401（见 15.1.1），但自定义域名 `https://garden.cssly.top` 已绑好（见 15.1.2），**生产入口改为它**，默认域名只剩调试价值。
 
 未验证 / 已知偏差：
 
@@ -653,3 +669,103 @@ edgeone makers deploy ./dist -n shasha-garden -a overseas
 
 `tcb` CLI 的凭证是受限密钥，`teo:CreateEdgeKVNamespace` / `EdgeKVPut` 一律被 CAM 拒绝，所以**建命名空间与写数据都不能走 CLI**。当时的做法是临时加一个 `edge-functions/api/admin/seed.js`（带 `x-seed-token` 头），部署后 POST 灌数据，**灌完立刻删除并重新部署**。不要把这个接口留在仓库里。
 
+
+---
+
+## 16. 自建服务器（Node + JSON 文件）
+
+`server/` 是第三种后端形态：一个 Node 进程同时托管静态站和 `/api/*`，**业务逻辑一行没重写**，直接复用 `edge-functions/` 里的四个 handler。
+
+### 16.1 为什么可以复用
+
+四个 handler 的签名是 `onRequest({ request, env, params })`，`request` 是 Web 标准 `Request`，返回 Web 标准 `Response`。Node 18+ 原生支持这两个类，所以 `server/server.mjs` 只做两件事：
+
+1. 把 `http.IncomingMessage` 转成 `Request`（读 body 成 Buffer，最大 8KB，直接一次读完）
+2. 把 `Response` 写回 `ServerResponse`
+
+存储靠注入：`env = { GARDEN_KV: createFileKv(DATA_DIR) }`，`resolveKv()` 看到 `env.GARDEN_KV` 就返回它，`@edgeone/pages-blob` 根本不会被 import（`_shared/kv.js` 里是动态 import）。
+
+### 16.2 存储为什么用 JSON 文件而不是数据库
+
+全部状态只有 3 个 key，加起来不到 10KB：
+
+| 文件 | 内容 |
+| --- | --- |
+| `data/treasure.json` | `{revision, state}`，宝箱全部状态 |
+| `data/garden.json` | `{plantedAt, revision, chimes, archive, barrage}` |
+| `data/comments.json` | 评论数组 |
+
+两个用户、低频写，SQLite 的索引和事务没有收益，反而多一层依赖。`server/file-kv.js` 的做法是**内存缓存 + 原子 rename**（先写 `.tmp` 再 rename，进程被杀也不会留下半个 JSON），同一个 key 的写用 promise 链串行化。
+
+备份就是 `cp -r data/ data.bak/`。
+
+**已知取舍**：`read → 改 → put` 之间仍有窗口。宝箱有 `revision` 乐观锁兜底（冲突返回 409），风铃是追加操作，两人同时挂的概率可以忽略。
+
+### 16.3 静态资源只暴露站点内容
+
+`server.mjs` 里有一份白名单，只有 `/`、`/index.html`、`/tree/`、`/feed/`、`/fireworks/`、`/assets/` 可访问。
+
+`/AGENTS.md`、`/server/`、`/edge-functions/`、`/cloudbase/`、`/tests/`、`/data/` 一律 404。**不要为了图省事把白名单放开**，否则接口实现和运维细节会直接暴露在公网。
+
+### 16.4 部署
+
+```bash
+# 本地：推代码（data/ 也要带上，首次迁移靠它）
+rsync -avz --delete \
+  --exclude .git --exclude node_modules --exclude dist \
+  --exclude .workbuddy --exclude .vscode \
+  ./ root@<IP>:/opt/garden/
+
+# 服务器：装依赖、写 systemd、启动
+bash /opt/garden/scripts/install-server.sh
+```
+
+脚本是幂等的，重复执行只重启服务，不碰 `data/`。
+
+端口默认 **8080**：国内节点未备案时 80/443 会被云厂商拦截。备案通过后把 `server/garden.service` 里的 `PORT` 改成 `80` 再重启。
+
+常用命令：
+
+```bash
+journalctl -u garden -f          # 日志
+systemctl restart garden         # 重启
+systemctl status garden          # 状态
+```
+
+### 16.5 数据迁移
+
+```bash
+# 1. 从 CloudBase 导出（需要 tcb 已登录）
+python3 scripts/export-cloudbase.py          # 产出 dump.json
+# 2. 转成服务器格式
+python3 scripts/build-data.py dump.json --out data/
+```
+
+`build-data.py` 会打印摘要（沙币、挖掘次数、物品数、风铃、弹幕），**迁移前后对一遍**，数字不对就别切。
+
+⚠️ 导出后到切换前，CloudBase 上如果还有人玩，数据会变。切之前重新导一次。
+
+### 16.6 测试
+
+```bash
+node --test tests/server.test.mjs      # 15 个用例，含真实进程 + HTTP 端到端
+node --test tests/edgeone-kv.test.mjs  # 12 个用例，测 handler 逻辑
+```
+
+`server.test.mjs` 会起真实子进程、用 `fetch` 打 HTTP，覆盖静态文件、gzip、目录穿越、源码不外泄、四个接口读写与乐观锁、数据落盘。
+
+### 16.7 与另外两套后端的关系
+
+| | CloudBase | EdgeOne | 自建 |
+| --- | --- | --- | --- |
+| 入口 | `cloudbase/functions/api/` | `edge-functions/` | `server/` + 复用 edge-functions |
+| 存储 | PostgreSQL | KV / Blob | JSON 文件 |
+| 前端怎么选 | hostname 是 `yardcat.github.io` | 其它域名同域 | 其它域名同域 |
+
+`shared-garden.js` 只有一行判断：
+
+```js
+const origin = location.hostname === 'yardcat.github.io' ? PAGES_API_ORIGIN : '';
+```
+
+所以**自建服务器不需要改前端**：用 IP 或自己的域名打开，自动走同域 `/api`。

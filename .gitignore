@@ -12,3 +12,4 @@ dist/
 .edgeone/*
 .tef_dist/*
   edgeone.schema.json
+data/
