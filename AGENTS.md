@@ -11,7 +11,7 @@
 | 路径 | 是什么 | 入口 | 有无后端 |
 | --- | --- | --- | --- |
 | `index.html` + `assets/` | **成都市地方史资源库**，单文件应用（HTML 内联全部 CSS/JS，162 KB），检索数据 8.2 MB | `/index.html` | 无，纯本地检索 |
-| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | **默认发布到 ECS** `http://8.156.79.45:8080/tree/`（见 11.4.1）；`garden.cssly.top` 是 EdgeOne 上的旧镜像，不再跟发 | 有，ECS 为默认（`server/` 复用 edge-functions handler）；EdgeOne 版停在 v3.20.1 |
+| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | **默认发布到 ECS** `http://8.156.79.45:8080/tree/`（见 11.4.1）；调试实例 8081（见 11.4.2）；`garden.cssly.top` 是 EdgeOne 上的旧镜像，不再跟发 | 有，ECS 为默认（`server/` 复用 edge-functions handler）；EdgeOne 版停在 v3.20.1 |
 | `feed/` | **哄沙沙吃饭 · 投喂大作战**，独立小游戏页 | `/feed/index.html` | 无 |
 | `fireworks/` | **夜空烟花 · 沙沙我爱你**，独立烟花页 | `/fireworks/index.html` | 无 |
 | `edge-functions/` | 后院后端的 **EdgeOne Makers 版**（KV/Blob 存储） | — | `tree/` 的后端（备用，不再跟发） |
@@ -35,13 +35,17 @@
 本地预览：
 
 ```bash
-cd /Users/yao/codes/yardcat.github.io
+# 完整本地（静态 + /api，数据隔离在 data-dev/，默认 8090）
+./scripts/dev-backend.sh
+
+# 只验静态，没有接口
 python3 -m http.server 8123
 # 打开 http://localhost:8123/tree/
 ```
 
 - 必须走 HTTP，`file://` 下 ESM 与 `fetch` 都跑不起来。
-- 本地 `python3 -m http.server` 只提供静态文件、没有 `/api`，所以本地只能验静态与交互；要联调后端就起 `server/`（`PORT=8080 node server/server.mjs`，读本地 `data/`）。
+- `dev-backend.sh` 会把 `data/` 复制一份到 `data-dev/` 再启动，挖宝买东西都不会写脏正式数据；`--reset` 重新复制，`--data data` 才用正式数据（会真的落盘）。
+- `python3 -m http.server` 没有 `/api`，宝箱/弹幕/风铃都会失败，只能验界面与交互。
 - 调试面板不依赖后端（见 3.6）。
 
 ---
@@ -530,6 +534,49 @@ systemctl status garden          # 状态
 **数据备份**：`/etc/cron.d/garden-backup`，每天 4:00 打一个 `tar.gz` 到 `/opt/garden-backups/`，保留 14 天。数据只有 8KB，压缩后 4KB，不用担心占空间。
 
 ⚠️ Workbench 会话会假死：页面还显示「已连接」，但输入完全没反应（`Input.insertText` 和逐字符 `char` 事件都无效）。**判断方法**是发一条 `echo XXX` 看有没有回显；没回显就关掉标签页重开，别怀疑自己的脚本。重开时点「登录」会复用旧会话，要先关掉旧的 workbench 标签。
+
+### 11.4.2 调试实例（garden-test）
+
+第二份后端进程，专门给调试用：**独立端口、独立代码目录、独立数据目录**，随便挖宝买东西都不会污染线上存档。
+
+| 项 | 值 |
+| --- | --- |
+| 端口 | `8081` |
+| 代码 | `/opt/garden-test`（独立 `git clone`，可以随便 rsync 本地未提交的改动） |
+| 数据 | `/opt/garden-test/data/`（首次从 `/opt/garden/data` 复制，之后各走各的） |
+| 服务 | systemd `garden-test`（`server/garden-test.service`，已 enable） |
+| 访问 | `ssh -N -L 8081:127.0.0.1:8081 root@8.156.79.45` → 打开 `http://127.0.0.1:8081/tree/` |
+
+**为什么走 SSH 隧道**：安全组只放行了 8080，8081 从公网不可达。这样调试环境天然不对外暴露；要直连也行，控制台给安全组加一条 TCP 8081 即可。
+
+把本地未提交的改动推上去试（这是在真实网络里验的最快路径）：
+
+```bash
+rsync -az --delete \
+  --exclude .git --exclude data --exclude data-dev \
+  --exclude node_modules --exclude dist \
+  ./ root@8.156.79.45:/opt/garden-test/
+
+ssh root@8.156.79.45 'systemctl restart garden-test'
+```
+
+`--delete` 不会删掉被 `--exclude` 的 `data/`（rsync 的排除项同样免删），测试存档不会丢。
+
+重置测试数据回拷贝时的状态：
+
+```bash
+ssh root@8.156.79.45 'rm -rf /opt/garden-test/data && \
+  cp -a /opt/garden/data /opt/garden-test/data && systemctl restart garden-test'
+```
+
+日志与启停：
+
+```bash
+ssh root@8.156.79.45 'journalctl -u garden-test -f'
+ssh root@8.156.79.45 'systemctl stop|start|restart garden-test'
+```
+
+⚠️ `/etc/cron.d/garden-backup` 只备份 `/opt/garden/data`，不含测试数据——测试存档本来就不需要留。
 
 ### 11.5 数据迁移
 
