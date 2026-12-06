@@ -572,11 +572,23 @@ const origin = location.hostname === 'yardcat.github.io' ? CLOUDBASE_ORIGIN : ''
 
 | 项 | 值 |
 | --- | --- |
-| 访问地址 | `https://shasha-garden-d9ssimkb.edgeone.dev` |
+| 访问地址 | `https://shasha-garden-d9ssimkb.edgeone.dev`（**仅临时预览，见 15.1.1**） |
 | 项目名 | `shasha-garden` |
 | 加速区域 | `overseas`（全球不含中国大陆，**免备案**） |
 | Zone | `zone-3y9qjvn7cs4s`（makers-workspace，Free） |
 | 账号 | 与 CloudBase 同一个腾讯云账号（APPID `1258631190`） |
+
+#### 15.1.1 默认域名不能长期访问（踩过的坑）
+
+**部署成功 ≠ 能访问。** 默认域名 `.edgeone.dev` 只是临时预览通道：
+
+- 必须带 `?eo_token=`，**3 小时过期**，过期后返回 `401 UNAUTHORIZED`
+- 本项目选的 `overseas` 区域，官方规则是「非大陆网络可直接打开项目域名，**大陆网络一律 401**」
+- 官方明确说**无法通过配置改成长期公开链接**，控制台的「预览」按钮只是重新发一张 3 小时的票
+
+唯一解是**绑定自定义域名**：该区域绑自定义域名**不要求 ICP 备案**，绑完走自己的域名，没有 3 小时令牌，生产环境始终指向最新一次成功部署。
+
+**验证时的注意**：部署后立刻 `curl` 拿到 200 是预览票还没过期，**不能当作「已可长期访问」的证据**。判断标准只有一个——用自己的域名在国内网络打开。
 
 ### 15.2 目录与路由约定
 
@@ -626,14 +638,16 @@ edgeone makers deploy ./dist -n shasha-garden -a overseas
 
 ### 15.5 已验证与未验证
 
-已验证：静态站与全部静态资源 200、四个接口路由命中、`_shared` 未暴露、宝箱 sync/dig/sell/buy、乐观锁冲突返回 409、风铃挂载与归档、评论读写、12 个单测全通过（`node --test tests/edgeone-kv.test.mjs`）。
+已验证（**在预览票有效期内**）：静态站与全部静态资源 200、四个接口路由命中、`_shared` 未暴露、宝箱 sync/dig/sell/buy、乐观锁冲突返回 409、风铃挂载与归档、评论读写、12 个单测全通过（`node --test tests/edgeone-kv.test.mjs`）。
+
+**当前阻断问题**：默认域名预览票过期后国内访问一律 401（见 15.1.1）。项目处于「后端可用、前端无法对外」状态，必须绑自定义域名才能上线。
 
 未验证 / 已知偏差：
 
-- **自定义域名与国内访问质量未测**。当前只有 `edgeone.dev` 默认域名。
+- **自定义域名未绑**，国内访问质量因此未测。
 - **未备案域名在微信内可能被拦截**，这条没有实测过。
 - **Blob 强一致读比静态文件慢约 0.25 秒**（热态 API ~1.05s，静态 ~0.8s，其中网络基线约 0.8s）。
-- **数据是两份**：CloudBase 的 PG 与 EdgeOne 的 Blob 各自独立，切域名前必须重新灌一次数据，否则会丢进度。
+- **数据是两份**：CloudBase 的 PG 与 EdgeOne 的 Blob 各自独立，切域名前必须重新灌一次数据，否则会丢进度。当前 CloudBase 侧是 `coins 197 / revision 127`，EdgeOne 侧是 `coins 197 / revision 126`。
 
 ### 15.6 迁移数据的手法（需要时重做）
 
