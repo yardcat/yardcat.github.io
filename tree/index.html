@@ -16,19 +16,19 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.34.3">
-  <script type="module" src="./garden.js?v=3.34.10"></script>
+  <link rel="stylesheet" href="./style.css?v=3.34.8">
+  <script type="module" src="./garden.js?v=3.34.20"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.34.10" hidden>v3.34.10</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.34.20" hidden>v3.34.20</span>
     </header>
 
     <div class="garden-layout">
       <div class="scene-frame">
       <div class="scene-scroll" id="scene-scroll">
-      <section class="scene" id="scene" aria-label="河边的一棵银杏，远处是群山和雾气，院里住着小动物">
+      <section class="scene" id="scene" aria-label="河边的一棵银杏，远处群山间有瀑布、小屋和瞭望塔，院里住着小动物">
         <div class="sky"></div>
         <div class="stars" id="stars" aria-hidden="true"></div>
         <div class="rays" aria-hidden="true"></div>
@@ -38,59 +38,24 @@
         <div class="cloud c2" aria-hidden="true"></div>
         <div class="cloud c3" aria-hidden="true"></div>
         <svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="m-grad-far" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" class="m-far-top"/>
-              <stop offset="1" class="m-far-bot"/>
-            </linearGradient>
-            <linearGradient id="m-grad-mid" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" class="m-mid-top"/>
-              <stop offset="1" class="m-mid-bot"/>
-            </linearGradient>
-            <linearGradient id="m-grad-near" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" class="m-near-top"/>
-              <stop offset="1" class="m-near-bot"/>
-            </linearGradient>
-            <linearGradient id="m-valley-mist" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="white" stop-opacity="0"/>
-              <stop offset=".55" stop-color="white" stop-opacity=".38"/>
-              <stop offset="1" stop-color="white" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-          <path id="mountain-far" class="m-far" d="M0 300V162C52 142 86 112 124 114c38 2 72 44 106 46 38 2 84-66 122-86 24-12 42-6 62 12l88 84c26-16 62-44 86-48 22-4 40 6 58 20l104 68c34-34 72-86 102-100 24-11 40-2 58 18l90 88c34-24 72-52 96-56 22-4 40 6 58 20l46 28V300Z"/>
-          <path class="m-shade m-shade-far" d="M124 114c18 14 34 38 56 62l-52 8c-12-24-16-48-4-70ZM352 74c20 26 42 58 76 92l44 16-70-88c-14-14-30-26-50-20ZM852 110c22 30 48 64 82 96l38 14-72-92c-14-16-28-24-48-18Z"/>
-          <path class="m-ridge m-ridge-far" d="M10 162c38-18 76-46 114-48M236 160c38-20 80-66 116-86M504 170c26-16 60-44 84-48M752 210c34-36 70-86 100-100M1002 216c34-24 70-52 94-56"/>
-          <rect class="m-mist" x="0" y="168" width="1200" height="58" fill="url(#m-valley-mist)"/>
-          <path id="mountain-mid" class="m-mid" d="M0 300V206c48-14 90-42 126-58 22-10 38-6 58 8l82 54c38-24 84-62 116-68 22-4 38 4 56 18l94 58c38-16 74-34 104-36 22-2 40 6 60 18l118 68c38-20 74-42 106-48 22-4 40 2 62 14 78 38 148 56 218 52V300Z"/>
-          <path class="m-shade m-shade-mid" d="M142 148c20 20 44 44 74 66l32 8-64-66c-14-10-26-12-42-8ZM382 142c22 22 50 48 84 74l40 12-74-70c-16-12-32-18-50-16ZM636 182c26 20 56 44 92 64l42 10-76-62c-20-12-38-16-58-12ZM920 220c26 18 58 38 98 54l44 8-82-52c-20-10-38-12-60-10Z"/>
-          <path class="m-ridge m-ridge-mid" d="M6 205c44-14 86-40 120-57M270 208c36-24 80-60 112-66M534 216c36-16 72-32 102-34M816 266c36-20 72-40 104-46"/>
-          <rect class="m-mist" x="0" y="210" width="1200" height="48" fill="url(#m-valley-mist)"/>
-          <path id="mountain-near" class="m-near" d="M0 300V238c124-38 232-24 374-8 142 16 264 14 416-12 136-23 274-34 410 12v70Z"/>
-          <path class="m-trees" d="M0 242c14-10 28-6 40 0 12-12 28-8 38 2 14-9 28-5 38 3 12-8 26-4 36 3 16-7 32-4 44 4 14-8 28-4 40 3 16-6 32-3 44 4 14-6 30-3 42 4v25H0Zm760-14c16-10 34-6 46 2 14-12 32-8 44 1 16-10 34-6 46 2 16-8 34-5 46 3 16-7 34-4 46 4 16-6 34-3 46 5 16-5 34-2 46 6 16-4 34-1 46 7 16-3 34 0 46 8 14-2 22 0 28 4v32H760Z"/>
-          <path class="m-ridge m-ridge-near" d="M12 235c116-34 222-22 362-6M640 238c52-4 102-10 150-18 130-22 262-32 394 10"/>
+          <image id="mountain-art" class="mountain-art" href="./scenery/mountains.webp" width="1200" height="300" preserveAspectRatio="none"/>
         </svg>
         <div class="mist m1" aria-hidden="true"></div>
         <div class="mist m2" aria-hidden="true"></div>
         <div class="mist m3" aria-hidden="true"></div>
         <svg class="yard-scenery" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">
           <defs>
-            <linearGradient id="stream-water" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" class="wa" stop-opacity=".82"/>
-              <stop offset="1" class="wb" stop-opacity=".95"/>
-            </linearGradient>
-            <linearGradient id="tower-wood" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#8b6246"/><stop offset=".5" stop-color="#a87b58"/><stop offset="1" stop-color="#6e4c35"/>
-            </linearGradient>
-            <linearGradient id="cabin-wall" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#f2e6cf"/><stop offset=".7" stop-color="#e7d6b8"/><stop offset="1" stop-color="#cbb796"/>
-            </linearGradient>
+            <radialGradient id="scenery-lamplight">
+              <stop offset="0" stop-color="#ffe2a2" stop-opacity=".9"/>
+              <stop offset=".4" stop-color="#ffd58c" stop-opacity=".35"/>
+              <stop offset="1" stop-color="#ffd58c" stop-opacity="0"/>
+            </radialGradient>
           </defs>
 
-          <!-- 山上流下的小溪（右侧山谷汇入河中） -->
-          <g class="mountain-stream">
-            <path class="stream-bank" d="M846 196c-6 18 14 34 8 52-7 20-32 34-24 56 6 16 26 26 24 56h42c2-28-14-42-22-56-8-14 14-32 10-54-3-16-24-34-22-54Z"/>
-            <path class="stream-water" d="M852 198c-5 17 13 33 7 50-6 19-28 33-20 55 5 15 22 26 20 57h28c2-27-12-40-19-55-7-14 13-32 9-53-3-15-21-33-19-54Z"/>
-            <path class="stream-foam" d="M856 212c3 8 6 16 4 24m3 16c-5 10-12 18-10 29m4 16c4 10 10 20 9 36"/>
+          <!-- 瀑布下端伸进河层，水面会盖住贴图边缘。 -->
+          <g class="waterfall" transform="translate(813 145)">
+            <image class="waterfall-art" href="./scenery/waterfall.webp" width="72" height="199" preserveAspectRatio="none"/>
+            <path class="waterfall-gleam" d="M47 14c-8 10-12 20-15 32s-6 23-7 33m18 22c-5 11-2 23-3 38s-5 23-2 43"/>
           </g>
 
           <!-- 左侧树林 -->
@@ -109,17 +74,10 @@
             </g>
           </g>
 
-          <!-- 左侧山坡瞭望塔 -->
-          <g class="watchtower" transform="translate(122 186)">
-            <path class="tower-shadow" d="M8 124h46l-6 10H14Z"/>
-            <path d="M16 126 22 52h18l6 74h-5l-4-66H25l-4 66Z" fill="url(#tower-wood)"/>
-            <path d="M21 76h20m-22 24h24M22 58l19 18m-20 0 20-18M20 78l22 22m-22 0 22-22" stroke="#5d3f2b" stroke-width="2" fill="none"/>
-            <rect x="12" y="42" width="38" height="10" rx="2" fill="#9a7050" stroke="#5d3f2b" stroke-width="1.2"/>
-            <path d="M14 42V30h34v12" fill="none" stroke="#6e4c35" stroke-width="2"/>
-            <rect x="20" y="24" width="22" height="18" fill="#ebd9b7" stroke="#6e4c35" stroke-width="1.2"/>
-            <rect class="window-glow" x="26" y="28" width="10" height="9" rx="1"/>
-            <path d="M8 25 31 6l23 19Z" fill="#6b7f6e" stroke="#455548" stroke-width="1.3" stroke-linejoin="round"/>
-            <path d="M31 2v5" stroke="#455548" stroke-width="1.8" stroke-linecap="round"/>
+          <g class="watchtower" transform="translate(112 154)">
+            <ellipse class="scenery-shadow" cx="30" cy="154" rx="32" ry="5"/>
+            <image class="building-art" href="./scenery/watchtower.webp" width="62" height="157" preserveAspectRatio="none"/>
+            <ellipse class="scenery-lamplight" cx="19.5" cy="33" rx="12" ry="13"/>
           </g>
 
           <!-- 右侧树林 -->
@@ -137,16 +95,11 @@
             </g>
           </g>
 
-          <!-- 右侧山脚小屋 -->
-          <g class="yard-cabin" transform="translate(996 246)">
-            <ellipse class="cabin-shadow" cx="38" cy="66" rx="38" ry="6"/>
-            <rect x="52" y="8" width="8" height="18" rx="1" fill="#8b6855"/>
-            <path class="cabin-smoke" d="M56 6c-3-6 4-10 1-16"/>
-            <rect x="12" y="28" width="52" height="36" rx="2" fill="url(#cabin-wall)" stroke="#9a8364" stroke-width="1.2"/>
-            <path d="M6 30 38 10l32 20Z" fill="#b4674d" stroke="#7d4330" stroke-width="1.4" stroke-linejoin="round"/>
-            <rect x="23" y="42" width="12" height="22" rx="6" fill="#7d563c" stroke="#5b3d29" stroke-width="1"/>
-            <rect class="window-glow" x="43" y="40" width="13" height="12" rx="1.5"/>
-            <path d="M49.5 40v12M43 46h13" stroke="#7d563c" stroke-width="1"/>
+          <g class="yard-cabin" transform="translate(978 233)">
+            <ellipse class="scenery-shadow" cx="56" cy="76" rx="53" ry="6"/>
+            <path class="cabin-smoke" d="M88 2c-3-6 2-8 2-13s-3-6 0-12"/>
+            <image class="building-art" href="./scenery/cottage.webp" width="112" height="76" preserveAspectRatio="none"/>
+            <ellipse class="scenery-lamplight" cx="63" cy="49" rx="16" ry="13"/>
           </g>
         </svg>
         <div class="railway" id="railway" aria-hidden="true">
@@ -173,11 +126,7 @@
           <g clip-path="url(#river-shape)">
             <rect width="1200" height="120" fill="url(#river-gradient)"/>
             <g class="mountain-reflection" mask="url(#reflection-mask)">
-              <g transform="translate(0 111) scale(1 -.32)">
-                <use href="#mountain-far"/>
-                <use href="#mountain-mid"/>
-                <use href="#mountain-near"/>
-              </g>
+              <use href="#mountain-art" transform="translate(0 111) scale(1 -.32)"/>
             </g>
             <g class="river-ice">
               <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
@@ -480,39 +429,62 @@
         <h2 id="mahjong-title">花开半夏 · 麻将</h2>
         <p id="mahjong-balance" class="mahjong-balance"></p>
       </div>
-      <button id="close-mahjong" class="button hang" type="button" autofocus>回后院</button>
+      <div class="mahjong-header-actions">
+        <button id="mahjong-guide-open" class="button hang" type="button">规则</button>
+        <button id="close-mahjong" class="button hang" type="button" autofocus>回后院</button>
+      </div>
     </header>
+    <div id="mahjong-hud" class="mahjong-hud" aria-label="当前牌局状态" hidden>
+      <div class="mahjong-round">
+        <h3 id="mahjong-round"></h3>
+        <div class="mahjong-round-score">
+          <span class="mahjong-label">本局得分</span>
+          <strong id="mahjong-score"></strong><span id="mahjong-target"></span>
+        </div>
+      </div>
+      <progress id="mahjong-progress" aria-label="本局得分进度"></progress>
+      <div id="mahjong-counts" class="mahjong-counts"></div>
+      <p id="mahjong-boss" class="mahjong-boss" hidden></p>
+      <p id="mahjong-last-play" class="mahjong-last-play"></p>
+    </div>
     <div class="mahjong-body">
       <p id="mahjong-status" class="mahjong-status" role="status"></p>
+      <button class="button hang" id="mahjong-retry" type="button" hidden>重试</button>
+      <section id="mahjong-receipt" class="mahjong-receipt" aria-labelledby="mahjong-receipt-title" hidden>
+        <h3 id="mahjong-receipt-title"></h3>
+        <dl id="mahjong-receipt-totals"></dl>
+      </section>
       <section id="mahjong-lobby" class="mahjong-lobby" hidden>
-        <p>11 张起手，连闯五局雅集！出牌按「底分 × 倍数」算分，过局进小铺收锦囊、读牌谱、点化手牌；还能用积分加摸（1→2→3→4 积分）冲 14 张四川麻将大胡。</p>
+        <h3>开新局</h3>
+        <p>十一张起手，连闯五局。牌型按底分和倍数计分，过局可到小铺收锦囊、读牌谱、强化手牌。</p>
         <div class="mahjong-lobby-actions">
           <button id="mahjong-start" class="button primary" type="button">使用花开半夏入场券开局</button>
           <button id="mahjong-buy-ticket" class="button hang" type="button">去小卖部买入场券</button>
         </div>
       </section>
-      <section id="mahjong-receipt" class="mahjong-receipt" aria-labelledby="mahjong-receipt-title" hidden>
-        <h3 id="mahjong-receipt-title"></h3>
-        <dl id="mahjong-receipt-totals"></dl>
-      </section>
       <section id="mahjong-table" class="mahjong-table" aria-label="当前牌局" hidden>
-        <div class="mahjong-hud">
-          <div class="mahjong-round">
-            <strong id="mahjong-round"></strong>
-            <span id="mahjong-score"></span>
+        <div id="mahjong-play-area" class="mahjong-play-area" hidden>
+          <div class="mahjong-hand-head">
+            <h3>手牌 <span id="mahjong-hand-count"></span></h3>
+            <button class="button mahjong-text-button" id="mahjong-clear" type="button" hidden>取消选牌</button>
           </div>
-          <progress id="mahjong-progress" aria-label="本局得分进度"></progress>
-          <div id="mahjong-counts" class="mahjong-counts"></div>
-          <p id="mahjong-boss" class="mahjong-boss" hidden></p>
-          <p id="mahjong-last-play" class="mahjong-last-play"></p>
+          <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
+          <div class="mahjong-preview">
+            <div id="mahjong-formula" class="mahjong-formula" aria-live="polite"></div>
+            <details class="mahjong-breakdown" id="mahjong-breakdown" hidden>
+              <summary>计分明细</summary>
+              <div id="mahjong-triggers" class="mahjong-triggers"></div>
+            </details>
+            <div id="mahjong-waits" class="mahjong-waits" hidden></div>
+          </div>
         </div>
-        <div class="mahjong-joker-bar">
-          <div class="mahjong-joker-head">
-            <span id="mahjong-joker-count">锦囊栏 0/5</span>
+        <details class="mahjong-joker-bar">
+          <summary>
+            <span id="mahjong-joker-count">锦囊 0 / 5</span>
             <span id="mahjong-deck-enhances" class="mahjong-deck-enhances"></span>
-          </div>
+          </summary>
           <div id="mahjong-jokers" class="mahjong-jokers" aria-label="已收锦囊"></div>
-        </div>
+        </details>
         <div id="mahjong-shop" class="mahjong-shop" hidden>
           <div class="mahjong-shop-head">
             <h3>花开半夏小铺</h3>
@@ -531,44 +503,53 @@
             <h4>点化符 · 强化牌堆</h4>
             <div id="mahjong-shop-tarots" class="mahjong-shop-grid"></div>
           </div>
-          <div class="mahjong-shop-actions">
-            <button id="mahjong-reroll" class="button hang" type="button">刷新</button>
-            <button id="mahjong-next-round" class="button primary" type="button">赴下一局</button>
-          </div>
-        </div>
-        <div id="mahjong-play-area" class="mahjong-play-area">
-          <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
-          <div class="mahjong-preview">
-            <div id="mahjong-formula" class="mahjong-formula" aria-live="polite"></div>
-            <p id="mahjong-triggers" class="mahjong-triggers"></p>
-            <div id="mahjong-waits" class="mahjong-waits" hidden></div>
-          </div>
-          <div class="mahjong-actions">
-            <button class="button primary" id="mahjong-play" type="button">出牌</button>
-            <button class="button hang" id="mahjong-discard" type="button">换牌</button>
-            <button class="button hang" id="mahjong-draw" type="button">加摸 · 1 积分</button>
-            <button class="button hang" id="mahjong-hint" type="button">推荐一手</button>
-            <button class="button hang" id="mahjong-clear" type="button" hidden>取消选牌</button>
-            <button class="button hang mahjong-settle-btn" id="mahjong-settle" type="button">收手计算</button>
-          </div>
         </div>
       </section>
-      <div class="mahjong-confirm" id="mahjong-confirm" hidden>
-        <p id="mahjong-confirm-text"></p>
-        <div class="mahjong-confirm-actions">
-          <button class="button hang" id="mahjong-cancel" type="button">取消</button>
-          <button class="button primary" id="mahjong-confirm-action" type="button">确认</button>
+      <section id="mahjong-ranking" class="mahjong-ranking" aria-labelledby="mahjong-ranking-title" hidden>
+        <div class="mahjong-ranking-head">
+          <h3 id="mahjong-ranking-title">得分排行 Top 3</h3>
+          <span class="mahjong-ranking-note">全院最高</span>
         </div>
+        <ol id="mahjong-ranking-list" class="mahjong-ranking-list"></ol>
+      </section>
+      <div class="mahjong-options">
+        <button class="button mahjong-text-button" id="mahjong-settle" type="button" hidden>收手计算</button>
+        <button class="button mahjong-text-button" id="mahjong-restart" type="button" hidden>放弃本局并重开</button>
       </div>
-      <button class="button hang" id="mahjong-retry" type="button" hidden>重试</button>
-      <button class="button hang" id="mahjong-restart" type="button" hidden>放弃本局并重开</button>
-      <details class="mahjong-guide">
-        <summary>玩法与牌型说明</summary>
-        <p>每局 11 张起手，出牌后自动免费补回 11 张。既可打出 2–5 张短手牌型，也可直接凑齐 8/11/14 张四川麻将胡牌（平胡、对对胡、清一色、带幺九、将对、七对、龙七对、清龙七对等，带根每根 +2 倍）。付费加摸最多扩至 14 张，单局费用按 1→2→3→4 积分递增，摸来的「手气牌（运）」计分自带 +10 底分；留着积分不摸，过局每满 5 积分可多领 1 积分利息（上限 5）。</p>
+    </div>
+    <footer id="mahjong-controls" class="mahjong-controls" hidden>
+      <div id="mahjong-play-actions" class="mahjong-actions" role="group" aria-label="出牌操作" hidden>
+        <button class="button hang" id="mahjong-hint" type="button">推荐一手</button>
+        <button class="button hang" id="mahjong-discard" type="button">换牌</button>
+        <button class="button hang" id="mahjong-draw" type="button">加摸 · 1 积分</button>
+        <button class="button primary" id="mahjong-play" type="button">出牌</button>
+      </div>
+      <div id="mahjong-shop-actions" class="mahjong-shop-actions" role="group" aria-label="小铺操作" hidden>
+        <button id="mahjong-reroll" class="button hang" type="button">刷新</button>
+        <button id="mahjong-next-round" class="button primary" type="button">赴下一局</button>
+      </div>
+    </footer>
+    <dialog class="mahjong-confirm" id="mahjong-confirm" aria-labelledby="mahjong-confirm-title" aria-describedby="mahjong-confirm-text">
+      <h3 id="mahjong-confirm-title"></h3>
+      <p id="mahjong-confirm-text"></p>
+      <div class="mahjong-confirm-actions">
+        <button class="button hang" id="mahjong-cancel" type="button" autofocus>取消</button>
+        <button class="button primary" id="mahjong-confirm-action" type="button">确认</button>
+      </div>
+    </dialog>
+    <dialog class="mahjong-guide-dialog" id="mahjong-guide-dialog" aria-labelledby="mahjong-guide-title">
+      <header class="mahjong-guide-header">
+        <h3 id="mahjong-guide-title">玩法与牌型说明</h3>
+        <button class="button hang" id="mahjong-guide-close" type="button" autofocus>关闭</button>
+      </header>
+      <div class="mahjong-guide-body">
+        <p>每局 11 张起手，出牌后自动免费补回 11 张。既可打出 2–5 张短手牌型，也可直接凑齐 8/11/14 张四川麻将胡牌（平胡、对对胡、清一色、带幺九、将对、七对、龙七对、清龙七对等，带根每根 +2 倍）。</p>
+        <p><strong>连势（换着出牌）</strong>：相邻两手打出不同大类的牌型（大类见下方：对子类 / 连张类 / 同牌类 / 复合类 / 川麻胡牌，例如先出「顺子」再出「对子」或「刻子」），本手倍数额外 +2。</p>
+        <p><strong>积分（局内货币）</strong>：仅在当前这把牌局内使用，与「得分」「沙币」互不混淆。开局自带初始积分，每过一局按「基础奖励 + 余手奖励 + 利息（每留 5 积分多领 1 积分，上限 5）」发放。打牌时可用积分付费加摸（单局费用按 1→2→3→4 积分递增，最多扩至 14 张，摸来的「手气牌（运）」计分自带 +10 底分）；过局后可在「花开半夏小铺」用积分收锦囊、研读牌谱、施展强化符或刷新货架。本场结算或重开后积分清零，不带回后院。</p>
         <dl id="mahjong-melds"></dl>
         <p>初局未过不返沙币（亏 20）；普通分数过 1–3 局仍会亏本，但若胡出高分大牌可凭总得分（每 180 分 +1 沙币）突破回本并赚取高额收益，最高返还 150 沙币。</p>
-      </details>
-    </div>
+      </div>
+    </dialog>
   </dialog>
 
   <dialog class="hotpot-meal" id="hotpot-meal" aria-labelledby="hotpot-title">

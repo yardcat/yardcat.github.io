@@ -10,17 +10,46 @@ export { dealOpening };
 
 const DAY = 86400000;
 const RECEIPT_RETENTION = 7 * DAY;
+const TOP_SCORES_LIMIT = 3;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const ACTIONS = ['status', 'start', 'restart', 'draw', 'discard', 'play', 'buy-joker', 'sell-joker', 'buy-planet', 'buy-tarot', 'reroll', 'next-round', 'settle'];
 const SETTLE_REASONS = new Set(['cleared', 'failed', 'left']);
 const validId = value => typeof value === 'string' && UUID.test(value);
 
+function normalizeTopScores(entries = []) {
+  const byId = new Map();
+  for (const entry of entries) {
+    if (!entry || !Number.isSafeInteger(entry.points) || entry.points <= 0) continue;
+    const key = entry.id ?? `${entry.points}:${entry.cleared ?? 0}:${entry.settledAt ?? 0}`;
+    if (!byId.has(key)) {
+      byId.set(key, {
+        id: entry.id,
+        points: entry.points,
+        cleared: Number.isSafeInteger(entry.cleared) ? entry.cleared : 0,
+        settledAt: Number.isSafeInteger(entry.settledAt) ? entry.settledAt : 0,
+      });
+    }
+  }
+  return [...byId.values()]
+    .sort((a, b) => b.points - a.points || b.cleared - a.cleared || a.settledAt - b.settledAt)
+    .slice(0, TOP_SCORES_LIMIT);
+}
+
+function recordTopScore(ledger, entry) {
+  if (!entry || !Number.isSafeInteger(entry.points) || entry.points <= 0) return;
+  ledger.topScores = normalizeTopScores([...(ledger.topScores ?? []), entry]);
+}
+
 function view(ledger, coins, tickets, token, runId) {
   const { active, receipts } = ledger;
-  if (active?.token === token && (!runId || active.id === runId)) return { coins, tickets, table: 'playing', game: publicRun(active) };
+  const topScores = (ledger.topScores ?? []).map(({ points, cleared, settledAt }) => ({ points, cleared, settledAt }));
+  const extra = topScores.length ? { topScores } : {};
+  if (active?.token === token && (!runId || active.id === runId)) {
+    return { coins, tickets, table: 'playing', game: publicRun(active), ...extra };
+  }
   const receipt = token && receipts.find(entry => entry.token === token && (!runId || entry.id === runId));
   const table = active ? 'busy' : 'open';
-  return { coins, tickets, table, ...(receipt && { receipt: receipt.summary }) };
+  return { coins, tickets, table, ...(receipt && { receipt: receipt.summary }), ...extra };
 }
 
 function isValidRun(run) {
@@ -38,6 +67,7 @@ function finish(ledger, coins, now, reason) {
   };
   ledger.active = null;
   ledger.receipts = [{ id, token, settledAt: now, summary }, ...ledger.receipts];
+  recordTopScore(ledger, { id, points, cleared, settledAt: now });
   return coins + payout;
 }
 
@@ -57,10 +87,18 @@ export function operateMahjong(store, input, {
   }
   return store.transact(row => {
     const saved = row?.state.mahjong;
+    const receipts = (saved?.receipts ?? []).filter(entry => now - entry.settledAt < RECEIPT_RETENTION);
+    const seedScores = saved?.topScores ?? receipts.map(entry => ({
+      id: entry.id,
+      points: entry.summary?.points ?? 0,
+      cleared: entry.summary?.cleared ?? 0,
+      settledAt: entry.settledAt ?? 0,
+    }));
     const ledger = {
       active: saved?.active ?? null,
       lastStart: saved?.lastStart ?? null,
-      receipts: (saved?.receipts ?? []).filter(entry => now - entry.settledAt < RECEIPT_RETENTION),
+      receipts,
+      topScores: normalizeTopScores(seedScores),
     };
     let coins = row?.state.coins ?? 0;
     const goods = { ...(row?.state.goods ?? {}) };
@@ -124,6 +162,7 @@ export function operateMahjong(store, input, {
         entryFee: ENTRY_FEE, payout, net: payout - ENTRY_FEE, reason, lastPlay: null,
       };
       ledger.receipts = [{ id: operationId, token, settledAt: now, summary }, ...ledger.receipts];
+      recordTopScore(ledger, { id: operationId, points, cleared, settledAt: now });
       coins += payout;
       changed = true;
       return respond(200, null, operationId);

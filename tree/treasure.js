@@ -445,8 +445,10 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
 
   const priceOf = item => shopPrices?.[item.id];
 
+  const mahjongLive = () => mahjongActive || Boolean(hooks.hasActiveMahjong?.());
+
   function useButton(item, owned, message) {
-    const resuming = Boolean(item.opensMahjong && mahjongActive && owned === 0);
+    const resuming = Boolean(item.opensMahjong && mahjongLive() && owned === 0);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'button hang shop-use';
@@ -510,7 +512,8 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const focusedItem = pouchItems.contains(document.activeElement)
       ? document.activeElement.closest('[data-shop]')?.dataset.shop : null;
     const goods = saved.goods ?? {};
-    const owned = POUCH_GOODS.filter(item => goods[item.id] > 0 || (item.opensMahjong && mahjongActive));
+    const isMahjongLive = mahjongLive();
+    const owned = POUCH_GOODS.filter(item => goods[item.id] > 0 || (item.opensMahjong && isMahjongLive));
     const total = owned.reduce((count, item) => count + (goods[item.id] ?? 0), 0);
     const hasEntries = owned.length > 0;
     pouchCount.textContent = total > 99 ? '99+' : total ? String(total) : '局';
@@ -526,7 +529,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const name = document.createElement('strong');
       name.textContent = item.name;
       const quantity = document.createElement('small');
-      quantity.textContent = item.opensMahjong && mahjongActive
+      quantity.textContent = item.opensMahjong && isMahjongLive
         ? (count ? `持有 × ${count} · 牌局进行中` : '牌局进行中')
         : `持有 × ${count}`;
       details.append(name, quantity);
@@ -835,6 +838,12 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     shopTabGoods.focus({ preventScroll: true });
   }
 
+  function refreshMahjong() {
+    if (!saved) return;
+    renderShop();
+    renderPouch();
+  }
+
   syncThrottled();
-  return { sync, syncThrottled, claimVisitor, previewItem, showCaption, openShop, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
+  return { sync, syncThrottled, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
 }

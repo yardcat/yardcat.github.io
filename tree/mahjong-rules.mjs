@@ -16,9 +16,9 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 export const extraDrawCost = (roundDraws = 0) => DRAW_COSTS[Math.min(Math.max(0, roundDraws), DRAW_COSTS.length - 1)];
 
 export const ENHANCEMENTS = {
-  gold: { id: 'gold', name: '金边牌', tag: '金', description: '计分时 +30 底分' },
-  ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', description: '计分时 +4 倍数' },
-  jade: { id: 'jade', name: '翡翠牌', tag: '翠', description: '计分时 ×1.5 倍数' },
+  gold: { id: 'gold', name: '金边牌', tag: '金', description: '计分时底分加 30' },
+  ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', description: '计分时倍数加 4' },
+  jade: { id: 'jade', name: '翡翠牌', tag: '翠', description: '计分时倍数 ×1.5' },
 };
 
 export const BOSS_MODIFIERS = {
@@ -45,7 +45,7 @@ export const JOKERS = {
   hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, description: '每留 2 积分：+6 底分（上限 +90）' },
   clay: { id: 'clay', name: '青瓦印', rarity: 'rare', cost: 6, description: '刻子/四同杠/三带二：×1.5 倍' },
   silk: { id: 'silk', name: '一色绸', rarity: 'rare', cost: 6, description: '选牌全为同一花色：+4 倍，×1.4 倍' },
-  chainMaster: { id: 'chainMaster', name: '连庄符', rarity: 'rare', cost: 6, description: '触发「连势」时：×1.6 倍' },
+  chainMaster: { id: 'chainMaster', name: '连庄符', rarity: 'rare', cost: 6, description: '触发「连势」（换不同大类牌型出牌）时：×1.6 倍' },
   lastStand: { id: 'lastStand', name: '压轴戏', rarity: 'rare', cost: 6, description: '本局最后一次出牌：+6 倍，×1.5 倍' },
   fullHand: { id: 'fullHand', name: '满堂红', rarity: 'rare', cost: 6, description: '打出满 5 张牌时：+50 底分，×1.5 倍' },
   gambler: { id: 'gambler', name: '好运签', rarity: 'rare', cost: 6, description: '每张加摸的「手气牌」：+1 倍且额外 ×1.25 倍' },
@@ -54,9 +54,9 @@ export const JOKERS = {
 };
 
 export const TAROTS = {
-  gild: { id: 'gild', name: '点金符', cost: 3, enhance: 'gold', count: 3, description: '随机点化 3 张牌为金边牌（+30 底分）' },
-  crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', count: 2, description: '随机点化 2 张牌为朱砂牌（+4 倍）' },
-  emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', count: 2, description: '随机点化 2 张牌为翡翠牌（×1.5 倍）' },
+  gild: { id: 'gild', name: '点金符', cost: 3, enhance: 'gold', count: 3, description: '随机点化 3 张牌为金边牌（底分加 30）' },
+  crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', count: 2, description: '随机点化 2 张牌为朱砂牌（倍数加 4）' },
+  emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', count: 2, description: '随机点化 2 张牌为翡翠牌（倍数 ×1.5）' },
   fortune: { id: 'fortune', name: '招财符', cost: 2, grantGold: 6, description: '立刻收获 6 积分（净赚 4 积分）' },
 };
 
@@ -230,6 +230,7 @@ export function evaluateMeld(tiles, context = {}) {
     qingLongQiDui: Boolean(hu?.qingLongQiDui),
   };
 
+  let tileRankSum = 0;
   let tileChips = 0;
   let paidCount = 0;
   let enhancedCount = 0;
@@ -237,7 +238,11 @@ export function evaluateMeld(tiles, context = {}) {
   let enhanceAddMult = 0;
   let enhanceXMult = 1;
   for (const tile of tiles) {
-    if (!isSealedByBoss(tile.kind, boss)) tileChips += tileRank(tile.kind) * 2;
+    const rank = tileRank(tile.kind);
+    if (!isSealedByBoss(tile.kind, boss)) {
+      tileRankSum += rank;
+      tileChips += rank * 2;
+    }
     if (tile.paid) paidCount += 1;
     if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += 30; }
     else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += 4; }
@@ -254,30 +259,49 @@ export function evaluateMeld(tiles, context = {}) {
     const stats = meldStats(meld.id, levels);
     let chips = stats.chips + tileChips + enhanceAddChips + paidCount * PAID_TILE_CHIPS;
     let mult = stats.mult + enhanceAddMult + paidCount * PAID_TILE_MULT;
+    const chipParts = [`牌型 ${stats.chips}`];
+    if (tileChips) chipParts.push(`点数 ${tileRankSum}×2(${tileChips})`);
+    const multParts = [`牌型 ${stats.mult}`];
     const triggers = [];
-    if (paidCount) triggers.push(`手气牌×${paidCount} +${paidCount * PAID_TILE_CHIPS}底`);
-    if (enhanceAddChips) triggers.push(`金边牌 +${enhanceAddChips}底`);
-    if (enhanceAddMult) triggers.push(`朱砂牌 +${enhanceAddMult}倍`);
+    if (paidCount) {
+      const paidChips = paidCount * PAID_TILE_CHIPS;
+      chipParts.push(`手气×${paidCount}(${paidChips})`);
+      triggers.push(`手气牌×${paidCount} ${paidChips}底`);
+    }
+    if (enhanceAddChips) {
+      chipParts.push(`金边(${enhanceAddChips})`);
+      triggers.push(`金边牌 ${enhanceAddChips}底`);
+    }
+    if (enhanceAddMult) {
+      multParts.push(`朱砂(${enhanceAddMult})`);
+      triggers.push(`朱砂牌 ${enhanceAddMult}倍`);
+    }
     if (enhanceXMult > 1) {
+      const xText = `×${Number(enhanceXMult.toFixed(2))}`;
       mult *= enhanceXMult;
-      triggers.push(`翡翠牌 ×${Number(enhanceXMult.toFixed(2))}`);
+      multParts.push(`翡翠(${xText})`);
+      triggers.push(`翡翠牌 ${xText}`);
     }
 
     const chain = Boolean(lastFamily && lastFamily !== meld.family);
     if (chain) {
       mult += 2;
-      triggers.push('连势 +2倍');
+      multParts.push('连势·换类(2)');
+      triggers.push('连势·换类 2倍');
     }
     if (meld.family === '川麻胡牌' && hu?.roots && !meld.id.includes('Long')) {
       mult += hu.roots * 2;
-      triggers.push(`带${hu.roots}根 +${hu.roots * 2}倍`);
+      multParts.push(`带根(${hu.roots * 2})`);
+      triggers.push(`带${hu.roots}根 ${hu.roots * 2}倍`);
     }
     if (meld.family === '川麻胡牌' && tiles.length >= 11) {
       const sizeChips = tiles.length === 14 ? 55 : 25;
       const sizeMult = tiles.length === 14 ? 4 : 2;
       chips += sizeChips;
       mult += sizeMult;
-      triggers.push(`${tiles.length}张大胡 +${sizeChips}底+${sizeMult}倍`);
+      chipParts.push(`${tiles.length}张大胡(${sizeChips})`);
+      multParts.push(`${tiles.length}张大胡(${sizeMult})`);
+      triggers.push(`${tiles.length}张大胡 ${sizeChips}底 ${sizeMult}倍`);
     }
 
     // 锦囊按持有顺序依次触发：先加底分/倍数，再叠乘倍数。
@@ -285,35 +309,61 @@ export function evaluateMeld(tiles, context = {}) {
       const joker = JOKERS[id];
       if (!joker) continue;
       if (id === 'ginkgo' && meld.family === '连张') {
-        chips += 50; mult += 2; triggers.push(`${joker.name} +50底+2倍`);
+        chips += 50; mult += 2;
+        chipParts.push(`${joker.name}(50)`); multParts.push(`${joker.name}(2)`);
+        triggers.push(`${joker.name} 50底 2倍`);
       } else if (id === 'double' && meld.family === '对子') {
-        chips += 40; mult += 3; triggers.push(`${joker.name} +40底+3倍`);
+        chips += 40; mult += 3;
+        chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(3)`);
+        triggers.push(`${joker.name} 40底 3倍`);
       } else if (id === 'lamp' && suits === 2) {
-        chips += 45; mult += 2; triggers.push(`${joker.name} +45底+2倍`);
+        chips += 45; mult += 2;
+        chipParts.push(`${joker.name}(45)`); multParts.push(`${joker.name}(2)`);
+        triggers.push(`${joker.name} 45底 2倍`);
       } else if (id === 'terminal' && terminals > 0) {
-        chips += 30 * terminals; mult += terminals; triggers.push(`${joker.name} +${30 * terminals}底+${terminals}倍`);
+        const bonus = 30 * terminals;
+        chips += bonus; mult += terminals;
+        chipParts.push(`${joker.name}(${bonus})`); multParts.push(`${joker.name}(${terminals})`);
+        triggers.push(`${joker.name} ${bonus}底 ${terminals}倍`);
       } else if (id === 'hoarder' && gold >= 2) {
         const bonus = Math.min(90, Math.floor(gold / 2) * 6);
-        chips += bonus; triggers.push(`${joker.name} +${bonus}底`);
+        chips += bonus;
+        chipParts.push(`${joker.name}(${bonus})`);
+        triggers.push(`${joker.name} ${bonus}底`);
       } else if (id === 'clay' && (meld.family === '同牌' || meld.family === '复合')) {
-        mult *= 1.5; triggers.push(`${joker.name} ×1.5`);
+        mult *= 1.5;
+        multParts.push(`${joker.name}(×1.5)`);
+        triggers.push(`${joker.name} ×1.5`);
       } else if (id === 'silk' && suits === 1) {
-        mult = (mult + 4) * 1.4; triggers.push(`${joker.name} +4倍×1.4`);
+        mult = (mult + 4) * 1.4;
+        multParts.push(`${joker.name}(4, ×1.4)`);
+        triggers.push(`${joker.name} 4倍×1.4`);
       } else if (id === 'chainMaster' && chain) {
-        mult *= 1.6; triggers.push(`${joker.name} ×1.6`);
+        mult *= 1.6;
+        multParts.push(`${joker.name}(×1.6)`);
+        triggers.push(`${joker.name} ×1.6`);
       } else if (id === 'lastStand' && playsLeft === 1) {
-        mult = (mult + 6) * 1.5; triggers.push(`${joker.name} +6倍×1.5`);
+        mult = (mult + 6) * 1.5;
+        multParts.push(`${joker.name}(6, ×1.5)`);
+        triggers.push(`${joker.name} 6倍×1.5`);
       } else if (id === 'fullHand' && tiles.length === 5) {
-        chips += 50; mult *= 1.5; triggers.push(`${joker.name} +50底×1.5`);
+        chips += 50; mult *= 1.5;
+        chipParts.push(`${joker.name}(50)`); multParts.push(`${joker.name}(×1.5)`);
+        triggers.push(`${joker.name} 50底×1.5`);
       } else if (id === 'gambler' && paidCount > 0) {
         const factor = Number((1.25 ** paidCount).toFixed(2));
         mult = (mult + paidCount) * factor;
-        triggers.push(`${joker.name} +${paidCount}倍×${factor}`);
+        multParts.push(`${joker.name}(${paidCount}, ×${factor})`);
+        triggers.push(`${joker.name} ${paidCount}倍×${factor}`);
       } else if (id === 'shiny' && enhancedCount > 0) {
         const factor = Number((1.4 ** enhancedCount).toFixed(2));
-        mult *= factor; triggers.push(`${joker.name} ×${factor}`);
+        mult *= factor;
+        multParts.push(`${joker.name}(×${factor})`);
+        triggers.push(`${joker.name} ×${factor}`);
       } else if (id === 'grandmaster') {
-        chips += 40; mult *= 1.8; triggers.push(`${joker.name} +40底×1.8`);
+        chips += 40; mult *= 1.8;
+        chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(×1.8)`);
+        triggers.push(`${joker.name} 40底×1.8`);
       }
     }
 
@@ -322,7 +372,8 @@ export function evaluateMeld(tiles, context = {}) {
     if (!best || score >= best.score) {
       best = {
         id: meld.id, name: meld.name, family: meld.family, level: stats.level,
-        chips: Math.round(chips), multiplier: displayMult, triggers, chain, score,
+        chips: Math.round(chips), multiplier: displayMult,
+        chipParts, multParts, triggers, chain, score,
       };
     }
   }

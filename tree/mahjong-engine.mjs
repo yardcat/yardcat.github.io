@@ -3,7 +3,7 @@ import {
   STARTING_HAND, HAND_LIMIT, PLAYS_PER_ROUND, DISCARDS_PER_ROUND, PLANET_COST,
   BLINDS, BOSS_MODIFIERS, ENHANCEMENTS, JOKERS, MELDS, TAROTS,
   evaluateMeld, extraDrawCost, jokerSellValue, tileKind, tileName,
-} from './mahjong-rules.mjs?v=3.4.2';
+} from './mahjong-rules.mjs?v=3.4.9';
 
 const DAY = 86400000;
 
