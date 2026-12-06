@@ -11,7 +11,7 @@
 | 路径 | 是什么 | 入口 | 有无后端 |
 | --- | --- | --- | --- |
 | `index.html` + `assets/` | **成都市地方史资源库**，单文件应用（HTML 内联全部 CSS/JS，162 KB），检索数据 8.2 MB | `/index.html` | 无，纯本地检索 |
-| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | 线上 `https://garden.cssly.top/tree/`；Pages 上的 `/tree/` 只做跳转 | 有，走 EdgeOne（CloudBase 已停用） |
+| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | 线上 `https://garden.cssly.top/tree/`；Pages 上的 `/tree/` 只做跳转 | 有，EdgeOne 线上；阿里云 ECS 也已部署（`http://8.156.79.45:8080/tree/`，见 16.4.1） |
 | `feed/` | **哄沙沙吃饭 · 投喂大作战**，独立小游戏页 | `/feed/index.html` | 无 |
 | `fireworks/` | **夜空烟花 · 沙沙我爱你**，独立烟花页 | `/fireworks/index.html` | 无 |
 | `cloudbase/` | 云函数 `api` + PostgreSQL 建表 SQL | — | 就是 tree 的后端（CloudBase 版） |
@@ -749,7 +749,41 @@ systemctl restart garden         # 重启
 systemctl status garden          # 状态
 ```
 
+### 16.4.1 已部署实例（阿里云 ECS）
+
+2026-12-06 部署完成，这是目前**唯一一份能跑在境内节点上的后端**。
+
+| 项 | 值 |
+| --- | --- |
+| 实例 | `cssly` / `i-2vc8m53xcit4cbh809xl` |
+| 地域 | 西南1（成都） |
+| 公网 IP | `8.156.79.45`（`cssly.top` 与 `www` 的 A 记录也是它，见 15.1.2） |
+| 系统 | Alibaba Cloud Linux 3.2104 LTS（RHEL 系，用 `dnf`） |
+| 规格 | 2 核 2 GiB / 3 Mbps 固定带宽 / 40 GiB ESSD Entry |
+| 访问 | `http://8.156.79.45:8080/tree/` |
+| 代码 | `/opt/garden`（`git clone --depth 1`，不是 rsync） |
+| 数据 | `/opt/garden/data/` |
+| 服务 | systemd `garden`，已 enable，Node 20.2.1（`dnf install nodejs`） |
+| 安全组 | `sg-2vcchwnn7ouurobcoyrj`，入方向已放行 22 / 3389 / ICMP / **8080** |
+
+**为什么用 8080 而不是 80**：域名未备案，境内节点的 80/443 会被拦截。IP 直连 + 非标端口不受影响，实测首字节 **29ms**（EdgeOne 海外节点是 900–2400ms）。
+
+**这次是怎么部署的**（SSH 密钥没配，走的是网页通道）：
+
+1. 阿里云控制台 → 实例 → 远程连接 → Workbench → 免密登录（会自动创建一个 `AliyunServiceRoleForEcsWorkbench` 服务关联角色）
+2. `dnf install -y git tar xz` + `dnf install -y nodejs`
+3. `git clone --depth 1 https://github.com/yardcat/yardcat.github.io.git /opt/garden`
+4. 数据用 `node scripts/export-live.mjs` 从线上导出 → `tar czf` → base64 分三段贴进终端 → `base64 -d | tar xz -C /opt/garden`
+5. `bash /opt/garden/scripts/install-server.sh`
+
+**两个坑**：
+
+- 安全组要在控制台加规则，**实例内改不了**。表单里的下拉是自研组件，`el.click()` 和 `dispatchEvent(new MouseEvent(...))` 都不生效，必须派发 **`mousedown`**（不是 `click`）才会展开；提交按钮则相反，要用真实鼠标事件（CDP `Input.dispatchMouseEvent`）才触发。
+- 仓库 `data/` 在 `.gitignore` 里，`git clone` 拿不到数据，必须单独传。8KB 用 base64 贴进终端比折腾 scp 快。
+
 ### 16.5 数据迁移
+
+**从 CloudBase 迁**（旧路径）：
 
 ```bash
 # 1. 从 CloudBase 导出（需要 tcb 已登录）
@@ -758,9 +792,20 @@ python3 scripts/export-cloudbase.py          # 产出 dump.json
 python3 scripts/build-data.py dump.json --out data/
 ```
 
-`build-data.py` 会打印摘要（沙币、挖掘次数、物品数、风铃、弹幕），**迁移前后对一遍**，数字不对就别切。
+**从 EdgeOne 线上迁**（现在推荐，少一步、不依赖 tcb 凭证）：
 
-⚠️ 导出后到切换前，CloudBase 上如果还有人玩，数据会变。切之前重新导一次。
+```bash
+node scripts/export-live.mjs                 # 默认拉 https://garden.cssly.top
+node scripts/export-live.mjs https://example.com --out data
+```
+
+它直接打线上两个接口（`treasure sync` 带 `withFeed` + `comments`），把返回的扁平结构转成 `data/*.json`。**比走 Blob SDK 稳**：接口返回的就是服务器启动时要读的结构，不存在字段对不上。
+
+两个脚本都会打印摘要（沙币、挖掘次数、物品数、风铃、弹幕），**迁移前后对一遍**，数字不对就别切。
+
+⚠️ 导出后到切换前，源站上如果还有人玩，数据会变。切之前重新导一次。
+
+⚠️ **现在有两份独立数据**：EdgeOne Blob（`garden.cssly.top`）和 ECS（`/opt/garden/data`）。切域名前必须选定保留哪份，否则两边各走各的。
 
 ### 16.6 测试
 
@@ -773,10 +818,12 @@ node --test tests/edgeone-kv.test.mjs  # 12 个用例，测 handler 逻辑
 
 ### 16.7 与另外两套后端的关系
 
-| | CloudBase | EdgeOne | 自建 |
+| | CloudBase | EdgeOne | 自建（ECS） |
 | --- | --- | --- | --- |
 | 入口 | `cloudbase/functions/api/` | `edge-functions/` | `server/` + 复用 edge-functions |
 | 存储 | PostgreSQL | KV / Blob | JSON 文件 |
+| 节点 | 上海 | 新加坡 | 成都 |
+| 状态 | 已停用 | 线上在跑 | 已部署，等域名/备案 |
 | 前端怎么选 | hostname 是 `yardcat.github.io` | 其它域名同域 | 其它域名同域 |
 
 `shared-garden.js` 只有一行判断：

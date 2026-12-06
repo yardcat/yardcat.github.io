@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// 从线上站点（EdgeOne 版）导出全部状态，写成 server/ 要的 data/*.json。
+//
+// 为什么不用 Blob SDK：线上接口本来就会把完整快照吐出来，导出的东西和
+// 服务器启动时要读的东西是同一份结构，绕开 SDK 反而少一个依赖、少一处
+// 版本不一致的风险。
+//
+// 用法：
+//   node scripts/export-live.mjs                          # 默认 https://garden.cssly.top
+//   node scripts/export-live.mjs https://example.com --out data
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const base = (args.find(a => /^https?:\/\//.test(a)) || 'https://garden.cssly.top').replace(/\/$/, '');
+const outIndex = args.indexOf('--out');
+const outDir = path.resolve(outIndex >= 0 ? args[outIndex + 1] : 'data');
+
+async function getJson(url, init) {
+  const res = await fetch(url, init);
+  if (!res.ok) throw new Error(`${url} → ${res.status} ${await res.text().catch(() => '')}`.trim());
+  return res.json();
+}
+
+console.log(`源站：${base}`);
+
+// 一次 sync 同时带回宝箱、庭院快照和弹幕，线上首屏也是这么拿的。
+const sync = await getJson(`${base}/api/garden/treasure`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+  body: JSON.stringify({ action: 'sync', withFeed: true }),
+});
+
+const t = sync.treasure;
+if (!t) throw new Error('响应里没有 treasure，接口结构变了？');
+
+// 接口返回的是扁平 state + revision，存储要的是 { revision, state }。
+const treasure = { revision: Number(t.revision) || 0, state: { ...t } };
+delete treasure.state.revision;
+
+const feed = sync.feed;
+if (!feed) throw new Error('响应里没有 feed，withFeed 没生效？');
+
+const garden = {
+  plantedAt: Number(feed.plantedAt) || Date.now(),
+  revision: Number(feed.revision) || 0,
+  chimes: feed.chimes || [],
+  archive: feed.archive || [],
+  // 前端叫 messages，存储里沿用 cloudbase 时代的 barrage。
+  barrage: feed.messages || [],
+};
+
+let comments = [];
+try {
+  const res = await getJson(`${base}/api/comments`);
+  comments = Array.isArray(res) ? res : res.comments || [];
+} catch (error) {
+  console.warn(`评论拉取失败（按空处理）：${error.message}`);
+}
+
+const files = { 'treasure.json': treasure, 'garden.json': garden, 'comments.json': comments };
+for (const [name, payload] of Object.entries(files)) {
+  const text = JSON.stringify(payload);
+  await writeFile(path.join(outDir, name), text, 'utf8');
+  console.log(`  ${name.padEnd(15)} ${String(Buffer.byteLength(text)).padStart(7)} B`);
+}
+
+console.log('\n摘要：');
+console.log(`  沙币 ${t.coins} · 挖掘 ${t.digs} · 宝箱 revision ${treasure.revision}`);
+console.log(`  物品 ${Object.keys(t.items || {}).length} 类 · 道具 ${Object.keys(t.goods || {}).length} 件 · 访客记录 ${(t.visitorLog || []).length}`);
+console.log(`  风铃 ${garden.chimes.length} 只 · 归档 ${garden.archive.length} 条 · 弹幕 ${garden.barrage.length} 条`);
+console.log(`  庭院 revision ${garden.revision} · 评论 ${comments.length} 条`);
