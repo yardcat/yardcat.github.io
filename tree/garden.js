@@ -1,7 +1,7 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.0';
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.1';
-import { createCritters } from './animals.js?v=3.2.7';
+import { createCritters } from './animals.js?v=3.2.8';
 import { createSky } from './sky.js?v=3.1.2';
 import { createFx } from './fx.js?v=3.1.1';
 import { createFireworks } from './fireworks.js?v=3.6.0';

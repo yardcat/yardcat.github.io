@@ -28,7 +28,7 @@ const ATLAS_BASE_INSET = .08;
 // 同一深度从下到上留给树、飘叶和五只动物。
 const LAYERS_PER_DEPTH = 8;
 const depthIndex = bottom => Math.round(Math.max(0, Math.min(100, 100 - bottom)) * 100) * LAYERS_PER_DEPTH;
-const depthScale = bottom => 1 - Math.min(25, Math.max(0, bottom)) * .0064;
+const depthScale = bottom => 1 - Math.min(28, Math.max(0, bottom)) * .012;
 
 export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   const sceneBox = () => scene.getBoundingClientRect();
