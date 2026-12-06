@@ -16,9 +16,6 @@ const STROLL_POINTS = [
   { x: 43, bottom: 12 },
 ];
 
-// 与动物和树共用脚下位置的景深刻度。
-const strollDepth = bottom => Math.round((100 - bottom) * 100) * 8 + 7;
-
 function createStroll(scene, loading, loadSheet, critters) {
   const walker = scene.querySelector('#shasha-walker');
   const sprite = walker.querySelector('.shasha-walk-sprite');
@@ -31,15 +28,32 @@ function createStroll(scene, loading, loadSheet, critters) {
   let leg;
   let activity = 0;
   let walkSheet;
+  let depthFrame;
+
+  function syncDepth() {
+    const rect = walker.getBoundingClientRect();
+    if (rect.height) walker.style.zIndex = String((critters?.depthAt(rect.bottom) ?? 0) + 7);
+  }
+
+  function trackDepth() {
+    cancelAnimationFrame(depthFrame);
+    const update = () => {
+      if (!leg) return;
+      syncDepth();
+      depthFrame = requestAnimationFrame(update);
+    };
+    update();
+  }
 
   function place() {
     walker.style.left = `${spot.x}%`;
     walker.style.bottom = `${spot.bottom}%`;
-    walker.style.zIndex = strollDepth(spot.bottom);
+    syncDepth();
   }
 
   function stopWalking() {
     clearTimeout(timer);
+    cancelAnimationFrame(depthFrame);
     activity += 1;
     walker.classList.remove('is-petting', 'is-mirroring');
     if (walkSheet) sprite.style.backgroundImage = `url("${walkSheet.src}")`;
@@ -54,6 +68,7 @@ function createStroll(scene, loading, loadSheet, critters) {
     leg = null;
     place();
     animation.cancel();
+    syncDepth();
     walker.classList.remove('is-strolling');
   }
 
@@ -64,15 +79,17 @@ function createStroll(scene, loading, loadSheet, critters) {
     walker.style.setProperty('--shasha-facing', destination.x < spot.x ? '-1' : '1');
     walker.classList.add('is-strolling');
     const animation = walker.animate([
-      { left: `${spot.x}%`, bottom: `${spot.bottom}%`, zIndex: strollDepth(spot.bottom) },
-      { left: `${destination.x}%`, bottom: `${destination.bottom}%`, zIndex: strollDepth(destination.bottom) },
+      { left: `${spot.x}%`, bottom: `${spot.bottom}%` },
+      { left: `${destination.x}%`, bottom: `${destination.bottom}%` },
     ], { duration, fill: 'forwards' });
     leg = { animation, destination, duration };
+    trackDepth();
     animation.onfinish = () => {
       if (leg?.animation !== animation) return;
       spot = destination;
       place();
       leg = null;
+      cancelAnimationFrame(depthFrame);
       animation.cancel();
       walker.classList.remove('is-strolling');
       next = (next + 1) % STROLL_POINTS.length;
@@ -106,6 +123,7 @@ function createStroll(scene, loading, loadSheet, critters) {
     const visible = ready && !performing && !document.hidden;
     if (!visible || motion.matches) stopWalking();
     walker.hidden = !visible;
+    if (visible) syncDepth();
     if (visible && !motion.matches && !leg) {
       clearTimeout(timer);
       timer = setTimeout(walk, 700);

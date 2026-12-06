@@ -476,12 +476,17 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     if (lz !== agent.lastZ) { agent.el.style.zIndex = lz; agent.lastZ = lz; }
     if (lf !== agent.lastF) { agent.el.style.setProperty('--facing', lf); agent.lastF = lf; }
   }
+  function depthAt(sceneY) {
+    const ground = host.getBoundingClientRect();
+    if (!ground.height) return 0;
+    return depthIndex((ground.bottom - sceneY) / ground.height * 100);
+  }
   function measureDepth() {
     const ground = host.getBoundingClientRect();
     if (!ground.height) return;
     const tree = stage.getBoundingClientRect();
     const rootY = tree.top + tree.height * treeBase;
-    treeDepth = depthIndex((ground.bottom - rootY) / ground.height * 100);
+    treeDepth = depthAt(rootY);
     stage.parentElement.style.setProperty('--tree-depth', treeDepth);
     for (const agent of agents) {
       agent.groundInset = agent.el.offsetHeight * ATLAS_BASE_INSET / ground.height * 100;
@@ -590,5 +595,5 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     return { direction: nearby.dx < 0 ? -1 : 1 };
   }
 
-  return { scare, greet, cheer, praise, dress, petNear, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  return { scare, greet, cheer, praise, dress, petNear, depthAt, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }

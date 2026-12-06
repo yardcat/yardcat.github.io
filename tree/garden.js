@@ -1,7 +1,7 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.1.0';
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.0';
-import { createCritters } from './animals.js?v=3.2.3';
+import { createCritters } from './animals.js?v=3.2.4';
 import { createSky } from './sky.js?v=3.1.1';
 import { createFx } from './fx.js?v=3.1.0';
 import { createFireworks } from './fireworks.js?v=3.6.0';
@@ -12,7 +12,7 @@ import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import { mountTreasure } from './treasure.js?v=3.20.0';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.8.0';
-import { createShashaPerformance } from './shasha-performance.js?v=1.3.6';
+import { createShashaPerformance } from './shasha-performance.js?v=1.3.7';
 import { createVisitors } from './visitors.js?v=1.7.1';
 import { mountGardenDebug } from './debug.js?v=3.4.1';
 import { createSeasons } from './seasons.js?v=1.0.2';
