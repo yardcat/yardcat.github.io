@@ -16,13 +16,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.29.4">
-  <script type="module" src="./garden.js?v=3.29.4"></script>
+  <link rel="stylesheet" href="./style.css?v=3.32.1">
+  <script type="module" src="./garden.js?v=3.32.2"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.29.4" hidden>v3.29.4</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.32.2" hidden>v3.32.2</span>
     </header>
 
     <div class="garden-layout">
@@ -359,7 +359,6 @@
       <p id="treasure-storage" class="treasure-storage" role="status" hidden></p>
       <p id="treasure-feedback" class="treasure-feedback" role="status"></p>
       <div class="dialog-actions">
-        <button class="button hang" id="open-mahjong" type="button" aria-haspopup="dialog" aria-controls="mahjong">麻将馆</button>
         <button class="button primary" id="close-treasure" type="button" autofocus>关闭</button>
       </div>
     </div>
@@ -367,53 +366,96 @@
 
   <dialog id="mahjong" class="mahjong" aria-labelledby="mahjong-title">
     <header class="mahjong-header">
-      <div><h2 id="mahjong-title">沙沙的麻将馆</h2><p id="mahjong-balance" class="mahjong-balance"></p></div>
-      <button id="close-mahjong" class="button hang" type="button" autofocus>回宝箱</button>
+      <div class="mahjong-heading">
+        <h2 id="mahjong-title">花开半夏 · 麻将</h2>
+        <p id="mahjong-balance" class="mahjong-balance"></p>
+      </div>
+      <button id="close-mahjong" class="button hang" type="button" autofocus>回后院</button>
     </header>
     <div class="mahjong-body">
       <p id="mahjong-status" class="mahjong-status" role="status"></p>
       <section id="mahjong-lobby" class="mahjong-lobby" hidden>
-        <p>12 张起手，三关冲分。<br>之后每摸一张花 1 沙币，过关可选强化。</p>
-        <button id="mahjong-start" class="button primary" type="button">开一把 · 20 沙币</button>
+        <p>9 张起手，连闯五局雅集！出牌按「底分 × 倍数」算分，过局进小铺收锦囊、读牌谱、点化手牌；还能花币加摸（1→2→4→6 花币）搏自带加成的手气牌。</p>
+        <div class="mahjong-lobby-actions">
+          <button id="mahjong-start" class="button primary" type="button">使用花开半夏入场券开局</button>
+          <button id="mahjong-buy-ticket" class="button hang" type="button">去小卖部买入场券</button>
+        </div>
       </section>
       <section id="mahjong-receipt" class="mahjong-receipt" aria-labelledby="mahjong-receipt-title" hidden>
         <h3 id="mahjong-receipt-title"></h3>
         <dl id="mahjong-receipt-totals"></dl>
       </section>
       <section id="mahjong-table" class="mahjong-table" aria-label="当前牌局" hidden>
-        <div class="mahjong-round">
-          <strong id="mahjong-round"></strong>
-          <span id="mahjong-score"></span>
+        <div class="mahjong-hud">
+          <div class="mahjong-round">
+            <strong id="mahjong-round"></strong>
+            <span id="mahjong-score"></span>
+          </div>
+          <progress id="mahjong-progress" aria-label="本局得分进度"></progress>
+          <div id="mahjong-counts" class="mahjong-counts"></div>
+          <p id="mahjong-boss" class="mahjong-boss" hidden></p>
+          <p id="mahjong-last-play" class="mahjong-last-play"></p>
         </div>
-        <progress id="mahjong-progress" aria-label="本关得分进度"></progress>
-        <p id="mahjong-counts" class="mahjong-counts"></p>
-        <p id="mahjong-last-play" class="mahjong-last-play"></p>
-        <ul id="mahjong-perks" class="mahjong-perks" aria-label="已选强化" hidden></ul>
-        <div id="mahjong-offers" hidden>
-          <h3>过关了，选一项强化</h3>
-          <div id="mahjong-choices" class="mahjong-choices"></div>
+        <div class="mahjong-joker-bar">
+          <div class="mahjong-joker-head">
+            <span id="mahjong-joker-count">锦囊栏 0/5</span>
+            <span id="mahjong-deck-enhances" class="mahjong-deck-enhances"></span>
+          </div>
+          <div id="mahjong-jokers" class="mahjong-jokers" aria-label="已收锦囊"></div>
         </div>
-        <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
-        <p id="mahjong-selection" class="mahjong-selection" aria-live="polite"></p>
-        <div id="mahjong-waits" class="mahjong-waits" hidden></div>
-        <div class="mahjong-actions">
-          <button class="button hang" id="mahjong-draw" type="button">摸一张 · 1 沙币</button>
-          <button class="button hang" id="mahjong-discard" type="button">弃牌</button>
-          <button class="button primary" id="mahjong-play" type="button">出牌</button>
-          <button class="button hang" id="mahjong-settle" type="button">收手结算</button>
+        <div id="mahjong-shop" class="mahjong-shop" hidden>
+          <div class="mahjong-shop-head">
+            <h3>花开半夏小铺</h3>
+            <p id="mahjong-shop-reward" class="mahjong-shop-reward"></p>
+          </div>
+          <p id="mahjong-shop-notice" class="mahjong-shop-notice" role="status"></p>
+          <div class="mahjong-shelf">
+            <h4>随身锦囊</h4>
+            <div id="mahjong-shop-jokers" class="mahjong-shop-grid"></div>
+          </div>
+          <div class="mahjong-shelf">
+            <h4>牌谱 · 永久精进</h4>
+            <div id="mahjong-shop-planets" class="mahjong-shop-grid"></div>
+          </div>
+          <div class="mahjong-shelf">
+            <h4>点化符 · 强化牌堆</h4>
+            <div id="mahjong-shop-tarots" class="mahjong-shop-grid"></div>
+          </div>
+          <div class="mahjong-shop-actions">
+            <button id="mahjong-reroll" class="button hang" type="button">换一批</button>
+            <button id="mahjong-next-round" class="button primary" type="button">赴下一局</button>
+          </div>
+        </div>
+        <div id="mahjong-play-area" class="mahjong-play-area">
+          <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
+          <div class="mahjong-preview">
+            <div id="mahjong-formula" class="mahjong-formula" aria-live="polite"></div>
+            <p id="mahjong-triggers" class="mahjong-triggers"></p>
+            <div id="mahjong-waits" class="mahjong-waits" hidden></div>
+          </div>
+          <div class="mahjong-actions">
+            <button class="button primary" id="mahjong-play" type="button">出牌</button>
+            <button class="button hang" id="mahjong-discard" type="button">换牌</button>
+            <button class="button hang" id="mahjong-draw" type="button">加摸 · 1 花币</button>
+            <button class="button hang" id="mahjong-hint" type="button">推荐一手</button>
+            <button class="button hang" id="mahjong-clear" type="button" hidden>取消选牌</button>
+            <button class="button hang mahjong-settle-btn" id="mahjong-settle" type="button">见好就收</button>
+          </div>
         </div>
       </section>
       <div class="mahjong-confirm" id="mahjong-confirm" hidden>
         <p id="mahjong-confirm-text"></p>
-        <button class="button hang" id="mahjong-cancel" type="button">取消</button>
-        <button class="button primary" id="mahjong-confirm-action" type="button">确认</button>
+        <div class="mahjong-confirm-actions">
+          <button class="button hang" id="mahjong-cancel" type="button">取消</button>
+          <button class="button primary" id="mahjong-confirm-action" type="button">确认</button>
+        </div>
       </div>
       <button class="button hang" id="mahjong-retry" type="button" hidden>重试</button>
       <details class="mahjong-guide">
-        <summary>牌型与结算</summary>
-        <p>每次打出 2–5 张。相邻两手的牌型类别不同，倍率 +1。每关可免费弃两次，每次 1–3 张。</p>
+        <summary>玩法与牌型说明</summary>
+        <p>每局 9 张起手，出牌后自动免费补回 9 张。付费加摸最多扩至 12 张，单局费用按 1→2→4→6 花币递增，摸来的「手气牌（运）」计分自带 +15 底分、+1 倍；留着花币不摸，过局每满 5 花币可多领 1 花币存钱红利（上限 5）。每局重洗整副点化后的 108 张牌。</p>
         <dl id="mahjong-melds"></dl>
-        <p>总分除以 12 向下取整，再加通关奖金。过 0–3 关的奖金依次为 0、2、5、12 沙币，返还上限依次为 4、12、24、90 沙币。</p>
+        <p>五局全通或见好就收时，按总分与过局数折算沙币返还（最高 120 沙币）。</p>
       </details>
     </div>
   </dialog>

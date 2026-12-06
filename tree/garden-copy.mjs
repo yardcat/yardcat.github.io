@@ -175,6 +175,7 @@ export const SHOP_COPY = {
   'flower-hack': { name: '邪修种花券', caption: '拿落叶当肥料，此法竟然有用', note: '草地冒出 15 秒粉色小花' },
   campfire: { name: '火堆装扮', caption: '怕冷的沙沙啊', note: '烧起来啦' },
   hotpot: { name: '火锅', caption: '咕嘟咕嘟，等沙沙来开饭' },
+  'mahjong-ticket': { name: '花开半夏入场券', caption: '花开半夏麻将馆的入场凭证', note: '使用后进入麻将模式' },
 };
 
 export const GIFT_NAMES = {

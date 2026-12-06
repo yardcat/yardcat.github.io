@@ -1,6 +1,6 @@
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.1.0';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.2.0';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.0';
-import { shopArt } from './shop-art.js?v=3.6.0';
+import { shopArt } from './shop-art.js?v=3.7.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -43,6 +43,7 @@ const SHOP = [
   { id: 'flower-hack', glyph: '🌸' },
   { id: 'campfire', glyph: '🔥' },
   { id: 'hotpot', glyph: '🍲', placeOnFire: true },
+  { id: 'mahjong-ticket', glyph: '🀄', opensMahjong: true },
 ].map(item => ({ ...item, ...SHOP_COPY[item.id] }));
 
 const GIFT_GOODS = [
@@ -113,6 +114,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   let serverTime;
   let loading;
   let changing = false;
+  let mahjongActive = false;
   let lastHotpotStatus;
   let lastSyncAt = 0;
   let syncFailures = 0;
@@ -142,6 +144,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     treasureSets = result.treasureSets ?? treasureSets;
     shopPrices = result.shop ?? shopPrices;
     skinShop = result.skinShop ?? skinShop;
+    if (typeof result.mahjongActive === 'boolean') mahjongActive = result.mahjongActive;
     receivedAt = performance.now();
     serverTime = result.serverTime;
     storageWarning.hidden = true;
@@ -442,12 +445,13 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const priceOf = item => shopPrices?.[item.id];
 
   function useButton(item, owned, message) {
+    const resuming = Boolean(item.opensMahjong && mahjongActive && owned === 0);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'button hang shop-use';
-    button.textContent = '使用';
-    button.disabled = owned === 0;
-    button.setAttribute('aria-label', `使用一份${item.name}`);
+    button.textContent = resuming ? '继续牌局' : '使用';
+    button.disabled = owned === 0 && !resuming;
+    button.setAttribute('aria-label', resuming ? '继续进行中的花开半夏麻将局' : `使用一份${item.name}`);
     button.addEventListener('click', () => useOne(item, button, message));
     return button;
   }
@@ -505,13 +509,15 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const focusedItem = pouchItems.contains(document.activeElement)
       ? document.activeElement.closest('[data-shop]')?.dataset.shop : null;
     const goods = saved.goods ?? {};
-    const owned = POUCH_GOODS.filter(item => goods[item.id] > 0);
-    const total = owned.reduce((count, item) => count + goods[item.id], 0);
-    pouchCount.textContent = total > 99 ? '99+' : String(total);
-    pouchCount.hidden = !total;
-    pouchShop.hidden = !!total;
-    pouchStatus.textContent = total ? '' : '买来的道具和访客赠礼会放在这里。';
+    const owned = POUCH_GOODS.filter(item => goods[item.id] > 0 || (item.opensMahjong && mahjongActive));
+    const total = owned.reduce((count, item) => count + (goods[item.id] ?? 0), 0);
+    const hasEntries = owned.length > 0;
+    pouchCount.textContent = total > 99 ? '99+' : total ? String(total) : '局';
+    pouchCount.hidden = !hasEntries;
+    pouchShop.hidden = hasEntries;
+    pouchStatus.textContent = hasEntries ? '' : '买来的道具和访客赠礼会放在这里。';
     pouchItems.replaceChildren(...owned.map(item => {
+      const count = goods[item.id] ?? 0;
       const row = document.createElement('li');
       row.dataset.shop = item.id;
       const icon = goodsIcon(item);
@@ -519,9 +525,11 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const name = document.createElement('strong');
       name.textContent = item.name;
       const quantity = document.createElement('small');
-      quantity.textContent = `持有 × ${goods[item.id]}`;
+      quantity.textContent = item.opensMahjong && mahjongActive
+        ? (count ? `持有 × ${count} · 牌局进行中` : '牌局进行中')
+        : `持有 × ${count}`;
       details.append(name, quantity);
-      row.append(icon, details, useButton(item, goods[item.id], pouchStatus));
+      row.append(icon, details, useButton(item, count, pouchStatus));
       return row;
     }));
     if (focusedItem && !pouchPanel.hidden) {
@@ -558,6 +566,12 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (changing) return;
     const returnFocus = button === document.activeElement;
     const fromPouch = message === pouchStatus;
+    if (item.opensMahjong) {
+      if (fromPouch) setPouchOpen(false);
+      if (chest.open) chest.close();
+      hooks.openMahjong?.({ useTicket: (saved?.goods?.[item.id] ?? 0) > 0, returnFocus: returnFocus ? (fromPouch ? pouchToggle : open) : null });
+      return;
+    }
     if (fromPouch) message.textContent = `正在使用${item.name}…`;
     else setFeedback(`正在使用${item.name}…`);
     button.disabled = true;
@@ -621,6 +635,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   function previewItem(id) {
     const item = LOOT.find(entry => entry.id === id);
     if (item) showCaption(`预览：${item.name}`, item.caption, item);
+    else if (id === 'mahjong-ticket') showCaption('预览：花开半夏入场券', '在小卖部购买后使用，即可进入花开半夏麻将模式');
     else if (CATALOG_GOODS.some(entry => entry.id === id)) hooks.useItem?.(id, showCaption, { preview: true });
   }
 
@@ -808,6 +823,17 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     renderQuota();
     if (saved && hotpotStatus() !== lastHotpotStatus) renderShop();
   }, 15000);
+  function openShop() {
+    setActive(false);
+    setPouchOpen(false);
+    setFeedback();
+    if (!chest.open) chest.showModal();
+    selectTab(true);
+    selectCategory(shopTabGoods);
+    sync();
+    shopTabGoods.focus({ preventScroll: true });
+  }
+
   syncThrottled();
-  return { sync, syncThrottled, claimVisitor, previewItem, showCaption, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
+  return { sync, syncThrottled, claimVisitor, previewItem, showCaption, openShop, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
 }

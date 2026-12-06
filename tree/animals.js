@@ -1,4 +1,4 @@
-import { ANIMAL_COPY } from './garden-copy.mjs?v=1.1.0';
+import { ANIMAL_COPY } from './garden-copy.mjs?v=1.2.0';
 import { TREE_BASE_Y, VIEW } from './tree-art.js?v=3.0.0';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
@@ -26,6 +26,7 @@ const ATLAS_BASE_INSET = .08;
 // 同一深度从下到上留给树、飘叶和五只动物。
 const LAYERS_PER_DEPTH = 8;
 const depthIndex = bottom => Math.round(Math.max(0, Math.min(100, 100 - bottom)) * 100) * LAYERS_PER_DEPTH;
+const depthScale = bottom => 1 - Math.min(25, Math.max(0, bottom)) * .0064;
 
 export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   const sceneBox = () => scene.getBoundingClientRect();
@@ -469,17 +470,24 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   function renderPet(agent) {
     const lx = `${agent.x.toFixed(2)}%`;
     const ly = `${agent.y.toFixed(2)}%`;
-    const lz = String(depthIndex(agent.y + agent.groundInset) + agent.index + 2);
+    const footDepth = agent.y + agent.groundInset;
+    const scale = depthScale(footDepth);
+    const lz = String(depthIndex(footDepth) + agent.index + 2);
+    const ls = scale.toFixed(3);
     const lf = String(agent.facing);
     if (lx !== agent.lastX) { agent.el.style.left = lx; agent.lastX = lx; }
     if (ly !== agent.lastY) { agent.el.style.bottom = ly; agent.lastY = ly; }
     if (lz !== agent.lastZ) { agent.el.style.zIndex = lz; agent.lastZ = lz; }
+    if (ls !== agent.lastScale) { agent.el.style.setProperty('--depth-scale', ls); agent.lastScale = ls; }
     if (lf !== agent.lastF) { agent.el.style.setProperty('--facing', lf); agent.lastF = lf; }
   }
-  function depthAt(sceneY) {
+  function depthPercentAt(sceneY) {
     const ground = host.getBoundingClientRect();
     if (!ground.height) return 0;
-    return depthIndex((ground.bottom - sceneY) / ground.height * 100);
+    return (ground.bottom - sceneY) / ground.height * 100;
+  }
+  function depthAt(sceneY) {
+    return depthIndex(depthPercentAt(sceneY));
   }
   function measureDepth() {
     const ground = host.getBoundingClientRect();
@@ -579,11 +587,19 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     }
   }
 
-  function petNear(x, bottom, reach, react = false) {
-    const ground = host.getBoundingClientRect();
+  function petNear(walkerRect, react = false) {
+    if (!walkerRect?.width || !walkerRect.height) return null;
+    const walkerX = walkerRect.left + walkerRect.width / 2;
+    // 用渲染框直接判断接触，避免移动端 .critters 抬高后与沙沙坐标系不一致。
     const candidates = agents.filter(agent => agent.kind !== 'otter' && agent.mode !== 'busy')
-      .map(agent => ({ agent, dx: (agent.x - x) * ground.width / 100, dy: (agent.y + agent.groundInset - bottom) * ground.height / 100 }))
-      .filter(({ dx, dy }) => Math.abs(dx) > reach * .3 && Math.abs(dx) < reach && Math.abs(dy) < reach * .35)
+      .map(agent => {
+        const rect = agent.el.getBoundingClientRect();
+        return { agent, rect, dx: (rect.left + rect.width / 2) - walkerX };
+      })
+      .filter(({ rect, dx }) => rect.width && rect.height
+        && Math.abs(dx) <= (walkerRect.width + rect.width) * .45
+        && walkerRect.bottom >= rect.top && walkerRect.top <= rect.bottom
+        && Math.abs(walkerRect.bottom - rect.bottom) <= walkerRect.height * .38)
       .sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx));
     const nearby = candidates[0];
     if (!nearby) return null;
@@ -592,8 +608,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       play(nearby.agent.el, 'wag', 2400);
       hooks.fx?.burst(...center(nearby.agent.el, true), 'heart', 5);
     }
-    return { direction: nearby.dx < 0 ? -1 : 1 };
+    return { id: nearby.agent.kind, direction: nearby.dx < 0 ? -1 : 1 };
   }
 
-  return { scare, greet, cheer, praise, dress, petNear, depthAt, isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  return { scare, greet, cheer, praise, dress, petNear, depthAt, scaleAt: sceneY => depthScale(depthPercentAt(sceneY)), isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }

@@ -1,10 +1,14 @@
 import { requestId, requestMahjong } from './shared-garden.js?v=3.5.0';
-import { DRAW_FEE, DRAW_LIMIT, ENTRY_FEE, HAND_LIMIT, MELDS, PERKS, SUITS, TARGETS,
-  evaluateMeld, tileName, tileRank, tileSuit, waitingTiles } from './mahjong-rules.mjs?v=1.0.0';
+import {
+  BLINDS, BOSS_MODIFIERS, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_JOKERS,
+  MELD_BY_ID, MELDS, PLANET_COST, RANKS, SUITS, TAROTS,
+  bestMeldInHand, evaluateMeld, extraDrawCost, jokerSellValue, meldStats, tileName, tileRank, tileSuit, waitingTiles,
+} from './mahjong-rules.mjs?v=3.2.0';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
-const END_TITLES = { cleared: '三关通关', failed: '本关未过', left: '已收手', expired: '牌桌超时，已结算' };
+const END_TITLES = { cleared: '五局全通 · 花开半夏', failed: '本局未过', left: '见好就收', expired: '牌桌久未落子，已结算' };
+const RARITY_LABELS = { common: '雅致', rare: '珍稀', legendary: '绝品' };
 
 function make(tag, text, className) {
   const element = document.createElement(tag);
@@ -17,6 +21,12 @@ function fillPairs(list, pairs) {
   list.replaceChildren(...pairs.flatMap(([key, value]) => [make('dt', key), make('dd', value)]));
 }
 
+function statPill(label, value, tone = '') {
+  const pill = make('span', '', tone ? `mahjong-stat is-${tone}` : 'mahjong-stat');
+  pill.append(make('em', label), make('b', value));
+  return pill;
+}
+
 function getToken() {
   const existing = localStorage.getItem(TOKEN_KEY);
   if (existing) return existing;
@@ -25,13 +35,17 @@ function getToken() {
   return token;
 }
 
-export function mountMahjong(dialog, entry, chest, syncWallet) {
+export function mountMahjong(dialog, { syncWallet, openShop }) {
   const find = name => dialog.querySelector(`#mahjong-${name}`);
   const hand = find('hand');
   const status = find('status');
   const retry = find('retry');
+  const closeButton = dialog.querySelector('#close-mahjong');
+  const buyTicketButton = find('buy-ticket');
   const selection = new Set();
-  const buttons = Object.fromEntries(['start', 'draw', 'discard', 'play', 'settle'].map(action => [action, find(action)]));
+  const buttons = Object.fromEntries(
+    ['start', 'draw', 'discard', 'play', 'hint', 'clear', 'settle', 'reroll', 'next-round'].map(action => [action, find(action)]),
+  );
   let token;
   let state;
   let pending;
@@ -39,12 +53,17 @@ export function mountMahjong(dialog, entry, chest, syncWallet) {
   let dirtyWallet = false;
   let message = '';
   let confirmAction;
+  let lastTrigger = null;
 
-  find('melds').replaceChildren(...MELDS.flatMap(({ name, description, base, multiplier }) => {
-    const term = make('dt', name);
-    term.append(make('small', description));
-    return [term, make('dd', `${base} × ${multiplier}`)];
-  }));
+  function renderMeldGuide(levels = {}) {
+    find('melds').replaceChildren(...MELDS.flatMap(({ id, name, description }) => {
+      const stats = meldStats(id, levels);
+      const term = make('dt', `${name} · ${stats.level}阶`);
+      term.append(make('small', description));
+      return [term, make('dd', `底分 ${stats.chips} × ${stats.mult}倍`)];
+    }));
+  }
+  renderMeldGuide();
 
   function readPending() {
     try { return JSON.parse(sessionStorage.getItem(PENDING_KEY)); }
@@ -63,110 +82,279 @@ export function mountMahjong(dialog, entry, chest, syncWallet) {
     const restore = confirmAction;
     confirmAction = null;
     find('confirm').hidden = true;
-    if (restore && document.activeElement?.closest('#mahjong-confirm')) buttons[restore].focus({ preventScroll: true });
+    if (restore && document.activeElement?.closest('#mahjong-confirm')) buttons[restore]?.focus({ preventScroll: true });
+  }
+
+  function evalContext(game) {
+    return {
+      jokers: game.jokers,
+      levels: game.levels,
+      lastFamily: game.lastFamily,
+      gold: game.gold,
+      playsLeft: game.plays,
+      boss: game.boss,
+    };
+  }
+
+  function renderFormula(meld, selectedCount, boss) {
+    const formula = find('formula');
+    const triggers = find('triggers');
+    if (meld) {
+      formula.classList.add('is-ready');
+      const name = make('span', `${meld.name} ${meld.level}阶`, 'mahjong-meld-tag');
+      const chips = make('span', `底分 ${meld.chips}`, 'mahjong-chip-box');
+      const times = make('span', '×', 'mahjong-op');
+      const mult = make('span', `${meld.multiplier} 倍`, 'mahjong-mult-box');
+      const equals = make('span', '=', 'mahjong-op');
+      const total = make('strong', `${meld.score} 分`, 'mahjong-total-box');
+      formula.replaceChildren(name, chips, times, mult, equals, total);
+      triggers.textContent = meld.triggers.length ? meld.triggers.join(' · ') : '';
+    } else {
+      formula.classList.remove('is-ready');
+      const text = selectedCount
+        ? (boss === 'minThree' && selectedCount < 3
+          ? `已选 ${selectedCount} 张 · 「重手令」需至少 3 张`
+          : `已选 ${selectedCount} 张 · 还未组成有效牌型`)
+        : '点选 2–5 张手牌组成牌型，或点「推荐一手」';
+      formula.replaceChildren(make('span', text, 'mahjong-placeholder'));
+      triggers.textContent = '';
+    }
   }
 
   function renderSelection() {
     const game = state?.game;
-    if (!game) return;
+    if (!game || game.phase !== 'playing') return;
+    const context = evalContext(game);
     const selected = game.hand.filter(entry => selection.has(entry.id));
-    const meld = evaluateMeld(selected, game.perks, game.lastFamily);
-    const waiting = waitingTiles(selected, game.remaining, game.perks, game.lastFamily);
+    const meld = evaluateMeld(selected, context);
+    const waiting = waitingTiles(selected, game.remaining, context);
     const blocked = busy || Boolean(pending) || Boolean(confirmAction);
-    const choosing = game.offers.length > 0;
     for (const button of hand.children) {
       button.setAttribute('aria-pressed', String(selection.has(Number(button.dataset.tile))));
-      button.disabled = blocked || choosing;
+      button.disabled = blocked;
     }
-    buttons.draw.disabled = blocked || choosing || game.hand.length >= HAND_LIMIT || game.draws >= DRAW_LIMIT || state.coins < DRAW_FEE;
-    buttons.discard.disabled = blocked || choosing || !game.discards || !selected.length || selected.length > 3;
-    buttons.play.disabled = blocked || choosing || !meld;
+    const drawCost = game.nextDrawCost ?? extraDrawCost(game.roundDraws ?? 0);
+    buttons.draw.textContent = game.hand.length >= HAND_LIMIT
+      ? `手牌已满 (${HAND_LIMIT})`
+      : `加摸 · ${drawCost} 花币`;
+    buttons.draw.disabled = blocked || game.hand.length >= HAND_LIMIT || !game.deckCount || game.gold < drawCost;
+    buttons.discard.disabled = blocked || !game.discards || !selected.length || selected.length > 3;
+    buttons.discard.textContent = selected.length >= 1 && selected.length <= 3 ? `换牌 (${selected.length})` : '换牌';
+    buttons.play.disabled = blocked || !meld;
+    buttons.play.textContent = meld ? `出牌 · +${meld.score} 分` : '出牌';
+    buttons.hint.disabled = blocked;
+    buttons.clear.hidden = !selected.length;
+    buttons.clear.disabled = blocked;
     buttons.settle.disabled = blocked;
-    const info = find('selection');
-    info.textContent = choosing ? '选好强化后进入下一关。' : meld
-      ? `${meld.name} · ${meld.base} × ${meld.multiplier} = ${meld.score} 分${meld.chain ? ' · 连势' : ''}${meld.boosts.length ? ' · ' + meld.boosts.join('、') : ''}`
-      : selected.length ? `已选 ${selected.length} 张 · 还未组成牌型` : '选牌查看得分和听口';
+
+    renderFormula(meld, selected.length, game.boss);
+
     const waits = find('waits');
-    waits.hidden = choosing || !selected.length || selected.length > 4;
+    waits.hidden = !selected.length || selected.length > 4;
     waits.replaceChildren(...(waits.hidden ? [] : [
       make('p', waiting.hits
         ? `听口 · ${waiting.hits}/${waiting.total} 张有效牌 · ${(waiting.chance * 100).toFixed(1)}% 命中`
         : '听口 · 再摸一张也暂时凑不成牌型'),
-      ...waiting.matches.map(match => make('span', `${tileName(match.kind)} ×${match.count} · ${match.meld.name}`)),
+      ...waiting.matches.slice(0, 10).map(match => make('span', `${tileName(match.kind)} ×${match.count} · ${match.meld.name}`)),
     ]));
   }
 
   function renderHand(game) {
-    const oldScroll = hand.scrollLeft;
     const focusedTile = document.activeElement?.dataset.tile;
+    const recent = new Set(game.recentIds ?? []);
     const sorted = [...game.hand].sort((a, b) => a.kind - b.kind || a.id - b.id);
-    hand.replaceChildren(...sorted.map(({ id, kind, paid }) => {
+    hand.replaceChildren(...sorted.map(({ id, kind, enhance, paid }) => {
       const suit = tileSuit(kind);
+      const rank = tileRank(kind);
       const button = make('button', '', 'mahjong-tile');
       button.type = 'button';
       button.dataset.tile = id;
       button.dataset.suit = suit;
-      button.setAttribute('aria-label', tileName(kind) + (paid ? '，付费摸来' : ''));
-      button.append(make('strong', String(tileRank(kind))), make('span', SUITS[suit]));
-      if (paid) button.classList.add('is-paid');
+      if (enhance) button.dataset.enhance = enhance;
+      const tags = [];
+      if (enhance) tags.push(ENHANCEMENTS[enhance].name);
+      if (paid) tags.push('手气牌 +15底+1倍');
+      if (recent.has(id)) tags.push('新摸');
+      button.setAttribute('aria-label', tileName(kind) + (tags.length ? `，${tags.join('、')}` : ''));
+      button.append(make('strong', RANKS[rank - 1]), make('span', SUITS[suit]));
+      if (enhance) button.append(make('i', ENHANCEMENTS[enhance].tag, 'mahjong-tile-tag'));
+      if (paid) button.append(make('i', '运', 'mahjong-tile-paid'));
+      if (recent.has(id)) button.classList.add('is-recent');
       return button;
     }));
-    hand.scrollLeft = oldScroll;
     renderSelection();
     if (focusedTile) hand.querySelector(`[data-tile="${focusedTile}"]:not(:disabled)`)?.focus({ preventScroll: true });
+  }
+
+  function renderJokers(game, blocked) {
+    find('joker-count').textContent = `锦囊栏 ${game.jokers.length}/${MAX_JOKERS}`;
+    const enhanced = game.enhancedCounts ?? {};
+    const parts = [
+      enhanced.gold ? `金×${enhanced.gold}` : '',
+      enhanced.ruby ? `朱×${enhanced.ruby}` : '',
+      enhanced.jade ? `翠×${enhanced.jade}` : '',
+    ].filter(Boolean);
+    find('deck-enhances').textContent = parts.length ? `已点化：${parts.join(' ')}` : '';
+
+    const nodes = game.jokers.length
+      ? game.jokers.map(id => {
+        const joker = JOKERS[id];
+        const card = make('div', '', `mahjong-joker is-${joker.rarity}`);
+        const head = make('div', '', 'mahjong-joker-title');
+        head.append(make('strong', joker.name), make('em', RARITY_LABELS[joker.rarity]));
+        const desc = make('small', joker.description);
+        const sell = make('button', `退换 +${jokerSellValue(id)}花币`, 'mahjong-joker-sell');
+        sell.type = 'button';
+        sell.dataset.sellJoker = id;
+        sell.disabled = blocked;
+        card.append(head, desc, sell);
+        return card;
+      })
+      : [make('p', '过局后可在花开半夏小铺收最多 5 枚锦囊，叠加底分与倍数！', 'mahjong-joker-empty')];
+    find('jokers').replaceChildren(...nodes);
+  }
+
+  function renderShop(game, blocked) {
+    const shop = game.shop;
+    if (!shop) return;
+    const summary = shop.rewardSummary;
+    find('shop-reward').textContent = summary
+      ? `过局 +${summary.base} · 余手 +${summary.handsBonus} · 存钱红利 +${summary.interest} = +${summary.total} 花币`
+      : '';
+    find('shop-notice').textContent = shop.notice || '';
+
+    const jokerCards = shop.jokers.length
+      ? shop.jokers.map(id => {
+        const joker = JOKERS[id];
+        const card = make('div', '', `mahjong-shop-card is-${joker.rarity}`);
+        const head = make('div', '', 'mahjong-card-head');
+        head.append(make('strong', joker.name), make('em', RARITY_LABELS[joker.rarity]));
+        const desc = make('small', joker.description);
+        const btn = make('button', `收下 · ${joker.cost} 花币`, 'button hang');
+        btn.type = 'button';
+        btn.dataset.buyJoker = id;
+        btn.disabled = blocked || game.gold < joker.cost || game.jokers.length >= MAX_JOKERS;
+        if (game.jokers.length >= MAX_JOKERS) btn.textContent = '锦囊栏已满';
+        card.append(head, desc, btn);
+        return card;
+      })
+      : [make('p', '这批锦囊已挑完，可点下方换一批。', 'mahjong-shop-empty')];
+    find('shop-jokers').replaceChildren(...jokerCards);
+
+    const planetCards = shop.planets.length
+      ? shop.planets.map(id => {
+        const meld = MELD_BY_ID[id];
+        const stats = meldStats(id, game.levels);
+        const card = make('div', '', 'mahjong-shop-card is-planet');
+        const head = make('div', '', 'mahjong-card-head');
+        head.append(make('strong', `${meld.name}牌谱`), make('em', `${stats.level}阶 → ${stats.level + 1}阶`));
+        const desc = make('small', `永久 +${meld.levelChips} 底分、+${meld.levelMult} 倍`);
+        const btn = make('button', `研读 · ${PLANET_COST} 花币`, 'button hang');
+        btn.type = 'button';
+        btn.dataset.buyPlanet = id;
+        btn.disabled = blocked || game.gold < PLANET_COST;
+        card.append(head, desc, btn);
+        return card;
+      })
+      : [make('p', '这批牌谱已研读完。', 'mahjong-shop-empty')];
+    find('shop-planets').replaceChildren(...planetCards);
+
+    const tarotCards = shop.tarots.length
+      ? shop.tarots.map(id => {
+        const tarot = TAROTS[id];
+        const card = make('div', '', 'mahjong-shop-card is-tarot');
+        const head = make('div', '', 'mahjong-card-head');
+        head.append(make('strong', tarot.name), make('em', '点化符'));
+        const desc = make('small', tarot.description);
+        const btn = make('button', `施展 · ${tarot.cost} 花币`, 'button hang');
+        btn.type = 'button';
+        btn.dataset.buyTarot = id;
+        btn.disabled = blocked || game.gold < tarot.cost;
+        card.append(head, desc, btn);
+        return card;
+      })
+      : [make('p', '这批点化符已用完。', 'mahjong-shop-empty')];
+    find('shop-tarots').replaceChildren(...tarotCards);
+
+    buttons.reroll.textContent = `换一批 · ${shop.rerollCost} 花币`;
+    buttons.reroll.disabled = blocked || game.gold < shop.rerollCost;
+    const nextBlind = BLINDS[game.round + 1];
+    buttons['next-round'].textContent = nextBlind
+      ? `赴${nextBlind.name}（目标 ${nextBlind.target} 分）`
+      : '进入下一局';
+    buttons['next-round'].disabled = blocked;
   }
 
   function render() {
     const game = state?.game;
     const receipt = state?.receipt;
+    const tickets = state?.tickets ?? 0;
     const blocked = busy || Boolean(pending) || Boolean(confirmAction);
-    find('balance').textContent = state ? `共享余额 · ${state.coins} 沙币` : '';
+    find('balance').textContent = state ? `入场券 × ${tickets} · 余额 ${state.coins} 沙币` : '';
+    closeButton.textContent = game ? '先回后院' : '回后院';
     status.textContent = busy ? '正在更新牌桌…' : message || (pending ? '上一笔操作尚未确认，请按原编号重试。'
-      : state?.table === 'busy' ? '有访客正在打牌，结算后才能开新一把。' : '');
+      : state?.table === 'busy' ? '有访客正在打牌，结算后才能开新一把。本次未消耗入场券。' : '');
     retry.hidden = busy || (!pending && Boolean(state));
     retry.textContent = pending ? '重试本次操作' : '重试连接';
     find('lobby').hidden = state?.table !== 'open';
-    buttons.start.disabled = blocked || (state?.coins ?? 0) < ENTRY_FEE;
+    buttons.start.disabled = blocked || tickets < 1;
+    buttons.start.textContent = tickets > 0 ? `使用入场券开局（剩 ${tickets} 张）` : '暂无花开半夏入场券';
+    buyTicketButton.hidden = tickets > 0;
     find('table').hidden = !game;
     find('receipt').hidden = !receipt;
 
     if (receipt) {
       find('receipt-title').textContent = END_TITLES[receipt.reason];
       fillPairs(find('receipt-totals'), [
-        ['已过关', `${receipt.cleared}/3`], ['总积分', String(receipt.points)],
-        ['开局费', `${receipt.entryFee} 沙币`], ['摸牌费', `${receipt.drawCost} 沙币`],
-        ['返还', `${receipt.payout} 沙币`], ['净盈亏', `${receipt.net > 0 ? '+' : ''}${receipt.net} 沙币`],
+        ['已过局数', `${receipt.cleared}/${receipt.totalRounds ?? BLINDS.length}`],
+        ['本场总分', String(receipt.points)],
+        ['收入锦囊', `${receipt.jokersCount ?? 0} 枚`],
+        ['入场券价值', `${receipt.entryFee} 沙币`],
+        ['沙币返还', `${receipt.payout} 沙币`],
+        ['净盈亏', `${receipt.net > 0 ? '+' : ''}${receipt.net} 沙币`],
       ]);
     }
     if (!game) return;
-    find('round').textContent = `第 ${game.round + 1} / ${TARGETS.length} 关`;
-    find('score').textContent = `${game.roundPoints} / ${TARGETS[game.round]} 分`;
-    find('progress').max = TARGETS[game.round];
-    find('progress').value = game.roundPoints;
-    find('counts').textContent = `总分 ${game.points} · 出牌 ${game.plays} 次 · 弃牌 ${game.discards} 次 · 已摸 ${game.draws}/${DRAW_LIMIT} 张`;
-    find('last-play').textContent = game.lastPlay ? `上一手 ${game.lastPlay.name} · +${game.lastPlay.score} 分` : '';
-    const perks = find('perks');
-    perks.hidden = !game.perks.length;
-    perks.replaceChildren(...game.perks.map(id => {
-      const item = make('li', PERKS[id].name);
-      item.title = PERKS[id].description;
-      item.setAttribute('aria-label', `${PERKS[id].name}，${PERKS[id].description}`);
-      return item;
-    }));
-    find('offers').hidden = !game.offers.length;
-    find('choices').replaceChildren(...game.offers.map(id => {
-      const button = make('button', '', 'button hang');
-      button.type = 'button';
-      button.dataset.perk = id;
-      button.disabled = blocked;
-      button.append(make('strong', PERKS[id].name), make('small', PERKS[id].description));
-      return button;
-    }));
-    renderHand(game);
+
+    renderMeldGuide(game.levels);
+    const blind = BLINDS[game.round];
+    const inShop = game.phase === 'shop';
+    find('round').textContent = inShop ? `${blind.name} · 已过局` : blind.name;
+    find('score').textContent = `${game.roundPoints} / ${blind.target} 分`;
+    find('progress').max = blind.target;
+    find('progress').value = Math.min(game.roundPoints, blind.target);
+    find('counts').replaceChildren(
+      statPill('花币', String(game.gold), 'gold'),
+      statPill('总分', String(game.points)),
+      statPill('出牌', `${game.plays} 次`),
+      statPill('换牌', `${game.discards} 次`),
+      statPill('余牌', `${game.deckCount} 张`),
+    );
+
+    const bossNode = find('boss');
+    if (game.boss && !inShop) {
+      const mod = BOSS_MODIFIERS[game.boss];
+      bossNode.hidden = false;
+      bossNode.textContent = `本局考题 · ${mod.name}：${mod.description}`;
+    } else {
+      bossNode.hidden = true;
+    }
+
+    find('last-play').textContent = inShop
+      ? '在花开半夏小铺挑些锦囊、牌谱与点化符，歇口气再赴下一局！'
+      : game.lastPlay
+        ? `上一手 ${game.lastPlay.name} +${game.lastPlay.score} 分 · 下手换别的类别触发「连势」+2 倍`
+        : '首手随意出牌，下一手换别的类别可触发「连势」+2 倍';
+
+    renderJokers(game, blocked);
+    find('shop').hidden = !inShop;
+    find('play-area').hidden = inShop;
+    if (inShop) renderShop(game, blocked);
+    else renderHand(game);
   }
 
   async function send(operation = { action: 'status' }) {
-    if (busy) return;
+    if (busy) return null;
     busy = true;
     message = '';
     const mutation = operation.action !== 'status';
@@ -180,15 +368,16 @@ export function mountMahjong(dialog, entry, chest, syncWallet) {
         setPending(null);
         selection.clear();
       }
+      return state;
     } catch (error) {
       if (error.snapshot?.table) {
         state = error.snapshot;
         const ids = new Set(state.game?.hand.map(entry => entry.id));
         for (const id of selection) if (!ids.has(id)) selection.delete(id);
       }
-      // 超时或服务端故障可能发生在存档成功后，用原编号重试。
       if (mutation && error.status >= 400 && error.status < 500) setPending(null);
       message = pending ? '这次操作的结果还未确认，请重试本次操作。' : error.message;
+      return null;
     } finally {
       busy = false;
       render();
@@ -215,36 +404,54 @@ export function mountMahjong(dialog, entry, chest, syncWallet) {
   function confirm(action) {
     confirmAction = action;
     find('confirm-text').textContent = action === 'start'
-      ? '花 20 沙币开一把？开局后每摸一张还需要 1 沙币。'
-      : '现在结算？本把积分会换成沙币，剩余手牌将清空。';
+      ? '使用 1 张「花开半夏入场券」开新局？过局可得花币，在小铺收锦囊、读牌谱、点化手牌。'
+      : '现在见好就收？本场得分会折算为沙币返还，当前锦囊与手牌将收起。';
     find('confirm').hidden = false;
     find('cancel').focus({ preventScroll: true });
     render();
   }
 
-  entry.addEventListener('click', () => {
-    chest.close();
-    dialog.showModal();
+  async function open({ useTicket = false, returnFocus = null } = {}) {
+    lastTrigger = returnFocus;
+    if (!dialog.open) dialog.showModal();
     try {
       token ??= getToken();
       pending = readPending();
-      send();
     } catch {
       message = '浏览器无法保存续局凭证，请允许本站保存数据后再进入。';
       render();
       retry.hidden = true;
+      return;
     }
-  });
+    if (pending) {
+      render();
+      return;
+    }
+    const latest = await send();
+    if (!latest) return;
+    if (useTicket && latest.table === 'open' && (latest.tickets ?? 0) > 0) {
+      act('start');
+    } else if (useTicket && latest.table === 'playing') {
+      message = '已回到进行中的牌局，本次未消耗入场券。';
+      render();
+    }
+  }
+
   dialog.addEventListener('close', () => {
     dismissConfirm();
-    if (!chest.open) chest.showModal();
-    entry.focus({ preventScroll: true });
+    if (lastTrigger?.isConnected) lastTrigger.focus({ preventScroll: true });
+    lastTrigger = null;
     if (dirtyWallet) {
       dirtyWallet = false;
       syncWallet();
     }
   });
-  dialog.querySelector('#close-mahjong').addEventListener('click', () => dialog.close());
+  closeButton.addEventListener('click', () => dialog.close());
+  buyTicketButton.addEventListener('click', () => {
+    lastTrigger = null;
+    dialog.close();
+    openShop?.();
+  });
   hand.addEventListener('click', event => {
     const button = event.target.closest('[data-tile]');
     if (!button || button.disabled) return;
@@ -254,14 +461,41 @@ export function mountMahjong(dialog, entry, chest, syncWallet) {
     else return;
     renderSelection();
   });
+  find('jokers').addEventListener('click', event => {
+    const button = event.target.closest('[data-sell-joker]');
+    if (button && !button.disabled) act('sell-joker', { item: button.dataset.sellJoker });
+  });
+  find('shop').addEventListener('click', event => {
+    const joker = event.target.closest('[data-buy-joker]');
+    if (joker && !joker.disabled) return act('buy-joker', { item: joker.dataset.buyJoker });
+    const planet = event.target.closest('[data-buy-planet]');
+    if (planet && !planet.disabled) return act('buy-planet', { item: planet.dataset.buyPlanet });
+    const tarot = event.target.closest('[data-buy-tarot]');
+    if (tarot && !tarot.disabled) return act('buy-tarot', { item: tarot.dataset.buyTarot });
+  });
   buttons.start.addEventListener('click', () => confirm('start'));
   buttons.settle.addEventListener('click', () => confirm('settle'));
   buttons.draw.addEventListener('click', () => act('draw'));
   buttons.discard.addEventListener('click', () => act('discard', { ids: [...selection] }));
   buttons.play.addEventListener('click', () => act('play', { ids: [...selection] }));
-  find('choices').addEventListener('click', event => {
-    const choice = event.target.closest('[data-perk]');
-    if (choice && !choice.disabled) act('choose', { perk: choice.dataset.perk });
+  buttons.reroll.addEventListener('click', () => act('reroll'));
+  buttons['next-round'].addEventListener('click', () => act('next-round'));
+  buttons.hint.addEventListener('click', () => {
+    const game = state?.game;
+    if (!game || game.phase !== 'playing' || busy || pending) return;
+    const suggestion = bestMeldInHand(game.hand, evalContext(game));
+    selection.clear();
+    if (suggestion) {
+      for (const tile of suggestion.tiles) selection.add(tile.id);
+      renderSelection();
+    } else {
+      renderSelection();
+      find('formula').replaceChildren(make('span', '当前手牌暂无成牌，可先免费换牌或加摸一张。', 'mahjong-placeholder'));
+    }
+  });
+  buttons.clear.addEventListener('click', () => {
+    selection.clear();
+    renderSelection();
   });
   find('cancel').addEventListener('click', () => { dismissConfirm(); render(); });
   find('confirm-action').addEventListener('click', () => {
@@ -270,4 +504,6 @@ export function mountMahjong(dialog, entry, chest, syncWallet) {
     if (action) act(action);
   });
   retry.addEventListener('click', () => send(pending ?? undefined));
+
+  return { open };
 }

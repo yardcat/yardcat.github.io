@@ -55,6 +55,7 @@ const shop = {
   'flower-hack': 8,
   campfire: 12,
   hotpot: 9,
+  'mahjong-ticket': 20,
 };
 const skinShop = {
   'dog-suit': { pet: 'dog', price: 18 },
@@ -170,7 +171,7 @@ async function operateTreasure(store, input) {
   if (action === 'sell' && (typeof item !== 'string' || !Object.hasOwn(prices, item))) return fail(400, '没有这种宝物。');
   if (action === 'sell-set' && !setsById.has(item)) return fail(400, '没有这套宝物。');
   if (action === 'buy' && (typeof item !== 'string' || !Object.hasOwn(shop, item))) return fail(400, '小卖部里没有这件东西。');
-  if (action === 'use' && (typeof item !== 'string' || item === 'hotpot' || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
+  if (action === 'use' && (typeof item !== 'string' || item === 'hotpot' || item === 'mahjong-ticket' || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
   if (action === 'claim-visitor' && (!Number.isSafeInteger(item) || item < 0)) return fail(400, '找不到这次拜访。');
   if (action === 'buy-skin' || action === 'equip-skin') {
     if (typeof item !== 'string' || !(Object.hasOwn(skinShop, item) || (action === 'equip-skin' && Object.hasOwn(defaultOutfits, item)))) {

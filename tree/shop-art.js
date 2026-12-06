@@ -75,7 +75,27 @@ const dogfood = uid => `
   </g>
 </svg>`;
 
-const ART = { fireworks: firework, dogfood };
+const mahjongTicket = uid => `
+<svg viewBox="0 0 48 48" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="tk-card-${uid}" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#fdf3d3"/><stop offset=".55" stop-color="#f2d699"/><stop offset="1" stop-color="#d5a95f"/>
+    </linearGradient>
+    <linearGradient id="tk-jade-${uid}" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#3f7a5d"/><stop offset="1" stop-color="#224a38"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-8 24 24)">
+    <path d="M7 14h34v6.2a3.8 3.8 0 0 0 0 7.6V34H7v-6.2a3.8 3.8 0 0 0 0-7.6V14Z" fill="url(#tk-card-${uid})" stroke="#9e7434" stroke-width="1.1"/>
+    <path d="M18 15.5v17" stroke="#b58942" stroke-width="1" stroke-dasharray="2.4 2.2"/>
+    <rect x="21.5" y="17.5" width="14.5" height="13" rx="2.2" fill="url(#tk-jade-${uid})" stroke="#d9b772" stroke-width=".8"/>
+    <text x="28.7" y="26.5" text-anchor="middle" fill="#fff5d4" font-size="8.2" font-weight="700" font-family="serif">發</text>
+    <circle cx="12.6" cy="24" r="2.2" fill="#e06b7d" opacity=".88"/>
+    <circle cx="12.6" cy="24" r=".9" fill="#ffe7a8"/>
+  </g>
+</svg>`;
+
+const ART = { fireworks: firework, dogfood, 'mahjong-ticket': mahjongTicket };
 
 export function shopArt(id) {
   const draw = ART[id];

@@ -1,4 +1,4 @@
-import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.1.0';
+import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.2.0';
 const ASSETS = {
   dance: new URL('./shasha-frames/dance.webp?v=2', import.meta.url).href,
   sing: new URL('./shasha-frames/sing.webp?v=2', import.meta.url).href,
@@ -16,9 +16,19 @@ const STROLL_POINTS = [
   { x: 43, bottom: 12 },
 ];
 
+function touchDirection(walkerRect, targetRect) {
+  if (!walkerRect.width || !walkerRect.height || !targetRect.width || !targetRect.height) return 0;
+  const dx = (targetRect.left + targetRect.width / 2) - (walkerRect.left + walkerRect.width / 2);
+  if (Math.abs(dx) > (walkerRect.width + targetRect.width) * .45) return 0;
+  if (walkerRect.bottom < targetRect.top || walkerRect.top > targetRect.bottom) return 0;
+  if (Math.abs(walkerRect.bottom - targetRect.bottom) > walkerRect.height * .38) return 0;
+  return dx < 0 ? -1 : 1;
+}
+
 function createStroll(scene, loading, loadSheet, critters) {
   const walker = scene.querySelector('#shasha-walker');
   const sprite = walker.querySelector('.shasha-walk-sprite');
+  const fire = scene.querySelector('#campfire');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let spot = STROLL_POINTS[0];
   let next = 1;
@@ -29,10 +39,28 @@ function createStroll(scene, loading, loadSheet, critters) {
   let activity = 0;
   let walkSheet;
   let depthFrame;
+  let touchedKey = null;
+  let petCooldownUntil = 0;
+
+  function findTouchTarget(react = false) {
+    const walkerRect = walker.getBoundingClientRect();
+    if (!walkerRect.width || !walkerRect.height) return null;
+    const pet = critters?.petNear(walkerRect, react);
+    if (pet) return { key: `pet:${pet.id}`, kind: 'pet', direction: pet.direction };
+    if (fire && !fire.hidden) {
+      const direction = touchDirection(walkerRect, fire.getBoundingClientRect());
+      if (direction) return { key: 'campfire', kind: 'campfire', direction };
+    }
+    return null;
+  }
 
   function syncDepth() {
     const rect = walker.getBoundingClientRect();
-    if (rect.height) walker.style.zIndex = String((critters?.depthAt(rect.bottom) ?? 0) + 7);
+    if (!rect.height) return;
+    const zIndex = String((critters?.depthAt(rect.bottom) ?? 0) + 7);
+    const scale = (critters?.scaleAt(rect.bottom) ?? 1).toFixed(3);
+    if (walker.style.zIndex !== zIndex) walker.style.zIndex = zIndex;
+    if (walker.style.getPropertyValue('--depth-scale') !== scale) walker.style.setProperty('--depth-scale', scale);
   }
 
   function trackDepth() {
@@ -40,6 +68,18 @@ function createStroll(scene, loading, loadSheet, critters) {
     const update = () => {
       if (!leg) return;
       syncDepth();
+      const target = findTouchTarget();
+      if (!target) {
+        touchedKey = null;
+      } else if (target.key !== touchedKey && performance.now() >= petCooldownUntil) {
+        // 每次新碰到动物或火堆只判定一次，避免走路穿过时每帧重复触发。
+        touchedKey = target.key;
+        if (Math.random() < .5) {
+          stopWalking();
+          startActivity('pet');
+          return;
+        }
+      }
       depthFrame = requestAnimationFrame(update);
     };
     update();
@@ -97,18 +137,17 @@ function createStroll(scene, loading, loadSheet, critters) {
     };
   }
 
-  async function rest() {
-    if (Math.random() >= .6) { walk(); return; }
-    const nearby = critters?.petNear(spot.x, spot.bottom, walker.offsetWidth * .85);
-    const kind = nearby && Math.random() < .75 ? 'pet' : 'mirror';
+  async function startActivity(kind) {
     const current = ++activity;
     const sheet = await loadSheet(kind);
     if (current !== activity || performing || document.hidden || motion.matches) return;
     if (!sheet) { walk(); return; }
     if (kind === 'pet') {
-      const pet = critters.petNear(spot.x, spot.bottom, walker.offsetWidth * .85, true);
-      if (!pet) { walk(); return; }
-      walker.style.setProperty('--shasha-facing', pet.direction);
+      const target = findTouchTarget(true);
+      if (!target) { walk(); return; }
+      petCooldownUntil = performance.now() + 9000;
+      touchedKey = target.key;
+      walker.style.setProperty('--shasha-facing', target.direction);
     }
     sprite.style.backgroundImage = `url("${sheet.src}")`;
     walker.classList.add(kind === 'pet' ? 'is-petting' : 'is-mirroring');
@@ -117,6 +156,12 @@ function createStroll(scene, loading, loadSheet, critters) {
       sprite.style.backgroundImage = `url("${walkSheet.src}")`;
       walk();
     }, 3200);
+  }
+
+  function rest() {
+    if (Math.random() >= .6) { walk(); return; }
+    const nearby = performance.now() >= petCooldownUntil ? findTouchTarget() : null;
+    startActivity(nearby && Math.random() < .75 ? 'pet' : 'mirror');
   }
 
   function update() {
@@ -195,6 +240,8 @@ export function createShashaPerformance(scene, { fx, critters }) {
     portrait.hidden = false;
     frames.hidden = true;
     stage.hidden = false;
+    const stageBottom = stage.getBoundingClientRect().bottom;
+    stage.style.setProperty('--depth-scale', (critters?.scaleAt(stageBottom) ?? 1).toFixed(3));
     const ready = loadSheet(id);
     if (danceLines) {
       caption(...danceLines.intro);
