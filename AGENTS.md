@@ -11,7 +11,7 @@
 | 路径 | 是什么 | 入口 | 有无后端 |
 | --- | --- | --- | --- |
 | `index.html` + `assets/` | **成都市地方史资源库**，单文件应用（HTML 内联全部 CSS/JS，162 KB），检索数据 8.2 MB | `/index.html` | 无，纯本地检索 |
-| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | `/tree/index.html` | 有，走 CloudBase |
+| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | 线上 `https://garden.cssly.top/tree/`；Pages 上的 `/tree/` 只做跳转 | 有，走 EdgeOne（CloudBase 已停用） |
 | `feed/` | **哄沙沙吃饭 · 投喂大作战**，独立小游戏页 | `/feed/index.html` | 无 |
 | `fireworks/` | **夜空烟花 · 沙沙我爱你**，独立烟花页 | `/fireworks/index.html` | 无 |
 | `cloudbase/` | 云函数 `api` + PostgreSQL 建表 SQL | — | 就是 tree 的后端（CloudBase 版） |
@@ -605,6 +605,23 @@ const origin = location.hostname === 'yardcat.github.io' ? CLOUDBASE_ORIGIN : ''
 坑：EdgeOne 的「解析内容」是**相对域名前缀**（`edgeonereclaim.garden`），阿里云云解析的主机记录会自动补 `.cssly.top` 后缀，照着填即可。验证失败时看接口返回能直接定位——`VerifyDomainOwnership` 的 `Message` 里会写 expected / actual 两个值，比肉眼比对 TXT 值可靠（我第一次就是抄错了 3 个字符）。
 
 根域名 `cssly.top` 与 `www` 仍是阿里云停放的 A 记录 `8.156.79.45`，没动。
+
+#### 15.1.3 旧入口 yardcat.github.io/tree/ 已改为跳转
+
+GitHub Pages 不支持 301，所以跳转写在 `tree/index.html` 的 `<head>` 最前面：
+
+```js
+if (location.hostname === 'yardcat.github.io') {
+  location.replace('https://garden.cssly.top/tree/' + location.search + location.hash);
+}
+```
+
+**关键坑：`tree/index.html` 同时是 GitHub Pages 的入口和 `scripts/build-edgeone.sh` 的构建源。**
+曾经图省事把整个文件换成跳转页，结果下次部署 EdgeOne 会把 `dist/tree/index.html` 也变成跳转页——自己跳自己，正式站直接白屏。
+所以跳转必须带 hostname 判断，页面本身要保留完整。
+
+配套改动：删掉了指向 CloudBase 的 `preconnect`（正式域名走同源 `/api`，那个握手纯浪费）。
+实测旧入口打开后对 CloudBase 的请求数为 **0**，只发跳转。
 
 ### 15.2 目录与路由约定
 
