@@ -2,45 +2,389 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#f4f1ea">
-  <title>沙沙的后院 · 已搬到 garden.cssly.top</title>
-  <link rel="icon" href="data:,">
-  <link rel="canonical" href="https://garden.cssly.top/tree/">
-  <!-- GitHub Pages 不支持 301，只能用 meta refresh + JS 兜底。
-       这里刻意不加载 style.css / garden.js：旧页面的模块一旦执行就会去打 CloudBase 的接口，
-       白烧积分。整页只留跳转，做到「打开即走」。 -->
-  <meta http-equiv="refresh" content="0; url=https://garden.cssly.top/tree/">
   <script>
-    // 带上原页面的 ?query 和 #hash，调试参数（如 ?debug）不至于丢
-    location.replace('https://garden.cssly.top/tree/' + location.search + location.hash);
+    // 这个页面同时是 EdgeOne 的构建源和 GitHub Pages 的旧入口。
+    // 旧入口只负责把人送到 garden.cssly.top —— 必须最先执行，
+    // 且下面不加载任何模块，否则旧页面会去请求 CloudBase 后端（按实例存活时长计费）。
+    if (location.hostname === 'yardcat.github.io') {
+      location.replace('https://garden.cssly.top/tree/' + location.search + location.hash);
+    }
   </script>
-  <style>
-    :root { --paper: #f4f1ea; --ink: #2f3b32; --gold: #b08d3f; }
-    * { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; }
-    body {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 1.1rem; padding: 2rem; text-align: center;
-      background: var(--paper); color: var(--ink);
-      font-family: "Songti SC", "Noto Serif CJK SC", Georgia, serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    h1 { margin: 0; font-size: clamp(1.25rem, 4vw, 1.6rem); font-weight: 500; letter-spacing: .06em; }
-    p { margin: 0; font-size: clamp(.9rem, 3.4vw, 1rem); line-height: 1.8; opacity: .72; }
-    a {
-      color: var(--gold); text-decoration: none;
-      border-bottom: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
-      padding-bottom: 1px;
-    }
-    a:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 2px; }
-    .leaf { font-size: 1.6rem; line-height: 1; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f1ea">
+  <title>沙沙的后院</title>
+  <link rel="icon" href="data:,">
+  <!-- 正式域名走同源 /api（EdgeOne），不再连 CloudBase，所以这里没有 preconnect。
+       动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
+  <link rel="stylesheet" href="./style.css?v=3.19.0">
+  <script type="module" src="./garden.js?v=3.20.0"></script>
 </head>
 <body>
-  <span class="leaf" aria-hidden="true">🍂</span>
-  <h1>沙沙的后院搬家了</h1>
-  <p>正在带你去 <a href="https://garden.cssly.top/tree/">garden.cssly.top/tree/</a></p>
-  <p>如果没有自动跳转，点上面的链接就行。</p>
+  <main class="garden">
+    <header class="garden-header">
+      <span class="version" id="version-badge" aria-label="当前版本 3.19.1" hidden>v3.19.1</span>
+    </header>
+
+    <div class="garden-layout">
+      <section class="scene" id="scene" aria-label="河边的一棵银杏，远处是群山和雾气，院里住着小动物">
+        <div class="sky"></div>
+        <div class="stars" id="stars" aria-hidden="true"></div>
+        <div class="rays" aria-hidden="true"></div>
+        <div class="sun" aria-hidden="true"></div>
+        <div class="moon" aria-hidden="true"></div>
+        <div class="cloud c1" aria-hidden="true"></div>
+        <div class="cloud c2" aria-hidden="true"></div>
+        <div class="cloud c3" aria-hidden="true"></div>
+        <svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+          <path class="m-far" d="M0 300V158Q65 132 116 110T230 162Q271 116 340 74 362 60 390 87l113 95 89-48q17-9 40 5l126 79 93-95q24-25 50 2l103 103 95-60q20-10 42 6l59 39v87Z"/>
+          <path class="m-mid" d="M0 300V205q49-15 122-60 17-10 33-2l109 63 113-71q22-10 41 4l117 72 101-34q22-8 44 5l144 83 102-49q21-10 41 0 141 63 233 63v21Z"/>
+          <path class="m-near" d="M0 300V235c150-50 260-30 400-10s260 20 400-10 280-40 400 10v75Z"/>
+        </svg>
+        <div class="mist m1" aria-hidden="true"></div>
+        <div class="mist m2" aria-hidden="true"></div>
+        <div class="mist m3" aria-hidden="true"></div>
+        <canvas class="firework-layer" id="firework-layer" aria-hidden="true"></canvas>
+        <svg class="river" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="river-gradient" x1="0" x2="0" y1="0" y2="1">
+              <stop class="wa" offset="0"/>
+              <stop class="wb" offset="1"/>
+            </linearGradient>
+            <clipPath id="river-shape">
+              <path d="M0 16C200 4 400 26 600 14S1000 2 1200 16V106C1000 118 800 100 600 112S200 120 0 106Z"/>
+            </clipPath>
+          </defs>
+          <g clip-path="url(#river-shape)">
+            <rect width="1200" height="120" fill="url(#river-gradient)"/>
+            <g class="flow" fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke">
+              <path class="f1" d="M-20 34C200 24 400 44 600 34S1000 24 1220 36"/>
+              <path class="f2" d="M-20 54C200 44 400 64 600 54S1000 44 1220 56"/>
+              <path class="f3" d="M-20 74C200 64 400 84 600 74S1000 64 1220 76"/>
+              <path class="f4" d="M-20 94C200 84 400 104 600 94S1000 84 1220 96"/>
+            </g>
+            <rect class="shine" width="1200" height="120" fill="url(#shine-grad)"/>
+            <g class="river-ice">
+              <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
+              <path class="ice-edge" d="M0 16C200 4 400 26 600 14S1000 2 1200 16M1200 106C1000 118 800 100 600 112S200 120 0 106"/>
+              <path class="ice-cracks" d="m78 38 92 8 53 21 70-9 39 15m-109-6-10 11 33 9m165-53 42 17 47 3 62 24 61-12 39 17m-209-32 20-13 41 6m235-21 21 16 65 11 36 19 69-10m-105-9-8 14 27 16m158-46 57 17 70-9 51 14"/>
+              <path class="ice-glints" d="M28 57h58m43 24h42m105-48h47m68 52h64m78-28h52m116 49h61m52-56h39m105 44h83m48-33h54"/>
+            </g>
+          </g>
+          <defs>
+            <linearGradient id="shine-grad" x1="0" x2="1" y1="0" y2="0" gradientUnits="objectBoundingBox">
+              <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+              <stop offset=".5" stop-color="#fff" stop-opacity=".22"/>
+              <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="meadow" id="dig-meadow" aria-hidden="true"></div>
+        <img class="riverbank" src="./riverbank.svg" alt="" aria-hidden="true">
+
+        <div class="scene-depth" id="scene-depth">
+          <div class="tree-stage" id="tree-stage" data-phase="growing">
+            <div class="tree-art" id="tree-art">
+              <canvas id="ginkgo-tree" width="1280" height="1080" aria-hidden="true"></canvas>
+              <div class="perched" id="perched-bird" aria-hidden="true"></div>
+              <div class="branch-chimes" id="branch-chimes"></div>
+            </div>
+
+          </div>
+          <div class="critters" id="critters">
+            <div class="grass-tufts" aria-hidden="true">
+              <i style="--x:9%;--y:10%"></i><i style="--x:33%;--y:14%;--s:.72"></i>
+              <i style="--x:44%;--y:4%;--s:.55"></i><i style="--x:64%;--y:13%;--s:.65"></i>
+              <i style="--x:84%;--y:5%;--s:1.15"></i><i style="--x:94%;--y:15%;--s:.73"></i>
+            </div>
+            <div class="garden-prop basking-stone" aria-hidden="true"></div>
+            <img class="garden-prop leaf-pile" src="./leaves-pile.svg" alt="" aria-hidden="true">
+          </div>
+          <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
+        </div>
+
+        <div class="pointer-glow" aria-hidden="true"></div>
+        <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
+        <button class="campfire" id="campfire" type="button" aria-label="查看火堆剩余时间" hidden>
+          <span class="campfire-flames" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="campfire-logs" aria-hidden="true"></span>
+          <span class="campfire-embers" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        </button>
+        <button class="yard-hotpot" id="yard-hotpot" type="button" aria-label="请沙沙吃火锅" aria-haspopup="dialog" aria-controls="hotpot-meal" hidden>
+          <span class="hotpot-steam" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="hotpot-pan" aria-hidden="true"></span>
+        </button>
+        <div class="visitor-layer" id="visitor-layer"></div>
+        <div class="shasha-walker" id="shasha-walker" role="img" aria-label="沙沙在院里散步" hidden>
+          <div class="shasha-walk-sway"><div class="shasha-walk-sprite"></div></div>
+        </div>
+        <div class="shasha-stage" id="shasha-stage" hidden>
+          <img class="shasha-portrait" src="../feed/assets/shasha-idle.webp" alt="沙沙" loading="lazy" decoding="async">
+          <div class="shasha-frames" role="img" aria-label="沙沙的全身立绘" hidden></div>
+          <span aria-hidden="true">♪</span><span aria-hidden="true">♫</span>
+          <div class="shasha-lyrics" role="status" aria-atomic="true"></div>
+        </div>
+        <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
+        <div class="season-weather-layer" id="season-weather-layer" aria-hidden="true"></div>
+        <div class="season-badge" id="season-badge">
+          <span class="season-icon" id="season-icon" aria-hidden="true"></span>
+          <span><strong id="season-name"></strong><small id="season-weather"></small></span>
+        </div>
+        <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
+        <div class="item-pouch" id="item-pouch">
+          <button class="pouch-toggle" id="pouch-toggle" type="button" aria-expanded="false" aria-controls="pouch-panel">
+            <span aria-hidden="true">✦</span> 道具 <span id="pouch-count" hidden></span><span class="pouch-arrow" aria-hidden="true">⌄</span>
+          </button>
+          <div class="pouch-panel" id="pouch-panel" hidden>
+            <ul id="pouch-items" aria-label="持有的道具"></ul>
+            <button class="pouch-shop button" id="pouch-shop" type="button" hidden>去商店看看</button>
+            <p class="pouch-status" id="pouch-status" role="status"></p>
+          </div>
+          <button class="pouch-toggle visit-log-toggle" id="visit-log-toggle" type="button" aria-expanded="false" aria-controls="visit-log-panel">
+            访客记录 <span class="pouch-arrow" aria-hidden="true">⌄</span>
+          </button>
+          <div class="pouch-panel visit-log-panel" id="visit-log-panel" hidden>
+            <p class="pouch-status" id="visit-log-status" role="status">正在查看来访记录…</p>
+            <ul id="visit-log-list" aria-label="后院访客记录"></ul>
+          </div>
+        </div>
+        <div class="yard-toys" hidden>
+          <button class="milk-tea" id="milk-tea" type="button" hidden>
+            <span aria-hidden="true">🧋</span><span id="milk-tea-sips"></span>
+          </button>
+          <button class="crying-horse" id="crying-horse" type="button" hidden>
+            <span aria-hidden="true">🐴</span><span id="horse-hugs">抱抱哭哭马</span>
+          </button>
+        </div>
+        <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
+          <button type="button" data-period="auto" aria-pressed="true">实时</button>
+          <button type="button" data-period="morning" aria-pressed="false">早晨</button>
+          <button type="button" data-period="noon" aria-pressed="false">中午</button>
+          <button type="button" data-period="dusk" aria-pressed="false">黄昏</button>
+          <button type="button" data-period="night" aria-pressed="false">夜晚</button>
+        </div>
+        <button type="button" class="debug-reopen" id="debug-reopen" aria-controls="debug-panel" hidden>返回调试</button>
+        <aside class="debug-panel" id="debug-panel" aria-label="调试模式" hidden>
+          <div class="debug-row" role="group" aria-label="预览四季">
+            <span class="debug-label">四季</span>
+            <button type="button" data-season="auto" aria-pressed="true">跟随</button>
+            <button type="button" data-season="spring" aria-pressed="false">春</button>
+            <button type="button" data-season="summer" aria-pressed="false">夏</button>
+            <button type="button" data-season="autumn" aria-pressed="false">秋</button>
+            <button type="button" data-season="winter" aria-pressed="false">冬</button>
+          </div>
+          <form class="debug-row" id="debug-visitor-form">
+            <label for="debug-visitor">访客</label>
+            <select id="debug-visitor"></select>
+            <button type="submit">预览入场</button>
+          </form>
+          <p class="debug-preview-note">预览只在当前页面生效，不扣沙币或改变库存。</p>
+          <details>
+            <summary>全部道具 <b id="debug-goods-total"></b></summary>
+            <ul class="debug-catalog" id="debug-goods"></ul>
+          </details>
+          <details>
+            <summary>全部宝物 <b id="debug-loot-total"></b></summary>
+            <ul class="debug-catalog" id="debug-loot"></ul>
+          </details>
+          <div class="debug-row" role="group" aria-label="预览树龄">
+            <span class="debug-label">树龄</span>
+            <button type="button" data-tree-age="0" aria-pressed="false">树苗</button>
+            <button type="button" data-tree-age="22" aria-pressed="false">成熟</button>
+            <button type="button" data-tree-age="auto" aria-pressed="true">实际</button>
+          </div>
+          <form class="debug-row" id="debug-custom-age">
+            <label for="debug-age-hours">自定义树龄（小时）</label>
+            <input id="debug-age-hours" type="number" min="0" max="87600" step="any" required>
+            <button type="submit">应用</button>
+          </form>
+          <div class="debug-row" role="group" aria-label="强制树叶阶段">
+            <span class="debug-label">树叶</span>
+            <button type="button" data-leaf="growing" aria-pressed="false">新绿</button>
+            <button type="button" data-leaf="flowering" aria-pressed="false">渐黄</button>
+            <button type="button" data-leaf="fruiting" aria-pressed="false">金黄</button>
+            <button type="button" data-leaf="auto" aria-pressed="true">跟随</button>
+          </div>
+          <div class="debug-row">
+            <button type="button" id="debug-refresh">重新拉取</button>
+            <button type="button" id="debug-print">打印快照</button>
+            <button type="button" id="debug-reset">重置预览</button>
+          </div>
+          <details>
+            <summary>庭院状态</summary>
+            <pre id="debug-snapshot" class="debug-output"></pre>
+          </details>
+          <details id="debug-barrage">
+            <summary>弹幕 <b id="debug-barrage-total">0</b></summary>
+            <button type="button" id="debug-barrage-sample">试播示例</button>
+            <ol class="debug-barrage-list" id="debug-barrage-list"></ol>
+          </details>
+          <details>
+            <summary>调试日志 <b id="debug-log-total">0</b></summary>
+            <pre id="debug-log" class="debug-output"></pre>
+          </details>
+        </aside>
+      </section>
+
+      <div class="garden-controls">
+        <section class="panel care" aria-labelledby="care-title">
+          <div class="care-header">
+            <h2 id="care-title">沙沙的银杏</h2>
+            <span class="phase" id="phase">树苗生长</span>
+          </div>
+          <div class="growth-label" id="growth-label">
+            <label for="growth-meter">成长进度</label>
+            <span id="growth-value">0%</span>
+          </div>
+          <progress id="growth-meter" value="0" max="100"></progress>
+          <p class="countdown" id="countdown">正在读取共享庭院…</p>
+          <div class="garden-actions" id="garden-actions" data-collapsed="false">
+            <button class="actions-toggle" id="actions-toggle" type="button" aria-expanded="true" aria-controls="garden-actions-body" aria-label="收起菜单" title="收起菜单">
+              <span aria-hidden="true">☰</span>
+            </button>
+            <div class="garden-actions-body" id="garden-actions-body">
+              <div class="garden-status">
+                <p class="mobile-tree-summary" id="mobile-tree-summary">正在连接小院…</p>
+                <p class="feedback" id="feedback" role="status"></p>
+              </div>
+              <div class="actions">
+                <button class="button primary" id="add-chime" type="button" disabled>挂风铃</button>
+                <button class="button hang" id="open-barrage" type="button">发弹幕</button>
+                <button class="button hang treasure-action" id="shovel" type="button" aria-pressed="false">
+                  <span class="treasure-icon" data-sprite="shovel" aria-hidden="true"></span><span>小铲子</span>
+                  <span class="dig-count" id="shovel-dig-count" aria-hidden="true">—</span>
+                </button>
+                <button class="button hang treasure-action" id="open-treasure" type="button" aria-controls="treasure" aria-haspopup="dialog">
+                  <span class="treasure-icon" data-sprite="chest" aria-hidden="true"></span><span>宝箱</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <noscript>请启用 JavaScript 来查看银杏的变化和编辑风铃。</noscript>
+        </section>
+
+        <section class="panel chimes" aria-labelledby="chime-title">
+          <div class="chimes-header">
+            <h2 id="chime-title">枝头风铃</h2>
+            <span id="chime-count"></span>
+          </div>
+          <p class="empty-chimes" id="empty-chimes" hidden>还没有风铃。挂上一个，写下想留的话。</p>
+          <ul id="chime-list" class="chime-list"></ul>
+          <details class="chime-archive" id="chime-archive" hidden>
+            <summary>收好的风铃 <span id="chime-archive-count"></span></summary>
+            <ul id="chime-archive-list"></ul>
+          </details>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="chime-dialog" aria-labelledby="dialog-title">
+    <form id="chime-form">
+      <h2 id="dialog-title">挂上风铃</h2>
+      <div class="chime-form-body">
+        <label for="chime-text">风铃文字（最多 6 个字）</label>
+        <input id="chime-text" type="text" autocomplete="off" aria-describedby="character-count chime-feedback" required autofocus>
+        <p class="character-count" id="character-count">0 / 6</p>
+        <details class="chime-styles" id="chime-style-picker">
+          <summary>
+            <span id="chime-style-preview" aria-hidden="true"></span>
+            <span id="chime-style-note">随机样式</span>
+            <span class="chime-style-change">换样式</span>
+          </summary>
+          <div class="chime-style-grid" id="chime-styles" role="group" aria-label="铃铛样式"></div>
+        </details>
+      </div>
+      <footer>
+        <p class="chime-notice" id="chime-notice">风铃寄语会展示给所有访客。</p>
+        <p class="chime-feedback" id="chime-feedback" role="status"></p>
+        <div class="dialog-actions">
+          <button class="button hang" id="cancel-chime" type="button">取消</button>
+          <button class="button primary" id="save-chime" type="submit">挂上风铃</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="chime-reading" aria-labelledby="chime-reading-title">
+    <h2 id="chime-reading-title">枝头寄语</h2>
+    <div id="reading-art" aria-hidden="true"></div>
+    <p id="reading-text" class="reading-text"></p>
+    <p id="reading-feedback" class="chime-feedback" role="status"></p>
+    <div class="dialog-actions">
+      <button class="button hang" id="reading-edit" type="button" hidden>编辑</button>
+      <button class="button hang" id="reading-remove" type="button" hidden>取下</button>
+      <button class="button primary" id="reading-close" type="button" autofocus>关闭</button>
+    </div>
+  </dialog>
+
+  <dialog id="treasure" aria-labelledby="treasure-title">
+    <div class="treasure-head">
+      <h2 id="treasure-title">沙沙的宝箱</h2>
+      <p class="treasure-balance"><span id="treasure-balance">—</span> 沙币</p>
+    </div>
+    <div class="treasure-tabs" role="tablist" aria-label="宝箱与商店">
+      <button type="button" role="tab" id="treasure-tab-items" aria-controls="treasure-panel-items" aria-selected="true">我的宝物</button>
+      <button type="button" role="tab" id="treasure-tab-shop" aria-controls="treasure-panel-shop" aria-selected="false" tabindex="-1">商店</button>
+    </div>
+    <div class="treasure-body">
+      <div id="treasure-panel-items" role="tabpanel" aria-labelledby="treasure-tab-items">
+        <p class="treasure-dig-quota" id="treasure-dig-quota"></p>
+        <p class="treasure-empty" id="treasure-empty" hidden>还没挖到东西。拿起小铲子去草地看看吧。</p>
+        <div id="treasure-items" class="treasure-groups"></div>
+      </div>
+      <div id="treasure-panel-shop" role="tabpanel" aria-labelledby="treasure-tab-shop" hidden>
+        <div class="shop-categories" role="tablist" aria-label="商店分类">
+          <button id="shop-tab-goods" type="button" role="tab" aria-controls="shop-panel-goods" aria-selected="true">道具</button>
+          <button id="shop-tab-clothes" type="button" role="tab" aria-controls="pet-wardrobe" aria-selected="false" tabindex="-1">服装</button>
+        </div>
+        <div id="shop-panel-goods" role="tabpanel" aria-labelledby="shop-tab-goods">
+          <p class="shop-note">挖到宝物、卖掉换沙币，再来这里买点好玩的。</p>
+          <ul id="shop-list" class="shop-list"></ul>
+        </div>
+        <div class="pet-wardrobe" id="pet-wardrobe" role="tabpanel" aria-labelledby="shop-tab-clothes" hidden>
+          <p class="shop-note" id="wardrobe-status" role="status">正在读取服装…</p>
+          <div id="wardrobe-stock" hidden>
+            <p class="shop-note">买下一次，就能随时切换穿搭。</p>
+            <div id="wardrobe-pets"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="treasure-foot">
+      <p id="treasure-storage" class="treasure-storage" role="status" hidden></p>
+      <p id="treasure-feedback" class="treasure-feedback" role="status"></p>
+      <div class="dialog-actions"><button class="button primary" id="close-treasure" type="button" autofocus>关闭</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="hotpot-meal" id="hotpot-meal" aria-labelledby="hotpot-title">
+    <h2 id="hotpot-title">和沙沙吃火锅</h2>
+    <div class="hotpot-table">
+      <img id="hotpot-shasha" src="../feed/assets/shasha-idle.webp" alt="沙沙" loading="lazy" decoding="async">
+      <span aria-hidden="true">🍲</span>
+    </div>
+    <p id="hotpot-line" class="hotpot-line" role="status"></p>
+    <progress max="3" value="0" aria-label="吃火锅进度"></progress>
+    <div class="dialog-actions">
+      <button class="button" id="hotpot-close" type="button">回后院</button>
+      <button class="button primary" id="hotpot-bite" type="button" autofocus>夹一口</button>
+    </div>
+  </dialog>
+
+  <dialog id="barrage-dialog" aria-labelledby="barrage-title">
+    <form id="barrage-form">
+      <h2 id="barrage-title">发弹幕</h2>
+      <label for="barrage-input">弹幕文字（最多 32 个字）</label>
+      <input id="barrage-input" type="text" autocomplete="off" aria-describedby="barrage-count barrage-feedback" required autofocus>
+      <p class="character-count" id="barrage-count">0 / 32</p>
+      <p class="barrage-notice">弹幕会在共享庭院播放。</p>
+      <p class="chime-feedback" id="barrage-feedback" role="status"></p>
+      <div class="dialog-actions">
+        <button class="button hang" id="close-barrage" type="button">关闭</button>
+        <button class="button primary" id="send-barrage" type="submit">发送</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>
+
