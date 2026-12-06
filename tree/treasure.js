@@ -94,7 +94,8 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   let lastHotpotStatus;
   let lastSyncAt = 0;
   let syncFailures = 0;
-  const SYNC_GAP = 60000;
+  // 与 PG 的 5 分钟计费窗口对齐：窗口内刷几次都只算一次访问，间隔比窗口短没有意义。
+  const SYNC_GAP = 300000;
   const updates = typeof BroadcastChannel === 'function' ? new BroadcastChannel('garden-treasure') : null;
   updates?.addEventListener('message', ({ data }) => {
     if (ownerKey && ownerKey === data.ownerKey) accept(data.result);
@@ -126,6 +127,8 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     hooks.onVisitor?.(result.visitor, serverTime, result.nextVisitAt, saved.visitorLog ?? []);
     hooks.onOutfits?.(saved.wardrobe?.equipped ?? {});
     hooks.onCampfire?.(saved.campfireUntil ?? 0, serverTime, saved.hotpotUntil ?? 0);
+    // 首屏的庭院快照跟着宝箱同步一起回来，省掉一次独立的云函数调用（见 load() 的 withFeed）。
+    if (result.feed) hooks.onFeed?.(result.feed);
   }
 
   function reportError(error) {
@@ -156,11 +159,15 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const raw = localStorage.getItem(STORAGE_KEY);
       let legacy;
       try { legacy = JSON.parse(raw); } catch { /* Ignore malformed old saves. */ }
-      accept(await requestTreasure({ ownerKey, action: 'sync', legacy }), !saved);
+      // 首屏只发这一个请求：宝箱同步顺带把庭院快照和弹幕带回来（withFeed）。
+      // 拿到过 snapshot 之后的同步不再附带，避免每次挖宝都多读四张表。
+      accept(await requestTreasure({ ownerKey, action: 'sync', legacy, withFeed: !saved }), !saved);
       if (raw !== null) localStorage.removeItem(STORAGE_KEY);
       return true;
     } catch (error) {
       reportError(error);
+      // 宝箱同步失败（断网、老版本后端）时退回单独的庭院请求，别让首屏停在缓存上。
+      hooks.onFeedFailed?.();
       return false;
     }
   }

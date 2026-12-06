@@ -86,11 +86,11 @@ python3 -m http.server 8123
 当前实际值（2026-12-05，改动前先 `grep` 确认）：
 
 ```
-tree/index.html   style.css?v=3.19.0   garden.js?v=3.19.0
+tree/index.html   style.css?v=3.19.0   garden.js?v=3.20.0
 garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
-                  fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.4.0 · barrage 3.4.1
-                  chime-art 2.9.1 · feed 3.2.0 · character-limit 3.0.3
-                  treasure 3.14.0 · item-effects 1.7.0 · visitors 1.3.0
+                  fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.4.1 · barrage 3.4.1
+                  chime-art 2.9.1 · feed 3.3.0 · character-limit 3.0.3
+                  treasure 3.15.0 · item-effects 1.7.0 · visitors 1.3.1
                   shasha-performance 1.3.1 · debug 3.4.0 · seasons 1.0.0
 ```
 
@@ -107,11 +107,11 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
 
 ### 3.3 数据流与同步
 
-- **进入页面拉一次**：`GET /api/garden?with=barrage` 一次拿回庭院快照 + 最新 50 条弹幕 + `serverTime`。**不轮询**（`feed.js` 顶部的注释写明了原因）。
+- **进入页面只发一个请求**：宝箱的首次同步（`POST /api/garden/treasure`，`action: "sync"` + `withFeed: true`）顺带带回庭院快照 + 最新 50 条弹幕 + `serverTime`。省掉一次云函数调用，也就少一次冷启动。**不轮询**（`feed.js` 顶部的注释写明了原因）。
 - 写操作（挂风铃、发弹幕、挖宝、买卖）的响应里**带最新快照**，前端直接拿来更新，不额外请求。
-- 重新拉取的时机：`visibilitychange`（切回页面）、`online`（网络恢复）；`feed.js` 内部有 **60 秒**最小间隔，失败时按 30/60/120/240 秒退避，防止来回切标签刷请求。
-- 宝箱没有定时轮询：显式打开宝箱/道具栏会同步一次；`visibilitychange` / `focus` 只在弹窗开着时同步，且 60 秒内最多一次；写操作返回最新状态。跨设备改动在「下次打开 / 切回 / 自己操作」时看到。版本冲突（`code: "conflict"`）会自动拿最新状态重试一次。
-- 访客按整点排期，由宝箱响应的 `nextVisitAt` / `endsAt` 排下一次定时器；失败才按 30/60/120/240 秒退避重试。没有周期性轮询。
+- 重新拉取的时机：`visibilitychange`（切回页面）、`online`（网络恢复）；`feed.js` 内部有 **5 分钟**最小间隔（与 PG 的 5 分钟计费窗口对齐，刷得再勤也只算同一个窗口），失败时按 30/60/120/240 秒退避，防止来回切标签刷请求。首屏数据没带回来时（老版本后端、断网）退回 `GET /api/garden?with=barrage` 兜底。
+- 宝箱没有定时轮询：显式打开宝箱/道具栏会同步一次；`visibilitychange` / `focus` 只在弹窗开着时同步，且 5 分钟内最多一次；写操作返回最新状态。跨设备改动在「下次打开 / 切回 / 自己操作」时看到。版本冲突（`code: "conflict"`）会自动拿最新状态重试一次。
+- 访客**不再按整点定时请求**：只在打开宝箱 / 道具栏、切回窗口、查看访客记录时同步。整点请求每小时都会点亮一个 PG 计费窗口，而服务端会补记最近 48 小时的来访，晚一点同步数据不会丢，只是访客动画晚一点出现。失败才按 30/60/120/240 秒退避重试。
 - 正式访客由宝箱接口按整点排期。页面在开场和收场时核对排期，离线时段的来访在下次读取时补记（最多补最近 48 小时），调试访客不走领取接口。正式来访记在共享宝箱的 `visitorLog`，保留近期记录和所有未领取的礼物。领取与入库使用同一次版本写入。
 - 宝物套装由宝箱接口返回。每套消耗各成员一件，按单件总价的两倍结算，在同一次版本写入中扣库存、加沙币。
 - 火堆到期时间写入共享宝箱的 `campfireUntil`。消耗一份道具同时点燃一小时，已点燃时不会重复扣库存。火锅只能在火堆燃烧时购买，扣款和架锅同时写入，`hotpotUntil` 与火堆一起到期。
@@ -167,8 +167,8 @@ tcb logs search -e cssly-d1gmi4ctxa813545e -q 'function_name:"api" | select coun
 **因此优化目标是「让实例有机会销毁」，不是压缩 SQL 或减少调用次数。** 具体约束：
 
 1. **不要新增任何 `setInterval` 形式的后端请求**。哪怕是 60 秒一次，只要间隔短于实例保留期，实例就一直不销毁，按整个时段计费。
-2. 自动触发只在 `visibilitychange` / `focus` / `online` / 整点事件，且必须节流（当前 60 秒）与失败退避（30→240 秒）。
-3. 请求越集中越便宜：页面加载时的 `feed` 与 `treasure sync` 并发落在同一个实例，不要再拆成间隔几秒的多次调用。
+2. 自动触发只在 `visibilitychange` / `focus` / `online` / 用户主动操作，且必须节流（当前 5 分钟，与 PG 的 5 分钟计费窗口对齐）与失败退避（30→240 秒）。**不要再加整点/定时同步**：每小时一次看起来不多，但每个整点都会点亮一个 PG 计费窗口（一天 24 个/标签页）。
+3. 请求越集中越便宜：页面加载只发一个 `treasure sync`（带 `withFeed`）把庭院 + 弹幕一起拿回来，不要再拆成间隔几秒的多次调用。
 4. 本地 UI 刷新（树、剩余次数、火堆状态）只重绘 DOM，不要顺手发请求。
 5. **POST 一律用 `Content-Type: text/plain;charset=UTF-8` 提交 JSON**（见 3.7.1），别改回 `application/json`。
 6. 2026-12-03~05 实测：3 天用掉 814.5 / 3000 点，其中 CBF 759 点（`CU 12330 核秒 = 753 点`），出网仅 5.7 点；24 小时 1183 次调用。

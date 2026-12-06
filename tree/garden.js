@@ -7,12 +7,12 @@ import { createFireworks } from './fireworks.js?v=3.6.0';
 import { requestGarden, requestFeed, requestId, createChimeIdentity } from './shared-garden.js?v=3.4.1';
 import { createBarrage } from './barrage.js?v=3.4.1';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.1';
-import { createFeed, readCache, writeCache } from './feed.js?v=3.2.0';
+import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.14.0';
+import { mountTreasure } from './treasure.js?v=3.15.0';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.7.0';
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.1';
-import { createVisitors } from './visitors.js?v=1.3.0';
+import { createVisitors } from './visitors.js?v=1.3.1';
 import { mountGardenDebug } from './debug.js?v=3.4.0';
 import { createSeasons } from './seasons.js?v=1.0.0';
 
@@ -156,6 +156,15 @@ let renderedTree = null;
 let barrageMessages = [];
 let barrage;
 let feed;
+let feedLoaded = false;
+
+// 首屏的庭院快照由宝箱同步顺带带回，不再单独发一次请求；
+// 拿不到（老版本后端、断网、浏览器禁了 localStorage）再退回独立请求。
+function ensureFeed() {
+  if (feedLoaded) return;
+  feedLoaded = true;
+  feed.start();
+}
 
 function renderTree() {
   const previewing = treeAgeOverride !== null || phaseOverride !== null;
@@ -580,7 +589,22 @@ const visitors = createVisitors(scene, {
   claim: slot => treasure.claimVisitor(slot),
   previewItem: id => treasure.previewItem(id),
 });
-const treasure = mountTreasure(scene, isTreeAt, { useItem, onVisitor: visitors.update, onOutfits: critters.dress, onCampfire: campfire.sync });
+const treasure = mountTreasure(scene, isTreeAt, {
+  useItem,
+  onVisitor: visitors.update,
+  onOutfits: critters.dress,
+  onCampfire: campfire.sync,
+  onFeed: data => {
+    feedLoaded = true;
+    feedStatus = '已连接';
+    // 记下这次同步的时间，切回前台时不会在 5 分钟内又拉一遍。
+    feed?.touch();
+    debug?.record('收到庭院数据', { serverTime: data?.serverTime ?? null, messages: data?.messages?.length ?? 0 });
+    reportLink(0);
+    applyFeed(data);
+  },
+  onFeedFailed: () => ensureFeed(),
+});
 
 async function requestTrackedFeed() {
   const start = performance.now();
@@ -639,11 +663,12 @@ if (cached?.garden) {
   barrage.setMessages(barrageMessages);
   applyGarden(cached.garden, '本地缓存');
 }
-feed.start();
+// 宝箱同步会带回首屏数据（见 mountTreasure 的 onFeed）；4 秒还没回来就单独拉一次兜底。
+setTimeout(ensureFeed, 4000);
 
 setInterval(renderTree, 1000);
 
-// 数据只在进入页面时拉一次；切回前台再补一次（5 秒内不重复）。
+// 数据只在进入页面时拉一次；切回前台再补一次（5 分钟内不重复）。
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   renderTree();

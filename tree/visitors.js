@@ -302,11 +302,12 @@ export function createVisitors(scene, { fx, refresh, claim, previewItem }) {
       startVisit(live, performance.now() + live.endsAt - serverTime);
     }
     showGroundGift();
-    const nextCheck = live?.endsAt ?? nextVisitAt;
-    if (Number.isFinite(nextCheck)) refreshTimer = setTimeout(refreshWhenDue, Math.max(250, nextCheck - serverTime + 125));
   }
 
-  // 首屏同步会由 update() 排好下一次整点；万一失败，隔 90 秒再兜底一次。
+  // 访客只在「打开宝箱 / 切回窗口 / 查看记录」时同步，不再按整点定时请求。
+  // 整点那一下虽然能让访客准点出现，但每小时都会点亮一个 PG 计费窗口（5 分钟粒度），
+  // 而服务端 recordVisits 会补记最近 48 小时的来访，晚一点同步数据一样不会丢。
+  // 首屏同步失败时，隔 90 秒再兜底一次。
   refreshTimer = setTimeout(refreshWhenDue, 90000);
   return { update, preview, stopPreview, guests: Object.entries(GUESTS).map(([id, guest]) => ({ id, name: guest.name })) };
 }

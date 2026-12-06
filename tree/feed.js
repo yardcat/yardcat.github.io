@@ -33,8 +33,9 @@ export function createFeed({ request, onData, onState }) {
   let lastRun = 0;
   let failures = 0;
   let nextAllowedAt = 0;
-  // 切回前台 60 秒内不再敲服务器；断网时按 30/60/120/240 秒退避，避免重试风暴。
-  const MIN_GAP = 60000;
+  // 切回前台 5 分钟内不再敲服务器：PG 按 5 分钟窗口计费，刷得再勤也只算同一个窗口，
+  // 而 60 秒的间隔会把「频繁切标签页」变成每个窗口都亮一次。断网按 30/60/120/240 秒退避。
+  const MIN_GAP = 300000;
   const RETRY_BASE = 30000;
   const RETRY_MAX = 240000;
 
@@ -66,7 +67,8 @@ export function createFeed({ request, onData, onState }) {
     refresh(force = false) {
       return run(force);
     },
-    touch() {},
+    // 首屏数据由别的请求带回时用它记时，免得紧接着的切回前台又发一次。
+    touch() { lastRun = Date.now(); },
     pause() {},
     resume() {},
     stop() {

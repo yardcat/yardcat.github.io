@@ -233,4 +233,4 @@ async function barrage(event) {
   return { status: 201, body: { message: toBarrage(saved), serverTime: now } };
 }
 
-module.exports = { garden, barrage };
+module.exports = { garden, barrage, readFeed };
