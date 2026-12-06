@@ -1,7 +1,7 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.0';
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.0.0';
-import { createLeafLayer } from './leaves.js?v=3.1.1';
-import { createCritters } from './animals.js?v=3.2.8';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.0';
+import { createLeafLayer } from './leaves.js?v=3.1.2';
+import { createCritters } from './animals.js?v=3.2.9';
 import { createSky } from './sky.js?v=3.1.2';
 import { createFx } from './fx.js?v=3.1.1';
 import { createFireworks } from './fireworks.js?v=3.6.0';
@@ -66,6 +66,23 @@ function notify(text, tone = 'success') {
 
 // 手机底栏可以向左收成一枚把手，点一下再弹出来；桌面端菜单在面板里，始终展开。
 const MOBILE_LAYOUT = matchMedia('(max-width: 800px), (max-width: 950px) and (pointer: coarse)');
+const sceneScroll = document.querySelector('#scene-scroll');
+if (sceneScroll) {
+  const syncScenePan = () => {
+    const pan = MOBILE_LAYOUT.matches ? sceneScroll.scrollLeft : 0;
+    scene.style.setProperty('--scene-pan', `${pan}px`);
+  };
+  const centerSceneScroll = () => {
+    if (MOBILE_LAYOUT.matches) {
+      const overflow = sceneScroll.scrollWidth - sceneScroll.clientWidth;
+      if (overflow > 0) sceneScroll.scrollLeft = overflow / 2;
+    }
+    syncScenePan();
+  };
+  sceneScroll.addEventListener('scroll', syncScenePan, { passive: true });
+  MOBILE_LAYOUT.addEventListener('change', centerSceneScroll);
+  requestAnimationFrame(centerSceneScroll);
+}
 const ACTIONS_COLLAPSED_KEY = 'garden-actions-collapsed:v1';
 
 function readActionsCollapsed() {

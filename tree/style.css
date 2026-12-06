@@ -80,11 +80,27 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 @keyframes barrage-cross {
   to { transform: translate3d(calc(-1 * var(--barrage-width) - 100%), 0, 0); }
 }
+.scene-scroll { display: contents; }
 .sky { inset: 0; background: linear-gradient(var(--sky-top), var(--sky-mid) 55%, var(--sky-bot)); }
 .mountains { left: 0; bottom: 31%; width: 100%; height: 36%; }
-.m-far { fill: var(--far); }
-.m-mid { fill: var(--mid); }
-.m-near { fill: var(--near); }
+.m-far { fill: url(#m-grad-far); }
+.m-mid { fill: url(#m-grad-mid); }
+.m-near { fill: url(#m-grad-near); }
+.m-far-top { stop-color: var(--far); }
+.m-far-bot { stop-color: color-mix(in srgb, var(--far) 52%, var(--sky-bot)); }
+.m-mid-top { stop-color: var(--mid); }
+.m-mid-bot { stop-color: color-mix(in srgb, var(--mid) 58%, var(--sky-bot)); }
+.m-near-top { stop-color: var(--near); }
+.m-near-bot { stop-color: color-mix(in srgb, var(--near) 72%, var(--sky-bot)); }
+.m-shade { fill: #192638; pointer-events: none; }
+.m-shade-far { opacity: calc(.08 + var(--night, 0) * .05); }
+.m-shade-mid { opacity: calc(.11 + var(--night, 0) * .06); }
+.m-ridge { fill: none; stroke: #fff7e2; stroke-linecap: round; pointer-events: none; }
+.m-ridge-far { stroke-width: 1.6; opacity: calc(.28 - var(--night, 0) * .16); }
+.m-ridge-mid { stroke-width: 1.8; opacity: calc(.25 - var(--night, 0) * .15); }
+.m-ridge-near { stroke-width: 1.6; opacity: calc(.22 - var(--night, 0) * .14); }
+.m-mist { opacity: calc(.65 - var(--night, 0) * .42); pointer-events: none; }
+.m-trees { fill: color-mix(in srgb, var(--near) 84%, #263d33); opacity: .78; pointer-events: none; }
 .railway { left: 0; bottom: 33.5%; width: 100%; height: 4px; pointer-events: none; }
 .railway::before {
   content: ""; position: absolute; inset: 0; opacity: calc(.74 - var(--night, 0) * .25);
@@ -128,7 +144,9 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 
 .scene[data-season="winter"] { --season-accent: #456989; }
 .scene[data-season="winter"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 75%, #a8bfda), color-mix(in srgb, var(--sky-mid) 72%, #dbe8f4) 55%, var(--sky-bot)); }
-.scene[data-season="winter"] .m-near { fill: color-mix(in srgb, var(--near) 65%, #cfdee6); }
+.scene[data-season="winter"] .m-near-top { stop-color: color-mix(in srgb, var(--near) 65%, #cfdee6); }
+.scene[data-season="winter"] .m-near-bot { stop-color: color-mix(in srgb, var(--near) 48%, #e4eff5); }
+.scene[data-season="winter"] .m-trees { fill: color-mix(in srgb, var(--near) 56%, #88a0b2); }
 .scene[data-season="winter"] .meadow { background: linear-gradient(color-mix(in srgb, #f3f9fc, #687a9a calc(var(--night) * 65%)), color-mix(in srgb, #cbdce8, #465873 calc(var(--night) * 72%))); }
 .scene[data-season="winter"] .meadow::after { background: radial-gradient(ellipse at 45% 0, #fff9, transparent 63%), radial-gradient(ellipse at 90% 45%, #879fbb4a, transparent 27%); }
 .scene[data-season="winter"] .riverbank { filter: grayscale(.85) brightness(1.47); opacity: calc(.85 - var(--night) * .48); }
@@ -577,6 +595,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .garden {
     position: relative;
     width: 100%;
+    overflow-x: clip;
     padding-top: 0;
     --scene-height: 100vh;
     --scene-height: 100dvh;
@@ -599,11 +618,25 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .garden-header .lede { margin-top: .35rem; color: #fffdf3e8; font-size: .8rem; }
   #garden-title { pointer-events: auto; }
   .garden-layout { position: relative; grid-template-columns: 1fr; gap: 0; }
-  .scene { min-height: 0; height: var(--scene-height); border-radius: 0; }
-  .barrage-layer { top: max(3.9rem, calc(3.5rem + env(safe-area-inset-top))); height: min(18vh, 8rem); }
+  .scene-scroll {
+    display: block;
+    width: 100%;
+    height: var(--scene-height);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .scene-scroll::-webkit-scrollbar { display: none; }
+  .scene { width: clamp(38rem, 165vw, 56rem); min-height: 0; height: 100%; border-radius: 0; }
+  .season-badge, .time-switch { transform: translate3d(var(--scene-pan, 0px), 0, 0); }
+  .barrage-layer { top: max(3.9rem, calc(3.5rem + env(safe-area-inset-top))); left: 0; right: auto; width: 100vw; height: min(18vh, 8rem); transform: translate3d(var(--scene-pan, 0px), 0, 0); }
+  .dig-caption { left: 50vw; transform: translate3d(var(--scene-pan, 0px), 0, 0); }
+  .item-pouch, .debug-panel, .debug-reopen { left: calc(100vw - var(--scene-right-inset)); right: auto; translate: -100% 0; transform: translate3d(var(--scene-pan, 0px), 0, 0); }
   .time-switch { top: calc(7.6rem + env(safe-area-inset-top)); left: var(--scene-left-inset); }
-  .debug-panel { right: var(--scene-right-inset); max-height: calc(100% - 11rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
-  .tree-stage { width: min(116%, 37rem); bottom: 11%; }
+  .debug-panel { max-height: calc(100% - 11rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .tree-stage { width: min(88%, 34rem); bottom: max(12%, 6.5rem); }
   .critters { bottom: clamp(3.5rem, 8vh, 5rem); }
   .garden-controls {
     width: min(100%, 35.5rem);
@@ -695,7 +728,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 }
 
 @media (max-width: 480px) {
-  .tree-stage { width: 126%; bottom: max(16%, 8.5rem); }
+  .tree-stage { width: min(90%, 33rem); bottom: max(15%, 7.5rem); }
   .critters { bottom: clamp(5.5rem, 12vh, 7rem); }
   .tree-chime { width: 2rem; }
   .chime-striker { padding: .28rem .17rem; letter-spacing: .07em; }

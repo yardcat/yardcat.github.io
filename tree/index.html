@@ -16,16 +16,17 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.32.2">
-  <script type="module" src="./garden.js?v=3.33.1"></script>
+  <link rel="stylesheet" href="./style.css?v=3.33.2">
+  <script type="module" src="./garden.js?v=3.33.2"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.33.1" hidden>v3.33.1</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.33.2" hidden>v3.33.2</span>
     </header>
 
     <div class="garden-layout">
+      <div class="scene-scroll" id="scene-scroll">
       <section class="scene" id="scene" aria-label="河边的一棵银杏，远处是群山和雾气，院里住着小动物">
         <div class="sky"></div>
         <div class="stars" id="stars" aria-hidden="true"></div>
@@ -36,9 +37,36 @@
         <div class="cloud c2" aria-hidden="true"></div>
         <div class="cloud c3" aria-hidden="true"></div>
         <svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
-          <path id="mountain-far" class="m-far" d="M0 300V158Q65 132 116 110T230 162Q271 116 340 74 362 60 390 87l113 95 89-48q17-9 40 5l126 79 93-95q24-25 50 2l103 103 95-60q20-10 42 6l59 39v87Z"/>
-          <path id="mountain-mid" class="m-mid" d="M0 300V205q49-15 122-60 17-10 33-2l109 63 113-71q22-10 41 4l117 72 101-34q22-8 44 5l144 83 102-49q21-10 41 0 141 63 233 63v21Z"/>
-          <path id="mountain-near" class="m-near" d="M0 300V235c150-50 260-30 400-10s260 20 400-10 280-40 400 10v75Z"/>
+          <defs>
+            <linearGradient id="m-grad-far" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="m-far-top"/>
+              <stop offset="1" class="m-far-bot"/>
+            </linearGradient>
+            <linearGradient id="m-grad-mid" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="m-mid-top"/>
+              <stop offset="1" class="m-mid-bot"/>
+            </linearGradient>
+            <linearGradient id="m-grad-near" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="m-near-top"/>
+              <stop offset="1" class="m-near-bot"/>
+            </linearGradient>
+            <linearGradient id="m-valley-mist" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="white" stop-opacity="0"/>
+              <stop offset=".55" stop-color="white" stop-opacity=".38"/>
+              <stop offset="1" stop-color="white" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path id="mountain-far" class="m-far" d="M0 300V162C52 142 86 112 124 114c38 2 72 44 106 46 38 2 84-66 122-86 24-12 42-6 62 12l88 84c26-16 62-44 86-48 22-4 40 6 58 20l104 68c34-34 72-86 102-100 24-11 40-2 58 18l90 88c34-24 72-52 96-56 22-4 40 6 58 20l46 28V300Z"/>
+          <path class="m-shade m-shade-far" d="M124 114c18 14 34 38 56 62l-52 8c-12-24-16-48-4-70ZM352 74c20 26 42 58 76 92l44 16-70-88c-14-14-30-26-50-20ZM852 110c22 30 48 64 82 96l38 14-72-92c-14-16-28-24-48-18Z"/>
+          <path class="m-ridge m-ridge-far" d="M10 162c38-18 76-46 114-48M236 160c38-20 80-66 116-86M504 170c26-16 60-44 84-48M752 210c34-36 70-86 100-100M1002 216c34-24 70-52 94-56"/>
+          <rect class="m-mist" x="0" y="168" width="1200" height="58" fill="url(#m-valley-mist)"/>
+          <path id="mountain-mid" class="m-mid" d="M0 300V206c48-14 90-42 126-58 22-10 38-6 58 8l82 54c38-24 84-62 116-68 22-4 38 4 56 18l94 58c38-16 74-34 104-36 22-2 40 6 60 18l118 68c38-20 74-42 106-48 22-4 40 2 62 14 78 38 148 56 218 52V300Z"/>
+          <path class="m-shade m-shade-mid" d="M142 148c20 20 44 44 74 66l32 8-64-66c-14-10-26-12-42-8ZM382 142c22 22 50 48 84 74l40 12-74-70c-16-12-32-18-50-16ZM636 182c26 20 56 44 92 64l42 10-76-62c-20-12-38-16-58-12ZM920 220c26 18 58 38 98 54l44 8-82-52c-20-10-38-12-60-10Z"/>
+          <path class="m-ridge m-ridge-mid" d="M6 205c44-14 86-40 120-57M270 208c36-24 80-60 112-66M534 216c36-16 72-32 102-34M816 266c36-20 72-40 104-46"/>
+          <rect class="m-mist" x="0" y="210" width="1200" height="48" fill="url(#m-valley-mist)"/>
+          <path id="mountain-near" class="m-near" d="M0 300V238c124-38 232-24 374-8 142 16 264 14 416-12 136-23 274-34 410 12v70Z"/>
+          <path class="m-trees" d="M0 242c14-10 28-6 40 0 12-12 28-8 38 2 14-9 28-5 38 3 12-8 26-4 36 3 16-7 32-4 44 4 14-8 28-4 40 3 16-6 32-3 44 4 14-6 30-3 42 4v25H0Zm760-14c16-10 34-6 46 2 14-12 32-8 44 1 16-10 34-6 46 2 16-8 34-5 46 3 16-7 34-4 46 4 16-6 34-3 46 5 16-5 34-2 46 6 16-4 34-1 46 7 16-3 34 0 46 8 14-2 22 0 28 4v32H760Z"/>
+          <path class="m-ridge m-ridge-near" d="M12 235c116-34 222-22 362-6M640 238c52-4 102-10 150-18 130-22 262-32 394 10"/>
         </svg>
         <div class="mist m1" aria-hidden="true"></div>
         <div class="mist m2" aria-hidden="true"></div>
@@ -229,6 +257,7 @@
           </details>
         </aside>
       </section>
+      </div>
 
       <div class="garden-controls">
         <section class="panel care" aria-labelledby="care-title">

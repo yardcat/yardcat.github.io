@@ -92,27 +92,96 @@ function paintGround(context) {
 }
 
 function paintTrunk(context) {
-  const bark = context.createLinearGradient(280, 0, 370, 0);
-  bark.addColorStop(0, '#4f4236');
-  bark.addColorStop(.45, '#8b7861');
-  bark.addColorStop(.7, '#a69079');
-  bark.addColorStop(1, '#4a3d32');
+  const bark = context.createLinearGradient(280, 0, 368, 0);
+  bark.addColorStop(0, '#46392f');
+  bark.addColorStop(.28, '#6a5846');
+  bark.addColorStop(.52, '#917d65');
+  bark.addColorStop(.74, '#ab957c');
+  bark.addColorStop(1, '#43372d');
   const trunk = new Path2D(TRUNK);
   context.fillStyle = bark;
   context.fill(trunk);
   context.save();
   context.clip(trunk);
+
+  // 树冠下方阴影与根部接地暗部，让树干更有纵深感。
+  const verticalShade = context.createLinearGradient(0, 270, 0, 510);
+  verticalShade.addColorStop(0, '#2a20185c');
+  verticalShade.addColorStop(.24, '#2a201800');
+  verticalShade.addColorStop(.82, '#2a201800');
+  verticalShade.addColorStop(1, '#2620184a');
+  context.fillStyle = verticalShade;
+  context.fillRect(270, 270, 110, 245);
+
+  // 右侧受光面柔和高光带。
+  const sunStrip = context.createLinearGradient(316, 310, 336, 480);
+  sunStrip.addColorStop(0, '#f5e6cf20');
+  sunStrip.addColorStop(.55, '#f5e6cf2a');
+  sunStrip.addColorStop(1, '#f5e6cf08');
+  context.fillStyle = sunStrip;
+  context.beginPath();
+  context.moveTo(319, 285);
+  context.quadraticCurveTo(327, 365, 332, 445);
+  context.quadraticCurveTo(337, 482, 353, 505);
+  context.lineTo(336, 505);
+  context.quadraticCurveTo(322, 440, 317, 340);
+  context.closePath();
+  context.fill();
+
+  // 顺着树干走势的曲线树皮沟壑与亮棱。
   const random = randomSource(77);
   context.lineCap = 'round';
-  for (let line = 0; line < 26; line += 1) {
-    const x = 298 + random() * 44;
-    const y = 300 + random() * 205;
-    const length = 18 + random() * 40;
-    context.strokeStyle = random() > .5 ? '#3a2f2640' : '#ffffff22';
-    context.lineWidth = .8 + random() * 1.2;
+  for (let line = 0; line < 32; line += 1) {
+    const t = random();
+    const y = 285 + t * 212;
+    const sway = (y - 380) * .04;
+    const x = 304 + sway + (random() - .5) * 32;
+    const length = 16 + random() * 34;
+    const bend = (random() - .5) * 6;
+    const width = .75 + random() * 1.15;
+    context.strokeStyle = '#362a2146';
+    context.lineWidth = width;
     context.beginPath();
     context.moveTo(x, y);
-    context.lineTo(x + (random() - .5) * 4, y + length);
+    context.quadraticCurveTo(x + bend, y + length * .5, x + bend * .5, y + length);
+    context.stroke();
+    context.strokeStyle = '#f2e4cf22';
+    context.lineWidth = Math.max(.5, width * .65);
+    context.beginPath();
+    context.moveTo(x + 1.1, y + 1);
+    context.quadraticCurveTo(x + bend + 1.1, y + length * .5, x + bend * .5 + 1.1, y + length - 1);
+    context.stroke();
+  }
+
+  // 树节与周边年轮纹理。
+  context.strokeStyle = '#3b2e2452';
+  context.lineWidth = 1.1;
+  context.beginPath();
+  context.ellipse(319, 396, 3.2, 5.4, .12, 0, Math.PI * 2);
+  context.stroke();
+  context.fillStyle = '#42332854';
+  context.beginPath();
+  context.ellipse(319, 396, 1.5, 2.8, .12, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = '#f0dec626';
+  context.lineWidth = .8;
+  context.beginPath();
+  context.arc(319.5, 396, 6.8, -.8, 1.1);
+  context.stroke();
+
+  // 根部几缕苔藓点缀与根叉阴影。
+  for (const [mx, my, rx, ry] of [[292, 503, 7, 2.6], [305, 506, 6, 2.2], [344, 504, 5.5, 2]]) {
+    ellipse(context, mx, my, rx, ry, '#5f764c4a', -.1);
+  }
+  context.strokeStyle = '#352a2148';
+  context.lineWidth = 1.4;
+  for (const [x1, y1, cx, cy, x2, y2] of [
+    [304, 480, 298, 496, 286, 508],
+    [329, 476, 336, 494, 351, 507],
+  ]) {
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.quadraticCurveTo(cx, cy, x2, y2);
     context.stroke();
   }
   context.restore();
@@ -122,13 +191,21 @@ function paintBranches(context) {
   context.lineCap = 'round';
   for (const [width, path] of branches) {
     const branch = new Path2D(path);
-    context.strokeStyle = width > 9 ? '#6a5846' : '#7c6850';
+    if (width > 9) {
+      context.save();
+      context.translate(width * .08, width * .12);
+      context.strokeStyle = '#3a2e2544';
+      context.lineWidth = width * .92;
+      context.stroke(branch);
+      context.restore();
+    }
+    context.strokeStyle = width > 9 ? '#6b5946' : '#7c6850';
     context.lineWidth = width;
     context.stroke(branch);
-    context.strokeStyle = '#ffffff24';
-    context.lineWidth = Math.max(1, width * .2);
+    context.strokeStyle = '#f3e5ce28';
+    context.lineWidth = Math.max(1, width * .22);
     context.save();
-    context.translate(-width * .12, -width * .14);
+    context.translate(-width * .12, -width * .16);
     context.stroke(branch);
     context.restore();
   }

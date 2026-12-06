@@ -1,4 +1,4 @@
-import { paintGinkgoLeaf, leafPalettes } from './tree-art.js?v=3.0.0';
+import { paintGinkgoLeaf, leafPalettes } from './tree-art.js?v=3.1.0';
 
 const FRAME_MS = 1000 / 30;
 const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
