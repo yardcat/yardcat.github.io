@@ -249,7 +249,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
             : sameSuit ? '清一色要用同一花色凑齐面子和一对将。'
               : `已选 ${selectedCount} 张 · 还未组成有效牌型`)
         : '';
-      formula.replaceChildren(make('span', text, 'mahjong-placeholder'));
+      formula.replaceChildren(...(text ? [make('span', text, 'mahjong-placeholder')] : []));
       triggers.replaceChildren();
     }
   }
@@ -352,6 +352,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     waits.hidden = locked || !((len >= 1 && len <= 4) || [7, 10, 13].includes(len)) || !waiting.matches.length;
     waits.replaceChildren(...(waits.hidden ? [] : waiting.matches.map(({ kind, count, meld }) =>
       make('span', `${tileName(kind)} ×${count} · ${meld.name}${meld.selfDrawBonus !== undefined ? ' · 自摸' : ''}`))));
+    find('preview').hidden = !locked && !selected.length;
   }
 
   function renderHand(game) {
@@ -647,7 +648,22 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
 
   function renderTalents(game, blocked) {
     const talents = state?.talents;
-    find('talent-points').textContent = talents ? `${talents.points} 点` : '';
+    // 牌局中按钮显示本局真正生效的天赋；大厅没有「当前局」，退回到天赋点。
+    const activeTalents = Object.entries(game?.talentLevels ?? {})
+      .filter(([, level]) => level > 0)
+      .map(([item, level]) => `${TALENTS[item]?.name ?? item} ${level} 阶`)
+      .join(' · ');
+    const meta = find('talent-points');
+    const shortcutLabel = game ? (activeTalents || '本局未生效') : (talents ? `${talents.points} 点` : '');
+    meta.textContent = shortcutLabel;
+    const shortcutButton = talentOpenButton;
+    if (shortcutLabel) {
+      shortcutButton.title = `天赋：${shortcutLabel}`;
+      shortcutButton.setAttribute('aria-label', `天赋，${shortcutLabel.replaceAll(' · ', '，')}`);
+    } else {
+      shortcutButton.removeAttribute('title');
+      shortcutButton.setAttribute('aria-label', '天赋');
+    }
     if (!talents) return;
     find('talent-balance').textContent = `共有 ${talents.points} 天赋点`;
     const focused = document.activeElement?.id;
@@ -1197,6 +1213,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     if (!suggestion) {
       renderSelection();
       find('formula').replaceChildren(make('span', '当前手牌暂无成牌，可先免费换牌或加摸一张。', 'mahjong-placeholder'));
+      find('preview').hidden = false;
       return;
     }
     for (const tile of suggestion.tiles) selection.add(tile.id);

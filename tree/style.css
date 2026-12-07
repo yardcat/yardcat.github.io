@@ -1352,9 +1352,19 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   justify-content: center;
   gap: .4rem;
   min-height: 44px;
+  overflow: hidden;
   font-size: .82rem;
 }
-.mahjong-shortcut-meta { color: var(--mahjong-accent); font-size: .74rem; font-variant-numeric: tabular-nums; }
+.mahjong-shortcuts .button > span:first-child { flex: none; }
+.mahjong-shortcut-meta {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mahjong-accent);
+  font-size: .74rem;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .mahjong-actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr);
