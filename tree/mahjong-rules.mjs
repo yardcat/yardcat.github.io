@@ -12,6 +12,9 @@ export const PAID_TILE_CHIPS = 10;
 export const PAID_TILE_MULT = 0;
 export const SUITS = ['万', '筒', '条'];
 export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
+export const CURRENT_RULES = 2;
+export const ELITE_TARGET = 2640;
+export const CHECKPOINT = 5;
 
 export const extraDrawCost = (roundDraws = 0) => DRAW_COSTS[Math.min(Math.max(0, roundDraws), DRAW_COSTS.length - 1)];
 
@@ -27,6 +30,8 @@ export const BOSS_MODIFIERS = {
   sealTiao: { id: 'sealTiao', name: '条子静默', description: '本局条子不计牌面底分（仍可组牌型）' },
   fewDiscards: { id: 'fewDiscards', name: '惜牌令', description: '本局免费换牌次数减为 1 次' },
   minThree: { id: 'minThree', name: '重手令', description: '本局每次出牌至少选择 3 张牌' },
+  missingSuit: { id: 'missingSuit', name: '定缺', description: '先换三张或跳过，再定缺。清掉手里所有缺门牌才能胡牌和亮听' },
+  repeatMeld: { id: 'repeatMeld', name: '熟张', description: '连续打出同名牌型时，该手得分打八折' },
 };
 
 export const BLINDS = [
@@ -36,6 +41,19 @@ export const BLINDS = [
   { name: '四局 · 兰亭雅集', target: 1400, reward: 11, boss: false },
   { name: '终局 · 花开半夏', target: 2800, reward: 14, boss: true },
 ];
+
+const EIGHT_BLINDS = [
+  { name: '一局 · 试手清风', target: 240, reward: 5 },
+  { name: '二局 · 听雨摸牌', target: 600, reward: 6 },
+  { name: '三局 · 定缺', target: 1200, reward: 7, boss: 'missingSuit' },
+  { name: '四局 · 兰亭雅集', target: 2200, reward: 8 },
+  { name: '五局 · 竹下小歇', target: 3800, reward: 8 },
+  { name: '六局 · 熟张', target: 6000, reward: 8, boss: 'repeatMeld' },
+  { name: '七局 · 月下牌桌', target: 9000, reward: 8 },
+  { name: '终局 · 花开半夏', target: 14000, boss: 'seal' },
+];
+
+export const blindsFor = rulesVersion => rulesVersion === CURRENT_RULES ? EIGHT_BLINDS : BLINDS;
 
 export const JOKERS = {
   ginkgo: { id: 'ginkgo', name: '银杏签', rarity: 'common', cost: 4, description: '顺子/四连顺/长顺：+50 底分，+2 倍' },
@@ -89,6 +107,9 @@ export const MELDS = [
 ];
 
 export const MELD_BY_ID = Object.fromEntries(MELDS.map(meld => [meld.id, meld]));
+const SEVEN_PAIR_TYPES = new Set(['sevenPairs', 'longQiDui', 'qingQiDui', 'jiangQiDui', 'qingLongQiDui']);
+const DOUBLE_ROOT_TYPES = new Set(['longQiDui', 'qingLongQiDui']);
+const TRIPLE_HU_TYPES = new Set(['duiDuiHu', 'qingDui', 'jiangDui']);
 
 export const tileSuit = kind => Math.floor(kind / 9);
 export const tileRank = kind => kind % 9 + 1;
@@ -190,7 +211,9 @@ function analyzeSichuanHu(kinds) {
 
 export function evaluateMeld(tiles, context = {}) {
   if (tiles.length < 2 || tiles.length > HAND_LIMIT) return null;
-  const { jokers = [], levels = {}, lastFamily = null, gold = 0, playsLeft = PLAYS_PER_ROUND, boss = null } = context;
+  const { jokers = [], levels = {}, lastFamily = null, gold = 0, playsLeft = PLAYS_PER_ROUND,
+    boss = null, huBlocked = false, lastMeldId = null, rulesVersion } = context;
+  const currentRules = rulesVersion === CURRENT_RULES;
   if (boss === 'minThree' && tiles.length < 3) return null;
 
   const kinds = tiles.map(tile => tile.kind).sort((a, b) => a - b);
@@ -204,7 +227,7 @@ export function evaluateMeld(tiles, context = {}) {
   const twoPair = kinds.length === 4 && counts.size === 2 && countValues.every(value => value === 2);
   const linkedPair = twoPair && suits === 1 && uniqueKinds[1] === uniqueKinds[0] + 1;
   const house = kinds.length === 5 && counts.size === 2 && countValues.includes(3);
-  const hu = analyzeSichuanHu(kinds);
+  const hu = huBlocked ? null : analyzeSichuanHu(kinds);
   const matches = {
     pair: kinds.length === 2 && same,
     sequence: kinds.length === 3 && consecutive,
@@ -229,6 +252,7 @@ export function evaluateMeld(tiles, context = {}) {
     jiangQiDui: Boolean(hu?.jiangQiDui),
     qingLongQiDui: Boolean(hu?.qingLongQiDui),
   };
+  if (!Object.values(matches).some(Boolean)) return null;
 
   let tileRankSum = 0;
   let tileChips = 0;
@@ -289,10 +313,13 @@ export function evaluateMeld(tiles, context = {}) {
       multParts.push('连势·换类(2)');
       triggers.push('连势·换类 2倍');
     }
-    if (meld.family === '川麻胡牌' && hu?.roots && !meld.id.includes('Long')) {
-      mult += hu.roots * 2;
-      multParts.push(`带根(${hu.roots * 2})`);
-      triggers.push(`带${hu.roots}根 ${hu.roots * 2}倍`);
+    const extraRoots = currentRules
+      ? (hu?.roots ?? 0) - Number(DOUBLE_ROOT_TYPES.has(meld.id))
+      : (meld.id.includes('Long') ? 0 : hu?.roots ?? 0);
+    if (meld.family === '川麻胡牌' && extraRoots > 0) {
+      mult += extraRoots * 2;
+      multParts.push(`带根(${extraRoots * 2})`);
+      triggers.push(`带${extraRoots}根 ${extraRoots * 2}倍`);
     }
     if (meld.family === '川麻胡牌' && tiles.length >= 11) {
       const sizeChips = tiles.length === 14 ? 55 : 25;
@@ -312,7 +339,7 @@ export function evaluateMeld(tiles, context = {}) {
         chips += 50; mult += 2;
         chipParts.push(`${joker.name}(50)`); multParts.push(`${joker.name}(2)`);
         triggers.push(`${joker.name} 50底 2倍`);
-      } else if (id === 'double' && meld.family === '对子') {
+      } else if (id === 'double' && (meld.family === '对子' || (currentRules && SEVEN_PAIR_TYPES.has(meld.id)))) {
         chips += 40; mult += 3;
         chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(3)`);
         triggers.push(`${joker.name} 40底 3倍`);
@@ -330,7 +357,7 @@ export function evaluateMeld(tiles, context = {}) {
         chips += bonus;
         chipParts.push(`${joker.name}(${bonus})`);
         triggers.push(`${joker.name} ${bonus}底`);
-      } else if (id === 'clay' && (meld.family === '同牌' || meld.family === '复合')) {
+      } else if (id === 'clay' && (meld.family === '同牌' || meld.family === '复合' || (currentRules && TRIPLE_HU_TYPES.has(meld.id)))) {
         mult *= 1.5;
         multParts.push(`${joker.name}(×1.5)`);
         triggers.push(`${joker.name} ×1.5`);
@@ -367,28 +394,33 @@ export function evaluateMeld(tiles, context = {}) {
       }
     }
 
-    const displayMult = Number(mult.toFixed(1));
-    const score = Math.round(chips * mult);
+    const repeatFactor = boss === 'repeatMeld' && meld.id === lastMeldId ? 0.8 : 1;
+    const score = Math.round(chips * mult * repeatFactor);
     if (!best || score >= best.score) {
       best = {
         id: meld.id, name: meld.name, family: meld.family, level: stats.level,
-        chips: Math.round(chips), multiplier: displayMult,
-        chipParts, multParts, triggers, chain, score,
+        chips: Math.round(chips), multiplier: Number(mult.toFixed(1)), actualMultiplier: mult,
+        chipParts, multParts, triggers, chain, score, repeatFactor,
       };
     }
   }
   return best;
 }
 
-export function waitingTiles(selected, counts, context = {}) {
+export function waitingTiles(selected, counts, context = {}, enhanced = {}) {
   const total = counts.reduce((sum, count) => sum + count, 0);
   const matches = [];
   const len = selected.length;
   if ((len >= 1 && len <= 4) || len === 7 || len === 10 || len === 13) {
     for (const [kind, count] of counts.entries()) {
       if (!count) continue;
-      const meld = evaluateMeld([...selected, { kind }], context);
-      if (meld) matches.push({ kind, count, meld });
+      const variants = enhanced[kind] ?? [];
+      const tiles = variants.length < count ? [...variants, { kind }] : variants;
+      const scores = tiles.map(tile => evaluateMeld([...selected, tile], context)).filter(Boolean);
+      if (scores.length) {
+        scores.sort((a, b) => b.score - a.score);
+        matches.push({ kind, count, meld: scores[0], minScore: scores[scores.length - 1].score });
+      }
     }
   }
   matches.sort((a, b) => b.meld.score - a.meld.score || b.count - a.count || a.kind - b.kind);
@@ -396,9 +428,42 @@ export function waitingTiles(selected, counts, context = {}) {
   return { matches, hits, total, chance: total ? hits / total : 0 };
 }
 
+export function drawChance(hits, total, draws) {
+  if (!total || !hits) return 0;
+  let miss = 1;
+  for (let index = 0; index < Math.min(total, draws); index += 1) {
+    miss *= Math.max(0, total - hits - index) / (total - index);
+  }
+  return 1 - miss;
+}
+
 // 找出当前手牌里得分最高的一手（用于界面「推荐一手」提示，不改状态）。
 export function bestMeldInHand(hand, context = {}) {
   let best = null;
+  const consider = tiles => {
+    const meld = evaluateMeld(tiles, context);
+    if (meld && (!best || meld.score > best.meld.score || (meld.score === best.meld.score && tiles.length > best.tiles.length))) {
+      best = { tiles: [...tiles], meld };
+    }
+  };
+  if (context.rulesVersion === CURRENT_RULES) {
+    const selected = [];
+    function combinations(start, length) {
+      if (selected.length === length) {
+        consider(selected);
+        return;
+      }
+      for (let index = start; index <= hand.length - (length - selected.length); index += 1) {
+        selected.push(hand[index]);
+        combinations(index + 1, length);
+        selected.pop();
+      }
+    }
+    for (const length of context.huBlocked ? [2, 3, 4, 5] : [2, 3, 4, 5, 8, 11, 14]) {
+      if (length <= hand.length) combinations(0, length);
+    }
+    return best;
+  }
   const byKind = new Map();
   for (const tile of hand) {
     const group = byKind.get(tile.kind);
@@ -409,12 +474,6 @@ export function bestMeldInHand(hand, context = {}) {
   for (const group of byKind.values()) {
     group.sort((a, b) => rankEnhance(b.enhance) - rankEnhance(a.enhance) || Number(Boolean(b.paid)) - Number(Boolean(a.paid)) || a.id - b.id);
   }
-  const consider = tiles => {
-    const meld = evaluateMeld(tiles, context);
-    if (meld && (!best || meld.score > best.meld.score || (meld.score === best.meld.score && tiles.length > best.tiles.length))) {
-      best = { tiles, meld };
-    }
-  };
   const pairs = [];
   const triples = [];
   for (const group of byKind.values()) {
@@ -470,4 +529,11 @@ export function calculateReward(points, cleared) {
   const index = Math.max(0, Math.min(cleared, BLINDS.length));
   if (index === 0) return 0;
   return Math.min(Math.floor(points / 180) + bonuses[index], 150);
+}
+
+export function rewardFor(run) {
+  if (run.rulesVersion !== CURRENT_RULES) return calculateReward(run.points, run.cleared);
+  const base = [0, 1, 4, 10, 20, 27, 35, 44, 55][run.cleared];
+  const bonus = run.roundResults.reduce((sum, { score, target }) => sum + Math.floor((score - target) * 4 / target), 0);
+  return Math.min(150, base + bonus);
 }

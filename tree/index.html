@@ -16,13 +16,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.34.10">
-  <script type="module" src="./garden.js?v=3.34.21"></script>
+  <link rel="stylesheet" href="./style.css?v=3.35.1">
+  <script type="module" src="./garden.js?v=3.35.2"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.34.22" hidden>v3.34.22</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.35.2" hidden>v3.35.2</span>
     </header>
 
     <div class="garden-layout">
@@ -540,7 +540,7 @@
       </section>
       <section id="mahjong-lobby" class="mahjong-lobby" hidden>
         <h3>开新局</h3>
-        <p>十一张起手，连闯五局。牌型按底分和倍数计分，过局可到小铺收锦囊、读牌谱、强化手牌。</p>
+        <p>十一张起手，连闯八关。过关后去小铺收锦囊、读牌谱。过第五关可以收手，也可以继续打到终局。</p>
         <div class="mahjong-lobby-actions">
           <button id="mahjong-start" class="button primary" type="button">使用花开半夏入场券开局</button>
           <button id="mahjong-buy-ticket" class="button hang" type="button">去小卖部买入场券</button>
@@ -548,6 +548,7 @@
       </section>
       <section id="mahjong-table" class="mahjong-table" aria-label="当前牌局" hidden>
         <div id="mahjong-play-area" class="mahjong-play-area" hidden>
+          <div id="mahjong-round-choices" class="mahjong-choices" hidden></div>
           <div class="mahjong-hand-head">
             <h3>手牌 <span id="mahjong-hand-count"></span></h3>
             <button class="button mahjong-text-button" id="mahjong-clear" type="button" hidden>取消选牌</button>
@@ -575,6 +576,8 @@
             <p id="mahjong-shop-reward" class="mahjong-shop-reward"></p>
           </div>
           <p id="mahjong-shop-notice" class="mahjong-shop-notice" role="status"></p>
+          <p id="mahjong-next-boss" class="mahjong-boss" hidden></p>
+          <div id="mahjong-shop-choices" class="mahjong-choices" hidden></div>
           <div class="mahjong-shelf">
             <h4>随身锦囊</h4>
             <div id="mahjong-shop-jokers" class="mahjong-shop-grid"></div>
@@ -591,10 +594,13 @@
       </section>
       <section id="mahjong-ranking" class="mahjong-ranking" aria-labelledby="mahjong-ranking-title" hidden>
         <div class="mahjong-ranking-head">
-          <h3 id="mahjong-ranking-title">得分排行 Top 3</h3>
-          <span class="mahjong-ranking-note">全院最高</span>
+          <h3 id="mahjong-ranking-title">八关得分排行</h3>
         </div>
         <ol id="mahjong-ranking-list" class="mahjong-ranking-list"></ol>
+        <details id="mahjong-legacy-ranking" hidden>
+          <summary>五关旧榜</summary>
+          <ol id="mahjong-legacy-ranking-list" class="mahjong-ranking-list"></ol>
+        </details>
       </section>
       <div class="mahjong-options">
         <button class="button mahjong-text-button" id="mahjong-settle" type="button" hidden>收手计算</button>
@@ -623,15 +629,33 @@
     </dialog>
     <dialog class="mahjong-guide-dialog" id="mahjong-guide-dialog" aria-labelledby="mahjong-guide-title">
       <header class="mahjong-guide-header">
-        <h3 id="mahjong-guide-title">玩法与牌型说明</h3>
+        <h3 id="mahjong-guide-title">麻将玩法与道具</h3>
         <button class="button hang" id="mahjong-guide-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
-        <p>每局 11 张起手，出牌后自动免费补回 11 张。既可打出 2–5 张短手牌型，也可直接凑齐 8/11/14 张四川麻将胡牌（平胡、对对胡、清一色、带幺九、将对、七对、龙七对、清龙七对等，带根每根 +2 倍）。</p>
+        <p>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张可打短手，8 或 11 张可简式胡，14 张可整胡。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
+        <p>第三关先选择换三张或跳过，再定缺。手里清掉缺门后才能胡牌。选出只差一张的牌可以亮听，花一次换牌翻最多三张，每关限一次。</p>
         <p><strong>连势（换着出牌）</strong>：相邻两手打出不同大类的牌型（大类见下方：对子类 / 连张类 / 同牌类 / 复合类 / 川麻胡牌，例如先出「顺子」再出「对子」或「刻子」），本手倍数额外 +2。</p>
         <p><strong>积分（局内货币）</strong>：仅在当前这把牌局内使用，与「得分」「沙币」互不混淆。开局自带初始积分，每过一局按「基础奖励 + 余手奖励 + 利息（每留 5 积分多领 1 积分，上限 5）」发放。打牌时可用积分付费加摸（单局费用按 1→2→3→4 积分递增，最多扩至 14 张，摸来的「手气牌（运）」计分自带 +10 底分）；过局后可在「花开半夏小铺」用积分收锦囊、研读牌谱、施展强化符或刷新货架。本场结算或重开后积分清零，不带回后院。</p>
-        <dl id="mahjong-melds"></dl>
-        <p>初局未过不返沙币（亏 20）；普通分数过 1–3 局仍会亏本，但若胡出高分大牌可凭总得分（每 180 分 +1 沙币）突破回本并赚取高额收益，最高返还 150 沙币。</p>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-planet-title">
+          <h4 id="mahjong-guide-planet-title">牌谱 · 升级指定牌型</h4>
+          <p id="mahjong-guide-planet-cost"></p>
+          <p>例如研读一次顺子牌谱，顺子从 1 阶的 25 底分、2 倍，升到 2 阶的 45 底分、3 倍。牌面点数和锦囊效果再按实际出牌计算。</p>
+          <details>
+            <summary>查看各牌型当前分值与每阶增益</summary>
+            <dl id="mahjong-melds"></dl>
+          </details>
+        </section>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-joker-title">
+          <h4 id="mahjong-guide-joker-title">锦囊 · 按条件加分</h4>
+          <p id="mahjong-guide-joker-limit"></p>
+          <p>「+2 倍」是给当前倍率加 2，「×1.5 倍」是把当前倍率乘以 1.5。锦囊按栏内顺序结算，先加再乘和先乘再加会得到不同分数。</p>
+          <details>
+            <summary>查看每枚锦囊的费用与效果</summary>
+            <dl id="mahjong-guide-jokers" class="mahjong-guide-jokers"></dl>
+          </details>
+        </section>
+        <p id="mahjong-reward-guide">八关牌桌过四关返还至少 20 沙币，过五关至少 27 沙币，通关至少 55 沙币。已过关的分数每超出本关目标满 25%，额外返 1 沙币。单场最高返还 150 沙币。</p>
       </div>
     </dialog>
   </dialog>

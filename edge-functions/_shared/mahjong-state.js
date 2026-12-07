@@ -1,8 +1,8 @@
 import {
-  TICKET_ITEM_ID, ENTRY_FEE, MAX_JOKERS, BLINDS, calculateReward,
+  TICKET_ITEM_ID, ENTRY_FEE, BLINDS, CURRENT_RULES, blindsFor, rewardFor,
 } from '../../tree/mahjong-rules.mjs';
 import {
-  shuffle, dealOpening, createRun, publicRun, moveRun,
+  shuffle, dealOpening, createRun, publicRun, moveRun, replayRun,
 } from '../../tree/mahjong-engine.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
@@ -13,7 +13,6 @@ const RECEIPT_RETENTION = 7 * DAY;
 const TOP_SCORES_LIMIT = 3;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const ACTIONS = ['status', 'start', 'restart', 'draw', 'discard', 'play', 'buy-joker', 'sell-joker', 'buy-planet', 'buy-tarot', 'reroll', 'next-round', 'settle'];
-const SETTLE_REASONS = new Set(['cleared', 'failed', 'left']);
 const validId = value => typeof value === 'string' && UUID.test(value);
 
 function normalizeTopScores(entries = []) {
@@ -27,12 +26,14 @@ function normalizeTopScores(entries = []) {
         points: entry.points,
         cleared: Number.isSafeInteger(entry.cleared) ? entry.cleared : 0,
         settledAt: Number.isSafeInteger(entry.settledAt) ? entry.settledAt : 0,
+        totalRounds: entry.totalRounds === blindsFor(CURRENT_RULES).length ? entry.totalRounds : BLINDS.length,
       });
     }
   }
-  return [...byId.values()]
-    .sort((a, b) => b.points - a.points || b.cleared - a.cleared || a.settledAt - b.settledAt)
-    .slice(0, TOP_SCORES_LIMIT);
+  const sorted = [...byId.values()]
+    .sort((a, b) => b.points - a.points || b.cleared - a.cleared || a.settledAt - b.settledAt);
+  return [blindsFor(CURRENT_RULES).length, BLINDS.length].flatMap(totalRounds =>
+    sorted.filter(entry => entry.totalRounds === totalRounds).slice(0, TOP_SCORES_LIMIT));
 }
 
 function recordTopScore(ledger, entry) {
@@ -42,8 +43,14 @@ function recordTopScore(ledger, entry) {
 
 function view(ledger, coins, tickets, token, runId) {
   const { active, receipts } = ledger;
-  const topScores = (ledger.topScores ?? []).map(({ points, cleared, settledAt }) => ({ points, cleared, settledAt }));
-  const extra = topScores.length ? { topScores } : {};
+  const scores = (ledger.topScores ?? []).map(({ points, cleared, settledAt, totalRounds }) =>
+    ({ points, cleared, settledAt, totalRounds }));
+  const topScores = scores.filter(entry => entry.totalRounds === BLINDS.length);
+  const eightRoundScores = scores.filter(entry => entry.totalRounds !== BLINDS.length);
+  const extra = {
+    ...(topScores.length && { topScores }),
+    ...(eightRoundScores.length && { eightRoundScores }),
+  };
   if (active?.token === token && (!runId || active.id === runId)) {
     return { coins, tickets, table: 'playing', game: publicRun(active), ...extra };
   }
@@ -54,21 +61,27 @@ function view(ledger, coins, tickets, token, runId) {
 
 function isValidRun(run) {
   return Boolean(run && typeof run.gold === 'number' && typeof run.phase === 'string'
-    && Array.isArray(run.jokers) && Array.isArray(run.hand)
+    && Array.isArray(run.jokers) && Array.isArray(run.deck) && Array.isArray(run.hand)
     && run.hand.every(entry => entry && typeof entry === 'object' && typeof entry.id === 'number'));
 }
 
-function finish(ledger, coins, now, reason) {
-  const { token, id, points = 0, cleared = 0, lastPlay = null, jokers } = ledger.active;
-  const payout = Math.min(calculateReward(points, cleared), TREASURE_COIN_LIMIT - coins);
+function recordSettlement(ledger, coins, now, reason, token, id, run) {
+  const { points = 0, cleared = 0, lastPlay = null, jokers, rulesVersion } = run;
+  const totalRounds = blindsFor(rulesVersion).length;
+  const payout = Math.min(rewardFor({ ...run, points, cleared }), TREASURE_COIN_LIMIT - coins);
   const summary = {
-    id, points, cleared, totalRounds: BLINDS.length, jokersCount: Array.isArray(jokers) ? jokers.length : 0,
+    id, points, cleared, totalRounds, jokersCount: Array.isArray(jokers) ? jokers.length : 0,
     entryFee: ENTRY_FEE, payout, net: payout - ENTRY_FEE, reason, lastPlay,
   };
-  ledger.active = null;
-  ledger.receipts = [{ id, token, settledAt: now, summary }, ...ledger.receipts];
-  recordTopScore(ledger, { id, points, cleared, settledAt: now });
+  ledger.receipts = [{ id, runId: id, token, settledAt: now, summary }, ...ledger.receipts];
+  recordTopScore(ledger, { id, points, cleared, totalRounds, settledAt: now });
   return coins + payout;
+}
+
+function finish(ledger, coins, now, reason) {
+  const run = ledger.active;
+  ledger.active = null;
+  return recordSettlement(ledger, coins, now, reason, run.token, run.id, run);
 }
 
 export function operateMahjong(store, input, {
@@ -76,7 +89,7 @@ export function operateMahjong(store, input, {
   opening = (enhancements = {}) => dealOpening(shuffle, enhancements),
   shuffleItems = shuffle,
 } = {}) {
-  const { action, token, operationId, runId, version, walletRevision, local } = input ?? {};
+  const { action, token, operationId, runId, version, walletRevision, local, rulesVersion } = input ?? {};
   const localSettle = action === 'settle' && local === true;
   if (!ACTIONS.includes(action) || !validId(token) || (runId !== undefined && !validId(runId)) ||
       (action !== 'status' && !validId(operationId)) ||
@@ -92,24 +105,29 @@ export function operateMahjong(store, input, {
       id: entry.id,
       points: entry.summary?.points ?? 0,
       cleared: entry.summary?.cleared ?? 0,
+      totalRounds: entry.summary?.totalRounds,
       settledAt: entry.settledAt ?? 0,
     }));
+    const localTickets = (saved?.localTickets ?? []).filter(entry => entry.rulesVersion === CURRENT_RULES);
     const ledger = {
       active: saved?.active ?? null,
-      lastStart: saved?.lastStart ?? null,
+      localTickets,
       receipts,
       topScores: normalizeTopScores(seedScores),
     };
     let coins = row?.state.coins ?? 0;
     const goods = { ...(row?.state.goods ?? {}) };
-    let changed = false;
+    // 五关本地牌局随新版关闭，旧榜与已结算回执仍从历史账本读取。
+    let changed = Boolean(saved?.lastStart) || localTickets.length !== (saved?.localTickets?.length ?? 0);
     if (ledger.active && (now - ledger.active.updatedAt >= DAY || !isValidRun(ledger.active))) {
       coins = finish(ledger, coins, now, 'expired');
       changed = true;
     }
-    const respond = (status, error, requestedRunId = runId) => {
+    const respond = (status, error, requestedRunId = runId, extra = {}) => {
       const tickets = goods[TICKET_ITEM_ID] ?? 0;
       const body = view(ledger, coins, tickets, token, requestedRunId);
+      Object.assign(body, extra);
+      if (rulesVersion === CURRENT_RULES) body.localRulesVersion = CURRENT_RULES;
       body.walletRevision = (row?.revision ?? 0) + Number(changed);
       if (error) body.error = error;
       return {
@@ -117,16 +135,37 @@ export function operateMahjong(store, input, {
         value: changed ? { revision: row.revision + 1, state: { ...row.state, coins, goods, mahjong: ledger } } : undefined,
       };
     };
-    if (action === 'status') return respond(200);
+    if (local === true && (action === 'start' || localSettle) && rulesVersion !== CURRENT_RULES) {
+      return respond(410, '旧版五关本地牌局已关闭，请刷新页面进入八关麻将。');
+    }
+    if (action === 'status') {
+      const ticket = ledger.localTickets.find(entry => entry.token === token);
+      return respond(200, null, undefined, ticket ? { localResume: { id: ticket.id, seed: ticket.seed } } : {});
+    }
     if (action === 'restart') {
+      if (local === true) {
+        if (ledger.localTickets.some(entry => entry.token === token && entry.id === runId)) {
+          ledger.localTickets = ledger.localTickets.filter(entry => entry.token !== token || entry.id !== runId);
+          changed = true;
+        }
+        return respond(200);
+      }
       if (!ledger.active) return respond(200);
       ledger.active = null;
       changed = true;
       return respond(200);
     }
     if (action === 'start') {
-      if (local === true && ledger.lastStart === operationId) return respond(200);
-      if (ledger.receipts.some(entry => entry.id === operationId && entry.token === token)) return respond(200, null, operationId);
+      const existing = ledger.localTickets.find(entry => entry.token === token && entry.id === operationId);
+      if (local === true && existing) {
+        return respond(200, null, undefined, { localStart: { rulesVersion: existing.rulesVersion, seed: existing.seed } });
+      }
+      if (ledger.receipts.some(entry => (entry.runId ?? entry.id) === operationId && entry.token === token)) {
+        return respond(409, '这张入场券对应的牌局已经结算。');
+      }
+      if (local === true && ledger.localTickets.some(entry => entry.token === token)) {
+        return respond(409, '该浏览器已有一把待续牌局，请重新打开麻将馆。');
+      }
       if (ledger.active) {
         if (ledger.active.id === operationId && ledger.active.token === token) return respond(200);
         return respond(409, '牌桌已有一把进行中，本次未消耗入场券。');
@@ -137,7 +176,10 @@ export function operateMahjong(store, input, {
       if (tickets === 1) delete goods[TICKET_ITEM_ID];
       else goods[TICKET_ITEM_ID] = tickets - 1;
       if (local === true) {
-        ledger.lastStart = operationId;
+        const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+        ledger.localTickets = [...ledger.localTickets, { id: operationId, token, rulesVersion, seed }];
+        changed = true;
+        return respond(200, null, undefined, { localStart: { rulesVersion, seed } });
       } else {
         ledger.active = createRun(operationId, { now, opening });
         ledger.active.token = token;
@@ -146,26 +188,18 @@ export function operateMahjong(store, input, {
       return respond(200);
     }
     if (localSettle) {
-      if (ledger.receipts.some(entry => entry.id === operationId && entry.token === token)) {
-        return respond(200, null, operationId);
-      }
-      const { points = 0, cleared = 0, jokersCount = 0, reason = 'left' } = input;
-      if (!Number.isSafeInteger(points) || points < 0
-          || !Number.isSafeInteger(cleared) || cleared < 0 || cleared > BLINDS.length
-          || !Number.isSafeInteger(jokersCount) || jokersCount < 0 || jokersCount > MAX_JOKERS
-          || !SETTLE_REASONS.has(reason)) {
-        return respond(400, '结算积分参数无效。');
-      }
-      const payout = Math.min(calculateReward(points, cleared), TREASURE_COIN_LIMIT - coins);
-      const summary = {
-        id: operationId, points, cleared, totalRounds: BLINDS.length, jokersCount,
-        entryFee: ENTRY_FEE, payout, net: payout - ENTRY_FEE, reason, lastPlay: null,
-      };
-      ledger.receipts = [{ id: operationId, token, settledAt: now, summary }, ...ledger.receipts];
-      recordTopScore(ledger, { id: operationId, points, cleared, settledAt: now });
-      coins += payout;
+      const receipt = ledger.receipts.find(entry => entry.token === token
+        && (entry.id === operationId || (runId && entry.runId === runId)));
+      if (receipt) return respond(200, null, receipt.id);
+      const ticket = ledger.localTickets.find(entry => entry.token === token && entry.id === runId);
+      if (!ticket) return respond(409, '找不到这把牌的入场记录。');
+      if (!Array.isArray(input.moves) || input.moves.length > 256) return respond(400, '牌局记录有误，请重试。');
+      const replay = replayRun(runId, ticket.seed, input.moves);
+      if (!replay) return respond(400, '牌局记录有误，无法结算。');
+      coins = recordSettlement(ledger, coins, now, replay.reason, token, runId, replay.run);
+      ledger.localTickets = ledger.localTickets.filter(entry => entry !== ticket);
       changed = true;
-      return respond(200, null, operationId);
+      return respond(200, null, runId);
     }
     if (ledger.receipts.some(entry => entry.id === runId && entry.token === token)) return respond(200);
     const active = ledger.active;

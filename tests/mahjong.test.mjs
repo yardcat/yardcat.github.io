@@ -4,8 +4,10 @@ import { onRequest as mahjong } from '../edge-functions/api/garden/mahjong.js';
 import { onRequest as treasure } from '../edge-functions/api/garden/treasure.js';
 import { dealOpening, operateMahjong } from '../edge-functions/_shared/mahjong-state.js';
 import { createTreasureStore } from '../edge-functions/_shared/store.js';
+import { createRun, moveRun, recordMove, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  BLINDS, TICKET_ITEM_ID, bestMeldInHand, calculateReward, evaluateMeld, jokerSellValue, tileKind, waitingTiles,
+  BLINDS, CURRENT_RULES, TICKET_ITEM_ID, bestMeldInHand, blindsFor, calculateReward, evaluateMeld, jokerSellValue,
+  rewardFor, tileKind, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
 
 const token = '11111111-1111-4111-8111-111111111111';
@@ -371,26 +373,96 @@ test('重开操作放弃当前牌局与数据，不返还入场券或沙币', as
   assert.equal(body.tickets, 1);
 });
 
-test('本地牌局模式：远端只扣入场券与结算沙币，不存牌堆与手牌', async () => {
+test('五关本地牌局强制关闭，旧入场记录被清理且不能补结算', async () => {
   const kv = memoryKv(20, 1);
-  const started = await api(mahjong, kv, { action: 'start', local: true, walletRevision: 0, operationId: operationId(1), token });
-  assert.equal(started.status, 200);
-  const startBody = await started.json();
-  assert.equal(startBody.table, 'open');
-  assert.equal(startBody.tickets, 0);
-  assert.equal(startBody.game, undefined);
-
+  const row = await kv.get('treasure');
+  row.state.mahjong = {
+    lastStart: operationId(1),
+    localTickets: [
+      { id: operationId(2), token },
+      { id: operationId(3), token: otherToken, rulesVersion: CURRENT_RULES, seed: 5 },
+    ],
+    topScores: [{ id: operationId(4), points: 1000, cleared: 4, settledAt: fixtureTime, totalRounds: 5 }],
+  };
+  await kv.put('treasure', JSON.stringify(row));
   const settled = await api(mahjong, kv, {
-    action: 'settle', local: true, operationId: operationId(2), token, points: 360, cleared: 2, jokersCount: 1, reason: 'left',
+    action: 'settle', local: true, operationId: operationId(5), runId: operationId(1), token,
+    points: 360, cleared: 2, jokersCount: 1, reason: 'left',
   });
-  assert.equal(settled.status, 200);
+  assert.equal(settled.status, 410);
   const settleBody = await settled.json();
-  assert.equal(settleBody.coins, 25);
-  assert.equal(settleBody.receipt.payout, 5);
-  assert.equal(settleBody.receipt.cleared, 2);
-
-  const dup = await api(mahjong, kv, {
-    action: 'settle', local: true, operationId: operationId(2), token, points: 360, cleared: 2, jokersCount: 1, reason: 'left',
+  assert.equal(settleBody.coins, 20);
+  assert.equal(settleBody.receipt, undefined);
+  assert.equal(settleBody.topScores[0].points, 1000);
+  const started = await api(mahjong, kv, {
+    action: 'start', local: true, walletRevision: settleBody.walletRevision, operationId: operationId(6), token,
   });
-  assert.equal((await dup.json()).coins, 25);
+  assert.equal(started.status, 410);
+  assert.equal((await started.json()).tickets, 1);
+  const saved = (await kv.get('treasure')).state.mahjong;
+  assert.equal(saved.lastStart, undefined);
+  assert.deepEqual(saved.localTickets, [row.state.mahjong.localTickets[1]]);
+});
+
+test('八关定缺会检查未选手牌，亮听命中后牌张和出牌次数只结算一次', () => {
+  const wait = [copy(9), copy(10), copy(11), copy(3), copy(4), copy(15), copy(15, 1)];
+  const miss = copy(20);
+  const win = copy(2);
+  const alternate = copy(5);
+  const run = createRun(operationId(1), {
+    seed: 5,
+    opening: () => ({
+      hand: [...wait, copy(0), copy(1), copy(13), copy(19)],
+      deck: [miss.id, win.id, alternate.id, copy(6).id],
+    }),
+  });
+  Object.assign(run, { round: 2, cleared: 2, boss: 'missingSuit', openingStep: 'exchange' });
+
+  assert.deepEqual(blindsFor(CURRENT_RULES).map(blind => blind.target), [240, 600, 1200, 2200, 3800, 6000, 9000, 14000]);
+  assert.equal(moveRun(run, { action: 'skip-exchange' }).error, undefined);
+  assert.equal(moveRun(run, { action: 'choose-suit', item: 2 }).error, undefined);
+  const ids = wait.map(tile => tile.id);
+  assert.ok(moveRun(run, { action: 'listen', ids }).error);
+  run.hand = run.hand.filter(tile => tile.kind !== 19);
+  assert.equal(moveRun(run, { action: 'listen', ids }).error, undefined);
+  assert.deepEqual(run.listenChoices.map(tile => tile.id), [win.id, alternate.id]);
+  assert.equal(run.plays, 4);
+  assert.equal(run.discards, 2);
+  assert.equal(moveRun(run, { action: 'finish-listen', item: win.id }).error, undefined);
+  assert.equal(run.roundPoints, 327);
+  assert.equal(run.plays, 3);
+  assert.ok(moveRun(run, { action: 'finish-listen', item: alternate.id }).error);
+});
+
+test('八关本地入场可重试，按服务端重放结算且同一张入场券只入账一次', async () => {
+  const kv = memoryKv(20, 1);
+  const start = { action: 'start', local: true, rulesVersion: CURRENT_RULES, token,
+    operationId: operationId(1), walletRevision: 0 };
+  const opened = await (await api(mahjong, kv, start)).json();
+  const retried = await (await api(mahjong, kv, start)).json();
+  assert.equal(opened.tickets, 0);
+  assert.deepEqual(retried.localStart, opened.localStart);
+  const run = createRun(start.operationId, { seed: opened.localStart.seed });
+  const moves = [];
+  for (let step = 0; step < 4 && run.phase === 'playing'; step += 1) {
+    const suggestion = bestMeldInHand(run.hand, scoringContext(run));
+    if (!suggestion) break;
+    const ids = suggestion.tiles.map(tile => tile.id);
+    const result = moveRun(run, { action: 'play', ids });
+    assert.equal(result.error, undefined);
+    moves.push(recordMove('play', { ids }));
+    if (result.reason) break;
+  }
+  assert.ok(run.points > 0);
+  const settle = { action: 'settle', local: true, token, rulesVersion: CURRENT_RULES, runId: run.id,
+    operationId: operationId(2), points: 999999, cleared: 8, moves };
+  assert.equal((await api(mahjong, kv, { ...settle, moves: [[999, null]] })).status, 400);
+  const settled = await (await api(mahjong, kv, settle)).json();
+  const duplicate = await (await api(mahjong, kv, { ...settle, operationId: operationId(3) })).json();
+  assert.equal(settled.receipt.points, run.points);
+  assert.equal(settled.receipt.cleared, run.cleared);
+  assert.equal(settled.receipt.totalRounds, 8);
+  assert.equal(settled.coins, 20 + rewardFor(run));
+  assert.equal(duplicate.coins, settled.coins);
+  assert.deepEqual(duplicate.receipt, settled.receipt);
 });
