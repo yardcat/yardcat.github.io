@@ -1,11 +1,11 @@
 import {
   STARTING_GOLD, REROLL_BASE_COST, MAX_JOKERS, SUITS,
   STARTING_HAND, HAND_LIMIT, PLAYS_PER_ROUND, DISCARDS_PER_ROUND, PLANET_COST,
-  BALANCED_SCORE_RULES, CURRENT_RULES, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, TAROTS,
+  CURRENT_RULES, ENHANCEMENTS, FINAL_CONTINUATION_RULES, JOKERS, MELD_BY_ID, MELDS, TAROTS,
   ECONOMY_HU_CHIPS, TALENT_DISCARD_ROUNDS, TALENT_HU_CHIPS,
-  blindsFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasDeckRules, hasNewEconomy, hasSelfDraw, hasTalents, isEightRoundRules,
+  blindsFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasBalancedRules, hasDeckRules, hasNewEconomy, hasSelfDraw, hasTalents, isEightRoundRules,
   jokerSellValue, normalizeTalentLevels, planetIdFor, planetName, rewardFor, talentRewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.14';
+} from './mahjong-rules.mjs?v=3.6.15';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -45,7 +45,11 @@ function seededShuffle(run, key, items) {
 // 退役的动作编号留空，避免旧记录被解释成其他操作。
 const RECORDED_ACTIONS = ['draw', 'discard', 'play', 'buy-joker', 'sell-joker', 'buy-planet',
   'buy-tarot', 'reroll', 'next-round', 'opening-exchange', 'skip-exchange', 'choose-suit', null,
-  null, 'move-joker', 'claim-planet', 'edit-tarot', 'claim-elite-rune'];
+  null, 'move-joker', 'claim-planet', 'edit-tarot', 'claim-elite-rune', 'continue-final'];
+
+function settlementReason(run) {
+  return run.cleared === blindsFor(run.rulesVersion).length ? 'cleared' : 'left';
+}
 
 export function recordMove(action, details = {}) {
   return [RECORDED_ACTIONS.indexOf(action), details.ids ?? details.item ?? null];
@@ -66,7 +70,7 @@ export function replayRun(id, seed, moves, { rulesVersion, talentLevels } = {}) 
     if (result.error) return null;
     reason = result.reason;
   }
-  return { run, reason: reason ?? 'left' };
+  return { run, reason: reason ?? settlementReason(run) };
 }
 
 function makeTile(run, id, paid = false) {
@@ -353,8 +357,17 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   const blinds = blindsFor(run.rulesVersion);
   const blind = blinds[run.round];
   const target = run.elite ? eliteTargetFor(run.rulesVersion) : blind.target;
+  const drawRefund = deckRules && !run.plays && run.jokers.includes('wind') ? run.roundDrawSpend : 0;
   if (run.roundMelds && !run.roundMelds.includes(meld.id)) run.roundMelds = [...run.roundMelds, meld.id];
-  if (run.roundPoints >= target) {
+  if (run.rulesVersion === FINAL_CONTINUATION_RULES && run.cleared === blinds.length) {
+    // 继续出牌只更新终局的结算分数，每把只记录一次通关。
+    run.roundResults = [...run.roundResults.slice(0, -1), { score: run.roundPoints, target }];
+    if (!run.plays) {
+      run.recentIds = [];
+      run.gold += drawRefund;
+      return { reason: 'cleared' };
+    }
+  } else if (run.roundPoints >= target) {
     run.cleared += 1;
     run.recentIds = [];
     if (isEightRoundRules(run.rulesVersion)) {
@@ -364,9 +377,12 @@ function play(run, ids, shuffleItems, shuffleBoss) {
       run.elitePrize = Boolean(run.elite);
       if (deckRules) run.eliteRune = Boolean(run.elite);
     }
-    const drawRefund = deckRules && !run.plays && run.jokers.includes('wind') ? run.roundDrawSpend : 0;
     run.gold += drawRefund;
-    if (run.cleared === blinds.length) return { reason: 'cleared' };
+    if (run.cleared === blinds.length) {
+      if (run.rulesVersion !== FINAL_CONTINUATION_RULES || !run.plays) return { reason: 'cleared' };
+      run.phase = 'final-choice';
+      return {};
+    }
     const base = blind.reward;
     const handsBonus = run.plays;
     const interest = Math.min(5, Math.floor(run.gold / 5));
@@ -393,7 +409,14 @@ export function moveRun(run, input, options = {}) {
   const deckRules = hasDeckRules(run.rulesVersion);
   const opening = options.opening ?? (enhancements => dealOpening(shuffleWall, enhancements, deckRules ? run : null));
   const { action, ids, item } = input;
-  if (action === 'settle') return { reason: 'left' };
+  if (action === 'settle') return { reason: settlementReason(run) };
+
+  if (run.phase === 'final-choice') {
+    if (action !== 'continue-final') return { error: '请选择立即结算或继续出牌。' };
+    run.phase = 'playing';
+    run.recentIds = drawFromDeck(run, STARTING_HAND - run.hand.length);
+    return {};
+  }
 
   if (run.openingStep) {
     if (run.openingStep === 'exchange') {
@@ -579,7 +602,7 @@ export function moveRun(run, input, options = {}) {
     const cost = drawCostFor(run);
     if (run.gold < cost) return { error: `本次加摸需要 ${cost} 积分。` };
     if (run.hand.length >= HAND_LIMIT) {
-      if (run.rulesVersion !== BALANCED_SCORE_RULES) return { error: `手牌已满 ${HAND_LIMIT} 张，请先出牌。` };
+      if (!hasBalancedRules(run.rulesVersion)) return { error: `手牌已满 ${HAND_LIMIT} 张，请先出牌。` };
       const replaced = selectTiles(run.hand, ids, 1, 1)?.[0];
       if (!replaced) return { error: '手牌已满，请选 1 张要弃掉的牌再加摸。' };
       run.hand = run.hand.filter(tile => tile.id !== replaced.id);

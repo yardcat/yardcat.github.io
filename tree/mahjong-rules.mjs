@@ -18,11 +18,13 @@ export const SELF_DRAW_RULES = 4;
 export const ECONOMY_RULES = 5;
 export const DECK_RULES = 8;
 export const BALANCED_SCORE_RULES = 9;
-export const CURRENT_RULES = BALANCED_SCORE_RULES;
+export const FINAL_CONTINUATION_RULES = 10;
+export const CURRENT_RULES = FINAL_CONTINUATION_RULES;
 export const ELITE_TARGET = 2940;
 export const CHECKPOINT = 5;
 
-export const hasDeckRules = rulesVersion => rulesVersion === DECK_RULES || rulesVersion === BALANCED_SCORE_RULES;
+export const hasBalancedRules = rulesVersion => rulesVersion === BALANCED_SCORE_RULES || rulesVersion === FINAL_CONTINUATION_RULES;
+export const hasDeckRules = rulesVersion => rulesVersion === DECK_RULES || hasBalancedRules(rulesVersion);
 export const hasNewEconomy = rulesVersion => rulesVersion === ECONOMY_RULES || hasDeckRules(rulesVersion);
 export const hasSelfDraw = rulesVersion => rulesVersion === SELF_DRAW_RULES || hasNewEconomy(rulesVersion);
 export const hasTalents = rulesVersion => rulesVersion === TALENT_RULES || hasSelfDraw(rulesVersion);
@@ -91,7 +93,7 @@ export function normalizeTalentLevels(levels, rulesVersion = CURRENT_RULES) {
 export function talentRewardFor(run) {
   if (!hasTalents(run.rulesVersion)) return null;
   const eliteBonus = Number(run.roundResults?.[3]?.target === eliteTargetFor(run.rulesVersion));
-  if (run.rulesVersion === BALANCED_SCORE_RULES) {
+  if (hasBalancedRules(run.rulesVersion)) {
     const base = [0, 0, 0, 0, 0, 0, 1, 3, 5][run.cleared];
     if (run.cleared !== blindsFor(run.rulesVersion).length) return { base, eliteBonus, total: base + eliteBonus };
     const gold = run.gold ?? 0;
@@ -266,7 +268,7 @@ export function meldStats(id, levels = {}, rulesVersion, tileCount) {
   const meld = MELD_BY_ID[id];
   const level = Math.max(1, levels[planetIdFor(id, rulesVersion)] ?? 1);
   const balanced = id === 'pingHu' && tileCount === 5 ? [50, 4] : BALANCED_MELD_SCORES[id];
-  const [base, multiplier] = (rulesVersion === BALANCED_SCORE_RULES ? balanced : undefined) ?? [meld.base, meld.multiplier];
+  const [base, multiplier] = (hasBalancedRules(rulesVersion) ? balanced : undefined) ?? [meld.base, meld.multiplier];
   return {
     level,
     chips: base + (level - 1) * meld.levelChips,
@@ -415,7 +417,7 @@ function scoreMeld(tiles, context, replacement) {
   const twoPair = kinds.length === 4 && counts.size === 2 && countValues.every(value => value === 2);
   const linkedPair = twoPair && suits === 1 && uniqueKinds[1] === uniqueKinds[0] + 1;
   const house = kinds.length === 5 && counts.size === 2 && countValues.includes(3);
-  const balancedScores = rulesVersion === BALANCED_SCORE_RULES;
+  const balancedScores = hasBalancedRules(rulesVersion);
   const hu = huBlocked ? null : analyzeSichuanHu(kinds, {
     gapRun, deckRules, smallHu: deckRules && jokers.includes('smallHu'),
     checkTwoRuns: balancedScores && jokers.includes('ginkgo'),

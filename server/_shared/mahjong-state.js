@@ -198,6 +198,7 @@ export function operateMahjong(store, input, { now = Date.now() } = {}) {
         if (!hasDeckRules(ticket.rulesVersion)) return respond(410, VERSION_ERROR);
         const replay = Array.isArray(input.moves) && input.moves.length <= MAX_MAHJONG_MOVES
           ? replayRun(runId, ticket.seed, input.moves, ticket) : null;
+        if (replay?.reason === 'cleared') return respond(409, '本把已经通关，请先结算。');
         ledger.abandoned.push({ startedAt: ticket.startedAt ?? null, endedAt: now,
           points: replay?.run.points ?? null, reason: 'abandoned' });
         ledger.localTickets = ledger.localTickets.filter(entry => entry !== ticket);

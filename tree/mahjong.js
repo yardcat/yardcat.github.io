@@ -1,20 +1,20 @@
 import { requestId, requestMahjong } from './shared-garden.js?v=3.5.3';
 import {
   MIN_EDITED_WALL, availablePlanets, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.15';
-import { mahjongTileSvg } from './mahjong-art.js?v=1.0.25';
+} from './mahjong-engine.mjs?v=1.4.16';
+import { mahjongTileSvg } from './mahjong-art.js?v=1.0.26';
 import {
-  BALANCED_SCORE_RULES, BLINDS, BOSS_MODIFIERS, CHECKPOINT, CLEAR_TALENT_GOLD_RATE,
-  CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_JOKERS, TICKET_ITEM_ID,
+  BLINDS, BOSS_MODIFIERS, CHECKPOINT, CLEAR_TALENT_GOLD_RATE,
+  CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FINAL_CONTINUATION_RULES, HAND_LIMIT, JOKERS, MAX_JOKERS, TICKET_ITEM_ID,
   MELD_BY_ID, MELDS, PLANET_COST, SUITS, TALENTS, TALENT_COSTS, TAROTS,
-  bestMeldInHand, blindsFor, extraDrawCost, hasDeckRules, isSingleSuit,
+  bestMeldInHand, blindsFor, extraDrawCost, hasBalancedRules, hasDeckRules, isSingleSuit,
   jokerSellValue, meldStats, planetName, resolvePlaySelection, selfDrawMultiplierFor, tileName, tileSuit, waitingTiles,
-} from './mahjong-rules.mjs?v=3.6.14';
+} from './mahjong-rules.mjs?v=3.6.15';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
 const RUN_KEY = 'garden-mahjong-run:v1';
-const END_TITLES = { cleared: '全关通关 · 花开半夏', failed: '本局未过', left: '收手计算', expired: '牌桌久未落子，已结算' };
+const END_TITLES = { cleared: '全关通关 · 花开半夏', failed: '本局未过', left: '放弃结算', expired: '牌桌久未落子，已结算' };
 const RARITY_LABELS = { common: '普通', rare: '稀有', legendary: '传说' };
 
 function make(tag, text, className) {
@@ -37,7 +37,7 @@ function formatMultiplier(text) {
 }
 
 function jokerDescription(joker, rulesVersion) {
-  if (rulesVersion === BALANCED_SCORE_RULES && joker.balancedDescription) return joker.balancedDescription;
+  if (hasBalancedRules(rulesVersion) && joker.balancedDescription) return joker.balancedDescription;
   if (joker.id === 'lastStand') return '只剩 1 次出牌机会时，6 倍，x 1.5';
   if (joker.id === 'double') {
     return `${formatMultiplier(joker.description)}。七对、龙七对、清七对、将七对、清龙七对也各触发一次`;
@@ -52,9 +52,10 @@ function fillPairs(list, pairs) {
   list.replaceChildren(...pairs.flatMap(([key, value]) => [make('dt', key), make('dd', value)]));
 }
 
-function talentRewardText({ base, bonus, eliteBonus, total }) {
-  if (bonus !== undefined) return `天赋点 ${total}（过关 ${base}，剩余积分 ${bonus}）`;
-  return `天赋点 ${total}${eliteBonus ? `（过关 ${base}，精英桌 ${eliteBonus}）` : ''}`;
+function talentRewardText({ base, bonus, eliteBonus, goldExchange, total }) {
+  const extras = [bonus !== undefined && `剩余积分 ${bonus}`, eliteBonus && `精英桌 ${eliteBonus}`,
+    goldExchange?.points && `积分兑换 ${goldExchange.points}`].filter(Boolean);
+  return `天赋点 ${total}${extras.length ? `（过关 ${base}，${extras.join('，')}）` : ''}`;
 }
 
 function tableStat(label, value, tone = '') {
@@ -100,10 +101,13 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   const jokerDialog = find('joker-dialog');
   const jokerOpenButton = find('joker-open');
   const jokerCloseButton = find('joker-close');
+  const talentDialog = find('talent-dialog');
+  const talentOpenButton = find('talent-open');
+  const talentCloseButton = find('talent-close');
   const buyTicketButton = find('buy-ticket');
   const selection = new Set();
   const buttons = Object.fromEntries(
-    ['start', 'restart', 'draw', 'discard', 'play', 'hint', 'clear', 'settle', 'reroll', 'next-round'].map(action => [action, find(action)]),
+    ['start', 'draw', 'discard', 'play', 'hint', 'clear', 'settle', 'reroll', 'next-round'].map(action => [action, find(action)]),
   );
   let token;
   let state;
@@ -117,20 +121,22 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   let lastTrigger = null;
   let jokerOrder = null;
   let playIds = [];
+  let lastHintIds = [];
   let legacyRunClosed = false;
   let localTableReady = false;
 
   function renderGuide(game) {
     const levels = game?.levels ?? {};
     const rulesVersion = game?.rulesVersion ?? CURRENT_RULES;
-    find('draw-guide').textContent = rulesVersion === BALANCED_SCORE_RULES
+    find('final-guide').hidden = rulesVersion !== FINAL_CONTINUATION_RULES;
+    find('draw-guide').textContent = hasBalancedRules(rulesVersion)
       ? '只要积分够、牌墙还有牌就能继续加摸。手牌满 14 张时，先选 1 张弃掉再摸 1 张，不消耗普通换牌次数。'
       : '手牌满 14 张时，先出牌腾出位置再加摸。';
     find('guide-planet-cost').textContent = `过关后可在小铺花 ${PLANET_COST} 积分研读一本。短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。第四关精英桌考「熟张」，过关可自选一本并点化一组翡翠。`;
-    const talentGuide = (game?.rulesVersion ?? CURRENT_RULES) === BALANCED_SCORE_RULES
+    const talentGuide = hasBalancedRules(rulesVersion)
       ? `过 6 关得 1 点，过 7 关得 3 点，打通 8 关得 5 点。过 0–5 关的基础奖励为 0 点。通过第四关精英桌额外得 1 点。通关时每满 ${CLEAR_TALENT_GOLD_RATE} 局内积分额外换 1 点。`
       : '过 2 至 8 关分别得 1、2、3、4、5、6、8 点，第四关精英桌过关另得 1 点。';
-    find('talent-guide').textContent = `天赋点用于大厅里永久升级天赋。${talentGuide}收手、失败或通关时统一入账。放弃重开所得为 0。`;
+    find('talent-guide').textContent = `天赋点用于永久升级天赋，点底部「天赋」查看。${talentGuide}收手、失败或通关时统一入账。放弃重开所得为 0。`;
     find('guide-joker-limit').textContent = `过关后可在小铺花积分收锦囊，本场最多持有 ${MAX_JOKERS} 枚。持有时，每次出牌都会自动检查触发条件。退换锦囊可收回部分积分，并失去该锦囊的加成。`;
     find('melds').replaceChildren(...MELDS.flatMap(({ id, name, family, description, levelChips, levelMult }) => {
       const stats = meldStats(id, levels, game?.rulesVersion ?? CURRENT_RULES);
@@ -211,7 +217,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
       const equals = make('span', '=', 'mahjong-op');
       const target = game.target ?? blindsFor(game.rulesVersion)[game.round].target;
       const remaining = Math.max(0, target - game.roundPoints - meld.score);
-      const total = make('strong', `${meld.score} 分\n${remaining ? `还差 ${remaining}` : '可过关'}`, 'mahjong-total-box');
+      const resultText = game.cleared === game.totalRounds ? '已通关' : remaining ? `还差 ${remaining}` : '可过关';
+      const total = make('strong', `${meld.score} 分\n${resultText}`, 'mahjong-total-box');
       const adjustment = meld.repeatFactor === 0.8 ? [make('span', 'x 0.8', 'mahjong-op')] : [];
       if (selfDraw) adjustment.push(make('span', meld.selfDrawCapped
         ? `自摸封顶 ${meld.selfDrawBonus} 分`
@@ -241,7 +248,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
             ? `还需清掉缺门牌（${SUITS[game.missingSuit]}）才能胡牌`
             : sameSuit ? '清一色要用同一花色凑齐面子和一对将。'
               : `已选 ${selectedCount} 张 · 还未组成有效牌型`)
-        : '点选手牌，或用「推荐一手」找牌型';
+        : '';
       formula.replaceChildren(make('span', text, 'mahjong-placeholder'));
       triggers.replaceChildren();
     }
@@ -297,7 +304,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     const sameSuit = selected.length >= 8 && isSingleSuit(selected);
     const drawCost = game.nextDrawCost ?? extraDrawCost(game.roundDraws ?? 0);
     const fullHand = game.hand.length >= HAND_LIMIT;
-    const canReplaceOnDraw = fullHand && game.rulesVersion === BALANCED_SCORE_RULES;
+    const canReplaceOnDraw = fullHand && hasBalancedRules(game.rulesVersion);
     const waiting = locked ? { hits: 0, matches: [] }
       : waitingTiles(selected, game.remaining, context, game.remainingEnhanced,
         { paid: drawCost > 0 });
@@ -328,6 +335,11 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
       ? `${selfDraw ? '自摸' : playLabel} · ${meld.score} 分`
       : '出牌';
     buttons.hint.disabled = blocked || locked;
+    // 选中的正好是上次推荐的牌时，再点一次是撤销，按钮改为「取消」。
+    const hintCancels = lastHintIds.length && selection.size === lastHintIds.length
+      && lastHintIds.every(id => selection.has(id));
+    buttons.hint.textContent = hintCancels ? '取消' : '推荐';
+    buttons.hint.title = hintCancels ? '撤销推荐选中的牌' : '按即时最高分推荐';
     buttons.clear.hidden = !selection.size;
     buttons.clear.disabled = blocked;
     buttons.settle.disabled = blocked;
@@ -634,10 +646,9 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   }
 
   function renderTalents(game, blocked) {
-    const panel = find('talents');
     const talents = state?.talents;
-    panel.hidden = Boolean(game) || !talents;
-    if (panel.hidden) return;
+    find('talent-points').textContent = talents ? `${talents.points} 点` : '';
+    if (!talents) return;
     find('talent-balance').textContent = `共有 ${talents.points} 天赋点`;
     const focused = document.activeElement?.id;
     const cards = Object.entries(TALENTS).map(([item, talent]) => {
@@ -662,7 +673,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
       return card;
     });
     find('talent-list').replaceChildren(...cards);
-    if (focused?.startsWith('mahjong-talent-upgrade-')) dialog.querySelector(`#${focused}:not(:disabled)`)?.focus({ preventScroll: true });
+    if (talentDialog.open && focused?.startsWith('mahjong-talent-upgrade-')) talentDialog.querySelector(`#${focused}:not(:disabled)`)?.focus({ preventScroll: true });
   }
 
   function renderRanking() {
@@ -696,29 +707,41 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     const tickets = state?.tickets ?? 0;
     const playing = game?.phase === 'playing';
     const inShop = game?.phase === 'shop';
+    const finalChoice = game?.phase === 'final-choice';
+    const finalPassed = game && game.cleared === game.totalRounds;
+    const finalPanel = find('final-choice');
     const ordinaryActions = playing && !game.openingStep;
-    const viewChanged = table.hidden !== !game || shop.hidden !== !inShop;
+    const viewChanged = table.hidden !== !game || shop.hidden !== !inShop || finalPanel.hidden !== !finalChoice;
     const blocked = !localTableReady || busy || Boolean(pending) || Boolean(confirmAction) || Boolean(localRun?.settledReason);
     status.textContent = busy ? '正在更新牌桌…' : message || (pending ? '上一笔操作尚未确认，请按原编号重试。'
       : state?.table === 'busy' ? '有访客正在打牌，结算后才能开新一把。本次未消耗入场券。' : '');
     retry.hidden = busy || (!pending && Boolean(state) && !localRun?.settledReason);
     retry.textContent = pending ? '重试本次操作' : '重试连接';
-    buttons.restart.hidden = state?.table !== 'playing' && state?.table !== 'busy';
-    buttons.restart.disabled = busy || Boolean(confirmAction) || Boolean(pending);
     find('lobby').hidden = state?.table !== 'open';
     buttons.start.disabled = blocked || tickets < 1 || !localTableReady;
     buttons.start.textContent = tickets > 0 ? `使用入场券开局（剩 ${tickets} 张）` : '暂无花开半夏入场券';
     table.hidden = !game;
     find('hud').hidden = !game;
     shop.hidden = !inShop;
+    finalPanel.hidden = !finalChoice;
+    if (finalChoice) {
+      const summary = find('final-summary');
+      const text = `还可出牌 ${game.plays} 次。现在结算预计返 ${game.payout} 沙币，获得 ${talentRewardText(game.talentReward)}。继续打也可以随时结算。`;
+      if (summary.textContent !== text) summary.textContent = text;
+      find('final-settle').disabled = blocked;
+      find('final-continue').disabled = blocked;
+    }
     find('play-area').hidden = !playing;
-    find('controls').hidden = !ordinaryActions && !inShop;
     find('play-actions').hidden = !ordinaryActions;
     find('shop-actions').hidden = !inShop;
     buttons.settle.hidden = (!playing && !inShop) || (inShop && game.cleared === CHECKPOINT);
     buttons.settle.disabled = blocked;
+    buttons.settle.textContent = finalPassed ? '结算通关' : '放弃';
     find('receipt').hidden = !receipt;
-    if (viewChanged) body.scrollTop = 0;
+    if (viewChanged) {
+      body.scrollTop = 0;
+      if (finalChoice && !blocked) find('final-settle').focus({ preventScroll: true });
+    }
 
     if (receipt) {
       find('receipt-title').textContent = END_TITLES[receipt.reason];
@@ -753,7 +776,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     const blinds = blindsFor(game.rulesVersion);
     const blind = blinds[game.round] ?? blinds[0];
     const target = game.target ?? blind.target;
-    find('round').textContent = `${game.round + 1}/${game.totalRounds ?? blinds.length} · ${blind.name}${game.elite ? ' · 精英' : ''}${inShop ? ' · 已过关' : ''}`;
+    const roundStatus = finalPassed ? ' · 已通关' : inShop ? ' · 已过关' : '';
+    find('round').textContent = `${game.round + 1}/${game.totalRounds ?? blinds.length} · ${blind.name}${game.elite ? ' · 精英' : ''}${roundStatus}`;
     find('score').textContent = (game.roundPoints ?? 0).toLocaleString('zh-CN');
     find('target').textContent = ` / ${target.toLocaleString('zh-CN')} 分`;
     find('progress').max = target;
@@ -853,6 +877,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
         if (operation.action !== 'upgrade-talent') dirtyWallet = true;
         setPending(null);
         selection.clear();
+        lastHintIds = [];
       }
       return state;
     } catch (error) {
@@ -916,7 +941,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     }
     if (!localRun) return;
     if (action === 'settle') {
-      settleRun('left');
+      settleRun(moveRun(localRun, { action }).reason);
       return;
     }
     const next = { ...localRun };
@@ -931,6 +956,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     next.moves = [...next.moves, recordMove(action, details)];
     localRun = next;
     selection.clear();
+    lastHintIds = [];
     message = notice ?? '';
     if (reason) {
       settleRun(reason);
@@ -939,14 +965,16 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     writeRun(localRun);
     state = { ...(state ?? {}), table: 'playing', game: publicRun(localRun) };
     render();
+    if (action === 'continue-final') hand.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
   }
 
   function confirm(action, details) {
     confirmAction = action;
     confirmDetails = details;
-    const titles = { start: '使用入场券', restart: '放弃本局并重开', settle: '收手计算', 'upgrade-talent': '升级天赋' };
-    find('confirm-title').textContent = titles[action];
     const game = state?.game;
+    const finalPassed = game && game.cleared === game.totalRounds;
+    const titles = { start: '使用入场券', settle: finalPassed ? '结算通关' : '放弃本局', 'upgrade-talent': '升级天赋' };
+    find('confirm-title').textContent = titles[action];
     find('confirm-action').textContent = action === 'start' ? '开局' : action === 'upgrade-talent' ? '升级' : '确认';
     let description;
     if (action === 'upgrade-talent') {
@@ -955,10 +983,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
       description = `花 ${cost} 点天赋点，将「${TALENTS[item].name}」升至 ${expectedLevel + 1} 阶。${TALENTS[item].tiers[expectedLevel]}升级后剩 ${state.talents.points - cost} 点，下次开局生效。`;
     } else if (action === 'start') {
       description = '使用 1 张「花开半夏入场券」开新局？这把牌会使用当前的天赋等级。';
-    } else if (action === 'restart') {
-      description = '放弃后清空本局进度，入场券、沙币及天赋点的返还均为 0。';
     } else {
-      description = `现在收手预计返 ${game.payout} 沙币。${game.talentReward?.total ? `另获 ${talentRewardText(game.talentReward)}。` : ''}结算后结束这把牌。`;
+      description = `现在${finalPassed ? '结算' : '放弃'}预计返 ${game.payout} 沙币。${game.talentReward?.total ? `另获 ${talentRewardText(game.talentReward)}。` : ''}结算后结束这把牌。`;
     }
     find('confirm-text').textContent = description;
     confirmation.showModal();
@@ -1011,6 +1037,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     if (guideDialog.open) guideDialog.close();
     if (rankingDialog.open) rankingDialog.close();
     if (jokerDialog.open) jokerDialog.close();
+    if (talentDialog.open) talentDialog.close();
     if (lastTrigger?.isConnected) lastTrigger.focus({ preventScroll: true });
     lastTrigger = null;
     if (dirtyWallet) {
@@ -1045,19 +1072,30 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   jokerDialog.addEventListener('close', () => {
     if (dialog.open) jokerOpenButton.focus({ preventScroll: true });
   });
+  talentOpenButton.addEventListener('click', () => {
+    if (!talentDialog.open) {
+      talentDialog.showModal();
+      talentDialog.querySelector('.mahjong-guide-body').scrollTop = 0;
+    }
+  });
+  talentCloseButton.addEventListener('click', () => talentDialog.close());
+  talentDialog.addEventListener('close', () => {
+    if (dialog.open) talentOpenButton.focus({ preventScroll: true });
+  });
   buyTicketButton.addEventListener('click', () => {
     lastTrigger = null;
     dialog.close();
     openShop?.(TICKET_ITEM_ID);
   });
-  // 按住一张牌滑过其它牌可连选或连消；单击仍交给 click 处理。
+  // 按住一张牌滑过其它牌可连选或连消，反向滑回则撤销经过的那一段；单击仍交给 click 处理。
   let dragTileId = null;
   let dragMode = null;
-  let dragApplied = new Set();
+  let dragTrail = [];
   let dragMoved = false;
   let suppressHandClick = false;
-  function applyDrag(id) {
-    if (dragMode === 'add') {
+  function applyDrag(id, forward) {
+    const adding = forward ? dragMode === 'add' : dragMode === 'remove';
+    if (adding) {
       if (selection.size < HAND_LIMIT) selection.add(id);
     } else {
       selection.delete(id);
@@ -1069,7 +1107,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     if (!button || button.disabled) return;
     dragTileId = Number(button.dataset.tile);
     dragMode = selection.has(dragTileId) ? 'remove' : 'add';
-    dragApplied = new Set();
+    dragTrail = [];
     dragMoved = false;
   });
   hand.addEventListener('pointermove', event => {
@@ -1077,22 +1115,31 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     const button = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-tile]');
     if (!button || button.disabled || !hand.contains(button)) return;
     const id = Number(button.dataset.tile);
-    if (dragApplied.has(id) || id === dragTileId) return;
-    if (!dragMoved) {
-      // 真的滑动起来了，起始牌也跟着一起选/取消。
-      dragApplied.add(dragTileId);
-      applyDrag(dragTileId);
-      dragMoved = true;
+    const back = dragTrail.indexOf(id);
+    if (back !== -1) {
+      // 滑回已经过的牌：连同它之后的牌一起反向还原。
+      for (const passed of dragTrail.slice(back + 1)) applyDrag(passed, false);
+      applyDrag(id, false);
+      dragTrail.length = back;
+    } else if (id !== dragTileId || !dragMoved) {
+      if (!dragMoved) {
+        // 真的滑动起来了，起始牌也跟着一起选/取消。
+        dragTrail.push(dragTileId);
+        applyDrag(dragTileId, true);
+        dragMoved = true;
+      }
+      dragTrail.push(id);
+      applyDrag(id, true);
+    } else {
+      return;
     }
-    dragApplied.add(id);
-    applyDrag(id);
     renderSelection();
   });
   const endDrag = () => {
     if (dragMoved) suppressHandClick = true;
     dragTileId = null;
     dragMode = null;
-    dragApplied.clear();
+    dragTrail = [];
   };
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
@@ -1122,8 +1169,9 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     if (tarot && !tarot.disabled) return act('buy-tarot', { item: tarot.dataset.buyTarot });
   });
   buttons.start.addEventListener('click', () => confirm('start'));
-  buttons.restart.addEventListener('click', () => confirm('restart'));
   buttons.settle.addEventListener('click', () => confirm('settle'));
+  find('final-settle').addEventListener('click', () => act('settle'));
+  find('final-continue').addEventListener('click', () => act('continue-final'));
   buttons.draw.addEventListener('click', () => {
     const ids = state?.game?.hand.length === HAND_LIMIT ? [...selection] : undefined;
     act('draw', { ids });
@@ -1132,7 +1180,6 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   buttons.play.addEventListener('click', () => act('play', { ids: playIds }));
   buttons.reroll.addEventListener('click', () => act('reroll'));
   buttons['next-round'].addEventListener('click', () => act('next-round'));
-  let lastHintIds = [];
   buttons.hint.addEventListener('click', () => {
     const game = state?.game;
     if (!game || game.phase !== 'playing' || buttons.hint.disabled) return;
@@ -1160,6 +1207,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   });
   buttons.clear.addEventListener('click', () => {
     selection.clear();
+    lastHintIds = [];
     renderSelection();
   });
   confirmation.addEventListener('cancel', event => {

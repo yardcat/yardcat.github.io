@@ -18,7 +18,7 @@ import { mountGardenDebug } from './debug.js?v=3.4.3';
 import { createSeasons } from './seasons.js?v=1.0.4';
 import { createRiver } from './river.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.0';
-import { mountMahjong } from './mahjong.js?v=3.7.34';
+import { mountMahjong } from './mahjong.js?v=3.7.39';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;

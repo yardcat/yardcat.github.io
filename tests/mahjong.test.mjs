@@ -5,7 +5,7 @@ import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { dealOpening } from '../server/_shared/mahjong-state.js';
 import { createRun, moveRun, publicRun, recordMove, replayRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  CURRENT_RULES, DECK_RULES, ECONOMY_RULES, EIGHT_ROUND_RULES, SELF_DRAW_RULES, TALENT_RULES, TICKET_ITEM_ID,
+  BALANCED_SCORE_RULES, CURRENT_RULES, DECK_RULES, ECONOMY_RULES, EIGHT_ROUND_RULES, SELF_DRAW_RULES, TALENT_RULES, TICKET_ITEM_ID,
   bestMeldInHand, blindsFor,
   evaluateMeld, jokerSellValue, resolvePlaySelection, rewardFor, talentRewardFor, tileKind, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
@@ -387,6 +387,50 @@ test('新版沙币奖励随已过关的超额得分增长，分红只在第五�
   assert.equal(rewardFor({ ...run, cleared: 8, roundResults }), 95);
   assert.equal(rewardFor({ ...run, cleared: 8, roundResults: roundResults.map(entry => ({ ...entry, score: entry.target * 20 })) }), 200);
   assert.equal(rewardFor({ ...run, rulesVersion: SELF_DRAW_RULES, cleared: 8, roundResults }), 55);
+});
+
+test('终局锁定通关后可直接结算，或继续记分并按最终余额结算', () => {
+  const hand = [0, 1, 2].flatMap(kind => [copy(kind), copy(kind, 1)]);
+  const deck = Array.from({ length: 13 }, (_, index) => copy(index + 9).id);
+  const rounds = blindsFor(CURRENT_RULES);
+  const target = rounds.at(-1).target;
+  const playPair = (run, kind) => moveRun(run, { action: 'play', ids: [copy(kind).id, copy(kind, 1).id] });
+  const finalRun = (rulesVersion, plays) => {
+    const run = createRun(operationId(1), { seed: 5, rulesVersion, opening: () => ({ hand, deck }) });
+    const roundResults = rounds.slice(0, -1).map(({ target }) => ({ target, score: target }));
+    const previousPoints = roundResults.reduce((sum, round) => sum + round.score, 0);
+    return Object.assign(run, { round: 7, cleared: 7, roundResults, roundPoints: target - 1,
+      points: previousPoints + target - 1, gold: 35, levels: { pair: 10 }, plays });
+  };
+
+  const run = finalRun(CURRENT_RULES, 3);
+  assert.equal(playPair(run, 0).reason, undefined);
+  assert.equal(run.phase, 'final-choice');
+  assert.equal(run.cleared, 8);
+  assert.equal(run.plays, 2);
+  assert.equal(run.deck.length, deck.length);
+  assert.ok(moveRun(run, { action: 'draw' }).error);
+  assert.equal(moveRun(run, { action: 'settle' }).reason, 'cleared');
+  const firstPayout = rewardFor(run);
+  const firstTotal = run.points;
+
+  assert.equal(moveRun(run, { action: 'continue-final' }).error, undefined);
+  assert.equal(run.phase, 'playing');
+  assert.equal(run.hand.length, 11);
+  assert.equal(moveRun(run, { action: 'draw' }).error, undefined);
+  assert.equal(playPair(run, 1).reason, undefined);
+  assert.equal(run.points, firstTotal + run.lastPlay.score);
+  assert.equal(run.roundResults.at(-1).score, run.roundPoints);
+  assert.ok(rewardFor(run) > firstPayout);
+  assert.equal(talentRewardFor(run).goldExchange.points, 6);
+  assert.equal(moveRun(run, { action: 'settle' }).reason, 'cleared');
+  assert.equal(playPair(run, 2).reason, 'cleared');
+  assert.equal(run.roundResults.length, 8);
+  assert.equal(run.cleared, 8);
+  assert.equal(run.plays, 0);
+
+  assert.equal(playPair(finalRun(CURRENT_RULES, 1), 0).reason, 'cleared');
+  assert.equal(playPair(finalRun(BALANCED_SCORE_RULES, 3), 0).reason, 'cleared');
 });
 
 test('开局点化保留同种子牌墙，免费刷新与符箓减免各自消耗天赋次数', () => {
