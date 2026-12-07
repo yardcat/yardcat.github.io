@@ -33,7 +33,9 @@ export async function readTodayMahjongRecords(store, now = Date.now()) {
     points: summary?.points ?? null,
     reason: summary?.reason ?? null,
   }));
-  records.push(...(ledger?.abandoned ?? []));
+  for (const { startedAt, endedAt, points } of ledger?.abandoned ?? []) {
+    records.push({ startedAt, endedAt, points, reason: 'abandoned' });
+  }
   for (const { startedAt, rulesVersion } of ledger?.localTickets ?? []) {
     if (rulesVersion === CURRENT_RULES && isToday(startedAt)) {
       records.push({ startedAt, endedAt: null, points: null, reason: 'playing' });

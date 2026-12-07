@@ -1,4 +1,4 @@
-import { requestMahjongRecords } from './shared-garden.js?v=3.5.2';
+import { requestMahjongRecords } from './shared-garden.js?v=3.5.3';
 
 const LOG_LIMIT = 40;
 const BARRAGE_LIMIT = 50;
@@ -39,7 +39,6 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
   const mahjongRefresh = document.querySelector('#debug-mahjong-refresh');
   const mahjongStatus = document.querySelector('#debug-mahjong-status');
   const mahjongTable = mahjongDetails.querySelector('table');
-  mahjongDetails.hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   const reload = document.querySelector('#debug-refresh');
   const reopen = document.querySelector('#debug-reopen');
   const guestSelect = document.querySelector('#debug-visitor');
@@ -152,7 +151,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
   }
 
   async function loadMahjongRecords() {
-    if (panel.hidden || mahjongDetails.hidden || !mahjongDetails.open || mahjongRefresh.disabled) return;
+    if (panel.hidden || !mahjongDetails.open || mahjongRefresh.disabled) return;
     mahjongRefresh.disabled = true;
     mahjongStatus.textContent = '正在读取记录…';
     try {
@@ -178,7 +177,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
       mahjongStatus.textContent = `${date} · 北京时间 · ${rows.length ? `${rows.length} 场` : '暂无记录'}`;
     } catch {
       mahjongTable.hidden = true;
-      mahjongStatus.textContent = '无法读取记录，请确认本地后端或 SSH 隧道已连接。';
+      mahjongStatus.textContent = '暂时无法读取记录，请刷新麻将记录重试。';
     } finally {
       mahjongRefresh.disabled = false;
     }

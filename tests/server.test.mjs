@@ -104,18 +104,23 @@ describe('静态资源', () => {
     }
   });
 
-  it('麻将记录台只接受回环主机请求', async () => {
-    const pathname = '/api/local/mahjong-records';
-    const local = await fetch(`${BASE}${pathname}`, { method: 'HEAD' });
-    assert.equal(local.status, 200);
-    assert.equal(local.headers.get('cross-origin-resource-policy'), 'same-origin');
-    const publicStatus = await new Promise((resolve, reject) => {
+  it('正式主机可以读取当天的麻将记录', async () => {
+    const pathname = '/api/garden/mahjong-records';
+    const { status, headers, body } = await new Promise((resolve, reject) => {
       get(`${BASE}${pathname}`, { headers: { Host: 'garden.example' } }, response => {
-        response.resume();
-        resolve(response.statusCode);
+        let body = '';
+        response.setEncoding('utf8');
+        response.on('data', chunk => { body += chunk; });
+        response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body }));
+        response.on('error', reject);
       }).on('error', reject);
     });
-    assert.equal(publicStatus, 404);
+    assert.equal(status, 200);
+    assert.equal(headers['cache-control'], 'no-store');
+    assert.equal(headers['cross-origin-resource-policy'], 'same-origin');
+    const data = JSON.parse(body);
+    assert.equal(typeof data.date, 'string');
+    assert.ok(Array.isArray(data.records));
   });
 
   it('不带斜杠的目录跳转到带斜杠', async () => {

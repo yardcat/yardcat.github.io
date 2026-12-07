@@ -1,4 +1,4 @@
-import { requestBarrage, requestId } from './shared-garden.js?v=3.5.2';
+import { requestBarrage, requestId } from './shared-garden.js?v=3.5.3';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 
 const PLAY_INTERVAL = 4500;

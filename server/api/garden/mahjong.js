@@ -1,6 +1,19 @@
 import { HttpError, json, readJson } from '../../_shared/http.js';
 import { createTreasureStore } from '../../_shared/store.js';
-import { operateMahjong } from '../../_shared/mahjong-state.js';
+import { operateMahjong, readTodayMahjongRecords } from '../../_shared/mahjong-state.js';
+
+export async function onRecordsRequest({ request, kv }) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return json({ error: '不支持此请求方法。' }, 405, { Allow: 'GET, HEAD' });
+  }
+  try {
+    const records = await readTodayMahjongRecords(createTreasureStore(kv));
+    return json(records, 200, { 'Cross-Origin-Resource-Policy': 'same-origin' });
+  } catch (error) {
+    console.error('mahjong records failed', error);
+    return json({ error: '暂时无法读取麻将记录，请重试。' }, 503);
+  }
+}
 
 export async function onRequest({ request, kv }) {
   if (request.method !== 'POST') return json({ error: '不支持此请求方法。' }, 405, { Allow: 'POST' });

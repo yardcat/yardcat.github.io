@@ -20,10 +20,8 @@ import { fileURLToPath } from 'node:url';
 import { onRequest as garden } from './api/garden.js';
 import { onRequest as barrage } from './api/garden/barrage.js';
 import { onRequest as treasure } from './api/garden/treasure.js';
-import { onRequest as mahjong } from './api/garden/mahjong.js';
+import { onRequest as mahjong, onRecordsRequest as mahjongRecords } from './api/garden/mahjong.js';
 import { onRequest as comments } from './api/comments.js';
-import { readTodayMahjongRecords } from './_shared/mahjong-state.js';
-import { createTreasureStore } from './_shared/store.js';
 import { createFileKv } from './file-kv.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -33,16 +31,13 @@ const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
 
 const kv = createFileKv(DATA_DIR);
-const treasureStore = createTreasureStore(kv);
-const RECORDS_PATH = '/api/local/mahjong-records';
-const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
-const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i;
 
 const routes = new Map([
   ['/api/garden', garden],
   ['/api/garden/barrage', barrage],
   ['/api/garden/treasure', treasure],
   ['/api/garden/mahjong', mahjong],
+  ['/api/garden/mahjong-records', mahjongRecords],
   ['/api/comments', comments],
 ]);
 
@@ -186,22 +181,6 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     pathname = url.pathname;
-    if (pathname === RECORDS_PATH) {
-      // SSH 隧道从服务器回环接口进入。忽略客户端提供的转发地址。
-      if (!LOOPBACK_ADDRESSES.has(req.socket.remoteAddress) || !LOOPBACK_HOST.test(req.headers.host ?? '')) {
-        res.writeHead(404).end('404 Not Found');
-        return;
-      }
-      if (req.method !== 'GET' && !headOnly) {
-        res.writeHead(405, { Allow: 'GET, HEAD' }).end();
-        return;
-      }
-      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-      const result = await readTodayMahjongRecords(treasureStore);
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(headOnly ? undefined : JSON.stringify(result));
-      return;
-    }
     const handler = routes.get(normalizeKey(pathname));
 
     if (handler) {
