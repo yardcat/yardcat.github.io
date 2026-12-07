@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.34">
-  <script type="module" src="./garden.js?v=3.36.58"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.39">
+  <script type="module" src="./garden.js?v=3.36.64"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.58" hidden>v3.36.58</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.64" hidden>v3.36.64</span>
     </header>
 
     <div class="garden-layout">
@@ -583,7 +583,7 @@
           </div>
           <div class="mahjong-round-score">
             <span class="mahjong-label">本局得分</span>
-            <strong id="mahjong-score"></strong><span id="mahjong-target"></span>
+            <div class="mahjong-score-numbers"><strong id="mahjong-score"></strong><span id="mahjong-target"></span></div>
           </div>
         </div>
         <progress id="mahjong-progress" aria-label="本局得分进度"></progress>
@@ -686,10 +686,18 @@
         <button class="button hang" id="mahjong-talent-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
-        <strong id="mahjong-talent-balance" aria-live="polite"></strong>
-        <p id="mahjong-active-talents" class="mahjong-active-talents" role="status" hidden></p>
-        <p>已解锁的天赋会在每次新开局时生效</p>
-        <div id="mahjong-talent-list" class="mahjong-talent-list"></div>
+        <section class="mahjong-talents-unlocked" aria-labelledby="mahjong-unlocked-title">
+          <h4 id="mahjong-unlocked-title">已解锁天赋</h4>
+          <p id="mahjong-unlocked-talents" role="status">正在读取天赋…</p>
+          <p>升级从下次开局起生效。</p>
+        </section>
+        <section class="mahjong-talents-upgrade" aria-labelledby="mahjong-upgrade-title">
+          <div class="mahjong-talents-upgrade-head">
+            <h4 id="mahjong-upgrade-title">天赋升级</h4>
+            <strong id="mahjong-talent-balance" class="mahjong-talent-balance" aria-live="polite"></strong>
+          </div>
+          <div id="mahjong-talent-list" class="mahjong-talent-list"></div>
+        </section>
       </div>
     </dialog>
     <dialog class="mahjong-guide-dialog mahjong-ranking-dialog" id="mahjong-ranking" aria-labelledby="mahjong-ranking-title">

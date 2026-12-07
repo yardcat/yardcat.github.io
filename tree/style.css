@@ -1020,12 +1020,11 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   --mahjong-text: #f5f2e8;
   --mahjong-muted: #b6c8bc;
   --mahjong-accent: #ebcf98;
-  --mahjong-primary: #dfeddb;
   --mahjong-paper: #f7f3e8;
   --mahjong-paper-raised: #fffdf6;
   --mahjong-paper-line: #e0d7c3;
   --mahjong-paper-muted: #596a5e;
-  --mahjong-forest: #315b45;
+  --mahjong-action-ink: #65472f;
   --mahjong-gold-ink: #805a2c;
   --mahjong-inset: clamp(.75rem, 3vw, 1.35rem);
 
@@ -1048,15 +1047,24 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong .button {
   min-height: 44px;
   padding: .4rem .65rem;
-  border-radius: .68rem;
+  border-radius: .8rem;
   font-size: .85rem;
-  letter-spacing: 0;
+  letter-spacing: .02em;
   line-height: 1.25;
 }
-.mahjong .primary { background: var(--mahjong-primary); color: #192f24; }
-.mahjong .primary:hover:enabled { background: #f0f6eb; }
-.mahjong .hang { background: var(--mahjong-panel); border-color: var(--mahjong-line); color: var(--mahjong-text); }
-.mahjong .hang:hover:enabled { background: var(--mahjong-raised); }
+.mahjong :is(button, summary) { -webkit-tap-highlight-color: transparent; }
+.mahjong :is(button, summary):focus:not(:focus-visible),
+.mahjong[data-pointer-focus] :is(button, summary):focus { outline: none; }
+.mahjong .button:active:enabled { transform: none; }
+.mahjong .primary {
+  background: linear-gradient(#825c40, #61422f);
+  border-color: #ad875a;
+  color: #fff9e9;
+  box-shadow: inset 0 1px #ffffff23, 0 1px 2px #402b2066;
+}
+.mahjong .primary:hover:enabled { background: #75513a; }
+.mahjong .hang { background: linear-gradient(#fffdf7, #f3eddc); border-color: #d9cab0; color: var(--mahjong-action-ink); }
+.mahjong .hang:hover:enabled { background: #f4e6cb; border-color: #c9ac7c; }
 .mahjong .mahjong-text-button { color: var(--mahjong-muted); background: transparent; }
 .mahjong .mahjong-text-button:hover:enabled { background: var(--mahjong-panel); color: var(--mahjong-text); }
 .mahjong summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: .4rem; }
@@ -1086,11 +1094,11 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   border-radius: 999px;
   background: transparent;
   box-shadow: none;
-  color: var(--mahjong-forest);
+  color: var(--mahjong-action-ink);
   font-weight: 650;
   white-space: nowrap;
 }
-.mahjong .mahjong-header-actions .button:hover:enabled { background: #e9efdf; }
+.mahjong .mahjong-header-actions .button:hover:enabled { background: #f3e7d0; }
 .mahjong-header-actions svg {
   width: .98rem;
   height: .98rem;
@@ -1101,8 +1109,8 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#close-mahjong { border-color: #cbd9c7; background: #e9efe4; }
-#close-mahjong:hover:enabled { background: #dce7d7; }
+#close-mahjong { border-color: #d9c9af; background: linear-gradient(#faf4e8, #eee0c7); }
+#close-mahjong:hover:enabled { background: #efddbd; }
 
 .mahjong-body {
   display: flex;
@@ -1111,6 +1119,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   gap: .8rem;
   min-height: 0;
   overflow: auto;
+  overflow-anchor: none;
   overscroll-behavior: contain;
   padding-block: .85rem;
   scrollbar-width: thin;
@@ -1172,13 +1181,13 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong .mahjong-round-actions .button {
   min-width: 44px;
   padding: .25rem .4rem;
-  border-color: var(--mahjong-paper-line);
-  background: var(--mahjong-paper-raised);
-  color: var(--mahjong-forest);
+  border-color: #d9cab0;
+  background: linear-gradient(#fffdf7, #f3eddc);
+  color: var(--mahjong-action-ink);
   font-size: .76rem;
   white-space: nowrap;
 }
-.mahjong .mahjong-round-actions .button:hover:enabled { background: #e9efdf; }
+.mahjong .mahjong-round-actions .button:hover:enabled { background: #f3e7d0; }
 .mahjong-round-score {
   flex: none;
   text-align: end;
@@ -1187,9 +1196,9 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
-.mahjong-round-score span { white-space: nowrap; }
+.mahjong-score-numbers { display: flex; align-items: baseline; justify-content: flex-end; gap: .16rem; white-space: nowrap; }
 .mahjong-label { display: block; font-size: .68rem; }
-.mahjong-round-score strong { color: var(--mahjong-forest); font-size: clamp(1.24rem, 4.7vw, 1.8rem); line-height: 1.1; }
+.mahjong-round-score strong { color: var(--mahjong-action-ink); font-size: clamp(1.24rem, 4.7vw, 1.8rem); line-height: 1.1; }
 .mahjong-hud progress {
   appearance: none;
   width: 100%;
@@ -1209,16 +1218,20 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong-stat strong { color: var(--ink); font-size: .96rem; line-height: 1.2; overflow-wrap: anywhere; }
 .mahjong-stat.is-gold strong { color: var(--mahjong-gold-ink); }
 .mahjong-hud .mahjong-boss { background: #f1e6cc; color: #69491f; border-radius: .45rem; }
-.mahjong-active-talents {
-  padding: .45rem .6rem;
+.mahjong-talents-unlocked {
+  padding: .75rem .85rem;
   border: 1px solid var(--mahjong-line);
-  border-radius: .45rem;
+  border-radius: .65rem;
   background: var(--mahjong-raised);
   color: var(--mahjong-text);
   font-size: .82rem;
-  line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.mahjong-talents-unlocked h4 { color: var(--mahjong-accent); font-size: .92rem; }
+.mahjong-talents-unlocked p { margin: .35rem 0 0; }
+.mahjong-talents-unlocked p:last-child { color: var(--mahjong-muted); }
+.mahjong-talents-upgrade { margin-block-start: .9rem; padding-block-start: .75rem; border-top: 1px solid var(--mahjong-line); }
+.mahjong-talents-upgrade-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem; margin-block-end: .5rem; }
 .mahjong-last-play { color: var(--mahjong-paper-muted); font-size: .74rem; }
 .mahjong-last-play.is-self-draw, .mahjong-receipt-self-draw {
   padding: .34rem .58rem;
@@ -1364,18 +1377,14 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 }
 .mahjong .mahjong-controls .button {
   padding-inline: .34rem;
-  border-radius: .58rem;
-  box-shadow: none;
+  border-radius: .68rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.mahjong .mahjong-controls .hang { background: #fffdf6; border-color: #dcd5c0; color: var(--mahjong-forest); }
-.mahjong .mahjong-controls .hang:hover:enabled { background: #e8efdf; border-color: #c4d4bc; }
 .mahjong .mahjong-controls .hang:disabled { background: #f1ede1; color: #74796e; border-color: #e5dfcf; opacity: 1; }
-.mahjong .mahjong-controls .primary { background: var(--mahjong-forest); border-color: var(--mahjong-forest); color: #fdf9ee; font-size: .95rem; }
-.mahjong .mahjong-controls .primary:hover:enabled { background: #254a37; }
-.mahjong .mahjong-controls .primary:disabled { background: #dfe7d8; border-color: #d5dfcd; color: #586a58; opacity: 1; }
-.mahjong .mahjong-controls .primary.is-self-draw:enabled { background: #713f13; border-color: #713f13; color: #fff6df; }
+.mahjong .mahjong-controls .primary { font-size: .95rem; }
+.mahjong .mahjong-controls .primary:disabled { background: #eadfcf; border-color: #dfd0ba; color: #6e5946; box-shadow: none; opacity: 1; }
+.mahjong .mahjong-controls .primary.is-self-draw:enabled { background: linear-gradient(#8a5728, #683a16); border-color: #986735; color: #fff6df; }
 .mahjong .mahjong-controls .primary.is-self-draw:hover:enabled { background: #57300d; border-color: #57300d; }
 
 .mahjong .mahjong-breakdown > summary {
@@ -1453,10 +1462,10 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong-joker-empty, .mahjong-shop-empty { grid-column: 1 / -1; }
 .mahjong :is(.mahjong-joker, .mahjong-shop-card) .button.hang {
   font-size: .78rem;
-  border-color: var(--card-line);
-  background: #10171255;
+  border-color: #d9cab0;
+  background: #f3eddc;
 }
-.mahjong :is(.mahjong-joker, .mahjong-shop-card) .button.hang:hover:enabled { background: #10171288; }
+.mahjong :is(.mahjong-joker, .mahjong-shop-card) .button.hang:hover:enabled { background: #f4e6cb; }
 
 .mahjong-shop {
   display: grid;
@@ -1510,7 +1519,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   border-radius: .65rem;
 }
 .mahjong-choices p { flex-basis: 100%; margin: 0; }
-.mahjong-choices button[aria-pressed="true"] { outline: 2px solid var(--gold); }
+.mahjong .mahjong-choices button[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .mahjong-choices select { max-width: 100%; font: inherit; }
 .mahjong-order { flex-basis: 100%; display: grid; gap: .3rem; margin: 0; padding-inline-start: 1.4rem; }
 .mahjong-order li span { display: inline-block; min-width: 5.2em; }
@@ -1556,7 +1565,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 }
 .mahjong-guide-body p { margin-block: 0 .7rem; line-height: 1.55; }
 .mahjong-guide-body p:last-child { margin-bottom: 0; }
-.mahjong-talent-balance { display: block; margin-block-end: .45rem; color: var(--mahjong-accent); font-size: .86rem; font-variant-numeric: tabular-nums; }
+.mahjong-talent-balance { color: var(--mahjong-accent); font-size: .86rem; font-variant-numeric: tabular-nums; }
 .mahjong-guide-section { margin-block: .9rem; padding-block-start: .7rem; border-top: 1px solid var(--mahjong-line); }
 .mahjong-guide-section h4 { margin: 0 0 .4rem; color: var(--mahjong-text); font-size: .95rem; }
 .mahjong-guide-section summary { color: var(--mahjong-text); cursor: pointer; font-weight: 600; }
@@ -1646,7 +1655,8 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .mahjong-stat strong { font-size: .88rem; }
   .mahjong-body { gap: .45rem; padding-top: .3rem; padding-bottom: max(.4rem, env(safe-area-inset-bottom)); }
   .mahjong-hud .mahjong-boss, .mahjong-status { padding: .26rem .5rem; }
-  .mahjong-hand-head { min-height: 1.55rem; }
+  /* 取消选牌出现时，手牌区不应跟着移动。 */
+  .mahjong-hand-head { min-height: calc(44px - .9rem); }
   .mahjong-hand-head #mahjong-clear { margin-block: -.45rem; }
   .mahjong-hand { padding-block: .28rem .4rem; }
   .mahjong-preview { padding: .42rem .58rem; }
@@ -1655,7 +1665,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 }
 @media (max-width: 36rem) {
   .mahjong-round { gap: .32rem; }
-  .mahjong-round-score span:last-child { display: block; }
+  .mahjong-round-score strong { font-size: clamp(1.06rem, 4.2vw, 1.28rem); }
   .mahjong-actions { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr); gap: .32rem; }
   .mahjong .mahjong-controls .button { font-size: .78rem; }
 }

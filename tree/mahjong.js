@@ -116,6 +116,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   let busy = false;
   let dirtyWallet = false;
   let message = '';
+  let resumeNotice = '';
+  let resumeNoticeTimer;
   let confirmAction;
   let confirmDetails;
   let lastTrigger = null;
@@ -124,6 +126,21 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   let lastHintIds = [];
   let legacyRunClosed = false;
   let localTableReady = false;
+
+  function clearResumeNotice() {
+    clearTimeout(resumeNoticeTimer);
+    resumeNotice = '';
+  }
+
+  function showResumeNotice(text) {
+    clearResumeNotice();
+    if (!dialog.open) return;
+    resumeNotice = text;
+    resumeNoticeTimer = setTimeout(() => {
+      clearResumeNotice();
+      if (status.textContent === text) status.textContent = '';
+    }, 3000);
+  }
 
   function renderGuide(game) {
     const levels = game?.levels ?? {};
@@ -651,15 +668,14 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     choices.hidden = !choices.childElementCount;
   }
 
-  function renderTalents(game, blocked) {
+  function renderTalents(blocked) {
     const talents = state?.talents;
-    const activeTalents = Object.entries(game?.talentLevels ?? {})
+    const unlocked = Object.entries(talents?.levels ?? {})
       .filter(([, level]) => level > 0)
       .map(([item, level]) => `${TALENTS[item]?.name ?? item} ${level} 阶`)
       .join(' · ');
-    const talentLine = find('active-talents');
-    const talentText = game ? (activeTalents ? `本局生效 · ${activeTalents}` : '本局暂无生效天赋') : '';
-    talentLine.hidden = !game;
+    const talentLine = find('unlocked-talents');
+    const talentText = talents ? unlocked || '尚未解锁天赋' : '正在读取天赋…';
     if (talentLine.textContent !== talentText) talentLine.textContent = talentText;
     if (!talents) return;
     find('talent-balance').textContent = `共有 ${talents.points} 天赋点`;
@@ -727,7 +743,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     const viewChanged = table.hidden !== !game || shop.hidden !== !inShop || finalPanel.hidden !== !finalChoice;
     const blocked = !localTableReady || busy || Boolean(pending) || Boolean(confirmAction) || Boolean(localRun?.settledReason);
     status.textContent = busy ? '正在更新牌桌…' : message || (pending ? '上一笔操作尚未确认，请按原编号重试。'
-      : state?.table === 'busy' ? '有访客正在打牌，结算后才能开新一把。本次未消耗入场券。' : '');
+      : state?.table === 'busy' ? '有访客正在打牌，结算后才能开新一把。本次未消耗入场券。' : resumeNotice);
     retry.hidden = busy || (!pending && Boolean(state) && !localRun?.settledReason);
     retry.textContent = pending ? '重试本次操作' : '重试连接';
     find('lobby').hidden = state?.table !== 'open';
@@ -785,7 +801,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
         ] : []),
       ]);
     }
-    renderTalents(game, blocked);
+    renderTalents(blocked);
     if (rankingDialog.open) renderRanking();
     const selfDrawGuide = find('self-draw-guide');
     selfDrawGuide.hidden = false;
@@ -798,7 +814,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     const roundStatus = finalPassed ? ' · 已通关' : inShop ? ' · 已过关' : '';
     find('round').textContent = `${game.round + 1}/${game.totalRounds ?? blinds.length} · ${blind.name}${game.elite ? ' · 精英' : ''}${roundStatus}`;
     find('score').textContent = (game.roundPoints ?? 0).toLocaleString('zh-CN');
-    find('target').textContent = ` / ${target.toLocaleString('zh-CN')} 分`;
+    find('target').textContent = `/ ${target.toLocaleString('zh-CN')}`;
     find('progress').max = target;
     find('progress').value = Math.min(game.roundPoints ?? 0, target);
     find('counts').replaceChildren(
@@ -838,6 +854,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     if (busy) return null;
     busy = true;
     message = '';
+    clearResumeNotice();
     const mutation = operation.action !== 'status';
     if (mutation) setPending(operation);
     render();
@@ -864,7 +881,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
         localRun.moves = [];
         writeRun(localRun);
         state = { ...response, table: 'playing', game: publicRun(localRun), receipt: undefined };
-        if (response.localResume) message = '已恢复这张入场券的起手，出牌进度以本浏览器存档为准。';
+        if (response.localResume) showResumeNotice('已恢复这张入场券的起手，出牌进度以本浏览器存档为准。');
       } else if (operation.action === 'settle' || operation.action === 'restart') {
         localRun = null;
         writeRun(null);
@@ -1037,12 +1054,16 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     if (useTicket && !localRun && latest.table === 'open' && (latest.tickets ?? 0) > 0) {
       act('start');
     } else if (useTicket && localRun) {
-      message = '已回到进行中的牌局，本次未消耗入场券。';
+      showResumeNotice('已回到进行中的牌局，本次未消耗入场券。');
       render();
     }
   }
 
+  dialog.addEventListener('pointerdown', () => { dialog.dataset.pointerFocus = ''; }, true);
+  dialog.addEventListener('keydown', () => { delete dialog.dataset.pointerFocus; }, true);
   dialog.addEventListener('close', () => {
+    delete dialog.dataset.pointerFocus;
+    clearResumeNotice();
     onToggle?.(false);
     dismissConfirm();
     if (guideDialog.open) guideDialog.close();
@@ -1244,7 +1265,6 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     for (const tile of suggestion.tiles) selection.add(tile.id);
     lastHintIds = suggestion.tiles.map(tile => tile.id);
     renderSelection();
-    hand.scrollIntoView({ block: 'nearest' });
   });
   buttons.clear.addEventListener('click', () => {
     selection.clear();
