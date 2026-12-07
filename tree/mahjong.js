@@ -207,26 +207,31 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     const triggers = find('triggers');
     breakdown.hidden = !meld;
     if (meld) {
-      const size = playedCount === 14 ? '14 张整胡' : `${playedCount} 张${meld.family === '川麻胡牌' ? '简式胡' : '短手'}`;
       const selfDraw = meld.selfDrawBonus !== undefined;
-      const name = make('span', `${size}\n${meld.name} ${meld.level}阶`, 'mahjong-meld-tag');
+      const handType = meld.family !== '川麻胡牌' ? '短手' : playedCount === 14 ? '整胡' : playedCount === 5 ? '小胡' : '简式胡';
+      const kept = selectedCount - playedCount;
+      const handLabel = `${playedCount} 张${handType}${kept ? ` · ${kept} 张留手` : ''}`;
+      const summary = make('div', '', 'mahjong-preview-summary');
+      const handInfo = make('div');
+      handInfo.append(make('small', handLabel), make('strong', `${meld.name} ${meld.level}阶`, 'mahjong-meld-tag'));
       const chips = make('span', `底分 ${meld.chips}`, 'mahjong-chip-box');
-      const times = make('span', 'x', 'mahjong-op');
+      const times = make('span', '×', 'mahjong-op');
       const displayMultiplier = Number(meld.actualMultiplier.toFixed(3));
       const mult = make('span', `${displayMultiplier === meld.actualMultiplier ? '' : '约 '}${displayMultiplier} 倍`, 'mahjong-mult-box');
-      const equals = make('span', '=', 'mahjong-op');
       const target = game.target ?? blindsFor(game.rulesVersion)[game.round].target;
       const remaining = Math.max(0, target - game.roundPoints - meld.score);
       const resultText = game.cleared === game.totalRounds ? '已通关' : remaining ? `还差 ${remaining}` : '可过关';
-      const total = make('strong', `${meld.score} 分\n${resultText}`, 'mahjong-total-box');
-      const adjustment = meld.repeatFactor === 0.8 ? [make('span', 'x 0.8', 'mahjong-op')] : [];
+      const scoreInfo = make('div', '', 'mahjong-preview-score');
+      scoreInfo.append(make('strong', `${meld.score} 分`, 'mahjong-total-box'), make('small', resultText));
+      summary.append(handInfo, scoreInfo);
+      const adjustment = meld.repeatFactor === 0.8 ? [make('span', '× 0.8', 'mahjong-op')] : [];
       if (selfDraw) adjustment.push(make('span', meld.selfDrawCapped
         ? `自摸封顶 ${meld.selfDrawBonus} 分`
-        : `x ${selfDrawMultiplierFor(game.rulesVersion)}`, 'mahjong-op'));
-      const kept = selectedCount - playedCount;
-      const keptLabel = kept ? [make('span', `${kept} 张留手`, 'mahjong-op')] : [];
-      const selfDrawLabel = selfDraw ? [make('strong', `自摸\n额外 +${meld.selfDrawBonus} 分`, 'mahjong-self-draw-preview')] : [];
-      formula.replaceChildren(...selfDrawLabel, name, chips, times, mult, ...adjustment, equals, total, ...keptLabel);
+        : `× ${selfDrawMultiplierFor(game.rulesVersion)}`, 'mahjong-op'));
+      const calculation = make('div', '', 'mahjong-preview-calculation');
+      calculation.append(chips, times, mult, ...adjustment);
+      if (selfDraw) calculation.append(make('strong', `自摸 +${meld.selfDrawBonus} 分`, 'mahjong-self-draw-preview'));
+      formula.replaceChildren(summary, calculation);
       const chipDetail = `底分：${formatMultiplier(meld.chipParts.join(' + '))} = ${meld.chips}`;
       const multSteps = meld.multParts.map((part, index) => {
         if (!index) return part;
@@ -339,7 +344,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     const hintCancels = lastHintIds.length && selection.size === lastHintIds.length
       && lastHintIds.every(id => selection.has(id));
     buttons.hint.textContent = hintCancels ? '取消' : '推荐';
-    buttons.hint.title = hintCancels ? '撤销推荐选中的牌' : '按即时最高分推荐';
+    buttons.hint.title = hintCancels ? '撤销推荐选中的牌' : '';
     buttons.clear.hidden = !selection.size;
     buttons.clear.disabled = blocked;
     buttons.settle.disabled = blocked;
@@ -1093,64 +1098,94 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     dialog.close();
     openShop?.(TICKET_ITEM_ID);
   });
-  // 按住一张牌滑过其它牌可连选或连消，反向滑回则撤销经过的那一段；单击仍交给 click 处理。
-  let dragTileId = null;
-  let dragMode = null;
-  let dragTrail = [];
-  let dragMoved = false;
+  // 沿每两个触点之间的线段找牌，快速滑动时也能覆盖浏览器跳过的中间位置。
+  let drag = null;
+  let dragFrame = 0;
   let suppressHandClick = false;
-  function applyDrag(id, forward) {
-    const adding = forward ? dragMode === 'add' : dragMode === 'remove';
-    if (adding) {
-      if (selection.size < HAND_LIMIT) selection.add(id);
-    } else {
-      selection.delete(id);
+
+  function tileEntry(from, to, tile) {
+    let entry = 0;
+    let exit = 1;
+    for (const [axis, start, end] of [['x', tile.left, tile.right], ['y', tile.top, tile.bottom]]) {
+      const travel = to[axis] - from[axis];
+      if (!travel) {
+        if (from[axis] < start || from[axis] > end) return null;
+        continue;
+      }
+      const first = (start - from[axis]) / travel;
+      const last = (end - from[axis]) / travel;
+      entry = Math.max(entry, Math.min(first, last));
+      exit = Math.min(exit, Math.max(first, last));
+      if (entry > exit) return null;
     }
+    return entry;
   }
+
   hand.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (drag || !event.isPrimary || event.button !== 0) return;
+    suppressHandClick = false;
     const button = event.target.closest('[data-tile]');
     if (!button || button.disabled) return;
-    dragTileId = Number(button.dataset.tile);
-    dragMode = selection.has(dragTileId) ? 'remove' : 'add';
-    dragTrail = [];
-    dragMoved = false;
+    const origin = hand.getBoundingClientRect();
+    const first = Number(button.dataset.tile);
+    const tiles = [...hand.querySelectorAll('[data-tile]:not(:disabled)')].map(tile => {
+      const rect = tile.getBoundingClientRect();
+      return { id: Number(tile.dataset.tile), left: rect.left - origin.left, right: rect.right - origin.left,
+        top: rect.top - origin.top, bottom: rect.bottom - origin.top };
+    });
+    drag = {
+      pointerId: event.pointerId, from: { x: event.clientX - origin.left, y: event.clientY - origin.top },
+      tiles, first, trail: [first], original: new Set(selection), adding: !selection.has(first), moved: false,
+    };
   });
-  hand.addEventListener('pointermove', event => {
-    if (dragTileId === null) return;
-    const button = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-tile]');
-    if (!button || button.disabled || !hand.contains(button)) return;
-    const id = Number(button.dataset.tile);
-    const back = dragTrail.indexOf(id);
-    if (back !== -1) {
-      // 滑回已经过的牌：连同它之后的牌一起反向还原。
-      for (const passed of dragTrail.slice(back + 1)) applyDrag(passed, false);
-      applyDrag(id, false);
-      dragTrail.length = back;
-    } else if (id !== dragTileId || !dragMoved) {
-      if (!dragMoved) {
-        // 真的滑动起来了，起始牌也跟着一起选/取消。
-        dragTrail.push(dragTileId);
-        applyDrag(dragTileId, true);
-        dragMoved = true;
-      }
-      dragTrail.push(id);
-      applyDrag(id, true);
-    } else {
-      return;
+
+  function moveDrag(event) {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const origin = hand.getBoundingClientRect();
+    const to = { x: event.clientX - origin.left, y: event.clientY - origin.top };
+    const crossed = drag.tiles.map(tile => ({ id: tile.id, entry: tileEntry(drag.from, to, tile) }))
+      .filter(tile => tile.entry !== null)
+      .sort((left, right) => left.entry - right.entry);
+    drag.from = to;
+    let changed = false;
+    for (const { id } of crossed) {
+      if (drag.trail.at(-1) === id) continue;
+      const previous = drag.trail.indexOf(id);
+      if (previous === -1) drag.trail.push(id);
+      else drag.trail.length = previous + 1;
+      changed = true;
     }
-    renderSelection();
-  });
-  const endDrag = () => {
-    if (dragMoved) suppressHandClick = true;
-    dragTileId = null;
-    dragMode = null;
-    dragTrail = [];
-  };
+    if (!changed) return;
+    drag.moved = true;
+    // 从手势开始时的选牌重建，回滑时不会误改原本就选中的牌。
+    selection.clear();
+    for (const id of drag.original) selection.add(id);
+    for (const id of drag.trail) {
+      if (drag.adding && selection.size < HAND_LIMIT) selection.add(id);
+      else if (!drag.adding) selection.delete(id);
+    }
+    if (!dragFrame) dragFrame = requestAnimationFrame(() => {
+      dragFrame = 0;
+      renderSelection();
+    });
+  }
+
+  window.addEventListener('pointermove', moveDrag);
+  function endDrag(event) {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (event.type === 'pointerup') moveDrag(event);
+    suppressHandClick = drag.moved && event.type === 'pointerup';
+    drag = null;
+    if (dragFrame) {
+      cancelAnimationFrame(dragFrame);
+      dragFrame = 0;
+      renderSelection();
+    }
+  }
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
   hand.addEventListener('click', event => {
-    if (suppressHandClick) {
+    if (suppressHandClick && event.detail !== 0) {
       suppressHandClick = false;
       return;
     }
@@ -1209,7 +1244,6 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     for (const tile of suggestion.tiles) selection.add(tile.id);
     lastHintIds = suggestion.tiles.map(tile => tile.id);
     renderSelection();
-    find('formula').append(make('span', '按即时最高分推荐', 'mahjong-op'));
     hand.scrollIntoView({ block: 'nearest' });
   });
   buttons.clear.addEventListener('click', () => {

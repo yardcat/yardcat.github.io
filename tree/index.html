@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.32">
-  <script type="module" src="./garden.js?v=3.36.55"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.34">
+  <script type="module" src="./garden.js?v=3.36.58"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.55" hidden>v3.36.55</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.58" hidden>v3.36.58</span>
     </header>
 
     <div class="garden-layout">
@@ -660,7 +660,7 @@
     </div>
     <footer id="mahjong-controls" class="mahjong-controls" hidden>
       <div id="mahjong-play-actions" class="mahjong-actions" role="group" aria-label="出牌操作" hidden>
-        <button class="button hang" id="mahjong-hint" type="button" title="按即时最高分推荐">推荐</button>
+        <button class="button hang" id="mahjong-hint" type="button">推荐</button>
         <button class="button hang" id="mahjong-discard" type="button">换牌</button>
         <button class="button hang" id="mahjong-draw" type="button" aria-describedby="mahjong-draw-hint">加摸 · 1 积分</button>
         <button class="button primary" id="mahjong-play" type="button">出牌</button>
