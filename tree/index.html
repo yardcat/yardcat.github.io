@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.30">
-  <script type="module" src="./garden.js?v=3.36.54"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.32">
+  <script type="module" src="./garden.js?v=3.36.55"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.54" hidden>v3.36.54</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.55" hidden>v3.36.55</span>
     </header>
 
     <div class="garden-layout">
@@ -578,6 +578,9 @@
       <div class="mahjong-scorecard">
         <div class="mahjong-round">
           <h3 id="mahjong-round"></h3>
+          <div id="mahjong-round-actions" class="mahjong-round-actions">
+            <button class="button hang" id="mahjong-joker-open" type="button" aria-haspopup="dialog" aria-controls="mahjong-joker-dialog">锦囊</button>
+          </div>
           <div class="mahjong-round-score">
             <span class="mahjong-label">本局得分</span>
             <strong id="mahjong-score"></strong><span id="mahjong-target"></span>
@@ -586,7 +589,6 @@
         <progress id="mahjong-progress" aria-label="本局得分进度"></progress>
       </div>
         <div id="mahjong-counts" class="mahjong-counts"></div>
-        <p id="mahjong-active-talents" class="mahjong-active-talents" role="status" hidden></p>
         <p id="mahjong-boss" class="mahjong-boss" hidden></p>
       <p id="mahjong-last-play" class="mahjong-last-play" role="status"></p>
     </div>
@@ -601,9 +603,10 @@
       <section id="mahjong-lobby" class="mahjong-lobby" hidden>
         <h3>开新局</h3>
         <p>十一张起手，连闯八关。过关后去小铺收锦囊、读牌谱。过第五关可以收手，也可以继续打到终局。</p>
-        <div class="mahjong-lobby-actions">
+        <div id="mahjong-lobby-actions" class="mahjong-lobby-actions">
           <button id="mahjong-start" class="button primary" type="button">使用花开半夏入场券开局</button>
           <button id="mahjong-buy-ticket" class="button hang" type="button">去小卖部买入场券</button>
+          <button class="button hang" id="mahjong-talent-open" type="button" aria-haspopup="dialog" aria-controls="mahjong-talent-dialog">天赋</button>
         </div>
       </section>
       <section id="mahjong-table" class="mahjong-table" aria-label="当前牌局" hidden>
@@ -655,16 +658,7 @@
         </div>
       </section>
     </div>
-    <footer id="mahjong-controls" class="mahjong-controls">
-      <div class="mahjong-shortcuts">
-        <button class="button hang" id="mahjong-talent-open" type="button" aria-haspopup="dialog" aria-controls="mahjong-talent-dialog">
-          <span>天赋</span><span id="mahjong-talent-points" class="mahjong-shortcut-meta"></span>
-        </button>
-        <button class="button hang" id="mahjong-joker-open" type="button" aria-haspopup="dialog" aria-controls="mahjong-joker-dialog">
-          <span id="mahjong-joker-count">锦囊 0 / 5</span>
-          <span id="mahjong-deck-enhances" class="mahjong-deck-enhances"></span>
-        </button>
-      </div>
+    <footer id="mahjong-controls" class="mahjong-controls" hidden>
       <div id="mahjong-play-actions" class="mahjong-actions" role="group" aria-label="出牌操作" hidden>
         <button class="button hang" id="mahjong-hint" type="button" title="按即时最高分推荐">推荐</button>
         <button class="button hang" id="mahjong-discard" type="button">换牌</button>
@@ -678,10 +672,11 @@
     </footer>
     <dialog class="mahjong-guide-dialog mahjong-joker-dialog" id="mahjong-joker-dialog" aria-labelledby="mahjong-joker-title">
       <header class="mahjong-guide-header">
-        <h3 id="mahjong-joker-title">本局锦囊</h3>
+        <h3 id="mahjong-joker-title">本局锦囊 <small id="mahjong-joker-count"></small></h3>
         <button class="button hang" id="mahjong-joker-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
+        <p id="mahjong-deck-enhances" class="mahjong-deck-enhances"></p>
         <div id="mahjong-jokers" class="mahjong-jokers" aria-label="已收锦囊"></div>
       </div>
     </dialog>
@@ -692,6 +687,7 @@
       </header>
       <div class="mahjong-guide-body">
         <strong id="mahjong-talent-balance" aria-live="polite"></strong>
+        <p id="mahjong-active-talents" class="mahjong-active-talents" role="status" hidden></p>
         <p>已解锁的天赋会在每次新开局时生效</p>
         <div id="mahjong-talent-list" class="mahjong-talent-list"></div>
       </div>

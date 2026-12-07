@@ -405,7 +405,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
 
   function renderJokers(game, blocked) {
     const jokers = game.jokers ?? [];
-    find('joker-count').textContent = `锦囊 ${jokers.length} / ${MAX_JOKERS}`;
+    find('joker-count').textContent = `${jokers.length}/${MAX_JOKERS}`;
     const enhanced = game.enhancedCounts ?? {};
     const parts = [
       enhanced.gold ? `金×${enhanced.gold}` : '',
@@ -413,7 +413,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
       enhanced.jade ? `翠×${enhanced.jade}` : '',
       enhanced.bamboo ? `竹×${enhanced.bamboo}` : '',
     ].filter(Boolean);
-    find('deck-enhances').textContent = [game.deckSize && `牌库 ${game.deckSize} 张`, ...parts].filter(Boolean).join(' · ');
+    find('deck-enhances').textContent = parts.join(' · ');
 
     const nodes = jokers.length
       ? jokers.map(id => {
@@ -648,22 +648,14 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
 
   function renderTalents(game, blocked) {
     const talents = state?.talents;
-    // 牌局中按钮显示本局真正生效的天赋；大厅没有「当前局」，退回到天赋点。
     const activeTalents = Object.entries(game?.talentLevels ?? {})
       .filter(([, level]) => level > 0)
       .map(([item, level]) => `${TALENTS[item]?.name ?? item} ${level} 阶`)
       .join(' · ');
-    const meta = find('talent-points');
-    const shortcutLabel = game ? (activeTalents || '本局未生效') : (talents ? `${talents.points} 点` : '');
-    meta.textContent = shortcutLabel;
-    const shortcutButton = talentOpenButton;
-    if (shortcutLabel) {
-      shortcutButton.title = `天赋：${shortcutLabel}`;
-      shortcutButton.setAttribute('aria-label', `天赋，${shortcutLabel.replaceAll(' · ', '，')}`);
-    } else {
-      shortcutButton.removeAttribute('title');
-      shortcutButton.setAttribute('aria-label', '天赋');
-    }
+    const talentLine = find('active-talents');
+    const talentText = game ? (activeTalents ? `本局生效 · ${activeTalents}` : '本局暂无生效天赋') : '';
+    talentLine.hidden = !game;
+    if (talentLine.textContent !== talentText) talentLine.textContent = talentText;
     if (!talents) return;
     find('talent-balance').textContent = `共有 ${talents.points} 天赋点`;
     const focused = document.activeElement?.id;
@@ -734,6 +726,11 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     retry.hidden = busy || (!pending && Boolean(state) && !localRun?.settledReason);
     retry.textContent = pending ? '重试本次操作' : '重试连接';
     find('lobby').hidden = state?.table !== 'open';
+    const talentActions = find(game ? 'round-actions' : 'lobby-actions');
+    if (talentOpenButton.parentElement !== talentActions) {
+      if (game) talentActions.prepend(talentOpenButton);
+      else talentActions.append(talentOpenButton);
+    }
     buttons.start.disabled = blocked || tickets < 1 || !localTableReady;
     buttons.start.textContent = tickets > 0 ? `使用入场券开局（剩 ${tickets} 张）` : '暂无花开半夏入场券';
     table.hidden = !game;
@@ -748,6 +745,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
       find('final-continue').disabled = blocked;
     }
     find('play-area').hidden = !playing;
+    find('controls').hidden = !ordinaryActions && !inShop;
     find('play-actions').hidden = !ordinaryActions;
     find('shop-actions').hidden = !inShop;
     buttons.settle.hidden = (!playing && !inShop) || (inShop && game.cleared === CHECKPOINT);
@@ -801,19 +799,11 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     find('counts').replaceChildren(
       tableStat('可出牌', String(game.plays)),
       tableStat('可换牌', String(game.discards)),
-      tableStat('余牌', String(game.deckCount)),
+      tableStat('余牌', `${game.deckCount}/${game.deckSize ?? 108}`),
       tableStat('积分', String(game.gold ?? 0), 'gold'),
       tableStat('总得分', (game.points ?? 0).toLocaleString('zh-CN')),
       ...(game.talentLevels?.draw ? [tableStat('加摸减免', String(game.talentDrawsLeft))] : []),
     );
-    // 天赋面板开局后会收起，牌桌上留一行让人随时看到本局生效的天赋。
-    const activeTalents = Object.entries(game.talentLevels ?? {})
-      .filter(([, level]) => level > 0)
-      .map(([item, level]) => `${TALENTS[item]?.name ?? item} ${level} 阶`);
-    const talentLine = find('active-talents');
-    talentLine.textContent = activeTalents.length ? `当前天赋 · ${activeTalents.join(' · ')}` : '';
-    talentLine.hidden = !activeTalents.length;
-
     const bossNode = find('boss');
     if (game.boss && !inShop) {
       const mod = BOSS_MODIFIERS[game.boss];
