@@ -1074,6 +1074,8 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   color: var(--ink);
 }
 .mahjong-header-actions { display: flex; flex: none; align-items: center; gap: .18rem; margin-inline-start: auto; }
+/* 左侧那组（回后院）贴左，右侧那组（排行/规则/放弃）贴右。 */
+.mahjong-header > .mahjong-header-actions:first-child { margin-inline-start: 0; }
 .mahjong .mahjong-header-actions .button {
   display: inline-flex;
   align-items: center;
@@ -1099,7 +1101,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#close-mahjong { margin-inline-start: .22rem; border-color: #cbd9c7; background: #e9efe4; }
+#close-mahjong { border-color: #cbd9c7; background: #e9efe4; }
 #close-mahjong:hover:enabled { background: #dce7d7; }
 
 .mahjong-body {
@@ -1611,7 +1613,17 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong-ranking-score { font-size: .88rem; color: var(--mahjong-text); }
 .mahjong-ranking-meta { color: var(--mahjong-muted); font-size: .74rem; }
 .mahjong-ranking-empty { color: var(--mahjong-muted); font-size: .78rem; }
-.mahjong-scorecard .mahjong-text-button { justify-self: end; font-size: .76rem; padding: .2rem .5rem; }
+/* 顶栏最右侧的「放弃 / 结算通关」：弱化成文字按钮，避免和排行、规则抢注意力。 */
+.mahjong .mahjong-header-actions #mahjong-settle {
+  margin-inline-start: .18rem;
+  color: var(--mahjong-muted);
+  font-size: .78rem;
+  font-weight: 600;
+}
+.mahjong .mahjong-header-actions #mahjong-settle:hover:enabled {
+  background: #efe4e0;
+  color: #8c3a2c;
+}
 
 @media (min-width: 47.5rem) {
   .mahjong-hand { --mahjong-columns: 14; }
@@ -1646,7 +1658,6 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 @media (max-width: 22rem) {
   .mahjong .mahjong-header-actions .button { gap: .24rem; min-width: 44px; padding-inline: .34rem; font-size: .78rem; }
   .mahjong-header-actions svg { width: .83rem; height: .83rem; }
-  .mahjong-header-actions #close-mahjong { margin-inline-start: .15rem; }
   .mahjong-hand { --mahjong-columns: 6; }
 }
 @media (prefers-reduced-motion: reduce) {
