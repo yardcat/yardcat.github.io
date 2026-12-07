@@ -80,11 +80,6 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const open = document.querySelector('#open-treasure');
   const chest = document.querySelector('#treasure');
   const close = document.querySelector('#close-treasure');
-  const mahjongLobby = document.querySelector('#open-mahjong-lobby');
-  mahjongLobby?.addEventListener('click', () => {
-    chest.close();
-    hooks.openMahjong?.({ returnFocus: open });
-  });
   const list = document.querySelector('#treasure-items');
   const balance = document.querySelector('#treasure-balance');
   const empty = document.querySelector('#treasure-empty');
