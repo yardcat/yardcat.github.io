@@ -4,6 +4,7 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { get } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,6 +102,20 @@ describe('静态资源', () => {
       const response = await fetch(`${BASE}${pathname}`);
       assert.equal(response.status, 404, `${pathname} 不应可访问`);
     }
+  });
+
+  it('麻将记录台只接受回环主机请求', async () => {
+    const pathname = '/api/local/mahjong-records';
+    const local = await fetch(`${BASE}${pathname}`, { method: 'HEAD' });
+    assert.equal(local.status, 200);
+    assert.equal(local.headers.get('cross-origin-resource-policy'), 'same-origin');
+    const publicStatus = await new Promise((resolve, reject) => {
+      get(`${BASE}${pathname}`, { headers: { Host: 'garden.example' } }, response => {
+        response.resume();
+        resolve(response.statusCode);
+      }).on('error', reject);
+    });
+    assert.equal(publicStatus, 404);
   });
 
   it('不带斜杠的目录跳转到带斜杠', async () => {

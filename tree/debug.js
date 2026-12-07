@@ -1,9 +1,20 @@
+import { requestMahjongRecords } from './shared-garden.js?v=3.5.2';
+
 const LOG_LIMIT = 40;
 const BARRAGE_LIMIT = 50;
 const TITLE_CLICKS = 5;
 const MAX_CLICK_GAP = 1200;
 const TAP_SLOP = 10;
 const time = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'medium', hour12: false });
+const mahjongDate = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+const mahjongTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+const mahjongReasons = {
+  playing: '进行中', cleared: '通关', failed: '未过关', left: '收手', expired: '超时结算', abandoned: '已放弃',
+};
 
 export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky, seasons, visitors, catalog, previewItem }) {
   const panel = document.querySelector('#debug-panel');
@@ -24,6 +35,11 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
   const barrageDetails = document.querySelector('#debug-barrage');
   const barrageTotal = document.querySelector('#debug-barrage-total');
   const barrageList = document.querySelector('#debug-barrage-list');
+  const mahjongDetails = document.querySelector('#debug-mahjong');
+  const mahjongRefresh = document.querySelector('#debug-mahjong-refresh');
+  const mahjongStatus = document.querySelector('#debug-mahjong-status');
+  const mahjongTable = mahjongDetails.querySelector('table');
+  mahjongDetails.hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   const reload = document.querySelector('#debug-refresh');
   const reopen = document.querySelector('#debug-reopen');
   const guestSelect = document.querySelector('#debug-visitor');
@@ -37,6 +53,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     if (!canShow) return;
     render();
     renderBarrage();
+    loadMahjongRecords();
   }
 
   function runPreview(action) {
@@ -134,6 +151,39 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     barrageList.replaceChildren(...items);
   }
 
+  async function loadMahjongRecords() {
+    if (panel.hidden || mahjongDetails.hidden || !mahjongDetails.open || mahjongRefresh.disabled) return;
+    mahjongRefresh.disabled = true;
+    mahjongStatus.textContent = '正在读取记录…';
+    try {
+      const { date, records } = await requestMahjongRecords();
+      const formatTime = timestamp => {
+        const day = mahjongDate.format(timestamp);
+        const clock = mahjongTime.format(timestamp);
+        return day === date ? clock : `${day} ${clock}`;
+      };
+      const rows = records.map(({ startedAt, endedAt, points, reason }) => {
+        const row = document.createElement('tr');
+        const cells = [
+          Number.isFinite(startedAt) ? formatTime(startedAt) : '未记录',
+          Number.isFinite(endedAt) ? formatTime(endedAt) : '—',
+          Number.isFinite(points) ? points.toLocaleString('zh-CN') : '—',
+          mahjongReasons[reason] ?? '已结束',
+        ];
+        for (const value of cells) row.insertCell().textContent = value;
+        return row;
+      });
+      mahjongTable.tBodies[0].replaceChildren(...rows);
+      mahjongTable.hidden = !rows.length;
+      mahjongStatus.textContent = `${date} · 北京时间 · ${rows.length ? `${rows.length} 场` : '暂无记录'}`;
+    } catch {
+      mahjongTable.hidden = true;
+      mahjongStatus.textContent = '无法读取记录，请确认本地后端或 SSH 隧道已连接。';
+    } finally {
+      mahjongRefresh.disabled = false;
+    }
+  }
+
   const ageButtons = [...panel.querySelectorAll('[data-tree-age]')];
   const leafButtons = [...panel.querySelectorAll('[data-leaf]')];
   const periodButtons = [...periodPanel.querySelectorAll('[data-period]')];
@@ -203,6 +253,8 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     }
   });
   barrageDetails.addEventListener('toggle', renderBarrage);
+  mahjongDetails.addEventListener('toggle', loadMahjongRecords);
+  mahjongRefresh.addEventListener('click', loadMahjongRecords);
   let lastClickAt = -Infinity;
   let titleClicks = 0;
   function activateTitle() {

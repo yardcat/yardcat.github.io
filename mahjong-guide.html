@@ -1,9 +1,9 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>花开半夏 · 麻将规则与计分</title><style>
 *{box-sizing:border-box}body{margin:0;background:#edf2e9;color:#263e32;font:16px/1.65 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:clamp(18px,4vw,48px)}h1{font:600 clamp(2rem,5vw,3.2rem)/1.2 Georgia,serif}h2{font-size:1.25rem}h3{font-size:1rem}p,small{color:#64766a}.layout{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;align-items:start}.stack{display:grid;gap:18px}.panel{background:#faf8f0;border:1px solid #d9e3d6;border-radius:18px;padding:22px}.result{background:#284f3d;color:white}.result p{color:#d1e1d2}.result strong{font-size:3rem;color:#f0d58f}.suit{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}button{cursor:pointer;background:white;border:1px solid #cbd8c9;border-radius:7px;padding:8px;color:#263e32}button:hover{border-color:#397051}.actions{display:flex;gap:8px;margin:15px 0}.hand{display:flex;flex-wrap:wrap;gap:8px;min-height:50px}.card{background:white;border:1px solid #d9e3d6;border-radius:8px;padding:6px;text-align:center;display:grid;gap:3px}.card select{font-size:.75rem}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}label.field{display:grid;font-size:.85rem;color:#64766a}select,input[type=number]{width:100%;padding:7px;border:1px solid #cbd8c9;border-radius:7px;background:white;color:#263e32}.entry{padding:9px 0;border-bottom:1px solid #d9e3d6}.entry strong{display:block}details{padding:12px 0;border-top:1px solid #d9e3d6}summary{cursor:pointer;font-weight:600}.joker{padding:6px 0;border-bottom:1px solid #d9e3d6;display:flex;justify-content:space-between;gap:5px;font-size:.86rem}.joker button{padding:3px 6px}footer{margin-top:25px;color:#64766a;font-size:.85rem}@media(max-width:760px){.layout{grid-template-columns:1fr}.suit{gap:2px}.suit button{padding:7px 0;font-size:.75rem}}
 </style></head><body><main><header><small>花开半夏 · 玩法手册</small><h1>麻将规则与计分</h1><p>自由选牌，配置牌谱和锦囊，查看一手牌的得分。</p></header>
-<div class="layout"><div class="stack"><section class="panel"><h2>配置手牌</h2><p>点击添加牌，每种最多四张，最多 14 张。每张牌可设置点化与手气。</p><div id="palette"></div><div class="actions"><button id="example">载入清一色示例</button><button id="clear">清空手牌</button></div><h3>当前出牌 <span id="count"></span></h3><div id="hand" class="hand"></div></section>
-<section class="panel"><h2>计分条件</h2><div class="grid"><label class="field">关卡<select id="round"></select></label><label class="field">剩余出牌次数<select id="plays"><option>4</option><option>3</option><option>2</option><option>1</option></select></label><label class="field">局内积分<input id="gold" type="number" min="0" value="0"></label><label class="field">上一手牌型<select id="previous"></select></label><label class="field">关卡考题<select id="boss"></select></label><label class="field">大胡天赋<select id="talent"><option value="0">未触发</option><option value="10">一阶 · 10 底分</option><option value="18">二阶 · 18 底分</option><option value="25">三阶 · 25 底分</option></select></label></div><p><label><input type="checkbox" id="selfdraw"> 本手自摸</label></p><p><label><input type="checkbox" id="blocked"> 定缺尚未清掉</label></p><details><summary>牌谱等级</summary><p>每个牌型独立升级，初始为 1 阶。</p><div id="levels" class="grid"></div></details><details><summary>锦囊与顺序 <span id="joker-count"></span></summary><p>最多选择 5 枚，按显示顺序结算，箭头可调整顺序。</p><div id="jokers"></div></details></section>
-<section class="panel"><h2>玩法规则</h2><p>每关 11 张起手，最多出牌 4 次，出牌后补回 11 张。2–5 张可打短手，8 或 11 张可简式胡，14 张可整胡。</p><p>第三关先换三张或跳过，再定缺。清掉缺门后才能胡牌。亮听消耗一次换牌，翻最多三张，每关限一次。</p><p>相邻两手的大类不同时触发连势，增加 2 倍。胡牌每根增加 2 倍，龙七对与清龙七对已含首根。</p><p>第三关起，用当手最后一次加摸或亮听命中的牌组成胡牌算自摸，每关一次，得分 x 1.15，额外最多 120 分。</p><p>加摸费用 1、2、3、4 积分递增。付费摸来的手气牌加 10 底分。过关领取基础奖励、余手奖励和利息，每留 5 积分得 1 利息，最多 5。</p><p>过 2 至 8 关分别得 1、2、3、4、5、6、8 点，每剩 5 积分再加 1 点，额外最多 3 点。放弃重开所得为 0。</p><p>过四关至少返还 20 沙币，过五关至少 27 沙币，通关至少 55 沙币。已过关分数每超出目标满 25%，额外返 1 沙币。单场最高返还 150 沙币。</p><details><summary>八关目标与奖励</summary><div id="rounds"></div></details><details><summary>牌型与牌谱</summary><div id="melds"></div></details><details><summary>锦囊与符箓</summary><div id="items"></div></details><details><summary>共享天赋</summary><div id="talents"></div></details></section></div>
+<div class="layout"><div class="stack"><section class="panel"><h2>配置手牌</h2><p>点击添加牌，最多 14 张，支持复制后的同种牌。每张牌可设置点化与手气。</p><div id="palette"></div><div class="actions"><button id="example">载入清一色示例</button><button id="clear">清空手牌</button></div><h3>当前出牌 <span id="count"></span></h3><div id="hand" class="hand"></div></section>
+<section class="panel"><h2>计分条件</h2><div class="grid"><label class="field">关卡<select id="round"></select></label><label class="field">剩余出牌次数<select id="plays"><option>4</option><option>3</option><option>2</option><option>1</option></select></label><label class="field">局内积分<input id="gold" type="number" min="0" value="0"></label><label class="field">上一手牌型<select id="previous"></select></label><label class="field">关卡考题<select id="boss"></select></label><label class="field">胡牌精通<select id="talent"><option value="0">未触发</option><option value="15">一阶 · 15 底分</option><option value="30">二阶 · 30 底分</option><option value="50">三阶 · 50 底分</option></select></label></div><p><label><input type="checkbox" id="selfdraw"> 本手自摸</label></p><p><label><input type="checkbox" id="blocked"> 定缺尚未清掉</label></p><details><summary>牌谱等级</summary><p>每个短手按牌型升级，胡牌按系列升级，初始为 1 阶。</p><div id="levels" class="grid"></div></details><details><summary>锦囊与顺序 <span id="joker-count"></span></summary><p>最多选择 5 枚，按显示顺序结算，箭头可调整顺序。</p><div id="jokers"></div></details></section>
+<section class="panel"><h2>玩法规则</h2><p>每关 11 张起手，最多出牌 4 次，出牌后补回 11 张。2–5 张可打短手，8 或 11 张可简式胡，14 张可整胡。</p><p>第三关先换三张或跳过，再定缺。清掉缺门后才能胡牌。选出一组只差一张就能胡的牌，可查看等张和单摸概率。</p><p>相邻两手的大类不同时触发连势，增加 2 倍。胡牌每根增加 2 倍，龙七对与清龙七对已含首根。</p><p>第三关起，用当手最后一次加摸的牌组成胡牌算自摸，每关一次，得分 x 2。胡牌额外获得 4 局内积分。</p><p>加摸费用 1、2、3、4 积分递增。付费摸来的手气牌加 10 底分。过关领取基础奖励、余手奖励和利息，每留 5 积分得 1 利息，最多 5。</p><p>过 2 至 8 关分别得 1、2、3、4、5、6、8 点，过第四关精英桌额外得 1 点。放弃重开所得为 0。</p><p>过四关至少返还 22 沙币，过五关至少 34 沙币，通关至少 95 沙币。累计已过关的超额得分可提高返还，单场最高返还 200 沙币。</p><details><summary>八关目标与奖励</summary><div id="rounds"></div></details><details><summary>牌型与牌谱</summary><div id="melds"></div></details><details><summary>锦囊与符箓</summary><div id="items"></div></details><details><summary>共享天赋</summary><div id="talents"></div></details></section></div>
 <aside class="stack"><section class="panel result" aria-live="polite"><span id="name">等待选牌</span><br><strong id="score">—</strong><p id="formula"></p><ol id="detail"></ol></section><section class="panel"><h2>计分说明</h2><p>每张牌按牌面数字 x 2 计入底分，将牌也参与计分。11 张和 14 张胡牌有额外大胡加成。</p><p>牌型、点化、连势、带根和锦囊共同决定底分和倍率。符合多个牌型时按最终得分最高者结算。</p></section></aside></div><footer>本页面使用当前麻将规则快照，自摸适用于新版牌局。</footer></main><script>
 const TICKET_ITEM_ID = 'mahjong-ticket';
 const ENTRY_FEE = 20;
@@ -22,17 +22,24 @@ const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
 const EIGHT_ROUND_RULES = 2;
 const TALENT_RULES = 3;
 const SELF_DRAW_RULES = 4;
-const CURRENT_RULES = SELF_DRAW_RULES;
-const ELITE_TARGET = 2640;
+const ECONOMY_RULES = 5;
+const DECK_RULES = 8;
+const CURRENT_RULES = DECK_RULES;
+const ELITE_TARGET = 2940;
 const CHECKPOINT = 5;
 
-const hasTalents = rulesVersion => rulesVersion === TALENT_RULES || rulesVersion === SELF_DRAW_RULES;
+const hasNewEconomy = rulesVersion => rulesVersion === ECONOMY_RULES || rulesVersion === DECK_RULES;
+const hasSelfDraw = rulesVersion => rulesVersion === SELF_DRAW_RULES || hasNewEconomy(rulesVersion);
+const hasTalents = rulesVersion => rulesVersion === TALENT_RULES || hasSelfDraw(rulesVersion);
 const isEightRoundRules = rulesVersion => rulesVersion === EIGHT_ROUND_RULES || hasTalents(rulesVersion);
 const SELF_DRAW_MULTIPLIER = 1.15;
+const selfDrawMultiplierFor = rulesVersion => rulesVersion === DECK_RULES ? 2
+  : rulesVersion === ECONOMY_RULES ? 1.35 : SELF_DRAW_MULTIPLIER;
 const SELF_DRAW_BONUS_CAP = 120;
-const TALENT_COSTS = [60, 100, 160];
+const TALENT_COSTS = [30, 60, 100];
 const TALENT_DISCARD_ROUNDS = [4, 6, 7];
 const TALENT_HU_CHIPS = [0, 10, 18, 25];
+const ECONOMY_HU_CHIPS = [0, 15, 30, 50];
 const TALENTS = {
   draw: {
     name: '加摸减费',
@@ -45,14 +52,41 @@ const TALENTS = {
     tiers: TALENT_DISCARD_ROUNDS.map((_, index) => `第 ${TALENT_DISCARD_ROUNDS.slice(0, index + 1).join('、')} 关各多换 1 次。`),
   },
   hu: {
-    name: '大胡加底分',
-    description: '从第三关起，每关第一次打出 11 或 14 张胡牌时增加底分。',
-    tiers: TALENT_HU_CHIPS.slice(1).map(chips => `本关首手 11 或 14 张胡牌加 ${chips} 底分。`),
+    name: '胡牌精通',
+    description: '从第三关起，每关第一次打出 8、11 或 14 张胡牌时增加底分。',
+    tiers: ECONOMY_HU_CHIPS.slice(1).map(chips => `本关首手胡牌加 ${chips} 底分。`),
+  },
+  shop: {
+    name: '小铺熟客',
+    description: '免费刷新会保留当前的付费刷新价格。',
+    tiers: TALENT_COSTS.map((_, index) => `每把前 ${index + 1} 次刷新免费。`),
+  },
+  capital: {
+    name: '本金加厚',
+    description: '开局多领一笔局内积分。',
+    tiers: TALENT_COSTS.map((_, index) => `开局增加 ${(index + 1) * 2} 积分。`),
+  },
+  opening: {
+    name: '开局点化',
+    description: '开局随机将牌库中的实体牌预先点化为金边或朱砂。',
+    tiers: TALENT_COSTS.map((_, index) => `每把预先点化 ${(index + 1) * 2} 张牌。`),
+  },
+  tarot: {
+    name: '符箓行家',
+    description: '每间小铺额外上架一张符箓。',
+    tiers: ['符箓货位增至 3 个。', '每把首张符箓减免 2 积分。', '每把前两张符箓各减免 2 积分。'],
+  },
+  dividend: {
+    name: '雀馆分红',
+    description: '第五关收手或通关时，提高超额得分带来的沙币返还，整场上限 200 沙币。',
+    tiers: TALENT_COSTS.map((_, index) => `超额得分奖励提高 ${(index + 1) * 10}%。`),
   },
 };
 
-function normalizeTalentLevels(levels) {
-  return Object.fromEntries(Object.keys(TALENTS).map(id => {
+function normalizeTalentLevels(levels, rulesVersion = CURRENT_RULES) {
+  const ids = hasNewEconomy(rulesVersion) ? Object.keys(TALENTS)
+    : ['draw', 'discard', 'hu'];
+  return Object.fromEntries(ids.map(id => {
     const level = levels?.[id];
     return [id, Number.isInteger(level) && level >= 0 && level <= TALENT_COSTS.length ? level : 0];
   }));
@@ -61,6 +95,10 @@ function normalizeTalentLevels(levels) {
 function talentRewardFor(run) {
   if (!hasTalents(run.rulesVersion)) return null;
   const base = [0, 0, 1, 2, 3, 4, 5, 6, 8][run.cleared];
+  if (hasNewEconomy(run.rulesVersion)) {
+    const eliteBonus = Number(run.roundResults?.[3]?.target === eliteTargetFor(run.rulesVersion));
+    return { base, eliteBonus, total: base + eliteBonus };
+  }
   const bonus = base ? Math.min(3, Math.floor(run.gold / 5)) : 0;
   return { base, bonus, total: base + bonus };
 }
@@ -71,6 +109,7 @@ const ENHANCEMENTS = {
   gold: { id: 'gold', name: '金边牌', tag: '金', description: '计分时底分加 30' },
   ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', description: '计分时倍数加 4' },
   jade: { id: 'jade', name: '翡翠牌', tag: '翠', description: '计分时倍数 ×1.5' },
+  bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', description: '留在手中时，每张使当手倍率 ×1.25' },
 };
 
 const BOSS_MODIFIERS = {
@@ -79,7 +118,7 @@ const BOSS_MODIFIERS = {
   sealTiao: { id: 'sealTiao', name: '条子静默', description: '本局条子不计牌面底分（仍可组牌型）' },
   fewDiscards: { id: 'fewDiscards', name: '惜牌令', description: '本局免费换牌次数减为 1 次' },
   minThree: { id: 'minThree', name: '重手令', description: '本局每次出牌至少选择 3 张牌' },
-  missingSuit: { id: 'missingSuit', name: '定缺', description: '先换三张或跳过，再定缺。清掉手里所有缺门牌才能胡牌和亮听' },
+  missingSuit: { id: 'missingSuit', name: '定缺', description: '先换三张或跳过，再定缺。清掉手里所有缺门牌后才能胡牌' },
   repeatMeld: { id: 'repeatMeld', name: '熟张', description: '连续打出同名牌型时，该手得分打八折' },
 };
 
@@ -102,7 +141,11 @@ const EIGHT_BLINDS = [
   { name: '终局 · 花开半夏', target: 14000, boss: 'seal' },
 ];
 
-const blindsFor = rulesVersion => isEightRoundRules(rulesVersion) ? EIGHT_BLINDS : BLINDS;
+const CURRENT_TARGETS = [260, 660, 1320, 2450, 4200, 6600, 10000, 15600];
+const CURRENT_BLINDS = EIGHT_BLINDS.map((blind, index) => ({ ...blind, target: CURRENT_TARGETS[index] }));
+const blindsFor = rulesVersion => rulesVersion === DECK_RULES ? CURRENT_BLINDS
+  : isEightRoundRules(rulesVersion) ? EIGHT_BLINDS : BLINDS;
+const eliteTargetFor = rulesVersion => rulesVersion === DECK_RULES ? ELITE_TARGET : 2640;
 
 const JOKERS = {
   ginkgo: { id: 'ginkgo', name: '银杏签', rarity: 'common', cost: 4, description: '顺子/四连顺/长顺：+50 底分，+2 倍' },
@@ -118,6 +161,18 @@ const JOKERS = {
   gambler: { id: 'gambler', name: '好运签', rarity: 'rare', cost: 6, description: '每张加摸的「手气牌」：+1 倍且额外 ×1.25 倍' },
   shiny: { id: 'shiny', name: '翡翠匠', rarity: 'legendary', cost: 8, description: '每张点化牌（金/朱/翠）：×1.4 倍' },
   grandmaster: { id: 'grandmaster', name: '花开半夏', rarity: 'legendary', cost: 9, description: '所有牌型：+40 底分，×1.8 倍' },
+  cutSuit: { id: 'cutSuit', name: '断门令', rarity: 'rare', cost: 6, deckRules: true, description: '牌库每永久移除 6 张，+2 倍' },
+  holdTerminal: { id: 'holdTerminal', name: '幺九坐镇', rarity: 'rare', cost: 6, deckRules: true, description: '手中每留一张 1 或 9：×1.2 倍' },
+  replay258: { id: 'replay258', name: '将星印', rarity: 'rare', cost: 7, deckRules: true, description: '每张打出的 2、5、8 额外计一次牌面与点化' },
+  treasure258: { id: 'treasure258', name: '聚宝将', rarity: 'common', cost: 5, deckRules: true, description: '出牌全为 2、5、8：×1.8 倍，获得 2 积分' },
+  tea: { id: 'tea', name: '茶馆老客', rarity: 'rare', cost: 6, deckRules: true, description: '每次连势使之后的出牌永久 +1.5 倍' },
+  bloom: { id: 'bloom', name: '杠上开花', rarity: 'rare', cost: 6, deckRules: true, description: '每打出一次刻子或四同杠，之后的倍率系数增加 0.25' },
+  scrap: { id: 'scrap', name: '废牌生金', rarity: 'common', cost: 5, deckRules: true, description: '普通换牌时弃掉对子或幺九，永久 +15 底分' },
+  wind: { id: 'wind', name: '借东风', rarity: 'rare', cost: 6, deckRules: true, description: '付费加摸附带临时朱砂。用最后一手过关时返还本关加摸费用' },
+  noDiscards: { id: 'noDiscards', name: '破釜沉舟', rarity: 'rare', cost: 6, deckRules: true, description: '换牌次数用完时，×1.8 倍' },
+  wildcard: { id: 'wildcard', name: '听用', rarity: 'legendary', cost: 9, deckRules: true, late: true, description: '每关指定一种听用牌，每手可用其中一张替任意牌成牌' },
+  smallHu: { id: 'smallHu', name: '五张小胡', rarity: 'rare', cost: 7, deckRules: true, late: true, description: '一副面子和一对将也可按平胡评估' },
+  gapRun: { id: 'gapRun', name: '隔山顺', rarity: 'rare', cost: 7, deckRules: true, late: true, description: '同门每隔一点的三张牌也能组顺子或作为胡牌面子' },
 };
 
 const TAROTS = {
@@ -125,6 +180,10 @@ const TAROTS = {
   crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', count: 2, description: '随机点化 2 张牌为朱砂牌（倍数加 4）' },
   emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', count: 2, description: '随机点化 2 张牌为翡翠牌（倍数 ×1.5）' },
   fortune: { id: 'fortune', name: '招财符', cost: 2, grantGold: 6, description: '立刻收获 6 积分（净赚 4 积分）' },
+  banish: { id: 'banish', name: '绝门符', cost: 5, edit: 'banish', description: '指定一门，随机移除 6 张。本场至少保留 11 张牌' },
+  dye: { id: 'dye', name: '换花符', cost: 5, edit: 'dye', description: '从候选实体牌中选 3 张改成指定花色，点数和点化保留' },
+  bone: { id: 'bone', name: '刻骨符', cost: 6, edit: 'copy', description: '选 2 张候选实体牌改为指定牌种，保留原点化' },
+  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '从三个候选牌种中选一个，将该牌种的实体牌点化为竹韵' },
 };
 
 const PLANET_COST = 3;
@@ -159,6 +218,16 @@ const MELD_BY_ID = Object.fromEntries(MELDS.map(meld => [meld.id, meld]));
 const SEVEN_PAIR_TYPES = new Set(['sevenPairs', 'longQiDui', 'qingQiDui', 'jiangQiDui', 'qingLongQiDui']);
 const DOUBLE_ROOT_TYPES = new Set(['longQiDui', 'qingLongQiDui']);
 const TRIPLE_HU_TYPES = new Set(['duiDuiHu', 'qingDui', 'jiangDui']);
+const COMMON_HU_TYPES = new Set(['pingHu', 'duiDuiHu', 'qingYiSe']);
+function planetIdFor(id, rulesVersion) {
+  if (rulesVersion !== DECK_RULES || MELD_BY_ID[id]?.family !== '川麻胡牌') return id;
+  if (SEVEN_PAIR_TYPES.has(id)) return 'sevenPairs';
+  return COMMON_HU_TYPES.has(id) ? 'pingHu' : 'daiYaoJiu';
+}
+function planetName(id, rulesVersion) {
+  if (rulesVersion !== DECK_RULES) return MELD_BY_ID[id].name;
+  return ({ pingHu: '平胡系', sevenPairs: '七对系', daiYaoJiu: '大番胡系' })[id] ?? MELD_BY_ID[id].name;
+}
 
 const tileSuit = kind => Math.floor(kind / 9);
 const tileRank = kind => kind % 9 + 1;
@@ -167,9 +236,9 @@ const tileKind = id => Math.floor(id / 4);
 const isSingleSuit = tiles => tiles.length > 0 && tiles.every(tile => tileSuit(tile.kind) === tileSuit(tiles[0].kind));
 const jokerSellValue = id => Math.max(1, Math.ceil((JOKERS[id]?.cost ?? 2) / 2));
 
-function meldStats(id, levels = {}) {
+function meldStats(id, levels = {}, rulesVersion) {
   const meld = MELD_BY_ID[id];
-  const level = Math.max(1, levels[id] ?? 1);
+  const level = Math.max(1, levels[planetIdFor(id, rulesVersion)] ?? 1);
   return {
     level,
     chips: meld.base + (level - 1) * meld.levelChips,
@@ -182,35 +251,38 @@ function isSealedByBoss(kind, boss) {
   return (boss === 'sealWan' && suit === 0) || (boss === 'sealTong' && suit === 1) || (boss === 'sealTiao' && suit === 2);
 }
 
-function canPartitionMelds(counts, { onlyTriples = false, requireTerminal = false } = {}) {
+function canPartitionMelds(counts, { onlyTriples = false, requireTerminal = false, gapRun = false } = {}) {
   const first = counts.findIndex(count => count > 0);
   if (first === -1) return true;
   const rank = tileRank(first);
   const isTerm = rank === 1 || rank === 9;
   if (counts[first] >= 3 && (!requireTerminal || isTerm)) {
     counts[first] -= 3;
-    const ok = canPartitionMelds(counts, { onlyTriples, requireTerminal });
+    const ok = canPartitionMelds(counts, { onlyTriples, requireTerminal, gapRun });
     counts[first] += 3;
     if (ok) return true;
   }
-  if (!onlyTriples && rank <= 7 && counts[first + 1] > 0 && counts[first + 2] > 0) {
-    if (!requireTerminal || rank === 1 || rank === 7) {
+  if (!onlyTriples) {
+    for (let step = 1; step <= (gapRun ? 2 : 1); step += 1) {
+      const end = rank + step * 2;
+      if (end > 9 || !counts[first + step] || !counts[first + step * 2]
+        || (requireTerminal && rank !== 1 && end !== 9)) continue;
       counts[first] -= 1;
-      counts[first + 1] -= 1;
-      counts[first + 2] -= 1;
-      const ok = canPartitionMelds(counts, { onlyTriples, requireTerminal });
+      counts[first + step] -= 1;
+      counts[first + step * 2] -= 1;
+      const ok = canPartitionMelds(counts, { requireTerminal, gapRun });
       counts[first] += 1;
-      counts[first + 1] += 1;
-      counts[first + 2] += 1;
+      counts[first + step] += 1;
+      counts[first + step * 2] += 1;
       if (ok) return true;
     }
   }
   return false;
 }
 
-function analyzeSichuanHu(kinds) {
+function analyzeSichuanHu(kinds, { smallHu, gapRun, deckRules }) {
   const len = kinds.length;
-  if (len !== 8 && len !== 11 && len !== 14) return null;
+  if (len !== 8 && len !== 11 && len !== 14 && !(len === 5 && smallHu)) return null;
   const counts = Array(27).fill(0);
   for (const kind of kinds) counts[kind] += 1;
   const suits = new Set(kinds.map(tileSuit)).size;
@@ -222,8 +294,8 @@ function analyzeSichuanHu(kinds) {
     const r = tileRank(kind);
     return r === 1 || r === 9;
   });
-  const roots = counts.filter(c => c === 4).length;
-  const sevenPairs = len === 14 && counts.every(c => c === 0 || c === 2 || c === 4);
+  const roots = counts.filter(c => deckRules ? c >= 4 : c === 4).length;
+  const sevenPairs = len === 14 && counts.every(c => c % 2 === 0 && (deckRules || c <= 4));
 
   let standard = false;
   let allTriples = false;
@@ -231,16 +303,17 @@ function analyzeSichuanHu(kinds) {
   for (let pair = 0; pair < 27; pair += 1) {
     if (counts[pair] < 2) continue;
     counts[pair] -= 2;
-    if (canPartitionMelds(counts)) {
+    if (canPartitionMelds(counts, { gapRun })) {
       standard = true;
       if (canPartitionMelds(counts, { onlyTriples: true })) allTriples = true;
       const r = tileRank(pair);
-      if ((r === 1 || r === 9) && canPartitionMelds(counts, { requireTerminal: true })) allTerminalMelds = true;
+      if ((r === 1 || r === 9) && canPartitionMelds(counts, { requireTerminal: true, gapRun })) allTerminalMelds = true;
     }
     counts[pair] += 2;
   }
 
   if (!sevenPairs && !standard) return null;
+  if (len === 5) return { pingHu: true, roots };
   return {
     sevenPairs,
     longQiDui: sevenPairs && roots > 0,
@@ -260,30 +333,61 @@ function analyzeSichuanHu(kinds) {
 }
 
 function evaluateMeld(tiles, context = {}) {
+  let best = scoreMeld(tiles, context);
+  if (context.rulesVersion !== DECK_RULES || !context.jokers?.includes('wildcard') || context.wildKind == null) return best;
+  const wild = tiles.findIndex(tile => tile.kind === context.wildKind);
+  if (wild < 0) return best;
+  const kinds = tiles.map(tile => tile.kind);
+  const candidates = new Set();
+  const offsets = context.jokers.includes('gapRun') ? [0, -1, 1, -2, 2, -4, 4] : [0, -1, 1, -2, 2];
+  // 一张听用必须和至少一张实体牌同组，只需尝试同种牌及同行可接的点数。
+  for (const [index, kind] of kinds.entries()) {
+    if (index === wild) continue;
+    for (const offset of offsets) {
+      const candidate = kind + offset;
+      if (tileSuit(candidate) === tileSuit(kind)) candidates.add(candidate);
+    }
+  }
+  for (const kind of candidates) {
+    if (kind === context.wildKind) continue;
+    kinds[wild] = kind;
+    const value = scoreMeld(tiles, context, kinds);
+    if (value && (!best || value.score > best.score)) {
+      best = { ...value, triggers: [...value.triggers, `听用代作 ${tileName(kind)}`] };
+    }
+  }
+  return best;
+}
+
+function scoreMeld(tiles, context, replacement) {
   if (tiles.length < 2 || tiles.length > HAND_LIMIT) return null;
   const { jokers = [], levels = {}, lastFamily = null, gold = 0, playsLeft = PLAYS_PER_ROUND,
     boss = null, huBlocked = false, lastMeldId = null, rulesVersion, talentHuChips = 0,
     selfDrawAvailable = false, selfDrawTileId } = context;
   const eightRounds = isEightRoundRules(rulesVersion);
+  const deckRules = rulesVersion === DECK_RULES;
+  const gapRun = deckRules && jokers.includes('gapRun');
   if (boss === 'minThree' && tiles.length < 3) return null;
-  const includesDraw = rulesVersion === SELF_DRAW_RULES && selfDrawAvailable && selfDrawTileId != null
+  const includesDraw = hasSelfDraw(rulesVersion) && selfDrawAvailable && selfDrawTileId != null
     && tiles.some(tile => tile.id === selfDrawTileId);
 
-  const kinds = tiles.map(tile => tile.kind).sort((a, b) => a - b);
+  const kinds = (replacement ? [...replacement] : tiles.map(tile => tile.kind)).sort((a, b) => a - b);
   const suits = new Set(kinds.map(tileSuit)).size;
+  const physicalSuits = replacement ? new Set(tiles.map(tile => tileSuit(tile.kind))).size : suits;
   const counts = new Map();
   for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const uniqueKinds = [...counts.keys()];
   const countValues = [...counts.values()];
   const same = counts.size === 1;
   const consecutive = suits === 1 && counts.size === kinds.length && kinds.every((kind, index) => kind === kinds[0] + index);
+  const staggered = gapRun && suits === 1 && kinds.length === 3 && kinds[1] === kinds[0] + 2 && kinds[2] === kinds[0] + 4;
   const twoPair = kinds.length === 4 && counts.size === 2 && countValues.every(value => value === 2);
   const linkedPair = twoPair && suits === 1 && uniqueKinds[1] === uniqueKinds[0] + 1;
   const house = kinds.length === 5 && counts.size === 2 && countValues.includes(3);
-  const hu = huBlocked ? null : analyzeSichuanHu(kinds);
+  const hu = huBlocked ? null : analyzeSichuanHu(kinds, { gapRun, deckRules, smallHu: deckRules && jokers.includes('smallHu') });
   const matches = {
     pair: kinds.length === 2 && same,
-    sequence: kinds.length === 3 && consecutive,
+    sequence: (kinds.length === 3 && consecutive) || staggered,
     twoPair,
     triple: kinds.length === 3 && same,
     fourRun: kinds.length === 4 && consecutive,
@@ -314,38 +418,50 @@ function evaluateMeld(tiles, context = {}) {
   let enhanceAddChips = 0;
   let enhanceAddMult = 0;
   let enhanceXMult = 1;
+  const is258 = kind => [2, 5, 8].includes(tileRank(kind));
+  const repeats258 = deckRules && jokers.includes('replay258');
   for (const tile of tiles) {
     const rank = tileRank(tile.kind);
+    const repeats = repeats258 && is258(tile.kind) ? 2 : 1;
     if (!isSealedByBoss(tile.kind, boss)) {
-      tileRankSum += rank;
-      tileChips += rank * 2;
+      tileRankSum += rank * repeats;
+      tileChips += rank * 2 * repeats;
     }
     if (tile.paid) paidCount += 1;
-    if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += 30; }
-    else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += 4; }
-    else if (tile.enhance === 'jade') { enhancedCount += 1; enhanceXMult *= 1.5; }
+    if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += 30 * repeats; }
+    else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += 4 * repeats; }
+    else if (tile.enhance === 'jade') { enhancedCount += 1; enhanceXMult *= 1.5 ** repeats; }
+    else if (tile.enhance === 'bamboo') enhancedCount += 1;
+    if (tile.tempRuby) {
+      if (!tile.enhance) enhancedCount += 1;
+      enhanceAddMult += 4 * repeats;
+    }
   }
-  const terminals = kinds.filter(kind => {
-    const rank = tileRank(kind);
-    return rank === 1 || rank === 9;
-  }).length;
+  const isTerminal = kind => tileRank(kind) === 1 || tileRank(kind) === 9;
+  const terminals = tiles.filter(tile => isTerminal(tile.kind)).length;
+  const selected = deckRules ? new Set(tiles.map(tile => tile.id)) : null;
+  const kept = deckRules ? (context.hand ?? []).filter(tile => !selected.has(tile.id)) : [];
+  const bambooCount = kept.filter(tile => tile.enhance === 'bamboo').length;
+  const heldTerminal = jokers.includes('holdTerminal') ? kept.filter(tile => isTerminal(tile.kind)).length : 0;
 
   let best = null;
   for (const meld of MELDS) {
     if (!matches[meld.id]) continue;
-    const stats = meldStats(meld.id, levels);
+    const stats = meldStats(meld.id, levels, rulesVersion);
     let chips = stats.chips + tileChips + enhanceAddChips + paidCount * PAID_TILE_CHIPS;
     let mult = stats.mult + enhanceAddMult + paidCount * PAID_TILE_MULT;
     const chipParts = [`牌型 ${stats.chips}`];
     if (tileChips) chipParts.push(`点数 ${tileRankSum}×2(${tileChips})`);
     const multParts = [`牌型 ${stats.mult}`];
     const triggers = [];
-    const talentChips = hasTalents(rulesVersion) && tiles.length >= 11 && meld.family === '川麻胡牌'
+    const talentChips = hasTalents(rulesVersion) && (hasNewEconomy(rulesVersion) || tiles.length >= 11)
+      && meld.family === '川麻胡牌'
       ? talentHuChips : 0;
     if (talentChips) {
+      const name = hasNewEconomy(rulesVersion) ? TALENTS.hu.name : '大胡天赋';
       chips += talentChips;
-      chipParts.push(`大胡天赋(${talentChips})`);
-      triggers.push(`大胡天赋 +${talentChips} 底分`);
+      chipParts.push(`${name}(${talentChips})`);
+      triggers.push(`${name} +${talentChips} 底分`);
     }
     if (paidCount) {
       const paidChips = paidCount * PAID_TILE_CHIPS;
@@ -365,6 +481,10 @@ function evaluateMeld(tiles, context = {}) {
       mult *= enhanceXMult;
       multParts.push(`翡翠(${xText})`);
       triggers.push(`翡翠牌 ${xText}`);
+    }
+    if (bambooCount) {
+      mult *= 1.25 ** bambooCount;
+      multParts.push(`竹韵留牌(×${Number((1.25 ** bambooCount).toFixed(3))})`);
     }
 
     const chain = Boolean(lastFamily && lastFamily !== meld.family);
@@ -403,7 +523,7 @@ function evaluateMeld(tiles, context = {}) {
         chips += 40; mult += 3;
         chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(3)`);
         triggers.push(`${joker.name} 40底 3倍`);
-      } else if (id === 'lamp' && suits === 2) {
+      } else if (id === 'lamp' && physicalSuits === 2) {
         chips += 45; mult += 2;
         chipParts.push(`${joker.name}(45)`); multParts.push(`${joker.name}(2)`);
         triggers.push(`${joker.name} 45底 2倍`);
@@ -421,7 +541,7 @@ function evaluateMeld(tiles, context = {}) {
         mult *= 1.5;
         multParts.push(`${joker.name}(×1.5)`);
         triggers.push(`${joker.name} ×1.5`);
-      } else if (id === 'silk' && suits === 1) {
+      } else if (id === 'silk' && physicalSuits === 1) {
         mult = (mult + 4) * 1.4;
         multParts.push(`${joker.name}(4, ×1.4)`);
         triggers.push(`${joker.name} 4倍×1.4`);
@@ -451,6 +571,22 @@ function evaluateMeld(tiles, context = {}) {
         chips += 40; mult *= 1.8;
         chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(×1.8)`);
         triggers.push(`${joker.name} 40底×1.8`);
+      } else if (deckRules) {
+        const growth = context.jokerGrowth?.[id] ?? 0;
+        let extraChips = 0;
+        let extraMult = 0;
+        let factor = 1;
+        if (id === 'cutSuit') extraMult = 2 * Math.floor((context.removedCount ?? 0) / 6);
+        if (id === 'holdTerminal') factor = 1.2 ** heldTerminal;
+        if (id === 'treasure258' && tiles.every(tile => is258(tile.kind))) factor = 1.8;
+        if (id === 'tea') extraMult = growth * 1.5;
+        if (id === 'bloom') factor = 1 + growth * 0.25;
+        if (id === 'scrap') extraChips = growth * 15;
+        if (id === 'noDiscards' && context.discards === 0) factor = 1.8;
+        chips += extraChips;
+        mult = (mult + extraMult) * factor;
+        if (extraChips) chipParts.push(`${joker.name}(${extraChips})`);
+        if (extraMult || factor !== 1) multParts.push(`${joker.name}(${extraMult || `×${Number(factor.toFixed(3))}`})`);
       }
     }
 
@@ -458,8 +594,8 @@ function evaluateMeld(tiles, context = {}) {
     const rawScore = chips * mult * repeatFactor;
     const baseScore = Math.round(rawScore);
     const selfDraw = includesDraw && meld.family === '川麻胡牌';
-    const uncappedScore = selfDraw ? Math.round(rawScore * SELF_DRAW_MULTIPLIER) : baseScore;
-    const score = Math.min(uncappedScore, baseScore + SELF_DRAW_BONUS_CAP);
+    const uncappedScore = selfDraw ? Math.round(rawScore * selfDrawMultiplierFor(rulesVersion)) : baseScore;
+    const score = rulesVersion === SELF_DRAW_RULES ? Math.min(uncappedScore, baseScore + SELF_DRAW_BONUS_CAP) : uncappedScore;
     if (!best || score >= best.score) {
       best = {
         id: meld.id, name: meld.name, family: meld.family, level: stats.level,
@@ -483,7 +619,8 @@ function waitingTiles(selected, counts, context = {}, enhanced = {}, { paid = fa
       const tiles = variants.length < count ? [...variants, { kind }] : variants;
       // 等张只展示牌种，临时编号用于模拟刚摸到的实体牌。
       const drawContext = { ...context, selfDrawTileId: -1 };
-      const scores = tiles.map(tile => evaluateMeld([...selected, { ...tile, id: -1, paid }], drawContext)).filter(Boolean);
+      const tempRuby = paid && context.rulesVersion === DECK_RULES && context.jokers?.includes('wind');
+      const scores = tiles.map(tile => evaluateMeld([...selected, { ...tile, id: -1, paid, tempRuby }], drawContext)).filter(Boolean);
       if (scores.length) {
         scores.sort((a, b) => b.score - a.score);
         matches.push({ kind, count, meld: scores[0], minScore: scores[scores.length - 1].score });
@@ -495,30 +632,23 @@ function waitingTiles(selected, counts, context = {}, enhanced = {}, { paid = fa
   return { matches, hits, total, chance: total ? hits / total : 0 };
 }
 
-function drawChance(hits, total, draws) {
-  if (!total || !hits) return 0;
-  let miss = 1;
-  for (let index = 0; index < Math.min(total, draws); index += 1) {
-    miss *= Math.max(0, total - hits - index) / (total - index);
-  }
-  return 1 - miss;
-}
-
 // 保留完整的成牌选择。全选同门时，可以从选中的牌里打出一手胡牌。
 function resolvePlaySelection(tiles, context = {}) {
   const meld = evaluateMeld(tiles, context);
   if (meld) return { tiles, meld };
-  if (tiles.length < 8 || !isSingleSuit(tiles)) return null;
+  if (tiles.length < 8 || (!isSingleSuit(tiles)
+    && !(context.rulesVersion === DECK_RULES && context.jokers?.includes('wildcard')))) return null;
   return bestMeldInHand(tiles, context, { huOnly: true });
 }
 
 // 找出当前手牌里得分最高的一手（用于界面「推荐一手」提示，不改状态）。
-function bestMeldInHand(hand, context = {}, { huOnly = false } = {}) {
+function bestMeldInHand(hand, context = {}, { huOnly = false, accepts } = {}) {
   if (huOnly && context.huBlocked) return null;
   let best = null;
   const consider = tiles => {
     const meld = evaluateMeld(tiles, context);
-    if (meld && (!best || meld.score > best.meld.score || (meld.score === best.meld.score && tiles.length > best.tiles.length))) {
+    if (meld && (!accepts || accepts(meld, tiles))
+      && (!best || meld.score > best.meld.score || (meld.score === best.meld.score && tiles.length > best.tiles.length))) {
       best = { tiles: [...tiles], meld };
     }
   };
@@ -610,19 +740,141 @@ function calculateReward(points, cleared) {
 
 function rewardFor(run) {
   if (!isEightRoundRules(run.rulesVersion)) return calculateReward(run.points, run.cleared);
+  if (hasNewEconomy(run.rulesVersion)) {
+    const base = [0, 2, 6, 12, 22, 34, 48, 64, 80][run.cleared];
+    const excess = run.roundResults.reduce((sum, { score, target }) => sum + (score - target) / target, 0);
+    // 各关按目标归一化，前期的超额也有价值，极高分之后放缓返币增长。
+    const bonus = Math.min(excess, 5) * 8 + Math.max(0, excess - 5) * 5;
+    const clearedAll = run.cleared === EIGHT_BLINDS.length;
+    const atCheckpoint = run.cleared === CHECKPOINT && run.phase === 'shop';
+    const dividend = clearedAll || atCheckpoint ? run.talentLevels?.dividend ?? 0 : 0;
+    return Math.min(200, base + (clearedAll ? 15 : 0) + Math.floor(bonus * (10 + dividend) / 10));
+  }
   const base = [0, 1, 4, 10, 20, 27, 35, 44, 55][run.cleared];
   const bonus = run.roundResults.reduce((sum, { score, target }) => sum + Math.floor((score - target) * 4 / target), 0);
   return Math.min(150, base + bonus);
 }
-
 const $=id=>document.getElementById(id),hand=[],levels={};let nextId=0,jokers=[];
 const opt=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o};
 const entry=(host,title,desc)=>{const d=document.createElement('div');d.className='entry';const b=document.createElement('strong');b.textContent=title;const s=document.createElement('small');s.textContent=desc;d.append(b,s);$(host).append(d)};
-for(let s=0;s<3;s++){const h=document.createElement('h3');h.textContent=SUITS[s];$('palette').append(h);const row=document.createElement('div');row.className='suit';for(let r=0;r<9;r++){const kind=s*9+r,b=document.createElement('button');b.textContent=tileName(kind);b.onclick=()=>{if(hand.length<14&&hand.filter(t=>t.kind===kind).length<4){hand.push({id:nextId++,kind});render()}};row.append(b)}$('palette').append(row)}
+for(let s=0;s<3;s++){const h=document.createElement('h3');h.textContent=SUITS[s];$('palette').append(h);const row=document.createElement('div');row.className='suit';for(let r=0;r<9;r++){const kind=s*9+r,b=document.createElement('button');b.textContent=tileName(kind);b.onclick=()=>{if(hand.length<14){hand.push({id:nextId++,kind});render()}};row.append(b)}$('palette').append(row)}
 blindsFor(CURRENT_RULES).forEach((b,i)=>{$('round').append(opt(i,b.name));entry('rounds',b.name+' · '+b.target+' 分',b.reward?'基础奖励 '+b.reward+' 积分':'通关结算')});
-$('previous').append(opt('','无上一手'));MELDS.forEach(m=>{$('previous').append(opt(m.id,m.name+' · '+m.family));const label=document.createElement('label');label.className='field';label.textContent=m.name;const input=document.createElement('input');input.type='number';input.min=1;input.max=99;input.value=1;input.oninput=()=>{levels[m.id]=Math.max(1,Math.min(99,Number(input.value)||1));render()};label.append(input);$('levels').append(label);entry('melds',m.name+' · '+m.family,m.description+'。1 阶 '+m.base+' 底分、'+m.multiplier+' 倍，每升阶增加 '+m.levelChips+' 底分与 '+m.levelMult+' 倍。')});
+$('previous').append(opt('','无上一手'));
+const showPlanets = new Set();
+for (const meld of MELDS) {
+  $('previous').append(opt(meld.id, meld.name + ' · ' + meld.family));
+  const planet = planetIdFor(meld.id, CURRENT_RULES);
+  if (!showPlanets.has(planet)) {
+    showPlanets.add(planet);
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.textContent = planetName(planet, CURRENT_RULES);
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = 1;
+    input.max = 99;
+    input.value = 1;
+    input.oninput = () => {
+      levels[planet] = Math.max(1, Math.min(99, Number(input.value) || 1));
+      render();
+    };
+    label.append(input);
+    $('levels').append(label);
+  }
+  entry('melds', meld.name + ' · ' + meld.family, meld.description + '。1 阶 ' + meld.base + ' 底分、' + meld.multiplier + ' 倍，每升阶增加 ' + meld.levelChips + ' 底分与 ' + meld.levelMult + ' 倍。');
+}
 $('boss').append(opt('','无考题'));Object.values(BOSS_MODIFIERS).forEach(x=>$('boss').append(opt(x.id,x.name)));Object.values(JOKERS).forEach(x=>entry('items',x.name+' · '+x.cost+' 积分',x.description));Object.values(TAROTS).forEach(x=>entry('items',x.name+' · '+x.cost+' 积分',x.description));Object.values(TALENTS).forEach(x=>entry('talents',x.name,x.description+' '+x.tiers.join(' ')+' 各阶升级花费 '+TALENT_COSTS.join('、')+' 点。'));
 function renderJokers(){const host=$('jokers');host.replaceChildren();$('joker-count').textContent='（'+jokers.length+'/5）';for(const id of [...jokers,...Object.keys(JOKERS).filter(x=>!jokers.includes(x))]){const j=JOKERS[id],row=document.createElement('div'),label=document.createElement('label'),check=document.createElement('input');row.className='joker';check.type='checkbox';check.checked=jokers.includes(id);check.disabled=!check.checked&&jokers.length>=5;check.onchange=()=>{jokers=check.checked?[...jokers,id]:jokers.filter(x=>x!==id);render()};label.append(check,document.createTextNode(' '+j.name+' · '+j.description));row.append(label);if(check.checked){const i=jokers.indexOf(id),span=document.createElement('span');for(const [t,d] of [['↑',-1],['↓',1]]){const b=document.createElement('button');b.textContent=t;b.disabled=i+d<0||i+d>=jokers.length;b.onclick=()=>{[jokers[i],jokers[i+d]]=[jokers[i+d],jokers[i]];render()};span.append(b)}row.append(span)}host.append(row)}}
-function render(){const host=$('hand');host.replaceChildren();$('count').textContent=hand.length+'/14';for(const tile of hand){const card=document.createElement('div');card.className='card';const name=document.createElement('b');name.textContent=tileName(tile.kind);const enhance=document.createElement('select');enhance.setAttribute('aria-label',tileName(tile.kind)+'点化');enhance.append(opt('','普通'),...Object.values(ENHANCEMENTS).map(e=>opt(e.id,e.name)));enhance.value=tile.enhance||'';enhance.onchange=()=>{tile.enhance=enhance.value;render()};const label=document.createElement('label'),paid=document.createElement('input');paid.type='checkbox';paid.checked=!!tile.paid;paid.onchange=()=>{tile.paid=paid.checked;render()};label.append(paid,'手气');const remove=document.createElement('button');remove.textContent='移除';remove.onclick=()=>{hand.splice(hand.indexOf(tile),1);render()};card.append(name,enhance,label,remove);host.append(card)}renderJokers();const prev=MELD_BY_ID[$('previous').value],round=Number($('round').value);const context={rulesVersion:CURRENT_RULES,levels,jokers,lastFamily:prev?.family,lastMeldId:prev?.id,gold:Math.max(0,Number($('gold').value)||0),playsLeft:Number($('plays').value),boss:$('boss').value,huBlocked:$('boss').value==='missingSuit'&&$('blocked').checked,talentHuChips:round>=2?Number($('talent').value):0,selfDrawAvailable:round>=2&&$('selfdraw').checked,selfDrawTileId:hand.at(-1)?.id};const m=evaluateMeld(hand,context);$('name').textContent=m?m.name+' · '+m.level+' 阶'+(m.selfDrawBonus!==undefined?' · 自摸':''):'等待有效牌型';$('score').textContent=m?m.score.toLocaleString('zh-CN')+' 分':'—';$('formula').textContent=m?m.chips+' 底分 x '+Number(m.actualMultiplier.toFixed(3))+' 倍'+(m.repeatFactor===.8?' x 0.8':'')+(m.selfDrawBonus!==undefined?' · 自摸增加 '+m.selfDrawBonus+' 分':''):'请选择有效的 2–5、8、11 或 14 张牌。';$('detail').replaceChildren();if(m)for(const text of ['底分 · '+m.chipParts.join('，'),'倍率顺序 · '+m.multParts.join(' → '),...m.triggers]){const li=document.createElement('li');li.textContent=text.replaceAll('×','x');$('detail').append(li)}}
+const extra = document.createElement('details');
+const extraTitle = document.createElement('summary');
+extraTitle.textContent = '构筑状态';
+const extraFields = document.createElement('div');
+extraFields.className = 'grid';
+extra.append(extraTitle, extraFields);
+$('blocked').closest('section').append(extra);
+function addField(name, input) {
+  const label = document.createElement('label');
+  label.className = 'field';
+  label.append(name, input);
+  extraFields.append(label);
+  input.addEventListener('input', render);
+  return input;
+}
+function numberField(name, value) {
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = 0;
+  input.value = value;
+  return addField(name, input);
+}
+const removed = numberField('已移除牌数', 0);
+const discards = numberField('剩余换牌', 3);
+const growth = Object.fromEntries(['tea', 'bloom', 'scrap'].map(id => [id, numberField(JOKERS[id].name + '成长次数', 0)]));
+const wild = addField('当关听用', document.createElement('select'));
+wild.append(opt('', '无'), ...Array.from({ length: 27 }, (_, kind) => opt(kind, tileName(kind))));
+function tileFlag(tile, key, text) {
+  const label = document.createElement('label');
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.checked = Boolean(tile[key]);
+  checkbox.onchange = () => {
+    tile[key] = checkbox.checked;
+    render();
+  };
+  label.append(checkbox, text);
+  return label;
+}
+function render() {
+  const host = $('hand');
+  host.replaceChildren();
+  $('count').textContent = hand.length + '/14';
+  for (const tile of hand) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const name = document.createElement('b');
+    name.textContent = tileName(tile.kind);
+    const enhance = document.createElement('select');
+    enhance.setAttribute('aria-label', tileName(tile.kind) + '点化');
+    enhance.append(opt('', '普通'), ...Object.values(ENHANCEMENTS).map(entry => opt(entry.id, entry.name)));
+    enhance.value = tile.enhance ?? '';
+    enhance.onchange = () => {
+      tile.enhance = enhance.value;
+      render();
+    };
+    const remove = document.createElement('button');
+    remove.textContent = '移除';
+    remove.onclick = () => {
+      hand.splice(hand.indexOf(tile), 1);
+      render();
+    };
+    card.append(name, enhance, tileFlag(tile, 'paid', '手气'), tileFlag(tile, 'kept', '留手'), remove);
+    host.append(card);
+  }
+  renderJokers();
+  const prev = MELD_BY_ID[$('previous').value];
+  const round = Number($('round').value);
+  const selected = hand.filter(tile => !tile.kept).map(tile => ({ ...tile, tempRuby: tile.paid && jokers.includes('wind') }));
+  const context = {
+    rulesVersion: CURRENT_RULES, hand, levels, jokers, lastFamily: prev?.family, lastMeldId: prev?.id,
+    gold: Math.max(0, Number($('gold').value) || 0), playsLeft: Number($('plays').value), boss: $('boss').value,
+    huBlocked: $('boss').value === 'missingSuit' && $('blocked').checked,
+    talentHuChips: round >= 2 ? Number($('talent').value) : 0,
+    selfDrawAvailable: round >= 2 && $('selfdraw').checked, selfDrawTileId: hand.at(-1)?.id,
+    wildKind: wild.value === '' ? null : Number(wild.value), removedCount: Number(removed.value), discards: Number(discards.value),
+    jokerGrowth: Object.fromEntries(Object.entries(growth).map(([id, input]) => [id, Number(input.value) || 0])),
+  };
+  const meld = evaluateMeld(selected, context);
+  $('name').textContent = meld ? meld.name + ' · ' + meld.level + ' 阶' + (meld.selfDrawBonus !== undefined ? ' · 自摸' : '') : '等待有效牌型';
+  $('score').textContent = meld ? meld.score.toLocaleString('zh-CN') + ' 分' : '—';
+  $('formula').textContent = meld ? meld.chips + ' 底分 x ' + Number(meld.actualMultiplier.toFixed(3)) + ' 倍'
+    + (meld.repeatFactor === .8 ? ' x 0.8' : '') + (meld.selfDrawBonus !== undefined ? ' · 自摸增加 ' + meld.selfDrawBonus + ' 分' : '')
+    : '请选择有效的 2–5、8、11 或 14 张牌。';
+  $('detail').replaceChildren();
+  if (meld) for (const text of ['底分 · ' + meld.chipParts.join('，'), '倍率顺序 · ' + meld.multParts.join(' → '), ...meld.triggers]) {
+    const item = document.createElement('li');
+    item.textContent = text.replaceAll('×', 'x');
+    $('detail').append(item);
+  }
+}
 for(const id of ['round','plays','gold','previous','boss','talent','selfdraw','blocked'])$(id).addEventListener('input',render);$('clear').onclick=()=>{hand.length=0;render()};$('example').onclick=()=>{hand.length=0;[9,10,11,12,13,14,15,16,17,17,17].forEach(kind=>hand.push({id:nextId++,kind}));$('round').value='3';$('previous').value='twoPair';render()};$('example').click();
 </script></body></html>

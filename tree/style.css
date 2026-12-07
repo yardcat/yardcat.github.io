@@ -553,6 +553,9 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .debug-catalog button { min-height: 2rem; }
 .debug-reopen { top: calc(3.65rem + env(safe-area-inset-top)); left: var(--scene-left-inset, .85rem); z-index: 13; min-height: 44px; padding: .3rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); }
 .debug-output { margin: .2rem 0 0; padding: .35rem .45rem; max-height: 12rem; overflow: auto; border-radius: .35rem; background: #1f2a240a; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .73rem; }
+.debug-mahjong-table { width: 100%; margin-top: .35rem; border-collapse: collapse; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.debug-mahjong-table :is(th, td) { padding: .26rem .18rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.debug-mahjong-table :is(th, td):nth-child(3) { text-align: end; overflow-wrap: anywhere; }
 .debug-panel button { padding: .15rem .45rem; border: 1px solid #1f2a241f; border-radius: 999px; background: #fff; color: inherit; font-size: .72rem; transition: background .2s, color .2s, border-color .2s; }
 .debug-panel button:hover { border-color: #1f2a2455; }
 .debug-panel button[aria-pressed="true"] { background: var(--green); border-color: transparent; color: #fff; }
@@ -1235,6 +1238,12 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong-tile[data-enhance="gold"] { background: #fff2c8; border-bottom-color: #b18637; }
 .mahjong-tile[data-enhance="ruby"] { background: #ffe2e2; border-bottom-color: #a74d5b; }
 .mahjong-tile[data-enhance="jade"] { background: #def6e6; border-bottom-color: #4c8e69; }
+.mahjong-tile[data-enhance="bamboo"] { background: #e8efd7; border-bottom-color: #718752; }
+.mahjong-deck-editor:not([hidden]) { display: grid; gap: .45rem; padding: .4rem 0; }
+.mahjong-deck-editor select { max-width: 100%; margin-inline-start: .4rem; }
+.mahjong-deck-picks:not(:empty) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr)); gap: .25rem; }
+.mahjong-deck-picks p { grid-column: 1 / -1; margin: 0; }
+.mahjong-deck-picks label { display: flex; align-items: center; gap: .25rem; min-height: 32px; }
 .mahjong-tile-tag, .mahjong-tile-paid {
   position: absolute;
   top: .12rem;

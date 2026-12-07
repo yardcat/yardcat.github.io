@@ -1,24 +1,49 @@
 import {
-  TICKET_ITEM_ID, ENTRY_FEE, BLINDS, CURRENT_RULES, EIGHT_ROUND_RULES, TALENTS, TALENT_COSTS,
-  blindsFor, hasTalents, isEightRoundRules, normalizeTalentLevels, rewardFor, talentRewardFor,
+  TICKET_ITEM_ID, ENTRY_FEE, BLINDS, CURRENT_RULES, TALENTS, TALENT_COSTS,
+  blindsFor, normalizeTalentLevels, rewardFor, talentRewardFor,
 } from '../../tree/mahjong-rules.mjs';
-import {
-  shuffle, dealOpening, createRun, publicRun, moveRun, replayRun,
-} from '../../tree/mahjong-engine.mjs';
+import { dealOpening, replayRun } from '../../tree/mahjong-engine.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
 export { dealOpening };
 
 const DAY = 86400000;
 const RECEIPT_RETENTION = 7 * DAY;
-const TOP_SCORES_LIMIT = 3;
+const TOP_SCORES_LIMIT = 5;
+const beijingDate = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+});
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const ACTIONS = ['status', 'start', 'restart', 'draw', 'discard', 'play', 'buy-joker', 'sell-joker',
-  'buy-planet', 'buy-tarot', 'reroll', 'next-round', 'settle', 'upgrade-talent'];
+const ACTIONS = ['status', 'start', 'restart', 'settle', 'upgrade-talent'];
+const VERSION_ERROR = '麻将规则版本已更新，请刷新页面并开新局。';
 const validId = value => typeof value === 'string' && UUID.test(value);
 
 function publicTicket({ id, seed, rulesVersion, talentLevels }) {
-  return { id, seed, rulesVersion, ...(hasTalents(rulesVersion) && { talentLevels }) };
+  return { id, seed, rulesVersion, talentLevels };
+}
+
+export async function readTodayMahjongRecords(store, now = Date.now()) {
+  const row = await store.read();
+  const ledger = row?.state?.mahjong;
+  const date = beijingDate.format(now);
+  const isToday = timestamp => Number.isFinite(timestamp) && beijingDate.format(timestamp) === date;
+  const records = (ledger?.receipts ?? []).map(({ startedAt, settledAt, summary }) => ({
+    startedAt: startedAt ?? summary?.startedAt ?? null,
+    endedAt: settledAt,
+    points: summary?.points ?? null,
+    reason: summary?.reason ?? null,
+  }));
+  records.push(...(ledger?.abandoned ?? []));
+  for (const { startedAt, rulesVersion } of ledger?.localTickets ?? []) {
+    if (rulesVersion === CURRENT_RULES && isToday(startedAt)) {
+      records.push({ startedAt, endedAt: null, points: null, reason: 'playing' });
+    }
+  }
+  return {
+    date,
+    records: records.filter(record => record.reason === 'playing' || isToday(record.startedAt) || isToday(record.endedAt))
+      .sort((a, b) => (b.endedAt ?? b.startedAt ?? 0) - (a.endedAt ?? a.startedAt ?? 0)),
+  };
 }
 
 function normalizeTopScores(entries = []) {
@@ -48,7 +73,7 @@ function recordTopScore(ledger, entry) {
 }
 
 function view(ledger, coins, tickets, token, runId) {
-  const { active, receipts } = ledger;
+  const { receipts } = ledger;
   const scores = (ledger.topScores ?? []).map(({ points, cleared, settledAt, totalRounds }) =>
     ({ points, cleared, settledAt, totalRounds }));
   const topScores = scores.filter(entry => entry.totalRounds === BLINDS.length);
@@ -57,21 +82,11 @@ function view(ledger, coins, tickets, token, runId) {
     ...(topScores.length && { topScores }),
     ...(eightRoundScores.length && { eightRoundScores }),
   };
-  if (active?.token === token && (!runId || active.id === runId)) {
-    return { coins, tickets, table: 'playing', game: publicRun(active), ...extra };
-  }
   const receipt = token && receipts.find(entry => entry.token === token && (!runId || entry.id === runId));
-  const table = active ? 'busy' : 'open';
-  return { coins, tickets, table, ...(receipt && { receipt: receipt.summary }), ...extra };
+  return { coins, tickets, table: 'open', ...(receipt && { receipt: receipt.summary }), ...extra };
 }
 
-function isValidRun(run) {
-  return Boolean(run && typeof run.gold === 'number' && typeof run.phase === 'string'
-    && Array.isArray(run.jokers) && Array.isArray(run.deck) && Array.isArray(run.hand)
-    && run.hand.every(entry => entry && typeof entry === 'object' && typeof entry.id === 'number'));
-}
-
-function recordSettlement(ledger, coins, now, reason, token, id, run) {
+function recordSettlement(ledger, coins, now, reason, token, id, run, startedAt) {
   const { points = 0, cleared = 0, lastPlay = null, jokers, rulesVersion } = run;
   const totalRounds = blindsFor(rulesVersion).length;
   const payout = Math.min(rewardFor({ ...run, points, cleared }), TREASURE_COIN_LIMIT - coins);
@@ -82,74 +97,67 @@ function recordSettlement(ledger, coins, now, reason, token, id, run) {
     entryFee: ENTRY_FEE, payout, net: payout - ENTRY_FEE, reason, lastPlay,
     ...(talentReward && { talentReward }),
   };
-  ledger.receipts = [{ id, runId: id, token, settledAt: now, summary }, ...ledger.receipts];
+  ledger.receipts = [{ id, runId: id, token, startedAt, settledAt: now, summary }, ...ledger.receipts];
   recordTopScore(ledger, { id, points, cleared, totalRounds, settledAt: now });
   return coins + payout;
 }
 
-function finish(ledger, coins, now, reason) {
-  const run = ledger.active;
-  ledger.active = null;
-  return recordSettlement(ledger, coins, now, reason, run.token, run.id, run);
-}
-
-export function operateMahjong(store, input, {
-  now = Date.now(),
-  opening = (enhancements = {}) => dealOpening(shuffle, enhancements),
-  shuffleItems = shuffle,
-} = {}) {
-  const { action, token, operationId, runId, version, walletRevision, local, rulesVersion } = input ?? {};
-  const localSettle = action === 'settle' && local === true;
+export function operateMahjong(store, input, { now = Date.now() } = {}) {
+  const { action, token, operationId, runId, walletRevision, local, rulesVersion } = input ?? {};
   const upgrade = action === 'upgrade-talent';
   const { item, expectedLevel } = input ?? {};
+  if (validId(token) && rulesVersion !== CURRENT_RULES) {
+    return { status: 410, body: { error: VERSION_ERROR, localRulesVersion: CURRENT_RULES } };
+  }
   if (!ACTIONS.includes(action) || !validId(token) || (runId !== undefined && !validId(runId)) ||
       (action !== 'status' && !validId(operationId)) ||
+      (['start', 'settle', 'restart'].includes(action) && local !== true) ||
       (action === 'start' && (!Number.isSafeInteger(walletRevision) || walletRevision < 0)) ||
-      (upgrade && (rulesVersion !== CURRENT_RULES || typeof item !== 'string' || !Object.hasOwn(TALENTS, item)
-        || !Number.isInteger(expectedLevel) || expectedLevel < 0 || expectedLevel >= TALENT_COSTS.length)) ||
-      (action !== 'status' && action !== 'start' && action !== 'restart' && !localSettle && !upgrade
-        && (!validId(runId) || !Number.isSafeInteger(version) || version < 0))) {
+      (['settle', 'restart'].includes(action) && !validId(runId)) ||
+      (upgrade && (typeof item !== 'string' || !Object.hasOwn(TALENTS, item)
+        || !Number.isInteger(expectedLevel) || expectedLevel < 0 || expectedLevel >= TALENT_COSTS.length))) {
     return { status: 400, body: { error: '牌桌操作无效，请重新使用花开半夏入场券。' } };
   }
   return store.transact(row => {
     const saved = row?.state.mahjong;
-    const receipts = (saved?.receipts ?? []).filter(entry => now - entry.settledAt < RECEIPT_RETENTION);
-    const seedScores = saved?.topScores ?? receipts.map(entry => ({
+    const savedReceipts = saved?.receipts ?? [];
+    const receipts = savedReceipts.filter(entry => now - entry.settledAt < RECEIPT_RETENTION);
+    // 旧榜只留了前三名，用仍在存档里的回执补上其余名次。
+    const receiptScores = savedReceipts.map(entry => ({
       id: entry.id,
       points: entry.summary?.points ?? 0,
       cleared: entry.summary?.cleared ?? 0,
       totalRounds: entry.summary?.totalRounds,
       settledAt: entry.settledAt ?? 0,
     }));
-    const localTickets = (saved?.localTickets ?? []).filter(entry => isEightRoundRules(entry.rulesVersion));
     const savedTalents = saved?.talents;
+    const retiredListenLevel = savedTalents?.levels?.listen;
+    const refundedListenPoints = Number.isInteger(retiredListenLevel) && retiredListenLevel > 0
+      && retiredListenLevel <= TALENT_COSTS.length
+      ? TALENT_COSTS.slice(0, retiredListenLevel).reduce((sum, points) => sum + points, 0)
+      : 0;
     const ledger = {
-      active: saved?.active ?? null,
-      localTickets,
+      ...saved,
+      localTickets: saved?.localTickets ?? [],
       receipts,
-      topScores: normalizeTopScores(seedScores),
+      abandoned: (saved?.abandoned ?? []).filter(entry => now - entry.endedAt < RECEIPT_RETENTION),
+      topScores: normalizeTopScores([...(saved?.topScores ?? []), ...receiptScores]),
       talents: {
-        points: savedTalents?.points ?? 0,
+        points: (savedTalents?.points ?? 0) + refundedListenPoints,
         levels: normalizeTalentLevels(savedTalents?.levels),
         upgrades: savedTalents?.upgrades ?? [],
       },
     };
     let coins = row?.state.coins ?? 0;
     const goods = { ...(row?.state.goods ?? {}) };
-    // 五关本地牌局随新版关闭，旧榜与已结算回执仍从历史账本读取。
-    let changed = Boolean(saved?.lastStart) || localTickets.length !== (saved?.localTickets?.length ?? 0);
-    if (ledger.active && (now - ledger.active.updatedAt >= DAY || !isValidRun(ledger.active))) {
-      coins = finish(ledger, coins, now, 'expired');
-      changed = true;
-    }
+    // 同一次写入移除已停用的天赋等级并退回点数，重试时只会看到新的余额。
+    let changed = refundedListenPoints > 0;
     const respond = (status, error, requestedRunId = runId, extra = {}) => {
       const tickets = goods[TICKET_ITEM_ID] ?? 0;
       const body = view(ledger, coins, tickets, token, requestedRunId);
       Object.assign(body, extra);
-      if (isEightRoundRules(rulesVersion)) {
-        body.localRulesVersion = CURRENT_RULES;
-        body.talents = { points: ledger.talents.points, levels: ledger.talents.levels };
-      }
+      body.localRulesVersion = CURRENT_RULES;
+      body.talents = { points: ledger.talents.points, levels: ledger.talents.levels };
       body.walletRevision = (row?.revision ?? 0) + Number(changed);
       if (error) body.error = error;
       return {
@@ -157,13 +165,8 @@ export function operateMahjong(store, input, {
         value: changed ? { revision: row.revision + 1, state: { ...row.state, coins, goods, mahjong: ledger } } : undefined,
       };
     };
-    if (local === true && (action === 'start' || localSettle) && !isEightRoundRules(rulesVersion)) {
-      return respond(410, '旧版五关本地牌局已关闭，请刷新页面进入八关麻将。');
-    }
     if (action === 'status') {
-      // 旧网页收到新版种子会用旧规则还原，可能覆盖同一浏览器的新存档。
-      const supportedRules = isEightRoundRules(rulesVersion) ? rulesVersion : EIGHT_ROUND_RULES;
-      const ticket = ledger.localTickets.find(entry => entry.token === token && entry.rulesVersion <= supportedRules);
+      const ticket = ledger.localTickets.find(entry => entry.token === token && entry.rulesVersion === CURRENT_RULES);
       return respond(200, null, undefined, ticket ? { localResume: publicTicket(ticket) } : {});
     }
     if (upgrade) {
@@ -186,82 +189,53 @@ export function operateMahjong(store, input, {
       return respond(200, null, undefined, { talentUpgrade: { item, level } });
     }
     if (action === 'restart') {
-      if (local === true) {
-        if (ledger.localTickets.some(entry => entry.token === token && entry.id === runId)) {
-          ledger.localTickets = ledger.localTickets.filter(entry => entry.token !== token || entry.id !== runId);
-          changed = true;
-        }
-        return respond(200);
+      const ticket = ledger.localTickets.find(entry => entry.token === token && entry.id === runId);
+      if (ticket) {
+        if (ticket.rulesVersion !== CURRENT_RULES) return respond(410, VERSION_ERROR);
+        const replay = Array.isArray(input.moves) && input.moves.length <= 256
+          ? replayRun(runId, ticket.seed, input.moves, ticket) : null;
+        ledger.abandoned.push({ startedAt: ticket.startedAt ?? null, endedAt: now,
+          points: replay?.run.points ?? null, reason: 'abandoned' });
+        ledger.localTickets = ledger.localTickets.filter(entry => entry !== ticket);
+        changed = true;
       }
-      if (!ledger.active) return respond(200);
-      ledger.active = null;
-      changed = true;
       return respond(200);
     }
     if (action === 'start') {
       const existing = ledger.localTickets.find(entry => entry.token === token && entry.id === operationId);
-      if (local === true && existing) {
-        if (existing.rulesVersion !== rulesVersion) return respond(409, '牌局规则版本不一致，请重新打开麻将馆。');
+      if (existing) {
+        if (existing.rulesVersion !== CURRENT_RULES) return respond(410, VERSION_ERROR);
         return respond(200, null, undefined, { localStart: publicTicket(existing) });
       }
-      if (local === true && rulesVersion !== CURRENT_RULES) return respond(410, '请刷新页面，使用带天赋的新规则开局。');
       if (ledger.receipts.some(entry => (entry.runId ?? entry.id) === operationId && entry.token === token)) {
         return respond(409, '这张入场券对应的牌局已经结算。');
       }
-      if (local === true && ledger.localTickets.some(entry => entry.token === token)) {
+      if (ledger.localTickets.some(entry => entry.token === token && entry.rulesVersion === CURRENT_RULES)) {
         return respond(409, '该浏览器已有一把待续牌局，请重新打开麻将馆。');
-      }
-      if (ledger.active) {
-        if (ledger.active.id === operationId && ledger.active.token === token) return respond(200);
-        return respond(409, '牌桌已有一把进行中，本次未消耗入场券。');
       }
       if (row && walletRevision !== row.revision) return respond(409, '宝箱状态已更新，请重试。');
       const tickets = goods[TICKET_ITEM_ID] ?? 0;
       if (tickets < 1) return respond(409, '还没有花开半夏入场券，先去小卖部买一张吧。');
       if (tickets === 1) delete goods[TICKET_ITEM_ID];
       else goods[TICKET_ITEM_ID] = tickets - 1;
-      if (local === true) {
-        const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-        const ticket = { id: operationId, token, rulesVersion, seed, talentLevels: { ...ledger.talents.levels } };
-        ledger.localTickets = [...ledger.localTickets, ticket];
-        changed = true;
-        return respond(200, null, undefined, { localStart: publicTicket(ticket) });
-      } else {
-        ledger.active = createRun(operationId, { now, opening });
-        ledger.active.token = token;
-      }
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+      const ticket = { id: operationId, token, rulesVersion, seed, startedAt: now, talentLevels: { ...ledger.talents.levels } };
+      ledger.localTickets = [...ledger.localTickets, ticket];
       changed = true;
-      return respond(200);
+      return respond(200, null, undefined, { localStart: publicTicket(ticket) });
     }
-    if (localSettle) {
-      const receipt = ledger.receipts.find(entry => entry.token === token
-        && (entry.id === operationId || (runId && entry.runId === runId)));
-      if (receipt) return respond(200, null, receipt.id);
-      const ticket = ledger.localTickets.find(entry => entry.token === token && entry.id === runId);
-      if (!ticket) return respond(409, '找不到这把牌的入场记录。');
-      if (ticket.rulesVersion !== rulesVersion) return respond(409, '牌局规则版本不一致，请重新打开麻将馆。');
-      if (!Array.isArray(input.moves) || input.moves.length > 256) return respond(400, '牌局记录有误，请重试。');
-      const replay = replayRun(runId, ticket.seed, input.moves, ticket);
-      if (!replay) return respond(400, '牌局记录有误，无法结算。');
-      coins = recordSettlement(ledger, coins, now, replay.reason, token, runId, replay.run);
-      ledger.localTickets = ledger.localTickets.filter(entry => entry !== ticket);
-      changed = true;
-      return respond(200, null, runId);
-    }
-    if (ledger.receipts.some(entry => entry.id === runId && entry.token === token)) return respond(200);
-    const active = ledger.active;
-    if (!active || active.id !== runId || active.token !== token) return respond(409, '这把牌已结束，或由另一位访客在玩。');
-    if (active.lastOperation === operationId) return respond(200);
-    if (active.version !== version) return respond(409, '牌桌已更新，请按最新状态继续。');
-    const next = { ...active };
-    const { error, reason } = moveRun(next, input, { opening, shuffleItems });
-    if (error) return respond(409, error);
-    next.lastOperation = operationId;
-    next.version += 1;
-    next.updatedAt = now;
-    ledger.active = next;
-    if (reason) coins = finish(ledger, coins, now, reason);
+    const receipt = ledger.receipts.find(entry => entry.token === token
+      && (entry.id === operationId || entry.runId === runId));
+    if (receipt) return respond(200, null, receipt.id);
+    const ticket = ledger.localTickets.find(entry => entry.token === token && entry.id === runId);
+    if (!ticket) return respond(409, '找不到这把牌的入场记录。');
+    if (ticket.rulesVersion !== CURRENT_RULES) return respond(410, VERSION_ERROR);
+    if (!Array.isArray(input.moves) || input.moves.length > 256) return respond(400, '牌局记录有误，请重试。');
+    const replay = replayRun(runId, ticket.seed, input.moves, ticket);
+    if (!replay) return respond(400, '牌局记录有误，无法结算。');
+    coins = recordSettlement(ledger, coins, now, replay.reason, token, runId, replay.run, ticket.startedAt);
+    ledger.localTickets = ledger.localTickets.filter(entry => entry !== ticket);
     changed = true;
-    return respond(200);
+    return respond(200, null, runId);
   });
 }

@@ -15,17 +15,24 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 export const EIGHT_ROUND_RULES = 2;
 export const TALENT_RULES = 3;
 export const SELF_DRAW_RULES = 4;
-export const CURRENT_RULES = SELF_DRAW_RULES;
-export const ELITE_TARGET = 2640;
+export const ECONOMY_RULES = 5;
+export const DECK_RULES = 8;
+export const CURRENT_RULES = DECK_RULES;
+export const ELITE_TARGET = 2940;
 export const CHECKPOINT = 5;
 
-export const hasTalents = rulesVersion => rulesVersion === TALENT_RULES || rulesVersion === SELF_DRAW_RULES;
+export const hasNewEconomy = rulesVersion => rulesVersion === ECONOMY_RULES || rulesVersion === DECK_RULES;
+export const hasSelfDraw = rulesVersion => rulesVersion === SELF_DRAW_RULES || hasNewEconomy(rulesVersion);
+export const hasTalents = rulesVersion => rulesVersion === TALENT_RULES || hasSelfDraw(rulesVersion);
 export const isEightRoundRules = rulesVersion => rulesVersion === EIGHT_ROUND_RULES || hasTalents(rulesVersion);
 export const SELF_DRAW_MULTIPLIER = 1.15;
+export const selfDrawMultiplierFor = rulesVersion => rulesVersion === DECK_RULES ? 2
+  : rulesVersion === ECONOMY_RULES ? 1.35 : SELF_DRAW_MULTIPLIER;
 export const SELF_DRAW_BONUS_CAP = 120;
-export const TALENT_COSTS = [60, 100, 160];
+export const TALENT_COSTS = [30, 60, 100];
 export const TALENT_DISCARD_ROUNDS = [4, 6, 7];
 export const TALENT_HU_CHIPS = [0, 10, 18, 25];
+export const ECONOMY_HU_CHIPS = [0, 15, 30, 50];
 export const TALENTS = {
   draw: {
     name: '加摸减费',
@@ -38,14 +45,41 @@ export const TALENTS = {
     tiers: TALENT_DISCARD_ROUNDS.map((_, index) => `第 ${TALENT_DISCARD_ROUNDS.slice(0, index + 1).join('、')} 关各多换 1 次。`),
   },
   hu: {
-    name: '大胡加底分',
-    description: '从第三关起，每关第一次打出 11 或 14 张胡牌时增加底分。',
-    tiers: TALENT_HU_CHIPS.slice(1).map(chips => `本关首手 11 或 14 张胡牌加 ${chips} 底分。`),
+    name: '胡牌精通',
+    description: '从第三关起，每关第一次打出 8、11 或 14 张胡牌时增加底分。',
+    tiers: ECONOMY_HU_CHIPS.slice(1).map(chips => `本关首手胡牌加 ${chips} 底分。`),
+  },
+  shop: {
+    name: '小铺熟客',
+    description: '免费刷新会保留当前的付费刷新价格。',
+    tiers: TALENT_COSTS.map((_, index) => `每把前 ${index + 1} 次刷新免费。`),
+  },
+  capital: {
+    name: '本金加厚',
+    description: '开局多领一笔局内积分。',
+    tiers: TALENT_COSTS.map((_, index) => `开局增加 ${(index + 1) * 2} 积分。`),
+  },
+  opening: {
+    name: '开局点化',
+    description: '开局随机将牌库中的实体牌预先点化为金边或朱砂。',
+    tiers: TALENT_COSTS.map((_, index) => `每把预先点化 ${(index + 1) * 2} 张牌。`),
+  },
+  tarot: {
+    name: '符箓行家',
+    description: '每间小铺额外上架一张符箓。',
+    tiers: ['符箓货位增至 3 个。', '每把首张符箓减免 2 积分。', '每把前两张符箓各减免 2 积分。'],
+  },
+  dividend: {
+    name: '雀馆分红',
+    description: '第五关收手或通关时，提高超额得分带来的沙币返还，整场上限 200 沙币。',
+    tiers: TALENT_COSTS.map((_, index) => `超额得分奖励提高 ${(index + 1) * 10}%。`),
   },
 };
 
-export function normalizeTalentLevels(levels) {
-  return Object.fromEntries(Object.keys(TALENTS).map(id => {
+export function normalizeTalentLevels(levels, rulesVersion = CURRENT_RULES) {
+  const ids = hasNewEconomy(rulesVersion) ? Object.keys(TALENTS)
+    : ['draw', 'discard', 'hu'];
+  return Object.fromEntries(ids.map(id => {
     const level = levels?.[id];
     return [id, Number.isInteger(level) && level >= 0 && level <= TALENT_COSTS.length ? level : 0];
   }));
@@ -54,6 +88,10 @@ export function normalizeTalentLevels(levels) {
 export function talentRewardFor(run) {
   if (!hasTalents(run.rulesVersion)) return null;
   const base = [0, 0, 1, 2, 3, 4, 5, 6, 8][run.cleared];
+  if (hasNewEconomy(run.rulesVersion)) {
+    const eliteBonus = Number(run.roundResults?.[3]?.target === eliteTargetFor(run.rulesVersion));
+    return { base, eliteBonus, total: base + eliteBonus };
+  }
   const bonus = base ? Math.min(3, Math.floor(run.gold / 5)) : 0;
   return { base, bonus, total: base + bonus };
 }
@@ -64,6 +102,7 @@ export const ENHANCEMENTS = {
   gold: { id: 'gold', name: '金边牌', tag: '金', description: '计分时底分加 30' },
   ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', description: '计分时倍数加 4' },
   jade: { id: 'jade', name: '翡翠牌', tag: '翠', description: '计分时倍数 ×1.5' },
+  bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', description: '留在手中时，每张使当手倍率 ×1.25' },
 };
 
 export const BOSS_MODIFIERS = {
@@ -72,7 +111,7 @@ export const BOSS_MODIFIERS = {
   sealTiao: { id: 'sealTiao', name: '条子静默', description: '本局条子不计牌面底分（仍可组牌型）' },
   fewDiscards: { id: 'fewDiscards', name: '惜牌令', description: '本局免费换牌次数减为 1 次' },
   minThree: { id: 'minThree', name: '重手令', description: '本局每次出牌至少选择 3 张牌' },
-  missingSuit: { id: 'missingSuit', name: '定缺', description: '先换三张或跳过，再定缺。清掉手里所有缺门牌才能胡牌和亮听' },
+  missingSuit: { id: 'missingSuit', name: '定缺', description: '先换三张或跳过，再定缺。清掉手里所有缺门牌后才能胡牌' },
   repeatMeld: { id: 'repeatMeld', name: '熟张', description: '连续打出同名牌型时，该手得分打八折' },
 };
 
@@ -95,7 +134,11 @@ const EIGHT_BLINDS = [
   { name: '终局 · 花开半夏', target: 14000, boss: 'seal' },
 ];
 
-export const blindsFor = rulesVersion => isEightRoundRules(rulesVersion) ? EIGHT_BLINDS : BLINDS;
+const CURRENT_TARGETS = [260, 660, 1320, 2450, 4200, 6600, 10000, 15600];
+const CURRENT_BLINDS = EIGHT_BLINDS.map((blind, index) => ({ ...blind, target: CURRENT_TARGETS[index] }));
+export const blindsFor = rulesVersion => rulesVersion === DECK_RULES ? CURRENT_BLINDS
+  : isEightRoundRules(rulesVersion) ? EIGHT_BLINDS : BLINDS;
+export const eliteTargetFor = rulesVersion => rulesVersion === DECK_RULES ? ELITE_TARGET : 2640;
 
 export const JOKERS = {
   ginkgo: { id: 'ginkgo', name: '银杏签', rarity: 'common', cost: 4, description: '顺子/四连顺/长顺：+50 底分，+2 倍' },
@@ -111,6 +154,18 @@ export const JOKERS = {
   gambler: { id: 'gambler', name: '好运签', rarity: 'rare', cost: 6, description: '每张加摸的「手气牌」：+1 倍且额外 ×1.25 倍' },
   shiny: { id: 'shiny', name: '翡翠匠', rarity: 'legendary', cost: 8, description: '每张点化牌（金/朱/翠）：×1.4 倍' },
   grandmaster: { id: 'grandmaster', name: '花开半夏', rarity: 'legendary', cost: 9, description: '所有牌型：+40 底分，×1.8 倍' },
+  cutSuit: { id: 'cutSuit', name: '断门令', rarity: 'rare', cost: 6, deckRules: true, description: '牌库每永久移除 6 张，+2 倍' },
+  holdTerminal: { id: 'holdTerminal', name: '幺九坐镇', rarity: 'rare', cost: 6, deckRules: true, description: '手中每留一张 1 或 9：×1.2 倍' },
+  replay258: { id: 'replay258', name: '将星印', rarity: 'rare', cost: 7, deckRules: true, description: '每张打出的 2、5、8 额外计一次牌面与点化' },
+  treasure258: { id: 'treasure258', name: '聚宝将', rarity: 'common', cost: 5, deckRules: true, description: '出牌全为 2、5、8：×1.8 倍，获得 2 积分' },
+  tea: { id: 'tea', name: '茶馆老客', rarity: 'rare', cost: 6, deckRules: true, description: '每次连势使之后的出牌永久 +1.5 倍' },
+  bloom: { id: 'bloom', name: '杠上开花', rarity: 'rare', cost: 6, deckRules: true, description: '每打出一次刻子或四同杠，之后的倍率系数增加 0.25' },
+  scrap: { id: 'scrap', name: '废牌生金', rarity: 'common', cost: 5, deckRules: true, description: '普通换牌时弃掉对子或幺九，永久 +15 底分' },
+  wind: { id: 'wind', name: '借东风', rarity: 'rare', cost: 6, deckRules: true, description: '付费加摸附带临时朱砂。用最后一手过关时返还本关加摸费用' },
+  noDiscards: { id: 'noDiscards', name: '破釜沉舟', rarity: 'rare', cost: 6, deckRules: true, description: '换牌次数用完时，×1.8 倍' },
+  wildcard: { id: 'wildcard', name: '听用', rarity: 'legendary', cost: 9, deckRules: true, late: true, description: '每关指定一种听用牌，每手可用其中一张替任意牌成牌' },
+  smallHu: { id: 'smallHu', name: '五张小胡', rarity: 'rare', cost: 7, deckRules: true, late: true, description: '一副面子和一对将也可按平胡评估' },
+  gapRun: { id: 'gapRun', name: '隔山顺', rarity: 'rare', cost: 7, deckRules: true, late: true, description: '同门每隔一点的三张牌也能组顺子或作为胡牌面子' },
 };
 
 export const TAROTS = {
@@ -118,6 +173,10 @@ export const TAROTS = {
   crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', count: 2, description: '随机点化 2 张牌为朱砂牌（倍数加 4）' },
   emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', count: 2, description: '随机点化 2 张牌为翡翠牌（倍数 ×1.5）' },
   fortune: { id: 'fortune', name: '招财符', cost: 2, grantGold: 6, description: '立刻收获 6 积分（净赚 4 积分）' },
+  banish: { id: 'banish', name: '绝门符', cost: 5, edit: 'banish', description: '指定一门，随机移除 6 张。本场至少保留 11 张牌' },
+  dye: { id: 'dye', name: '换花符', cost: 5, edit: 'dye', description: '从候选实体牌中选 3 张改成指定花色，点数和点化保留' },
+  bone: { id: 'bone', name: '刻骨符', cost: 6, edit: 'copy', description: '选 2 张候选实体牌改为指定牌种，保留原点化' },
+  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '从三个候选牌种中选一个，将该牌种的实体牌点化为竹韵' },
 };
 
 export const PLANET_COST = 3;
@@ -152,6 +211,16 @@ export const MELD_BY_ID = Object.fromEntries(MELDS.map(meld => [meld.id, meld]))
 const SEVEN_PAIR_TYPES = new Set(['sevenPairs', 'longQiDui', 'qingQiDui', 'jiangQiDui', 'qingLongQiDui']);
 const DOUBLE_ROOT_TYPES = new Set(['longQiDui', 'qingLongQiDui']);
 const TRIPLE_HU_TYPES = new Set(['duiDuiHu', 'qingDui', 'jiangDui']);
+const COMMON_HU_TYPES = new Set(['pingHu', 'duiDuiHu', 'qingYiSe']);
+export function planetIdFor(id, rulesVersion) {
+  if (rulesVersion !== DECK_RULES || MELD_BY_ID[id]?.family !== '川麻胡牌') return id;
+  if (SEVEN_PAIR_TYPES.has(id)) return 'sevenPairs';
+  return COMMON_HU_TYPES.has(id) ? 'pingHu' : 'daiYaoJiu';
+}
+export function planetName(id, rulesVersion) {
+  if (rulesVersion !== DECK_RULES) return MELD_BY_ID[id].name;
+  return ({ pingHu: '平胡系', sevenPairs: '七对系', daiYaoJiu: '大番胡系' })[id] ?? MELD_BY_ID[id].name;
+}
 
 export const tileSuit = kind => Math.floor(kind / 9);
 export const tileRank = kind => kind % 9 + 1;
@@ -160,9 +229,9 @@ export const tileKind = id => Math.floor(id / 4);
 export const isSingleSuit = tiles => tiles.length > 0 && tiles.every(tile => tileSuit(tile.kind) === tileSuit(tiles[0].kind));
 export const jokerSellValue = id => Math.max(1, Math.ceil((JOKERS[id]?.cost ?? 2) / 2));
 
-export function meldStats(id, levels = {}) {
+export function meldStats(id, levels = {}, rulesVersion) {
   const meld = MELD_BY_ID[id];
-  const level = Math.max(1, levels[id] ?? 1);
+  const level = Math.max(1, levels[planetIdFor(id, rulesVersion)] ?? 1);
   return {
     level,
     chips: meld.base + (level - 1) * meld.levelChips,
@@ -175,35 +244,38 @@ function isSealedByBoss(kind, boss) {
   return (boss === 'sealWan' && suit === 0) || (boss === 'sealTong' && suit === 1) || (boss === 'sealTiao' && suit === 2);
 }
 
-function canPartitionMelds(counts, { onlyTriples = false, requireTerminal = false } = {}) {
+function canPartitionMelds(counts, { onlyTriples = false, requireTerminal = false, gapRun = false } = {}) {
   const first = counts.findIndex(count => count > 0);
   if (first === -1) return true;
   const rank = tileRank(first);
   const isTerm = rank === 1 || rank === 9;
   if (counts[first] >= 3 && (!requireTerminal || isTerm)) {
     counts[first] -= 3;
-    const ok = canPartitionMelds(counts, { onlyTriples, requireTerminal });
+    const ok = canPartitionMelds(counts, { onlyTriples, requireTerminal, gapRun });
     counts[first] += 3;
     if (ok) return true;
   }
-  if (!onlyTriples && rank <= 7 && counts[first + 1] > 0 && counts[first + 2] > 0) {
-    if (!requireTerminal || rank === 1 || rank === 7) {
+  if (!onlyTriples) {
+    for (let step = 1; step <= (gapRun ? 2 : 1); step += 1) {
+      const end = rank + step * 2;
+      if (end > 9 || !counts[first + step] || !counts[first + step * 2]
+        || (requireTerminal && rank !== 1 && end !== 9)) continue;
       counts[first] -= 1;
-      counts[first + 1] -= 1;
-      counts[first + 2] -= 1;
-      const ok = canPartitionMelds(counts, { onlyTriples, requireTerminal });
+      counts[first + step] -= 1;
+      counts[first + step * 2] -= 1;
+      const ok = canPartitionMelds(counts, { requireTerminal, gapRun });
       counts[first] += 1;
-      counts[first + 1] += 1;
-      counts[first + 2] += 1;
+      counts[first + step] += 1;
+      counts[first + step * 2] += 1;
       if (ok) return true;
     }
   }
   return false;
 }
 
-function analyzeSichuanHu(kinds) {
+function analyzeSichuanHu(kinds, { smallHu, gapRun, deckRules }) {
   const len = kinds.length;
-  if (len !== 8 && len !== 11 && len !== 14) return null;
+  if (len !== 8 && len !== 11 && len !== 14 && !(len === 5 && smallHu)) return null;
   const counts = Array(27).fill(0);
   for (const kind of kinds) counts[kind] += 1;
   const suits = new Set(kinds.map(tileSuit)).size;
@@ -215,8 +287,8 @@ function analyzeSichuanHu(kinds) {
     const r = tileRank(kind);
     return r === 1 || r === 9;
   });
-  const roots = counts.filter(c => c === 4).length;
-  const sevenPairs = len === 14 && counts.every(c => c === 0 || c === 2 || c === 4);
+  const roots = counts.filter(c => deckRules ? c >= 4 : c === 4).length;
+  const sevenPairs = len === 14 && counts.every(c => c % 2 === 0 && (deckRules || c <= 4));
 
   let standard = false;
   let allTriples = false;
@@ -224,16 +296,17 @@ function analyzeSichuanHu(kinds) {
   for (let pair = 0; pair < 27; pair += 1) {
     if (counts[pair] < 2) continue;
     counts[pair] -= 2;
-    if (canPartitionMelds(counts)) {
+    if (canPartitionMelds(counts, { gapRun })) {
       standard = true;
       if (canPartitionMelds(counts, { onlyTriples: true })) allTriples = true;
       const r = tileRank(pair);
-      if ((r === 1 || r === 9) && canPartitionMelds(counts, { requireTerminal: true })) allTerminalMelds = true;
+      if ((r === 1 || r === 9) && canPartitionMelds(counts, { requireTerminal: true, gapRun })) allTerminalMelds = true;
     }
     counts[pair] += 2;
   }
 
   if (!sevenPairs && !standard) return null;
+  if (len === 5) return { pingHu: true, roots };
   return {
     sevenPairs,
     longQiDui: sevenPairs && roots > 0,
@@ -253,30 +326,61 @@ function analyzeSichuanHu(kinds) {
 }
 
 export function evaluateMeld(tiles, context = {}) {
+  let best = scoreMeld(tiles, context);
+  if (context.rulesVersion !== DECK_RULES || !context.jokers?.includes('wildcard') || context.wildKind == null) return best;
+  const wild = tiles.findIndex(tile => tile.kind === context.wildKind);
+  if (wild < 0) return best;
+  const kinds = tiles.map(tile => tile.kind);
+  const candidates = new Set();
+  const offsets = context.jokers.includes('gapRun') ? [0, -1, 1, -2, 2, -4, 4] : [0, -1, 1, -2, 2];
+  // 一张听用必须和至少一张实体牌同组，只需尝试同种牌及同行可接的点数。
+  for (const [index, kind] of kinds.entries()) {
+    if (index === wild) continue;
+    for (const offset of offsets) {
+      const candidate = kind + offset;
+      if (tileSuit(candidate) === tileSuit(kind)) candidates.add(candidate);
+    }
+  }
+  for (const kind of candidates) {
+    if (kind === context.wildKind) continue;
+    kinds[wild] = kind;
+    const value = scoreMeld(tiles, context, kinds);
+    if (value && (!best || value.score > best.score)) {
+      best = { ...value, triggers: [...value.triggers, `听用代作 ${tileName(kind)}`] };
+    }
+  }
+  return best;
+}
+
+function scoreMeld(tiles, context, replacement) {
   if (tiles.length < 2 || tiles.length > HAND_LIMIT) return null;
   const { jokers = [], levels = {}, lastFamily = null, gold = 0, playsLeft = PLAYS_PER_ROUND,
     boss = null, huBlocked = false, lastMeldId = null, rulesVersion, talentHuChips = 0,
     selfDrawAvailable = false, selfDrawTileId } = context;
   const eightRounds = isEightRoundRules(rulesVersion);
+  const deckRules = rulesVersion === DECK_RULES;
+  const gapRun = deckRules && jokers.includes('gapRun');
   if (boss === 'minThree' && tiles.length < 3) return null;
-  const includesDraw = rulesVersion === SELF_DRAW_RULES && selfDrawAvailable && selfDrawTileId != null
+  const includesDraw = hasSelfDraw(rulesVersion) && selfDrawAvailable && selfDrawTileId != null
     && tiles.some(tile => tile.id === selfDrawTileId);
 
-  const kinds = tiles.map(tile => tile.kind).sort((a, b) => a - b);
+  const kinds = (replacement ? [...replacement] : tiles.map(tile => tile.kind)).sort((a, b) => a - b);
   const suits = new Set(kinds.map(tileSuit)).size;
+  const physicalSuits = replacement ? new Set(tiles.map(tile => tileSuit(tile.kind))).size : suits;
   const counts = new Map();
   for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const uniqueKinds = [...counts.keys()];
   const countValues = [...counts.values()];
   const same = counts.size === 1;
   const consecutive = suits === 1 && counts.size === kinds.length && kinds.every((kind, index) => kind === kinds[0] + index);
+  const staggered = gapRun && suits === 1 && kinds.length === 3 && kinds[1] === kinds[0] + 2 && kinds[2] === kinds[0] + 4;
   const twoPair = kinds.length === 4 && counts.size === 2 && countValues.every(value => value === 2);
   const linkedPair = twoPair && suits === 1 && uniqueKinds[1] === uniqueKinds[0] + 1;
   const house = kinds.length === 5 && counts.size === 2 && countValues.includes(3);
-  const hu = huBlocked ? null : analyzeSichuanHu(kinds);
+  const hu = huBlocked ? null : analyzeSichuanHu(kinds, { gapRun, deckRules, smallHu: deckRules && jokers.includes('smallHu') });
   const matches = {
     pair: kinds.length === 2 && same,
-    sequence: kinds.length === 3 && consecutive,
+    sequence: (kinds.length === 3 && consecutive) || staggered,
     twoPair,
     triple: kinds.length === 3 && same,
     fourRun: kinds.length === 4 && consecutive,
@@ -307,38 +411,50 @@ export function evaluateMeld(tiles, context = {}) {
   let enhanceAddChips = 0;
   let enhanceAddMult = 0;
   let enhanceXMult = 1;
+  const is258 = kind => [2, 5, 8].includes(tileRank(kind));
+  const repeats258 = deckRules && jokers.includes('replay258');
   for (const tile of tiles) {
     const rank = tileRank(tile.kind);
+    const repeats = repeats258 && is258(tile.kind) ? 2 : 1;
     if (!isSealedByBoss(tile.kind, boss)) {
-      tileRankSum += rank;
-      tileChips += rank * 2;
+      tileRankSum += rank * repeats;
+      tileChips += rank * 2 * repeats;
     }
     if (tile.paid) paidCount += 1;
-    if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += 30; }
-    else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += 4; }
-    else if (tile.enhance === 'jade') { enhancedCount += 1; enhanceXMult *= 1.5; }
+    if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += 30 * repeats; }
+    else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += 4 * repeats; }
+    else if (tile.enhance === 'jade') { enhancedCount += 1; enhanceXMult *= 1.5 ** repeats; }
+    else if (tile.enhance === 'bamboo') enhancedCount += 1;
+    if (tile.tempRuby) {
+      if (!tile.enhance) enhancedCount += 1;
+      enhanceAddMult += 4 * repeats;
+    }
   }
-  const terminals = kinds.filter(kind => {
-    const rank = tileRank(kind);
-    return rank === 1 || rank === 9;
-  }).length;
+  const isTerminal = kind => tileRank(kind) === 1 || tileRank(kind) === 9;
+  const terminals = tiles.filter(tile => isTerminal(tile.kind)).length;
+  const selected = deckRules ? new Set(tiles.map(tile => tile.id)) : null;
+  const kept = deckRules ? (context.hand ?? []).filter(tile => !selected.has(tile.id)) : [];
+  const bambooCount = kept.filter(tile => tile.enhance === 'bamboo').length;
+  const heldTerminal = jokers.includes('holdTerminal') ? kept.filter(tile => isTerminal(tile.kind)).length : 0;
 
   let best = null;
   for (const meld of MELDS) {
     if (!matches[meld.id]) continue;
-    const stats = meldStats(meld.id, levels);
+    const stats = meldStats(meld.id, levels, rulesVersion);
     let chips = stats.chips + tileChips + enhanceAddChips + paidCount * PAID_TILE_CHIPS;
     let mult = stats.mult + enhanceAddMult + paidCount * PAID_TILE_MULT;
     const chipParts = [`牌型 ${stats.chips}`];
     if (tileChips) chipParts.push(`点数 ${tileRankSum}×2(${tileChips})`);
     const multParts = [`牌型 ${stats.mult}`];
     const triggers = [];
-    const talentChips = hasTalents(rulesVersion) && tiles.length >= 11 && meld.family === '川麻胡牌'
+    const talentChips = hasTalents(rulesVersion) && (hasNewEconomy(rulesVersion) || tiles.length >= 11)
+      && meld.family === '川麻胡牌'
       ? talentHuChips : 0;
     if (talentChips) {
+      const name = hasNewEconomy(rulesVersion) ? TALENTS.hu.name : '大胡天赋';
       chips += talentChips;
-      chipParts.push(`大胡天赋(${talentChips})`);
-      triggers.push(`大胡天赋 +${talentChips} 底分`);
+      chipParts.push(`${name}(${talentChips})`);
+      triggers.push(`${name} +${talentChips} 底分`);
     }
     if (paidCount) {
       const paidChips = paidCount * PAID_TILE_CHIPS;
@@ -358,6 +474,10 @@ export function evaluateMeld(tiles, context = {}) {
       mult *= enhanceXMult;
       multParts.push(`翡翠(${xText})`);
       triggers.push(`翡翠牌 ${xText}`);
+    }
+    if (bambooCount) {
+      mult *= 1.25 ** bambooCount;
+      multParts.push(`竹韵留牌(×${Number((1.25 ** bambooCount).toFixed(3))})`);
     }
 
     const chain = Boolean(lastFamily && lastFamily !== meld.family);
@@ -396,7 +516,7 @@ export function evaluateMeld(tiles, context = {}) {
         chips += 40; mult += 3;
         chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(3)`);
         triggers.push(`${joker.name} 40底 3倍`);
-      } else if (id === 'lamp' && suits === 2) {
+      } else if (id === 'lamp' && physicalSuits === 2) {
         chips += 45; mult += 2;
         chipParts.push(`${joker.name}(45)`); multParts.push(`${joker.name}(2)`);
         triggers.push(`${joker.name} 45底 2倍`);
@@ -414,7 +534,7 @@ export function evaluateMeld(tiles, context = {}) {
         mult *= 1.5;
         multParts.push(`${joker.name}(×1.5)`);
         triggers.push(`${joker.name} ×1.5`);
-      } else if (id === 'silk' && suits === 1) {
+      } else if (id === 'silk' && physicalSuits === 1) {
         mult = (mult + 4) * 1.4;
         multParts.push(`${joker.name}(4, ×1.4)`);
         triggers.push(`${joker.name} 4倍×1.4`);
@@ -444,6 +564,22 @@ export function evaluateMeld(tiles, context = {}) {
         chips += 40; mult *= 1.8;
         chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(×1.8)`);
         triggers.push(`${joker.name} 40底×1.8`);
+      } else if (deckRules) {
+        const growth = context.jokerGrowth?.[id] ?? 0;
+        let extraChips = 0;
+        let extraMult = 0;
+        let factor = 1;
+        if (id === 'cutSuit') extraMult = 2 * Math.floor((context.removedCount ?? 0) / 6);
+        if (id === 'holdTerminal') factor = 1.2 ** heldTerminal;
+        if (id === 'treasure258' && tiles.every(tile => is258(tile.kind))) factor = 1.8;
+        if (id === 'tea') extraMult = growth * 1.5;
+        if (id === 'bloom') factor = 1 + growth * 0.25;
+        if (id === 'scrap') extraChips = growth * 15;
+        if (id === 'noDiscards' && context.discards === 0) factor = 1.8;
+        chips += extraChips;
+        mult = (mult + extraMult) * factor;
+        if (extraChips) chipParts.push(`${joker.name}(${extraChips})`);
+        if (extraMult || factor !== 1) multParts.push(`${joker.name}(${extraMult || `×${Number(factor.toFixed(3))}`})`);
       }
     }
 
@@ -451,8 +587,8 @@ export function evaluateMeld(tiles, context = {}) {
     const rawScore = chips * mult * repeatFactor;
     const baseScore = Math.round(rawScore);
     const selfDraw = includesDraw && meld.family === '川麻胡牌';
-    const uncappedScore = selfDraw ? Math.round(rawScore * SELF_DRAW_MULTIPLIER) : baseScore;
-    const score = Math.min(uncappedScore, baseScore + SELF_DRAW_BONUS_CAP);
+    const uncappedScore = selfDraw ? Math.round(rawScore * selfDrawMultiplierFor(rulesVersion)) : baseScore;
+    const score = rulesVersion === SELF_DRAW_RULES ? Math.min(uncappedScore, baseScore + SELF_DRAW_BONUS_CAP) : uncappedScore;
     if (!best || score >= best.score) {
       best = {
         id: meld.id, name: meld.name, family: meld.family, level: stats.level,
@@ -476,7 +612,8 @@ export function waitingTiles(selected, counts, context = {}, enhanced = {}, { pa
       const tiles = variants.length < count ? [...variants, { kind }] : variants;
       // 等张只展示牌种，临时编号用于模拟刚摸到的实体牌。
       const drawContext = { ...context, selfDrawTileId: -1 };
-      const scores = tiles.map(tile => evaluateMeld([...selected, { ...tile, id: -1, paid }], drawContext)).filter(Boolean);
+      const tempRuby = paid && context.rulesVersion === DECK_RULES && context.jokers?.includes('wind');
+      const scores = tiles.map(tile => evaluateMeld([...selected, { ...tile, id: -1, paid, tempRuby }], drawContext)).filter(Boolean);
       if (scores.length) {
         scores.sort((a, b) => b.score - a.score);
         matches.push({ kind, count, meld: scores[0], minScore: scores[scores.length - 1].score });
@@ -488,30 +625,23 @@ export function waitingTiles(selected, counts, context = {}, enhanced = {}, { pa
   return { matches, hits, total, chance: total ? hits / total : 0 };
 }
 
-export function drawChance(hits, total, draws) {
-  if (!total || !hits) return 0;
-  let miss = 1;
-  for (let index = 0; index < Math.min(total, draws); index += 1) {
-    miss *= Math.max(0, total - hits - index) / (total - index);
-  }
-  return 1 - miss;
-}
-
 // 保留完整的成牌选择。全选同门时，可以从选中的牌里打出一手胡牌。
 export function resolvePlaySelection(tiles, context = {}) {
   const meld = evaluateMeld(tiles, context);
   if (meld) return { tiles, meld };
-  if (tiles.length < 8 || !isSingleSuit(tiles)) return null;
+  if (tiles.length < 8 || (!isSingleSuit(tiles)
+    && !(context.rulesVersion === DECK_RULES && context.jokers?.includes('wildcard')))) return null;
   return bestMeldInHand(tiles, context, { huOnly: true });
 }
 
 // 找出当前手牌里得分最高的一手（用于界面「推荐一手」提示，不改状态）。
-export function bestMeldInHand(hand, context = {}, { huOnly = false } = {}) {
+export function bestMeldInHand(hand, context = {}, { huOnly = false, accepts } = {}) {
   if (huOnly && context.huBlocked) return null;
   let best = null;
   const consider = tiles => {
     const meld = evaluateMeld(tiles, context);
-    if (meld && (!best || meld.score > best.meld.score || (meld.score === best.meld.score && tiles.length > best.tiles.length))) {
+    if (meld && (!accepts || accepts(meld, tiles))
+      && (!best || meld.score > best.meld.score || (meld.score === best.meld.score && tiles.length > best.tiles.length))) {
       best = { tiles: [...tiles], meld };
     }
   };
@@ -603,6 +733,16 @@ export function calculateReward(points, cleared) {
 
 export function rewardFor(run) {
   if (!isEightRoundRules(run.rulesVersion)) return calculateReward(run.points, run.cleared);
+  if (hasNewEconomy(run.rulesVersion)) {
+    const base = [0, 2, 6, 12, 22, 34, 48, 64, 80][run.cleared];
+    const excess = run.roundResults.reduce((sum, { score, target }) => sum + (score - target) / target, 0);
+    // 各关按目标归一化，前期的超额也有价值，极高分之后放缓返币增长。
+    const bonus = Math.min(excess, 5) * 8 + Math.max(0, excess - 5) * 5;
+    const clearedAll = run.cleared === EIGHT_BLINDS.length;
+    const atCheckpoint = run.cleared === CHECKPOINT && run.phase === 'shop';
+    const dividend = clearedAll || atCheckpoint ? run.talentLevels?.dividend ?? 0 : 0;
+    return Math.min(200, base + (clearedAll ? 15 : 0) + Math.floor(bonus * (10 + dividend) / 10));
+  }
   const base = [0, 1, 4, 10, 20, 27, 35, 44, 55][run.cleared];
   const bonus = run.roundResults.reduce((sum, { score, target }) => sum + Math.floor((score - target) * 4 / target), 0);
   return Math.min(150, base + bonus);

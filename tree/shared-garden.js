@@ -76,3 +76,4 @@ export const requestFeed = () => request('/api/garden?with=barrage');
 export const requestBarrage = operation => request('/api/garden/barrage', operation);
 export const requestTreasure = operation => request('/api/garden/treasure', operation);
 export const requestMahjong = operation => request('/api/garden/mahjong', operation);
+export const requestMahjongRecords = () => request('/api/local/mahjong-records');
