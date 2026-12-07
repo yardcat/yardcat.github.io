@@ -1615,7 +1615,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong-ranking-empty { color: var(--mahjong-muted); font-size: .78rem; }
 /* 顶栏最右侧的「放弃 / 结算通关」：弱化成文字按钮，避免和排行、规则抢注意力。 */
 .mahjong .mahjong-header-actions #mahjong-settle {
-  margin-inline-start: .18rem;
+  margin-inline-start: 0;
   color: var(--mahjong-muted);
   font-size: .78rem;
   font-weight: 600;
@@ -1624,6 +1624,9 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   background: #efe4e0;
   color: #8c3a2c;
 }
+/* 「放弃」单独隔开：只在它出现时才画这道竖线。 */
+.mahjong-header-divider { display: none; flex: none; width: 1px; height: 1.1rem; margin-inline: .3rem .26rem; background: #d5dac8; }
+.mahjong-header-actions:has(#mahjong-settle:not([hidden])) .mahjong-header-divider { display: block; }
 
 @media (min-width: 47.5rem) {
   .mahjong-hand { --mahjong-columns: 14; }
