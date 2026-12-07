@@ -1,5 +1,5 @@
 import { TREASURE_GROUP_NAMES } from '../../tree/garden-copy.mjs';
-import { CURRENT_RULES as MAHJONG_RULES } from '../../tree/mahjong-rules.mjs';
+import { hasDeckRules } from '../../tree/mahjong-rules.mjs';
 import { TREASURE_COIN_LIMIT as MAX } from './store.js';
 import { GIFT_GOODS, HOUR, LIU_GIFTS, MINUTE, SLOTS_PER_HOUR, VISIT_WINDOW, visitForSlot, visitSlotAt } from '../../tree/visitor-schedule.mjs';
 
@@ -220,7 +220,7 @@ async function operateTreasure(store, input) {
     // 老页面仍能显示最近一页，新页面只用摘要，完整记录走分页。
     if (visitorHistory !== 'paged') treasure.visitorLog = visitorLog.slice(0, VISIT_PAGE_SIZE);
     return { status, body: { treasure, prices, treasureSets, shop, skinShop, serverTime: now, visitor,
-      mahjongActive: Boolean(mahjong?.localTickets?.some(ticket => ticket.rulesVersion === MAHJONG_RULES)),
+      mahjongActive: Boolean(mahjong?.localTickets?.some(ticket => hasDeckRules(ticket.rulesVersion))),
       visitSummary: { latestSlot: visitorLog[0]?.slot ?? slot, pending, pendingCount }, nextVisitAt: hourStart + HOUR, ...extra } };
   };
   if (action === 'sync') return reply(200, state);

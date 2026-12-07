@@ -22,10 +22,10 @@ export function json(data, status = 200, extra = {}) {
   });
 }
 
-export async function readJson(request, missingMessage) {
+export async function readJson(request, missingMessage, maxBodyBytes = MAX_BODY_BYTES) {
   const body = await request.text();
   if (!body) throw new HttpError(400, missingMessage);
-  if (encoder.encode(body).length > MAX_BODY_BYTES) {
+  if (encoder.encode(body).length > maxBodyBytes) {
     throw new HttpError(413, '提交内容过长。');
   }
   try {

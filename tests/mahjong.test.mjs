@@ -5,7 +5,7 @@ import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { dealOpening } from '../server/_shared/mahjong-state.js';
 import { createRun, moveRun, publicRun, recordMove, replayRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  CURRENT_RULES, ECONOMY_RULES, EIGHT_ROUND_RULES, SELF_DRAW_RULES, TALENT_RULES, TICKET_ITEM_ID,
+  CURRENT_RULES, DECK_RULES, ECONOMY_RULES, EIGHT_ROUND_RULES, SELF_DRAW_RULES, TALENT_RULES, TICKET_ITEM_ID,
   bestMeldInHand, blindsFor,
   evaluateMeld, jokerSellValue, resolvePlaySelection, rewardFor, talentRewardFor, tileKind, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
@@ -319,7 +319,8 @@ test('自摸使用本手最后一次加摸的牌，每关只触发一次，额�
   assert.equal(moveRun(current, { action: 'draw' }).error, undefined);
   const currentContext = scoringContext(publicRun(current));
   const currentScore = evaluateMeld(current.hand, currentContext);
-  assert.equal(currentScore.score, Math.round(base.chips * base.actualMultiplier * 2));
+  const currentBase = evaluateMeld(current.hand, { ...currentContext, selfDrawAvailable: false });
+  assert.equal(currentScore.score, Math.round(currentBase.chips * currentBase.actualMultiplier * 2));
   assert.equal(currentScore.selfDrawCapped, false);
   assert.ok(currentScore.selfDrawBonus > 120);
 });
@@ -357,12 +358,18 @@ test('八关本地入场可重试，按服务端重放结算且同一张入场�
   assert.deepEqual(duplicate.receipt, settled.receipt);
 });
 
-test('当前天赋点按过关和精英桌发放', () => {
+test('新版第六关起发天赋点，通关时每五积分换一点', () => {
   const version = { rulesVersion: CURRENT_RULES };
   assert.deepEqual(talentRewardFor({ ...version, cleared: 1, gold: 60 }), { base: 0, eliteBonus: 0, total: 0 });
-  assert.deepEqual(talentRewardFor({ ...version, cleared: 5, gold: 30 }), { base: 4, eliteBonus: 0, total: 4 });
-  assert.deepEqual(talentRewardFor({ ...version, cleared: 8, roundResults: [{}, {}, {}, { target: 2940 }] }),
-    { base: 8, eliteBonus: 1, total: 9 });
+  assert.deepEqual(talentRewardFor({ ...version, cleared: 5, gold: 30 }), { base: 0, eliteBonus: 0, total: 0 });
+  assert.deepEqual(talentRewardFor({ ...version, cleared: 6, gold: 60 }), { base: 1, eliteBonus: 0, total: 1 });
+  assert.deepEqual(talentRewardFor({ ...version, cleared: 7, gold: 60 }), { base: 3, eliteBonus: 0, total: 3 });
+  const cleared = { ...version, cleared: 8, gold: 37, roundResults: [{}, {}, {}, { target: 2940 }] };
+  assert.deepEqual(talentRewardFor({ ...cleared, cleared: 4 }), { base: 0, eliteBonus: 1, total: 1 });
+  assert.deepEqual(talentRewardFor(cleared), { base: 5, eliteBonus: 1, goldExchange: { gold: 37, points: 7 }, total: 13 });
+  assert.deepEqual(talentRewardFor({ ...cleared, gold: 60 }),
+    { base: 5, eliteBonus: 1, goldExchange: { gold: 60, points: 12 }, total: 18 });
+  assert.deepEqual(talentRewardFor({ ...cleared, rulesVersion: DECK_RULES }), { base: 8, eliteBonus: 1, total: 9 });
   assert.deepEqual(talentRewardFor({ rulesVersion: SELF_DRAW_RULES, cleared: 5, gold: 30 }),
     { base: 4, bonus: 3, total: 7 });
   assert.equal(talentRewardFor({ rulesVersion: EIGHT_ROUND_RULES, cleared: 5, gold: 30 }), null);
@@ -437,6 +444,35 @@ test('旧版翻牌操作无法重放，正常加摸自摸仍翻倍并返还胡�
   assert.equal(moveRun(run, { action: 'play', ids: selected.map(tile => tile.id) }).error, undefined);
   assert.equal(run.lastPlay.score, ordinary.score * 2);
   assert.equal(run.gold, 9);
+});
+
+test('满手后可继续付费加摸，指定弃牌且保留普通换牌次数', () => {
+  const hand = Array.from({ length: 11 }, (_, kind) => copy(kind));
+  const deck = [11, 12, 13, 14, 15].map(kind => copy(kind).id);
+  const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck }) });
+  Object.assign(run, { round: 2, gold: 13 });
+  for (let i = 0; i < 3; i += 1) {
+    assert.equal(moveRun(run, { action: 'draw' }).error, undefined);
+  }
+  assert.equal(run.hand.length, 14);
+  assert.ok(moveRun(run, { action: 'draw' }).error);
+  assert.ok(moveRun(run, { action: 'draw', ids: [deck[3]] }).error);
+  assert.equal(run.gold, 7);
+  assert.equal(moveRun(run, { action: 'draw', ids: [hand[0].id] }).error, undefined);
+  assert.equal(run.hand.length, 14);
+  assert.equal(run.hand.some(tile => tile.id === hand[0].id), false);
+  assert.equal(run.hand.at(-1).id, deck[3]);
+  assert.equal(run.hand.at(-1).paid, true);
+  assert.equal(run.selfDrawTileId, deck[3]);
+  assert.equal(run.discards, 3);
+  assert.equal(run.gold, 3);
+  assert.ok(moveRun(run, { action: 'draw', ids: [hand[1].id] }).error);
+  assert.equal(run.hand.some(tile => tile.id === hand[1].id), true);
+  run.gold = 4;
+  assert.equal(moveRun(run, { action: 'draw', ids: [hand[1].id] }).error, undefined);
+  assert.equal(run.roundDraws, 5);
+  assert.equal(run.gold, 0);
+  assert.equal(run.selfDrawTileId, deck[4]);
 });
 
 test('停用的免费亮听天赋只退回一次升级点数', async () => {
@@ -539,7 +575,7 @@ test('两位访客只能买到同一阶一次，已开的牌局保留其天赋�
   assert.equal(snapshot.localResume, undefined);
 });
 
-test('当前入场券按服务端重放发一次天赋点，历史八关榜只读', async () => {
+test('按服务端重放结算前两关的牌局，历史八关榜只读', async () => {
   const scoringJokers = ['ginkgo', 'double', 'clay', 'silk', 'grandmaster'];
   let completed;
   for (let seed = 1; seed <= 32 && !completed; seed += 1) {
@@ -585,7 +621,7 @@ test('当前入场券按服务端重放发一次天赋点，历史八关榜只�
   assert.equal(previous.status, 410);
   const current = await (await api(mahjong, kv, settle)).json();
   const expected = talentRewardFor(completed.run);
-  assert.ok(expected.total > 0);
+  assert.equal(expected.total, 0);
   assert.deepEqual(current.receipt.talentReward, expected);
   assert.equal(current.talents.points, expected.total);
   assert.equal(current.eightRoundScores.length, 2);

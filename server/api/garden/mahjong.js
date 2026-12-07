@@ -2,6 +2,8 @@ import { HttpError, json, readJson } from '../../_shared/http.js';
 import { createTreasureStore } from '../../_shared/store.js';
 import { operateMahjong, readTodayMahjongRecords } from '../../_shared/mahjong-state.js';
 
+const MAX_MAHJONG_BODY_BYTES = 32 * 1024;
+
 export async function onRecordsRequest({ request, kv }) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return json({ error: '不支持此请求方法。' }, 405, { Allow: 'GET, HEAD' });
@@ -18,7 +20,7 @@ export async function onRecordsRequest({ request, kv }) {
 export async function onRequest({ request, kv }) {
   if (request.method !== 'POST') return json({ error: '不支持此请求方法。' }, 405, { Allow: 'POST' });
   try {
-    const input = await readJson(request, '请输入牌桌操作。');
+    const input = await readJson(request, '请输入牌桌操作。', MAX_MAHJONG_BODY_BYTES);
     const result = await operateMahjong(createTreasureStore(kv), input);
     return json(result.body, result.status);
   } catch (error) {

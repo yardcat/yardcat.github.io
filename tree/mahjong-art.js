@@ -1,4 +1,4 @@
-import { RANKS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.8';
+import { RANKS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.14';
 
 const INK = '#1e2c3a';
 const RED = '#b92b27';
@@ -25,25 +25,41 @@ function bigOneDot() {
     + `<circle cx="20" cy="27" r="1.1" fill="#fff8e6"/>`;
 }
 
+const STALK_LIGHT = { [BLUE]: '#8fb2dd', [GREEN]: '#82bd9b', [RED]: '#e39188' };
+const STALK_DARK = { [BLUE]: '#16346a', [GREEN]: '#184b2d', [RED]: '#7c1d19' };
+
 function stalk(x, y, h, color) {
-  const w = 3.2;
-  const rx = (x - w / 2).toFixed(2);
-  const mid = (y + h / 2).toFixed(2);
-  const bot = (y + h).toFixed(2);
-  return `<rect x="${rx}" y="${y.toFixed(2)}" width="${w}" height="${h.toFixed(2)}" rx="1.4" fill="${color}"/>`
-    + `<line x1="${(x - 2.3).toFixed(2)}" y1="${(y + 1.1).toFixed(2)}" x2="${(x + 2.3).toFixed(2)}" y2="${(y + 1.1).toFixed(2)}" stroke="${color}" stroke-width="1.3" stroke-linecap="round"/>`
-    + `<line x1="${(x - 2.1).toFixed(2)}" y1="${mid}" x2="${(x + 2.1).toFixed(2)}" y2="${mid}" stroke="#fff8e6" stroke-width="1.1" stroke-linecap="round"/>`
-    + `<line x1="${(x - 2.3).toFixed(2)}" y1="${(bot - 1.1).toFixed(2)}" x2="${(x + 2.3).toFixed(2)}" y2="${(bot - 1.1).toFixed(2)}" stroke="${color}" stroke-width="1.3" stroke-linecap="round"/>`;
+  // 竹竿做成圆角、带高光和两道竹节，比纯色矩形更有质感。
+  const w = 3.4;
+  const l = x - w / 2;
+  const r = x + w / 2;
+  const top = y + 0.4;
+  const bot = y + h - 0.4;
+  const n1 = y + h * 0.3;
+  const n2 = y + h * 0.7;
+  const light = STALK_LIGHT[color] ?? '#9aa7b0';
+  const dark = STALK_DARK[color] ?? INK;
+  const f = value => value.toFixed(2);
+  return `<path d="M${f(l)} ${f(top + 1.2)} Q${f(l)} ${f(top)} ${f(l + 1.2)} ${f(top)} H${f(r - 1.2)} Q${f(r)} ${f(top)} ${f(r)} ${f(top + 1.2)} V${f(bot - 1.2)} Q${f(r)} ${f(bot)} ${f(r - 1.2)} ${f(bot)} H${f(l + 1.2)} Q${f(l)} ${f(bot)} ${f(l)} ${f(bot - 1.2)} Z" fill="${color}" stroke="${dark}" stroke-width=".4"/>`
+    + `<rect x="${f(l + 0.55)}" y="${f(top + 1.1)}" width=".75" height="${f(bot - top - 2.2)}" rx=".38" fill="${light}" opacity=".8"/>`
+    + `<path d="M${f(l + 0.3)} ${f(n1)} H${f(r - 0.3)} M${f(l + 0.3)} ${f(n2)} H${f(r - 0.3)}" stroke="${dark}" stroke-width=".55" stroke-linecap="round"/>`
+    + `<path d="M${f(l + 0.3)} ${f(n1 + 0.7)} H${f(r - 0.3)} M${f(l + 0.3)} ${f(n2 + 0.7)} H${f(r - 0.3)}" stroke="${light}" stroke-width=".4" stroke-linecap="round" opacity=".7"/>`;
 }
 
 function birdOneBamboo() {
-  // 幺鸡（一条）：写意小鸟立于翠竹之上
-  return `<path d="M9 40c6-2 15-2 22 0" stroke="${GREEN}" stroke-width="2.2" stroke-linecap="round" fill="none"/>`
-    + `<path d="M18 39c-4-4-5-9-3-14 2-4 6-6 9-6 2 0 4 1 5 3l4 1-3 2c0 5-2 10-7 13l-5 1Z" fill="${GREEN}"/>`
-    + `<path d="M18 35c-2-3-2-7 1-10 3 2 5 5 5 9-2 1-4 1-6 1Z" fill="${RED}" opacity=".9"/>`
-    + `<circle cx="25.5" cy="22.5" r="1.2" fill="#fff8e6"/>`
-    + `<path d="M14 40l-2 5M21 40l1 5" stroke="${BLUE}" stroke-width="1.6" stroke-linecap="round"/>`
-    + `<path d="M11 16c2 2 5 2 8 0M25 14c2-2 4-2 6 0" stroke="${GREEN}" stroke-width="1.4" stroke-linecap="round" fill="none"/>`;
+  // 幺鸡（一条）：翠竹栖鸟，补上鸟喙、眼珠、羽色层次与竹叶。
+  return `<path d="M8 40.5c5-1.6 12-1.6 17 0M22 40.5c4-1.4 8-1.4 12 0" stroke="${GREEN}" stroke-width="1.8" stroke-linecap="round" fill="none"/>`
+    + `<path d="M13 40.5v-7M28 40.5v-6" stroke="${GREEN}" stroke-width="1.4" stroke-linecap="round"/>`
+    + `<path d="M17 38c-4-4-5-10-2-15 2-4 6-6 10-5 3 1 5 3 5 6l4 1-3 2c0 5-2 9-6 11l-8 0Z" fill="${GREEN}"/>`
+    + `<path d="M17 35c-2-3-2-7 1-10 3-2 6-2 8 1 1 2 1 5-1 7-2 2-5 3-8 2Z" fill="#3d8a5a"/>`
+    + `<path d="M18 33c-1-2-1-5 1-7 2-1 4-1 5 1-2 2-4 4-6 6Z" fill="${RED}" opacity=".9"/>`
+    + `<path d="M21 37l-4 4M19 35l-5 2" stroke="${GREEN}" stroke-width="1.5" stroke-linecap="round"/>`
+    + `<circle cx="26.5" cy="22.5" r="1.5" fill="#fff8e6"/>`
+    + `<circle cx="26.8" cy="22.5" r=".85" fill="${INK}"/>`
+    + `<path d="M28 24l4 1-4 1.5" fill="#cf8a3a"/>`
+    + `<path d="M19 39l-2 4M24 39l1 4" stroke="#a8783c" stroke-width="1.2" stroke-linecap="round"/>`
+    + `<path d="M11 16c2 2 5 2 8 0M26 14c2-2 4-2 6 0" stroke="${GREEN}" stroke-width="1.4" stroke-linecap="round" fill="none"/>`
+    + `<path d="M13 34c-3-1-5-3-6-6 3 0 6 2 7 5M27 32c3-1 5-3 6-6-3 0-6 2-7 5" fill="${GREEN}" opacity=".8"/>`;
 }
 
 function drawCharacters(rank) {

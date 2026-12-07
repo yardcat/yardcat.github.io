@@ -1,15 +1,18 @@
 import {
   STARTING_GOLD, REROLL_BASE_COST, MAX_JOKERS, SUITS,
   STARTING_HAND, HAND_LIMIT, PLAYS_PER_ROUND, DISCARDS_PER_ROUND, PLANET_COST,
-  CURRENT_RULES, DECK_RULES, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, TAROTS,
+  BALANCED_SCORE_RULES, CURRENT_RULES, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, TAROTS,
   ECONOMY_HU_CHIPS, TALENT_DISCARD_ROUNDS, TALENT_HU_CHIPS,
-  blindsFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasNewEconomy, hasSelfDraw, hasTalents, isEightRoundRules,
+  blindsFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasDeckRules, hasNewEconomy, hasSelfDraw, hasTalents, isEightRoundRules,
   jokerSellValue, normalizeTalentLevels, planetIdFor, planetName, rewardFor, talentRewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.8';
+} from './mahjong-rules.mjs?v=3.6.14';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
 export const MIN_EDITED_WALL = 20;
+// 锦囊货架的稀有度配比：传说少见，稀有其次，普通为主。
+const JOKER_RARITY_WEIGHTS = { common: 55, rare: 30, legendary: 15 };
+const RARITY_ORDER = ['common', 'rare', 'legendary'];
 const activeTiles = run => WALL_IDS.filter(id => !run.removedIds?.includes(id));
 const kindInRun = (run, id) => run.tileKinds?.[id] ?? tileKind(id);
 const PLANET_IDS = MELDS.map(meld => meld.id);
@@ -49,7 +52,7 @@ export function recordMove(action, details = {}) {
 }
 
 export function replayRun(id, seed, moves, { rulesVersion, talentLevels } = {}) {
-  if (rulesVersion !== CURRENT_RULES || !Number.isInteger(seed)) return null;
+  if (!hasDeckRules(rulesVersion) || !Number.isInteger(seed)) return null;
   const run = createRun(id, { seed, rulesVersion, talentLevels });
   let reason;
   for (const entry of moves) {
@@ -68,7 +71,7 @@ export function replayRun(id, seed, moves, { rulesVersion, talentLevels } = {}) 
 
 function makeTile(run, id, paid = false) {
   const enhance = run.enhancements?.[id];
-  const tempRuby = paid && run.rulesVersion === DECK_RULES && run.jokers.includes('wind');
+  const tempRuby = paid && hasDeckRules(run.rulesVersion) && run.jokers.includes('wind');
   return { id, kind: kindInRun(run, id), ...(enhance && { enhance }), ...(paid && { paid: true }),
     ...(tempRuby && { tempRuby: true }) };
 }
@@ -113,8 +116,23 @@ export function dealOpening(shuffleDeck = shuffle, enhancements = {}, deckRun = 
   }
 }
 
+// 按稀有度抽货架锦囊：每轮只在仍有货的类别里按 55/30/15 抽签，概率稳定且随种子可重放。
+function weightedJokerOffers(ids, count, shuffleItems) {
+  const groups = { common: [], rare: [], legendary: [] };
+  for (const id of shuffleItems(ids)) groups[JOKERS[id]?.rarity ?? 'common'].push(id);
+  const chosen = [];
+  while (chosen.length < count) {
+    const live = RARITY_ORDER.filter(rarity => groups[rarity].length);
+    if (!live.length) break;
+    const tickets = live.flatMap(rarity => Array(JOKER_RARITY_WEIGHTS[rarity] / 5).fill(rarity));
+    const rarity = shuffleItems(tickets)[0];
+    chosen.push(groups[rarity].shift());
+  }
+  return chosen;
+}
+
 function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_BASE_COST) {
-  const deckRules = run.rulesVersion === DECK_RULES;
+  const deckRules = hasDeckRules(run.rulesVersion);
   const availableJokers = Object.keys(JOKERS).filter(id => !run.jokers.includes(id)
     && (!JOKERS[id].deckRules || (deckRules && (!JOKERS[id].late || run.cleared >= 4))));
   const firstShop = deckRules && run.cleared === 1 && rewardSummary && rerollCost === REROLL_BASE_COST && !run.shop;
@@ -122,8 +140,9 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
     (id === 'double' && run.roundMelds.some(meld => MELD_BY_ID[meld].family === '对子'))
     || (id === 'ginkgo' && run.roundMelds.some(meld => MELD_BY_ID[meld].family === '连张'))) : [];
   const openingJoker = openingJokers.length ? shuffleItems(openingJokers)[0] : null;
-  const offers = shuffleItems(availableJokers.filter(id => id !== openingJoker));
-  const jokers = openingJoker ? [openingJoker, ...offers.slice(0, 2)] : offers.slice(0, 3);
+  const offers = weightedJokerOffers(availableJokers.filter(id => id !== openingJoker),
+    openingJoker ? 2 : 3, shuffleItems);
+  const jokers = openingJoker ? [openingJoker, ...offers] : offers;
   const directedIds = [...new Set((run.roundMelds ?? []).map(id => planetIdFor(id, run.rulesVersion)))];
   const directed = directedIds.length ? shuffleItems(directedIds)[0] : null;
   const otherPlanets = shuffleItems(availablePlanets(run.rulesVersion).filter(id => id !== directed));
@@ -196,7 +215,7 @@ export function createRun(id, { now = Date.now(), opening, seed, rulesVersion = 
     ...(seed !== undefined && hasNewEconomy(rulesVersion) && {
       talentRerollsLeft: levelsAtStart.shop, talentTarotsLeft: Math.max(0, levelsAtStart.tarot - 1),
     }),
-    ...(seed !== undefined && rulesVersion === DECK_RULES && {
+    ...(seed !== undefined && hasDeckRules(rulesVersion) && {
       removedIds: [], tileKinds: {}, jokerGrowth: {}, roundDrawSpend: 0,
       wildRandom: seed ^ 0x76F43C21,
     }),
@@ -234,7 +253,7 @@ export function publicRun(run) {
     remaining[kind] += 1;
     if (run.enhancements?.[id]) (remainingEnhanced[kind] ??= []).push({ kind, enhance: run.enhancements[id] });
   }
-  const deckRules = run.rulesVersion === DECK_RULES;
+  const deckRules = hasDeckRules(run.rulesVersion);
   const enhancedCounts = { gold: 0, ruby: 0, jade: 0, ...(deckRules && { bamboo: 0 }) };
   for (const [id, type] of Object.entries(run.enhancements ?? {})) {
     if (run.removedIds?.includes(Number(id))) continue;
@@ -291,7 +310,7 @@ export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
       ? huChips[run.talentLevels?.hu ?? 0] : 0,
     selfDrawAvailable: hasSelfDraw(run.rulesVersion) && run.round >= 2 && !run.selfDrawUsed,
     selfDrawTileId,
-    ...(run.rulesVersion === DECK_RULES && { hand: run.hand, discards: run.discards,
+    ...(hasDeckRules(run.rulesVersion) && { hand: run.hand, discards: run.discards,
       jokerGrowth: run.jokerGrowth, removedCount: run.removedCount ?? run.removedIds?.length,
       wildKind: run.wildKind }),
     huBlocked: run.boss === 'missingSuit'
@@ -300,7 +319,7 @@ export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
 }
 
 function growJoker(run, id) {
-  if (run.rulesVersion === DECK_RULES && run.jokers.includes(id)) {
+  if (hasDeckRules(run.rulesVersion) && run.jokers.includes(id)) {
     run.jokerGrowth = { ...run.jokerGrowth, [id]: (run.jokerGrowth[id] ?? 0) + 1 };
   }
 }
@@ -317,7 +336,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   run.plays -= 1;
   run.lastFamily = meld.family;
   run.lastPlay = meld;
-  const deckRules = run.rulesVersion === DECK_RULES;
+  const deckRules = hasDeckRules(run.rulesVersion);
   let playGold = 0;
   if (deckRules) {
     if (meld.chain) growJoker(run, 'tea');
@@ -371,7 +390,7 @@ export function moveRun(run, input, options = {}) {
   const shuffleItems = options.shuffleItems ?? (eightRounds ? items => seededShuffle(run, 'shopRandom', items) : shuffle);
   const shuffleWall = eightRounds ? items => seededShuffle(run, 'wallRandom', items) : shuffle;
   const shuffleBoss = options.shuffleItems ?? (eightRounds ? items => seededShuffle(run, 'bossRandom', items) : shuffle);
-  const deckRules = run.rulesVersion === DECK_RULES;
+  const deckRules = hasDeckRules(run.rulesVersion);
   const opening = options.opening ?? (enhancements => dealOpening(shuffleWall, enhancements, deckRules ? run : null));
   const { action, ids, item } = input;
   if (action === 'settle') return { reason: 'left' };
@@ -556,10 +575,15 @@ export function moveRun(run, input, options = {}) {
   }
 
   if (action === 'draw') {
-    if (run.hand.length >= HAND_LIMIT) return { error: `手牌已达 ${HAND_LIMIT} 张上限，先出牌或换牌。` };
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
     const cost = drawCostFor(run);
     if (run.gold < cost) return { error: `本次加摸需要 ${cost} 积分。` };
+    if (run.hand.length >= HAND_LIMIT) {
+      if (run.rulesVersion !== BALANCED_SCORE_RULES) return { error: `手牌已满 ${HAND_LIMIT} 张，请先出牌。` };
+      const replaced = selectTiles(run.hand, ids, 1, 1)?.[0];
+      if (!replaced) return { error: '手牌已满，请选 1 张要弃掉的牌再加摸。' };
+      run.hand = run.hand.filter(tile => tile.id !== replaced.id);
+    }
     run.gold -= cost;
     if (deckRules) run.roundDrawSpend += cost;
     run.roundDraws = (run.roundDraws ?? 0) + 1;

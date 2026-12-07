@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { MIN_EDITED_WALL, createRun, moveRun, publicRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  CURRENT_RULES, DECK_RULES, ECONOMY_RULES, HAND_LIMIT, JOKERS, MAX_JOKERS, PLANET_COST, PLAYS_PER_ROUND, TALENTS, TAROTS,
-  bestMeldInHand, blindsFor, isSingleSuit, planetIdFor, rewardFor, tileRank, tileSuit, waitingTiles,
+  CURRENT_RULES, ECONOMY_RULES, HAND_LIMIT, JOKERS, MAX_JOKERS, PLANET_COST, PLAYS_PER_ROUND, TALENTS, TAROTS,
+  bestMeldInHand, blindsFor, hasDeckRules, isSingleSuit, planetIdFor, rewardFor, tileRank, tileSuit, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
 
 const SEED_COUNT = 500;
@@ -44,7 +44,7 @@ function drawForHu(run, act, gap) {
 
 function buyRouteTarot(run, act, id) {
   if (!id || !run.shop.tarots.includes(id) || run.gold < TAROTS[id].cost - (run.talentTarotsLeft > 0 ? 2 : 0)) return;
-  if (id === 'fortune' || run.rulesVersion !== DECK_RULES) {
+  if (id === 'fortune' || !hasDeckRules(run.rulesVersion)) {
     act('buy-tarot', { item: id });
     return;
   }
