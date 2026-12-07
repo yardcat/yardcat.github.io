@@ -6,8 +6,8 @@ import { dealOpening, operateMahjong } from '../server/_shared/mahjong-state.js'
 import { createTreasureStore } from '../server/_shared/store.js';
 import { createRun, moveRun, publicRun, recordMove, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  BLINDS, CURRENT_RULES, EIGHT_ROUND_RULES, TICKET_ITEM_ID, bestMeldInHand, blindsFor, calculateReward,
-  evaluateMeld, jokerSellValue, rewardFor, talentRewardFor, tileKind, waitingTiles,
+  BLINDS, CURRENT_RULES, EIGHT_ROUND_RULES, TALENT_RULES, TICKET_ITEM_ID, bestMeldInHand, blindsFor, calculateReward,
+  evaluateMeld, jokerSellValue, resolvePlaySelection, rewardFor, talentRewardFor, tileKind, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
 
 const token = '11111111-1111-4111-8111-111111111111';
@@ -16,6 +16,50 @@ const fixtureTime = Date.UTC(2026, 11, 6, 12);
 const day = 86400000;
 const copy = (kind, n = 0, enhance) => ({ id: kind * 4 + n, kind, ...(enhance && { enhance }) });
 const operationId = n => `33333333-3333-4333-8333-${String(n).padStart(12, '0')}`;
+
+test('一至八筒加三张九筒可推荐十一张清一色，拆散后可推荐八张清一色', () => {
+  const hand = [...Array.from({ length: 8 }, (_, index) => copy(9 + index)),
+    copy(17), copy(17, 1), copy(17, 2)];
+  const context = { rulesVersion: CURRENT_RULES };
+  assert.equal(evaluateMeld(hand, context).id, 'qingYiSe');
+  const suggestion = bestMeldInHand(hand, context, { huOnly: true });
+  assert.equal(suggestion.meld.id, 'qingYiSe');
+  assert.deepEqual(suggestion.tiles, hand);
+  const incomplete = hand.filter(tile => tile.kind !== 10).concat(copy(17, 3));
+  assert.equal(evaluateMeld(incomplete, context), null);
+  const short = bestMeldInHand(incomplete, context, { huOnly: true });
+  assert.equal(short.tiles.length, 8);
+  assert.equal(short.meld.family, '川麻胡牌');
+  assert.equal(bestMeldInHand(hand, { ...context, huBlocked: true }, { huOnly: true }), null);
+});
+
+test('全选十一张清一色可以直接打出，选多时只打预览中的胡牌组合', () => {
+  const hand = [...Array.from({ length: 8 }, (_, index) => copy(9 + index)),
+    copy(17), copy(17, 1), copy(17, 2)];
+  for (const rulesVersion of [TALENT_RULES, CURRENT_RULES]) {
+    const run = createRun(operationId(1), { seed: 5, rulesVersion, opening: () => ({ hand, deck: [] }) });
+    Object.assign(run, { round: 3, cleared: 3, elite: true });
+    const play = resolvePlaySelection(run.hand, scoringContext(publicRun(run)));
+    assert.equal(play.meld.id, 'qingYiSe');
+    assert.deepEqual(play.tiles, hand);
+    assert.equal(moveRun(run, { action: 'play', ids: play.tiles.map(tile => tile.id) }).error, undefined);
+    assert.equal(run.lastPlay.score, play.meld.score);
+    assert.deepEqual(run.hand, []);
+  }
+
+  const overSelected = [...hand, copy(9, 1)];
+  const run = createRun(operationId(2), { seed: 5, opening: () => ({ hand: overSelected, deck: [] }) });
+  Object.assign(run, { round: 3, cleared: 3, elite: true });
+  const context = scoringContext(publicRun(run));
+  const play = resolvePlaySelection(overSelected, context);
+  assert.equal(play.meld.id, 'qingYiSe');
+  assert.equal(play.tiles.length, 11);
+  const ids = play.tiles.map(tile => tile.id);
+  assert.equal(moveRun(run, { action: 'play', ids }).error, undefined);
+  assert.deepEqual(run.hand, overSelected.filter(tile => !ids.includes(tile.id)));
+  assert.equal(run.lastPlay.score, play.meld.score);
+  assert.equal(resolvePlaySelection(overSelected, { ...context, huBlocked: true }), null);
+});
 
 function memoryKv(coins, tickets = 2) {
   const goods = tickets > 0 ? { [TICKET_ITEM_ID]: tickets } : {};
@@ -249,7 +293,7 @@ test('完整肉鸽循环：过关进商店、买牌灵/升级秘籍/强化灵符
   assert.ok(Boolean(game.boss));
 });
 
-test('购买花开半夏入场券、拒绝普通使用、并发开局只扣一张券与超时结算', async () => {
+test('可连续购买花开半夏入场券、拒绝普通使用、并发开局只扣一张券与超时结算', async () => {
   const noTicket = fixture(100, 0);
   assert.equal((await noTicket.start()).status, 409);
 
@@ -257,16 +301,19 @@ test('购买花开半夏入场券、拒绝普通使用、并发开局只扣一�
   const bought = await (await api(treasure, noTicket.kv, { action: 'buy', item: TICKET_ITEM_ID, revision: synced.treasure.revision })).json();
   assert.equal(bought.treasure.coins, 80);
   assert.equal(bought.treasure.goods[TICKET_ITEM_ID], 1);
-  const badUse = await api(treasure, noTicket.kv, { action: 'use', item: TICKET_ITEM_ID, revision: bought.treasure.revision });
+  const boughtAgain = await (await api(treasure, noTicket.kv, { action: 'buy', item: TICKET_ITEM_ID, revision: bought.treasure.revision })).json();
+  assert.equal(boughtAgain.treasure.coins, 60);
+  assert.equal(boughtAgain.treasure.goods[TICKET_ITEM_ID], 2);
+  const badUse = await api(treasure, noTicket.kv, { action: 'use', item: TICKET_ITEM_ID, revision: boughtAgain.treasure.revision });
   assert.equal(badUse.status, 400);
 
-  const firstOperation = { action: 'start', walletRevision: bought.treasure.revision, operationId: operationId(30) };
+  const firstOperation = { action: 'start', walletRevision: boughtAgain.treasure.revision, operationId: operationId(30) };
   const [first, competing] = await Promise.all([
     noTicket.request(firstOperation),
     noTicket.request({ ...firstOperation, operationId: operationId(31), token: otherToken }),
   ]);
   assert.equal(first.status, 200);
-  assert.equal(first.body.tickets, 0);
+  assert.equal(first.body.tickets, 1);
   assert.equal(competing.status, 409);
   assert.equal(competing.body.game, undefined);
 
@@ -278,7 +325,7 @@ test('购买花开半夏入场券、拒绝普通使用、并发开局只扣一�
   const timedOut = await noTicket.request({ action: 'status' }, fixtureTime + day);
   assert.equal(timedOut.body.receipt.reason, 'expired');
   const revision = (await noTicket.store.read()).revision;
-  assert.equal((await noTicket.request({ action: 'status' }, fixtureTime + day + 1)).body.coins, 80);
+  assert.equal((await noTicket.request({ action: 'status' }, fixtureTime + day + 1)).body.coins, 60);
   assert.equal((await noTicket.store.read()).revision, revision);
 });
 
@@ -426,12 +473,55 @@ test('八关定缺会检查未选手牌，亮听命中后牌张和出牌次数�
   run.hand = run.hand.filter(tile => tile.kind !== 19);
   assert.equal(moveRun(run, { action: 'listen', ids }).error, undefined);
   assert.deepEqual(run.listenChoices.map(tile => tile.id), [win.id, alternate.id]);
+  const chosen = run.listenChoices[0];
+  assert.equal(chosen.selfDrawBonus, 49);
   assert.equal(run.plays, 4);
   assert.equal(run.discards, 2);
   assert.equal(moveRun(run, { action: 'finish-listen', item: win.id }).error, undefined);
-  assert.equal(run.roundPoints, 327);
+  assert.equal(run.roundPoints, 376);
+  assert.equal(run.roundPoints, chosen.score);
+  assert.equal(run.selfDrawUsed, true);
   assert.equal(run.plays, 3);
   assert.ok(moveRun(run, { action: 'finish-listen', item: alternate.id }).error);
+});
+
+test('自摸使用本手最后一次加摸的牌，每关只触发一次，额外分封顶', () => {
+  const wait = [0, 1, 2, 3, 4, 5, 7].map(kind => copy(kind));
+  const win = copy(7, 1);
+  const opening = () => ({ hand: wait, deck: [win.id, copy(20).id] });
+  const start = rulesVersion => createRun(operationId(1), { seed: 5, rulesVersion, opening, talentLevels: { draw: 1 } });
+  for (const [rulesVersion, round] of [[TALENT_RULES, 2], [CURRENT_RULES, 1]]) {
+    const run = start(rulesVersion);
+    run.round = round;
+    assert.equal(moveRun(run, { action: 'draw' }).error, undefined);
+    assert.equal(evaluateMeld(run.hand, scoringContext(run)).selfDrawBonus, undefined);
+  }
+  const run = start(CURRENT_RULES);
+  Object.assign(run, { round: 2, cleared: 2, levels: { qingYiSe: 3 } });
+  const forecast = publicRun(run);
+  const waitScores = waitingTiles(wait, forecast.remaining, scoringContext(forecast), forecast.remainingEnhanced);
+  assert.equal(moveRun(run, { action: 'draw' }).error, undefined);
+  assert.equal(run.hand.at(-1).paid, undefined);
+  const context = scoringContext(publicRun(run));
+  const base = evaluateMeld(run.hand, { ...context, selfDrawAvailable: false });
+  const meld = evaluateMeld(run.hand, context);
+  assert.equal(meld.selfDrawBonus, 120);
+  assert.equal(meld.score, base.score + 120);
+  assert.equal(waitScores.matches.find(match => match.kind === win.kind).meld.score, meld.score);
+  assert.equal(evaluateMeld([wait.at(-1), win], context).selfDrawBonus, undefined);
+  assert.equal(evaluateMeld([...wait, copy(7, 2)], context).selfDrawBonus, undefined);
+  assert.equal(moveRun(run, { action: 'play', ids: run.hand.map(tile => tile.id) }).error, undefined);
+  assert.equal(run.lastPlay.score, meld.score);
+  assert.equal(run.selfDrawUsed, true);
+  assert.equal(evaluateMeld([...wait, win], scoringContext(run, win.id)).selfDrawBonus, undefined);
+  assert.equal(moveRun(run, { action: 'next-round' }, { opening }).error, undefined);
+  assert.equal(run.selfDrawUsed, false);
+
+  const redrawn = start(CURRENT_RULES);
+  redrawn.round = 2;
+  assert.equal(moveRun(redrawn, { action: 'draw' }).error, undefined);
+  assert.equal(moveRun(redrawn, { action: 'draw' }).error, undefined);
+  assert.equal(evaluateMeld([...wait, win], scoringContext(redrawn)).selfDrawBonus, undefined);
 });
 
 test('八关本地入场可重试，按服务端重放结算且同一张入场券只入账一次', async () => {
@@ -520,7 +610,7 @@ test('天赋在指定关卡生效，免费加摸无手气标记，大胡加底�
 test('两位访客只能买到同一阶一次，已开的牌局保留其天赋快照', async () => {
   const kv = memoryKv(20, 2);
   const row = await kv.get('treasure');
-  row.state.mahjong = { talents: { points: 10 } };
+  row.state.mahjong = { talents: { points: 100 } };
   await kv.put('treasure', JSON.stringify(row));
   const start = { action: 'start', local: true, rulesVersion: CURRENT_RULES, token,
     operationId: operationId(1), walletRevision: 0 };
@@ -536,7 +626,7 @@ test('两位访客只能买到同一阶一次，已开的牌局保留其天赋�
   const winning = responses[0].status === 200 ? purchase : { ...purchase, token: otherToken, operationId: operationId(3) };
   const retry = await (await api(mahjong, kv, winning)).json();
   assert.deepEqual(retry.talentUpgrade, { item: 'draw', level: 1 });
-  assert.equal(retry.talents.points, 4);
+  assert.equal(retry.talents.points, 40);
   const resume = await (await api(mahjong, kv, { action: 'status', rulesVersion: CURRENT_RULES, token })).json();
   assert.equal(resume.talents.levels.draw, 1);
   assert.deepEqual(resume.localResume, first.localStart);
@@ -547,7 +637,7 @@ test('两位访客只能买到同一阶一次，已开的牌局保留其天赋�
   assert.equal(oldClient.localResume, undefined);
   const abandoned = await (await api(mahjong, kv, { action: 'restart', local: true, rulesVersion: CURRENT_RULES,
     token: otherToken, runId: newRun.localStart.id, operationId: operationId(5) })).json();
-  assert.equal(abandoned.talents.points, 4);
+  assert.equal(abandoned.talents.points, 40);
   const snapshot = await (await api(mahjong, kv, { action: 'status', rulesVersion: CURRENT_RULES, token: otherToken })).json();
   assert.equal(snapshot.localResume, undefined);
 });

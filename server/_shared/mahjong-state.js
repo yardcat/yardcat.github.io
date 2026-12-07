@@ -1,6 +1,6 @@
 import {
-  TICKET_ITEM_ID, ENTRY_FEE, BLINDS, CURRENT_RULES, TALENTS, TALENT_COSTS,
-  blindsFor, isEightRoundRules, normalizeTalentLevels, rewardFor, talentRewardFor,
+  TICKET_ITEM_ID, ENTRY_FEE, BLINDS, CURRENT_RULES, EIGHT_ROUND_RULES, TALENTS, TALENT_COSTS,
+  blindsFor, hasTalents, isEightRoundRules, normalizeTalentLevels, rewardFor, talentRewardFor,
 } from '../../tree/mahjong-rules.mjs';
 import {
   shuffle, dealOpening, createRun, publicRun, moveRun, replayRun,
@@ -18,7 +18,7 @@ const ACTIONS = ['status', 'start', 'restart', 'draw', 'discard', 'play', 'buy-j
 const validId = value => typeof value === 'string' && UUID.test(value);
 
 function publicTicket({ id, seed, rulesVersion, talentLevels }) {
-  return { id, seed, rulesVersion, ...(rulesVersion === CURRENT_RULES && { talentLevels }) };
+  return { id, seed, rulesVersion, ...(hasTalents(rulesVersion) && { talentLevels }) };
 }
 
 function normalizeTopScores(entries = []) {
@@ -162,8 +162,8 @@ export function operateMahjong(store, input, {
     }
     if (action === 'status') {
       // 旧网页收到新版种子会用旧规则还原，可能覆盖同一浏览器的新存档。
-      const ticket = ledger.localTickets.find(entry => entry.token === token
-        && (rulesVersion === CURRENT_RULES || entry.rulesVersion !== CURRENT_RULES));
+      const supportedRules = isEightRoundRules(rulesVersion) ? rulesVersion : EIGHT_ROUND_RULES;
+      const ticket = ledger.localTickets.find(entry => entry.token === token && entry.rulesVersion <= supportedRules);
       return respond(200, null, undefined, ticket ? { localResume: publicTicket(ticket) } : {});
     }
     if (upgrade) {
@@ -173,9 +173,9 @@ export function operateMahjong(store, input, {
         if (previous.item !== item || previous.level !== expectedLevel + 1) return respond(409, '该操作编号已用于其他天赋升级。');
         return respond(200, null, undefined, { talentUpgrade: { item, level: previous.level } });
       }
-      if (levels[item] !== expectedLevel) return respond(409, '全院天赋等级已更新，请查看最新等级后再升级。');
+      if (levels[item] !== expectedLevel) return respond(409, '天赋等级已更新，请查看最新等级后再升级。');
       const cost = TALENT_COSTS[expectedLevel];
-      if (points < cost) return respond(409, '全院天赋点不足，请查看最新余额。');
+      if (points < cost) return respond(409, '天赋点不足，请查看最新余额。');
       const level = expectedLevel + 1;
       ledger.talents = {
         points: points - cost,

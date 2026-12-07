@@ -832,15 +832,21 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     renderQuota();
     if (saved && hotpotStatus() !== lastHotpotStatus) renderShop();
   }, 15000);
-  function openShop() {
+  async function openShop(itemId) {
     setActive(false);
     setPouchOpen(false);
     setFeedback();
     if (!chest.open) chest.showModal();
     selectTab(true);
     selectCategory(shopTabGoods);
-    sync();
     shopTabGoods.focus({ preventScroll: true });
+    await sync();
+    if (!itemId || !chest.open || document.activeElement !== shopTabGoods) return;
+    const buy = shopList.querySelector(`[data-shop="${itemId}"] .shop-buy`);
+    if (buy) {
+      buy.closest('li').scrollIntoView({ block: 'nearest' });
+      focusShop(itemId, 'buy');
+    }
   }
 
   function refreshMahjong() {

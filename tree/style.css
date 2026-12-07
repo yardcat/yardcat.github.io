@@ -1258,6 +1258,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   box-shadow: 0 .22rem .45rem #09161099, 0 0 0 2px #f4d38d;
 }
 .mahjong-tile[aria-pressed="true"]:not([data-enhance]) { background: #fff1c9; }
+.mahjong-tile.is-kept[aria-pressed="true"] { opacity: .7; translate: 0; }
 
 .mahjong-preview {
   display: grid;
@@ -1303,12 +1304,6 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong .mahjong-controls .primary { background: var(--mahjong-forest); border-color: var(--mahjong-forest); color: #fdf9ee; font-size: .95rem; }
 .mahjong .mahjong-controls .primary:hover:enabled { background: #254a37; }
 .mahjong .mahjong-controls .primary:disabled { background: #dfe7d8; border-color: #d5dfcd; color: #586a58; opacity: 1; }
-/* 有选牌时按钮转为「撤销选择」，用金色描边与文字提示点一下即清空。 */
-.mahjong-controls #mahjong-hint[aria-pressed="true"]:enabled {
-  border-color: #d6bb83;
-  background: #f3e8cc;
-  color: #62451e;
-}
 
 .mahjong :is(.mahjong-joker-bar, .mahjong-breakdown) > summary {
   display: flex;

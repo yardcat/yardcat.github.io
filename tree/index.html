@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.9">
-  <script type="module" src="./garden.js?v=3.36.9"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.13">
+  <script type="module" src="./garden.js?v=3.36.15"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.9" hidden>v3.36.9</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.15" hidden>v3.36.15</span>
     </header>
 
     <div class="garden-layout">
@@ -594,10 +594,10 @@
       </section>
       <details id="mahjong-talents" class="mahjong-talents" hidden>
         <summary>
-          <span class="mahjong-talents-title">全院共享天赋</span>
+          <span class="mahjong-talents-title">麻将天赋</span>
           <strong id="mahjong-talent-balance" aria-live="polite"></strong>
         </summary>
-        <p>大家一起积攒、升级。已解锁的天赋会在每次新开局时一同生效。</p>
+        <p>已解锁的天赋会在每次新开局时生效</p>
         <div id="mahjong-talent-list" class="mahjong-talent-list"></div>
       </details>
       <section id="mahjong-table" class="mahjong-table" aria-label="当前牌局" hidden>
@@ -633,11 +633,11 @@
           <p id="mahjong-next-boss" class="mahjong-boss" hidden></p>
           <div id="mahjong-shop-choices" class="mahjong-choices" hidden></div>
           <div class="mahjong-shelf">
-            <h4>随身锦囊</h4>
+            <h4>锦囊 · 触发妙计</h4>
             <div id="mahjong-shop-jokers" class="mahjong-shop-grid"></div>
           </div>
           <div class="mahjong-shelf">
-            <h4>牌谱 · 永久精进</h4>
+            <h4>牌谱 · 升阶组合</h4>
             <div id="mahjong-shop-planets" class="mahjong-shop-grid"></div>
           </div>
           <div class="mahjong-shelf">
@@ -660,7 +660,7 @@
       </div>
       <div id="mahjong-shop-actions" class="mahjong-shop-actions" role="group" aria-label="小铺操作" hidden>
         <button id="mahjong-reroll" class="button hang" type="button">刷新</button>
-        <button id="mahjong-next-round" class="button primary" type="button">赴下一局</button>
+        <button id="mahjong-next-round" class="button primary" type="button">下一局</button>
       </div>
     </footer>
     <dialog class="mahjong-guide-dialog mahjong-ranking-dialog" id="mahjong-ranking" aria-labelledby="mahjong-ranking-title">
@@ -688,9 +688,10 @@
       <div class="mahjong-guide-body">
         <p>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张可打短手，8 或 11 张可简式胡，14 张可整胡。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
         <p>第三关先选择换三张或跳过，再定缺。手里清掉缺门后才能胡牌。选出只差一张的牌可以亮听，花一次换牌翻最多三张，每关限一次。</p>
+        <p id="mahjong-self-draw-guide" hidden></p>
         <p><strong>连势（换着出牌）</strong>：相邻两手打出不同大类的牌型（大类见下方：对子类 / 连张类 / 同牌类 / 复合类 / 川麻胡牌，例如先出「顺子」再出「对子」或「刻子」），本手额外 2 倍。</p>
         <p><strong>积分</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 积分多领 1 积分，利息上限为 5。每关的加摸费用按 1→2→3→4 积分递增，最多拿 14 张手牌。付费摸来的手气牌计分时加 10 底分。</p>
-        <p><strong>天赋点</strong>全院共享，用于大厅里永久升级天赋。至少过两关才有天赋点奖励。过 2 至 8 关分别得 1、2、3、4、5、6、8 点，每剩 5 积分另加 1 点，额外最多 3 点。收手、失败或通关时统一入账。放弃重开所得为 0。</p>
+        <p><strong>天赋点</strong>用于大厅里永久升级天赋。至少过两关才有天赋点奖励。过 2 至 8 关分别得 1、2、3、4、5、6、8 点，每剩 5 积分另加 1 点，额外最多 3 点。收手、失败或通关时统一入账。放弃重开所得为 0。</p>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-planet-title">
           <h4 id="mahjong-guide-planet-title">牌谱 · 升级指定牌型</h4>
           <p id="mahjong-guide-planet-cost"></p>

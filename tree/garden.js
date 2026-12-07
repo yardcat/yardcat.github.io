@@ -10,7 +10,7 @@ import { createBarrage } from './barrage.js?v=3.4.6';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.3';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.3';
+import { mountTreasure } from './treasure.js?v=3.22.4';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.1';
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.10';
 import { createVisitors } from './visitors.js?v=1.7.4';
@@ -18,7 +18,7 @@ import { mountGardenDebug } from './debug.js?v=3.4.1';
 import { createSeasons } from './seasons.js?v=1.0.4';
 import { createRiver } from './river.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.0';
-import { mountMahjong } from './mahjong.js?v=3.7.3';
+import { mountMahjong } from './mahjong.js?v=3.7.9';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;

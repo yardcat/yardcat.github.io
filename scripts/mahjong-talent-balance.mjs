@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRun, moveRun, publicRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  CURRENT_RULES, HAND_LIMIT, JOKERS, MAX_JOKERS, PLANET_COST, PLAYS_PER_ROUND,
+  CURRENT_RULES, HAND_LIMIT, JOKERS, MAX_JOKERS, PLANET_COST, PLAYS_PER_ROUND, TALENT_RULES,
   bestMeldInHand, blindsFor, tileSuit,
 } from '../tree/mahjong-rules.mjs';
 
@@ -9,14 +9,14 @@ const SEED_COUNT = 500;
 const ROUND_COUNT = blindsFor(CURRENT_RULES).length;
 const JOKER_PRIORITY = ['grandmaster', 'silk', 'ginkgo', 'double', 'terminal', 'chainMaster', 'clay', 'lamp'];
 
-function playSeed(seed, talentLevels, samples) {
-  const run = createRun(String(seed), { seed, talentLevels });
+function playSeed(seed, rulesVersion, talentLevels, samples) {
+  const run = createRun(String(seed), { seed, rulesVersion, talentLevels });
   const act = (action, details) => {
     const result = moveRun(run, { action, ...details });
     assert.equal(result.error, undefined, `种子 ${seed} 第 ${run.round + 1} 关 ${action}`);
     return result;
   };
-  const blinds = blindsFor(CURRENT_RULES);
+  const blinds = blindsFor(rulesVersion);
   for (const [index, round] of samples.entries()) {
     round.reached += 1;
     if (run.openingStep === 'exchange') {
@@ -55,9 +55,9 @@ function playSeed(seed, talentLevels, samples) {
   }
 }
 
-function compare(talentLevels) {
+function compare(rulesVersion, talentLevels) {
   const samples = Array.from({ length: ROUND_COUNT }, () => ({ reached: 0, hands: [] }));
-  for (let seed = 1; seed <= SEED_COUNT; seed += 1) playSeed(seed, talentLevels, samples);
+  for (let seed = 1; seed <= SEED_COUNT; seed += 1) playSeed(seed, rulesVersion, talentLevels, samples);
   return samples.map(({ reached, hands }) => {
     hands.sort((a, b) => a - b);
     const middle = Math.floor(hands.length / 2);
@@ -69,13 +69,23 @@ function compare(talentLevels) {
   });
 }
 
-const baseline = compare({ draw: 0, discard: 0, hu: 0 });
-const upgraded = compare({ draw: 3, discard: 3, hu: 3 });
-assert.deepEqual(baseline.slice(0, 2), upgraded.slice(0, 2), '前两关应完全一致');
+const noTalents = { draw: 0, discard: 0, hu: 0 };
+const maxTalents = { draw: 3, discard: 3, hu: 3 };
+const baseline = compare(CURRENT_RULES, noTalents);
+const upgraded = compare(CURRENT_RULES, maxTalents);
+const previousBaseline = compare(TALENT_RULES, noTalents);
+const previousUpgraded = compare(TALENT_RULES, maxTalents);
+for (const samples of [upgraded, previousBaseline, previousUpgraded]) {
+  assert.deepEqual(baseline.slice(0, 2), samples.slice(0, 2), '前两关应完全一致');
+}
 console.log(`${SEED_COUNT} 个相同种子，普通路线，先用免费加摸，再打当前最高分的牌。`);
-console.table(baseline.map((round, index) => ({
-  关: index + 1,
-  零阶到达: round.reached, 零阶过关: round.cleared, 零阶过关中位手数: round.median, 零阶一手过关百分比: round.oneHandPercent,
-  满阶到达: upgraded[index].reached, 满阶过关: upgraded[index].cleared,
-  满阶过关中位手数: upgraded[index].median, 满阶一手过关百分比: upgraded[index].oneHandPercent,
-})));
+for (const [name, previous, current] of [['零阶', previousBaseline, baseline], ['满阶', previousUpgraded, upgraded]]) {
+  console.log(`${name}天赋`);
+  console.table(current.map((round, index) => ({
+    关: index + 1,
+    旧规到达: previous[index].reached, 旧规过关: previous[index].cleared,
+    旧规过关中位手数: previous[index].median, 旧规一手过关百分比: previous[index].oneHandPercent,
+    新规到达: round.reached, 新规过关: round.cleared,
+    新规过关中位手数: round.median, 新规一手过关百分比: round.oneHandPercent,
+  })));
+}

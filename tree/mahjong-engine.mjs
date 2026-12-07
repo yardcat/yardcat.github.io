@@ -1,10 +1,10 @@
 import {
   STARTING_GOLD, REROLL_BASE_COST, MAX_JOKERS,
   STARTING_HAND, HAND_LIMIT, PLAYS_PER_ROUND, DISCARDS_PER_ROUND, PLANET_COST,
-  CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, TAROTS,
-  TALENT_DISCARD_ROUNDS, TALENT_HU_CHIPS, blindsFor, evaluateMeld, extraDrawCost, isEightRoundRules,
+  CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, SELF_DRAW_RULES, TAROTS,
+  TALENT_DISCARD_ROUNDS, TALENT_HU_CHIPS, blindsFor, evaluateMeld, extraDrawCost, hasTalents, isEightRoundRules,
   jokerSellValue, normalizeTalentLevels, rewardFor, talentRewardFor, tileKind, tileName, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.0';
+} from './mahjong-rules.mjs?v=3.6.4';
 
 const DAY = 86400000;
 
@@ -102,7 +102,7 @@ export function createRun(id, { now = Date.now(), opening, seed, rulesVersion = 
   const dealt = opening?.(enhancements) ?? dealOpening(
     seed === undefined ? shuffle : items => seededShuffle(random, 'wallRandom', items), enhancements,
   );
-  const levelsAtStart = seed !== undefined && rulesVersion === CURRENT_RULES ? normalizeTalentLevels(talentLevels) : null;
+  const levelsAtStart = seed !== undefined && hasTalents(rulesVersion) ? normalizeTalentLevels(talentLevels) : null;
   return {
     id,
     version: 0,
@@ -133,7 +133,7 @@ export function createRun(id, { now = Date.now(), opening, seed, rulesVersion = 
 
 function drawCostFor(run) {
   const draws = run.roundDraws ?? 0;
-  if (run.rulesVersion === CURRENT_RULES && run.round >= 2 && draws === 0 && run.talentDrawsLeft > 0) return 0;
+  if (hasTalents(run.rulesVersion) && run.round >= 2 && draws === 0 && run.talentDrawsLeft > 0) return 0;
   return extraDrawCost(draws);
 }
 
@@ -165,9 +165,12 @@ export function publicRun(run) {
     nextBoss: run.nextBoss, elite: run.elite, openingStep: run.openingStep,
     missingSuit: run.missingSuit, listenUsed: run.listenUsed, listenChoices: run.listenChoices, listenIds: run.listenIds,
     reorderUsed: run.reorderUsed, elitePrize: run.elitePrize, payout: rewardFor(run),
-    ...(run.rulesVersion === CURRENT_RULES && {
+    ...(hasTalents(run.rulesVersion) && {
       talentReward: talentRewardFor(run), talentLevels: run.talentLevels, talentDrawsLeft: run.talentDrawsLeft,
       talentHuUsed: run.talentHuUsed,
+    }),
+    ...(run.rulesVersion === SELF_DRAW_RULES && {
+      selfDrawTileId: run.selfDrawTileId, selfDrawUsed: run.selfDrawUsed,
     }),
   };
 }
@@ -178,13 +181,15 @@ function selectTiles(hand, ids, min, max) {
   return selected.length === ids.length ? selected : null;
 }
 
-export function scoringContext(run) {
+export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
   return {
     jokers: run.jokers, levels: run.levels, lastFamily: run.lastFamily,
     lastMeldId: run.lastPlay?.id, gold: run.gold, playsLeft: run.plays, boss: run.boss,
     rulesVersion: run.rulesVersion,
-    talentHuChips: run.rulesVersion === CURRENT_RULES && run.round >= 2 && !run.talentHuUsed
+    talentHuChips: hasTalents(run.rulesVersion) && run.round >= 2 && !run.talentHuUsed
       ? TALENT_HU_CHIPS[run.talentLevels?.hu ?? 0] : 0,
+    selfDrawAvailable: run.rulesVersion === SELF_DRAW_RULES && run.round >= 2 && !run.selfDrawUsed,
+    selfDrawTileId,
     huBlocked: run.boss === 'missingSuit'
       && (run.missingSuit == null || run.hand.some(tile => tileSuit(tile.kind) === run.missingSuit)),
   };
@@ -195,7 +200,7 @@ function play(run, ids, shuffleItems, shuffleBoss, listenedTile) {
   const selected = selectTiles(source, ids, 2, HAND_LIMIT);
   if (!selected) return { error: `请选择 2–${HAND_LIMIT} 张手牌出牌。` };
   if (run.boss === 'minThree' && selected.length < 3) return { error: '本关「重手令」生效：每次至少选择 3 张牌。' };
-  const meld = evaluateMeld(selected, scoringContext(run));
+  const meld = evaluateMeld(selected, scoringContext(run, listenedTile?.id));
   if (!meld) return { error: '所选的牌无法组成有效牌型。' };
   run.listenChoices = null;
   run.listenIds = null;
@@ -206,6 +211,10 @@ function play(run, ids, shuffleItems, shuffleBoss, listenedTile) {
   run.lastFamily = meld.family;
   run.lastPlay = meld;
   if (meld.talentChips) run.talentHuUsed = true;
+  if (run.rulesVersion === SELF_DRAW_RULES) {
+    if (meld.selfDrawBonus !== undefined) run.selfDrawUsed = true;
+    run.selfDrawTileId = null;
+  }
   const blinds = blindsFor(run.rulesVersion);
   const blind = blinds[run.round];
   const target = run.elite ? ELITE_TARGET : blind.target;
@@ -374,10 +383,14 @@ export function moveRun(run, input, options = {}) {
       run.roundPoints = 0;
       run.plays = PLAYS_PER_ROUND;
       run.discards = boss === 'fewDiscards' ? 1 : DISCARDS_PER_ROUND;
-      if (run.rulesVersion === CURRENT_RULES) {
+      if (hasTalents(run.rulesVersion)) {
         const talentRounds = TALENT_DISCARD_ROUNDS.slice(0, run.talentLevels?.discard ?? 0);
         if (talentRounds.includes(run.round + 1)) run.discards += 1;
         run.talentHuUsed = false;
+      }
+      if (run.rulesVersion === SELF_DRAW_RULES) {
+        run.selfDrawTileId = null;
+        run.selfDrawUsed = false;
       }
       run.roundDraws = 0;
       run.lastFamily = null;
@@ -402,15 +415,16 @@ export function moveRun(run, input, options = {}) {
     const context = scoringContext(run);
     if (run.boss !== 'missingSuit' || run.listenUsed || !run.discards || !run.plays || context.huBlocked
       || ![7, 10, 13].includes(selected?.length)) return { error: '当前无法亮听。' };
-    const canHu = tile => evaluateMeld([...selected, tile], context);
+    const canHu = tile => evaluateMeld([...selected, tile], { ...context, selfDrawTileId: tile.id });
     if (!run.deck.some(id => canHu(makeTile(id, run.enhancements)))) return { error: '牌墙里已没有这手的等张。' };
     const candidates = run.deck.slice(0, 3).map(id => makeTile(id, run.enhancements));
     run.deck = run.deck.slice(candidates.length);
     run.discards -= 1;
     run.listenUsed = true;
+    if (run.rulesVersion === SELF_DRAW_RULES) run.selfDrawTileId = null;
     run.listenChoices = candidates.flatMap(tile => {
       const meld = canHu(tile);
-      return meld ? [{ ...tile, score: meld.score }] : [];
+      return meld ? [{ ...tile, score: meld.score, ...(meld.selfDrawBonus !== undefined && { selfDrawBonus: meld.selfDrawBonus }) }] : [];
     });
     run.listenIds = run.listenChoices.length ? ids : null;
     run.recentIds = [];
@@ -426,6 +440,7 @@ export function moveRun(run, input, options = {}) {
     run.roundDraws = (run.roundDraws ?? 0) + 1;
     if (cost === 0) run.talentDrawsLeft -= 1;
     run.recentIds = drawFromDeck(run, 1, cost > 0);
+    if (run.rulesVersion === SELF_DRAW_RULES) run.selfDrawTileId = run.recentIds[0];
     return {};
   }
   if (action === 'discard') {
@@ -435,6 +450,7 @@ export function moveRun(run, input, options = {}) {
     run.hand = run.hand.filter(entry => !ids.includes(entry.id));
     run.discards -= 1;
     run.recentIds = drawFromDeck(run, ids.length);
+    if (run.rulesVersion === SELF_DRAW_RULES) run.selfDrawTileId = null;
     return {};
   }
   if (action === 'play') return play(run, ids, shuffleItems, shuffleBoss);

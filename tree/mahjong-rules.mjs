@@ -13,12 +13,17 @@ export const PAID_TILE_MULT = 0;
 export const SUITS = ['万', '筒', '条'];
 export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
 export const EIGHT_ROUND_RULES = 2;
-export const CURRENT_RULES = 3;
+export const TALENT_RULES = 3;
+export const SELF_DRAW_RULES = 4;
+export const CURRENT_RULES = SELF_DRAW_RULES;
 export const ELITE_TARGET = 2640;
 export const CHECKPOINT = 5;
 
-export const isEightRoundRules = rulesVersion => rulesVersion === EIGHT_ROUND_RULES || rulesVersion === CURRENT_RULES;
-export const TALENT_COSTS = [6, 10, 16];
+export const hasTalents = rulesVersion => rulesVersion === TALENT_RULES || rulesVersion === SELF_DRAW_RULES;
+export const isEightRoundRules = rulesVersion => rulesVersion === EIGHT_ROUND_RULES || hasTalents(rulesVersion);
+export const SELF_DRAW_MULTIPLIER = 1.15;
+export const SELF_DRAW_BONUS_CAP = 120;
+export const TALENT_COSTS = [60, 100, 160];
 export const TALENT_DISCARD_ROUNDS = [4, 6, 7];
 export const TALENT_HU_CHIPS = [0, 10, 18, 25];
 export const TALENTS = {
@@ -47,7 +52,7 @@ export function normalizeTalentLevels(levels) {
 }
 
 export function talentRewardFor(run) {
-  if (run.rulesVersion !== CURRENT_RULES) return null;
+  if (!hasTalents(run.rulesVersion)) return null;
   const base = [0, 0, 1, 2, 3, 4, 5, 6, 8][run.cleared];
   const bonus = base ? Math.min(3, Math.floor(run.gold / 5)) : 0;
   return { base, bonus, total: base + bonus };
@@ -152,6 +157,7 @@ export const tileSuit = kind => Math.floor(kind / 9);
 export const tileRank = kind => kind % 9 + 1;
 export const tileName = kind => `${tileRank(kind)}${SUITS[tileSuit(kind)]}`;
 export const tileKind = id => Math.floor(id / 4);
+export const isSingleSuit = tiles => tiles.length > 0 && tiles.every(tile => tileSuit(tile.kind) === tileSuit(tiles[0].kind));
 export const jokerSellValue = id => Math.max(1, Math.ceil((JOKERS[id]?.cost ?? 2) / 2));
 
 export function meldStats(id, levels = {}) {
@@ -249,9 +255,12 @@ function analyzeSichuanHu(kinds) {
 export function evaluateMeld(tiles, context = {}) {
   if (tiles.length < 2 || tiles.length > HAND_LIMIT) return null;
   const { jokers = [], levels = {}, lastFamily = null, gold = 0, playsLeft = PLAYS_PER_ROUND,
-    boss = null, huBlocked = false, lastMeldId = null, rulesVersion, talentHuChips = 0 } = context;
+    boss = null, huBlocked = false, lastMeldId = null, rulesVersion, talentHuChips = 0,
+    selfDrawAvailable = false, selfDrawTileId } = context;
   const eightRounds = isEightRoundRules(rulesVersion);
   if (boss === 'minThree' && tiles.length < 3) return null;
+  const includesDraw = rulesVersion === SELF_DRAW_RULES && selfDrawAvailable && selfDrawTileId != null
+    && tiles.some(tile => tile.id === selfDrawTileId);
 
   const kinds = tiles.map(tile => tile.kind).sort((a, b) => a - b);
   const suits = new Set(kinds.map(tileSuit)).size;
@@ -324,7 +333,7 @@ export function evaluateMeld(tiles, context = {}) {
     if (tileChips) chipParts.push(`点数 ${tileRankSum}×2(${tileChips})`);
     const multParts = [`牌型 ${stats.mult}`];
     const triggers = [];
-    const talentChips = rulesVersion === CURRENT_RULES && tiles.length >= 11 && meld.family === '川麻胡牌'
+    const talentChips = hasTalents(rulesVersion) && tiles.length >= 11 && meld.family === '川麻胡牌'
       ? talentHuChips : 0;
     if (talentChips) {
       chips += talentChips;
@@ -439,19 +448,24 @@ export function evaluateMeld(tiles, context = {}) {
     }
 
     const repeatFactor = boss === 'repeatMeld' && meld.id === lastMeldId ? 0.8 : 1;
-    const score = Math.round(chips * mult * repeatFactor);
+    const rawScore = chips * mult * repeatFactor;
+    const baseScore = Math.round(rawScore);
+    const selfDraw = includesDraw && meld.family === '川麻胡牌';
+    const uncappedScore = selfDraw ? Math.round(rawScore * SELF_DRAW_MULTIPLIER) : baseScore;
+    const score = Math.min(uncappedScore, baseScore + SELF_DRAW_BONUS_CAP);
     if (!best || score >= best.score) {
       best = {
         id: meld.id, name: meld.name, family: meld.family, level: stats.level,
         chips: Math.round(chips), multiplier: Number(mult.toFixed(1)), actualMultiplier: mult,
         chipParts, multParts, triggers, chain, score, repeatFactor, ...(talentChips > 0 && { talentChips }),
+        ...(selfDraw && { selfDrawBonus: score - baseScore, selfDrawCapped: score < uncappedScore }),
       };
     }
   }
   return best;
 }
 
-export function waitingTiles(selected, counts, context = {}, enhanced = {}) {
+export function waitingTiles(selected, counts, context = {}, enhanced = {}, { paid = false } = {}) {
   const total = counts.reduce((sum, count) => sum + count, 0);
   const matches = [];
   const len = selected.length;
@@ -460,7 +474,9 @@ export function waitingTiles(selected, counts, context = {}, enhanced = {}) {
       if (!count) continue;
       const variants = enhanced[kind] ?? [];
       const tiles = variants.length < count ? [...variants, { kind }] : variants;
-      const scores = tiles.map(tile => evaluateMeld([...selected, tile], context)).filter(Boolean);
+      // 等张只展示牌种，临时编号用于模拟刚摸到的实体牌。
+      const drawContext = { ...context, selfDrawTileId: -1 };
+      const scores = tiles.map(tile => evaluateMeld([...selected, { ...tile, id: -1, paid }], drawContext)).filter(Boolean);
       if (scores.length) {
         scores.sort((a, b) => b.score - a.score);
         matches.push({ kind, count, meld: scores[0], minScore: scores[scores.length - 1].score });
@@ -481,8 +497,17 @@ export function drawChance(hits, total, draws) {
   return 1 - miss;
 }
 
+// 保留完整的成牌选择。全选同门时，可以从选中的牌里打出一手胡牌。
+export function resolvePlaySelection(tiles, context = {}) {
+  const meld = evaluateMeld(tiles, context);
+  if (meld) return { tiles, meld };
+  if (tiles.length < 8 || !isSingleSuit(tiles)) return null;
+  return bestMeldInHand(tiles, context, { huOnly: true });
+}
+
 // 找出当前手牌里得分最高的一手（用于界面「推荐一手」提示，不改状态）。
-export function bestMeldInHand(hand, context = {}) {
+export function bestMeldInHand(hand, context = {}, { huOnly = false } = {}) {
+  if (huOnly && context.huBlocked) return null;
   let best = null;
   const consider = tiles => {
     const meld = evaluateMeld(tiles, context);
@@ -490,7 +515,7 @@ export function bestMeldInHand(hand, context = {}) {
       best = { tiles: [...tiles], meld };
     }
   };
-  if (isEightRoundRules(context.rulesVersion)) {
+  if (huOnly || isEightRoundRules(context.rulesVersion)) {
     const selected = [];
     function combinations(start, length) {
       if (selected.length === length) {
@@ -503,7 +528,8 @@ export function bestMeldInHand(hand, context = {}) {
         selected.pop();
       }
     }
-    for (const length of context.huBlocked ? [2, 3, 4, 5] : [2, 3, 4, 5, 8, 11, 14]) {
+    const lengths = huOnly ? [8, 11, 14] : context.huBlocked ? [2, 3, 4, 5] : [2, 3, 4, 5, 8, 11, 14];
+    for (const length of lengths) {
       if (length <= hand.length) combinations(0, length);
     }
     return best;

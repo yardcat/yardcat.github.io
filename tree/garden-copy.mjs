@@ -136,7 +136,7 @@ export const ANIMAL_COPY = {
   praise: [
     { kind: 'dog', text: '汪！今天也要夸夸漂亮的沙沙！' },
     { kind: 'cat', text: '喵，沙沙一笑，整条河都亮了。' },
-    { kind: 'capybara', text: '我投沙沙全院第一可爱一票。' },
+    { kind: 'capybara', text: '我投沙沙第一可爱一票。' },
   ],
 };
 
