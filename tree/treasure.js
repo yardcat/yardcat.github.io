@@ -851,6 +851,9 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
 
   function refreshMahjong() {
     if (!saved) return;
+    // 结算/重开后本地牌局已清，但快照里的 mahjongActive 还是开局的旧值，
+    // 不清掉的话「继续牌局」会一直留在小卖部和道具栏里。
+    if (hooks.hasActiveMahjong?.() === false) mahjongActive = false;
     renderShop();
     renderPouch();
   }
