@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { onRequest as mahjong } from '../edge-functions/api/garden/mahjong.js';
-import { onRequest as treasure } from '../edge-functions/api/garden/treasure.js';
-import { dealOpening, operateMahjong } from '../edge-functions/_shared/mahjong-state.js';
-import { createTreasureStore } from '../edge-functions/_shared/store.js';
-import { createRun, moveRun, recordMove, scoringContext } from '../tree/mahjong-engine.mjs';
+import { onRequest as mahjong } from '../server/api/garden/mahjong.js';
+import { onRequest as treasure } from '../server/api/garden/treasure.js';
+import { dealOpening, operateMahjong } from '../server/_shared/mahjong-state.js';
+import { createTreasureStore } from '../server/_shared/store.js';
+import { createRun, moveRun, publicRun, recordMove, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  BLINDS, CURRENT_RULES, TICKET_ITEM_ID, bestMeldInHand, blindsFor, calculateReward, evaluateMeld, jokerSellValue,
-  rewardFor, tileKind, waitingTiles,
+  BLINDS, CURRENT_RULES, EIGHT_ROUND_RULES, TICKET_ITEM_ID, bestMeldInHand, blindsFor, calculateReward,
+  evaluateMeld, jokerSellValue, rewardFor, talentRewardFor, tileKind, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
 
 const token = '11111111-1111-4111-8111-111111111111';
@@ -54,7 +54,7 @@ function fixture(coins = 60, tickets = 2) {
 function api(handler, kv, operation) {
   return handler({ request: new Request('http://garden.test/', {
     method: 'POST', body: JSON.stringify(operation),
-  }), env: { GARDEN_KV: kv } });
+  }), kv });
 }
 
 test('小丑牌计分：筹码×倍率、牌面点数、牌型升级、牌面强化、牌灵与 Boss 规则', () => {
@@ -380,7 +380,7 @@ test('五关本地牌局强制关闭，旧入场记录被清理且不能补结�
     lastStart: operationId(1),
     localTickets: [
       { id: operationId(2), token },
-      { id: operationId(3), token: otherToken, rulesVersion: CURRENT_RULES, seed: 5 },
+      { id: operationId(3), token: otherToken, rulesVersion: EIGHT_ROUND_RULES, seed: 5 },
     ],
     topScores: [{ id: operationId(4), points: 1000, cleared: 4, settledAt: fixtureTime, totalRounds: 5 }],
   };
@@ -465,4 +465,145 @@ test('八关本地入场可重试，按服务端重放结算且同一张入场�
   assert.equal(settled.coins, 20 + rewardFor(run));
   assert.equal(duplicate.coins, settled.coins);
   assert.deepEqual(duplicate.receipt, settled.receipt);
+});
+
+test('天赋结算以过关数为门槛，余分奖励封顶，原八关规则不产出天赋点', () => {
+  const version = { rulesVersion: CURRENT_RULES };
+  assert.deepEqual(talentRewardFor({ ...version, cleared: 1, gold: 60 }), { base: 0, bonus: 0, total: 0 });
+  assert.deepEqual(talentRewardFor({ ...version, cleared: 2, gold: 4 }), { base: 1, bonus: 0, total: 1 });
+  assert.deepEqual(talentRewardFor({ ...version, cleared: 5, gold: 15 }), { base: 4, bonus: 3, total: 7 });
+  assert.deepEqual(talentRewardFor({ ...version, cleared: 5, gold: 30 }), { base: 4, bonus: 3, total: 7 });
+  assert.deepEqual(talentRewardFor({ ...version, cleared: 8, gold: 0 }), { base: 8, bonus: 0, total: 8 });
+  assert.equal(talentRewardFor({ rulesVersion: EIGHT_ROUND_RULES, cleared: 5, gold: 30 }), null);
+});
+
+test('天赋在指定关卡生效，免费加摸无手气标记，大胡加底分每关只触发一次', () => {
+  const talentLevels = { draw: 3, discard: 3, hu: 3 };
+  const kinds = [0, 1, 2, 3, 4, 5, 9, 10, 11, 13];
+  const tiles = [...kinds.map(kind => copy(kind)), copy(13, 1)];
+  const opening = () => ({ hand: tiles, deck: [copy(18).id, copy(19).id, copy(20).id] });
+  const run = createRun(operationId(1), { seed: 5, opening, talentLevels });
+  const baseline = createRun(operationId(1), { seed: 5, opening });
+  for (const round of [0, 1]) {
+    run.round = round;
+    assert.equal(publicRun(run).nextDrawCost, 1);
+    assert.deepEqual(evaluateMeld(tiles, scoringContext(run)), evaluateMeld(tiles, scoringContext(baseline)));
+  }
+  run.round = 2;
+  assert.equal(publicRun(run).nextDrawCost, 0);
+  assert.equal(moveRun(run, { action: 'draw' }).error, undefined);
+  assert.equal(run.talentDrawsLeft, 2);
+  assert.equal(run.gold, 6);
+  assert.equal(run.hand.at(-1).paid, undefined);
+  assert.equal(publicRun(run).nextDrawCost, 2);
+  assert.equal(moveRun(run, { action: 'draw' }).error, undefined);
+  assert.equal(run.talentDrawsLeft, 2);
+  assert.equal(run.gold, 4);
+  assert.equal(run.hand.at(-1).paid, true);
+
+  const shortHu = tiles.filter(tile => [0, 1, 2, 9, 10, 11, 13].includes(tile.kind));
+  assert.equal(evaluateMeld(shortHu, scoringContext(run)).talentChips, undefined);
+  const scored = evaluateMeld(tiles, scoringContext(run));
+  assert.equal(scored.talentChips, 25);
+  assert.equal(moveRun(run, { action: 'play', ids: tiles.map(tile => tile.id) }).error, undefined);
+  assert.equal(run.lastPlay.score, scored.score);
+  assert.equal(evaluateMeld(tiles, scoringContext(run)).talentChips, undefined);
+
+  for (const [round, expected] of [[2, 4], [3, 3], [4, 4], [5, 4], [6, 3]]) {
+    Object.assign(run, { round, phase: 'shop', openingStep: null });
+    assert.equal(moveRun(run, { action: 'next-round' }, { opening }).error, undefined);
+    assert.equal(run.discards, expected);
+    assert.equal(evaluateMeld(tiles, scoringContext(run)).talentChips, 25);
+  }
+});
+
+test('两位访客只能买到同一阶一次，已开的牌局保留其天赋快照', async () => {
+  const kv = memoryKv(20, 2);
+  const row = await kv.get('treasure');
+  row.state.mahjong = { talents: { points: 10 } };
+  await kv.put('treasure', JSON.stringify(row));
+  const start = { action: 'start', local: true, rulesVersion: CURRENT_RULES, token,
+    operationId: operationId(1), walletRevision: 0 };
+  const first = await (await api(mahjong, kv, start)).json();
+  assert.equal(first.localStart.talentLevels.draw, 0);
+  const purchase = { action: 'upgrade-talent', rulesVersion: CURRENT_RULES, token,
+    operationId: operationId(2), item: 'draw', expectedLevel: 0 };
+  const responses = await Promise.all([
+    api(mahjong, kv, purchase),
+    api(mahjong, kv, { ...purchase, token: otherToken, operationId: operationId(3) }),
+  ]);
+  assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
+  const winning = responses[0].status === 200 ? purchase : { ...purchase, token: otherToken, operationId: operationId(3) };
+  const retry = await (await api(mahjong, kv, winning)).json();
+  assert.deepEqual(retry.talentUpgrade, { item: 'draw', level: 1 });
+  assert.equal(retry.talents.points, 4);
+  const resume = await (await api(mahjong, kv, { action: 'status', rulesVersion: CURRENT_RULES, token })).json();
+  assert.equal(resume.talents.levels.draw, 1);
+  assert.deepEqual(resume.localResume, first.localStart);
+  const newRun = await (await api(mahjong, kv, { ...start, token: otherToken,
+    operationId: operationId(4), walletRevision: resume.walletRevision })).json();
+  assert.equal(newRun.localStart.talentLevels.draw, 1);
+  const oldClient = await (await api(mahjong, kv, { action: 'status', rulesVersion: EIGHT_ROUND_RULES, token: otherToken })).json();
+  assert.equal(oldClient.localResume, undefined);
+  const abandoned = await (await api(mahjong, kv, { action: 'restart', local: true, rulesVersion: CURRENT_RULES,
+    token: otherToken, runId: newRun.localStart.id, operationId: operationId(5) })).json();
+  assert.equal(abandoned.talents.points, 4);
+  const snapshot = await (await api(mahjong, kv, { action: 'status', rulesVersion: CURRENT_RULES, token: otherToken })).json();
+  assert.equal(snapshot.localResume, undefined);
+});
+
+test('旧八关可以继续结算，新版只按服务端重放发一次天赋点，并合用八关榜', async () => {
+  const scoringJokers = ['ginkgo', 'double', 'clay', 'silk', 'grandmaster'];
+  let completed;
+  for (let seed = 1; seed <= 32 && !completed; seed += 1) {
+    const run = createRun(operationId(1), { seed });
+    const moves = [];
+    while (run.cleared < 2) {
+      if (run.phase === 'shop') {
+        const item = run.shop.jokers.find(id => scoringJokers.includes(id));
+        if (item) {
+          assert.equal(moveRun(run, { action: 'buy-joker', item }).error, undefined);
+          moves.push(recordMove('buy-joker', { item }));
+        }
+        assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
+        moves.push(recordMove('next-round'));
+      }
+      const suggestion = bestMeldInHand(run.hand, scoringContext(run));
+      if (!suggestion) break;
+      const ids = suggestion.tiles.map(tile => tile.id);
+      const result = moveRun(run, { action: 'play', ids });
+      assert.equal(result.error, undefined);
+      moves.push(recordMove('play', { ids }));
+      if (result.reason) break;
+    }
+    if (run.cleared === 2) completed = { seed, run, moves };
+  }
+  assert.ok(completed, '至少一副固定种子的牌能通过前两关');
+  const kv = memoryKv(20, 0);
+  const row = await kv.get('treasure');
+  row.state.mahjong = {
+    localTickets: [
+      { id: operationId(1), token, rulesVersion: CURRENT_RULES, seed: completed.seed },
+      { id: operationId(2), token: otherToken, rulesVersion: EIGHT_ROUND_RULES, seed: completed.seed },
+    ],
+  };
+  await kv.put('treasure', JSON.stringify(row));
+  const settle = { action: 'settle', local: true, rulesVersion: CURRENT_RULES, token,
+    runId: operationId(1), operationId: operationId(3), moves: completed.moves, gold: 9999, cleared: 8 };
+  const oldStatus = await (await api(mahjong, kv, { action: 'status', rulesVersion: CURRENT_RULES, token: otherToken })).json();
+  assert.equal(oldStatus.localResume.rulesVersion, EIGHT_ROUND_RULES);
+  const previous = await (await api(mahjong, kv, { ...settle, rulesVersion: EIGHT_ROUND_RULES, token: otherToken,
+    runId: operationId(2), operationId: operationId(4) })).json();
+  assert.equal(previous.receipt.points, completed.run.points);
+  assert.equal(previous.receipt.talentReward, undefined);
+  assert.equal(previous.talents.points, 0);
+  const current = await (await api(mahjong, kv, settle)).json();
+  const expected = talentRewardFor(completed.run);
+  assert.ok(expected.total > 0);
+  assert.deepEqual(current.receipt.talentReward, expected);
+  assert.equal(current.talents.points, expected.total);
+  assert.equal(current.eightRoundScores.length, 2);
+  const repeat = await (await api(mahjong, kv, { ...settle, operationId: operationId(5) })).json();
+  assert.deepEqual(repeat.receipt, current.receipt);
+  assert.deepEqual(repeat.talents, current.talents);
 });

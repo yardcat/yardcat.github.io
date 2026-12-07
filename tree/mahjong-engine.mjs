@@ -2,8 +2,9 @@ import {
   STARTING_GOLD, REROLL_BASE_COST, MAX_JOKERS,
   STARTING_HAND, HAND_LIMIT, PLAYS_PER_ROUND, DISCARDS_PER_ROUND, PLANET_COST,
   CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, TAROTS,
-  blindsFor, evaluateMeld, extraDrawCost, jokerSellValue, rewardFor, tileKind, tileName, tileSuit,
-} from './mahjong-rules.mjs?v=3.5.0';
+  TALENT_DISCARD_ROUNDS, TALENT_HU_CHIPS, blindsFor, evaluateMeld, extraDrawCost, isEightRoundRules,
+  jokerSellValue, normalizeTalentLevels, rewardFor, talentRewardFor, tileKind, tileName, tileSuit,
+} from './mahjong-rules.mjs?v=3.6.0';
 
 const DAY = 86400000;
 
@@ -40,8 +41,8 @@ export function recordMove(action, details = {}) {
   return [RECORDED_ACTIONS.indexOf(action), details.ids ?? details.item ?? null];
 }
 
-export function replayRun(id, seed, moves) {
-  const run = createRun(id, { seed });
+export function replayRun(id, seed, moves, { rulesVersion, talentLevels } = {}) {
+  const run = createRun(id, { seed, rulesVersion, talentLevels });
   let reason;
   for (const entry of moves) {
     if (reason || !Array.isArray(entry) || entry.length !== 2 || !Number.isInteger(entry[0])) return null;
@@ -92,15 +93,16 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
   return { jokers, planets, tarots, rerollCost, rewardSummary, notice: '' };
 }
 
-export function createRun(id, { now = Date.now(), opening, seed } = {}) {
+export function createRun(id, { now = Date.now(), opening, seed, rulesVersion = CURRENT_RULES, talentLevels } = {}) {
   const enhancements = {};
   const random = seed === undefined ? {} : {
     wallRandom: seed, shopRandom: seed ^ 0x85EBCA77, bossRandom: seed ^ 0xC2B2AE3D,
-    rulesVersion: CURRENT_RULES,
+    rulesVersion,
   };
   const dealt = opening?.(enhancements) ?? dealOpening(
     seed === undefined ? shuffle : items => seededShuffle(random, 'wallRandom', items), enhancements,
   );
+  const levelsAtStart = seed !== undefined && rulesVersion === CURRENT_RULES ? normalizeTalentLevels(talentLevels) : null;
   return {
     id,
     version: 0,
@@ -108,6 +110,7 @@ export function createRun(id, { now = Date.now(), opening, seed } = {}) {
     ...dealt,
     ...random,
     ...(seed !== undefined && { roundResults: [], roundMelds: [] }),
+    ...(levelsAtStart && { talentLevels: levelsAtStart, talentDrawsLeft: levelsAtStart.draw, talentHuUsed: false }),
     phase: 'playing',
     round: 0,
     boss: null,
@@ -126,6 +129,12 @@ export function createRun(id, { now = Date.now(), opening, seed } = {}) {
     shop: null,
     recentIds: [],
   };
+}
+
+function drawCostFor(run) {
+  const draws = run.roundDraws ?? 0;
+  if (run.rulesVersion === CURRENT_RULES && run.round >= 2 && draws === 0 && run.talentDrawsLeft > 0) return 0;
+  return extraDrawCost(draws);
 }
 
 export function publicRun(run) {
@@ -148,7 +157,7 @@ export function publicRun(run) {
   const next = blinds[round + 1];
   return {
     id, version, phase, round, boss, points, cleared, roundPoints, gold, plays, discards,
-    roundDraws, nextDrawCost: extraDrawCost(roundDraws),
+    roundDraws, nextDrawCost: drawCostFor(run),
     jokers, levels, hand, lastFamily, lastPlay, shop, recentIds, enhancedCounts,
     deckCount: run.deck.length, expiresAt: updatedAt + DAY, remaining, remainingEnhanced,
     rulesVersion: run.rulesVersion, totalRounds: blinds.length,
@@ -156,6 +165,10 @@ export function publicRun(run) {
     nextBoss: run.nextBoss, elite: run.elite, openingStep: run.openingStep,
     missingSuit: run.missingSuit, listenUsed: run.listenUsed, listenChoices: run.listenChoices, listenIds: run.listenIds,
     reorderUsed: run.reorderUsed, elitePrize: run.elitePrize, payout: rewardFor(run),
+    ...(run.rulesVersion === CURRENT_RULES && {
+      talentReward: talentRewardFor(run), talentLevels: run.talentLevels, talentDrawsLeft: run.talentDrawsLeft,
+      talentHuUsed: run.talentHuUsed,
+    }),
   };
 }
 
@@ -170,6 +183,8 @@ export function scoringContext(run) {
     jokers: run.jokers, levels: run.levels, lastFamily: run.lastFamily,
     lastMeldId: run.lastPlay?.id, gold: run.gold, playsLeft: run.plays, boss: run.boss,
     rulesVersion: run.rulesVersion,
+    talentHuChips: run.rulesVersion === CURRENT_RULES && run.round >= 2 && !run.talentHuUsed
+      ? TALENT_HU_CHIPS[run.talentLevels?.hu ?? 0] : 0,
     huBlocked: run.boss === 'missingSuit'
       && (run.missingSuit == null || run.hand.some(tile => tileSuit(tile.kind) === run.missingSuit)),
   };
@@ -190,6 +205,7 @@ function play(run, ids, shuffleItems, shuffleBoss, listenedTile) {
   run.plays -= 1;
   run.lastFamily = meld.family;
   run.lastPlay = meld;
+  if (meld.talentChips) run.talentHuUsed = true;
   const blinds = blindsFor(run.rulesVersion);
   const blind = blinds[run.round];
   const target = run.elite ? ELITE_TARGET : blind.target;
@@ -197,7 +213,7 @@ function play(run, ids, shuffleItems, shuffleBoss, listenedTile) {
   if (run.roundPoints >= target) {
     run.cleared += 1;
     run.recentIds = [];
-    if (run.rulesVersion === CURRENT_RULES) {
+    if (isEightRoundRules(run.rulesVersion)) {
       run.roundResults = [...run.roundResults, { score: run.roundPoints, target }];
       const nextBoss = blinds[run.round + 1]?.boss;
       run.nextBoss = nextBoss === 'seal' ? shuffleBoss(['sealWan', 'sealTong', 'sealTiao'])[0] : nextBoss;
@@ -222,10 +238,10 @@ function play(run, ids, shuffleItems, shuffleBoss, listenedTile) {
 }
 
 export function moveRun(run, input, options = {}) {
-  const current = run.rulesVersion === CURRENT_RULES;
-  const shuffleItems = options.shuffleItems ?? (current ? items => seededShuffle(run, 'shopRandom', items) : shuffle);
-  const shuffleWall = current ? items => seededShuffle(run, 'wallRandom', items) : shuffle;
-  const shuffleBoss = options.shuffleItems ?? (current ? items => seededShuffle(run, 'bossRandom', items) : shuffle);
+  const eightRounds = isEightRoundRules(run.rulesVersion);
+  const shuffleItems = options.shuffleItems ?? (eightRounds ? items => seededShuffle(run, 'shopRandom', items) : shuffle);
+  const shuffleWall = eightRounds ? items => seededShuffle(run, 'wallRandom', items) : shuffle;
+  const shuffleBoss = options.shuffleItems ?? (eightRounds ? items => seededShuffle(run, 'bossRandom', items) : shuffle);
   const opening = options.opening ?? (enhancements => dealOpening(shuffleWall, enhancements));
   const { action, ids, item } = input;
   if (action === 'settle') return { reason: 'left' };
@@ -275,7 +291,7 @@ export function moveRun(run, input, options = {}) {
 
   if (run.phase === 'shop') {
     if (action === 'move-joker') {
-      if (run.rulesVersion !== CURRENT_RULES || run.cleared !== 7 || run.reorderUsed
+      if (!eightRounds || run.cleared !== 7 || run.reorderUsed
         || !Array.isArray(ids) || ids.length !== run.jokers.length || new Set(ids).size !== ids.length
         || ids.some(id => !run.jokers.includes(id)) || ids.every((id, index) => id === run.jokers[index])) {
         return { error: '此时无法调整这枚锦囊。' };
@@ -344,10 +360,10 @@ export function moveRun(run, input, options = {}) {
     if (action === 'next-round') {
       if (run.elitePrize) return { error: '请先领取精英桌的牌谱。' };
       const elite = item === 'elite';
-      if (elite && (!current || run.cleared !== 3)) return { error: '此时无法选择精英桌。' };
+      if (elite && (!eightRounds || run.cleared !== 3)) return { error: '此时无法选择精英桌。' };
       const blind = blindsFor(run.rulesVersion)[run.round + 1];
       if (!blind) return { error: '本场牌局已打完。' };
-      const boss = current ? run.nextBoss ?? null
+      const boss = eightRounds ? run.nextBoss ?? null
         : blind.boss ? shuffleItems(['sealWan', 'sealTong', 'sealTiao', 'fewDiscards', 'minThree'])[0] : null;
       const dealt = opening(run.enhancements);
       run.round += 1;
@@ -358,12 +374,17 @@ export function moveRun(run, input, options = {}) {
       run.roundPoints = 0;
       run.plays = PLAYS_PER_ROUND;
       run.discards = boss === 'fewDiscards' ? 1 : DISCARDS_PER_ROUND;
+      if (run.rulesVersion === CURRENT_RULES) {
+        const talentRounds = TALENT_DISCARD_ROUNDS.slice(0, run.talentLevels?.discard ?? 0);
+        if (talentRounds.includes(run.round + 1)) run.discards += 1;
+        run.talentHuUsed = false;
+      }
       run.roundDraws = 0;
       run.lastFamily = null;
       run.lastPlay = null;
       run.shop = null;
       run.recentIds = [];
-      if (current) {
+      if (eightRounds) {
         run.elite = elite;
         run.roundMelds = [];
         run.nextBoss = null;
@@ -399,11 +420,12 @@ export function moveRun(run, input, options = {}) {
   if (action === 'draw') {
     if (run.hand.length >= HAND_LIMIT) return { error: `手牌已达 ${HAND_LIMIT} 张上限，先出牌或换牌。` };
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
-    const cost = extraDrawCost(run.roundDraws ?? 0);
+    const cost = drawCostFor(run);
     if (run.gold < cost) return { error: `本次加摸需要 ${cost} 积分。` };
     run.gold -= cost;
     run.roundDraws = (run.roundDraws ?? 0) + 1;
-    run.recentIds = drawFromDeck(run, 1, true);
+    if (cost === 0) run.talentDrawsLeft -= 1;
+    run.recentIds = drawFromDeck(run, 1, cost > 0);
     return {};
   }
   if (action === 'discard') {

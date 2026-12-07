@@ -4,10 +4,5 @@ node_modules/
 .workbuddy/
 dist/
 
-# Tencent Cloud EdgeOne
-.env
-.edgeone/*
-.tef_dist/*
-  edgeone.schema.json
 data/
 data-dev/

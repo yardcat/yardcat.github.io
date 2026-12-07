@@ -2,7 +2,7 @@
   "name": "shasha-garden-server",
   "private": true,
   "type": "module",
-  "description": "自建服务器：静态站 + /api/*，复用 edge-functions 的业务逻辑",
+  "description": "自建服务器：静态站 + /api/*",
   "scripts": {
     "start": "node server.mjs"
   },

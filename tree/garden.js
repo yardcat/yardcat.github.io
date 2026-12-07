@@ -5,20 +5,20 @@ import { createCritters } from './animals.js?v=3.2.9';
 import { createSky } from './sky.js?v=3.1.2';
 import { createFx } from './fx.js?v=3.1.1';
 import { createFireworks } from './fireworks.js?v=3.6.0';
-import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.0';
-import { createBarrage } from './barrage.js?v=3.4.5';
+import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.1';
+import { createBarrage } from './barrage.js?v=3.4.6';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.3';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.1';
+import { mountTreasure } from './treasure.js?v=3.22.3';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.1';
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.10';
-import { createVisitors } from './visitors.js?v=1.7.2';
+import { createVisitors } from './visitors.js?v=1.7.4';
 import { mountGardenDebug } from './debug.js?v=3.4.1';
 import { createSeasons } from './seasons.js?v=1.0.4';
 import { createRiver } from './river.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.0';
-import { mountMahjong } from './mahjong.js?v=3.6.2';
+import { mountMahjong } from './mahjong.js?v=3.7.3';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -604,7 +604,7 @@ let visitors;
 const useItem = createItemEffects(scene, {
   fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire,
   shasha: shashaPerformance,
-  summonLiu: () => visitors?.preview('liu-suifeng'),
+  summonLiu: () => visitors?.summonLiu(),
 });
 visitors = createVisitors(scene, {
   fx,

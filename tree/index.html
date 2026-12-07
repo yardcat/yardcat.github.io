@@ -3,11 +3,9 @@
 <head>
   <meta charset="utf-8">
   <script>
-    // 这个页面同时是 EdgeOne 的构建源和 GitHub Pages 的旧入口。
-    // 旧入口只负责把人送到 garden.cssly.top —— 必须最先执行，
-    // 且下面不加载任何模块，否则旧页面会多打一轮没用的 /api 请求。
+    // GitHub Pages 没有后院 API，旧入口跳转到生产 ECS。
     if (location.hostname === 'yardcat.github.io') {
-      location.replace('https://garden.cssly.top/tree/' + location.search + location.hash);
+      location.replace('http://8.156.79.45:8080/tree/' + location.search + location.hash);
     }
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,19 +14,19 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.35.1">
-  <script type="module" src="./garden.js?v=3.35.2"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.9">
+  <script type="module" src="./garden.js?v=3.36.9"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.35.2" hidden>v3.35.2</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.9" hidden>v3.36.9</span>
     </header>
 
     <div class="garden-layout">
       <div class="scene-frame">
       <div class="scene-scroll" id="scene-scroll">
-      <section class="scene" id="scene" aria-label="河边的一棵银杏，远处山林间有瀑布和小屋，河对岸有动物饮水，院里住着小动物">
+      <section class="scene" id="scene" aria-label="河边的一棵银杏，远处山林间有小屋，右侧天空漂浮着一座小城，河对岸有动物饮水，院里住着小动物">
         <div class="sky"></div>
         <div class="stars" id="stars" aria-hidden="true"></div>
         <div class="rays" aria-hidden="true"></div>
@@ -37,6 +35,11 @@
         <div class="cloud c1" aria-hidden="true"></div>
         <div class="cloud c2" aria-hidden="true"></div>
         <div class="cloud c3" aria-hidden="true"></div>
+        <div class="sky-flyby" aria-hidden="true"><span class="sky-flyby-track"><i></i></span></div>
+        <div class="spring-kite" aria-hidden="true">
+          <span class="spring-kite-sail"></span>
+          <span class="spring-kite-tail"><i></i><i></i><i></i></span>
+        </div>
         <svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="m-grad-far" x1="0" y1="0" x2="0" y2="1">
@@ -71,6 +74,45 @@
         <div class="mist m1" aria-hidden="true"></div>
         <div class="mist m2" aria-hidden="true"></div>
         <div class="mist m3" aria-hidden="true"></div>
+        <svg class="sky-city" viewBox="0 0 264 201" aria-hidden="true">
+          <g class="sky-city-cloud">
+            <path d="M10 106 32 100l21 1 16-6 21 5-9 5-47 6Z"/>
+            <path d="m172 149 19-7 21 1 13-7 28 4-10 6-52 8Z"/>
+          </g>
+          <g class="sky-city-island">
+            <path fill="#697f89" d="m31 115 15 25 37 25 39 28 31-13 31-32 33-17 16-22-79-17Z"/>
+            <path fill="#9ea7a0" d="m31 115 15 25 36-7 1 32 25-10-11-30Z"/>
+            <path fill="#7c9196" d="m82 133 26 22 14 38-39-28Z"/>
+            <path fill="#566d78" d="m108 155 45 25-31 13Z"/>
+            <path fill="#819399" d="m108 155 22-28 29 16-6 37Z"/>
+            <path fill="#4e6672" d="m159 143 25 5-31 32Z"/>
+            <path fill="#889a98" d="m159 143 25 5 33-17-21-11Z"/>
+            <path fill="#a4b391" d="m31 115 34-22 61-14 71 10 36 20-37 15-66 9-53-3Z"/>
+            <path fill="#819c86" d="m31 115 55 2 44 16-53-3Z"/>
+            <path fill="#c4c4a0" d="m86 117 47-19 63 26-66 9Z"/>
+            <path fill="#8ba487" d="m133 98 64-9 36 20-37 15Z"/>
+            <path fill="#739180" d="m48 113 9-18 10 14-7 10Z"/>
+            <path fill="#627e76" d="m201 109 10-21 9 15-8 11Z"/>
+          </g>
+          <g class="sky-city-buildings">
+            <path fill="#b3a49b" d="m63 85 16-9 3 5 9-5V65l18-9 10 18 37-5v25l-45 19-48-7Z"/>
+            <path fill="#d7c8ad" d="m63 85 9-5v7l7-3v-8l7-3v8l8-3v-8l8-4v7l8-4v33l-16 8-31-4Z"/>
+            <path fill="#a8a3a4" d="m142 68 31-1 22 11v26l-25 10-28-9Z"/>
+            <path fill="#d3c2a8" d="m166 78 29 0v26l-25 10Z"/>
+            <path fill="#f0dcb9" d="m102 51 27-12 24 10v46l-26 13-25-13Z"/>
+            <path fill="#ae9f9e" d="m129 54 24-5v46l-26 13Z"/>
+            <path fill="#e0c9a5" d="m94 51 35-38 33 33-33 12Z"/>
+            <path fill="#b98977" d="m129 13 33 33-33 12Z"/>
+            <path fill="#d8a886" d="m94 51 35-38v45Z"/>
+            <path fill="#f2dbb4" d="m146 58 14-7 14 4v32l-14 8-14-6Z"/>
+            <path fill="#ae9690" d="m160 61 14-6v32l-14 8Z"/>
+            <path fill="#cc9d86" d="m141 58 19-22 19 18-19 8Z"/>
+            <path fill="#947b80" d="m160 36 19 18-19 8Z"/>
+            <path fill="#8b7371" d="M113 93V79l8-4v22l-4 2Z"/>
+            <path fill="#816f70" d="m173 97 0-12 6-2v12Z"/>
+            <path class="sky-city-windows" d="m110 63 5-2v8l-5 2Zm28-2 5-2v8l-5 2Zm14 7 4-2v7l-4 2ZM72 93l5-2v6l-5 2Z"/>
+          </g>
+        </svg>
         <svg class="yard-scenery" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <radialGradient id="scenery-lamplight">
@@ -123,12 +165,6 @@
               <use href="#scenery-fir" transform="translate(1150 320) scale(.87 .88)"/>
               <use href="#scenery-broadleaf" transform="translate(1184 322) scale(1 .78)"/>
             </g>
-          </g>
-
-          <!-- 瀑布下端伸进河层，水面会盖住贴图边缘。 -->
-          <g class="waterfall" transform="translate(820 158)">
-            <image class="waterfall-art" href="./scenery/waterfall-illustrated.webp" width="61" height="186" preserveAspectRatio="none"/>
-            <path class="waterfall-gleam" d="M39 13c-11 2-13 13-14 24s-4 28-5 49m10 16c-13 9-13 24-13 39s-1 22-1 32"/>
           </g>
 
           <g class="yard-cabin" transform="translate(982 237)">
@@ -502,6 +538,7 @@
       <p id="treasure-storage" class="treasure-storage" role="status" hidden></p>
       <p id="treasure-feedback" class="treasure-feedback" role="status"></p>
       <div class="dialog-actions">
+        <button class="button hang" id="open-mahjong-lobby" type="button" aria-haspopup="dialog" aria-controls="mahjong">麻将馆</button>
         <button class="button primary" id="close-treasure" type="button" autofocus>关闭</button>
       </div>
     </div>
@@ -514,19 +551,28 @@
         <p id="mahjong-balance" class="mahjong-balance"></p>
       </div>
       <div class="mahjong-header-actions">
-        <button id="mahjong-guide-open" class="button hang" type="button">规则</button>
-        <button id="close-mahjong" class="button hang" type="button" autofocus>回后院</button>
+        <button id="mahjong-ranking-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-ranking">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7h5v7m0 0V5h6v15m0 0v-9h5v9M3 20h18"/></svg><span>排行</span>
+        </button>
+        <button id="mahjong-guide-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-guide-dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-3-7-3-9-2v15c2-1 6-1 9 2 3-3 7-3 9-2V4c-2-1-6-1-9 2Zm0 0v15"/></svg><span>规则</span>
+        </button>
+        <button id="close-mahjong" class="button hang" type="button" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>回后院</span>
+        </button>
       </div>
     </header>
     <div id="mahjong-hud" class="mahjong-hud" aria-label="当前牌局状态" hidden>
-      <div class="mahjong-round">
-        <h3 id="mahjong-round"></h3>
-        <div class="mahjong-round-score">
-          <span class="mahjong-label">本局得分</span>
-          <strong id="mahjong-score"></strong><span id="mahjong-target"></span>
+      <div class="mahjong-scorecard">
+        <div class="mahjong-round">
+          <h3 id="mahjong-round"></h3>
+          <div class="mahjong-round-score">
+            <span class="mahjong-label">本局得分</span>
+            <strong id="mahjong-score"></strong><span id="mahjong-target"></span>
+          </div>
         </div>
+        <progress id="mahjong-progress" aria-label="本局得分进度"></progress>
       </div>
-      <progress id="mahjong-progress" aria-label="本局得分进度"></progress>
       <div id="mahjong-counts" class="mahjong-counts"></div>
       <p id="mahjong-boss" class="mahjong-boss" hidden></p>
       <p id="mahjong-last-play" class="mahjong-last-play"></p>
@@ -546,6 +592,14 @@
           <button id="mahjong-buy-ticket" class="button hang" type="button">去小卖部买入场券</button>
         </div>
       </section>
+      <details id="mahjong-talents" class="mahjong-talents" hidden>
+        <summary>
+          <span class="mahjong-talents-title">全院共享天赋</span>
+          <strong id="mahjong-talent-balance" aria-live="polite"></strong>
+        </summary>
+        <p>大家一起积攒、升级。已解锁的天赋会在每次新开局时一同生效。</p>
+        <div id="mahjong-talent-list" class="mahjong-talent-list"></div>
+      </details>
       <section id="mahjong-table" class="mahjong-table" aria-label="当前牌局" hidden>
         <div id="mahjong-play-area" class="mahjong-play-area" hidden>
           <div id="mahjong-round-choices" class="mahjong-choices" hidden></div>
@@ -592,16 +646,6 @@
           </div>
         </div>
       </section>
-      <section id="mahjong-ranking" class="mahjong-ranking" aria-labelledby="mahjong-ranking-title" hidden>
-        <div class="mahjong-ranking-head">
-          <h3 id="mahjong-ranking-title">八关得分排行</h3>
-        </div>
-        <ol id="mahjong-ranking-list" class="mahjong-ranking-list"></ol>
-        <details id="mahjong-legacy-ranking" hidden>
-          <summary>五关旧榜</summary>
-          <ol id="mahjong-legacy-ranking-list" class="mahjong-ranking-list"></ol>
-        </details>
-      </section>
       <div class="mahjong-options">
         <button class="button mahjong-text-button" id="mahjong-settle" type="button" hidden>收手计算</button>
         <button class="button mahjong-text-button" id="mahjong-restart" type="button" hidden>放弃本局并重开</button>
@@ -619,6 +663,15 @@
         <button id="mahjong-next-round" class="button primary" type="button">赴下一局</button>
       </div>
     </footer>
+    <dialog class="mahjong-guide-dialog mahjong-ranking-dialog" id="mahjong-ranking" aria-labelledby="mahjong-ranking-title">
+      <header class="mahjong-guide-header">
+        <h3 id="mahjong-ranking-title">麻将得分排行</h3>
+        <button class="button hang" id="mahjong-ranking-close" type="button" autofocus>关闭</button>
+      </header>
+      <div class="mahjong-guide-body">
+        <ol id="mahjong-ranking-list" class="mahjong-ranking-list"></ol>
+      </div>
+    </dialog>
     <dialog class="mahjong-confirm" id="mahjong-confirm" aria-labelledby="mahjong-confirm-title" aria-describedby="mahjong-confirm-text">
       <h3 id="mahjong-confirm-title"></h3>
       <p id="mahjong-confirm-text"></p>
@@ -635,8 +688,9 @@
       <div class="mahjong-guide-body">
         <p>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张可打短手，8 或 11 张可简式胡，14 张可整胡。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
         <p>第三关先选择换三张或跳过，再定缺。手里清掉缺门后才能胡牌。选出只差一张的牌可以亮听，花一次换牌翻最多三张，每关限一次。</p>
-        <p><strong>连势（换着出牌）</strong>：相邻两手打出不同大类的牌型（大类见下方：对子类 / 连张类 / 同牌类 / 复合类 / 川麻胡牌，例如先出「顺子」再出「对子」或「刻子」），本手倍数额外 +2。</p>
-        <p><strong>积分（局内货币）</strong>：仅在当前这把牌局内使用，与「得分」「沙币」互不混淆。开局自带初始积分，每过一局按「基础奖励 + 余手奖励 + 利息（每留 5 积分多领 1 积分，上限 5）」发放。打牌时可用积分付费加摸（单局费用按 1→2→3→4 积分递增，最多扩至 14 张，摸来的「手气牌（运）」计分自带 +10 底分）；过局后可在「花开半夏小铺」用积分收锦囊、研读牌谱、施展强化符或刷新货架。本场结算或重开后积分清零，不带回后院。</p>
+        <p><strong>连势（换着出牌）</strong>：相邻两手打出不同大类的牌型（大类见下方：对子类 / 连张类 / 同牌类 / 复合类 / 川麻胡牌，例如先出「顺子」再出「对子」或「刻子」），本手额外 2 倍。</p>
+        <p><strong>积分</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 积分多领 1 积分，利息上限为 5。每关的加摸费用按 1→2→3→4 积分递增，最多拿 14 张手牌。付费摸来的手气牌计分时加 10 底分。</p>
+        <p><strong>天赋点</strong>全院共享，用于大厅里永久升级天赋。至少过两关才有天赋点奖励。过 2 至 8 关分别得 1、2、3、4、5、6、8 点，每剩 5 积分另加 1 点，额外最多 3 点。收手、失败或通关时统一入账。放弃重开所得为 0。</p>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-planet-title">
           <h4 id="mahjong-guide-planet-title">牌谱 · 升级指定牌型</h4>
           <p id="mahjong-guide-planet-cost"></p>
@@ -649,7 +703,7 @@
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-joker-title">
           <h4 id="mahjong-guide-joker-title">锦囊 · 按条件加分</h4>
           <p id="mahjong-guide-joker-limit"></p>
-          <p>「+2 倍」是给当前倍率加 2，「×1.5 倍」是把当前倍率乘以 1.5。锦囊按栏内顺序结算，先加再乘和先乘再加会得到不同分数。</p>
+          <p>锦囊按栏内顺序结算。</p>
           <details>
             <summary>查看每枚锦囊的费用与效果</summary>
             <dl id="mahjong-guide-jokers" class="mahjong-guide-jokers"></dl>

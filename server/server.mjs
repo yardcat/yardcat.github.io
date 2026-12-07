@@ -1,7 +1,7 @@
 // 自建服务器入口：一个进程同时提供静态站和 /api/*。
 //
 // 设计取舍：
-//   - 不引框架。业务逻辑全在 edge-functions/ 里，这里只做「Node 的 req/res
+//   - 不引框架。接口逻辑在 server/api/ 里，这里只做「Node 的 req/res
 //     和 Web 标准 Request/Response 之间的翻译」，外加静态文件。
 //   - 静态与接口同源，CORS 问题不存在，也不需要预检。
 //   - 自带 gzip：首屏 style.css + garden.js 压完约 1/3，省流量也省时间。
@@ -17,11 +17,11 @@ import { gzipSync } from 'node:zlib';
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import { onRequest as garden } from '../edge-functions/api/garden.js';
-import { onRequest as barrage } from '../edge-functions/api/garden/barrage.js';
-import { onRequest as treasure } from '../edge-functions/api/garden/treasure.js';
-import { onRequest as mahjong } from '../edge-functions/api/garden/mahjong.js';
-import { onRequest as comments } from '../edge-functions/api/comments.js';
+import { onRequest as garden } from './api/garden.js';
+import { onRequest as barrage } from './api/garden/barrage.js';
+import { onRequest as treasure } from './api/garden/treasure.js';
+import { onRequest as mahjong } from './api/garden/mahjong.js';
+import { onRequest as comments } from './api/comments.js';
 import { createFileKv } from './file-kv.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -30,7 +30,7 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
 
-const env = { GARDEN_KV: createFileKv(DATA_DIR) };
+const kv = createFileKv(DATA_DIR);
 
 const routes = new Map([
   ['/api/garden', garden],
@@ -62,7 +62,7 @@ const MIME = {
 const COMPRESSIBLE = /^(text\/|application\/(json|javascript)|image\/svg)/;
 const gzipCache = new Map(); // 绝对路径 -> { mtimeMs, size, body }
 
-// 只暴露站点内容。仓库里还有 edge-functions/ server/ tests/ AGENTS.md
+// 只暴露站点内容。仓库里还有 server/ tests/ AGENTS.md
 // 这些源码与文档，一律不对外，避免把接口实现和运维细节泄露出去。
 const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 
@@ -193,7 +193,7 @@ const server = http.createServer(async (req, res) => {
         return res.end();
       }
       const request = await toWebRequest(req);
-      const response = await handler({ request, env, params: {} });
+      const response = await handler({ request, kv });
       return await sendWebResponse(res, response, headOnly);
     }
 

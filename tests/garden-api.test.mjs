@@ -1,11 +1,11 @@
-// 用内存 KV 模拟 EdgeOne 的 env.GARDEN_KV，验证迁移后的接口行为与 PG 版一致。
+// 用内存 KV 验证后院接口的读写行为。
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { onRequest as garden } from '../edge-functions/api/garden.js';
-import { onRequest as barrage } from '../edge-functions/api/garden/barrage.js';
-import { onRequest as treasure } from '../edge-functions/api/garden/treasure.js';
-import { onRequest as comments } from '../edge-functions/api/comments.js';
+import { onRequest as garden } from '../server/api/garden.js';
+import { onRequest as barrage } from '../server/api/garden/barrage.js';
+import { onRequest as treasure } from '../server/api/garden/treasure.js';
+import { onRequest as comments } from '../server/api/comments.js';
 
 const UUID_A = '11111111-1111-4111-8111-111111111111';
 const UUID_B = '22222222-2222-4222-8222-222222222222';
@@ -35,7 +35,7 @@ function createKV() {
 function call(handler, kv, { method = 'GET', url = '/', body } = {}) {
   const init = { method };
   if (body !== undefined) init.body = JSON.stringify(body);
-  return handler({ request: new Request(`https://yard.example${url}`, init), env: { GARDEN_KV: kv } });
+  return handler({ request: new Request(`https://yard.example${url}`, init), kv });
 }
 
 const read = async response => ({ status: response.status, body: await response.json() });

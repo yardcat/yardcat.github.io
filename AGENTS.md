@@ -4,19 +4,20 @@
 
 只有我说发布时, 才进行测试
 
+阿里云skill ： https://skills.aliyun.com/skills/alibabacloud-workbench-cli
+
 ---
 
 ## 1. 仓库全貌
 
-这个仓库同时托管了**四套互不相干的静态站点**，外加两套后端（EdgeOne Makers 与自建 Node，后者是默认）。改哪一块，别碰其它块。
+这个仓库同时托管了**四套互不相干的静态站点**，后院后端由自建 Node 服务提供。改哪一块，别碰其它块。
 
 | 路径 | 是什么 | 入口 | 有无后端 |
 | --- | --- | --- | --- |
 | `index.html` + `assets/` | **成都市地方史资源库**，单文件应用（HTML 内联全部 CSS/JS，162 KB），检索数据 8.2 MB | `/index.html` | 无，纯本地检索 |
-| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | **默认发布到 ECS** `http://8.156.79.45:8080/tree/`（见 11.4.1）；调试实例 8081（见 11.4.2）；`garden.cssly.top` 是 EdgeOne 上的旧镜像，不再跟发 | 有，ECS 为默认（`server/` 复用 edge-functions handler）；EdgeOne 版停在 v3.20.1 |
+| `tree/` | **沙沙的后院**，本仓库的主力项目：银杏树、风铃、弹幕、挖宝宝箱、小卖部、动物 | **发布到 ECS** `http://8.156.79.45:8080/tree/`（见 11.4.1）；调试实例 8081（见 11.4.2） | 有，见 `server/` |
 | `feed/` | **哄沙沙吃饭 · 投喂大作战**，独立小游戏页 | `/feed/index.html` | 无 |
 | `fireworks/` | **夜空烟花 · 沙沙我爱你**，独立烟花页 | `/fireworks/index.html` | 无 |
-| `edge-functions/` | 后院后端的 **EdgeOne Makers 版**（KV/Blob 存储） | — | `tree/` 的后端（备用，不再跟发） |
 
 补充关系：
 
@@ -28,9 +29,9 @@
 
 ## 2. 技术栈与运行方式
 
-- **零构建**：静态站没有 `package.json`、没有打包器、没有 lint/format 配置，改完文件就是最终产物。**唯一例外**是 `edge-functions/`，它需要 esbuild 打包（见 10.4）。
+- **零构建**：静态站没有 `package.json`、没有打包器、没有 lint/format 配置，改完文件就是最终产物。
 - **原生 ESM**：`tree/` 用 `<script type="module">` + 相对路径 `import`，靠 `?v=` 做缓存失效（见 3.2）。
-- **零运行时依赖**：`edge-functions` 只依赖 `@edgeone/pages-blob`，且被打进产物；`server/` 只用 Node 内置模块。
+- **零运行时依赖**：`server/` 只用 Node 内置模块。
 - **代码风格**：2 空格缩进、单引号、行尾分号；不引入框架、不用 TypeScript，状态放在工厂闭包里（`createXxx()` 返回一组方法）。
 - **浏览器基线**：现代常青浏览器 + 微信内置浏览器（X5）。代码里用了 `overflow: clip`、`color-mix()`、`clamp()`、WebP、Canvas 2D、ESM，不支持 IE / 老安卓。
 
@@ -89,15 +90,16 @@ python3 -m http.server 8123
 
 **每个模块有自己的版本号，改哪个升哪个**，不是全站统一。
 
-当前实际值（2026-12-06，改动前先 `grep` 确认）：
+当前仓库版本（改动前用 `rg "\?v=" tree/index.html tree/garden.js` 确认）：
 
 ```
-tree/index.html   style.css?v=3.19.0   garden.js?v=3.20.2
-garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
-                  fx 3.1.0 · fireworks 3.6.0 · shared-garden 3.4.2 · barrage 3.4.3
-                  chime-art 2.9.1 · feed 3.3.0 · character-limit 3.0.3
-                  treasure 3.15.1 · item-effects 1.7.0 · visitors 1.3.1
-                  shasha-performance 1.3.1 · debug 3.4.0 · seasons 1.0.0
+tree/index.html   style.css?v=3.35.1   garden.js?v=3.35.3
+garden.js import  tree-art 3.1.0 · leaves 3.1.2 · animals 3.2.9 · sky 3.1.2
+                  fx 3.1.1 · fireworks 3.6.0 · shared-garden 3.5.1 · barrage 3.4.6
+                  chime-art 2.9.3 · feed 3.3.0 · character-limit 3.0.3
+                  treasure 3.22.2 · item-effects 1.9.1 · visitors 1.7.2
+                  shasha-performance 1.3.10 · debug 3.4.1 · seasons 1.0.4
+                  garden-copy 1.3.0 · river 1.0.1 · railway 1.0.0 · mahjong 3.6.3
 ```
 
 规矩：
@@ -107,7 +109,7 @@ garden.js import  tree-art 3.0.0 · leaves 3.1.0 · animals 3.2.0 · sky 3.1.1
 3. 改了 `garden.js` → 升 `tree/index.html` 里的 `garden.js?v=`。
 4. 一次功能改动通常同时升「发布号」（`style.css` + `garden.js`）和一个模块号，提交信息里写 `(v3.8.0)`。
 
-`shared-garden.js` 被 `garden.js`、`barrage.js`、`treasure.js` 三处 import，**版本号必须一致**（当前都是 3.4.2）——曾经写成三个不同版本，浏览器就把同一个文件下了三份。改它时要三处一起升。
+`shared-garden.js` 被 `garden.js`、`barrage.js`、`treasure.js`、`mahjong.js` 引用，**版本号必须一致**（当前都是 3.5.1），避免浏览器重复加载同一模块。
 
 ⚠️ `tree/index.html` 的 `#version-badge` 只在调试面板打开时显示，需随发布号手动更新。判断线上版本时以 `index.html` 的 `?v=` 为准。
 
@@ -217,16 +219,17 @@ python3 -m http.server 8123
 
 ## 5. 测试
 
-后端测试集中在 `tests/`，两套，都在 Node 上跑（不需要浏览器、不需要数据库）：
+后端测试集中在 `tests/`，都在 Node 上跑（不需要浏览器、不需要数据库）：
 
 ```bash
-node --test tests/edgeone-kv.test.mjs   # 12 个用例，测 edge-functions 四个 handler
-node --test tests/server.test.mjs       # 15 个用例，起真实进程 + HTTP 端到端
+node --test tests/garden-api.test.mjs   # 内存 KV 下的 API 行为
+node --test tests/server.test.mjs       # 真实进程与 HTTP 端到端
+node --test tests/mahjong.test.mjs      # 麻将规则和接口
 ```
 
 - 必须**逐个指定文件路径**：`node --test tests/` 会把 `tests` 当目录模块解析，直接 `MODULE_NOT_FOUND`。
-- `edgeone-kv` 用内存假 KV 顶掉 `env.GARDEN_KV`，覆盖风铃挂载与归档、弹幕、宝箱 sync/dig/sell/buy、乐观锁冲突 409、评论读写。
-- `server` 起真实子进程、用 `fetch` 打 HTTP，覆盖静态白名单、目录穿越、gzip、四个接口读写与数据落盘。
+- `garden-api` 将内存 KV 传给 API 处理函数，覆盖风铃挂载与归档、弹幕、宝箱 sync/dig/sell/buy、乐观锁冲突 409、评论读写。
+- `server` 起真实子进程、用 `fetch` 打 HTTP，覆盖静态白名单、目录穿越、gzip、接口读写与数据落盘。
 
 前端回归建议：`--headless=new` 的 Chrome + CDP（`Runtime.evaluate` 量 `getBoundingClientRect`、`Page.captureScreenshot` 截图）。注意本机 sandbox 下必须加 `--no-sandbox --disable-gpu --disable-dev-shm-usage` 才能起来。
 
@@ -265,8 +268,8 @@ journalctl -u garden -n 200 --no-pager
 
 ## 8. 已知问题
 
-1. `#version-badge` 隐藏，文本随发布号手动更新（现 `v3.20.2`），没有代码自动写它。
-2. `shared-garden.js` 被三处 import，版本号必须同步（现统一为 3.4.2）。
+1. `#version-badge` 隐藏，文本随发布号手动更新（当前仓库为 `v3.35.3`），没有代码自动写它。
+2. `shared-garden.js` 的四处引用须同步版本号（见 3.2）。
 3. 宝箱全站共享、**没有鉴权**：任何访客打开页面都能挖、能卖、能花沙币。
 4. 根站（地方史库）与 `tree/` 零共享代码，样式与变量各写各的，别互相套用。
 5. `tree/` 依赖 `../feed/assets/shasha-happy.webp`，删 `feed/` 会让后院少一张图。
@@ -277,160 +280,39 @@ journalctl -u garden -n 200 --no-pager
 
 1. **不提交** `.env`、任何 API Key 明文、`node_modules/`、`dist/`、`data/`（后三者在 `.gitignore` 里）。
 2. 改 `tree/` 下模块 → 必须同步升所有引用处的 `?v=`，见 3.2。
-3. 改 `edge-functions/` 里的 handler → ECS 上要 `systemctl restart garden` 才生效（`server.mjs` 静态 import）。
+3. 改 `server/` 下的后端模块 → ECS 上要 `systemctl restart garden` 才生效（`server.mjs` 静态 import）。
 4. 改生产数据 → 先 `cp -r data/ data.bak/`，只动需要的 key。
-5. 日常发布只发 ECS（见 11.4），不要顺手去发 EdgeOne。
+5. 后院发布到 ECS（见 11.4）。
 6. 四个站点互不相干，改动前先确认自己在改哪一个。
 
 ---
 
-## 10. EdgeOne Makers 部署（备用，不再跟发）
+## 10. 后院入口与 API
 
-`edge-functions/` 是后院的**备用后端**：EdgeOne 边缘函数，和 ECS 上跑的是同一份代码（`server/` 直接 import 它们），接口路径、请求体、响应体完全一致。
+生产入口为 `http://8.156.79.45:8080/tree/`。GitHub Pages 的旧入口 `yardcat.github.io/tree/` 按主机名跳转到生产入口，并保留查询参数和片段。页面请求同源的 `/api`。
 
-前端**不再按 hostname 挑后端**，一律同源相对路径：
-
-```js
-fetch('/api/garden')   // 页面在哪个域名，就打哪个域名的 /api
-```
-
-- ECS（默认，见 11.4.1）：静态站与 `/api` 同一个 Node 进程
-- EdgeOne（备用）：`garden.cssly.top`，停在 v3.20.1，不再跟发
-
-### 10.1 线上地址与项目
-
-| 项 | 值 |
+| URL | 处理模块 |
 | --- | --- |
-| 访问地址 | `https://garden.cssly.top/tree/`（**旧镜像**，停在 v3.20.1；生产入口是 ECS，见 11.4.1） |
-| 临时预览 | `https://shasha-garden-d9ssimkb.edgeone.dev`（3 小时票，见 10.1.1） |
-| 项目名 | `shasha-garden` |
-| 加速区域 | `overseas`（全球不含中国大陆，**免备案**） |
-| Zone | `zone-3y9qjvn7cs4s`（makers-workspace，Free） |
-| 账号 | 腾讯云（APPID `1258631190`） |
-
-#### 10.1.1 默认域名不能长期访问（踩过的坑）
-
-**部署成功 ≠ 能访问。** 默认域名 `.edgeone.dev` 只是临时预览通道：
-
-- 必须带 `?eo_token=`，**3 小时过期**，过期后返回 `401 UNAUTHORIZED`
-- 本项目选的 `overseas` 区域，官方规则是「非大陆网络可直接打开项目域名，**大陆网络一律 401**」
-- 官方明确说**无法通过配置改成长期公开链接**，控制台的「预览」按钮只是重新发一张 3 小时的票
-
-唯一解是**绑定自定义域名**：该区域绑自定义域名**不要求 ICP 备案**，绑完走自己的域名，没有 3 小时令牌，生产环境始终指向最新一次成功部署。
-
-**验证时的注意**：部署后立刻 `curl` 拿到 200 是预览票还没过期，**不能当作「已可长期访问」的证据**。判断标准只有一个——用自己的域名在国内网络打开。
-
-#### 10.1.2 自定义域名已绑定（2026-12-06）
-
-| 项 | 值 |
-| --- | --- |
-| 访问地址 | `https://garden.cssly.top/tree/`（旧镜像；2026-12-06 起只有 ECS 跟发） |
-| 域名注册 | 阿里云 HiChina，NS `dns19/dns20.hichina.com`（云解析） |
-| CNAME | `garden` → `garden.cssly.top.pages.dnsoe4.com` |
-| 归属权验证 | TXT `edgeonereclaim.garden.cssly.top`（阿里云云解析，**别删**，续期/重绑可能还要用） |
-| 证书 | TrustAsia DV 免费证书，自动续签，`2027-03-05` 到期 |
-| 强制 HTTPS | 已开启，HTTP 302 → HTTPS |
-
-坑：EdgeOne 的「解析内容」是**相对域名前缀**（`edgeonereclaim.garden`），阿里云云解析的主机记录会自动补 `.cssly.top` 后缀，照着填即可。验证失败时看接口返回能直接定位——`VerifyDomainOwnership` 的 `Message` 里会写 expected / actual 两个值，比肉眼比对 TXT 值可靠（我第一次就是抄错了 3 个字符）。
-
-根域名 `cssly.top` 与 `www` 仍是阿里云停放的 A 记录 `8.156.79.45`，没动。
-
-#### 10.1.3 旧入口 yardcat.github.io/tree/ 已改为跳转
-
-GitHub Pages 不支持 301，所以跳转写在 `tree/index.html` 的 `<head>` 最前面：
-
-```js
-if (location.hostname === 'yardcat.github.io') {
-  location.replace('https://garden.cssly.top/tree/' + location.search + location.hash);
-}
-```
-
-**关键坑：`tree/index.html` 同时是 GitHub Pages 的入口和 `scripts/build-edgeone.sh` 的构建源。**
-曾经图省事把整个文件换成跳转页，结果下次部署 EdgeOne 会把 `dist/tree/index.html` 也变成跳转页——自己跳自己，正式站直接白屏。
-所以跳转必须带 hostname 判断，页面本身要保留完整。
-
-配套改动：删掉过一个指向独立后端域名的 `preconnect`（现在站点与 `/api` 同源，那个握手纯浪费）。
-实测旧入口打开后只发跳转，对 `/api` 的请求数为 **0**。
-
-### 10.2 目录与路由约定
-
-`edge-functions/` 下**文件路径即 URL**，`_` 开头的目录不暴露为路由：
-
-| 文件 | 路由 |
-| --- | --- |
-| `edge-functions/api/garden.js` | `/api/garden` |
-| `edge-functions/api/garden/barrage.js` | `/api/garden/barrage` |
-| `edge-functions/api/garden/treasure.js` | `/api/garden/treasure` |
-| `edge-functions/api/garden/mahjong.js` | `/api/garden/mahjong` |
-| `edge-functions/api/comments.js` | `/api/comments` |
-| `edge-functions/_shared/*.js` | 不暴露（打包进上面四个） |
-
-函数签名：`export default async function onRequest(context)`，`context` 为 `{ request, env, params }`，`request` 是标准 Web `Request`，返回标准 `Response`。
-
-### 10.3 存储：KV 与 Blob 双通道
-
-`_shared/kv.js` 的 `resolveKv(env)` 优先返回 `env.GARDEN_KV`，没有绑定则退回 `@edgeone/pages-blob`。
-
-| | KV | Blob |
-| --- | --- | --- |
-| 开通 | 控制台申请 + 人工审批 | `getStore()` 首次调用自动创建 |
-| 绑定 | 必须绑定，变量名 `GARDEN_KV` | 无需绑定 |
-| 一致性 | 最终一致，跨节点最长 60 秒 | 支持 `consistency: 'strong'` |
-| 当前状态 | 申请中（未通过） | **在用** |
-
-**当前实际走 Blob。** 两者对外都只暴露 `get(key)` / `put(key, value)`，上层四个接口不感知底层。KV 审批通过后只需在控制台绑定 `GARDEN_KV` 即可自动切换，不用改代码。
-
-数据只有两个 key：`treasure`（宝箱 revision + state）、`garden`（plantedAt + revision + chimes + archive + barrage）。评论是第三个 key `comments`。
-
-### 10.4 构建与部署
-
-```bash
-# 1. 装依赖（仅首次）
-cd edge-functions && npm install
-
-# 2. 构建 dist/（静态站全量拷贝 + 函数用 esbuild 打成自包含单文件）
-cd .. && ./scripts/build-edgeone.sh
-
-# 3. 部署
-edgeone makers deploy ./dist -n shasha-garden -a overseas
-```
-
-**为什么必须用 esbuild 打包**：边缘运行时无法解析 `node_modules`，`@edgeone/pages-blob` 必须内联进每个函数产物。`dist/edge-functions/**` 里看到的每个 `.js` 都是打包后的单文件。
-
-`dist/` 与 `edge-functions/node_modules/` 都在 `.gitignore` 里，不入库。
-
-### 10.5 已验证与未验证
-
-已验证（**在预览票有效期内**）：静态站与全部静态资源 200、四个接口路由命中、`_shared` 未暴露、宝箱 sync/dig/sell/buy、乐观锁冲突返回 409、风铃挂载与归档、评论读写、12 个单测全通过（`node --test tests/edgeone-kv.test.mjs`）。
-
-**当前状态**：ECS 是生产入口（见 11.4.1）；EdgeOne 这边自定义域名 `https://garden.cssly.top` 仍然可用，但代码停在 v3.20.1，不再跟发。默认域名预览票过期后国内一律 401（见 10.1.1），只剩调试价值。
-
-未验证 / 已知偏差：
-
-- **自定义域名未绑**，国内访问质量因此未测。
-- **未备案域名在微信内可能被拦截**，这条没有实测过。
-- **Blob 强一致读比静态文件慢约 0.25 秒**（热态 API ~1.05s，静态 ~0.8s，其中网络基线约 0.8s）。
-- **数据是两份**：EdgeOne 的 Blob 与 ECS 的 `data/` 各自独立，切域名前必须选定保留哪份，否则两边各走各的。
-
-### 10.6 迁移数据的手法（历史记录）
-
-EdgeOne 的 KV 命名空间创建与写入当时都不能走 CLI（凭证权限被 CAM 限制），做法是临时加一个 `edge-functions/api/admin/seed.js`（带 `x-seed-token` 头），部署后 POST 灌数据，**灌完立刻删除并重新部署**。不要把这个接口留在仓库里。现在数据以 ECS 的 `data/` 为准，这段只作历史参考。
-
+| `/api/garden` | `server/api/garden.js` |
+| `/api/garden/barrage` | `server/api/garden/barrage.js` |
+| `/api/garden/treasure` | `server/api/garden/treasure.js` |
+| `/api/garden/mahjong` | `server/api/garden/mahjong.js` |
+| `/api/comments` | `server/api/comments.js` |
 
 ---
 
 ## 11. 自建服务器（Node + JSON 文件）
 
-`server/` 是第三种后端形态：一个 Node 进程同时托管静态站和 `/api/*`，**业务逻辑一行没重写**，直接复用 `edge-functions/` 里的四个 handler。
+`server/` 用一个 Node 进程托管静态站和同源的 `/api/*`。
 
-### 11.1 为什么可以复用
+### 11.1 请求处理
 
-四个 handler 的签名是 `onRequest({ request, env, params })`，`request` 是 Web 标准 `Request`，返回 Web 标准 `Response`。Node 18+ 原生支持这两个类，所以 `server/server.mjs` 只做两件事：
+API 处理函数的签名是 `onRequest({ request, kv })`，`request` 是 Web 标准 `Request`，返回 Web 标准 `Response`。Node 18+ 原生支持这两个类。`server/server.mjs` 负责转换 HTTP 请求和响应：
 
 1. 把 `http.IncomingMessage` 转成 `Request`（读 body 成 Buffer，最大 8KB，直接一次读完）
 2. 把 `Response` 写回 `ServerResponse`
 
-存储靠注入：`env = { GARDEN_KV: createFileKv(DATA_DIR) }`，`resolveKv()` 看到 `env.GARDEN_KV` 就返回它，`@edgeone/pages-blob` 根本不会被 import（`_shared/kv.js` 里是动态 import）。
+`server.mjs` 用 `createFileKv(DATA_DIR)` 创建文件存储实例，并传给各 API 处理函数。
 
 ### 11.2 存储为什么用 JSON 文件而不是数据库
 
@@ -446,18 +328,17 @@ EdgeOne 的 KV 命名空间创建与写入当时都不能走 CLI（凭证权限�
 
 备份就是 `cp -r data/ data.bak/`。
 
-同一个 key 的读、改、写由 `updateKv` 串行执行。宝箱在这个队列里比较 revision，冲突返回 409。队列覆盖生产 ECS 的单进程，备用 EdgeOne 的不同实例之间仍没有原子比较写入。
+同一个 key 的读、改、写由 `updateKv` 串行执行。宝箱在这个队列里比较 revision，冲突返回 409。生产 ECS 的单进程共用这一个队列。
 
 ### 11.3 静态资源只暴露站点内容
 
 `server.mjs` 里有一份白名单，只有 `/`、`/index.html`、`/tree/`、`/feed/`、`/fireworks/`、`/assets/` 可访问。
 
-`/AGENTS.md`、`/server/`、`/edge-functions/`、`/tests/`、`/data/` 一律 404。**不要为了图省事把白名单放开**，否则接口实现和运维细节会直接暴露在公网。
+`/AGENTS.md`、`/server/`、`/tests/`、`/data/` 一律 404。**不要为了图省事把白名单放开**，否则接口实现和运维细节会直接暴露在公网。
 
 ### 11.4 部署
 
-**日常发布默认只发 ECS**（2026-12-06 用户确定）：`garden.cssly.top` 停在 v3.20.1，不再跟发，
-等备案通过、域名切过来再统一。发布走 git，三条命令：
+后院发布到 ECS，服务器从 GitHub 拉取代码：
 
 ```bash
 # 本地：提交并推送（服务器从 GitHub 拉）
@@ -467,8 +348,7 @@ git add -A && git commit -m "..." && git push origin main
 ssh root@8.156.79.45 'cd /opt/garden && git fetch --depth 1 origin main && git reset --hard FETCH_HEAD'
 ```
 
-**不用重启 `garden`**：静态文件每次请求都 `stat` + `readFile`，HTML 走 `no-cache`、JS 靠 `?v=`，
-拉完即生效。自检：
+静态文件更新后立即生效。如果改动涉及 `server/`，拉取代码后运行 `systemctl restart garden` 重新加载后端。发布后自检：
 
 ```bash
 curl -s http://8.156.79.45:8080/tree/ | grep -o 'garden.js?v=[0-9.]*'
@@ -517,7 +397,7 @@ systemctl status garden          # 状态
 | 服务 | systemd `garden`，已 enable，Node 20.2.1（`dnf install nodejs`） |
 | 安全组 | `sg-2vcchwnn7ouurobcoyrj`，入方向已放行 22 / 3389 / ICMP / **8080** |
 
-**为什么用 8080 而不是 80**：域名未备案，境内节点的 80/443 会被拦截。IP 直连 + 非标端口不受影响，实测首字节 **29ms**（EdgeOne 海外节点是 900–2400ms）。
+**为什么用 8080 而不是 80**：域名未备案，境内节点的 80/443 会被拦截。IP 直连 + 非标端口不受影响，实测首字节 **29ms**。
 
 **首次是怎么部署的**（当时 SSH 密钥没配，走的是网页通道；2026-12-06 16:56 已配好免密，见下）：
 
@@ -588,7 +468,7 @@ ssh root@8.156.79.45 'systemctl stop|start|restart garden-test'
 从任意一份线上部署导出，转成 `data/*.json`：
 
 ```bash
-node scripts/export-live.mjs                 # 默认拉 https://garden.cssly.top
+node scripts/export-live.mjs                 # 默认从生产 ECS 导出
 node scripts/export-live.mjs https://example.com --out data
 ```
 
@@ -598,30 +478,12 @@ node scripts/export-live.mjs https://example.com --out data
 
 ⚠️ 导出后到切换前，源站上如果还有人玩，数据会变。切之前重新导一次。
 
-⚠️ **现在有两份独立数据**：EdgeOne Blob（`garden.cssly.top`）和 ECS（`/opt/garden/data`）。切域名前必须选定保留哪份，否则两边各走各的。
-
 ### 11.6 测试
 
 ```bash
-node --test tests/server.test.mjs      # 15 个用例，含真实进程 + HTTP 端到端
-node --test tests/edgeone-kv.test.mjs  # 12 个用例，测 handler 逻辑
+node --test tests/server.test.mjs
+node --test tests/garden-api.test.mjs
+node --test tests/mahjong.test.mjs
 ```
 
-`server.test.mjs` 会起真实子进程、用 `fetch` 打 HTTP，覆盖静态文件、gzip、目录穿越、源码不外泄、四个接口读写与乐观锁、数据落盘。
-
-### 11.7 与 EdgeOne 的关系
-
-| | EdgeOne（备用） | 自建（ECS，默认） |
-| --- | --- | --- |
-| 入口 | `edge-functions/` | `server/` + 复用 edge-functions |
-| 存储 | KV / Blob | JSON 文件 |
-| 节点 | 新加坡 | 成都 |
-| 状态 | 停在 v3.20.1，不再跟发 | **默认发布目标**，等域名/备案 |
-
-前端只有一个事实：请求走同源 `/api`。
-
-```js
-fetch('/api/garden')
-```
-
-所以**后端换形态不用改前端**：用 IP、自己的域名还是别的域名打开，都自动打当前域名的 `/api`。
+`server.test.mjs` 会起真实子进程、用 `fetch` 打 HTTP，覆盖静态文件、gzip、目录穿越、源码不外泄、接口读写与乐观锁、数据落盘。

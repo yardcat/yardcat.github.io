@@ -1,5 +1,5 @@
 import { HttpError, json, readJson } from '../_shared/http.js';
-import { resolveKv, updateKv } from '../_shared/kv.js';
+import { updateKv } from '../_shared/kv.js';
 
 // 整座庭院存一个 KV key：风铃、归档、弹幕都是小数组，合在一起省读写次数。
 const GARDEN_KEY = 'garden';
@@ -118,9 +118,7 @@ export async function readFeed(kv) {
   return { ...snapshot(data), messages: data.barrage, serverTime: Date.now() };
 }
 
-export async function onRequest(context) {
-  const { request, env } = context;
-  const kv = resolveKv(env);
+export async function onRequest({ request, kv }) {
   try {
     if (request.method === 'GET') {
       const withBarrage = ['barrage', 'all'].includes(new URL(request.url).searchParams.get('with'));

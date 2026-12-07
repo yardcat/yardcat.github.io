@@ -1,19 +1,15 @@
 import { HttpError, json, readJson } from '../../_shared/http.js';
-import { resolveKv } from '../../_shared/kv.js';
 import { createTreasureStore } from '../../_shared/store.js';
 import { operateTreasure } from '../../_shared/treasure-state.js';
 import { readFeed } from '../garden.js';
 
-export async function onRequest(context) {
-  const { request, env } = context;
-
+export async function onRequest({ request, kv }) {
   if (request.method !== 'POST') {
     return json({ error: '不支持此请求方法。' }, 405, { Allow: 'POST' });
   }
 
   try {
     const input = await readJson(request, '请输入宝箱操作。');
-    const kv = resolveKv(env);
     const store = createTreasureStore(kv);
     const result = await operateTreasure(store, input);
 

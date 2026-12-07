@@ -97,7 +97,7 @@ describe('静态资源', () => {
   });
 
   it('源码与文档不对外暴露', async () => {
-    for (const pathname of ['/AGENTS.md', '/server/server.mjs', '/edge-functions/api/garden.js', '/tests/server.test.mjs', '/data/treasure.json']) {
+    for (const pathname of ['/AGENTS.md', '/server/server.mjs', '/server/api/garden.js', '/tests/server.test.mjs', '/data/treasure.json']) {
       const response = await fetch(`${BASE}${pathname}`);
       assert.equal(response.status, 404, `${pathname} 不应可访问`);
     }

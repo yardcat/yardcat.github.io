@@ -12,9 +12,46 @@ export const PAID_TILE_CHIPS = 10;
 export const PAID_TILE_MULT = 0;
 export const SUITS = ['万', '筒', '条'];
 export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
-export const CURRENT_RULES = 2;
+export const EIGHT_ROUND_RULES = 2;
+export const CURRENT_RULES = 3;
 export const ELITE_TARGET = 2640;
 export const CHECKPOINT = 5;
+
+export const isEightRoundRules = rulesVersion => rulesVersion === EIGHT_ROUND_RULES || rulesVersion === CURRENT_RULES;
+export const TALENT_COSTS = [6, 10, 16];
+export const TALENT_DISCARD_ROUNDS = [4, 6, 7];
+export const TALENT_HU_CHIPS = [0, 10, 18, 25];
+export const TALENTS = {
+  draw: {
+    name: '加摸减费',
+    description: '从第三关起，每关第一次加摸可自动用一次减费机会，免费摸来的牌按普通牌计分。',
+    tiers: TALENT_COSTS.map((_, index) => `每把可减免 ${index + 1} 次加摸，每关最多 1 次。`),
+  },
+  discard: {
+    name: '多一次换牌',
+    description: '指定关卡开局时，普通换牌次数增加 1 次。',
+    tiers: TALENT_DISCARD_ROUNDS.map((_, index) => `第 ${TALENT_DISCARD_ROUNDS.slice(0, index + 1).join('、')} 关各多换 1 次。`),
+  },
+  hu: {
+    name: '大胡加底分',
+    description: '从第三关起，每关第一次打出 11 或 14 张胡牌时增加底分。',
+    tiers: TALENT_HU_CHIPS.slice(1).map(chips => `本关首手 11 或 14 张胡牌加 ${chips} 底分。`),
+  },
+};
+
+export function normalizeTalentLevels(levels) {
+  return Object.fromEntries(Object.keys(TALENTS).map(id => {
+    const level = levels?.[id];
+    return [id, Number.isInteger(level) && level >= 0 && level <= TALENT_COSTS.length ? level : 0];
+  }));
+}
+
+export function talentRewardFor(run) {
+  if (run.rulesVersion !== CURRENT_RULES) return null;
+  const base = [0, 0, 1, 2, 3, 4, 5, 6, 8][run.cleared];
+  const bonus = base ? Math.min(3, Math.floor(run.gold / 5)) : 0;
+  return { base, bonus, total: base + bonus };
+}
 
 export const extraDrawCost = (roundDraws = 0) => DRAW_COSTS[Math.min(Math.max(0, roundDraws), DRAW_COSTS.length - 1)];
 
@@ -53,7 +90,7 @@ const EIGHT_BLINDS = [
   { name: '终局 · 花开半夏', target: 14000, boss: 'seal' },
 ];
 
-export const blindsFor = rulesVersion => rulesVersion === CURRENT_RULES ? EIGHT_BLINDS : BLINDS;
+export const blindsFor = rulesVersion => isEightRoundRules(rulesVersion) ? EIGHT_BLINDS : BLINDS;
 
 export const JOKERS = {
   ginkgo: { id: 'ginkgo', name: '银杏签', rarity: 'common', cost: 4, description: '顺子/四连顺/长顺：+50 底分，+2 倍' },
@@ -212,8 +249,8 @@ function analyzeSichuanHu(kinds) {
 export function evaluateMeld(tiles, context = {}) {
   if (tiles.length < 2 || tiles.length > HAND_LIMIT) return null;
   const { jokers = [], levels = {}, lastFamily = null, gold = 0, playsLeft = PLAYS_PER_ROUND,
-    boss = null, huBlocked = false, lastMeldId = null, rulesVersion } = context;
-  const currentRules = rulesVersion === CURRENT_RULES;
+    boss = null, huBlocked = false, lastMeldId = null, rulesVersion, talentHuChips = 0 } = context;
+  const eightRounds = isEightRoundRules(rulesVersion);
   if (boss === 'minThree' && tiles.length < 3) return null;
 
   const kinds = tiles.map(tile => tile.kind).sort((a, b) => a - b);
@@ -287,6 +324,13 @@ export function evaluateMeld(tiles, context = {}) {
     if (tileChips) chipParts.push(`点数 ${tileRankSum}×2(${tileChips})`);
     const multParts = [`牌型 ${stats.mult}`];
     const triggers = [];
+    const talentChips = rulesVersion === CURRENT_RULES && tiles.length >= 11 && meld.family === '川麻胡牌'
+      ? talentHuChips : 0;
+    if (talentChips) {
+      chips += talentChips;
+      chipParts.push(`大胡天赋(${talentChips})`);
+      triggers.push(`大胡天赋 +${talentChips} 底分`);
+    }
     if (paidCount) {
       const paidChips = paidCount * PAID_TILE_CHIPS;
       chipParts.push(`手气×${paidCount}(${paidChips})`);
@@ -313,7 +357,7 @@ export function evaluateMeld(tiles, context = {}) {
       multParts.push('连势·换类(2)');
       triggers.push('连势·换类 2倍');
     }
-    const extraRoots = currentRules
+    const extraRoots = eightRounds
       ? (hu?.roots ?? 0) - Number(DOUBLE_ROOT_TYPES.has(meld.id))
       : (meld.id.includes('Long') ? 0 : hu?.roots ?? 0);
     if (meld.family === '川麻胡牌' && extraRoots > 0) {
@@ -339,7 +383,7 @@ export function evaluateMeld(tiles, context = {}) {
         chips += 50; mult += 2;
         chipParts.push(`${joker.name}(50)`); multParts.push(`${joker.name}(2)`);
         triggers.push(`${joker.name} 50底 2倍`);
-      } else if (id === 'double' && (meld.family === '对子' || (currentRules && SEVEN_PAIR_TYPES.has(meld.id)))) {
+      } else if (id === 'double' && (meld.family === '对子' || (eightRounds && SEVEN_PAIR_TYPES.has(meld.id)))) {
         chips += 40; mult += 3;
         chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(3)`);
         triggers.push(`${joker.name} 40底 3倍`);
@@ -357,7 +401,7 @@ export function evaluateMeld(tiles, context = {}) {
         chips += bonus;
         chipParts.push(`${joker.name}(${bonus})`);
         triggers.push(`${joker.name} ${bonus}底`);
-      } else if (id === 'clay' && (meld.family === '同牌' || meld.family === '复合' || (currentRules && TRIPLE_HU_TYPES.has(meld.id)))) {
+      } else if (id === 'clay' && (meld.family === '同牌' || meld.family === '复合' || (eightRounds && TRIPLE_HU_TYPES.has(meld.id)))) {
         mult *= 1.5;
         multParts.push(`${joker.name}(×1.5)`);
         triggers.push(`${joker.name} ×1.5`);
@@ -400,7 +444,7 @@ export function evaluateMeld(tiles, context = {}) {
       best = {
         id: meld.id, name: meld.name, family: meld.family, level: stats.level,
         chips: Math.round(chips), multiplier: Number(mult.toFixed(1)), actualMultiplier: mult,
-        chipParts, multParts, triggers, chain, score, repeatFactor,
+        chipParts, multParts, triggers, chain, score, repeatFactor, ...(talentChips > 0 && { talentChips }),
       };
     }
   }
@@ -446,7 +490,7 @@ export function bestMeldInHand(hand, context = {}) {
       best = { tiles: [...tiles], meld };
     }
   };
-  if (context.rulesVersion === CURRENT_RULES) {
+  if (isEightRoundRules(context.rulesVersion)) {
     const selected = [];
     function combinations(start, length) {
       if (selected.length === length) {
@@ -532,7 +576,7 @@ export function calculateReward(points, cleared) {
 }
 
 export function rewardFor(run) {
-  if (run.rulesVersion !== CURRENT_RULES) return calculateReward(run.points, run.cleared);
+  if (!isEightRoundRules(run.rulesVersion)) return calculateReward(run.points, run.cleared);
   const base = [0, 1, 4, 10, 20, 27, 35, 44, 55][run.cleared];
   const bonus = run.roundResults.reduce((sum, { score, target }) => sum + Math.floor((score - target) * 4 / target), 0);
   return Math.min(150, base + bonus);

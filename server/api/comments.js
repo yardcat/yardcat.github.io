@@ -1,5 +1,5 @@
 import { HttpError, json, readJson } from '../_shared/http.js';
-import { resolveKv, updateKv } from '../_shared/kv.js';
+import { updateKv } from '../_shared/kv.js';
 
 const COMMENTS_KEY = 'comments';
 const LIMIT = 50;
@@ -12,10 +12,7 @@ async function readComments(kv) {
   return normalize(await kv.get(COMMENTS_KEY, 'json'));
 }
 
-export async function onRequest(context) {
-  const { request, env } = context;
-  const kv = resolveKv(env);
-
+export async function onRequest({ request, kv }) {
   try {
     if (request.method === 'GET') {
       return json({ comments: (await readComments(kv)).slice(0, LIMIT) });

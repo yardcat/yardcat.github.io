@@ -1,5 +1,5 @@
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.3.0';
-import { requestId, requestTreasure } from './shared-garden.js?v=3.5.0';
+import { requestId, requestTreasure } from './shared-garden.js?v=3.5.1';
 import { shopArt } from './shop-art.js?v=3.8.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
@@ -80,6 +80,11 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const open = document.querySelector('#open-treasure');
   const chest = document.querySelector('#treasure');
   const close = document.querySelector('#close-treasure');
+  const mahjongLobby = document.querySelector('#open-mahjong-lobby');
+  mahjongLobby?.addEventListener('click', () => {
+    chest.close();
+    hooks.openMahjong?.({ returnFocus: open });
+  });
   const list = document.querySelector('#treasure-items');
   const balance = document.querySelector('#treasure-balance');
   const empty = document.querySelector('#treasure-empty');

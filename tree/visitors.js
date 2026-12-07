@@ -17,6 +17,9 @@ const GIFTS = {
   ...Object.fromEntries(LIU_GIFTS.map(sprite => [sprite, { name: TREASURE_COPY[sprite].name, sprite }])),
 };
 const SPEECH_DURATION = 3800;
+const READ_STAY = 30000;
+const SUMMON_STAY = 30000;
+const READ_VISIT_KEY = 'garden-visitor-read:v1';
 const EXIT_DURATION = 1500;
 const KISS_DURATION = 1250;
 const visitTime = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -50,14 +53,35 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
   let groundSlot;
   let departedSlot;
   let nextLine;
+  let checkReading;
+  let readingTimer;
+  let departureTimer;
+  let readingObserver;
   const cues = [];
+
+  function readDeparture(slot) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(READ_VISIT_KEY));
+      return saved?.slot === slot && Number.isFinite(saved.at) ? saved.at : null;
+    } catch { return null; }
+  }
+
+  function saveDeparture(slot, at) {
+    try { sessionStorage.setItem(READ_VISIT_KEY, JSON.stringify({ slot, at })); }
+    catch { /* 浏览器无法保存时，当前页面仍照常告别。 */ }
+  }
 
   function clearActor() {
     cues.splice(0).forEach(clearTimeout);
+    clearTimeout(readingTimer);
+    clearTimeout(departureTimer);
+    readingObserver?.disconnect();
+    readingObserver = null;
     if (actor?.contains(document.activeElement)) scene.querySelector('#pouch-toggle').focus({ preventScroll: true });
     actor?.remove();
     actor = null;
     nextLine = null;
+    checkReading = null;
   }
 
   function clearGift() {
@@ -213,17 +237,29 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
 
   function startVisit(visit, deadline) {
     if (previewing || document.hidden || deadline <= performance.now() || shownSlot === visit.slot) return;
+    const readAt = readDeparture(visit.slot);
+    const leaveGift = () => {
+      departedSlot = visit.slot;
+      // 本地排到的礼物先显示，领取时仍由服务端补记来访并校验资格。
+      if (visit.gift && visit.slot > latestSlot) projectedGift = visit;
+      showGroundGift();
+    };
+    if (readAt !== null && readAt <= Date.now()) {
+      shownSlot = visit.slot;
+      if (actor) clearActor();
+      leaveGift();
+      return;
+    }
     if (document.querySelector('dialog[open]')) {
       startTimer = setTimeout(() => startVisit(visit, deadline), 1400);
       return;
     }
     if (actor) clearActor();
     shownSlot = visit.slot;
-    drawVisit(visit.id, Boolean(visit.gift), deadline, () => {
-      departedSlot = visit.slot;
-      // 本地排到的礼物先显示，领取时仍由服务端补记来访并校验资格。
-      if (visit.gift && visit.slot > latestSlot) projectedGift = visit;
-      showGroundGift();
+    const remaining = readAt === null ? deadline : Math.min(deadline, performance.now() + readAt - Date.now());
+    drawVisit(visit.id, Boolean(visit.gift), remaining, leaveGift, {
+      browsed: readAt !== null,
+      onRead: delay => saveDeparture(visit.slot, Date.now() + delay),
     });
   }
 
@@ -260,7 +296,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     };
   }
 
-  function drawVisit(id, hasGift, deadline, leaveGift) {
+  function drawVisit(id, hasGift, deadline, leaveGift, { browsed = false, onRead } = {}) {
     const guest = GUESTS[id];
     const { name: guestName, lines: greeting, parting } = VISITOR_COPY.guests[id];
     const lines = hasGift && parting ? [...greeting, parting] : greeting;
@@ -300,9 +336,37 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     layer.append(figure);
     actor = figure;
     let line = 0;
+    let lastLineVisible = false;
+    let leaving = false;
+    let inView = !window.IntersectionObserver;
+    const canRead = () => inView && !document.hidden && !document.querySelector('dialog[open]');
+    checkReading = () => {
+      clearTimeout(readingTimer);
+      if (browsed || leaving || !lastLineVisible || !canRead()) return;
+      readingTimer = setTimeout(() => {
+        if (actor !== figure || !canRead()) return;
+        browsed = true;
+        const delay = Math.max(0, Math.min(READ_STAY, deadline - performance.now()));
+        onRead?.(delay);
+        clearTimeout(departureTimer);
+        departureTimer = setTimeout(farewell, delay);
+      }, SPEECH_DURATION);
+    };
+    if (window.IntersectionObserver) {
+      readingObserver = new IntersectionObserver(([entry]) => {
+        if (actor !== figure) return;
+        const visible = entry.isIntersecting && entry.intersectionRatio >= .5;
+        if (inView === visible) return;
+        inView = visible;
+        checkReading?.();
+      }, { threshold: .5 });
+      readingObserver.observe(bubble);
+    }
     nextLine = () => {
       bubble.textContent = `${guestName}：${lines[line]}`;
+      lastLineVisible = line === lines.length - 1;
       line = (line + 1) % lines.length;
+      checkReading?.();
     };
     button.addEventListener('click', () => {
       nextLine?.();
@@ -317,7 +381,9 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
       const at = arrival + i * SPEECH_DURATION;
       if (at < stay) cues.push(setTimeout(() => nextLine?.(), at));
     }
-    cues.push(setTimeout(() => {
+    function farewell() {
+      leaving = true;
+      clearTimeout(readingTimer);
       nextLine = null;
       button.disabled = true;
       bubble.textContent = `${guestName}：${VISITOR_COPY.farewell}`;
@@ -333,7 +399,8 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
         if (sendoff) sendoff(depart);
         else depart();
       }, SPEECH_DURATION));
-    }, stay));
+    }
+    departureTimer = setTimeout(farewell, stay);
   }
 
   // 断网时按 30/60/120/240 秒退避，别用固定的 12 秒重试去反复拉起实例。
@@ -360,7 +427,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     scheduleVisit();
   }
 
-  function preview(id) {
+  function preview(id, fixedStay) {
     if (!Object.hasOwn(GUESTS, id)) return;
     clearTimeout(startTimer);
     clearTimeout(previewTimer);
@@ -369,13 +436,18 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     previewing = true;
     const { arrival, previewGift, previewGifts } = GUESTS[id];
     const gift = previewGifts ? previewGifts[Math.floor(Math.random() * previewGifts.length)] : previewGift;
-    drawVisit(id, Boolean(gift), performance.now() + arrival + VISIT_WINDOW, () => {
+    const deadline = performance.now() + (fixedStay ?? (arrival + VISIT_WINDOW));
+    drawVisit(id, Boolean(gift), deadline, () => {
       dropGift(gift, () => {
         previewItem(gift);
         return true;
       }, '试领');
       previewTimer = setTimeout(stopPreview, 30000);
-    });
+    }, { browsed: fixedStay !== undefined });
+  }
+
+  function summonLiu() {
+    preview('liu-suifeng', SUMMON_STAY);
   }
 
   function scheduleVisit() {
@@ -415,12 +487,14 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
   }
 
   document.addEventListener('visibilitychange', () => {
+    checkReading?.();
     scheduleVisit();
     showGroundGift();
     if (!document.hidden && !latestTime && !refreshTimer) refreshTimer = setTimeout(refreshWhenDue, 90000);
   });
+  document.addEventListener('close', () => checkReading?.(), true);
   // 仅首屏失败时兜底重试。整点入场由本地排期驱动。
   refreshTimer = setTimeout(refreshWhenDue, 90000);
   const guests = Object.keys(GUESTS).map(id => ({ id, name: VISITOR_COPY.guests[id].name }));
-  return { update, preview, stopPreview, guests };
+  return { update, preview, summonLiu, stopPreview, guests };
 }

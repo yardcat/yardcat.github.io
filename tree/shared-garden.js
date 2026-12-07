@@ -1,4 +1,4 @@
-// 所有请求都走同源相对路径：ECS 与 EdgeOne 都是「静态站 + /api」同域，天然没有跨域。
+// 所有请求都走同源相对路径：静态站与 /api 由同一个服务提供。
 // 旧的 CloudBase 绝对地址是 GitHub Pages 时代的遗留，后端移除后已不再需要。
 
 export function requestId() {

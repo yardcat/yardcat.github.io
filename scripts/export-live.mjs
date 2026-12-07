@@ -1,18 +1,14 @@
 #!/usr/bin/env node
-// 从线上站点（EdgeOne 版）导出全部状态，写成 server/ 要的 data/*.json。
-//
-// 为什么不用 Blob SDK：线上接口本来就会把完整快照吐出来，导出的东西和
-// 服务器启动时要读的东西是同一份结构，绕开 SDK 反而少一个依赖、少一处
-// 版本不一致的风险。
+// 通过后院 API 导出快照，转成服务器读取的 data/*.json。
 //
 // 用法：
-//   node scripts/export-live.mjs                          # 默认 https://garden.cssly.top
+//   node scripts/export-live.mjs                          # 默认 http://8.156.79.45:8080
 //   node scripts/export-live.mjs https://example.com --out data
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
-const base = (args.find(a => /^https?:\/\//.test(a)) || 'https://garden.cssly.top').replace(/\/$/, '');
+const base = (args.find(a => /^https?:\/\//.test(a)) || 'http://8.156.79.45:8080').replace(/\/$/, '');
 const outIndex = args.indexOf('--out');
 const outDir = path.resolve(outIndex >= 0 ? args[outIndex + 1] : 'data');
 

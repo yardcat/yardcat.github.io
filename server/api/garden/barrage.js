@@ -1,13 +1,10 @@
 import { HttpError, json, readJson } from '../../_shared/http.js';
-import { resolveKv } from '../../_shared/kv.js';
 import { readGarden, updateGarden } from '../garden.js';
 
 const BARRAGE_LIMIT = 50;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-export async function onRequest(context) {
-  const { request, env } = context;
-  const kv = resolveKv(env);
+export async function onRequest({ request, kv }) {
   const now = Date.now();
 
   try {
