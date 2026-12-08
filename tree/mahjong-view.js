@@ -72,7 +72,13 @@ export function createMahjongDialog() {
             <h3>手牌 <span id="mahjong-hand-count"></span></h3>
             <button class="button mahjong-text-button" id="mahjong-clear" type="button" hidden>取消选牌</button>
           </div>
-          <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
+          <div class="mahjong-hand-wrap">
+            <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
+            <div id="mahjong-selection-actions" class="mahjong-selection-actions" role="group" aria-label="选牌操作" hidden>
+              <button class="button hang" id="mahjong-discard" type="button">换牌</button>
+              <button class="button primary" id="mahjong-play" type="button">出牌</button>
+            </div>
+          </div>
           <p id="mahjong-draw-hint" class="mahjong-placeholder" hidden></p>
           <div id="mahjong-preview" class="mahjong-preview" hidden>
             <div id="mahjong-formula" class="mahjong-formula" aria-live="polite"></div>
@@ -114,9 +120,7 @@ export function createMahjongDialog() {
       <div id="mahjong-play-actions" class="mahjong-actions" role="group" aria-label="出牌操作" hidden>
         <button class="button hang" id="mahjong-peek-draw" type="button">先摸一张</button>
         <button class="button hang" id="mahjong-hint" type="button">推荐</button>
-        <button class="button hang" id="mahjong-discard" type="button">换牌</button>
         <button class="button hang" id="mahjong-draw" type="button" aria-describedby="mahjong-draw-hint">加摸 · 1 积分</button>
-        <button class="button primary" id="mahjong-play" type="button">出牌</button>
       </div>
       <div id="mahjong-shop-actions" class="mahjong-shop-actions" role="group" aria-label="小铺操作" hidden>
         <button id="mahjong-reroll" class="button hang" type="button">刷新</button>
