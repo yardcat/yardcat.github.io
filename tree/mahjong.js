@@ -539,28 +539,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     const playParent = recommended ? hintPlay : selectionActions;
     if (buttons.play.parentElement !== playParent) playParent.append(buttons.play);
     hintPlay.hidden = !recommended;
-    if (recommended) {
-      const actionsRect = hintPlay.parentElement.getBoundingClientRect();
-      const hintRect = buttons.hint.getBoundingClientRect();
-      const left = hintRect.left - actionsRect.left + hintRect.width / 2 - hintPlay.offsetWidth / 2;
-      hintPlay.style.left = `${Math.max(0, Math.min(actionsRect.width - hintPlay.offsetWidth, left))}px`;
-    }
     selectionActions.hidden = locked || !selected.length
       || (buttons.discard.hidden && (recommended || buttons.play.hidden));
-    if (!selectionActions.hidden) {
-      const selectedId = [...selection].at(-1);
-      const tile = hand.querySelector(`[data-tile="${selectedId}"]`)?.closest('.mahjong-tile');
-      if (tile) {
-        const handRect = hand.parentElement.getBoundingClientRect();
-        const tileRect = tile.getBoundingClientRect();
-        const width = selectionActions.offsetWidth;
-        const height = selectionActions.offsetHeight;
-        const left = tileRect.left - handRect.left + tileRect.width / 2 - width / 2;
-        selectionActions.style.left = `${Math.max(0, Math.min(handRect.width - width, left))}px`;
-        const top = tileRect.top - handRect.top - height - 6;
-        selectionActions.style.top = `${top >= 0 ? top : tileRect.bottom - handRect.top + 6}px`;
-      }
-    }
     buttons.hint.disabled = blocked || locked || singleDrawDiscard;
     // 选中的正好是上次推荐的牌时，再点一次是撤销，按钮改为「取消」。
     buttons.hint.textContent = hintCancels ? '取消' : '推荐';
