@@ -298,7 +298,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     const rulesVersion = game?.rulesVersion ?? CURRENT_RULES;
     find('final-guide').hidden = !hasFinalContinuation(rulesVersion);
     find('draw-guide').textContent = hasBalancedRules(rulesVersion)
-      ? `加摸需要积分。手牌保留至多 13 张，摸到第 14 张后可用新牌胡牌，或打出一张。${hasDrawChoice(rulesVersion) ? '先摸一张消耗 1 次换牌，摸到后可用新牌胡牌或选择打出一张。' : ''}`
+      ? `加摸需要积分。手牌保留至多 13 张，摸到第 14 张后可用新牌胡牌，或打出一张。${hasDrawChoice(rulesVersion) ? '摸打消耗 1 次换牌，摸到后选择一张牌打出。' : ''}`
       : '手牌满 14 张时，先出牌腾出位置再加摸。';
     find('guide-planet-cost').textContent = `过关后可在小铺花 ${PLANET_COST} 积分研读一本。短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。第四关精英桌考「熟张」，过关可自选一本牌谱，并${hasDrawChoice(rulesVersion) ? '从候选牌中选择' : '随机'}点化一组翡翠。`;
     find('guide-joker-limit').textContent = `过关后可在小铺花积分收增益，本场最多持有 ${MAX_JOKERS} 件，收下后不能退换。持有时，每次出牌都会自动检查触发条件。牌灵不占增益栏，买下即在本局常驻。`;
@@ -466,11 +466,16 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     }
   }
 
+  function waitingForPeekDiscard() {
+    return Boolean(state?.game?.pendingDraw && localRun?.moves?.at(-1)?.[0] === recordMove('peek-draw')[0]);
+  }
+
   function renderSelection() {
     const game = state?.game;
     if (!game || game.phase !== 'playing') return;
     const context = scoringContext(game);
     const locked = Boolean(game.openingStep);
+    const singleDrawDiscard = waitingForPeekDiscard();
     const selected = game.hand.filter(entry => selection.has(entry.id));
     let play = locked ? null : resolvePlaySelection(selected, context);
     if (game.pendingDraw && !selected.some(tile => tile.id === game.pendingDraw.id)) {
@@ -504,7 +509,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     const drawLabel = canReplaceOnDraw ? '打出所选' : '加摸';
     const drawHint = find('draw-hint');
     drawHint.hidden = locked || (!game.pendingDraw && (!canReplaceOnDraw || !game.deckCount));
-    drawHint.textContent = game.pendingDraw ? '选一张打出，或用新摸的牌胡牌。'
+    drawHint.textContent = singleDrawDiscard ? '请选择一张牌打出。'
+      : game.pendingDraw ? '选一张打出，或用新摸的牌胡牌。'
       : drawHint.hidden ? '' : '手牌已满，选 1 张打出后继续加摸。';
     buttons.draw.textContent = !game.deckCount ? '牌墙已空' : fullHand && !canReplaceOnDraw
       ? `手牌已满 (${HAND_LIMIT})`
@@ -513,18 +519,34 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       || (fullHand ? !canReplaceOnDraw || selected.length !== 1 : !game.deckCount || game.gold < drawCost);
     const discardLimit = discardTileLimitFor(game.props);
     const canDiscardSelection = selected.length >= 1 && selected.length <= discardLimit;
+    const hintCancels = lastHintIds.length && selection.size === lastHintIds.length
+      && lastHintIds.every(id => selection.has(id));
     buttons.discard.disabled = blocked || locked || Boolean(game.pendingDraw) || !game.discards || !game.deckCount || !canDiscardSelection;
     buttons.discard.textContent = canDiscardSelection ? `换牌 (${selected.length})` : '换牌';
-    buttons.discard.hidden = selected.length > 3 || !game.discards || Boolean(game.pendingDraw);
-    buttons.play.disabled = blocked || !meld;
+    buttons.discard.hidden = !canDiscardSelection || selected.length > 3 || !game.discards
+      || !game.deckCount || Boolean(game.pendingDraw);
+    buttons.play.hidden = singleDrawDiscard ? selected.length !== 1 : !meld;
+    buttons.play.disabled = blocked || (singleDrawDiscard ? selected.length !== 1 : !meld);
     const selfDraw = meld?.selfDrawBonus !== undefined;
     const playLabel = playIds.length < selected.length ? `出 ${playIds.length} 张` : '出牌';
     buttons.play.classList.toggle('is-self-draw', selfDraw);
-    buttons.play.textContent = meld
+    buttons.play.textContent = singleDrawDiscard ? '打出' : meld
       ? `${selfDraw ? '自摸' : playLabel} · ${meld.score} 分`
       : '出牌';
     const selectionActions = find('selection-actions');
-    selectionActions.hidden = locked || !selected.length;
+    const hintPlay = find('hint-play');
+    const recommended = Boolean(hintCancels && meld && !locked);
+    const playParent = recommended ? hintPlay : selectionActions;
+    if (buttons.play.parentElement !== playParent) playParent.append(buttons.play);
+    hintPlay.hidden = !recommended;
+    if (recommended) {
+      const actionsRect = hintPlay.parentElement.getBoundingClientRect();
+      const hintRect = buttons.hint.getBoundingClientRect();
+      const left = hintRect.left - actionsRect.left + hintRect.width / 2 - hintPlay.offsetWidth / 2;
+      hintPlay.style.left = `${Math.max(0, Math.min(actionsRect.width - hintPlay.offsetWidth, left))}px`;
+    }
+    selectionActions.hidden = locked || !selected.length
+      || (buttons.discard.hidden && (recommended || buttons.play.hidden));
     if (!selectionActions.hidden) {
       const selectedId = [...selection].at(-1);
       const tile = hand.querySelector(`[data-tile="${selectedId}"]`)?.closest('.mahjong-tile');
@@ -539,10 +561,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
         selectionActions.style.top = `${top >= 0 ? top : tileRect.bottom - handRect.top + 6}px`;
       }
     }
-    buttons.hint.disabled = blocked || locked;
+    buttons.hint.disabled = blocked || locked || singleDrawDiscard;
     // 选中的正好是上次推荐的牌时，再点一次是撤销，按钮改为「取消」。
-    const hintCancels = lastHintIds.length && selection.size === lastHintIds.length
-      && lastHintIds.every(id => selection.has(id));
     buttons.hint.textContent = hintCancels ? '取消' : '推荐';
     buttons.hint.title = hintCancels ? '撤销推荐选中的牌' : '';
     buttons.clear.hidden = !selection.size;
@@ -550,8 +570,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     buttons.settle.disabled = blocked;
     const peek = find('peek-draw');
     peek.hidden = !hasDrawChoice(game.rulesVersion) || locked;
-    peek.textContent = game.pendingDraw ? '打出所选' : '先摸一张';
-    peek.disabled = blocked || (game.pendingDraw ? selected.length !== 1 : !game.discards || !game.deckCount);
+    peek.textContent = game.pendingDraw && !singleDrawDiscard ? '打出所选' : '摸打';
+    peek.disabled = blocked || singleDrawDiscard || (game.pendingDraw ? selected.length !== 1 : !game.discards || !game.deckCount);
     renderFormula(meld, selected.length, game, context, sameSuit, playIds.length);
     renderRoundChoices(game, selected, blocked);
 
@@ -1068,7 +1088,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     const selfDrawGuide = find('self-draw-guide');
     selfDrawGuide.hidden = false;
     const guideRules = game?.rulesVersion ?? CURRENT_RULES;
-    selfDrawGuide.textContent = `从第三关起，用最后一次加摸的牌${hasDrawChoice(guideRules) ? '或先摸一张的新牌' : ''}完成胡牌，即为自摸，五张小胡增益也可触发。每关一次，得分 x ${selfDrawMultiplierFor(guideRules)}。普通换牌和出牌补手会结束当前自摸机会。`;
+    selfDrawGuide.textContent = `从第三关起，用最后一次加摸的牌完成胡牌，即为自摸，五张小胡增益也可触发。每关一次，得分 x ${selfDrawMultiplierFor(guideRules)}。普通换牌和出牌补手会结束当前自摸机会。`;
     if (!game) return;
 
     const blinds = blindsFor(game.rulesVersion);
@@ -1265,7 +1285,6 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       settleRun(moveRun(localRun, { action }).reason);
       return;
     }
-    const waitingIds = action === 'peek-draw' ? [...selection] : [];
     const previousGold = localRun.gold;
     const next = { ...localRun };
     const { error, reason, notice, feedback } = moveRun(next, { action, ...details });
@@ -1285,16 +1304,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       .map(([id, value]) => `${JOKERS[id].name} · ${jokerGrowthText(id, value)}`);
     localRun = next;
     selection.clear();
-    if (next.pendingDraw && [4, 7, 10, 13].includes(waitingIds.length)) {
-      const source = [...next.hand, next.pendingDraw];
-      const candidate = source.filter(tile => waitingIds.includes(tile.id) || tile.id === next.pendingDraw.id);
-      const hu = resolvePlaySelection(candidate, scoringContext(next));
-      if (hu?.meld.family === '川麻胡牌' && hu.tiles.some(tile => tile.id === next.pendingDraw.id)) {
-        hu.tiles.forEach(tile => selection.add(tile.id));
-      }
-    }
     lastHintIds = [];
-    message = [notice, ...growthNotices].filter(Boolean).join(' · ');
+    const actionNotice = action === 'peek-draw' ? '已摸牌，请选择一张打出。' : notice;
+    message = [actionNotice, ...growthNotices].filter(Boolean).join(' · ');
     showGains(feedback, next.gold - previousGold);
     if (reason) {
       settleRun(reason);
@@ -1496,6 +1508,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
   hand.addEventListener('pointerdown', event => {
     if (drag || !event.isPrimary || event.button !== 0) return;
     suppressHandClick = false;
+    if (waitingForPeekDiscard()) return;
     const button = event.target.closest('.mahjong-tile')?.querySelector('[data-tile]');
     if (!button) return;
     const origin = hand.getBoundingClientRect();
@@ -1571,7 +1584,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     if (!button || button.disabled) return;
     const id = Number(button.dataset.tile);
     if (selection.has(id)) selection.delete(id);
-    else if (selection.size < HAND_LIMIT) selection.add(id);
+    else if (waitingForPeekDiscard()) {
+      selection.clear();
+      selection.add(id);
+    } else if (selection.size < HAND_LIMIT) selection.add(id);
     else return;
     playSound('select');
     renderSelection();
@@ -1599,7 +1615,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     else act('peek-draw');
   });
   buttons.discard.addEventListener('click', () => act('discard', { ids: [...selection] }));
-  buttons.play.addEventListener('click', () => act('play', { ids: playIds }));
+  buttons.play.addEventListener('click', () => {
+    if (waitingForPeekDiscard()) act('finish-draw', { ids: [...selection] });
+    else act('play', { ids: playIds });
+  });
   buttons.reroll.addEventListener('click', () => act('reroll'));
   buttons['next-round'].addEventListener('click', () => act('next-round'));
   buttons.hint.addEventListener('click', () => {

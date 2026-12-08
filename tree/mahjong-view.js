@@ -118,8 +118,9 @@ export function createMahjongDialog() {
     </div>
     <footer id="mahjong-controls" class="mahjong-controls" hidden>
       <div id="mahjong-play-actions" class="mahjong-actions" role="group" aria-label="出牌操作" hidden>
-        <button class="button hang" id="mahjong-peek-draw" type="button">先摸一张</button>
+        <button class="button hang" id="mahjong-peek-draw" type="button">摸打</button>
         <button class="button hang" id="mahjong-hint" type="button">推荐</button>
+        <div id="mahjong-hint-play" class="mahjong-selection-actions mahjong-hint-play" role="group" aria-label="推荐出牌" hidden></div>
         <button class="button hang" id="mahjong-draw" type="button" aria-describedby="mahjong-draw-hint">加摸 · 1 积分</button>
       </div>
       <div id="mahjong-shop-actions" class="mahjong-shop-actions" role="group" aria-label="小铺操作" hidden>
