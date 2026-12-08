@@ -1560,8 +1560,6 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong-waits p { width: 100%; }
 .mahjong-waits span { padding: .12rem .35rem; border-radius: .35rem; background: var(--mahjong-raised); }
 .mahjong-advice-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
-.mahjong-listening-results { display: grid; gap: .35rem; min-width: 0; }
-.mahjong-listening-results button { text-align: left; overflow-wrap: anywhere; }
 
 .mahjong-controls {
   display: flex;
@@ -1878,8 +1876,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .mahjong-hud > :is(.mahjong-counts, .mahjong-boss, .mahjong-last-play) { grid-column: 2; }
   .mahjong-play-area { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: .2rem .7rem; align-items: start; }
   .mahjong-play-area .mahjong-choices { grid-column: 1 / -1; }
-  .mahjong-hand-head, .mahjong-hand, #mahjong-draw-hint, .mahjong-advice-actions,
-  .mahjong-listening-results { grid-column: 1; }
+  .mahjong-hand-head, .mahjong-hand, #mahjong-draw-hint, .mahjong-advice-actions { grid-column: 1; }
   .mahjong-hand { --mahjong-columns: 7; row-gap: .34rem; }
   .mahjong-tile { max-width: 3rem; }
   .mahjong-preview { grid-column: 2; grid-row: 2 / span 2; }

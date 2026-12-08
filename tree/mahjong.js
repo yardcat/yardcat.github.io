@@ -2,13 +2,13 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.4';
 import {
   MIN_EDITED_WALL, availablePlanets, createRun, moveRun, publicRun, recordMove, scoringContext,
 } from './mahjong-engine.mjs?v=1.4.21';
-import { mahjongTileSvg } from './mahjong-art.js?v=2.0.1';
+import { mahjongTileSvg } from './mahjong-art.js?v=2.0.2';
 import {
   BLINDS, BOSS_MODIFIERS, CHECKPOINT, CLEAR_TALENT_GOLD_RATE,
   BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_JOKERS, TICKET_ITEM_ID,
   MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, SUITS, TALENTS, TALENT_COSTS, TAROTS,
   bestMeldInHand, blindsFor, extraDrawCost, hasBalancedRules, hasDeckRules, hasDrawChoice, hasFinalContinuation, isSingleSuit,
-  iterateListeningOptions, jokerSellValue, meldStats, planetName, resolvePlaySelection, selfDrawMultiplierFor, tileName, tileSuit, waitingTiles,
+  jokerSellValue, meldStats, planetName, resolvePlaySelection, selfDrawMultiplierFor, tileName, tileSuit, waitingTiles,
 } from './mahjong-rules.mjs?v=3.6.18';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
@@ -134,10 +134,6 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   let jokerOrder = null;
   let playIds = [];
   let lastHintIds = [];
-  let listeningResults = null;
-  let listeningBest = null;
-  let listeningLoading = false;
-  let listeningRequest = 0;
   let lastDrawnKey = '';
   let legacyRunClosed = false;
   let localTableReady = false;
@@ -437,40 +433,6 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     peek.hidden = !hasDrawChoice(game.rulesVersion) || locked;
     peek.textContent = game.pendingDraw ? '打出所选' : '先摸一张';
     peek.disabled = blocked || (game.pendingDraw ? selected.length !== 1 : !game.discards || !game.deckCount);
-    const canPeek = hasDrawChoice(game.rulesVersion) && game.discards > 0 && game.deckCount > 0;
-    const canPaidDraw = game.hand.length < HAND_LIMIT && game.deckCount > 0 && game.gold >= drawCost;
-    const minimumWait = game.jokers.includes('smallHu') ? 4 : 7;
-    find('listening').disabled = blocked || locked || listeningLoading || Boolean(game.pendingDraw) || game.hand.length < minimumWait
-      || (!canPeek && !canPaidDraw);
-    const advice = find('listening-results');
-    advice.hidden = !listeningResults && !listeningLoading;
-    if (listeningLoading) advice.replaceChildren(make('p', '正在分析可胡的等张…'));
-    else if (listeningResults) {
-      const children = [];
-      if (listeningBest) children.push(make('p', `立即出牌 · ${listeningBest.meld.name} · ${listeningBest.meld.score} 分。下方可查看留牌听胡。`));
-      if (listeningResults.length) children.push(make('p', canPeek
-        ? '单摸概率和分数按「先摸一张」计算，其他手牌可继续留手。'
-        : `单摸概率和分数按加摸 ${drawCost} 积分计算。`));
-      if (!listeningResults.length) children.push(make('p', context.huBlocked
-        ? '先清掉缺门牌，才能听胡。' : '当前手牌暂无可摸的胡牌等张。'));
-      for (const option of listeningResults.slice(0, 3)) {
-        const names = option.matches.map(match => `${tileName(match.kind)}×${match.count}（${match.meld.name}）`).join('、');
-        const kept = new Set(option.tiles.map(tile => tile.id));
-        const unused = game.hand.filter(tile => !kept.has(tile.id)).map(tile => tileName(tile.kind));
-        const scores = option.matches.flatMap(match => [match.minScore, match.meld.score]);
-        const min = Math.min(...scores), max = Math.max(...scores);
-        const chance = option.total ? (option.hits * 100 / option.total).toFixed(1) : '0.0';
-        const label = `留 ${option.tiles.length} 张${unused.length ? ` · 未用 ${unused.join('、')}` : ''} · 听 ${names} · 余 ${option.hits}/${option.total} · 单摸 ${chance}% · ${min === max ? min : `${min}–${max}`} 分`;
-        children.push(choiceButton(label, () => {
-          selection.clear();
-          option.tiles.forEach(tile => selection.add(tile.id));
-          listeningResults = null;
-          renderSelection();
-        }, blocked));
-      }
-      advice.replaceChildren(...children);
-    }
-
     renderFormula(meld, selected.length, game, context, sameSuit, playIds.length);
     renderRoundChoices(game, selected, blocked);
 
@@ -1126,10 +1088,6 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
 
   function act(action, details) {
     if (!localTableReady || busy || pending || (localRun?.settledReason && action !== 'restart')) return;
-    listeningRequest += 1;
-    listeningLoading = false;
-    listeningResults = null;
-    listeningBest = null;
     if (action === 'restart') {
       if (localRun) {
         send({ action: 'restart', local: true, rulesVersion: localRun.rulesVersion,
@@ -1447,37 +1405,6 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   find('peek-draw').addEventListener('click', () => {
     if (state?.game?.pendingDraw) act('finish-draw', { ids: [...selection] });
     else act('peek-draw');
-  });
-  find('listening').addEventListener('click', async () => {
-    const game = state?.game;
-    if (!game || game.pendingDraw) return;
-    const canPeek = hasDrawChoice(game.rulesVersion) && game.discards > 0;
-    const cost = canPeek ? 0 : game.nextDrawCost;
-    const context = { ...scoringContext(game), gold: game.gold - cost };
-    const request = ++listeningRequest;
-    listeningLoading = true;
-    listeningResults = null;
-    renderSelection();
-    listeningBest = bestMeldInHand(game.hand, scoringContext(game));
-    const results = [];
-    let checked = 0;
-    for (const option of iterateListeningOptions(game.hand, game.remaining, context, game.remainingEnhanced, { paid: cost > 0 })) {
-      if (option) results.push(option);
-      checked += 1;
-      if (checked % 20 === 0) {
-        await new Promise(resolve => setTimeout(resolve, 0));
-        if (request !== listeningRequest) return;
-        if (!dialog.open) {
-          listeningLoading = false;
-          return;
-        }
-      }
-    }
-    if (request !== listeningRequest) return;
-    results.sort((a, b) => b.hits - a.hits || b.matches[0].meld.score - a.matches[0].meld.score);
-    listeningResults = results;
-    listeningLoading = false;
-    renderSelection();
   });
   buttons.discard.addEventListener('click', () => act('discard', { ids: [...selection] }));
   buttons.play.addEventListener('click', () => act('play', { ids: playIds }));
