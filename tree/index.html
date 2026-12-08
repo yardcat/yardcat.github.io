@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.75">
-  <script type="module" src="./garden.js?v=3.36.79"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.84">
+  <script type="module" src="./garden.js?v=3.36.90"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.79" hidden>v3.36.79</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.90" hidden>v3.36.90</span>
     </header>
 
     <div class="garden-layout">
@@ -533,14 +533,14 @@
       <div id="treasure-panel-shop" role="tabpanel" aria-labelledby="treasure-tab-shop" hidden>
         <div class="shop-categories" role="tablist" aria-label="商店分类">
           <button id="shop-tab-goods" type="button" role="tab" aria-controls="shop-panel-goods" aria-selected="true">道具</button>
-          <button id="shop-tab-clothes" type="button" role="tab" aria-controls="pet-wardrobe" aria-selected="false" tabindex="-1">服装</button>
+          <button id="shop-tab-clothes" type="button" role="tab" aria-controls="pet-wardrobe" aria-selected="false" tabindex="-1">装扮</button>
         </div>
         <div id="shop-panel-goods" role="tabpanel" aria-labelledby="shop-tab-goods">
           <p class="shop-note" data-garden-copy="shop"></p>
           <ul id="shop-list" class="shop-list"></ul>
         </div>
         <div class="pet-wardrobe" id="pet-wardrobe" role="tabpanel" aria-labelledby="shop-tab-clothes" hidden>
-          <p class="shop-note" id="wardrobe-status" role="status">正在读取服装…</p>
+          <p class="shop-note" id="wardrobe-status" role="status">正在读取装扮…</p>
           <div id="wardrobe-stock" hidden>
             <p class="shop-note" data-garden-copy="wardrobe"></p>
             <div id="wardrobe-pets"></div>

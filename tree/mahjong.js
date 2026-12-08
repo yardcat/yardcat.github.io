@@ -1,15 +1,15 @@
 import { requestId, requestMahjong } from './shared-garden.js?v=3.5.4';
 import {
   MIN_EDITED_WALL, availablePlanets, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.25';
-import { mahjongTileSvg } from './mahjong-art.js?v=2.0.3';
+} from './mahjong-engine.mjs?v=1.4.27';
+import { mahjongTileSvg } from './mahjong-art.js?v=2.0.4';
 import {
   BLINDS, BOSS_MODIFIERS, CHECKPOINT, CLEAR_TALENT_GOLD_RATE,
   BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_JOKERS, PROPS, TICKET_ITEM_ID,
   MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, SUITS, TALENTS, TALENT_COSTS, TAROTS,
   bestMeldInHand, blindsFor, extraDrawCost, hasBalancedRules, hasDeckRules, hasDrawChoice, hasFinalContinuation, isSingleSuit,
   meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, selfDrawMultiplierFor, tileName, tileSuit, waitingTiles,
-} from './mahjong-rules.mjs?v=3.6.22';
+} from './mahjong-rules.mjs?v=3.6.24';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -232,7 +232,8 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   function readRun() {
     try {
       const run = JSON.parse(localStorage.getItem(RUN_KEY));
-      if (!run || hasDeckRules(run.rulesVersion)) return run;
+      if (!run || run.rulesVersion === CURRENT_RULES) return run;
+      localStorage.removeItem(RUN_KEY);
       legacyRunClosed = true;
     } catch { /* 存档不可读取时回到大厅。 */ }
     return null;
@@ -247,7 +248,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
   function readPending() {
     try {
       const operation = JSON.parse(sessionStorage.getItem(PENDING_KEY));
-      if (!operation || hasDeckRules(operation.rulesVersion)) return operation;
+      if (!operation || operation.rulesVersion === CURRENT_RULES) return operation;
       sessionStorage.removeItem(PENDING_KEY);
       legacyRunClosed = true;
     } catch { /* 无法读取时由牌桌状态恢复。 */ }
@@ -690,15 +691,16 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
     const propCards = shop.props?.length
       ? shop.props.map(id => {
         const prop = PROPS[id];
+        const cost = prop.cost;
         const owned = propCountFor(game.props, id);
         const card = make('div', '', 'mahjong-shop-card is-prop');
         const head = make('div', '', 'mahjong-card-head');
         head.append(make('strong', prop.name), make('em', `牌灵 · 已备 ${owned}/${prop.cap}`));
         const desc = make('small', prop.description);
-        const btn = make('button', `买下 · ${prop.cost} 积分`, 'button hang');
+        const btn = make('button', `买下 · ${cost} 积分`, 'button hang');
         btn.type = 'button';
         btn.dataset.buyProp = id;
-        btn.disabled = blocked || game.gold < prop.cost;
+        btn.disabled = blocked || game.gold < cost;
         card.append(head, desc, btn);
         return card;
       })
@@ -1055,7 +1057,7 @@ export function mountMahjong(dialog, { syncWallet, openShop, onToggle, onRunChan
         const ticket = response.localStart ?? response.localResume;
         const seed = ticket?.seed;
         const id = ticket?.id ?? operation.operationId;
-        if (!Number.isInteger(seed) || !hasDeckRules(ticket.rulesVersion)) {
+        if (!Number.isInteger(seed) || ticket.rulesVersion !== CURRENT_RULES) {
           state = response;
           setPending(null);
           dirtyWallet = true;

@@ -229,6 +229,28 @@ function api(handler, kv, operation) {
   }), kv });
 }
 
+test('新版状态强制关闭所有旧局，保留当前牌局和历史榜单', async () => {
+  const kv = memoryKv(20, 1);
+  const row = await kv.get('treasure');
+  row.state.mahjong = {
+    localTickets: [
+      { id: operationId(1), token, rulesVersion: 13, seed: 1 },
+      { id: operationId(2), token: otherToken, rulesVersion: 12, seed: 2 },
+      { id: operationId(3), token: otherToken, rulesVersion: CURRENT_RULES, seed: 3 },
+    ],
+    topScores: [{ id: operationId(4), points: 500, cleared: 2, totalRounds: 8, settledAt: 1 }],
+  };
+  await kv.put('treasure', JSON.stringify(row));
+  const result = await (await api(mahjong, kv, { action: 'status', token, rulesVersion: CURRENT_RULES })).json();
+  assert.equal(result.localResume, undefined);
+  const saved = (await kv.get('treasure')).state.mahjong;
+  assert.deepEqual(saved.localTickets.map(ticket => ticket.id), [operationId(3)]);
+  assert.equal(saved.topScores[0].points, 500);
+  assert.equal((await kv.get('treasure')).state.coins, 20);
+  const retry = await (await api(mahjong, kv, { action: 'status', token: otherToken, rulesVersion: CURRENT_RULES })).json();
+  assert.equal(retry.localResume.id, operationId(3));
+});
+
 test('小丑牌计分：筹码×倍率、牌面点数、牌型升级、牌面强化、牌灵与 Boss 规则', () => {
   // 1万+1万 对子：基础 15 + 牌面 (2+2) = 19 筹码，倍率 1 -> 19
   assert.equal(evaluateMeld([copy(0), copy(0, 1)]).score, 19);
@@ -383,7 +405,10 @@ test('历史牌局不占用牌桌，旧客户端和旧凭证均不能再结算',
   assert.equal((await api(mahjong, kv, stale)).status, 410);
   assert.equal((await api(mahjong, kv, { ...stale, rulesVersion: CURRENT_RULES })).status, 410);
   assert.equal((await api(mahjong, kv, { action: 'status', token, rulesVersion: EIGHT_ROUND_RULES })).status, 410);
-  assert.deepEqual(await kv.get('treasure'), row);
+  const cleaned = await kv.get('treasure');
+  assert.deepEqual(cleaned.state.mahjong.localTickets, []);
+  assert.equal(cleaned.state.mahjong.active, undefined);
+  assert.equal(cleaned.state.coins, row.state.coins);
   assert.equal((await (await api(treasure, kv, { action: 'sync' })).json()).mahjongActive, false);
 
   const status = await (await api(mahjong, kv, { action: 'status', rulesVersion: CURRENT_RULES, token })).json();
@@ -396,7 +421,7 @@ test('历史牌局不占用牌桌，旧客户端和旧凭证均不能再结算',
     token, walletRevision: status.walletRevision, operationId: operationId(7) });
   assert.equal(started.status, 200);
   assert.equal((await started.json()).localStart.rulesVersion, CURRENT_RULES);
-  assert.deepEqual((await kv.get('treasure')).state.mahjong.localTickets[0], row.state.mahjong.localTickets[0]);
+  assert.deepEqual((await kv.get('treasure')).state.mahjong.localTickets.map(ticket => ticket.id), [operationId(7)]);
 });
 
 test('定缺检查未选手牌，清缺后可按牌墙等张加摸自摸', () => {

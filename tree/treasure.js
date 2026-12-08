@@ -372,7 +372,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   function renderWardrobe() {
     wardrobeStatus.hidden = Boolean(skinShop);
     wardrobeStock.hidden = !skinShop;
-    if (!skinShop) wardrobeStatus.textContent = '暂时无法读取服装。';
+    if (!skinShop) wardrobeStatus.textContent = '暂时无法读取装扮。';
     if (!skinShop) return;
     const { owned = [], equipped = {} } = saved.wardrobe ?? {};
     const focused = wardrobePets.contains(document.activeElement) ? document.activeElement.dataset.skin : null;
@@ -412,7 +412,42 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       group.append(header, cards);
       return group;
     });
-    wardrobePets.replaceChildren(...groups);
+    const treeGroup = document.createElement('section');
+    const treeHeader = document.createElement('div');
+    treeHeader.className = 'wardrobe-pet-heading';
+    const treeTitle = document.createElement('h3');
+    treeTitle.textContent = '院中树木';
+    const treeDefault = createWardrobeButton('tree-default', equipped.tree ? '换回银杏' : '银杏使用中', '换回银杏树', !equipped.tree);
+    treeDefault.addEventListener('click', () => changeOutfit(treeDefault, 'equip-skin', '已换回银杏树。'));
+    treeHeader.append(treeTitle, treeDefault);
+    const treeCards = document.createElement('ul');
+    treeCards.className = 'wardrobe-grid';
+    for (const { id, title, name: treeName, icon: glyph } of [
+      { id: 'tree-maple', title: '枫树 · 秋日红叶', name: '枫树', icon: '🍁' },
+      { id: 'tree-cherry', title: '樱花树 · 粉樱飘落', name: '樱花树', icon: '🌸' },
+      { id: 'tree-money', title: '摇钱树 · 秋日钞票', name: '摇钱树', icon: '💵' },
+      { id: 'tree-gold', title: '金钱树 · 秋日金宝', name: '金钱树', icon: '🪙' },
+      { id: 'tree-ginseng', title: '人参果树 · 秋日仙果', name: '人参果树', icon: '🍐' },
+    ]) {
+      const price = skinShop[id]?.price;
+      if (!Number.isSafeInteger(price)) continue;
+      const wearing = equipped.tree === id;
+      const purchased = owned.includes(id);
+      const card = document.createElement('li');
+      const icon = document.createElement('span');
+      icon.className = 'wardrobe-tree-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = glyph;
+      const name = document.createElement('strong');
+      name.textContent = title;
+      const button = createWardrobeButton(id, wearing ? '使用中' : purchased ? '换上' : `${price} 沙币`, `${treeName}装扮`, wearing || (!purchased && saved.coins < price));
+      button.classList.add(purchased ? 'shop-use' : 'shop-buy');
+      button.addEventListener('click', () => changeOutfit(button, purchased ? 'equip-skin' : 'buy-skin', purchased ? `已换上${treeName}。` : purchaseMessage(`${treeName}装扮`, price) + '已自动换上。'));
+      card.append(icon, name, button);
+      treeCards.append(card);
+    }
+    treeGroup.append(treeHeader, treeCards);
+    wardrobePets.replaceChildren(...groups, treeGroup);
     if (focused && chest.open && !wardrobePanel.hidden && !panelShop.hidden) {
       (wardrobePets.querySelector(`[data-skin="${focused}"]:not(:disabled)`) ?? shopTabClothes).focus({ preventScroll: true });
     }

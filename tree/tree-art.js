@@ -12,6 +12,135 @@ export const leafPalettes = {
   flowering: ['#5f8a3d', '#8aa63f', '#b9b83f', '#dcbf3e', '#efd467'],
   fruiting: ['#c98716', '#e0a420', '#efbd30', '#f6d252', '#fbe686'],
 };
+export const maplePalettes = {
+  green: ['#315b3a', '#46784b', '#609458', '#7fae69', '#a4c982'],
+  autumn: ['#782d2a', '#a03c31', '#bd4e38', '#d56846', '#eb8961'],
+};
+export const cherryPalette = ['#b9687b', '#d28798', '#e5a5b3', '#f0c0ca', '#fbe0e5'];
+export const moneyPalette = ['#5f7852', '#77966a', '#9bb88a', '#b9cda3', '#d2dfb9'];
+export const goldPalette = ['#9f6c19', '#bf8c27', '#d6aa41', '#eac765', '#f8df90'];
+export const ginsengPalette = ['#c59261', '#d5a97b', '#e5bd8f', '#f0cfa2', '#f8dfb8'];
+
+export function paintGinsengFruit(context, x, y, size, angle, color) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.scale(size, size);
+  context.fillStyle = color;
+  context.strokeStyle = color;
+  context.lineWidth = .25;
+  context.lineCap = 'round';
+  context.beginPath();
+  context.ellipse(0, .12, .45, .56, 0, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.arc(0, -.48, .34, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.moveTo(-.28, -.02); context.lineTo(-.62, .25);
+  context.moveTo(.28, -.02); context.lineTo(.62, .25);
+  context.moveTo(-.18, .48); context.lineTo(-.3, .82);
+  context.moveTo(.18, .48); context.lineTo(.3, .82);
+  context.stroke();
+  context.fillStyle = '#64885a';
+  context.beginPath();
+  context.ellipse(0, -.85, .3, .12, -.3, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = '#754f3f';
+  context.beginPath();
+  context.arc(-.11, -.5, .035, 0, Math.PI * 2);
+  context.arc(.11, -.5, .035, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+export function paintBanknote(context, x, y, size, angle, color) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.fillStyle = color;
+  context.fillRect(-size, -size * .56, size * 2, size * 1.12);
+  context.strokeStyle = '#f3f1cf';
+  context.lineWidth = Math.max(.6, size * .08);
+  context.strokeRect(-size * .82, -size * .4, size * 1.64, size * .8);
+  context.beginPath();
+  context.ellipse(0, 0, size * .28, size * .32, 0, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+}
+
+export function paintGoldTreasure(context, x, y, size, angle, color) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.fillStyle = color;
+  context.strokeStyle = '#fbe8a3';
+  context.lineWidth = Math.max(.6, size * .09);
+  context.beginPath();
+  if (Math.floor(size * 7) % 3 === 0) {
+    context.moveTo(-size, -.35 * size);
+    context.quadraticCurveTo(-size * .9, size * .6, 0, size * .6);
+    context.quadraticCurveTo(size * .9, size * .6, size, -.35 * size);
+    context.quadraticCurveTo(size * .52, -.12 * size, size * .34, -.46 * size);
+    context.quadraticCurveTo(0, -size * .82, -size * .34, -.46 * size);
+    context.quadraticCurveTo(-size * .52, -.12 * size, -size, -.35 * size);
+  } else {
+    context.arc(0, 0, size * .72, 0, Math.PI * 2);
+  }
+  context.closePath();
+  context.fill();
+  context.stroke();
+  if (Math.floor(size * 7) % 3 !== 0) {
+    context.strokeRect(-size * .17, -size * .17, size * .34, size * .34);
+  }
+  context.restore();
+}
+
+export function paintCherryBlossom(context, x, y, size, angle, color) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.fillStyle = color;
+  for (let i = 0; i < 5; i += 1) {
+    const a = i * Math.PI * 2 / 5;
+    context.beginPath();
+    context.ellipse(Math.cos(a) * size * .38, Math.sin(a) * size * .38, size * .48, size * .34, a, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.fillStyle = '#f7d890';
+  context.beginPath();
+  context.arc(0, 0, size * .16, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+export function paintCherryPetal(context, x, y, size, angle, color) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.fillStyle = color;
+  context.beginPath();
+  context.moveTo(0, size * .65);
+  context.bezierCurveTo(-size, 0, -size * .65, -size, 0, -size * .45);
+  context.bezierCurveTo(size * .65, -size, size, 0, 0, size * .65);
+  context.fill();
+  context.restore();
+}
+
+export function paintMapleLeaf(context, x, y, size, angle, color, vein = true) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.scale(size, size);
+  context.fillStyle = color;
+  context.beginPath();
+  context.moveTo(0, -1.15);
+  for (const [px, py] of [[.21,-.65],[.52,-.91],[.48,-.48],[.95,-.57],[.67,-.19],[1,-.03],[.42,.16],[.32,.46],[.08,.38],[0,.8],[-.08,.38],[-.32,.46],[-.42,.16],[-1,-.03],[-.67,-.19],[-.95,-.57],[-.48,-.48],[-.52,-.91],[-.21,-.65]]) context.lineTo(px, py);
+  context.closePath();
+  context.fill();
+  if (vein) { context.strokeStyle = '#ffffff40'; context.lineWidth = .05; context.beginPath(); context.moveTo(0, .45); context.lineTo(0, -.7); context.stroke(); }
+  context.restore();
+}
 
 const clusters = [
   [150, 205, 46, 32], [192, 166, 52, 40], [235, 128, 53, 35],
@@ -211,8 +340,15 @@ function paintBranches(context) {
   }
 }
 
-function paintFoliage(context, phase) {
-  const palette = leafPalettes[phase] ?? leafPalettes.growing;
+function paintFoliage(context, phase, treeStyle, season) {
+  const maple = treeStyle === 'tree-maple';
+  const cherry = treeStyle === 'tree-cherry';
+  const cash = treeStyle === 'tree-money';
+  const gold = treeStyle === 'tree-gold';
+  const ginseng = treeStyle === 'tree-ginseng';
+  const treasure = season === 'autumn' && (cash || gold || ginseng);
+  const palette = treasure ? (cash ? moneyPalette : gold ? goldPalette : ginsengPalette) : cherry ? cherryPalette : maple ? maplePalettes[season === 'autumn' ? 'autumn' : 'green'] : cash || gold || ginseng ? maplePalettes.green : (leafPalettes[phase] ?? leafPalettes.growing);
+  const paintLeaf = treasure ? (cash ? paintBanknote : gold ? paintGoldTreasure : paintGinsengFruit) : cherry ? paintCherryBlossom : maple ? paintMapleLeaf : paintGinkgoLeaf;
   const random = randomSource(2026);
 
   // 底层：较暗的叶片，给树冠体积
@@ -220,7 +356,7 @@ function paintFoliage(context, phase) {
     for (let leaf = 0; leaf < 22; leaf += 1) {
       const angle = random() * Math.PI * 2;
       const distance = Math.sqrt(random());
-      paintGinkgoLeaf(context, x + Math.cos(angle) * rx * distance,
+      paintLeaf(context, x + Math.cos(angle) * rx * distance,
         y + ry * .2 + Math.sin(angle) * ry * distance,
         9 + random() * 5, random() * Math.PI * 2, palette[0], false);
     }
@@ -234,12 +370,12 @@ function paintFoliage(context, phase) {
       const py = y + Math.sin(angle) * ry * distance;
       const light = (y - py) / ry * .5 + .5 + (random() - .5) * .55;
       const shade = Math.max(1, Math.min(4, Math.round(light * 4)));
-      paintGinkgoLeaf(context, px, py, 7 + random() * 5, random() * Math.PI * 2, palette[shade]);
+      paintLeaf(context, px, py, 7 + random() * 5, random() * Math.PI * 2, palette[shade]);
     }
   }
 }
 
-export function drawTree(canvas, phase) {
+export function drawTree(canvas, phase, treeStyle, season) {
   canvas.width = VIEW.w * SCALE;
   canvas.height = VIEW.h * SCALE;
   const context = canvas.getContext('2d');
@@ -248,5 +384,5 @@ export function drawTree(canvas, phase) {
   paintGround(context);
   paintTrunk(context);
   paintBranches(context);
-  paintFoliage(context, phase);
+  paintFoliage(context, phase, treeStyle, season);
 }

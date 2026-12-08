@@ -5,7 +5,7 @@ import {
   ECONOMY_HU_CHIPS, TALENT_DISCARD_ROUNDS, TALENT_HU_CHIPS,
   blindsFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasBalancedRules, hasDeckRules, hasDrawChoice, hasFinalContinuation, hasNewEconomy, hasRandomEnhancement, hasSelfDraw, hasTalents, isEightRoundRules,
   jokerSellValue, normalizeTalentLevels, planetIdFor, planetName, propCountFor, rewardFor, talentRewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.22';
+} from './mahjong-rules.mjs?v=3.6.24';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -524,7 +524,7 @@ export function moveRun(run, input, options = {}) {
   }
 
   if (action === 'sell-joker') {
-    if (run.rulesVersion === NO_JOKER_REFUND_RULES) return { error: '本局增益不能退换。' };
+    if (run.rulesVersion >= NO_JOKER_REFUND_RULES) return { error: '本局增益不能退换。' };
     const index = run.jokers.indexOf(item);
     if (index === -1) return { error: '你还没有收下这件增益。' };
     run.jokers = run.jokers.filter((_, i) => i !== index);
@@ -583,8 +583,9 @@ export function moveRun(run, input, options = {}) {
       if (!prop || !run.shop?.props?.includes(item)) return { error: '小铺里没有这件牌灵。' };
       const owned = propCountFor(run.props, item);
       if (owned >= prop.cap) return { error: `「${prop.name}」本局已经备满。` };
-      if (run.gold < prop.cost) return { error: `积分不够，「${prop.name}」需要 ${prop.cost} 积分。` };
-      run.gold -= prop.cost;
+      const cost = prop.cost;
+      if (run.gold < cost) return { error: `积分不够，「${prop.name}」需要 ${cost} 积分。` };
+      run.gold -= cost;
       run.props = { ...run.props, [item]: owned + 1 };
       if (item === 'extraDiscard') run.discards += 1;
       const notice = item === 'extraDiscard'

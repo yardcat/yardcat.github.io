@@ -22,11 +22,12 @@ export const FINAL_CONTINUATION_RULES = 10;
 export const RANDOM_ENHANCEMENT_RULES = 11;
 export const DRAW_CHOICE_RULES = 12;
 export const NO_JOKER_REFUND_RULES = 13;
-export const CURRENT_RULES = NO_JOKER_REFUND_RULES;
+export const PROP_PRICE_RULES = 14;
+export const CURRENT_RULES = PROP_PRICE_RULES;
 export const ELITE_TARGET = 2940;
 export const CHECKPOINT = 5;
 
-export const hasDrawChoice = rulesVersion => rulesVersion === DRAW_CHOICE_RULES || rulesVersion === NO_JOKER_REFUND_RULES;
+export const hasDrawChoice = rulesVersion => rulesVersion === DRAW_CHOICE_RULES || rulesVersion === NO_JOKER_REFUND_RULES || rulesVersion === PROP_PRICE_RULES;
 export const hasRandomEnhancement = rulesVersion => rulesVersion === RANDOM_ENHANCEMENT_RULES || hasDrawChoice(rulesVersion);
 export const hasFinalContinuation = rulesVersion => rulesVersion === FINAL_CONTINUATION_RULES || hasRandomEnhancement(rulesVersion);
 export const hasBalancedRules = rulesVersion => rulesVersion === BALANCED_SCORE_RULES || hasFinalContinuation(rulesVersion);
@@ -212,11 +213,11 @@ export const PLANET_COST = 3;
 // 小铺牌灵：花积分买断本局的一段手感，不占增益栏，也不参与计分顺序。
 export const PROPS = {
   extraDiscard: {
-    id: 'extraDiscard', name: '多换一手', cost: 8, kind: 'discard', cap: 3,
+    id: 'extraDiscard', name: '多换一手', cost: 10, kind: 'discard', cap: 3,
     description: '买一件叠一次，买下当关立刻多一次，之后每关沿用。',
   },
   extraHand: {
-    id: 'extraHand', name: '多抓一张', cost: 16, kind: 'hand', cap: 2,
+    id: 'extraHand', name: '多抓一张', cost: 20, kind: 'hand', cap: 2,
     description: '买一件叠一张，最多补到 13 张（手牌上限仍是 14 张）。',
   },
 };

@@ -1,7 +1,7 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.1';
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.0';
-import { createLeafLayer } from './leaves.js?v=3.1.2';
-import { createCritters } from './animals.js?v=3.2.10';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.4';
+import { createLeafLayer } from './leaves.js?v=3.1.6';
+import { createCritters } from './animals.js?v=3.2.14';
 import { createSky } from './sky.js?v=3.1.2';
 import { createFx } from './fx.js?v=3.1.1';
 import { createFireworks } from './fireworks.js?v=3.6.0';
@@ -10,7 +10,7 @@ import { createBarrage } from './barrage.js?v=3.4.9';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.4';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.9';
+import { mountTreasure } from './treasure.js?v=3.22.20';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.2';
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.11';
 import { createVisitors } from './visitors.js?v=1.7.5';
@@ -18,7 +18,7 @@ import { mountGardenDebug } from './debug.js?v=3.4.4';
 import { createSeasons } from './seasons.js?v=1.0.5';
 import { createRiver } from './river.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.0';
-import { mountMahjong } from './mahjong.js?v=3.7.64';
+import { mountMahjong } from './mahjong.js?v=3.7.66';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -157,6 +157,14 @@ let readingTrigger;
 
 let state;
 let lastPhase;
+let treeOutfit = '';
+function repaintTreeStyle() {
+  const season = seasons.current();
+  scene.dataset.treeStyle = ({ 'tree-maple': 'maple', 'tree-cherry': 'cherry', 'tree-money': 'money', 'tree-gold': 'gold', 'tree-ginseng': 'ginseng' })[treeOutfit] ?? 'ginkgo';
+  drawTree(canvas, lastPhase ?? 'growing', treeOutfit, season);
+  leaves.setTreeStyle(treeOutfit, season);
+}
+new MutationObserver(repaintTreeStyle).observe(scene, { attributes: true, attributeFilter: ['data-season'] });
 let greeted;
 let editingId;
 let chimeRequestId;
@@ -217,7 +225,7 @@ function renderTree() {
   // 调试面板可以强制某个阶段，只看叶子颜色，不影响真实周期的倒计时。
   const shown = phaseOverride ?? phase;
   if (shown !== lastPhase) {
-    drawTree(canvas, shown);
+    drawTree(canvas, shown, treeOutfit, seasons.current());
     leaves.setPhase(shown);
     stage.dataset.phase = shown;
     phaseLabel.dataset.phase = shown;
@@ -648,7 +656,11 @@ const treasure = mountTreasure(scene, isTreeAt, {
   openMahjong: options => mahjong?.open(options),
   hasActiveMahjong: () => Boolean(mahjong?.hasActive()),
   onVisitor: visitors.update,
-  onOutfits: critters.dress,
+  onOutfits: outfits => {
+    critters.dress(outfits);
+    const next = outfits.tree ?? '';
+    if (next !== treeOutfit) { treeOutfit = next; repaintTreeStyle(); }
+  },
   onCampfire: campfire.sync,
   onFeed: data => {
     feedLoaded = true;

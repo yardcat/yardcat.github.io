@@ -1,4 +1,4 @@
-import { paintGinkgoLeaf, leafPalettes } from './tree-art.js?v=3.1.0';
+import { paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintBanknote, paintGoldTreasure, paintGinsengFruit, leafPalettes, maplePalettes, cherryPalette, moneyPalette, goldPalette, ginsengPalette } from './tree-art.js?v=3.1.4';
 
 const FRAME_MS = 1000 / 30;
 const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
@@ -17,6 +17,16 @@ export function createLeafLayer(canvas, scene, tree) {
   let height = 1;
   let dpr = 1;
   let phase = 'growing';
+  let treeStyle = '';
+  let season = '';
+  const disappearingFruit = () => treeStyle === 'tree-ginseng' && season === 'autumn';
+  const paletteFor = () => treeStyle === 'tree-ginseng' ? (season === 'autumn' ? ginsengPalette : maplePalettes.green)
+    : treeStyle === 'tree-money' ? (season === 'autumn' ? moneyPalette : maplePalettes.green)
+    : treeStyle === 'tree-gold' ? (season === 'autumn' ? goldPalette : maplePalettes.green)
+      : treeStyle === 'tree-cherry' ? cherryPalette : treeStyle === 'tree-maple' ? maplePalettes[season === 'autumn' ? 'autumn' : 'green'] : leafPalettes[phase];
+  const paintLeaf = (...args) => (disappearingFruit() ? paintGinsengFruit : season === 'autumn' && treeStyle === 'tree-money' ? paintBanknote
+    : season === 'autumn' && treeStyle === 'tree-gold' ? paintGoldTreasure
+      : treeStyle === 'tree-cherry' ? paintCherryPetal : treeStyle === 'tree-maple' ? paintMapleLeaf : paintGinkgoLeaf)(...args);
   let wind = 0;
   let windTarget = 0;
   let nextGust = 4 + Math.random() * 4;
@@ -74,7 +84,7 @@ export function createLeafLayer(canvas, scene, tree) {
 
   function spawn(count, fromX) {
     const box = treeBox();
-    const palette = leafPalettes[phase];
+    const palette = paletteFor();
     for (let i = 0; i < count; i += 1) {
       const [, landingY] = groundPoint();
       falling.push({
@@ -103,12 +113,23 @@ export function createLeafLayer(canvas, scene, tree) {
       groundDirty = true;
       needsRedraw = true;
     }
-    const palette = leafPalettes[phase];
-    while (ground.length < GROUND_TARGET[phase]) {
+    const palette = paletteFor();
+    while (!disappearingFruit() && ground.length < GROUND_TARGET[phase]) {
       const [x, y] = groundPoint();
       addGround(x, y, pick(palette));
     }
     if (motion.matches && !isPaused()) drawStatic();
+  }
+
+  function setTreeStyle(next, nextSeason) {
+    if (treeStyle === next && season === nextSeason) return;
+    treeStyle = next;
+    season = nextSeason;
+    falling.length = 0;
+    ground.length = 0;
+    groundDirty = true;
+    needsRedraw = true;
+    setPhase(phase);
   }
 
   function gust(strength = 1) {
@@ -130,7 +151,7 @@ export function createLeafLayer(canvas, scene, tree) {
     groundContext.setTransform(dpr, 0, 0, dpr, 0, 0);
     groundContext.clearRect(0, 0, width, height);
     for (const leaf of ground) {
-      paintGinkgoLeaf(groundContext, leaf.nx * width, leaf.ny * height, leaf.size, leaf.rotation, leaf.color, false);
+      paintLeaf(groundContext, leaf.nx * width, leaf.ny * height, leaf.size, leaf.rotation, leaf.color, false);
     }
     groundDirty = false;
   }
@@ -169,7 +190,7 @@ export function createLeafLayer(canvas, scene, tree) {
       leaf.rotation += (leaf.spin + wind * .01) * dt;
       if (leaf.y >= leaf.landingY) {
         falling.splice(i, 1);
-        if (leaf.x > 0 && leaf.x < width) addGround(leaf.x, leaf.landingY, leaf.color, leaf.size, leaf.rotation);
+        if (!disappearingFruit() && leaf.x > 0 && leaf.x < width) addGround(leaf.x, leaf.landingY, leaf.color, leaf.size, leaf.rotation);
         continue;
       }
       if (leaf.x < -30 || leaf.x > width + 30) { falling.splice(i, 1); }
@@ -182,7 +203,7 @@ export function createLeafLayer(canvas, scene, tree) {
     context.clearRect(0, 0, width, height);
     context.drawImage(groundCanvas, 0, 0, width, height);
     for (const leaf of falling) {
-      paintGinkgoLeaf(context, leaf.x, leaf.y, leaf.size, leaf.rotation, leaf.color);
+      paintLeaf(context, leaf.x, leaf.y, leaf.size, leaf.rotation, leaf.color);
     }
     needsRedraw = falling.length > 0;
   }
@@ -209,6 +230,7 @@ export function createLeafLayer(canvas, scene, tree) {
 
   return {
     setPhase,
+    setTreeStyle,
     gust,
     burstAt,
     onGust(callback) { onGust = callback; },

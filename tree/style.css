@@ -282,7 +282,11 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 .scene[data-season="autumn"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 88%, #d4a477), color-mix(in srgb, var(--sky-mid) 73%, #f5cfaa) 55%, var(--sky-bot)); }
 .scene[data-season="autumn"] .meadow { background: linear-gradient(color-mix(in srgb, var(--meadow-a) 51%, #dfb268), color-mix(in srgb, var(--meadow-b) 59%, #bc8657)); }
-.scene[data-season="autumn"] #ginkgo-tree, .scene[data-season="autumn"] .leaf-layer { filter: hue-rotate(-42deg) saturate(1.35) brightness(calc(1 - var(--night) * .22)); }
+.scene[data-season="autumn"] #ginkgo-tree, .scene[data-season="autumn"] .leaf-layer { filter: sepia(1) saturate(2) hue-rotate(16deg) brightness(calc(1 - var(--night) * .22)); }
+.scene[data-season="autumn"][data-tree-style="maple"] #ginkgo-tree, .scene[data-season="autumn"][data-tree-style="maple"] .leaf-layer { filter: brightness(calc(1 - var(--night) * .22)); }
+.scene[data-season="autumn"][data-tree-style="cherry"] #ginkgo-tree, .scene[data-season="autumn"][data-tree-style="cherry"] .leaf-layer { filter: brightness(calc(1 - var(--night) * .22)); }
+.scene[data-season="autumn"]:is([data-tree-style="money"], [data-tree-style="gold"], [data-tree-style="ginseng"]) #ginkgo-tree, .scene[data-season="autumn"]:is([data-tree-style="money"], [data-tree-style="gold"], [data-tree-style="ginseng"]) .leaf-layer { filter: brightness(calc(1 - var(--night) * .22)); }
+.scene:is([data-tree-style="maple"], [data-tree-style="cherry"], [data-tree-style="money"], [data-tree-style="gold"], [data-tree-style="ginseng"]) .leaf-pile { display: none; }
 
 .scene[data-season="winter"] {
   --season-accent: #456989;
@@ -1962,6 +1966,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .wardrobe-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; margin: .28rem 0 .45rem; padding: 0; list-style: none; }
 .wardrobe-grid li { display: grid; justify-items: center; gap: .22rem; min-width: 0; padding: .28rem .2rem; border: 1px solid #e7dec8; border-radius: .65rem; background: #fffaf0; }
 .wardrobe-grid img { display: block; width: 100%; max-width: 7rem; aspect-ratio: 5 / 4; object-fit: contain; }
+.wardrobe-tree-icon { display: grid; place-items: center; width: 100%; max-width: 7rem; aspect-ratio: 5 / 4; font-size: 3rem; }
 .wardrobe-grid strong { font-size: .82rem; }
 .wardrobe-action { min-height: 2.15rem; padding: .2rem .42rem; font-size: .75rem; letter-spacing: 0; white-space: nowrap; }
 .wardrobe-grid .wardrobe-action { min-height: 44px; width: 100%; }
