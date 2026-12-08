@@ -1,6 +1,6 @@
 import { HttpError, json, readJson } from '../../_shared/http.js';
 import { createTreasureStore } from '../../_shared/store.js';
-import { operateMahjong, readTodayMahjongRecords } from '../../_shared/mahjong-state.js';
+import { operateMahjong, readMahjongRanking, readTodayMahjongRecords } from '../../_shared/mahjong-state.js';
 
 const MAX_MAHJONG_BODY_BYTES = 32 * 1024;
 
@@ -18,10 +18,23 @@ export async function onRecordsRequest({ request, kv }) {
 }
 
 export async function onRequest({ request, kv }) {
-  if (request.method !== 'POST') return json({ error: '不支持此请求方法。' }, 405, { Allow: 'POST' });
+  return handleMahjong(request, kv, false);
+}
+
+export async function onFreeRequest({ request, kv }) {
+  return handleMahjong(request, kv, true);
+}
+
+async function handleMahjong(request, kv, free) {
+  const gardenStore = createTreasureStore(kv);
+  const freeStore = createTreasureStore(kv, 'mahjong-free');
+  if (!['GET', 'HEAD', 'POST'].includes(request.method)) {
+    return json({ error: '不支持此请求方法。' }, 405, { Allow: 'GET, HEAD, POST' });
+  }
   try {
+    if (request.method !== 'POST') return json(await readMahjongRanking(gardenStore, freeStore));
     const input = await readJson(request, '请输入牌桌操作。', MAX_MAHJONG_BODY_BYTES);
-    const result = await operateMahjong(createTreasureStore(kv), input);
+    const result = await operateMahjong(free ? freeStore : gardenStore, input, { free });
     return json(result.body, result.status);
   } catch (error) {
     if (error instanceof HttpError) return json({ error: error.message }, error.status);

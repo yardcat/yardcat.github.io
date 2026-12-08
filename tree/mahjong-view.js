@@ -1,0 +1,232 @@
+export function createMahjongDialog() {
+  const template = document.createElement('template');
+  template.innerHTML = `
+  <dialog id="mahjong" class="mahjong" aria-label="花开半夏麻将">
+    <div id="mahjong-feedback-layer" class="mahjong-feedback-layer" aria-hidden="true"></div>
+    <span id="mahjong-gain-status" class="mahjong-gain-status" role="status" aria-live="polite"></span>
+    <header class="mahjong-header">
+      <div class="mahjong-header-actions">
+        <button id="close-mahjong" class="button hang" type="button" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>回后院</span>
+        </button>
+      </div>
+      <div class="mahjong-header-actions">
+        <button id="mahjong-ranking-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-ranking">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7h5v7m0 0V5h6v15m0 0v-9h5v9M3 20h18"/></svg><span>排行</span>
+        </button>
+        <button id="mahjong-guide-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-guide-dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-3-7-3-9-2v15c2-1 6-1 9 2 3-3 7-3 9-2V4c-2-1-6-1-9 2Zm0 0v15"/></svg><span>规则</span>
+        </button>
+        <span class="mahjong-header-divider" aria-hidden="true"></span>
+        <button class="button mahjong-text-button" id="mahjong-settle" type="button" hidden>放弃</button>
+      </div>
+    </header>
+    <div id="mahjong-hud" class="mahjong-hud" aria-label="当前牌局状态" hidden>
+      <div class="mahjong-scorecard">
+        <div class="mahjong-round">
+          <h3 id="mahjong-round"></h3>
+          <div id="mahjong-round-actions" class="mahjong-round-actions">
+            <button class="button hang" id="mahjong-joker-open" type="button" aria-haspopup="dialog" aria-controls="mahjong-joker-dialog">增益</button>
+          </div>
+          <div class="mahjong-round-score">
+            <span class="mahjong-label">本局得分</span>
+            <div class="mahjong-score-numbers"><strong id="mahjong-score"></strong><span id="mahjong-target"></span></div>
+          </div>
+        </div>
+        <progress id="mahjong-progress" aria-label="本局得分进度"></progress>
+      </div>
+        <div id="mahjong-counts" class="mahjong-counts"></div>
+        <p id="mahjong-boss" class="mahjong-boss" hidden></p>
+      <p id="mahjong-last-play" class="mahjong-last-play" role="status"></p>
+    </div>
+    <div class="mahjong-body">
+      <p id="mahjong-status" class="mahjong-status" role="status"></p>
+      <button class="button hang" id="mahjong-retry" type="button" hidden>重试</button>
+      <section id="mahjong-receipt" class="mahjong-receipt" aria-labelledby="mahjong-receipt-title" hidden>
+        <h3 id="mahjong-receipt-title"></h3>
+        <p id="mahjong-receipt-self-draw" class="mahjong-receipt-self-draw" role="status" hidden></p>
+        <dl id="mahjong-receipt-totals"></dl>
+      </section>
+      <section id="mahjong-lobby" class="mahjong-lobby" hidden>
+        <h3>开新局</h3>
+        <p>十一张起手，连闯八关。过关后去小铺收增益、请牌灵、读牌谱。过第五关可以收手，也可以继续打到终局。</p>
+        <div id="mahjong-lobby-actions" class="mahjong-lobby-actions">
+          <button id="mahjong-start" class="button primary" type="button">使用花开半夏入场券开局</button>
+          <button id="mahjong-buy-ticket" class="button hang" type="button">去小卖部买入场券</button>
+        </div>
+      </section>
+      <section id="mahjong-table" class="mahjong-table" aria-label="当前牌局" hidden>
+        <section id="mahjong-final-choice" class="mahjong-lobby" aria-labelledby="mahjong-final-title" hidden>
+          <h3 id="mahjong-final-title">已达标，通关已锁定</h3>
+          <p id="mahjong-final-summary" role="status"></p>
+          <div class="mahjong-lobby-actions">
+            <button id="mahjong-final-settle" class="button primary" type="button">立即结算</button>
+            <button id="mahjong-final-continue" class="button hang" type="button">继续打剩余手数</button>
+          </div>
+        </section>
+        <div id="mahjong-play-area" class="mahjong-play-area" hidden>
+          <div id="mahjong-round-choices" class="mahjong-choices" hidden></div>
+          <div class="mahjong-hand-head">
+            <h3>手牌 <span id="mahjong-hand-count"></span></h3>
+            <button class="button mahjong-text-button" id="mahjong-clear" type="button" hidden>取消选牌</button>
+          </div>
+          <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
+          <p id="mahjong-draw-hint" class="mahjong-placeholder" hidden></p>
+          <div class="mahjong-advice-actions">
+            <button class="button hang" id="mahjong-peek-draw" type="button">先摸一张</button>
+          </div>
+          <div id="mahjong-preview" class="mahjong-preview" hidden>
+            <div id="mahjong-formula" class="mahjong-formula" aria-live="polite"></div>
+            <details class="mahjong-breakdown" id="mahjong-breakdown" hidden>
+              <summary>计分明细</summary>
+              <div id="mahjong-triggers" class="mahjong-triggers"></div>
+            </details>
+            <div id="mahjong-waits" class="mahjong-waits" hidden></div>
+          </div>
+        </div>
+        <div id="mahjong-shop" class="mahjong-shop" hidden>
+          <div class="mahjong-shop-head">
+            <h3>花开半夏小铺</h3>
+            <p id="mahjong-shop-reward" class="mahjong-shop-reward"></p>
+          </div>
+          <p id="mahjong-shop-notice" class="mahjong-shop-notice" role="status"></p>
+          <p id="mahjong-next-boss" class="mahjong-boss" hidden></p>
+          <div id="mahjong-shop-choices" class="mahjong-choices" hidden></div>
+          <div class="mahjong-shelf is-joker">
+            <h4>增益 · 触发妙计</h4>
+            <div id="mahjong-shop-jokers" class="mahjong-shop-grid"></div>
+          </div>
+          <div class="mahjong-shelf is-prop">
+            <h4>牌灵 · 本局常驻</h4>
+            <div id="mahjong-shop-props" class="mahjong-shop-grid"></div>
+          </div>
+          <div class="mahjong-shelf is-planet">
+            <h4>牌谱 · 升阶组合</h4>
+            <div id="mahjong-shop-planets" class="mahjong-shop-grid"></div>
+          </div>
+          <div class="mahjong-shelf is-tarot">
+            <h4>点化符 · 强化牌堆</h4>
+            <div id="mahjong-shop-tarots" class="mahjong-shop-grid"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <footer id="mahjong-controls" class="mahjong-controls" hidden>
+      <div id="mahjong-play-actions" class="mahjong-actions" role="group" aria-label="出牌操作" hidden>
+        <button class="button hang" id="mahjong-hint" type="button">推荐</button>
+        <button class="button hang" id="mahjong-discard" type="button">换牌</button>
+        <button class="button hang" id="mahjong-draw" type="button" aria-describedby="mahjong-draw-hint">加摸 · 1 积分</button>
+        <button class="button primary" id="mahjong-play" type="button">出牌</button>
+      </div>
+      <div id="mahjong-shop-actions" class="mahjong-shop-actions" role="group" aria-label="小铺操作" hidden>
+        <button id="mahjong-reroll" class="button hang" type="button">刷新</button>
+        <button id="mahjong-next-round" class="button primary" type="button">下一局</button>
+      </div>
+    </footer>
+    <dialog class="mahjong-guide-dialog mahjong-tile-details" id="mahjong-tile-details" aria-labelledby="mahjong-tile-details-title">
+      <header class="mahjong-guide-header">
+        <h3 id="mahjong-tile-details-title">牌面效果</h3>
+        <button class="button hang" id="mahjong-tile-details-close" type="button" autofocus>关闭</button>
+      </header>
+      <div class="mahjong-guide-body">
+        <dl id="mahjong-tile-details-list" class="mahjong-guide-jokers"></dl>
+      </div>
+    </dialog>
+    <dialog class="mahjong-guide-dialog mahjong-joker-dialog" id="mahjong-joker-dialog" aria-labelledby="mahjong-joker-title">
+      <header class="mahjong-guide-header">
+        <h3 id="mahjong-joker-title">本局增益 <small id="mahjong-joker-count"></small></h3>
+        <button class="button hang" id="mahjong-joker-close" type="button" autofocus>关闭</button>
+      </header>
+      <div class="mahjong-guide-body">
+        <p id="mahjong-deck-enhances" class="mahjong-deck-enhances"></p>
+        <div id="mahjong-jokers" class="mahjong-jokers" aria-label="已收增益"></div>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-prop-title">
+          <h4 id="mahjong-prop-title">本局牌灵 <small id="mahjong-prop-count"></small></h4>
+          <div id="mahjong-props" class="mahjong-jokers" aria-label="本局牌灵"></div>
+        </section>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-planet-title">
+          <h4 id="mahjong-planet-title">棋谱 · 已升阶牌型 <small id="mahjong-planet-count"></small></h4>
+          <div id="mahjong-planet-levels" class="mahjong-planet-levels"></div>
+        </section>
+      </div>
+    </dialog>
+    <dialog class="mahjong-guide-dialog mahjong-ranking-dialog" id="mahjong-ranking" aria-labelledby="mahjong-ranking-title">
+      <header class="mahjong-guide-header">
+        <h3 id="mahjong-ranking-title">麻将得分排行 · 前十名</h3>
+        <button class="button hang" id="mahjong-ranking-close" type="button" autofocus>关闭</button>
+      </header>
+      <div class="mahjong-guide-body">
+        <ol id="mahjong-ranking-list" class="mahjong-ranking-list"></ol>
+      </div>
+    </dialog>
+    <dialog class="mahjong-confirm mahjong-finish" id="mahjong-finish" aria-labelledby="mahjong-finish-title">
+      <h3 id="mahjong-finish-title">全关通关 · 花开半夏</h3>
+      <p id="mahjong-finish-score"></p>
+      <form id="mahjong-finish-form">
+        <label for="mahjong-finish-message">名字或留言（选填）</label>
+        <input id="mahjong-finish-message" type="text" autocomplete="off" aria-describedby="mahjong-finish-count mahjong-finish-note">
+        <small id="mahjong-finish-count"></small>
+        <p id="mahjong-finish-note">成绩进入前十时，留言会随成绩显示。</p>
+        <p id="mahjong-finish-status" role="status"></p>
+        <div class="mahjong-confirm-actions">
+          <button class="button hang" id="mahjong-finish-close" type="button" autofocus>关闭</button>
+          <button class="button primary" id="mahjong-finish-save" type="submit">保存留言</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="mahjong-confirm" id="mahjong-confirm" aria-labelledby="mahjong-confirm-title" aria-describedby="mahjong-confirm-text">
+      <h3 id="mahjong-confirm-title"></h3>
+      <p id="mahjong-confirm-text"></p>
+      <div class="mahjong-confirm-actions">
+        <button class="button hang" id="mahjong-cancel" type="button" autofocus>取消</button>
+        <button class="button primary" id="mahjong-confirm-action" type="button">确认</button>
+      </div>
+    </dialog>
+    <dialog class="mahjong-guide-dialog" id="mahjong-guide-dialog" aria-labelledby="mahjong-guide-title">
+      <header class="mahjong-guide-header">
+        <h3 id="mahjong-guide-title">麻将玩法 · 牌灵与增益</h3>
+        <button class="button hang" id="mahjong-guide-close" type="button" autofocus>关闭</button>
+      </header>
+      <div class="mahjong-guide-body">
+        <p>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张可打短手，8 或 11 张可简式胡，14 张可整胡。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
+        <p>第三关先选择换三张或跳过，再定缺。清掉缺门后才能胡牌。选出一组只差一张就能胡的牌，可查看等张和单摸概率。胡牌奖励 6 局内积分。</p>
+        <p id="mahjong-self-draw-guide" hidden></p>
+        <p><strong>连势（换着出牌）</strong>：相邻两手打出不同大类的牌型（大类见下方：对子类 / 连张类 / 同牌类 / 复合类 / 川麻胡牌，例如先出「顺子」再出「对子」或「刻子」），本手额外 2 倍。</p>
+        <p><strong>积分</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 积分多领 1 积分，利息上限为 5。每关的加摸费用按 1→2→3→4 积分递增，之后每次 4 积分。付费摸来的手气牌计分时加 10 底分。</p>
+        <p id="mahjong-draw-guide"></p>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-planet-title">
+          <h4 id="mahjong-guide-planet-title">牌谱 · 升级指定牌型</h4>
+          <p id="mahjong-guide-planet-cost"></p>
+          <p>例如研读一次顺子牌谱，顺子从 1 阶的 25 底分、2 倍，升到 2 阶的 45 底分、3 倍。牌面点数和增益效果再按实际出牌计算。</p>
+          <details>
+            <summary>查看各牌型当前分值与每阶增益</summary>
+            <dl id="mahjong-melds"></dl>
+          </details>
+        </section>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-joker-title">
+          <h4 id="mahjong-guide-joker-title">增益 · 按条件加分</h4>
+          <p id="mahjong-guide-joker-limit"></p>
+          <p>增益按栏内顺序结算。</p>
+          <details>
+            <summary>查看每件增益的费用与效果</summary>
+            <dl id="mahjong-guide-jokers" class="mahjong-guide-jokers"></dl>
+          </details>
+        </section>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-prop-title">
+          <h4 id="mahjong-guide-prop-title">牌灵 · 花积分加手感</h4>
+          <p id="mahjong-guide-prop-limit"></p>
+          <details>
+            <summary>查看牌灵的费用与效果</summary>
+            <dl id="mahjong-guide-props" class="mahjong-guide-jokers"></dl>
+          </details>
+        </section>
+        <p id="mahjong-reward-guide">过四关至少返 22 沙币，过五关至少返 34 沙币，通关至少返 95 沙币。已过关的超额得分会提高返还，单场最高 200 沙币。</p>
+        <p id="mahjong-final-guide" hidden>终局达标后锁定通关。可以立即结算，也可以继续打剩余手数。追加得分计入总分、排行和超额沙币返还，结算按已过关数与超额得分计算沙币返还。</p>
+      </div>
+    </dialog>
+  </dialog>
+  `;
+  const dialog = template.content.firstElementChild;
+  document.body.append(dialog);
+  return dialog;
+}

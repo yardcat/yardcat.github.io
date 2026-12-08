@@ -570,7 +570,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .debug-barrage-list .is-empty { padding: .2rem .1rem; color: var(--muted); }
 
 /* ---------- 小动物 ---------- */
-.pet { position: absolute; pointer-events: auto; cursor: pointer; translate: -50% 0; isolation: isolate; transition: translate 1s cubic-bezier(.5, 0, .8, .4); }
+/* 位置由 animals.js 每帧写 translate（合成层，不触发布局），left/bottom 固定为 0 作锚点。 */
+.pet { position: absolute; left: 0; bottom: 0; pointer-events: auto; cursor: pointer; translate: -50% 0; isolation: isolate; }
 .pet { scale: var(--depth-scale, 1); transform-origin: center bottom; }
 .pet:hover { filter: brightness(1.06); }
 .pet::before {
@@ -1041,7 +1042,9 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   padding: clamp(4px, 1.5vw, 9px);
   border: 1px solid #dccfb4;
   border-radius: .8rem;
-  background: #ece4d4;
+  background: radial-gradient(ellipse at 14% 4%, #fff9e9, transparent 65%),
+    linear-gradient(145deg, #e1d8bc, #cec8ac 62%, #e2d4b7);
+  box-shadow: inset 0 1px 0 #fff9, inset 0 -2px 4px #705b2824;
   overflow: hidden;
   user-select: none;
 }
@@ -1050,32 +1053,56 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   position: relative;
   aspect-ratio: 1;
   min-width: 0;
-  border-radius: .45rem;
-  background: #e4dbc7;
+  border-radius: clamp(.37rem, 1.25vw, .62rem);
+  background: linear-gradient(150deg, #fff8, #f5eed238 52%, #7d69412b);
+  box-shadow: inset 0 1px 1px #fff9, inset 0 -1px 1px #6f603230;
 }
-.shasha-match-cell.has-leaf { background: #af7b47; }
+.shasha-match-cell.has-leaf { background: linear-gradient(150deg, #c69863, #a16c3b); }
 .shasha-match-tile {
   position: absolute;
   inset: 0;
   width: 100%;
   padding: 0;
-  border: 1px solid #a38c6340;
+  border: 1px solid #fff9;
   border-radius: inherit;
-  background: var(--tile-paper);
+  background: linear-gradient(155deg, #fff8, transparent 50%, #fff4), var(--tile-paper);
+  box-shadow: inset 0 1px 1px #fffd, inset 0 -2px 2px #6f572b35, 0 2px 3px #715a302e;
   touch-action: none;
+  cursor: grab;
 }
-.shasha-match-tile[data-tile="ginkgo"] { --tile-art: url('./chimes/ginkgo.webp'); --tile-paper: #f1e9c8; }
-.shasha-match-tile[data-tile="moon"] { --tile-art: url('./chimes/moon.webp'); --tile-paper: #dceced; }
-.shasha-match-tile[data-tile="star"] { --tile-art: url('./chimes/star.webp'); --tile-paper: #e8e2f0; }
-.shasha-match-tile[data-tile="fish"] { --tile-art: url('./chimes/fish.webp'); --tile-paper: #f7e5d9; }
-.shasha-match-tile[data-tile="lily"] { --tile-art: url('./chimes/lily.webp'); --tile-paper: #f3e5eb; }
-.shasha-match-tile[data-tile="pinwheel"] { --tile-art: url('./chimes/pinwheel.webp'); --tile-paper: #e2ecdc; }
-.shasha-match-art { display: block; position: absolute; inset: 5%; background: var(--tile-art) center / contain no-repeat; }
-.has-leaf .shasha-match-tile { inset: 0 0 12%; box-shadow: 0 2px 0 #71441b; }
+.shasha-match-tile::before {
+  content: '';
+  position: absolute;
+  inset: 2px 4px auto;
+  height: 27%;
+  border-radius: inherit;
+  background: linear-gradient(168deg, #ffffffe6, #ffffff32 72%, transparent);
+  pointer-events: none;
+}
+.shasha-match-tile[data-tile="ginkgo"] { --tile-art: url('./chimes/ginkgo.webp'); --tile-paper: #e9cd70a8; }
+.shasha-match-tile[data-tile="moon"] { --tile-art: url('./chimes/moon.webp'); --tile-paper: #9ecee0a8; }
+.shasha-match-tile[data-tile="star"] { --tile-art: url('./chimes/star.webp'); --tile-paper: #c2afe4a8; }
+.shasha-match-tile[data-tile="fish"] { --tile-art: url('./chimes/fish.webp'); --tile-paper: #e9ad83a8; }
+.shasha-match-tile[data-tile="lily"] { --tile-art: url('./chimes/lily.webp'); --tile-paper: #e4b3c9a8; }
+.shasha-match-tile[data-tile="pinwheel"] { --tile-art: url('./chimes/pinwheel.webp'); --tile-paper: #b3d4a3a8; }
+.shasha-match-art {
+  display: block;
+  position: absolute;
+  inset: 8%;
+  background: var(--tile-art) center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px #6555294a);
+}
+.has-leaf .shasha-match-tile { inset: 0 0 12%; }
 .has-leaf::after { content: ''; position: absolute; inset: auto 26% 1px; height: 2px; border-radius: 50%; background: #fcdf99; pointer-events: none; }
 .shasha-match-tile[aria-pressed="true"], .is-hinted .shasha-match-tile {
   z-index: 1;
-  box-shadow: inset 0 0 0 2px #94631c;
+  border-color: #94631c;
+}
+.shasha-match-cell.is-drag-target { z-index: 3; }
+.shasha-match-cell.is-drag-source { z-index: 4; }
+.is-drag-source .shasha-match-tile {
+  cursor: grabbing;
+  box-shadow: inset 0 1px 2px #fff, 0 3px 7px #65471655;
 }
 .is-hinted .shasha-match-tile { outline: 1px dashed #94631c; outline-offset: -2px; }
 .shasha-match-tile:focus-visible { z-index: 2; outline-offset: -3px; }
@@ -1285,6 +1312,19 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong-lobby-actions .button, .mahjong-confirm-actions .button { flex: 1 1 auto; }
 .mahjong-confirm { width: min(23rem, calc(100% - 2rem)); box-shadow: 0 .8rem 3rem #0916108c; }
 .mahjong-confirm::backdrop { background: #091610a8; }
+.mahjong-finish form { margin-top: 1rem; }
+.mahjong-finish label { display: block; margin-bottom: .35rem; }
+.mahjong-finish input {
+  width: 100%;
+  min-height: 44px;
+  padding: .45rem .65rem;
+  border: 1px solid var(--mahjong-line);
+  border-radius: .55rem;
+  background: var(--mahjong-raised);
+  color: var(--mahjong-text);
+}
+.mahjong-finish small { display: block; margin-top: .25rem; text-align: end; color: var(--mahjong-muted); }
+.mahjong-finish [role="status"]:empty { display: none; }
 .mahjong-talent-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .55rem; }
 .mahjong-talent-card { padding: .7rem; border: 1px solid var(--mahjong-line); border-radius: .7rem; background: var(--mahjong-raised); }
 .mahjong-talent-card h4 { color: var(--mahjong-text); font-size: .92rem; }
@@ -1851,6 +1891,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong-ranking-item.is-rank-3 .mahjong-ranking-pos { color: #d9a77e; }
 .mahjong-ranking-score { font-size: .88rem; color: var(--mahjong-text); }
 .mahjong-ranking-meta { color: var(--mahjong-muted); font-size: .74rem; }
+.mahjong-ranking-message { grid-column: 2 / -1; overflow-wrap: anywhere; color: var(--mahjong-text); }
 .mahjong-ranking-empty { color: var(--mahjong-muted); font-size: .78rem; }
 /* 顶栏最右侧的「放弃 / 结算通关」：弱化成文字按钮，避免和排行、规则抢注意力。 */
 .mahjong .mahjong-header-actions #mahjong-settle {

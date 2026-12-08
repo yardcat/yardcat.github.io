@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { onRequest as garden } from './api/garden.js';
 import { onRequest as barrage } from './api/garden/barrage.js';
 import { onRequest as treasure } from './api/garden/treasure.js';
-import { onRequest as mahjong, onRecordsRequest as mahjongRecords } from './api/garden/mahjong.js';
+import { onRequest as mahjong, onFreeRequest as freeMahjong, onRecordsRequest as mahjongRecords } from './api/garden/mahjong.js';
 import { onRequest as shashaMatch } from './api/garden/shasha-match.js';
 import { onRequest as comments } from './api/comments.js';
 import { createFileKv } from './file-kv.js';
@@ -39,6 +39,7 @@ const routes = new Map([
   ['/api/garden/treasure', treasure],
   ['/api/garden/mahjong', mahjong],
   ['/api/garden/mahjong-records', mahjongRecords],
+  ['/api/majiang', freeMahjong],
   ['/api/garden/shasha-match', shashaMatch],
   ['/api/comments', comments],
 ]);
@@ -70,7 +71,7 @@ const gzipCache = new Map(); // 绝对路径 -> { mtimeMs, size, body }
 const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 
 function isPublic(pathname) {
-  if (pathname === '/' || pathname === '/index.html') return true;
+  if (['/', '/index.html', '/majiang/index.html'].includes(pathname)) return true;
   const withSlash = pathname.endsWith('/') ? pathname : `${pathname}/`;
   return PUBLIC_PREFIXES.some(prefix => withSlash.startsWith(prefix));
 }
@@ -207,12 +208,13 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (!isPublic(pathname)) {
+    const staticPath = normalizeKey(pathname) === '/majiang' ? '/majiang/index.html' : pathname;
+    if (!isPublic(staticPath)) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 Not Found');
       return;
     }
 
-    return await serveStatic(req, res, pathname, headOnly);
+    return await serveStatic(req, res, staticPath, headOnly);
   } catch (error) {
     console.error(`${req.method} ${pathname} 失败`, error);
     if (!res.headersSent) {

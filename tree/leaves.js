@@ -1,7 +1,10 @@
 import { paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintBanknote, paintGoldTreasure, paintGinsengFruit, leafPalettes, maplePalettes, cherryPalette, moneyPalette, goldPalette, ginsengPalette } from './tree-art.js?v=3.1.6';
 
 const FRAME_MS = 1000 / 30;
-const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
+// 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
+const isPaused = () => document.hidden
+  || document.documentElement.dataset.scenePaused === '1'
+  || document.documentElement.dataset.sceneOffscreen === '1';
 const GROUND_TARGET = { growing: 0, flowering: 12, fruiting: 34 };
 const RATE = { growing: .04, flowering: .42, fruiting: .8 };
 const BURST = { growing: 3, flowering: 7, fruiting: 13 };

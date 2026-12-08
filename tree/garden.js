@@ -1,24 +1,25 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.1';
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.6';
-import { createLeafLayer } from './leaves.js?v=3.1.8';
-import { createCritters } from './animals.js?v=3.2.16';
-import { createSky } from './sky.js?v=3.1.2';
-import { createFx } from './fx.js?v=3.1.1';
+import { createLeafLayer } from './leaves.js?v=3.1.9';
+import { createCritters } from './animals.js?v=3.2.17';
+import { createSky } from './sky.js?v=3.1.3';
+import { createFx } from './fx.js?v=3.1.2';
 import { createFireworks } from './fireworks.js?v=3.6.0';
-import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.4';
-import { createBarrage } from './barrage.js?v=3.4.9';
+import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
+import { createBarrage } from './barrage.js?v=3.4.10';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.4';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.23';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.3';
-import { createShashaPerformance } from './shasha-performance.js?v=1.3.12';
+import { mountTreasure } from './treasure.js?v=3.22.24';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.4';
+import { createShashaPerformance } from './shasha-performance.js?v=1.3.13';
 import { createVisitors } from './visitors.js?v=1.7.6';
-import { mountGardenDebug } from './debug.js?v=3.4.5';
+import { mountGardenDebug } from './debug.js?v=3.4.6';
 import { createSeasons } from './seasons.js?v=1.0.5';
-import { createRiver } from './river.js?v=1.0.1';
+import { createRiver } from './river.js?v=1.0.2';
 import { createRailway } from './railway.js?v=1.0.0';
-import { mountMahjong } from './mahjong.js?v=3.7.66';
+import { mountMahjong } from './mahjong.js?v=3.7.70';
+import { createMahjongDialog } from './mahjong-view.js?v=1.0.1';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -633,7 +634,7 @@ async function openShashaMatch(returnFocus = matchEntry, beforeOpen) {
   if (loadingShashaMatch) return;
   if (!shashaMatch) {
     matchEntry.textContent = '正在打开…';
-    loadingShashaMatch = import('./shasha-match.js?v=1.0.2');
+    loadingShashaMatch = import('./shasha-match.js?v=1.0.4');
     try {
       const { mountShashaMatch } = await loadingShashaMatch;
       shashaMatch = mountShashaMatch(document.querySelector('#shasha-match'), {
@@ -699,7 +700,11 @@ const treasure = mountTreasure(scene, isTreeAt, {
   },
   onFeedFailed: () => ensureFeed(),
 });
-const isScenePaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
+// 场景滚出视口时也要停：面板很长，玩家往下翻看风铃/宝物时，树和河还在后台全速跑，
+// 实测滚出视口后 30 秒仍吃掉 6.6 秒 CPU。三个信号（页面隐藏 / 弹窗打开 / 滚出视口）任一成立即暂停。
+let sceneOffscreen = false;
+const isScenePaused = () => sceneOffscreen
+  || document.hidden || document.documentElement.dataset.scenePaused === '1';
 function syncScenePause() {
   scene.classList.toggle('is-hidden', isScenePaused());
 }
@@ -708,7 +713,20 @@ function setScenePaused(paused) {
   syncScenePause();
   document.dispatchEvent(new Event('garden:pause'));
 }
-mahjong = mountMahjong(document.querySelector('#mahjong'), {
+// 用 rootMargin 提前一点恢复，滑回场景时不会先看到一帧静止画面。
+if ('IntersectionObserver' in window) {
+  const visibility = new IntersectionObserver(entries => {
+    const next = !entries.some(entry => entry.isIntersecting);
+    if (next === sceneOffscreen) return;
+    sceneOffscreen = next;
+    // 各模块的 isPaused() 都读这两个 dataset，写入后才能一起停/一起起。
+    document.documentElement.dataset.sceneOffscreen = next ? '1' : '';
+    syncScenePause();
+    document.dispatchEvent(new Event('garden:pause'));
+  }, { rootMargin: '120px 0px' });
+  visibility.observe(scene);
+}
+mahjong = mountMahjong(createMahjongDialog(), {
   syncWallet: treasure.sync,
   openShop: treasure.openShop,
   onRunChange: () => treasure.refreshMahjong(),

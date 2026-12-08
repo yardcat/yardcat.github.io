@@ -1,5 +1,5 @@
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.3.1';
-import { requestId, requestTreasure } from './shared-garden.js?v=3.5.4';
+import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { shashaImage } from './shasha-art.js?v=1.0.0';
 

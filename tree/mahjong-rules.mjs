@@ -1,7 +1,9 @@
 export const TICKET_ITEM_ID = 'mahjong-ticket';
 export const ENTRY_FEE = 20;
 export const DRAW_COSTS = [1, 2, 3, 4];
-export const STARTING_GOLD = 6;
+export const STARTING_GOLD = 10;
+// 每手「川麻胡牌」的局内积分奖励。
+export const HU_GOLD = 6;
 export const REROLL_BASE_COST = 3;
 export const MAX_JOKERS = 5;
 export const STARTING_HAND = 11;
@@ -23,28 +25,25 @@ export const RANDOM_ENHANCEMENT_RULES = 11;
 export const DRAW_CHOICE_RULES = 12;
 export const NO_JOKER_REFUND_RULES = 13;
 export const PROP_PRICE_RULES = 14;
-export const CURRENT_RULES = PROP_PRICE_RULES;
+export const NO_TALENT_RULES = 15;
+export const CURRENT_RULES = NO_TALENT_RULES;
 export const ELITE_TARGET = 2940;
 export const CHECKPOINT = 5;
 
-export const hasDrawChoice = rulesVersion => rulesVersion === DRAW_CHOICE_RULES || rulesVersion === NO_JOKER_REFUND_RULES || rulesVersion === PROP_PRICE_RULES;
-export const hasRandomEnhancement = rulesVersion => rulesVersion === RANDOM_ENHANCEMENT_RULES || hasDrawChoice(rulesVersion);
-export const hasFinalContinuation = rulesVersion => rulesVersion === FINAL_CONTINUATION_RULES || hasRandomEnhancement(rulesVersion);
-export const hasBalancedRules = rulesVersion => rulesVersion === BALANCED_SCORE_RULES || hasFinalContinuation(rulesVersion);
-export const hasDeckRules = rulesVersion => rulesVersion === DECK_RULES || hasBalancedRules(rulesVersion);
-export const hasNewEconomy = rulesVersion => rulesVersion === ECONOMY_RULES || hasDeckRules(rulesVersion);
-export const hasSelfDraw = rulesVersion => rulesVersion === SELF_DRAW_RULES || hasNewEconomy(rulesVersion);
-export const hasTalents = rulesVersion => rulesVersion === TALENT_RULES || hasSelfDraw(rulesVersion);
-export const isEightRoundRules = rulesVersion => rulesVersion === EIGHT_ROUND_RULES || hasTalents(rulesVersion);
+// 规则版本单调递增：高版本包含低版本的全部玩法。
+export const hasDrawChoice = rulesVersion => rulesVersion >= DRAW_CHOICE_RULES;
+export const hasRandomEnhancement = rulesVersion => rulesVersion >= RANDOM_ENHANCEMENT_RULES;
+export const hasFinalContinuation = rulesVersion => rulesVersion >= FINAL_CONTINUATION_RULES;
+export const hasBalancedRules = rulesVersion => rulesVersion >= BALANCED_SCORE_RULES;
+export const hasDeckRules = rulesVersion => rulesVersion >= DECK_RULES;
+export const hasNewEconomy = rulesVersion => rulesVersion >= ECONOMY_RULES;
+export const hasSelfDraw = rulesVersion => rulesVersion >= SELF_DRAW_RULES;
+export const hasNoJokerRefund = rulesVersion => rulesVersion >= NO_JOKER_REFUND_RULES;
+export const isEightRoundRules = rulesVersion => rulesVersion >= EIGHT_ROUND_RULES;
 export const SELF_DRAW_MULTIPLIER = 1.15;
 export const selfDrawMultiplierFor = rulesVersion => hasDeckRules(rulesVersion) ? 2
   : rulesVersion === ECONOMY_RULES ? 1.35 : SELF_DRAW_MULTIPLIER;
 export const SELF_DRAW_BONUS_CAP = 120;
-export const TALENT_COSTS = [30, 60, 100];
-export const CLEAR_TALENT_GOLD_RATE = 5;
-export const TALENT_DISCARD_ROUNDS = [4, 6, 7];
-export const TALENT_HU_CHIPS = [0, 10, 18, 25];
-export const ECONOMY_HU_CHIPS = [0, 15, 30, 50];
 export const BUILD_ROUTES = {
   pairs: { name: '对子', jokers: ['double', 'replay258', 'treasure258', 'holdTerminal', 'bloom'],
     planets: ['pair', 'twoPair', 'linkedPair', 'sevenPairs'] },
@@ -53,76 +52,6 @@ export const BUILD_ROUTES = {
   hu: { name: '留听', jokers: ['lamp', 'wind', 'shiny', 'smallHu', 'wildcard'],
     planets: ['pingHu', 'sevenPairs', 'daiYaoJiu'] },
 };
-export const TALENTS = {
-  draw: {
-    name: '加摸减费',
-    description: '从第三关起，每关第一次加摸可自动用一次减费机会，免费摸来的牌按普通牌计分。',
-    tiers: TALENT_COSTS.map((_, index) => `每把可减免 ${index + 1} 次加摸，每关最多 1 次。`),
-  },
-  discard: {
-    name: '多一次换牌',
-    description: '指定关卡开局时，普通换牌次数增加 1 次。',
-    tiers: TALENT_DISCARD_ROUNDS.map((_, index) => `第 ${TALENT_DISCARD_ROUNDS.slice(0, index + 1).join('、')} 关各多换 1 次。`),
-  },
-  hu: {
-    name: '胡牌精通',
-    description: '从第三关起，每关第一次打出 8、11 或 14 张胡牌时增加底分。',
-    tiers: ECONOMY_HU_CHIPS.slice(1).map(chips => `本关首手胡牌加 ${chips} 底分。`),
-  },
-  shop: {
-    name: '小铺熟客',
-    description: '免费刷新会保留当前的付费刷新价格。',
-    tiers: TALENT_COSTS.map((_, index) => `每把前 ${index + 1} 次刷新免费。`),
-  },
-  capital: {
-    name: '本金加厚',
-    description: '开局多领一笔局内积分。',
-    tiers: TALENT_COSTS.map((_, index) => `开局增加 ${(index + 1) * 2} 积分。`),
-  },
-  opening: {
-    name: '开局点化',
-    description: '开局随机将牌库中的实体牌预先点化为金边或朱砂。',
-    tiers: TALENT_COSTS.map((_, index) => `每把预先点化 ${(index + 1) * 2} 张牌。`),
-  },
-  tarot: {
-    name: '符箓行家',
-    description: '每间小铺额外上架一张符箓。',
-    tiers: ['符箓货位增至 3 个。', '每把首张符箓减免 2 积分。', '每把前两张符箓各减免 2 积分。'],
-  },
-  dividend: {
-    name: '雀馆分红',
-    description: '第五关收手或通关时，提高超额得分带来的沙币返还，整场上限 200 沙币。',
-    tiers: TALENT_COSTS.map((_, index) => `超额得分奖励提高 ${(index + 1) * 10}%。`),
-  },
-};
-
-export function normalizeTalentLevels(levels, rulesVersion = CURRENT_RULES) {
-  const ids = hasNewEconomy(rulesVersion) ? Object.keys(TALENTS)
-    : ['draw', 'discard', 'hu'];
-  return Object.fromEntries(ids.map(id => {
-    const level = levels?.[id];
-    return [id, Number.isInteger(level) && level >= 0 && level <= TALENT_COSTS.length ? level : 0];
-  }));
-}
-
-export function talentRewardFor(run) {
-  if (!hasTalents(run.rulesVersion)) return null;
-  const eliteBonus = Number(run.roundResults?.[3]?.target === eliteTargetFor(run.rulesVersion));
-  if (hasBalancedRules(run.rulesVersion)) {
-    const base = [0, 0, 0, 0, 0, 0, 1, 3, 5][run.cleared];
-    if (run.cleared !== blindsFor(run.rulesVersion).length) return { base, eliteBonus, total: base + eliteBonus };
-    const gold = run.gold ?? 0;
-    const points = Math.floor(gold / CLEAR_TALENT_GOLD_RATE);
-    return { base, eliteBonus, goldExchange: { gold, points }, total: base + eliteBonus + points };
-  }
-  const base = [0, 0, 1, 2, 3, 4, 5, 6, 8][run.cleared];
-  if (hasNewEconomy(run.rulesVersion)) {
-    return { base, eliteBonus, total: base + eliteBonus };
-  }
-  const bonus = base ? Math.min(3, Math.floor(run.gold / 5)) : 0;
-  return { base, bonus, total: base + bonus };
-}
-
 export const extraDrawCost = (roundDraws = 0) => DRAW_COSTS[Math.min(Math.max(0, roundDraws), DRAW_COSTS.length - 1)];
 
 export const ENHANCEMENTS = {
@@ -201,7 +130,7 @@ export const TAROTS = {
   gild: { id: 'gild', name: '点金符', cost: 3, enhance: 'gold', count: 3, description: '随机点化 3 张牌为金边牌（底分加 30）' },
   crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', count: 2, description: '随机点化 2 张牌为朱砂牌（倍数加 4）' },
   emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', count: 2, description: '随机点化 2 张牌为翡翠牌（倍数 ×1.5）' },
-  fortune: { id: 'fortune', name: '招财符', cost: 2, grantGold: 6, description: '立刻收获 6 积分（净赚 4 积分）' },
+  fortune: { id: 'fortune', name: '招财符', cost: 3, grantGold: 6, description: '立刻收获 6 积分（净赚 3 积分）' },
   banish: { id: 'banish', name: '绝门符', cost: 5, edit: 'banish', description: '指定一门，随机移除 6 张。本场至少保留 11 张牌' },
   dye: { id: 'dye', name: '换花符', cost: 5, edit: 'dye', description: '从候选实体牌中选 3 张改成指定花色，点数和点化保留' },
   bone: { id: 'bone', name: '刻骨符', cost: 6, edit: 'copy', description: '选 2 张候选实体牌改为指定牌种，保留原点化' },
@@ -428,7 +357,7 @@ export function evaluateMeld(tiles, context = {}) {
 function scoreMeld(tiles, context, replacement) {
   if (tiles.length < 2 || tiles.length > HAND_LIMIT) return null;
   const { jokers = [], levels = {}, lastFamily = null, gold = 0, playsLeft = PLAYS_PER_ROUND,
-    boss = null, huBlocked = false, lastMeldId = null, rulesVersion, talentHuChips = 0,
+    boss = null, huBlocked = false, lastMeldId = null, rulesVersion,
     selfDrawAvailable = false, selfDrawTileId } = context;
   const eightRounds = isEightRoundRules(rulesVersion);
   const deckRules = hasDeckRules(rulesVersion);
@@ -526,15 +455,6 @@ function scoreMeld(tiles, context, replacement) {
     if (tileChips) chipParts.push(`点数 ${tileRankSum}×2(${tileChips})`);
     const multParts = [`${meld.name} ${stats.mult}`];
     const triggers = [];
-    const talentChips = hasTalents(rulesVersion) && (hasNewEconomy(rulesVersion) || tiles.length >= 11)
-      && meld.family === '川麻胡牌'
-      ? talentHuChips : 0;
-    if (talentChips) {
-      const name = hasNewEconomy(rulesVersion) ? TALENTS.hu.name : '大胡天赋';
-      chips += talentChips;
-      chipParts.push(`${name}(${talentChips})`);
-      triggers.push(`${name} +${talentChips} 底分`);
-    }
     if (paidCount) {
       const paidChips = paidCount * PAID_TILE_CHIPS;
       chipParts.push(`手气×${paidCount}(${paidChips})`);
@@ -677,7 +597,7 @@ function scoreMeld(tiles, context, replacement) {
       best = {
         id: meld.id, name: meld.name, family: meld.family, level: stats.level,
         chips: Math.round(chips), multiplier: Number(mult.toFixed(1)), actualMultiplier: mult,
-        chipParts, multParts, triggers, chain, score, repeatFactor, ...(talentChips > 0 && { talentChips }),
+        chipParts, multParts, triggers, chain, score, repeatFactor,
         ...(selfDraw && { selfDrawBonus: score - baseScore, selfDrawCapped: score < uncappedScore }),
       };
     }
@@ -862,9 +782,7 @@ export function rewardFor(run) {
     // 各关按目标归一化，前期的超额也有价值，极高分之后放缓返币增长。
     const bonus = Math.min(excess, 5) * 8 + Math.max(0, excess - 5) * 5;
     const clearedAll = run.cleared === EIGHT_BLINDS.length;
-    const atCheckpoint = run.cleared === CHECKPOINT && run.phase === 'shop';
-    const dividend = clearedAll || atCheckpoint ? run.talentLevels?.dividend ?? 0 : 0;
-    return Math.min(200, base + (clearedAll ? 15 : 0) + Math.floor(bonus * (10 + dividend) / 10));
+    return Math.min(200, base + (clearedAll ? 15 : 0) + bonus);
   }
   const base = [0, 1, 4, 10, 20, 27, 35, 44, 55][run.cleared];
   const bonus = run.roundResults.reduce((sum, { score, target }) => sum + Math.floor((score - target) * 4 / target), 0);

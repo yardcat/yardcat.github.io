@@ -1,5 +1,8 @@
 const FRAME_MS = 1000 / 30;
-const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
+// 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
+const isPaused = () => document.hidden
+  || document.documentElement.dataset.scenePaused === '1'
+  || document.documentElement.dataset.sceneOffscreen === '1';
 const TAU = Math.PI * 2;
 const FISH_COLORS = ['#d58153', '#547d72', '#dcb076', '#487986', '#cf785e', '#668d8b', '#e1ac72'];
 const WOODEN_BOATS = [[.17, .48, 1, 5.3], [.75, .36, .72, 4.2]];

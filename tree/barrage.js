@@ -1,8 +1,11 @@
-import { requestBarrage, requestId } from './shared-garden.js?v=3.5.4';
+import { requestBarrage, requestId } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 
 const PLAY_INTERVAL = 4500;
-const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
+// 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
+const isPaused = () => document.hidden
+  || document.documentElement.dataset.scenePaused === '1'
+  || document.documentElement.dataset.sceneOffscreen === '1';
 const MAX_LENGTH = 32;
 const PALETTE = ['mint', 'rose', 'peach', 'lilac', 'blue'];
 // B 站弹幕以白字为主，彩色只作点缀，避免整屏花掉。

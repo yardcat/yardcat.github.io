@@ -1,4 +1,4 @@
-import { requestId, requestShashaMatch } from './shared-garden.js?v=3.5.4';
+import { requestId, requestShashaMatch } from './shared-garden.js?v=3.5.5';
 import { shashaImage } from './shasha-art.js?v=1.0.0';
 import {
   CELL_COUNT, SIZE, TILE_IDS, STAGE_COUNT, TICKET_ID, ENTRY_FEE, RULES_VERSION,
@@ -57,6 +57,8 @@ export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle, getS
   let animation = 0;
   let animating = false;
   let pointer;
+  let drag;
+  let tileAnimations = [];
   let ignoreClick = false;
   let retryAction;
   let message = '';
@@ -299,17 +301,81 @@ export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle, getS
     tone.stop(start + 0.15);
   }
 
+  function tileShift(from, to) {
+    const start = cells[from].cell.getBoundingClientRect();
+    const end = cells[to].cell.getBoundingClientRect();
+    return { x: end.left - start.left, y: end.top - start.top };
+  }
+
+  function showDrag(next) {
+    if (drag?.from !== next?.from || drag?.to !== next?.to) {
+      for (const index of [drag?.from, drag?.to]) {
+        if (index === undefined) continue;
+        const { button, cell } = cells[index];
+        button.style.removeProperty('transform');
+        cell.classList.remove('is-drag-source', 'is-drag-target');
+      }
+      if (next) {
+        cells[next.from].cell.classList.add('is-drag-source');
+        if (next.to !== undefined) cells[next.to].cell.classList.add('is-drag-target');
+      }
+    }
+    drag = next;
+    if (!drag || reduced.matches) return;
+    const { from, to, x, y } = drag;
+    cells[from].button.style.transform = translate(x, y);
+    if (to !== undefined) cells[to].button.style.transform = translate(-x, -y);
+  }
+
+  function translate(x, y) {
+    return 'translate(' + x + 'px, ' + y + 'px)';
+  }
+
+  function resetMotion() {
+    for (const effect of tileAnimations) effect.cancel();
+    tileAnimations = [];
+    showDrag(null);
+  }
+
+  async function slide(from, to, valid, retract = false) {
+    if (reduced.matches || !cells[from].button.animate) {
+      resetMotion();
+      return;
+    }
+    const current = drag?.from === from ? drag : null;
+    const start = current && (to === undefined || current.to === to) ? current : { x: 0, y: 0 };
+    const shift = retract ? { x: 0, y: 0 } : tileShift(from, to);
+    showDrag({ from, to, x: start.x, y: start.y });
+    const rebound = !valid && !retract;
+    tileAnimations = (to === undefined ? [from] : [from, to]).map((index, i) => {
+      const direction = i === 0 ? 1 : -1;
+      const frames = [
+        { transform: translate(start.x * direction, start.y * direction) },
+        { transform: translate(shift.x * direction, shift.y * direction) },
+      ];
+      if (rebound) {
+        frames[1].offset = .5;
+        frames.push({ transform: translate(0, 0) });
+      }
+      return cells[index].button.animate(frames, {
+        duration: rebound ? 240 : 130,
+        easing: rebound ? 'ease-in-out' : 'ease-out',
+        fill: 'both',
+      });
+    });
+    await Promise.allSettled(tileAnimations.map(effect => effect.finished));
+  }
+
   async function play(move, fromRoute = false) {
-    if (animating || busy || !run || saved.pending) return;
+    if (animating || busy || !run || saved.pending) {
+      if (!animating) resetMotion();
+      return;
+    }
     const frames = [];
     const valid = applyMove(run, move, frame => frames.push({ ...frame, board: [...frame.board] }));
     selected = null;
-    if (!valid) {
-      message = '这一步还连不起来，换两个挂件试试。';
-      render();
-      return;
-    }
-    if (!persist({ ...saved, moves: [...saved.moves, move] })) {
+    if (valid && !persist({ ...saved, moves: [...saved.moves, move] })) {
+      resetMotion();
       restore();
       render();
       return;
@@ -318,6 +384,17 @@ export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle, getS
     marked = fromRoute && run.stage === 3 ? [2, 9] : [];
     const id = ++animation;
     animating = true;
+    if (!fromRoute) {
+      await slide(move[0], move[1], valid);
+      if (id !== animation) return;
+      resetMotion();
+    }
+    if (!valid) {
+      animating = false;
+      message = '这一步还连不起来，换两个挂件试试。';
+      render();
+      return;
+    }
     let waves = 0;
     let shuffled = false;
     for (const frame of frames) {
@@ -342,7 +419,7 @@ export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle, getS
   }
 
   function select(index) {
-    if (animating || run?.phase !== 'playing') return;
+    if (pointer || animating || run?.phase !== 'playing') return;
     focusIndex = index;
     if (selected !== null && adjacent(selected, index)) {
       void play([selected, index]);
@@ -376,26 +453,75 @@ export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle, getS
   });
   board.addEventListener('pointerdown', event => {
     const button = event.target.closest('button[data-index]');
-    if (!button || !event.isPrimary || event.button !== 0 || animating) return;
+    if (!button || !event.isPrimary || event.button !== 0 || animating || busy || run?.phase !== 'playing') return;
     ignoreClick = false;
-    pointer = { id: event.pointerId, index: Number(button.dataset.index), x: event.clientX, y: event.clientY };
+    const { x, y } = tileShift(0, SIZE + 1);
+    pointer = {
+      id: event.pointerId, index: Number(button.dataset.index),
+      x: event.clientX, y: event.clientY, stepX: x, stepY: y,
+    };
     button.setPointerCapture(event.pointerId);
+  });
+
+  function dragPosition(event) {
+    const { x, y, index, stepX, stepY } = pointer;
+    const dx = event.clientX - x;
+    const dy = event.clientY - y;
+    const horizontal = Math.abs(dx) > Math.abs(dy);
+    const delta = horizontal ? dx : dy;
+    const step = horizontal ? stepX : stepY;
+    const neighbor = index + Math.sign(delta) * (horizontal ? 1 : SIZE);
+    const to = adjacent(index, neighbor) ? neighbor : undefined;
+    const distance = to === undefined ? Math.min(step * .2, Math.abs(delta) * .25) : Math.min(step, Math.abs(delta));
+    return {
+      from: index, to, distance: Math.abs(delta), threshold: Math.min(15, step * .34),
+      x: horizontal ? distance * Math.sign(delta) : 0,
+      y: horizontal ? 0 : distance * Math.sign(delta),
+    };
+  }
+
+  async function releaseDrag() {
+    if (!drag) return;
+    const id = ++animation;
+    animating = true;
+    // 取消时只把当前位移收回，不提交棋盘操作。
+    await slide(drag.from, drag.to, false, true);
+    if (id !== animation) return;
+    resetMotion();
+    animating = false;
+  }
+
+  board.addEventListener('pointermove', event => {
+    if (pointer?.id !== event.pointerId) return;
+    const position = dragPosition(event);
+    if (position.distance < 4) {
+      showDrag(null);
+      return;
+    }
+    pointer.moved = true;
+    showDrag(position);
   });
   board.addEventListener('pointerup', event => {
     if (pointer?.id !== event.pointerId) return;
-    const { x, y, index } = pointer;
+    const position = dragPosition(event);
+    ignoreClick = pointer.moved || position.distance >= 4;
     pointer = null;
-    const dx = event.clientX - x;
-    const dy = event.clientY - y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 15) return;
-    ignoreClick = true;
-    const to = index + (Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : SIZE * Math.sign(dy));
-    if (adjacent(index, to)) {
+    const { from, to, distance, threshold } = position;
+    if (distance >= threshold && to !== undefined) {
+      showDrag(position);
       focusIndex = to;
-      void play([index, to]);
+      void play([from, to]);
+    } else {
+      void releaseDrag();
     }
   });
-  board.addEventListener('pointercancel', () => { pointer = null; });
+  function cancelPointer(event) {
+    if (pointer?.id !== event.pointerId) return;
+    pointer = null;
+    void releaseDrag();
+  }
+  board.addEventListener('pointercancel', cancelPointer);
+  board.addEventListener('lostpointercapture', cancelPointer);
   find('hint').addEventListener('click', () => {
     if (animating || run?.phase !== 'playing') return;
     marked = hint(run.board) ?? [];
@@ -447,6 +573,7 @@ export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle, getS
   });
   dialog.addEventListener('close', () => {
     animation += 1;
+    resetMotion();
     animating = false;
     pointer = null;
     ignoreClick = false;
@@ -456,6 +583,8 @@ export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle, getS
   window.addEventListener('storage', event => {
     if (event.key !== STORAGE || event.newValue === raw) return;
     animation += 1;
+    resetMotion();
+    pointer = null;
     animating = false;
     ({ saved, raw } = readSave());
     restore();
@@ -468,7 +597,7 @@ export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle, getS
     }
   });
   window.addEventListener('online', () => {
-    if (dialog.open) void sync();
+    if (dialog.open && !animating && !pointer) void sync();
   });
   function dress(outfit) {
     if (!dialog.open) return;

@@ -1,7 +1,10 @@
 ﻿// 氛围粒子：萤火虫、日间光尘、点击迸发的爱心/星星/水滴、流星
 const AMBIENT_FRAME_MS = 1000 / 30;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
+// 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
+const isPaused = () => document.hidden
+  || document.documentElement.dataset.scenePaused === '1'
+  || document.documentElement.dataset.sceneOffscreen === '1';
 
 function makeGlowSprite(rgb) {
   const size = 64;

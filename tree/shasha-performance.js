@@ -186,7 +186,9 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
   }
 
   function update() {
-    const visible = ready && !performing && !document.hidden && document.documentElement.dataset.scenePaused !== '1';
+    const visible = ready && !performing && !document.hidden
+      && document.documentElement.dataset.scenePaused !== '1'
+      && document.documentElement.dataset.sceneOffscreen !== '1';
     if (!visible || motion.matches) stopWalking();
     walker.hidden = !visible;
     if (visible) syncDepth();

@@ -3,7 +3,10 @@ import { TREE_BASE_Y, VIEW } from './tree-art.js?v=3.1.6';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
 const FRAME_MS = 1000 / 30;
-const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
+// 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
+const isPaused = () => document.hidden
+  || document.documentElement.dataset.scenePaused === '1'
+  || document.documentElement.dataset.sceneOffscreen === '1';
 const CHATTER_MIN = 8;
 const CHATTER_MAX = 20;
 
@@ -33,6 +36,9 @@ const depthScale = bottom => 1 - Math.min(28, Math.max(0, bottom)) * .012;
 export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   const sceneBox = () => scene.getBoundingClientRect();
   const agents = [];
+  // 动物定位换算成像素偏移，需要知道 .critters 的实际尺寸；尺寸变化时在 measureDepth 里更新。
+  let hostWidth = 1;
+  let hostHeight = 1;
   const treeBase = TREE_BASE_Y / VIEW.h;
   stage.style.setProperty('--tree-base', `${treeBase * 100}%`);
   let treeDepth;
@@ -306,7 +312,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       timer: rand(1.2, 3.8),
       target: null,
       groundInset: 0,
-      lastX: '', lastY: '', lastZ: '', lastF: '',
+      lastXY: '', lastZ: '', lastScale: '', lastF: '',
     };
 
     const react = () => {
@@ -470,15 +476,21 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   }
 
   function renderPet(agent) {
-    const lx = `${agent.x.toFixed(2)}%`;
-    const ly = `${agent.y.toFixed(2)}%`;
     const footDepth = agent.y + agent.groundInset;
     const scale = depthScale(footDepth);
     const lz = String(depthIndex(footDepth) + agent.index + 2);
     const ls = scale.toFixed(3);
     const lf = String(agent.facing);
-    if (lx !== agent.lastX) { agent.el.style.left = lx; agent.lastX = lx; }
-    if (ly !== agent.lastY) { agent.el.style.bottom = ly; agent.lastY = ly; }
+    // 位置写成 translate，而不是 left/bottom：一只动物每帧改一次布局属性，
+    // 五只加起来就是每秒上百次重排。整数像素比较能挡掉亚像素抖动。
+    // translate 是不继承的表现属性，只影响这一个元素，不进样式继承链。
+    const px = Math.round(agent.x * hostWidth / 100);
+    const py = Math.round(agent.y * hostHeight / 100);
+    const lx = `${px},${py}`;
+    if (lx !== agent.lastXY) {
+      agent.el.style.translate = `calc(-50% + ${px}px) ${-py}px`;
+      agent.lastXY = lx;
+    }
     if (lz !== agent.lastZ) { agent.el.style.zIndex = lz; agent.lastZ = lz; }
     if (ls !== agent.lastScale) { agent.el.style.setProperty('--depth-scale', ls); agent.lastScale = ls; }
     if (lf !== agent.lastF) { agent.el.style.setProperty('--facing', lf); agent.lastF = lf; }
@@ -494,6 +506,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   function measureDepth() {
     const ground = host.getBoundingClientRect();
     if (!ground.height) return;
+    hostWidth = ground.width;
+    hostHeight = ground.height;
     const tree = stage.getBoundingClientRect();
     const rootY = tree.top + tree.height * treeBase;
     treeDepth = depthAt(rootY);
