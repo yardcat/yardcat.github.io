@@ -1966,8 +1966,8 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .wardrobe-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; margin: .28rem 0 .45rem; padding: 0; list-style: none; }
 .wardrobe-grid li { display: grid; justify-items: center; gap: .22rem; min-width: 0; padding: .28rem .2rem; border: 1px solid #e7dec8; border-radius: .65rem; background: #fffaf0; }
 .wardrobe-grid img { display: block; width: 100%; max-width: 7rem; aspect-ratio: 5 / 4; object-fit: contain; }
-.wardrobe-tree-icon { display: grid; place-items: center; width: 100%; max-width: 7rem; aspect-ratio: 5 / 4; font-size: 3rem; }
-.wardrobe-tree-icon canvas { display: block; width: 100%; height: 100%; }
+.wardrobe-tree-icon { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 7rem; aspect-ratio: 5 / 4; font-size: 3rem; }
+.wardrobe-tree-icon img { flex: 1 1 0; min-width: 0; width: 100%; height: 100%; object-fit: contain; }
 .wardrobe-grid strong { font-size: .82rem; }
 .wardrobe-action { min-height: 2.15rem; padding: .2rem .42rem; font-size: .75rem; letter-spacing: 0; white-space: nowrap; }
 .wardrobe-grid .wardrobe-action { min-height: 44px; width: 100%; }

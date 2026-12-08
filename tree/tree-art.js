@@ -21,7 +21,27 @@ export const moneyPalette = ['#5f7852', '#77966a', '#9bb88a', '#b9cda3', '#d2dfb
 export const goldPalette = ['#bb8a08', '#daa90d', '#edc32a', '#f8d951', '#ffe98a'];
 export const ginsengPalette = ['#d6a964', '#eac27d', '#f2d396', '#fae1ad', '#ffedc9'];
 
+const ornamentImages = new Map();
+function drawOrnament(context, id, x, y, size, angle) {
+  let image = ornamentImages.get(id);
+  if (!image) {
+    image = new Image();
+    image.decoding = 'async';
+    image.onload = () => document.dispatchEvent(new Event('garden:tree-ornament-ready'));
+    image.src = new URL(`./tree-ornaments/${id}.webp?v=1`, import.meta.url).href;
+    ornamentImages.set(id, image);
+  }
+  if (!image.complete || !image.naturalWidth) return false;
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.drawImage(image, -size * 1.2, -size * 1.2, size * 2.4, size * 2.4);
+  context.restore();
+  return true;
+}
+
 export function paintGinsengFruit(context, x, y, size, angle, color) {
+  if (drawOrnament(context, 'ginseng', x, y, size, angle)) return;
   context.save();
   context.translate(x, y);
   context.rotate(angle);
@@ -76,6 +96,7 @@ export function paintGinsengFruit(context, x, y, size, angle, color) {
 }
 
 export function paintBanknote(context, x, y, size, angle, color) {
+  if (drawOrnament(context, 'banknote', x, y, size, angle)) return;
   context.save();
   context.translate(x, y);
   context.rotate(angle);
@@ -91,6 +112,8 @@ export function paintBanknote(context, x, y, size, angle, color) {
 }
 
 export function paintGoldTreasure(context, x, y, size, angle, color) {
+  const ingot = Math.floor(size * 7) % 3 === 0;
+  if (drawOrnament(context, ingot ? 'ingot' : 'coin', x, y, size, angle)) return;
   context.save();
   context.translate(x, y);
   context.rotate(angle);
@@ -102,7 +125,7 @@ export function paintGoldTreasure(context, x, y, size, angle, color) {
   context.strokeStyle = '#a87805';
   context.lineWidth = Math.max(.6, size * .09);
   context.beginPath();
-  if (Math.floor(size * 7) % 3 === 0) {
+  if (ingot) {
     context.moveTo(-size, -.35 * size);
     context.quadraticCurveTo(-size * .9, size * .6, 0, size * .6);
     context.quadraticCurveTo(size * .9, size * .6, size, -.35 * size);
@@ -115,7 +138,7 @@ export function paintGoldTreasure(context, x, y, size, angle, color) {
   context.closePath();
   context.fill();
   context.stroke();
-  if (Math.floor(size * 7) % 3 !== 0) {
+  if (!ingot) {
     context.strokeStyle = '#ffec8d';
     context.beginPath();
     context.arc(0, 0, size * .5, 0, Math.PI * 2);

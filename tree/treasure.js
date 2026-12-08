@@ -2,7 +2,6 @@ import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-co
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.4';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { shashaImage } from './shasha-art.js?v=1.0.0';
-import { paintGinsengFruit, paintGoldTreasure } from './tree-art.js?v=3.1.5';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -439,18 +438,15 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const icon = document.createElement('span');
       icon.className = 'wardrobe-tree-icon';
       icon.setAttribute('aria-hidden', 'true');
-      if (id === 'tree-ginseng' || id === 'tree-gold') {
-        const preview = document.createElement('canvas');
-        preview.width = 144;
-        preview.height = 112;
-        const context = preview.getContext('2d');
-        if (id === 'tree-ginseng') {
-          paintGinsengFruit(context, 72, 58, 43, 0, '#fae1ad');
-        } else {
-          paintGoldTreasure(context, 51, 49, 29, -.12, '#f8d951');
-          paintGoldTreasure(context, 96, 65, 30, .08, '#f8d951');
+      const ornaments = id === 'tree-ginseng' ? ['ginseng'] : id === 'tree-gold' ? ['coin', 'ingot'] : id === 'tree-money' ? ['banknote'] : [];
+      if (ornaments.length) {
+        for (const ornament of ornaments) {
+          const preview = document.createElement('img');
+          preview.src = `./tree-ornaments/${ornament}.webp?v=1`;
+          preview.alt = '';
+          preview.loading = 'lazy';
+          icon.append(preview);
         }
-        icon.append(preview);
       } else {
         icon.textContent = glyph;
       }

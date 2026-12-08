@@ -1,4 +1,4 @@
-import { paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintBanknote, paintGoldTreasure, paintGinsengFruit, leafPalettes, maplePalettes, cherryPalette, moneyPalette, goldPalette, ginsengPalette } from './tree-art.js?v=3.1.5';
+import { paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintBanknote, paintGoldTreasure, paintGinsengFruit, leafPalettes, maplePalettes, cherryPalette, moneyPalette, goldPalette, ginsengPalette } from './tree-art.js?v=3.1.6';
 
 const FRAME_MS = 1000 / 30;
 const isPaused = () => document.hidden || document.documentElement.dataset.scenePaused === '1';
@@ -132,6 +132,12 @@ export function createLeafLayer(canvas, scene, tree) {
     setPhase(phase);
   }
 
+  function refreshArt() {
+    groundDirty = true;
+    needsRedraw = true;
+    if (motion.matches && !isPaused()) drawStatic();
+  }
+
   function gust(strength = 1) {
     if (motion.matches) return;
     windTarget = 150 * strength;
@@ -231,6 +237,7 @@ export function createLeafLayer(canvas, scene, tree) {
   return {
     setPhase,
     setTreeStyle,
+    refreshArt,
     gust,
     burstAt,
     onGust(callback) { onGust = callback; },

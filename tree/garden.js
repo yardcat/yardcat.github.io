@@ -1,7 +1,7 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.1';
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.5';
-import { createLeafLayer } from './leaves.js?v=3.1.7';
-import { createCritters } from './animals.js?v=3.2.15';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.6';
+import { createLeafLayer } from './leaves.js?v=3.1.8';
+import { createCritters } from './animals.js?v=3.2.16';
 import { createSky } from './sky.js?v=3.1.2';
 import { createFx } from './fx.js?v=3.1.1';
 import { createFireworks } from './fireworks.js?v=3.6.0';
@@ -10,7 +10,7 @@ import { createBarrage } from './barrage.js?v=3.4.9';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.4';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.22';
+import { mountTreasure } from './treasure.js?v=3.22.23';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.3';
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.12';
 import { createVisitors } from './visitors.js?v=1.7.6';
@@ -165,6 +165,10 @@ function repaintTreeStyle() {
   leaves.setTreeStyle(treeOutfit, season);
 }
 new MutationObserver(repaintTreeStyle).observe(scene, { attributes: true, attributeFilter: ['data-season'] });
+document.addEventListener('garden:tree-ornament-ready', () => {
+  repaintTreeStyle();
+  leaves.refreshArt();
+});
 let greeted;
 let editingId;
 let chimeRequestId;
