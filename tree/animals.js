@@ -1,5 +1,5 @@
 import { ANIMAL_COPY } from './garden-copy.mjs?v=1.3.1';
-import { TREE_BASE_Y, VIEW } from './tree-art.js?v=3.1.4';
+import { TREE_BASE_Y, VIEW } from './tree-art.js?v=3.1.5';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
 const FRAME_MS = 1000 / 30;

@@ -18,8 +18,8 @@ export const maplePalettes = {
 };
 export const cherryPalette = ['#b9687b', '#d28798', '#e5a5b3', '#f0c0ca', '#fbe0e5'];
 export const moneyPalette = ['#5f7852', '#77966a', '#9bb88a', '#b9cda3', '#d2dfb9'];
-export const goldPalette = ['#9f6c19', '#bf8c27', '#d6aa41', '#eac765', '#f8df90'];
-export const ginsengPalette = ['#c59261', '#d5a97b', '#e5bd8f', '#f0cfa2', '#f8dfb8'];
+export const goldPalette = ['#bb8a08', '#daa90d', '#edc32a', '#f8d951', '#ffe98a'];
+export const ginsengPalette = ['#d6a964', '#eac27d', '#f2d396', '#fae1ad', '#ffedc9'];
 
 export function paintGinsengFruit(context, x, y, size, angle, color) {
   context.save();
@@ -27,29 +27,50 @@ export function paintGinsengFruit(context, x, y, size, angle, color) {
   context.rotate(angle);
   context.scale(size, size);
   context.fillStyle = color;
+  context.strokeStyle = '#b98550';
+  context.lineWidth = .055;
+  context.lineJoin = 'round';
+  context.beginPath();
+  context.moveTo(0, -.58);
+  context.bezierCurveTo(-.48, -.62, -.57, -.18, -.48, .26);
+  context.bezierCurveTo(-.45, .45, -.28, .48, -.25, .55);
+  context.bezierCurveTo(-.39, .87, -.08, .88, 0, .62);
+  context.bezierCurveTo(.08, .88, .39, .87, .25, .55);
+  context.bezierCurveTo(.28, .48, .45, .45, .48, .26);
+  context.bezierCurveTo(.57, -.18, .48, -.62, 0, -.58);
+  context.closePath();
+  context.fill();
+  context.stroke();
+  context.beginPath();
+  context.arc(0, -.52, .37, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.lineWidth = .12;
   context.strokeStyle = color;
-  context.lineWidth = .25;
   context.lineCap = 'round';
   context.beginPath();
-  context.ellipse(0, .12, .45, .56, 0, 0, Math.PI * 2);
-  context.fill();
-  context.beginPath();
-  context.arc(0, -.48, .34, 0, Math.PI * 2);
-  context.fill();
-  context.beginPath();
-  context.moveTo(-.28, -.02); context.lineTo(-.62, .25);
-  context.moveTo(.28, -.02); context.lineTo(.62, .25);
-  context.moveTo(-.18, .48); context.lineTo(-.3, .82);
-  context.moveTo(.18, .48); context.lineTo(.3, .82);
+  context.moveTo(-.38, -.02); context.quadraticCurveTo(-.6, .04, -.47, .24);
+  context.moveTo(.38, -.02); context.quadraticCurveTo(.6, .04, .47, .24);
   context.stroke();
-  context.fillStyle = '#64885a';
+  context.fillStyle = '#638e55';
   context.beginPath();
-  context.ellipse(0, -.85, .3, .12, -.3, 0, Math.PI * 2);
+  context.ellipse(-.13, -.88, .25, .1, .4, 0, Math.PI * 2);
+  context.ellipse(.13, -.88, .25, .1, -.4, 0, Math.PI * 2);
   context.fill();
   context.fillStyle = '#754f3f';
   context.beginPath();
-  context.arc(-.11, -.5, .035, 0, Math.PI * 2);
-  context.arc(.11, -.5, .035, 0, Math.PI * 2);
+  context.arc(-.12, -.53, .035, 0, Math.PI * 2);
+  context.arc(.12, -.53, .035, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = '#9b6656';
+  context.lineWidth = .035;
+  context.beginPath();
+  context.arc(0, -.46, .08, .15, Math.PI - .15);
+  context.stroke();
+  context.fillStyle = '#e4a28b';
+  context.beginPath();
+  context.arc(-.22, -.43, .045, 0, Math.PI * 2);
+  context.arc(.22, -.43, .045, 0, Math.PI * 2);
   context.fill();
   context.restore();
 }
@@ -73,8 +94,12 @@ export function paintGoldTreasure(context, x, y, size, angle, color) {
   context.save();
   context.translate(x, y);
   context.rotate(angle);
-  context.fillStyle = color;
-  context.strokeStyle = '#fbe8a3';
+  const shine = context.createLinearGradient(-size, -size, size, size);
+  shine.addColorStop(0, '#fff2a4');
+  shine.addColorStop(.4, color);
+  shine.addColorStop(1, '#c8950a');
+  context.fillStyle = shine;
+  context.strokeStyle = '#a87805';
   context.lineWidth = Math.max(.6, size * .09);
   context.beginPath();
   if (Math.floor(size * 7) % 3 === 0) {
@@ -91,7 +116,14 @@ export function paintGoldTreasure(context, x, y, size, angle, color) {
   context.fill();
   context.stroke();
   if (Math.floor(size * 7) % 3 !== 0) {
-    context.strokeRect(-size * .17, -size * .17, size * .34, size * .34);
+    context.strokeStyle = '#ffec8d';
+    context.beginPath();
+    context.arc(0, 0, size * .5, 0, Math.PI * 2);
+    context.stroke();
+    context.fillStyle = '#a87805';
+    context.beginPath();
+    context.arc(0, 0, size * .11, 0, Math.PI * 2);
+    context.fill();
   }
   context.restore();
 }
@@ -350,6 +382,21 @@ function paintFoliage(context, phase, treeStyle, season) {
   const palette = treasure ? (cash ? moneyPalette : gold ? goldPalette : ginsengPalette) : cherry ? cherryPalette : maple ? maplePalettes[season === 'autumn' ? 'autumn' : 'green'] : cash || gold || ginseng ? maplePalettes.green : (leafPalettes[phase] ?? leafPalettes.growing);
   const paintLeaf = treasure ? (cash ? paintBanknote : gold ? paintGoldTreasure : paintGinsengFruit) : cherry ? paintCherryBlossom : maple ? paintMapleLeaf : paintGinkgoLeaf;
   const random = randomSource(2026);
+
+  if (ginseng && season === 'autumn') {
+    // 先用绿叶托住仙果，再放大并错开人形果实，远看也能分辨。
+    paintFoliage(context, phase, 'tree-ginseng', 'summer');
+    for (const [x, y, rx, ry] of clusters) {
+      for (let fruit = 0; fruit < 4; fruit += 1) {
+        const angle = random() * Math.PI * 2;
+        const distance = Math.sqrt(random()) * .8;
+        paintGinsengFruit(context, x + Math.cos(angle) * rx * distance,
+          y + Math.sin(angle) * ry * distance, 11 + random() * 4,
+          (random() - .5) * .3, ginsengPalette[1 + Math.floor(random() * 4)]);
+      }
+    }
+    return;
+  }
 
   // 底层：较暗的叶片，给树冠体积
   for (const [x, y, rx, ry] of clusters) {

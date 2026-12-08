@@ -16,7 +16,7 @@ const mahjongReasons = {
   playing: '进行中', cleared: '通关', failed: '未过关', left: '收手', expired: '超时结算', abandoned: '已放弃',
 };
 
-export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky, seasons, visitors, catalog, previewItem }) {
+export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky, seasons, visitors, catalog, previewItem, previewOutfit }) {
   const panel = document.querySelector('#debug-panel');
   const title = document.querySelector('#care-title');
   const toggle = document.createElement('button');
@@ -93,6 +93,11 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
 
   buildCatalog('debug-goods', catalog.goods, '试用', catalog.goodsIcon);
   buildCatalog('debug-loot', catalog.loot, '预览', entry => catalog.treasureIcon(entry.id, entry.stars));
+
+  const outfitSelectors = [...panel.querySelectorAll('[data-debug-outfit]')];
+  outfitSelectors.forEach(select => select.addEventListener('change', () => {
+    runPreview(() => previewOutfit(select.dataset.debugOutfit, select.value));
+  }));
 
   function record(label, data = {}) {
     const entry = { at: Date.now(), label, data };
@@ -229,6 +234,8 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
   });
   document.querySelector('#debug-reset').addEventListener('click', () => {
     visitors.stopPreview();
+    outfitSelectors.forEach(select => { select.value = 'follow'; });
+    previewOutfit();
     changeAge(null);
     changeLeaf('auto');
     changePeriod('auto');

@@ -1,7 +1,7 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.1';
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.4';
-import { createLeafLayer } from './leaves.js?v=3.1.6';
-import { createCritters } from './animals.js?v=3.2.14';
+﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.5';
+import { createLeafLayer } from './leaves.js?v=3.1.7';
+import { createCritters } from './animals.js?v=3.2.15';
 import { createSky } from './sky.js?v=3.1.2';
 import { createFx } from './fx.js?v=3.1.1';
 import { createFireworks } from './fireworks.js?v=3.6.0';
@@ -10,11 +10,11 @@ import { createBarrage } from './barrage.js?v=3.4.9';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.4';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.21';
+import { mountTreasure } from './treasure.js?v=3.22.22';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.3';
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.12';
 import { createVisitors } from './visitors.js?v=1.7.6';
-import { mountGardenDebug } from './debug.js?v=3.4.4';
+import { mountGardenDebug } from './debug.js?v=3.4.5';
 import { createSeasons } from './seasons.js?v=1.0.5';
 import { createRiver } from './river.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.0';
@@ -651,6 +651,28 @@ async function openShashaMatch(returnFocus = matchEntry, beforeOpen) {
   shashaMatch.open(returnFocus);
 }
 matchEntry.addEventListener('click', () => openShashaMatch());
+let sharedOutfits = {};
+const previewOutfits = {};
+function applyOutfits() {
+  const outfits = { ...sharedOutfits, ...previewOutfits };
+  critters.dress(outfits);
+  shashaPerformance.dress(outfits.shasha);
+  hotpotMeal.dress(outfits.shasha);
+  visitors.dress(outfits.shasha);
+  if (shashaMatch) shashaMatch.dress(outfits.shasha);
+  const next = outfits.tree ?? '';
+  if (next !== treeOutfit) { treeOutfit = next; repaintTreeStyle(); }
+}
+function previewOutfit(group, value) {
+  if (!group) {
+    Object.keys(previewOutfits).forEach(key => delete previewOutfits[key]);
+  } else if (value === 'follow') {
+    delete previewOutfits[group];
+  } else {
+    previewOutfits[group] = value === 'default' ? '' : value;
+  }
+  applyOutfits();
+}
 const treasure = mountTreasure(scene, isTreeAt, {
   useItem,
   openShashaMatch,
@@ -658,13 +680,8 @@ const treasure = mountTreasure(scene, isTreeAt, {
   hasActiveMahjong: () => Boolean(mahjong?.hasActive()),
   onVisitor: visitors.update,
   onOutfits: outfits => {
-    critters.dress(outfits);
-    shashaPerformance.dress(outfits.shasha);
-    hotpotMeal.dress(outfits.shasha);
-    visitors.dress(outfits.shasha);
-    if (shashaMatch) shashaMatch.dress(outfits.shasha);
-    const next = outfits.tree ?? '';
-    if (next !== treeOutfit) { treeOutfit = next; repaintTreeStyle(); }
+    sharedOutfits = { ...outfits };
+    applyOutfits();
   },
   onCampfire: campfire.sync,
   onFeed: data => {
@@ -742,6 +759,7 @@ debug = mountGardenDebug({
   visitors,
   catalog: treasure.catalog,
   previewItem: treasure.previewItem,
+  previewOutfit,
 });
 
 // 先拿本地快照把树和风铃画出来，再去服务器核对；首次访问才等网络。

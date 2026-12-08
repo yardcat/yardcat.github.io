@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.84">
-  <script type="module" src="./garden.js?v=3.36.91"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.93">
+  <script type="module" src="./garden.js?v=3.36.93"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.91" hidden>v3.36.91</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.93" hidden>v3.36.93</span>
     </header>
 
     <div class="garden-layout">
@@ -360,6 +360,14 @@
           <button type="submit">预览入场</button>
         </form>
         <p class="debug-preview-note" data-garden-copy="debugPreview"></p>
+        <details>
+          <summary>全部装扮预览</summary>
+          <p class="debug-preview-note">仅在本页面预览，不购买或更改全院装扮。</p>
+          <div class="debug-row"><label for="debug-outfit-shasha">沙沙</label><select id="debug-outfit-shasha" data-debug-outfit="shasha"><option value="follow">跟随实际</option><option value="default">原样</option><option value="shasha-suit">西装</option><option value="shasha-hanfu">汉服</option></select></div>
+          <div class="debug-row"><label for="debug-outfit-dog">旺财</label><select id="debug-outfit-dog" data-debug-outfit="dog"><option value="follow">跟随实际</option><option value="default">原样</option><option value="dog-suit">西装</option><option value="dog-hanfu">汉服</option></select></div>
+          <div class="debug-row"><label for="debug-outfit-cat">猫咪</label><select id="debug-outfit-cat" data-debug-outfit="cat"><option value="follow">跟随实际</option><option value="default">原样</option><option value="cat-suit">西装</option><option value="cat-hanfu">汉服</option></select></div>
+          <div class="debug-row"><label for="debug-outfit-tree">树木</label><select id="debug-outfit-tree" data-debug-outfit="tree"><option value="follow">跟随实际</option><option value="default">银杏</option><option value="tree-maple">枫树</option><option value="tree-cherry">樱花树</option><option value="tree-money">摇钱树</option><option value="tree-gold">金钱树</option><option value="tree-ginseng">人参果树</option></select></div>
+        </details>
         <details>
           <summary>全部道具 <b id="debug-goods-total"></b></summary>
           <ul class="debug-catalog" id="debug-goods"></ul>
