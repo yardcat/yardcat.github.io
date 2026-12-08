@@ -164,8 +164,12 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
     let changed = currentTickets.length !== savedTickets.length || retiredActive != null || retiredTalents != null;
     const respond = (status, error, requestedRunId = runId, extra = {}) => {
       const receipt = ledger.receipts.find(entry => entry.token === token && (!requestedRunId || entry.id === requestedRunId));
+      const summary = receipt?.summary;
+      const payout = summary?.payout;
+      const displayReceipt = Number.isFinite(payout) && !Number.isInteger(payout)
+        ? { ...summary, payout: Math.floor(payout), net: Math.floor(payout) - summary.entryFee } : summary;
       const body = { table: 'open', ...publicScores(ledger.topScores), ...extra,
-        ...(receipt && { receipt: receipt.summary }) };
+        ...(receipt && { receipt: displayReceipt }) };
       body.localRulesVersion = CURRENT_RULES;
       if (!free) Object.assign(body, { coins, tickets: goods[TICKET_ITEM_ID] ?? 0,
         walletRevision: (row?.revision ?? 0) + Number(changed) });

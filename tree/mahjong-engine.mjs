@@ -4,7 +4,7 @@ import {
   BUILD_ROUTES, CURRENT_RULES, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, PROPS, TAROTS,
   blindsFor, discardTileLimitFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasBalancedRules, hasDeckRules, hasDrawChoice, hasFinalContinuation, hasNoJokerRefund, hasRandomEnhancement, hasSelfDraw, isEightRoundRules,
   jokerSellValue, planetIdFor, planetName, propCountFor, propEffectText, rewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.28';
+} from './mahjong-rules.mjs?v=3.6.29';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);

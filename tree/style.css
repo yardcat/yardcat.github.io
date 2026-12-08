@@ -1483,7 +1483,6 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   background: var(--mahjong-paper);
   box-shadow: 0 .2rem .6rem #09161044;
 }
-.mahjong-hand-wrap > .mahjong-selection-actions:not([hidden]) { margin: 0 auto .35rem; }
 .mahjong .mahjong-selection-actions .button,
 .mahjong .mahjong-controls .mahjong-selection-actions .button {
   min-width: 4.5rem;
@@ -1679,11 +1678,19 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr);
+  grid-template-rows: 68px auto;
   gap: .45rem;
 }
-.mahjong-actions:has(.mahjong-hint-play:not([hidden])) > button { grid-row: 2; }
-.mahjong-hint-play:not([hidden]) { grid-row: 1; grid-column: 2; justify-self: center; }
-.mahjong-actions:has(#mahjong-peek-draw[hidden]) .mahjong-hint-play:not([hidden]) { grid-column: 1; }
+.mahjong-actions > button { grid-row: 2; }
+.mahjong-actions > .mahjong-selection-actions:not([hidden]) {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  justify-self: center;
+  align-self: center;
+}
+.mahjong-actions:has(#mahjong-peek-draw[hidden]) > .mahjong-selection-actions:not([hidden]) {
+  grid-column: 1;
+}
 .mahjong-actions:has(#mahjong-peek-draw:not([hidden])) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }

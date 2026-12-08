@@ -2,15 +2,15 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   MIN_EDITED_WALL, availablePlanets, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.32';
-import { mahjongTileSvg } from './mahjong-art.js?v=2.0.5';
+} from './mahjong-engine.mjs?v=1.4.33';
+import { mahjongTileSvg } from './mahjong-art.js?v=2.0.6';
 import {
   BLINDS, BOSS_MODIFIERS, CHECKPOINT,
   BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_JOKERS, PROPS, TICKET_ITEM_ID,
   MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, SUITS, TAROTS,
   bestMeldInHand, blindsFor, discardTileLimitFor, extraDrawCost, hasBalancedRules, hasDeckRules, hasDrawChoice, hasFinalContinuation, isSingleSuit,
   meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, selfDrawMultiplierFor, tileName, tileSuit, waitingTiles,
-} from './mahjong-rules.mjs?v=3.6.28';
+} from './mahjong-rules.mjs?v=3.6.29';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -534,13 +534,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       ? `${selfDraw ? '自摸' : playLabel} · ${meld.score} 分`
       : '出牌';
     const selectionActions = find('selection-actions');
-    const hintPlay = find('hint-play');
-    const recommended = Boolean(hintCancels && meld && !locked);
-    const playParent = recommended ? hintPlay : selectionActions;
-    if (buttons.play.parentElement !== playParent) playParent.append(buttons.play);
-    hintPlay.hidden = !recommended;
     selectionActions.hidden = locked || !selected.length
-      || (buttons.discard.hidden && (recommended || buttons.play.hidden));
+      || (buttons.discard.hidden && buttons.play.hidden);
     buttons.hint.disabled = blocked || locked || singleDrawDiscard;
     // 选中的正好是上次推荐的牌时，再点一次是撤销，按钮改为「取消」。
     buttons.hint.textContent = hintCancels ? '取消' : '推荐';

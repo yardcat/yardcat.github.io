@@ -95,7 +95,7 @@ function readState(value, now) {
   }
   const anchor = value?.digRefilledAt;
   return {
-    coins: count(value?.coins),
+    coins: count(Number.isFinite(value?.coins) ? Math.floor(value.coins) : value?.coins),
     items,
     goods,
     digs: value?.digs === undefined ? 6 : count(value.digs),

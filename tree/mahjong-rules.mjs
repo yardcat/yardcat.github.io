@@ -789,7 +789,7 @@ export function rewardFor(run) {
     // 各关按目标归一化，前期的超额也有价值，极高分之后放缓返币增长。
     const bonus = Math.min(excess, 5) * 8 + Math.max(0, excess - 5) * 5;
     const clearedAll = run.cleared === EIGHT_BLINDS.length;
-    return Math.min(200, base + (clearedAll ? 15 : 0) + bonus);
+    return Math.min(200, base + (clearedAll ? 15 : 0) + Math.floor(bonus));
   }
   const base = [0, 1, 4, 10, 20, 27, 35, 44, 55][run.cleared];
   const bonus = run.roundResults.reduce((sum, { score, target }) => sum + Math.floor((score - target) * 4 / target), 0);
