@@ -441,10 +441,13 @@ test('开局点化保留同种子牌墙，免费刷新与符箓减免各自消�
   assert.deepEqual(run.deck, plain.deck);
   assert.deepEqual(publicRun(run).enhancedCounts, { gold: 3, ruby: 3, jade: 0, bamboo: 0 });
   assert.equal(run.gold, 10);
-  Object.assign(run, { phase: 'shop', shop: { tarots: ['gild'], editKinds: [0], rerollCost: 3 } });
+  Object.assign(run, { phase: 'shop', shop: { tarots: ['gild'], rerollCost: 3 } });
   assert.equal(publicRun(run).shop.rerollCost, 0);
   assert.equal(publicRun(run).shop.tarotDiscount, 2);
-  assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['gild', 0] }).error, undefined);
+  assert.ok(moveRun(run, { action: 'edit-tarot', ids: ['gild', 0] }).error);
+  const shuffleItems = kinds => [...kinds].sort((a, b) => b - a);
+  assert.equal(moveRun(run, { action: 'buy-tarot', item: 'gild' }, { shuffleItems }).error, undefined);
+  assert.ok([104, 105, 106, 107].every(id => run.enhancements[id] === 'gold'));
   assert.equal(run.gold, 9);
   assert.equal(publicRun(run).shop.tarotDiscount, 0);
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);

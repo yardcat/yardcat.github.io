@@ -3,6 +3,7 @@
 给在这个仓库里干活的 AI / 人类协作者看。先读第 1–2 节搞清楚**这是什么、怎么跑**，再按需跳到前端（3–6）、排障（7）、已知问题（8）、后端（10–11）。
 
 只有我说发布时, 才进行测试
+每次修改过后，都要说明改动点
 
 阿里云skill ： https://skills.aliyun.com/skills/alibabacloud-workbench-cli
 

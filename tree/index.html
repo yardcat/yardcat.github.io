@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.39">
-  <script type="module" src="./garden.js?v=3.36.64"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.42">
+  <script type="module" src="./garden.js?v=3.36.68"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.64" hidden>v3.36.64</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.68" hidden>v3.36.68</span>
     </header>
 
     <div class="garden-layout">
@@ -670,6 +670,15 @@
         <button id="mahjong-next-round" class="button primary" type="button">下一局</button>
       </div>
     </footer>
+    <dialog class="mahjong-guide-dialog mahjong-tile-details" id="mahjong-tile-details" aria-labelledby="mahjong-tile-details-title">
+      <header class="mahjong-guide-header">
+        <h3 id="mahjong-tile-details-title">牌面效果</h3>
+        <button class="button hang" id="mahjong-tile-details-close" type="button" autofocus>关闭</button>
+      </header>
+      <div class="mahjong-guide-body">
+        <dl id="mahjong-tile-details-list" class="mahjong-guide-jokers"></dl>
+      </div>
+    </dialog>
     <dialog class="mahjong-guide-dialog mahjong-joker-dialog" id="mahjong-joker-dialog" aria-labelledby="mahjong-joker-title">
       <header class="mahjong-guide-header">
         <h3 id="mahjong-joker-title">本局锦囊 <small id="mahjong-joker-count"></small></h3>

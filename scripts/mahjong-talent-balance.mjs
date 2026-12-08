@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { MIN_EDITED_WALL, createRun, moveRun, publicRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
   CURRENT_RULES, ECONOMY_RULES, HAND_LIMIT, JOKERS, MAX_JOKERS, PLANET_COST, PLAYS_PER_ROUND, TALENTS, TAROTS,
-  bestMeldInHand, blindsFor, hasDeckRules, isSingleSuit, planetIdFor, rewardFor, tileRank, tileSuit, waitingTiles,
+  bestMeldInHand, blindsFor, hasDeckRules, hasRandomEnhancement, isSingleSuit, planetIdFor, rewardFor, tileRank, tileSuit, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
 
 const SEED_COUNT = 500;
@@ -49,6 +49,10 @@ function buyRouteTarot(run, act, id) {
     return;
   }
   const { deckTiles } = publicRun(run);
+  if (hasRandomEnhancement(run.rulesVersion) && TAROTS[id].enhance) {
+    if (deckTiles.some(tile => tile.enhance !== TAROTS[id].enhance)) act('buy-tarot', { item: id });
+    return;
+  }
   if (id === 'banish') {
     if (deckTiles.length - 6 < MIN_EDITED_WALL) return;
     const counts = [0, 0, 0];
@@ -70,7 +74,8 @@ function playSeed(seed, rulesVersion, talentLevels, samples, route) {
     const result = moveRun(run, { action, ...details });
     assert.equal(result.error, undefined, `种子 ${seed} 第 ${run.round + 1} 关 ${action}`);
     const round = samples[run.round];
-    if (action === 'edit-tarot') round.edits += 1;
+    if (action === 'edit-tarot' || (action === 'buy-tarot' && hasRandomEnhancement(rulesVersion)
+      && TAROTS[details.item].enhance)) round.edits += 1;
     if (action === 'discard') round.discards += 1;
     if (action === 'draw') round.draws += 1;
     if (action === 'play') {

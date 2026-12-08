@@ -98,7 +98,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
     </details>
     <details><summary>共享天赋</summary><div id="talents"></div></details>
   </section>
-  <footer>本页可离线打开，计分采用花开半夏八关牌桌规则（规则版本 10）。</footer>
+  <footer>本页可离线打开，计分采用花开半夏八关牌桌规则（规则版本 11）。</footer>
 </main>
 <script>
 const TICKET_ITEM_ID = 'mahjong-ticket';
@@ -122,11 +122,14 @@ const ECONOMY_RULES = 5;
 const DECK_RULES = 8;
 const BALANCED_SCORE_RULES = 9;
 const FINAL_CONTINUATION_RULES = 10;
-const CURRENT_RULES = FINAL_CONTINUATION_RULES;
+const RANDOM_ENHANCEMENT_RULES = 11;
+const CURRENT_RULES = RANDOM_ENHANCEMENT_RULES;
 const ELITE_TARGET = 2940;
 const CHECKPOINT = 5;
 
-const hasBalancedRules = rulesVersion => rulesVersion === BALANCED_SCORE_RULES || rulesVersion === FINAL_CONTINUATION_RULES;
+const hasRandomEnhancement = rulesVersion => rulesVersion === RANDOM_ENHANCEMENT_RULES;
+const hasFinalContinuation = rulesVersion => rulesVersion === FINAL_CONTINUATION_RULES || hasRandomEnhancement(rulesVersion);
+const hasBalancedRules = rulesVersion => rulesVersion === BALANCED_SCORE_RULES || hasFinalContinuation(rulesVersion);
 const hasDeckRules = rulesVersion => rulesVersion === DECK_RULES || hasBalancedRules(rulesVersion);
 const hasNewEconomy = rulesVersion => rulesVersion === ECONOMY_RULES || hasDeckRules(rulesVersion);
 const hasSelfDraw = rulesVersion => rulesVersion === SELF_DRAW_RULES || hasNewEconomy(rulesVersion);
@@ -214,10 +217,10 @@ function talentRewardFor(run) {
 const extraDrawCost = (roundDraws = 0) => DRAW_COSTS[Math.min(Math.max(0, roundDraws), DRAW_COSTS.length - 1)];
 
 const ENHANCEMENTS = {
-  gold: { id: 'gold', name: '金边牌', tag: '金', description: '计分时底分加 30' },
-  ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', description: '计分时倍数加 4' },
-  jade: { id: 'jade', name: '翡翠牌', tag: '翠', description: '计分时倍数 ×1.5' },
-  bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', description: '留在手中时，每张使当手倍率 ×1.25' },
+  gold: { id: 'gold', name: '金边牌', tag: '金', chips: 30, description: '计分时底分加 30' },
+  ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', addMult: 4, description: '计分时倍数加 4' },
+  jade: { id: 'jade', name: '翡翠牌', tag: '翠', multiply: 1.5, description: '计分时倍数 ×1.5' },
+  bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', holdMultiply: 1.25, description: '留在手中时，每张使当手倍率 ×1.25' },
 };
 
 const BOSS_MODIFIERS = {
@@ -293,7 +296,7 @@ const TAROTS = {
   banish: { id: 'banish', name: '绝门符', cost: 5, edit: 'banish', description: '指定一门，随机移除 6 张。本场至少保留 11 张牌' },
   dye: { id: 'dye', name: '换花符', cost: 5, edit: 'dye', description: '从候选实体牌中选 3 张改成指定花色，点数和点化保留' },
   bone: { id: 'bone', name: '刻骨符', cost: 6, edit: 'copy', description: '选 2 张候选实体牌改为指定牌种，保留原点化' },
-  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '从三个候选牌种中选一个，将该牌种的实体牌点化为竹韵' },
+  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '随机选一种牌，将牌库中同种的实体牌全部点化为竹韵' },
 };
 
 const PLANET_COST = 3;
@@ -570,13 +573,13 @@ function scoreMeld(tiles, context, replacement) {
       tileChips += rank * 2 * repeats;
     }
     if (tile.paid) paidCount += 1;
-    if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += 30 * repeats; }
-    else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += 4 * repeats; }
-    else if (tile.enhance === 'jade') { enhancedCount += 1; enhanceXMult *= 1.5 ** repeats; }
+    if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += ENHANCEMENTS.gold.chips * repeats; }
+    else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += ENHANCEMENTS.ruby.addMult * repeats; }
+    else if (tile.enhance === 'jade') { enhancedCount += 1; enhanceXMult *= ENHANCEMENTS.jade.multiply ** repeats; }
     else if (tile.enhance === 'bamboo') enhancedCount += 1;
     if (tile.tempRuby) {
       if (!tile.enhance) enhancedCount += 1;
-      enhanceAddMult += 4 * repeats;
+      enhanceAddMult += ENHANCEMENTS.ruby.addMult * repeats;
     }
   }
   const isTerminal = kind => tileRank(kind) === 1 || tileRank(kind) === 9;
@@ -625,8 +628,9 @@ function scoreMeld(tiles, context, replacement) {
       triggers.push(`翡翠牌 ${xText}`);
     }
     if (bambooCount) {
-      mult *= 1.25 ** bambooCount;
-      multParts.push(`竹韵留牌(×${Number((1.25 ** bambooCount).toFixed(3))})`);
+      const factor = ENHANCEMENTS.bamboo.holdMultiply ** bambooCount;
+      mult *= factor;
+      multParts.push(`竹韵留牌(×${Number(factor.toFixed(3))})`);
     }
 
     const chain = Boolean(lastFamily && lastFamily !== meld.family);
@@ -947,7 +951,7 @@ for (const [index, round] of rounds.entries()) {
   entry('rounds', `${round.name} · ${formatNumber(round.target)} 分`, note + '。');
   if (index === 3) {
     entry('rounds', `四局 · 精英桌 · ${formatNumber(ELITE_TARGET)} 分`,
-      '可用精英桌替代第四关普通桌。连续打出同名牌型计八折。过关可自选一本牌谱、点化一组翡翠，结算额外发 1 天赋点。');
+      '可用精英桌替代第四关普通桌。连续打出同名牌型计八折。过关可自选一本牌谱，并随机点化一组翡翠，结算额外发 1 天赋点。');
   }
 }
 
@@ -996,7 +1000,7 @@ for (const joker of Object.values(JOKERS)) {
 }
 for (const tarot of Object.values(TAROTS)) {
   const description = tarotNotes[tarot.id] ?? (tarot.enhance
-    ? `从三种候选牌种中选一种，将该牌种的所有实体牌点化为${ENHANCEMENTS[tarot.enhance].name}。`
+    ? `随机选一种牌，将牌库中同种的实体牌全部点化为${ENHANCEMENTS[tarot.enhance].name}。`
     : tarot.description);
   entry('tarots', `${tarot.name} · ${tarot.cost} 积分`, description);
 }

@@ -1278,7 +1278,18 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   transition: box-shadow .14s ease;
 }
 .mahjong-tile-face, .mahjong-tile-face svg { display: block; width: 100%; height: 100%; }
-.mahjong-tile-face { pointer-events: none; }
+.mahjong-tile-face { min-height: 0; pointer-events: none; }
+.mahjong-tile-pick {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.mahjong-tile.has-effects { grid-template-rows: minmax(0, 1fr) auto; }
 .mahjong-tile[data-enhance="gold"] { background: #fff2c8; border-bottom-color: #b18637; }
 .mahjong-tile[data-enhance="ruby"] { background: #ffe2e2; border-bottom-color: #a74d5b; }
 .mahjong-tile[data-enhance="jade"] { background: #def6e6; border-bottom-color: #4c8e69; }
@@ -1288,45 +1299,60 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong-deck-picks:not(:empty) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr)); gap: .25rem; }
 .mahjong-deck-picks p { grid-column: 1 / -1; margin: 0; }
 .mahjong-deck-picks label { display: flex; align-items: center; gap: .25rem; min-height: 32px; }
-.mahjong-tile-tag, .mahjong-tile-paid {
+.mahjong-tile-status {
   position: absolute;
   top: .12rem;
-  padding: .09rem .14rem;
+  inset-inline-end: .12rem;
+  max-width: calc(100% - .24rem);
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .08rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: help;
+}
+.mahjong-tile-status > span, .mahjong-tile-effects {
+  padding: .08rem .12rem;
   border-radius: .18rem;
   background: #263e33;
   color: #fff5d8;
   font-size: .57rem;
-  font-style: normal;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.05;
+  white-space: nowrap;
 }
-.mahjong-tile-tag { right: .12rem; }
-.mahjong-tile-paid { left: .12rem; background: #8b4a21; }
+.mahjong-tile-effects {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .07rem .15rem;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  border: 0;
+  cursor: help;
+}
+.mahjong-tile-effects:focus-visible, .mahjong-tile-status:focus-visible { outline-offset: 1px; }
 .mahjong-tile.is-recent { box-shadow: 0 0 0 1.5px #91d3af; }
+@keyframes mahjong-draw-in {
+  from { opacity: 0; transform: translateY(.55rem) scale(.86); }
+  60% { opacity: 1; transform: translateY(-.1rem) scale(1.035); }
+  to { opacity: 1; transform: none; }
+}
+.mahjong-tile.is-drawn { animation: mahjong-draw-in .32s cubic-bezier(.18, .8, .3, 1.15); }
+.mahjong-tile.is-drawn.is-self-draw { box-shadow: 0 0 0 2px #f2c773, 0 0 .7rem #f2c77399; }
 .mahjong-tile.is-missing-suit { border-color: #a55c39; border-bottom-color: #a55c39; }
 .mahjong-tile.is-suit-preview { outline: 2px solid #e3b373; outline-offset: 2px; }
-.mahjong-tile[aria-pressed="true"] {
+.mahjong-tile.is-selected {
   border-color: #e2bb68;
   box-shadow: 0 .22rem .45rem #09161099, 0 0 0 2px #f4d38d;
 }
-.mahjong-tile[aria-pressed="true"]:not([data-enhance]) { background: #fff1c9; }
-.mahjong-tile.is-kept[aria-pressed="true"] { opacity: .7; }
+.mahjong-tile.is-selected:not([data-enhance]) { background: #fff1c9; }
+.mahjong-tile.is-kept { opacity: .7; }
 .mahjong-tile.is-self-draw { box-shadow: 0 0 0 2px #f2c773; }
-.mahjong-tile-self-draw {
-  position: absolute;
-  inset-block-end: -.22rem;
-  inset-inline: 0;
-  justify-self: center;
-  padding: .1rem .23rem;
-  border-radius: .24rem;
-  background: #713f13;
-  color: #ffebba;
-  font-size: .62rem;
-  font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
-  pointer-events: none;
-}
+.mahjong-tile-status > .mahjong-tile-self-draw { background: #713f13; color: #ffebba; }
 
 .mahjong-preview {
   display: grid;
@@ -1540,6 +1566,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   box-shadow: 0 .8rem 3rem #0916108c;
 }
 .mahjong-guide-dialog:not([open]) { display: none; }
+.mahjong-tile-details { width: min(25rem, calc(100% - 2rem)); }
 .mahjong-guide-dialog::backdrop { background: #091610a8; }
 .mahjong-joker-dialog { width: min(30rem, calc(100% - 2rem)); }
 .mahjong-guide-header {
@@ -1688,6 +1715,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 }
 @media (prefers-reduced-motion: reduce) {
   .mahjong .button, .mahjong-tile { transition: none; }
+  .mahjong-tile.is-drawn { animation: none; }
 }
 
 /* 宝箱 / 小卖部分区 */

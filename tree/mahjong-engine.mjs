@@ -1,11 +1,11 @@
 import {
   STARTING_GOLD, REROLL_BASE_COST, MAX_JOKERS, SUITS,
   STARTING_HAND, HAND_LIMIT, PLAYS_PER_ROUND, DISCARDS_PER_ROUND, PLANET_COST,
-  CURRENT_RULES, ENHANCEMENTS, FINAL_CONTINUATION_RULES, JOKERS, MELD_BY_ID, MELDS, TAROTS,
+  CURRENT_RULES, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, TAROTS,
   ECONOMY_HU_CHIPS, TALENT_DISCARD_ROUNDS, TALENT_HU_CHIPS,
-  blindsFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasBalancedRules, hasDeckRules, hasNewEconomy, hasSelfDraw, hasTalents, isEightRoundRules,
+  blindsFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasBalancedRules, hasDeckRules, hasFinalContinuation, hasNewEconomy, hasRandomEnhancement, hasSelfDraw, hasTalents, isEightRoundRules,
   jokerSellValue, normalizeTalentLevels, planetIdFor, planetName, rewardFor, talentRewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.15';
+} from './mahjong-rules.mjs?v=3.6.17';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -160,7 +160,10 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
 function deckOffers(run, shuffleItems) {
   const tiles = activeTiles(run);
   const kinds = [...new Set(tiles.map(id => kindInRun(run, id)))];
-  return { editKinds: shuffleItems(kinds).slice(0, 3), editIds: shuffleItems(tiles).slice(0, 9) };
+  return {
+    ...(!hasRandomEnhancement(run.rulesVersion) && { editKinds: shuffleItems(kinds).slice(0, 3) }),
+    editIds: shuffleItems(tiles).slice(0, 9),
+  };
 }
 
 function editDeck(run, id, target, ids, shuffleItems, prize) {
@@ -186,8 +189,20 @@ function editDeck(run, id, target, ids, shuffleItems, prize) {
   if (!tarot.enhance || ids.length || !run.shop.editKinds.includes(target)) return null;
   const matching = tiles.filter(tile => kindInRun(run, tile) === target);
   if (!matching.length || (!prize && matching.every(tile => run.enhancements[tile] === tarot.enhance))) return null;
-  run.enhancements = { ...run.enhancements, ...Object.fromEntries(matching.map(tile => [tile, tarot.enhance])) };
-  return `已把 ${matching.length} 张${tileName(target)}点化为${ENHANCEMENTS[tarot.enhance].name}，下关生效。`;
+  return enhanceKind(run, target, matching, tarot.enhance);
+}
+
+function enhanceKind(run, kind, ids, enhancement) {
+  run.enhancements = { ...run.enhancements, ...Object.fromEntries(ids.map(id => [id, enhancement])) };
+  return `已把 ${ids.length} 张${tileName(kind)}点化为${ENHANCEMENTS[enhancement].name}，下关生效。`;
+}
+
+function randomlyEnhanceKind(run, enhancement, shuffleItems) {
+  const tiles = activeTiles(run);
+  const kinds = [...new Set(tiles.filter(id => run.enhancements[id] !== enhancement).map(id => kindInRun(run, id)))];
+  if (!kinds.length) return null;
+  const kind = shuffleItems(kinds)[0];
+  return enhanceKind(run, kind, tiles.filter(id => kindInRun(run, id) === kind), enhancement);
 }
 
 export function createRun(id, { now = Date.now(), opening, seed, rulesVersion = CURRENT_RULES, talentLevels } = {}) {
@@ -359,7 +374,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   const target = run.elite ? eliteTargetFor(run.rulesVersion) : blind.target;
   const drawRefund = deckRules && !run.plays && run.jokers.includes('wind') ? run.roundDrawSpend : 0;
   if (run.roundMelds && !run.roundMelds.includes(meld.id)) run.roundMelds = [...run.roundMelds, meld.id];
-  if (run.rulesVersion === FINAL_CONTINUATION_RULES && run.cleared === blinds.length) {
+  if (hasFinalContinuation(run.rulesVersion) && run.cleared === blinds.length) {
     // 继续出牌只更新终局的结算分数，每把只记录一次通关。
     run.roundResults = [...run.roundResults.slice(0, -1), { score: run.roundPoints, target }];
     if (!run.plays) {
@@ -379,7 +394,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     }
     run.gold += drawRefund;
     if (run.cleared === blinds.length) {
-      if (run.rulesVersion !== FINAL_CONTINUATION_RULES || !run.plays) return { reason: 'cleared' };
+      if (!hasFinalContinuation(run.rulesVersion) || !run.plays) return { reason: 'cleared' };
       run.phase = 'final-choice';
       return {};
     }
@@ -409,6 +424,7 @@ export function moveRun(run, input, options = {}) {
   const deckRules = hasDeckRules(run.rulesVersion);
   const opening = options.opening ?? (enhancements => dealOpening(shuffleWall, enhancements, deckRules ? run : null));
   const { action, ids, item } = input;
+  const randomEnhancement = hasRandomEnhancement(run.rulesVersion);
   if (action === 'settle') return { reason: settlementReason(run) };
 
   if (run.phase === 'final-choice') {
@@ -491,6 +507,13 @@ export function moveRun(run, input, options = {}) {
       run.shop = { ...run.shop, planets: run.shop.planets.filter(id => id !== item), notice: `「${name}」已精进至 ${nextLevel} 阶！` };
       return {};
     }
+    if (action === 'claim-elite-rune' && randomEnhancement) {
+      if (!run.eliteRune || ids != null || item != null) return { error: '当前无法领取翡翠点化。' };
+      const notice = randomlyEnhanceKind(run, 'jade', shuffleItems) ?? '牌库中的牌已经全部点化为翡翠牌。';
+      run.eliteRune = false;
+      run.shop = { ...run.shop, notice };
+      return {};
+    }
     if (action === 'edit-tarot' || action === 'claim-elite-rune') {
       const prize = action === 'claim-elite-rune';
       if (!deckRules || !Array.isArray(ids)) return { error: '当前无法改造牌库。' };
@@ -498,6 +521,7 @@ export function moveRun(run, input, options = {}) {
       if (prize ? !run.eliteRune || id !== 'emerald' : !run.shop.tarots.includes(id) || id === 'fortune') {
         return { error: '小铺里没有这张改牌符。' };
       }
+      if (randomEnhancement && TAROTS[id].enhance) return { error: '点化符会随机选牌，请直接施展。' };
       const discount = !prize && run.talentTarotsLeft > 0 ? 2 : 0;
       const cost = prize ? 0 : TAROTS[id].cost - discount;
       if (run.gold < cost) return { error: `改牌需要 ${cost} 积分。` };
@@ -513,17 +537,23 @@ export function moveRun(run, input, options = {}) {
     if (action === 'buy-tarot') {
       if (!run.shop?.tarots.includes(item)) return { error: '小铺里没有这张点化符。' };
       const tarot = TAROTS[item];
-      if (deckRules && !tarot.grantGold) return { error: '请先选择要改造的牌。' };
+      if (deckRules && !tarot.grantGold && !(randomEnhancement && tarot.enhance)) {
+        return { error: '请先选择要改造的牌。' };
+      }
       const discount = run.talentTarotsLeft > 0 ? 2 : 0;
       const cost = tarot.cost - discount;
       if (run.gold < cost) return { error: `积分不够，请「${tarot.name}」需要 ${cost} 积分。` };
+      let notice = `已施展「${tarot.name}」。`;
+      if (randomEnhancement && tarot.enhance) {
+        notice = randomlyEnhanceKind(run, tarot.enhance, shuffleItems);
+        if (!notice) return { error: '牌库中的牌已经全部具有这种点化。' };
+      }
       run.gold -= cost;
       if (discount) run.talentTarotsLeft -= 1;
-      let notice = `已施展「${tarot.name}」。`;
       if (tarot.grantGold) {
         run.gold += tarot.grantGold;
         notice = `「${tarot.name}」生财：收获 ${tarot.grantGold} 积分！`;
-      } else if (tarot.enhance) {
+      } else if (tarot.enhance && !randomEnhancement) {
         const enhancements = { ...run.enhancements };
         const pool = Array.from({ length: 108 }, (_, id) => id).filter(id => !enhancements[id]);
         const chosen = shuffleItems(pool).slice(0, tarot.count);
@@ -601,9 +631,10 @@ export function moveRun(run, input, options = {}) {
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
     const cost = drawCostFor(run);
     if (run.gold < cost) return { error: `本次加摸需要 ${cost} 积分。` };
+    let replaced = null;
     if (run.hand.length >= HAND_LIMIT) {
       if (!hasBalancedRules(run.rulesVersion)) return { error: `手牌已满 ${HAND_LIMIT} 张，请先出牌。` };
-      const replaced = selectTiles(run.hand, ids, 1, 1)?.[0];
+      replaced = selectTiles(run.hand, ids, 1, 1)?.[0];
       if (!replaced) return { error: '手牌已满，请选 1 张要弃掉的牌再加摸。' };
       run.hand = run.hand.filter(tile => tile.id !== replaced.id);
     }
@@ -613,7 +644,8 @@ export function moveRun(run, input, options = {}) {
     if (cost === 0) run.talentDrawsLeft -= 1;
     run.recentIds = drawFromDeck(run, 1, cost > 0);
     if (hasSelfDraw(run.rulesVersion)) run.selfDrawTileId = run.recentIds[0];
-    return {};
+    const drawn = run.recentIds.map(id => tileName(kindInRun(run, id))).join('、');
+    return { notice: replaced ? `换出 ${tileName(kindInRun(run, replaced.id))}，摸进 ${drawn}。` : `摸进 ${drawn}。` };
   }
   if (action === 'discard') {
     if (!run.discards) return { error: '本关的换牌次数已经用完。' };
@@ -626,7 +658,9 @@ export function moveRun(run, input, options = {}) {
     run.discards -= 1;
     run.recentIds = drawFromDeck(run, ids.length);
     if (hasSelfDraw(run.rulesVersion)) run.selfDrawTileId = null;
-    return {};
+    const out = discarded.map(tile => tileName(tile.kind)).join('、');
+    const drawn = run.recentIds.map(id => tileName(kindInRun(run, id))).join('、');
+    return { notice: `换出 ${out}，摸进 ${drawn}。` };
   }
   if (action === 'play') return play(run, ids, shuffleItems, shuffleBoss);
   return { error: '当前无法执行这项操作。' };

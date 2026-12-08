@@ -19,11 +19,14 @@ export const ECONOMY_RULES = 5;
 export const DECK_RULES = 8;
 export const BALANCED_SCORE_RULES = 9;
 export const FINAL_CONTINUATION_RULES = 10;
-export const CURRENT_RULES = FINAL_CONTINUATION_RULES;
+export const RANDOM_ENHANCEMENT_RULES = 11;
+export const CURRENT_RULES = RANDOM_ENHANCEMENT_RULES;
 export const ELITE_TARGET = 2940;
 export const CHECKPOINT = 5;
 
-export const hasBalancedRules = rulesVersion => rulesVersion === BALANCED_SCORE_RULES || rulesVersion === FINAL_CONTINUATION_RULES;
+export const hasRandomEnhancement = rulesVersion => rulesVersion === RANDOM_ENHANCEMENT_RULES;
+export const hasFinalContinuation = rulesVersion => rulesVersion === FINAL_CONTINUATION_RULES || hasRandomEnhancement(rulesVersion);
+export const hasBalancedRules = rulesVersion => rulesVersion === BALANCED_SCORE_RULES || hasFinalContinuation(rulesVersion);
 export const hasDeckRules = rulesVersion => rulesVersion === DECK_RULES || hasBalancedRules(rulesVersion);
 export const hasNewEconomy = rulesVersion => rulesVersion === ECONOMY_RULES || hasDeckRules(rulesVersion);
 export const hasSelfDraw = rulesVersion => rulesVersion === SELF_DRAW_RULES || hasNewEconomy(rulesVersion);
@@ -111,10 +114,10 @@ export function talentRewardFor(run) {
 export const extraDrawCost = (roundDraws = 0) => DRAW_COSTS[Math.min(Math.max(0, roundDraws), DRAW_COSTS.length - 1)];
 
 export const ENHANCEMENTS = {
-  gold: { id: 'gold', name: '金边牌', tag: '金', description: '计分时底分加 30' },
-  ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', description: '计分时倍数加 4' },
-  jade: { id: 'jade', name: '翡翠牌', tag: '翠', description: '计分时倍数 ×1.5' },
-  bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', description: '留在手中时，每张使当手倍率 ×1.25' },
+  gold: { id: 'gold', name: '金边牌', tag: '金', chips: 30, description: '计分时底分加 30' },
+  ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', addMult: 4, description: '计分时倍数加 4' },
+  jade: { id: 'jade', name: '翡翠牌', tag: '翠', multiply: 1.5, description: '计分时倍数 ×1.5' },
+  bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', holdMultiply: 1.25, description: '留在手中时，每张使当手倍率 ×1.25' },
 };
 
 export const BOSS_MODIFIERS = {
@@ -190,7 +193,7 @@ export const TAROTS = {
   banish: { id: 'banish', name: '绝门符', cost: 5, edit: 'banish', description: '指定一门，随机移除 6 张。本场至少保留 11 张牌' },
   dye: { id: 'dye', name: '换花符', cost: 5, edit: 'dye', description: '从候选实体牌中选 3 张改成指定花色，点数和点化保留' },
   bone: { id: 'bone', name: '刻骨符', cost: 6, edit: 'copy', description: '选 2 张候选实体牌改为指定牌种，保留原点化' },
-  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '从三个候选牌种中选一个，将该牌种的实体牌点化为竹韵' },
+  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '随机选一种牌，将牌库中同种的实体牌全部点化为竹韵' },
 };
 
 export const PLANET_COST = 3;
@@ -467,13 +470,13 @@ function scoreMeld(tiles, context, replacement) {
       tileChips += rank * 2 * repeats;
     }
     if (tile.paid) paidCount += 1;
-    if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += 30 * repeats; }
-    else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += 4 * repeats; }
-    else if (tile.enhance === 'jade') { enhancedCount += 1; enhanceXMult *= 1.5 ** repeats; }
+    if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += ENHANCEMENTS.gold.chips * repeats; }
+    else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += ENHANCEMENTS.ruby.addMult * repeats; }
+    else if (tile.enhance === 'jade') { enhancedCount += 1; enhanceXMult *= ENHANCEMENTS.jade.multiply ** repeats; }
     else if (tile.enhance === 'bamboo') enhancedCount += 1;
     if (tile.tempRuby) {
       if (!tile.enhance) enhancedCount += 1;
-      enhanceAddMult += 4 * repeats;
+      enhanceAddMult += ENHANCEMENTS.ruby.addMult * repeats;
     }
   }
   const isTerminal = kind => tileRank(kind) === 1 || tileRank(kind) === 9;
@@ -522,8 +525,9 @@ function scoreMeld(tiles, context, replacement) {
       triggers.push(`翡翠牌 ${xText}`);
     }
     if (bambooCount) {
-      mult *= 1.25 ** bambooCount;
-      multParts.push(`竹韵留牌(×${Number((1.25 ** bambooCount).toFixed(3))})`);
+      const factor = ENHANCEMENTS.bamboo.holdMultiply ** bambooCount;
+      mult *= factor;
+      multParts.push(`竹韵留牌(×${Number(factor.toFixed(3))})`);
     }
 
     const chain = Boolean(lastFamily && lastFamily !== meld.family);
