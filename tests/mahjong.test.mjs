@@ -5,9 +5,9 @@ import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { dealOpening } from '../server/_shared/mahjong-state.js';
 import { createRun, moveRun, publicRun, recordMove, replayRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  BALANCED_SCORE_RULES, CURRENT_RULES, DECK_RULES, ECONOMY_RULES, EIGHT_ROUND_RULES, SELF_DRAW_RULES, TALENT_RULES, TICKET_ITEM_ID,
+  BALANCED_SCORE_RULES, CURRENT_RULES, DECK_RULES, ECONOMY_RULES, EIGHT_ROUND_RULES, RANDOM_ENHANCEMENT_RULES, SELF_DRAW_RULES, TALENT_RULES, TICKET_ITEM_ID,
   bestMeldInHand, blindsFor,
-  evaluateMeld, jokerSellValue, resolvePlaySelection, rewardFor, talentRewardFor, tileKind, waitingTiles,
+  evaluateMeld, jokerSellValue, listeningOptions, resolvePlaySelection, rewardFor, talentRewardFor, tileKind, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
 
 const token = '11111111-1111-4111-8111-111111111111';
@@ -15,6 +15,113 @@ const otherToken = '22222222-2222-4222-8222-222222222222';
 const fixtureTime = Date.UTC(2026, 11, 6, 12);
 const copy = (kind, n = 0, enhance) => ({ id: kind * 4 + n, kind, ...(enhance && { enhance }) });
 const operationId = n => `33333333-3333-4333-8333-${String(n).padStart(12, '0')}`;
+
+test('先摸后打消耗换牌次数，重新载入与服务端重放保留同一张牌', () => {
+  const seed = 57;
+  const run = createRun(operationId(1), { seed });
+  const originalIds = run.hand.map(tile => tile.id);
+  const moves = [];
+  const peek = { action: 'peek-draw' };
+  assert.equal(moveRun(run, peek).error, undefined);
+  moves.push(recordMove(peek.action));
+  const drawn = run.pendingDraw.id;
+  assert.equal(run.discards, 2);
+  assert.equal(publicRun(run).hand.at(-1).id, drawn);
+  assert.ok(moveRun(run, { action: 'draw' }).error);
+  const saved = JSON.parse(JSON.stringify(run));
+  const discard = { action: 'finish-draw', ids: [originalIds[0]] };
+  assert.equal(moveRun(saved, discard).error, undefined);
+  moves.push(recordMove(discard.action, discard));
+  assert.equal(saved.pendingDraw, null);
+  assert.equal(saved.hand.length, originalIds.length);
+  assert.ok(saved.hand.some(tile => tile.id === drawn));
+  const replay = replayRun(run.id, seed, moves, { rulesVersion: CURRENT_RULES });
+  assert.deepEqual(replay.run.hand, saved.hand);
+  assert.deepEqual(replay.run.deck, saved.deck);
+  assert.equal(replay.run.discards, saved.discards);
+});
+
+test('先摸后打允许使用新牌自摸，选其他短手会被拒绝', () => {
+  const wait = [0, 1, 2, 3, 4, 5, 7].map(kind => copy(kind));
+  const win = copy(7, 1);
+  const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand: wait, deck: [win.id] }) });
+  Object.assign(run, { round: 7, cleared: 7 });
+  assert.equal(moveRun(run, { action: 'peek-draw' }).error, undefined);
+  assert.ok(moveRun(run, { action: 'play', ids: wait.slice(0, 3).map(tile => tile.id) }).error);
+  const ids = [...wait.map(tile => tile.id), win.id];
+  const result = moveRun(run, { action: 'play', ids });
+  assert.equal(result.error, undefined);
+  assert.equal(run.lastPlay.family, '川麻胡牌');
+  assert.ok(run.lastPlay.selfDrawBonus > 0);
+  assert.equal(result.feedback.score, run.lastPlay.score);
+  assert.equal(result.feedback.huGold, 4);
+  assert.equal(result.feedback.roundGold, 0);
+  assert.equal(run.gold, 10);
+  assert.equal(run.pendingDraw, null);
+});
+
+test('过关反馈将出牌得分和过关积分分别记录', () => {
+  const hand = Array.from({ length: 4 }, (_, index) => copy(8, index));
+  const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck: [] }) });
+  const result = moveRun(run, { action: 'play', ids: hand.map(tile => tile.id) });
+  assert.equal(result.error, undefined);
+  assert.equal(result.feedback.score, run.lastPlay.score);
+  assert.equal(result.feedback.huGold, 0);
+  assert.equal(result.feedback.roundGold, 9);
+  assert.equal(run.gold, 15);
+});
+
+test('满手先摸后可从十五张中用新牌整胡，旧规则不接受新动作', () => {
+  const hand = [
+    ...Array.from({ length: 9 }, (_, kind) => copy(kind)),
+    copy(0, 1), copy(1, 1), copy(2, 1), copy(7, 1), copy(18),
+  ];
+  const win = copy(7, 2);
+  const opening = () => ({ hand, deck: [win.id] });
+  const run = createRun(operationId(1), { seed: 5, opening });
+  Object.assign(run, { round: 7, cleared: 7 });
+  assert.equal(moveRun(run, { action: 'peek-draw' }).error, undefined);
+  assert.equal(publicRun(run).hand.length, 15);
+  const ids = [...hand.filter(tile => tile.kind !== 18).map(tile => tile.id), win.id];
+  assert.equal(moveRun(run, { action: 'play', ids }).error, undefined);
+  assert.equal(run.lastPlay.family, '川麻胡牌');
+  assert.ok(run.lastPlay.selfDrawBonus > 0);
+  assert.deepEqual(run.hand.map(tile => tile.kind), [18]);
+  const previous = createRun(operationId(2), { seed: 5, opening, rulesVersion: RANDOM_ENHANCEMENT_RULES });
+  assert.ok(moveRun(previous, { action: 'peek-draw' }).error);
+});
+
+test('听牌建议基于当前余牌，并反映定缺限制', () => {
+  const wait = [0, 1, 2, 3, 4, 5, 7].map(kind => copy(kind));
+  const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand: wait, deck: [copy(7, 1).id, copy(20).id] }) });
+  Object.assign(run, { round: 2, cleared: 2 });
+  const game = publicRun(run);
+  const options = listeningOptions(game.hand, game.remaining, scoringContext(game), game.remainingEnhanced);
+  assert.ok(options.some(option => option.matches.some(match => match.kind === 7 && match.count === 1)));
+  assert.deepEqual(listeningOptions(game.hand, game.remaining, { ...scoringContext(game), huBlocked: true }), []);
+});
+
+test('构筑方向和点化三选一使用已生成的候选', () => {
+  const run = createRun(operationId(1), { seed: 5 });
+  Object.assign(run, { phase: 'shop', cleared: 1, gold: 20,
+    shop: { jokers: ['lamp', 'terminal', 'hoarder'], tarots: ['gild'],
+      enhanceKinds: { gold: [0, 1, 2], jade: [0, 1, 2] }, editIds: [], rerollCost: 3 } });
+  assert.equal(moveRun(run, { action: 'choose-route', item: 'pairs' }).error, undefined);
+  assert.equal(run.buildRoute, 'pairs');
+  assert.ok(moveRun(run, { action: 'choose-route', item: 'runs' }).error);
+  assert.ok(moveRun(run, { action: 'edit-tarot', ids: ['gild', 3] }).error);
+  assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['gild', 1] }).error, undefined);
+  assert.ok([4, 5, 6, 7].every(id => run.enhancements[id] === 'gold'));
+  assert.equal(run.gold, 17);
+});
+
+test('起手对照只改变每关发牌张数，出牌后仍补回十一张', () => {
+  const run = createRun(operationId(1), { seed: 55, experimentalOpeningSize: 13 });
+  assert.equal(run.hand.length, 13);
+  Object.assign(run, { phase: 'shop', cleared: 1 });
+  assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
+  assert.equal(run.hand.length, 13);
+});
 
 test('一至八筒加三张九筒可推荐十一张清一色，拆散后可推荐八张清一色', () => {
   const hand = [...Array.from({ length: 8 }, (_, index) => copy(9 + index)),
@@ -435,8 +542,9 @@ test('终局锁定通关后可直接结算，或继续记分并按最终余额�
 
 test('开局点化保留同种子牌墙，免费刷新与符箓减免各自消耗天赋次数', () => {
   const seed = 5;
-  const plain = createRun(operationId(1), { seed });
-  const run = createRun(operationId(2), { seed, talentLevels: { shop: 1, capital: 2, opening: 3, tarot: 2 } });
+  const plain = createRun(operationId(1), { seed, rulesVersion: RANDOM_ENHANCEMENT_RULES });
+  const run = createRun(operationId(2), { seed, rulesVersion: RANDOM_ENHANCEMENT_RULES,
+    talentLevels: { shop: 1, capital: 2, opening: 3, tarot: 2 } });
   assert.deepEqual(run.hand.map(tile => tile.id), plain.hand.map(tile => tile.id));
   assert.deepEqual(run.deck, plain.deck);
   assert.deepEqual(publicRun(run).enhancedCounts, { gold: 3, ruby: 3, jade: 0, bamboo: 0 });

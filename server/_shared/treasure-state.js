@@ -1,4 +1,5 @@
 import { TREASURE_GROUP_NAMES } from '../../tree/garden-copy.mjs';
+import { ENTRY_FEE as MATCH_ENTRY_FEE, TICKET_ID as MATCH_TICKET } from '../../tree/shasha-match-engine.mjs';
 import { hasDeckRules } from '../../tree/mahjong-rules.mjs';
 import { TREASURE_COIN_LIMIT as MAX } from './store.js';
 import { GIFT_GOODS, HOUR, LIU_GIFTS, MINUTE, SLOTS_PER_HOUR, VISIT_WINDOW, visitForSlot, visitSlotAt } from '../../tree/visitor-schedule.mjs';
@@ -57,6 +58,7 @@ const shop = {
   campfire: 12,
   hotpot: 9,
   'mahjong-ticket': 20,
+  [MATCH_TICKET]: MATCH_ENTRY_FEE,
   'shasha-call': 200,
 };
 const skinShop = {
@@ -113,7 +115,10 @@ function mergeStates(states, now) {
 
 // 合并本地老存档 + 云端历史上按访客分开的那些行。
 async function adopt(store, legacy, now, extra = []) {
-  const states = [readState(legacy, now), ...extra];
+  const local = readState(legacy, now);
+  // 入场券只从共享小卖部取得，早期浏览器存档不会有这张券。
+  delete local.goods[MATCH_TICKET];
+  const states = [local, ...extra];
   try {
     for (const row of await store.list()) states.push(readState(row.state, now));
   } catch { /* 读不到旧行就只用本地存档建。 */ }
@@ -173,7 +178,7 @@ async function operateTreasure(store, input) {
   if (action === 'sell' && (typeof item !== 'string' || !Object.hasOwn(prices, item))) return fail(400, '没有这种宝物。');
   if (action === 'sell-set' && !setsById.has(item)) return fail(400, '没有这套宝物。');
   if (action === 'buy' && (typeof item !== 'string' || !Object.hasOwn(shop, item))) return fail(400, '小卖部里没有这件东西。');
-  if (action === 'use' && (typeof item !== 'string' || item === 'hotpot' || item === 'mahjong-ticket' || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
+  if (action === 'use' && (typeof item !== 'string' || ['hotpot', 'mahjong-ticket', MATCH_TICKET].includes(item) || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
   if (action === 'claim-visitor' && (!Number.isSafeInteger(item) || item < 0)) return fail(400, '找不到这次拜访。');
   if (action === 'buy-skin' || action === 'equip-skin') {
     if (typeof item !== 'string' || !(Object.hasOwn(skinShop, item) || (action === 'equip-skin' && Object.hasOwn(defaultOutfits, item)))) {
@@ -207,7 +212,7 @@ async function operateTreasure(store, input) {
   const state = snapshot(row, now);
   const reply = (status, current, extra) => {
     // 普通宝箱快照和错误响应都不会带出牌堆、续局凭证或结算账本。
-    const { visitorLog = [], mahjong, ...treasure } = current;
+    const { visitorLog = [], mahjong, shashaMatch, ...treasure } = current;
     const record = visitInProgress && visitorLog.find(entry => entry.slot === slot);
     const visitor = record ? { id: record.id, slot, endsAt: hourStart + VISIT_WINDOW, gift: record.claimed ? null : record.gift } : null;
     const pending = [];
@@ -221,6 +226,7 @@ async function operateTreasure(store, input) {
     if (visitorHistory !== 'paged') treasure.visitorLog = visitorLog.slice(0, VISIT_PAGE_SIZE);
     return { status, body: { treasure, prices, treasureSets, shop, skinShop, serverTime: now, visitor,
       mahjongActive: Boolean(mahjong?.localTickets?.some(ticket => hasDeckRules(ticket.rulesVersion))),
+      shashaMatchActive: Boolean(shashaMatch?.active?.length),
       visitSummary: { latestSlot: visitorLog[0]?.slot ?? slot, pending, pendingCount }, nextVisitAt: hourStart + HOUR, ...extra } };
   };
   if (action === 'sync') return reply(200, state);

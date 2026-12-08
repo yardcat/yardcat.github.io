@@ -20,11 +20,13 @@ export const DECK_RULES = 8;
 export const BALANCED_SCORE_RULES = 9;
 export const FINAL_CONTINUATION_RULES = 10;
 export const RANDOM_ENHANCEMENT_RULES = 11;
-export const CURRENT_RULES = RANDOM_ENHANCEMENT_RULES;
+export const DRAW_CHOICE_RULES = 12;
+export const CURRENT_RULES = DRAW_CHOICE_RULES;
 export const ELITE_TARGET = 2940;
 export const CHECKPOINT = 5;
 
-export const hasRandomEnhancement = rulesVersion => rulesVersion === RANDOM_ENHANCEMENT_RULES;
+export const hasDrawChoice = rulesVersion => rulesVersion === DRAW_CHOICE_RULES;
+export const hasRandomEnhancement = rulesVersion => rulesVersion === RANDOM_ENHANCEMENT_RULES || hasDrawChoice(rulesVersion);
 export const hasFinalContinuation = rulesVersion => rulesVersion === FINAL_CONTINUATION_RULES || hasRandomEnhancement(rulesVersion);
 export const hasBalancedRules = rulesVersion => rulesVersion === BALANCED_SCORE_RULES || hasFinalContinuation(rulesVersion);
 export const hasDeckRules = rulesVersion => rulesVersion === DECK_RULES || hasBalancedRules(rulesVersion);
@@ -41,6 +43,14 @@ export const CLEAR_TALENT_GOLD_RATE = 5;
 export const TALENT_DISCARD_ROUNDS = [4, 6, 7];
 export const TALENT_HU_CHIPS = [0, 10, 18, 25];
 export const ECONOMY_HU_CHIPS = [0, 15, 30, 50];
+export const BUILD_ROUTES = {
+  pairs: { name: '对子', jokers: ['double', 'replay258', 'treasure258', 'holdTerminal', 'bloom'],
+    planets: ['pair', 'twoPair', 'linkedPair', 'sevenPairs'] },
+  runs: { name: '顺子', jokers: ['ginkgo', 'silk', 'tea', 'chainMaster', 'gapRun'],
+    planets: ['sequence', 'fourRun', 'long', 'pingHu'] },
+  hu: { name: '留听', jokers: ['lamp', 'wind', 'shiny', 'smallHu', 'wildcard'],
+    planets: ['pingHu', 'sevenPairs', 'daiYaoJiu'] },
+};
 export const TALENTS = {
   draw: {
     name: '加摸减费',
@@ -679,6 +689,43 @@ export function waitingTiles(selected, counts, context = {}, enhanced = {}, { pa
   return { matches, hits, total, chance: total ? hits / total : 0 };
 }
 
+// 分步遍历听口，界面可在枚举时让出主线程。
+export function* iterateListeningOptions(hand, counts, context = {}, enhanced = {}, { paid = false, lengths } = {}) {
+  if (context.huBlocked) return;
+  const searchLengths = lengths ?? (context.jokers?.includes('smallHu') ? [13, 10, 7, 4] : [13, 10, 7]);
+  const selected = [];
+  const seen = new Set();
+  function* collect(start, length) {
+    if (selected.length === length) {
+      const signature = selected.map(tile => [tile.kind, tile.enhance ?? '', Boolean(tile.paid), Boolean(tile.tempRuby)].join(':'))
+        .sort().join('|');
+      if (seen.has(signature)) { yield null; return; }
+      seen.add(signature);
+      const waiting = waitingTiles(selected, counts, context, enhanced, { paid });
+      const matches = waiting.matches.filter(match => match.meld.family === '川麻胡牌'
+        && !(context.boss === 'missingSuit' && tileSuit(match.kind) === context.missingSuit));
+      if (!matches.length) { yield null; return; }
+      const hits = matches.reduce((sum, match) => sum + match.count, 0);
+      yield { tiles: [...selected], matches, hits, total: waiting.total };
+      return;
+    }
+    for (let index = start; index <= hand.length - (length - selected.length); index += 1) {
+      selected.push(hand[index]);
+      yield* collect(index + 1, length);
+      selected.pop();
+    }
+  }
+  for (const length of searchLengths) {
+    if (length <= hand.length) yield* collect(0, length);
+  }
+}
+
+export function listeningOptions(hand, counts, context = {}, enhanced = {}, options = {}) {
+  const result = [...iterateListeningOptions(hand, counts, context, enhanced, options)].filter(Boolean);
+  result.sort((a, b) => b.hits - a.hits || b.matches[0].meld.score - a.matches[0].meld.score);
+  return result;
+}
+
 // 保留完整的成牌选择。全选同门时，可以从选中的牌里打出一手胡牌。
 export function resolvePlaySelection(tiles, context = {}) {
   const meld = evaluateMeld(tiles, context);
@@ -694,7 +741,7 @@ export function bestMeldInHand(hand, context = {}, { huOnly = false, accepts } =
   let best = null;
   const consider = tiles => {
     const meld = evaluateMeld(tiles, context);
-    if (meld && (!accepts || accepts(meld, tiles))
+    if (meld && (!huOnly || meld.family === '川麻胡牌') && (!accepts || accepts(meld, tiles))
       && (!best || meld.score > best.meld.score || (meld.score === best.meld.score && tiles.length > best.tiles.length))) {
       best = { tiles: [...tiles], meld };
     }
@@ -712,7 +759,9 @@ export function bestMeldInHand(hand, context = {}, { huOnly = false, accepts } =
         selected.pop();
       }
     }
-    const lengths = huOnly ? [8, 11, 14] : context.huBlocked ? [2, 3, 4, 5] : [2, 3, 4, 5, 8, 11, 14];
+    const huLengths = hasDrawChoice(context.rulesVersion) && context.jokers?.includes('smallHu')
+      ? [5, 8, 11, 14] : [8, 11, 14];
+    const lengths = huOnly ? huLengths : context.huBlocked ? [2, 3, 4, 5] : [2, 3, 4, 5, 8, 11, 14];
     for (const length of lengths) {
       if (length <= hand.length) combinations(0, length);
     }

@@ -1,4 +1,4 @@
-import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.3.0';
+import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.3.1';
 const ASSETS = {
   dance: new URL('./shasha-frames/dance.webp?v=2', import.meta.url).href,
   sing: new URL('./shasha-frames/sing.webp?v=2', import.meta.url).href,

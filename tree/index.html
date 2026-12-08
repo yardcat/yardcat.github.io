@@ -14,13 +14,15 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.42">
-  <script type="module" src="./garden.js?v=3.36.68"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.71">
+  <!-- 麻将界面的简洁治愈版覆盖样式：放在 style.css 之后生效，删除本行即回退到原样式。 -->
+  <link rel="stylesheet" href="./mahjong-calm.css?v=1.0.0">
+  <script type="module" src="./garden.js?v=3.36.72"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.68" hidden>v3.36.68</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.72" hidden>v3.36.72</span>
     </header>
 
     <div class="garden-layout">
@@ -519,6 +521,7 @@
       <h2 id="treasure-title">沙沙的宝箱</h2>
       <p class="treasure-balance"><span id="treasure-balance">—</span> 沙币</p>
     </div>
+    <button id="open-shasha-match" class="button hang shasha-match-entry" type="button" aria-haspopup="dialog" aria-controls="shasha-match">沙沙消消乐</button>
     <div class="treasure-tabs" role="tablist" aria-label="宝箱与商店">
       <button type="button" role="tab" id="treasure-tab-items" aria-controls="treasure-panel-items" aria-selected="true">我的宝物</button>
       <button type="button" role="tab" id="treasure-tab-shop" aria-controls="treasure-panel-shop" aria-selected="false" tabindex="-1">商店</button>
@@ -556,7 +559,66 @@
     </div>
   </dialog>
 
+  <dialog id="shasha-match" class="shasha-match" aria-labelledby="shasha-match-title">
+    <header class="shasha-match-head">
+      <h2 id="shasha-match-title">沙沙消消乐</h2>
+      <button class="button hang" data-match="close" type="button" autofocus>返回</button>
+    </header>
+    <p data-match="status" class="shasha-match-status" role="status" hidden></p>
+    <div data-match="lobby" class="shasha-match-lobby">
+      <div class="shasha-match-note">
+        <img data-match="portrait" alt="" width="76" height="84" decoding="async">
+        <p>风把我刚挑好的风铃挂件吹散了，陪我找一找？</p>
+      </div>
+      <p class="shasha-match-help">交换相邻的挂件，让三个同形挂件横着或竖着连起来。四连、五连和交叉消除会留下有特效的风铃。</p>
+      <p data-match="wallet" class="shasha-match-wallet"></p>
+      <div class="shasha-match-actions">
+        <button class="button primary" data-match="start" type="button" disabled>用一张券开局</button>
+        <button class="button hang" data-match="shop" type="button">去小卖部</button>
+      </div>
+      <section class="shasha-match-ranking" aria-labelledby="shasha-match-ranking-title">
+        <h3 id="shasha-match-ranking-title">历史得分前五</h3>
+        <ol data-match="ranking"></ol>
+        <p data-match="rank-empty" hidden>还没有结算成绩。</p>
+      </section>
+    </div>
+    <div data-match="game" class="shasha-match-game" hidden>
+      <div class="shasha-match-board-region">
+        <div class="shasha-match-board" data-match="board" role="grid" aria-label="沙沙消消乐棋盘"></div>
+        <div class="shasha-match-actions">
+          <button class="button hang" data-match="hint" type="button">提示</button>
+          <button class="button hang" data-match="sound" type="button" aria-pressed="false">风铃声</button>
+        </div>
+      </div>
+      <section class="shasha-match-goals" aria-labelledby="shasha-match-stage">
+        <h3 id="shasha-match-stage" data-match="stage"></h3>
+        <dl class="shasha-match-numbers">
+          <div><dt>剩余步数</dt><dd data-match="steps"></dd></div>
+          <div><dt>本轮总分</dt><dd data-match="score"></dd></div>
+        </dl>
+        <ul data-match="goals"></ul>
+        <p data-match="play-message" class="shasha-match-message" role="status"></p>
+        <button class="button hang" data-match="abandon" type="button">放弃本轮</button>
+      </section>
+    </div>
+    <section data-match="route" class="shasha-match-route" aria-labelledby="shasha-match-route-title" hidden>
+      <h3 id="shasha-match-route-title" data-match="route-title" tabindex="-1"></h3>
+      <p data-match="route-message"></p>
+      <div class="shasha-match-choices" data-match="choices"></div>
+      <button class="button hang" data-match="abandon-route" type="button">放弃本轮</button>
+    </section>
+    <section data-match="result" class="shasha-match-result" aria-labelledby="shasha-match-result-title" hidden>
+      <h3 id="shasha-match-result-title" data-match="result-title" tabindex="-1"></h3>
+      <p data-match="result-message"></p>
+      <dl data-match="receipt" class="shasha-match-numbers"></dl>
+      <button class="button hang" data-match="lobby-return" type="button">回大厅</button>
+    </section>
+    <button class="button hang shasha-match-retry" data-match="retry" type="button" hidden>重试</button>
+  </dialog>
+
   <dialog id="mahjong" class="mahjong" aria-label="花开半夏麻将">
+    <div id="mahjong-feedback-layer" class="mahjong-feedback-layer" aria-hidden="true"></div>
+    <span id="mahjong-gain-status" class="mahjong-gain-status" role="status" aria-live="polite"></span>
     <header class="mahjong-header">
       <div class="mahjong-header-actions">
         <button id="close-mahjong" class="button hang" type="button" autofocus>
@@ -626,6 +688,11 @@
           </div>
           <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
           <p id="mahjong-draw-hint" class="mahjong-placeholder" hidden></p>
+          <div class="mahjong-advice-actions">
+            <button class="button hang" id="mahjong-peek-draw" type="button">先摸一张</button>
+            <button class="button hang" id="mahjong-listening" type="button">查看听牌</button>
+          </div>
+          <div id="mahjong-listening-results" class="mahjong-listening-results" role="status" hidden></div>
           <div id="mahjong-preview" class="mahjong-preview" hidden>
             <div id="mahjong-formula" class="mahjong-formula" aria-live="polite"></div>
             <details class="mahjong-breakdown" id="mahjong-breakdown" hidden>

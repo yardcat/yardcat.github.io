@@ -176,6 +176,7 @@ export const SHOP_COPY = {
   campfire: { name: '火堆装扮', caption: '怕冷的沙沙啊', note: '烧起来啦' },
   hotpot: { name: '火锅', caption: '咕嘟咕嘟，等沙沙来开饭' },
   'mahjong-ticket': { name: '花开半夏入场券', caption: '花开半夏麻将馆的入场凭证', note: '使用后进入麻将模式' },
+  'shasha-match-ticket': { name: '沙沙消消乐入场券', caption: '陪沙沙沿着后院找回风铃挂件', note: '在大厅确认后消耗一张开局' },
   'shasha-call': { name: '沙沙的呼唤', caption: '这谁能抵挡得住啊', note: '我来啦, mua' },
 };
 

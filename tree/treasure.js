@@ -1,5 +1,5 @@
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.3.0';
-import { requestId, requestTreasure } from './shared-garden.js?v=3.5.3';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.3.1';
+import { requestId, requestTreasure } from './shared-garden.js?v=3.5.4';
 import { shopArt } from './shop-art.js?v=3.8.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
@@ -44,6 +44,7 @@ const SHOP = [
   { id: 'campfire', glyph: '🔥' },
   { id: 'hotpot', glyph: '🍲', placeOnFire: true },
   { id: 'mahjong-ticket', glyph: '🀄', opensMahjong: true },
+  { id: 'shasha-match-ticket', glyph: '🍃', opensMatch: true },
   { id: 'shasha-call', glyph: '💬' },
 ].map(item => ({ ...item, ...SHOP_COPY[item.id] }));
 
@@ -570,6 +571,13 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (changing) return;
     const returnFocus = button === document.activeElement;
     const fromPouch = message === pouchStatus;
+    if (item.opensMatch) {
+      const focus = fromPouch ? pouchToggle : document.querySelector('#open-shasha-match');
+      hooks.openShashaMatch?.(focus, () => {
+        if (fromPouch) setPouchOpen(false);
+      });
+      return;
+    }
     if (item.opensMahjong) {
       if (fromPouch) setPouchOpen(false);
       if (chest.open) chest.close();
@@ -640,6 +648,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const item = LOOT.find(entry => entry.id === id);
     if (item) showCaption(`预览：${item.name}`, item.caption, item);
     else if (id === 'mahjong-ticket') showCaption('预览：花开半夏入场券', '在小卖部购买后使用，即可进入花开半夏麻将模式');
+    else if (id === 'shasha-match-ticket') showCaption('预览：沙沙消消乐入场券', '在大厅确认后，陪沙沙找一轮风铃挂件。');
     else if (CATALOG_GOODS.some(entry => entry.id === id)) hooks.useItem?.(id, showCaption, { preview: true });
   }
 
@@ -854,5 +863,5 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   }
 
   syncThrottled();
-  return { sync, syncThrottled, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
+  return { sync, syncThrottled, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
 }

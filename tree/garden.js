@@ -1,24 +1,24 @@
-import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.0';
+import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.1';
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.0';
 import { createLeafLayer } from './leaves.js?v=3.1.2';
-import { createCritters } from './animals.js?v=3.2.9';
+import { createCritters } from './animals.js?v=3.2.10';
 import { createSky } from './sky.js?v=3.1.2';
 import { createFx } from './fx.js?v=3.1.1';
 import { createFireworks } from './fireworks.js?v=3.6.0';
-import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.3';
-import { createBarrage } from './barrage.js?v=3.4.8';
-import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.3';
+import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.4';
+import { createBarrage } from './barrage.js?v=3.4.9';
+import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.4';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.8';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.1';
-import { createShashaPerformance } from './shasha-performance.js?v=1.3.10';
-import { createVisitors } from './visitors.js?v=1.7.4';
-import { mountGardenDebug } from './debug.js?v=3.4.3';
-import { createSeasons } from './seasons.js?v=1.0.4';
+import { mountTreasure } from './treasure.js?v=3.22.9';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.2';
+import { createShashaPerformance } from './shasha-performance.js?v=1.3.11';
+import { createVisitors } from './visitors.js?v=1.7.5';
+import { mountGardenDebug } from './debug.js?v=3.4.4';
+import { createSeasons } from './seasons.js?v=1.0.5';
 import { createRiver } from './river.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.0';
-import { mountMahjong } from './mahjong.js?v=3.7.54';
+import { mountMahjong } from './mahjong.js?v=3.7.57';
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -614,8 +614,37 @@ visitors = createVisitors(scene, {
   previewItem: id => treasure.previewItem(id),
 });
 let mahjong;
+let shashaMatch;
+let loadingShashaMatch;
+const matchEntry = document.querySelector('#open-shasha-match');
+async function openShashaMatch(returnFocus = matchEntry, beforeOpen) {
+  if (loadingShashaMatch) return;
+  if (!shashaMatch) {
+    matchEntry.textContent = '正在打开…';
+    loadingShashaMatch = import('./shasha-match.js?v=1.0.1');
+    try {
+      const { mountShashaMatch } = await loadingShashaMatch;
+      shashaMatch = mountShashaMatch(document.querySelector('#shasha-match'), {
+        applyWallet: treasure.applySnapshot,
+        openShop: treasure.openShop,
+        onToggle: setScenePaused,
+      });
+      matchEntry.textContent = '沙沙消消乐';
+    } catch {
+      matchEntry.textContent = '重试打开消消乐';
+      if (!document.querySelector('#treasure').open) notify('暂时打不开沙沙消消乐，请重试。', 'error');
+      return;
+    } finally {
+      loadingShashaMatch = null;
+    }
+  }
+  beforeOpen?.();
+  shashaMatch.open(returnFocus);
+}
+matchEntry.addEventListener('click', () => openShashaMatch());
 const treasure = mountTreasure(scene, isTreeAt, {
   useItem,
+  openShashaMatch,
   openMahjong: options => mahjong?.open(options),
   hasActiveMahjong: () => Boolean(mahjong?.hasActive()),
   onVisitor: visitors.update,

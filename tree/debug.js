@@ -1,4 +1,4 @@
-import { requestMahjongRecords } from './shared-garden.js?v=3.5.3';
+import { requestMahjongRecords } from './shared-garden.js?v=3.5.4';
 
 const LOG_LIMIT = 40;
 const BARRAGE_LIMIT = 50;

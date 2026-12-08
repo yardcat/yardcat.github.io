@@ -31,6 +31,7 @@ const sync = await treasureRequest({ action: 'sync', withFeed: true, visitorHist
 const t = sync.treasure;
 if (!t) throw new Error('响应里没有 treasure，接口结构变了？');
 if (sync.mahjongActive) throw new Error('麻将馆有一把未结算，请结算后再导出，或直接备份服务器存档。');
+if (sync.shashaMatchActive) throw new Error('沙沙消消乐有未结算的游戏，请结算后再导出，或直接备份服务器存档。');
 if (sync.visitSummary) {
   const visitorLog = [];
   let before;

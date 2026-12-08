@@ -1,4 +1,4 @@
-import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.3.0';
+import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.3.1';
 import { createCampfireFlame } from './campfire-flame.js?v=1.0.1';
 const SHASHA_EATING = new URL('../feed/assets/shasha-eating.webp', import.meta.url).href;
 const SHASHA_HAPPY = new URL('../feed/assets/shasha-happy.webp', import.meta.url).href;

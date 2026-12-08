@@ -1,0 +1,503 @@
+/* ==========================================================================
+   麻将界面 · 简洁治愈版覆盖样式（v1）
+   --------------------------------------------------------------------------
+   依据：《沙沙的后院-美术风格提案.md》色彩板 + 《沙沙的后院-美术评审报告.md》第 3 节。
+   用法：在 style.css 之后引入本文件即可生效；删除本文件即完全回退到原样式。
+   设计口径：
+     - 全界面色值收敛到提案色彩板（16 色以内），取消深墨绿底；
+     - 明度从「亮—暗—亮」三明治改为「亮—略深—亮」，与花园主场景连续；
+     - 状态不靠色相区分，一律「颜色 + 形状」双通道；
+     - 无渐变、无模糊阴影，圆角统一三档。
+   ========================================================================== */
+
+/* ---------- 1. 调色板：整套变量重写 ---------- */
+.mahjong[open],
+.mahjong-guide-dialog,
+.mahjong-confirm {
+  /* 界面底色：与花园右侧面板同族 */
+  --mj-bg: #eef2ec;          /* 弹窗底 */
+  --mj-surface: #f7f9f5;     /* 卡片底（比弹窗底亮 1 档） */
+  --mj-raised: #e2e9e1;      /* 牌桌底 / 嵌套块 */
+  --mj-line: #d5ded4;        /* 分隔线 */
+  --mj-line-soft: #e3eae2;   /* 弱分隔线 */
+
+  /* 文字 */
+  --mj-ink: #2f3b34;         /* 正文，对底色约 11:1 */
+  --mj-ink-soft: #6b7a70;    /* 次要文字，对底色约 4.6:1 */
+
+  /* 品牌与强调 */
+  --mj-primary: #4d7261;     /* 主色：主按钮、选中 */
+  --mj-primary-ink: #fffdf6; /* 主按钮文字 */
+  --mj-accent: #8fb09c;      /* 辅色：徽标、进度 */
+  --mj-warm: #d06a5e;        /* 点缀暖红：仅「出牌」主操作与危险提示 */
+
+  /* 牌面 */
+  --mj-tile: #fffdf6;        /* 牌面底，最高明度 */
+  --mj-tile-edge: #c9d3c9;   /* 牌底厚度（硬边，无模糊） */
+  --mj-tile-ink: #3d5a4c;    /* 牌面墨色 */
+
+  /* 阴影：统一硬边 */
+  --mj-shadow: #c9d3c9;
+  --mj-shadow-strong: #b7c4b9;
+
+  color-scheme: light;
+  background: var(--mj-bg);
+  color: var(--mj-ink);
+  border-color: var(--mj-line);
+  box-shadow: 0 2px 0 var(--mj-shadow);
+}
+
+.mahjong[open] { border-radius: 1.25rem; }
+
+/* 遮罩：从 66% 黑绿降到 25%，让花园透出来，进出麻将有连续感 */
+.mahjong::backdrop,
+.mahjong-guide-dialog::backdrop,
+.mahjong-confirm::backdrop { background: #5b6b6140; }
+
+/* ---------- 2. 顶栏 ---------- */
+.mahjong-header {
+  background: var(--mj-bg);
+  color: var(--mj-ink);
+  border-bottom-color: var(--mj-line);
+}
+.mahjong .mahjong-header-actions .button {
+  color: var(--mj-ink);
+  border-radius: 999px;
+}
+.mahjong .mahjong-header-actions .button:hover:enabled { background: var(--mj-raised); }
+.mahjong-header-actions svg { stroke: currentColor; }
+
+/* 「回后院」保持次按钮形态，不抢注意力 */
+#close-mahjong {
+  background: var(--mj-tile);
+  border-color: var(--mj-line);
+  color: var(--mj-ink);
+  box-shadow: 0 2px 0 var(--mj-shadow);
+}
+#close-mahjong:hover:enabled { background: var(--mj-raised); border-color: var(--mj-line); }
+
+/* 「放弃」弱化为文字按钮，危险色只在 hover 时出现 */
+.mahjong .mahjong-header-actions #mahjong-settle { color: var(--mj-ink-soft); }
+.mahjong .mahjong-header-actions #mahjong-settle:hover:enabled {
+  background: #f6e6e3;
+  color: var(--mj-warm);
+}
+.mahjong-header-divider { background: var(--mj-line); }
+
+/* ---------- 3. HUD 记分卡 ---------- */
+.mahjong-hud {
+  background: var(--mj-surface);
+  color: var(--mj-ink);
+  border-bottom-color: var(--mj-line);
+}
+.mahjong-scorecard {
+  background: var(--mj-tile);
+  border-color: var(--mj-line);
+  /* 左侧色条保留，但换成辅色，不再是金色 */
+  border-inline-start: .22rem solid var(--mj-accent);
+  border-radius: .9rem;
+  box-shadow: 0 2px 0 var(--mj-shadow);
+}
+.mahjong-round h3 { color: var(--mj-ink); }
+.mahjong-round-score { color: var(--mj-ink-soft); }
+.mahjong-round-score strong { color: var(--mj-primary); }
+.mahjong .mahjong-round-actions .button {
+  background: var(--mj-surface);
+  border-color: var(--mj-line);
+  color: var(--mj-ink);
+}
+.mahjong .mahjong-round-actions .button:hover:enabled { background: var(--mj-raised); }
+
+/* 进度条：轨道 = 牌桌底，填充 = 主色 */
+.mahjong-hud progress { background: var(--mj-raised); accent-color: var(--mj-primary); }
+.mahjong-hud progress::-webkit-progress-bar { background: var(--mj-raised); }
+.mahjong-hud progress::-webkit-progress-value { background: var(--mj-primary); }
+.mahjong-hud progress::-moz-progress-bar { background: var(--mj-primary); }
+
+/* 统计条 */
+.mahjong-stat { color: var(--mj-ink-soft); }
+.mahjong-stat + .mahjong-stat { border-inline-start-color: var(--mj-line); }
+.mahjong-stat strong { color: var(--mj-ink); }
+/* 「积分」原本用金色，改为辅色 + 不加粗区分 */
+.mahjong-stat.is-gold strong { color: var(--mj-primary); }
+
+.mahjong-hud .mahjong-boss {
+  background: var(--mj-raised);
+  color: var(--mj-ink);
+  border-radius: .5rem;
+}
+.mahjong-last-play { color: var(--mj-ink-soft); }
+.mahjong-last-play.is-self-draw,
+.mahjong-receipt-self-draw {
+  background: var(--mj-tile);
+  border: 1px solid var(--mj-accent);
+  color: var(--mj-primary);
+}
+.mahjong-status, .mahjong-boss {
+  background: var(--mj-raised);
+  color: var(--mj-ink);
+}
+
+/* ---------- 4. 主体：手牌区 ---------- */
+.mahjong-body { scrollbar-color: var(--mj-line) transparent; }
+
+/* 手牌区从深墨绿改为略深的浅灰绿，与界面底只差 1 档 */
+.mahjong-play-area {
+  color: var(--mj-ink);
+  /* 手牌区是全界面的「牌桌」，给一层略深的底把操作区托起来 */
+  padding: .5rem .6rem .7rem;
+  border-radius: .9rem;
+  background: var(--mj-raised);
+}
+.mahjong-hand-head h3 { color: var(--mj-ink); }
+.mahjong-hand-head h3 span { color: var(--mj-ink-soft); }
+
+.mahjong-tile {
+  background: var(--mj-tile);
+  border-color: var(--mj-line);
+  /* 牌底厚度：硬边 2px，无模糊 */
+  border-bottom: .2rem solid var(--mj-tile-edge);
+  border-radius: .5rem;
+  box-shadow: 0 2px 0 var(--mj-shadow);
+  transition: transform .14s ease, box-shadow .14s ease, border-color .14s ease;
+}
+
+/* 强化牌：不再整牌换底色，改为牌面保持不变 + 底部厚度换色（形状与颜色双通道） */
+.mahjong-tile[data-enhance="gold"] { border-bottom-color: #d9b96a; }
+.mahjong-tile[data-enhance="ruby"] { border-bottom-color: var(--mj-warm); }
+.mahjong-tile[data-enhance="jade"] { border-bottom-color: var(--mj-accent); }
+.mahjong-tile[data-enhance="bamboo"] { border-bottom-color: #8aa66a; }
+
+/* 状态：颜色 + 形状双通道 */
+.mahjong-tile.is-selected {
+  /* 形状变化：上浮 + 四周边框加粗为主色 */
+  transform: translateY(-.32rem);
+  border-color: var(--mj-primary);
+  border-width: 2px;
+  border-bottom-width: .3rem;
+  border-bottom-color: var(--mj-primary);
+  box-shadow: 0 .32rem 0 var(--mj-shadow-strong);
+}
+.mahjong-tile.is-selected:not([data-enhance]) { background: var(--mj-tile); }
+
+/* 新牌：左上角小圆点（形状标记），不靠描边颜色 */
+.mahjong-tile.is-recent { box-shadow: 0 2px 0 var(--mj-shadow); }
+.mahjong-tile.is-recent::after {
+  content: "";
+  position: absolute;
+  top: .2rem;
+  inset-inline-start: .2rem;
+  width: .42rem;
+  height: .42rem;
+  border-radius: 50%;
+  background: var(--mj-accent);
+}
+
+/* 自摸：右上角「摸」字徽（形状 + 文字），不靠金色光晕 */
+.mahjong-tile.is-self-draw { box-shadow: 0 2px 0 var(--mj-shadow); }
+.mahjong-tile.is-self-draw::after {
+  content: "摸";
+  position: absolute;
+  top: .14rem;
+  inset-inline-end: .14rem;
+  padding: 0 .16rem;
+  border-radius: .2rem;
+  background: var(--mj-primary);
+  color: var(--mj-primary-ink);
+  font-size: .56rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+/* 自摸与新牌同时出现时，文字徽优先 */
+.mahjong-tile.is-self-draw.is-recent::after {
+  content: "摸";
+  background: var(--mj-primary);
+  border-radius: .2rem;
+  width: auto;
+  height: auto;
+}
+
+/* 缺门：降饱和 + 斜纹（形状/纹理通道），不靠红框 */
+.mahjong-tile.is-missing-suit {
+  border-color: var(--mj-line);
+  border-bottom-color: var(--mj-tile-edge);
+  background:
+    repeating-linear-gradient(135deg, transparent 0 .28rem, #dfe6de 0 .42rem),
+    var(--mj-tile);
+}
+.mahjong-tile.is-missing-suit .mahjong-tile-face { opacity: .45; }
+
+/* 定缺预览：虚线外框（形状通道） */
+.mahjong-tile.is-suit-preview {
+  outline: 2px dashed var(--mj-accent);
+  outline-offset: 2px;
+}
+
+.mahjong-tile.is-kept { opacity: .62; }
+
+/* 牌上徽标：统一底色，不换色相 */
+.mahjong-tile-status > span,
+.mahjong-tile-effects {
+  background: var(--mj-raised);
+  color: var(--mj-ink);
+  border-radius: .22rem;
+}
+.mahjong-tile-status > .mahjong-tile-self-draw {
+  background: var(--mj-primary);
+  color: var(--mj-primary-ink);
+}
+
+/* ---------- 5. 预览区 / 公式 ---------- */
+.mahjong-preview {
+  background: var(--mj-surface);
+  border-color: var(--mj-line);
+  border-radius: .9rem;
+  color: var(--mj-ink);
+}
+.mahjong-placeholder, .mahjong-op { color: var(--mj-ink-soft); }
+.mahjong-chip-box, .mahjong-mult-box {
+  background: var(--mj-raised);
+  color: var(--mj-ink);
+  border-radius: .3rem;
+}
+.mahjong-total-box { color: var(--mj-primary); }
+.mahjong-triggers, .mahjong-waits { color: var(--mj-ink-soft); }
+.mahjong-waits span { background: var(--mj-raised); color: var(--mj-ink); }
+.mahjong-self-draw-preview {
+  background: var(--mj-primary);
+  color: var(--mj-primary-ink);
+}
+.mahjong-meld-tag { color: var(--mj-ink); }
+.mahjong .mahjong-breakdown > summary { color: var(--mj-ink); }
+.mahjong summary::after { border-color: var(--mj-ink-soft); }
+
+/* ---------- 6. 底部操作区 ---------- */
+.mahjong-controls {
+  background: var(--mj-bg);
+  border-top-color: var(--mj-line);
+}
+
+/* 按钮：去渐变、去模糊阴影 */
+/* 按钮：去渐变、去模糊阴影 */
+.mahjong .button {
+  border-radius: .68rem;
+  box-shadow: 0 2px 0 var(--mj-shadow);
+}
+.mahjong .mahjong-controls .button {
+  border-radius: .68rem;
+  /* 窄屏下「加摸 · 1 积分」会折成两行，单行 + 略收字号保证四键等高 */
+  white-space: nowrap;
+  font-size: .82rem;
+}
+@media (max-width: 26rem) {
+  .mahjong .mahjong-controls .button { font-size: .74rem; padding-inline: .22rem; letter-spacing: 0; }
+}
+
+/* 主按钮：纯色墨绿 */
+.mahjong .primary {
+  background: var(--mj-primary);
+  border-color: var(--mj-primary);
+  color: var(--mj-primary-ink);
+  box-shadow: 0 2px 0 #3d5a4c;
+}
+.mahjong .primary:hover:enabled { background: #426354; border-color: #426354; }
+
+/* 次按钮：牌面底 + 细边 */
+.mahjong .hang {
+  background: var(--mj-tile);
+  border-color: var(--mj-line);
+  color: var(--mj-ink);
+}
+.mahjong .hang:hover:enabled { background: var(--mj-raised); border-color: var(--mj-line); }
+
+.mahjong .mahjong-text-button { color: var(--mj-ink-soft); }
+.mahjong .mahjong-text-button:hover:enabled { background: var(--mj-raised); color: var(--mj-ink); }
+
+/* 「出牌」是唯一保留暖红的按钮：它是全界面最重要的操作 */
+.mahjong .mahjong-controls .primary {
+  background: var(--mj-warm);
+  border-color: var(--mj-warm);
+  color: #fffdf6;
+  box-shadow: 0 2px 0 #b5554a;
+}
+.mahjong .mahjong-controls .primary:hover:enabled { background: #c25d51; border-color: #c25d51; }
+
+/* 自摸态：形状 + 文字双重提示，不换色相 */
+.mahjong .mahjong-controls .primary.is-self-draw:enabled {
+  background: var(--mj-warm);
+  border-color: var(--mj-warm);
+  color: #fffdf6;
+}
+.mahjong .mahjong-controls .primary.is-self-draw:hover:enabled {
+  background: #c25d51;
+  border-color: #c25d51;
+}
+
+/* 禁用态：降饱和 + 虚线边（形状通道） */
+.mahjong .mahjong-controls .hang:disabled,
+.mahjong .mahjong-controls .primary:disabled {
+  background: var(--mj-raised);
+  border: 1px dashed var(--mj-line);
+  color: var(--mj-ink-soft);
+  box-shadow: none;
+  opacity: 1;
+}
+
+/* 「推荐一手」按下态：加粗描边 + 底色，不换色相 */
+.mahjong-actions #mahjong-hint[aria-pressed="true"] {
+  border-color: var(--mj-primary);
+  border-bottom-width: .2rem;
+  color: var(--mj-primary);
+}
+
+/* ---------- 7. 卡片：锦囊 / 小铺 / 天赋 ---------- */
+/* 稀有度：统一底色 + 徽标形状，不再用 4 套色相主题 */
+.mahjong-joker, .mahjong-shop-card {
+  --card-color: var(--mj-surface);
+  --card-shadow: var(--mj-shadow);
+  --card-line: var(--mj-line);
+  --card-accent: var(--mj-ink-soft);
+  background: var(--mj-surface);
+  border: 1px solid var(--mj-line);
+  border-radius: .9rem;
+  box-shadow: 0 2px 0 var(--mj-shadow);
+  color: var(--mj-ink);
+}
+/* 稀有 / 传说 / 牌谱 / 符箓：一律只换左侧色条的形状与粗细，底色不变 */
+:is(.mahjong-joker, .mahjong-shop-card).is-rare,
+:is(.mahjong-joker, .mahjong-shop-card).is-legendary,
+.mahjong-shop-card.is-planet,
+.mahjong-shop-card.is-tarot {
+  --card-color: var(--mj-surface);
+  --card-shadow: var(--mj-shadow);
+  --card-line: var(--mj-line);
+  --card-accent: var(--mj-ink-soft);
+  background: var(--mj-surface);
+  border-color: var(--mj-line);
+}
+:is(.mahjong-joker, .mahjong-shop-card).is-rare { border-inline-start: .28rem solid var(--mj-accent); }
+:is(.mahjong-joker, .mahjong-shop-card).is-legendary { border-inline-start: .28rem double var(--mj-primary); }
+.mahjong-shop-card.is-planet { border-inline-start: .28rem solid var(--mj-line-soft); }
+.mahjong-shop-card.is-tarot { border-inline-start: .28rem dashed var(--mj-accent); }
+
+.mahjong-joker-title strong, .mahjong-card-head strong { color: var(--mj-ink); }
+.mahjong-joker-title em, .mahjong-card-head em { color: var(--mj-ink-soft); }
+.mahjong-joker small, .mahjong-shop-card small,
+.mahjong-joker-empty, .mahjong-shop-empty { color: var(--mj-ink-soft); }
+.mahjong :is(.mahjong-joker, .mahjong-shop-card) .button.hang {
+  background: var(--mj-tile);
+  border-color: var(--mj-line);
+  color: var(--mj-ink);
+}
+.mahjong :is(.mahjong-joker, .mahjong-shop-card) .button.hang:hover:enabled { background: var(--mj-raised); }
+
+/* 小铺 */
+.mahjong-shop {
+  background: var(--mj-surface);
+  border-color: var(--mj-line);
+  border-radius: .9rem;
+  color: var(--mj-ink);
+}
+.mahjong-shop-reward, .mahjong-shop-notice { color: var(--mj-primary); }
+.mahjong-shelf {
+  --shelf-accent: var(--mj-accent);
+  background: var(--mj-tile);
+  border-color: var(--mj-line);
+  border-inline-start: .22rem solid var(--shelf-accent);
+  border-radius: .9rem;
+}
+.mahjong-shelf.is-planet { --shelf-accent: var(--mj-line-soft); }
+.mahjong-shelf.is-tarot { --shelf-accent: var(--mj-accent); }
+.mahjong-shelf h4 { color: var(--mj-primary); }
+.mahjong-shelf h4::before { background: var(--shelf-accent); }
+
+.mahjong-choices { background: var(--mj-raised); border-radius: .9rem; }
+.mahjong .mahjong-choices button[aria-pressed="true"] {
+  border-color: var(--mj-primary);
+  border-bottom-width: .2rem;
+  box-shadow: none;
+  color: var(--mj-primary);
+}
+
+/* 大厅 / 结算单 / 天赋卡 */
+.mahjong-lobby, .mahjong-receipt, .mahjong-confirm {
+  background: var(--mj-surface);
+  border-color: var(--mj-line);
+  border-radius: .9rem;
+  color: var(--mj-ink);
+}
+.mahjong-lobby p, .mahjong-confirm p { color: var(--mj-ink-soft); }
+.mahjong-talent-card {
+  background: var(--mj-tile);
+  border-color: var(--mj-line);
+  border-radius: .9rem;
+}
+.mahjong-talent-card h4 { color: var(--mj-ink); }
+.mahjong-talent-card strong { color: var(--mj-primary); }
+.mahjong-talents-unlocked {
+  background: var(--mj-surface);
+  border-color: var(--mj-line);
+  border-radius: .9rem;
+  color: var(--mj-ink);
+}
+.mahjong-talents-unlocked h4 { color: var(--mj-primary); }
+.mahjong-talents-unlocked p:last-child { color: var(--mj-ink-soft); }
+.mahjong-talents-upgrade { border-top-color: var(--mj-line); }
+.mahjong-confirm { box-shadow: 0 2px 0 var(--mj-shadow); }
+
+/* ---------- 8. 弹窗：规则 / 排行 / 锦囊 / 牌面详情 ---------- */
+.mahjong-guide-dialog {
+  background: var(--mj-bg);
+  color: var(--mj-ink);
+  border-color: var(--mj-line);
+  border-radius: 1.25rem;
+  box-shadow: 0 2px 0 var(--mj-shadow);
+}
+.mahjong-guide-header { border-bottom-color: var(--mj-line); }
+.mahjong-guide-header h3 { color: var(--mj-ink); }
+.mahjong-guide-body {
+  color: var(--mj-ink-soft);
+  scrollbar-color: var(--mj-line) transparent;
+}
+.mahjong-guide-section { border-top-color: var(--mj-line); }
+.mahjong-guide-section h4, .mahjong-guide-section summary { color: var(--mj-ink); }
+.mahjong-guide-body dl small { color: var(--mj-ink-soft); }
+.mahjong-talent-balance { color: var(--mj-primary); }
+.mahjong-receipt dl, .mahjong-guide-body dl { color: var(--mj-ink-soft); }
+.mahjong-receipt dd, .mahjong-guide-body dd { color: var(--mj-ink); }
+.mahjong-receipt dd:last-child { color: var(--mj-primary); }
+
+.mahjong-ranking-item { background: var(--mj-surface); border-radius: .7rem; }
+.mahjong-ranking-pos { color: var(--mj-ink-soft); }
+/* 前三名：形状（徽标）+ 颜色双通道，不只靠色相 */
+.mahjong-ranking-item.is-rank-1 .mahjong-ranking-pos {
+  color: var(--mj-primary);
+  font-weight: 700;
+}
+.mahjong-ranking-item.is-rank-1 .mahjong-ranking-pos::before { content: "① "; }
+.mahjong-ranking-item.is-rank-2 .mahjong-ranking-pos { color: var(--mj-ink-soft); }
+.mahjong-ranking-item.is-rank-2 .mahjong-ranking-pos::before { content: "② "; }
+.mahjong-ranking-item.is-rank-3 .mahjong-ranking-pos { color: var(--mj-ink-soft); }
+.mahjong-ranking-item.is-rank-3 .mahjong-ranking-pos::before { content: "③ "; }
+.mahjong-ranking-item.is-rank-1 .mahjong-ranking-score { color: var(--mj-primary); }
+.mahjong-ranking-score { color: var(--mj-ink); }
+.mahjong-ranking-meta, .mahjong-ranking-empty { color: var(--mj-ink-soft); }
+
+/* 牌组编辑 */
+.mahjong-deck-enhances { color: var(--mj-primary); }
+.mahjong-deck-picks label { color: var(--mj-ink); }
+
+/* ---------- 9. 无障碍与动效 ---------- */
+.mahjong :is(button, summary):focus-visible,
+.mahjong summary:focus-visible,
+.mahjong-tile-effects:focus-visible,
+.mahjong-tile-status:focus-visible {
+  outline: 2px solid var(--mj-primary);
+  outline-offset: 2px;
+}
+/* 选中态已用「上浮」表达形状变化，不再叠加模糊投影 */
+.mahjong-tile.is-drawn.is-self-draw { box-shadow: 0 2px 0 var(--mj-shadow); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mahjong-tile { transition: none; }
+}

@@ -1,101 +1,89 @@
-import { RANKS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.17';
+import { RANKS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.18';
 
-const INK = '#1e2c3a';
-const RED = '#b92b27';
-const BLUE = '#204d8c';
-const GREEN = '#256f46';
+/* 牌面配色：饱和度比原版各降约 25%，去掉近黑的 INK。
+   依据《沙沙的后院-美术风格提案.md》2.3 节。 */
+const INK = '#3d5a4c';   // 牌面墨色（替代 #1e2c3a）
+const RED = '#d06a5e';   // 暖红（替代 #b92b27）
+const BLUE = '#6f93b8';  // 雾蓝（替代 #204d8c）
+const GREEN = '#5e9c7a'; // 竹绿（替代 #256f46）
+const PAPER = '#fffdf6'; // 牌面底，用于镂空
 
-function dot(cx, cy, r, color) {
+/* 筒子：每点 2 层（实心圆 + 中心镂空点），去掉外圈描边。
+   半径下限 2.6，保证缩到 10% 仍可辨认。
+   color 缺省时落到墨色，避免漏传参数渲染成纯黑。 */
+function dot(cx, cy, r, color = INK) {
   return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/>`
-    + `<circle cx="${cx}" cy="${cy}" r="${(r * 0.58).toFixed(2)}" fill="none" stroke="#fff8e6" stroke-width="${Math.max(0.8, r * 0.16).toFixed(2)}"/>`
-    + `<circle cx="${cx}" cy="${cy}" r="${(r * 0.24).toFixed(2)}" fill="#fff8e6"/>`;
+    + `<circle cx="${cx}" cy="${cy}" r="${(r * 0.34).toFixed(2)}" fill="${PAPER}"/>`;
 }
 
 function bigOneDot() {
-  const petals = Array.from({ length: 8 }, (_, i) => {
-    const a = (i * Math.PI) / 4;
-    const px = (20 + Math.cos(a) * 8.2).toFixed(2);
-    const py = (27 + Math.sin(a) * 8.2).toFixed(2);
-    return `<circle cx="${px}" cy="${py}" r="2.2" fill="${i % 2 ? GREEN : BLUE}"/>`;
-  }).join('');
-  return `<circle cx="20" cy="27" r="12.5" fill="none" stroke="${BLUE}" stroke-width="1.8"/>`
-    + petals
-    + `<circle cx="20" cy="27" r="5.6" fill="${RED}"/>`
-    + `<circle cx="20" cy="27" r="2.8" fill="none" stroke="#fff8e6" stroke-width="1.1"/>`
-    + `<circle cx="20" cy="27" r="1.1" fill="#fff8e6"/>`;
+  // 一筒：外环 + 中心圆，2 层结构，保留「最大一筒」的辨识度。
+  return `<circle cx="20" cy="27" r="12" fill="${BLUE}"/>`
+    + `<circle cx="20" cy="27" r="8.6" fill="${PAPER}"/>`
+    + `<circle cx="20" cy="27" r="5.4" fill="${RED}"/>`
+    + `<circle cx="20" cy="27" r="1.9" fill="${PAPER}"/>`;
 }
 
-const STALK_LIGHT = { [BLUE]: '#8fb2dd', [GREEN]: '#82bd9b', [RED]: '#e39188' };
-const STALK_DARK = { [BLUE]: '#16346a', [GREEN]: '#184b2d', [RED]: '#7c1d19' };
-
+/* 条子：每根 2 层（圆角竖条 + 1 道竹节），去掉高光条与竹节高光。
+   宽度从 3.4 提到 4.2，提升缩略可读性。 */
 function stalk(x, y, h, color) {
-  // 竹竿做成圆角、带高光和两道竹节，比纯色矩形更有质感。
-  const w = 3.4;
+  const w = 4.2;
   const l = x - w / 2;
   const r = x + w / 2;
   const top = y + 0.4;
   const bot = y + h - 0.4;
-  const n1 = y + h * 0.3;
-  const n2 = y + h * 0.7;
-  const light = STALK_LIGHT[color] ?? '#9aa7b0';
-  const dark = STALK_DARK[color] ?? INK;
+  const node = y + h * 0.5;
   const f = value => value.toFixed(2);
-  return `<path d="M${f(l)} ${f(top + 1.2)} Q${f(l)} ${f(top)} ${f(l + 1.2)} ${f(top)} H${f(r - 1.2)} Q${f(r)} ${f(top)} ${f(r)} ${f(top + 1.2)} V${f(bot - 1.2)} Q${f(r)} ${f(bot)} ${f(r - 1.2)} ${f(bot)} H${f(l + 1.2)} Q${f(l)} ${f(bot)} ${f(l)} ${f(bot - 1.2)} Z" fill="${color}" stroke="${dark}" stroke-width=".4"/>`
-    + `<rect x="${f(l + 0.55)}" y="${f(top + 1.1)}" width=".75" height="${f(bot - top - 2.2)}" rx=".38" fill="${light}" opacity=".8"/>`
-    + `<path d="M${f(l + 0.3)} ${f(n1)} H${f(r - 0.3)} M${f(l + 0.3)} ${f(n2)} H${f(r - 0.3)}" stroke="${dark}" stroke-width=".55" stroke-linecap="round"/>`
-    + `<path d="M${f(l + 0.3)} ${f(n1 + 0.7)} H${f(r - 0.3)} M${f(l + 0.3)} ${f(n2 + 0.7)} H${f(r - 0.3)}" stroke="${light}" stroke-width=".4" stroke-linecap="round" opacity=".7"/>`;
+  return `<rect x="${f(l)}" y="${f(top)}" width="${w}" height="${f(bot - top)}" rx="${f(w / 2)}" fill="${color}"/>`
+    + `<rect x="${f(l)}" y="${f(node - 0.5)}" width="${w}" height="1" fill="${PAPER}"/>`;
 }
 
 function birdOneBamboo() {
-  // 幺鸡（一条）：翠竹栖鸟，补上鸟喙、眼珠、羽色层次与竹叶。
-  return `<path d="M8 40.5c5-1.6 12-1.6 17 0M22 40.5c4-1.4 8-1.4 12 0" stroke="${GREEN}" stroke-width="1.8" stroke-linecap="round" fill="none"/>`
-    + `<path d="M13 40.5v-7M28 40.5v-6" stroke="${GREEN}" stroke-width="1.4" stroke-linecap="round"/>`
-    + `<path d="M17 38c-4-4-5-10-2-15 2-4 6-6 10-5 3 1 5 3 5 6l4 1-3 2c0 5-2 9-6 11l-8 0Z" fill="${GREEN}"/>`
-    + `<path d="M17 35c-2-3-2-7 1-10 3-2 6-2 8 1 1 2 1 5-1 7-2 2-5 3-8 2Z" fill="#3d8a5a"/>`
-    + `<path d="M18 33c-1-2-1-5 1-7 2-1 4-1 5 1-2 2-4 4-6 6Z" fill="${RED}" opacity=".9"/>`
-    + `<path d="M21 37l-4 4M19 35l-5 2" stroke="${GREEN}" stroke-width="1.5" stroke-linecap="round"/>`
-    + `<circle cx="26.5" cy="22.5" r="1.5" fill="#fff8e6"/>`
-    + `<circle cx="26.8" cy="22.5" r=".85" fill="${INK}"/>`
-    + `<path d="M28 24l4 1-4 1.5" fill="#cf8a3a"/>`
-    + `<path d="M19 39l-2 4M24 39l1 4" stroke="#a8783c" stroke-width="1.2" stroke-linecap="round"/>`
-    + `<path d="M11 16c2 2 5 2 8 0M26 14c2-2 4-2 6 0" stroke="${GREEN}" stroke-width="1.4" stroke-linecap="round" fill="none"/>`
-    + `<path d="M13 34c-3-1-5-3-6-6 3 0 6 2 7 5M27 32c3-1 5-3 6-6-3 0-6 2-7 5" fill="${GREEN}" opacity=".8"/>`;
+  // 幺鸡：路径层从 14 降到 7（竹枝 / 鸟身 / 翅膀 / 喙 / 眼 / 双腿 / 竹叶）。
+  return `<path d="M9 41h22" stroke="${GREEN}" stroke-width="2" stroke-linecap="round"/>`
+    + `<path d="M17 38c-4-4-5-10-2-15 2-4 6-6 10-5 3 1 5 3 5 6l4 1-3 2c0 5-2 9-6 11Z" fill="${GREEN}"/>`
+    + `<path d="M18 34c-2-3-2-7 1-10 3-2 6-2 8 1 1 2 1 5-1 7-2 2-5 3-8 2Z" fill="${PAPER}" opacity=".55"/>`
+    + `<path d="M28 24l4 1-4 1.5Z" fill="${RED}"/>`
+    + `<circle cx="26.6" cy="22.6" r="1.5" fill="${INK}"/>`
+    + `<path d="M19 39l-2 3M24 39l1 3" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>`
+    + `<path d="M12 15c2 2 5 2 8 0" stroke="${GREEN}" stroke-width="1.6" stroke-linecap="round" fill="none"/>`;
 }
 
 function drawCharacters(rank) {
-  return `<text x="20" y="23.5" text-anchor="middle" fill="${INK}" font-size="16" font-weight="800" font-family="var(--serif), serif">${RANKS[rank - 1]}</text>`
-    + `<text x="20" y="42.5" text-anchor="middle" fill="${RED}" font-size="15.5" font-weight="800" font-family="var(--serif), serif">萬</text>`;
+  // 万字：字重 800 → 700，字号 16/15.5 → 14/13.5，避免笔画粘连。
+  return `<text x="20" y="24" text-anchor="middle" fill="${INK}" font-size="14" font-weight="700" font-family="var(--serif), serif">${RANKS[rank - 1]}</text>`
+    + `<text x="20" y="42" text-anchor="middle" fill="${RED}" font-size="13.5" font-weight="700" font-family="var(--serif), serif">萬</text>`;
 }
 
 function drawDots(rank) {
   if (rank === 1) return bigOneDot();
-  if (rank === 2) return dot(20, 17, 6.2, BLUE) + dot(20, 37, 6.2, GREEN);
-  if (rank === 3) return dot(11.5, 13.5, 5, BLUE) + dot(20, 27, 5, RED) + dot(28.5, 40.5, 5, GREEN);
+  if (rank === 2) return dot(20, 17, 6.6, BLUE) + dot(20, 37, 6.6, GREEN);
+  if (rank === 3) return dot(11.5, 13.5, 5.4, BLUE) + dot(20, 27, 5.4, RED) + dot(28.5, 40.5, 5.4, GREEN);
   if (rank === 4) {
-    return dot(12.5, 17, 5.2, BLUE) + dot(27.5, 17, 5.2, GREEN)
-      + dot(12.5, 37, 5.2, GREEN) + dot(27.5, 37, 5.2, BLUE);
+    return dot(12.5, 17, 5.6, BLUE) + dot(27.5, 17, 5.6, GREEN)
+      + dot(12.5, 37, 5.6, GREEN) + dot(27.5, 37, 5.6, BLUE);
   }
   if (rank === 5) {
-    return dot(11.5, 14, 4.6, BLUE) + dot(28.5, 14, 4.6, GREEN)
-      + dot(20, 27, 4.8, RED)
-      + dot(11.5, 40, 4.6, GREEN) + dot(28.5, 40, 4.6, BLUE);
+    return dot(11.5, 14, 5, BLUE) + dot(28.5, 14, 5, GREEN)
+      + dot(20, 27, 5.2, RED)
+      + dot(11.5, 40, 5, GREEN) + dot(28.5, 40, 5, BLUE);
   }
   if (rank === 6) {
-    return dot(13, 13.5, 4.4, GREEN) + dot(27, 13.5, 4.4, GREEN)
-      + dot(13, 27, 4.4, RED) + dot(27, 27, 4.4, RED)
-      + dot(13, 40.5, 4.4, RED) + dot(27, 40.5, 4.4, RED);
+    return dot(13, 13.5, 4.8, GREEN) + dot(27, 13.5, 4.8, GREEN)
+      + dot(13, 27, 4.8, RED) + dot(27, 27, 4.8, RED)
+      + dot(13, 40.5, 4.8, RED) + dot(27, 40.5, 4.8, RED);
   }
   if (rank === 7) {
-    return dot(10.5, 11.5, 3.7, GREEN) + dot(20, 15, 3.7, GREEN) + dot(29.5, 18.5, 3.7, GREEN)
-      + dot(13, 29.5, 4.1, RED) + dot(27, 29.5, 4.1, RED)
-      + dot(13, 41.5, 4.1, RED) + dot(27, 41.5, 4.1, RED);
+    return dot(10.5, 11.5, 4.1, GREEN) + dot(20, 15, 4.1, GREEN) + dot(29.5, 18.5, 4.1, GREEN)
+      + dot(13, 30, 4.4, RED) + dot(27, 30, 4.4, RED)
+      + dot(13, 41.5, 4.4, RED) + dot(27, 41.5, 4.4, RED);
   }
   if (rank === 8) {
-    return [11, 21.5, 32.5, 43].map(y => dot(13, y, 3.8, BLUE) + dot(27, y, 3.8, BLUE)).join('');
+    return [11, 21.5, 32.5, 43].map(y => dot(13, y, 4.2, BLUE) + dot(27, y, 4.2, BLUE)).join('');
   }
   return [13, 27, 41].map((y, row) => {
     const color = row === 0 ? GREEN : row === 1 ? RED : BLUE;
-    return dot(10.5, y, 3.8, color) + dot(20, y, 3.8, color) + dot(29.5, y, 3.8, color);
+    return dot(10.5, y, 4.2, color) + dot(20, y, 4.2, color) + dot(29.5, y, 4.2, color);
   }).join('');
 }
 
@@ -133,11 +121,17 @@ function drawBamboos(rank) {
 
 const cache = new Map();
 
+/* 筒子与条子的图形只占牌面中心约 60%，四周留白过大、缩略后偏小。
+   统一绕牌面中心 (20, 27) 放大 1.16 倍；万字是文字，字号已单独调过，不再缩放。
+   放大后最外缘仍在 viewBox 内（筒 10.5~29.5、条 7.5~47 → 6.5~33.5 / 4.4~50.2）。 */
+const ZOOM = 'translate(20 27) scale(1.16) translate(-20 -27)';
+
 export function mahjongTileSvg(kind) {
   if (cache.has(kind)) return cache.get(kind);
   const suit = tileSuit(kind);
   const rank = tileRank(kind);
-  const body = suit === 0 ? drawCharacters(rank) : suit === 1 ? drawDots(rank) : drawBamboos(rank);
+  const body = suit === 0 ? drawCharacters(rank)
+    : `<g transform="${ZOOM}">${suit === 1 ? drawDots(rank) : drawBamboos(rank)}</g>`;
   const svg = `<svg viewBox="0 0 40 54" aria-hidden="true">${body}</svg>`;
   cache.set(kind, svg);
   return svg;

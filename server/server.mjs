@@ -21,6 +21,7 @@ import { onRequest as garden } from './api/garden.js';
 import { onRequest as barrage } from './api/garden/barrage.js';
 import { onRequest as treasure } from './api/garden/treasure.js';
 import { onRequest as mahjong, onRecordsRequest as mahjongRecords } from './api/garden/mahjong.js';
+import { onRequest as shashaMatch } from './api/garden/shasha-match.js';
 import { onRequest as comments } from './api/comments.js';
 import { createFileKv } from './file-kv.js';
 
@@ -38,6 +39,7 @@ const routes = new Map([
   ['/api/garden/treasure', treasure],
   ['/api/garden/mahjong', mahjong],
   ['/api/garden/mahjong-records', mahjongRecords],
+  ['/api/garden/shasha-match', shashaMatch],
   ['/api/comments', comments],
 ]);
 
