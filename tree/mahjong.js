@@ -470,6 +470,26 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     return Boolean(state?.game?.pendingDraw && localRun?.moves?.at(-1)?.[0] === recordMove('peek-draw')[0]);
   }
 
+  function positionRecommendedMenu() {
+    const menu = find('selection-actions');
+    if (menu.hidden || !menu.classList.contains('is-recommended')) return;
+    const actionsRect = find('play-actions').getBoundingClientRect();
+    const hintRect = buttons.hint.getBoundingClientRect();
+    const handRect = hand.getBoundingClientRect();
+    const dialogRect = dialog.getBoundingClientRect();
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    const left = Math.max(dialogRect.left, Math.min(dialogRect.right - width,
+      hintRect.left + hintRect.width / 2 - width / 2));
+    let top = hintRect.top - height - 6;
+    if (left < handRect.right && left + width > handRect.left
+      && top < handRect.bottom && top + height > handRect.top) {
+      top = handRect.top - height - 6;
+    }
+    menu.style.left = `${left - actionsRect.left}px`;
+    menu.style.top = `${Math.max(dialogRect.top, top) - actionsRect.top}px`;
+  }
+
   function renderSelection() {
     const game = state?.game;
     if (!game || game.phase !== 'playing') return;
@@ -523,7 +543,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       && lastHintIds.every(id => selection.has(id));
     buttons.discard.disabled = blocked || locked || Boolean(game.pendingDraw) || !game.discards || !game.deckCount || !canDiscardSelection;
     buttons.discard.textContent = canDiscardSelection ? `换牌 (${selected.length})` : '换牌';
-    buttons.discard.hidden = !canDiscardSelection || selected.length > 3 || !game.discards
+    buttons.discard.hidden = locked || !canDiscardSelection || selected.length > 3 || !game.discards
       || !game.deckCount || Boolean(game.pendingDraw);
     buttons.play.hidden = singleDrawDiscard ? selected.length !== 1 : !meld;
     buttons.play.disabled = blocked || (singleDrawDiscard ? selected.length !== 1 : !meld);
@@ -534,14 +554,18 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       ? `${selfDraw ? '自摸' : playLabel} · ${meld.score} 分`
       : '出牌';
     const selectionActions = find('selection-actions');
-    selectionActions.hidden = locked || !selected.length
-      || (buttons.discard.hidden && buttons.play.hidden);
+    const recommended = Boolean(hintCancels && meld && !locked);
+    const menuParent = recommended ? find('play-actions') : find('hand-actions');
+    if (selectionActions.parentElement !== menuParent) menuParent.append(selectionActions);
+    selectionActions.classList.toggle('is-recommended', recommended);
+    selectionActions.hidden = !selected.length;
     buttons.hint.disabled = blocked || locked || singleDrawDiscard;
     // 选中的正好是上次推荐的牌时，再点一次是撤销，按钮改为「取消」。
     buttons.hint.textContent = hintCancels ? '取消' : '推荐';
     buttons.hint.title = hintCancels ? '撤销推荐选中的牌' : '';
     buttons.clear.hidden = !selection.size;
     buttons.clear.disabled = blocked;
+    positionRecommendedMenu();
     buttons.settle.disabled = blocked;
     const peek = find('peek-draw');
     peek.hidden = !hasDrawChoice(game.rulesVersion) || locked;
@@ -1534,6 +1558,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
   }
 
   window.addEventListener('pointermove', moveDrag);
+  body.addEventListener('scroll', positionRecommendedMenu, { passive: true });
+  window.addEventListener('resize', positionRecommendedMenu);
   function endDrag(event) {
     if (!drag || drag.pointerId !== event.pointerId) return;
     if (event.type === 'pointerup') moveDrag(event);

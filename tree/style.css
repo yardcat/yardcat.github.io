@@ -1470,6 +1470,15 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong-hand-head h3 { font-size: .95rem; }
 .mahjong-hand-head h3 span { margin-inline-start: .3rem; color: var(--mahjong-muted); font-size: .76rem; font-weight: 500; }
 .mahjong-hand-wrap { min-width: 0; }
+.mahjong-hand-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mahjong-selection-actions.is-recommended:not([hidden]) {
+  position: absolute;
+  z-index: 10;
+}
 .mahjong-selection-actions:not([hidden]) {
   display: flex;
   align-items: center;
@@ -1678,18 +1687,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr);
-  grid-template-rows: 68px auto;
   gap: .45rem;
-}
-.mahjong-actions > button { grid-row: 2; }
-.mahjong-actions > .mahjong-selection-actions:not([hidden]) {
-  grid-row: 1;
-  grid-column: 1 / -1;
-  justify-self: center;
-  align-self: center;
-}
-.mahjong-actions:has(#mahjong-peek-draw[hidden]) > .mahjong-selection-actions:not([hidden]) {
-  grid-column: 1;
 }
 .mahjong-actions:has(#mahjong-peek-draw:not([hidden])) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2011,7 +2009,6 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   .mahjong-hud .mahjong-boss, .mahjong-status { padding: .26rem .5rem; }
   /* 取消选牌出现时，手牌区不应跟着移动。 */
   .mahjong-hand-head { min-height: calc(44px - .9rem); }
-  .mahjong-hand-head #mahjong-clear { margin-block: -.45rem; }
   .mahjong-hand { padding-block: .28rem .4rem; }
   .mahjong-preview { padding: .42rem .58rem; }
   .mahjong-total-box { font-size: 1rem; }
