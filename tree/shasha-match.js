@@ -1,5 +1,5 @@
 import { requestId, requestShashaMatch } from './shared-garden.js?v=3.5.5';
-import { shashaImage } from './shasha-art.js?v=1.0.0';
+import { shashaImage } from './shasha-art.js?v=1.0.1';
 import {
   CELL_COUNT, SIZE, TILE_IDS, STAGE_COUNT, TICKET_ID, ENTRY_FEE, RULES_VERSION,
   adjacent, applyMove, goalProgress, hint, replayRun, stageOptions, totalScore,

@@ -1,7 +1,7 @@
 const ORIGINAL_ART = {
-  dance: './shasha-frames/dance.webp?v=2',
-  sing: './shasha-frames/sing.webp?v=2',
-  walk: './shasha-frames/walk.webp?v=2',
+  dance: './shasha-frames/dance.webp?v=3',
+  sing: './shasha-frames/sing.webp?v=3',
+  walk: './shasha-frames/walk.webp?v=3',
   pet: './shasha-frames/pet.webp?v=1',
   mirror: './shasha-frames/mirror.webp?v=1',
   idle: '../feed/assets/shasha-idle.webp',

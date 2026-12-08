@@ -446,7 +446,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .critter { position: absolute; pointer-events: none; }
 .critter-sprite {
   aspect-ratio: 5 / 4;
-  background: url('./animals.webp') no-repeat 0 var(--sprite-row);
+  background: url('./animals.webp?v=2') no-repeat 0 var(--sprite-row);
   background-size: 500% 600%;
 }
 .bird, .butterfly { --sprite-row: 100%; }
@@ -920,7 +920,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 /* 小铲子与宝箱 */
 .treasure-icon {
   display: inline-block; flex: 0 0 auto; width: var(--treasure-icon-size, 2.75rem); aspect-ratio: 1;
-  background-image: var(--sprite, url('./treasure-atlas.webp'));
+  background-image: var(--sprite, url('./treasure-atlas.webp?v=2'));
   background-position: var(--sprite-x, 0%) var(--sprite-y, 0%);
   background-size: var(--sprite-size, 300% 300%);
   background-repeat: no-repeat;
