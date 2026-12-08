@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.72">
-  <script type="module" src="./garden.js?v=3.36.73"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.75">
+  <script type="module" src="./garden.js?v=3.36.79"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.73" hidden>v3.36.73</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.79" hidden>v3.36.79</span>
     </header>
 
     <div class="garden-layout">
@@ -639,7 +639,7 @@
         <div class="mahjong-round">
           <h3 id="mahjong-round"></h3>
           <div id="mahjong-round-actions" class="mahjong-round-actions">
-            <button class="button hang" id="mahjong-joker-open" type="button" aria-haspopup="dialog" aria-controls="mahjong-joker-dialog">锦囊</button>
+            <button class="button hang" id="mahjong-joker-open" type="button" aria-haspopup="dialog" aria-controls="mahjong-joker-dialog">增益</button>
           </div>
           <div class="mahjong-round-score">
             <span class="mahjong-label">本局得分</span>
@@ -662,7 +662,7 @@
       </section>
       <section id="mahjong-lobby" class="mahjong-lobby" hidden>
         <h3>开新局</h3>
-        <p>十一张起手，连闯八关。过关后去小铺收锦囊、读牌谱。过第五关可以收手，也可以继续打到终局。</p>
+        <p>十一张起手，连闯八关。过关后去小铺收增益、请牌灵、读牌谱。过第五关可以收手，也可以继续打到终局。</p>
         <div id="mahjong-lobby-actions" class="mahjong-lobby-actions">
           <button id="mahjong-start" class="button primary" type="button">使用花开半夏入场券开局</button>
           <button id="mahjong-buy-ticket" class="button hang" type="button">去小卖部买入场券</button>
@@ -707,8 +707,12 @@
           <p id="mahjong-next-boss" class="mahjong-boss" hidden></p>
           <div id="mahjong-shop-choices" class="mahjong-choices" hidden></div>
           <div class="mahjong-shelf is-joker">
-            <h4>锦囊 · 触发妙计</h4>
+            <h4>增益 · 触发妙计</h4>
             <div id="mahjong-shop-jokers" class="mahjong-shop-grid"></div>
+          </div>
+          <div class="mahjong-shelf is-prop">
+            <h4>牌灵 · 本局常驻</h4>
+            <div id="mahjong-shop-props" class="mahjong-shop-grid"></div>
           </div>
           <div class="mahjong-shelf is-planet">
             <h4>牌谱 · 升阶组合</h4>
@@ -744,12 +748,20 @@
     </dialog>
     <dialog class="mahjong-guide-dialog mahjong-joker-dialog" id="mahjong-joker-dialog" aria-labelledby="mahjong-joker-title">
       <header class="mahjong-guide-header">
-        <h3 id="mahjong-joker-title">本局锦囊 <small id="mahjong-joker-count"></small></h3>
+        <h3 id="mahjong-joker-title">本局增益 <small id="mahjong-joker-count"></small></h3>
         <button class="button hang" id="mahjong-joker-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
         <p id="mahjong-deck-enhances" class="mahjong-deck-enhances"></p>
-        <div id="mahjong-jokers" class="mahjong-jokers" aria-label="已收锦囊"></div>
+        <div id="mahjong-jokers" class="mahjong-jokers" aria-label="已收增益"></div>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-prop-title">
+          <h4 id="mahjong-prop-title">本局牌灵 <small id="mahjong-prop-count"></small></h4>
+          <div id="mahjong-props" class="mahjong-jokers" aria-label="本局牌灵"></div>
+        </section>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-planet-title">
+          <h4 id="mahjong-planet-title">棋谱 · 已升阶牌型 <small id="mahjong-planet-count"></small></h4>
+          <div id="mahjong-planet-levels" class="mahjong-planet-levels"></div>
+        </section>
       </div>
     </dialog>
     <dialog class="mahjong-guide-dialog mahjong-talent-dialog" id="mahjong-talent-dialog" aria-labelledby="mahjong-talent-title">
@@ -791,7 +803,7 @@
     </dialog>
     <dialog class="mahjong-guide-dialog" id="mahjong-guide-dialog" aria-labelledby="mahjong-guide-title">
       <header class="mahjong-guide-header">
-        <h3 id="mahjong-guide-title">麻将玩法与道具</h3>
+        <h3 id="mahjong-guide-title">麻将玩法 · 牌灵与增益</h3>
         <button class="button hang" id="mahjong-guide-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
@@ -805,19 +817,27 @@
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-planet-title">
           <h4 id="mahjong-guide-planet-title">牌谱 · 升级指定牌型</h4>
           <p id="mahjong-guide-planet-cost"></p>
-          <p>例如研读一次顺子牌谱，顺子从 1 阶的 25 底分、2 倍，升到 2 阶的 45 底分、3 倍。牌面点数和锦囊效果再按实际出牌计算。</p>
+          <p>例如研读一次顺子牌谱，顺子从 1 阶的 25 底分、2 倍，升到 2 阶的 45 底分、3 倍。牌面点数和增益效果再按实际出牌计算。</p>
           <details>
             <summary>查看各牌型当前分值与每阶增益</summary>
             <dl id="mahjong-melds"></dl>
           </details>
         </section>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-joker-title">
-          <h4 id="mahjong-guide-joker-title">锦囊 · 按条件加分</h4>
+          <h4 id="mahjong-guide-joker-title">增益 · 按条件加分</h4>
           <p id="mahjong-guide-joker-limit"></p>
-          <p>锦囊按栏内顺序结算。</p>
+          <p>增益按栏内顺序结算。</p>
           <details>
-            <summary>查看每枚锦囊的费用与效果</summary>
+            <summary>查看每件增益的费用与效果</summary>
             <dl id="mahjong-guide-jokers" class="mahjong-guide-jokers"></dl>
+          </details>
+        </section>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-prop-title">
+          <h4 id="mahjong-guide-prop-title">牌灵 · 花积分加手感</h4>
+          <p id="mahjong-guide-prop-limit"></p>
+          <details>
+            <summary>查看牌灵的费用与效果</summary>
+            <dl id="mahjong-guide-props" class="mahjong-guide-jokers"></dl>
           </details>
         </section>
         <p id="mahjong-reward-guide">过四关至少返 22 沙币，过五关至少返 34 沙币，通关至少返 95 沙币。已过关的超额得分会提高返还，单场最高 200 沙币。</p>

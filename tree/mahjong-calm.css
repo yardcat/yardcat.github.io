@@ -350,7 +350,7 @@
   color: var(--mj-primary);
 }
 
-/* ---------- 7. 卡片：锦囊 / 小铺 / 天赋 ---------- */
+/* ---------- 7. 卡片：增益 / 牌灵 / 小铺 / 天赋 ---------- */
 /* 稀有度：统一底色 + 徽标形状，不再用 4 套色相主题 */
 .mahjong-joker, .mahjong-shop-card {
   --card-color: var(--mj-surface);
@@ -378,6 +378,7 @@
 :is(.mahjong-joker, .mahjong-shop-card).is-rare { border-inline-start: .28rem solid var(--mj-accent); }
 :is(.mahjong-joker, .mahjong-shop-card).is-legendary { border-inline-start: .28rem double var(--mj-primary); }
 .mahjong-shop-card.is-planet { border-inline-start: .28rem solid var(--mj-line-soft); }
+.mahjong-shop-card.is-prop { border-inline-start: .28rem dotted var(--mj-primary); }
 .mahjong-shop-card.is-tarot { border-inline-start: .28rem dashed var(--mj-accent); }
 
 .mahjong-joker-title strong, .mahjong-card-head strong { color: var(--mj-ink); }
@@ -407,6 +408,7 @@
   border-radius: .9rem;
 }
 .mahjong-shelf.is-planet { --shelf-accent: var(--mj-line-soft); }
+.mahjong-shelf.is-prop { --shelf-accent: var(--mj-primary); }
 .mahjong-shelf.is-tarot { --shelf-accent: var(--mj-accent); }
 .mahjong-shelf h4 { color: var(--mj-primary); }
 .mahjong-shelf h4::before { background: var(--shelf-accent); }
@@ -445,7 +447,7 @@
 .mahjong-talents-upgrade { border-top-color: var(--mj-line); }
 .mahjong-confirm { box-shadow: 0 2px 0 var(--mj-shadow); }
 
-/* ---------- 8. 弹窗：规则 / 排行 / 锦囊 / 牌面详情 ---------- */
+/* ---------- 8. 弹窗：规则 / 排行 / 增益 / 牌面详情 ---------- */
 .mahjong-guide-dialog {
   background: var(--mj-bg);
   color: var(--mj-ink);

@@ -5,7 +5,7 @@ import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { dealOpening } from '../server/_shared/mahjong-state.js';
 import { createRun, moveRun, publicRun, recordMove, replayRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  BALANCED_SCORE_RULES, CURRENT_RULES, DECK_RULES, ECONOMY_RULES, EIGHT_ROUND_RULES, RANDOM_ENHANCEMENT_RULES, SELF_DRAW_RULES, TALENT_RULES, TICKET_ITEM_ID,
+  BALANCED_SCORE_RULES, CURRENT_RULES, DECK_RULES, ECONOMY_RULES, EIGHT_ROUND_RULES, RANDOM_ENHANCEMENT_RULES, SELF_DRAW_RULES, TALENT_RULES, TICKET_ITEM_ID, PROPS,
   bestMeldInHand, blindsFor,
   evaluateMeld, jokerSellValue, listeningOptions, resolvePlaySelection, rewardFor, talentRewardFor, tileKind, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
@@ -15,6 +15,19 @@ const otherToken = '22222222-2222-4222-8222-222222222222';
 const fixtureTime = Date.UTC(2026, 11, 6, 12);
 const copy = (kind, n = 0, enhance) => ({ id: kind * 4 + n, kind, ...(enhance && { enhance }) });
 const operationId = n => `33333333-3333-4333-8333-${String(n).padStart(12, '0')}`;
+
+test('新牌局不能退换增益，旧规则仍可重放历史退换', () => {
+  const current = createRun(operationId(1), { seed: 5 });
+  current.jokers = ['double'];
+  const gold = current.gold;
+  assert.ok(moveRun(current, { action: 'sell-joker', item: 'double' }).error);
+  assert.equal(current.gold, gold);
+  assert.deepEqual(current.jokers, ['double']);
+  const legacy = createRun(operationId(2), { seed: 5, rulesVersion: 12 });
+  legacy.jokers = ['double'];
+  assert.equal(moveRun(legacy, { action: 'sell-joker', item: 'double' }).error, undefined);
+  assert.equal(legacy.gold, gold + jokerSellValue('double'));
+});
 
 test('先摸后打消耗换牌次数，重新载入与服务端重放保留同一张牌', () => {
   const seed = 57;
@@ -115,6 +128,38 @@ test('构筑方向和点化三选一使用已生成的候选', () => {
   assert.equal(run.gold, 17);
 });
 
+test('牌灵在小铺买下后增加本局每关换牌次数与起手张数', () => {
+  const run = createRun(operationId(1), { seed: 5 });
+  Object.assign(run, { phase: 'shop', cleared: 1, gold: 30,
+    shop: { jokers: [], planets: [], tarots: ['gild'], props: ['extraDiscard', 'extraHand'], rerollCost: 3 } });
+
+  assert.equal(moveRun(run, { action: 'buy-prop', item: 'extraDiscard' }).error, undefined);
+  assert.equal(run.gold, 30 - PROPS.extraDiscard.cost);
+  assert.equal(run.discards, 4);
+  assert.equal(publicRun(run).props.extraDiscard, 1);
+
+  assert.equal(moveRun(run, { action: 'buy-prop', item: 'extraHand' }).error, undefined);
+  assert.equal(run.gold, 30 - PROPS.extraDiscard.cost - PROPS.extraHand.cost);
+  assert.equal(publicRun(run).props.extraHand, 1);
+  assert.equal(publicRun(run).handSize, 12);
+  // 同一间小铺只卖一件，买过后就不在货架上。
+  assert.ok(moveRun(run, { action: 'buy-prop', item: 'extraHand' }).error);
+
+  const hand = [copy(0), copy(0, 1), copy(2), copy(3), copy(4), copy(5),
+    copy(6), copy(7), copy(8), copy(9), copy(10), copy(11)];
+  const opening = () => ({ hand, deck: [copy(20).id, copy(21).id, copy(22).id] });
+  assert.equal(moveRun(run, { action: 'next-round' }, { opening }).error, undefined);
+  assert.equal(run.hand.length, 12);
+  assert.equal(run.discards, 4);
+  assert.equal(moveRun(run, { action: 'play', ids: [0, 1] }).error, undefined);
+  assert.equal(run.hand.length, 12);
+
+  Object.assign(run, { phase: 'shop', gold: 50, props: { extraDiscard: 3, extraHand: 2 },
+    shop: { jokers: [], planets: [], tarots: [], props: ['extraHand'], rerollCost: 3 } });
+  assert.ok(moveRun(run, { action: 'buy-prop', item: 'extraHand' }).error);
+  assert.equal(run.gold, 50);
+});
+
 test('起手对照只改变每关发牌张数，出牌后仍补回十一张', () => {
   const run = createRun(operationId(1), { seed: 55, experimentalOpeningSize: 13 });
   assert.equal(run.hand.length, 13);
@@ -204,7 +249,7 @@ test('小丑牌计分：筹码×倍率、牌面点数、牌型升级、牌面强
   assert.equal(enhScore.chips, 81);
   assert.equal(enhScore.score, Math.round(81 * 1.5 * 1.96));
 
-  // 手气牌（付费加摸）自带 +10 底分，搭配「好运签」锦囊 +1 倍且 ×1.25 倍
+  // 手气牌（付费加摸）自带 +10 底分，搭配「好运签」增益 +1 倍且 ×1.25 倍
   const paidPair = [{ ...copy(0), paid: true }, copy(0, 1)];
   const paidScore = evaluateMeld(paidPair, { jokers: ['gambler'] });
   // chips = 15 + 4 + 10 = 29; mult = (1 + 1) * 1.25 = 2.5 -> 73

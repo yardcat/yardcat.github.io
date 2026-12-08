@@ -1143,6 +1143,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .treasure-feedback[data-tone="purchase"] { padding: .42rem .58rem; border: 1px solid #c3d6b8; border-radius: .6rem; background: #e9f2e4; color: #325638; font-weight: 650; line-height: 1.4; }
 
 /* 花开半夏 */
+html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong[open] {
   --mahjong-bg: #1b3027;
   --mahjong-panel: #1e3229;
@@ -1173,7 +1174,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   box-shadow: 0 1.25rem 4rem #09161080;
   color-scheme: dark;
 }
-.mahjong::backdrop { background: #0e1d17a6; }
+.mahjong::backdrop { background: #14251d; }
 .mahjong :is(h3, h4) { margin: 0; }
 .mahjong .button {
   min-height: 44px;
@@ -1249,14 +1250,16 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   flex-direction: column;
   gap: .8rem;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   overflow-anchor: none;
   overscroll-behavior: contain;
   padding-block: .85rem;
-  scrollbar-width: thin;
-  scrollbar-color: var(--mahjong-line) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 .mahjong-body > * { flex: none; }
+.mahjong-body::-webkit-scrollbar, .mahjong-guide-body::-webkit-scrollbar { display: none; }
 .mahjong-status, .mahjong-boss {
   padding: .48rem .7rem;
   border-radius: .6rem;
@@ -1612,6 +1615,28 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 
 .mahjong-deck-enhances { color: var(--mahjong-accent); font-size: .73rem; font-weight: 500; }
 .mahjong-jokers, .mahjong-shop-grid { display: grid; gap: .45rem; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); }
+/* 图鉴里的牌灵：沿用道具的茶褐色，和增益分开认 */
+.mahjong-joker.is-prop {
+  --card-color: #4a3b2a;
+  --card-shadow: #2f251a;
+  --card-line: #8a7350;
+  --card-accent: #f0d9b0;
+}
+.mahjong-planet-levels { display: grid; gap: .35rem; }
+.mahjong-planet-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .15rem .6rem;
+  padding: .42rem .55rem;
+  border: 1px solid var(--mahjong-line);
+  border-radius: .5rem;
+  background: var(--mahjong-panel);
+  font-size: .78rem;
+}
+.mahjong-planet-row strong { color: var(--mahjong-text); font-size: .8rem; }
+.mahjong-planet-row span { color: var(--mahjong-muted); font-variant-numeric: tabular-nums; }
 .mahjong-jokers { padding-bottom: .65rem; }
 .mahjong-joker, .mahjong-shop-card {
   --card-color: #203c2e;
@@ -1651,6 +1676,13 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   --card-line: #87618e;
   --card-accent: #f1d3f5;
 }
+/* 道具：茶褐货架，和增益分开认 */
+.mahjong-shop-card.is-prop {
+  --card-color: #4a3b2a;
+  --card-shadow: #2f251a;
+  --card-line: #8a7350;
+  --card-accent: #f0d9b0;
+}
 .mahjong-joker-title, .mahjong-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .4rem; }
 .mahjong-joker-title strong, .mahjong-card-head strong { font-size: .85rem; }
 .mahjong-joker-title em, .mahjong-card-head em { font-size: .7rem; font-style: normal; color: var(--card-accent); }
@@ -1688,6 +1720,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   background: #ffffff07;
 }
 .mahjong-shelf.is-planet { --shelf-accent: #8ba4e0; }
+.mahjong-shelf.is-prop { --shelf-accent: #d9b878; }
 .mahjong-shelf.is-tarot { --shelf-accent: #b98cc4; }
 .mahjong-shelf h4 {
   display: flex;
@@ -1756,19 +1789,21 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 .mahjong-guide-body {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: contain;
   padding: .85rem 1rem 1rem;
   color: var(--mahjong-muted);
   font-size: .82rem;
-  scrollbar-width: thin;
-  scrollbar-color: var(--mahjong-line) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 .mahjong-guide-body p { margin-block: 0 .7rem; line-height: 1.55; }
 .mahjong-guide-body p:last-child { margin-bottom: 0; }
 .mahjong-talent-balance { color: var(--mahjong-accent); font-size: .86rem; font-variant-numeric: tabular-nums; }
 .mahjong-guide-section { margin-block: .9rem; padding-block-start: .7rem; border-top: 1px solid var(--mahjong-line); }
 .mahjong-guide-section h4 { margin: 0 0 .4rem; color: var(--mahjong-text); font-size: .95rem; }
+.mahjong-guide-section h4 small { color: var(--mahjong-muted); font-size: .72rem; font-weight: 500; }
 .mahjong-guide-section summary { color: var(--mahjong-text); cursor: pointer; font-weight: 600; }
 .mahjong-guide-body dl small { display: block; color: var(--mahjong-muted); font-size: .72rem; font-weight: 400; }
 .mahjong-receipt dl, .mahjong-guide-body dl {

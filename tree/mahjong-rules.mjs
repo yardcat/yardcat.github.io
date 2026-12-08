@@ -21,11 +21,12 @@ export const BALANCED_SCORE_RULES = 9;
 export const FINAL_CONTINUATION_RULES = 10;
 export const RANDOM_ENHANCEMENT_RULES = 11;
 export const DRAW_CHOICE_RULES = 12;
-export const CURRENT_RULES = DRAW_CHOICE_RULES;
+export const NO_JOKER_REFUND_RULES = 13;
+export const CURRENT_RULES = NO_JOKER_REFUND_RULES;
 export const ELITE_TARGET = 2940;
 export const CHECKPOINT = 5;
 
-export const hasDrawChoice = rulesVersion => rulesVersion === DRAW_CHOICE_RULES;
+export const hasDrawChoice = rulesVersion => rulesVersion === DRAW_CHOICE_RULES || rulesVersion === NO_JOKER_REFUND_RULES;
 export const hasRandomEnhancement = rulesVersion => rulesVersion === RANDOM_ENHANCEMENT_RULES || hasDrawChoice(rulesVersion);
 export const hasFinalContinuation = rulesVersion => rulesVersion === FINAL_CONTINUATION_RULES || hasRandomEnhancement(rulesVersion);
 export const hasBalancedRules = rulesVersion => rulesVersion === BALANCED_SCORE_RULES || hasFinalContinuation(rulesVersion);
@@ -207,6 +208,24 @@ export const TAROTS = {
 };
 
 export const PLANET_COST = 3;
+
+// 小铺牌灵：花积分买断本局的一段手感，不占增益栏，也不参与计分顺序。
+export const PROPS = {
+  extraDiscard: {
+    id: 'extraDiscard', name: '多换一手', cost: 8, kind: 'discard', cap: 3,
+    description: '买一件叠一次，买下当关立刻多一次，之后每关沿用。',
+  },
+  extraHand: {
+    id: 'extraHand', name: '多抓一张', cost: 16, kind: 'hand', cap: 2,
+    description: '买一件叠一张，最多补到 13 张（手牌上限仍是 14 张）。',
+  },
+};
+export const propCountFor = (props, id) => Math.max(0, Math.min(PROPS[id]?.cap ?? 0, props?.[id] ?? 0));
+export const propEffectText = (id, count = 1) => {
+  if (id === 'extraDiscard') return `当前每关可换牌 ${DISCARDS_PER_ROUND + count} 次`;
+  if (id === 'extraHand') return `本局起手与补牌 ${STARTING_HAND + count} 张`;
+  return '';
+};
 
 // 同分时，按此表靠后的牌型结算。
 export const MELDS = [
@@ -564,10 +583,10 @@ function scoreMeld(tiles, context, replacement) {
       triggers.push(`${tiles.length}张大胡 ${sizeChips}底 ${sizeMult}倍`);
     }
 
-    // 胡牌里的顺子和对子也能触发锦囊，整手各只结算一次。
+    // 胡牌里的顺子和对子也能触发增益，整手各只结算一次。
     const isHu = meld.family === '川麻胡牌';
     const doubleHu = isHu && huWithTwoPairKinds;
-    // 锦囊按持有顺序依次触发：先加底分/倍数，再叠乘倍数。
+    // 增益按持有顺序依次触发：先加底分/倍数，再叠乘倍数。
     for (const id of jokers) {
       const joker = JOKERS[id];
       if (!joker) continue;

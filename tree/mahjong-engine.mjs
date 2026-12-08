@@ -1,20 +1,23 @@
 import {
   STARTING_GOLD, REROLL_BASE_COST, MAX_JOKERS, SUITS,
   STARTING_HAND, HAND_LIMIT, PLAYS_PER_ROUND, DISCARDS_PER_ROUND, PLANET_COST,
-  BUILD_ROUTES, CURRENT_RULES, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, TAROTS,
+  BUILD_ROUTES, CURRENT_RULES, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, NO_JOKER_REFUND_RULES, PROPS, TAROTS,
   ECONOMY_HU_CHIPS, TALENT_DISCARD_ROUNDS, TALENT_HU_CHIPS,
   blindsFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasBalancedRules, hasDeckRules, hasDrawChoice, hasFinalContinuation, hasNewEconomy, hasRandomEnhancement, hasSelfDraw, hasTalents, isEightRoundRules,
-  jokerSellValue, normalizeTalentLevels, planetIdFor, planetName, rewardFor, talentRewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.18';
+  jokerSellValue, normalizeTalentLevels, planetIdFor, planetName, propCountFor, rewardFor, talentRewardFor, tileKind, tileName, tileRank, tileSuit,
+} from './mahjong-rules.mjs?v=3.6.22';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
 export const MIN_EDITED_WALL = 20;
-// 锦囊货架的稀有度配比：传说少见，稀有其次，普通为主。
+// 增益货架的稀有度配比：传说少见，稀有其次，普通为主。
 const JOKER_RARITY_WEIGHTS = { common: 55, rare: 30, legendary: 15 };
 const RARITY_ORDER = ['common', 'rare', 'legendary'];
 const activeTiles = run => WALL_IDS.filter(id => !run.removedIds?.includes(id));
 const kindInRun = (run, id) => run.tileKinds?.[id] ?? tileKind(id);
+// 起手张数按本局买下的「多抓一张」累加，手牌上限仍由 HAND_LIMIT 把关。
+const handSizeFor = run => (run.experimentalOpeningSize ?? STARTING_HAND) + propCountFor(run.props, 'extraHand');
+const discardCountFor = run => DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard');
 const PLANET_IDS = MELDS.map(meld => meld.id);
 export const availablePlanets = rulesVersion => [...new Set(PLANET_IDS.map(id => planetIdFor(id, rulesVersion)))];
 
@@ -46,7 +49,7 @@ function seededShuffle(run, key, items) {
 const RECORDED_ACTIONS = ['draw', 'discard', 'play', 'buy-joker', 'sell-joker', 'buy-planet',
   'buy-tarot', 'reroll', 'next-round', 'opening-exchange', 'skip-exchange', 'choose-suit', null,
   null, 'move-joker', 'claim-planet', 'edit-tarot', 'claim-elite-rune', 'continue-final',
-  'peek-draw', 'finish-draw', 'choose-route'];
+  'peek-draw', 'finish-draw', 'choose-route', 'buy-prop'];
 
 function settlementReason(run) {
   return run.cleared === blindsFor(run.rulesVersion).length ? 'cleared' : 'left';
@@ -121,7 +124,7 @@ export function dealOpening(shuffleDeck = shuffle, enhancements = {}, deckRun = 
   }
 }
 
-// 按稀有度抽货架锦囊：每轮只在仍有货的类别里按 55/30/15 抽签，概率稳定且随种子可重放。
+// 按稀有度抽货架增益：每轮只在仍有货的类别里按 55/30/15 抽签，概率稳定且随种子可重放。
 function weightedJokerOffers(ids, count, shuffleItems) {
   const groups = { common: [], rare: [], legendary: [] };
   for (const id of shuffleItems(ids)) groups[JOKERS[id]?.rarity ?? 'common'].push(id);
@@ -167,7 +170,9 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
   }
   const tarots = shuffleItems(Object.keys(TAROTS).filter(id => deckRules || !TAROTS[id].edit))
     .slice(0, run.talentLevels?.tarot ? 3 : 2);
-  return { jokers, planets, tarots, rerollCost, rewardSummary, notice: '',
+  // 牌灵与增益同铺上架，买满的就不再出现，刷新也不会再补。
+  const props = Object.keys(PROPS).filter(id => propCountFor(run.props, id) < PROPS[id].cap);
+  return { jokers, planets, tarots, props, rerollCost, rewardSummary, notice: '',
     ...(deckRules && deckOffers(run, shuffleItems)) };
 }
 
@@ -273,6 +278,7 @@ export function createRun(id, { now = Date.now(), opening, seed, rulesVersion = 
     discards: DISCARDS_PER_ROUND,
     roundDraws: 0,
     jokers: [],
+    props: {},
     levels: {},
     enhancements,
     lastFamily: null,
@@ -306,15 +312,20 @@ export function publicRun(run) {
     id, version, phase, round, boss, points, cleared, roundPoints, gold, plays, discards,
     roundDraws = 0, jokers, levels, hand, lastFamily, lastPlay, shop, recentIds = [], updatedAt,
   } = run;
+  const props = run.props ?? {};
   const blinds = blindsFor(run.rulesVersion);
   const next = blinds[round + 1];
   const deckTiles = deckRules ? activeTiles(run).map(tile => makeTile(run, tile)) : null;
   return {
     id, version, phase, round, boss, points, cleared, roundPoints, gold, plays, discards,
-    roundDraws, nextDrawCost: drawCostFor(run),
+    roundDraws, nextDrawCost: drawCostFor(run), props, handSize: handSizeFor(run),
     jokers, levels, hand: run.pendingDraw ? [...hand, run.pendingDraw] : hand, lastFamily, lastPlay, recentIds, enhancedCounts,
     shop: shop && {
       ...shop,
+      // 旧存档的小铺没有牌灵货位，按当前持有量补一份可买清单。
+      ...(!shop.props && {
+        props: Object.keys(PROPS).filter(id => propCountFor(run.props, id) < PROPS[id].cap),
+      }),
       rerollCost: run.talentRerollsLeft > 0 ? 0 : shop.rerollCost,
       ...(hasNewEconomy(run.rulesVersion) && { tarotDiscount: run.talentTarotsLeft > 0 ? 2 : 0 }),
     },
@@ -450,7 +461,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     run.recentIds = [];
     return { reason: 'failed', feedback };
   }
-  run.recentIds = drawFromDeck(run, STARTING_HAND - run.hand.length);
+  run.recentIds = drawFromDeck(run, handSizeFor(run) - run.hand.length);
   return { feedback, ...(playGold && { notice: `出牌奖励 +${playGold} 积分` }) };
 }
 
@@ -461,7 +472,7 @@ export function moveRun(run, input, options = {}) {
   const shuffleBoss = options.shuffleItems ?? (eightRounds ? items => seededShuffle(run, 'bossRandom', items) : shuffle);
   const deckRules = hasDeckRules(run.rulesVersion);
   const opening = options.opening ?? (enhancements => dealOpening(shuffleWall, enhancements, deckRules ? run : null,
-    run.experimentalOpeningSize ?? STARTING_HAND));
+    handSizeFor(run)));
   const { action, ids, item } = input;
   const randomEnhancement = hasRandomEnhancement(run.rulesVersion);
   if (action === 'settle') return { reason: settlementReason(run) };
@@ -482,7 +493,7 @@ export function moveRun(run, input, options = {}) {
   if (run.phase === 'final-choice') {
     if (action !== 'continue-final') return { error: '请选择立即结算或继续出牌。' };
     run.phase = 'playing';
-    run.recentIds = drawFromDeck(run, STARTING_HAND - run.hand.length);
+    run.recentIds = drawFromDeck(run, handSizeFor(run) - run.hand.length);
     return {};
   }
 
@@ -513,8 +524,9 @@ export function moveRun(run, input, options = {}) {
   }
 
   if (action === 'sell-joker') {
+    if (run.rulesVersion === NO_JOKER_REFUND_RULES) return { error: '本局增益不能退换。' };
     const index = run.jokers.indexOf(item);
-    if (index === -1) return { error: '你还没有收下这枚锦囊。' };
+    if (index === -1) return { error: '你还没有收下这件增益。' };
     run.jokers = run.jokers.filter((_, i) => i !== index);
     const refund = jokerSellValue(item);
     run.gold += refund;
@@ -537,14 +549,14 @@ export function moveRun(run, input, options = {}) {
           run.shop = { ...run.shop, jokers: [offer, ...run.shop.jokers.slice(1)] };
         }
       }
-      run.shop = { ...run.shop, notice: `已选择${route.name}方向，之后的小铺会优先提供相关锦囊和牌谱。` };
+      run.shop = { ...run.shop, notice: `已选择${route.name}方向，之后的小铺会优先提供相关增益、牌灵和牌谱。` };
       return {};
     }
     if (action === 'move-joker') {
       if (!eightRounds || run.cleared !== 7 || run.reorderUsed
         || !Array.isArray(ids) || ids.length !== run.jokers.length || new Set(ids).size !== ids.length
         || ids.some(id => !run.jokers.includes(id)) || ids.every((id, index) => id === run.jokers[index])) {
-        return { error: '此时无法调整这枚锦囊。' };
+        return { error: '此时无法调整这件增益。' };
       }
       run.jokers = [...ids];
       run.reorderUsed = true;
@@ -557,13 +569,28 @@ export function moveRun(run, input, options = {}) {
       return {};
     }
     if (action === 'buy-joker') {
-      if (!run.shop?.jokers.includes(item)) return { error: '小铺里没有这枚锦囊。' };
-      if (run.jokers.length >= MAX_JOKERS) return { error: `锦囊栏已满（最多 ${MAX_JOKERS} 枚），可先退换一枚。` };
+      if (!run.shop?.jokers.includes(item)) return { error: '小铺里没有这件增益。' };
+      if (run.jokers.length >= MAX_JOKERS) return { error: `增益栏已满（最多 ${MAX_JOKERS} 件）。` };
       const cost = JOKERS[item].cost;
       if (run.gold < cost) return { error: `积分不够，请「${JOKERS[item].name}」需要 ${cost} 积分。` };
       run.gold -= cost;
       run.jokers = [...run.jokers, item];
-      run.shop = { ...run.shop, jokers: run.shop.jokers.filter(id => id !== item), notice: `已收入锦囊「${JOKERS[item].name}」。` };
+      run.shop = { ...run.shop, jokers: run.shop.jokers.filter(id => id !== item), notice: `已收入增益「${JOKERS[item].name}」。` };
+      return {};
+    }
+    if (action === 'buy-prop') {
+      const prop = PROPS[item];
+      if (!prop || !run.shop?.props?.includes(item)) return { error: '小铺里没有这件牌灵。' };
+      const owned = propCountFor(run.props, item);
+      if (owned >= prop.cap) return { error: `「${prop.name}」本局已经备满。` };
+      if (run.gold < prop.cost) return { error: `积分不够，「${prop.name}」需要 ${prop.cost} 积分。` };
+      run.gold -= prop.cost;
+      run.props = { ...run.props, [item]: owned + 1 };
+      if (item === 'extraDiscard') run.discards += 1;
+      const notice = item === 'extraDiscard'
+        ? `已备好「${prop.name}」，本局每关可换牌 ${discardCountFor(run)} 次。`
+        : `已备好「${prop.name}」，下一关起手 ${handSizeFor(run)} 张，之后每关都按这个张数补牌。`;
+      run.shop = { ...run.shop, props: run.shop.props.filter(id => id !== item), notice };
       return {};
     }
     if (action === 'buy-planet') {
@@ -674,7 +701,8 @@ export function moveRun(run, input, options = {}) {
       }
       run.roundPoints = 0;
       run.plays = PLAYS_PER_ROUND;
-      run.discards = boss === 'fewDiscards' ? 1 : DISCARDS_PER_ROUND;
+      run.discards = (boss === 'fewDiscards' ? 1 : DISCARDS_PER_ROUND)
+        + propCountFor(run.props, 'extraDiscard');
       if (hasTalents(run.rulesVersion)) {
         const talentRounds = TALENT_DISCARD_ROUNDS.slice(0, run.talentLevels?.discard ?? 0);
         if (talentRounds.includes(run.round + 1)) run.discards += 1;

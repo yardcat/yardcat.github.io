@@ -47,7 +47,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
           <div id="levels" class="grid"></div>
         </details>
         <details>
-          <summary>锦囊与顺序 <span id="joker-count"></span></summary>
+          <summary>增益与顺序 <span id="joker-count"></span></summary>
           <p>最多选择 5 枚，按从上到下的顺序计分。箭头可调整试算顺序。</p>
           <div id="jokers"></div>
         </details>
@@ -68,7 +68,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
         <h2>计分说明</h2>
         <p>每张打出的牌按牌面点数 ×2 加入底分，将牌也计分。静默花色仍可组牌型和触发点化，牌面点数计 0。</p>
         <p>11 张胡牌额外加 25 底分和 2 倍，14 张加 55 底分和 4 倍。胡牌中每种至少四张的同牌算一根，每根加 2 倍。龙七对和清龙七对的牌型倍率已算入首根。</p>
-        <p>同一关内，相邻两手换牌型大类触发「连势」，本手倍率加 2。锦囊按顺序计算，把加倍率的效果放在乘倍率前，得分可能更高。最后乘上考题和自摸的系数，再四舍五入。碰到多种成立的牌型，取最终得分最高的一种。</p>
+        <p>同一关内，相邻两手换牌型大类触发「连势」，本手倍率加 2。增益按顺序计算，把加倍率的效果放在乘倍率前，得分可能更高。最后乘上考题和自摸的系数，再四舍五入。碰到多种成立的牌型，取最终得分最高的一种。</p>
       </section>
     </aside>
   </div>
@@ -81,7 +81,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
     <p>加摸每关依次花 1、2、3、4 积分，之后每张 4 积分。只要积分够、牌墙还有牌就能继续加摸。手牌满 14 张时，可选 1 张弃掉再摸 1 张，不消耗普通换牌次数。付费加摸的手气牌打出时加 10 底分。第三关起，用最后一次加摸的牌成胡算自摸，每关一次，得分 ×2。普通换牌或出牌会结束当前自摸机会。每手胡牌都奖励 4 积分。</p>
     <h3>过关与小铺</h3>
     <p>同一关的出牌得分累加，达标即过关。前七关过关后进小铺，领取基础奖励、每剩一次出牌机会加 1 积分、每剩 5 积分加 1 利息，利息最多 5。局内积分可带到下一关。</p>
-    <p>牌谱每本 3 积分，升一阶。货架会优先给上一关实际打出过的牌型或胡牌系列留一格牌谱。锦囊最多持有 5 枚，终局前可保存一次新顺序。过第四关后，小铺才可能上架「听用」「五张小胡」「隔山顺」。</p>
+    <p>牌谱每本 3 积分，升一阶。货架会优先给上一关实际打出过的牌型或胡牌系列留一格牌谱。增益最多持有 5 件，终局前可保存一次新顺序。牌灵与增益同铺上架，花积分买下后本局常驻，不占增益栏。过第四关后，小铺才可能上架「听用」「五张小胡」「隔山顺」。</p>
     <p>牌库从 108 张万、筒、条开始。改牌符对实体牌生效，下一关会用改过的牌库重新洗牌。金边打出加 30 底分，朱砂打出加 4 倍，翡翠打出时倍率 ×1.5，竹韵每留一张倍率 ×1.25。</p>
     <h3>收手与结算</h3>
     <p>终局达标后锁定通关。可以立即结算，也可以继续打剩余手数，打完自动结算，中途也可结算。追加得分计入总分、排行和超额返还，天赋点按结算时剩余的积分兑换。</p>
@@ -90,9 +90,15 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
     <details><summary>八关目标与奖励</summary><div id="rounds"></div></details>
     <details><summary>牌型与牌谱</summary><div id="melds"></div></details>
     <details>
-      <summary>锦囊与符箓</summary>
-      <h3>锦囊</h3>
+      <summary>增益、牌灵与符箓</summary>
+      <h3>增益</h3>
       <div id="items"></div>
+      <h3>牌灵</h3>
+      <p>牌灵与增益摆在同一个小铺菜单里，买下后本局常驻，不占增益栏。每关各能买 1 件，备满后不再上架。</p>
+      <ul>
+        <li><strong>多换一手</strong> · 8 积分 · 每买一件，本局每关换牌次数 +1，最多 3 件（当关立刻多一次）。</li>
+        <li><strong>多抓一张</strong> · 16 积分 · 每买一件，本局每关起手与补牌 +1 张，最多 2 件（补到 13 张止，手牌上限仍是 14 张）。</li>
+      </ul>
       <h3>符箓</h3>
       <div id="tarots"></div>
     </details>
@@ -657,10 +663,10 @@ function scoreMeld(tiles, context, replacement) {
       triggers.push(`${tiles.length}张大胡 ${sizeChips}底 ${sizeMult}倍`);
     }
 
-    // 胡牌里的顺子和对子也能触发锦囊，整手各只结算一次。
+    // 胡牌里的顺子和对子也能触发增益，整手各只结算一次。
     const isHu = meld.family === '川麻胡牌';
     const doubleHu = isHu && huWithTwoPairKinds;
-    // 锦囊按持有顺序依次触发：先加底分/倍数，再叠乘倍数。
+    // 增益按持有顺序依次触发：先加底分/倍数，再叠乘倍数。
     for (const id of jokers) {
       const joker = JOKERS[id];
       if (!joker) continue;
