@@ -1,9 +1,9 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.1';
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.6';
-import { createLeafLayer } from './leaves.js?v=3.1.9';
-import { createCritters } from './animals.js?v=3.2.17';
+import { createLeafLayer } from './leaves.js?v=3.1.10';
+import { createCritters } from './animals.js?v=3.2.18';
 import { createSky } from './sky.js?v=3.1.3';
-import { createFx } from './fx.js?v=3.1.2';
+import { createFx } from './fx.js?v=3.1.3';
 import { createFireworks } from './fireworks.js?v=3.6.0';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
 import { createBarrage } from './barrage.js?v=3.4.10';
@@ -16,10 +16,9 @@ import { createShashaPerformance } from './shasha-performance.js?v=1.3.13';
 import { createVisitors } from './visitors.js?v=1.7.6';
 import { mountGardenDebug } from './debug.js?v=3.4.6';
 import { createSeasons } from './seasons.js?v=1.0.5';
-import { createRiver } from './river.js?v=1.0.2';
+import { createRiver } from './river.js?v=1.0.3';
 import { createRailway } from './railway.js?v=1.0.0';
-import { mountMahjong } from './mahjong.js?v=3.7.70';
-import { createMahjongDialog } from './mahjong-view.js?v=1.0.1';
+// 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
 const CYCLE = 24 * HOUR;
@@ -681,8 +680,10 @@ function previewOutfit(group, value) {
 const treasure = mountTreasure(scene, isTreeAt, {
   useItem,
   openShashaMatch,
-  openMahjong: options => mahjong?.open(options),
-  hasActiveMahjong: () => Boolean(mahjong?.hasActive()),
+  openMahjong: async options => (await ensureMahjong()).open(options),
+  // 麻将模块没加载时返回 null 表示「不确定」，让 treasure 沿用服务端快照里的 mahjongActive。
+  // 这里若返回 false，会把「继续牌局」误判成已结算而从商店和道具栏里抹掉。
+  hasActiveMahjong: () => (mahjong ? mahjong.hasActive() : null),
   onVisitor: visitors.update,
   onOutfits: outfits => {
     sharedOutfits = { ...outfits };
@@ -726,12 +727,29 @@ if ('IntersectionObserver' in window) {
   }, { rootMargin: '120px 0px' });
   visibility.observe(scene);
 }
-mahjong = mountMahjong(createMahjongDialog(), {
-  syncWallet: treasure.sync,
-  openShop: treasure.openShop,
-  onRunChange: () => treasure.refreshMahjong(),
-  onToggle: setScenePaused,
-});
+// 麻将按需加载：mahjong + rules + engine + view 加起来 gzip 后约 50 KB，
+// 但只有主动开牌桌的人才会用到，而消消乐早就是这么做的。
+let loadingMahjong;
+function ensureMahjong() {
+  if (mahjong) return Promise.resolve(mahjong);
+  if (loadingMahjong) return loadingMahjong;
+  loadingMahjong = Promise.all([
+    import('./mahjong-view.js?v=1.0.4'),
+    import('./mahjong.js?v=3.7.75'),
+  ]).then(([{ createMahjongDialog }, { mountMahjong }]) => {
+    mahjong = mountMahjong(createMahjongDialog(), {
+      syncWallet: treasure.sync,
+      openShop: treasure.openShop,
+      onRunChange: () => treasure.refreshMahjong(),
+      onToggle: setScenePaused,
+    });
+    return mahjong;
+  }).catch(error => {
+    loadingMahjong = undefined;
+    throw error;
+  });
+  return loadingMahjong;
+}
 
 async function requestTrackedFeed() {
   const start = performance.now();

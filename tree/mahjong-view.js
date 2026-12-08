@@ -11,6 +11,7 @@ export function createMahjongDialog() {
         </button>
       </div>
       <div class="mahjong-header-actions">
+        <button id="mahjong-sound" class="button hang" type="button" aria-pressed="true">声音开</button>
         <button id="mahjong-ranking-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-ranking">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7h5v7m0 0V5h6v15m0 0v-9h5v9M3 20h18"/></svg><span>排行</span>
         </button>
@@ -49,6 +50,7 @@ export function createMahjongDialog() {
       </section>
       <section id="mahjong-lobby" class="mahjong-lobby" hidden>
         <h3>开新局</h3>
+        <p id="mahjong-wallet" role="status" hidden></p>
         <p>十一张起手，连闯八关。过关后去小铺收增益、请牌灵、读牌谱。过第五关可以收手，也可以继续打到终局。</p>
         <div id="mahjong-lobby-actions" class="mahjong-lobby-actions">
           <button id="mahjong-start" class="button primary" type="button">使用花开半夏入场券开局</button>
@@ -72,9 +74,6 @@ export function createMahjongDialog() {
           </div>
           <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
           <p id="mahjong-draw-hint" class="mahjong-placeholder" hidden></p>
-          <div class="mahjong-advice-actions">
-            <button class="button hang" id="mahjong-peek-draw" type="button">先摸一张</button>
-          </div>
           <div id="mahjong-preview" class="mahjong-preview" hidden>
             <div id="mahjong-formula" class="mahjong-formula" aria-live="polite"></div>
             <details class="mahjong-breakdown" id="mahjong-breakdown" hidden>
@@ -113,6 +112,7 @@ export function createMahjongDialog() {
     </div>
     <footer id="mahjong-controls" class="mahjong-controls" hidden>
       <div id="mahjong-play-actions" class="mahjong-actions" role="group" aria-label="出牌操作" hidden>
+        <button class="button hang" id="mahjong-peek-draw" type="button">先摸一张</button>
         <button class="button hang" id="mahjong-hint" type="button">推荐</button>
         <button class="button hang" id="mahjong-discard" type="button">换牌</button>
         <button class="button hang" id="mahjong-draw" type="button" aria-describedby="mahjong-draw-hint">加摸 · 1 积分</button>

@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14251d">
-  <title>花开半夏麻将</title>
+  <title>老四川麻将</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/tree/style.css?v=3.36.99">
+  <link rel="stylesheet" href="/tree/style.css?v=3.36.105">
   <style>
     body { display: grid; min-height: 100vh; min-height: 100dvh; place-items: center; background: #14251d; }
     main { padding: 1.5rem; color: #f5f2e8; text-align: center; }
     main .button { margin-top: 1.25rem; }
   </style>
   <script type="module">
-    import { mountMahjong } from '/tree/mahjong.js?v=3.7.70';
-    import { createMahjongDialog } from '/tree/mahjong-view.js?v=1.0.1';
+    import { mountMahjong } from '/tree/mahjong.js?v=3.7.75';
+    import { createMahjongDialog } from '/tree/mahjong-view.js?v=1.0.4';
 
     const launch = document.querySelector('#launch');
     const mahjong = mountMahjong(createMahjongDialog(), { free: true });
@@ -26,7 +26,7 @@
 </head>
 <body>
   <main>
-    <h1>花开半夏麻将</h1>
+    <h1>老四川麻将</h1>
     <button id="launch" class="button primary" type="button" disabled>进入牌桌</button>
   </main>
 </body>

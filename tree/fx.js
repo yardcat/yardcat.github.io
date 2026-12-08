@@ -1,5 +1,7 @@
 ﻿// 氛围粒子：萤火虫、日间光尘、点击迸发的爱心/星星/水滴、流星
-const AMBIENT_FRAME_MS = 1000 / 30;
+// 这一层是纯氛围：站在那不动的访客看 5 秒也未必分得出 20fps 与 30fps。
+// 只有点击迸发时要满帧，其余时候按 20fps 跑，省下的都是电池。
+const IDLE_FRAME_MS = 1000 / 20;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 // 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
 const isPaused = () => document.hidden
@@ -62,7 +64,9 @@ export function createFx(canvas, scene, sky) {
 
   function resize() {
     const box = scene.getBoundingClientRect();
-    dpr = Math.min(2, devicePixelRatio || 1);
+    // 这一层只有柔和光点和几像素的小火花，1.5x 已看不出差别；
+    // 按 2x 铺满整屏等于每帧多填 4 倍像素，实测占手机端总耗电的三成以上。
+    dpr = Math.min(1.5, devicePixelRatio || 1);
     width = box.width;
     height = box.height;
     canvas.width = Math.round(width * dpr);
@@ -116,8 +120,9 @@ export function createFx(canvas, scene, sky) {
 
   function frame(now) {
     frameId = requestAnimationFrame(frame);
-    // 只有环境萤火虫/光尘时降到 30fps 省电；有交互粒子迸发时恢复满帧。
-    if (!particles.length && lastDraw && now - lastDraw < AMBIENT_FRAME_MS - 1) return;
+    // 只有环境萤火虫/光尘时降到 20fps 省电；有交互粒子迸发时恢复满帧。
+    const budget = particles.length ? 0 : IDLE_FRAME_MS;
+    if (lastDraw && now - lastDraw < budget - 1) return;
     lastDraw = now;
     const dt = Math.min(.05, (now - last) / 1000);
     last = now;

@@ -533,7 +533,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     lastDraw = now;
     const dt = Math.min(.08, (now - last) / 1000);
     last = now;
-    const box = sceneBox();
+    // 尺寸用 measureDepth 缓存的 host 宽高，不再每帧 getBoundingClientRect：
+    // 每帧读一次渲染框会强制同步布局，而这里只需要宽高、且只有追蝴蝶的分支真的用到。
     const night = Number.parseFloat(scene.style.getPropertyValue('--night')) || 0;
     const butterflyOpacity = Math.max(0, 1 - night * 1.3);
 
@@ -576,10 +577,10 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
         } else if (a.timer <= 0) {
           pickWalk(a);
         }
-      } else if (a.mode === 'chase-butterfly' && a.target && box.width > 0) {
+      } else if (a.mode === 'chase-butterfly' && a.target && hostWidth > 1) {
         const b = a.target;
-        const bx = Math.max(8, Math.min(92, (b.x / box.width) * 100));
-        const by = Math.max(2, Math.min(16, ((box.height - b.y) / box.height) * 100));
+        const bx = Math.max(8, Math.min(92, (b.x / hostWidth) * 100));
+        const by = Math.max(2, Math.min(16, ((hostHeight - b.y) / hostHeight) * 100));
         const reached = moveToward(a, bx, by, 14, dt);
         if (reached) {
           play(a.el, 'hop', 600);

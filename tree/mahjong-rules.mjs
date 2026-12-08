@@ -10,6 +10,7 @@ export const STARTING_HAND = 11;
 export const HAND_LIMIT = 14;
 export const PLAYS_PER_ROUND = 4;
 export const DISCARDS_PER_ROUND = 3;
+const TILES_PER_DISCARD = 3;
 export const PAID_TILE_CHIPS = 10;
 export const PAID_TILE_MULT = 0;
 export const SUITS = ['万', '筒', '条'];
@@ -149,11 +150,17 @@ export const PROPS = {
     id: 'extraHand', name: '多抓一张', cost: 20, kind: 'hand', cap: 2,
     description: '买一件叠一张，最多补到 13 张（手牌上限仍是 14 张）。',
   },
+  extraDiscardTile: {
+    id: 'extraDiscardTile', name: '四张换牌', cost: 20, kind: 'discard', cap: 1,
+    description: '普通换牌每次最多可换 4 张。',
+  },
 };
 export const propCountFor = (props, id) => Math.max(0, Math.min(PROPS[id]?.cap ?? 0, props?.[id] ?? 0));
+export const discardTileLimitFor = props => TILES_PER_DISCARD + propCountFor(props, 'extraDiscardTile');
 export const propEffectText = (id, count = 1) => {
   if (id === 'extraDiscard') return `当前每关可换牌 ${DISCARDS_PER_ROUND + count} 次`;
   if (id === 'extraHand') return `本局起手与补牌 ${STARTING_HAND + count} 张`;
+  if (id === 'extraDiscardTile') return `本局单次普通换牌上限为 ${discardTileLimitFor({ [id]: count })} 张`;
   return '';
 };
 

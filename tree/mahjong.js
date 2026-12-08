@@ -2,19 +2,22 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   MIN_EDITED_WALL, availablePlanets, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.30';
-import { mahjongTileSvg } from './mahjong-art.js?v=2.0.4';
+} from './mahjong-engine.mjs?v=1.4.31';
+import { mahjongTileSvg } from './mahjong-art.js?v=2.0.5';
 import {
   BLINDS, BOSS_MODIFIERS, CHECKPOINT,
   BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_JOKERS, PROPS, TICKET_ITEM_ID,
   MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, SUITS, TAROTS,
-  bestMeldInHand, blindsFor, extraDrawCost, hasBalancedRules, hasDeckRules, hasDrawChoice, hasFinalContinuation, isSingleSuit,
+  bestMeldInHand, blindsFor, discardTileLimitFor, extraDrawCost, hasBalancedRules, hasDeckRules, hasDrawChoice, hasFinalContinuation, isSingleSuit,
   meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, selfDrawMultiplierFor, tileName, tileSuit, waitingTiles,
-} from './mahjong-rules.mjs?v=3.6.27';
+} from './mahjong-rules.mjs?v=3.6.28';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
 const RUN_KEY = 'garden-mahjong-run:v1';
+const COIN_KEY = 'majiang-coins:v1';
+const COIN_HOUR = 60 * 60 * 1000;
+const COIN_LIMIT = 10000;
 const END_TITLES = { cleared: '全关通关 · 花开半夏', failed: '本局未过', left: '放弃结算', expired: '牌桌久未落子，已结算' };
 const RARITY_LABELS = { common: '普通', rare: '稀有', legendary: '传说' };
 
@@ -119,7 +122,10 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
   find('reward-guide').hidden = free;
   if (free) {
     closeButton.querySelector('span').textContent = '返回';
-    find('lobby').querySelector('h3').textContent = '花开半夏麻将';
+    dialog.setAttribute('aria-label', '老四川麻将');
+    find('lobby').querySelector('h3').textContent = '老四川麻将';
+    find('shop').querySelector('h3').textContent = '老四川麻将小铺';
+    find('finish-title').textContent = '全关通关 · 老四川麻将';
     find('final-guide').textContent = '终局达标后锁定通关。可以立即结算，也可以继续打剩余手数。追加得分计入总分和排行。';
   }
   const selection = new Set();
@@ -145,6 +151,80 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
   let lastDrawnKey = '';
   let legacyRunClosed = false;
   let localTableReady = false;
+  let coinTimer;
+  let coinWallet;
+
+  function updateCoins(change) {
+    const now = Date.now();
+    const saved = localStorage.getItem(COIN_KEY);
+    const wallet = saved ? JSON.parse(saved) : { balance: 100, updatedAt: now, rewards: [] };
+    const hours = Math.max(0, Math.floor((now - wallet.updatedAt) / COIN_HOUR));
+    wallet.balance = Math.min(COIN_LIMIT, wallet.balance + hours * 20);
+    wallet.updatedAt += hours * COIN_HOUR;
+    change?.(wallet);
+    wallet.balance = Math.min(COIN_LIMIT, wallet.balance);
+    localStorage.setItem(COIN_KEY, JSON.stringify(wallet));
+    coinWallet = wallet;
+    return wallet;
+  }
+
+  function refreshCoins() {
+    if (!free) return;
+    try {
+      updateCoins();
+      clearTimeout(coinTimer);
+      if (dialog.open) coinTimer = setTimeout(() => { refreshCoins(); render(); },
+        Math.max(1000, coinWallet.updatedAt + COIN_HOUR - Date.now()));
+    } catch {
+      message = '浏览器无法保存麻币，请允许本站保存数据。';
+      coinWallet = null;
+    }
+  }
+  const soundButton = find('sound');
+  let soundEnabled = true;
+  let audioContext;
+  try { soundEnabled = localStorage.getItem('mahjong-sound:v1') !== 'off'; } catch { /* 本次页面内仍可切换声音。 */ }
+
+  function renderSound() {
+    soundButton.textContent = soundEnabled ? '声音开' : '静音';
+    soundButton.setAttribute('aria-pressed', String(soundEnabled));
+    soundButton.setAttribute('aria-label', soundEnabled ? '关闭麻将声音' : '开启麻将声音');
+  }
+
+  function playSound(action) {
+    if (!soundEnabled) return;
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      audioContext ??= new Audio();
+      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+      const start = audioContext.currentTime;
+      const tones = action === 'play' ? [680, 460] : action === 'draw' ? [520, 740] : [560];
+      tones.forEach((frequency, index) => {
+        const oscillator = audioContext.createOscillator();
+        const volume = audioContext.createGain();
+        const time = start + index * 0.045;
+        oscillator.type = 'triangle';
+        oscillator.frequency.setValueAtTime(frequency, time);
+        oscillator.frequency.exponentialRampToValueAtTime(frequency * 0.6, time + 0.055);
+        volume.gain.setValueAtTime(0.0001, time);
+        volume.gain.exponentialRampToValueAtTime(0.13, time + 0.004);
+        volume.gain.exponentialRampToValueAtTime(0.0001, time + 0.075);
+        oscillator.connect(volume);
+        volume.connect(audioContext.destination);
+        oscillator.start(time);
+        oscillator.stop(time + 0.08);
+      });
+    } catch { /* 浏览器不支持音频时继续打牌。 */ }
+  }
+
+  soundButton.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    try { localStorage.setItem('mahjong-sound:v1', soundEnabled ? 'on' : 'off'); } catch { /* 仅保留本次设置。 */ }
+    renderSound();
+    if (soundEnabled) playSound('select');
+  });
+  renderSound();
 
   function clearResumeNotice() {
     clearTimeout(resumeNoticeTimer);
@@ -421,8 +501,10 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
       : `${drawLabel} · ${drawCost} 积分`;
     buttons.draw.disabled = blocked || locked || Boolean(game.pendingDraw) || !game.deckCount || game.gold < drawCost
       || (fullHand && (!canReplaceOnDraw || selected.length !== 1));
-    buttons.discard.disabled = blocked || locked || Boolean(game.pendingDraw) || !game.discards || !game.deckCount || !selected.length || selected.length > 3;
-    buttons.discard.textContent = selected.length >= 1 && selected.length <= 3 ? `换牌 (${selected.length})` : '换牌';
+    const discardLimit = discardTileLimitFor(game.props);
+    const canDiscardSelection = selected.length >= 1 && selected.length <= discardLimit;
+    buttons.discard.disabled = blocked || locked || Boolean(game.pendingDraw) || !game.discards || !game.deckCount || !canDiscardSelection;
+    buttons.discard.textContent = canDiscardSelection ? `换牌 (${selected.length})` : '换牌';
     buttons.play.disabled = blocked || !meld;
     const selfDraw = meld?.selfDrawBonus !== undefined;
     const playLabel = playIds.length < selected.length ? `出 ${playIds.length} 张` : '出牌';
@@ -879,7 +961,8 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
   }
 
   function showFinish(receipt) {
-    find('finish-score').textContent = `本场总分 ${receipt.points.toLocaleString('zh-CN')} 分`;
+    const reward = free ? ` · 获得 ${receipt.coinReward ?? 0} 麻币` : '';
+    find('finish-score').textContent = `本场总分 ${receipt.points.toLocaleString('zh-CN')} 分${reward}`;
     finishInput.value = receipt.message ?? '';
     finishInput.readOnly = Boolean(receipt.message);
     finishStatus.textContent = receipt.message ? '留言已保存。' : '';
@@ -904,8 +987,12 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
     retry.hidden = busy || (!pending && Boolean(state) && !localRun?.settledReason);
     retry.textContent = pending ? '重试本次操作' : '重试连接';
     find('lobby').hidden = state?.table !== 'open';
-    buttons.start.disabled = blocked || (!free && tickets < 1);
-    buttons.start.textContent = free ? '开始游戏' : tickets > 0 ? `使用入场券开局（剩 ${tickets} 张）` : '暂无花开半夏入场券';
+    const walletDisplay = find('wallet');
+    walletDisplay.hidden = !free;
+    if (free) walletDisplay.textContent = coinWallet
+      ? `麻币 ${coinWallet.balance} / ${COIN_LIMIT} · 每小时增加 20 麻币 · 每 10000 分奖励 10 麻币` : '麻币暂不可用';
+    buttons.start.disabled = blocked || (free ? !coinWallet || coinWallet.balance < 20 : tickets < 1);
+    buttons.start.textContent = free ? '开局 · 20 麻币' : tickets > 0 ? `使用入场券开局（剩 ${tickets} 张）` : '暂无花开半夏入场券';
     table.hidden = !game;
     find('hud').hidden = !game;
     shop.hidden = !inShop;
@@ -931,7 +1018,8 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
     }
 
     if (receipt) {
-      find('receipt-title').textContent = END_TITLES[receipt.reason];
+      find('receipt-title').textContent = free && receipt.reason === 'cleared'
+        ? '全关通关 · 老四川麻将' : END_TITLES[receipt.reason];
       const selfDrawResult = find('receipt-self-draw');
       const receiptSelfDrawText = receipt.lastPlay?.selfDrawBonus === undefined ? '' : selfDrawText(receipt.lastPlay);
       selfDrawResult.hidden = !receiptSelfDrawText;
@@ -940,6 +1028,7 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
         ['已过局数', `${receipt.cleared}/${receipt.totalRounds ?? BLINDS.length}`],
         ['本场总分', String(receipt.points)],
         ['收入增益', `${receipt.jokersCount ?? 0} 件`],
+        ...(free ? [['获得麻币', `${receipt.coinReward ?? 0} 麻币`]] : []),
         ...(!free ? [
           ['入场券价值', `${receipt.entryFee} 沙币`],
           ['沙币返还', `${receipt.payout} 沙币`],
@@ -1003,6 +1092,18 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
     if (mutation) setPending(operation);
     render();
     try {
+      if (free && operation.action === 'start') {
+        updateCoins(wallet => {
+          const savedRun = readRun();
+          if (savedRun?.id === operation.operationId) return;
+          if (savedRun) throw new Error('这个浏览器已有一局牌，请先回到该牌局。');
+          if (wallet.start?.operationId === operation.operationId) return;
+          if (wallet.start) throw new Error('已有一局正在开局，请先恢复。');
+          if (wallet.balance < 20) throw new Error('麻币不足，每小时增加 20 麻币。');
+          wallet.balance -= 20;
+          wallet.start = operation;
+        });
+      }
       const response = await requestMahjong({ ...operation, token, rulesVersion: CURRENT_RULES }, { free });
       localTableReady = response.localRulesVersion === CURRENT_RULES;
       if (!localTableReady) {
@@ -1021,12 +1122,29 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
           message = '这张入场凭证不可用，请刷新页面。';
           return null;
         }
-        localRun = createRun(id, { seed, rulesVersion: ticket.rulesVersion });
-        localRun.moves = [];
-        writeRun(localRun);
+        if (!localRun || localRun.id !== id) {
+          localRun = createRun(id, { seed, rulesVersion: ticket.rulesVersion });
+          localRun.moves = [];
+          writeRun(localRun);
+        }
+        if (free) updateCoins(wallet => { delete wallet.start; });
         state = { ...response, table: 'playing', game: publicRun(localRun), receipt: undefined };
         if (response.localResume) showResumeNotice('已恢复这张入场券的起手，出牌进度以本浏览器存档为准。');
       } else if (operation.action === 'settle' || operation.action === 'restart') {
+        if (free && operation.action === 'settle' && !response.receipt) throw new Error('暂时无法确认结算，请重试。');
+        if (free && operation.action === 'settle' && response.receipt) {
+          updateCoins(wallet => {
+            const previous = wallet.rewards.find(entry => entry === operation.runId || entry.id === operation.runId);
+            if (previous) {
+              response.receipt.coinReward = previous.amount ?? 0;
+              return;
+            }
+            const amount = Math.min(COIN_LIMIT - wallet.balance, Math.floor(response.receipt.points / 10000) * 10);
+            wallet.balance += amount;
+            wallet.rewards.push({ id: operation.runId, amount });
+            response.receipt.coinReward = amount;
+          });
+        }
         localRun = null;
         writeRun(null);
         state = operation.action === 'restart' ? { ...response, receipt: undefined } : response;
@@ -1061,7 +1179,15 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
         const ids = new Set(state.game?.hand.map(entry => entry.id));
         for (const id of selection) if (!ids.has(id)) selection.delete(id);
       }
-      if (mutation && error.status >= 400 && error.status < 500) setPending(null);
+      if (mutation && error.status >= 400 && error.status < 500) {
+        if (free && operation.action === 'start') updateCoins(wallet => {
+          if (wallet.start?.operationId !== operation.operationId) return;
+          wallet.balance += 20;
+          delete wallet.start;
+        });
+        setPending(null);
+      }
+      if (free && operation.action === 'start' && !coinWallet?.start) setPending(null);
       message = pending ? '这次操作的结果还未确认，请重试本次操作。' : error.message;
       return null;
     } finally {
@@ -1119,6 +1245,7 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
       render();
       return;
     }
+    if (['play', 'discard', 'draw', 'peek-draw', 'finish-draw'].includes(action)) playSound(action);
     next.version += 1;
     next.updatedAt = Date.now();
     next.moves = [...next.moves, recordMove(action, details)];
@@ -1182,6 +1309,13 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
       token ??= getToken(storageKey(TOKEN_KEY));
       localRun = readRun();
       pending = readPending();
+      if (free) {
+        refreshCoins();
+        if (coinWallet?.start && !localRun) pending = coinWallet.start;
+        else if (coinWallet?.start && localRun?.id === coinWallet.start.operationId) {
+          updateCoins(wallet => { delete wallet.start; });
+        }
+      }
     } catch {
       message = '浏览器无法保存续局凭证，请允许本站保存数据后再进入。';
       render();
@@ -1212,6 +1346,7 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
   dialog.addEventListener('pointerdown', () => { dialog.dataset.pointerFocus = ''; }, true);
   dialog.addEventListener('keydown', () => { delete dialog.dataset.pointerFocus; }, true);
   dialog.addEventListener('close', () => {
+    clearTimeout(coinTimer);
     document.documentElement.classList.remove('mahjong-open');
     delete dialog.dataset.pointerFocus;
     clearResumeNotice();
@@ -1405,6 +1540,7 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
     if (selection.has(id)) selection.delete(id);
     else if (selection.size < HAND_LIMIT) selection.add(id);
     else return;
+    playSound('select');
     renderSelection();
   });
   shop.addEventListener('click', event => {
@@ -1478,6 +1614,12 @@ export function mountMahjong(dialog, { free = false, syncWallet, openShop, onTog
   retry.addEventListener('click', () => {
     if (!pending && localRun?.settledReason) settleRun(localRun.settledReason);
     else send(pending ?? undefined);
+  });
+  window.addEventListener('storage', event => {
+    if (free && event.key === COIN_KEY && dialog.open) { refreshCoins(); render(); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (free && dialog.open && !document.hidden) { refreshCoins(); render(); }
   });
 
   return { open, hasActive: () => Boolean(localRun ?? readRun()) };

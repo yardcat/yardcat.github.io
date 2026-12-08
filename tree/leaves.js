@@ -46,7 +46,9 @@ export function createLeafLayer(canvas, scene, tree) {
 
   function resize() {
     const box = scene.getBoundingClientRect();
-    dpr = Math.min(2, devicePixelRatio || 1);
+    // 落叶是小尺寸的曲线色块，1.5x 与 2x 肉眼无差；两张全屏画布（落叶层 + 地面缓存）
+    // 按 2x 铺开会把填充率翻倍，是手机端最重的一块。
+    dpr = Math.min(1.5, devicePixelRatio || 1);
     width = box.width;
     height = box.height;
     canvas.width = groundCanvas.width = Math.round(width * dpr);

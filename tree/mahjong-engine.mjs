@@ -2,9 +2,9 @@ import {
   STARTING_GOLD, HU_GOLD, REROLL_BASE_COST, MAX_JOKERS, SUITS,
   STARTING_HAND, HAND_LIMIT, PLAYS_PER_ROUND, DISCARDS_PER_ROUND, PLANET_COST,
   BUILD_ROUTES, CURRENT_RULES, ENHANCEMENTS, JOKERS, MELD_BY_ID, MELDS, PROPS, TAROTS,
-  blindsFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasBalancedRules, hasDeckRules, hasDrawChoice, hasFinalContinuation, hasNoJokerRefund, hasRandomEnhancement, hasSelfDraw, isEightRoundRules,
-  jokerSellValue, planetIdFor, planetName, propCountFor, rewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.27';
+  blindsFor, discardTileLimitFor, eliteTargetFor, evaluateMeld, extraDrawCost, hasBalancedRules, hasDeckRules, hasDrawChoice, hasFinalContinuation, hasNoJokerRefund, hasRandomEnhancement, hasSelfDraw, isEightRoundRules,
+  jokerSellValue, planetIdFor, planetName, propCountFor, propEffectText, rewardFor, tileKind, tileName, tileRank, tileSuit,
+} from './mahjong-rules.mjs?v=3.6.28';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -16,7 +16,6 @@ const activeTiles = run => WALL_IDS.filter(id => !run.removedIds?.includes(id));
 const kindInRun = (run, id) => run.tileKinds?.[id] ?? tileKind(id);
 // 起手张数按本局买下的「多抓一张」累加，手牌上限仍由 HAND_LIMIT 把关。
 const handSizeFor = run => (run.experimentalOpeningSize ?? STARTING_HAND) + propCountFor(run.props, 'extraHand');
-const discardCountFor = run => DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard');
 const PLANET_IDS = MELDS.map(meld => meld.id);
 export const availablePlanets = rulesVersion => [...new Set(PLANET_IDS.map(id => planetIdFor(id, rulesVersion)))];
 
@@ -563,9 +562,10 @@ export function moveRun(run, input, options = {}) {
       run.gold -= cost;
       run.props = { ...run.props, [item]: owned + 1 };
       if (item === 'extraDiscard') run.discards += 1;
-      const notice = item === 'extraDiscard'
-        ? `已备好「${prop.name}」，本局每关可换牌 ${discardCountFor(run)} 次。`
-        : `已备好「${prop.name}」，下一关起手 ${handSizeFor(run)} 张，之后每关都按这个张数补牌。`;
+      const effect = item === 'extraHand'
+        ? `下一关起手 ${handSizeFor(run)} 张，之后每关都按这个张数补牌`
+        : propEffectText(item, owned + 1);
+      const notice = `已备好「${prop.name}」，${effect}。`;
       run.shop = { ...run.shop, props: run.shop.props.filter(id => id !== item), notice };
       return {};
     }
@@ -725,8 +725,9 @@ export function moveRun(run, input, options = {}) {
   }
   if (action === 'discard') {
     if (!run.discards) return { error: '本关的换牌次数已经用完。' };
-    const discarded = selectTiles(run.hand, ids, 1, 3);
-    if (!discarded) return { error: '每次请选择 1–3 张手牌换掉。' };
+    const limit = discardTileLimitFor(run.props);
+    const discarded = selectTiles(run.hand, ids, 1, limit);
+    if (!discarded) return { error: `每次请选择 1–${limit} 张手牌换掉。` };
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
     run.hand = run.hand.filter(entry => !ids.includes(entry.id));
     if (new Set(discarded.map(tile => tile.kind)).size < discarded.length

@@ -212,7 +212,8 @@ export function createRiver(canvas, scene, sky, bank) {
   function resize() {
     ({ width, height } = canvas.getBoundingClientRect());
     if (width && height) {
-      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      // 河面是细线条和小船影，1.5x 足够；2x 在手机上等于每帧多填一倍像素。
+      const ratio = Math.min(1.5, window.devicePixelRatio || 1);
       canvas.width = Math.ceil(width * ratio);
       canvas.height = Math.ceil(height * ratio);
       ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
