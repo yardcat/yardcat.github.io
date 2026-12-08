@@ -1,5 +1,6 @@
 import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.3.1';
 import { HOUR, LIU_GIFTS, MINUTE, VISIT_WINDOW, visitForSlot, visitSlotAt } from './visitor-schedule.mjs?v=1.0.0';
+import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.0';
 
 const GUESTS = {
   wukong: { fallback: '🐵', arrival: 2100, color: '#ffdc7a', previewGift: 'peach' },
@@ -49,6 +50,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
   let previewTimer;
   let previewing = false;
   let actor;
+  let outfit = '';
   let giftButton;
   let groundSlot;
   let departedSlot;
@@ -268,7 +270,11 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     kiss.className = 'visitor-kiss';
     kiss.alt = '';
     kiss.hidden = true;
-    kiss.src = './visitors/liu-suifeng-kiss.webp';
+    kiss.onerror = () => {
+      kiss.onerror = null;
+      kiss.src = shashaImage('kiss');
+    };
+    kiss.src = shashaImage('kiss', outfit);
     const runner = new Image();
     runner.alt = '';
     runner.src = './visitors/liu-suifeng-run.webp';
@@ -496,5 +502,19 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
   // 仅首屏失败时兜底重试。整点入场由本地排期驱动。
   refreshTimer = setTimeout(refreshWhenDue, 90000);
   const guests = Object.keys(GUESTS).map(id => ({ id, name: VISITOR_COPY.guests[id].name }));
-  return { update, preview, summonLiu, stopPreview, guests };
+  function dress(id) {
+    const next = shashaOutfit(id);
+    if (outfit === next) return;
+    outfit = next;
+    const kiss = actor?.querySelector('.visitor-kiss');
+    if (kiss) {
+      kiss.onerror = () => {
+        kiss.onerror = null;
+        kiss.src = shashaImage('kiss');
+      };
+      kiss.src = shashaImage('kiss', outfit);
+    }
+  }
+
+  return { update, preview, summonLiu, stopPreview, guests, dress };
 }

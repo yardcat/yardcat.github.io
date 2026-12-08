@@ -62,6 +62,8 @@ const shop = {
   'shasha-call': 200,
 };
 const skinShop = {
+  'shasha-suit': { pet: 'shasha', price: 1000 },
+  'shasha-hanfu': { pet: 'shasha', price: 1000 },
   'tree-maple': { pet: 'tree', price: 500 },
   'tree-cherry': { pet: 'tree', price: 1000 },
   'tree-money': { pet: 'tree', price: 2000 },
@@ -72,7 +74,7 @@ const skinShop = {
   'cat-suit': { pet: 'cat', price: 18 },
   'cat-hanfu': { pet: 'cat', price: 24 },
 };
-const defaultOutfits = { 'dog-default': 'dog', 'cat-default': 'cat', 'tree-default': 'tree' };
+const defaultOutfits = { 'shasha-default': 'shasha', 'dog-default': 'dog', 'cat-default': 'cat', 'tree-default': 'tree' };
 
 function count(value, fallback = 0) {
   return Number.isSafeInteger(value) && value >= 0 && value <= MAX ? value : fallback;

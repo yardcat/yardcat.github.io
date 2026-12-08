@@ -1,8 +1,6 @@
 import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.3.1';
 import { createCampfireFlame } from './campfire-flame.js?v=1.0.1';
-const SHASHA_EATING = new URL('../feed/assets/shasha-eating.webp', import.meta.url).href;
-const SHASHA_HAPPY = new URL('../feed/assets/shasha-happy.webp', import.meta.url).href;
-const SHASHA_IDLE = new URL('../feed/assets/shasha-idle.webp', import.meta.url).href;
+import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.0';
 
 export function createHotpotMeal(dialog) {
   const portrait = dialog.querySelector('#hotpot-shasha');
@@ -11,19 +9,30 @@ export function createHotpotMeal(dialog) {
   const bite = dialog.querySelector('#hotpot-bite');
   const close = dialog.querySelector('#hotpot-close');
   let timer;
+  let outfit = '';
+  let expression = 'idle';
   progress.max = ITEM_EFFECT_COPY.hotpotBites.length;
+
+  function showPortrait(next) {
+    expression = next;
+    portrait.onerror = outfit ? () => {
+      portrait.onerror = null;
+      portrait.src = shashaImage(expression);
+    } : null;
+    portrait.src = shashaImage(expression, outfit);
+  }
 
   bite.addEventListener('click', () => {
     const next = progress.value + 1;
     if (timer || next > ITEM_EFFECT_COPY.hotpotBites.length) return;
     bite.setAttribute('aria-busy', 'true');
-    portrait.src = SHASHA_EATING;
+    showPortrait('eating');
     progress.value = next;
     line.textContent = ITEM_EFFECT_COPY.hotpotBites[next - 1];
     timer = setTimeout(() => {
       timer = null;
       bite.removeAttribute('aria-busy');
-      portrait.src = SHASHA_HAPPY;
+      showPortrait('happy');
       const finished = next === ITEM_EFFECT_COPY.hotpotBites.length;
       bite.disabled = finished;
       if (finished) {
@@ -39,15 +48,24 @@ export function createHotpotMeal(dialog) {
     bite.removeAttribute('aria-busy');
   });
 
-  return () => {
+  function open() {
     if (dialog.open) return;
-    portrait.src = SHASHA_IDLE;
+    showPortrait('idle');
     line.textContent = ITEM_EFFECT_COPY.hotpotIntro;
     progress.value = 0;
     bite.textContent = '夹一口';
     bite.disabled = false;
     dialog.showModal();
-  };
+  }
+
+  function dress(id) {
+    const next = shashaOutfit(id);
+    if (next === outfit) return;
+    outfit = next;
+    if (dialog.open) showPortrait(expression);
+  }
+
+  return { open, dress };
 }
 
 export function createCampfire(scene, say, openMeal) {

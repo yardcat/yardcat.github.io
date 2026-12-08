@@ -1,13 +1,5 @@
 import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.3.1';
-const ASSETS = {
-  dance: new URL('./shasha-frames/dance.webp?v=2', import.meta.url).href,
-  sing: new URL('./shasha-frames/sing.webp?v=2', import.meta.url).href,
-  walk: new URL('./shasha-frames/walk.webp?v=2', import.meta.url).href,
-  pet: new URL('./shasha-frames/pet.webp?v=1', import.meta.url).href,
-  mirror: new URL('./shasha-frames/mirror.webp?v=1', import.meta.url).href,
-};
-const IDLE = new URL('../feed/assets/shasha-idle.webp', import.meta.url).href;
-const EATING = new URL('../feed/assets/shasha-eating.webp', import.meta.url).href;
+import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.0';
 
 const STROLL_POINTS = [
   { x: 29, bottom: 13 },
@@ -25,7 +17,7 @@ function touchDirection(walkerRect, targetRect) {
   return dx < 0 ? -1 : 1;
 }
 
-function createStroll(scene, loading, loadSheet, critters) {
+function createStroll(scene, loadSheet, getOutfit, critters) {
   const walker = scene.querySelector('#shasha-walker');
   const sprite = walker.querySelector('.shasha-walk-sprite');
   const fire = scene.querySelector('#campfire');
@@ -37,10 +29,24 @@ function createStroll(scene, loading, loadSheet, critters) {
   let timer;
   let leg;
   let activity = 0;
-  let walkSheet;
+  let pose = 'walk';
+  let artRequest = 0;
   let depthFrame;
   let touchedKey = null;
   let petCooldownUntil = 0;
+
+  function setPose(next) {
+    pose = next;
+    const request = ++artRequest;
+    const outfit = getOutfit();
+    return loadSheet(next, outfit).then(sheet => {
+      // 换装或动作切换后，较早结束的图片加载不能覆盖当前造型。
+      if (request !== artRequest || outfit !== getOutfit() || !sheet) return false;
+      sprite.style.backgroundImage = `url("${sheet.src}")`;
+      if (!ready) { ready = true; update(); }
+      return true;
+    });
+  }
 
   function findTouchTarget(react = false) {
     const walkerRect = walker.getBoundingClientRect();
@@ -100,7 +106,7 @@ function createStroll(scene, loading, loadSheet, critters) {
     cancelAnimationFrame(depthFrame);
     activity += 1;
     walker.classList.remove('is-petting', 'is-mirroring');
-    if (walkSheet) sprite.style.backgroundImage = `url("${walkSheet.src}")`;
+    setPose('walk');
     if (!leg) return;
     // 表演或切后台时停在当前脚下，恢复以后继续走完这一段。
     const progress = Math.min(1, Math.max(0, (leg.animation.currentTime ?? 0) / leg.duration));
@@ -143,8 +149,13 @@ function createStroll(scene, loading, loadSheet, critters) {
 
   async function startActivity(kind) {
     const current = ++activity;
-    const sheet = await loadSheet(kind);
-    if (current !== activity || performing || document.hidden || motion.matches) return;
+    let sheet;
+    let outfit;
+    do {
+      outfit = getOutfit();
+      sheet = await loadSheet(kind, outfit);
+      if (current !== activity || performing || document.hidden || motion.matches) return;
+    } while (outfit !== getOutfit());
     if (!sheet) { walk(); return; }
     if (kind === 'pet') {
       const target = findTouchTarget(true);
@@ -153,11 +164,17 @@ function createStroll(scene, loading, loadSheet, critters) {
       touchedKey = target.key;
       walker.style.setProperty('--shasha-facing', target.direction);
     }
-    sprite.style.backgroundImage = `url("${sheet.src}")`;
+    setPose(kind);
     walker.classList.add(kind === 'pet' ? 'is-petting' : 'is-mirroring');
-    timer = setTimeout(() => {
+    timer = setTimeout(async () => {
+      const current = activity;
+      let outfit;
+      do {
+        outfit = getOutfit();
+        await setPose('walk');
+        if (current !== activity || performing || document.hidden || motion.matches) return;
+      } while (outfit !== getOutfit());
       walker.classList.remove('is-petting', 'is-mirroring');
-      sprite.style.backgroundImage = `url("${walkSheet.src}")`;
       walk();
     }, 3200);
   }
@@ -180,17 +197,17 @@ function createStroll(scene, loading, loadSheet, critters) {
   }
 
   place();
-  loading.then(sheet => {
-    if (!sheet) return;
-    walkSheet = sheet;
-    sprite.style.backgroundImage = `url("${sheet.src}")`;
-    ready = true;
-    update();
-  });
+  setPose('walk');
   motion.addEventListener('change', update);
   document.addEventListener('visibilitychange', update);
   document.addEventListener('garden:pause', update);
-  return active => { performing = active; update(); };
+  return {
+    perform: active => { performing = active; update(); },
+    dress: () => {
+      if (pose !== 'walk') loadSheet('walk', getOutfit());
+      setPose(pose);
+    },
+  };
 }
 
 export function createShashaPerformance(scene, { fx, critters }) {
@@ -199,27 +216,54 @@ export function createShashaPerformance(scene, { fx, critters }) {
   const frames = stage.querySelector('.shasha-frames');
   const lyrics = stage.querySelector('.shasha-lyrics');
   const sheets = new Map();
+  let outfit = '';
+  let portraitExpression = 'idle';
   let sequence = 0;
   let endTimer;
 
-  function loadSheet(id) {
-    if (sheets.has(id)) return sheets.get(id);
+  function loadSheet(id, selected = outfit) {
+    const key = `${selected}:${id}`;
+    if (sheets.has(key)) return sheets.get(key);
     const sheet = new Image();
-    sheet.src = ASSETS[id];
+    sheet.src = shashaImage(id, selected);
     const loading = sheet.decode().then(() => sheet, () => {
-      sheets.delete(id);
-      return null;
+      sheets.delete(key);
+      return selected ? loadSheet(id, '') : null;
     });
-    sheets.set(id, loading);
+    sheets.set(key, loading);
     return loading;
   }
 
-  const setPerforming = createStroll(scene, loadSheet('walk'), loadSheet, critters);
+  const stroll = createStroll(scene, loadSheet, () => outfit, critters);
+
+  function showPortrait(expression) {
+    portraitExpression = expression;
+    portrait.onerror = outfit ? () => {
+      portrait.onerror = null;
+      portrait.src = shashaImage(portraitExpression);
+    } : null;
+    portrait.src = shashaImage(expression, outfit);
+  }
+
+  function showSheet(id, sheet) {
+    frames.style.backgroundImage = `url("${sheet.src}")`;
+    if (id === 'dance') frames.style.setProperty('--dance-sheet', `url("${sheet.src}")`);
+  }
+
+  async function refreshStageArt() {
+    const id = stage.dataset.performance;
+    if (!id) return;
+    const run = sequence;
+    const selected = outfit;
+    const sheet = await loadSheet(id, selected);
+    if (run !== sequence || stage.hidden || stage.dataset.performance !== id || selected !== outfit || !sheet) return;
+    showSheet(id, sheet);
+  }
 
   function stop() {
     sequence += 1;
     clearTimeout(endTimer);
-    setPerforming(false);
+    stroll.perform(false);
     stage.hidden = true;
     delete stage.dataset.performance;
     lyrics.replaceChildren();
@@ -240,27 +284,32 @@ export function createShashaPerformance(scene, { fx, critters }) {
   async function play(id, caption, danceLines) {
     stop();
     const run = sequence;
-    setPerforming(true);
-    portrait.src = danceLines ? EATING : IDLE;
+    stroll.perform(true);
+    showPortrait(danceLines ? 'eating' : 'idle');
     portrait.hidden = false;
     frames.hidden = true;
     stage.hidden = false;
     const stageBottom = stage.getBoundingClientRect().bottom;
     stage.style.setProperty('--depth-scale', (critters?.scaleAt(stageBottom) ?? 1).toFixed(3));
-    const ready = loadSheet(id);
+    let selected = outfit;
+    let ready = loadSheet(id, selected);
     if (danceLines) {
       caption(...danceLines.intro);
       await new Promise(resolve => setTimeout(resolve, 950));
     }
-    const sheet = await ready;
+    let sheet = await ready;
+    while (run === sequence && selected !== outfit) {
+      selected = outfit;
+      ready = loadSheet(id, selected);
+      sheet = await ready;
+    }
     if (run !== sequence) return;
     if (!sheet) {
       stop();
       caption('沙沙的立绘暂时没加载出来', '稍后再来看一场吧');
       return;
     }
-    frames.style.backgroundImage = `url("${sheet.src}")`;
-    if (id === 'dance') frames.style.setProperty('--dance-sheet', `url("${sheet.src}")`);
+    showSheet(id, sheet);
     portrait.hidden = true;
     frames.hidden = false;
     stage.dataset.performance = id;
@@ -275,5 +324,14 @@ export function createShashaPerformance(scene, { fx, critters }) {
   return {
     dance: (caption, food = 'peach') => play('dance', caption, PERFORMANCE_COPY.dance[food]),
     sing: caption => play('sing', caption),
+    outfit: () => outfit,
+    dress: id => {
+      const next = shashaOutfit(id);
+      if (next === outfit) return;
+      outfit = next;
+      stroll.dress();
+      if (!stage.hidden && !portrait.hidden) showPortrait(portraitExpression);
+      refreshStageArt();
+    },
   };
 }

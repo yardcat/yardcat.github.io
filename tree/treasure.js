@@ -1,6 +1,7 @@
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.3.1';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.4';
 import { shopArt } from './shop-art.js?v=3.8.0';
+import { shashaImage } from './shasha-art.js?v=1.0.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -54,7 +55,7 @@ const GIFT_GOODS = [
 ];
 const CATALOG_GOODS = [...GIFT_GOODS, ...SHOP];
 const POUCH_GOODS = CATALOG_GOODS.filter(item => !item.placeOnFire);
-const PET_GROUPS = Object.entries(WARDROBE_COPY.pets).map(([id, name]) => ({ id, name }));
+const WARDROBE_GROUPS = [{ id: 'shasha', name: '沙沙' }, ...Object.entries(WARDROBE_COPY.pets).map(([id, name]) => ({ id, name }))];
 const OUTFIT_STYLES = Object.entries(WARDROBE_COPY.styles).map(([id, name]) => ({ id, name }));
 
 function goodsIcon(item, className = 'pouch-glyph') {
@@ -376,7 +377,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (!skinShop) return;
     const { owned = [], equipped = {} } = saved.wardrobe ?? {};
     const focused = wardrobePets.contains(document.activeElement) ? document.activeElement.dataset.skin : null;
-    const groups = PET_GROUPS.map(pet => {
+    const groups = WARDROBE_GROUPS.filter(pet => OUTFIT_STYLES.some(style => Number.isSafeInteger(skinShop[`${pet.id}-${style.id}`]?.price))).map(pet => {
       const group = document.createElement('section');
       const header = document.createElement('div');
       header.className = 'wardrobe-pet-heading';
@@ -395,7 +396,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
         const purchased = owned.includes(id);
         const card = document.createElement('li');
         const image = document.createElement('img');
-        image.src = `./pet-skins/${id}.webp`;
+        image.src = pet.id === 'shasha' ? shashaImage('preview', id) : `./pet-skins/${id}.webp`;
         image.alt = `${pet.name}穿${style.name}`;
         image.loading = 'lazy';
         const name = document.createElement('strong');

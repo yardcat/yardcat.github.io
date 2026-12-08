@@ -10,10 +10,10 @@ import { createBarrage } from './barrage.js?v=3.4.9';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.4';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.20';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.2';
-import { createShashaPerformance } from './shasha-performance.js?v=1.3.11';
-import { createVisitors } from './visitors.js?v=1.7.5';
+import { mountTreasure } from './treasure.js?v=3.22.21';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.3';
+import { createShashaPerformance } from './shasha-performance.js?v=1.3.12';
+import { createVisitors } from './visitors.js?v=1.7.6';
 import { mountGardenDebug } from './debug.js?v=3.4.4';
 import { createSeasons } from './seasons.js?v=1.0.5';
 import { createRiver } from './river.js?v=1.0.1';
@@ -605,8 +605,8 @@ drawTree(canvas, 'growing');
 buildStylePicker();
 barrage = createBarrage(notify, { poll: false, onMessages: () => debug?.renderBarrage() });
 
-const openHotpotMeal = createHotpotMeal(document.querySelector('#hotpot-meal'));
-const campfire = createCampfire(scene, (title, line) => treasure.showCaption(title, line), openHotpotMeal);
+const hotpotMeal = createHotpotMeal(document.querySelector('#hotpot-meal'));
+const campfire = createCampfire(scene, (title, line) => treasure.showCaption(title, line), hotpotMeal.open);
 const shashaPerformance = createShashaPerformance(scene, { fx, critters });
 let visitors;
 const useItem = createItemEffects(scene, {
@@ -629,13 +629,14 @@ async function openShashaMatch(returnFocus = matchEntry, beforeOpen) {
   if (loadingShashaMatch) return;
   if (!shashaMatch) {
     matchEntry.textContent = '正在打开…';
-    loadingShashaMatch = import('./shasha-match.js?v=1.0.1');
+    loadingShashaMatch = import('./shasha-match.js?v=1.0.2');
     try {
       const { mountShashaMatch } = await loadingShashaMatch;
       shashaMatch = mountShashaMatch(document.querySelector('#shasha-match'), {
         applyWallet: treasure.applySnapshot,
         openShop: treasure.openShop,
         onToggle: setScenePaused,
+        getShashaOutfit: shashaPerformance.outfit,
       });
       matchEntry.textContent = '沙沙消消乐';
     } catch {
@@ -658,6 +659,10 @@ const treasure = mountTreasure(scene, isTreeAt, {
   onVisitor: visitors.update,
   onOutfits: outfits => {
     critters.dress(outfits);
+    shashaPerformance.dress(outfits.shasha);
+    hotpotMeal.dress(outfits.shasha);
+    visitors.dress(outfits.shasha);
+    if (shashaMatch) shashaMatch.dress(outfits.shasha);
     const next = outfits.tree ?? '';
     if (next !== treeOutfit) { treeOutfit = next; repaintTreeStyle(); }
   },

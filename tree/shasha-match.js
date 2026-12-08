@@ -1,4 +1,5 @@
 import { requestId, requestShashaMatch } from './shared-garden.js?v=3.5.4';
+import { shashaImage } from './shasha-art.js?v=1.0.0';
 import {
   CELL_COUNT, SIZE, TILE_IDS, STAGE_COUNT, TICKET_ID, ENTRY_FEE, RULES_VERSION,
   adjacent, applyMove, goalProgress, hint, replayRun, stageOptions, totalScore,
@@ -35,7 +36,7 @@ function node(tag, text, className = '') {
   return element;
 }
 
-export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle }) {
+export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle, getShashaOutfit }) {
   const find = key => dialog.querySelector('[data-match="' + key + '"]');
   const board = find('board');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -469,6 +470,18 @@ export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle }) {
   window.addEventListener('online', () => {
     if (dialog.open) void sync();
   });
+  function dress(outfit) {
+    if (!dialog.open) return;
+    const portrait = find('portrait');
+    const src = shashaImage('idle', outfit);
+    if (portrait.src === src) return;
+    portrait.onerror = () => {
+      portrait.onerror = null;
+      portrait.src = shashaImage('idle');
+    };
+    portrait.src = src;
+  }
+
   return {
     open(focus) {
       if (dialog.open) return;
@@ -479,12 +492,13 @@ export function mountShashaMatch(dialog, { applyWallet, openShop, onToggle }) {
       marked = run?.stage === 0 && saved.moves.length === 0 ? hint(run.board) ?? [] : [];
       selected = null;
       message = '';
-      find('portrait').src = '../feed/assets/shasha-idle.webp';
       say();
       render();
       dialog.showModal();
+      dress(getShashaOutfit());
       onToggle(true);
       void sync();
     },
+    dress,
   };
 }
