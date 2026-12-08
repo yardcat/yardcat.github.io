@@ -563,7 +563,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     // 选中的正好是上次推荐的牌时，再点一次是撤销，按钮改为「取消」。
     buttons.hint.textContent = hintCancels ? '取消' : '推荐';
     buttons.hint.title = hintCancels ? '撤销推荐选中的牌' : '';
-    buttons.clear.hidden = !selection.size;
+    buttons.clear.hidden = !selection.size || recommended;
     buttons.clear.disabled = blocked;
     positionRecommendedMenu();
     buttons.settle.disabled = blocked;
@@ -1591,6 +1591,14 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     } else if (selection.size < HAND_LIMIT) selection.add(id);
     else return;
     playSound('select');
+    renderSelection();
+  });
+  dialog.addEventListener('click', event => {
+    if (!selection.size || state?.game?.phase !== 'playing') return;
+    if (event.target.closest('dialog') !== dialog
+      || event.target.closest('.mahjong-tile, .mahjong-selection-actions, button, input, select, textarea, summary, a')) return;
+    selection.clear();
+    lastHintIds = [];
     renderSelection();
   });
   shop.addEventListener('click', event => {
