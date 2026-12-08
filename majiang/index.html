@@ -13,11 +13,12 @@
     main .button { margin-top: 1.25rem; }
   </style>
   <script type="module">
-    import { mountMahjong } from '/tree/mahjong.js?v=3.7.75';
+    import { mountMahjong } from '/tree/mahjong.js?v=3.7.77';
     import { createMahjongDialog } from '/tree/mahjong-view.js?v=1.0.4';
 
     const launch = document.querySelector('#launch');
-    const mahjong = mountMahjong(createMahjongDialog(), { free: true });
+    const showRanking = !['/mj', '/mj/'].includes(location.pathname);
+    const mahjong = mountMahjong(createMahjongDialog(), { free: true, showRanking });
     const open = () => mahjong.open({ returnFocus: launch });
     launch.addEventListener('click', open);
     launch.disabled = false;

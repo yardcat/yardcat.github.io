@@ -59,16 +59,26 @@ if ! systemctl is-active --quiet "$SERVICE_NAME"; then
 fi
 
 # ---------- 防火墙 ----------
+SERVICE_ENV="$(systemctl show -p Environment --value "$SERVICE_NAME")"
+PORT="$(tr ' ' '\n' <<< "$SERVICE_ENV" | sed -n 's/^PORT=\([0-9]*\)$/\1/p')"
+MAHJONG_PORT="$(tr ' ' '\n' <<< "$SERVICE_ENV" | sed -n 's/^MAHJONG_PORT=\([0-9][0-9]*\)$/\1/p')"
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
-  PORT="$(systemctl show -p Environment "$SERVICE_NAME" | grep -o 'PORT=[0-9]*' | cut -d= -f2)"
-  ufw allow "${PORT:-8080}/tcp" >/dev/null && say "已在 ufw 放行 ${PORT:-8080}"
+  HTTP_PORTS=("${PORT:-8080}")
+  if [ -n "$MAHJONG_PORT" ] && [ "$MAHJONG_PORT" != 0 ]; then
+    HTTP_PORTS+=("$MAHJONG_PORT")
+  fi
+  for HTTP_PORT in "${HTTP_PORTS[@]}"; do
+    ufw allow "${HTTP_PORT}/tcp" >/dev/null && say "已在 ufw 放行 ${HTTP_PORT}"
+  done
 fi
 
 IP="$(curl -fsS --max-time 3 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
-PORT="$(systemctl show -p Environment "$SERVICE_NAME" | grep -o 'PORT=[0-9]*' | cut -d= -f2)"
 say ""
 say "部署完成"
 say "  访问： http://${IP}:${PORT:-8080}/tree/"
+if [ -n "$MAHJONG_PORT" ] && [ "$MAHJONG_PORT" != 0 ]; then
+  say "  麻将： http://${IP}:${MAHJONG_PORT}/mj"
+fi
 say "  日志： journalctl -u ${SERVICE_NAME} -f"
 say "  重启： systemctl restart ${SERVICE_NAME}"
 say "  数据： ${APP_DIR}/data/"

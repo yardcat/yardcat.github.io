@@ -47,7 +47,7 @@ function seededShuffle(run, key, items) {
 const RECORDED_ACTIONS = ['draw', 'discard', 'play', 'buy-joker', 'sell-joker', 'buy-planet',
   'buy-tarot', 'reroll', 'next-round', 'opening-exchange', 'skip-exchange', 'choose-suit', null,
   null, 'move-joker', 'claim-planet', 'edit-tarot', 'claim-elite-rune', 'continue-final',
-  'peek-draw', 'finish-draw', 'choose-route', 'buy-prop'];
+  'peek-draw', 'finish-draw', 'choose-route', 'buy-prop', 'paid-draw', 'trim-hand'];
 
 function settlementReason(run) {
   return run.cleared === blindsFor(run.rulesVersion).length ? 'cleared' : 'left';
@@ -700,6 +700,31 @@ export function moveRun(run, input, options = {}) {
     run.deck = rest;
     run.discards -= 1;
     run.pendingDraw = makeTile(run, id);
+    run.selfDrawTileId = id;
+    run.recentIds = [id];
+    return { notice: `摸进 ${tileName(run.pendingDraw.kind)}，请选择一张打出或用新牌胡牌。` };
+  }
+  if (action === 'trim-hand') {
+    if (run.hand.length < HAND_LIMIT) return { error: '手牌未满，无需打出一张。' };
+    const discarded = selectTiles(run.hand, ids, 1, 1)?.[0];
+    if (!discarded) return { error: '请选择一张手牌打出。' };
+    run.hand = run.hand.filter(tile => tile.id !== discarded.id);
+    run.selfDrawTileId = null;
+    run.recentIds = run.recentIds.filter(id => id !== discarded.id);
+    return { notice: `已打出 ${tileName(discarded.kind)}。` };
+  }
+  if (action === 'paid-draw') {
+    if (run.hand.length >= HAND_LIMIT) return { error: '请先打出一张手牌。' };
+    if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
+    const cost = drawCostFor(run);
+    if (run.gold < cost) return { error: `本次加摸需要 ${cost} 积分。` };
+    if (run.hand.length < HAND_LIMIT - 1) return moveRun(run, { action: 'draw' }, options);
+    const [id, ...rest] = run.deck;
+    run.deck = rest;
+    run.gold -= cost;
+    if (deckRules) run.roundDrawSpend += cost;
+    run.roundDraws = (run.roundDraws ?? 0) + 1;
+    run.pendingDraw = makeTile(run, id, cost > 0);
     run.selfDrawTileId = id;
     run.recentIds = [id];
     return { notice: `摸进 ${tileName(run.pendingDraw.kind)}，请选择一张打出或用新牌胡牌。` };

@@ -7,10 +7,11 @@
 //   - 自带 gzip：首屏 style.css + garden.js 压完约 1/3，省流量也省时间。
 //
 // 环境变量：
-//   PORT     默认 8080（备案前用非标端口，备案后改成 80）
-//   HOST     默认 0.0.0.0
-//   ROOT     静态站根目录，默认仓库根
-//   DATA_DIR 数据目录，默认 <ROOT>/data
+//   PORT         默认 8080（备案前用非标端口，备案后改成 80）
+//   MAHJONG_PORT 可选，为 /mj 单独监听的端口
+//   HOST         默认 0.0.0.0
+//   ROOT         静态站根目录，默认仓库根
+//   DATA_DIR     数据目录，默认 <ROOT>/data
 import http from 'node:http';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -29,6 +30,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(process.env.ROOT || path.join(HERE, '..'));
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
 const PORT = Number(process.env.PORT || 8080);
+const MAHJONG_PORT = Number(process.env.MAHJONG_PORT || 0);
 const HOST = process.env.HOST || '0.0.0.0';
 
 const kv = createFileKv(DATA_DIR);
@@ -69,6 +71,16 @@ const gzipCache = new Map(); // 绝对路径 -> { mtimeMs, size, body }
 // 只暴露站点内容。仓库里还有 server/ tests/ AGENTS.md
 // 这些源码与文档，一律不对外，避免把接口实现和运维细节泄露出去。
 const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
+const MAHJONG_ASSETS = new Set([
+  '/tree/style.css',
+  '/tree/character-limit.js',
+  '/tree/shared-garden.js',
+  '/tree/mahjong.js',
+  '/tree/mahjong-art.js',
+  '/tree/mahjong-engine.mjs',
+  '/tree/mahjong-rules.mjs',
+  '/tree/mahjong-view.js',
+]);
 
 function isPublic(pathname) {
   if (['/', '/index.html', '/majiang/index.html'].includes(pathname)) return true;
@@ -176,7 +188,7 @@ async function serveStatic(req, res, pathname, headOnly) {
   res.end(headOnly ? undefined : body);
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res, mahjongOnly = false) {
   const started = Date.now();
   const headOnly = req.method === 'HEAD';
   let pathname = '/';
@@ -184,13 +196,26 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     pathname = url.pathname;
-    const handler = routes.get(normalizeKey(pathname));
+    const routeKey = normalizeKey(pathname);
+    const isMj = routeKey === '/mj';
+    const isFreeMahjongApi = routeKey === '/api/majiang';
+
+    if (mahjongOnly ? !isMj && !isFreeMahjongApi && !MAHJONG_ASSETS.has(pathname) : MAHJONG_PORT && isMj) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 Not Found');
+      return;
+    }
+
+    if (mahjongOnly && isFreeMahjongApi && req.method !== 'POST' && req.method !== 'OPTIONS') {
+      return sendWebResponse(res, new Response(null, { status: 405, headers: { Allow: 'POST, OPTIONS' } }), headOnly);
+    }
+
+    const handler = routes.get(routeKey);
 
     if (handler) {
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {
-          Allow: 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Methods': 'GET, POST',
+          Allow: mahjongOnly ? 'POST, OPTIONS' : 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Methods': mahjongOnly ? 'POST' : 'GET, POST',
           'Access-Control-Allow-Headers': 'Content-Type',
           'Access-Control-Max-Age': '7200',
         });
@@ -208,7 +233,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    const staticPath = normalizeKey(pathname) === '/majiang' ? '/majiang/index.html' : pathname;
+    const staticPath = routeKey === '/majiang' || isMj ? '/majiang/index.html' : pathname;
     if (!isPublic(staticPath)) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 Not Found');
       return;
@@ -228,18 +253,30 @@ const server = http.createServer(async (req, res) => {
       console.log(`${req.method} ${pathname} ${cost}ms`);
     }
   }
-});
+}
 
+const server = http.createServer(handleRequest);
 server.listen(PORT, HOST, () => {
   console.log(`沙沙的后院已启动：http://${HOST}:${PORT}/tree/`);
   console.log(`静态根目录：${ROOT}`);
   console.log(`数据目录：${DATA_DIR}`);
 });
 
+const servers = [server];
+if (MAHJONG_PORT) {
+  // 两个端口共用同一个进程和 KV 写入队列，避免并发结算覆盖同一份存档。
+  const mahjongServer = http.createServer((req, res) => handleRequest(req, res, true));
+  servers.push(mahjongServer);
+  mahjongServer.listen(MAHJONG_PORT, HOST, () => {
+    console.log(`麻将入口已启动：http://${HOST}:${MAHJONG_PORT}/mj`);
+  });
+}
+
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     console.log(`收到 ${signal}，正在关闭…`);
-    server.close(() => process.exit(0));
+    Promise.all(servers.map(server => new Promise(resolve => server.close(resolve))))
+      .then(() => process.exit(0));
     setTimeout(() => process.exit(0), 3000).unref();
   });
 }
