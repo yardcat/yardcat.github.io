@@ -1,15 +1,15 @@
 import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
-  MIN_EDITED_WALL, availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.45';
+  availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
+} from './mahjong-engine.mjs?v=1.4.47';
 import { mahjongTileSvg } from './mahjong-art.js?v=2.0.16';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, SELF_DRAW_MULTIPLIER, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, jokerRoom,
   meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, tileName, tileSuit, waitingTiles,
-} from './mahjong-rules.mjs?v=3.6.42';
+} from './mahjong-rules.mjs?v=3.6.44';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -318,7 +318,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     find('guide-props').replaceChildren(...Object.values(PROPS).flatMap(prop => {
       const term = make('dt', prop.name);
       term.append(make('small', `${prop.cost} 积分 · 本局最多 ${prop.cap} 件`));
-      return [term, make('dd', `${prop.description} 买满后${propEffectText(prop.id, prop.cap)}。`)];
+      const effect = propEffectText(prop.id, prop.cap);
+      return [term, make('dd', effect ? `${prop.description} 买满后${effect}。` : prop.description)];
     }));
     find('guide-prop-limit').textContent = '牌灵属于增益，买下后在本局常驻。每关各能买 1 件，备满后不再上架。';
   }
@@ -426,6 +427,18 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
   function renderRoundChoices(game, blocked) {
     const node = find('round-choices');
     node.hidden = false;
+    if (game.pendingCopy) {
+      const choices = game.hand.map(tile => {
+        const label = tile.enhance && ENHANCEMENTS[tile.enhance]
+          ? `${tileName(tile.kind)} · ${ENHANCEMENTS[tile.enhance].tag}` : tileName(tile.kind);
+        const button = choiceButton(label, () => act('copy-tile', { ids: [tile.id] }), blocked, true);
+        button.dataset.copyTile = String(tile.id);
+        return button;
+      });
+      const skip = choiceButton('不复制，直接补牌', () => act('copy-tile', { ids: [] }), blocked);
+      node.replaceChildren(make('p', '复制符已触发 · 选一张手牌复制（复制后不超过 14 张）'), ...choices, skip);
+      return;
+    }
     if (game.openingStep === 'suit') {
       let chosen = null;
       const confirmSuit = choiceButton('确认定缺', () => act('choose-suit', { item: chosen }), true, true);
@@ -518,7 +531,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     const waiting = locked || game.pendingDraw ? { hits: 0, matches: [] }
       : waitingTiles(selected, game.remaining, context, game.remainingEnhanced,
         { paid: drawCost > 0 });
-    const blocked = !localTableReady || busy || Boolean(pending) || Boolean(confirmAction) || Boolean(localRun?.settledReason);
+    const blocked = !localTableReady || busy || Boolean(pending) || Boolean(confirmAction)
+      || Boolean(localRun?.settledReason) || Boolean(game.pendingCopy);
     for (const tile of hand.children) {
       const button = tile.querySelector('[data-tile]');
       const id = Number(button.dataset.tile);
@@ -606,6 +620,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       const details = [];
       const effect = ENHANCEMENTS[enhance];
       if (effect) details.push([effect.name, effect.description]);
+      const triggers = Object.keys(game.tarotTriggers ?? {})
+        .filter(id => TAROTS[id]?.trigger && game.tarotTriggers[id].includes(kind));
+      for (const id of triggers) details.push([TAROTS[id].name, TAROTS[id].description]);
       if (tempRuby) details.push(['临时朱砂', `借东风赋予这张牌临时朱砂。打出时倍率加 ${ENHANCEMENTS.ruby.addMult}，可和原有点化叠加。`]);
       const wild = game.jokers.includes('wildcard') && kind === game.wildKind;
       if (wild) details.push(['听用', JOKERS.wildcard.description]);
@@ -634,6 +651,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
         effect?.holdMultiply && `留×${effect.holdMultiply}`,
         addMult && `+${addMult}倍`,
         chips && `+${chips}底`,
+        ...triggers.map(id => TAROTS[id].trigger === 'gold' ? '+2积' : '复制'),
       ].filter(Boolean);
       const effectButton = className => {
         const trigger = make('button', '', className);
@@ -736,34 +754,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     find('planet-count').textContent = levels.length ? `${levels.length} 本` : '';
   }
 
-  // 绝门符要选花色；点化符的牌种由货架锁定，不再让玩家选。
-  function makeBanishEditor(game, cost, blocked) {
-    const panel = make('div', '', 'mahjong-deck-editor');
-    const label = make('label', '目标花色');
-    const target = make('select');
-    target.disabled = blocked;
-    label.append(target);
-    for (const [value, name] of SUITS.map((name, index) => [index, name])) {
-      const option = make('option', name);
-      option.value = value;
-      target.append(option);
-    }
-    const apply = choiceButton(`施展 · ${cost} 积分`,
-      () => act('edit-tarot', { ids: ['banish', Number(target.value)] }), true, true);
-    const update = () => {
-      const suitCount = game.deckTiles.filter(tile => tileSuit(tile.kind) === Number(target.value)).length;
-      apply.disabled = blocked || game.gold < cost || suitCount < 6 || game.deckSize - 6 < MIN_EDITED_WALL;
-    };
-    target.addEventListener('change', update);
-    panel.append(label, apply);
-    update();
-    return panel;
-  }
-
-  // 点化符已经锁定了牌种：卡片直接画出这张牌，右边写明点化的是哪种牌、加成多少。
+  // 牌符上架就锁定了牌种：卡片直接画出这张牌，右边写明效果和加成。
   function tarotPreview(kind, enhance) {
     const box = make('div', '', 'mahjong-tarot-tile');
-    box.dataset.enhance = enhance;
+    if (enhance) box.dataset.enhance = enhance;
     const face = make('span', '', 'mahjong-tile-face');
     face.innerHTML = mahjongTileSvg(kind);
     box.append(face);
@@ -773,24 +767,30 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
   function renderTarotDetail(card, game, id, blocked) {
     const tarot = TAROTS[id];
     const enhance = tarot.enhance;
-    const locked = enhance ? game.tarotKinds?.[id] : null;
-    if (!enhance) return;
+    const trigger = tarot.trigger;
+    if (!enhance && !trigger) return;
+    const locked = enhance ? game.tarotKinds?.[id] : game.triggerKinds?.[id];
+    const kind = enhance ? locked?.kind : locked;
     const cost = tarot.cost;
-    const done = locked && game.shop?.enhanceKinds?.[enhance]
+    const done = enhance && locked && game.shop?.enhanceKinds?.[enhance]
       && !game.shop.enhanceKinds[enhance].includes(locked.kind);
     const row = make('div', '', 'mahjong-tarot-preview');
-    if (locked) {
+    if (Number.isInteger(kind)) {
       const copy = make('div', '', 'mahjong-tarot-copy');
-      const effect = ENHANCEMENTS[enhance];
-      if (effect) copy.append(make('span', effect.bonus, 'mahjong-tarot-bonus'));
-      copy.append(make('div', `牌库里的 ${tileName(locked.kind)} 全变`, 'mahjong-tarot-note'));
-      row.append(tarotPreview(locked.kind, enhance), copy);
+      const bonus = enhance ? ENHANCEMENTS[enhance]?.bonus
+        : trigger === 'gold' ? '+2 积分' : '复制 1 张';
+      if (bonus) copy.append(make('span', bonus, 'mahjong-tarot-bonus'));
+      const note = enhance ? `牌库里的 ${tileName(kind)} 全变`
+        : `打出 ${tileName(kind)} 时触发`;
+      copy.append(make('div', note, 'mahjong-tarot-note'));
+      row.append(tarotPreview(kind, enhance), copy);
     } else {
-      row.append(make('div', '牌库里已经没有可点化的牌种了。', 'mahjong-tarot-note'));
+      row.append(make('div', enhance ? '牌库里已经没有可点化的牌种了。'
+        : '牌库里已经没有可触发的牌种了。', 'mahjong-tarot-note'));
     }
     const btn = make('button', `施展 · ${cost} 积分`, 'button primary');
     btn.type = 'button';
-    btn.disabled = blocked || game.gold < cost || !locked || done;
+    btn.disabled = blocked || game.gold < cost || !Number.isInteger(kind) || Boolean(done);
     btn.addEventListener('click', () => act('buy-tarot', { item: id }));
     card.append(row, btn);
   }
@@ -833,12 +833,27 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
         const card = make('div', '', 'mahjong-shop-card is-prop');
         const head = make('div', '', 'mahjong-card-head');
         head.append(make('strong', prop.name), make('em', `牌灵 · 已备 ${owned}/${prop.cap}`));
-        const desc = make('small', prop.description);
+        const desc = make('small');
+        desc.innerHTML = statText(prop.description);
+        card.append(head, desc);
         const btn = make('button', `买下 · ${cost} 积分`, 'button hang');
         btn.type = 'button';
         btn.dataset.buyProp = id;
         btn.disabled = blocked || game.gold < cost;
-        card.append(head, desc, btn);
+        if (id === 'clearSuit') {
+          // 花色在货架上架时就锁定了，卡片直接写明买下会清掉哪一门。
+          const suit = game.propSuits?.clearSuit;
+          const lock = make('div', '', 'mahjong-suit-lock');
+          if (Number.isInteger(suit)) {
+            lock.append(make('span', SUITS[suit], 'mahjong-suit-lock-name'));
+            lock.append(make('span', `买下后移除牌库里所有${SUITS[suit]}牌`, 'mahjong-suit-lock-note'));
+          } else {
+            lock.append(make('span', '这门牌已经不在牌库里了。', 'mahjong-suit-lock-note'));
+            btn.disabled = true;
+          }
+          card.append(lock);
+        }
+        card.append(btn);
         return card;
       })
       : [make('p', '牌灵都已备满，本局不会再上架。', 'mahjong-shop-empty')];
@@ -872,27 +887,14 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
         const card = make('div', '', 'mahjong-shop-card is-tarot');
         const head = make('div', '', 'mahjong-card-head');
         const enhances = Boolean(tarot.enhance);
-        const editsDeck = Boolean(tarot.edit) && !enhances;
-        const randomChange = (tarot.edit === 'dye' || tarot.edit === 'copy');
-        head.append(make('strong', tarot.name), make('em', enhances ? '点化符' : editsDeck ? '改牌符' : '牌符'));
+        const trigger = Boolean(tarot.trigger);
+        head.append(make('strong', tarot.name), make('em', enhances ? '点化符' : trigger ? '触发符' : '牌符'));
         const desc = make('small');
         desc.innerHTML = statText(tarot.description);
-        // 点化符：卡片直接画出锁定的那张牌，并在牌面写加成，买下即生效。
-        if (enhances) {
+        // 点化符与触发符：画出锁定的牌，写明加成，买下即生效。
+        if (enhances || trigger) {
           card.append(head, desc);
           renderTarotDetail(card, game, id, blocked);
-          return card;
-        }
-        if (editsDeck && !randomChange) {
-          const editor = makeBanishEditor(game, cost, blocked);
-          editor.hidden = true;
-          const open = choiceButton(`选择改牌 · ${cost} 积分`, () => {
-            editor.hidden = !editor.hidden;
-            open.setAttribute('aria-expanded', String(!editor.hidden));
-            if (!editor.hidden) editor.querySelector('select').focus();
-          }, blocked || game.gold < cost);
-          open.setAttribute('aria-expanded', 'false');
-          card.append(head, desc, open, editor);
           return card;
         }
         const btn = make('button', cost ? `施展 · ${cost} 积分` : '免费施展', 'button hang');
@@ -1273,6 +1275,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       return;
     }
     if (!localRun) return;
+    if (localRun.pendingCopy && action !== 'copy-tile' && action !== 'settle') {
+      message = '请先选择要复制的手牌。';
+      render();
+      return;
+    }
     if (action === 'settle') {
       const { reason, error } = moveRun(localRun, { action });
       if (error) {

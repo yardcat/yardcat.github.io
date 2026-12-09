@@ -4,11 +4,10 @@ import {
   STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, jokerRoom, planetIdFor, planetName, propCountFor,
   propEffectText, rewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.42';
+} from './mahjong-rules.mjs?v=3.6.44';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
-export const MIN_EDITED_WALL = 20;
 // 增益货架的稀有度配比：传说少见，稀有其次，普通为主。
 const JOKER_RARITY_WEIGHTS = { common: 55, rare: 30, legendary: 15 };
 const RARITY_ORDER = ['common', 'rare', 'legendary'];
@@ -46,7 +45,7 @@ function seededShuffle(run, key, items) {
 const RECORDED_ACTIONS = ['draw', 'discard', 'play', 'buy-joker', 'buy-planet',
   'buy-tarot', 'reroll', 'next-round', 'choose-suit', 'move-joker',
   'claim-planet', 'edit-tarot', 'claim-elite-rune', 'continue-final',
-  'peek-draw', 'finish-draw', 'choose-route', 'buy-prop', 'paid-draw', 'trim-hand'];
+  'peek-draw', 'finish-draw', 'choose-route', 'buy-prop', 'paid-draw', 'trim-hand', 'copy-tile'];
 
 function settlementReason(run) {
   return run.cleared === BLINDS.length ? 'cleared' : 'left';
@@ -178,6 +177,21 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
 function deckOffers(run, shuffleItems) {
   const tiles = activeTiles(run);
   const kinds = [...new Set(tiles.map(id => kindInRun(run, id)))];
+  // 复制符/吸金符上架就锁定牌种。每种效果每买一次覆盖一个新牌种，
+  // 刷新时沿用同一张，免得小铺翻一次就悄悄换牌。
+  const shuffledKinds = shuffleItems(kinds);
+  const takenKinds = new Set();
+  const triggerKinds = Object.fromEntries(Object.keys(TAROTS)
+    .filter(id => TAROTS[id].trigger)
+    .map(id => {
+      const owned = run.tarotTriggers?.[id] ?? [];
+      const candidates = shuffledKinds.filter(kind => !owned.includes(kind) && !takenKinds.has(kind));
+      const locked = run.shop?.triggerKinds?.[id];
+      const kind = candidates.includes(locked) ? locked : candidates[0];
+      if (Number.isInteger(kind)) takenKinds.add(kind);
+      return [id, Number.isInteger(kind) ? kind : null];
+    })
+    .filter(([, kind]) => Number.isInteger(kind)));
   const enhanceKinds = Object.fromEntries(Object.keys(ENHANCEMENTS).map(enhance => [
     enhance, shuffleItems(kinds.filter(kind => tiles.some(id =>
       kindInRun(run, id) === kind && run.enhancements[id] !== enhance))).slice(0, 3),
@@ -197,45 +211,26 @@ function deckOffers(run, shuffleItems) {
   const eliteRuneKind = run.eliteRune
     ? (jadeOpen(lockedRune) ? lockedRune : jadeKinds[0] ?? null)
     : null;
-  return { enhanceKinds, tarotKinds, eliteRuneKind };
+  // 清一门牌灵上架时就锁定花色，买下即移除该门全部实体牌。
+  // 刷新小铺沿用同一门，只有那门牌已经不在牌库时才重抽。
+  const suitOpen = suit => Number.isInteger(suit)
+    && tiles.some(id => tileSuit(kindInRun(run, id)) === suit);
+  const lockedSuit = run.shop?.propSuits?.clearSuit;
+  const clearSuit = propCountFor(run.props, 'clearSuit') < PROPS.clearSuit.cap
+    ? (suitOpen(lockedSuit) ? lockedSuit : shuffleItems(SUITS.map((_, suit) => suit).filter(suitOpen))[0] ?? null)
+    : null;
+  return { enhanceKinds, tarotKinds, triggerKinds, eliteRuneKind, propSuits: { clearSuit } };
 }
 
-function editDeck(run, id, target, ids, shuffleItems) {
+function editDeck(run, id, target, ids) {
   const tarot = TAROTS[id];
   const tiles = activeTiles(run);
-  if (id === 'banish') {
-    if (!Number.isInteger(target)) return null;
-    const suit = tiles.filter(tile => tileSuit(kindInRun(run, tile)) === target);
-    if (suit.length < 6 || tiles.length - 6 < MIN_EDITED_WALL || ids.length) return null;
-    run.removedIds = [...run.removedIds, ...shuffleItems(suit).slice(0, 6)];
-    return `已从牌库移除 6 张${SUITS[target]}牌，下关生效。`;
-  }
   if (!tarot.enhance || ids.length) return null;
   // 点化符的牌种在货架上（含精英桌奖励）已随机锁定，玩家不再自选。
   if (!Number.isInteger(target)) return null;
   const matching = tiles.filter(tile => kindInRun(run, tile) === target);
   if (!matching.length || matching.every(tile => run.enhancements[tile] === tarot.enhance)) return null;
   return enhanceKind(run, target, matching, tarot.enhance);
-}
-
-function changeTileKinds(run, ids, newKinds) {
-  run.tileKinds = { ...run.tileKinds, ...Object.fromEntries(ids.map((id, index) => [id, newKinds[index]])) };
-  return `已改造 ${ids.length} 张牌，下关洗入 ${newKinds.map(tileName).join('、')}。`;
-}
-
-function randomlyChangeTiles(run, edit, shuffleItems) {
-  const tiles = activeTiles(run);
-  const dye = edit === 'dye';
-  const count = dye ? 3 : 2;
-  const group = id => dye ? tileSuit(kindInRun(run, id)) : kindInRun(run, id);
-  // 先选出有足够异类实体牌的目标，避免付费后抽到原牌或无法完成改牌。
-  const targets = (dye ? SUITS.map((_, suit) => suit) : [...new Set(tiles.map(group))])
-    .filter(target => tiles.filter(id => group(id) !== target).length >= count);
-  if (!targets.length) return null;
-  const target = shuffleItems(targets)[0];
-  const sources = shuffleItems(tiles.filter(id => group(id) !== target)).slice(0, count);
-  const newKinds = sources.map(id => dye ? target * 9 + kindInRun(run, id) % 9 : target);
-  return changeTileKinds(run, sources, newKinds);
 }
 
 function enhanceKind(run, kind, ids, enhancement) {
@@ -317,6 +312,14 @@ export function publicRun(run) {
     tarotKinds: run.shop?.tarotKinds ?? {},
     // 精英桌翡翠点化锁定的牌种，同样要画出牌面。
     eliteRuneKind: run.shop?.eliteRuneKind ?? null,
+    // 复制符打出后等玩家选复制目标，此时补牌暂停、其它操作禁用。
+    pendingCopy: Boolean(run.pendingCopy),
+    // 复制符/吸金符上架时锁定的牌种，前端画出牌面并写明触发效果。
+    triggerKinds: run.shop?.triggerKinds ?? {},
+    // 已经买下的触发牌符：每种效果覆盖的牌种，手牌上要标出来。
+    tarotTriggers: run.tarotTriggers ?? {},
+    // 清一门牌灵上架时锁定的花色，前端直接写明买下会移除哪一门。
+    propSuits: run.shop?.propSuits ?? {},
     deckCount: run.deck.length, expiresAt: updatedAt + DAY, remaining, remainingEnhanced,
     rulesVersion: run.rulesVersion, totalRounds: blinds.length,
     target: run.elite ? ELITE_TARGET : blinds[round].target,
@@ -369,8 +372,17 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   if (run.pendingDraw && (meld.family !== '川麻胡牌' || !ids.includes(run.pendingDraw.id))) {
     return { error: '请用新摸的牌胡牌，或先打出一张牌。' };
   }
+  // 触发效果按实体牌的当前牌种判定：复制符过继的新牌也能继续触发。
+  const fired = new Set();
+  for (const tile of selected) {
+    for (const [id, kinds] of Object.entries(run.tarotTriggers ?? {})) {
+      if (TAROTS[id]?.trigger && kinds.includes(kindInRun(run, tile.id))) fired.add(TAROTS[id].trigger);
+    }
+  }
   run.pendingDraw = null;
+  run.pendingCopy = false;
   run.hand = run.hand.filter(entry => !ids.includes(entry.id));
+  const copyReady = fired.has('copy') && run.hand.length < HAND_LIMIT;
   run.points += meld.score;
   run.roundPoints += meld.score;
   run.plays -= 1;
@@ -380,8 +392,9 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   if (meld.id === 'triple' || meld.id === 'quad') growJoker(run, 'bloom');
   const huGold = meld.family === '川麻胡牌' ? meld.huGold ?? HU_GOLD : 0;
   const jokerGold = run.jokers.includes('treasure258') && selected.every(tile => [2, 5, 8].includes(tileRank(tile.kind))) ? 2 : 0;
-  run.gold += huGold + jokerGold;
-  const playGold = huGold + jokerGold;
+  const siphonGold = fired.has('gold') ? 2 : 0;
+  run.gold += huGold + jokerGold + siphonGold;
+  const playGold = huGold + jokerGold + siphonGold;
   const feedback = { score: meld.score, huGold, jokerGold, roundGold: 0, refundGold: 0 };
   if (meld.selfDrawBonus !== undefined) run.selfDrawUsed = true;
   run.selfDrawTileId = null;
@@ -429,8 +442,15 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     run.recentIds = [];
     return { reason: 'failed', feedback };
   }
+  const notes = playGold ? [`出牌奖励 +${playGold} 积分`] : [];
+  if (fired.has('copy')) notes.push(copyReady ? '复制符已触发 · 请选一张手牌复制' : '手牌已满，复制符未触发');
+  if (copyReady) {
+    // 留住补牌，等玩家选完复制目标再补，避免复制后超过 14 张。
+    run.pendingCopy = true;
+    return { feedback, notice: notes.join(' · ') };
+  }
   run.recentIds = drawFromDeck(run, handSizeFor(run) - run.hand.length);
-  return { feedback, ...(playGold && { notice: `出牌奖励 +${playGold} 积分` }) };
+  return { feedback, ...(notes.length && { notice: notes.join(' · ') }) };
 }
 
 export function moveRun(run, input, options = {}) {
@@ -441,6 +461,29 @@ export function moveRun(run, input, options = {}) {
   const { action, ids, item } = input;
   if (action === 'settle') return canSettleRun(run)
     ? { reason: settlementReason(run) } : { error: '请继续进入第六关。' };
+
+  if (action === 'copy-tile') {
+    if (!run.pendingCopy) return { error: '当前没有待复制的牌。' };
+    const wantsCopy = Array.isArray(ids) && ids.length > 0;
+    const chosen = wantsCopy ? selectTiles(run.hand, ids, 1, 1)?.[0] : null;
+    if (wantsCopy && !chosen) return { error: '请选择一张手牌复制。' };
+    if (chosen && run.hand.length >= HAND_LIMIT) return { error: '手牌已满，无法复制。' };
+    run.pendingCopy = false;
+    let notice = '已跳过复制。';
+    if (chosen) {
+      // 复制牌只在手牌里存在：额外编号 + tileKinds 覆盖，不进牌墙，下关自然消失。
+      const newId = run.nextTileId ?? WALL_IDS.length;
+      run.nextTileId = newId + 1;
+      run.tileKinds = { ...run.tileKinds, [newId]: kindInRun(run, chosen.id) };
+      if (chosen.enhance) run.enhancements = { ...run.enhancements, [newId]: chosen.enhance };
+      run.hand = [...run.hand, makeTile(run, newId)];
+      run.recentIds = [...run.recentIds, newId];
+      notice = `已复制一张${tileName(kindInRun(run, chosen.id))}。`;
+    }
+    run.recentIds = drawFromDeck(run, handSizeFor(run) - run.hand.length);
+    return { notice };
+  }
+  if (run.pendingCopy) return { error: '请先选择要复制的手牌。' };
 
   if (run.pendingDraw) {
     if (action === 'play') return play(run, ids, shuffleItems, shuffleBoss);
@@ -524,12 +567,24 @@ export function moveRun(run, input, options = {}) {
       if (owned >= prop.cap) return { error: `「${prop.name}」本局已经备满。` };
       const cost = prop.cost;
       if (run.gold < cost) return { error: `积分不够，「${prop.name}」需要 ${cost} 积分。` };
+      // 清一门先校验上架锁定的花色，再扣钱，避免失败还扣积分。
+      let clearedSuit = null;
+      let clearedIds = [];
+      if (item === 'clearSuit') {
+        clearedSuit = run.shop?.propSuits?.clearSuit;
+        if (!Number.isInteger(clearedSuit)) return { error: '这件牌灵还没有确定花色。' };
+        clearedIds = activeTiles(run).filter(id => tileSuit(kindInRun(run, id)) === clearedSuit);
+        if (!clearedIds.length) return { error: '这种花色的牌已不在牌库里。' };
+      }
       run.gold -= cost;
       run.props = { ...run.props, [item]: owned + 1 };
       if (item === 'extraDiscard') run.discards += 1;
+      if (item === 'clearSuit') run.removedIds = [...run.removedIds, ...clearedIds];
       const effect = item === 'extraHand'
         ? `下一关起手 ${handSizeFor(run)} 张，之后每关都按这个张数补牌`
-        : propEffectText(item, owned + 1);
+        : item === 'clearSuit'
+          ? `牌库里的 ${clearedIds.length} 张${SUITS[clearedSuit]}牌已移除，下关生效`
+          : propEffectText(item, owned + 1);
       const notice = `已备好「${prop.name}」，${effect}。`;
       run.shop = { ...run.shop, props: run.shop.props.filter(id => id !== item), notice };
       return {};
@@ -556,13 +611,11 @@ export function moveRun(run, input, options = {}) {
       if (prize ? !run.eliteRune || id !== 'emerald' : !run.shop?.tarots.includes(id) || id === 'fortune') {
         return { error: '小铺里没有这张改牌符。' };
       }
-      if (id === 'dye' || id === 'bone') return { error: '改牌符会随机变牌，请直接施展。' };
-      // 绝门符要指定花色；点化符的牌种（含精英桌翡翠）已随机锁定，传进来的目标会被忽略。
-      const target = id === 'banish' ? ids[1]
-        : prize ? run.shop?.eliteRuneKind : run.shop?.tarotKinds?.[id]?.kind;
+      // 点化符的牌种（含精英桌翡翠）已随机锁定，传进来的目标会被忽略。
+      const target = prize ? run.shop?.eliteRuneKind : run.shop?.tarotKinds?.[id]?.kind;
       const cost = prize ? 0 : TAROTS[id].cost;
       if (run.gold < cost) return { error: `改牌需要 ${cost} 积分。` };
-      const notice = editDeck(run, id, target, sources, shuffleItems);
+      const notice = editDeck(run, id, target, sources);
       if (!notice) return { error: '没有可改造的牌，或牌库里的这种牌已经点化过了。' };
       if (prize) run.eliteRune = false;
       run.gold -= cost;
@@ -571,37 +624,36 @@ export function moveRun(run, input, options = {}) {
       return {};
     }
     if (action === 'buy-tarot') {
-      if (!run.shop?.tarots.includes(item)) return { error: '小铺里没有这张点化符。' };
+      if (!run.shop?.tarots.includes(item)) return { error: '小铺里没有这张牌符。' };
       const tarot = TAROTS[item];
-      const changesTiles = tarot.edit === 'dye' || tarot.edit === 'copy';
-      // 点化符的牌种在货架上已锁定，这里直接施展，不再要求先选牌。
+      const cost = tarot.cost;
+      if (run.gold < cost) return { error: `积分不够，请「${tarot.name}」需要 ${cost} 积分。` };
+      // 点化符：把架上锁定的牌种全部点化，下一关生效。
       if (tarot.enhance) {
-        const cost = tarot.cost;
-        if (run.gold < cost) return { error: `积分不够，请「${tarot.name}」需要 ${cost} 积分。` };
-        const notice = editDeck(run, item, run.shop?.tarotKinds?.[item]?.kind, [], shuffleItems);
+        const notice = editDeck(run, item, run.shop?.tarotKinds?.[item]?.kind, []);
         if (!notice) return { error: '牌库里的这种牌已经点化过了。' };
         run.gold -= cost;
         run.shop = { ...run.shop, ...deckOffers(run, shuffleItems),
           tarots: run.shop.tarots.filter(id => id !== item), notice };
         return {};
       }
-      if (!tarot.grantGold && !changesTiles) {
-        return { error: '请先选择要改造的牌。' };
+      // 触发符：记下锁定的牌种，以后打出该种牌时生效。
+      if (tarot.trigger) {
+        const kind = run.shop.triggerKinds?.[item];
+        if (!Number.isInteger(kind)) return { error: '牌库里已经没有可触发的牌种了。' };
+        run.gold -= cost;
+        run.tarotTriggers = { ...run.tarotTriggers,
+          [item]: [...(run.tarotTriggers?.[item] ?? []), kind] };
+        run.shop = { ...run.shop, ...deckOffers(run, shuffleItems),
+          tarots: run.shop.tarots.filter(id => id !== item),
+          notice: `「${tarot.name}」锁定 ${tileName(kind)}，打出该牌时触发。` };
+        return {};
       }
-      const cost = tarot.cost;
-      if (run.gold < cost) return { error: `积分不够，请「${tarot.name}」需要 ${cost} 积分。` };
-      let notice = `已施展「${tarot.name}」。`;
-      if (changesTiles) {
-        notice = randomlyChangeTiles(run, tarot.edit, shuffleItems);
-        if (!notice) return { error: '牌库没有足够的牌可以变换。' };
-        run.shop = { ...run.shop, ...deckOffers(run, shuffleItems) };
-      }
+      if (!tarot.grantGold) return { error: '这张牌符需要选择目标。' };
       run.gold -= cost;
-      if (tarot.grantGold) {
-        run.gold += tarot.grantGold;
-        notice = `「${tarot.name}」生财：收获 ${tarot.grantGold} 积分！`;
-      }
-      run.shop = { ...run.shop, tarots: run.shop.tarots.filter(id => id !== item), notice };
+      run.gold += tarot.grantGold;
+      run.shop = { ...run.shop, tarots: run.shop.tarots.filter(id => id !== item),
+        notice: `「${tarot.name}」生财：收获 ${tarot.grantGold} 积分！` };
       return {};
     }
     if (action === 'reroll') {

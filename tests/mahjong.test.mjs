@@ -5,7 +5,7 @@ import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { dealOpening } from '../server/_shared/mahjong-state.js';
 import { createRun, moveRun, publicRun, recordMove, replayRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  BLINDS, CURRENT_RULES, HU_GOLD, STARTING_GOLD, TICKET_ITEM_ID,
+  BLINDS, CURRENT_RULES, HAND_LIMIT, HU_GOLD, HU_TIERS, STARTING_GOLD, TICKET_ITEM_ID,
   bestMeldInHand, evaluateMeld, listeningOptions, resolvePlaySelection, rewardFor, tileKind, TAROTS, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
 
@@ -70,11 +70,7 @@ test('先摸后打允许使用新牌自摸，选其他短手会被拒绝', () =>
 test('小胡、大胡和超级胡按实际出牌张数加成并发放局内积分', () => {
   const tiles = [0, 1, 2, 9, 10, 11, 7, 18, 19, 20, 3, 4, 5].map(kind => copy(kind));
   tiles.splice(7, 0, copy(7, 1));
-  const tiers = [
-    { count: 8, name: '小胡', chips: 10, mult: 1, gold: 6 },
-    { count: 11, name: '大胡', chips: 45, mult: 4, gold: 8 },
-    { count: 14, name: '超级胡', chips: 95, mult: 7, gold: 10 },
-  ];
+  const tiers = [8, 11, 14].map(count => ({ count, ...HU_TIERS[count] }));
   for (const tier of tiers) {
     const hand = tiles.slice(0, tier.count);
     const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck: [] }) });
@@ -610,38 +606,145 @@ test('同种子牌墙稳定，刷新逐次加价，符箓按原价施放', () =>
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
   assert.equal(publicRun(run).shop.rerollCost, 5);
 });
-test('绝门符移除实体牌并在后续牌墙生效', () => {
+test('清一门牌灵上架即锁定花色，买下移除该门全部实体牌并跨刷新沿用', () => {
   const run = createRun(operationId(1), { seed: 5 });
-  Object.assign(run, { phase: 'shop', gold: 40, shop: { tarots: ['banish'] } });
-  assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['banish', 2] }).error, undefined);
+  Object.assign(run, { phase: 'shop', gold: 40,
+    shop: { jokers: [], planets: [], tarots: [], props: ['clearSuit'], rerollCost: 0 } });
+  assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  const suit = run.shop.propSuits.clearSuit;
+  assert.ok([0, 1, 2].includes(suit));
+  assert.equal(publicRun(run).propSuits.clearSuit, suit);
+  assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  assert.equal(run.shop.propSuits.clearSuit, suit);
+  const count = publicRun(run).deckTiles.filter(tile => Math.floor(tile.kind / 9) === suit).length;
+  assert.ok(count > 0);
+  const goldBefore = run.gold;
+  assert.equal(moveRun(run, { action: 'buy-prop', item: 'clearSuit' }).error, undefined);
+  assert.equal(run.gold, goldBefore - 24);
+  assert.equal(run.props.clearSuit, 1);
+  assert.equal(publicRun(run).removedCount, count);
+  // 备满后不再上架，也没有锁定的花色。
+  assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  assert.equal(run.shop.propSuits.clearSuit, null);
+  assert.ok(!run.shop.props.includes('clearSuit'));
   assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
   const table = publicRun(run);
-  assert.equal(table.remaining.reduce((sum, count) => sum + count, 0) + table.hand.length, 102);
-  assert.equal(table.removedCount, 6);
+  assert.ok(table.remaining.every((n, kind) => n === 0 || Math.floor(kind / 9) !== suit));
 });
 
-test('换花符和刻骨符随机改牌，同种子结果一致且保留实体点化', () => {
-  const applyTarots = () => {
-    const run = createRun(operationId(1), { seed: 5 });
-    run.enhancements = Object.fromEntries(Array.from({ length: 108 }, (_, id) => [id, 'gold']));
-    Object.assign(run, { phase: 'shop', gold: 20, shop: { tarots: ['dye', 'bone'] } });
-    const before = publicRun(run).deckTiles;
-    assert.ok(moveRun(run, { action: 'edit-tarot', ids: ['dye', 1, 0, 4, 8] }).error);
-    assert.equal(moveRun(run, { action: 'buy-tarot', item: 'dye' }).error, undefined);
-    const afterDye = publicRun(run).deckTiles;
-    const dyed = afterDye.filter((tile, index) => tile.kind !== before[index].kind);
-    assert.equal(dyed.length, 3);
-    assert.equal(new Set(dyed.map(tile => Math.floor(tile.kind / 9))).size, 1);
-    assert.ok(dyed.every(tile => tile.kind % 9 === before[tile.id].kind % 9 && tile.enhance === 'gold'));
-    assert.equal(moveRun(run, { action: 'buy-tarot', item: 'bone' }).error, undefined);
-    const copied = publicRun(run).deckTiles.filter((tile, index) => tile.kind !== afterDye[index].kind);
-    assert.equal(copied.length, 2);
-    assert.equal(copied[0].kind, copied[1].kind);
-    assert.ok(copied.every(tile => tile.enhance === 'gold'));
-    assert.equal(run.gold, 9);
-    return run.tileKinds;
+test('清一门牌灵积分不足不扣钱，同种子锁定的花色一致', () => {
+  const setup = gold => {
+    const run = createRun(operationId(1), { seed: 42 });
+    Object.assign(run, { phase: 'shop', gold,
+      shop: { jokers: [], planets: [], tarots: [], props: ['clearSuit'], rerollCost: 0 } });
+    moveRun(run, { action: 'reroll' });
+    return run;
   };
-  assert.deepEqual(applyTarots(), applyTarots());
+  const poor = setup(23);
+  const suit = poor.shop.propSuits.clearSuit;
+  assert.ok(moveRun(poor, { action: 'buy-prop', item: 'clearSuit' }).error);
+  assert.equal(poor.gold, 23);
+  assert.equal(poor.props.clearSuit, undefined);
+  assert.equal(setup(30).shop.propSuits.clearSuit, suit);
+});
+
+test('复制符与吸金符上架锁定牌种，买下后打出触发，同种子一致', () => {
+  const setup = () => {
+    const run = createRun(operationId(1), { seed: 5 });
+    Object.assign(run, { phase: 'shop', gold: 40,
+      shop: { jokers: [], planets: [], tarots: ['copy', 'siphon'], props: [], rerollCost: 0 } });
+    assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+    run.shop.tarots = ['copy', 'siphon'];
+    const view = publicRun(run);
+    const copyKind = view.triggerKinds.copy;
+    const siphonKind = view.triggerKinds.siphon;
+    assert.ok(Number.isInteger(copyKind) && Number.isInteger(siphonKind));
+    assert.notEqual(copyKind, siphonKind);
+    // 买之前刷新小铺沿用同一牌种，不会偷偷换牌。
+    run.shop.rerollCost = 0;
+    assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+    run.shop.tarots = ['copy', 'siphon'];
+    assert.equal(publicRun(run).triggerKinds.copy, copyKind);
+    assert.equal(moveRun(run, { action: 'buy-tarot', item: 'copy' }).error, undefined);
+    assert.equal(moveRun(run, { action: 'buy-tarot', item: 'siphon' }).error, undefined);
+    assert.deepEqual(run.tarotTriggers, { copy: [copyKind], siphon: [siphonKind] });
+    assert.equal(run.gold, 40 - TAROTS.copy.cost - TAROTS.siphon.cost);
+    return { run, copyKind, siphonKind };
+  };
+  const locks = () => {
+    const run = createRun(operationId(1), { seed: 5 });
+    Object.assign(run, { phase: 'shop', gold: 40,
+      shop: { jokers: [], planets: [], tarots: ['copy', 'siphon'], props: [], rerollCost: 0 } });
+    assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+    const { triggerKinds } = publicRun(run);
+    return [triggerKinds.copy, triggerKinds.siphon];
+  };
+  assert.deepEqual(locks(), locks());
+
+  const { run, copyKind, siphonKind } = setup();
+  const copyIds = [copyKind * 4, copyKind * 4 + 1];
+  const siphonIds = [siphonKind * 4, siphonKind * 4 + 1];
+  const deckIds = Array.from({ length: 20 }, (_, index) => 300 + index);
+  run.tileKinds = { ...run.tileKinds, 200: 20, 201: 21,
+    ...Object.fromEntries(deckIds.map((id, index) => [id, index % 27])) };
+  Object.assign(run, { phase: 'playing', round: 0, cleared: 0, roundPoints: 0, plays: 4,
+    hand: [...copyIds, ...siphonIds].map(id => ({ id, kind: tileKind(id) }))
+      .concat([{ id: 200, kind: 20 }, { id: 201, kind: 21 }]),
+    deck: deckIds });
+
+  const played = moveRun(run, { action: 'play', ids: copyIds });
+  assert.equal(played.error, undefined);
+  assert.equal(run.pendingCopy, true);
+  assert.equal(publicRun(run).pendingCopy, true);
+  assert.equal(run.hand.length, 4);
+  // 复制目标未定之前，补牌和出牌都先按住。
+  assert.ok(moveRun(run, { action: 'draw' }).error);
+  assert.ok(moveRun(run, { action: 'copy-tile', ids: [999] }).error);
+  assert.equal(run.pendingCopy, true);
+  assert.equal(moveRun(run, { action: 'copy-tile', ids: [] }).error, undefined);
+  assert.equal(run.hand.length, 11);
+  assert.equal(run.hand.some(tile => tile.id === 108), false);
+  assert.equal(run.pendingCopy, false);
+});
+
+test('复制符复制手牌中的指定牌，复制后可继续打出且不超过 14 张', () => {
+  const run = createRun(operationId(2), { seed: 11 });
+  Object.assign(run, { phase: 'playing', round: 0, cleared: 0, roundPoints: 0, plays: 4,
+    tarotTriggers: { copy: [8] }, tileKinds: { 200: 20, 201: 20 },
+    hand: [32, 33, 34, 35, 200, 201].map((id, index) => ({ id, kind: index < 4 ? 8 : 20 })),
+    deck: [] });
+  const played = moveRun(run, { action: 'play', ids: [32, 33] });
+  assert.equal(played.error, undefined);
+  assert.equal(run.pendingCopy, true);
+  assert.equal(run.hand.length, 4);
+  assert.equal(moveRun(run, { action: 'copy-tile', ids: [200] }).error, undefined);
+  const copied = run.hand.find(tile => tile.id === 108);
+  assert.ok(copied);
+  assert.equal(copied.kind, 20);
+  assert.equal(run.hand.length, 5);
+  assert.ok(run.hand.length <= HAND_LIMIT);
+  // 复制出的牌也能作为复制目标再次触发。
+  assert.equal(moveRun(run, { action: 'play', ids: [34, 35] }).error, undefined);
+  assert.equal(run.pendingCopy, true);
+  assert.equal(moveRun(run, { action: 'copy-tile', ids: [108] }).error, undefined);
+  assert.equal(run.hand.filter(tile => tile.id === 109).length, 1);
+  assert.equal(run.hand.find(tile => tile.id === 109).kind, 20);
+});
+
+test('吸金符打出锁定牌种时每次加 2 积分，别的牌种不加', () => {
+  const run = createRun(operationId(3), { seed: 13 });
+  Object.assign(run, { phase: 'playing', round: 0, cleared: 0, roundPoints: 0, plays: 4,
+    tarotTriggers: { siphon: [7] }, tileKinds: {},
+    hand: [28, 29, 80, 81].map((id, index) => ({ id, kind: index < 2 ? 7 : 20 })),
+    deck: [100, 101, 102, 103] });
+  const gold = run.gold;
+  const hit = moveRun(run, { action: 'play', ids: [28, 29] });
+  assert.equal(hit.error, undefined);
+  assert.equal(run.gold, gold + 2);
+  assert.equal(hit.feedback.huGold, 0);
+  const missed = moveRun(run, { action: 'play', ids: [80, 81] });
+  assert.equal(missed.error, undefined);
+  assert.equal(run.gold, gold + 2);
 });
 
 test('第三关直接定缺且保留换牌次数', () => {

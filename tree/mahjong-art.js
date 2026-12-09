@@ -1,4 +1,4 @@
-import { RANKS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.42';
+import { RANKS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.44';
 
 const INK = '#1e2c3a';
 const RED = '#b92b27';

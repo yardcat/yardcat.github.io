@@ -1853,6 +1853,20 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+/* 清一门牌灵：上架时锁定的花色直接亮出来 */
+.mahjong-suit-lock { display: flex; align-items: center; gap: .5rem; }
+.mahjong-suit-lock-name {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  padding: .18rem .35rem;
+  border-radius: .4rem;
+  background: #f3eddc;
+  color: var(--mahjong-gold-ink);
+  font: 700 1rem/1.2 var(--serif);
+}
+.mahjong-suit-lock-note { color: var(--mahjong-muted); font-size: .72rem; line-height: 1.4; }
 .mahjong-joker-empty, .mahjong-shop-empty { grid-column: 1 / -1; }
 .mahjong :is(.mahjong-joker, .mahjong-shop-card) .button.hang {
   font-size: .78rem;

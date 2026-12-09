@@ -7,8 +7,8 @@ export const HU_GOLD = 6;
 // 无改牌的 108 张牌中，随机成标准胡的概率约为 0.034%、0.011%、0.0051%。
 export const HU_TIERS = {
   8: { name: '小胡', chips: 10, mult: 1, gold: HU_GOLD },
-  11: { name: '大胡', chips: 45, mult: 4, gold: 8 },
-  14: { name: '超级胡', chips: 95, mult: 7, gold: 10 },
+  11: { name: '大胡', chips: 30, mult: 3, gold: 8 },
+  14: { name: '超级胡', chips: 60, mult: 6, gold: 12 },
 };
 export const REROLL_BASE_COST = 3;
 export const MAX_KITS = 6;
@@ -23,7 +23,9 @@ export const SUITS = ['万', '筒', '条'];
 export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
 // 26：点化符改为上架即锁定牌种（货架多出 tarotKinds 字段），旧牌局的商店结构不兼容。
 // 27：精英桌翡翠点化也改为随机锁定牌种（多出 eliteRuneKind 字段）。
-export const CURRENT_RULES = 27;
+// 28：移除绝门符，新增牌灵「清一门」（多出 propSuits.clearSuit 字段），旧牌局商店结构不兼容。
+// 29：换花符/刻骨符改为复制符/吸金符，牌局多出 tarotTriggers、pendingCopy、nextTileId 字段。
+export const CURRENT_RULES = 29;
 export const ELITE_TARGET = 2940;
 export const SELF_DRAW_MULTIPLIER = 2;
 export const BUILD_ROUTES = {
@@ -98,9 +100,8 @@ export const TAROTS = {
   crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', description: '同种牌全部点化 · +4 倍' },
   emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', description: '同种牌全部点化 · ×1.5 倍' },
   fortune: { id: 'fortune', name: '招财符', cost: 3, grantGold: 6, description: '+6 积分 · 净赚 +3 积分' },
-  banish: { id: 'banish', name: '绝门符', cost: 5, edit: 'banish', description: '移除 6 张 · 至少留 11 张' },
-  dye: { id: 'dye', name: '换花符', cost: 5, edit: 'dye', description: '3 张改同种花色 · 保留点化' },
-  bone: { id: 'bone', name: '刻骨符', cost: 6, edit: 'copy', description: '2 张并成同种牌 · 保留点化' },
+  copy: { id: 'copy', name: '复制符', cost: 5, trigger: 'copy', description: '打出锁定牌种时复制 1 张手牌 · 手牌不超过 14 张' },
+  siphon: { id: 'siphon', name: '吸金符', cost: 6, trigger: 'gold', description: '打出锁定牌种时 +2 积分' },
   bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '同种牌全部点化 · 留牌 ×1.25 倍' },
 };
 
@@ -117,8 +118,12 @@ export const PROPS = {
     description: '买一件叠一张，最多补到 13 张（手牌上限仍是 14 张）。',
   },
   extraDiscardTile: {
-    id: 'extraDiscardTile', name: '四张换牌', cost: 20, kind: 'discard', cap: 1,
+    id: 'extraDiscardTile', name: '四张换牌', cost: 16, kind: 'discard', cap: 1,
     description: '普通换牌每次最多可换 4 张。',
+  },
+  clearSuit: {
+    id: 'clearSuit', name: '清一门', cost: 24, kind: 'wall', cap: 1,
+    description: '移除一门花色 ·下关生效',
   },
 };
 export const propCountFor = (props, id) => Math.max(0, Math.min(PROPS[id]?.cap ?? 0, props?.[id] ?? 0));

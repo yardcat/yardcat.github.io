@@ -82,7 +82,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
     <h3>过关与小铺</h3>
     <p>同一关的出牌得分累加，达标即过关。前七关过关后进小铺，领取基础奖励、每剩一次出牌机会加 1 积分、每剩 5 积分加 1 利息，利息最多 5。局内积分可带到下一关。</p>
     <p>「增益」包含锦囊、牌灵、牌符和牌谱。锦囊在本局常驻，最多持有 6 个，每次出牌按栏内顺序检查触发条件。终局前可保存一次新顺序。过第四关后，小铺才可能上架「听用」「五张小胡」「隔山顺」。</p>
-    <p>牌库从 108 张万、筒、条开始。改牌符对实体牌生效，下一关会用改过的牌库重新洗牌。金边 +30 底分，朱砂 +4 倍，翡翠 ×1.5 倍，竹韵留牌 ×1.25 倍。</p>
+    <p>牌库从 108 张万、筒、条开始。点化符对实体牌生效，下一关会用改过的牌库重新洗牌。金边 +30 底分，朱砂 +4 倍，翡翠 ×1.5 倍，竹韵留牌 ×1.25 倍。</p>
+    <p>复制符和吸金符上架时就锁定一种牌，买下后打出这种牌即触发：复制符可复制一张手牌（复制后不超过 14 张，满手则不触发），吸金符每次打出 +2 积分。同一张复制牌还能继续触发。</p>
     <p>点化类的牌符（点金、朱砂、翡翠、竹韵）上架时就已随机指定一种牌，牌面上画着那张牌并标好加成，不能再自选。买下即把牌库里所有这种牌一起点化。</p>
     <h3>结算</h3>
     <p>终局达标后锁定通关。可以立即结算，也可以继续打剩余手数，打完自动结算，中途也可结算。追加得分计入总分、排行和超额返还。</p>
@@ -99,6 +100,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
       <ul>
         <li><strong>多换一手</strong> · 8 积分 · 每买一件，本局每关换牌次数 +1，最多 3 件（当关立刻多一次）。</li>
         <li><strong>四张换牌</strong> · 20 积分 · 本局普通换牌每次最多换 4 张，限买 1 件。</li>
+        <li><strong>清一门</strong> · 24 积分 · 上架时就锁定一门花色，买下即移除该门全部实体牌，下一关生效，限买 1 件。</li>
         <li><strong>多抓一张</strong> · 16 积分 · 每买一件，本局每关起手与补牌 +1 张，最多 2 件（补到 13 张止，手牌上限仍是 14 张）。</li>
       </ul>
       <h3>牌符</h3>
@@ -113,7 +115,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
   SELF_DRAW_MULTIPLIER, SUITS, TAROTS, meldStats, planetIdFor, planetName, resolvePlaySelection, tileName,
-} from './tree/mahjong-rules.mjs?v=3.6.42';
+} from './tree/mahjong-rules.mjs?v=3.6.44';
 
 const $ = id => document.getElementById(id);
 const hand = [];
