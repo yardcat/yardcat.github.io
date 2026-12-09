@@ -86,7 +86,7 @@ const realHour = () => {
   return now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
 };
 
-export function createSky(scene) {
+export function createSky(scene, { onPeriodChange } = {}) {
   let override = null;
   let shown = realHour();
   let tween = null;
@@ -126,10 +126,11 @@ export function createSky(scene) {
     const period = periodOf(hour);
     state.hour = hour;
     state.night = p.night;
-    if (period !== state.period) {
-      state.period = period;
+    state.period = period;
+    if (period !== scene.dataset.period) {
+      scene.dataset.period = period;
+      onPeriodChange?.(period);
     }
-    scene.dataset.period = period;
     state.onChange(state);
   }
 

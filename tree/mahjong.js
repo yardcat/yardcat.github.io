@@ -15,6 +15,7 @@ const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
 const RUN_KEY = 'garden-mahjong-run:v1';
 const COIN_KEY = 'majiang-coins:v1';
+const APPEARANCE_KEY = 'mahjong-appearance:v1';
 const COIN_HOUR = 60 * 60 * 1000;
 const COIN_LIMIT = 10000;
 const END_TITLES = { cleared: '全关通关 · 花开半夏', failed: '本局未过', left: '放弃结算', expired: '牌桌久未落子，已结算' };
@@ -89,17 +90,20 @@ function getToken(key) {
   return token;
 }
 
-export function mountMahjong(dialog, { free = false, showRanking = true, syncWallet, openShop, onToggle, onRunChange } = {}) {
+export function mountMahjong(dialog, { free = false, showRanking = true, gardenPeriod, syncWallet, openShop, onToggle, onRunChange } = {}) {
   const storageKey = key => free ? `majiang:${key}` : key;
   const find = name => dialog.querySelector(`#mahjong-${name}`);
   const body = dialog.querySelector('.mahjong-body');
   const hand = find('hand');
+  const playActions = find('play-actions');
   const table = find('table');
   const shop = find('shop');
   const confirmation = find('confirm');
   const status = find('status');
   const retry = find('retry');
   const closeButton = dialog.querySelector('#close-mahjong');
+  const settings = find('settings');
+  const settingsOpen = find('settings-open');
   const guideDialog = find('guide-dialog');
   const tileDetails = find('tile-details');
   const tileDetailsTitle = find('tile-details-title');
@@ -189,16 +193,50 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       coinWallet = null;
     }
   }
+  const appearanceOptions = [...settings.querySelectorAll('input[name="mahjong-appearance"]')];
+  const systemAppearance = gardenPeriod === undefined ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  const standalone = document.documentElement.classList.contains('mahjong-launch');
+  const themeColor = standalone ? document.querySelector('meta[name="theme-color"]') : null;
+  let appearance = 'system';
+
+  function applyAppearance(preference) {
+    const option = appearanceOptions.find(input => input.value === preference) ?? appearanceOptions[0];
+    appearance = option.value;
+    option.checked = true;
+    const useDark = systemAppearance?.matches ?? (gardenPeriod === 'night');
+    const resolved = appearance === 'system' ? (useDark ? 'dark' : 'light') : appearance;
+    dialog.dataset.appearance = resolved;
+    if (standalone) {
+      document.documentElement.dataset.appearance = resolved;
+      themeColor?.setAttribute('content', resolved === 'dark' ? '#141b30' : '#ecf0ff');
+    }
+  }
+
+  try { appearance = localStorage.getItem(APPEARANCE_KEY); } catch { /* 储存不可用时仍可切换。 */ }
+  applyAppearance(appearance);
+  const onSystemAppearance = () => { if (appearance === 'system') applyAppearance(appearance); };
+  if (systemAppearance?.addEventListener) systemAppearance.addEventListener('change', onSystemAppearance);
+  else systemAppearance?.addListener(onSystemAppearance);
+  for (const option of appearanceOptions) {
+    option.addEventListener('change', () => {
+      if (!option.checked) return;
+      applyAppearance(option.value);
+      try { localStorage.setItem(APPEARANCE_KEY, appearance); } catch { /* 仅保留本次设置。 */ }
+    });
+  }
+  for (const kind of [1, 2]) {
+    const tile = make('span', '', 'mahjong-tile-face');
+    tile.innerHTML = mahjongTileSvg(kind);
+    find('appearance-tiles').append(tile);
+  }
+
   const soundButton = find('sound');
-  const soundLabel = soundButton.querySelector('span');
   let soundEnabled = true;
   let audioContext;
   try { soundEnabled = localStorage.getItem('mahjong-sound:v1') !== 'off'; } catch { /* 本次页面内仍可切换声音。 */ }
 
   function renderSound() {
-    soundLabel.textContent = soundEnabled ? '声音开' : '静音';
-    soundButton.setAttribute('aria-pressed', String(soundEnabled));
-    soundButton.setAttribute('aria-label', soundEnabled ? '关闭麻将声音' : '开启麻将声音');
+    soundButton.setAttribute('aria-checked', String(soundEnabled));
   }
 
   function playSound(action) {
@@ -488,7 +526,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
   function positionRecommendedMenu() {
     const menu = find('selection-actions');
     if (menu.hidden || !menu.classList.contains('is-recommended')) return;
-    const actionsRect = find('play-actions').getBoundingClientRect();
+    const actionsRect = playActions.getBoundingClientRect();
     const hintRect = buttons.hint.getBoundingClientRect();
     const handRect = hand.getBoundingClientRect();
     const dialogRect = dialog.getBoundingClientRect();
@@ -571,10 +609,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       ? `${selfDraw ? '自摸' : playLabel} · ${meld.score} 分`
       : '出牌';
     const selectionActions = find('selection-actions');
-    const recommended = Boolean(hintCancels && meld && !locked && !game.pendingDraw);
-    const menuParent = recommended ? find('play-actions') : find('hand-actions');
+    const recommended = Boolean(hintCancels && meld && !locked && !game.pendingDraw && !selfDraw);
+    const menuParent = recommended || selfDraw ? playActions : find('hand-actions');
     if (selectionActions.parentElement !== menuParent) menuParent.append(selectionActions);
     selectionActions.classList.toggle('is-recommended', recommended);
+    selectionActions.classList.toggle('is-self-draw-ready', selfDraw);
     selectionActions.hidden = !selected.length;
     buttons.hint.disabled = blocked || locked || singleDrawDiscard;
     buttons.hint.textContent = hintCancels ? '撤销选牌' : '推荐选牌';
@@ -585,6 +624,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     buttons.settle.disabled = blocked;
     const peek = find('peek-draw');
     peek.hidden = locked || Boolean(game.pendingDraw);
+    playActions.classList.toggle('has-no-peek', peek.hidden);
     peek.disabled = blocked || peek.hidden || !game.discards || !game.deckCount;
     renderFormula(meld, selected.length, game, context, sameSuit, playIds.length);
     renderRoundChoices(game, blocked);
@@ -798,6 +838,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
   function renderShop(game, blocked) {
     const shop = game.shop;
     if (!shop) return;
+    find('shop-balance').textContent = `${game.gold ?? 0} 积分`;
+    find('shop-kit-count').textContent = `${game.jokers.length} / ${MAX_KITS}`;
     const summary = shop.rewardSummary;
     find('shop-reward').textContent = summary
       ? `过局 +${summary.base} · 余手 +${summary.handsBonus} · 利息 +${summary.interest} = +${summary.total} 积分`
@@ -1054,7 +1096,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     }
     find('play-area').hidden = !playing;
     find('controls').hidden = !ordinaryActions && !inShop;
-    find('play-actions').hidden = !ordinaryActions;
+    playActions.hidden = !ordinaryActions;
     find('shop-actions').hidden = !inShop;
     buttons.settle.hidden = (!playing && !inShop) || !canSettleRun(game);
     buttons.settle.disabled = blocked;
@@ -1402,6 +1444,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     find('gain-status').textContent = '';
     onToggle?.(false);
     dismissConfirm();
+    if (settings.open) settings.close();
     if (guideDialog.open) guideDialog.close();
     if (tileDetails.open) tileDetails.close();
     if (rankingDialog.open) rankingDialog.close();
@@ -1415,6 +1458,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     }
   });
   closeButton.addEventListener('click', () => dialog.close());
+  settingsOpen.addEventListener('click', () => { if (!settings.open) settings.showModal(); });
+  find('settings-close').addEventListener('click', () => settings.close());
+  settings.addEventListener('close', () => { if (dialog.open) settingsOpen.focus({ preventScroll: true }); });
   guideOpenButton.addEventListener('click', () => {
     if (!guideDialog.open) {
       renderGuide(state?.game);
@@ -1703,11 +1749,19 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     else send(pending ?? undefined);
   });
   window.addEventListener('storage', event => {
+    if (event.key === APPEARANCE_KEY) applyAppearance(event.newValue);
     if (free && event.key === COIN_KEY && dialog.open) { refreshCoins(); render(); }
   });
   document.addEventListener('visibilitychange', () => {
     if (free && dialog.open && !document.hidden) { refreshCoins(); render(); }
   });
 
-  return { open, hasActive: () => Boolean(localRun ?? readRun()) };
+  return {
+    open,
+    hasActive: () => Boolean(localRun ?? readRun()),
+    setGardenPeriod(period) {
+      gardenPeriod = period;
+      if (appearance === 'system') applyAppearance(appearance);
+    },
+  };
 }

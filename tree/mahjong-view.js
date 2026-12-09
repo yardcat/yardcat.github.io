@@ -1,4 +1,4 @@
-export function createMahjongDialog() {
+export function createMahjongDialog({ followGarden = false } = {}) {
   const template = document.createElement('template');
   template.innerHTML = `
   <dialog id="mahjong" class="mahjong" aria-labelledby="mahjong-title">
@@ -12,9 +12,8 @@ export function createMahjongDialog() {
         <h2 id="mahjong-title" class="mahjong-title">花开半夏麻将</h2>
       </div>
       <div class="mahjong-header-actions">
-        <button id="mahjong-sound" class="button hang" type="button" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="mahjong-sound-waves" d="M15 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="mahjong-sound-muted" d="m16 10 5 5m0-5-5 5"/></svg>
-          <span>声音开</span>
+        <button id="mahjong-settings-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg><span>设置</span>
         </button>
         <button id="mahjong-ranking-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-ranking">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7h5v7m0 0V5h6v15m0 0v-9h5v9M3 20h18"/></svg><span>排行</span>
@@ -96,28 +95,43 @@ export function createMahjongDialog() {
         </div>
         <div id="mahjong-shop" class="mahjong-shop" hidden>
           <div class="mahjong-shop-head">
-            <h3>花开半夏小铺</h3>
+            <div class="mahjong-shop-heading">
+              <h3 id="mahjong-shop-title">增益小铺</h3>
+              <strong id="mahjong-shop-balance" class="mahjong-shop-balance"></strong>
+            </div>
             <p id="mahjong-shop-reward" class="mahjong-shop-reward"></p>
           </div>
           <p id="mahjong-shop-notice" class="mahjong-shop-notice" role="status"></p>
           <p id="mahjong-next-boss" class="mahjong-boss" hidden></p>
           <div id="mahjong-shop-choices" class="mahjong-choices" hidden></div>
-          <section class="mahjong-shop-bonuses" aria-labelledby="mahjong-shop-bonus-title">
-            <h4 id="mahjong-shop-bonus-title">增益</h4>
+          <section class="mahjong-shop-bonuses" aria-labelledby="mahjong-shop-title">
             <div class="mahjong-shelf is-joker">
-              <h5>锦囊 · 触发加分</h5>
+              <h4>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 2 4-2-1 5H9L8 3Zm1 5c-1 3-5 5-5 9a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4c0-4-4-6-5-9M9 11h6"/></svg>
+                <span>锦囊 <small>触发加分</small></span>
+                <small id="mahjong-shop-kit-count" class="mahjong-shop-kit-count"></small>
+              </h4>
               <div id="mahjong-shop-jokers" class="mahjong-shop-grid"></div>
             </div>
             <div class="mahjong-shelf is-prop">
-              <h5>牌灵 · 拓展牌组</h5>
+              <h4>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3c0 5-2 7-7 8 5 1 7 3 7 8 1-5 3-7 8-8-5-1-7-3-8-8Zm8 12v6m-3-3h6"/></svg>
+                <span>牌灵 <small>拓展牌组</small></span>
+              </h4>
               <div id="mahjong-shop-props" class="mahjong-shop-grid"></div>
             </div>
             <div class="mahjong-shelf is-tarot">
-              <h5>牌符 · 强化牌堆</h5>
+              <h4>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="7" width="11" height="14" rx="2"/><path d="M5 16 3 5a2 2 0 0 1 2-2h8m.5 8.5 2 2.5-2 2.5-2-2.5 2-2.5Z"/></svg>
+                <span>牌符 <small>强化牌堆</small></span>
+              </h4>
               <div id="mahjong-shop-tarots" class="mahjong-shop-grid"></div>
             </div>
             <div class="mahjong-shelf is-planet">
-              <h5>牌谱 · 升阶牌型</h5>
+              <h4>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-3-7-3-9-2v15c2-1 6-1 9 2 3-3 7-3 9-2V4c-2-1-6-1-9 2Zm0 0v15M6 8c1.2 0 2 .3 3 1m6 0c1-.7 1.8-1 3-1"/></svg>
+                <span>牌谱 <small>升阶牌型</small></span>
+              </h4>
               <div id="mahjong-shop-planets" class="mahjong-shop-grid"></div>
             </div>
           </section>
@@ -135,6 +149,38 @@ export function createMahjongDialog() {
         <button id="mahjong-next-round" class="button primary" type="button">下一局</button>
       </div>
     </footer>
+    <dialog class="mahjong-guide-dialog mahjong-settings-dialog" id="mahjong-settings" aria-labelledby="mahjong-settings-title">
+      <header class="mahjong-guide-header">
+        <h3 id="mahjong-settings-title">设置</h3>
+        <button class="button hang mahjong-settings-close" id="mahjong-settings-close" type="button" aria-label="关闭设置" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="mahjong-guide-body mahjong-settings-body">
+        <fieldset class="mahjong-appearance">
+          <legend>外观</legend>
+          <div class="mahjong-appearance-options">
+            <label><input name="mahjong-appearance" type="radio" value="system" checked><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path fill="currentColor" stroke="none" d="M12 4a8 8 0 0 1 0 16Z"/></svg>${followGarden ? '跟随小院' : '跟随系统'}
+            </span></label>
+            <label><input name="mahjong-appearance" type="radio" value="light"><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>浅色
+            </span></label>
+            <label><input name="mahjong-appearance" type="radio" value="dark"><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A8 8 0 0 1 9 4a8.5 8.5 0 1 0 11 11Z"/></svg>深色
+            </span></label>
+          </div>
+        </fieldset>
+        <div class="mahjong-appearance-preview" aria-hidden="true">
+          <span class="mahjong-appearance-sample-score"></span>
+          <span id="mahjong-appearance-tiles" class="mahjong-appearance-tiles"></span>
+        </div>
+        <button id="mahjong-sound" class="mahjong-sound-switch" type="button" role="switch" aria-checked="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM15 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></svg>
+          <span>声音</span><span class="mahjong-switch-track" aria-hidden="true"></span>
+        </button>
+      </div>
+    </dialog>
     <dialog class="mahjong-guide-dialog mahjong-tile-details" id="mahjong-tile-details" aria-labelledby="mahjong-tile-details-title">
       <header class="mahjong-guide-header">
         <h3 id="mahjong-tile-details-title">牌面效果</h3>

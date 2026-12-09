@@ -2,7 +2,7 @@ import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.1';
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.6';
 import { createLeafLayer } from './leaves.js?v=3.1.10';
 import { createCritters } from './animals.js?v=3.2.18';
-import { createSky } from './sky.js?v=3.1.3';
+import { createSky } from './sky.js?v=3.1.4';
 import { createFx } from './fx.js?v=3.1.3';
 import { createFireworks } from './fireworks.js?v=3.6.0';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
@@ -40,12 +40,20 @@ const feedback = document.querySelector('#feedback');
 const actionsBar = document.querySelector('#garden-actions');
 const actionsToggle = document.querySelector('#actions-toggle');
 const scene = document.querySelector('#scene');
+const themeColor = document.querySelector('meta[name="theme-color"]');
+let mahjong;
 for (const description of document.querySelectorAll('[data-garden-copy]')) {
   description.textContent = PAGE_DESCRIPTIONS[description.dataset.gardenCopy];
 }
 const seasons = createSeasons(scene);
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), scene, artwork);
-const sky = createSky(scene);
+const sky = createSky(scene, {
+  onPeriodChange(period) {
+    document.documentElement.dataset.period = period;
+    themeColor.content = period === 'night' ? '#141b30' : '#ecf0ff';
+    mahjong?.setGardenPeriod(period);
+  },
+});
 createRiver(document.querySelector('#river-motion'), scene, sky.state, document.querySelector('#river-shape path'));
 createRailway(document.querySelector('#railway'));
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky);
@@ -625,7 +633,6 @@ visitors = createVisitors(scene, {
   claim: slot => treasure.claimVisitor(slot),
   previewItem: id => treasure.previewItem(id),
 });
-let mahjong;
 let shashaMatch;
 let loadingShashaMatch;
 const matchEntry = document.querySelector('#open-shasha-match');
@@ -734,10 +741,11 @@ function ensureMahjong() {
   if (mahjong) return Promise.resolve(mahjong);
   if (loadingMahjong) return loadingMahjong;
   loadingMahjong = Promise.all([
-    import('./mahjong-view.js?v=1.0.15'),
-    import('./mahjong.js?v=3.7.102'),
+    import('./mahjong-view.js?v=1.0.17'),
+    import('./mahjong.js?v=3.7.104'),
   ]).then(([{ createMahjongDialog }, { mountMahjong }]) => {
-    mahjong = mountMahjong(createMahjongDialog(), {
+    mahjong = mountMahjong(createMahjongDialog({ followGarden: true }), {
+      gardenPeriod: sky.state.period,
       syncWallet: treasure.sync,
       openShop: treasure.openShop,
       onRunChange: () => treasure.refreshMahjong(),
