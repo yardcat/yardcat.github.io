@@ -37,10 +37,10 @@ export const BUILD_ROUTES = {
 export const extraDrawCost = (roundDraws = 0) => DRAW_COSTS[Math.min(Math.max(0, roundDraws), DRAW_COSTS.length - 1)];
 
 export const ENHANCEMENTS = {
-  gold: { id: 'gold', name: '金边牌', tag: '金', chips: 30, bonus: '+30 底分', description: '计分时底分加 30' },
-  ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', addMult: 4, bonus: '+4 倍', description: '计分时倍数加 4' },
-  jade: { id: 'jade', name: '翡翠牌', tag: '翠', multiply: 1.5, bonus: '×1.5 倍', description: '计分时倍数 ×1.5' },
-  bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', holdMultiply: 1.25, bonus: '留牌 ×1.25 倍', description: '留在手中时，每张使当手倍率 ×1.25' },
+  gold: { id: 'gold', name: '金边牌', tag: '金', chips: 30, bonus: '+30 底分', description: '+30 底分' },
+  ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', addMult: 4, bonus: '+4 倍', description: '+4 倍' },
+  jade: { id: 'jade', name: '翡翠牌', tag: '翠', multiply: 1.5, bonus: '×1.5 倍', description: '×1.5 倍' },
+  bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', holdMultiply: 1.25, bonus: '留牌 ×1.25 倍', description: '留牌 ×1.25 倍' },
 };
 
 export const BOSS_MODIFIERS = {
@@ -62,45 +62,46 @@ export const BLINDS = [
   { name: '终局 · 花开半夏', target: 15600, boss: 'seal' },
 ];
 
+// 描述只用于卡片和指南，数值统一写成「+N 底分 / +N 倍 / ×N 倍」，由前端高亮。
 export const JOKERS = {
-  ginkgo: { id: 'ginkgo', name: '银杏签', rarity: 'common', cost: 4, description: '打出顺子、四连顺、长顺，或用至少两副顺子组成胡牌：加 50 底分和 2 倍。每手触发一次。' },
-  double: { id: 'double', name: '双喜结', rarity: 'common', cost: 4, description: '对子类及七对类：加 40 底分和 3 倍。8 张以上胡牌中若有至少两种可成对的牌，改为加 40 底分和 4 倍。每手触发一次。' },
-  lamp: { id: 'lamp', name: '河岸灯', rarity: 'common', cost: 4, description: '打出恰好两种花色：+45 底分，+2 倍' },
-  terminal: { id: 'terminal', name: '幺九印', rarity: 'common', cost: 5, description: '每张 1 或 9：+30 底分，+1 倍' },
-  hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, description: '每留 2 积分：+6 底分（上限 +90）' },
-  clay: { id: 'clay', name: '青瓦印', rarity: 'rare', cost: 6, description: '刻子/四同杠/三带二：×1.5 倍' },
-  silk: { id: 'silk', name: '一色绸', rarity: 'rare', cost: 6, description: '选牌全为同一花色：+4 倍，×1.4 倍' },
-  chainMaster: { id: 'chainMaster', name: '连庄符', rarity: 'rare', cost: 6, description: '触发「连势」（换不同大类牌型出牌）时：×1.6 倍' },
-  lastStand: { id: 'lastStand', name: '压轴戏', rarity: 'rare', cost: 6, description: '本局最后一次出牌：+6 倍，×1.5 倍' },
-  fullHand: { id: 'fullHand', name: '满堂红', rarity: 'rare', cost: 6, description: '打出满 5 张牌时：+50 底分，×1.5 倍' },
-  gambler: { id: 'gambler', name: '好运签', rarity: 'rare', cost: 6, description: '每张加摸的「手气牌」：+1 倍且额外 ×1.25 倍' },
-  shiny: { id: 'shiny', name: '翡翠匠', rarity: 'legendary', cost: 8, description: '每张点化牌（金/朱/翠）：×1.4 倍' },
+  ginkgo: { id: 'ginkgo', name: '银杏签', rarity: 'common', cost: 4, description: '顺子/四连顺/长顺，或两副顺子胡牌：+50 底分，+2 倍' },
+  double: { id: 'double', name: '双喜结', rarity: 'common', cost: 4, description: '对子系：+40 底分，+3 倍；8 张以上含两种对子：+40 底分，+4 倍' },
+  lamp: { id: 'lamp', name: '河岸灯', rarity: 'common', cost: 4, description: '打出两种花色：+45 底分，+2 倍' },
+  terminal: { id: 'terminal', name: '幺九印', rarity: 'common', cost: 5, description: '每张 1/9：+30 底分，+1 倍' },
+  hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, description: '每留 2 积分：+6 底分（封顶 +90 底分）' },
+  clay: { id: 'clay', name: '青瓦印', rarity: 'rare', cost: 6, description: '刻子/杠/三带二/大番胡：×1.5 倍' },
+  silk: { id: 'silk', name: '一色绸', rarity: 'rare', cost: 6, description: '选牌同花色：+4 倍，×1.4 倍' },
+  chainMaster: { id: 'chainMaster', name: '连庄符', rarity: 'rare', cost: 6, description: '连势：×1.6 倍' },
+  lastStand: { id: 'lastStand', name: '压轴戏', rarity: 'rare', cost: 6, description: '最后一手：+6 倍，×1.5 倍' },
+  fullHand: { id: 'fullHand', name: '满堂红', rarity: 'rare', cost: 6, description: '满 5 张：+50 底分，×1.5 倍' },
+  gambler: { id: 'gambler', name: '好运签', rarity: 'rare', cost: 6, description: '每张手气牌：+1 倍，×1.25 倍' },
+  shiny: { id: 'shiny', name: '翡翠匠', rarity: 'legendary', cost: 8, description: '每张点化牌：×1.4 倍' },
   grandmaster: { id: 'grandmaster', name: '花开半夏', rarity: 'legendary', cost: 9, description: '所有牌型：+40 底分，×1.8 倍' },
-  cutSuit: { id: 'cutSuit', name: '断门令', rarity: 'rare', cost: 6, description: '牌库每永久移除 6 张，+2 倍' },
-  holdTerminal: { id: 'holdTerminal', name: '幺九坐镇', rarity: 'rare', cost: 6, description: '手中每留一张 1 或 9：×1.2 倍' },
-  replay258: { id: 'replay258', name: '将星印', rarity: 'rare', cost: 7, description: '每张打出的 2、5、8 额外计一次牌面与点化' },
-  treasure258: { id: 'treasure258', name: '聚宝将', rarity: 'common', cost: 5, description: '出牌全为 2、5、8：×1.8 倍，获得 2 积分' },
-  tea: { id: 'tea', name: '茶馆老客', rarity: 'rare', cost: 6, description: '每次连势使之后的出牌永久 +1.5 倍' },
-  bloom: { id: 'bloom', name: '杠上开花', rarity: 'rare', cost: 6, description: '每打出一次刻子或四同杠，之后的倍率系数增加 0.25' },
-  scrap: { id: 'scrap', name: '废牌生金', rarity: 'common', cost: 5, description: '普通换牌时弃掉对子或幺九，永久 +15 底分' },
-  wind: { id: 'wind', name: '借东风', rarity: 'rare', cost: 6, description: '付费加摸附带临时朱砂。用最后一手过关时返还本关加摸费用' },
-  noDiscards: { id: 'noDiscards', name: '破釜沉舟', rarity: 'rare', cost: 6, description: '换牌次数用完时，×1.8 倍' },
-  wildcard: { id: 'wildcard', name: '听用', rarity: 'legendary', cost: 9, late: true, description: '每关指定一种听用牌，每手可用其中一张替任意牌成牌' },
-  smallHu: { id: 'smallHu', name: '五张小胡', rarity: 'rare', cost: 7, late: true, description: '一副面子和一对将也可按平胡评估' },
-  gapRun: { id: 'gapRun', name: '隔山顺', rarity: 'rare', cost: 7, late: true, description: '同门每隔一点的三张牌也能组顺子或作为胡牌面子' },
+  cutSuit: { id: 'cutSuit', name: '断门令', rarity: 'rare', cost: 6, description: '每移除 6 张：+2 倍' },
+  holdTerminal: { id: 'holdTerminal', name: '幺九坐镇', rarity: 'rare', cost: 6, description: '手中每张 1/9：×1.2 倍' },
+  replay258: { id: 'replay258', name: '将星印', rarity: 'rare', cost: 7, description: '每张 2/5/8：额外计一次牌面与点化' },
+  treasure258: { id: 'treasure258', name: '聚宝将', rarity: 'common', cost: 5, description: '出牌全 2/5/8：×1.8 倍，+2 积分' },
+  tea: { id: 'tea', name: '茶馆老客', rarity: 'rare', cost: 6, description: '每次连势：此后出牌永久 +1.5 倍' },
+  bloom: { id: 'bloom', name: '杠上开花', rarity: 'rare', cost: 6, description: '每次刻子/杠：此后倍率永久 +0.25 倍' },
+  scrap: { id: 'scrap', name: '废牌生金', rarity: 'common', cost: 5, description: '换牌弃对子/幺九：永久 +15 底分' },
+  wind: { id: 'wind', name: '借东风', rarity: 'rare', cost: 6, description: '加摸附带临时朱砂；最后一手过关返还加摸费' },
+  noDiscards: { id: 'noDiscards', name: '破釜沉舟', rarity: 'rare', cost: 6, description: '换牌用尽：×1.8 倍' },
+  wildcard: { id: 'wildcard', name: '听用', rarity: 'legendary', cost: 9, late: true, description: '每关指定听用牌，可替任意牌成牌' },
+  smallHu: { id: 'smallHu', name: '五张小胡', rarity: 'rare', cost: 7, late: true, description: '一面子+一对将按平胡评估' },
+  gapRun: { id: 'gapRun', name: '隔山顺', rarity: 'rare', cost: 7, late: true, description: '同门隔一点的三张可组顺子/胡牌面子' },
 };
 
 export const jokerRoom = jokers => (jokers?.length ?? 0) < MAX_KITS;
 
 export const TAROTS = {
-  gild: { id: 'gild', name: '点金符', cost: 3, enhance: 'gold', description: '随机指定一种牌，将牌库中同种牌全部点化为金边' },
-  crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', description: '随机指定一种牌，将牌库中同种牌全部点化为朱砂' },
-  emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', description: '随机指定一种牌，将牌库中同种牌全部点化为翡翠' },
-  fortune: { id: 'fortune', name: '招财符', cost: 3, grantGold: 6, description: '立刻收获 6 积分（净赚 3 积分）' },
-  banish: { id: 'banish', name: '绝门符', cost: 5, edit: 'banish', description: '指定一门，随机移除 6 张。本场至少保留 11 张牌' },
-  dye: { id: 'dye', name: '换花符', cost: 5, edit: 'dye', description: '随机选 3 张牌改成同一种新花色，点数和点化保留' },
-  bone: { id: 'bone', name: '刻骨符', cost: 6, edit: 'copy', description: '随机选 2 张牌改成同一种牌，保留原点化' },
-  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '随机指定一种牌，将牌库中同种牌全部点化为竹韵' },
+  gild: { id: 'gild', name: '点金符', cost: 3, enhance: 'gold', description: '同种牌全部点化 · +30 底分' },
+  crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', description: '同种牌全部点化 · +4 倍' },
+  emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', description: '同种牌全部点化 · ×1.5 倍' },
+  fortune: { id: 'fortune', name: '招财符', cost: 3, grantGold: 6, description: '+6 积分 · 净赚 +3 积分' },
+  banish: { id: 'banish', name: '绝门符', cost: 5, edit: 'banish', description: '移除 6 张 · 至少留 11 张' },
+  dye: { id: 'dye', name: '换花符', cost: 5, edit: 'dye', description: '3 张改同种花色 · 保留点化' },
+  bone: { id: 'bone', name: '刻骨符', cost: 6, edit: 'copy', description: '2 张并成同种牌 · 保留点化' },
+  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '同种牌全部点化 · 留牌 ×1.25 倍' },
 };
 
 export const PLANET_COST = 3;

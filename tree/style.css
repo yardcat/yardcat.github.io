@@ -1847,6 +1847,12 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   font-size: .76rem;
   line-height: 1.4;
 }
+/* 道具描述里的底分、倍数参数，在深色卡片和指南里统一强调 */
+.mahjong-param {
+  color: var(--mahjong-accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 .mahjong-joker-empty, .mahjong-shop-empty { grid-column: 1 / -1; }
 .mahjong :is(.mahjong-joker, .mahjong-shop-card) .button.hang {
   font-size: .78rem;

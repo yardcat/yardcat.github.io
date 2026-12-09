@@ -9,7 +9,7 @@ import {
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, SELF_DRAW_MULTIPLIER, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, jokerRoom,
   meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, tileName, tileSuit, waitingTiles,
-} from './mahjong-rules.mjs?v=3.6.41';
+} from './mahjong-rules.mjs?v=3.6.42';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -35,16 +35,20 @@ function choiceButton(label, action, disabled, primary = false) {
   return button;
 }
 
+// 结算明细是纯文本，保留原来的乘号写法。
 function formatMultiplier(text) {
   return text.replace(/\+(?=\d+(?:\.\d+)?\s*倍)/g, '').replace(/×\s*/g, 'x ');
 }
 
+// 道具描述里的参数统一高亮，卡片、指南共用同一份文案。
+function statText(text) {
+  return String(text)
+    .replace(/x\s*(?=\d)/g, '×')
+    .replace(/([+×]?\d+(?:\.\d+)?\s*(?:底分|倍|积分|张))/g, '<strong class="mahjong-param">$1</strong>');
+}
+
 function jokerDescription(joker) {
-  if (joker.id === 'lastStand') return '只剩 1 次出牌机会时，6 倍，x 1.5';
-  if (joker.id === 'clay') {
-    return '打出刻子、四同杠、三带二、清一色三带二、对对胡、清对、将对时，倍率 x 1.5';
-  }
-  return formatMultiplier(joker.description);
+  return statText(joker.description);
 }
 
 function jokerGrowthText(id, growth) {
@@ -307,7 +311,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     find('guide-jokers').replaceChildren(...Object.values(JOKERS).flatMap(joker => {
       const term = make('dt', joker.name);
       term.append(make('small', `${joker.cost} 积分`));
-      return [term, make('dd', jokerDescription(joker))];
+      const detail = make('dd');
+      detail.innerHTML = jokerDescription(joker);
+      return [term, detail];
     }));
     find('guide-props').replaceChildren(...Object.values(PROPS).flatMap(prop => {
       const term = make('dt', prop.name);
@@ -777,7 +783,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       const copy = make('div', '', 'mahjong-tarot-copy');
       const effect = ENHANCEMENTS[enhance];
       if (effect) copy.append(make('span', effect.bonus, 'mahjong-tarot-bonus'));
-      copy.append(make('div', `点化牌库里的 ${tileName(locked.kind)}，同种牌一起变`, 'mahjong-tarot-note'));
+      copy.append(make('div', `牌库里的 ${tileName(locked.kind)} 全变`, 'mahjong-tarot-note'));
       row.append(tarotPreview(locked.kind, enhance), copy);
     } else {
       row.append(make('div', '牌库里已经没有可点化的牌种了。', 'mahjong-tarot-note'));
@@ -804,7 +810,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       const card = make('div', '', `mahjong-shop-card is-${joker.rarity}`);
       const head = make('div', '', 'mahjong-card-head');
       head.append(make('strong', joker.name), make('em', RARITY_LABELS[joker.rarity]));
-      const desc = make('small', jokerDescription(joker));
+      const desc = make('small');
+      desc.innerHTML = jokerDescription(joker);
       const btn = make('button', `收下 · ${joker.cost} 积分`, 'button hang');
       btn.type = 'button';
       btn.dataset.buyJoker = id;
@@ -844,8 +851,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
         const card = make('div', '', 'mahjong-shop-card is-planet');
         const head = make('div', '', 'mahjong-card-head');
         head.append(make('strong', `${planetName(id)}牌谱`), make('em', `${stats.level}阶 → ${stats.level + 1}阶`));
-        const desc = make('small', meld.family === '川麻胡牌'
-          ? '该系胡牌各升一阶' : `永久 +${meld.levelChips} 底分、${meld.levelMult} 倍`);
+        const desc = make('small');
+        desc.innerHTML = statText(meld.family === '川麻胡牌'
+          ? `该系胡牌各升一阶 · +${meld.levelChips} 底分、+${meld.levelMult} 倍/阶`
+          : `永久 +${meld.levelChips} 底分、+${meld.levelMult} 倍`);
         const btn = make('button', `研读 · ${PLANET_COST} 积分`, 'button hang');
         btn.type = 'button';
         btn.dataset.buyPlanet = id;
@@ -866,7 +875,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
         const editsDeck = Boolean(tarot.edit) && !enhances;
         const randomChange = (tarot.edit === 'dye' || tarot.edit === 'copy');
         head.append(make('strong', tarot.name), make('em', enhances ? '点化符' : editsDeck ? '改牌符' : '牌符'));
-        const desc = make('small', formatMultiplier(tarot.description));
+        const desc = make('small');
+        desc.innerHTML = statText(tarot.description);
         // 点化符：卡片直接画出锁定的那张牌，并在牌面写加成，买下即生效。
         if (enhances) {
           card.append(head, desc);
@@ -937,7 +947,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
           const row = make('div', '', 'mahjong-tarot-preview');
           const copy = make('div', '', 'mahjong-tarot-copy');
           copy.append(make('span', ENHANCEMENTS.jade.bonus, 'mahjong-tarot-bonus'));
-          copy.append(make('div', `点化牌库里的 ${tileName(runeKind)}，同种牌一起变`, 'mahjong-tarot-note'));
+          copy.append(make('div', `牌库里的 ${tileName(runeKind)} 全变`, 'mahjong-tarot-note'));
           row.append(tarotPreview(runeKind, 'jade'), copy);
           choices.append(make('p', '精英桌奖励 · 翡翠点化'), row);
           choices.append(choiceButton('领取翡翠点化',

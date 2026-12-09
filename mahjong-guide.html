@@ -82,7 +82,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
     <h3>过关与小铺</h3>
     <p>同一关的出牌得分累加，达标即过关。前七关过关后进小铺，领取基础奖励、每剩一次出牌机会加 1 积分、每剩 5 积分加 1 利息，利息最多 5。局内积分可带到下一关。</p>
     <p>「增益」包含锦囊、牌灵、牌符和牌谱。锦囊在本局常驻，最多持有 6 个，每次出牌按栏内顺序检查触发条件。终局前可保存一次新顺序。过第四关后，小铺才可能上架「听用」「五张小胡」「隔山顺」。</p>
-    <p>牌库从 108 张万、筒、条开始。改牌符对实体牌生效，下一关会用改过的牌库重新洗牌。金边打出加 30 底分，朱砂打出加 4 倍，翡翠打出时倍率 ×1.5，竹韵每留一张倍率 ×1.25。</p>
+    <p>牌库从 108 张万、筒、条开始。改牌符对实体牌生效，下一关会用改过的牌库重新洗牌。金边 +30 底分，朱砂 +4 倍，翡翠 ×1.5 倍，竹韵留牌 ×1.25 倍。</p>
     <p>点化类的牌符（点金、朱砂、翡翠、竹韵）上架时就已随机指定一种牌，牌面上画着那张牌并标好加成，不能再自选。买下即把牌库里所有这种牌一起点化。</p>
     <h3>结算</h3>
     <p>终局达标后锁定通关。可以立即结算，也可以继续打剩余手数，打完自动结算，中途也可结算。追加得分计入总分、排行和超额返还。</p>
@@ -113,7 +113,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
   SELF_DRAW_MULTIPLIER, SUITS, TAROTS, meldStats, planetIdFor, planetName, resolvePlaySelection, tileName,
-} from './tree/mahjong-rules.mjs?v=3.6.41';
+} from './tree/mahjong-rules.mjs?v=3.6.42';
 
 const $ = id => document.getElementById(id);
 const hand = [];
@@ -195,8 +195,8 @@ $('boss').append(option('', '无考题'),
   ...Object.values(BOSS_MODIFIERS).map(boss => option(boss.id, boss.name)));
 
 const jokerNotes = {
-  clay: '刻子、四同杠、三带二、清一色三带二、对对胡、清对、将对：倍率 ×1.5。',
-  shiny: '每张打出的点化牌使倍率 ×1.4，点化包括金边、朱砂、翡翠、竹韵和借东风附带的临时朱砂。',
+  clay: '刻子/杠/三带二/大番胡：×1.5 倍。',
+  shiny: '每张点化牌：×1.4 倍（含借东风临时朱砂）。',
 };
 for (const joker of Object.values(JOKERS)) {
   const description = jokerNotes[joker.id] ?? joker.description;
