@@ -3,18 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14251d">
+  <meta name="theme-color" content="#edf5f1">
   <title>老四川麻将</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/tree/style.css?v=3.36.135">
+  <link rel="stylesheet" href="/tree/style.css?v=3.36.136">
   <style>
-    body { display: grid; min-height: 100vh; min-height: 100dvh; place-items: center; background: #14251d; }
-    main { padding: 1.5rem; color: #f5f2e8; text-align: center; }
-    main .button { margin-top: 1.25rem; }
+    body {
+      display: grid;
+      min-height: 100vh;
+      min-height: 100dvh;
+      place-items: center;
+      background: radial-gradient(ellipse at 15% 0%, #c7eadb, transparent 58%),
+        radial-gradient(ellipse at 100% 15%, #d8e7f6, transparent 55%), #edf5f1;
+      color: #152b26;
+      font-family: -apple-system, BlinkMacSystemFont, system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    }
+    main { padding: 1.5rem; text-align: center; }
+    main h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 3rem); font-weight: 750; }
+    main .button.primary { margin-top: 1.25rem; padding-inline: 1.3rem; background: #076353; color: #fff; }
+    main .button.primary:hover:enabled { background: #084e43; }
   </style>
   <script type="module">
-    import { mountMahjong } from '/tree/mahjong.js?v=3.7.101';
-    import { createMahjongDialog } from '/tree/mahjong-view.js?v=1.0.14';
+    import { mountMahjong } from '/tree/mahjong.js?v=3.7.102';
+    import { createMahjongDialog } from '/tree/mahjong-view.js?v=1.0.15';
 
     const launch = document.querySelector('#launch');
     const showRanking = !['/mj', '/mj/'].includes(location.pathname);

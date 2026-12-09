@@ -1,24 +1,27 @@
 export function createMahjongDialog() {
   const template = document.createElement('template');
   template.innerHTML = `
-  <dialog id="mahjong" class="mahjong" aria-label="花开半夏麻将">
+  <dialog id="mahjong" class="mahjong" aria-labelledby="mahjong-title">
     <div id="mahjong-feedback-layer" class="mahjong-feedback-layer" aria-hidden="true"></div>
     <span id="mahjong-gain-status" class="mahjong-gain-status" role="status" aria-live="polite"></span>
     <header class="mahjong-header">
-      <div class="mahjong-header-actions">
+      <div class="mahjong-header-leading">
         <button id="close-mahjong" class="button hang" type="button" autofocus>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>回后院</span>
         </button>
+        <h2 id="mahjong-title" class="mahjong-title">花开半夏麻将</h2>
       </div>
       <div class="mahjong-header-actions">
-        <button id="mahjong-sound" class="button hang" type="button" aria-pressed="true">声音开</button>
+        <button id="mahjong-sound" class="button hang" type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="mahjong-sound-waves" d="M15 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="mahjong-sound-muted" d="m16 10 5 5m0-5-5 5"/></svg>
+          <span>声音开</span>
+        </button>
         <button id="mahjong-ranking-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-ranking">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7h5v7m0 0V5h6v15m0 0v-9h5v9M3 20h18"/></svg><span>排行</span>
         </button>
         <button id="mahjong-guide-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-guide-dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-3-7-3-9-2v15c2-1 6-1 9 2 3-3 7-3 9-2V4c-2-1-6-1-9 2Zm0 0v15"/></svg><span>规则</span>
         </button>
-        <span class="mahjong-header-divider" aria-hidden="true"></span>
         <button class="button mahjong-text-button" id="mahjong-settle" type="button" hidden>放弃</button>
       </div>
     </header>
@@ -36,8 +39,8 @@ export function createMahjongDialog() {
         </div>
         <progress id="mahjong-progress" aria-label="本局得分进度"></progress>
       </div>
-        <div id="mahjong-counts" class="mahjong-counts"></div>
-        <p id="mahjong-boss" class="mahjong-boss" hidden></p>
+      <div id="mahjong-counts" class="mahjong-counts"></div>
+      <p id="mahjong-boss" class="mahjong-boss" hidden></p>
       <p id="mahjong-last-play" class="mahjong-last-play" role="status"></p>
     </div>
     <div class="mahjong-body">

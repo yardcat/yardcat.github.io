@@ -133,8 +133,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
   find('reward-guide').hidden = free;
   if (free) {
     closeButton.querySelector('span').textContent = '返回';
-    dialog.setAttribute('aria-label', '老四川麻将');
-    find('lobby').querySelector('h3').textContent = '老四川麻将';
+    find('title').textContent = '老四川麻将';
     find('shop').querySelector('h3').textContent = '老四川麻将小铺';
     find('finish-title').textContent = '全关通关 · 老四川麻将';
     find('final-guide').textContent = `终局达标后锁定通关。可以立即结算，也可以继续打剩余手数。追加得分计入总分${showRanking ? '和排行' : ''}。`;
@@ -191,12 +190,13 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     }
   }
   const soundButton = find('sound');
+  const soundLabel = soundButton.querySelector('span');
   let soundEnabled = true;
   let audioContext;
   try { soundEnabled = localStorage.getItem('mahjong-sound:v1') !== 'off'; } catch { /* 本次页面内仍可切换声音。 */ }
 
   function renderSound() {
-    soundButton.textContent = soundEnabled ? '声音开' : '静音';
+    soundLabel.textContent = soundEnabled ? '声音开' : '静音';
     soundButton.setAttribute('aria-pressed', String(soundEnabled));
     soundButton.setAttribute('aria-label', soundEnabled ? '关闭麻将声音' : '开启麻将声音');
   }
