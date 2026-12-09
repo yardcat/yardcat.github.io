@@ -4,7 +4,7 @@ import {
   STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, jokerRoom, planetIdFor, planetName, propCountFor,
   propEffectText, rewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.39';
+} from './mahjong-rules.mjs?v=3.6.41';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -178,28 +178,43 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
 function deckOffers(run, shuffleItems) {
   const tiles = activeTiles(run);
   const kinds = [...new Set(tiles.map(id => kindInRun(run, id)))];
-  return {
-    enhanceKinds: Object.fromEntries(Object.keys(ENHANCEMENTS).map(enhance => [
-      enhance, shuffleItems(kinds.filter(kind => tiles.some(id =>
-        kindInRun(run, id) === kind && run.enhancements[id] !== enhance))).slice(0, 3),
-    ])),
-  };
+  const enhanceKinds = Object.fromEntries(Object.keys(ENHANCEMENTS).map(enhance => [
+    enhance, shuffleItems(kinds.filter(kind => tiles.some(id =>
+      kindInRun(run, id) === kind && run.enhancements[id] !== enhance))).slice(0, 3),
+  ]));
+  // 点化符上架时就随机锁定一种牌，玩家不用再选；卡片直接画出这张牌。
+  // 用 enhanceKinds 已洗好的首位，不额外消耗随机序列，旧牌局重放不受影响。
+  const tarotKinds = Object.fromEntries(Object.entries(TAROTS)
+    .filter(([, tarot]) => tarot.enhance)
+    .map(([id, tarot]) => [id, { kind: enhanceKinds[tarot.enhance]?.[0], enhance: tarot.enhance }])
+    .filter(([, entry]) => Number.isInteger(entry.kind)));
+  // 精英桌的翡翠点化同样随机锁定牌种。锁定后跨刷新沿用，只要那种牌还有没点化过的实体牌就不换，
+  // 免得玩家重开一次小铺奖励就悄悄换了张牌；整种都点化光了才重抽。
+  const jadeKinds = enhanceKinds.jade ?? [];
+  const jadeOpen = kind => Number.isInteger(kind) && tiles.some(id =>
+    kindInRun(run, id) === kind && run.enhancements[id] !== 'jade');
+  const lockedRune = run.shop?.eliteRuneKind;
+  const eliteRuneKind = run.eliteRune
+    ? (jadeOpen(lockedRune) ? lockedRune : jadeKinds[0] ?? null)
+    : null;
+  return { enhanceKinds, tarotKinds, eliteRuneKind };
 }
 
-function editDeck(run, id, target, ids, shuffleItems, prize) {
+function editDeck(run, id, target, ids, shuffleItems) {
   const tarot = TAROTS[id];
   const tiles = activeTiles(run);
-  if (!Number.isInteger(target)) return null;
   if (id === 'banish') {
+    if (!Number.isInteger(target)) return null;
     const suit = tiles.filter(tile => tileSuit(kindInRun(run, tile)) === target);
     if (suit.length < 6 || tiles.length - 6 < MIN_EDITED_WALL || ids.length) return null;
     run.removedIds = [...run.removedIds, ...shuffleItems(suit).slice(0, 6)];
     return `已从牌库移除 6 张${SUITS[target]}牌，下关生效。`;
   }
-  const candidates = run.shop.enhanceKinds?.[tarot.enhance];
-  if (!tarot.enhance || ids.length || !candidates?.includes(target)) return null;
+  if (!tarot.enhance || ids.length) return null;
+  // 点化符的牌种在货架上（含精英桌奖励）已随机锁定，玩家不再自选。
+  if (!Number.isInteger(target)) return null;
   const matching = tiles.filter(tile => kindInRun(run, tile) === target);
-  if (!matching.length || (!prize && matching.every(tile => run.enhancements[tile] === tarot.enhance))) return null;
+  if (!matching.length || matching.every(tile => run.enhancements[tile] === tarot.enhance)) return null;
   return enhanceKind(run, target, matching, tarot.enhance);
 }
 
@@ -298,6 +313,10 @@ export function publicRun(run) {
     roundDraws, nextDrawCost: drawCostFor(run), props, handSize: handSizeFor(run),
     jokers, levels, hand: run.pendingDraw ? [...hand, run.pendingDraw] : hand, lastFamily, lastPlay, recentIds, enhancedCounts,
     shop,
+    // 货架上每张点化符锁定的牌种，前端要按它画牌面。
+    tarotKinds: run.shop?.tarotKinds ?? {},
+    // 精英桌翡翠点化锁定的牌种，同样要画出牌面。
+    eliteRuneKind: run.shop?.eliteRuneKind ?? null,
     deckCount: run.deck.length, expiresAt: updatedAt + DAY, remaining, remainingEnhanced,
     rulesVersion: run.rulesVersion, totalRounds: blinds.length,
     target: run.elite ? ELITE_TARGET : blinds[round].target,
@@ -532,16 +551,19 @@ export function moveRun(run, input, options = {}) {
     }
     if (action === 'edit-tarot' || action === 'claim-elite-rune') {
       const prize = action === 'claim-elite-rune';
-      if (!Array.isArray(ids)) return { error: '当前无法改造牌库。' };
-      const [id, target, ...sources] = ids;
-      if (prize ? !run.eliteRune || id !== 'emerald' : !run.shop.tarots.includes(id) || id === 'fortune') {
+      const id = Array.isArray(ids) ? ids[0] : undefined;
+      const sources = Array.isArray(ids) ? ids.slice(2) : [];
+      if (prize ? !run.eliteRune || id !== 'emerald' : !run.shop?.tarots.includes(id) || id === 'fortune') {
         return { error: '小铺里没有这张改牌符。' };
       }
       if (id === 'dye' || id === 'bone') return { error: '改牌符会随机变牌，请直接施展。' };
+      // 绝门符要指定花色；点化符的牌种（含精英桌翡翠）已随机锁定，传进来的目标会被忽略。
+      const target = id === 'banish' ? ids[1]
+        : prize ? run.shop?.eliteRuneKind : run.shop?.tarotKinds?.[id]?.kind;
       const cost = prize ? 0 : TAROTS[id].cost;
       if (run.gold < cost) return { error: `改牌需要 ${cost} 积分。` };
-      const notice = editDeck(run, id, target, sources, shuffleItems, prize);
-      if (!notice) return { error: '请选择可改造的牌。绝门后须保留至少 20 张牌。' };
+      const notice = editDeck(run, id, target, sources, shuffleItems);
+      if (!notice) return { error: '没有可改造的牌，或牌库里的这种牌已经点化过了。' };
       if (prize) run.eliteRune = false;
       run.gold -= cost;
       run.shop = { ...run.shop, ...deckOffers(run, shuffleItems),
@@ -552,6 +574,17 @@ export function moveRun(run, input, options = {}) {
       if (!run.shop?.tarots.includes(item)) return { error: '小铺里没有这张点化符。' };
       const tarot = TAROTS[item];
       const changesTiles = tarot.edit === 'dye' || tarot.edit === 'copy';
+      // 点化符的牌种在货架上已锁定，这里直接施展，不再要求先选牌。
+      if (tarot.enhance) {
+        const cost = tarot.cost;
+        if (run.gold < cost) return { error: `积分不够，请「${tarot.name}」需要 ${cost} 积分。` };
+        const notice = editDeck(run, item, run.shop?.tarotKinds?.[item]?.kind, [], shuffleItems);
+        if (!notice) return { error: '牌库里的这种牌已经点化过了。' };
+        run.gold -= cost;
+        run.shop = { ...run.shop, ...deckOffers(run, shuffleItems),
+          tarots: run.shop.tarots.filter(id => id !== item), notice };
+        return {};
+      }
       if (!tarot.grantGold && !changesTiles) {
         return { error: '请先选择要改造的牌。' };
       }

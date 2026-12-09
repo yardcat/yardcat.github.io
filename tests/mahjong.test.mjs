@@ -133,18 +133,54 @@ test('听牌建议基于当前余牌，并反映定缺限制', () => {
   assert.deepEqual(listeningOptions(game.hand, game.remaining, { ...scoringContext(game), huBlocked: true }), []);
 });
 
-test('构筑方向和点化三选一使用已生成的候选', () => {
+test('构筑方向和点化牌种使用已生成的候选', () => {
   const run = createRun(operationId(1), { seed: 5 });
   Object.assign(run, { phase: 'shop', cleared: 1, gold: 20,
     shop: { jokers: ['lamp', 'terminal', 'hoarder'], tarots: ['gild'],
-      enhanceKinds: { gold: [0, 1, 2], jade: [0, 1, 2] }, rerollCost: 3 } });
+      enhanceKinds: { gold: [0, 1, 2], jade: [0, 1, 2] },
+      tarotKinds: { gild: { kind: 1, enhance: 'gold' } }, rerollCost: 3 } });
   assert.equal(moveRun(run, { action: 'choose-route', item: 'pairs' }).error, undefined);
   assert.equal(run.buildRoute, 'pairs');
   assert.ok(moveRun(run, { action: 'choose-route', item: 'runs' }).error);
-  assert.ok(moveRun(run, { action: 'edit-tarot', ids: ['gild', 3] }).error);
-  assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['gild', 1] }).error, undefined);
+  // 牌种已由货架锁定，玩家传别的牌种会被忽略，实际点化的是锁定的 1 万。
+  assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['gild', 5] }).error, undefined);
   assert.ok([4, 5, 6, 7].every(id => run.enhancements[id] === 'gold'));
   assert.equal(run.gold, 17);
+});
+
+test('精英桌翡翠点化也随机锁定牌种，玩家传入的牌种被忽略', () => {
+  const run = createRun(operationId(1), { seed: 5 });
+  Object.assign(run, { phase: 'shop', cleared: 4, elite: true, eliteRune: true, gold: 0,
+    shop: { jokers: [], planets: [], tarots: [], rerollCost: 3,
+      enhanceKinds: { gold: [0, 1, 2], jade: [3, 4, 5] },
+      tarotKinds: {}, eliteRuneKind: 4 } });
+  // 与货架点化符一致：传入的牌种不生效，实际点化的是锁定的 4 筒（实体牌 16–19）。
+  assert.equal(moveRun(run, { action: 'claim-elite-rune', ids: ['emerald', 0] }).error, undefined);
+  assert.ok([16, 17, 18, 19].every(id => run.enhancements[id] === 'jade'));
+  assert.ok([0, 1, 2, 3].every(id => run.enhancements[id] !== 'jade'));
+  assert.equal(run.eliteRune, false);
+  assert.equal(run.gold, 0);
+});
+
+test('精英桌翡翠牌种跨刷新沿用，那种牌点化光后才重抽', () => {
+  const run = createRun(operationId(1), { seed: 9 });
+  Object.assign(run, { phase: 'shop', cleared: 4, elite: true, eliteRune: true, gold: 20,
+    shop: { jokers: [], planets: [], tarots: [], rerollCost: 3 } });
+  // 刷新小铺时从真实牌库里抽定牌种。
+  assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  const locked = run.shop.eliteRuneKind;
+  assert.ok(Number.isInteger(locked));
+  assert.ok(run.shop.enhanceKinds.jade.includes(locked));
+  assert.equal(publicRun(run).eliteRuneKind, locked);
+  // 再刷新沿用同一牌种，不会因为重开小铺就换一张牌。
+  assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  assert.equal(run.shop.eliteRuneKind, locked);
+  // 把这个牌种整种点化掉，锁定失效，重抽候选里的其他牌种。
+  for (const id of Object.keys(run.enhancements)) delete run.enhancements[id];
+  const tiles = run.deck.filter(id => Math.floor(id / 4) === locked);
+  for (const id of tiles) run.enhancements[id] = 'jade';
+  assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  assert.notEqual(run.shop.eliteRuneKind, locked);
 });
 
 test('牌灵在小铺买下后增加本局每关换牌次数与起手张数', () => {
@@ -561,10 +597,12 @@ test('同种子牌墙稳定，刷新逐次加价，符箓按原价施放', () =>
   assert.deepEqual(run.deck, plain.deck);
   assert.deepEqual(publicRun(run).enhancedCounts, { gold: 0, ruby: 0, jade: 0, bamboo: 0 });
   assert.equal(run.gold, STARTING_GOLD);
-  Object.assign(run, { phase: 'shop', gold: 20, shop: { tarots: ['gild'], enhanceKinds: { gold: [26] }, rerollCost: 3 } });
+  Object.assign(run, { phase: 'shop', gold: 20,
+    shop: { tarots: ['gild'], enhanceKinds: { gold: [26] },
+      tarotKinds: { gild: { kind: 26, enhance: 'gold' } }, rerollCost: 3 } });
   assert.equal(publicRun(run).shop.rerollCost, 3);
   assert.equal(publicRun(run).shop.tarotDiscount, undefined);
-  assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['gild', 26] }).error, undefined);
+  assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['gild'] }).error, undefined);
   assert.ok([104, 105, 106, 107].every(id => run.enhancements[id] === 'gold'));
   assert.equal(run.gold, 20 - TAROTS.gild.cost);
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
@@ -784,4 +822,38 @@ test('后院牌桌与独立麻将的记录按时间合并', async () => {
   assert.equal(records.length, 2);
   assert.deepEqual(records.map(record => record.mode).sort(), ['free', 'garden']);
   assert.ok(records.every(record => record.reason === 'playing'));
+});
+
+
+test('点化符上架就锁定牌种，买下即点化该种牌，同种子结果一致', () => {
+  const build = () => {
+    const run = createRun(operationId(1), { seed: 5 });
+    // 起手先刷一次货架，让符牌按种子洗出真实的牌符组合。
+    Object.assign(run, { phase: 'shop', cleared: 1, gold: 30,
+      shop: { jokers: [], planets: [], tarots: ['gild'], props: [], rerollCost: 3 } });
+    assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+    return run;
+  };
+  const a = build();
+  const b = build();
+  assert.deepEqual(a.shop.tarotKinds, b.shop.tarotKinds);
+  // 只看货架上真实上架的、会点化牌库的符。
+  const offered = a.shop.tarots.find(id => a.shop.tarotKinds[id]);
+  assert.ok(offered, '货架应至少上架一张点化符');
+  const locked = a.shop.tarotKinds[offered];
+  assert.ok(Number.isInteger(locked.kind));
+  assert.deepEqual(publicRun(a).tarotKinds, a.shop.tarotKinds);
+
+  assert.equal(moveRun(a, { action: 'buy-tarot', item: offered }).error, undefined);
+  const ids = Object.entries(a.enhancements)
+    .filter(([, type]) => type === locked.enhance)
+    .map(([id]) => Number(id));
+  // 点化的正是锁定的那种牌，且整种点化。
+  assert.ok(ids.length > 0);
+  assert.equal(ids.length, 4);
+  assert.ok(ids.every(id => a.tileKinds?.[id] === undefined || a.tileKinds[id] === locked.kind));
+  // 这种牌全点化后，货架不再提供。
+  assert.ok(!a.shop.enhanceKinds[locked.enhance].includes(locked.kind));
+  // 同一张符不能再买。
+  assert.ok(moveRun(a, { action: 'buy-tarot', item: offered }).error);
 });

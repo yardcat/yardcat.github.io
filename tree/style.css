@@ -1562,6 +1562,40 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong-tile[data-enhance="bamboo"] { background: #e8efd7; border-bottom-color: #718752; }
 .mahjong-deck-editor:not([hidden]) { display: grid; gap: .45rem; padding: .4rem 0; }
 .mahjong-deck-editor select { max-width: 100%; margin-inline-start: .4rem; }
+/* 牌符卡片：画出锁定的那张牌，右边一列写明加成 */
+.mahjong-tarot-preview { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.mahjong-tarot-tile {
+  position: relative;
+  flex: none;
+  width: 2.6rem;
+  aspect-ratio: 40 / 54;
+  display: grid;
+  place-items: center;
+  padding: .1rem;
+  border: 1px solid #ddd5c3;
+  border-bottom: .18rem solid #83a18d;
+  border-radius: .34rem;
+  background: #fff9eb;
+  box-shadow: 0 .12rem .18rem #09161066;
+}
+.mahjong-tarot-tile[data-enhance="gold"] { background: #fff2c8; border-bottom-color: #b18637; }
+.mahjong-tarot-tile[data-enhance="ruby"] { background: #ffe2e2; border-bottom-color: #a74d5b; }
+.mahjong-tarot-tile[data-enhance="jade"] { background: #def6e6; border-bottom-color: #4c8e69; }
+.mahjong-tarot-tile[data-enhance="bamboo"] { background: #e8efd7; border-bottom-color: #718752; }
+.mahjong-tarot-copy { display: grid; gap: .16rem; min-width: 0; }
+.mahjong-tarot-bonus {
+  justify-self: start;
+  padding: .04rem .34rem;
+  border-radius: 999px;
+  background: #203c2e;
+  color: #ffe3a2;
+  font-size: .66rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.mahjong-tarot-note { color: var(--mahjong-muted); font-size: .72rem; line-height: 1.4; }
+.mahjong-tarot-preview + .button { margin-top: .5rem; }
 .mahjong-tile-status {
   position: absolute;
   z-index: 2;

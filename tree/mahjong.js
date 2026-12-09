@@ -2,14 +2,14 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   MIN_EDITED_WALL, availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.43';
+} from './mahjong-engine.mjs?v=1.4.45';
 import { mahjongTileSvg } from './mahjong-art.js?v=2.0.16';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, SELF_DRAW_MULTIPLIER, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, jokerRoom,
   meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, tileName, tileSuit, waitingTiles,
-} from './mahjong-rules.mjs?v=3.6.39';
+} from './mahjong-rules.mjs?v=3.6.41';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -294,7 +294,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     find('guide-hu-tiers').textContent = Object.entries(HU_TIERS).map(([count, tier]) =>
       `${count} 张${tier.name}加 ${tier.chips} 底分、${tier.mult} 倍，奖励 ${tier.gold} 积分`).join('。') + '。';
     find('draw-guide').textContent = '加摸需要积分。摸到第 14 张后，可用新牌胡牌或打一张。摸打消耗 1 次换牌机会。';
-    find('guide-planet-cost').textContent = `过关后可在小铺花 ${PLANET_COST} 积分研读一本。短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。第四关精英桌考「熟张」，过关可自选一本牌谱，并从候选牌中选择点化一组翡翠。`;
+    find('guide-planet-cost').textContent = `过关后可在小铺花 ${PLANET_COST} 积分研读一本。短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。第四关精英桌考「熟张」，过关可自选一本牌谱，并随机指定一种牌点化为翡翠。`;
     find('guide-joker-limit').textContent = `锦囊属于增益，最多持有 ${MAX_KITS} 个。收下后在本局常驻，每次出牌都会检查触发条件。`;
     find('melds').replaceChildren(...MELDS.flatMap(({ id, name, family, description, levelChips, levelMult }) => {
       const stats = meldStats(id, levels);
@@ -730,32 +730,63 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
     find('planet-count').textContent = levels.length ? `${levels.length} 本` : '';
   }
 
-  function makeDeckEditor(game, id, cost, blocked) {
-    const tarot = TAROTS[id];
-    const banish = id === 'banish';
+  // 绝门符要选花色；点化符的牌种由货架锁定，不再让玩家选。
+  function makeBanishEditor(game, cost, blocked) {
     const panel = make('div', '', 'mahjong-deck-editor');
-    const label = make('label', banish ? '目标花色' : '目标牌种');
+    const label = make('label', '目标花色');
     const target = make('select');
     target.disabled = blocked;
     label.append(target);
-    const options = banish ? SUITS.map((name, index) => [index, name])
-      : [...game.shop.enhanceKinds[tarot.enhance]].sort((a, b) => a - b).map(kind => [kind, tileName(kind)]);
-    for (const [value, name] of options) {
+    for (const [value, name] of SUITS.map((name, index) => [index, name])) {
       const option = make('option', name);
       option.value = value;
       target.append(option);
     }
-    const apply = choiceButton('施展 · ' + cost + ' 积分',
-      () => act('edit-tarot', { ids: [id, Number(target.value)] }), true, true);
+    const apply = choiceButton(`施展 · ${cost} 积分`,
+      () => act('edit-tarot', { ids: ['banish', Number(target.value)] }), true, true);
     const update = () => {
-      const suitCount = banish ? game.deckTiles.filter(tile => tileSuit(tile.kind) === Number(target.value)).length : 0;
-      apply.disabled = blocked || game.gold < cost || !options.length
-        || (banish && (suitCount < 6 || game.deckSize - 6 < MIN_EDITED_WALL));
+      const suitCount = game.deckTiles.filter(tile => tileSuit(tile.kind) === Number(target.value)).length;
+      apply.disabled = blocked || game.gold < cost || suitCount < 6 || game.deckSize - 6 < MIN_EDITED_WALL;
     };
     target.addEventListener('change', update);
     panel.append(label, apply);
     update();
     return panel;
+  }
+
+  // 点化符已经锁定了牌种：卡片直接画出这张牌，右边写明点化的是哪种牌、加成多少。
+  function tarotPreview(kind, enhance) {
+    const box = make('div', '', 'mahjong-tarot-tile');
+    box.dataset.enhance = enhance;
+    const face = make('span', '', 'mahjong-tile-face');
+    face.innerHTML = mahjongTileSvg(kind);
+    box.append(face);
+    return box;
+  }
+
+  function renderTarotDetail(card, game, id, blocked) {
+    const tarot = TAROTS[id];
+    const enhance = tarot.enhance;
+    const locked = enhance ? game.tarotKinds?.[id] : null;
+    if (!enhance) return;
+    const cost = tarot.cost;
+    const done = locked && game.shop?.enhanceKinds?.[enhance]
+      && !game.shop.enhanceKinds[enhance].includes(locked.kind);
+    const row = make('div', '', 'mahjong-tarot-preview');
+    if (locked) {
+      const copy = make('div', '', 'mahjong-tarot-copy');
+      const effect = ENHANCEMENTS[enhance];
+      if (effect) copy.append(make('span', effect.bonus, 'mahjong-tarot-bonus'));
+      copy.append(make('div', `点化牌库里的 ${tileName(locked.kind)}，同种牌一起变`, 'mahjong-tarot-note'));
+      row.append(tarotPreview(locked.kind, enhance), copy);
+    } else {
+      row.append(make('div', '牌库里已经没有可点化的牌种了。', 'mahjong-tarot-note'));
+    }
+    const btn = make('button', `施展 · ${cost} 积分`, 'button primary');
+    btn.type = 'button';
+    btn.disabled = blocked || game.gold < cost || !locked || done;
+    btn.addEventListener('click', () => act('buy-tarot', { item: id }));
+    card.append(row, btn);
   }
 
   function renderShop(game, blocked) {
@@ -836,15 +867,20 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
         const randomChange = (tarot.edit === 'dye' || tarot.edit === 'copy');
         head.append(make('strong', tarot.name), make('em', enhances ? '点化符' : editsDeck ? '改牌符' : '牌符'));
         const desc = make('small', formatMultiplier(tarot.description));
-        if ((editsDeck && !randomChange) || enhances) {
-          const editor = makeDeckEditor(game, id, cost, blocked);
+        // 点化符：卡片直接画出锁定的那张牌，并在牌面写加成，买下即生效。
+        if (enhances) {
+          card.append(head, desc);
+          renderTarotDetail(card, game, id, blocked);
+          return card;
+        }
+        if (editsDeck && !randomChange) {
+          const editor = makeBanishEditor(game, cost, blocked);
           editor.hidden = true;
-          const unavailable = enhances && !shop.enhanceKinds[tarot.enhance].length;
-          const open = choiceButton(unavailable ? '牌库已全部具有此点化' : `选择${enhances ? '点化' : '改牌'} · ${cost} 积分`, () => {
+          const open = choiceButton(`选择改牌 · ${cost} 积分`, () => {
             editor.hidden = !editor.hidden;
             open.setAttribute('aria-expanded', String(!editor.hidden));
             if (!editor.hidden) editor.querySelector('select').focus();
-          }, blocked || game.gold < cost || unavailable);
+          }, blocked || game.gold < cost);
           open.setAttribute('aria-expanded', 'false');
           card.append(head, desc, open, editor);
           return card;
@@ -880,7 +916,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
 
     if (game.cleared === 3) {
       const target = ELITE_TARGET.toLocaleString('zh-CN');
-      const reward = '考题为「熟张」，连续打同名牌型时计八折。过关后可自选牌谱和翡翠点化。';
+      const reward = '考题为「熟张」，连续打同名牌型时计八折。过关后可自选牌谱，并随机指定一种牌点化为翡翠。';
       choices.append(make('p', `第四关精英桌目标 ${target} 分。${reward}`),
         choiceButton(`赴精英桌 · ${target} 分`, () => act('next-round', { item: 'elite' }), blocked));
     } else if (game.elitePrize || game.eliteRune) {
@@ -895,19 +931,17 @@ export function mountMahjong(dialog, { free = false, showRanking = true, syncWal
       label.append(select);
       if (game.elitePrize) choices.append(label, choiceButton('领取牌谱', () => act('claim-planet', { item: select.value }), blocked, true));
       if (game.eliteRune) {
-        const candidates = game.shop.enhanceKinds?.jade;
-        if (candidates?.length) {
-          const runeLabel = make('label', '精英桌奖励 · 选择翡翠牌种 ');
-          const runeSelect = make('select');
-          runeSelect.disabled = blocked;
-          for (const kind of candidates) {
-            const option = make('option', tileName(kind));
-            option.value = kind;
-            runeSelect.append(option);
-          }
-          runeLabel.append(runeSelect);
-          choices.append(runeLabel, choiceButton('领取翡翠点化',
-            () => act('claim-elite-rune', { ids: ['emerald', Number(runeSelect.value)] }), blocked, true));
+        // 翡翠点化与货架上的点化符一致：上架就随机锁定牌种，卡片画出那张牌并标加成。
+        const runeKind = game.eliteRuneKind;
+        if (Number.isInteger(runeKind)) {
+          const row = make('div', '', 'mahjong-tarot-preview');
+          const copy = make('div', '', 'mahjong-tarot-copy');
+          copy.append(make('span', ENHANCEMENTS.jade.bonus, 'mahjong-tarot-bonus'));
+          copy.append(make('div', `点化牌库里的 ${tileName(runeKind)}，同种牌一起变`, 'mahjong-tarot-note'));
+          row.append(tarotPreview(runeKind, 'jade'), copy);
+          choices.append(make('p', '精英桌奖励 · 翡翠点化'), row);
+          choices.append(choiceButton('领取翡翠点化',
+            () => act('claim-elite-rune', { ids: ['emerald'] }), blocked, true));
         } else {
           choices.append(make('p', '牌库已全部点化为翡翠。'),
             choiceButton('领取翡翠点化', () => act('claim-elite-rune'), blocked, true));

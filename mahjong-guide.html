@@ -83,10 +83,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
     <p>同一关的出牌得分累加，达标即过关。前七关过关后进小铺，领取基础奖励、每剩一次出牌机会加 1 积分、每剩 5 积分加 1 利息，利息最多 5。局内积分可带到下一关。</p>
     <p>「增益」包含锦囊、牌灵、牌符和牌谱。锦囊在本局常驻，最多持有 6 个，每次出牌按栏内顺序检查触发条件。终局前可保存一次新顺序。过第四关后，小铺才可能上架「听用」「五张小胡」「隔山顺」。</p>
     <p>牌库从 108 张万、筒、条开始。改牌符对实体牌生效，下一关会用改过的牌库重新洗牌。金边打出加 30 底分，朱砂打出加 4 倍，翡翠打出时倍率 ×1.5，竹韵每留一张倍率 ×1.25。</p>
+    <p>点化类的牌符（点金、朱砂、翡翠、竹韵）上架时就已随机指定一种牌，牌面上画着那张牌并标好加成，不能再自选。买下即把牌库里所有这种牌一起点化。</p>
     <h3>结算</h3>
     <p>终局达标后锁定通关。可以立即结算，也可以继续打剩余手数，打完自动结算，中途也可结算。追加得分计入总分、排行和超额返还。</p>
     <p>通过第五关后，在小铺选购完毕即可进入第六关。放弃、失败和通关均按已过关数及各关超额得分结算，单把最多返还 200 沙币。过四关的基础返还为 22 沙币，过五关为 34 沙币，通关至少返还 95 沙币。</p>
-    <p>放弃重开不返沙币。通过第四关精英桌不额外加价，精英桌的价值在于自选牌谱与翡翠点化。</p>
+    <p>放弃重开不返沙币。通过第四关精英桌不额外加价，精英桌的价值在于自选牌谱，以及一张随机指定牌种的翡翠点化。</p>
     <details><summary>八关目标与奖励</summary><div id="rounds"></div></details>
     <details><summary>牌型与牌谱</summary><div id="melds"></div></details>
     <details>
@@ -112,7 +113,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
   SELF_DRAW_MULTIPLIER, SUITS, TAROTS, meldStats, planetIdFor, planetName, resolvePlaySelection, tileName,
-} from './tree/mahjong-rules.mjs?v=3.6.39';
+} from './tree/mahjong-rules.mjs?v=3.6.41';
 
 const $ = id => document.getElementById(id);
 const hand = [];
@@ -160,7 +161,7 @@ for (const [index, round] of rounds.entries()) {
   entry('rounds', `${round.name} · ${formatNumber(round.target)} 分`, note + '。');
   if (index === 3) {
     entry('rounds', `四局 · 精英桌 · ${formatNumber(ELITE_TARGET)} 分`,
-      '可用精英桌替代第四关普通桌。连续打出同名牌型计八折。过关可自选一本牌谱，并从候选牌种中选一组点化为翡翠。');
+      '可用精英桌替代第四关普通桌。连续打出同名牌型计八折。过关可自选一本牌谱，并随机指定一种牌点化为翡翠。');
   }
 }
 

@@ -21,7 +21,9 @@ export const PAID_TILE_CHIPS = 10;
 export const PAID_TILE_MULT = 0;
 export const SUITS = ['万', '筒', '条'];
 export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
-export const CURRENT_RULES = 25;
+// 26：点化符改为上架即锁定牌种（货架多出 tarotKinds 字段），旧牌局的商店结构不兼容。
+// 27：精英桌翡翠点化也改为随机锁定牌种（多出 eliteRuneKind 字段）。
+export const CURRENT_RULES = 27;
 export const ELITE_TARGET = 2940;
 export const SELF_DRAW_MULTIPLIER = 2;
 export const BUILD_ROUTES = {
@@ -35,10 +37,10 @@ export const BUILD_ROUTES = {
 export const extraDrawCost = (roundDraws = 0) => DRAW_COSTS[Math.min(Math.max(0, roundDraws), DRAW_COSTS.length - 1)];
 
 export const ENHANCEMENTS = {
-  gold: { id: 'gold', name: '金边牌', tag: '金', chips: 30, description: '计分时底分加 30' },
-  ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', addMult: 4, description: '计分时倍数加 4' },
-  jade: { id: 'jade', name: '翡翠牌', tag: '翠', multiply: 1.5, description: '计分时倍数 ×1.5' },
-  bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', holdMultiply: 1.25, description: '留在手中时，每张使当手倍率 ×1.25' },
+  gold: { id: 'gold', name: '金边牌', tag: '金', chips: 30, bonus: '+30 底分', description: '计分时底分加 30' },
+  ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', addMult: 4, bonus: '+4 倍', description: '计分时倍数加 4' },
+  jade: { id: 'jade', name: '翡翠牌', tag: '翠', multiply: 1.5, bonus: '×1.5 倍', description: '计分时倍数 ×1.5' },
+  bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', holdMultiply: 1.25, bonus: '留牌 ×1.25 倍', description: '留在手中时，每张使当手倍率 ×1.25' },
 };
 
 export const BOSS_MODIFIERS = {
@@ -91,14 +93,14 @@ export const JOKERS = {
 export const jokerRoom = jokers => (jokers?.length ?? 0) < MAX_KITS;
 
 export const TAROTS = {
-  gild: { id: 'gild', name: '点金符', cost: 3, enhance: 'gold', description: '选择一种牌，将牌库中同种牌点化为金边' },
-  crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', description: '选择一种牌，将牌库中同种牌点化为朱砂' },
-  emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', description: '选择一种牌，将牌库中同种牌点化为翡翠' },
+  gild: { id: 'gild', name: '点金符', cost: 3, enhance: 'gold', description: '随机指定一种牌，将牌库中同种牌全部点化为金边' },
+  crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', description: '随机指定一种牌，将牌库中同种牌全部点化为朱砂' },
+  emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', description: '随机指定一种牌，将牌库中同种牌全部点化为翡翠' },
   fortune: { id: 'fortune', name: '招财符', cost: 3, grantGold: 6, description: '立刻收获 6 积分（净赚 3 积分）' },
   banish: { id: 'banish', name: '绝门符', cost: 5, edit: 'banish', description: '指定一门，随机移除 6 张。本场至少保留 11 张牌' },
   dye: { id: 'dye', name: '换花符', cost: 5, edit: 'dye', description: '随机选 3 张牌改成同一种新花色，点数和点化保留' },
   bone: { id: 'bone', name: '刻骨符', cost: 6, edit: 'copy', description: '随机选 2 张牌改成同一种牌，保留原点化' },
-  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '选择一种牌，将牌库中同种牌点化为竹韵' },
+  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '随机指定一种牌，将牌库中同种牌全部点化为竹韵' },
 };
 
 export const PLANET_COST = 3;
