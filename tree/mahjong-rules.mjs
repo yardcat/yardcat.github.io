@@ -7,8 +7,8 @@ export const HU_GOLD = 6;
 // 无改牌的 108 张牌中，随机成标准胡的概率约为 0.034%、0.011%、0.0051%。
 export const HU_TIERS = {
   8: { name: '小胡', chips: 10, mult: 1, gold: HU_GOLD },
-  11: { name: '大胡', chips: 30, mult: 3, gold: 8 },
-  14: { name: '超级胡', chips: 65, mult: 5, gold: 10 },
+  11: { name: '大胡', chips: 45, mult: 4, gold: 8 },
+  14: { name: '超级胡', chips: 95, mult: 7, gold: 10 },
 };
 export const REROLL_BASE_COST = 3;
 export const MAX_KITS = 6;
@@ -21,7 +21,7 @@ export const PAID_TILE_CHIPS = 10;
 export const PAID_TILE_MULT = 0;
 export const SUITS = ['万', '筒', '条'];
 export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
-export const CURRENT_RULES = 24;
+export const CURRENT_RULES = 25;
 export const ELITE_TARGET = 2940;
 export const SELF_DRAW_MULTIPLIER = 2;
 export const BUILD_ROUTES = {

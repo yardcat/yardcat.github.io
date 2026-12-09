@@ -72,8 +72,8 @@ test('小胡、大胡和超级胡按实际出牌张数加成并发放局内积�
   tiles.splice(7, 0, copy(7, 1));
   const tiers = [
     { count: 8, name: '小胡', chips: 10, mult: 1, gold: 6 },
-    { count: 11, name: '大胡', chips: 30, mult: 3, gold: 8 },
-    { count: 14, name: '超级胡', chips: 65, mult: 5, gold: 10 },
+    { count: 11, name: '大胡', chips: 45, mult: 4, gold: 8 },
+    { count: 14, name: '超级胡', chips: 95, mult: 7, gold: 10 },
   ];
   for (const tier of tiers) {
     const hand = tiles.slice(0, tier.count);

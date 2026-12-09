@@ -75,7 +75,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
     <h2>八关玩法与道具</h2>
     <h3>开局与出牌</h3>
     <p>每把消耗 1 张「花开半夏入场券」，小卖部售价 20 沙币。开局带 10 局内积分。每关 11 张起手、4 次出牌、通常有 3 次普通换牌。每次换 1–3 张，出牌后若本关继续，就从牌墙免费补至 11 张。手牌上限 14 张。</p>
-    <p>2–5 张可打短手。8 张小胡加 10 底分、1 倍，奖励 6 积分。11 张大胡加 30 底分、3 倍，奖励 8 积分。14 张超级胡加 65 底分、5 倍，奖励 10 积分。</p>
+    <p>2–5 张可打短手。8 张小胡加 10 底分、1 倍，奖励 6 积分。11 张大胡加 45 底分、4 倍，奖励 8 积分。14 张超级胡加 95 底分、7 倍，奖励 10 积分。</p>
     <p>「五张小胡」允许用一副面子和一对将打出五张平胡，一阶为 50 底分、4 倍，胡牌奖励 6 积分。选中至少 8 张同门牌时，整组若无法成牌，牌桌会尝试从中选出一手胡牌，其余牌留手。持有「听用」时，混门的选择也能这样找胡牌。</p>
     <p>第三关开局直接定缺，直到整手都没有缺门牌才能胡。牌桌会显示等张和单摸概率，选 1–4 张看短手进张，选 7、10 或 13 张看胡牌等张。</p>
     <p>加摸每关依次花 1、2、3、4 积分，之后每张 4 积分。付费加摸的手气牌打出时加 10 底分。「摸打」消耗 1 次换牌机会，摸后可选一张打出；新牌能成胡时，可用推荐按钮或手动选出胡牌牌型，再确认出牌。第一关起，用摸打或加摸新摸到的牌成胡算自摸，每关一次，得分 ×2。</p>
@@ -112,7 +112,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
   SELF_DRAW_MULTIPLIER, SUITS, TAROTS, meldStats, planetIdFor, planetName, resolvePlaySelection, tileName,
-} from './tree/mahjong-rules.mjs?v=3.6.38';
+} from './tree/mahjong-rules.mjs?v=3.6.39';
 
 const $ = id => document.getElementById(id);
 const hand = [];
