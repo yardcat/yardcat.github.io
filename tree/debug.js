@@ -15,6 +15,7 @@ const mahjongTime = new Intl.DateTimeFormat('zh-CN', {
 const mahjongReasons = {
   playing: '进行中', cleared: '通关', failed: '未过关', left: '收手', expired: '超时结算', abandoned: '已放弃',
 };
+const mahjongModes = { garden: '后院', free: '独立' };
 
 export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLeaf, sky, seasons, visitors, catalog, previewItem, previewOutfit }) {
   const panel = document.querySelector('#debug-panel');
@@ -166,9 +167,10 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
         const clock = mahjongTime.format(timestamp);
         return day === date ? clock : `${day} ${clock}`;
       };
-      const rows = records.map(({ startedAt, endedAt, points, reason }) => {
+      const rows = records.map(({ mode, startedAt, endedAt, points, reason }) => {
         const row = document.createElement('tr');
         const cells = [
+          mahjongModes[mode] ?? '后院',
           Number.isFinite(startedAt) ? formatTime(startedAt) : '未记录',
           Number.isFinite(endedAt) ? formatTime(endedAt) : '—',
           Number.isFinite(points) ? points.toLocaleString('zh-CN') : '—',

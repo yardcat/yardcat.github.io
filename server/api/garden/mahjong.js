@@ -9,7 +9,11 @@ export async function onRecordsRequest({ request, kv }) {
     return json({ error: '不支持此请求方法。' }, 405, { Allow: 'GET, HEAD' });
   }
   try {
-    const records = await readTodayMahjongRecords(createTreasureStore(kv));
+    // 后院牌桌与独立麻将各写一份存档，两边都要读，否则 /majiang 的记录查不到。
+    const records = await readTodayMahjongRecords([
+      { mode: 'garden', store: createTreasureStore(kv) },
+      { mode: 'free', store: createTreasureStore(kv, 'mahjong-free') },
+    ]);
     return json(records, 200, { 'Cross-Origin-Resource-Policy': 'same-origin' });
   } catch (error) {
     console.error('mahjong records failed', error);

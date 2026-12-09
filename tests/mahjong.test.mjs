@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { onRequest as mahjong } from '../server/api/garden/mahjong.js';
+import { onFreeRequest as freeMahjong, onRecordsRequest as onRecords, onRequest as mahjong } from '../server/api/garden/mahjong.js';
 import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { dealOpening } from '../server/_shared/mahjong-state.js';
 import { createRun, moveRun, publicRun, recordMove, replayRun, scoringContext } from '../tree/mahjong-engine.mjs';
@@ -751,4 +751,37 @@ test('按服务端重放结算前两关的牌局并更新排行榜', async () =>
   assert.equal(current.scores[1].points, 5);
   const repeat = await (await api(mahjong, kv, { ...settle, operationId: operationId(5) })).json();
   assert.deepEqual(repeat.receipt, current.receipt);
+});
+
+test('独立麻将的牌局也会出现在今日记录里', async () => {
+  const kv = memoryKv(0, 0);
+  const start = { action: 'start', local: true, token, operationId: operationId(1), rulesVersion: CURRENT_RULES };
+  assert.equal((await api(freeMahjong, kv, start)).status, 200);
+  const reading = async () => (await onRecords({ request: new Request('http://garden.test/'), kv })).json();
+  const playing = (await reading()).records;
+  assert.equal(playing.length, 1);
+  assert.equal(playing[0].mode, 'free');
+  assert.equal(playing[0].reason, 'playing');
+  assert.ok(Number.isFinite(playing[0].startedAt));
+
+  const settle = { action: 'settle', local: true, token, runId: operationId(1),
+    operationId: operationId(2), rulesVersion: CURRENT_RULES, moves: [] };
+  assert.equal((await api(freeMahjong, kv, settle)).status, 200);
+  const settled = (await reading()).records;
+  assert.equal(settled.length, 1);
+  assert.equal(settled[0].reason, 'left');
+  assert.ok(Number.isFinite(settled[0].startedAt));
+  assert.ok(Number.isFinite(settled[0].endedAt));
+});
+
+test('后院牌桌与独立麻将的记录按时间合并', async () => {
+  const kv = memoryKv(20, 1);
+  assert.equal((await api(mahjong, kv, { action: 'start', local: true, token,
+    operationId: operationId(1), rulesVersion: CURRENT_RULES, walletRevision: 0 })).status, 200);
+  assert.equal((await api(freeMahjong, kv, { action: 'start', local: true, token,
+    operationId: operationId(2), rulesVersion: CURRENT_RULES })).status, 200);
+  const { records } = await (await onRecords({ request: new Request('http://garden.test/'), kv })).json();
+  assert.equal(records.length, 2);
+  assert.deepEqual(records.map(record => record.mode).sort(), ['free', 'garden']);
+  assert.ok(records.every(record => record.reason === 'playing'));
 });

@@ -559,7 +559,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .debug-output { margin: .2rem 0 0; padding: .35rem .45rem; max-height: 12rem; overflow: auto; border-radius: .35rem; background: #1f2a240a; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .73rem; }
 .debug-mahjong-table { width: 100%; margin-top: .35rem; border-collapse: collapse; font-size: .72rem; font-variant-numeric: tabular-nums; }
 .debug-mahjong-table :is(th, td) { padding: .26rem .18rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
-.debug-mahjong-table :is(th, td):nth-child(3) { text-align: end; overflow-wrap: anywhere; }
+.debug-mahjong-table :is(th, td):nth-child(4) { text-align: end; overflow-wrap: anywhere; }
 .debug-panel button { padding: .15rem .45rem; border: 1px solid #1f2a241f; border-radius: 999px; background: #fff; color: inherit; font-size: .72rem; transition: background .2s, color .2s, border-color .2s; }
 .debug-panel button:hover { border-color: #1f2a2455; }
 .debug-panel button[aria-pressed="true"] { background: var(--green); border-color: transparent; color: #fff; }

@@ -28,25 +28,35 @@ function publicTicket({ id, seed, rulesVersion }) {
   return { id, seed, rulesVersion };
 }
 
-export async function readTodayMahjongRecords(store, now = Date.now()) {
-  const row = await store.read();
-  const ledger = row?.state?.mahjong;
+// 后院牌桌（入场券）与独立麻将（麻币）各有一份存档，调试面板要一起看，
+// 否则在 /majiang 打的牌永远查不到。
+export async function readTodayMahjongRecords(tables, now = Date.now()) {
+  const list = Array.isArray(tables) ? tables : [{ mode: 'garden', store: tables }];
+  const rows = await Promise.all(list.map(({ store }) => store.read()));
   const date = beijingDate.format(now);
   const isToday = timestamp => Number.isFinite(timestamp) && beijingDate.format(timestamp) === date;
-  const records = (ledger?.receipts ?? []).map(({ startedAt, settledAt, summary }) => ({
-    startedAt: startedAt ?? null,
-    endedAt: settledAt,
-    points: summary?.points ?? null,
-    reason: summary?.reason ?? null,
-  }));
-  for (const { startedAt, endedAt, points } of ledger?.abandoned ?? []) {
-    records.push({ startedAt, endedAt, points, reason: 'abandoned' });
-  }
-  for (const { startedAt, rulesVersion } of ledger?.localTickets ?? []) {
-    if (rulesVersion === CURRENT_RULES && isToday(startedAt)) {
-      records.push({ startedAt, endedAt: null, points: null, reason: 'playing' });
+  const records = [];
+  list.forEach(({ mode }, index) => {
+    const ledger = rows[index]?.state?.mahjong;
+    for (const { startedAt, settledAt, summary } of ledger?.receipts ?? []) {
+      records.push({ mode, startedAt: startedAt ?? null, endedAt: settledAt, points: summary?.points ?? null,
+        reason: summary?.reason ?? null });
     }
-  }
+    for (const { startedAt, endedAt, points } of ledger?.abandoned ?? []) {
+      records.push({ mode, startedAt, endedAt, points, reason: 'abandoned' });
+    }
+    for (const { startedAt, rulesVersion } of ledger?.localTickets ?? []) {
+      if (rulesVersion === CURRENT_RULES && isToday(startedAt)) {
+        records.push({ mode, startedAt, endedAt: null, points: null, reason: 'playing' });
+      }
+    }
+    // 独立麻将不留待续存档，改用开局时间表标记进行中的牌局。
+    for (const { startedAt, rulesVersion } of Object.values(ledger?.starts ?? {})) {
+      if (rulesVersion === CURRENT_RULES && isToday(startedAt)) {
+        records.push({ mode, startedAt, endedAt: null, points: null, reason: 'playing' });
+      }
+    }
+  });
   return {
     date,
     records: records.filter(record => record.reason === 'playing' || isToday(record.startedAt) || isToday(record.endedAt))
@@ -128,16 +138,21 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
     const receipts = savedReceipts.filter(entry => now - entry.settledAt < RECEIPT_RETENTION);
     const savedTickets = saved?.localTickets ?? [];
     const currentTickets = savedTickets.filter(ticket => ticket.rulesVersion === CURRENT_RULES);
+    const savedStarts = saved?.starts ?? {};
+    const starts = Object.fromEntries(Object.entries(savedStarts)
+      .filter(([, entry]) => now - (entry?.startedAt ?? 0) < RECEIPT_RETENTION));
     const ledger = {
       ...saved,
       localTickets: currentTickets,
       receipts,
+      starts,
       abandoned: (saved?.abandoned ?? []).filter(entry => now - entry.endedAt < RECEIPT_RETENTION),
       topScores: normalizeTopScores(saved?.topScores),
     };
     let coins = row?.state.coins ?? 0;
     const goods = { ...(row?.state.goods ?? {}) };
-    let changed = currentTickets.length !== savedTickets.length;
+    let changed = currentTickets.length !== savedTickets.length ||
+      Object.keys(starts).length !== Object.keys(savedStarts).length;
     const respond = (status, error, requestedRunId = runId, extra = {}) => {
       const receipt = ledger.receipts.find(entry => entry.token === token && (!requestedRunId || entry.id === requestedRunId));
       const body = { table: 'open', scores: ledger.topScores.map(publicScore), ...extra,
@@ -191,6 +206,11 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
           changed = true;
         }
         const seed = freeSeed(ledger.seedSecret, token, operationId, rulesVersion);
+        // 独立麻将不在服务端存续局，只留一条开局时间，调试面板才能显示「进行中」。
+        if (!ledger.starts?.[operationId]) {
+          ledger.starts = { ...ledger.starts, [operationId]: { token, startedAt: now, rulesVersion } };
+          changed = true;
+        }
         return respond(200, null, undefined, { localStart: { id: operationId, seed, rulesVersion } });
       }
       const existing = ledger.localTickets.find(entry => entry.token === token && entry.id === operationId);
@@ -220,7 +240,8 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
     const settledRuns = free ? ledger.settledRuns?.[token] ?? [] : [];
     if (settledRuns.includes(runId)) return respond(409, '这局已经结算。');
     const ticket = free && ledger.seedSecret
-      ? { seed: freeSeed(ledger.seedSecret, token, runId, rulesVersion), rulesVersion }
+      ? { seed: freeSeed(ledger.seedSecret, token, runId, rulesVersion), rulesVersion,
+        startedAt: ledger.starts?.[runId]?.startedAt ?? null }
       : ledger.localTickets.find(entry => entry.token === token && entry.id === runId);
     if (!ticket) {
       return respond(409, '找不到这把牌的入场记录。');
@@ -230,8 +251,13 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
     if (!replay) return respond(400, '牌局记录有误，无法结算。');
     if (!canSettleRun(replay.run)) return respond(409, '请继续进入第六关。');
     coins = recordSettlement(ledger, coins, now, replay.reason, token, runId, replay.run, ticket.startedAt, free);
-    if (free) ledger.settledRuns = { ...ledger.settledRuns, [token]: [...settledRuns, runId] };
-    else ledger.localTickets = ledger.localTickets.filter(entry => entry !== ticket);
+    if (free) {
+      ledger.settledRuns = { ...ledger.settledRuns, [token]: [...settledRuns, runId] };
+      if (ledger.starts?.[runId]) {
+        ledger.starts = { ...ledger.starts };
+        delete ledger.starts[runId];
+      }
+    } else ledger.localTickets = ledger.localTickets.filter(entry => entry !== ticket);
     changed = true;
     return respond(200, null, runId);
   });
