@@ -1,9 +1,9 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import {
   TICKET_ITEM_ID, ENTRY_FEE, BLINDS, CURRENT_RULES,
-  blindsFor, rewardFor,
+  rewardFor,
 } from '../../tree/mahjong-rules.mjs';
-import { dealOpening, replayRun } from '../../tree/mahjong-engine.mjs';
+import { canSettleRun, dealOpening, replayRun } from '../../tree/mahjong-engine.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
 export { dealOpening };
@@ -34,7 +34,7 @@ export async function readTodayMahjongRecords(store, now = Date.now()) {
   const date = beijingDate.format(now);
   const isToday = timestamp => Number.isFinite(timestamp) && beijingDate.format(timestamp) === date;
   const records = (ledger?.receipts ?? []).map(({ startedAt, settledAt, summary }) => ({
-    startedAt: startedAt ?? summary?.startedAt ?? null,
+    startedAt: startedAt ?? null,
     endedAt: settledAt,
     points: summary?.points ?? null,
     reason: summary?.reason ?? null,
@@ -57,22 +57,19 @@ export async function readTodayMahjongRecords(store, now = Date.now()) {
 function normalizeTopScores(entries = []) {
   const byId = new Map();
   for (const entry of entries) {
-    if (!entry || !Number.isSafeInteger(entry.points) || entry.points <= 0) continue;
-    const key = entry.id ?? `${entry.points}:${entry.cleared ?? 0}:${entry.settledAt ?? 0}`;
-    if (!byId.has(key)) {
-      byId.set(key, {
+    if (!entry?.id || entry.totalRounds !== BLINDS.length || !Number.isSafeInteger(entry.points) || entry.points <= 0) continue;
+    if (!byId.has(entry.id)) {
+      byId.set(entry.id, {
         id: entry.id,
         points: entry.points,
         cleared: Number.isSafeInteger(entry.cleared) ? entry.cleared : 0,
         settledAt: Number.isSafeInteger(entry.settledAt) ? entry.settledAt : 0,
-        totalRounds: entry.totalRounds === blindsFor(CURRENT_RULES).length ? entry.totalRounds : BLINDS.length,
+        totalRounds: entry.totalRounds,
         ...(entry.message && validMessage(entry.message) && { message: entry.message }),
       });
     }
   }
-  const sorted = [...byId.values()].sort(compareScores);
-  return [blindsFor(CURRENT_RULES).length, BLINDS.length].flatMap(totalRounds =>
-    sorted.filter(entry => entry.totalRounds === totalRounds).slice(0, TOP_SCORES_LIMIT));
+  return [...byId.values()].sort(compareScores).slice(0, TOP_SCORES_LIMIT);
 }
 
 function recordTopScore(ledger, entry) {
@@ -84,29 +81,10 @@ function publicScore({ points, cleared, settledAt, totalRounds, message }) {
   return { points, cleared, settledAt, totalRounds, ...(message && { message }) };
 }
 
-function publicScores(entries) {
-  const scores = entries.map(publicScore);
-  const topScores = scores.filter(entry => entry.totalRounds === BLINDS.length);
-  const eightRoundScores = scores.filter(entry => entry.totalRounds !== BLINDS.length);
-  return {
-    ...(topScores.length && { topScores }),
-    ...(eightRoundScores.length && { eightRoundScores }),
-  };
-}
-
-function ledgerScores(saved) {
-  // 旧榜只留了前三名，用仍在存档里的回执补上其余名次。
-  return [...(saved?.topScores ?? []), ...(saved?.receipts ?? []).map(entry => ({
-    ...entry.summary,
-    id: entry.scoreId ?? entry.id,
-    settledAt: entry.settledAt,
-  }))];
-}
-
 export async function readMahjongRanking(...stores) {
   const rows = await Promise.all(stores.map(store => store.read()));
-  const scores = normalizeTopScores(rows.flatMap(row => ledgerScores(row?.state?.mahjong)));
-  return { scores: scores.sort(compareScores).slice(0, TOP_SCORES_LIMIT).map(publicScore) };
+  const scores = normalizeTopScores(rows.flatMap(row => row?.state?.mahjong?.topScores ?? []));
+  return { scores: scores.map(publicScore) };
 }
 
 function freeSeed(secret, token, id, rulesVersion) {
@@ -115,8 +93,8 @@ function freeSeed(secret, token, id, rulesVersion) {
 }
 
 function recordSettlement(ledger, coins, now, reason, token, id, run, startedAt, free) {
-  const { points = 0, cleared = 0, lastPlay = null, jokers, rulesVersion } = run;
-  const totalRounds = blindsFor(rulesVersion).length;
+  const { points = 0, cleared = 0, lastPlay = null, jokers } = run;
+  const totalRounds = BLINDS.length;
   const payout = free ? 0 : Math.min(rewardFor({ ...run, points, cleared }), TREASURE_COIN_LIMIT - coins);
   const scoreId = `${free ? 'free' : 'garden'}:${token}:${id}`;
   const summary = {
@@ -150,26 +128,20 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
     const receipts = savedReceipts.filter(entry => now - entry.settledAt < RECEIPT_RETENTION);
     const savedTickets = saved?.localTickets ?? [];
     const currentTickets = savedTickets.filter(ticket => ticket.rulesVersion === CURRENT_RULES);
-    const { active: retiredActive, talents: retiredTalents, ...savedLedger } = saved ?? {};
     const ledger = {
-      ...savedLedger,
+      ...saved,
       localTickets: currentTickets,
       receipts,
       abandoned: (saved?.abandoned ?? []).filter(entry => now - entry.endedAt < RECEIPT_RETENTION),
-      topScores: normalizeTopScores(ledgerScores(saved)),
+      topScores: normalizeTopScores(saved?.topScores),
     };
     let coins = row?.state.coins ?? 0;
     const goods = { ...(row?.state.goods ?? {}) };
-    // 移除天赋系统时顺手清掉存档里的旧账本，重试时只会看到新结构。
-    let changed = currentTickets.length !== savedTickets.length || retiredActive != null || retiredTalents != null;
+    let changed = currentTickets.length !== savedTickets.length;
     const respond = (status, error, requestedRunId = runId, extra = {}) => {
       const receipt = ledger.receipts.find(entry => entry.token === token && (!requestedRunId || entry.id === requestedRunId));
-      const summary = receipt?.summary;
-      const payout = summary?.payout;
-      const displayReceipt = Number.isFinite(payout) && !Number.isInteger(payout)
-        ? { ...summary, payout: Math.floor(payout), net: Math.floor(payout) - summary.entryFee } : summary;
-      const body = { table: 'open', ...publicScores(ledger.topScores), ...extra,
-        ...(receipt && { receipt: displayReceipt }) };
+      const body = { table: 'open', scores: ledger.topScores.map(publicScore), ...extra,
+        ...(receipt && { receipt: receipt.summary }) };
       body.localRulesVersion = CURRENT_RULES;
       if (!free) Object.assign(body, { coins, tickets: goods[TICKET_ITEM_ID] ?? 0,
         walletRevision: (row?.revision ?? 0) + Number(changed) });
@@ -201,7 +173,6 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
       if (free) return respond(200);
       const ticket = ledger.localTickets.find(entry => entry.token === token && entry.id === runId);
       if (ticket) {
-        if (ticket.rulesVersion !== CURRENT_RULES) return respond(410, VERSION_ERROR);
         const replay = Array.isArray(input.moves) && input.moves.length <= MAX_MAHJONG_MOVES
           ? replayRun(runId, ticket.seed, input.moves, ticket) : null;
         if (replay?.reason === 'cleared') return respond(409, '本把已经通关，请先结算。');
@@ -224,7 +195,6 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
       }
       const existing = ledger.localTickets.find(entry => entry.token === token && entry.id === operationId);
       if (existing) {
-        if (existing.rulesVersion !== CURRENT_RULES) return respond(410, VERSION_ERROR);
         return respond(200, null, undefined, { localStart: publicTicket(existing) });
       }
       if (ledger.receipts.some(entry => (entry.runId ?? entry.id) === operationId && entry.token === token)) {
@@ -253,13 +223,12 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
       ? { seed: freeSeed(ledger.seedSecret, token, runId, rulesVersion), rulesVersion }
       : ledger.localTickets.find(entry => entry.token === token && entry.id === runId);
     if (!ticket) {
-      if (savedTickets.some(entry => entry.token === token && entry.id === runId)) return respond(410, VERSION_ERROR);
       return respond(409, '找不到这把牌的入场记录。');
     }
-    if (ticket.rulesVersion !== CURRENT_RULES) return respond(410, VERSION_ERROR);
     if (!Array.isArray(input.moves) || input.moves.length > MAX_MAHJONG_MOVES) return respond(400, '牌局记录有误，请重试。');
     const replay = replayRun(runId, ticket.seed, input.moves, ticket);
     if (!replay) return respond(400, '牌局记录有误，无法结算。');
+    if (!canSettleRun(replay.run)) return respond(409, '请继续进入第六关。');
     coins = recordSettlement(ledger, coins, now, replay.reason, token, runId, replay.run, ticket.startedAt, free);
     if (free) ledger.settledRuns = { ...ledger.settledRuns, [token]: [...settledRuns, runId] };
     else ledger.localTickets = ledger.localTickets.filter(entry => entry !== ticket);

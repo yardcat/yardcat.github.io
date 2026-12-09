@@ -1553,6 +1553,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   border: 0;
   border-radius: inherit;
   background: transparent;
+  touch-action: none;
 }
 .mahjong-tile.has-effects { grid-template-rows: minmax(0, 1fr) auto; }
 .mahjong-tile[data-enhance="gold"] { background: #fff2c8; border-bottom-color: #b18637; }
@@ -1561,9 +1562,6 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong-tile[data-enhance="bamboo"] { background: #e8efd7; border-bottom-color: #718752; }
 .mahjong-deck-editor:not([hidden]) { display: grid; gap: .45rem; padding: .4rem 0; }
 .mahjong-deck-editor select { max-width: 100%; margin-inline-start: .4rem; }
-.mahjong-deck-picks:not(:empty) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr)); gap: .25rem; }
-.mahjong-deck-picks p { grid-column: 1 / -1; margin: 0; }
-.mahjong-deck-picks label { display: flex; align-items: center; gap: .25rem; min-height: 32px; }
 .mahjong-tile-status {
   position: absolute;
   z-index: 2;
@@ -1637,8 +1635,16 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   box-shadow: 0 .22rem .45rem #09161099, 0 0 0 2px #f4d38d;
 }
 .mahjong-tile.is-selected:not([data-enhance]) { background: #fff1c9; }
-.mahjong-tile.is-kept { opacity: .7; }
+.mahjong-tile.is-selected.is-kept {
+  opacity: .7;
+  border-color: #ddd5c3;
+  box-shadow: none;
+}
 .mahjong-tile.is-self-draw { box-shadow: 0 0 0 2px #f2c773; }
+.mahjong-tile.is-hu {
+  border-color: #9f6814;
+  outline: 2px solid #ffbf43;
+}
 .mahjong-tile-status > .mahjong-tile-self-draw { background: #713f13; color: #ffebba; }
 
 .mahjong-preview {
@@ -1791,6 +1797,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   --card-line: #87618e;
   --card-accent: #f1d3f5;
 }
+/* 锦囊沿用所在稀有度的底色，只把左侧色条改成虚线，表示每关只爆一次 */
 /* 道具：茶褐货架，和增益分开认 */
 .mahjong-shop-card.is-prop {
   --card-color: #4a3b2a;
@@ -1823,6 +1830,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   background: var(--mahjong-panel);
 }
 .mahjong-shop-head { display: grid; gap: .28rem; }
+.mahjong-shop-bonuses { display: grid; gap: .55rem; }
 .mahjong-shop-reward, .mahjong-shop-notice { font-size: .78rem; color: var(--mahjong-accent); font-variant-numeric: tabular-nums; }
 .mahjong-shelf {
   --shelf-accent: #82bd9b;
@@ -1837,7 +1845,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong-shelf.is-planet { --shelf-accent: #8ba4e0; }
 .mahjong-shelf.is-prop { --shelf-accent: #d9b878; }
 .mahjong-shelf.is-tarot { --shelf-accent: #b98cc4; }
-.mahjong-shelf h4 {
+.mahjong-shelf h5 {
   display: flex;
   align-items: center;
   gap: .4rem;
@@ -1845,7 +1853,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   font-size: .85rem;
   font-weight: 700;
 }
-.mahjong-shelf h4::before {
+.mahjong-shelf h5::before {
   content: "";
   width: .48rem;
   height: .48rem;
@@ -1944,7 +1952,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 }
 .mahjong-ranking-item {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: baseline;
   gap: .5rem;
   padding: .42rem .58rem;
@@ -1961,8 +1969,8 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong-ranking-item.is-rank-2 .mahjong-ranking-pos { color: #c8d8e4; }
 .mahjong-ranking-item.is-rank-3 .mahjong-ranking-pos { color: #d9a77e; }
 .mahjong-ranking-score { font-size: .88rem; color: var(--mahjong-text); }
-.mahjong-ranking-meta { color: var(--mahjong-muted); font-size: .74rem; }
-.mahjong-ranking-message { grid-column: 2 / -1; overflow-wrap: anywhere; color: var(--mahjong-text); }
+.mahjong-ranking-meta { grid-column: 2 / -1; color: var(--mahjong-muted); font-size: .74rem; }
+.mahjong-ranking-message { overflow-wrap: anywhere; color: var(--mahjong-text); }
 .mahjong-ranking-empty { color: var(--mahjong-muted); font-size: .78rem; }
 /* 顶栏最右侧的「放弃 / 结算通关」：弱化成文字按钮，避免和排行、规则抢注意力。 */
 .mahjong .mahjong-header-actions #mahjong-settle {

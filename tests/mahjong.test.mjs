@@ -5,28 +5,22 @@ import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { dealOpening } from '../server/_shared/mahjong-state.js';
 import { createRun, moveRun, publicRun, recordMove, replayRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  BALANCED_SCORE_RULES, CURRENT_RULES, DECK_RULES, ECONOMY_RULES, EIGHT_ROUND_RULES, RANDOM_ENHANCEMENT_RULES, HU_GOLD, SELF_DRAW_RULES, STARTING_GOLD, TALENT_RULES, TICKET_ITEM_ID, PROPS,
-  bestMeldInHand, blindsFor,
-  evaluateMeld, jokerSellValue, listeningOptions, resolvePlaySelection, rewardFor, tileKind, TAROTS, waitingTiles,
+  BLINDS, CURRENT_RULES, HU_GOLD, STARTING_GOLD, TICKET_ITEM_ID,
+  bestMeldInHand, evaluateMeld, listeningOptions, resolvePlaySelection, rewardFor, tileKind, TAROTS, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
 
 const token = '11111111-1111-4111-8111-111111111111';
-const otherToken = '22222222-2222-4222-8222-222222222222';
 const fixtureTime = Date.UTC(2026, 11, 6, 12);
 const copy = (kind, n = 0, enhance) => ({ id: kind * 4 + n, kind, ...(enhance && { enhance }) });
 const operationId = n => `33333333-3333-4333-8333-${String(n).padStart(12, '0')}`;
 
-test('新牌局不能退换增益，旧规则仍可重放历史退换', () => {
+test('本局锦囊不能退换', () => {
   const current = createRun(operationId(1), { seed: 5 });
   current.jokers = ['double'];
   const gold = current.gold;
   assert.ok(moveRun(current, { action: 'sell-joker', item: 'double' }).error);
   assert.equal(current.gold, gold);
   assert.deepEqual(current.jokers, ['double']);
-  const legacy = createRun(operationId(2), { seed: 5, rulesVersion: 12 });
-  legacy.jokers = ['double'];
-  assert.equal(moveRun(legacy, { action: 'sell-joker', item: 'double' }).error, undefined);
-  assert.equal(legacy.gold, gold + jokerSellValue('double'));
 });
 
 test('先摸后打消耗换牌次数，重新载入与服务端重放保留同一张牌', () => {
@@ -73,6 +67,31 @@ test('先摸后打允许使用新牌自摸，选其他短手会被拒绝', () =>
   assert.equal(run.pendingDraw, null);
 });
 
+test('小胡、大胡和超级胡按实际出牌张数加成并发放局内积分', () => {
+  const tiles = [0, 1, 2, 9, 10, 11, 7, 18, 19, 20, 3, 4, 5].map(kind => copy(kind));
+  tiles.splice(7, 0, copy(7, 1));
+  const tiers = [
+    { count: 8, name: '小胡', chips: 10, mult: 1, gold: 6 },
+    { count: 11, name: '大胡', chips: 30, mult: 3, gold: 8 },
+    { count: 14, name: '超级胡', chips: 65, mult: 5, gold: 10 },
+  ];
+  for (const tier of tiers) {
+    const hand = tiles.slice(0, tier.count);
+    const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck: [] }) });
+    Object.assign(run, { round: 7, cleared: 7 });
+    const preview = evaluateMeld(hand, scoringContext(run));
+    assert.equal(preview.huTier, tier.name);
+    assert.ok(preview.chipParts.includes(`${tier.name}(${tier.chips})`));
+    assert.ok(preview.multParts.includes(`${tier.name}(${tier.mult})`));
+    assert.equal(preview.huGold, tier.gold);
+    const result = moveRun(run, { action: 'play', ids: hand.map(tile => tile.id) });
+    assert.equal(result.error, undefined);
+    assert.equal(result.feedback.score, preview.score);
+    assert.equal(result.feedback.huGold, tier.gold);
+    assert.equal(run.gold, STARTING_GOLD + tier.gold);
+  }
+});
+
 test('过关反馈将出牌得分和过关积分分别记录', () => {
   const hand = Array.from({ length: 4 }, (_, index) => copy(8, index));
   const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck: [] }) });
@@ -86,7 +105,7 @@ test('过关反馈将出牌得分和过关积分分别记录', () => {
   assert.equal(run.gold, STARTING_GOLD + result.feedback.roundGold);
 });
 
-test('满手先摸后可从十五张中用新牌整胡，旧规则不接受新动作', () => {
+test('满手先摸后可从十五张中用新牌整胡', () => {
   const hand = [
     ...Array.from({ length: 9 }, (_, kind) => copy(kind)),
     copy(0, 1), copy(1, 1), copy(2, 1), copy(7, 1), copy(18),
@@ -102,8 +121,6 @@ test('满手先摸后可从十五张中用新牌整胡，旧规则不接受新�
   assert.equal(run.lastPlay.family, '川麻胡牌');
   assert.ok(run.lastPlay.selfDrawBonus > 0);
   assert.deepEqual(run.hand.map(tile => tile.kind), [18]);
-  const previous = createRun(operationId(2), { seed: 5, opening, rulesVersion: RANDOM_ENHANCEMENT_RULES });
-  assert.ok(moveRun(previous, { action: 'peek-draw' }).error);
 });
 
 test('听牌建议基于当前余牌，并反映定缺限制', () => {
@@ -120,7 +137,7 @@ test('构筑方向和点化三选一使用已生成的候选', () => {
   const run = createRun(operationId(1), { seed: 5 });
   Object.assign(run, { phase: 'shop', cleared: 1, gold: 20,
     shop: { jokers: ['lamp', 'terminal', 'hoarder'], tarots: ['gild'],
-      enhanceKinds: { gold: [0, 1, 2], jade: [0, 1, 2] }, editIds: [], rerollCost: 3 } });
+      enhanceKinds: { gold: [0, 1, 2], jade: [0, 1, 2] }, rerollCost: 3 } });
   assert.equal(moveRun(run, { action: 'choose-route', item: 'pairs' }).error, undefined);
   assert.equal(run.buildRoute, 'pairs');
   assert.ok(moveRun(run, { action: 'choose-route', item: 'runs' }).error);
@@ -136,12 +153,12 @@ test('牌灵在小铺买下后增加本局每关换牌次数与起手张数', ()
     shop: { jokers: [], planets: [], tarots: ['gild'], props: ['extraDiscard', 'extraHand'], rerollCost: 3 } });
 
   assert.equal(moveRun(run, { action: 'buy-prop', item: 'extraDiscard' }).error, undefined);
-  assert.equal(run.gold, 30 - PROPS.extraDiscard.cost);
+  assert.equal(run.gold, 22);
   assert.equal(run.discards, 4);
   assert.equal(publicRun(run).props.extraDiscard, 1);
 
   assert.equal(moveRun(run, { action: 'buy-prop', item: 'extraHand' }).error, undefined);
-  assert.equal(run.gold, 30 - PROPS.extraDiscard.cost - PROPS.extraHand.cost);
+  assert.equal(run.gold, 6);
   assert.equal(publicRun(run).props.extraHand, 1);
   assert.equal(publicRun(run).handSize, 12);
   // 同一间小铺只卖一件，买过后就不在货架上。
@@ -189,16 +206,14 @@ test('一至八筒加三张九筒可推荐十一张清一色，拆散后可推�
 test('全选十一张清一色可以直接打出，选多时只打预览中的胡牌组合', () => {
   const hand = [...Array.from({ length: 8 }, (_, index) => copy(9 + index)),
     copy(17), copy(17, 1), copy(17, 2)];
-  for (const rulesVersion of [TALENT_RULES, CURRENT_RULES]) {
-    const run = createRun(operationId(1), { seed: 5, rulesVersion, opening: () => ({ hand, deck: [] }) });
-    Object.assign(run, { round: 3, cleared: 3, elite: true });
-    const play = resolvePlaySelection(run.hand, scoringContext(publicRun(run)));
-    assert.equal(play.meld.id, 'qingYiSe');
-    assert.deepEqual(play.tiles, hand);
-    assert.equal(moveRun(run, { action: 'play', ids: play.tiles.map(tile => tile.id) }).error, undefined);
-    assert.equal(run.lastPlay.score, play.meld.score);
-    assert.deepEqual(run.hand, []);
-  }
+  const directRun = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck: [] }) });
+  Object.assign(directRun, { round: 3, cleared: 3, elite: true });
+  const directPlay = resolvePlaySelection(directRun.hand, scoringContext(publicRun(directRun)));
+  assert.equal(directPlay.meld.id, 'qingYiSe');
+  assert.deepEqual(directPlay.tiles, hand);
+  assert.equal(moveRun(directRun, { action: 'play', ids: directPlay.tiles.map(tile => tile.id) }).error, undefined);
+  assert.equal(directRun.lastPlay.score, directPlay.meld.score);
+  assert.deepEqual(directRun.hand, []);
 
   const overSelected = [...hand, copy(9, 1)];
   const run = createRun(operationId(2), { seed: 5, opening: () => ({ hand: overSelected, deck: [] }) });
@@ -231,40 +246,18 @@ function api(handler, kv, operation) {
   }), kv });
 }
 
-test('新版状态强制关闭所有旧局，保留当前牌局和历史榜单', async () => {
-  const kv = memoryKv(20, 1);
-  const row = await kv.get('treasure');
-  row.state.mahjong = {
-    localTickets: [
-      { id: operationId(1), token, rulesVersion: 13, seed: 1 },
-      { id: operationId(2), token: otherToken, rulesVersion: 12, seed: 2 },
-      { id: operationId(3), token: otherToken, rulesVersion: CURRENT_RULES, seed: 3 },
-    ],
-    topScores: [{ id: operationId(4), points: 500, cleared: 2, totalRounds: 8, settledAt: 1 }],
-  };
-  await kv.put('treasure', JSON.stringify(row));
-  const result = await (await api(mahjong, kv, { action: 'status', token, rulesVersion: CURRENT_RULES })).json();
-  assert.equal(result.localResume, undefined);
-  const saved = (await kv.get('treasure')).state.mahjong;
-  assert.deepEqual(saved.localTickets.map(ticket => ticket.id), [operationId(3)]);
-  assert.equal(saved.topScores[0].points, 500);
-  assert.equal((await kv.get('treasure')).state.coins, 20);
-  const retry = await (await api(mahjong, kv, { action: 'status', token: otherToken, rulesVersion: CURRENT_RULES })).json();
-  assert.equal(retry.localResume.id, operationId(3));
-});
-
 test('小丑牌计分：筹码×倍率、牌面点数、牌型升级、牌面强化、牌灵与 Boss 规则', () => {
   // 1万+1万 对子：基础 15 + 牌面 (2+2) = 19 筹码，倍率 1 -> 19
   assert.equal(evaluateMeld([copy(0), copy(0, 1)]).score, 19);
-  // 1-5万 长顺：基础 65 + 牌面 (2+4+6+8+10=30) = 95，倍率 5 -> 475
+  // 1-5万 长顺：基础 60 + 牌面 (2+4+6+8+10=30) = 90，倍率 4 -> 360
   const longRun = [0, 1, 2, 3, 4].map(kind => copy(kind));
-  assert.equal(evaluateMeld(longRun).score, 475);
+  assert.equal(evaluateMeld(longRun).score, 360);
   // 升级长顺到 Lv.2（+35筹 +3倍），带「银杏签」(+50筹 +2倍) 与「一色绸」(+4倍 ×1.4)
   const boosted = evaluateMeld(longRun, { jokers: ['ginkgo', 'silk'], levels: { long: 2 } });
-  // chips = 65 + 35 + 30 + 50 = 180; mult = (5 + 3 + 2 + 4) * 1.4 = 19.6; score = Math.round(180 * 19.6) = 3528
-  assert.equal(boosted.chips, 180);
-  assert.equal(boosted.multiplier, 19.6);
-  assert.equal(boosted.score, 3528);
+  // chips = 60 + 35 + 30 + 50 = 175; mult = (4 + 3 + 2 + 4) * 1.4 = 18.2; score = Math.round(175 * 18.2) = 3185
+  assert.equal(boosted.chips, 175);
+  assert.equal(boosted.multiplier, 18.2);
+  assert.equal(boosted.score, 3185);
 
   // 牌面强化：金(+30筹)、红(+4倍)、翠(×1.5倍) + 翡翠匠(每张强化牌×1.4)
   const enhancedPair = [copy(8, 0, 'gold'), copy(8, 1, 'jade')];
@@ -281,9 +274,8 @@ test('小丑牌计分：筹码×倍率、牌面点数、牌型升级、牌面强
   assert.equal(paidScore.multiplier, 2.5);
   assert.equal(paidScore.score, 73);
 
-  // Boss 规则：断万局（万字牌面筹码归 0）与重手令（少于 3 张不可出）
+  // 万字静默时，万字牌面底分归零。
   assert.equal(evaluateMeld([copy(0), copy(0, 1)], { boss: 'sealWan' }).chips, 15);
-  assert.equal(evaluateMeld([copy(0), copy(0, 1)], { boss: 'minThree' }), null);
 
   // 推荐一手优先高分牌型
   const best = bestMeldInHand([copy(0), copy(0, 1), copy(0, 2), copy(2), copy(2, 1), copy(15)]);
@@ -390,43 +382,6 @@ test('当前牌桌可购买入场券，并发开局与放弃按同一张券处�
   assert.equal((await (await api(treasure, kv, { action: 'sync' })).json()).mahjongActive, false);
 });
 
-test('历史牌局不占用牌桌，旧客户端和旧凭证均不能再结算', async () => {
-  const kv = memoryKv(20, 1);
-  const row = await kv.get('treasure');
-  const oldId = operationId(1);
-  row.state.mahjong = {
-    active: { id: operationId(4), token: otherToken, points: 120 },
-    localTickets: [{ id: oldId, token, rulesVersion: ECONOMY_RULES, seed: 5 }],
-    topScores: [{ id: operationId(5), points: 1000, cleared: 4, settledAt: fixtureTime, totalRounds: 5 }],
-    talents: { points: 12 },
-  };
-  await kv.put('treasure', JSON.stringify(row));
-
-  const stale = { action: 'settle', local: true, rulesVersion: ECONOMY_RULES, token,
-    runId: oldId, operationId: operationId(6), moves: [] };
-  assert.equal((await api(mahjong, kv, stale)).status, 410);
-  assert.equal((await api(mahjong, kv, { ...stale, rulesVersion: CURRENT_RULES })).status, 410);
-  assert.equal((await api(mahjong, kv, { action: 'status', token, rulesVersion: EIGHT_ROUND_RULES })).status, 410);
-  const cleaned = await kv.get('treasure');
-  assert.deepEqual(cleaned.state.mahjong.localTickets, []);
-  assert.equal(cleaned.state.mahjong.active, undefined);
-  assert.equal(cleaned.state.coins, row.state.coins);
-  assert.equal((await (await api(treasure, kv, { action: 'sync' })).json()).mahjongActive, false);
-
-  const status = await (await api(mahjong, kv, { action: 'status', rulesVersion: CURRENT_RULES, token })).json();
-  assert.equal(status.table, 'open');
-  assert.equal(status.localResume, undefined);
-  assert.equal(status.coins, 20);
-  assert.equal(status.talents, undefined);
-  assert.equal(cleaned.state.mahjong.talents, undefined);
-  assert.equal(status.topScores[0].points, 1000);
-  const started = await api(mahjong, kv, { action: 'start', local: true, rulesVersion: CURRENT_RULES,
-    token, walletRevision: status.walletRevision, operationId: operationId(7) });
-  assert.equal(started.status, 200);
-  assert.equal((await started.json()).localStart.rulesVersion, CURRENT_RULES);
-  assert.deepEqual((await kv.get('treasure')).state.mahjong.localTickets.map(ticket => ticket.id), [operationId(7)]);
-});
-
 test('定缺检查未选手牌，清缺后可按牌墙等张加摸自摸', () => {
   const wait = [copy(9), copy(10), copy(11), copy(3), copy(4), copy(15), copy(15, 1)];
   const win = copy(2);
@@ -438,10 +393,9 @@ test('定缺检查未选手牌，清缺后可按牌墙等张加摸自摸', () =>
       deck: [copy(6).id, win.id],
     }),
   });
-  Object.assign(run, { round: 2, cleared: 2, boss: 'missingSuit', openingStep: 'exchange' });
+  Object.assign(run, { round: 2, cleared: 2, boss: 'missingSuit', openingStep: 'suit' });
 
-  assert.deepEqual(blindsFor(CURRENT_RULES).map(blind => blind.target), [260, 660, 1320, 2450, 4200, 6600, 10000, 15600]);
-  assert.equal(moveRun(run, { action: 'skip-exchange' }).error, undefined);
+  assert.deepEqual(BLINDS.map(blind => blind.target), [260, 660, 1320, 2450, 4200, 6600, 10000, 15600]);
   assert.equal(moveRun(run, { action: 'choose-suit', item: 2 }).error, undefined);
   assert.equal(evaluateMeld([...wait, win], scoringContext(run)), null);
   assert.equal(moveRun(run, { action: 'discard', ids: [missing.id] }).error, undefined);
@@ -456,52 +410,50 @@ test('定缺检查未选手牌，清缺后可按牌墙等张加摸自摸', () =>
   assert.equal(run.plays, 3);
 });
 
-test('自摸使用本手最后一次加摸的牌，每关只触发一次，额外分封顶', () => {
+test('第一关摸打和加摸都可用新牌自摸，预览与实际出牌同分', () => {
+  const wait = [0, 1, 2, 3, 4, 5, 7].map(kind => copy(kind));
+  const win = copy(7, 1);
+  const fullWait = [...wait, ...[9, 10, 11, 12, 13, 14].map(kind => copy(kind))];
+  const ids = [...wait, win].map(tile => tile.id);
+  for (const [action, hand] of [['peek-draw', wait], ['paid-draw', wait], ['paid-draw', fullWait]]) {
+    const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck: [win.id] }) });
+    assert.equal(run.round, 0);
+    assert.equal(moveRun(run, { action }).error, undefined);
+    const game = publicRun(run);
+    const tiles = game.hand.filter(tile => ids.includes(tile.id));
+    const context = scoringContext(game);
+    const ordinary = evaluateMeld(tiles, { ...context, selfDrawAvailable: false });
+    const meld = evaluateMeld(tiles, context);
+    assert.equal(meld.score, ordinary.score * 2);
+    assert.ok(meld.selfDrawBonus > 0);
+    assert.equal(moveRun(run, { action: 'play', ids }).error, undefined);
+    assert.equal(run.lastPlay.score, meld.score);
+    assert.equal(run.selfDrawUsed, true);
+  }
+});
+
+test('自摸使用最后摸到的牌且每关只触发一次', () => {
   const wait = [0, 1, 2, 3, 4, 5, 7].map(kind => copy(kind));
   const win = copy(7, 1);
   const opening = () => ({ hand: wait, deck: [win.id, copy(20).id] });
-  const start = rulesVersion => createRun(operationId(1), { seed: 5, rulesVersion, opening });
-  // 旧版和当前版本在首关加摸都不算自摸，也没有免费加摸。
-  for (const rulesVersion of [TALENT_RULES, CURRENT_RULES]) {
-    const run = start(rulesVersion);
-    assert.equal(moveRun(run, { action: 'draw' }).error, undefined);
-    assert.equal(evaluateMeld(run.hand, scoringContext(run)).selfDrawBonus, undefined);
-  }
-  const run = start(SELF_DRAW_RULES);
-  Object.assign(run, { round: 2, cleared: 2, levels: { qingYiSe: 3 } });
-  const forecast = publicRun(run);
-  const waitScores = waitingTiles(wait, forecast.remaining, scoringContext(forecast), forecast.remainingEnhanced, { paid: true });
-  assert.equal(moveRun(run, { action: 'draw' }).error, undefined);
-  assert.equal(run.hand.at(-1).paid, true);
-  const context = scoringContext(publicRun(run));
-  const base = evaluateMeld(run.hand, { ...context, selfDrawAvailable: false });
-  const meld = evaluateMeld(run.hand, context);
-  assert.equal(meld.selfDrawBonus, 120);
-  assert.equal(meld.score, base.score + 120);
-  assert.equal(waitScores.matches.find(match => match.kind === win.kind).meld.score, meld.score);
-  assert.equal(evaluateMeld([wait.at(-1), win], context).selfDrawBonus, undefined);
-  assert.equal(evaluateMeld([...wait, copy(7, 2)], context).selfDrawBonus, undefined);
-  assert.equal(moveRun(run, { action: 'play', ids: run.hand.map(tile => tile.id) }).error, undefined);
-  assert.equal(run.lastPlay.score, meld.score);
-  assert.equal(run.selfDrawUsed, true);
-  assert.equal(evaluateMeld([...wait, win], scoringContext(run, win.id)).selfDrawBonus, undefined);
-  assert.equal(moveRun(run, { action: 'next-round' }, { opening }).error, undefined);
-  assert.equal(run.selfDrawUsed, false);
-
-  const redrawn = start(CURRENT_RULES);
+  const start = () => createRun(operationId(1), { seed: 5, opening });
+  const redrawn = start();
   redrawn.round = 2;
   assert.equal(moveRun(redrawn, { action: 'draw' }).error, undefined);
   assert.equal(moveRun(redrawn, { action: 'draw' }).error, undefined);
   assert.equal(evaluateMeld([...wait, win], scoringContext(redrawn)).selfDrawBonus, undefined);
 
-  const current = start(CURRENT_RULES);
+  const current = start();
   Object.assign(current, { round: 2, cleared: 2, levels: { pingHu: 3 } });
   assert.equal(moveRun(current, { action: 'draw' }).error, undefined);
   const currentContext = scoringContext(publicRun(current));
   const currentScore = evaluateMeld(current.hand, currentContext);
   const currentBase = evaluateMeld(current.hand, { ...currentContext, selfDrawAvailable: false });
   assert.equal(currentScore.score, Math.round(currentBase.chips * currentBase.actualMultiplier * 2));
-  assert.equal(currentScore.selfDrawCapped, false);
+  assert.ok(currentScore.selfDrawBonus > 0);
+  assert.equal(moveRun(current, { action: 'play', ids: current.hand.map(tile => tile.id) }).error, undefined);
+  assert.equal(current.selfDrawUsed, true);
+  assert.equal(evaluateMeld([...wait, win], scoringContext(current, win.id)).selfDrawBonus, undefined);
   assert.ok(currentScore.selfDrawBonus > 120);
 });
 
@@ -538,8 +490,8 @@ test('八关本地入场可重试，按服务端重放结算且同一张入场�
   assert.deepEqual(duplicate.receipt, settled.receipt);
 });
 
-test('沙币奖励随已过关的超额得分增长，第五关收手与通关同价', () => {
-  const roundResults = blindsFor(CURRENT_RULES).map(({ target }) => ({ score: target, target }));
+test('沙币返还按已过关数和超额得分计算', () => {
+  const roundResults = BLINDS.map(({ target }) => ({ score: target, target }));
   const run = { rulesVersion: CURRENT_RULES, phase: 'shop', cleared: 5, roundResults: roundResults.slice(0, 5) };
   assert.equal(rewardFor(run), 34);
   const firstTarget = run.roundResults[0].target;
@@ -548,24 +500,32 @@ test('沙币奖励随已过关的超额得分增长，第五关收手与通关�
   assert.equal(rewardFor({ ...run, phase: 'playing' }), 42);
   assert.equal(rewardFor({ ...run, cleared: 8, roundResults }), 95);
   assert.equal(rewardFor({ ...run, cleared: 8, roundResults: roundResults.map(entry => ({ ...entry, score: entry.target * 20 })) }), 200);
-  assert.equal(rewardFor({ ...run, rulesVersion: SELF_DRAW_RULES, cleared: 8, roundResults }), 55);
+});
+
+test('第五关小铺只能继续，进入第六关后仍可按普通流程放弃', () => {
+  const run = createRun(operationId(1), { seed: 5 });
+  Object.assign(run, { phase: 'shop', round: 4, cleared: 5 });
+  assert.match(moveRun(run, { action: 'settle' }).error, /第六关/);
+  assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
+  assert.equal(run.round, 5);
+  assert.equal(moveRun(run, { action: 'settle' }).reason, 'left');
 });
 
 test('终局锁定通关后可直接结算，或继续记分并按最终余额结算', () => {
   const hand = [0, 1, 2].flatMap(kind => [copy(kind), copy(kind, 1)]);
   const deck = Array.from({ length: 13 }, (_, index) => copy(index + 9).id);
-  const rounds = blindsFor(CURRENT_RULES);
+  const rounds = BLINDS;
   const target = rounds.at(-1).target;
   const playPair = (run, kind) => moveRun(run, { action: 'play', ids: [copy(kind).id, copy(kind, 1).id] });
-  const finalRun = (rulesVersion, plays) => {
-    const run = createRun(operationId(1), { seed: 5, rulesVersion, opening: () => ({ hand, deck }) });
+  const finalRun = plays => {
+    const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck }) });
     const roundResults = rounds.slice(0, -1).map(({ target }) => ({ target, score: target }));
     const previousPoints = roundResults.reduce((sum, round) => sum + round.score, 0);
     return Object.assign(run, { round: 7, cleared: 7, roundResults, roundPoints: target - 1,
       points: previousPoints + target - 1, gold: 35, levels: { pair: 10 }, plays });
   };
 
-  const run = finalRun(CURRENT_RULES, 3);
+  const run = finalRun(3);
   assert.equal(playPair(run, 0).reason, undefined);
   assert.equal(run.phase, 'final-choice');
   assert.equal(run.cleared, 8);
@@ -590,23 +550,21 @@ test('终局锁定通关后可直接结算，或继续记分并按最终余额�
   assert.equal(run.cleared, 8);
   assert.equal(run.plays, 0);
 
-  assert.equal(playPair(finalRun(CURRENT_RULES, 1), 0).reason, 'cleared');
-  assert.equal(playPair(finalRun(BALANCED_SCORE_RULES, 3), 0).reason, 'cleared');
+  assert.equal(playPair(finalRun(1), 0).reason, 'cleared');
 });
 
 test('同种子牌墙稳定，刷新逐次加价，符箓按原价施放', () => {
   const seed = 5;
-  const plain = createRun(operationId(1), { seed, rulesVersion: RANDOM_ENHANCEMENT_RULES });
-  const run = createRun(operationId(2), { seed, rulesVersion: RANDOM_ENHANCEMENT_RULES });
+  const plain = createRun(operationId(1), { seed });
+  const run = createRun(operationId(2), { seed });
   assert.deepEqual(run.hand.map(tile => tile.id), plain.hand.map(tile => tile.id));
   assert.deepEqual(run.deck, plain.deck);
   assert.deepEqual(publicRun(run).enhancedCounts, { gold: 0, ruby: 0, jade: 0, bamboo: 0 });
   assert.equal(run.gold, STARTING_GOLD);
-  Object.assign(run, { phase: 'shop', gold: 20, shop: { tarots: ['gild'], rerollCost: 3 } });
+  Object.assign(run, { phase: 'shop', gold: 20, shop: { tarots: ['gild'], enhanceKinds: { gold: [26] }, rerollCost: 3 } });
   assert.equal(publicRun(run).shop.rerollCost, 3);
   assert.equal(publicRun(run).shop.tarotDiscount, undefined);
-  const shuffleItems = kinds => [...kinds].sort((a, b) => b - a);
-  assert.equal(moveRun(run, { action: 'buy-tarot', item: 'gild' }, { shuffleItems }).error, undefined);
+  assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['gild', 26] }).error, undefined);
   assert.ok([104, 105, 106, 107].every(id => run.enhancements[id] === 'gold'));
   assert.equal(run.gold, 20 - TAROTS.gild.cost);
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
@@ -614,39 +572,66 @@ test('同种子牌墙稳定，刷新逐次加价，符箓按原价施放', () =>
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
   assert.equal(publicRun(run).shop.rerollCost, 5);
 });
-test('改牌保留实体编号，删牌和染牌在后续牌墙生效', () => {
+test('绝门符移除实体牌并在后续牌墙生效', () => {
   const run = createRun(operationId(1), { seed: 5 });
-  Object.assign(run, { phase: 'shop', gold: 40,
-    shop: { tarots: ['dye', 'bone', 'banish'], editIds: [0, 4, 8], editKinds: [0, 1, 2] } });
-  assert.ok(moveRun(run, { action: 'edit-tarot', ids: ['dye', 1, 0, 0, 8] }).error);
-  assert.equal(run.gold, 40);
-  assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['dye', 1, 0, 4, 8] }).error, undefined);
-  assert.deepEqual(publicRun(run).deckTiles.filter(tile => [0, 4, 8].includes(tile.id)).map(tile => tile.kind), [9, 10, 11]);
-  run.shop.editIds = [0, 4, 8];
-  assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['bone', 12, 0, 4] }).error, undefined);
+  Object.assign(run, { phase: 'shop', gold: 40, shop: { tarots: ['banish'] } });
   assert.equal(moveRun(run, { action: 'edit-tarot', ids: ['banish', 2] }).error, undefined);
-  assert.equal(publicRun(run).deckSize, 102);
   assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
   const table = publicRun(run);
   assert.equal(table.remaining.reduce((sum, count) => sum + count, 0) + table.hand.length, 102);
-  assert.equal(table.remaining[12] + table.hand.filter(tile => tile.kind === 12).length, 6);
+  assert.equal(table.removedCount, 6);
 });
 
-test('旧版翻牌操作无法重放，正常加摸自摸仍翻倍并返还胡牌积分', () => {
+test('换花符和刻骨符随机改牌，同种子结果一致且保留实体点化', () => {
+  const applyTarots = () => {
+    const run = createRun(operationId(1), { seed: 5 });
+    run.enhancements = Object.fromEntries(Array.from({ length: 108 }, (_, id) => [id, 'gold']));
+    Object.assign(run, { phase: 'shop', gold: 20, shop: { tarots: ['dye', 'bone'] } });
+    const before = publicRun(run).deckTiles;
+    assert.ok(moveRun(run, { action: 'edit-tarot', ids: ['dye', 1, 0, 4, 8] }).error);
+    assert.equal(moveRun(run, { action: 'buy-tarot', item: 'dye' }).error, undefined);
+    const afterDye = publicRun(run).deckTiles;
+    const dyed = afterDye.filter((tile, index) => tile.kind !== before[index].kind);
+    assert.equal(dyed.length, 3);
+    assert.equal(new Set(dyed.map(tile => Math.floor(tile.kind / 9))).size, 1);
+    assert.ok(dyed.every(tile => tile.kind % 9 === before[tile.id].kind % 9 && tile.enhance === 'gold'));
+    assert.equal(moveRun(run, { action: 'buy-tarot', item: 'bone' }).error, undefined);
+    const copied = publicRun(run).deckTiles.filter((tile, index) => tile.kind !== afterDye[index].kind);
+    assert.equal(copied.length, 2);
+    assert.equal(copied[0].kind, copied[1].kind);
+    assert.ok(copied.every(tile => tile.enhance === 'gold'));
+    assert.equal(run.gold, 9);
+    return run.tileKinds;
+  };
+  assert.deepEqual(applyTarots(), applyTarots());
+});
+
+test('第三关直接定缺且保留换牌次数', () => {
+  const run = createRun(operationId(1), { seed: 5 });
+  Object.assign(run, { phase: 'shop', round: 1, cleared: 2, nextBoss: 'missingSuit' });
+  assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
+  const discards = run.discards;
+  assert.equal(run.openingStep, 'suit');
+  assert.equal(moveRun(run, { action: 'choose-suit', item: 1 }).error, undefined);
+  assert.equal(run.openingStep, null);
+  assert.equal(run.missingSuit, 1);
+  assert.equal(run.discards, discards);
+});
+
+test('加摸自摸翻倍并返还胡牌积分', () => {
   const wait = [0, 1, 2, 3, 4, 5, 7].map(kind => copy(kind));
   const win = copy(7, 1);
   const run = createRun(operationId(1), { seed: 5,
     opening: () => ({ hand: wait, deck: [win.id, copy(25).id] }) });
   Object.assign(run, { round: 3, cleared: 3, discards: 0 });
-  assert.equal(replayRun(run.id, 5, [[12, wait.map(tile => tile.id)]], { rulesVersion: CURRENT_RULES }), null);
-  assert.equal(replayRun(run.id, 5, [[13, win.id]], { rulesVersion: CURRENT_RULES }), null);
   assert.equal(moveRun(run, { action: 'draw' }).error, undefined);
   const selected = [...wait, run.hand.at(-1)];
   const ordinary = evaluateMeld(selected, { ...scoringContext(run), selfDrawAvailable: false });
-  assert.equal(moveRun(run, { action: 'play', ids: selected.map(tile => tile.id) }).error, undefined);
+  const result = moveRun(run, { action: 'play', ids: selected.map(tile => tile.id) });
+  assert.equal(result.error, undefined);
   assert.equal(run.lastPlay.score, ordinary.score * 2);
-  // 加摸一次花 1 分，胡牌奖励按 HU_GOLD 入账。
-  assert.equal(run.gold, STARTING_GOLD - 1 + HU_GOLD);
+  assert.equal(result.feedback.huGold, HU_GOLD);
+  assert.equal(run.gold, STARTING_GOLD - 1 + HU_GOLD + result.feedback.roundGold);
 });
 
 test('满手后可继续付费加摸，指定弃牌且保留普通换牌次数', () => {
@@ -687,6 +672,22 @@ test('听用和隔山顺参与实际成牌，五张小胡遵守定缺', () => {
   assert.equal(evaluateMeld(small, { ...version, jokers: ['smallHu'], huBlocked: true }), null);
 });
 
+test('持有六个锦囊后，小铺拒绝购买第七个', () => {
+  const run = createRun(operationId(9), { seed: 77 });
+  const kits = ['double', 'ginkgo', 'lamp', 'terminal', 'hoarder', 'clay'];
+  Object.assign(run, {
+    phase: 'shop', gold: 100,
+    shop: { jokers: [...kits, 'lastStand'], planets: [], tarots: [], props: [], rerollCost: 3 },
+  });
+  for (const item of kits) {
+    assert.equal(moveRun(run, { action: 'buy-joker', item }).error, undefined);
+  }
+  assert.match(moveRun(run, { action: 'buy-joker', item: 'lastStand' }).error, /最多 6 个/);
+  assert.deepEqual(run.jokers, kits);
+  assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  assert.deepEqual(run.shop.jokers, []);
+});
+
 test('加摸按 1→2→3→4 积分递增，第四张后维持 4 积分且都算手气牌', () => {
   const kinds = [0, 1, 2, 3, 4, 5, 9, 10, 11];
   const tiles = kinds.map(kind => copy(kind));
@@ -703,12 +704,11 @@ test('加摸按 1→2→3→4 积分递增，第四张后维持 4 积分且都�
     assert.equal(run.discards, 3);
   }
   assert.equal(publicRun(run).nextDrawCost, 4);
-  assert.equal(evaluateMeld([copy(0), copy(0, 1)], scoringContext(run)).talentChips, undefined);
   Object.assign(run, { round: 3, phase: 'shop', openingStep: null });
   assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
   assert.equal(run.discards, 3);
 });
-test('按服务端重放结算前两关的牌局，历史八关榜只读', async () => {
+test('按服务端重放结算前两关的牌局并更新排行榜', async () => {
   const scoringJokers = ['ginkgo', 'double', 'clay', 'silk', 'grandmaster'];
   let completed;
   for (let seed = 1; seed <= 32 && !completed; seed += 1) {
@@ -740,24 +740,15 @@ test('按服务端重放结算前两关的牌局，历史八关榜只读', async
   row.state.mahjong = {
     localTickets: [
       { id: operationId(1), token, rulesVersion: CURRENT_RULES, seed: completed.seed },
-      { id: operationId(2), token: otherToken, rulesVersion: EIGHT_ROUND_RULES, seed: completed.seed },
     ],
     topScores: [{ id: operationId(8), points: 5, cleared: 1, settledAt: fixtureTime, totalRounds: 8 }],
   };
   await kv.put('treasure', JSON.stringify(row));
   const settle = { action: 'settle', local: true, rulesVersion: CURRENT_RULES, token,
     runId: operationId(1), operationId: operationId(3), moves: completed.moves, gold: 9999, cleared: 8 };
-  const oldStatus = await (await api(mahjong, kv, { action: 'status', rulesVersion: CURRENT_RULES, token: otherToken })).json();
-  assert.equal(oldStatus.localResume, undefined);
-  const previous = await api(mahjong, kv, { ...settle, rulesVersion: EIGHT_ROUND_RULES, token: otherToken,
-    runId: operationId(2), operationId: operationId(4) });
-  assert.equal(previous.status, 410);
   const current = await (await api(mahjong, kv, settle)).json();
-  assert.equal(current.receipt.talentReward, undefined);
-  assert.equal(current.talents, undefined);
-  assert.equal(current.eightRoundScores.length, 2);
-  assert.equal(current.eightRoundScores[1].points, 5);
+  assert.equal(current.scores.length, 2);
+  assert.equal(current.scores[1].points, 5);
   const repeat = await (await api(mahjong, kv, { ...settle, operationId: operationId(5) })).json();
   assert.deepEqual(repeat.receipt, current.receipt);
-  assert.equal(repeat.talents, undefined);
 });

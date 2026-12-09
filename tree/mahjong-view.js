@@ -51,7 +51,7 @@ export function createMahjongDialog() {
       <section id="mahjong-lobby" class="mahjong-lobby" hidden>
         <h3>开新局</h3>
         <p id="mahjong-wallet" role="status" hidden></p>
-        <p>十一张起手，连闯八关。过关后去小铺收增益、请牌灵、读牌谱。过第五关可以收手，也可以继续打到终局。</p>
+        <p>十一张起手，连闯八关。过关后可在小铺选购增益。</p>
         <div id="mahjong-lobby-actions" class="mahjong-lobby-actions">
           <button id="mahjong-start" class="button primary" type="button">使用花开半夏入场券开局</button>
           <button id="mahjong-buy-ticket" class="button hang" type="button">去小卖部买入场券</button>
@@ -99,22 +99,25 @@ export function createMahjongDialog() {
           <p id="mahjong-shop-notice" class="mahjong-shop-notice" role="status"></p>
           <p id="mahjong-next-boss" class="mahjong-boss" hidden></p>
           <div id="mahjong-shop-choices" class="mahjong-choices" hidden></div>
-          <div class="mahjong-shelf is-joker">
-            <h4>增益 · 触发妙计</h4>
-            <div id="mahjong-shop-jokers" class="mahjong-shop-grid"></div>
-          </div>
-          <div class="mahjong-shelf is-prop">
-            <h4>牌灵 · 本局常驻</h4>
-            <div id="mahjong-shop-props" class="mahjong-shop-grid"></div>
-          </div>
-          <div class="mahjong-shelf is-planet">
-            <h4>牌谱 · 升阶组合</h4>
-            <div id="mahjong-shop-planets" class="mahjong-shop-grid"></div>
-          </div>
-          <div class="mahjong-shelf is-tarot">
-            <h4>点化符 · 强化牌堆</h4>
-            <div id="mahjong-shop-tarots" class="mahjong-shop-grid"></div>
-          </div>
+          <section class="mahjong-shop-bonuses" aria-labelledby="mahjong-shop-bonus-title">
+            <h4 id="mahjong-shop-bonus-title">增益</h4>
+            <div class="mahjong-shelf is-joker">
+              <h5>锦囊 · 触发加分</h5>
+              <div id="mahjong-shop-jokers" class="mahjong-shop-grid"></div>
+            </div>
+            <div class="mahjong-shelf is-prop">
+              <h5>牌灵 · 拓展牌组</h5>
+              <div id="mahjong-shop-props" class="mahjong-shop-grid"></div>
+            </div>
+            <div class="mahjong-shelf is-tarot">
+              <h5>牌符 · 强化牌堆</h5>
+              <div id="mahjong-shop-tarots" class="mahjong-shop-grid"></div>
+            </div>
+            <div class="mahjong-shelf is-planet">
+              <h5>牌谱 · 升阶牌型</h5>
+              <div id="mahjong-shop-planets" class="mahjong-shop-grid"></div>
+            </div>
+          </section>
         </div>
       </section>
     </div>
@@ -140,18 +143,24 @@ export function createMahjongDialog() {
     </dialog>
     <dialog class="mahjong-guide-dialog mahjong-joker-dialog" id="mahjong-joker-dialog" aria-labelledby="mahjong-joker-title">
       <header class="mahjong-guide-header">
-        <h3 id="mahjong-joker-title">本局增益 <small id="mahjong-joker-count"></small></h3>
+        <h3 id="mahjong-joker-title">本局增益</h3>
         <button class="button hang" id="mahjong-joker-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
-        <p id="mahjong-deck-enhances" class="mahjong-deck-enhances"></p>
-        <div id="mahjong-jokers" class="mahjong-jokers" aria-label="已收增益"></div>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-kit-title">
+          <h4 id="mahjong-kit-title">锦囊 <small id="mahjong-joker-count"></small></h4>
+          <div id="mahjong-jokers" class="mahjong-jokers"></div>
+        </section>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-prop-title">
-          <h4 id="mahjong-prop-title">本局牌灵 <small id="mahjong-prop-count"></small></h4>
+          <h4 id="mahjong-prop-title">牌灵 <small id="mahjong-prop-count"></small></h4>
           <div id="mahjong-props" class="mahjong-jokers" aria-label="本局牌灵"></div>
         </section>
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-tarot-title">
+          <h4 id="mahjong-tarot-title">牌符</h4>
+          <p id="mahjong-deck-enhances" class="mahjong-deck-enhances"></p>
+        </section>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-planet-title">
-          <h4 id="mahjong-planet-title">棋谱 · 已升阶牌型 <small id="mahjong-planet-count"></small></h4>
+          <h4 id="mahjong-planet-title">牌谱 <small id="mahjong-planet-count"></small></h4>
           <div id="mahjong-planet-levels" class="mahjong-planet-levels"></div>
         </section>
       </div>
@@ -169,14 +178,14 @@ export function createMahjongDialog() {
       <h3 id="mahjong-finish-title">全关通关 · 花开半夏</h3>
       <p id="mahjong-finish-score"></p>
       <form id="mahjong-finish-form">
-        <label for="mahjong-finish-message">名字或留言（选填）</label>
+        <label for="mahjong-finish-message">大侠, 留下一句话吧</label>
         <input id="mahjong-finish-message" type="text" autocomplete="off" aria-describedby="mahjong-finish-count mahjong-finish-note">
         <small id="mahjong-finish-count"></small>
-        <p id="mahjong-finish-note">成绩进入前十时，留言会随成绩显示。</p>
+        <p id="mahjong-finish-note">成绩进入前十时，留言会随成绩显示</p>
         <p id="mahjong-finish-status" role="status"></p>
         <div class="mahjong-confirm-actions">
           <button class="button hang" id="mahjong-finish-close" type="button" autofocus>关闭</button>
-          <button class="button primary" id="mahjong-finish-save" type="submit">保存留言</button>
+          <button class="button primary" id="mahjong-finish-save" type="submit">保存</button>
         </div>
       </form>
     </dialog>
@@ -190,12 +199,13 @@ export function createMahjongDialog() {
     </dialog>
     <dialog class="mahjong-guide-dialog" id="mahjong-guide-dialog" aria-labelledby="mahjong-guide-title">
       <header class="mahjong-guide-header">
-        <h3 id="mahjong-guide-title">麻将玩法 · 牌灵与增益</h3>
+        <h3 id="mahjong-guide-title">麻将玩法</h3>
         <button class="button hang" id="mahjong-guide-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
-        <p>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张可打短手，8 或 11 张可简式胡，14 张可整胡。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
-        <p>第三关先选择换三张或跳过，再定缺。清掉缺门后才能胡牌。选出一组只差一张就能胡的牌，可查看等张和单摸概率。胡牌奖励 6 局内积分。</p>
+        <p>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张可打短手。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
+        <p id="mahjong-guide-hu-tiers"></p>
+        <p>第三关开局直接定缺，清掉缺门后才能胡牌。摸打后可选一张打出；新牌能成胡时，也可以点「自摸」或「胡牌」选牌，或手动选牌，再确认出牌。选出差一张就能胡的牌，可查看等张和单摸概率。</p>
         <p id="mahjong-self-draw-guide" hidden></p>
         <p><strong>连势（换着出牌）</strong>：相邻两手打出不同大类的牌型（大类见下方：对子类 / 连张类 / 同牌类 / 复合类 / 川麻胡牌，例如先出「顺子」再出「对子」或「刻子」），本手额外 2 倍。</p>
         <p><strong>积分</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 积分多领 1 积分，利息上限为 5。每关的加摸费用按 1→2→3→4 积分递增，之后每次 4 积分。付费摸来的手气牌计分时加 10 底分。</p>
@@ -210,11 +220,11 @@ export function createMahjongDialog() {
           </details>
         </section>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-joker-title">
-          <h4 id="mahjong-guide-joker-title">增益 · 按条件加分</h4>
+          <h4 id="mahjong-guide-joker-title">锦囊 · 按条件加分</h4>
           <p id="mahjong-guide-joker-limit"></p>
-          <p>增益按栏内顺序结算。</p>
+          <p>锦囊按栏内顺序结算。</p>
           <details>
-            <summary>查看每件增益的费用与效果</summary>
+            <summary>查看锦囊的费用与效果</summary>
             <dl id="mahjong-guide-jokers" class="mahjong-guide-jokers"></dl>
           </details>
         </section>
