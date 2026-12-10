@@ -4,7 +4,7 @@ import {
   STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, jokerRoom, meldStats, planetIdFor, planetName, propCountFor,
   propEffectText, rewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.50';
+} from './mahjong-rules.mjs?v=3.6.51';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -740,7 +740,7 @@ export function moveRun(run, input, options = {}) {
       run.pendingPick = null;
       run.roundDraws = 0;
       if (run.jokers.includes('pairKing')) run.jokerGrowth = { ...run.jokerGrowth, pairKing: 0 };
-      if (run.jokers.includes('straightRun')) run.jokerGrowth = { ...run.jokerGrowth, straightRun: 0 };
+      // 一路顺的连势跨关保留，只有打出非顺子牌型才断。
       run.lastFamily = null;
       run.lastPlay = null;
       run.shop = null;

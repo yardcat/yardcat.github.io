@@ -979,3 +979,22 @@ test('点化符上架就锁定牌种，买下即点化该种牌，同种子结�
   // 同一张符不能再买。
   assert.ok(moveRun(a, { action: 'buy-tarot', item: offered }).error);
 });
+
+test('一路顺：顺子连势按 ×1.2 累乘，过关后保留', () => {
+  // 1-2-3 万顺子，连势 3 时倍率是 1.2^4。
+  const run3 = [copy(0), copy(1), copy(2)];
+  assert.equal(evaluateMeld(run3, { jokers: ['straightRun'] }).multiplier, 2.4);
+  assert.equal(evaluateMeld(run3, { jokers: ['straightRun'], jokerGrowth: { straightRun: 3 } }).multiplier, 4.1);
+  // 不是连张牌型时不吃倍率。
+  assert.equal(evaluateMeld([copy(8), copy(8, 1)], { jokers: ['straightRun'], jokerGrowth: { straightRun: 3 } }).multiplier, 1);
+
+  const hand = [copy(0), copy(1), copy(2), copy(10), copy(20)];
+  const run = createRun(operationId(21), { seed: 5, opening: () => ({ hand, deck: [] }) });
+  run.jokers = ['straightRun'];
+  run.levels = { sequence: 60 };
+  assert.equal(moveRun(run, { action: 'play', ids: [hand[0].id, hand[1].id, hand[2].id] }).error, undefined);
+  assert.equal(run.jokerGrowth.straightRun, 1);
+  assert.equal(run.phase, 'shop');
+  assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
+  assert.equal(run.jokerGrowth.straightRun, 1);
+});
