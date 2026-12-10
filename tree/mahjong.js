@@ -754,7 +754,12 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
       const value = id === 'cutSuit'
         ? `已移除 ${game.removedCount ?? 0} 张 · ${2 * Math.floor((game.removedCount ?? 0) / 6)} 倍`
         : jokerGrowthText(id, growth);
-      const desc = make('small', [jokerDescription(joker), value, wild].filter(Boolean).join(' · '));
+      const desc = make('small');
+      const rich = make('span');
+      rich.innerHTML = jokerDescription(joker);
+      desc.append(rich);
+      const extra = [value, wild].filter(Boolean).join(' · ');
+      if (extra) desc.append(document.createTextNode(` · ${extra}`));
       card.append(head, desc);
       return card;
     };
