@@ -1332,7 +1332,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   --mahjong-glass-shadow: var(--mahjong-glass-bevel), 0 .35rem 1rem var(--ui-shadow-color);
   --mahjong-select-ring: #3889ed;
   --mahjong-select-glow: #26aff5bc;
-  --mahjong-tile-density: 35%;
+  --mahjong-tile-density: 24%;
   --ui-score-ink: #152b53;
   --ui-score-muted: #364f73;
   --ui-score-track: #315c8b35;
@@ -1353,7 +1353,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   --mahjong-menu-scrim: #070e213d;
   --mahjong-select-ring: #89dcff;
   --mahjong-select-glow: #4baeffe0;
-  --mahjong-tile-density: 68%;
+  --mahjong-tile-density: 36%;
   --ui-score-ink: #f0f8ff;
   --ui-score-muted: #d3e2ff;
   --ui-score-track: #d3e7ff40;
@@ -1746,24 +1746,40 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   /* 触摸滑动连选时别让浏览器把手势当成页面滚动。 */
   touch-action: none;
 }
-/* 磨砂只作用在牌身后方，让桌面底色透进来，花色保持锐利。 */
+/* iOS 液态玻璃质感：磨砂与高饱和折射只作用在牌身后方，花色保持锐利。 */
 :is(.mahjong-tile, .mahjong-tarot-tile, .mahjong-appearance-tiles .mahjong-tile-face) {
-  --mahjong-tile-color: #effaff;
-  --mahjong-tile-edge: #74adc1c9;
-  --mahjong-tile-reflection: #86ddd65c;
-  --mahjong-tile-depth: 0 2px 2px #193a5f52, 0 6px 10px #23476d32;
-  border: 1px solid #e2f7ff91;
-  border-top-color: #f9ffffd6;
-  border-bottom: .23rem solid var(--mahjong-tile-edge);
-  background: linear-gradient(148deg, #ffffff57, transparent 41%),
-    linear-gradient(0deg, var(--mahjong-tile-reflection), transparent 34%) var(--mahjong-tile-color);
-  box-shadow: inset 1px 1px 1px #ffffff68, inset -1px -1px 2px #4e82933d, var(--mahjong-tile-depth);
+  --mahjong-tile-color: #f2fbff;
+  --mahjong-tile-alpha: var(--mahjong-tile-density);
+  --mahjong-tile-edge: #91c6e0a8;
+  --mahjong-tile-reflection: #9ce9f27a;
+  --mahjong-tile-depth: 0 2px 4px #14335838, 0 8px 16px #1b416a26;
+  --mahjong-tile-sheen: linear-gradient(160deg, #ffffffa8 0%, #ffffff30 24%, transparent 48%);
+  --mahjong-tile-core: radial-gradient(ellipse at 76% 86%, var(--mahjong-tile-reflection), transparent 62%);
+  border: 1px solid #ffffffa6;
+  border-top-color: #fffffff2;
+  border-bottom: .24rem solid var(--mahjong-tile-edge);
+  background: var(--mahjong-tile-sheen), var(--mahjong-tile-core),
+    linear-gradient(0deg, var(--mahjong-tile-reflection), transparent 38%) var(--mahjong-tile-color);
+  box-shadow: inset 0 1px 1.5px #ffffffdb, inset 1px 0 2px #ffffff75,
+    inset 0 -2px 5px var(--mahjong-tile-reflection), var(--mahjong-tile-depth);
+}
+.mahjong[data-appearance="dark"] :is(.mahjong-tile, .mahjong-tarot-tile, .mahjong-appearance-tiles .mahjong-tile-face) {
+  --mahjong-tile-color: #d8eeff;
+  --mahjong-tile-edge: #6ca8d99e;
+  --mahjong-tile-reflection: #77d4ff5c;
+  --mahjong-tile-depth: 0 3px 6px #040b1c66, 0 10px 18px #07122b4d;
+  border-color: #c7e6ff6e;
+  border-top-color: #f0f9ffc9;
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background-color: color-mix(in srgb, white, transparent)) {
   .mahjong :is(.mahjong-tile, .mahjong-tarot-tile, .mahjong-appearance-tiles .mahjong-tile-face) {
-    background-color: color-mix(in srgb, var(--mahjong-tile-color) var(--mahjong-tile-density), transparent);
-    -webkit-backdrop-filter: blur(5px) saturate(120%);
-    backdrop-filter: blur(5px) saturate(120%);
+    background-color: color-mix(in srgb, var(--mahjong-tile-color) var(--mahjong-tile-alpha), transparent);
+    -webkit-backdrop-filter: blur(12px) saturate(185%) brightness(1.05);
+    backdrop-filter: blur(12px) saturate(185%) brightness(1.05);
+  }
+  .mahjong[data-appearance="dark"] :is(.mahjong-tile, .mahjong-tarot-tile, .mahjong-appearance-tiles .mahjong-tile-face) {
+    -webkit-backdrop-filter: blur(14px) saturate(180%) brightness(1.08);
+    backdrop-filter: blur(14px) saturate(180%) brightness(1.08);
   }
 }
 .mahjong-tile {
@@ -1784,8 +1800,9 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   inset: 0;
   z-index: 1;
   border-radius: inherit;
-  box-shadow: inset 0 1px 1px #ffffff80, inset -1px 0 2px var(--mahjong-tile-reflection),
-    inset 0 -1px 1px #ffffff60;
+  background: linear-gradient(135deg, #ffffff4d 0%, transparent 32%, transparent 74%, #ffffff22 100%);
+  box-shadow: inset 0 1px 1px #ffffffc9, inset -1px 0 2px var(--mahjong-tile-reflection),
+    inset 0 -1px 1.5px #ffffff73;
   pointer-events: none;
 }
 .mahjong-tile-face, .mahjong-tile-face svg { display: block; width: 100%; height: 100%; }
@@ -1803,24 +1820,50 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 }
 .mahjong-tile.has-effects { grid-template-rows: minmax(0, 1fr) auto; }
 :is(.mahjong-tile, .mahjong-tarot-tile)[data-enhance="gold"] {
-  --mahjong-tile-edge: #b18637;
-  --mahjong-tile-reflection: #edbb5899;
-  --mahjong-tile-color: #fff2c8;
+  --mahjong-tile-edge: #c79534c4;
+  --mahjong-tile-reflection: #ffd36e9e;
+  --mahjong-tile-color: #ffe89e;
+  --mahjong-tile-alpha: 40%;
 }
+/* 朱砂牌：晶莹透亮的红色玻璃（红琉璃） */
 :is(.mahjong-tile, .mahjong-tarot-tile)[data-enhance="ruby"] {
-  --mahjong-tile-edge: #a74d5b;
-  --mahjong-tile-reflection: #f68a9b99;
-  --mahjong-tile-color: #ffe2e2;
+  --mahjong-tile-color: #e8233f;
+  --mahjong-tile-alpha: 44%;
+  --mahjong-tile-edge: #b8142dc4;
+  --mahjong-tile-reflection: #ff758ab8;
+  --mahjong-tile-depth: 0 3px 6px #8f0e2347, 0 8px 16px #b8142d33;
+  --mahjong-tile-sheen: linear-gradient(158deg, #ffdbe0b8 0%, #ff8fa138 26%, transparent 50%);
+  --mahjong-tile-core: radial-gradient(ellipse at 72% 84%, #ff6b818a, transparent 64%);
+  border-color: #ff9eadba;
+  border-top-color: #ffe6eaeb;
+  box-shadow: inset 0 1px 1.5px #ffe0e5e6, inset 1px 0 2px #ffb8c378,
+    inset 0 -2px 6px #ff546e85, var(--mahjong-tile-depth);
 }
+/* 翡翠牌：温润通透的绿色玉（冰种翡翠） */
 :is(.mahjong-tile, .mahjong-tarot-tile)[data-enhance="jade"] {
-  --mahjong-tile-edge: #4c8e69;
-  --mahjong-tile-reflection: #7bdcb299;
-  --mahjong-tile-color: #def6e6;
+  --mahjong-tile-color: #16a168;
+  --mahjong-tile-alpha: 54%;
+  --mahjong-tile-edge: #0c7349d4;
+  --mahjong-tile-reflection: #63ebb4ad;
+  --mahjong-tile-depth: 0 3px 6px #094a2f47, 0 8px 16px #0f784c30;
+  --mahjong-tile-sheen: linear-gradient(154deg, #ecfff6a8 0%, #adf5d63d 32%, transparent 58%);
+  --mahjong-tile-core: radial-gradient(ellipse at 48% 46%, #ccffe961, transparent 68%);
+  border-color: #9bf2ccb5;
+  border-top-color: #e8fff5eb;
+  box-shadow: inset 0 1px 2px #e8fff4db, inset 1px 0 2px #b6f7da70,
+    inset 0 -2px 6px #28c7887a, var(--mahjong-tile-depth);
+}
+:is(.mahjong-tile, .mahjong-tarot-tile)[data-enhance="ruby"] .mahjong-tile-face {
+  filter: drop-shadow(0 0 1.5px #fff5f6d1) drop-shadow(0 1px 0 #ffffff8f);
+}
+:is(.mahjong-tile, .mahjong-tarot-tile)[data-enhance="jade"] .mahjong-tile-face {
+  filter: drop-shadow(0 0 1.5px #f2fff9d1) drop-shadow(0 1px 0 #ffffff8a);
 }
 :is(.mahjong-tile, .mahjong-tarot-tile)[data-enhance="bamboo"] {
-  --mahjong-tile-edge: #718752;
-  --mahjong-tile-reflection: #acd97a99;
-  --mahjong-tile-color: #e8efd7;
+  --mahjong-tile-edge: #6f8a4dc2;
+  --mahjong-tile-reflection: #a9db749e;
+  --mahjong-tile-color: #dff0c7;
+  --mahjong-tile-alpha: 42%;
 }
 .mahjong-deck-editor:not([hidden]) { display: grid; gap: .45rem; padding: .4rem 0; }
 .mahjong-deck-editor select { max-width: 100%; margin-inline-start: .4rem; }
@@ -2534,6 +2577,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
     --mahjong-rim: var(--ui-line);
     --mahjong-glass-sheen: none;
     --mahjong-tile-density: 100%;
+    --mahjong-tile-alpha: 100%;
     background: var(--ui-bg);
   }
   .mahjong :is(.mahjong-header-leading .button, .mahjong-header-actions, .mahjong-scorecard, .mahjong-hand-wrap,
