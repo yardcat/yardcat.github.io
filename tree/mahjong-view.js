@@ -144,6 +144,7 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <button class="button hang" id="mahjong-draw" type="button" aria-describedby="mahjong-draw-hint">加摸 · 1 积分</button>
       </div>
       <div id="mahjong-shop-actions" class="mahjong-shop-actions" role="group" aria-label="小铺操作" hidden>
+        <button id="mahjong-elite" class="button mahjong-elite-button" type="button" hidden>赴精英桌</button>
         <button id="mahjong-reroll" class="button hang" type="button">刷新</button>
         <button id="mahjong-next-round" class="button primary" type="button">下一局</button>
       </div>
@@ -257,11 +258,11 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <button class="button hang" id="mahjong-guide-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
-        <p>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张可打短手。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
+        <p>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张、三对和四对可打短手。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
+        <p id="mahjong-guide-small-pairs" hidden>小胡包含 8 张胡牌和五对，大胡包含 11 张胡牌和六对，超级胡为 14 张胡牌。五张小胡也属于小胡；五对或六对里四张相同算两对。</p>
         <p id="mahjong-guide-hu-tiers"></p>
         <p>第三关开局直接定缺，清掉缺门后才能胡牌。摸打后可选一张打出；新牌能成胡时，也可以点「自摸」或「胡牌」选牌，或手动选牌，再确认出牌。</p>
         <p id="mahjong-self-draw-guide" hidden></p>
-        <p><strong>连势（换着出牌）</strong>：相邻两手打出不同大类的牌型（大类见下方：对子类 / 连张类 / 同牌类 / 复合类 / 川麻胡牌，例如先出「顺子」再出「对子」或「刻子」），本手额外 2 倍。</p>
         <p><strong>积分</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 积分多领 1 积分，利息上限为 5。每关的加摸费用按 1→2→3→4 积分递增，之后每次 4 积分。付费摸来的手气牌计分时加 10 底分。</p>
         <p id="mahjong-draw-guide"></p>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-planet-title">

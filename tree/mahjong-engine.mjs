@@ -1,10 +1,10 @@
 import {
   BLINDS, BUILD_ROUTES, CURRENT_RULES, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_GOLD,
-  JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST, PLAYS_PER_ROUND, PROPS, REROLL_BASE_COST,
+  HU_PLANETS, JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST, PLAYS_PER_ROUND, PROPS, REROLL_BASE_COST,
   STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
-  discardTileLimitFor, evaluateMeld, extraDrawCost, jokerRoom, planetIdFor, planetName, propCountFor,
+  discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, jokerRoom, meldStats, planetIdFor, planetName, propCountFor,
   propEffectText, rewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.48';
+} from './mahjong-rules.mjs?v=3.6.49';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -16,7 +16,10 @@ const kindInRun = (run, id) => run.tileKinds?.[id] ?? tileKind(id);
 // 起手张数按本局买下的「多抓一张」累加，手牌上限仍由 HAND_LIMIT 把关。
 const handSizeFor = run => (run.experimentalOpeningSize ?? STARTING_HAND) + propCountFor(run.props, 'extraHand');
 const PLANET_IDS = MELDS.map(meld => meld.id);
-export const availablePlanets = () => [...new Set(PLANET_IDS.map(planetIdFor))];
+export const availablePlanets = (rulesVersion = CURRENT_RULES) => [...new Set([...PLANET_IDS
+  .filter(id => rulesVersion < 31 ? !['threePair', 'fourPair', 'fivePairsHu', 'sixPairsHu'].includes(id)
+    : !['house', 'pureHouse'].includes(id) && MELD_BY_ID[id].family !== '川麻胡牌')
+  .map(id => planetIdFor(id, rulesVersion)), ...(rulesVersion >= 31 ? Object.keys(HU_PLANETS) : [])])];
 
 export function shuffle(items) {
   const order = [...items];
@@ -58,7 +61,7 @@ export function recordMove(action, details = {}) {
 }
 
 export function replayRun(id, seed, moves, { rulesVersion } = {}) {
-  if (![29, CURRENT_RULES].includes(rulesVersion) || !Number.isInteger(seed)) return null;
+  if (![29, 30, CURRENT_RULES].includes(rulesVersion) || !Number.isInteger(seed)) return null;
   const run = createRun(id, { seed, rulesVersion });
   let reason;
   for (const entry of moves) {
@@ -139,6 +142,8 @@ function weightedJokerOffers(ids, count, shuffleItems) {
 
 function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_BASE_COST) {
   const availableJokers = Object.keys(JOKERS).filter(id => !run.jokers.includes(id)
+    && (run.rulesVersion < 31 || !['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(id))
+    && (run.rulesVersion >= 31 || !['pairKing', 'untouched'].includes(id))
     && (!JOKERS[id].late || run.cleared >= 4)
     && jokerRoom(run.jokers));
   const firstShop = run.cleared === 1 && rewardSummary && rerollCost === REROLL_BASE_COST && !run.shop;
@@ -152,11 +157,13 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
   const rest = availableJokers.filter(id => id !== openingJoker);
   const offers = weightedJokerOffers(rest, openingJoker ? 2 : 3, shuffleItems);
   const jokers = openingJoker ? [openingJoker, ...offers] : offers;
-  const directedIds = [...new Set(run.roundMelds.map(planetIdFor))];
+  const directedIds = run.rulesVersion >= 31 ? [...new Set(run.roundPlanets ?? [])]
+    : [...new Set(run.roundMelds.map(id => planetIdFor(id, run.rulesVersion)))];
   const directed = directedIds.length ? shuffleItems(directedIds)[0] : null;
-  const otherPlanets = availablePlanets().filter(id => id !== directed);
+  const otherPlanets = availablePlanets(run.rulesVersion).filter(id => id !== directed);
   const routePlanets = run.buildRoute
-    ? otherPlanets.filter(id => BUILD_ROUTES[run.buildRoute]?.planets.includes(id)) : [];
+    ? otherPlanets.filter(id => BUILD_ROUTES[run.buildRoute]?.planets.includes(id)
+      || (run.rulesVersion >= 31 && run.buildRoute === 'hu' && Object.hasOwn(HU_PLANETS, id))) : [];
   let planets;
   if (routePlanets.length) {
     const target = shuffleItems(routePlanets)[0];
@@ -353,6 +360,8 @@ export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
     selfDrawTileId, missingSuit: run.missingSuit,
     huOnly: Boolean(run.pendingDraw),
     hand, discards: run.discards,
+    untouchedRound: (run.roundDraws ?? 0) === 0
+      && run.discards === DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard'),
     jokerGrowth: run.jokerGrowth, removedCount: run.removedCount ?? run.removedIds?.length,
     wildKind: run.wildKind,
     huBlocked: run.boss === 'missingSuit'
@@ -393,12 +402,18 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   run.lastPlay = meld;
   if (meld.chain) growJoker(run, 'tea');
   if (meld.id === 'triple' || meld.id === 'quad') growJoker(run, 'bloom');
+  if (run.jokers.includes('pairKing')) {
+    run.jokerGrowth = { ...run.jokerGrowth,
+      pairKing: isPairPlay(meld, selected)
+        ? (run.jokerGrowth?.pairKing ?? 0) + meldStats(meld.id, run.levels, selected.length, run.rulesVersion).chips : 0 };
+  }
   const huGold = meld.family === '川麻胡牌' ? meld.huGold ?? HU_GOLD : 0;
+  const meldGold = meld.meldGold ?? 0;
   const jokerGold = run.jokers.includes('treasure258') && selected.every(tile => [2, 5, 8].includes(tileRank(tile.kind))) ? 2 : 0;
   const siphonGold = fired.has('gold') ? 2 : 0;
-  run.gold += huGold + jokerGold + siphonGold;
-  const playGold = huGold + jokerGold + siphonGold;
-  const feedback = { score: meld.score, huGold, jokerGold, roundGold: 0, refundGold: 0 };
+  run.gold += huGold + meldGold + jokerGold + siphonGold;
+  const playGold = huGold + meldGold + jokerGold + siphonGold;
+  const feedback = { score: meld.score, huGold, meldGold, jokerGold, roundGold: 0, refundGold: 0 };
   if (meld.selfDrawBonus !== undefined) run.selfDrawUsed = true;
   run.selfDrawTileId = null;
   const blinds = BLINDS;
@@ -406,6 +421,10 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   const target = run.elite ? ELITE_TARGET : blind.target;
   const drawRefund = !run.plays && run.jokers.includes('wind') ? run.roundDrawSpend : 0;
   if (!run.roundMelds.includes(meld.id)) run.roundMelds = [...run.roundMelds, meld.id];
+  if (run.rulesVersion >= 31) {
+    const planet = planetIdFor(meld.id, run.rulesVersion, selected.length);
+    if (!run.roundPlanets?.includes(planet)) run.roundPlanets = [...(run.roundPlanets ?? []), planet];
+  }
   if (run.cleared === blinds.length) {
     // 继续出牌只更新终局的结算分数，每把只记录一次通关。
     run.roundResults = [...run.roundResults.slice(0, -1), { score: run.roundPoints, target }];
@@ -544,6 +563,7 @@ export function moveRun(run, input, options = {}) {
       const route = BUILD_ROUTES[item];
       if (!run.shop.jokers.some(id => route.jokers.includes(id))) {
         const available = route.jokers.filter(id => !run.jokers.includes(id) && !run.shop.jokers.includes(id)
+          && (run.rulesVersion < 31 || !['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(id))
           && (!JOKERS[id].late || run.cleared >= 4));
         if (available.length) {
           const [offer] = weightedJokerOffers(available, 1, shuffleItems);
@@ -564,13 +584,15 @@ export function moveRun(run, input, options = {}) {
       return {};
     }
     if (action === 'claim-planet') {
-      if (!run.elitePrize || !availablePlanets().includes(item)) return { error: '请从可领取的牌谱中选一本。' };
+      if (!run.elitePrize || !availablePlanets(run.rulesVersion).includes(item)) return { error: '请从可领取的牌谱中选一本。' };
       run.levels = { ...run.levels, [item]: (run.levels[item] ?? 1) + 1 };
       run.elitePrize = false;
       return {};
     }
     if (action === 'buy-joker') {
-      if (!run.shop?.jokers.includes(item) || run.jokers.includes(item)) {
+      if ((run.rulesVersion >= 31 && ['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(item))
+        || (run.rulesVersion < 31 && ['pairKing', 'untouched'].includes(item))
+        || !run.shop?.jokers.includes(item) || run.jokers.includes(item)) {
         return { error: '小铺里没有这个锦囊。' };
       }
       if (!jokerRoom(run.jokers)) {
@@ -700,9 +722,11 @@ export function moveRun(run, input, options = {}) {
       run.boss = boss;
       run.hand = dealt.hand;
       run.deck = dealt.deck;
-      // 听用另走随机序列，公示牌种也不会泄露牌墙的下一张。
-      const kinds = [...new Set(activeTiles(run).map(id => kindInRun(run, id)))];
-      run.wildKind = seededShuffle(run, 'wildRandom', kinds)[0];
+      if (run.rulesVersion < 31) {
+        // 旧牌局继续按原随机序列生成听用，保证重放一致。
+        const kinds = [...new Set(activeTiles(run).map(id => kindInRun(run, id)))];
+        run.wildKind = seededShuffle(run, 'wildRandom', kinds)[0];
+      }
       run.roundDrawSpend = 0;
       run.roundPoints = 0;
       run.plays = PLAYS_PER_ROUND;
@@ -711,12 +735,14 @@ export function moveRun(run, input, options = {}) {
       run.selfDrawUsed = false;
       run.pendingPick = null;
       run.roundDraws = 0;
+      if (run.jokers.includes('pairKing')) run.jokerGrowth = { ...run.jokerGrowth, pairKing: 0 };
       run.lastFamily = null;
       run.lastPlay = null;
       run.shop = null;
       run.recentIds = [];
       run.elite = elite;
       run.roundMelds = [];
+      run.roundPlanets = [];
       run.nextBoss = null;
       run.missingSuit = null;
       run.openingStep = boss === 'missingSuit' ? 'suit' : null;

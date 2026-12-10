@@ -26,7 +26,8 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 28：移除绝门符，新增牌灵「清一门」（多出 propSuits.clearSuit 字段），旧牌局商店结构不兼容。
 // 29：换花符/刻骨符改为复制符/吸金符，牌局多出 tarotTriggers、pendingCopy、nextTileId 字段。
 // 30：倍率加成先汇总，再计算倍率乘数。
-export const CURRENT_RULES = 30;
+// 31：新牌局移除听用、连势、三带二和七对降阶，加入成双锦、三对和四对。
+export const CURRENT_RULES = 31;
 export const ELITE_TARGET = 2940;
 export const SELF_DRAW_MULTIPLIER = 2;
 export const BUILD_ROUTES = {
@@ -75,7 +76,7 @@ export const JOKERS = {
   lamp: { id: 'lamp', name: '河岸灯', rarity: 'common', cost: 4, description: '打出两种花色：+45 底分，+2 倍' },
   terminal: { id: 'terminal', name: '幺九印', rarity: 'common', cost: 5, description: '每张 1/9：+30 底分，+1 倍' },
   hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, description: '每留 2 积分：+6 底分（封顶 +90 底分）' },
-  clay: { id: 'clay', name: '青瓦印', rarity: 'rare', cost: 6, description: '刻子/杠/三带二/大番胡：×1.5 倍' },
+  clay: { id: 'clay', name: '青瓦印', rarity: 'rare', cost: 6, description: '刻子/杠/大番胡：×1.5 倍' },
   silk: { id: 'silk', name: '一色绸', rarity: 'rare', cost: 6, description: '选牌同花色：+4 倍，×1.4 倍' },
   chainMaster: { id: 'chainMaster', name: '连庄符', rarity: 'rare', cost: 6, description: '连势：×1.6 倍' },
   lastStand: { id: 'lastStand', name: '压轴戏', rarity: 'rare', cost: 6, description: '最后一手：+6 倍，×1.5 倍' },
@@ -92,12 +93,15 @@ export const JOKERS = {
   scrap: { id: 'scrap', name: '废牌生金', rarity: 'common', cost: 5, description: '换牌弃对子/幺九：永久 +15 底分' },
   wind: { id: 'wind', name: '借东风', rarity: 'rare', cost: 6, description: '加摸附带临时朱砂；最后一手过关返还加摸费' },
   noDiscards: { id: 'noDiscards', name: '破釜沉舟', rarity: 'rare', cost: 6, description: '换牌用尽：×1.8 倍' },
+  // 仅供规则 29、30 的续局和牌谱重放使用。
   wildcard: { id: 'wildcard', name: '听用', rarity: 'legendary', cost: 9, late: true, description: '每关指定听用牌，可替任意牌成牌' },
   smallHu: { id: 'smallHu', name: '五张小胡', rarity: 'rare', cost: 7, late: true, description: '一面子+一对将按平胡评估' },
   gapRun: { id: 'gapRun', name: '隔山顺', rarity: 'rare', cost: 7, late: true, description: '同门隔一点的三张可组顺子/胡牌面子' },
   shortBurst: { id: 'shortBurst', name: '短兵破阵', rarity: 'rare', cost: 7, description: '非胡牌且 ≤5 张：+6 倍，×2.2 倍' },
   sleeve: { id: 'sleeve', name: '袖里乾坤', rarity: 'legendary', cost: 8, description: '每留 1 张未出牌：×1.18 倍' },
   flexSevenPairs: { id: 'flexSevenPairs', name: '七对降阶', rarity: 'rare', cost: 7, description: '10 张（五对）或 12 张（六对）也可按七对系胡牌' },
+  pairKing: { id: 'pairKing', name: '成双锦', rarity: 'legendary', cost: 10, description: '本关连续打出对子类或全由对子组成的胡牌：累加每手牌型底分并加到当手；打出其他牌型或进入下一关后归零' },
+  untouched: { id: 'untouched', name: '原手生辉', rarity: 'legendary', cost: 9, description: '本关未摸打、换牌或加摸：出牌 +50 底分，+5 倍' },
 };
 
 export const jokerRoom = jokers => (jokers?.length ?? 0) < MAX_KITS;
@@ -176,20 +180,43 @@ export const MELDS = [
   { id: 'qingYaoJiu', name: '清幺九', family: '川麻胡牌', base: 145, multiplier: 11, levelChips: 55, levelMult: 4, description: '8/11/14 张全由 1 或 9 组成胡牌' },
   { id: 'jiangQiDui', name: '将七对', family: '川麻胡牌', base: 175, multiplier: 12, levelChips: 60, levelMult: 4, description: '14 张全为 2/5/8 的七对' },
   { id: 'qingLongQiDui', name: '清龙七对', family: '川麻胡牌', base: 190, multiplier: 14, levelChips: 70, levelMult: 5, description: '14 张同花色龙七对' },
+  { id: 'threePair', name: '三对', family: '对子', base: 60, multiplier: 4, levelChips: 30, levelMult: 2, description: '三组不同的对子' },
+  { id: 'fourPair', name: '四对', family: '对子', base: 90, multiplier: 6, levelChips: 40, levelMult: 3, description: '四组不同的对子' },
+  { id: 'fivePairsHu', name: '小对对胡', family: '川麻胡牌', base: 80, multiplier: 6, levelChips: 40, levelMult: 3, description: '10 张五对，四张相同算两对' },
+  { id: 'sixPairsHu', name: '小对对胡', family: '川麻胡牌', base: 80, multiplier: 6, levelChips: 40, levelMult: 3, description: '12 张六对，四张相同算两对' },
 ];
 
 export const MELD_BY_ID = Object.fromEntries(MELDS.map(meld => [meld.id, meld]));
-const SEVEN_PAIR_TYPES = new Set(['sevenPairs', 'longQiDui', 'qingQiDui', 'jiangQiDui', 'qingLongQiDui']);
+export const HU_PLANETS = {
+  smallHuBook: { id: 'smallHuBook', name: '小胡', family: '川麻胡牌' },
+  bigHuBook: { id: 'bigHuBook', name: '大胡', family: '川麻胡牌' },
+  superHuBook: { id: 'superHuBook', name: '超级胡', family: '川麻胡牌' },
+};
+const SEVEN_PAIR_TYPES = new Set(['sevenPairs', 'longQiDui', 'qingQiDui', 'jiangQiDui', 'qingLongQiDui', 'fivePairsHu', 'sixPairsHu']);
+export function isPairPlay(meld, tiles) {
+  if (meld.family === '对子') return true;
+  if (meld.family !== '川麻胡牌' || ![8, 10, 12, 14].includes(tiles.length)) return false;
+  const counts = new Map();
+  for (const tile of tiles) counts.set(tile.kind, (counts.get(tile.kind) ?? 0) + 1);
+  return [...counts.values()].every(count => count % 2 === 0);
+}
 const DOUBLE_ROOT_TYPES = new Set(['longQiDui', 'qingLongQiDui']);
 const TRIPLE_HU_TYPES = new Set(['duiDuiHu', 'qingDui', 'jiangDui']);
 const COMMON_HU_TYPES = new Set(['pingHu', 'duiDuiHu', 'qingYiSe']);
-export function planetIdFor(id) {
+export function planetIdFor(id, rulesVersion = CURRENT_RULES, tileCount) {
+  if (rulesVersion >= 31 && ['twoPair', 'threePair', 'fourPair'].includes(id)) return 'pair';
+  if (rulesVersion >= 31 && MELD_BY_ID[id]?.family === '川麻胡牌') {
+    if (id === 'fivePairsHu') return 'smallHuBook';
+    if (id === 'sixPairsHu') return 'bigHuBook';
+    if (tileCount === 14 || SEVEN_PAIR_TYPES.has(id)) return 'superHuBook';
+    return tileCount === 11 ? 'bigHuBook' : 'smallHuBook';
+  }
   if (MELD_BY_ID[id]?.family !== '川麻胡牌') return id;
   if (SEVEN_PAIR_TYPES.has(id)) return 'sevenPairs';
   return COMMON_HU_TYPES.has(id) ? 'pingHu' : 'daiYaoJiu';
 }
 export function planetName(id) {
-  return ({ pingHu: '平胡系', sevenPairs: '七对系', daiYaoJiu: '大番胡系' })[id] ?? MELD_BY_ID[id].name;
+  return HU_PLANETS[id]?.name ?? ({ pingHu: '平胡系', sevenPairs: '七对系', daiYaoJiu: '大番胡系' })[id] ?? MELD_BY_ID[id].name;
 }
 
 export const tileSuit = kind => Math.floor(kind / 9);
@@ -198,9 +225,9 @@ export const tileName = kind => `${tileRank(kind)}${SUITS[tileSuit(kind)]}`;
 export const tileKind = id => Math.floor(id / 4);
 export const isSingleSuit = tiles => tiles.length > 0 && tiles.every(tile => tileSuit(tile.kind) === tileSuit(tiles[0].kind));
 
-export function meldStats(id, levels = {}, tileCount) {
+export function meldStats(id, levels = {}, tileCount, rulesVersion = CURRENT_RULES) {
   const meld = MELD_BY_ID[id];
-  const level = Math.max(1, levels[planetIdFor(id)] ?? 1);
+  const level = Math.max(1, levels[planetIdFor(id, rulesVersion, tileCount)] ?? 1);
   const [base, multiplier] = id === 'pingHu' && tileCount === 5 ? [50, 4] : [meld.base, meld.multiplier];
   return {
     level,
@@ -301,7 +328,7 @@ function analyzeSichuanHu(kinds, { smallHu, gapRun, checkTwoRuns, flexSevenPairs
 
 export function evaluateMeld(tiles, context = {}) {
   let best = scoreMeld(tiles, context);
-  if (!context.jokers?.includes('wildcard') || context.wildKind == null) return best;
+  if ((context.rulesVersion ?? CURRENT_RULES) >= 31 || !context.jokers?.includes('wildcard') || context.wildKind == null) return best;
   const wild = tiles.findIndex(tile => tile.kind === context.wildKind);
   if (wild < 0) return best;
   const kinds = tiles.map(tile => tile.kind);
@@ -347,18 +374,23 @@ function scoreMeld(tiles, context, replacement) {
   const staggered = gapRun && suits === 1 && kinds.length === 3 && kinds[1] === kinds[0] + 2 && kinds[2] === kinds[0] + 4;
   const twoPair = kinds.length === 4 && counts.size === 2 && countValues.every(value => value === 2);
   const linkedPair = twoPair && suits === 1 && uniqueKinds[1] === uniqueKinds[0] + 1;
-  const house = kinds.length === 5 && counts.size === 2 && countValues.includes(3);
+  const house = (context.rulesVersion ?? CURRENT_RULES) < 31
+    && kinds.length === 5 && counts.size === 2 && countValues.includes(3);
   const hu = huBlocked ? null : analyzeSichuanHu(kinds, {
     gapRun, smallHu: jokers.includes('smallHu'),
     checkTwoRuns: jokers.includes('ginkgo'),
-    flexSevenPairs: jokers.includes('flexSevenPairs'),
+    flexSevenPairs: (context.rulesVersion ?? CURRENT_RULES) < 31 && jokers.includes('flexSevenPairs'),
   });
-  const huWithTwoPairKinds = hu && tiles.length >= 8 && jokers.includes('double')
+  const smallPairsHu = !huBlocked && (context.rulesVersion ?? CURRENT_RULES) >= 31
+    && (kinds.length === 10 || kinds.length === 12) && countValues.every(value => value % 2 === 0);
+  const huWithTwoPairKinds = (hu || smallPairsHu) && tiles.length >= 8 && jokers.includes('double')
     && countValues.filter(count => count >= 2).length >= 2;
   const matches = {
     pair: kinds.length === 2 && same,
     sequence: (kinds.length === 3 && consecutive) || staggered,
     twoPair,
+    threePair: (context.rulesVersion ?? CURRENT_RULES) >= 31 && kinds.length === 6 && counts.size === 3 && countValues.every(value => value === 2),
+    fourPair: (context.rulesVersion ?? CURRENT_RULES) >= 31 && kinds.length === 8 && counts.size === 4 && countValues.every(value => value === 2),
     triple: kinds.length === 3 && same,
     fourRun: kinds.length === 4 && consecutive,
     linkedPair,
@@ -369,6 +401,8 @@ function scoreMeld(tiles, context, replacement) {
     pingHu: Boolean(hu?.pingHu),
     duiDuiHu: Boolean(hu?.duiDuiHu),
     sevenPairs: Boolean(hu?.sevenPairs),
+    fivePairsHu: smallPairsHu && kinds.length === 10,
+    sixPairsHu: smallPairsHu && kinds.length === 12,
     qingYiSe: Boolean(hu?.qingYiSe),
     daiYaoJiu: Boolean(hu?.daiYaoJiu),
     jiangDui: Boolean(hu?.jiangDui),
@@ -417,7 +451,7 @@ function scoreMeld(tiles, context, replacement) {
   let best = null;
   for (const meld of MELDS) {
     if (!matches[meld.id] || (context.huOnly && meld.family !== '川麻胡牌')) continue;
-    const stats = meldStats(meld.id, levels, tiles.length);
+    const stats = meldStats(meld.id, levels, tiles.length, context.rulesVersion);
     let chips = stats.chips + tileChips + enhanceAddChips + paidCount * PAID_TILE_CHIPS;
     let mult = stats.mult + enhanceAddMult + paidCount * PAID_TILE_MULT;
     const factors = [];
@@ -456,13 +490,14 @@ function scoreMeld(tiles, context, replacement) {
       addFactorPart(`竹韵留牌(×${Number(factor.toFixed(3))})`);
     }
 
-    const chain = Boolean(lastFamily && lastFamily !== meld.family);
+    const chain = (context.rulesVersion ?? CURRENT_RULES) < 31 && Boolean(lastFamily && lastFamily !== meld.family);
     if (chain) {
       mult += 2;
       multParts.push('连势·换类(2)');
       triggers.push('连势·换类 2倍');
     }
-    const extraRoots = (hu?.roots ?? 0) - Number(DOUBLE_ROOT_TYPES.has(meld.id));
+    const extraRoots = (hu?.roots ?? (smallPairsHu ? countValues.filter(value => value >= 4).length : 0))
+      - Number(DOUBLE_ROOT_TYPES.has(meld.id));
     if (meld.family === '川麻胡牌' && extraRoots > 0) {
       mult += extraRoots * 2;
       multParts.push(`带根(${extraRoots * 2})`);
@@ -470,7 +505,8 @@ function scoreMeld(tiles, context, replacement) {
     }
     const isHu = meld.family === '川麻胡牌';
     const huTier = isHu
-      ? (HU_TIERS[tiles.length] ?? (tiles.length === 12 ? HU_TIERS[11] : tiles.length === 10 ? HU_TIERS[8] : undefined))
+      ? (meld.id === 'fivePairsHu' ? HU_TIERS[8] : meld.id === 'sixPairsHu' ? HU_TIERS[11]
+        : HU_TIERS[tiles.length] ?? (tiles.length === 12 ? HU_TIERS[11] : tiles.length === 10 ? HU_TIERS[8] : undefined))
       : undefined;
     if (huTier) {
       const sizeChips = huTier.chips;
@@ -494,7 +530,7 @@ function scoreMeld(tiles, context, replacement) {
         chipParts.push(`${joker.name}(50)`); multParts.push(`${joker.name}(2)`);
         triggers.push(`${joker.name} 50底 2倍`);
       } else if (id === 'double' && (doubleHu || meld.family === '对子' || SEVEN_PAIR_TYPES.has(meld.id))) {
-        const bonus = doubleHu ? 4 : 3;
+        const bonus = doubleHu || (meld.id === 'fourPair' && (context.rulesVersion ?? CURRENT_RULES) >= 31) ? 4 : 3;
         chips += 40; mult += bonus;
         chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(${bonus})`);
         triggers.push(`${joker.name} 40底 ${bonus}倍`);
@@ -512,6 +548,10 @@ function scoreMeld(tiles, context, replacement) {
         chips += bonus;
         chipParts.push(`${joker.name}(${bonus})`);
         triggers.push(`${joker.name} ${bonus}底`);
+      } else if (id === 'untouched' && context.untouchedRound) {
+        chips += 50; mult += 5;
+        chipParts.push(`${joker.name}(50)`); multParts.push(`${joker.name}(5)`);
+        triggers.push(`${joker.name} 50底 5倍`);
       } else if (id === 'clay' && (meld.family === '同牌' || meld.family === '复合' || TRIPLE_HU_TYPES.has(meld.id))) {
         multiplyMult(1.5);
         addFactorPart(`${joker.name}(×1.5)`);
@@ -571,9 +611,10 @@ function scoreMeld(tiles, context, replacement) {
         if (id === 'cutSuit') extraMult = 2 * Math.floor((context.removedCount ?? 0) / 6);
         if (id === 'holdTerminal') factor = 1.2 ** heldTerminal;
         if (id === 'treasure258' && tiles.every(tile => is258(tile.kind))) factor = 1.8;
-        if (id === 'tea') extraMult = growth * 1.5;
+        if (id === 'tea' && (context.rulesVersion ?? CURRENT_RULES) < 31) extraMult = growth * 1.5;
         if (id === 'bloom') factor = 1 + growth * 0.25;
         if (id === 'scrap') extraChips = growth * 15;
+        if (id === 'pairKing' && isPairPlay(meld, tiles)) extraChips = growth + stats.chips;
         if (id === 'noDiscards' && context.discards === 0) factor = 1.8;
         chips += extraChips;
         mult += extraMult;
@@ -596,7 +637,10 @@ function scoreMeld(tiles, context, replacement) {
         id: meld.id, name: meld.name, family: meld.family, level: stats.level,
         chips: Math.round(chips), multiplier: Number(mult.toFixed(1)), actualMultiplier: mult,
         chipParts, multParts, triggers, chain, score, repeatFactor,
+        ...((context.rulesVersion ?? CURRENT_RULES) >= 31 && meld.id === 'fourPair' && { meldGold: 2 }),
+        ...((context.rulesVersion ?? CURRENT_RULES) >= 31 && meld.id === 'quad' && { meldGold: 5 }),
         ...(huTier && { huTier: huTier.name, huGold: huTier.gold }),
+        ...(!huTier && isHu && tiles.length === 5 && (context.rulesVersion ?? CURRENT_RULES) >= 31 && { huTier: '小胡' }),
         ...(selfDraw && { selfDrawBonus: score - baseScore }),
       };
     }
@@ -608,7 +652,7 @@ export function waitingTiles(selected, counts, context = {}, enhanced = {}, { pa
   const total = counts.reduce((sum, count) => sum + count, 0);
   const matches = [];
   const len = selected.length;
-  if ((len >= 1 && len <= 4) || len === 7 || len === 10 || len === 13) {
+  if ((len >= 1 && len <= 4) || ((context.rulesVersion ?? CURRENT_RULES) >= 31 && [5, 9, 11].includes(len)) || len === 7 || len === 10 || len === 13) {
     for (const [kind, count] of counts.entries()) {
       if (!count) continue;
       const variants = enhanced[kind] ?? [];
@@ -632,7 +676,7 @@ export function waitingTiles(selected, counts, context = {}, enhanced = {}, { pa
 export function* iterateListeningOptions(hand, counts, context = {}, enhanced = {}, { paid = false, lengths } = {}) {
   if (context.huBlocked) return;
   const defaultLengths = [13, 10, 7];
-  if (context.jokers?.includes('flexSevenPairs')) defaultLengths.push(11, 9);
+  if ((context.rulesVersion ?? CURRENT_RULES) >= 31 || context.jokers?.includes('flexSevenPairs')) defaultLengths.push(11, 9);
   if (context.jokers?.includes('smallHu')) defaultLengths.push(4);
   defaultLengths.sort((a, b) => b - a);
   const searchLengths = lengths ?? defaultLengths;
@@ -644,7 +688,7 @@ export function* iterateListeningOptions(hand, counts, context = {}, enhanced = 
         .sort().join('|');
       if (seen.has(signature)) { yield null; return; }
       seen.add(signature);
-      const waiting = waitingTiles(selected, counts, context, enhanced, { paid });
+      const waiting = waitingTiles(selected, counts, { ...context, huOnly: true }, enhanced, { paid });
       const matches = waiting.matches.filter(match => match.meld.family === '川麻胡牌'
         && !(context.boss === 'missingSuit' && tileSuit(match.kind) === context.missingSuit));
       if (!matches.length) { yield null; return; }
@@ -674,7 +718,7 @@ export function resolvePlaySelection(tiles, context = {}) {
   const meld = evaluateMeld(tiles, context);
   if (meld) return { tiles, meld };
   if (tiles.length < 8 || (!isSingleSuit(tiles)
-    && !context.jokers?.includes('wildcard'))) return null;
+    && !((context.rulesVersion ?? CURRENT_RULES) < 31 && context.jokers?.includes('wildcard')))) return null;
   return bestMeldInHand(tiles, context, { huOnly: true });
 }
 
@@ -703,9 +747,10 @@ export function bestMeldInHand(hand, context = {}, { huOnly = false, accepts } =
   }
   const huLengths = [8, 11, 14];
   if (context.jokers?.includes('smallHu')) huLengths.unshift(5);
-  if (context.jokers?.includes('flexSevenPairs')) huLengths.push(10, 12);
+  if ((context.rulesVersion ?? CURRENT_RULES) >= 31 || context.jokers?.includes('flexSevenPairs')) huLengths.push(10, 12);
   huLengths.sort((a, b) => a - b);
-  const lengths = huOnly ? huLengths : context.huBlocked ? [2, 3, 4, 5] : [2, 3, 4, 5, ...huLengths];
+  const shortLengths = (context.rulesVersion ?? CURRENT_RULES) >= 31 ? [2, 3, 4, 5, 6, 8] : [2, 3, 4, 5];
+  const lengths = huOnly ? huLengths : [...new Set([...shortLengths, ...(context.huBlocked ? [] : huLengths)])];
   for (const length of lengths) {
     if (length <= hand.length) combinations(0, length);
   }

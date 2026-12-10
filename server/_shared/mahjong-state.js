@@ -46,13 +46,13 @@ export async function readTodayMahjongRecords(tables, now = Date.now()) {
       records.push({ mode, startedAt, endedAt, points, reason: 'abandoned' });
     }
     for (const { startedAt, rulesVersion } of ledger?.localTickets ?? []) {
-      if (rulesVersion === CURRENT_RULES && isToday(startedAt)) {
+      if ([29, 30, CURRENT_RULES].includes(rulesVersion) && isToday(startedAt)) {
         records.push({ mode, startedAt, endedAt: null, points: null, reason: 'playing' });
       }
     }
     // 独立麻将不留待续存档，改用开局时间表标记进行中的牌局。
     for (const { startedAt, rulesVersion } of Object.values(ledger?.starts ?? {})) {
-      if (rulesVersion === CURRENT_RULES && isToday(startedAt)) {
+      if ([29, 30, CURRENT_RULES].includes(rulesVersion) && isToday(startedAt)) {
         records.push({ mode, startedAt, endedAt: null, points: null, reason: 'playing' });
       }
     }
@@ -119,7 +119,7 @@ function recordSettlement(ledger, coins, now, reason, token, id, run, startedAt,
 export function operateMahjong(store, input, { now = Date.now(), free = false } = {}) {
   const { action, token, operationId, runId, walletRevision, local, rulesVersion } = input ?? {};
   const message = typeof input?.message === 'string' ? input.message.trim() : '';
-  if (validId(token) && ![29, CURRENT_RULES].includes(rulesVersion)) {
+  if (validId(token) && ![29, 30, CURRENT_RULES].includes(rulesVersion)) {
     return { status: 410, body: { error: VERSION_ERROR, localRulesVersion: CURRENT_RULES } };
   }
   if (!ACTIONS.includes(action) || !validId(token) || (runId !== undefined && !validId(runId)) ||
@@ -137,7 +137,7 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
     const savedReceipts = saved?.receipts ?? [];
     const receipts = savedReceipts.filter(entry => now - entry.settledAt < RECEIPT_RETENTION);
     const savedTickets = saved?.localTickets ?? [];
-    const currentTickets = savedTickets.filter(ticket => [29, CURRENT_RULES].includes(ticket.rulesVersion));
+    const currentTickets = savedTickets.filter(ticket => [29, 30, CURRENT_RULES].includes(ticket.rulesVersion));
     const savedStarts = saved?.starts ?? {};
     const starts = Object.fromEntries(Object.entries(savedStarts)
       .filter(([, entry]) => now - (entry?.startedAt ?? 0) < RECEIPT_RETENTION));
