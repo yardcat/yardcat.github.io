@@ -2,7 +2,7 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.55';
+} from './mahjong-engine.mjs?v=1.4.56';
 import { mahjongTileSvg } from './mahjong-art.js?v=2.0.19';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, HU_TIERS,

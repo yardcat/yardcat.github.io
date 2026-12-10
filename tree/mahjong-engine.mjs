@@ -453,9 +453,10 @@ function play(run, ids, shuffleItems, shuffleBoss) {
       run.phase = 'final-choice';
       return { feedback };
     }
-    const base = blind.reward;
-    const handsBonus = run.plays;
-    const interest = Math.min(5, Math.floor(run.gold / 5));
+    // 过关积分整体翻倍：过局、余手、利息三项都乘 2，商店明细各项相加仍等于总数。
+    const base = blind.reward * 2;
+    const handsBonus = run.plays * 2;
+    const interest = Math.min(5, Math.floor(run.gold / 5)) * 2;
     const total = base + handsBonus + interest;
     run.gold += total;
     feedback.roundGold = total;
