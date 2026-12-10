@@ -2,14 +2,14 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.47';
+} from './mahjong-engine.mjs?v=1.4.51';
 import { mahjongTileSvg } from './mahjong-art.js?v=2.0.16';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, SELF_DRAW_MULTIPLIER, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, jokerRoom,
   meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, tileName, tileSuit, waitingTiles,
-} from './mahjong-rules.mjs?v=3.6.44';
+} from './mahjong-rules.mjs?v=3.6.47';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -526,6 +526,17 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
       node.replaceChildren(make('p', '复制符已触发 · 选一张手牌复制（复制后不超过 14 张）'), ...choices, skip);
       return;
     }
+    if (game.pendingPick?.tiles?.length) {
+      const choices = game.pendingPick.tiles.map(tile => {
+        const label = tile.enhance && ENHANCEMENTS[tile.enhance]
+          ? `${tileName(tile.kind)} · ${ENHANCEMENTS[tile.enhance].tag}` : tileName(tile.kind);
+        const button = choiceButton(label, () => act('pick-draw', { ids: [tile.id] }), tableBlocked, true);
+        button.dataset.pickTile = String(tile.id);
+        return button;
+      });
+      node.replaceChildren(make('p', '三选一 · 从牌墙顶翻开的牌中选 1 张收入手牌（其余放回牌底）'), ...choices);
+      return;
+    }
     if (game.openingStep === 'suit') {
       let chosen = null;
       const confirmSuit = choiceButton('确认定缺', () => act('choose-suit', { item: chosen }), true, true);
@@ -613,13 +624,14 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
     playIds = play?.tiles.map(tile => tile.id) ?? [];
     const played = new Set(playIds);
     const sameSuit = selected.length >= 8 && isSingleSuit(selected);
-    const drawCost = game.nextDrawCost ?? extraDrawCost(game.roundDraws ?? 0);
+    const drawCost = game.nextDrawCost ?? extraDrawCost(game.roundDraws ?? 0, game.props);
     const fullHand = game.hand.length >= HAND_LIMIT;
     const waiting = locked || game.pendingDraw ? { hits: 0, matches: [] }
       : waitingTiles(selected, game.remaining, context, game.remainingEnhanced,
         { paid: drawCost > 0 });
-    const blocked = !localTableReady || busy || Boolean(pending) || Boolean(confirmAction)
-      || Boolean(localRun?.settledReason) || Boolean(game.pendingCopy);
+    const tableBlocked = !localTableReady || busy || Boolean(pending) || Boolean(confirmAction)
+      || Boolean(localRun?.settledReason);
+    const blocked = tableBlocked || Boolean(game.pendingCopy) || Boolean(game.pendingPick);
     for (const tile of hand.children) {
       const button = tile.querySelector('[data-tile]');
       const id = Number(button.dataset.tile);
@@ -676,11 +688,12 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
     playActions.classList.toggle('has-no-peek', peek.hidden);
     peek.disabled = blocked || peek.hidden || !game.discards || !game.deckCount;
     renderFormula(meld, selected.length, game, context, sameSuit, playIds.length);
-    renderRoundChoices(game, blocked);
+    renderRoundChoices(game, tableBlocked);
 
     const waits = find('waits');
     const len = selected.length;
-    waits.hidden = locked || !((len >= 1 && len <= 4) || [7, 10, 13].includes(len)) || !waiting.matches.length;
+    const waitHuLengths = game.jokers?.includes('flexSevenPairs') ? [7, 9, 10, 11, 13] : [7, 10, 13];
+    waits.hidden = locked || !((len >= 1 && len <= 4) || waitHuLengths.includes(len)) || !waiting.matches.length;
     waits.replaceChildren(...(waits.hidden ? [] : waiting.matches.map(({ kind, count, meld }) =>
       make('span', `${tileName(kind)} ×${count} · ${meld.name}${meld.selfDrawBonus !== undefined ? ' · 自摸' : ''}`))));
     find('preview').hidden = !locked && !selected.length;
@@ -825,6 +838,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
       ghost.addEventListener('animationend', cleanup, { once: true });
       setTimeout(cleanup, 500);
     }
+    if (!hand.offsetParent) return;
     for (const tile of hand.children) {
       const id = Number(tile.querySelector('[data-tile]')?.dataset.tile);
       const prev = keptRects.get(id);
@@ -1437,6 +1451,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
       render();
       return;
     }
+    if (localRun.pendingPick && action !== 'pick-draw' && action !== 'settle') {
+      message = '请先从翻开的牌中选 1 张收入手牌。';
+      render();
+      return;
+    }
     if (action === 'settle') {
       const { reason, error } = moveRun(localRun, { action });
       if (error) {
@@ -1455,8 +1474,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
       render();
       return;
     }
-    if (['play', 'discard', 'draw', 'paid-draw', 'trim-hand', 'peek-draw', 'finish-draw'].includes(action)) {
-      playSound(action === 'paid-draw' ? 'draw' : action === 'trim-hand' ? 'finish-draw' : action);
+    if (['play', 'discard', 'draw', 'paid-draw', 'pick-draw', 'trim-hand', 'peek-draw', 'finish-draw'].includes(action)) {
+      playSound(['paid-draw', 'pick-draw'].includes(action) ? 'draw' : action === 'trim-hand' ? 'finish-draw' : action);
     }
     next.version += 1;
     next.updatedAt = Date.now();

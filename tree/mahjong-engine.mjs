@@ -4,7 +4,7 @@ import {
   STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, jokerRoom, planetIdFor, planetName, propCountFor,
   propEffectText, rewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.44';
+} from './mahjong-rules.mjs?v=3.6.47';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -45,7 +45,7 @@ function seededShuffle(run, key, items) {
 const RECORDED_ACTIONS = ['draw', 'discard', 'play', 'buy-joker', 'buy-planet',
   'buy-tarot', 'reroll', 'next-round', 'choose-suit', 'move-joker',
   'claim-planet', 'edit-tarot', 'claim-elite-rune', 'continue-final',
-  'peek-draw', 'finish-draw', 'choose-route', 'buy-prop', 'paid-draw', 'trim-hand', 'copy-tile'];
+  'peek-draw', 'finish-draw', 'choose-route', 'buy-prop', 'paid-draw', 'trim-hand', 'copy-tile', 'pick-draw'];
 
 function settlementReason(run) {
   return run.cleared === BLINDS.length ? 'cleared' : 'left';
@@ -280,7 +280,7 @@ export function createRun(id, { now = Date.now(), opening, seed = crypto.getRand
 }
 
 function drawCostFor(run) {
-  return extraDrawCost(run.roundDraws ?? 0);
+  return extraDrawCost(run.roundDraws ?? 0, run.props);
 }
 
 export function publicRun(run) {
@@ -314,6 +314,8 @@ export function publicRun(run) {
     eliteRuneKind: run.shop?.eliteRuneKind ?? null,
     // 复制符打出后等玩家选复制目标，此时补牌暂停、其它操作禁用。
     pendingCopy: Boolean(run.pendingCopy),
+    // 三选一牌灵翻开的候选牌。
+    pendingPick: run.pendingPick ?? null,
     // 复制符/吸金符上架时锁定的牌种，前端画出牌面并写明触发效果。
     triggerKinds: run.shop?.triggerKinds ?? {},
     // 已经买下的触发牌符：每种效果覆盖的牌种，手牌上要标出来。
@@ -477,13 +479,33 @@ export function moveRun(run, input, options = {}) {
       run.tileKinds = { ...run.tileKinds, [newId]: kindInRun(run, chosen.id) };
       if (chosen.enhance) run.enhancements = { ...run.enhancements, [newId]: chosen.enhance };
       run.hand = [...run.hand, makeTile(run, newId)];
-      run.recentIds = [...run.recentIds, newId];
       notice = `已复制一张${tileName(kindInRun(run, chosen.id))}。`;
     }
-    run.recentIds = drawFromDeck(run, handSizeFor(run) - run.hand.length);
+    const drawnIds = drawFromDeck(run, handSizeFor(run) - run.hand.length);
+    run.recentIds = chosen ? [run.nextTileId - 1, ...drawnIds] : drawnIds;
     return { notice };
   }
   if (run.pendingCopy) return { error: '请先选择要复制的手牌。' };
+
+  if (action === 'pick-draw') {
+    const candidates = run.pendingPick?.tiles;
+    if (!candidates?.length) return { error: '当前没有三选一的候选牌。' };
+    const chosenId = Array.isArray(ids) && ids.length === 1 ? ids[0] : null;
+    const chosen = candidates.find(tile => tile.id === chosenId);
+    if (!chosen) return { error: '请从翻开的牌中选 1 张收入手牌。' };
+    const restIds = candidates.filter(tile => tile.id !== chosen.id).map(tile => tile.id);
+    run.deck = [...run.deck, ...restIds];
+    run.pendingPick = null;
+    run.selfDrawTileId = chosen.id;
+    run.recentIds = [chosen.id];
+    if (run.hand.length >= HAND_LIMIT - 1) {
+      run.pendingDraw = chosen;
+      return { notice: `三选一摸进 ${tileName(chosen.kind)}，请选择一张打出或用新牌胡牌。` };
+    }
+    run.hand = [...run.hand, chosen];
+    return { notice: `三选一收下 ${tileName(chosen.kind)}。` };
+  }
+  if (run.pendingPick) return { error: '请先从翻开的牌中选 1 张收入手牌。' };
 
   if (run.pendingDraw) {
     if (action === 'play') return play(run, ids, shuffleItems, shuffleBoss);
@@ -686,6 +708,7 @@ export function moveRun(run, input, options = {}) {
       run.discards = DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard');
       run.selfDrawTileId = null;
       run.selfDrawUsed = false;
+      run.pendingPick = null;
       run.roundDraws = 0;
       run.lastFamily = null;
       run.lastPlay = null;
@@ -726,6 +749,15 @@ export function moveRun(run, input, options = {}) {
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
     const cost = drawCostFor(run);
     if (run.gold < cost) return { error: `本次加摸需要 ${cost} 积分。` };
+    if (propCountFor(run.props, 'pickThree') > 0) {
+      const picked = run.deck.slice(0, Math.min(3, run.deck.length));
+      run.deck = run.deck.slice(picked.length);
+      run.gold -= cost;
+      run.roundDrawSpend += cost;
+      run.roundDraws = (run.roundDraws ?? 0) + 1;
+      run.pendingPick = { tiles: picked.map(id => makeTile(run, id, cost > 0)), paid: cost > 0 };
+      return { notice: '三选一 · 请从翻开的牌中选 1 张收入手牌。' };
+    }
     if (run.hand.length < HAND_LIMIT - 1) return moveRun(run, { action: 'draw' }, options);
     const [id, ...rest] = run.deck;
     run.deck = rest;
@@ -750,6 +782,12 @@ export function moveRun(run, input, options = {}) {
     run.gold -= cost;
     run.roundDrawSpend += cost;
     run.roundDraws = (run.roundDraws ?? 0) + 1;
+    if (!replaced && propCountFor(run.props, 'pickThree') > 0) {
+      const picked = run.deck.slice(0, Math.min(3, run.deck.length));
+      run.deck = run.deck.slice(picked.length);
+      run.pendingPick = { tiles: picked.map(id => makeTile(run, id, cost > 0)), paid: cost > 0 };
+      return { notice: '三选一 · 请从翻开的牌中选 1 张收入手牌。' };
+    }
     run.recentIds = drawFromDeck(run, 1, cost > 0);
     run.selfDrawTileId = run.recentIds[0];
     const drawn = run.recentIds.map(id => tileName(kindInRun(run, id))).join('、');

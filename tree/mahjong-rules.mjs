@@ -29,14 +29,17 @@ export const CURRENT_RULES = 29;
 export const ELITE_TARGET = 2940;
 export const SELF_DRAW_MULTIPLIER = 2;
 export const BUILD_ROUTES = {
-  pairs: { name: '对子', jokers: ['double', 'replay258', 'treasure258', 'holdTerminal', 'bloom'],
+  pairs: { name: '对子', jokers: ['double', 'replay258', 'treasure258', 'holdTerminal', 'bloom', 'shortBurst', 'flexSevenPairs'],
     planets: ['pair', 'twoPair', 'linkedPair', 'sevenPairs'] },
-  runs: { name: '顺子', jokers: ['ginkgo', 'silk', 'tea', 'chainMaster', 'gapRun'],
+  runs: { name: '顺子', jokers: ['ginkgo', 'silk', 'tea', 'chainMaster', 'gapRun', 'sleeve'],
     planets: ['sequence', 'fourRun', 'long', 'pingHu'] },
-  hu: { name: '留听', jokers: ['lamp', 'wind', 'shiny', 'smallHu', 'wildcard'],
+  hu: { name: '留听', jokers: ['lamp', 'wind', 'shiny', 'smallHu', 'wildcard', 'flexSevenPairs'],
     planets: ['pingHu', 'sevenPairs', 'daiYaoJiu'] },
 };
-export const extraDrawCost = (roundDraws = 0) => DRAW_COSTS[Math.min(Math.max(0, roundDraws), DRAW_COSTS.length - 1)];
+export const extraDrawCost = (roundDraws = 0, props = null) => Math.max(
+  0,
+  DRAW_COSTS[Math.min(Math.max(0, roundDraws), DRAW_COSTS.length - 1)] - propCountFor(props, 'drawDiscount'),
+);
 
 export const ENHANCEMENTS = {
   gold: { id: 'gold', name: '金边牌', tag: '金', chips: 30, bonus: '+30 底分', description: '+30 底分' },
@@ -91,6 +94,9 @@ export const JOKERS = {
   wildcard: { id: 'wildcard', name: '听用', rarity: 'legendary', cost: 9, late: true, description: '每关指定听用牌，可替任意牌成牌' },
   smallHu: { id: 'smallHu', name: '五张小胡', rarity: 'rare', cost: 7, late: true, description: '一面子+一对将按平胡评估' },
   gapRun: { id: 'gapRun', name: '隔山顺', rarity: 'rare', cost: 7, late: true, description: '同门隔一点的三张可组顺子/胡牌面子' },
+  shortBurst: { id: 'shortBurst', name: '短兵破阵', rarity: 'rare', cost: 7, description: '非胡牌且 ≤5 张：+6 倍，×2.2 倍' },
+  sleeve: { id: 'sleeve', name: '袖里乾坤', rarity: 'legendary', cost: 8, description: '每留 1 张未出牌：×1.18 倍' },
+  flexSevenPairs: { id: 'flexSevenPairs', name: '七对降阶', rarity: 'rare', cost: 7, description: '10 张（五对）或 12 张（六对）也可按七对系胡牌' },
 };
 
 export const jokerRoom = jokers => (jokers?.length ?? 0) < MAX_KITS;
@@ -125,6 +131,14 @@ export const PROPS = {
     id: 'clearSuit', name: '清一门', cost: 24, kind: 'wall', cap: 1,
     description: '移除一门花色 ·下关生效',
   },
+  drawDiscount: {
+    id: 'drawDiscount', name: '摸牌减费', cost: 10, kind: 'draw', cap: 1,
+    description: '每次加摸少花 1 积分（最低 0 积分）。',
+  },
+  pickThree: {
+    id: 'pickThree', name: '三选一', cost: 20, kind: 'draw', cap: 1,
+    description: '加摸时翻开牌墙顶 3 张牌选 1 张收入手牌，其余放回牌底。',
+  },
 };
 export const propCountFor = (props, id) => Math.max(0, Math.min(PROPS[id]?.cap ?? 0, props?.[id] ?? 0));
 export const discardTileLimitFor = props => TILES_PER_DISCARD + propCountFor(props, 'extraDiscardTile');
@@ -132,6 +146,8 @@ export const propEffectText = (id, count = 1) => {
   if (id === 'extraDiscard') return `当前每关可换牌 ${DISCARDS_PER_ROUND + count} 次`;
   if (id === 'extraHand') return `本局起手与补牌 ${STARTING_HAND + count} 张`;
   if (id === 'extraDiscardTile') return `本局单次普通换牌上限为 ${discardTileLimitFor({ [id]: count })} 张`;
+  if (id === 'drawDiscount') return '本局每次加摸减少 1 积分（最低 0 积分）';
+  if (id === 'pickThree') return '本局每次加摸改为从牌墙顶 3 张中任选 1 张';
   return '';
 };
 
@@ -226,9 +242,10 @@ function canPartitionMelds(counts, { onlyTriples = false, requireTerminal = fals
   return false;
 }
 
-function analyzeSichuanHu(kinds, { smallHu, gapRun, checkTwoRuns }) {
+function analyzeSichuanHu(kinds, { smallHu, gapRun, checkTwoRuns, flexSevenPairs }) {
   const len = kinds.length;
-  if (len !== 8 && len !== 11 && len !== 14 && !(len === 5 && smallHu)) return null;
+  const allowSeven = flexSevenPairs && (len === 10 || len === 12);
+  if (len !== 8 && len !== 11 && len !== 14 && !(len === 5 && smallHu) && !allowSeven) return null;
   const counts = Array(27).fill(0);
   for (const kind of kinds) counts[kind] += 1;
   const suits = new Set(kinds.map(tileSuit)).size;
@@ -241,7 +258,7 @@ function analyzeSichuanHu(kinds, { smallHu, gapRun, checkTwoRuns }) {
     return r === 1 || r === 9;
   });
   const roots = counts.filter(c => c >= 4).length;
-  const sevenPairs = len === 14 && counts.every(c => c % 2 === 0);
+  const sevenPairs = (len === 14 || allowSeven) && counts.every(c => c % 2 === 0);
 
   let standard = false;
   let allTriples = false;
@@ -333,6 +350,7 @@ function scoreMeld(tiles, context, replacement) {
   const hu = huBlocked ? null : analyzeSichuanHu(kinds, {
     gapRun, smallHu: jokers.includes('smallHu'),
     checkTwoRuns: jokers.includes('ginkgo'),
+    flexSevenPairs: jokers.includes('flexSevenPairs'),
   });
   const huWithTwoPairKinds = hu && tiles.length >= 8 && jokers.includes('double')
     && countValues.filter(count => count >= 2).length >= 2;
@@ -443,7 +461,9 @@ function scoreMeld(tiles, context, replacement) {
       triggers.push(`带${extraRoots}根 ${extraRoots * 2}倍`);
     }
     const isHu = meld.family === '川麻胡牌';
-    const huTier = isHu ? HU_TIERS[tiles.length] : undefined;
+    const huTier = isHu
+      ? (HU_TIERS[tiles.length] ?? (tiles.length === 12 ? HU_TIERS[11] : tiles.length === 10 ? HU_TIERS[8] : undefined))
+      : undefined;
     if (huTier) {
       const sizeChips = huTier.chips;
       const sizeMult = huTier.mult;
@@ -518,6 +538,15 @@ function scoreMeld(tiles, context, replacement) {
         chips += 40; mult *= 1.8;
         chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(×1.8)`);
         triggers.push(`${joker.name} 40底×1.8`);
+      } else if (id === 'shortBurst' && !isHu && tiles.length <= 5) {
+        mult = (mult + 6) * 2.2;
+        multParts.push(`${joker.name}(6, ×2.2)`);
+        triggers.push(`${joker.name} 6倍×2.2`);
+      } else if (id === 'sleeve' && kept.length > 0) {
+        const factor = Number((1.18 ** kept.length).toFixed(2));
+        mult *= factor;
+        multParts.push(`${joker.name}(×${factor})`);
+        triggers.push(`${joker.name} ×${factor}`);
       } else {
         const growth = context.jokerGrowth?.[id] ?? 0;
         let extraChips = 0;
@@ -582,7 +611,11 @@ export function waitingTiles(selected, counts, context = {}, enhanced = {}, { pa
 // 分步遍历听口，界面可在枚举时让出主线程。
 export function* iterateListeningOptions(hand, counts, context = {}, enhanced = {}, { paid = false, lengths } = {}) {
   if (context.huBlocked) return;
-  const searchLengths = lengths ?? (context.jokers?.includes('smallHu') ? [13, 10, 7, 4] : [13, 10, 7]);
+  const defaultLengths = [13, 10, 7];
+  if (context.jokers?.includes('flexSevenPairs')) defaultLengths.push(11, 9);
+  if (context.jokers?.includes('smallHu')) defaultLengths.push(4);
+  defaultLengths.sort((a, b) => b - a);
+  const searchLengths = lengths ?? defaultLengths;
   const selected = [];
   const seen = new Set();
   function* collect(start, length) {
@@ -648,9 +681,11 @@ export function bestMeldInHand(hand, context = {}, { huOnly = false, accepts } =
       selected.pop();
     }
   }
-  const huLengths = context.jokers?.includes('smallHu')
-    ? [5, 8, 11, 14] : [8, 11, 14];
-  const lengths = huOnly ? huLengths : context.huBlocked ? [2, 3, 4, 5] : [2, 3, 4, 5, 8, 11, 14];
+  const huLengths = [8, 11, 14];
+  if (context.jokers?.includes('smallHu')) huLengths.unshift(5);
+  if (context.jokers?.includes('flexSevenPairs')) huLengths.push(10, 12);
+  huLengths.sort((a, b) => a - b);
+  const lengths = huOnly ? huLengths : context.huBlocked ? [2, 3, 4, 5] : [2, 3, 4, 5, ...huLengths];
   for (const length of lengths) {
     if (length <= hand.length) combinations(0, length);
   }
