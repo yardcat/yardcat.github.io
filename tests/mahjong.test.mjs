@@ -98,7 +98,9 @@ test('过关反馈将出牌得分和过关积分分别记录', () => {
   // 过关积分 = 基础奖励 + 手数奖励 + 余额利息，利息随起始积分变化。
   assert.equal(result.feedback.roundGold, run.shop.rewardSummary.total);
   assert.ok(run.shop.rewardSummary.interest >= 1);
-  assert.equal(run.gold, STARTING_GOLD + result.feedback.roundGold);
+  // 规则 31 起四张同牌（杠）出牌即给 5 积分，这笔先入账再参与利息，所以要在过关积分之外单独算。
+  assert.equal(result.feedback.meldGold, 5);
+  assert.equal(run.gold, STARTING_GOLD + result.feedback.meldGold + result.feedback.roundGold);
 });
 
 test('满手先摸后可从十五张中用新牌整胡', () => {
@@ -321,9 +323,12 @@ test('小丑牌计分：筹码×倍率、牌面点数、牌型升级、牌面强
   // 万字静默时，万字牌面底分归零。
   assert.equal(evaluateMeld([copy(0), copy(0, 1)], { boss: 'sealWan' }).chips, 15);
 
-  // 推荐一手优先高分牌型
+  // 推荐一手优先高分牌型。规则 31 移除了「清一色三带二」，同门三张+一对按刻子算。
   const best = bestMeldInHand([copy(0), copy(0, 1), copy(0, 2), copy(2), copy(2, 1), copy(15)]);
-  assert.equal(best.meld.id, 'pureHouse');
+  assert.equal(best.meld.id, 'triple');
+  // 旧规则（30 及以前）仍保留清一色三带二，续局重放要用得上。
+  assert.equal(bestMeldInHand([copy(0), copy(0, 1), copy(0, 2), copy(2), copy(2, 1), copy(15)],
+    { rulesVersion: 30 }).meld.id, 'pureHouse');
 });
 
 test('四川麻将番型：平胡、对对胡、清一色、带幺九、清幺九、将对、清对、七对与龙七对家族', () => {
@@ -818,7 +823,9 @@ test('满手后可继续付费加摸，指定弃牌且保留普通换牌次数',
 
 test('听用和隔山顺参与实际成牌，五张小胡遵守定缺', () => {
   const version = { rulesVersion: CURRENT_RULES };
-  assert.equal(evaluateMeld([copy(0), copy(1), copy(26)], { ...version, jokers: ['wildcard'], wildKind: 26 }).id, 'sequence');
+  // 听用在规则 31 起不再上架，只给 30 及以前的续局与牌谱重放使用。
+  assert.equal(evaluateMeld([copy(0), copy(1), copy(26)], { rulesVersion: 30, jokers: ['wildcard'], wildKind: 26 }).id, 'sequence');
+  assert.equal(evaluateMeld([copy(0), copy(1), copy(26)], { ...version, jokers: ['wildcard'], wildKind: 26 }), null);
   assert.equal(evaluateMeld([copy(0), copy(2), copy(4)], { ...version, jokers: ['gapRun'] }).id, 'sequence');
   const small = [copy(0), copy(1), copy(2), copy(13), copy(13, 1)];
   assert.equal(evaluateMeld(small, { ...version, jokers: ['smallHu'] }).id, 'pingHu');

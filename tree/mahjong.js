@@ -2,14 +2,14 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.53';
-import { mahjongTileSvg } from './mahjong-art.js?v=2.0.18';
+} from './mahjong-engine.mjs?v=1.4.54';
+import { mahjongTileSvg } from './mahjong-art.js?v=2.0.19';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, SELF_DRAW_MULTIPLIER, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, jokerRoom,
   meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, tileName, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.49';
+} from './mahjong-rules.mjs?v=3.6.50';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -61,6 +61,7 @@ function jokerGrowthText(id, growth) {
   if (id === 'bloom') return `成长 ${growth} 次 · x ${1 + growth * 0.25}`;
   if (id === 'scrap') return `成长 ${growth} 次 · ${growth * 15} 底分`;
   if (id === 'pairKing') return `本关已累计 +${growth} 底分 · 下手对子继续累加`;
+  if (id === 'straightRun') return `本关连顺 ${growth} 手 · 当前 ×${Number((1.25 ** growth).toFixed(2))} 倍`;
   return '';
 }
 

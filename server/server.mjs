@@ -74,6 +74,7 @@ const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 const MAHJONG_ASSETS = new Set([
   '/tree/style.css',
   '/tree/mahjong-sakura.webp',
+  '/tree/mahjong-crystal-frame.webp',
   '/tree/character-limit.js',
   '/tree/shared-garden.js',
   '/tree/mahjong.js',

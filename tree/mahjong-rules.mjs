@@ -33,7 +33,7 @@ export const SELF_DRAW_MULTIPLIER = 2;
 export const BUILD_ROUTES = {
   pairs: { name: '对子', jokers: ['double', 'replay258', 'treasure258', 'holdTerminal', 'bloom', 'shortBurst', 'flexSevenPairs'],
     planets: ['pair', 'twoPair', 'linkedPair', 'sevenPairs'] },
-  runs: { name: '顺子', jokers: ['ginkgo', 'silk', 'tea', 'chainMaster', 'gapRun', 'sleeve'],
+  runs: { name: '顺子', jokers: ['ginkgo', 'silk', 'tea', 'chainMaster', 'gapRun', 'sleeve', 'straightRun'],
     planets: ['sequence', 'fourRun', 'long', 'pingHu'] },
   hu: { name: '留听', jokers: ['lamp', 'wind', 'shiny', 'smallHu', 'wildcard', 'flexSevenPairs'],
     planets: ['pingHu', 'sevenPairs', 'daiYaoJiu'] },
@@ -102,6 +102,7 @@ export const JOKERS = {
   flexSevenPairs: { id: 'flexSevenPairs', name: '七对降阶', rarity: 'rare', cost: 7, description: '10 张（五对）或 12 张（六对）也可按七对系胡牌' },
   pairKing: { id: 'pairKing', name: '成双锦', rarity: 'legendary', cost: 10, description: '本关连续打出对子类或全由对子组成的胡牌：累加每手牌型底分并加到当手；打出其他牌型或进入下一关后归零' },
   untouched: { id: 'untouched', name: '原手生辉', rarity: 'legendary', cost: 9, description: '本关未摸打、换牌或加摸：出牌 +50 底分，+5 倍' },
+  straightRun: { id: 'straightRun', name: '一路顺', rarity: 'legendary', cost: 9, description: '本关连续打出顺子类（顺子/四连顺/长顺）：每连一手 ×1.25 倍（乘算）；打出其他牌型或进入下一关后归零' },
 };
 
 export const jokerRoom = jokers => (jokers?.length ?? 0) < MAX_KITS;
@@ -615,6 +616,8 @@ function scoreMeld(tiles, context, replacement) {
         if (id === 'bloom') factor = 1 + growth * 0.25;
         if (id === 'scrap') extraChips = growth * 15;
         if (id === 'pairKing' && isPairPlay(meld, tiles)) extraChips = growth + stats.chips;
+        // 连顺：结算的这手也算连势，成长值从 0 起，第一手顺子就是 ×1.25。
+        if (id === 'straightRun' && meld.family === '连张') factor = Number((1.25 ** (growth + 1)).toFixed(2));
         if (id === 'noDiscards' && context.discards === 0) factor = 1.8;
         chips += extraChips;
         mult += extraMult;
