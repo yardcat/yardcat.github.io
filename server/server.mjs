@@ -206,17 +206,13 @@ async function handleRequest(req, res, mahjongOnly = false) {
       return;
     }
 
-    if (mahjongOnly && isFreeMahjongApi && req.method !== 'POST' && req.method !== 'OPTIONS') {
-      return sendWebResponse(res, new Response(null, { status: 405, headers: { Allow: 'POST, OPTIONS' } }), headOnly);
-    }
-
     const handler = routes.get(routeKey);
 
     if (handler) {
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {
-          Allow: mahjongOnly ? 'POST, OPTIONS' : 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Methods': mahjongOnly ? 'POST' : 'GET, POST',
+          Allow: 'GET, HEAD, POST, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, HEAD, POST',
           'Access-Control-Allow-Headers': 'Content-Type',
           'Access-Control-Max-Age': '7200',
         });
