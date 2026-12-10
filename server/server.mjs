@@ -84,6 +84,7 @@ const MAHJONG_ASSETS = new Set([
 
 function isPublic(pathname) {
   if (['/', '/index.html', '/majiang/index.html'].includes(pathname)) return true;
+  if (['/zen', '/zen/', '/zen/index.html'].includes(pathname)) return true;
   const withSlash = pathname.endsWith('/') ? pathname : `${pathname}/`;
   return PUBLIC_PREFIXES.some(prefix => withSlash.startsWith(prefix));
 }

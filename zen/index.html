@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f3f3">
+  <link rel="icon" href="data:,">
+  <title>Zen · 沙沙</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #202524;
+      --muted: #616966;
+      --line: #e1e5e3;
+      --accent: #246e55;
+      --accent-hover: #17533f;
+      --tint: #cbe9d9;
+      --paper: #fff;
+      --chrome: #f2f3f3;
+      --chat-bg: #eef0ef;
+      font: 16px/1.5 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    h1, h2, p { margin: 0; }
+    svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .app {
+      display: grid;
+      grid-template-areas: "nav sidebar main" "note note note";
+      grid-template-columns: 76px minmax(240px, 320px) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--paper);
+    }
+
+    .app[data-view="moments"] { grid-template-areas: "nav main main" "note note note"; }
+    .sidebar { grid-area: sidebar; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+    .navigation { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; background: #e8eeeb; border-right: 1px solid var(--line); }
+    .wordmark { display: grid; place-items: center; min-height: 48px; margin-bottom: 10px; color: var(--accent); font-size: 1.1rem; font-weight: 750; letter-spacing: -.04em; }
+    .navigation button, .back, .like, .edit-moment { border: 0; background: transparent; color: var(--muted); border-radius: 7px; }
+    .navigation button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 55px; padding: 5px 0; font-size: .74rem; }
+    .navigation button:hover, .back:hover, .like:hover, .edit-moment:hover { background: #e1ece6; color: var(--accent); }
+    .navigation button[aria-current="page"] { background: #d8e8df; color: var(--accent); font-weight: 700; }
+    .roster { min-height: 0; overflow: auto; }
+    .search-bar { display: flex; align-items: center; gap: 8px; margin: 10px 12px; padding: 0 10px; border-radius: 7px; background: var(--chrome); color: var(--muted); }
+    .search-bar svg { flex: none; width: 17px; height: 17px; }
+    .search-bar input { width: 100%; min-height: 38px; padding: 0 4px; border: 0; background: transparent; }
+    .contact-index { padding: 3px 16px; background: var(--chrome); color: var(--muted); font-size: .78rem; }
+    .no-contacts { padding: 16px; text-align: center; color: var(--muted); font-size: .875rem; }
+    .conversation {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      min-width: 0;
+      min-height: 70px;
+      padding: 0 12px;
+      text-align: left;
+      border: 0;
+      background: transparent;
+    }
+    .conversation:hover, .conversation[aria-current="true"] { background: #e8f0ec; }
+    .conversation-text { display: grid; align-content: center; flex: 1; min-width: 0; min-height: 70px; border-bottom: 1px solid var(--line); }
+    .conversation-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .conversation-name { font-size: 1rem; font-weight: 650; }
+    .conversation-time { flex: none; color: var(--muted); font-size: .74rem; }
+    .preview { overflow: hidden; color: var(--muted); font-size: .85rem; white-space: nowrap; text-overflow: ellipsis; }
+    .avatar {
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+      width: 44px;
+      height: 44px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 8px;
+      background: #f1dcd3;
+      color: #77483a;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 28%; }
+    .avatar.self { background: var(--tint); color: var(--accent); }
+    .workspace { grid-area: main; }
+    .workspace, .panel { display: grid; min-width: 0; min-height: 0; }
+    .chat { grid-template-rows: auto minmax(0, 1fr) auto; }
+    .moments { grid-template-rows: auto minmax(0, 1fr); }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--chrome); }
+    .header h1, .header h2 { font-size: 1.05rem; font-weight: 680; line-height: 1.3; }
+    .back { display: none; place-items: center; width: 44px; height: 44px; padding: 0; }
+    .messages { overflow: auto; padding: 18px 20px; background: var(--chat-bg); }
+    .empty { padding: 8px; color: var(--muted); text-align: center; font-size: .82rem; }
+    .exchange + .exchange { margin-top: 20px; }
+    .message-time { display: block; margin-bottom: 12px; text-align: center; color: var(--muted); font-size: .75rem; }
+    .message { display: flex; align-items: flex-start; gap: 11px; }
+    .message + .message { margin-top: 11px; }
+    .message.outgoing { flex-direction: row-reverse; }
+    .message .avatar { width: 38px; height: 38px; font-size: .9rem; }
+    .bubble { position: relative; max-width: min(78%, 34rem); padding: 8px 12px; border-radius: 7px; background: var(--paper); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .bubble::before { position: absolute; top: 15px; left: -4px; width: 9px; height: 9px; border-radius: 2px; background: inherit; transform: rotate(45deg); content: ""; }
+    .outgoing .bubble { background: var(--tint); }
+    .outgoing .bubble::before { left: auto; right: -4px; }
+    .composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--chrome); }
+    textarea { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); resize: vertical; }
+    .primary { flex: none; min-height: 44px; padding: 0 13px; border: 0; border-radius: 7px; background: var(--accent); color: white; font-weight: 650; }
+    .primary:hover { background: var(--accent-hover); }
+    .edit-moment { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 8px; color: var(--accent); font-size: .88rem; }
+    .edit-moment svg { width: 18px; height: 18px; }
+    .timeline { overflow: auto; background: var(--paper); }
+    .moments-cover {
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      gap: 10px;
+      min-height: clamp(135px, 28vh, 230px);
+      padding: 16px;
+      color: white;
+      background: radial-gradient(ellipse at 20% 0%, #6d8e7a, transparent 68%), linear-gradient(145deg, #3b6454, #193c38);
+    }
+    .moments-cover .avatar { width: 54px; height: 54px; border: 2px solid #fff9; }
+    .moment-form, .posts { width: min(100%, 660px); margin-inline: auto; }
+    .moment-form { display: grid; justify-items: end; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--chrome); }
+    .post { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 16px; border-bottom: 1px solid var(--line); }
+    .post h2 { color: var(--accent); font-size: .95rem; }
+    .post p { margin-block: 5px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .post-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: .78rem; }
+    .like { display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; }
+    .like svg { width: 16px; height: 16px; }
+    .like[aria-pressed="true"] { color: #a04348; }
+    .like[aria-pressed="true"] svg { fill: currentColor; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .storage-note { grid-area: note; padding: 8px 16px; background: #fff1d3; color: #63491e; font-size: .82rem; }
+
+    @media (max-width: 680px) {
+      .app { grid-template-areas: "sidebar" "nav" "note"; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }
+      .sidebar { border: 0; }
+      .header { min-height: calc(54px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
+      .list-header { justify-content: center; }
+      .wordmark { display: none; }
+      .navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 0 0 env(safe-area-inset-bottom); border-top: 1px solid var(--line); border-right: 0; background: var(--chrome); }
+      .navigation button { border-radius: 0; }
+      .navigation button[aria-current="page"] { background: #e8f0ec; }
+      .workspace { display: none; }
+      .app[data-view="chat"] { grid-template-areas: "main" "note"; grid-template-rows: minmax(0, 1fr) auto; }
+      .app[data-view="chat"] .sidebar, .app[data-view="chat"] .navigation { display: none; }
+      .app[data-view="moments"] { grid-template-areas: "main" "nav" "note"; }
+      .app[data-view="chat"] .workspace, .app[data-view="moments"] .workspace { display: grid; }
+      .chat .header { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; text-align: center; }
+      .back { display: grid; }
+      .messages { padding: 14px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <svg aria-hidden="true" hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a8 8 0 0 1-8 8 9 9 0 0 1-3.4-.7L4 20l1.3-4.2a8 8 0 1 1 15.2-4.3Z"/><path d="M9 11.5h.01m3.5 0h.01m3.5 0h.01" stroke-width="2.6"/></symbol>
+    <symbol id="icon-friends" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3"/><path d="M4 19v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1m1-14a3 3 0 0 1 0 6m3 8v-1a4 4 0 0 0-2-3.5"/></symbol>
+    <symbol id="icon-moments" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v4m0 8v4M4 12h4m8 0h4"/><circle cx="12" cy="12" r="1.5"/></symbol>
+    <symbol id="icon-back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="icon-heart" viewBox="0 0 24 24"><path d="M20.8 9.2c0 4.1-8.8 9.2-8.8 9.2s-8.8-5.1-8.8-9.2a4.5 4.5 0 0 1 8.8-1.3 4.5 4.5 0 0 1 8.8 1.3Z"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="5.7"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m14.5 6.5 3 3M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5 4 20Z"/></symbol>
+  </svg>
+  <div class="app" id="app" data-view="chats">
+    <nav class="navigation" aria-label="主导航">
+      <span class="wordmark">Zen</span>
+      <button type="button" data-view="chats" aria-current="page"><svg aria-hidden="true"><use href="#icon-chat"></use></svg>聊天</button>
+      <button type="button" data-view="friends"><svg aria-hidden="true"><use href="#icon-friends"></use></svg>通讯录</button>
+      <button type="button" data-view="moments"><svg aria-hidden="true"><use href="#icon-moments"></use></svg>朋友圈</button>
+    </nav>
+    <aside class="sidebar" id="sidebar">
+      <header class="header list-header"><h1 id="roster-title">Zen</h1></header>
+      <label class="search-bar">
+        <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+        <span class="visually-hidden">搜索沙沙</span>
+        <input id="search" type="search" placeholder="搜索" autocomplete="off">
+      </label>
+      <section class="roster" aria-labelledby="roster-title">
+        <p class="contact-index" id="contact-index" hidden>S</p>
+        <button class="conversation" id="conversation" type="button">
+          <span class="avatar" aria-hidden="true">沙<img src="../feed/assets/shasha-tsundere.webp" alt=""></span>
+          <span class="conversation-text">
+            <span class="conversation-title">
+              <span class="conversation-name">沙沙</span>
+              <time class="conversation-time" id="conversation-time" hidden></time>
+            </span>
+            <span class="preview" id="preview">发消息</span>
+          </span>
+        </button>
+        <p class="no-contacts" id="no-contacts" role="status" hidden>没有匹配的结果</p>
+      </section>
+    </aside>
+    <main class="workspace">
+      <section class="panel chat" id="chat" aria-labelledby="chat-title">
+        <header class="header">
+          <button class="back" id="back" type="button" aria-label="返回列表"><svg aria-hidden="true"><use href="#icon-back"></use></svg></button>
+          <h1 id="chat-title">沙沙</h1>
+        </header>
+        <div class="messages" id="messages" role="log" aria-label="聊天记录">
+          <p class="empty" id="empty">给沙沙发条消息吧</p>
+        </div>
+        <form class="composer" id="chat-form">
+          <label class="visually-hidden" for="message">消息</label>
+          <textarea id="message" rows="1" maxlength="1000" enterkeyhint="send" placeholder="发消息" required></textarea>
+          <button class="primary" type="submit">发送</button>
+        </form>
+      </section>
+      <section class="panel moments" id="moments" aria-labelledby="moments-title" hidden>
+        <header class="header">
+          <h1 id="moments-title">朋友圈</h1>
+          <button class="edit-moment" id="edit-moment" type="button" aria-expanded="false" aria-controls="moment-form">
+            <svg aria-hidden="true"><use href="#icon-edit"></use></svg>
+            <span>写动态</span>
+          </button>
+        </header>
+        <div class="timeline">
+          <div class="moments-cover"><strong>我</strong><span class="avatar self" aria-hidden="true">我</span></div>
+          <form class="moment-form" id="moment-form" hidden>
+            <label class="visually-hidden" for="moment">朋友圈动态</label>
+            <textarea id="moment" rows="3" maxlength="1000" placeholder="这一刻，想记下什么？" required></textarea>
+            <button class="primary" type="submit">发布动态</button>
+          </form>
+          <div class="posts" id="posts"></div>
+        </div>
+      </section>
+    </main>
+    <p class="storage-note" id="storage-note" role="status" hidden>浏览器无法保存本次改动。当前页面仍可使用。</p>
+  </div>
+  <template id="exchange-template">
+    <article class="exchange">
+      <time class="message-time"></time>
+      <div class="message outgoing"><span class="avatar self" aria-hidden="true">我</span><p class="bubble"><span class="visually-hidden">我：</span><span></span></p></div>
+      <div class="message"><span class="avatar" aria-hidden="true">沙<img src="../feed/assets/shasha-tsundere.webp" alt=""></span><p class="bubble"><span class="visually-hidden">沙沙：</span>哼</p></div>
+    </article>
+  </template>
+  <template id="post-template">
+    <article class="post">
+      <span class="avatar" aria-hidden="true"><span class="avatar-label"></span><img src="../feed/assets/shasha-tsundere.webp" alt="" hidden></span>
+      <div>
+        <h2></h2>
+        <p></p>
+        <div class="post-meta">
+          <span class="post-date"></span>
+          <button class="like" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-heart"></use></svg>赞</button>
+        </div>
+      </div>
+    </article>
+  </template>
+  <script>
+    (() => {
+      const storageKey = 'zen:v1';
+      const app = document.querySelector('#app');
+      const sidebar = document.querySelector('#sidebar');
+      const rosterTitle = document.querySelector('#roster-title');
+      const search = document.querySelector('#search');
+      const contactIndex = document.querySelector('#contact-index');
+      const noContacts = document.querySelector('#no-contacts');
+      const conversation = document.querySelector('#conversation');
+      const conversationTime = document.querySelector('#conversation-time');
+      const preview = document.querySelector('#preview');
+      const navigation = document.querySelector('.navigation');
+      const chat = document.querySelector('#chat');
+      const moments = document.querySelector('#moments');
+      const back = document.querySelector('#back');
+      const messages = document.querySelector('#messages');
+      const empty = document.querySelector('#empty');
+      const chatForm = document.querySelector('#chat-form');
+      const message = document.querySelector('#message');
+      const editMoment = document.querySelector('#edit-moment');
+      const momentForm = document.querySelector('#moment-form');
+      const moment = document.querySelector('#moment');
+      const posts = document.querySelector('#posts');
+      const storageNote = document.querySelector('#storage-note');
+      const exchangeTemplate = document.querySelector('#exchange-template');
+      const postTemplate = document.querySelector('#post-template');
+      const mobile = window.matchMedia('(max-width: 680px)');
+      const dateTime = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const clockTime = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      const shashaPost = { author: '沙沙', text: '今天也在院子里坐了一会儿。' };
+      let previousList = 'chats';
+      let state = { exchanges: [], posts: [], shashaLiked: false };
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        if (saved && Array.isArray(saved.exchanges) && Array.isArray(saved.posts)) state = saved;
+      } catch {
+        storageNote.hidden = false;
+      }
+
+      function save() {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(state));
+          storageNote.hidden = true;
+        } catch {
+          storageNote.hidden = false;
+        }
+      }
+
+      function setTime(element, timestamp, formatter = dateTime) {
+        element.dateTime = timestamp;
+        element.textContent = formatter.format(new Date(timestamp));
+      }
+
+      function appendExchange(exchange, previous) {
+        const entry = exchangeTemplate.content.firstElementChild.cloneNode(true);
+        const time = entry.querySelector('time');
+        time.hidden = Boolean(previous && Date.parse(exchange.time) - Date.parse(previous.time) < 5 * 60 * 1000);
+        if (!time.hidden) setTime(time, exchange.time);
+        entry.querySelector('.outgoing .bubble span:last-child').textContent = exchange.text;
+        messages.append(entry);
+      }
+
+      function scrollChat() {
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      function filterContacts() {
+        const matches = '沙沙'.includes(search.value.trim());
+        conversation.hidden = !matches;
+        noContacts.hidden = matches;
+        contactIndex.hidden = !matches || previousList !== 'friends';
+      }
+
+      function updateConversation() {
+        const last = state.exchanges[state.exchanges.length - 1];
+        conversationTime.hidden = previousList === 'friends' || !last;
+        if (!conversationTime.hidden) setTime(conversationTime, last.time, clockTime);
+        preview.textContent = previousList === 'friends' ? '虚拟好友' : (last ? '哼' : '发消息');
+      }
+
+      function show(view) {
+        if (view === 'chats' || view === 'friends') {
+          if (previousList !== view) search.value = '';
+          previousList = view;
+        }
+        app.dataset.view = view;
+        const section = view === 'chat' ? previousList : view;
+        const showingMoments = section === 'moments';
+        chat.hidden = showingMoments;
+        moments.hidden = !showingMoments;
+        sidebar.hidden = showingMoments;
+        for (const button of navigation.querySelectorAll('button')) {
+          if (button.dataset.view === section) button.setAttribute('aria-current', 'page');
+          else button.removeAttribute('aria-current');
+        }
+        rosterTitle.textContent = previousList === 'friends' ? '通讯录' : 'Zen';
+        filterContacts();
+        updateConversation();
+        if (view === 'chat' || !mobile.matches) conversation.setAttribute('aria-current', 'true');
+        else conversation.removeAttribute('aria-current');
+        if (!showingMoments) scrollChat();
+      }
+
+      function makePost(post, likeAction, liked) {
+        const entry = postTemplate.content.firstElementChild.cloneNode(true);
+        const avatar = entry.querySelector('.avatar');
+        avatar.querySelector('.avatar-label').textContent = post.author === '沙沙' ? '沙' : '我';
+        avatar.querySelector('img').hidden = post.author !== '沙沙';
+        avatar.classList.toggle('self', post.author === '我');
+        entry.querySelector('h2').textContent = post.author;
+        entry.querySelector('p').textContent = post.text;
+        const date = entry.querySelector('.post-date');
+        if (post.time) {
+          const time = document.createElement('time');
+          setTime(time, post.time);
+          date.replaceWith(time);
+        } else {
+          date.textContent = '沙沙的动态';
+        }
+        const like = entry.querySelector('.like');
+        like.setAttribute('aria-pressed', String(Boolean(liked)));
+        like.addEventListener('click', () => {
+          like.setAttribute('aria-pressed', String(likeAction()));
+          save();
+        });
+        return entry;
+      }
+
+      function makeOwnPost(post) {
+        return makePost(post, () => {
+          post.liked = !post.liked;
+          return post.liked;
+        }, post.liked);
+      }
+
+      navigation.addEventListener('click', event => {
+        const tab = event.target.closest('button[data-view]');
+        if (tab) show(tab.dataset.view);
+      });
+
+      search.addEventListener('input', filterContacts);
+
+      conversation.addEventListener('click', () => {
+        show('chat');
+        if (mobile.matches) back.focus();
+        else message.focus();
+      });
+
+      back.addEventListener('click', () => {
+        show(previousList);
+        conversation.focus();
+      });
+
+      mobile.addEventListener('change', () => show(app.dataset.view));
+
+      chatForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const text = message.value.trim();
+        if (!text) return;
+
+        // 一次保存整轮对话，刷新时用户消息和固定回复会一起恢复。
+        const exchange = { text, time: new Date().toISOString() };
+        const previous = state.exchanges[state.exchanges.length - 1];
+        state.exchanges.push(exchange);
+        save();
+        empty.hidden = true;
+        appendExchange(exchange, previous);
+        message.value = '';
+        message.focus({ preventScroll: true });
+        updateConversation();
+        scrollChat();
+      });
+
+      message.addEventListener('keydown', event => {
+        // 中文输入法用回车确认候选词时，保留输入法自己的处理。
+        if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+        event.preventDefault();
+        chatForm.requestSubmit();
+      });
+
+      function showMomentForm(open) {
+        momentForm.hidden = !open;
+        editMoment.setAttribute('aria-expanded', String(open));
+        editMoment.querySelector('span').textContent = open ? '收起' : '写动态';
+        if (open) moment.focus();
+      }
+
+      editMoment.addEventListener('click', () => showMomentForm(momentForm.hidden));
+
+      momentForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const text = moment.value.trim();
+        if (!text) return;
+        const post = { author: '我', text, time: new Date().toISOString(), liked: false };
+        state.posts.unshift(post);
+        save();
+        posts.prepend(makeOwnPost(post));
+        moment.value = '';
+        showMomentForm(false);
+        editMoment.focus();
+      });
+
+      empty.hidden = state.exchanges.length > 0;
+      for (const [index, exchange] of state.exchanges.entries()) appendExchange(exchange, state.exchanges[index - 1]);
+      for (const post of state.posts) posts.append(makeOwnPost(post));
+      posts.append(makePost(shashaPost, () => {
+        state.shashaLiked = !state.shashaLiked;
+        return state.shashaLiked;
+      }, state.shashaLiked));
+      show('chats');
+    })();
+  </script>
+</body>
+</html>
