@@ -354,7 +354,14 @@ git add -A && git commit -m "..." && git push origin main
 ssh root@8.156.79.45 'cd /opt/garden && git fetch --depth 1 origin main && git reset --hard FETCH_HEAD'
 ```
 
-静态文件更新后立即生效。如果改动涉及 `server/`，拉取代码后运行 `systemctl restart garden` 重新加载后端。发布后自检：
+静态文件更新后立即生效。以下改动拉取后**必须** `systemctl restart garden`，否则进程内存里还是旧模块：
+
+- 任何 `server/` 下的文件；
+- `tree/mahjong-rules.mjs`、`tree/mahjong-engine.mjs` —— 它们被 `server/_shared/mahjong-state.js` 静态 import，结算重放用的是进程里的那一份。
+
+2026-12-10 的事故就是漏了这一步：服务端还按旧的目标分/锦囊上限重放，浏览器已用新规则打完，结算与放弃全部返回「牌局记录有误，无法结算」。静态资源改了不用重启，**被后端 import 的 `tree/*.mjs` 改了必须重启**。
+
+发布后自检：
 
 ```bash
 curl -s http://8.156.79.45:8080/tree/ | grep -o 'garden.js?v=[0-9.]*'
