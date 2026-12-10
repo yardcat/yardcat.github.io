@@ -8,7 +8,7 @@ import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, SELF_DRAW_MULTIPLIER, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, jokerRoom,
-  meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, tileName, tileSuit, waitingTiles,
+  meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, tileName, tileSuit,
 } from './mahjong-rules.mjs?v=3.6.48';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
@@ -211,7 +211,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     dialog.dataset.appearance = resolved;
     if (standalone) {
       document.documentElement.dataset.appearance = resolved;
-      themeColor?.setAttribute('content', resolved === 'dark' ? '#141b30' : '#ecf0ff');
+      const themeColors = { light: '#ecf0ff', dark: '#141b30', sakura: '#fae8ed', rose: '#291822' };
+      themeColor?.setAttribute('content', themeColors[resolved]);
     }
   }
 
@@ -631,9 +632,6 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const sameSuit = selected.length >= 8 && isSingleSuit(selected);
     const drawCost = game.nextDrawCost ?? extraDrawCost(game.roundDraws ?? 0, game.props);
     const fullHand = game.hand.length >= HAND_LIMIT;
-    const waiting = locked || game.pendingDraw ? { hits: 0, matches: [] }
-      : waitingTiles(selected, game.remaining, context, game.remainingEnhanced,
-        { paid: drawCost > 0 });
     const tableBlocked = !localTableReady || busy || Boolean(pending) || Boolean(confirmAction)
       || Boolean(localRun?.settledReason);
     const blocked = tableBlocked || Boolean(game.pendingCopy) || Boolean(game.pendingPick);
@@ -695,12 +693,6 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     renderFormula(meld, selected.length, game, context, sameSuit, playIds.length);
     renderRoundChoices(game, tableBlocked);
 
-    const waits = find('waits');
-    const len = selected.length;
-    const waitHuLengths = game.jokers?.includes('flexSevenPairs') ? [7, 9, 10, 11, 13] : [7, 10, 13];
-    waits.hidden = locked || !((len >= 1 && len <= 4) || waitHuLengths.includes(len)) || !waiting.matches.length;
-    waits.replaceChildren(...(waits.hidden ? [] : waiting.matches.map(({ kind, count, meld }) =>
-      make('span', `${tileName(kind)} ×${count} · ${meld.name}${meld.selfDrawBonus !== undefined ? ' · 自摸' : ''}`))));
     find('preview').hidden = !locked && !selected.length;
   }
 
@@ -1279,7 +1271,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     find('progress').value = Math.min(game.roundPoints ?? 0, target);
     find('counts').replaceChildren(
       tableStat('可出牌', String(game.plays)),
-      tableStat('可换牌', String(game.discards)),
+      tableStat('换牌/摸打', String(game.discards)),
       tableStat('余牌', `${game.deckCount}/${game.deckSize ?? 108}`),
       tableStat('积分', String(game.gold ?? 0), 'gold'),
       tableStat('总得分', (game.points ?? 0).toLocaleString('zh-CN')),

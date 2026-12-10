@@ -90,7 +90,6 @@ export function createMahjongDialog({ followGarden = false } = {}) {
               <summary>计分明细</summary>
               <div id="mahjong-triggers" class="mahjong-triggers"></div>
             </details>
-            <div id="mahjong-waits" class="mahjong-waits" hidden></div>
           </div>
         </div>
         <div id="mahjong-shop" class="mahjong-shop" hidden>
@@ -168,6 +167,12 @@ export function createMahjongDialog({ followGarden = false } = {}) {
             </span></label>
             <label><input name="mahjong-appearance" type="radio" value="dark"><span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A8 8 0 0 1 9 4a8.5 8.5 0 1 0 11 11Z"/></svg>深色
+            </span></label>
+            <label><input name="mahjong-appearance" type="radio" value="sakura"><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M12 10c-4-7 4-7 0 0Zm2 1c7-4 7 4 0 0Zm-1 3c4 7-4 7 0 0Zm-3-1c-7 4-7-4 0 0Z"/></svg>樱花粉
+            </span></label>
+            <label><input name="mahjong-appearance" type="radio" value="rose"><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M12 10c-4-7 4-7 0 0Zm2 1c7-4 7 4 0 0Zm-1 3c4 7-4 7 0 0Zm-3-1c-7 4-7-4 0 0Z"/></svg>深玫瑰
             </span></label>
           </div>
         </fieldset>
@@ -254,7 +259,7 @@ export function createMahjongDialog({ followGarden = false } = {}) {
       <div class="mahjong-guide-body">
         <p>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张可打短手。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
         <p id="mahjong-guide-hu-tiers"></p>
-        <p>第三关开局直接定缺，清掉缺门后才能胡牌。摸打后可选一张打出；新牌能成胡时，也可以点「自摸」或「胡牌」选牌，或手动选牌，再确认出牌。选出差一张就能胡的牌，可查看等张和单摸概率。</p>
+        <p>第三关开局直接定缺，清掉缺门后才能胡牌。摸打后可选一张打出；新牌能成胡时，也可以点「自摸」或「胡牌」选牌，或手动选牌，再确认出牌。</p>
         <p id="mahjong-self-draw-guide" hidden></p>
         <p><strong>连势（换着出牌）</strong>：相邻两手打出不同大类的牌型（大类见下方：对子类 / 连张类 / 同牌类 / 复合类 / 川麻胡牌，例如先出「顺子」再出「对子」或「刻子」），本手额外 2 倍。</p>
         <p><strong>积分</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 积分多领 1 积分，利息上限为 5。每关的加摸费用按 1→2→3→4 积分递增，之后每次 4 积分。付费摸来的手气牌计分时加 10 底分。</p>
