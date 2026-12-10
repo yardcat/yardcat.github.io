@@ -86,7 +86,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 /* 挂在可见画幅上，手机横向拖动小院时也能读到完整横幅。 */
 .welcome-banner {
   z-index: 9;
-  top: 1.05rem;
+  top: 2rem;
   left: 50%;
   translate: -50%;
   width: clamp(13.5rem, 34%, 21rem);
@@ -827,12 +827,12 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .scene-scroll::-webkit-scrollbar { display: none; }
   .scene { width: clamp(46rem, 200vw, 66rem); min-height: 0; height: 100%; border-radius: 0; }
   .welcome-banner {
-    top: calc(3.65rem + env(safe-area-inset-top));
+    top: calc(6.9rem + env(safe-area-inset-top));
     width: min(14.5rem, calc(100% - 3.5rem));
     font-size: clamp(.95rem, 4vw, 1.12rem);
   }
   .welcome-banner span { min-height: 2.15rem; }
-  .barrage-layer { top: calc(6.2rem + env(safe-area-inset-top)); left: 0; right: 0; width: 100%; height: min(18vh, 8rem); }
+  .barrage-layer { top: calc(9.5rem + env(safe-area-inset-top)); left: 0; right: 0; width: 100%; height: min(18vh, 8rem); }
   .dig-caption { left: 50%; }
   .item-pouch, .debug-panel, .debug-reopen { right: var(--scene-right-inset); left: auto; translate: none; }
   .time-switch { top: calc(7.6rem + env(safe-area-inset-top)); left: var(--scene-left-inset); }
@@ -1591,7 +1591,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong-feedback-layer {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 25;
   overflow: hidden;
   pointer-events: none;
 }
@@ -1629,6 +1629,120 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   35% { opacity: 1; transform: translate(-50%, calc(-55% - var(--feedback-offset, 0px))) scale(1); }
   75% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, calc(-125% - var(--feedback-offset, 0px))) scale(.96); }
+}
+.mahjong-firework {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.mahjong-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: .42rem;
+  height: .42rem;
+  border-radius: 50%;
+  background: var(--spark-color, #ffd859);
+  box-shadow: 0 0 .5rem var(--spark-color, #ffd859), 0 0 .9rem #ffffffa6;
+  animation: mahjong-spark-fly .92s cubic-bezier(.12, .78, .28, 1) var(--spark-delay, 0ms) both;
+}
+.mahjong-firework.is-soft .mahjong-spark {
+  width: .32rem;
+  height: .32rem;
+  animation-duration: .72s;
+}
+@keyframes mahjong-spark-fly {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2); }
+  18% { opacity: 1; transform: translate(calc(-50% + var(--dx) * .45), calc(-50% + var(--dy) * .45)) scale(1.25); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 18px)) scale(.15); }
+}
+.mahjong-hu-banner {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  display: grid;
+  justify-items: center;
+  gap: .18rem;
+  padding: .78rem 1.55rem;
+  border: 1px solid #ffe49eb8;
+  border-radius: 1.25rem;
+  background:
+    linear-gradient(125deg, #ffffff54 0%, transparent 42%, transparent 70%, #ffd56e38 100%),
+    linear-gradient(160deg, #5d1828e0, #8a2335d4 52%, #4a1222e6);
+  box-shadow:
+    inset 0 1px 1.5px #fff1c2cc,
+    0 0 0 1px #ffd36e66,
+    0 0 2.2rem #ffbe4f70,
+    0 .85rem 2rem #19070d75;
+  color: #fff6dc;
+  text-align: center;
+  white-space: nowrap;
+  animation: mahjong-hu-banner-in 2.15s cubic-bezier(.18, .85, .32, 1.1) both;
+}
+.mahjong-hu-tag {
+  font-size: .72rem;
+  font-weight: 750;
+  letter-spacing: .16em;
+  color: #ffe39b;
+}
+.mahjong-hu-name {
+  font-size: clamp(1.5rem, 5.5vw, 2.2rem);
+  font-weight: 900;
+  letter-spacing: .08em;
+  background: linear-gradient(180deg, #fffdf2 12%, #ffe082 55%, #f5a638 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 4px #2a091299);
+}
+.mahjong-hu-score {
+  font-size: .88rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: #ffefc4;
+}
+@keyframes mahjong-hu-banner-in {
+  0% { opacity: 0; transform: translate(-50%, -42%) scale(.68); filter: brightness(1.35); }
+  14% { opacity: 1; transform: translate(-50%, -52%) scale(1.06); filter: brightness(1.08); }
+  22% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: none; }
+  78% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -68%) scale(.94); }
+}
+.mahjong-play-banner {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .42rem .92rem;
+  border: 1px solid #ffffffb5;
+  border-radius: 999px;
+  background: linear-gradient(155deg, #ffffff6b, #dff2ff42), #15345ecc;
+  box-shadow: inset 0 1px 1px #ffffffcf, 0 0 1.2rem #72c8ff59, 0 .45rem 1rem #0b1b364d;
+  color: #f6fbff;
+  font-size: clamp(.86rem, 2.8vw, 1.04rem);
+  white-space: nowrap;
+  animation: mahjong-play-banner-in 1.12s cubic-bezier(.18, .82, .32, 1.1) both;
+}
+.mahjong-play-score { color: #ffe38e; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mahjong-play-chain {
+  padding: .08rem .38rem;
+  border-radius: 999px;
+  background: #ffd36e38;
+  border: 1px solid #ffd36e8c;
+  color: #ffe8a3;
+  font-style: normal;
+  font-size: .68rem;
+  font-weight: 750;
+}
+@keyframes mahjong-play-banner-in {
+  0% { opacity: 0; transform: translate(-50%, -18%) scale(.78); }
+  18% { opacity: 1; transform: translate(-50%, -52%) scale(1.05); }
+  30% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; transform: translate(-50%, -56%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -95%) scale(.95); }
 }
 .mahjong-hud progress {
   appearance: none;
@@ -1954,11 +2068,31 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   pointer-events: none;
 }
 @keyframes mahjong-draw-in {
-  from { opacity: 0; transform: translateY(.55rem) scale(.86); }
-  60% { opacity: 1; transform: translateY(-.1rem) scale(1.035); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translateY(-.85rem) scale(.84) rotate(-3deg); filter: brightness(1.35); }
+  60% { opacity: 1; transform: translateY(.08rem) scale(1.04) rotate(.6deg); filter: brightness(1.1); }
+  to { opacity: 1; transform: none; filter: none; }
 }
-.mahjong-tile.is-drawn { animation: mahjong-draw-in .32s cubic-bezier(.18, .8, .3, 1.15); }
+@keyframes mahjong-discard-out {
+  0% { opacity: 1; transform: translateY(-.34rem) scale(1.05); filter: brightness(1.1); }
+  100% { opacity: 0; transform: translateY(-2.4rem) scale(.72) rotate(var(--discard-tilt, 6deg)); filter: brightness(1.35) blur(1px); }
+}
+.mahjong-tile.is-drawn { animation: mahjong-draw-in .36s cubic-bezier(.18, .82, .32, 1.15) var(--draw-delay, 0ms) both; }
+.mahjong-tile-ghost {
+  position: fixed;
+  z-index: 20;
+  margin: 0;
+  pointer-events: none;
+  animation: mahjong-discard-out .34s cubic-bezier(.32, .08, .24, 1) var(--discard-delay, 0ms) forwards;
+}
+.mahjong-tile-ghost.is-playing-out {
+  animation-name: mahjong-play-out;
+  animation-duration: .42s;
+}
+@keyframes mahjong-play-out {
+  0% { opacity: 1; transform: translateY(-.34rem) scale(1.06); filter: brightness(1.15); }
+  45% { opacity: .95; transform: translateY(-2.2rem) scale(1.12); box-shadow: 0 0 1rem #ffd86e99; filter: brightness(1.25); }
+  100% { opacity: 0; transform: translateY(-4.2rem) scale(.76); filter: brightness(1.45) blur(1px); }
+}
 .mahjong-tile.is-drawn.is-self-draw { box-shadow: 0 0 0 2px #f2c773, 0 0 .7rem #f2c77399, var(--mahjong-tile-depth); }
 .mahjong-tile.is-missing-suit { border-color: #a55c39; border-bottom-color: #a55c39; }
 .mahjong-tile.is-suit-preview { outline: 2px solid #e3b373; outline-offset: 2px; }
@@ -2589,7 +2723,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mahjong .button, .mahjong-tile { transition: none; }
-  .mahjong-tile.is-drawn { animation: none; }
+  .mahjong-tile.is-drawn, .mahjong-tile-ghost, .mahjong-spark, .mahjong-hu-banner, .mahjong-play-banner { animation: none; }
   .mahjong-feedback-float {
     animation: none;
     transform: translate(-50%, calc(-80% - var(--feedback-offset, 0px)));

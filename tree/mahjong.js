@@ -331,6 +331,55 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
     find('gain-status').textContent = announcement.join('，');
   }
 
+  function spawnFireworkBurst(layer, xPct, yPct, count, delayMs, soft = false) {
+    const colors = soft
+      ? ['#ffe484', '#9ee8ff', '#ffffff', '#ffd070']
+      : ['#ffd859', '#ff647c', '#5ce6b4', '#72d6ff', '#ff9f5a', '#e4b8ff'];
+    const burst = make('div', '', soft ? 'mahjong-firework is-soft' : 'mahjong-firework');
+    burst.style.left = `${xPct}%`;
+    burst.style.top = `${yPct}%`;
+    for (let i = 0; i < count; i += 1) {
+      const angle = (Math.PI * 2 * i) / count + (i % 2 ? 0.12 : -0.08);
+      const distance = (soft ? 38 : 66) + (i % 4) * (soft ? 10 : 20);
+      const spark = make('span', '', 'mahjong-spark');
+      spark.style.setProperty('--dx', `${(Math.cos(angle) * distance).toFixed(1)}px`);
+      spark.style.setProperty('--dy', `${(Math.sin(angle) * distance).toFixed(1)}px`);
+      spark.style.setProperty('--spark-color', colors[i % colors.length]);
+      spark.style.setProperty('--spark-delay', `${delayMs + (i % 3) * 24}ms`);
+      burst.append(spark);
+    }
+    layer.append(burst);
+    setTimeout(() => burst.remove(), delayMs + (soft ? 900 : 1300));
+  }
+
+  function playPlayEffect(lastPlay) {
+    if (!lastPlay || !dialog.open || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const layer = find('feedback-layer');
+    const scoreText = `+${Number(lastPlay.score ?? 0).toLocaleString('zh-CN')}`;
+    if (lastPlay.huTier) {
+      const tagText = `${lastPlay.selfDrawBonus !== undefined ? '自摸胡牌' : '胡牌'} · ${lastPlay.huTier}`;
+      const banner = make('div', '', 'mahjong-hu-banner');
+      banner.append(
+        make('span', tagText, 'mahjong-hu-tag'),
+        make('strong', lastPlay.name, 'mahjong-hu-name'),
+        make('span', `${scoreText} 分${lastPlay.selfDrawBonus !== undefined ? ` · 自摸 ×${SELF_DRAW_MULTIPLIER}` : ''}`, 'mahjong-hu-score'),
+      );
+      layer.append(banner);
+      setTimeout(() => banner.remove(), 2200);
+      spawnFireworkBurst(layer, 24, 29, 16, 0);
+      spawnFireworkBurst(layer, 76, 27, 16, 130);
+      spawnFireworkBurst(layer, 50, 19, 20, 260);
+      spawnFireworkBurst(layer, 36, 44, 14, 410);
+      return;
+    }
+    const banner = make('div', '', 'mahjong-play-banner');
+    banner.append(make('strong', lastPlay.name), make('span', scoreText, 'mahjong-play-score'));
+    if (lastPlay.chain) banner.append(make('em', '连势', 'mahjong-play-chain'));
+    layer.append(banner);
+    setTimeout(() => banner.remove(), 1150);
+    spawnFireworkBurst(layer, 50, 52, 10, 0, true);
+  }
+
   function renderGuide(game) {
     const levels = game?.levels ?? {};
     find('guide-hu-tiers').textContent = Object.entries(HU_TIERS).map(([count, tier]) =>
@@ -726,8 +775,69 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
       }
       return tile;
     }));
+    let drawIndex = 0;
+    for (const tile of hand.children) {
+      if (!tile.classList.contains('is-drawn')) continue;
+      tile.style.setProperty('--draw-delay', `${drawIndex * 45}ms`);
+      drawIndex += 1;
+    }
     renderSelection();
     if (focusedTile) hand.querySelector(`[data-tile="${focusedTile}"]:not(:disabled)`)?.focus({ preventScroll: true });
+  }
+
+  function captureHandSnapshot(discardIds) {
+    if (!discardIds?.length || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
+    const discardSet = new Set(discardIds);
+    const ghosts = [];
+    const keptRects = new Map();
+    for (const tile of hand.children) {
+      const id = Number(tile.querySelector('[data-tile]')?.dataset.tile);
+      if (!id) continue;
+      const rect = tile.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      if (discardSet.has(id)) {
+        const ghost = tile.cloneNode(true);
+        ghost.classList.remove('is-selected', 'is-drawn', 'is-recent');
+        ghost.classList.add('mahjong-tile-ghost');
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.querySelectorAll('button').forEach(btn => { btn.disabled = true; btn.tabIndex = -1; });
+        ghosts.push({ ghost, rect, index: ghosts.length });
+      } else {
+        keptRects.set(id, rect);
+      }
+    }
+    return ghosts.length ? { ghosts, keptRects } : null;
+  }
+
+  function playHandTransition(snapshot, mode = 'discard') {
+    if (!snapshot) return;
+    const { ghosts, keptRects } = snapshot;
+    for (const { ghost, rect, index } of ghosts) {
+      if (mode === 'play') ghost.classList.add('is-playing-out');
+      ghost.style.left = `${rect.left}px`;
+      ghost.style.top = `${rect.top}px`;
+      ghost.style.width = `${rect.width}px`;
+      ghost.style.height = `${rect.height}px`;
+      ghost.style.setProperty('--discard-delay', `${index * 28}ms`);
+      ghost.style.setProperty('--discard-tilt', `${(index % 2 ? -1 : 1) * (4 + (index % 3) * 2)}deg`);
+      dialog.append(ghost);
+      const cleanup = () => ghost.remove();
+      ghost.addEventListener('animationend', cleanup, { once: true });
+      setTimeout(cleanup, 500);
+    }
+    for (const tile of hand.children) {
+      const id = Number(tile.querySelector('[data-tile]')?.dataset.tile);
+      const prev = keptRects.get(id);
+      if (!prev) continue;
+      const next = tile.getBoundingClientRect();
+      const dx = prev.left - next.left;
+      const dy = prev.top - next.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      tile.animate?.(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+        { duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+      );
+    }
   }
 
   function renderBonuses(game) {
@@ -1354,11 +1464,16 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
     const growthNotices = Object.entries(next.jokerGrowth ?? {})
       .filter(([id, value]) => value > (localRun.jokerGrowth?.[id] ?? 0))
       .map(([id, value]) => `${JOKERS[id].name} · ${jokerGrowthText(id, value)}`);
+    const transitionMode = action === 'play' ? 'play' : 'discard';
+    const transition = ['play', 'discard', 'trim-hand', 'finish-draw'].includes(action)
+      ? captureHandSnapshot(details?.ids)
+      : null;
     localRun = next;
     selection.clear();
     lastHintIds = [];
     message = [notice, ...growthNotices].filter(Boolean).join(' · ');
     showGains(feedback, next.gold - previousGold);
+    if (action === 'play') playPlayEffect(next.lastPlay);
     if (reason) {
       settleRun(reason);
       return;
@@ -1366,6 +1481,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
     writeRun(localRun);
     state = { ...(state ?? {}), table: 'playing', game: publicRun(localRun) };
     render();
+    playHandTransition(transition, transitionMode);
     if (action === 'continue-final') hand.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
   }
 
