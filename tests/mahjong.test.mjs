@@ -832,9 +832,9 @@ test('听用和隔山顺参与实际成牌，五张小胡遵守定缺', () => {
   assert.equal(evaluateMeld(small, { ...version, jokers: ['smallHu'], huBlocked: true }), null);
 });
 
-test('持有六个锦囊后，小铺拒绝购买第七个', () => {
+test('持有八个锦囊后，小铺拒绝购买第九个', () => {
   const run = createRun(operationId(9), { seed: 77 });
-  const kits = ['double', 'ginkgo', 'lamp', 'terminal', 'hoarder', 'clay'];
+  const kits = ['double', 'ginkgo', 'lamp', 'terminal', 'hoarder', 'clay', 'silk', 'bloom'];
   Object.assign(run, {
     phase: 'shop', gold: 100,
     shop: { jokers: [...kits, 'lastStand'], planets: [], tarots: [], props: [], rerollCost: 3 },
@@ -842,7 +842,7 @@ test('持有六个锦囊后，小铺拒绝购买第七个', () => {
   for (const item of kits) {
     assert.equal(moveRun(run, { action: 'buy-joker', item }).error, undefined);
   }
-  assert.match(moveRun(run, { action: 'buy-joker', item: 'lastStand' }).error, /最多 6 个/);
+  assert.match(moveRun(run, { action: 'buy-joker', item: 'lastStand' }).error, /最多 8 个/);
   assert.deepEqual(run.jokers, kits);
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
   assert.deepEqual(run.shop.jokers, []);

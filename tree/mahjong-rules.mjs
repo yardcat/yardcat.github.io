@@ -11,7 +11,7 @@ export const HU_TIERS = {
   14: { name: '超级胡', chips: 60, mult: 6, gold: 12 },
 };
 export const REROLL_BASE_COST = 3;
-export const MAX_KITS = 6;
+export const MAX_KITS = 8;
 export const STARTING_HAND = 11;
 export const HAND_LIMIT = 14;
 export const PLAYS_PER_ROUND = 4;
