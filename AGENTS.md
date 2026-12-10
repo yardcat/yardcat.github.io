@@ -106,10 +106,11 @@ garden.js import  tree-art 3.1.0 · leaves 3.1.2 · animals 3.2.9 · sky 3.1.2
 
 规矩：
 
-1. 改了 `tree/x.js` → 把**所有 import 它的地方**的 `?v=` 一起升（`grep -rn "x.js?v=" tree/`）。
-2. 改了 `style.css` → 升 `tree/index.html` 里的 `style.css?v=`。
+1. 改了 `tree/x.js` → 把**所有 import 它的地方**的 `?v=` 一起升（`grep -rn "x.js?v=" tree/ majiang/`）。
+2. 改了 `style.css` → 升 `tree/index.html` 和 `majiang/index.html` 里的 `style.css?v=`。
 3. 改了 `garden.js` → 升 `tree/index.html` 里的 `garden.js?v=`。
-4. 一次功能改动通常同时升「发布号」（`style.css` + `garden.js`）和一个模块号，提交信息里写 `(v3.8.0)`。
+4. 改了麻将相关模块（`style.css`、`mahjong.js`、`mahjong-view.js`）或发布时，必须同步更新 `majiang/index.html` 的 `?v=`，确保 `/majiang` 与 `/tree/` 一致生效。
+5. 一次功能改动通常同时升「发布号」（`style.css` + `garden.js`）和一个模块号，提交信息里写 `(v3.8.0)`。
 
 `shared-garden.js` 被 `garden.js`、`barrage.js`、`treasure.js`、`mahjong.js` 引用，**版本号必须一致**（当前都是 3.5.1），避免浏览器重复加载同一模块。
 
