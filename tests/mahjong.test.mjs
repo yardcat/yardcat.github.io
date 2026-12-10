@@ -444,7 +444,7 @@ test('定缺检查未选手牌，清缺后可按牌墙等张加摸自摸', () =>
   });
   Object.assign(run, { round: 2, cleared: 2, boss: 'missingSuit', openingStep: 'suit' });
 
-  assert.deepEqual(BLINDS.map(blind => blind.target), [520, 1320, 2640, 4900, 8400, 13200, 20000, 31200]);
+  assert.deepEqual(BLINDS.map(blind => blind.target), [300, 700, 1800, 3500, 6500, 12000, 18000, 25000]);
   assert.equal(moveRun(run, { action: 'choose-suit', item: 2 }).error, undefined);
   assert.equal(evaluateMeld([...wait, win], scoringContext(run)), null);
   assert.equal(moveRun(run, { action: 'discard', ids: [missing.id] }).error, undefined);
