@@ -736,7 +736,7 @@ function ensureMahjong() {
   if (loadingMahjong) return loadingMahjong;
   loadingMahjong = Promise.all([
     import('./mahjong-view.js?v=1.0.18'),
-    import('./mahjong.js?v=3.7.113'),
+    import('./mahjong.js?v=3.7.114'),
   ]).then(([{ createMahjongDialog }, { mountMahjong }]) => {
     mahjong = mountMahjong(createMahjongDialog({ followGarden: true }), {
       gardenPeriod: sky.state.period,

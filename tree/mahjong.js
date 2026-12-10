@@ -90,7 +90,7 @@ function getToken(key) {
   return token;
 }
 
-export function mountMahjong(dialog, { free = false, showRanking = true, showRankingDetails = true,
+export function mountMahjong(dialog, { free = false, showRanking = true, showRankingDetails = true, showFinishDialog = true,
   gardenPeriod, syncWallet, openShop, onToggle, onRunChange } = {}) {
   const storageKey = key => free ? `majiang:${key}` : key;
   const find = name => dialog.querySelector(`#mahjong-${name}`);
@@ -1374,7 +1374,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         localRun = null;
         writeRun(null);
         state = operation.action === 'restart' ? { ...response, receipt: undefined } : response;
-        if (dialog.open && operation.action === 'settle' && response.receipt?.reason === 'cleared') {
+        if (showFinishDialog && dialog.open && operation.action === 'settle' && response.receipt?.reason === 'cleared') {
           showFinish(response.receipt);
         }
       } else {

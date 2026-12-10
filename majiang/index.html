@@ -24,12 +24,12 @@
     main .button.primary:hover:enabled { background: var(--ui-primary-hover); }
   </style>
   <script type="module">
-    import { mountMahjong } from '/tree/mahjong.js?v=3.7.113';
+    import { mountMahjong } from '/tree/mahjong.js?v=3.7.114';
     import { createMahjongDialog } from '/tree/mahjong-view.js?v=1.0.18';
 
     const launch = document.querySelector('#launch');
     const showRankingDetails = !['/mj', '/mj/'].includes(location.pathname);
-    const mahjong = mountMahjong(createMahjongDialog(), { free: true, showRankingDetails });
+    const mahjong = mountMahjong(createMahjongDialog(), { free: true, showRankingDetails, showFinishDialog: showRankingDetails });
     const open = () => mahjong.open({ returnFocus: launch });
     launch.addEventListener('click', open);
     launch.disabled = false;
