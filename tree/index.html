@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.139">
-  <script type="module" src="./garden.js?v=3.36.139"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.142">
+  <script type="module" src="./garden.js?v=3.36.140"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.139" hidden>v3.36.139</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.142" hidden>v3.36.142</span>
     </header>
 
     <div class="garden-layout">
@@ -531,7 +531,6 @@
       <h2 id="treasure-title">沙沙的宝箱</h2>
       <p class="treasure-balance"><span id="treasure-balance">—</span> 沙币</p>
     </div>
-    <button id="open-shasha-match" class="button hang shasha-match-entry" type="button" aria-haspopup="dialog" aria-controls="shasha-match">沙沙消消乐</button>
     <div class="treasure-tabs" role="tablist" aria-label="宝箱与商店">
       <button type="button" role="tab" id="treasure-tab-items" aria-controls="treasure-panel-items" aria-selected="true">我的宝物</button>
       <button type="button" role="tab" id="treasure-tab-shop" aria-controls="treasure-panel-shop" aria-selected="false" tabindex="-1">商店</button>

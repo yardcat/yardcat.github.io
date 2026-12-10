@@ -10,7 +10,7 @@ import { createBarrage } from './barrage.js?v=3.4.10';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.4';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.24';
+import { mountTreasure } from './treasure.js?v=3.22.25';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.4';
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.13';
 import { createVisitors } from './visitors.js?v=1.7.6';
@@ -635,11 +635,9 @@ visitors = createVisitors(scene, {
 });
 let shashaMatch;
 let loadingShashaMatch;
-const matchEntry = document.querySelector('#open-shasha-match');
-async function openShashaMatch(returnFocus = matchEntry, beforeOpen) {
+async function openShashaMatch(returnFocus, beforeOpen) {
   if (loadingShashaMatch) return;
   if (!shashaMatch) {
-    matchEntry.textContent = '正在打开…';
     loadingShashaMatch = import('./shasha-match.js?v=1.0.4');
     try {
       const { mountShashaMatch } = await loadingShashaMatch;
@@ -649,11 +647,8 @@ async function openShashaMatch(returnFocus = matchEntry, beforeOpen) {
         onToggle: setScenePaused,
         getShashaOutfit: shashaPerformance.outfit,
       });
-      matchEntry.textContent = '沙沙消消乐';
     } catch {
-      matchEntry.textContent = '重试打开消消乐';
-      if (!document.querySelector('#treasure').open) notify('暂时打不开沙沙消消乐，请重试。', 'error');
-      return;
+      return false;
     } finally {
       loadingShashaMatch = null;
     }
@@ -661,7 +656,6 @@ async function openShashaMatch(returnFocus = matchEntry, beforeOpen) {
   beforeOpen?.();
   shashaMatch.open(returnFocus);
 }
-matchEntry.addEventListener('click', () => openShashaMatch());
 let sharedOutfits = {};
 const previewOutfits = {};
 function applyOutfits() {

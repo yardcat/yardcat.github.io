@@ -503,6 +503,14 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     button.textContent = resuming ? '继续牌局' : '使用';
     button.disabled = owned === 0 && !resuming;
     button.setAttribute('aria-label', resuming ? '继续进行中的花开半夏麻将局' : `使用一份${item.name}`);
+    if (item.opensMatch) {
+      // 开局就扣券，余票为零时也要能从入场券回到已有的游戏。
+      button.textContent = '进入大厅';
+      button.disabled = false;
+      button.setAttribute('aria-label', '进入沙沙消消乐大厅');
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-controls', 'shasha-match');
+    }
     button.addEventListener('click', () => useOne(item, button, message));
     return button;
   }
@@ -619,10 +627,11 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const returnFocus = button === document.activeElement;
     const fromPouch = message === pouchStatus;
     if (item.opensMatch) {
-      const focus = fromPouch ? pouchToggle : document.querySelector('#open-shasha-match');
-      hooks.openShashaMatch?.(focus, () => {
+      message.textContent = '';
+      const opened = await hooks.openShashaMatch?.(fromPouch ? pouchToggle : shopTabGoods, () => {
         if (fromPouch) setPouchOpen(false);
       });
+      if (opened === false) message.textContent = '暂时打不开沙沙消消乐，请重试。';
       return;
     }
     if (item.opensMahjong) {
