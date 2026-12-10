@@ -336,7 +336,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         goldIndex += 1;
       }
       layer.append(popup);
-      setTimeout(() => popup.remove(), 3600);
+      // 2s 动画 + 最多 400ms 的错峰延迟，留一点余量再摘掉节点。
+      setTimeout(() => popup.remove(), 2600);
       announcement.push(`${entry.label}增加 ${amount}`);
     }
     find('gain-status').textContent = announcement.join('，');

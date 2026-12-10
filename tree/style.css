@@ -1753,7 +1753,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
   white-space: nowrap;
-  animation: mahjong-gain-hit 2.8s cubic-bezier(.18, .75, .3, 1) var(--feedback-delay, 0ms) both;
+  animation: mahjong-gain-hit 2s cubic-bezier(.18, .75, .3, 1) var(--feedback-delay, 0ms) both;
 }
 .mahjong-feedback-float strong { font-size: clamp(1.3rem, 5vw, 2rem); font-weight: 850; }
 .mahjong-feedback-float small { font-size: .65rem; font-weight: 700; }
@@ -1763,7 +1763,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   0% { opacity: 0; transform: translate(-50%, calc(-15% - var(--feedback-offset, 0px))) scale(.7); }
   8% { opacity: 1; transform: translate(-50%, calc(-45% - var(--feedback-offset, 0px))) scale(1.15); }
   18% { opacity: 1; transform: translate(-50%, calc(-55% - var(--feedback-offset, 0px))) scale(1); }
-  86% { opacity: 1; }
+  72% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, calc(-125% - var(--feedback-offset, 0px))) scale(.96); }
 }
 .mahjong-firework {
