@@ -2,14 +2,14 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.56';
+} from './mahjong-engine.mjs?v=1.4.57';
 import { mahjongTileSvg } from './mahjong-art.js?v=2.0.19';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, SELF_DRAW_MULTIPLIER, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, jokerRoom,
   meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, tileName, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.51';
+} from './mahjong-rules.mjs?v=3.6.52';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';

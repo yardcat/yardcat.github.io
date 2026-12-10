@@ -28,7 +28,7 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 30：倍率加成先汇总，再计算倍率乘数。
 // 31：新牌局移除听用、连势、三带二和七对降阶，加入成双锦、三对和四对。
 export const CURRENT_RULES = 31;
-export const ELITE_TARGET = 2940;
+export const ELITE_TARGET = 5880;
 export const SELF_DRAW_MULTIPLIER = 2;
 export const BUILD_ROUTES = {
   pairs: { name: '对子', jokers: ['double', 'replay258', 'treasure258', 'holdTerminal', 'bloom', 'shortBurst', 'flexSevenPairs'],
@@ -59,14 +59,14 @@ export const BOSS_MODIFIERS = {
 };
 
 export const BLINDS = [
-  { name: '一局 · 试手清风', target: 260, reward: 5 },
-  { name: '二局 · 听雨摸牌', target: 660, reward: 6 },
-  { name: '三局 · 定缺', target: 1320, reward: 7, boss: 'missingSuit' },
-  { name: '四局 · 兰亭雅集', target: 2450, reward: 8 },
-  { name: '五局 · 竹下小歇', target: 4200, reward: 8 },
-  { name: '六局 · 熟张', target: 6600, reward: 8, boss: 'repeatMeld' },
-  { name: '七局 · 月下牌桌', target: 10000, reward: 8 },
-  { name: '终局 · 花开半夏', target: 15600, boss: 'seal' },
+  { name: '一局 · 试手清风', target: 520, reward: 5 },
+  { name: '二局 · 听雨摸牌', target: 1320, reward: 6 },
+  { name: '三局 · 定缺', target: 2640, reward: 7, boss: 'missingSuit' },
+  { name: '四局 · 兰亭雅集', target: 4900, reward: 8 },
+  { name: '五局 · 竹下小歇', target: 8400, reward: 8 },
+  { name: '六局 · 熟张', target: 13200, reward: 8, boss: 'repeatMeld' },
+  { name: '七局 · 月下牌桌', target: 20000, reward: 8 },
+  { name: '终局 · 花开半夏', target: 31200, boss: 'seal' },
 ];
 
 // 描述只用于卡片和指南，数值统一写成「+N 底分 / +N 倍 / ×N 倍」，由前端高亮。

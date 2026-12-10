@@ -4,7 +4,7 @@ import {
   STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, jokerRoom, meldStats, planetIdFor, planetName, propCountFor,
   propEffectText, rewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.51';
+} from './mahjong-rules.mjs?v=3.6.52';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -453,10 +453,9 @@ function play(run, ids, shuffleItems, shuffleBoss) {
       run.phase = 'final-choice';
       return { feedback };
     }
-    // 过关积分整体翻倍：过局、余手、利息三项都乘 2，商店明细各项相加仍等于总数。
-    const base = blind.reward * 2;
-    const handsBonus = run.plays * 2;
-    const interest = Math.min(5, Math.floor(run.gold / 5)) * 2;
+    const base = blind.reward;
+    const handsBonus = run.plays;
+    const interest = Math.min(5, Math.floor(run.gold / 5));
     const total = base + handsBonus + interest;
     run.gold += total;
     feedback.roundGold = total;

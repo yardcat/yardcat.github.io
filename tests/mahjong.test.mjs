@@ -444,7 +444,7 @@ test('定缺检查未选手牌，清缺后可按牌墙等张加摸自摸', () =>
   });
   Object.assign(run, { round: 2, cleared: 2, boss: 'missingSuit', openingStep: 'suit' });
 
-  assert.deepEqual(BLINDS.map(blind => blind.target), [260, 660, 1320, 2450, 4200, 6600, 10000, 15600]);
+  assert.deepEqual(BLINDS.map(blind => blind.target), [520, 1320, 2640, 4900, 8400, 13200, 20000, 31200]);
   assert.equal(moveRun(run, { action: 'choose-suit', item: 2 }).error, undefined);
   assert.equal(evaluateMeld([...wait, win], scoringContext(run)), null);
   assert.equal(moveRun(run, { action: 'discard', ids: [missing.id] }).error, undefined);
@@ -571,7 +571,7 @@ test('终局锁定通关后可直接结算，或继续记分并按最终余额�
     const roundResults = rounds.slice(0, -1).map(({ target }) => ({ target, score: target }));
     const previousPoints = roundResults.reduce((sum, round) => sum + round.score, 0);
     return Object.assign(run, { round: 7, cleared: 7, roundResults, roundPoints: target - 1,
-      points: previousPoints + target - 1, gold: 35, levels: { pair: 10 }, plays });
+      points: previousPoints + target - 1, gold: 35, levels: { pair: 30 }, plays });
   };
 
   const run = finalRun(3);
