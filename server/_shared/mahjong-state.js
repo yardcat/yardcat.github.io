@@ -119,7 +119,7 @@ function recordSettlement(ledger, coins, now, reason, token, id, run, startedAt,
 export function operateMahjong(store, input, { now = Date.now(), free = false } = {}) {
   const { action, token, operationId, runId, walletRevision, local, rulesVersion } = input ?? {};
   const message = typeof input?.message === 'string' ? input.message.trim() : '';
-  if (validId(token) && rulesVersion !== CURRENT_RULES) {
+  if (validId(token) && ![29, CURRENT_RULES].includes(rulesVersion)) {
     return { status: 410, body: { error: VERSION_ERROR, localRulesVersion: CURRENT_RULES } };
   }
   if (!ACTIONS.includes(action) || !validId(token) || (runId !== undefined && !validId(runId)) ||
@@ -137,7 +137,7 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
     const savedReceipts = saved?.receipts ?? [];
     const receipts = savedReceipts.filter(entry => now - entry.settledAt < RECEIPT_RETENTION);
     const savedTickets = saved?.localTickets ?? [];
-    const currentTickets = savedTickets.filter(ticket => ticket.rulesVersion === CURRENT_RULES);
+    const currentTickets = savedTickets.filter(ticket => [29, CURRENT_RULES].includes(ticket.rulesVersion));
     const savedStarts = saved?.starts ?? {};
     const starts = Object.fromEntries(Object.entries(savedStarts)
       .filter(([, entry]) => now - (entry?.startedAt ?? 0) < RECEIPT_RETENTION));
@@ -199,6 +199,10 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
       return respond(200);
     }
     if (action === 'start') {
+      if (rulesVersion !== CURRENT_RULES && (free ? !ledger.starts?.[operationId]
+        : !ledger.localTickets.some(entry => entry.token === token && entry.id === operationId))) {
+        return respond(410, VERSION_ERROR);
+      }
       if (free) {
         if (ledger.settledRuns?.[token]?.includes(operationId)) return respond(409, '这局已经结算。');
         if (!ledger.seedSecret) {
@@ -246,6 +250,7 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
     if (!ticket) {
       return respond(409, '找不到这把牌的入场记录。');
     }
+    if (ticket.rulesVersion !== rulesVersion) return respond(409, '牌局规则版本不一致，请刷新后重试。');
     if (!Array.isArray(input.moves) || input.moves.length > MAX_MAHJONG_MOVES) return respond(400, '牌局记录有误，请重试。');
     const replay = replayRun(runId, ticket.seed, input.moves, ticket);
     if (!replay) return respond(400, '牌局记录有误，无法结算。');

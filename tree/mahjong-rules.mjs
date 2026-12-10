@@ -25,7 +25,8 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 27：精英桌翡翠点化也改为随机锁定牌种（多出 eliteRuneKind 字段）。
 // 28：移除绝门符，新增牌灵「清一门」（多出 propSuits.clearSuit 字段），旧牌局商店结构不兼容。
 // 29：换花符/刻骨符改为复制符/吸金符，牌局多出 tarotTriggers、pendingCopy、nextTileId 字段。
-export const CURRENT_RULES = 29;
+// 30：倍率加成先汇总，再计算倍率乘数。
+export const CURRENT_RULES = 30;
 export const ELITE_TARGET = 2940;
 export const SELF_DRAW_MULTIPLIER = 2;
 export const BUILD_ROUTES = {
@@ -419,9 +420,16 @@ function scoreMeld(tiles, context, replacement) {
     const stats = meldStats(meld.id, levels, tiles.length);
     let chips = stats.chips + tileChips + enhanceAddChips + paidCount * PAID_TILE_CHIPS;
     let mult = stats.mult + enhanceAddMult + paidCount * PAID_TILE_MULT;
+    const factors = [];
+    const multiplyMult = factor => {
+      if (context.rulesVersion === 29) mult *= factor;
+      else factors.push(factor);
+    };
     const chipParts = [`${meld.name} ${stats.chips}`];
     if (tileChips) chipParts.push(`点数 ${tileRankSum}×2(${tileChips})`);
     const multParts = [`${meld.name} ${stats.mult}`];
+    const multFactors = [];
+    const addFactorPart = part => (context.rulesVersion === 29 ? multParts : multFactors).push(part);
     const triggers = [];
     if (paidCount) {
       const paidChips = paidCount * PAID_TILE_CHIPS;
@@ -438,14 +446,14 @@ function scoreMeld(tiles, context, replacement) {
     }
     if (enhanceXMult > 1) {
       const xText = `×${Number(enhanceXMult.toFixed(2))}`;
-      mult *= enhanceXMult;
-      multParts.push(`翡翠(${xText})`);
+      multiplyMult(enhanceXMult);
+      addFactorPart(`翡翠(${xText})`);
       triggers.push(`翡翠牌 ${xText}`);
     }
     if (bambooCount) {
       const factor = ENHANCEMENTS.bamboo.holdMultiply ** bambooCount;
-      mult *= factor;
-      multParts.push(`竹韵留牌(×${Number(factor.toFixed(3))})`);
+      multiplyMult(factor);
+      addFactorPart(`竹韵留牌(×${Number(factor.toFixed(3))})`);
     }
 
     const chain = Boolean(lastFamily && lastFamily !== meld.family);
@@ -477,7 +485,7 @@ function scoreMeld(tiles, context, replacement) {
 
     // 胡牌里的顺子和对子也能触发增益，整手各只结算一次。
     const doubleHu = isHu && huWithTwoPairKinds;
-    // 增益按持有顺序依次触发：先加底分/倍数，再叠乘倍数。
+    // 先汇总所有加倍项，最后统一乘上各项倍率。
     for (const id of jokers) {
       const joker = JOKERS[id];
       if (!joker) continue;
@@ -505,47 +513,55 @@ function scoreMeld(tiles, context, replacement) {
         chipParts.push(`${joker.name}(${bonus})`);
         triggers.push(`${joker.name} ${bonus}底`);
       } else if (id === 'clay' && (meld.family === '同牌' || meld.family === '复合' || TRIPLE_HU_TYPES.has(meld.id))) {
-        mult *= 1.5;
-        multParts.push(`${joker.name}(×1.5)`);
+        multiplyMult(1.5);
+        addFactorPart(`${joker.name}(×1.5)`);
         triggers.push(`${joker.name} ×1.5`);
       } else if (id === 'silk' && physicalSuits === 1) {
-        mult = (mult + 4) * 1.4;
-        multParts.push(`${joker.name}(4, ×1.4)`);
+        mult += 4;
+        multiplyMult(1.4);
+        multParts.push(`${joker.name}(4)`);
+        addFactorPart(`${joker.name}(×1.4)`);
         triggers.push(`${joker.name} 4倍×1.4`);
       } else if (id === 'chainMaster' && chain) {
-        mult *= 1.6;
-        multParts.push(`${joker.name}(×1.6)`);
+        multiplyMult(1.6);
+        addFactorPart(`${joker.name}(×1.6)`);
         triggers.push(`${joker.name} ×1.6`);
       } else if (id === 'lastStand' && playsLeft === 1) {
-        mult = (mult + 6) * 1.5;
-        multParts.push(`${joker.name}(6, ×1.5)`);
+        mult += 6;
+        multiplyMult(1.5);
+        multParts.push(`${joker.name}(6)`);
+        addFactorPart(`${joker.name}(×1.5)`);
         triggers.push(`${joker.name} 6倍×1.5`);
       } else if (id === 'fullHand' && tiles.length === 5) {
-        chips += 50; mult *= 1.5;
-        chipParts.push(`${joker.name}(50)`); multParts.push(`${joker.name}(×1.5)`);
+        chips += 50; multiplyMult(1.5);
+        chipParts.push(`${joker.name}(50)`); addFactorPart(`${joker.name}(×1.5)`);
         triggers.push(`${joker.name} 50底×1.5`);
       } else if (id === 'gambler' && paidCount > 0) {
         const factor = Number((1.25 ** paidCount).toFixed(2));
-        mult = (mult + paidCount) * factor;
-        multParts.push(`${joker.name}(${paidCount}, ×${factor})`);
+        mult += paidCount;
+        multiplyMult(factor);
+        multParts.push(`${joker.name}(${paidCount})`);
+        addFactorPart(`${joker.name}(×${factor})`);
         triggers.push(`${joker.name} ${paidCount}倍×${factor}`);
       } else if (id === 'shiny' && enhancedCount > 0) {
         const factor = Number((1.4 ** enhancedCount).toFixed(2));
-        mult *= factor;
-        multParts.push(`${joker.name}(×${factor})`);
+        multiplyMult(factor);
+        addFactorPart(`${joker.name}(×${factor})`);
         triggers.push(`${joker.name} ×${factor}`);
       } else if (id === 'grandmaster') {
-        chips += 40; mult *= 1.8;
-        chipParts.push(`${joker.name}(40)`); multParts.push(`${joker.name}(×1.8)`);
+        chips += 40; multiplyMult(1.8);
+        chipParts.push(`${joker.name}(40)`); addFactorPart(`${joker.name}(×1.8)`);
         triggers.push(`${joker.name} 40底×1.8`);
       } else if (id === 'shortBurst' && !isHu && tiles.length <= 5) {
-        mult = (mult + 6) * 2.2;
-        multParts.push(`${joker.name}(6, ×2.2)`);
+        mult += 6;
+        multiplyMult(2.2);
+        multParts.push(`${joker.name}(6)`);
+        addFactorPart(`${joker.name}(×2.2)`);
         triggers.push(`${joker.name} 6倍×2.2`);
       } else if (id === 'sleeve' && kept.length > 0) {
         const factor = Number((1.18 ** kept.length).toFixed(2));
-        mult *= factor;
-        multParts.push(`${joker.name}(×${factor})`);
+        multiplyMult(factor);
+        addFactorPart(`${joker.name}(×${factor})`);
         triggers.push(`${joker.name} ×${factor}`);
       } else {
         const growth = context.jokerGrowth?.[id] ?? 0;
@@ -560,12 +576,16 @@ function scoreMeld(tiles, context, replacement) {
         if (id === 'scrap') extraChips = growth * 15;
         if (id === 'noDiscards' && context.discards === 0) factor = 1.8;
         chips += extraChips;
-        mult = (mult + extraMult) * factor;
+        mult += extraMult;
+        multiplyMult(factor);
         if (extraChips) chipParts.push(`${joker.name}(${extraChips})`);
-        if (extraMult || factor !== 1) multParts.push(`${joker.name}(${extraMult || `×${Number(factor.toFixed(3))}`})`);
+        if (extraMult) multParts.push(`${joker.name}(${extraMult})`);
+        if (factor !== 1) addFactorPart(`${joker.name}(×${Number(factor.toFixed(3))})`);
       }
     }
 
+    mult *= factors.sort((a, b) => a - b).reduce((product, factor) => product * factor, 1);
+    multParts.push(...multFactors);
     const repeatFactor = boss === 'repeatMeld' && meld.id === lastMeldId ? 0.8 : 1;
     const rawScore = chips * mult * repeatFactor;
     const baseScore = Math.round(rawScore);

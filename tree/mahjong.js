@@ -2,14 +2,14 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.51';
-import { mahjongTileSvg } from './mahjong-art.js?v=2.0.16';
+} from './mahjong-engine.mjs?v=1.4.52';
+import { mahjongTileSvg } from './mahjong-art.js?v=2.0.17';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, SELF_DRAW_MULTIPLIER, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, jokerRoom,
   meldStats, planetName, propCountFor, propEffectText, resolvePlaySelection, tileName, tileSuit, waitingTiles,
-} from './mahjong-rules.mjs?v=3.6.47';
+} from './mahjong-rules.mjs?v=3.6.48';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -90,7 +90,8 @@ function getToken(key) {
   return token;
 }
 
-export function mountMahjong(dialog, { free = false, showRanking = true, gardenPeriod, syncWallet, openShop, onToggle, onRunChange } = {}) {
+export function mountMahjong(dialog, { free = false, showRanking = true, showRankingDetails = true,
+  gardenPeriod, syncWallet, openShop, onToggle, onRunChange } = {}) {
   const storageKey = key => free ? `majiang:${key}` : key;
   const find = name => dialog.querySelector(`#mahjong-${name}`);
   const body = dialog.querySelector('.mahjong-body');
@@ -118,7 +119,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
   const finishInput = find('finish-message');
   const finishSave = find('finish-save');
   const finishStatus = find('finish-status');
-  const messageLimit = showRanking
+  const messageLimit = showRanking && showRankingDetails
     ? bindCharacterLimit(finishInput, find('finish-count'), 12, () => {
       finishSave.disabled = finishInput.readOnly || !finishInput.value.trim();
     })
@@ -126,6 +127,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
   if (!showRanking) {
     rankingOpenButton.remove();
     rankingDialog.remove();
+  }
+  if (!messageLimit) {
     finishSave.remove();
     finishForm.replaceWith(finishClose.parentElement);
   }
@@ -387,6 +390,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
     find('draw-guide').textContent = '加摸需要积分。摸到第 14 张后，可用新牌胡牌或打一张。摸打消耗 1 次换牌机会。';
     find('guide-planet-cost').textContent = `过关后可在小铺花 ${PLANET_COST} 积分研读一本。短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。第四关精英桌考「熟张」，过关可自选一本牌谱，并随机指定一种牌点化为翡翠。`;
     find('guide-joker-limit').textContent = `锦囊属于增益，最多持有 ${MAX_KITS} 个。收下后在本局常驻，每次出牌都会检查触发条件。`;
+    find('guide-mult-order').textContent = game?.rulesVersion === 29
+      ? '本局锦囊按栏内顺序结算。' : '倍率加成先相加，再计算倍率乘数。';
     find('melds').replaceChildren(...MELDS.flatMap(({ id, name, family, description, levelChips, levelMult }) => {
       const stats = meldStats(id, levels);
       const term = make('dt', `${name} · ${stats.level}阶`);
@@ -414,7 +419,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
   function readRun() {
     try {
       const run = JSON.parse(localStorage.getItem(storageKey(RUN_KEY)));
-      if (!run || run.rulesVersion === CURRENT_RULES) return run;
+      if (!run || [29, CURRENT_RULES].includes(run.rulesVersion)) return run;
       localStorage.removeItem(storageKey(RUN_KEY));
     } catch { /* 存档不可读取时回到大厅。 */ }
     return null;
@@ -429,7 +434,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
   function readPending() {
     try {
       const operation = JSON.parse(sessionStorage.getItem(storageKey(PENDING_KEY)));
-      if (!operation || operation.rulesVersion === CURRENT_RULES) return operation;
+      if (!operation || [29, CURRENT_RULES].includes(operation.rulesVersion)) return operation;
       sessionStorage.removeItem(storageKey(PENDING_KEY));
     } catch { /* 无法读取时由牌桌状态恢复。 */ }
     return null;
@@ -1130,7 +1135,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
             choiceButton('领取翡翠点化', () => act('claim-elite-rune'), blocked, true));
         }
       }
-    } else if (game.cleared === game.totalRounds - 1 && !game.reorderUsed && game.jokers.length > 1) {
+    } else if (game.rulesVersion === 29 && game.cleared === game.totalRounds - 1 && !game.reorderUsed && game.jokers.length > 1) {
       if (!jokerOrder || jokerOrder.length !== game.jokers.length || jokerOrder.some(id => !game.jokers.includes(id))) {
         jokerOrder = [...game.jokers];
       }
@@ -1170,9 +1175,12 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
       const item = make('li', '', `mahjong-ranking-item is-rank-${index + 1}`);
       const rank = make('span', `第 ${index + 1} 名`, 'mahjong-ranking-pos');
       const score = make('strong', `${entry.points} 分`, 'mahjong-ranking-score');
-      const dateText = formatRankingDate(entry.settledAt);
-      item.append(rank, score, make('span', entry.message ?? '', 'mahjong-ranking-message'));
-      if (dateText) item.append(make('span', dateText, 'mahjong-ranking-meta'));
+      item.append(rank, score);
+      if (showRankingDetails) {
+        const dateText = formatRankingDate(entry.settledAt);
+        item.append(make('span', entry.message ?? '', 'mahjong-ranking-message'));
+        if (dateText) item.append(make('span', dateText, 'mahjong-ranking-meta'));
+      }
       return item;
     }));
   }
@@ -1322,7 +1330,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
           wallet.start = operation;
         });
       }
-      const response = await requestMahjong({ ...operation, token, rulesVersion: CURRENT_RULES }, { free });
+      const response = await requestMahjong({ ...operation, token, rulesVersion: operation.rulesVersion ?? CURRENT_RULES }, { free });
       localTableReady = response.localRulesVersion === CURRENT_RULES;
       if (!localTableReady) {
         state = { ...response, table: 'open', game: undefined };
@@ -1333,7 +1341,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
         const ticket = response.localStart ?? response.localResume;
         const seed = ticket?.seed;
         const id = ticket?.id ?? operation.operationId;
-        if (!Number.isInteger(seed) || ticket.rulesVersion !== CURRENT_RULES) {
+        if (!Number.isInteger(seed) || ![29, CURRENT_RULES].includes(ticket.rulesVersion)) {
           state = response;
           setPending(null);
           dirtyWallet = !free;
@@ -1341,7 +1349,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, gardenP
           return null;
         }
         if (!localRun || localRun.id !== id) {
-          localRun = createRun(id, { seed });
+          localRun = createRun(id, { seed, rulesVersion: ticket.rulesVersion });
           localRun.moves = [];
           writeRun(localRun);
         }

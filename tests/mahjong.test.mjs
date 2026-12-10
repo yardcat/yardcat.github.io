@@ -278,6 +278,18 @@ function api(handler, kv, operation) {
   }), kv });
 }
 
+test('倍率先加后乘且与锦囊顺序无关，旧牌局保留原计分顺序', () => {
+  const tiles = [copy(1), copy(1, 1)];
+  const first = evaluateMeld(tiles, { rulesVersion: CURRENT_RULES, jokers: ['silk', 'double'] });
+  const second = evaluateMeld(tiles, { rulesVersion: CURRENT_RULES, jokers: ['double', 'silk'] });
+  assert.equal(first.score, second.score);
+  assert.equal(first.actualMultiplier, 8 * 1.4);
+  const oldFirst = evaluateMeld(tiles, { rulesVersion: 29, jokers: ['silk', 'double'] });
+  const oldSecond = evaluateMeld(tiles, { rulesVersion: 29, jokers: ['double', 'silk'] });
+  assert.equal(oldFirst.actualMultiplier, (1 + 4) * 1.4 + 3);
+  assert.equal(oldSecond.actualMultiplier, 8 * 1.4);
+});
+
 test('小丑牌计分：筹码×倍率、牌面点数、牌型升级、牌面强化、牌灵与 Boss 规则', () => {
   // 1万+1万 对子：基础 15 + 牌面 (2+2) = 19 筹码，倍率 1 -> 19
   assert.equal(evaluateMeld([copy(0), copy(0, 1)]).score, 19);

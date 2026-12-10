@@ -271,7 +271,7 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-joker-title">
           <h4 id="mahjong-guide-joker-title">锦囊 · 按条件加分</h4>
           <p id="mahjong-guide-joker-limit"></p>
-          <p>锦囊按栏内顺序结算。</p>
+          <p id="mahjong-guide-mult-order">倍率加成先相加，再计算倍率乘数。</p>
           <details>
             <summary>查看锦囊的费用与效果</summary>
             <dl id="mahjong-guide-jokers" class="mahjong-guide-jokers"></dl>

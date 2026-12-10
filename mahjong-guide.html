@@ -46,8 +46,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
           <div id="levels" class="grid"></div>
         </details>
         <details>
-          <summary>锦囊与顺序 <span id="joker-count"></span></summary>
-          <p>最多选择 5 枚，按从上到下的顺序计分。箭头可调整试算顺序。</p>
+          <summary>锦囊 <span id="joker-count"></span></summary>
+          <p>选择要参与试算的锦囊。</p>
           <div id="jokers"></div>
         </details>
         <details>
@@ -67,7 +67,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
         <h2>计分说明</h2>
         <p>每张打出的牌按牌面点数 ×2 加入底分，将牌也计分。静默花色仍可组牌型和触发点化，牌面点数计 0。</p>
         <p>11 张胡牌额外加 25 底分和 2 倍，14 张加 55 底分和 4 倍。胡牌中每种至少四张的同牌算一根，每根加 2 倍。龙七对和清龙七对的牌型倍率已算入首根。</p>
-        <p>同一关内，相邻两手换牌型大类触发「连势」，本手倍率加 2。锦囊按顺序计算，把加倍率的效果放在乘倍率前，得分可能更高。最后乘上考题和自摸的系数，再四舍五入。碰到多种成立的牌型，取最终得分最高的一种。</p>
+        <p>同一关内，相邻两手换牌型大类触发「连势」，本手倍率加 2。先将所有倍率加成相加，再计算各项倍率乘数。最后乘上考题和自摸的系数，再四舍五入。碰到多种成立的牌型，取最终得分最高的一种。</p>
       </section>
     </aside>
   </div>
@@ -81,7 +81,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
     <p>加摸每关依次花 1、2、3、4 积分，之后每张 4 积分。付费加摸的手气牌打出时加 10 底分。「摸打」消耗 1 次换牌机会，摸后可选一张打出；新牌能成胡时，可用推荐按钮或手动选出胡牌牌型，再确认出牌。第一关起，用摸打或加摸新摸到的牌成胡算自摸，每关一次，得分 ×2。</p>
     <h3>过关与小铺</h3>
     <p>同一关的出牌得分累加，达标即过关。前七关过关后进小铺，领取基础奖励、每剩一次出牌机会加 1 积分、每剩 5 积分加 1 利息，利息最多 5。局内积分可带到下一关。</p>
-    <p>「增益」包含锦囊、牌灵、牌符和牌谱。锦囊在本局常驻，最多持有 6 个，每次出牌按栏内顺序检查触发条件。终局前可保存一次新顺序。过第四关后，小铺才可能上架「听用」「五张小胡」「隔山顺」。</p>
+    <p>「增益」包含锦囊、牌灵、牌符和牌谱。锦囊在本局常驻，最多持有 6 个，每次出牌检查触发条件。过第四关后，小铺才可能上架「听用」「五张小胡」「隔山顺」。</p>
     <p>牌库从 108 张万、筒、条开始。点化符对实体牌生效，下一关会用改过的牌库重新洗牌。金边 +30 底分，朱砂 +4 倍，翡翠 ×1.5 倍，竹韵留牌 ×1.25 倍。</p>
     <p>复制符和吸金符上架时就锁定一种牌，买下后打出这种牌即触发：复制符可复制一张手牌（复制后不超过 14 张，满手则不触发），吸金符每次打出 +2 积分。同一张复制牌还能继续触发。</p>
     <p>点化类的牌符（点金、朱砂、翡翠、竹韵）上架时就已随机指定一种牌，牌面上画着那张牌并标好加成，不能再自选。买下即把牌库里所有这种牌一起点化。</p>
@@ -109,13 +109,13 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
       <p>牌谱每本 3 积分，升一阶。货架会优先给上一关实际打出过的牌型或胡牌系列留一格牌谱。</p>
     </details>
   </section>
-  <footer>本页可离线打开，计分采用花开半夏八关牌桌规则（规则版本 11）。</footer>
+  <footer>计分采用花开半夏八关牌桌规则。</footer>
 </main>
 <script type="module">
 import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
   SELF_DRAW_MULTIPLIER, SUITS, TAROTS, meldStats, planetIdFor, planetName, resolvePlaySelection, tileName,
-} from './tree/mahjong-rules.mjs?v=3.6.44';
+} from './tree/mahjong-rules.mjs?v=3.6.48';
 
 const $ = id => document.getElementById(id);
 const hand = [];
@@ -230,22 +230,6 @@ function renderJokers() {
     };
     label.append(check, ' ' + joker.name + ' · ' + (jokerNotes[id] ?? joker.description));
     row.append(label);
-    if (!check.checked) continue;
-    const arrows = document.createElement('span');
-    for (const [text, direction] of [['↑', -1], ['↓', 1]]) {
-      const button = document.createElement('button');
-      const next = index + direction;
-      button.textContent = text;
-      button.setAttribute('aria-label', (direction < 0 ? '前移' : '后移') + joker.name);
-      button.disabled = next < 0 || next >= jokers.length;
-      button.onclick = () => {
-        [jokers[index], jokers[next]] = [jokers[next], jokers[index]];
-        renderJokers();
-        renderScore();
-      };
-      arrows.append(button);
-    }
-    row.append(arrows);
   }
 }
 

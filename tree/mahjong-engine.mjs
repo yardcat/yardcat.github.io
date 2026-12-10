@@ -4,7 +4,7 @@ import {
   STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, jokerRoom, planetIdFor, planetName, propCountFor,
   propEffectText, rewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.47';
+} from './mahjong-rules.mjs?v=3.6.48';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -58,8 +58,8 @@ export function recordMove(action, details = {}) {
 }
 
 export function replayRun(id, seed, moves, { rulesVersion } = {}) {
-  if (rulesVersion !== CURRENT_RULES || !Number.isInteger(seed)) return null;
-  const run = createRun(id, { seed });
+  if (![29, CURRENT_RULES].includes(rulesVersion) || !Number.isInteger(seed)) return null;
+  const run = createRun(id, { seed, rulesVersion });
   let reason;
   for (const entry of moves) {
     if (reason || !Array.isArray(entry) || entry.length !== 2 || !Number.isInteger(entry[0])) return null;
@@ -239,11 +239,11 @@ function enhanceKind(run, kind, ids, enhancement) {
 }
 
 export function createRun(id, { now = Date.now(), opening, seed = crypto.getRandomValues(new Uint32Array(1))[0],
-  experimentalOpeningSize = STARTING_HAND } = {}) {
+  experimentalOpeningSize = STARTING_HAND, rulesVersion = CURRENT_RULES } = {}) {
   const enhancements = {};
   const random = {
     wallRandom: seed, shopRandom: seed ^ 0x85EBCA77, bossRandom: seed ^ 0xC2B2AE3D,
-    rulesVersion: CURRENT_RULES,
+    rulesVersion,
   };
   const dealt = opening?.(enhancements) ?? dealOpening(
     items => seededShuffle(random, 'wallRandom', items), enhancements, null, experimentalOpeningSize,
@@ -347,6 +347,7 @@ export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
     ? [...run.hand, run.pendingDraw] : run.hand;
   return {
     jokers: run.jokers, levels: run.levels, lastFamily: run.lastFamily,
+    rulesVersion: run.rulesVersion,
     lastMeldId: run.lastPlay?.id, gold: run.gold, playsLeft: run.plays, boss: run.boss,
     selfDrawAvailable: !run.selfDrawUsed,
     selfDrawTileId, missingSuit: run.missingSuit,
@@ -553,7 +554,7 @@ export function moveRun(run, input, options = {}) {
       return {};
     }
     if (action === 'move-joker') {
-      if (run.cleared !== 7 || run.reorderUsed
+      if (run.rulesVersion !== 29 || run.cleared !== 7 || run.reorderUsed
         || !Array.isArray(ids) || ids.length !== run.jokers.length || new Set(ids).size !== ids.length
         || ids.some(id => !run.jokers.includes(id)) || ids.every((id, index) => id === run.jokers[index])) {
         return { error: '此时无法调整锦囊顺序。' };
