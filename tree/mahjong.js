@@ -2,15 +2,16 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.62';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.23';
+} from './mahjong-engine.mjs?v=1.4.64';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.25';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, HU_TIERS,
-  JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, SELF_DRAW_MULTIPLIER, SUITS,
+  JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
+  SELF_DRAW_MULTIPLIER, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, isSupportedRulesVersion,
   itemAvailableInRules, jokerRoom, meldStats, planetName, propCountFor, propEffectText, quicksandChipsFor,
   resolvePlaySelection, tileName, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.57';
+} from './mahjong-rules.mjs?v=3.6.59';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -485,10 +486,13 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       .flatMap(prop => {
         const term = make('dt', prop.name);
         term.append(make('small', `${prop.cost} 积分 · 本局最多 ${prop.cap} 件`));
-        const effect = ['discardBoost', 'discardRebate'].includes(prop.id) ? '' : propEffectText(prop.id, prop.cap);
+        const effect = ['discardBoost', 'discardRebate', 'carryDiscards'].includes(prop.id)
+          ? '' : propEffectText(prop.id, prop.cap);
         return [term, renderExampleText(make('dd'), effect ? `${prop.description} 买满后${effect}。` : prop.description)];
       }));
-    find('guide-prop-limit').textContent = '牌灵属于增益，买下后在本局常驻。每关各能买 1 件，备满后不再上架。';
+    const shelfHint = (game?.rulesVersion ?? CURRENT_RULES) >= PROP_SHELF_RULES
+      ? `每次最多上架 ${PROP_SHELF_SIZE} 种，购买后可刷新补货。` : '';
+    find('guide-prop-limit').textContent = `牌灵买下后在本局常驻。每次上架每种限买 1 件，备满后不再上架。${shelfHint}`;
   }
 
   function readRun() {
@@ -652,8 +656,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (!game?.pendingDraw) return null;
     if (pendingHuGame !== game) {
       pendingHuGame = game;
-      pendingHu = bestMeldInHand(game.hand, scoringContext(game), {
-        huOnly: true, accepts: (_, tiles) => tiles.some(tile => tile.id === game.pendingDraw.id),
+      const context = scoringContext(game);
+      const drawnIds = [game.pendingDraw.id, ...context.selfDrawCompanionIds];
+      pendingHu = bestMeldInHand(game.hand, context, {
+        huOnly: true, accepts: (_, tiles) => tiles.some(tile => drawnIds.includes(tile.id)),
       });
     }
     return pendingHu;
@@ -691,13 +697,14 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const locked = Boolean(game.openingStep);
     const singleDrawDiscard = waitingForPeekDiscard();
     const selected = game.hand.filter(entry => selection.has(entry.id));
+    const drawnIds = [game.pendingDraw?.id, ...context.selfDrawCompanionIds];
     let play = locked ? null : resolvePlaySelection(selected, context);
-    if (game.pendingDraw && !selected.some(tile => tile.id === game.pendingDraw.id)) {
+    if (game.pendingDraw && !selected.some(tile => drawnIds.includes(tile.id))) {
       play = null;
     } else if (game.pendingDraw && (play?.meld.family !== '川麻胡牌'
-      || !play.tiles.some(tile => tile.id === game.pendingDraw.id))) {
+      || !play.tiles.some(tile => drawnIds.includes(tile.id)))) {
       play = bestMeldInHand(selected, context, {
-        huOnly: true, accepts: (_, tiles) => tiles.some(tile => tile.id === game.pendingDraw.id),
+        huOnly: true, accepts: (_, tiles) => tiles.some(tile => drawnIds.includes(tile.id)),
       });
     }
     const meld = play?.meld;
@@ -780,10 +787,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const drawnKey = [game.id, game.version, ...recent].join(':');
     const animateDraw = drawnKey !== lastDrawnKey;
     lastDrawnKey = drawnKey;
-    const { selfDrawAvailable, selfDrawTileId } = scoringContext(game);
+    const { selfDrawAvailable, selfDrawTileId, selfDrawCompanionIds } = scoringContext(game);
     const sorted = [...game.hand].sort((a, b) => a.kind - b.kind || a.id - b.id);
     find('hand-count').textContent = game.pendingDraw
-      ? `${sorted.length - 1} 张 · 新摸 1 张` : `${sorted.length} / ${HAND_LIMIT} 张`;
+      ? `${sorted.length - recent.size} 张 · 新摸 ${recent.size} 张` : `${sorted.length} / ${HAND_LIMIT} 张`;
     hand.replaceChildren(...sorted.map(({ id, kind, enhance, paid, tempRuby }) => {
       const suit = tileSuit(kind);
       const tile = make('div', '', 'mahjong-tile');
@@ -802,7 +809,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const wild = game.jokers.includes('wildcard') && kind === game.wildKind;
       if (wild) details.push(['听用', JOKERS.wildcard.description]);
       if (paid) details.push(['手气牌', `付费加摸获得。打出时额外增加 ${PAID_TILE_CHIPS} 底分。`]);
-      const isSelfDrawTile = selfDrawAvailable && id === selfDrawTileId;
+      const isSelfDrawTile = selfDrawAvailable && (id === selfDrawTileId || selfDrawCompanionIds.includes(id));
       const selfDrawMultiplier = SELF_DRAW_MULTIPLIER;
       if (isSelfDrawTile) {
         details.push(['自摸候选', `用这张牌胡牌时，当手得分 ×${selfDrawMultiplier}。每关可触发一次。`]);
@@ -973,7 +980,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         const used = id === 'discardBoost' ? game.discardBoostUsed : id === 'discardRebate' ? game.discardRebateUsed : null;
         const availability = used == null ? `${count}/${prop.cap}` : used ? '本关已用' : '本关可用';
         head.append(make('strong', prop.name), make('em', `牌灵 · ${availability}`));
-        const effect = used == null ? propEffectText(id, count) : '';
+        const effect = id === 'carryDiscards' ? `本关带入的次数还剩 ${game.carriedDiscards} 次`
+          : used == null ? propEffectText(id, count) : '';
         const description = [effect, prop.description].filter(Boolean).join(' · ');
         card.append(head, renderExampleText(make('small'), description));
         return card;
@@ -1058,7 +1066,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       ? `过局 +${summary.base} · 余手 +${summary.handsBonus} · 利息 +${summary.interest} = +${summary.total} 积分`
       : '';
     const routeName = game.buildRoute && BUILD_ROUTES[game.buildRoute]?.name;
-    find('shop-notice').textContent = [routeName && `本把方向 · ${routeName}`, shop.notice].filter(Boolean).join(' · ');
+    const carry = game.nextRoundCarry && `长明匣 · 下一关多 ${game.nextRoundCarry} 次换牌机会`;
+    find('shop-notice').textContent = [routeName && `本把方向 · ${routeName}`, shop.notice, carry].filter(Boolean).join(' · ');
 
     const cardFor = id => {
       const joker = JOKERS[id];
@@ -1110,7 +1119,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         card.append(btn);
         return card;
       })
-      : [make('p', '牌灵都已备满，本局不会再上架。', 'mahjong-shop-empty')];
+      : [make('p', Object.values(PROPS).some(prop => itemAvailableInRules(prop, game.rulesVersion)
+        && propCountFor(game.props, prop.id) < prop.cap)
+        ? '本轮牌灵已售罄，可刷新货架。' : '牌灵都已备满，本局不会再上架。', 'mahjong-shop-empty')];
     find('shop-props').replaceChildren(...propCards);
 
     const planetCards = shop.planets.length

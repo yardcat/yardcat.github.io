@@ -1,11 +1,11 @@
 import {
   BLINDS, BUILD_ROUTES, CURRENT_RULES, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_GOLD,
   HU_PLANETS, JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST, PLAYS_PER_ROUND, PROPS, REROLL_BASE_COST,
-  STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
+  PROP_SHELF_RULES, PROP_SHELF_SIZE, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerRoom, meldStats,
   itemAvailableInRules, planetIdFor, planetName, propCountFor, propEffectText, quicksandChipsFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.57';
+} from './mahjong-rules.mjs?v=3.6.59';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -94,6 +94,23 @@ function drawFromDeck(run, count, paid = false) {
   return taken;
 }
 
+function receiveDraw(run, first, { needsDiscard = false, label = '摸进' } = {}) {
+  // 同牌从现有牌墙按顺序取出，最多沿用摸打时暂持 15 张的空间。
+  const matches = propCountFor(run.props, 'matchingDraw')
+    ? run.deck.filter(id => kindInRun(run, id) === first.kind).slice(0, Math.max(0, HAND_LIMIT - run.hand.length))
+    : [];
+  if (matches.length) run.deck = run.deck.filter(id => !matches.includes(id));
+  const companions = matches.map(id => makeTile(run, id, first.paid));
+  const pending = needsDiscard || run.hand.length + companions.length + 1 > HAND_LIMIT;
+  run.pendingDraw = pending ? first : null;
+  run.hand = [...run.hand, ...(pending ? companions : [first, ...companions])];
+  run.selfDrawTileId = first.id;
+  run.recentIds = [first.id, ...matches];
+  const drawn = matches.length ? `相思引 · ${label} ${matches.length + 1} 张${tileName(first.kind)}`
+    : `${label} ${tileName(first.kind)}`;
+  return `${drawn}${pending ? '，请选择一张打出或用新牌胡牌。' : '。'}`;
+}
+
 export function dealOpening(shuffleDeck = shuffle, enhancements = {}, deckRun = null, openingSize = STARTING_HAND) {
   const run = deckRun ?? { enhancements };
   const tiles = deckRun ? activeTiles(run) : [...WALL_IDS];
@@ -177,9 +194,12 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
   }
   const tarots = shuffleItems(Object.keys(TAROTS).filter(id => itemAvailableInRules(TAROTS[id], run.rulesVersion))).slice(0, 2);
   // 牌灵与增益同铺上架，买满的就不再出现，刷新也不会再补。
-  const props = Object.values(PROPS)
+  const eligibleProps = Object.values(PROPS)
     .filter(prop => itemAvailableInRules(prop, run.rulesVersion) && propCountFor(run.props, prop.id) < prop.cap)
     .map(prop => prop.id);
+  // 牌灵单独洗牌，四格货架不改变别的货架或锁定牌种的随机序列。
+  const props = run.rulesVersion >= PROP_SHELF_RULES
+    ? seededShuffle(run, 'propRandom', eligibleProps).slice(0, PROP_SHELF_SIZE) : eligibleProps;
   return { jokers, planets, tarots, props, rerollCost, rewardSummary, notice: '',
     ...deckOffers(run, shuffleItems) };
 }
@@ -253,6 +273,7 @@ export function createRun(id, { now = Date.now(), opening, seed = crypto.getRand
   const enhancements = {};
   const random = {
     wallRandom: seed, shopRandom: seed ^ 0x85EBCA77, bossRandom: seed ^ 0xC2B2AE3D,
+    ...(rulesVersion >= PROP_SHELF_RULES && { propRandom: seed ^ 0x27D4EB2F }),
     rulesVersion,
   };
   const dealt = opening?.(enhancements) ?? dealOpening(
@@ -317,6 +338,8 @@ export function publicRun(run) {
     id, version, phase, round, boss, points, cleared, roundPoints, gold, plays, discards,
     roundDraws, nextDrawCost: drawCostFor(run), props, handSize: handSizeFor(run),
     discardBoostUsed: run.discardBoostUsed ?? false, discardRebateUsed: run.discardRebateUsed ?? false,
+    carriedDiscards: run.carriedDiscards ?? 0, nextRoundCarry: run.nextRoundCarry ?? 0,
+    openingCarry: run.openingCarry ?? 0,
     roundQuicksandChips: run.roundQuicksandChips ?? 0,
     jokers, levels, hand: run.pendingDraw ? [...hand, run.pendingDraw] : hand, lastFamily, lastPlay, recentIds, enhancedCounts,
     shop,
@@ -363,10 +386,12 @@ export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
     lastMeldId: run.lastPlay?.id, gold: run.gold, playsLeft: run.plays, boss: run.boss,
     selfDrawAvailable: !run.selfDrawUsed,
     selfDrawTileId, missingSuit: run.missingSuit,
+    selfDrawCompanionIds: selfDrawTileId != null && selfDrawTileId === run.selfDrawTileId
+      && propCountFor(run.props, 'matchingDraw') ? (run.recentIds ?? []).filter(id => id !== selfDrawTileId) : [],
     huOnly: Boolean(run.pendingDraw),
     hand, discards: run.discards, roundQuicksandChips: run.roundQuicksandChips, tarotTriggers: run.tarotTriggers,
     untouchedRound: (run.roundDraws ?? 0) === 0
-      && run.discards === DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard'),
+      && run.discards === DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard') + (run.openingCarry ?? 0),
     jokerGrowth: run.jokerGrowth, removedCount: run.removedCount ?? run.removedIds?.length,
     wildKind: run.wildKind,
     huBlocked: run.boss === 'missingSuit'
@@ -378,6 +403,11 @@ function growJoker(run, id) {
   if (run.jokers.includes(id)) {
     run.jokerGrowth = { ...run.jokerGrowth, [id]: (run.jokerGrowth[id] ?? 0) + 1 };
   }
+}
+
+function spendDiscard(run) {
+  run.discards -= 1;
+  if (run.carriedDiscards > 0) run.carriedDiscards -= 1;
 }
 
 function discardEffects(run, tiles) {
@@ -408,9 +438,11 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   const source = run.pendingDraw ? [...run.hand, run.pendingDraw] : run.hand;
   const selected = selectTiles(source, ids, 2, HAND_LIMIT);
   if (!selected) return { error: `请选择 2–${HAND_LIMIT} 张手牌出牌。` };
-  const meld = evaluateMeld(selected, scoringContext(run));
+  const context = scoringContext(run);
+  const meld = evaluateMeld(selected, context);
   if (!meld) return { error: '所选的牌无法组成有效牌型。' };
-  if (run.pendingDraw && (meld.family !== '川麻胡牌' || !ids.includes(run.pendingDraw.id))) {
+  if (run.pendingDraw && (meld.family !== '川麻胡牌'
+    || !ids.some(id => id === run.pendingDraw.id || context.selfDrawCompanionIds.includes(id)))) {
     return { error: '请用新摸的牌胡牌，或先打出一张牌。' };
   }
   // 触发效果按实体牌的当前牌种判定：复制符过继的新牌也能继续触发。
@@ -491,6 +523,10 @@ function play(run, ids, shuffleItems, shuffleBoss) {
       run.phase = 'final-choice';
       return { feedback };
     }
+    if (propCountFor(run.props, 'carryDiscards')) {
+      // 把本关的新额度单独记下，旧额度到期，也不能靠小铺购买追补。
+      run.nextRoundCarry = run.discards - (run.carriedDiscards ?? 0);
+    }
     const base = blind.reward;
     const handsBonus = run.plays;
     const total = base + handsBonus + interest;
@@ -558,14 +594,8 @@ export function moveRun(run, input, options = {}) {
     const restIds = candidates.filter(tile => tile.id !== chosen.id).map(tile => tile.id);
     run.deck = [...run.deck, ...restIds];
     run.pendingPick = null;
-    run.selfDrawTileId = chosen.id;
-    run.recentIds = [chosen.id];
-    if (run.hand.length >= HAND_LIMIT - 1) {
-      run.pendingDraw = chosen;
-      return { notice: `三选一摸进 ${tileName(chosen.kind)}，请选择一张打出或用新牌胡牌。` };
-    }
-    run.hand = [...run.hand, chosen];
-    return { notice: `三选一收下 ${tileName(chosen.kind)}。` };
+    const needsDiscard = run.hand.length >= HAND_LIMIT - 1;
+    return { notice: receiveDraw(run, chosen, { needsDiscard, label: needsDiscard ? '三选一摸进' : '三选一收下' }) };
   }
   if (run.pendingPick) return { error: '请先从翻开的牌中选 1 张收入手牌。' };
 
@@ -777,7 +807,10 @@ export function moveRun(run, input, options = {}) {
       run.roundDrawSpend = 0;
       run.roundPoints = 0;
       run.plays = PLAYS_PER_ROUND;
-      run.discards = DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard');
+      run.openingCarry = run.nextRoundCarry ?? 0;
+      run.carriedDiscards = run.openingCarry;
+      run.nextRoundCarry = 0;
+      run.discards = DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard') + run.openingCarry;
       run.discardBoostUsed = false;
       run.discardRebateUsed = false;
       run.roundQuicksandChips = 0;
@@ -799,7 +832,7 @@ export function moveRun(run, input, options = {}) {
       run.nextBoss = null;
       run.missingSuit = null;
       run.openingStep = boss === 'missingSuit' ? 'suit' : null;
-      return {};
+      return run.openingCarry ? { notice: `长明匣 · 本关带入 ${run.openingCarry} 次换牌机会。` } : {};
     }
     return { error: '当前处于局间商店，请选购或点击「下一关」。' };
   }
@@ -809,11 +842,8 @@ export function moveRun(run, input, options = {}) {
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
     const [id, ...rest] = run.deck;
     run.deck = rest;
-    run.discards -= 1;
-    run.pendingDraw = makeTile(run, id);
-    run.selfDrawTileId = id;
-    run.recentIds = [id];
-    return { notice: `摸进 ${tileName(run.pendingDraw.kind)}，请选择一张打出或用新牌胡牌。` };
+    spendDiscard(run);
+    return { notice: receiveDraw(run, makeTile(run, id), { needsDiscard: true }) };
   }
   if (action === 'trim-hand') {
     if (run.hand.length < HAND_LIMIT) return { error: '手牌未满，无需打出一张。' };
@@ -844,10 +874,7 @@ export function moveRun(run, input, options = {}) {
     run.gold -= cost;
     run.roundDrawSpend += cost;
     run.roundDraws = (run.roundDraws ?? 0) + 1;
-    run.pendingDraw = makeTile(run, id, cost > 0);
-    run.selfDrawTileId = id;
-    run.recentIds = [id];
-    return { notice: `摸进 ${tileName(run.pendingDraw.kind)}，请选择一张打出或用新牌胡牌。` };
+    return { notice: receiveDraw(run, makeTile(run, id, cost > 0), { needsDiscard: true }) };
   }
   if (action === 'draw') {
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
@@ -868,11 +895,10 @@ export function moveRun(run, input, options = {}) {
       run.pendingPick = { tiles: picked.map(id => makeTile(run, id, cost > 0)), paid: cost > 0 };
       return { notice: '三选一 · 请从翻开的牌中选 1 张收入手牌。' };
     }
-    run.recentIds = drawFromDeck(run, 1, cost > 0);
-    run.selfDrawTileId = run.recentIds[0];
-    const drawn = run.recentIds.map(id => tileName(kindInRun(run, id))).join('、');
-    return { notice: replaced ? `换出 ${tileName(replaced.kind)}，摸进 ${drawn}。${discardEffects(run, [replaced])}`
-      : `摸进 ${drawn}。` };
+    const [id, ...rest] = run.deck;
+    run.deck = rest;
+    const notice = receiveDraw(run, makeTile(run, id, cost > 0));
+    return { notice: replaced ? `换出 ${tileName(replaced.kind)}，${notice}${discardEffects(run, [replaced])}` : notice };
   }
   if (action === 'discard') {
     if (!run.discards) return { error: '本关的换牌次数已经用完。' };
@@ -883,7 +909,7 @@ export function moveRun(run, input, options = {}) {
     run.hand = run.hand.filter(entry => !ids.includes(entry.id));
     if (new Set(discarded.map(tile => tile.kind)).size < discarded.length
       || discarded.some(tile => [1, 9].includes(tileRank(tile.kind)))) growJoker(run, 'scrap');
-    run.discards -= 1;
+    spendDiscard(run);
     // 「四张换牌」放宽的是普通上限，仍能用到四张时无需消耗牌灵。
     const usedBoost = discarded.length > discardTileLimitFor(run.props);
     if (usedBoost) run.discardBoostUsed = true;

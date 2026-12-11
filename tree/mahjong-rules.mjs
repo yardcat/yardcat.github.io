@@ -28,8 +28,11 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 30：倍率加成先汇总，再计算倍率乘数。
 // 31：新牌局移除听用、连势、三带二和七对降阶，加入成双锦、三对和四对。
 // 32：加入弃牌相关的牌灵、牌符和锦囊，旧牌局保留原货架与换牌规则。
-export const CURRENT_RULES = 32;
-export const isSupportedRulesVersion = version => [29, 30, 31, CURRENT_RULES].includes(version);
+// 33：加入长明匣、相思引和怀璧诀，牌灵改为四格货架。
+export const CURRENT_RULES = 33;
+export const isSupportedRulesVersion = version => [29, 30, 31, 32, CURRENT_RULES].includes(version);
+export const PROP_SHELF_RULES = 33;
+export const PROP_SHELF_SIZE = 4;
 export const ELITE_TARGET = 5000;
 export const SELF_DRAW_MULTIPLIER = 2;
 export const BUILD_ROUTES = {
@@ -113,6 +116,10 @@ export const JOKERS = {
     id: 'hiddenEdge', name: '藏锋诀', rarity: 'common', cost: 5, sinceRules: 32,
     description: '每有一种牌同时出现在出牌和留牌中，当手 +30 底分，最多 +90 底分。同种牌只计一次。',
   },
+  heldPair: {
+    id: 'heldPair', name: '怀璧诀', rarity: 'rare', cost: 6, sinceRules: 33,
+    description: '出牌后若仍留有至少一对同牌，当手 +2 倍。留多对也只加一次。',
+  },
   threeSuitDiscard: {
     id: 'threeSuitDiscard', name: '三花聚顶', rarity: 'rare', cost: 6, sinceRules: 32,
     description: '同一次换牌弃掉的牌同时含万、筒、条时，下一手 +4 倍。重复触发不叠加，过关清零。',
@@ -167,6 +174,10 @@ export const PROPS = {
     id: 'discardRebate', name: '弃牌回礼', cost: 8, kind: 'discard', cap: 1, sinceRules: 32,
     description: '每关第一次一次性弃掉至少 3 张手牌，返还 2 积分。',
   },
+  carryDiscards: {
+    id: 'carryDiscards', name: '长明匣', cost: 10, kind: 'discard', cap: 1, sinceRules: 33,
+    description: '过关时，将本关新获得但没用完的换牌次数带到下一关。带来的次数优先使用，到期清除。',
+  },
   clearSuit: {
     id: 'clearSuit', name: '清一门', cost: 24, kind: 'wall', cap: 1,
     description: '移除一门花色 ·下关生效',
@@ -178,6 +189,10 @@ export const PROPS = {
   pickThree: {
     id: 'pickThree', name: '三选一', cost: 20, kind: 'draw', cap: 1,
     description: '加摸时翻开牌墙顶 3 张牌选 1 张收入手牌，其余放回牌底。',
+  },
+  matchingDraw: {
+    id: 'matchingDraw', name: '相思引', cost: 8, kind: 'draw', cap: 1, sinceRules: 33,
+    description: '每次摸打或加摸时，牌墙里与首张摸牌相同的牌会一起摸到，最多暂持 15 张。三选一以选中的牌为准。',
   },
 };
 export const propCountFor = (props, id) => Math.max(0, Math.min(PROPS[id]?.cap ?? 0, props?.[id] ?? 0));
@@ -191,8 +206,10 @@ export const propEffectText = (id, count = 1) => {
   if (id === 'extraDiscardTile') return `本局单次普通换牌上限为 ${discardTileLimitFor({ [id]: count })} 张`;
   if (id === 'discardBoost') return '每关可进行一次超出普通上限的换牌';
   if (id === 'discardRebate') return '每关首次一次性弃掉至少 3 张手牌返还 2 积分';
+  if (id === 'carryDiscards') return '从下一关起，可将本关没用完的新换牌次数带到后一关';
   if (id === 'drawDiscount') return '本局每次加摸减少 1 积分（最低 0 积分）';
   if (id === 'pickThree') return '本局每次加摸改为从牌墙顶 3 张中任选 1 张';
+  if (id === 'matchingDraw') return '摸打或加摸时，牌墙里的同种牌会随首张牌一起摸进';
   return '';
 };
 
@@ -403,10 +420,10 @@ function scoreMeld(tiles, context, replacement) {
   if (tiles.length < 2 || tiles.length > HAND_LIMIT) return null;
   const { jokers = [], levels = {}, lastFamily = null, gold = 0, playsLeft = PLAYS_PER_ROUND,
     boss = null, huBlocked = false, lastMeldId = null,
-    selfDrawAvailable = false, selfDrawTileId, roundQuicksandChips = 0, tarotTriggers } = context;
+    selfDrawAvailable = false, selfDrawTileId, selfDrawCompanionIds = [], roundQuicksandChips = 0, tarotTriggers } = context;
   const gapRun = jokers.includes('gapRun');
   const includesDraw = selfDrawAvailable && selfDrawTileId != null
-    && tiles.some(tile => tile.id === selfDrawTileId);
+    && tiles.some(tile => tile.id === selfDrawTileId || selfDrawCompanionIds.includes(tile.id));
 
   const kinds = (replacement ? [...replacement] : tiles.map(tile => tile.kind)).sort((a, b) => a - b);
   const suits = new Set(kinds.map(tileSuit)).size;
@@ -492,6 +509,7 @@ function scoreMeld(tiles, context, replacement) {
   const terminals = tiles.filter(tile => isTerminal(tile.kind)).length;
   const selected = new Set(tiles.map(tile => tile.id));
   const kept = (context.hand ?? []).filter(tile => !selected.has(tile.id));
+  const hasHeldPair = jokers.includes('heldPair') && new Set(kept.map(tile => tile.kind)).size < kept.length;
   const dustKinds = tarotTriggers?.dustSeal ?? [];
   const dustChips = Math.min(TAROTS.dustSeal.maxChips,
     kept.filter(tile => dustKinds.includes(tile.kind)).length * TAROTS.dustSeal.chips);
@@ -676,6 +694,7 @@ function scoreMeld(tiles, context, replacement) {
         if (id === 'scrap') extraChips = growth * 15;
         if (id === 'discardMomentum') extraMult = growth;
         if (id === 'hiddenEdge') extraChips = Math.min(90, sharedKinds * 30);
+        if (id === 'heldPair' && hasHeldPair) extraMult = 2;
         if (id === 'threeSuitDiscard' && growth) extraMult = 4;
         if (id === 'pairKing' && isPairPlay(meld, tiles)) extraChips = growth + stats.chips;
         // 连顺：结算的这手也算连势，成长值从 0 起，第一手顺子就是 ×1.25。
@@ -723,7 +742,7 @@ export function waitingTiles(selected, counts, context = {}, enhanced = {}, { pa
       const variants = enhanced[kind] ?? [];
       const tiles = variants.length < count ? [...variants, { kind }] : variants;
       // 等张只展示牌种，临时编号用于模拟刚摸到的实体牌。
-      const drawContext = { ...context, selfDrawTileId: -1 };
+      const drawContext = { ...context, selfDrawTileId: -1, selfDrawCompanionIds: [] };
       const tempRuby = paid && context.jokers?.includes('wind');
       const scores = tiles.map(tile => evaluateMeld([...selected, { ...tile, id: -1, paid, tempRuby }], drawContext)).filter(Boolean);
       if (scores.length) {
