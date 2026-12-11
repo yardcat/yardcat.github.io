@@ -196,6 +196,17 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <dl id="mahjong-tile-details-list" class="mahjong-guide-jokers"></dl>
       </div>
     </dialog>
+    <dialog class="mahjong-guide-dialog mahjong-example-dialog" id="mahjong-example-dialog"
+      aria-labelledby="mahjong-example-title" aria-describedby="mahjong-example-description">
+      <header class="mahjong-guide-header">
+        <h3 id="mahjong-example-title"></h3>
+        <button class="button hang" id="mahjong-example-close" type="button" autofocus>关闭</button>
+      </header>
+      <div class="mahjong-guide-body">
+        <div id="mahjong-example-tiles" class="mahjong-example-tiles"></div>
+        <p id="mahjong-example-description"></p>
+      </div>
+    </dialog>
     <dialog class="mahjong-guide-dialog mahjong-joker-dialog" id="mahjong-joker-dialog" aria-labelledby="mahjong-joker-title">
       <header class="mahjong-guide-header">
         <h3 id="mahjong-joker-title">本局增益</h3>
@@ -258,17 +269,17 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <button class="button hang" id="mahjong-guide-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
-        <p>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张、三对和四对可打短手。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
-        <p id="mahjong-guide-small-pairs" hidden>小胡包含 8 张胡牌和五对，大胡包含 11 张胡牌和六对，超级胡为 14 张胡牌。五张小胡也属于小胡；五对或六对里四张相同算两对。</p>
+        <p data-example-text>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张、三对和四对可打短手。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
+        <p id="mahjong-guide-small-pairs" data-example-text hidden>小胡包含 8 张胡牌和五对，大胡包含 11 张胡牌和六对，超级胡为 14 张胡牌。五张小胡也属于小胡；五对或六对里四张相同算两对。</p>
         <p id="mahjong-guide-hu-tiers"></p>
         <p>第三关开局直接定缺，清掉缺门后才能胡牌。摸打后可选一张打出；新牌能成胡时，也可以点「自摸」或「胡牌」选牌，或手动选牌，再确认出牌。</p>
-        <p id="mahjong-self-draw-guide" hidden></p>
+        <p id="mahjong-self-draw-guide"></p>
         <p><strong>积分</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 积分多领 1 积分，利息上限为 5。每关的加摸费用按 1→2→3→4 积分递增，之后每次 4 积分。付费摸来的手气牌计分时加 10 底分。</p>
         <p id="mahjong-draw-guide"></p>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-planet-title">
           <h4 id="mahjong-guide-planet-title">牌谱 · 升级指定牌型</h4>
           <p id="mahjong-guide-planet-cost"></p>
-          <p>例如研读一次顺子牌谱，顺子从 1 阶的 25 底分、2 倍，升到 2 阶的 45 底分、3 倍。牌面点数和增益效果再按实际出牌计算。</p>
+          <p data-example-text>例如研读一次顺子牌谱，顺子从 1 阶的 25 底分、2 倍，升到 2 阶的 45 底分、3 倍。牌面点数和增益效果再按实际出牌计算。</p>
           <details>
             <summary>查看各牌型当前分值与每阶增益</summary>
             <dl id="mahjong-melds"></dl>

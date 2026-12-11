@@ -64,7 +64,7 @@ export async function readTodayMahjongRecords(tables, now = Date.now()) {
   };
 }
 
-function normalizeTopScores(entries = []) {
+export function normalizeTopScores(entries = []) {
   const byId = new Map();
   for (const entry of entries) {
     if (!entry?.id || entry.totalRounds !== BLINDS.length || !Number.isSafeInteger(entry.points) || entry.points <= 0) continue;

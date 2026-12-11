@@ -9,10 +9,13 @@
 // 环境变量：
 //   PORT         默认 8080（备案前用非标端口，备案后改成 80）
 //   MAHJONG_PORT 可选，为 /mj 单独监听的端口
+//   ADMIN_ORIGIN 可选，独立 HTTPS 管理入口，端口从完整 URL 读取
+//   ADMIN_TLS_CERT / ADMIN_TLS_KEY / ADMIN_PASSWORD_FILE 启用管理入口时必填
 //   HOST         默认 0.0.0.0
 //   ROOT         静态站根目录，默认仓库根
 //   DATA_DIR     数据目录，默认 <ROOT>/data
 import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { readFile, stat } from 'node:fs/promises';
@@ -25,6 +28,7 @@ import { onRequest as mahjong, onFreeRequest as freeMahjong, onRecordsRequest as
 import { onRequest as shashaMatch } from './api/garden/shasha-match.js';
 import { onRequest as comments } from './api/comments.js';
 import { createFileKv } from './file-kv.js';
+import { createAdminHandler } from './admin/admin.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(process.env.ROOT || path.join(HERE, '..'));
@@ -32,6 +36,8 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
 const PORT = Number(process.env.PORT || 8080);
 const MAHJONG_PORT = Number(process.env.MAHJONG_PORT || 0);
 const HOST = process.env.HOST || '0.0.0.0';
+const configuredAdminOrigin = process.env.ADMIN_ORIGIN;
+const adminOrigin = configuredAdminOrigin ? new URL(configuredAdminOrigin) : null;
 
 const kv = createFileKv(DATA_DIR);
 
@@ -97,15 +103,25 @@ function normalizeKey(pathname) {
 }
 
 // 把 Node 的请求体读成 Buffer，再交给 Web 标准 Request。
-async function readBody(req) {
+async function readBody(req, maxBytes = Infinity) {
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
+  let bytes = 0;
+  const stream = maxBytes === Infinity ? req : req.iterator({ destroyOnReturn: false });
+  for await (const chunk of stream) {
+    bytes += chunk.length;
+    if (bytes > maxBytes) break;
+    chunks.push(chunk);
+  }
+  if (bytes > maxBytes) {
+    req.resume();
+    throw new RangeError('请求内容过长。');
+  }
   return chunks.length ? Buffer.concat(chunks) : null;
 }
 
-async function toWebRequest(req) {
+async function toWebRequest(req, origin, maxBytes) {
   const host = req.headers.host || `localhost:${PORT}`;
-  const url = new URL(req.url, `http://${host}`);
+  const url = new URL(req.url, origin ?? `http://${host}`);
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
     if (value === undefined) continue;
@@ -113,14 +129,14 @@ async function toWebRequest(req) {
     else headers.set(name, value);
   }
   const method = (req.method || 'GET').toUpperCase();
-  const body = method === 'GET' || method === 'HEAD' ? null : await readBody(req);
+  const body = method === 'GET' || method === 'HEAD' ? null : await readBody(req, maxBytes);
   return new Request(url, { method, headers, body: body && body.length ? body : undefined });
 }
 
-async function sendWebResponse(res, response, headOnly) {
+async function sendWebResponse(res, response, headOnly, allowCookie = false) {
   const headers = {};
   response.headers.forEach((value, name) => {
-    if (name !== 'set-cookie') headers[name] = value;
+    if (allowCookie || name !== 'set-cookie') headers[name] = value;
   });
   res.writeHead(response.status, headers);
   if (headOnly) return res.end();
@@ -203,6 +219,11 @@ async function handleRequest(req, res, mahjongOnly = false) {
     const isMj = routeKey === '/mj';
     const isFreeMahjongApi = routeKey === '/api/majiang';
 
+    if (!mahjongOnly && adminOrigin && routeKey === '/admin' && ['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(302, { Location: `${adminOrigin.origin}/admin/`, 'Cache-Control': 'no-store' }).end();
+      return;
+    }
+
     if (mahjongOnly ? !isMj && !isFreeMahjongApi && !MAHJONG_ASSETS.has(pathname) : MAHJONG_PORT && isMj) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 Not Found');
       return;
@@ -254,6 +275,43 @@ async function handleRequest(req, res, mahjongOnly = false) {
   }
 }
 
+async function createAdminServer() {
+  const port = Number(adminOrigin.port || 443);
+  if (adminOrigin.protocol !== 'https:' || adminOrigin.href !== `${adminOrigin.origin}/`
+    || [PORT, MAHJONG_PORT].includes(port)) {
+    throw new Error('ADMIN_ORIGIN 必须是使用独立端口的 HTTPS 站点地址。');
+  }
+  const { ADMIN_TLS_CERT, ADMIN_TLS_KEY, ADMIN_PASSWORD_FILE } = process.env;
+  if (!ADMIN_TLS_CERT || !ADMIN_TLS_KEY || !ADMIN_PASSWORD_FILE) {
+    throw new Error('管理后台需要配置证书、私钥和密码文件。');
+  }
+  const [cert, key, password] = await Promise.all([
+    readFile(ADMIN_TLS_CERT), readFile(ADMIN_TLS_KEY), readFile(ADMIN_PASSWORD_FILE, 'utf8'),
+  ]);
+  const adminHandler = createAdminHandler(kv, DATA_DIR, adminOrigin.origin, password.trim());
+  const listener = https.createServer({ cert, key, minVersion: 'TLSv1.2' }, async (req, res) => {
+    try {
+      if (req.headers.host !== adminOrigin.host) {
+        res.writeHead(421).end();
+        return;
+      }
+      const response = await adminHandler(await toWebRequest(req, adminOrigin.origin, 8192));
+      await sendWebResponse(res, response, req.method === 'HEAD', true);
+    } catch (error) {
+      if (error instanceof RangeError && !res.headersSent) {
+        res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' })
+          .end(JSON.stringify({ error: '提交内容过长。' }));
+        return;
+      }
+      console.error('管理后台请求失败', error);
+      if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('管理后台请求失败。');
+    }
+  });
+  return { listener, port };
+}
+
+const admin = adminOrigin ? await createAdminServer() : null;
 const server = http.createServer(handleRequest);
 server.listen(PORT, HOST, () => {
   console.log(`沙沙的后院已启动：http://${HOST}:${PORT}/tree/`);
@@ -262,6 +320,10 @@ server.listen(PORT, HOST, () => {
 });
 
 const servers = [server];
+if (admin) {
+  servers.push(admin.listener);
+  admin.listener.listen(admin.port, HOST, () => console.log(`管理入口：${adminOrigin.origin}/admin/`));
+}
 if (MAHJONG_PORT) {
   // 两个端口共用同一个进程和 KV 写入队列，避免并发结算覆盖同一份存档。
   const mahjongServer = http.createServer((req, res) => handleRequest(req, res, true));

@@ -1,4 +1,4 @@
-import { RANKS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.54';
+import { MELD_BY_ID, MELDS, RANKS, SUITS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.54';
 
 const INK = '#1e2c3a';
 const RED = '#b92b27';
@@ -190,4 +190,113 @@ export function mahjongTileSvg(kind) {
   const svg = `<svg viewBox="0 0 40 54" aria-hidden="true"><g class="mahjong-art-standard">${body}</g><g class="mahjong-art-crystal">${crystalBody}</g></svg>`;
   cache.set(kind, svg);
   return svg;
+}
+
+// 每组对应一组牌。m、p、s 分别表示万、筒、条，数字从 1 开始。
+const hand = (pair, ...melds) => count => [...melds.slice(0, (count - 2) / 3), pair].join(' ');
+const standard = hand('m55', 'm123', 'p456', 'm789', 'p222');
+const hands = {
+  pair: 'm55',
+  sequence: 'm345',
+  twoPair: 'm22 p55',
+  triple: 'p555',
+  fourRun: 's3456',
+  linkedPair: 'm33 m44',
+  house: 'm333 p55',
+  quad: 's7777',
+  long: 'm23456',
+  pureHouse: 'm333 m55',
+  threePair: 'm22 p55 s77',
+  fourPair: 'm22 m55 p33 p77',
+  pingHu: standard,
+  duiDuiHu: hand('p77', 'm333', 'p444', 'm666', 'p888'),
+  qingYiSe: hand('m55', 'm123', 'm678', 'm222', 'm999'),
+  daiYaoJiu: hand('m11', 'm123', 'p789', 'p111', 'm789'),
+  jiangDui: hand('p88', 'm222', 'p555', 'm888', 'p222'),
+  qingDui: hand('m77', 'm333', 'm444', 'm666', 'm888'),
+  qingYaoJiu: hand('s11', 'm111', 'p999', 'm999', 'p111'),
+  sevenPairs: 'm11 m33 m66 m99 p22 p55 p88',
+  longQiDui: 'm1111 m33 m66 p22 p55 p88',
+  qingQiDui: 'm11 m22 m33 m55 m66 m88 m99',
+  jiangQiDui: 'm22 m55 m88 p22 p55 p88 s22',
+  qingLongQiDui: 'm1111 m33 m44 m66 m88 m99',
+  fivePairsHu: 'm22 m55 p33 p77 s88',
+  sixPairsHu: 'm22 m55 p33 p77 s44 s88',
+};
+
+const special = {
+  fiveTileHu: ['五张小胡', standard(5), '持有「五张小胡」锦囊时，一组面子加一对将可以按平胡评估。'],
+  gapRun: ['隔山顺', 'm135', '持有「隔山顺」锦囊时，同花色、每隔一点的三张也能组成顺子。'],
+  twoRunsHu: ['两副顺子胡牌', standard(8), '示例中有两组顺子和一对将，胡牌时可触发「银杏签」。'],
+  twoPairKindsHu: ['8 张以上含两种对子', 'm333 p444 p77', '两组刻子各含一种对子。这手胡牌可触发「双喜结」的第二个条件。'],
+  all258: ['全 2/5/8', 'm22 p55', '这手两对的每张牌都是 2、5 或 8，可以触发「聚宝将」。'],
+  rank258: ['2/5/8', 'm2 p5 s8', '万、筒、条的 2、5、8 都符合这个点数条件。'],
+  terminal: ['幺九', 'm1 p9', '点数为 1 或 9 的牌叫幺九。'],
+  fiveTiles: ['满 5 张', hands.long, '这手长顺正好打出 5 张，可以触发「满堂红」。'],
+  legacyFivePairs: ['五对', hands.fivePairsHu, '持有「七对降阶」锦囊时，10 张五对也按七对系胡牌。'],
+  legacySixPairs: ['六对', hands.sixPairsHu, '持有「七对降阶」锦囊时，12 张六对也按七对系胡牌。'],
+  twoSuits: ['两种花色', 'm55 p55', '示例同时有万和筒，可触发「河岸灯」。'],
+  sameSuit: ['同花色', 'm345', '示例都是万字牌，可触发「一色绸」。'],
+  smallHuBook: ['小胡', standard(8), '示例是 8 张平胡，由两组面子和一对将组成。'],
+  bigHuBook: ['大胡', standard(11), '示例是 11 张平胡，由三组面子和一对将组成。'],
+  superHuBook: ['超级胡', standard(14), '示例是 14 张平胡，由四组面子和一对将组成。'],
+  legacyBigHu: ['大番胡系', hands.daiYaoJiu(8), '示例是带幺九。各组面子和将都含 1 或 9。'],
+};
+
+const terms = {
+  ...Object.fromEntries(MELDS.map(({ id, name }) => [name, id])),
+  小对对胡: 'fivePairsHu',
+  小胡: 'smallHuBook',
+  大胡: 'bigHuBook',
+  超级胡: 'superHuBook',
+  '8 张胡牌': 'smallHuBook',
+  '11 张胡牌': 'bigHuBook',
+  '14 张胡牌': 'superHuBook',
+  五张小胡: 'fiveTileHu',
+  '一面子+一对将': 'fiveTileHu',
+  隔山顺: 'gapRun',
+  同门隔一点的三张: 'gapRun',
+  两副顺子胡牌: 'twoRunsHu',
+  '8 张以上含两种对子': 'twoPairKindsHu',
+  '全 2/5/8': 'all258',
+  '2/5/8': 'rank258',
+  '1/9': 'terminal',
+  幺九: 'terminal',
+  '满 5 张': 'fiveTiles',
+  两种花色: 'twoSuits',
+  选牌同花色: 'sameSuit',
+  对子系: 'pair',
+  对子类: 'pair',
+  顺子类: 'sequence',
+  全由对子组成的胡牌: 'sevenPairs',
+  五对: 'fivePairsHu',
+  六对: 'sixPairsHu',
+  '10 张（五对）': 'legacyFivePairs',
+  '12 张（六对）': 'legacySixPairs',
+  平胡系: 'pingHu',
+  七对系: 'sevenPairs',
+  大番胡系: 'legacyBigHu',
+  大番胡: 'legacyBigHu',
+  杠: 'quad',
+  一门花色: 'clearSuit',
+};
+
+// 优先匹配完整牌型，避免把「清龙七对」拆成「龙七对」或「七对」。
+export const exampleTerms = Object.keys(terms).sort((a, b) => b.length - a.length)
+  .map(term => term.replace(/[.*+?^{}$()|[\]\\]/g, '\\$&')).join('|');
+export const exampleIdFor = term => terms[term];
+
+export function handExample(id, count, suit = 0) {
+  if (id === 'clearSuit') {
+    const group = Array.from({ length: 3 }, (_, i) => suit * 9 + i);
+    return { title: '清一门', groups: [group], description: `以${SUITS[suit]}为例，买下会移除牌库中这一门的所有牌，下关生效。` };
+  }
+  const meld = MELD_BY_ID[id];
+  const sample = hands[id];
+  const [name, tiles, description] = special[id] ?? [
+    meld.name, typeof sample === 'function' ? sample(count ?? 8) : sample, meld.description,
+  ];
+  const groups = tiles.split(' ').map(([suit, ...ranks]) =>
+    ranks.map(rank => 'mps'.indexOf(suit) * 9 + Number(rank) - 1));
+  return { title: name, groups, description };
 }

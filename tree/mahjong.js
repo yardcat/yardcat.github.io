@@ -3,7 +3,7 @@ import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
 } from './mahjong-engine.mjs?v=1.4.59';
-import { mahjongTileSvg } from './mahjong-art.js?v=2.0.19';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.20';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, SELF_DRAW_MULTIPLIER, SUITS,
@@ -46,10 +46,6 @@ function statText(text) {
   return String(text)
     .replace(/x\s*(?=\d)/g, '×')
     .replace(/([+×]?\d+(?:\.\d+)?\s*(?:底分|倍|积分|张))/g, '<strong class="mahjong-param">$1</strong>');
-}
-
-function jokerDescription(joker) {
-  return statText(joker.description);
 }
 
 function familyLabel(family) {
@@ -112,6 +108,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   const settings = find('settings');
   const settingsOpen = find('settings-open');
   const guideDialog = find('guide-dialog');
+  const exampleDialog = find('example-dialog');
+  const exampleTitle = find('example-title');
+  const exampleTiles = find('example-tiles');
+  const exampleDescription = find('example-description');
   const tileDetails = find('tile-details');
   const tileDetailsTitle = find('tile-details-title');
   const tileDetailsList = find('tile-details-list');
@@ -392,13 +392,50 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     spawnFireworkBurst(layer, 50, 52, 10, 0, true);
   }
 
+  const exampleTextPattern = new RegExp(`(${exampleTerms})`, 'g');
+
+  function exampleButton(label, id, { count, suit } = {}) {
+    const button = make('button', label, 'mahjong-example-link');
+    button.type = 'button';
+    button.dataset.example = id;
+    if (count) button.dataset.count = count;
+    if (suit != null) button.dataset.suit = suit;
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', exampleDialog.id);
+    button.setAttribute('aria-label', `查看${count ? `${count} 张` : ''}${label}示例`);
+    return button;
+  }
+
+  function renderExampleText(node, text, { highlight = false, suit } = {}) {
+    node.replaceChildren(...text.split(exampleTextPattern).map((part, index) => {
+      if (index % 2) return exampleButton(part, exampleIdFor(part), { suit });
+      if (!highlight) return part;
+      const segment = make('span');
+      segment.innerHTML = statText(part);
+      return segment;
+    }));
+    return node;
+  }
+
+  function jokerName(tag, joker) {
+    const node = make(tag);
+    const id = exampleIdFor(joker.name);
+    node.append(id ? exampleButton(joker.name, id) : joker.name);
+    return node;
+  }
+
+  for (const paragraph of guideDialog.querySelectorAll('[data-example-text]')) {
+    renderExampleText(paragraph, paragraph.textContent);
+  }
+
   function renderGuide(game) {
     const levels = game?.levels ?? {};
     find('guide-small-pairs').hidden = game?.rulesVersion < 31;
-    find('guide-hu-tiers').textContent = Object.entries(HU_TIERS).map(([count, tier]) =>
-      `${count} 张${tier.name}加 ${tier.chips} 底分、${tier.mult} 倍，奖励 ${tier.gold} 积分`).join('。') + '。';
+    renderExampleText(find('guide-hu-tiers'), Object.entries(HU_TIERS).map(([count, tier]) =>
+      `${count} 张${tier.name}加 ${tier.chips} 底分、${tier.mult} 倍，奖励 ${tier.gold} 积分`).join('。') + '。');
     find('draw-guide').textContent = '加摸需要积分。摸到第 14 张后，可用新牌胡牌或打一张。摸打消耗 1 次换牌机会。';
-    find('guide-planet-cost').textContent = `过关后可在小铺花 ${PLANET_COST} 积分研读一本。${game?.rulesVersion < 31 ? '短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。' : '对子、两对、三对和四对共用对子牌谱；胡牌按张数使用小胡、大胡或超级胡牌谱。'}第四关精英桌考「熟张」，过关可自选一本牌谱，并随机指定一种牌点化为翡翠。`;
+    renderExampleText(find('self-draw-guide'), `从第一关起，用摸打或加摸新摸到的牌完成胡牌，即为自摸，五张小胡也可触发。每关一次，得分 ×${SELF_DRAW_MULTIPLIER}。普通换牌和出牌补手会结束当前自摸机会。`);
+    renderExampleText(find('guide-planet-cost'), `过关后可在小铺花 ${PLANET_COST} 积分研读一本。${game?.rulesVersion < 31 ? '短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。' : '对子、两对、三对和四对共用对子牌谱；胡牌按张数使用小胡、大胡或超级胡牌谱。'}第四关精英桌考「熟张」，过关可自选一本牌谱，并随机指定一种牌点化为翡翠。`);
     find('guide-joker-limit').textContent = `锦囊属于增益，最多持有 ${MAX_KITS} 个。收下后在本局常驻，每次出牌都会检查触发条件。`;
     find('guide-mult-order').textContent = game?.rulesVersion === 29
       ? '本局锦囊按栏内顺序结算。' : '倍率加成先相加，再计算倍率乘数。';
@@ -412,7 +449,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       return counts.flatMap(count => {
         const stats = meldStats(id, levels, count, game?.rulesVersion);
         const category = count ? `${planetName(count === 14 ? 'superHuBook' : count === 11 || count === 12 ? 'bigHuBook' : 'smallHuBook')} · ` : '';
-        const term = make('dt', `${category}${name} · ${stats.level}阶`);
+        const term = make('dt');
+        term.append(category, exampleButton(name, id, { count }), ` · ${stats.level}阶`);
         term.dataset.guideGroup = String(!count ? 0 : count === 14 ? 3 : count === 11 || count === 12 ? 2 : 1);
         const reward = !current ? '' : id === 'fourPair' ? ' · 奖励 2 积分' : id === 'quad' ? ' · 奖励 5 积分' : '';
         term.append(make('small', `${familyLabel(family)} · ${description}${reward}`));
@@ -426,17 +464,15 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     find('guide-jokers').replaceChildren(...Object.values(JOKERS)
       .filter(joker => (!['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(joker.id) || game?.rulesVersion < 31)
         && (!['pairKing', 'untouched'].includes(joker.id) || !game || game.rulesVersion >= 31)).flatMap(joker => {
-      const term = make('dt', joker.name);
+      const term = jokerName('dt', joker);
       term.append(make('small', `${joker.cost} 积分`));
-      const detail = make('dd');
-      detail.innerHTML = jokerDescription(joker);
-      return [term, detail];
+      return [term, renderExampleText(make('dd'), joker.description, { highlight: true })];
     }));
     find('guide-props').replaceChildren(...Object.values(PROPS).flatMap(prop => {
       const term = make('dt', prop.name);
       term.append(make('small', `${prop.cost} 积分 · 本局最多 ${prop.cap} 件`));
       const effect = propEffectText(prop.id, prop.cap);
-      return [term, make('dd', effect ? `${prop.description} 买满后${effect}。` : prop.description)];
+      return [term, renderExampleText(make('dd'), effect ? `${prop.description} 买满后${effect}。` : prop.description)];
     }));
     find('guide-prop-limit').textContent = '牌灵属于增益，买下后在本局常驻。每关各能买 1 件，备满后不再上架。';
   }
@@ -894,18 +930,16 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const joker = JOKERS[id];
       const card = make('div', '', `mahjong-joker is-${joker.rarity}`);
       const head = make('div', '', 'mahjong-joker-title');
-      head.append(make('strong', joker.name), make('em', RARITY_LABELS[joker.rarity]));
+      head.append(jokerName('strong', joker), make('em', RARITY_LABELS[joker.rarity]));
       const growth = game.jokerGrowth?.[id] ?? 0;
       const wild = id === 'wildcard' && game.wildKind != null ? ` · 本关听用 ${tileName(game.wildKind)}` : '';
       const value = id === 'cutSuit'
         ? `已移除 ${game.removedCount ?? 0} 张 · ${2 * Math.floor((game.removedCount ?? 0) / 6)} 倍`
         : jokerGrowthText(id, growth);
       const desc = make('small');
-      const rich = make('span');
-      rich.innerHTML = jokerDescription(joker);
-      desc.append(rich);
+      renderExampleText(desc, joker.description, { highlight: true });
       const extra = [value, wild].filter(Boolean).join(' · ');
-      if (extra) desc.append(document.createTextNode(` · ${extra}`));
+      if (extra) desc.append(` · ${extra}`);
       card.append(head, desc);
       return card;
     };
@@ -921,7 +955,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         const card = make('div', '', 'mahjong-joker is-prop');
         const head = make('div', '', 'mahjong-joker-title');
         head.append(make('strong', prop.name), make('em', `牌灵 · ${count}/${prop.cap}`));
-        card.append(head, make('small', `${propEffectText(id, count)} · ${prop.description}`));
+        const description = [propEffectText(id, count), prop.description].filter(Boolean).join(' · ');
+        card.append(head, renderExampleText(make('small'), description));
         return card;
       })
       : [make('p', '本局还没请牌灵，过关后可在小铺买下。', 'mahjong-joker-empty')];
@@ -936,7 +971,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       ? levels.map(([id, level]) => {
         const row = make('div', '', 'mahjong-planet-row');
         const stats = HU_PLANETS[id] ? null : meldStats(id, game.levels, undefined, game.rulesVersion);
-        row.append(make('strong', `${planetName(id)}牌谱 · ${level} 阶`),
+        row.append(renderExampleText(make('strong'), `${planetName(id)}牌谱 · ${level} 阶`),
           make('span', stats ? `${stats.chips} 底分 × ${stats.mult} 倍` : '该类胡牌各升一阶'));
         return row;
       })
@@ -1002,9 +1037,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const joker = JOKERS[id];
       const card = make('div', '', `mahjong-shop-card is-${joker.rarity}`);
       const head = make('div', '', 'mahjong-card-head');
-      head.append(make('strong', joker.name), make('em', RARITY_LABELS[joker.rarity]));
-      const desc = make('small');
-      desc.innerHTML = jokerDescription(joker);
+      head.append(jokerName('strong', joker), make('em', RARITY_LABELS[joker.rarity]));
+      const desc = renderExampleText(make('small'), joker.description, { highlight: true });
       const btn = make('button', `收下 · ${joker.cost} 积分`, 'button hang');
       btn.type = 'button';
       btn.dataset.buyJoker = id;
@@ -1026,8 +1060,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         const card = make('div', '', 'mahjong-shop-card is-prop');
         const head = make('div', '', 'mahjong-card-head');
         head.append(make('strong', prop.name), make('em', `牌灵 · 已备 ${owned}/${prop.cap}`));
-        const desc = make('small');
-        desc.innerHTML = statText(prop.description);
+        const suit = id === 'clearSuit' && Number.isInteger(game.propSuits?.clearSuit)
+          ? game.propSuits.clearSuit : undefined;
+        const desc = renderExampleText(make('small'), prop.description, { highlight: true, suit });
         card.append(head, desc);
         const btn = make('button', `买下 · ${cost} 积分`, 'button hang');
         btn.type = 'button';
@@ -1035,9 +1070,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         btn.disabled = blocked || game.gold < cost;
         if (id === 'clearSuit') {
           // 花色在货架上架时就锁定了，卡片直接写明买下会清掉哪一门。
-          const suit = game.propSuits?.clearSuit;
           const lock = make('div', '', 'mahjong-suit-lock');
-          if (Number.isInteger(suit)) {
+          if (suit !== undefined) {
             lock.append(make('span', SUITS[suit], 'mahjong-suit-lock-name'));
             lock.append(make('span', `买下后移除牌库里所有${SUITS[suit]}牌`, 'mahjong-suit-lock-note'));
           } else {
@@ -1058,13 +1092,12 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         const level = HU_PLANETS[id] ? (game.levels?.[id] ?? 1) : meldStats(id, game.levels, undefined, game.rulesVersion).level;
         const card = make('div', '', 'mahjong-shop-card is-planet');
         const head = make('div', '', 'mahjong-card-head');
-        head.append(make('strong', `${planetName(id)}牌谱`), make('em', `${level}阶 → ${level + 1}阶`));
-        const desc = make('small');
-        desc.innerHTML = statText(HU_PLANETS[id] ? '该类胡牌各升一阶 · 每种牌型加成不同' : meld.family === '川麻胡牌'
+        head.append(renderExampleText(make('strong'), `${planetName(id)}牌谱`), make('em', `${level}阶 → ${level + 1}阶`));
+        const desc = renderExampleText(make('small'), HU_PLANETS[id] ? '该类胡牌各升一阶 · 每种牌型加成不同' : meld.family === '川麻胡牌'
           ? `该系胡牌各升一阶 · +${meld.levelChips} 底分、+${meld.levelMult} 倍/阶`
           : id === 'pair' && game.rulesVersion >= 31
             ? '对子、两对、三对、四对各升一阶 · 每种牌型加成不同'
-            : `永久 +${meld.levelChips} 底分、+${meld.levelMult} 倍`);
+            : `永久 +${meld.levelChips} 底分、+${meld.levelMult} 倍`, { highlight: true });
         const btn = make('button', `研读 · ${PLANET_COST} 积分`, 'button hang');
         btn.type = 'button';
         btn.dataset.buyPlanet = id;
@@ -1286,9 +1319,6 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         ] : []),
       ]);
     }
-    const selfDrawGuide = find('self-draw-guide');
-    selfDrawGuide.hidden = false;
-    selfDrawGuide.textContent = `从第一关起，用摸打或加摸新摸到的牌完成胡牌，即为自摸，五张小胡也可触发。每关一次，得分 ×${SELF_DRAW_MULTIPLIER}。普通换牌和出牌补手会结束当前自摸机会。`;
     if (!game) return;
 
     const blinds = BLINDS;
@@ -1615,6 +1645,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     find('gain-status').textContent = '';
     onToggle?.(false);
     dismissConfirm();
+    if (exampleDialog.open) exampleDialog.close();
     if (settings.open) settings.close();
     if (guideDialog.open) guideDialog.close();
     if (tileDetails.open) tileDetails.close();
@@ -1640,6 +1671,34 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     }
   });
   guideCloseButton.addEventListener('click', () => guideDialog.close());
+  let exampleTrigger;
+  dialog.addEventListener('click', event => {
+    const trigger = event.target.closest('[data-example]');
+    if (!trigger || exampleDialog.open) return;
+    const { example, count, suit } = trigger.dataset;
+    const sample = handExample(example, count ? Number(count) : undefined, suit ? Number(suit) : undefined);
+    exampleTitle.textContent = `${count ? `${count} 张` : ''}${sample.title}示例`;
+    exampleDescription.textContent = sample.description;
+    exampleTiles.replaceChildren(...sample.groups.map(kinds => {
+      const group = make('div', '', 'mahjong-appearance-tiles');
+      group.setAttribute('role', 'img');
+      group.setAttribute('aria-label', kinds.map(tileName).join('、'));
+      for (const kind of kinds) {
+        const tile = make('span', '', 'mahjong-tile-face');
+        tile.innerHTML = mahjongTileSvg(kind);
+        group.append(tile);
+      }
+      return group;
+    }));
+    exampleTrigger = trigger;
+    exampleDialog.showModal();
+    exampleTiles.parentElement.scrollTop = 0;
+  });
+  find('example-close').addEventListener('click', () => exampleDialog.close());
+  exampleDialog.addEventListener('close', () => {
+    if (dialog.open && exampleTrigger?.isConnected) exampleTrigger.focus({ preventScroll: true });
+    exampleTrigger = null;
+  });
   find('tile-details-close').addEventListener('click', () => tileDetails.close());
   if (showRanking) {
     rankingOpenButton.addEventListener('click', async () => {

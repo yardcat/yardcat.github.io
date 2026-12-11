@@ -52,6 +52,21 @@ python3 -m http.server 8123
 - `python3 -m http.server` 没有 `/api`，宝箱/弹幕/风铃都会失败，只能验界面与交互。
 - 调试面板不依赖后端（见 3.6）。
 
+### 服务器数据管理
+
+管理入口是独立 HTTPS 地址下的 `/admin/`。启用后，原后院 HTTP 端口的 `/admin/` 会跳转到该地址。登录后可编辑弹幕、评论留言、已结算麻将记录、榜单、风铃文字和沙币余额。后院和独立麻将的对局一起显示，进行中的牌局只读。结算记录和对应榜单的分数及留言在一次写入中同步。每次修改前会在数据目录的 `.admin-backups/` 保留原始 JSON。
+
+随发布安装新版 `server/garden.service` 后，可在 ECS 的 `/etc/garden/admin.env` 配置以下环境变量。端口要与游戏的 HTTP 端口区分，并在 ECS 安全组允许访问。证书须覆盖配置的域名。使用 `openssl rand -hex 24` 生成管理密码，将密码保存到权限为 `0600` 的服务器文件。
+
+```ini
+ADMIN_ORIGIN=https://cssly.top:8443
+ADMIN_TLS_CERT=/etc/garden/tls/fullchain.pem
+ADMIN_TLS_KEY=/etc/garden/tls/privkey.pem
+ADMIN_PASSWORD_FILE=/etc/garden/admin-password
+```
+
+配置随 `garden` 重启生效。未设置 `ADMIN_ORIGIN` 时，管理入口关闭。登录有效期为八小时，退出或重启服务后需重新登录。
+
 ---
 
 ## 3. 前端工程约定（tree/）
