@@ -70,26 +70,31 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         </section>
         <div id="mahjong-play-area" class="mahjong-play-area" hidden>
           <div id="mahjong-round-choices" class="mahjong-choices" hidden></div>
-          <div class="mahjong-hand-head">
-            <h3>手牌 <span id="mahjong-hand-count"></span></h3>
-          </div>
-          <div class="mahjong-hand-wrap">
-            <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
-            <div id="mahjong-hand-actions" class="mahjong-hand-actions">
-              <div id="mahjong-selection-actions" class="mahjong-selection-actions" role="group" aria-label="选牌操作" hidden>
-                <button class="button hang" id="mahjong-clear" type="button" hidden>取消选择</button>
-                <button class="button hang" id="mahjong-discard" type="button">换牌</button>
-                <button class="button primary" id="mahjong-play" type="button">出牌</button>
+          <div class="mahjong-hand-card">
+            <div class="mahjong-hand-head">
+              <h3>手牌 <span id="mahjong-hand-count"></span></h3>
+            </div>
+            <div class="mahjong-hand-wrap">
+              <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
+              <div id="mahjong-hand-actions" class="mahjong-hand-actions">
+                <div id="mahjong-selection-actions" class="mahjong-selection-actions" role="group" aria-label="选牌操作" hidden>
+                  <button class="button hang" id="mahjong-clear" type="button" hidden>取消选择</button>
+                  <button class="button hang" id="mahjong-discard" type="button">换牌</button>
+                  <button class="button primary" id="mahjong-play" type="button">出牌</button>
+                </div>
               </div>
             </div>
           </div>
           <p id="mahjong-draw-hint" class="mahjong-placeholder" hidden></p>
           <div id="mahjong-preview" class="mahjong-preview" hidden>
             <div id="mahjong-formula" class="mahjong-formula" aria-live="polite"></div>
-            <details class="mahjong-breakdown" id="mahjong-breakdown" hidden>
-              <summary>计分明细</summary>
-              <div id="mahjong-triggers" class="mahjong-triggers"></div>
-            </details>
+            <div class="mahjong-preview-footer">
+              <div id="mahjong-preview-actions" class="mahjong-preview-actions"></div>
+              <details class="mahjong-breakdown" id="mahjong-breakdown" hidden>
+                <summary>计分明细</summary>
+                <div id="mahjong-triggers" class="mahjong-triggers"></div>
+              </details>
+            </div>
           </div>
         </div>
         <div id="mahjong-shop" class="mahjong-shop" hidden>
@@ -140,8 +145,10 @@ export function createMahjongDialog({ followGarden = false } = {}) {
     <footer id="mahjong-controls" class="mahjong-controls" hidden>
       <div id="mahjong-play-actions" class="mahjong-actions" role="group" aria-label="出牌操作" hidden>
         <button class="button hang" id="mahjong-peek-draw" type="button">摸打</button>
-        <button class="button hang" id="mahjong-hint" type="button">推荐</button>
-        <button class="button hang" id="mahjong-draw" type="button" aria-describedby="mahjong-draw-hint">加摸 · 1 积分</button>
+        <button class="button hang" id="mahjong-hint" type="button"><span id="mahjong-hint-label">推荐选牌</span><span class="mahjong-hint-short" aria-hidden="true">推荐</span></button>
+        <button class="button hang" id="mahjong-draw" type="button" aria-describedby="mahjong-draw-hint">
+          <span id="mahjong-draw-label">加摸</span><small class="mahjong-draw-price" id="mahjong-draw-price">1 积分</small>
+        </button>
       </div>
       <div id="mahjong-shop-actions" class="mahjong-shop-actions" role="group" aria-label="小铺操作" hidden>
         <button id="mahjong-elite" class="button mahjong-elite-button" type="button" hidden>赴精英桌</button>
@@ -174,6 +181,9 @@ export function createMahjongDialog({ followGarden = false } = {}) {
             </span></label>
             <label><input name="mahjong-appearance" type="radio" value="rose"><span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M12 10c-4-7 4-7 0 0Zm2 1c7-4 7 4 0 0Zm-1 3c4 7-4 7 0 0Zm-3-1c-7 4-7-4 0 0Z"/></svg>深玫瑰
+            </span></label>
+            <label><input name="mahjong-appearance" type="radio" value="blue-gold"><span>
+              <i class="mahjong-blue-gold-swatch" aria-hidden="true"></i>蓝金
             </span></label>
           </div>
         </fieldset>

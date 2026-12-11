@@ -77,6 +77,11 @@ const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 const MAHJONG_ASSETS = new Set([
   '/tree/style.css',
   '/tree/mahjong-sakura.webp',
+  '/tree/mahjong-sakura-skin.webp',
+  '/tree/mahjong-sakura-tile.webp',
+  '/tree/mahjong-blue-gold.webp',
+  '/tree/mahjong-blue-gold-skin.webp',
+  '/tree/mahjong-blue-gold-tile.webp',
   '/tree/mahjong-crystal-frame.webp',
   '/tree/mahjong-tile-ivory.webp',
   '/tree/mahjong-tile-crystal.webp',

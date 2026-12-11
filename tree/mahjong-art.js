@@ -131,7 +131,7 @@ function drawBamboos(rank) {
   }).join('');
 }
 
-// 粉色牌桌沿用设计稿里的书法与青绿刻纹，其他外观继续使用原有牌面。
+// 水晶牌桌用更大的书法牌字，留出透明牌边的高光。
 function drawCrystalCharacters(rank) {
   const font = "'Kaiti SC', STKaiti, KaiTi, var(--serif), serif";
   return `<text x="20" y="23" text-anchor="middle" fill="#211714" font-size="22" font-weight="800" font-family="${font}">${RANKS[rank - 1]}</text>`
@@ -140,16 +140,16 @@ function drawCrystalCharacters(rank) {
 
 function crystalDot(cx, cy, r, center = GREEN) {
   const redRing = center === RED && r < 10;
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${redRing ? '#751719' : '#193d25'}"/>`
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${redRing ? '#751719' : 'var(--mahjong-dot-edge, #193d25)'}"/>`
     + `<circle cx="${cx}" cy="${cy}" r="${(r * .82).toFixed(2)}" fill="#f8f4e9"/>`
-    + `<circle cx="${cx}" cy="${cy}" r="${(r * .68).toFixed(2)}" fill="${redRing ? '#a52728' : '#32633a'}"/>`
+    + `<circle cx="${cx}" cy="${cy}" r="${(r * .68).toFixed(2)}" fill="${redRing ? '#a52728' : 'var(--mahjong-dot-ring, #32633a)'}"/>`
     + `<circle cx="${cx}" cy="${cy}" r="${(r * .49).toFixed(2)}" fill="#fff9ed"/>`
-    + `<circle cx="${cx}" cy="${cy}" r="${(r * .31).toFixed(2)}" fill="${center === RED ? '#a52728' : center}"/>`;
+    + `<circle cx="${cx}" cy="${cy}" r="${(r * .31).toFixed(2)}" fill="${center === RED ? '#a52728' : `var(--mahjong-dot-center, ${center})`}"/>`;
 }
 
 function drawCrystalDots(rank) {
   if (rank === 1) return crystalDot(20, 27, 12, RED);
-  if (rank === 2) return crystalDot(20, 16, 6.4) + crystalDot(20, 38, 6.4);
+  if (rank === 2) return `<g class="mahjong-art-two-dots">${crystalDot(20, 16, 6.4)}${crystalDot(20, 38, 6.4)}</g>`;
   if (rank === 3) return crystalDot(11.5, 13.5, 5.2) + crystalDot(20, 27, 5.2, RED) + crystalDot(28.5, 40.5, 5.2);
   if (rank === 4) return [17, 37].map(y => crystalDot(12.5, y, 5.2) + crystalDot(27.5, y, 5.2)).join('');
   if (rank === 5) return crystalDot(11.5, 14, 4.8) + crystalDot(28.5, 14, 4.8)

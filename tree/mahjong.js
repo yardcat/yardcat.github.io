@@ -3,7 +3,7 @@ import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
 } from './mahjong-engine.mjs?v=1.4.64';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.26';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.27';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
@@ -110,6 +110,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   const body = dialog.querySelector('.mahjong-body');
   const hand = find('hand');
   const playActions = find('play-actions');
+  const previewActions = find('preview-actions');
   const table = find('table');
   const shop = find('shop');
   const confirmation = find('confirm');
@@ -226,9 +227,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const useDark = systemAppearance?.matches ?? (gardenPeriod === 'night');
     const resolved = appearance === 'system' ? (useDark ? 'dark' : 'light') : appearance;
     dialog.dataset.appearance = resolved;
+    dialog.toggleAttribute('data-framed', resolved === 'sakura' || resolved === 'blue-gold');
     if (standalone) {
       document.documentElement.dataset.appearance = resolved;
-      const themeColors = { light: '#ecf0ff', dark: '#141b30', sakura: '#fae8ed', rose: '#291822' };
+      const themeColors = { light: '#ecf0ff', dark: '#141b30', sakura: '#fae8ed', rose: '#291822', 'blue-gold': '#0a1936' };
       themeColor?.setAttribute('content', themeColors[resolved]);
     }
     requestAnimationFrame(positionRecommendedMenu);
@@ -243,6 +245,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     option.addEventListener('change', () => {
       if (!option.checked) return;
       applyAppearance(option.value);
+      placeSelectionActions(find('selection-actions'));
       try { localStorage.setItem(APPEARANCE_KEY, appearance); } catch { /* 仅保留本次设置。 */ }
     });
   }
@@ -695,9 +698,17 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     return Boolean(game?.pendingDraw && !findPendingHu(game));
   }
 
+  function placeSelectionActions(menu) {
+    const selfDraw = menu.classList.contains('is-self-draw-ready');
+    const recommended = menu.classList.contains('is-recommended');
+    const inScorePanel = dialog.hasAttribute('data-framed') && !selfDraw;
+    const parent = inScorePanel ? previewActions : recommended || selfDraw ? playActions : find('hand-actions');
+    if (menu.parentElement !== parent) parent.append(menu);
+  }
+
   function positionRecommendedMenu() {
     const menu = find('selection-actions');
-    if (menu.hidden || !menu.classList.contains('is-recommended')) return;
+    if (menu.hidden || menu.parentElement !== playActions || !menu.classList.contains('is-recommended')) return;
     const actionsRect = playActions.getBoundingClientRect();
     const hintRect = buttons.hint.getBoundingClientRect();
     const handRect = hand.getBoundingClientRect();
@@ -754,14 +765,15 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       tile.classList.toggle('is-kept', Boolean(play && isSelected && !played.has(id)));
       button.disabled = blocked || locked;
     }
-    const drawLabel = fullHand ? '打出所选' : '加摸';
     const drawHint = find('draw-hint');
     drawHint.hidden = locked || (!game.pendingDraw && (!fullHand || !game.deckCount));
     drawHint.textContent = singleDrawDiscard ? '请选择一张牌打出。'
       : game.pendingDraw ? '选一张打出，或用新摸的牌胡牌。'
       : drawHint.hidden ? '' : '手牌已满，选 1 张打出后继续加摸。';
-    buttons.draw.textContent = !game.deckCount ? '牌墙已空' : game.pendingDraw ? '加摸'
-      : fullHand ? drawLabel : `${drawLabel} · ${drawCost} 积分`;
+    find('draw-label').textContent = !game.deckCount ? '牌墙已空' : fullHand && !game.pendingDraw ? '打出所选' : '加摸';
+    const drawPrice = find('draw-price');
+    drawPrice.hidden = !game.deckCount || Boolean(game.pendingDraw) || fullHand;
+    if (!drawPrice.hidden) drawPrice.textContent = `${drawCost} 积分`;
     buttons.draw.disabled = blocked || locked || Boolean(game.pendingDraw) || !game.deckCount
       || (fullHand ? selected.length !== 1 : game.gold < drawCost);
     const discardLimit = discardTileLimitFor(game.props, game.discardBoostUsed ?? false);
@@ -784,13 +796,13 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       : '出牌';
     const selectionActions = find('selection-actions');
     const recommended = Boolean(hintCancels && meld && !locked && !game.pendingDraw && !selfDraw);
-    const menuParent = recommended || selfDraw ? playActions : find('hand-actions');
-    if (selectionActions.parentElement !== menuParent) menuParent.append(selectionActions);
     selectionActions.classList.toggle('is-recommended', recommended);
     selectionActions.classList.toggle('is-self-draw-ready', selfDraw);
     selectionActions.hidden = !selected.length;
+    placeSelectionActions(selectionActions);
     buttons.hint.disabled = blocked || locked || singleDrawDiscard;
-    buttons.hint.textContent = hintCancels ? '撤销选牌' : '推荐选牌';
+    find('hint-label').textContent = hintCancels ? '撤销选牌' : '推荐选牌';
+    buttons.hint.setAttribute('aria-pressed', String(Boolean(hintCancels)));
     buttons.hint.title = hintCancels ? '撤销推荐选中的牌' : '自动选牌，出牌需另行确认';
     buttons.clear.hidden = !selection.size || Boolean(hintCancels);
     buttons.clear.disabled = blocked;
@@ -2035,6 +2047,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     for (const tile of suggestion.tiles) selection.add(tile.id);
     lastHintIds = suggestion.tiles.map(tile => tile.id);
     renderSelection();
+    if (previewActions.firstElementChild && !previewActions.firstElementChild.hidden) {
+      previewActions.scrollIntoView({ block: 'nearest' });
+    }
   });
   buttons.clear.addEventListener('click', () => {
     selection.clear();
