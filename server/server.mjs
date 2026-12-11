@@ -9,13 +9,11 @@
 // 环境变量：
 //   PORT         默认 8080（备案前用非标端口，备案后改成 80）
 //   MAHJONG_PORT 可选，为 /mj 单独监听的端口
-//   ADMIN_ORIGIN 可选，独立 HTTPS 管理入口，端口从完整 URL 读取
-//   ADMIN_TLS_CERT / ADMIN_TLS_KEY / ADMIN_PASSWORD_FILE 启用管理入口时必填
+//   ADMIN_SOCKET 可选，供 SSH 转发的私有 Unix 套接字路径
 //   HOST         默认 0.0.0.0
 //   ROOT         静态站根目录，默认仓库根
 //   DATA_DIR     数据目录，默认 <ROOT>/data
 import http from 'node:http';
-import https from 'node:https';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { readFile, stat } from 'node:fs/promises';
@@ -36,8 +34,7 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
 const PORT = Number(process.env.PORT || 8080);
 const MAHJONG_PORT = Number(process.env.MAHJONG_PORT || 0);
 const HOST = process.env.HOST || '0.0.0.0';
-const configuredAdminOrigin = process.env.ADMIN_ORIGIN;
-const adminOrigin = configuredAdminOrigin ? new URL(configuredAdminOrigin) : null;
+const ADMIN_SOCKET = process.env.ADMIN_SOCKET;
 
 const kv = createFileKv(DATA_DIR);
 
@@ -133,10 +130,10 @@ async function toWebRequest(req, origin, maxBytes) {
   return new Request(url, { method, headers, body: body && body.length ? body : undefined });
 }
 
-async function sendWebResponse(res, response, headOnly, allowCookie = false) {
+async function sendWebResponse(res, response, headOnly) {
   const headers = {};
   response.headers.forEach((value, name) => {
-    if (allowCookie || name !== 'set-cookie') headers[name] = value;
+    if (name !== 'set-cookie') headers[name] = value;
   });
   res.writeHead(response.status, headers);
   if (headOnly) return res.end();
@@ -219,11 +216,6 @@ async function handleRequest(req, res, mahjongOnly = false) {
     const isMj = routeKey === '/mj';
     const isFreeMahjongApi = routeKey === '/api/majiang';
 
-    if (!mahjongOnly && adminOrigin && routeKey === '/admin' && ['GET', 'HEAD'].includes(req.method)) {
-      res.writeHead(302, { Location: `${adminOrigin.origin}/admin/`, 'Cache-Control': 'no-store' }).end();
-      return;
-    }
-
     if (mahjongOnly ? !isMj && !isFreeMahjongApi && !MAHJONG_ASSETS.has(pathname) : MAHJONG_PORT && isMj) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('404 Not Found');
       return;
@@ -276,27 +268,22 @@ async function handleRequest(req, res, mahjongOnly = false) {
 }
 
 async function createAdminServer() {
-  const port = Number(adminOrigin.port || 443);
-  if (adminOrigin.protocol !== 'https:' || adminOrigin.href !== `${adminOrigin.origin}/`
-    || [PORT, MAHJONG_PORT].includes(port)) {
-    throw new Error('ADMIN_ORIGIN 必须是使用独立端口的 HTTPS 站点地址。');
+  if (!path.isAbsolute(ADMIN_SOCKET)) throw new Error('管理套接字必须使用绝对路径。');
+  const directory = await stat(path.dirname(ADMIN_SOCKET));
+  if (!directory.isDirectory() || directory.uid !== process.getuid?.() || (directory.mode & 0o077)) {
+    throw new Error('管理套接字必须放在仅 garden 服务用户可访问的目录。');
   }
-  const { ADMIN_TLS_CERT, ADMIN_TLS_KEY, ADMIN_PASSWORD_FILE } = process.env;
-  if (!ADMIN_TLS_CERT || !ADMIN_TLS_KEY || !ADMIN_PASSWORD_FILE) {
-    throw new Error('管理后台需要配置证书、私钥和密码文件。');
-  }
-  const [cert, key, password] = await Promise.all([
-    readFile(ADMIN_TLS_CERT), readFile(ADMIN_TLS_KEY), readFile(ADMIN_PASSWORD_FILE, 'utf8'),
-  ]);
-  const adminHandler = createAdminHandler(kv, DATA_DIR, adminOrigin.origin, password.trim());
-  const listener = https.createServer({ cert, key, minVersion: 'TLSv1.2' }, async (req, res) => {
+  const adminHandler = createAdminHandler(kv, DATA_DIR);
+  return http.createServer(async (req, res) => {
     try {
-      if (req.headers.host !== adminOrigin.host) {
+      const host = req.headers.host ?? '';
+      if (!/^127\.0\.0\.1:[1-9]\d{0,4}$/.test(host) || Number(host.split(':')[1]) > 65535) {
         res.writeHead(421).end();
         return;
       }
-      const response = await adminHandler(await toWebRequest(req, adminOrigin.origin, 8192));
-      await sendWebResponse(res, response, req.method === 'HEAD', true);
+      const origin = new URL(`http://${host}`).origin;
+      const response = await adminHandler(await toWebRequest(req, origin, 8192), origin);
+      await sendWebResponse(res, response, req.method === 'HEAD');
     } catch (error) {
       if (error instanceof RangeError && !res.headersSent) {
         res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' })
@@ -308,10 +295,9 @@ async function createAdminServer() {
       res.end('管理后台请求失败。');
     }
   });
-  return { listener, port };
 }
 
-const admin = adminOrigin ? await createAdminServer() : null;
+const admin = ADMIN_SOCKET ? await createAdminServer() : null;
 const server = http.createServer(handleRequest);
 server.listen(PORT, HOST, () => {
   console.log(`沙沙的后院已启动：http://${HOST}:${PORT}/tree/`);
@@ -321,8 +307,8 @@ server.listen(PORT, HOST, () => {
 
 const servers = [server];
 if (admin) {
-  servers.push(admin.listener);
-  admin.listener.listen(admin.port, HOST, () => console.log(`管理入口：${adminOrigin.origin}/admin/`));
+  servers.push(admin);
+  admin.listen(ADMIN_SOCKET, () => console.log(`管理套接字已启动：${ADMIN_SOCKET}`));
 }
 if (MAHJONG_PORT) {
   // 两个端口共用同一个进程和 KV 写入队列，避免并发结算覆盖同一份存档。

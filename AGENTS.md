@@ -54,18 +54,11 @@ python3 -m http.server 8123
 
 ### 服务器数据管理
 
-管理入口是独立 HTTPS 地址下的 `/admin/`。启用后，原后院 HTTP 端口的 `/admin/` 会跳转到该地址。登录后可编辑弹幕、评论留言、已结算麻将记录、榜单、风铃文字和沙币余额。后院和独立麻将的对局一起显示，进行中的牌局只读。结算记录和对应榜单的分数及留言在一次写入中同步。每次修改前会在数据目录的 `.admin-backups/` 保留原始 JSON。
+随发布安装新版 `server/garden.service` 并重启后，在 Windows 双击 `scripts/open-garden-admin.cmd`。启动器用现有 OpenSSH 密钥连接 ECS，在本机回环地址建立临时隧道，确认目标使用 `/opt/garden/data` 后打开浏览器。关闭启动窗口或按 Ctrl+C 断开。启动器沿用已记录的 SSH 主机密钥。
 
-随发布安装新版 `server/garden.service` 后，可在 ECS 的 `/etc/garden/admin.env` 配置以下环境变量。端口要与游戏的 HTTP 端口区分，并在 ECS 安全组允许访问。证书须覆盖配置的域名。使用 `openssl rand -hex 24` 生成管理密码，将密码保存到权限为 `0600` 的服务器文件。
+ECS 的管理页面和接口由 `garden` 进程通过私有 Unix 套接字 `/run/garden-admin/admin.sock` 提供，目录只允许服务用户访问。管理入口沿用 SSH 端口，游戏的 HTTP 端口不提供管理路由。
 
-```ini
-ADMIN_ORIGIN=https://cssly.top:8443
-ADMIN_TLS_CERT=/etc/garden/tls/fullchain.pem
-ADMIN_TLS_KEY=/etc/garden/tls/privkey.pem
-ADMIN_PASSWORD_FILE=/etc/garden/admin-password
-```
-
-配置随 `garden` 重启生效。未设置 `ADMIN_ORIGIN` 时，管理入口关闭。登录有效期为八小时，退出或重启服务后需重新登录。
+可编辑弹幕、评论留言、已结算麻将记录、榜单、风铃文字和沙币余额。后院和独立麻将的对局一起显示，进行中的牌局只读。结算记录和对应榜单的分数及留言在一次写入中同步。每次修改前会在数据目录的 `.admin-backups/` 保留原始 JSON。
 
 ---
 

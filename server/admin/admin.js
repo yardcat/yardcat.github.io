@@ -75,8 +75,12 @@ function element(tag, content) {
 }
 
 async function request(section, options) {
-  const response = await fetch(`/admin/api?section=${encodeURIComponent(section)}`, options);
-  if (response.status === 401) location.replace('/admin/login');
+  let response;
+  try {
+    response = await fetch(`/admin/api?section=${encodeURIComponent(section)}`, options);
+  } catch {
+    throw new Error('SSH 连接已断开。请重新打开 Windows 启动程序，在新页面继续。');
+  }
   const data = await response.json();
   if (!response.ok) throw new Error(data.error ?? '请求失败。');
   return data;
@@ -229,18 +233,6 @@ nav.addEventListener('click', event => {
   if (section && section !== current) showSection(section);
 });
 find('reload').addEventListener('click', () => loadRecords());
-find('logout').addEventListener('click', async event => {
-  const button = event.currentTarget;
-  button.disabled = true;
-  try {
-    const response = await fetch('/admin/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
-    if (!response.ok && response.status !== 401) throw new Error('退出登录失败。');
-    location.replace('/admin/login');
-  } catch (error) {
-    setStatus(error.message, true);
-    button.disabled = false;
-  }
-});
 search.addEventListener('input', updateTable);
 mode.addEventListener('change', updateTable);
 form.addEventListener('submit', event => {

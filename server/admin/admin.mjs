@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -9,10 +9,8 @@ import { TREASURE_COIN_LIMIT } from '../_shared/store.js';
 
 const ASSETS = new Map([
   ['/admin/', ['index.html', 'text/html; charset=utf-8']],
-  ['/admin/login', ['login.html', 'text/html; charset=utf-8']],
   ['/admin/admin.css', ['admin.css', 'text/css; charset=utf-8']],
   ['/admin/admin.js', ['admin.js', 'text/javascript; charset=utf-8']],
-  ['/admin/login.js', ['login.js', 'text/javascript; charset=utf-8']],
 ]);
 const HEADERS = {
   'Cache-Control': 'no-store',
@@ -21,8 +19,6 @@ const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 const TABLES = ['treasure', 'mahjong-free'];
-const SESSION_SECONDS = 8 * 60 * 60;
-const SESSION_COOKIE = '__Secure-garden-admin';
 const SECTIONS = new Map([
   ['barrage', ['garden']],
   ['comments', ['comments']],
@@ -209,73 +205,36 @@ async function writeSection(kv, section, keys, dataDir, input) {
   });
 }
 
-export function createAdminHandler(kv, dataDir, origin, password) {
-  if (password.length < 24) throw new Error('管理密码文件至少需要 24 个字符。');
-  const digest = text => createHash('sha256').update(text).digest();
-  const passwordDigest = digest(password);
-  const sessions = new Map();
-  const cookie = (value, maxAge) =>
-    `${SESSION_COOKIE}=${value}; Path=/admin; Max-Age=${maxAge}; Secure; HttpOnly; SameSite=Strict`;
-  const redirect = location => new Response(null, { status: 303, headers: { ...HEADERS, Location: location } });
-
-  return async request => {
+export function createAdminHandler(kv, dataDir) {
+  return async (request, origin) => {
     const url = new URL(request.url);
     if (url.origin !== origin) return json({ error: '无效的管理地址。' }, 403, HEADERS);
     const pathname = url.pathname;
     const reading = ['GET', 'HEAD'].includes(request.method);
-    const session = request.headers.get('cookie')?.split(';').map(entry => entry.trim())
-      .find(entry => entry.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
-    const now = Date.now();
-    const signedIn = (sessions.get(session) ?? 0) > now;
-    const readAsset = async () => {
-      const [filename, contentType] = ASSETS.get(pathname);
-      return new Response(await readFile(new URL(filename, import.meta.url)), {
-        headers: { ...HEADERS, 'Content-Type': contentType },
-      });
-    };
     try {
-      if (reading && (pathname === '/' || pathname === '/admin')) return redirect('/admin/');
-      if (request.method === 'POST' && (request.headers.get('origin') !== origin
-        || request.headers.get('content-type')?.split(';')[0] !== 'application/json')) {
-        throw new HttpError(403, '请从管理后台提交。');
+      if (reading && (pathname === '/' || pathname === '/admin')) {
+        return new Response(null, { status: 303, headers: { ...HEADERS, Location: '/admin/' } });
       }
-      if (pathname === '/admin/login' && request.method === 'POST') {
-        const input = await readJson(request, '请输入管理密码。');
-        if (typeof input?.password !== 'string' || !timingSafeEqual(digest(input.password), passwordDigest)) {
-          throw new HttpError(401, '管理密码不正确。');
-        }
-        for (const [token, expiresAt] of sessions) {
-          if (expiresAt <= now) sessions.delete(token);
-        }
-        if (sessions.size >= 128) sessions.delete(sessions.keys().next().value);
-        if (signedIn) sessions.delete(session);
-        const token = randomBytes(32).toString('hex');
-        sessions.set(token, now + SESSION_SECONDS * 1000);
-        return json({ ok: true }, 200, { ...HEADERS, 'Set-Cookie': cookie(token, SESSION_SECONDS) });
-      }
-      if (reading && ['/admin/login', '/admin/login.js', '/admin/admin.css'].includes(pathname)) {
-        return signedIn && pathname === '/admin/login' ? redirect('/admin/') : await readAsset();
-      }
-      if (!signedIn) {
-        if (reading && pathname === '/admin/') return redirect('/admin/login');
-        throw new HttpError(401, '登录已失效，请重新登录。');
-      }
-      if (pathname === '/admin/logout' && request.method === 'POST') {
-        sessions.delete(session);
-        return json({ ok: true }, 200, { ...HEADERS, 'Set-Cookie': cookie('', 0) });
-      }
+      if (pathname === '/admin/status' && reading) return json({ service: 'garden-admin', dataDir }, 200, HEADERS);
       if (pathname === '/admin/api') {
         const section = url.searchParams.get('section');
         const keys = SECTIONS.get(section);
         if (!keys) throw new HttpError(404, '找不到这个管理分类。');
         if (request.method === 'GET') return json(await readSection(kv, section, keys, dataDir), 200, HEADERS);
         if (request.method !== 'POST') throw new HttpError(405, '不支持此请求方法。');
+        if (request.headers.get('origin') !== origin
+          || request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
+          throw new HttpError(403, '请从管理后台提交。');
+        }
         const input = await readJson(request, '请输入修改内容。');
         return json(await writeSection(kv, section, keys, dataDir, input), 200, HEADERS);
       }
       if (!ASSETS.has(pathname)) throw new HttpError(404, '没有这个页面。');
       if (!reading) throw new HttpError(405, '不支持此请求方法。');
-      return await readAsset();
+      const [filename, contentType] = ASSETS.get(pathname);
+      return new Response(await readFile(new URL(filename, import.meta.url)), {
+        headers: { ...HEADERS, 'Content-Type': contentType },
+      });
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status, HEADERS);
       console.error('管理后台处理失败', error);
