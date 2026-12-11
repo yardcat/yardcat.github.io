@@ -1,6 +1,6 @@
 import { TREASURE_GROUP_NAMES } from '../../tree/garden-copy.mjs';
 import { ENTRY_FEE as MATCH_ENTRY_FEE, TICKET_ID as MATCH_TICKET } from '../../tree/shasha-match-engine.mjs';
-import { CURRENT_RULES } from '../../tree/mahjong-rules.mjs';
+import { isSupportedRulesVersion } from '../../tree/mahjong-rules.mjs';
 import { TREASURE_COIN_LIMIT as MAX } from './store.js';
 import { GIFT_GOODS, HOUR, LIU_GIFTS, MINUTE, SLOTS_PER_HOUR, VISIT_WINDOW, visitForSlot, visitSlotAt } from '../../tree/visitor-schedule.mjs';
 
@@ -232,7 +232,7 @@ async function operateTreasure(store, input) {
     // 老页面仍能显示最近一页，新页面只用摘要，完整记录走分页。
     if (visitorHistory !== 'paged') treasure.visitorLog = visitorLog.slice(0, VISIT_PAGE_SIZE);
     return { status, body: { treasure, prices, treasureSets, shop, skinShop, serverTime: now, visitor,
-      mahjongActive: Boolean(mahjong?.localTickets?.some(ticket => ticket.rulesVersion === CURRENT_RULES)),
+      mahjongActive: Boolean(mahjong?.localTickets?.some(ticket => isSupportedRulesVersion(ticket.rulesVersion))),
       shashaMatchActive: Boolean(shashaMatch?.active?.length),
       visitSummary: { latestSlot: visitorLog[0]?.slot ?? slot, pending, pendingCount }, nextVisitAt: hourStart + HOUR, ...extra } };
   };

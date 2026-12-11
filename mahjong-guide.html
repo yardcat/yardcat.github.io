@@ -99,6 +99,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
       <p>牌灵买下后在本局常驻。每关各能买 1 件，备满后不再上架。</p>
       <ul>
         <li><strong>多换一手</strong> · 8 积分 · 每买一件，本局每关换牌次数 +1，最多 3 件（当关立刻多一次）。</li>
+        <li><strong>不过如此</strong> · 8 积分 · 每关第一次选牌超过普通换牌上限时，可换掉所有所选手牌，消耗 1 次换牌机会。限买 1 件。</li>
+        <li><strong>弃牌回礼</strong> · 8 积分 · 每关第一次一次性弃掉至少 3 张手牌，返还 2 积分。限买 1 件。</li>
         <li><strong>四张换牌</strong> · 20 积分 · 本局普通换牌每次最多换 4 张，限买 1 件。</li>
         <li><strong>清一门</strong> · 24 积分 · 上架时就锁定一门花色，买下即移除该门全部实体牌，下一关生效，限买 1 件。</li>
         <li><strong>多抓一张</strong> · 16 积分 · 每买一件，本局每关起手与补牌 +1 张，最多 2 件（补到 13 张止，手牌上限仍是 14 张）。</li>
@@ -115,7 +117,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
   SELF_DRAW_MULTIPLIER, SUITS, TAROTS, meldStats, planetIdFor, planetName, resolvePlaySelection, tileName,
-} from './tree/mahjong-rules.mjs?v=3.6.49';
+} from './tree/mahjong-rules.mjs?v=3.6.57';
 
 const $ = id => document.getElementById(id);
 const hand = [];

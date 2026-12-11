@@ -27,7 +27,9 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 29：换花符/刻骨符改为复制符/吸金符，牌局多出 tarotTriggers、pendingCopy、nextTileId 字段。
 // 30：倍率加成先汇总，再计算倍率乘数。
 // 31：新牌局移除听用、连势、三带二和七对降阶，加入成双锦、三对和四对。
-export const CURRENT_RULES = 31;
+// 32：加入弃牌相关的牌灵、牌符和锦囊，旧牌局保留原货架与换牌规则。
+export const CURRENT_RULES = 32;
+export const isSupportedRulesVersion = version => [29, 30, 31, CURRENT_RULES].includes(version);
 export const ELITE_TARGET = 5000;
 export const SELF_DRAW_MULTIPLIER = 2;
 export const BUILD_ROUTES = {
@@ -103,6 +105,18 @@ export const JOKERS = {
   pairKing: { id: 'pairKing', name: '成双锦', rarity: 'legendary', cost: 10, description: '本关连续打出对子类或全由对子组成的胡牌：累加每手牌型底分并加到当手；打出其他牌型或进入下一关后归零' },
   untouched: { id: 'untouched', name: '原手生辉', rarity: 'legendary', cost: 9, description: '本关未摸打、换牌或加摸：出牌 +50 底分，+5 倍' },
   straightRun: { id: 'straightRun', name: '一路顺', rarity: 'legendary', cost: 9, description: '连续打出顺子类（顺子/四连顺/长顺）：每连一手 ×1.2 倍（乘算）；过关保留连势，打出其他牌型后归零' },
+  discardMomentum: {
+    id: 'discardMomentum', name: '弃牌成势', rarity: 'rare', cost: 6, sinceRules: 32, maxMult: 8,
+    description: '本关每弃掉一张手牌，之后每次出牌 +1 倍，最多 +8 倍。过关清零。',
+  },
+  hiddenEdge: {
+    id: 'hiddenEdge', name: '藏锋诀', rarity: 'common', cost: 5, sinceRules: 32,
+    description: '每有一种牌同时出现在出牌和留牌中，当手 +30 底分，最多 +90 底分。同种牌只计一次。',
+  },
+  threeSuitDiscard: {
+    id: 'threeSuitDiscard', name: '三花聚顶', rarity: 'rare', cost: 6, sinceRules: 32,
+    description: '同一次换牌弃掉的牌同时含万、筒、条时，下一手 +4 倍。重复触发不叠加，过关清零。',
+  },
 };
 
 export const jokerRoom = jokers => (jokers?.length ?? 0) < MAX_KITS;
@@ -115,6 +129,18 @@ export const TAROTS = {
   copy: { id: 'copy', name: '复制符', cost: 5, trigger: 'copy', description: '打出锁定牌种时复制 1 张手牌 · 手牌不超过 14 张' },
   siphon: { id: 'siphon', name: '吸金符', cost: 6, trigger: 'gold', description: '打出锁定牌种时 +2 积分' },
   bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '同种牌全部点化 · 留牌 ×1.25 倍' },
+  quicksand: {
+    id: 'quicksand', name: '流沙符', cost: 3, trigger: 'quicksand', sinceRules: 32, chipFactor: 5,
+    description: '每弃掉一张锁定牌种，将该牌的牌面底分 ×5 加入本关累计，之后每次出牌都加这笔底分。过关清零。',
+  },
+  dustSeal: {
+    id: 'dustSeal', name: '落尘符', cost: 4, trigger: 'dustSeal', sinceRules: 32, chips: 20, maxChips: 60,
+    description: '每手结算时，每留一张锁定牌，当手 +20 底分，最多 +60 底分。',
+  },
+  yearKeeper: {
+    id: 'yearKeeper', name: '守岁符', cost: 4, trigger: 'yearKeeper', sinceRules: 32, gold: 3,
+    description: '每关过关时，打完过关的那手牌后仍留有至少一张锁定牌，就 +3 积分，每关结算一次。',
+  },
 };
 
 export const PLANET_COST = 3;
@@ -133,6 +159,14 @@ export const PROPS = {
     id: 'extraDiscardTile', name: '四张换牌', cost: 16, kind: 'discard', cap: 1,
     description: '普通换牌每次最多可换 4 张。',
   },
+  discardBoost: {
+    id: 'discardBoost', name: '不过如此', cost: 8, kind: 'discard', cap: 1, sinceRules: 32,
+    description: '每关第一次选牌超过普通换牌上限时，可换掉所有所选手牌，消耗 1 次换牌机会。',
+  },
+  discardRebate: {
+    id: 'discardRebate', name: '弃牌回礼', cost: 8, kind: 'discard', cap: 1, sinceRules: 32,
+    description: '每关第一次一次性弃掉至少 3 张手牌，返还 2 积分。',
+  },
   clearSuit: {
     id: 'clearSuit', name: '清一门', cost: 24, kind: 'wall', cap: 1,
     description: '移除一门花色 ·下关生效',
@@ -147,11 +181,16 @@ export const PROPS = {
   },
 };
 export const propCountFor = (props, id) => Math.max(0, Math.min(PROPS[id]?.cap ?? 0, props?.[id] ?? 0));
-export const discardTileLimitFor = props => TILES_PER_DISCARD + propCountFor(props, 'extraDiscardTile');
+export const itemAvailableInRules = (item, rulesVersion = CURRENT_RULES) => rulesVersion >= (item?.sinceRules ?? 0);
+export const discardTileLimitFor = (props, discardBoostUsed = true) =>
+  !discardBoostUsed && propCountFor(props, 'discardBoost') ? HAND_LIMIT
+    : TILES_PER_DISCARD + propCountFor(props, 'extraDiscardTile');
 export const propEffectText = (id, count = 1) => {
   if (id === 'extraDiscard') return `当前每关可换牌 ${DISCARDS_PER_ROUND + count} 次`;
   if (id === 'extraHand') return `本局起手与补牌 ${STARTING_HAND + count} 张`;
   if (id === 'extraDiscardTile') return `本局单次普通换牌上限为 ${discardTileLimitFor({ [id]: count })} 张`;
+  if (id === 'discardBoost') return '每关可进行一次超出普通上限的换牌';
+  if (id === 'discardRebate') return '每关首次一次性弃掉至少 3 张手牌返还 2 积分';
   if (id === 'drawDiscount') return '本局每次加摸减少 1 积分（最低 0 积分）';
   if (id === 'pickThree') return '本局每次加摸改为从牌墙顶 3 张中任选 1 张';
   return '';
@@ -241,6 +280,12 @@ function isSealedByBoss(kind, boss) {
   const suit = tileSuit(kind);
   return (boss === 'sealWan' && suit === 0) || (boss === 'sealTong' && suit === 1) || (boss === 'sealTiao' && suit === 2);
 }
+
+function tileBaseChips(kind, boss) {
+  return isSealedByBoss(kind, boss) ? 0 : tileRank(kind) * 2;
+}
+
+export const quicksandChipsFor = (kind, boss) => tileBaseChips(kind, boss) * TAROTS.quicksand.chipFactor;
 
 function canPartitionMelds(counts, { onlyTriples = false, requireTerminal = false, gapRun = false, minRuns = 0 } = {}) {
   const first = counts.findIndex(count => count > 0);
@@ -358,7 +403,7 @@ function scoreMeld(tiles, context, replacement) {
   if (tiles.length < 2 || tiles.length > HAND_LIMIT) return null;
   const { jokers = [], levels = {}, lastFamily = null, gold = 0, playsLeft = PLAYS_PER_ROUND,
     boss = null, huBlocked = false, lastMeldId = null,
-    selfDrawAvailable = false, selfDrawTileId } = context;
+    selfDrawAvailable = false, selfDrawTileId, roundQuicksandChips = 0, tarotTriggers } = context;
   const gapRun = jokers.includes('gapRun');
   const includesDraw = selfDrawAvailable && selfDrawTileId != null
     && tiles.some(tile => tile.id === selfDrawTileId);
@@ -428,9 +473,10 @@ function scoreMeld(tiles, context, replacement) {
   for (const tile of tiles) {
     const rank = tileRank(tile.kind);
     const repeats = repeats258 && is258(tile.kind) ? 2 : 1;
-    if (!isSealedByBoss(tile.kind, boss)) {
+    const baseChips = tileBaseChips(tile.kind, boss);
+    if (baseChips) {
       tileRankSum += rank * repeats;
-      tileChips += rank * 2 * repeats;
+      tileChips += baseChips * repeats;
     }
     if (tile.paid) paidCount += 1;
     if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += ENHANCEMENTS.gold.chips * repeats; }
@@ -446,6 +492,11 @@ function scoreMeld(tiles, context, replacement) {
   const terminals = tiles.filter(tile => isTerminal(tile.kind)).length;
   const selected = new Set(tiles.map(tile => tile.id));
   const kept = (context.hand ?? []).filter(tile => !selected.has(tile.id));
+  const dustKinds = tarotTriggers?.dustSeal ?? [];
+  const dustChips = Math.min(TAROTS.dustSeal.maxChips,
+    kept.filter(tile => dustKinds.includes(tile.kind)).length * TAROTS.dustSeal.chips);
+  const sharedKinds = jokers.includes('hiddenEdge')
+    ? new Set(kept.filter(tile => counts.has(tile.kind)).map(tile => tile.kind)).size : 0;
   const bambooCount = kept.filter(tile => tile.enhance === 'bamboo').length;
   const heldTerminal = jokers.includes('holdTerminal') ? kept.filter(tile => isTerminal(tile.kind)).length : 0;
 
@@ -453,7 +504,7 @@ function scoreMeld(tiles, context, replacement) {
   for (const meld of MELDS) {
     if (!matches[meld.id] || (context.huOnly && meld.family !== '川麻胡牌')) continue;
     const stats = meldStats(meld.id, levels, tiles.length, context.rulesVersion);
-    let chips = stats.chips + tileChips + enhanceAddChips + paidCount * PAID_TILE_CHIPS;
+    let chips = stats.chips + tileChips + enhanceAddChips + paidCount * PAID_TILE_CHIPS + roundQuicksandChips + dustChips;
     let mult = stats.mult + enhanceAddMult + paidCount * PAID_TILE_MULT;
     const factors = [];
     const multiplyMult = factor => {
@@ -466,6 +517,14 @@ function scoreMeld(tiles, context, replacement) {
     const multFactors = [];
     const addFactorPart = part => (context.rulesVersion === 29 ? multParts : multFactors).push(part);
     const triggers = [];
+    if (roundQuicksandChips) {
+      chipParts.push(`流沙符(${roundQuicksandChips})`);
+      triggers.push(`流沙符 ${roundQuicksandChips}底`);
+    }
+    if (dustChips) {
+      chipParts.push(`${TAROTS.dustSeal.name}(${dustChips})`);
+      triggers.push(`${TAROTS.dustSeal.name} ${dustChips}底`);
+    }
     if (paidCount) {
       const paidChips = paidCount * PAID_TILE_CHIPS;
       chipParts.push(`手气×${paidCount}(${paidChips})`);
@@ -615,6 +674,9 @@ function scoreMeld(tiles, context, replacement) {
         if (id === 'tea' && (context.rulesVersion ?? CURRENT_RULES) < 31) extraMult = growth * 1.5;
         if (id === 'bloom') factor = 1 + growth * 0.25;
         if (id === 'scrap') extraChips = growth * 15;
+        if (id === 'discardMomentum') extraMult = growth;
+        if (id === 'hiddenEdge') extraChips = Math.min(90, sharedKinds * 30);
+        if (id === 'threeSuitDiscard' && growth) extraMult = 4;
         if (id === 'pairKing' && isPairPlay(meld, tiles)) extraChips = growth + stats.chips;
         // 连顺：结算的这手也算连势，成长值从 0 起，第一手顺子就是 ×1.25。
         if (id === 'straightRun' && meld.family === '连张') factor = Number((1.2 ** (growth + 1)).toFixed(2));

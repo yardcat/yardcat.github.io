@@ -2,9 +2,10 @@ import {
   BLINDS, BUILD_ROUTES, CURRENT_RULES, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_GOLD,
   HU_PLANETS, JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST, PLAYS_PER_ROUND, PROPS, REROLL_BASE_COST,
   STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
-  discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, jokerRoom, meldStats, planetIdFor, planetName, propCountFor,
-  propEffectText, rewardFor, tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.54';
+  discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerRoom, meldStats,
+  itemAvailableInRules, planetIdFor, planetName, propCountFor, propEffectText, quicksandChipsFor, rewardFor,
+  tileKind, tileName, tileRank, tileSuit,
+} from './mahjong-rules.mjs?v=3.6.57';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -61,7 +62,7 @@ export function recordMove(action, details = {}) {
 }
 
 export function replayRun(id, seed, moves, { rulesVersion } = {}) {
-  if (![29, 30, CURRENT_RULES].includes(rulesVersion) || !Number.isInteger(seed)) return null;
+  if (!isSupportedRulesVersion(rulesVersion) || !Number.isInteger(seed)) return null;
   const run = createRun(id, { seed, rulesVersion });
   let reason;
   for (const entry of moves) {
@@ -142,6 +143,7 @@ function weightedJokerOffers(ids, count, shuffleItems) {
 
 function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_BASE_COST) {
   const availableJokers = Object.keys(JOKERS).filter(id => !run.jokers.includes(id)
+    && itemAvailableInRules(JOKERS[id], run.rulesVersion)
     && (run.rulesVersion < 31 || !['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(id))
     && (run.rulesVersion >= 31 || !['pairKing', 'untouched'].includes(id))
     && (!JOKERS[id].late || run.cleared >= 4)
@@ -173,10 +175,11 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
     const shuffled = shuffleItems(otherPlanets);
     planets = directed ? [directed, shuffled[0]] : shuffled.slice(0, 2);
   }
-  const tarots = shuffleItems(Object.keys(TAROTS))
-    .slice(0, 2);
+  const tarots = shuffleItems(Object.keys(TAROTS).filter(id => itemAvailableInRules(TAROTS[id], run.rulesVersion))).slice(0, 2);
   // 牌灵与增益同铺上架，买满的就不再出现，刷新也不会再补。
-  const props = Object.keys(PROPS).filter(id => propCountFor(run.props, id) < PROPS[id].cap);
+  const props = Object.values(PROPS)
+    .filter(prop => itemAvailableInRules(prop, run.rulesVersion) && propCountFor(run.props, prop.id) < prop.cap)
+    .map(prop => prop.id);
   return { jokers, planets, tarots, props, rerollCost, rewardSummary, notice: '',
     ...deckOffers(run, shuffleItems) };
 }
@@ -189,7 +192,7 @@ function deckOffers(run, shuffleItems) {
   const shuffledKinds = shuffleItems(kinds);
   const takenKinds = new Set();
   const triggerKinds = Object.fromEntries(Object.keys(TAROTS)
-    .filter(id => TAROTS[id].trigger)
+    .filter(id => TAROTS[id].trigger && itemAvailableInRules(TAROTS[id], run.rulesVersion))
     .map(id => {
       const owned = run.tarotTriggers?.[id] ?? [];
       const candidates = shuffledKinds.filter(kind => !owned.includes(kind) && !takenKinds.has(kind));
@@ -313,6 +316,8 @@ export function publicRun(run) {
   return {
     id, version, phase, round, boss, points, cleared, roundPoints, gold, plays, discards,
     roundDraws, nextDrawCost: drawCostFor(run), props, handSize: handSizeFor(run),
+    discardBoostUsed: run.discardBoostUsed ?? false, discardRebateUsed: run.discardRebateUsed ?? false,
+    roundQuicksandChips: run.roundQuicksandChips ?? 0,
     jokers, levels, hand: run.pendingDraw ? [...hand, run.pendingDraw] : hand, lastFamily, lastPlay, recentIds, enhancedCounts,
     shop,
     // 货架上每张点化符锁定的牌种，前端要按它画牌面。
@@ -359,7 +364,7 @@ export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
     selfDrawAvailable: !run.selfDrawUsed,
     selfDrawTileId, missingSuit: run.missingSuit,
     huOnly: Boolean(run.pendingDraw),
-    hand, discards: run.discards,
+    hand, discards: run.discards, roundQuicksandChips: run.roundQuicksandChips, tarotTriggers: run.tarotTriggers,
     untouchedRound: (run.roundDraws ?? 0) === 0
       && run.discards === DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard'),
     jokerGrowth: run.jokerGrowth, removedCount: run.removedCount ?? run.removedIds?.length,
@@ -375,6 +380,30 @@ function growJoker(run, id) {
   }
 }
 
+function discardEffects(run, tiles) {
+  const notices = [];
+  const kinds = run.tarotTriggers?.quicksand ?? [];
+  const chips = tiles.reduce((total, tile) => total
+    + (kinds.includes(tile.kind) ? quicksandChipsFor(tile.kind, run.boss) : 0), 0);
+  if (chips) {
+    run.roundQuicksandChips = (run.roundQuicksandChips ?? 0) + chips;
+    notices.push(`流沙符 +${chips} 底分（本关累计 +${run.roundQuicksandChips}）`);
+  }
+  if (run.jokers.includes('discardMomentum')) {
+    const growth = (run.jokerGrowth?.discardMomentum ?? 0) + tiles.length;
+    run.jokerGrowth = { ...run.jokerGrowth, discardMomentum: Math.min(growth, JOKERS.discardMomentum.maxMult) };
+  }
+  if (run.jokers.includes('threeSuitDiscard') && new Set(tiles.map(tile => tileSuit(tile.kind))).size === SUITS.length) {
+    run.jokerGrowth = { ...run.jokerGrowth, threeSuitDiscard: 1 };
+  }
+  if (tiles.length >= 3 && !run.discardRebateUsed && propCountFor(run.props, 'discardRebate')) {
+    run.discardRebateUsed = true;
+    run.gold += 2;
+    notices.push('弃牌回礼 +2 积分');
+  }
+  return notices.length ? ` ${notices.join(' · ')}` : '';
+}
+
 function play(run, ids, shuffleItems, shuffleBoss) {
   const source = run.pendingDraw ? [...run.hand, run.pendingDraw] : run.hand;
   const selected = selectTiles(source, ids, 2, HAND_LIMIT);
@@ -388,7 +417,8 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   const fired = new Set();
   for (const tile of selected) {
     for (const [id, kinds] of Object.entries(run.tarotTriggers ?? {})) {
-      if (TAROTS[id]?.trigger && kinds.includes(kindInRun(run, tile.id))) fired.add(TAROTS[id].trigger);
+      const trigger = TAROTS[id]?.trigger;
+      if ((trigger === 'copy' || trigger === 'gold') && kinds.includes(kindInRun(run, tile.id))) fired.add(trigger);
     }
   }
   run.pendingDraw = null;
@@ -398,6 +428,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   run.points += meld.score;
   run.roundPoints += meld.score;
   run.plays -= 1;
+  if (run.jokerGrowth?.threeSuitDiscard) run.jokerGrowth = { ...run.jokerGrowth, threeSuitDiscard: 0 };
   run.lastFamily = meld.family;
   run.lastPlay = meld;
   if (meld.chain) growJoker(run, 'tea');
@@ -448,6 +479,13 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     run.eliteRune = Boolean(run.elite);
     run.gold += drawRefund;
     feedback.refundGold = drawRefund;
+    const interest = Math.min(5, Math.floor(run.gold / 5));
+    // 过关手已经离开手牌；后续补牌与终局继续出牌都不会再触发。
+    const yearKeeperKinds = run.tarotTriggers?.yearKeeper ?? [];
+    if (run.hand.some(tile => yearKeeperKinds.includes(tile.kind))) {
+      feedback.yearKeeperGold = TAROTS.yearKeeper.gold;
+      run.gold += feedback.yearKeeperGold;
+    }
     if (run.cleared === blinds.length) {
       if (!run.plays) return { reason: 'cleared', feedback };
       run.phase = 'final-choice';
@@ -455,13 +493,13 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     }
     const base = blind.reward;
     const handsBonus = run.plays;
-    const interest = Math.min(5, Math.floor(run.gold / 5));
     const total = base + handsBonus + interest;
     run.gold += total;
     feedback.roundGold = total;
     run.phase = 'shop';
     run.shop = rollShop(run, shuffleItems, { base, handsBonus, interest, total });
-    const extras = [playGold && `出牌奖励 +${playGold} 积分`, drawRefund && `借东风返还 ${drawRefund} 积分`].filter(Boolean);
+    const extras = [playGold && `出牌奖励 +${playGold} 积分`, drawRefund && `借东风返还 ${drawRefund} 积分`,
+      feedback.yearKeeperGold && `守岁符 +${feedback.yearKeeperGold} 积分`].filter(Boolean);
     return { feedback, ...(extras.length && { notice: extras.join(' · ') }) };
   }
   if (!run.plays) {
@@ -541,7 +579,7 @@ export function moveRun(run, input, options = {}) {
     if ([1, 9].includes(tileRank(discarded.kind))) growJoker(run, 'scrap');
     run.pendingDraw = null;
     run.selfDrawTileId = null;
-    return { notice: `已打出 ${tileName(discarded.kind)}。` };
+    return { notice: `已打出 ${tileName(discarded.kind)}。${discardEffects(run, [discarded])}` };
   }
 
   if (run.phase === 'final-choice') {
@@ -596,6 +634,7 @@ export function moveRun(run, input, options = {}) {
     if (action === 'buy-joker') {
       if ((run.rulesVersion >= 31 && ['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(item))
         || (run.rulesVersion < 31 && ['pairKing', 'untouched'].includes(item))
+        || !itemAvailableInRules(JOKERS[item], run.rulesVersion)
         || !run.shop?.jokers.includes(item) || run.jokers.includes(item)) {
         return { error: '小铺里没有这个锦囊。' };
       }
@@ -611,7 +650,9 @@ export function moveRun(run, input, options = {}) {
     }
     if (action === 'buy-prop') {
       const prop = PROPS[item];
-      if (!prop || !run.shop?.props?.includes(item)) return { error: '小铺里没有这件牌灵。' };
+      if (!prop || !itemAvailableInRules(prop, run.rulesVersion) || !run.shop?.props?.includes(item)) {
+        return { error: '小铺里没有这件牌灵。' };
+      }
       const owned = propCountFor(run.props, item);
       if (owned >= prop.cap) return { error: `「${prop.name}」本局已经备满。` };
       const cost = prop.cost;
@@ -675,6 +716,7 @@ export function moveRun(run, input, options = {}) {
     if (action === 'buy-tarot') {
       if (!run.shop?.tarots.includes(item)) return { error: '小铺里没有这张牌符。' };
       const tarot = TAROTS[item];
+      if (!itemAvailableInRules(tarot, run.rulesVersion)) return { error: '小铺里没有这张牌符。' };
       const cost = tarot.cost;
       if (run.gold < cost) return { error: `积分不够，请「${tarot.name}」需要 ${cost} 积分。` };
       // 点化符：把架上锁定的牌种全部点化，下一关生效。
@@ -686,16 +728,17 @@ export function moveRun(run, input, options = {}) {
           tarots: run.shop.tarots.filter(id => id !== item), notice };
         return {};
       }
-      // 触发符：记下锁定的牌种，以后打出该种牌时生效。
+      // 触发符记录锁定牌种，按出牌、弃牌或留牌条件生效。
       if (tarot.trigger) {
         const kind = run.shop.triggerKinds?.[item];
         if (!Number.isInteger(kind)) return { error: '牌库里已经没有可触发的牌种了。' };
         run.gold -= cost;
         run.tarotTriggers = { ...run.tarotTriggers,
           [item]: [...(run.tarotTriggers?.[item] ?? []), kind] };
+        const when = { quicksand: '弃掉该牌时', dustSeal: '出牌后仍留有该牌时', yearKeeper: '过关后仍留有该牌时' };
         run.shop = { ...run.shop, ...deckOffers(run, shuffleItems),
           tarots: run.shop.tarots.filter(id => id !== item),
-          notice: `「${tarot.name}」锁定 ${tileName(kind)}，打出该牌时触发。` };
+          notice: `「${tarot.name}」锁定 ${tileName(kind)}，${when[tarot.trigger] ?? '打出该牌时'}触发。` };
         return {};
       }
       if (!tarot.grantGold) return { error: '这张牌符需要选择目标。' };
@@ -735,11 +778,16 @@ export function moveRun(run, input, options = {}) {
       run.roundPoints = 0;
       run.plays = PLAYS_PER_ROUND;
       run.discards = DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard');
+      run.discardBoostUsed = false;
+      run.discardRebateUsed = false;
+      run.roundQuicksandChips = 0;
       run.selfDrawTileId = null;
       run.selfDrawUsed = false;
       run.pendingPick = null;
       run.roundDraws = 0;
       if (run.jokers.includes('pairKing')) run.jokerGrowth = { ...run.jokerGrowth, pairKing: 0 };
+      if (run.jokers.includes('discardMomentum')) run.jokerGrowth = { ...run.jokerGrowth, discardMomentum: 0 };
+      if (run.jokers.includes('threeSuitDiscard')) run.jokerGrowth = { ...run.jokerGrowth, threeSuitDiscard: 0 };
       // 一路顺的连势跨关保留，只有打出非顺子牌型才断。
       run.lastFamily = null;
       run.lastPlay = null;
@@ -774,7 +822,7 @@ export function moveRun(run, input, options = {}) {
     run.hand = run.hand.filter(tile => tile.id !== discarded.id);
     run.selfDrawTileId = null;
     run.recentIds = run.recentIds.filter(id => id !== discarded.id);
-    return { notice: `已打出 ${tileName(discarded.kind)}。` };
+    return { notice: `已打出 ${tileName(discarded.kind)}。${discardEffects(run, [discarded])}` };
   }
   if (action === 'paid-draw') {
     if (run.hand.length >= HAND_LIMIT) return { error: '请先打出一张手牌。' };
@@ -823,11 +871,12 @@ export function moveRun(run, input, options = {}) {
     run.recentIds = drawFromDeck(run, 1, cost > 0);
     run.selfDrawTileId = run.recentIds[0];
     const drawn = run.recentIds.map(id => tileName(kindInRun(run, id))).join('、');
-    return { notice: replaced ? `换出 ${tileName(kindInRun(run, replaced.id))}，摸进 ${drawn}。` : `摸进 ${drawn}。` };
+    return { notice: replaced ? `换出 ${tileName(replaced.kind)}，摸进 ${drawn}。${discardEffects(run, [replaced])}`
+      : `摸进 ${drawn}。` };
   }
   if (action === 'discard') {
     if (!run.discards) return { error: '本关的换牌次数已经用完。' };
-    const limit = discardTileLimitFor(run.props);
+    const limit = discardTileLimitFor(run.props, run.discardBoostUsed ?? false);
     const discarded = selectTiles(run.hand, ids, 1, limit);
     if (!discarded) return { error: `每次请选择 1–${limit} 张手牌换掉。` };
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
@@ -835,11 +884,14 @@ export function moveRun(run, input, options = {}) {
     if (new Set(discarded.map(tile => tile.kind)).size < discarded.length
       || discarded.some(tile => [1, 9].includes(tileRank(tile.kind)))) growJoker(run, 'scrap');
     run.discards -= 1;
+    // 「四张换牌」放宽的是普通上限，仍能用到四张时无需消耗牌灵。
+    const usedBoost = discarded.length > discardTileLimitFor(run.props);
+    if (usedBoost) run.discardBoostUsed = true;
     run.recentIds = drawFromDeck(run, ids.length);
     run.selfDrawTileId = null;
     const out = discarded.map(tile => tileName(tile.kind)).join('、');
     const drawn = run.recentIds.map(id => tileName(kindInRun(run, id))).join('、');
-    return { notice: `换出 ${out}，摸进 ${drawn}。` };
+    return { notice: `${usedBoost ? `${PROPS.discardBoost.name} · ` : ''}换出 ${out}，摸进 ${drawn}。${discardEffects(run, discarded)}` };
   }
   if (action === 'play') return play(run, ids, shuffleItems, shuffleBoss);
   return { error: '当前无法执行这项操作。' };

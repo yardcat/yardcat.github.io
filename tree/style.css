@@ -1862,6 +1862,10 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   white-space: nowrap;
   animation: mahjong-play-banner-in 1.12s cubic-bezier(.18, .82, .32, 1.1) both;
 }
+.mahjong-discard-boost-banner {
+  transform: translate(-50%, -50%);
+  animation-duration: 1.8s;
+}
 .mahjong-play-score { color: #ffe38e; font-weight: 800; font-variant-numeric: tabular-nums; }
 .mahjong-play-chain {
   padding: .08rem .38rem;

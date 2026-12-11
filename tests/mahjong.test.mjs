@@ -175,10 +175,89 @@ test('精英桌翡翠牌种跨刷新沿用，那种牌点化光后才重抽', ()
   assert.equal(run.shop.eliteRuneKind, locked);
   // 把这个牌种整种点化掉，锁定失效，重抽候选里的其他牌种。
   for (const id of Object.keys(run.enhancements)) delete run.enhancements[id];
-  const tiles = run.deck.filter(id => Math.floor(id / 4) === locked);
+  const tiles = [...run.deck, ...run.hand.map(tile => tile.id)].filter(id => tileKind(id) === locked);
   for (const id of tiles) run.enhancements[id] = 'jade';
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
   assert.notEqual(run.shop.eliteRuneKind, locked);
+});
+
+test('弃牌增益叠加，三花聚顶只加下一手，换关清除本关状态', () => {
+  const hand = [copy(0), copy(13), copy(22), copy(13, 1), copy(1), copy(2), copy(2, 1)];
+  const run = createRun('discard-bonuses', {
+    seed: 9, opening: () => ({ hand, deck: [3, 4, 5, 6, 12, 13, 14, 15] }),
+  });
+  run.tarotTriggers = { quicksand: [13] };
+  run.props = { discardBoost: 1, discardRebate: 1 };
+  run.jokers = ['threeSuitDiscard', 'discardMomentum'];
+  const discarded = hand.slice(0, 4).map(tile => tile.id);
+  const change = moveRun(run, { action: 'discard', ids: discarded });
+  assert.match(change.notice, /不过如此.*流沙符 \+100 底分.*弃牌回礼 \+2 积分/);
+  assert.equal(run.discards, 2);
+  assert.equal(run.gold, STARTING_GOLD + 2);
+  assert.equal(publicRun(run).discardBoostUsed, true);
+  assert.equal(publicRun(run).discardRebateUsed, true);
+  assert.equal(run.jokerGrowth.discardMomentum, 4);
+  assert.equal(run.jokerGrowth.threeSuitDiscard, 1);
+  assert.ok(moveRun(run, { action: 'discard', ids: run.hand.slice(0, 4).map(tile => tile.id) }).error);
+  assert.ok(moveRun(run, { action: 'play', ids: [hand[4].id] }).error);
+  assert.equal(run.jokerGrowth.threeSuitDiscard, 1);
+  const pair = hand.slice(5);
+  const forecast = evaluateMeld(pair, scoringContext(run));
+  assert.ok(forecast.chipParts.includes('流沙符(100)'));
+  assert.ok(forecast.multParts.includes('三花聚顶(4)'));
+  assert.ok(forecast.multParts.includes('弃牌成势(4)'));
+  assert.equal(moveRun(run, { action: 'play', ids: pair.map(tile => tile.id) }).feedback.score, forecast.score);
+  assert.equal(run.jokerGrowth.threeSuitDiscard, 0);
+  assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
+  assert.equal(run.roundQuicksandChips, 0);
+  assert.equal(run.jokerGrowth.discardMomentum, 0);
+  assert.equal(run.discardBoostUsed, false);
+  assert.equal(run.discardRebateUsed, false);
+});
+
+test('藏锋诀按共同牌种计分，落尘符按留牌张数计分，守岁符只在过关时发奖', () => {
+  const played = [copy(0), copy(0, 1)];
+  const kept = [copy(0, 2), copy(0, 3), copy(1), copy(2)];
+  const run = createRun('held-bonuses', {
+    seed: 5, opening: () => ({ hand: [...played, ...kept], deck: [16, 17, 18, 19] }),
+  });
+  run.jokers = ['hiddenEdge'];
+  run.tarotTriggers = { dustSeal: [0, 1, 2], yearKeeper: [0, 1] };
+  const forecast = evaluateMeld(played, scoringContext(run));
+  assert.ok(forecast.chipParts.includes('藏锋诀(30)'));
+  assert.ok(forecast.chipParts.includes('落尘符(60)'));
+  assert.equal(forecast.chips, 109);
+  run.roundPoints = BLINDS[0].target - forecast.score;
+  const result = moveRun(run, { action: 'play', ids: played.map(tile => tile.id) });
+  assert.equal(run.phase, 'shop');
+  assert.equal(result.feedback.yearKeeperGold, 3);
+  assert.equal(run.gold, STARTING_GOLD + result.feedback.roundGold + 3);
+
+  const finalRun = createRun('final-held-bonus', {
+    seed: 5, opening: () => ({ hand: [...played, ...kept], deck: [16, 17, 18, 19] }),
+  });
+  finalRun.tarotTriggers = { yearKeeper: [1] };
+  finalRun.round = BLINDS.length - 1;
+  finalRun.cleared = finalRun.round;
+  finalRun.roundPoints = BLINDS[finalRun.round].target - 1;
+  assert.equal(moveRun(finalRun, { action: 'play', ids: played.map(tile => tile.id) }).feedback.yearKeeperGold, 3);
+  assert.equal(finalRun.phase, 'final-choice');
+  assert.equal(moveRun(finalRun, { action: 'continue-final' }).error, undefined);
+  const extra = moveRun(finalRun, { action: 'play', ids: kept.slice(0, 2).map(tile => tile.id) });
+  assert.ok(extra.feedback);
+  assert.equal(extra.feedback.yearKeeperGold, undefined);
+  assert.equal(finalRun.gold, STARTING_GOLD + 3);
+});
+
+test('规则 31 的既有牌局可以重放，旧商店不会上架规则 32 的增益', () => {
+  const { run } = replayRun('old-shop', 9, [], { rulesVersion: 31 });
+  Object.assign(run, { phase: 'shop', cleared: 1, gold: 30, shop: { rerollCost: 3 } });
+  for (let i = 0; i < 4; i += 1) {
+    assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+    assert.ok(run.shop.tarots.every(id => !['quicksand', 'dustSeal', 'yearKeeper'].includes(id)));
+    assert.ok(run.shop.jokers.every(id => !['discardMomentum', 'hiddenEdge', 'threeSuitDiscard'].includes(id)));
+    assert.ok(run.shop.props.every(id => !['discardBoost', 'discardRebate'].includes(id)));
+  }
 });
 
 test('牌灵在小铺买下后增加本局每关换牌次数与起手张数', () => {
