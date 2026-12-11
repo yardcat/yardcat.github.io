@@ -131,13 +131,20 @@ function drawBamboos(rank) {
   }).join('');
 }
 
-// 粉色牌桌沿用设计稿里的青绿刻纹，其他外观继续使用原有牌面。
+// 粉色牌桌沿用设计稿里的书法与青绿刻纹，其他外观继续使用原有牌面。
+function drawCrystalCharacters(rank) {
+  const font = "'Kaiti SC', STKaiti, KaiTi, var(--serif), serif";
+  return `<text x="20" y="23" text-anchor="middle" fill="#211714" font-size="22" font-weight="800" font-family="${font}">${RANKS[rank - 1]}</text>`
+    + `<text x="20" y="46" text-anchor="middle" fill="#941917" font-size="22" font-weight="800" font-family="${font}">萬</text>`;
+}
+
 function crystalDot(cx, cy, r, center = GREEN) {
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#193d25"/>`
+  const redRing = center === RED && r < 10;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${redRing ? '#751719' : '#193d25'}"/>`
     + `<circle cx="${cx}" cy="${cy}" r="${(r * .82).toFixed(2)}" fill="#f8f4e9"/>`
-    + `<circle cx="${cx}" cy="${cy}" r="${(r * .68).toFixed(2)}" fill="#32633a"/>`
+    + `<circle cx="${cx}" cy="${cy}" r="${(r * .68).toFixed(2)}" fill="${redRing ? '#a52728' : '#32633a'}"/>`
     + `<circle cx="${cx}" cy="${cy}" r="${(r * .49).toFixed(2)}" fill="#fff9ed"/>`
-    + `<circle cx="${cx}" cy="${cy}" r="${(r * .31).toFixed(2)}" fill="${center}"/>`;
+    + `<circle cx="${cx}" cy="${cy}" r="${(r * .31).toFixed(2)}" fill="${center === RED ? '#a52728' : center}"/>`;
 }
 
 function drawCrystalDots(rank) {
@@ -159,10 +166,9 @@ function drawCrystalDots(rank) {
 function crystalStalk(x, y, h) {
   const bottom = y + h;
   const middle = y + h / 2;
-  return `<rect x="${x - 2.5}" y="${y}" width="5" height="${h}" rx="2" fill="#204b2b" stroke="#102c18" stroke-width=".6"/>`
-    + `<path d="M${x - 1} ${y + 2}v${h - 4}" stroke="#8dbb81" stroke-width=".8" stroke-linecap="round"/>`
-    + `<path d="M${x - 2.2} ${middle - .6}h4.4 M${x - 2.2} ${middle + .5}h4.4" stroke="#102c18" stroke-width=".65"/>`
-    + `<path d="M${x - 1.7} ${bottom - 1.8}h3.4" stroke="#9bc28b" stroke-width=".5"/>`;
+  return `<path d="M${x} ${y} C${x - 2.3} ${y} ${x - 2.8} ${y + 1.6} ${x - 1.8} ${y + 3} L${x - 1.6} ${middle - 2} Q${x - 2.8} ${middle} ${x - 1.6} ${middle + 2} L${x - 1.8} ${bottom - 3} C${x - 2.8} ${bottom - 1.6} ${x - 2.3} ${bottom} ${x} ${bottom} C${x + 2.3} ${bottom} ${x + 2.8} ${bottom - 1.6} ${x + 1.8} ${bottom - 3} L${x + 1.6} ${middle + 2} Q${x + 2.8} ${middle} ${x + 1.6} ${middle - 2} L${x + 1.8} ${y + 3} C${x + 2.8} ${y + 1.6} ${x + 2.3} ${y} ${x} ${y} Z" fill="#285a32" stroke="#102c18" stroke-width=".9"/>`
+    + `<path d="M${x - .7} ${y + 2}v${h - 4}" stroke="#91b57b" stroke-width=".7" stroke-linecap="round" opacity=".8"/>`
+    + `<path d="M${x - 1.8} ${middle}h3.6" stroke="#17351f" stroke-width=".7" stroke-linecap="round"/>`;
 }
 
 function drawCrystalBamboos(rank) {
@@ -186,7 +192,7 @@ export function mahjongTileSvg(kind) {
   const suit = tileSuit(kind);
   const rank = tileRank(kind);
   const body = suit === 0 ? drawCharacters(rank) : suit === 1 ? drawDots(rank) : drawBamboos(rank);
-  const crystalBody = suit === 0 ? body : suit === 1 ? drawCrystalDots(rank) : drawCrystalBamboos(rank);
+  const crystalBody = suit === 0 ? drawCrystalCharacters(rank) : suit === 1 ? drawCrystalDots(rank) : drawCrystalBamboos(rank);
   const svg = `<svg viewBox="0 0 40 54" aria-hidden="true"><g class="mahjong-art-standard">${body}</g><g class="mahjong-art-crystal">${crystalBody}</g></svg>`;
   cache.set(kind, svg);
   return svg;

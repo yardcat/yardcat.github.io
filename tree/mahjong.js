@@ -3,7 +3,7 @@ import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
 } from './mahjong-engine.mjs?v=1.4.64';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.25';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.26';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
@@ -231,6 +231,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const themeColors = { light: '#ecf0ff', dark: '#141b30', sakura: '#fae8ed', rose: '#291822' };
       themeColor?.setAttribute('content', themeColors[resolved]);
     }
+    requestAnimationFrame(positionRecommendedMenu);
   }
 
   try { appearance = localStorage.getItem(APPEARANCE_KEY); } catch { /* 储存不可用时仍可切换。 */ }
@@ -570,7 +571,31 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const calculation = make('div', '', 'mahjong-preview-calculation');
       calculation.append(chips, times, mult, ...adjustment);
       if (selfDraw) calculation.append(make('strong', `自摸 +${meld.selfDrawBonus} 分`, 'mahjong-self-draw-preview'));
-      formula.replaceChildren(summary, calculation);
+      const recommended = lastHintIds.length === selection.size && lastHintIds.length > 0
+        && lastHintIds.every(id => selection.has(id));
+      const crystal = make('div', '', 'mahjong-crystal-formula');
+      const crystalHead = make('div', '', 'mahjong-crystal-formula-head');
+      const heading = make('strong', '本手牌计分');
+      if (recommended) heading.append(make('small', meld.family === '川麻胡牌' ? '（推荐胡牌）' : '（推荐出牌）'));
+      const crystalScore = make('div', '', 'mahjong-crystal-formula-score');
+      crystalScore.append(make('span', '预计得分'), make('strong', meld.score.toLocaleString('zh-CN')),
+        make('span', '分'), make('small', resultText));
+      crystalHead.append(heading, crystalScore);
+      const crystalRows = make('dl', '', 'mahjong-crystal-formula-rows');
+      const multiplierText = `${displayMultiplier === meld.actualMultiplier ? '' : '约 '}${displayMultiplier} 倍`
+        + (meld.repeatFactor === 0.8 ? ' · 熟张 ×0.8' : '')
+        + (selfDraw ? ` · 自摸 ×${SELF_DRAW_MULTIPLIER}` : '');
+      const rewards = [selfDraw && `自摸 +${meld.selfDrawBonus} 分`, meld.huGold && `胡牌 +${meld.huGold} 积分`,
+        meld.meldGold && `牌型 +${meld.meldGold} 积分`].filter(Boolean);
+      for (const [label, value] of [
+        ['牌型', `${meld.name} · ${meld.level} 阶${rewards.length ? ` · ${rewards.join(' · ')}` : ''}`],
+        ['底分', String(meld.chips)],
+        ['倍率', multiplierText],
+      ]) {
+        crystalRows.append(make('dt', label), make('dd', value));
+      }
+      crystal.append(crystalHead, crystalRows);
+      formula.replaceChildren(summary, calculation, crystal);
       const chipDetail = `底分：${formatMultiplier(meld.chipParts.join(' + '))} = ${meld.chips}`;
       const multSteps = meld.multParts.map((part, index) => {
         if (!index) return part;
@@ -684,7 +709,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     let top = hintRect.top - height - 6;
     if (left < handRect.right && left + width > handRect.left
       && top < handRect.bottom && top + height > handRect.top) {
-      top = handRect.top - height - 6;
+      top = hintRect.top - handRect.bottom >= height + 2
+        ? handRect.bottom + 2
+        : handRect.top - height - 6;
     }
     menu.style.left = `${left - actionsRect.left}px`;
     menu.style.top = `${Math.max(dialogRect.top, top) - actionsRect.top}px`;
@@ -767,7 +794,6 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     buttons.hint.title = hintCancels ? '撤销推荐选中的牌' : '自动选牌，出牌需另行确认';
     buttons.clear.hidden = !selection.size || Boolean(hintCancels);
     buttons.clear.disabled = blocked;
-    positionRecommendedMenu();
     buttons.settle.disabled = blocked;
     const peek = find('peek-draw');
     peek.hidden = locked || Boolean(game.pendingDraw);
@@ -777,6 +803,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     renderRoundChoices(game, tableBlocked);
 
     find('preview').hidden = !locked && !selected.length;
+    // 预览和选项会改变牌桌高度，等它们更新后再定位，避免弹窗压住手牌。
+    positionRecommendedMenu();
+    requestAnimationFrame(positionRecommendedMenu);
   }
 
   function renderHand(game) {
@@ -823,9 +852,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       }
       const name = tileName(kind);
       button.setAttribute('aria-label', [name, ...tags].join('，'));
+      const surface = make('span', '', 'mahjong-tile-surface');
+      surface.setAttribute('aria-hidden', 'true');
       const face = make('span', '', 'mahjong-tile-face');
       face.innerHTML = mahjongTileSvg(kind);
-      tile.append(button, face);
+      tile.append(surface, button, face);
       const chips = (effect?.chips ?? 0) + (paid ? PAID_TILE_CHIPS : 0);
       const addMult = (effect?.addMult ?? 0) + (tempRuby ? ENHANCEMENTS.ruby.addMult : 0);
       const effects = [
@@ -1897,6 +1928,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   window.addEventListener('pointermove', moveDrag, true);
   body.addEventListener('scroll', positionRecommendedMenu, { passive: true });
   window.addEventListener('resize', positionRecommendedMenu);
+  find('breakdown').addEventListener('toggle', positionRecommendedMenu);
   function endDrag(event) {
     if (!drag || drag.pointerId !== event.pointerId) return;
     if (event.type === 'pointerup') moveDrag(event);
