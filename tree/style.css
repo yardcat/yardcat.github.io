@@ -3500,7 +3500,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 }
 .mahjong[data-framed][open] {
   container-type: inline-size;
-  background: var(--mahjong-board-image) center / 100% 100% no-repeat var(--ui-bg);
+  background: var(--mahjong-board-image) center bottom / cover no-repeat var(--ui-bg);
   font-family: 'Songti SC', STSong, 'Noto Serif CJK SC', 'Noto Serif SC', var(--serif);
 }
 .mahjong[data-framed] :is(.mahjong-header, .mahjong-hud, .mahjong-body) {
@@ -3687,6 +3687,7 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong[data-framed] .mahjong-stat { gap: .5cqw; font-size: 2.5cqw; line-height: 1.05; color: var(--ui-text); }
 .mahjong[data-framed] .mahjong-stat strong { font-size: 3.5cqw; }
 .mahjong[data-framed] .mahjong-stat.is-gold strong { color: var(--ui-text); }
+/* 牌桌可以铺满屏幕，摸打键仍紧跟手牌和计分区。 */
 .mahjong[data-framed] .mahjong-body { flex: 0 1 auto; padding-block: 2.2cqw 0; }
 .mahjong[data-framed] .mahjong-play-area { grid-template-columns: minmax(0, 1fr); gap: 2.3cqw; }
 .mahjong[data-framed] .mahjong-play-area > * { grid-column: 1; grid-row: auto; }
@@ -3721,6 +3722,8 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   --mahjong-columns: 7;
   --mahjong-tile-gap: 1.13cqw;
   gap: 2.25cqw var(--mahjong-tile-gap);
+  max-width: 34rem;
+  margin-inline: auto;
   padding: 0;
 }
 .mahjong[data-framed] .mahjong-tile {
@@ -3790,11 +3793,24 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   box-shadow: inset 0 1px 2px var(--mahjong-formula-glint);
 }
 .mahjong[data-framed] .mahjong-crystal-formula-rows :is(dt, dd) { padding: .6cqw 1cqw; font-size: 2.75cqw; line-height: 1.22; }
-.mahjong[data-framed] .mahjong-preview-footer { display: grid; min-width: 0; }
-.mahjong[data-framed] .mahjong-preview-footer :is(.mahjong-preview-actions, .mahjong-breakdown) { grid-area: 1 / 1; }
-.mahjong[data-framed] .mahjong-preview-actions { z-index: 1; align-self: start; justify-self: center; max-width: 70%; }
+.mahjong[data-framed] .mahjong-preview-footer {
+  display: grid;
+  grid-template-columns: minmax(4.1rem, 1fr) minmax(0, 3fr) minmax(4.1rem, 1fr);
+  min-width: 0;
+}
+.mahjong[data-framed] :is(.mahjong-preview-actions, .mahjong-breakdown) { grid-area: 1 / 1 / 2 / -1; }
+.mahjong[data-framed] .mahjong-preview-actions {
+  z-index: 1;
+  align-self: start;
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+}
+/* 明细入口和箭头占两侧，长分数也在中间留出的范围内换行。 */
+.mahjong[data-framed] .mahjong-preview-footer:has(.mahjong-breakdown:not([hidden])) .mahjong-preview-actions { grid-area: 1 / 2; }
 .mahjong[data-framed] .mahjong-breakdown > summary { min-height: 6.6cqw; padding-inline: .15cqw 1.35cqw; font-size: 2.9cqw; }
 .mahjong[data-framed] .mahjong-breakdown > summary::after { border-color: var(--ui-accent); }
+.mahjong[data-framed] .mahjong-breakdown[open] > summary { margin-bottom: .35rem; }
 .mahjong[data-framed] .mahjong-preview-actions .mahjong-selection-actions:not([hidden]) {
   position: static;
   gap: 1.55cqw;
@@ -3812,10 +3828,12 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
   font-size: 3cqw;
   font-weight: 750;
   line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .mahjong[data-framed] .mahjong-preview-footer:has(#mahjong-clear:not([hidden])) :is(.mahjong-preview-actions, .mahjong-breakdown) {
-  grid-area: auto;
-  max-width: 100%;
+  grid-column: 1 / -1;
+  grid-row: auto;
 }
 .mahjong[data-framed] .mahjong-preview-footer:has(#mahjong-clear:not([hidden])) .mahjong-selection-actions { flex-wrap: wrap; }
 .mahjong[data-framed] .mahjong-preview-actions .hang:enabled {
@@ -3883,25 +3901,95 @@ html.mahjong-open, html.mahjong-open body { overflow: hidden; }
 .mahjong[data-framed] :is(.mahjong-header .button, .mahjong-round-actions .button,
     .mahjong-actions > .button, .mahjong-preview-actions .button, .primary:not(.is-self-draw)):hover:enabled { filter: brightness(1.12); }
 
-@media (min-width: 36.01rem) and (min-height: 31.01rem) {
+@media (min-width: 36.01rem) {
   .mahjong[data-framed][open] {
-    width: min(45rem, 61dvh, calc(100% - 2rem));
-    aspect-ratio: 2 / 3;
+    width: min(40rem, calc(100% - 2rem));
     border-radius: 1.25rem;
   }
 }
-@media (max-width: 36rem) and (orientation: portrait) {
-  .mahjong[data-framed][open] {
-    height: min(100dvh, 150vw);
-    margin: auto;
+@media (min-width: 42rem), (orientation: landscape) and (min-width: 36.01rem) {
+  .mahjong[data-framed] .mahjong-hud {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: center;
+    gap: .45rem .7rem;
   }
+  .mahjong[data-framed] .mahjong-scorecard {
+    grid-column: 1;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr) auto;
+    min-height: 4.4rem;
+    gap: .3rem .5rem;
+    padding: .5rem .7rem;
+  }
+  .mahjong[data-framed] .mahjong-round h3 { gap: .35rem; font-size: .85rem; }
+  .mahjong[data-framed] .mahjong-round h3::before { width: 1.35rem; height: 1.35rem; }
+  .mahjong[data-framed] .mahjong-round-score { font-size: .72rem; }
+  .mahjong[data-framed] .mahjong-round-score .mahjong-label { font-size: .8rem; }
+  .mahjong[data-framed] .mahjong-round-score strong { font-size: 1.9rem; }
+  .mahjong[data-framed] .mahjong-round-actions .button { min-width: 2.3rem; min-height: 2rem; font-size: .8rem; }
+  .mahjong[data-framed] .mahjong-hud progress { height: .55rem; }
+  .mahjong[data-framed] .mahjong-counts { grid-column: 2; min-height: 3.6rem; padding-block: .45rem; }
+  .mahjong[data-framed] .mahjong-stat { font-size: clamp(.69rem, 2cqw, .83rem); }
+  .mahjong[data-framed] .mahjong-stat strong { font-size: clamp(.94rem, 3cqw, 1.2rem); }
+  .mahjong[data-framed] .mahjong-hud > :is(.mahjong-boss, .mahjong-last-play) { grid-column: 1 / -1; }
 }
 @media (max-height: 31rem) and (orientation: landscape) {
+  .mahjong[data-framed] .mahjong-header {
+    grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+    gap: .6rem;
+    min-height: 0;
+    padding-block: max(.3rem, env(safe-area-inset-top)) .55rem;
+  }
+  .mahjong[data-framed] .mahjong-title {
+    min-height: 2.45rem;
+    padding-block: .2rem .35rem;
+    font-size: clamp(1.15rem, 4cqw, 1.65rem);
+  }
+  .mahjong[data-framed] :is(.mahjong-header .button, .mahjong-header-actions #mahjong-settle) {
+    width: 2.4rem;
+    height: 2.4rem;
+    font-size: .8rem;
+  }
+  .mahjong[data-framed] .mahjong-header .button svg { width: 1.15rem; height: 1.15rem; }
+  .mahjong[data-framed] .mahjong-body { padding-top: .55rem; }
+  .mahjong[data-framed] .mahjong-controls { padding-block: .35rem max(.45rem, env(safe-area-inset-bottom)); }
+  .mahjong[data-framed] :is(.mahjong-actions > .button, #mahjong-peek-draw, #mahjong-draw, #mahjong-hint):enabled,
+  .mahjong[data-framed] .mahjong-actions > .button:disabled { min-height: 2.75rem; font-size: 1.25rem; }
+  .mahjong[data-framed] #mahjong-hint:is(:enabled, :disabled) { min-height: 3rem; font-size: 1.55rem; }
+}
+@media (min-width: 36.01rem) and (max-height: 31rem) and (orientation: landscape) {
+  .mahjong[data-framed] .mahjong-play-area {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-areas: 'choices choices' 'hand score' 'hint score';
+    align-items: start;
+    gap: .35rem .6rem;
+  }
+  .mahjong[data-framed] .mahjong-play-area > .mahjong-choices { grid-area: choices; }
+  .mahjong[data-framed] .mahjong-hand-card { grid-area: hand; gap: .45rem; padding: .45rem .55rem .65rem; }
+  .mahjong[data-framed] .mahjong-hand-head { min-height: 1.65rem; padding-inline: .35rem; }
+  .mahjong[data-framed] .mahjong-hand-head h3 { font-size: 1rem; }
+  .mahjong[data-framed] .mahjong-hand-head h3 span { font-size: .75rem; }
+  .mahjong[data-framed] .mahjong-hand { --mahjong-tile-gap: .3rem; gap: .35rem var(--mahjong-tile-gap); max-width: 22rem; }
+  .mahjong[data-framed] #mahjong-draw-hint { grid-area: hint; }
+  .mahjong[data-framed] .mahjong-preview { grid-area: score; gap: .3rem; padding: .4rem .55rem .5rem; }
+  .mahjong[data-framed] .mahjong-crystal-formula { gap: .4rem; }
+  .mahjong[data-framed] .mahjong-crystal-formula-head { gap: .16rem .4rem; padding-inline: .15rem; }
+  .mahjong[data-framed] .mahjong-crystal-formula-head > strong { font-size: 1rem; }
+  .mahjong[data-framed] .mahjong-crystal-formula-score,
+  .mahjong[data-framed] .mahjong-crystal-formula-score small { font-size: .76rem; }
+  .mahjong[data-framed] .mahjong-crystal-formula-score strong { font-size: 1.35rem; }
+  .mahjong[data-framed] .mahjong-crystal-formula-rows { padding: .16rem .5rem; }
+  .mahjong[data-framed] .mahjong-crystal-formula-rows :is(dt, dd) { padding: .2rem .35rem; font-size: .82rem; }
+  .mahjong[data-framed] .mahjong-preview-footer {
+    grid-template-columns: minmax(3.4rem, 1fr) minmax(0, 3fr) minmax(3.4rem, 1fr);
+  }
+  .mahjong[data-framed] .mahjong-breakdown > summary { min-height: 2rem; font-size: .76rem; }
+  .mahjong[data-framed] .mahjong-preview-actions .mahjong-selection-actions { gap: .4rem; }
+  .mahjong[data-framed] .mahjong-preview-actions .button { min-height: 2rem; padding: .2rem .5rem; font-size: .82rem; }
+}
+@media (min-width: 36.01rem) and (max-height: 31rem) and (pointer: coarse) {
   .mahjong[data-framed][open] {
-    width: min(31rem, max(20rem, 85vh), calc(100vw - 2rem));
-    position: fixed;
-    inset: 0;
-    margin: auto;
+    width: 100%;
+    border-radius: 0;
   }
 }
 
