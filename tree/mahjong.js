@@ -3,8 +3,8 @@ import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
 } from './mahjong-engine.mjs?v=1.4.68';
-import { celadonTileSvg, createPorcelainSound } from './mahjong-celadon.js?v=1.0.0';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.31';
+import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.0';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.32';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_PLANETS, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
@@ -305,7 +305,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
 
   function paintFace(face, kind) {
     face.dataset.motif = kind;
-    face.innerHTML = dialog.dataset.appearance === 'celadon' ? celadonTileSvg(kind) : mahjongTileSvg(kind);
+    face.innerHTML = mahjongTileSvg(kind);
   }
 
   function paintAppearanceSample() {
@@ -332,36 +332,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (themeColor && color) themeColor.content = color;
   }
 
-  // 原图的粉底、金底和高光不能再叠到玻璃上。只在图集加载时提取一次深色笔画。
-  function makeSakuraInk(atlas) {
-    const canvas = document.createElement('canvas');
-    canvas.width = atlas.naturalWidth;
-    canvas.height = atlas.naturalHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(atlas, 0, 0);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const rgba = pixels.data;
-    for (let i = 0; i < rgba.length; i += 4) {
-      // 红色万字和绿色竹节都比玻璃暗，保留笔画边缘的半透明过渡。
-      const light = .25 * rgba[i] + .6 * rgba[i + 1] + .15 * rgba[i + 2];
-      rgba[i + 3] = 255 * Math.max(0, Math.min(1, (177 - light) / 65));
-    }
-    ctx.putImageData(pixels, 0, 0);
-    canvas.toBlob(blob => {
-      if (!blob) return;
-      const ink = new Image();
-      const url = URL.createObjectURL(blob);
-      ink.onload = () => {
-        dialog.style.setProperty('--sakura-ink', `url("${url}")`);
-        dialog.dataset.sakuraInk = '';
-      };
-      ink.onerror = () => URL.revokeObjectURL(url);
-      ink.src = url;
-    });
-  }
-
-  // 图集和透明牌字分别就绪，任一加载失败时仍可读矢量牌字。
+  // 樱花图集只用于牌框，牌面与其他主题共用矢量图案。
   let sakuraAtlas;
   function loadSakuraAtlas() {
     if (sakuraAtlas) return;
@@ -369,7 +340,6 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     sakuraAtlas.onload = () => {
       dialog.style.setProperty('--sakura-atlas', `url("${sakuraAtlas.src}")`);
       dialog.dataset.sakuraReady = '';
-      makeSakuraInk(sakuraAtlas);
     };
     sakuraAtlas.onerror = () => { sakuraAtlas = null; };
     sakuraAtlas.src = new URL('./mahjong-sakura-atlas.webp?v=1.0.0', import.meta.url).href;
@@ -383,13 +353,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const resolved = appearance === 'system' ? (useDark ? 'dark' : 'light') : appearance;
     const wasCeladon = dialog.dataset.appearance === 'celadon';
     dialog.dataset.appearance = resolved;
-    if (wasCeladon !== (resolved === 'celadon')) {
-      porcelainSound?.stop();
-      // 切换外观时只重绘牌字，保留手牌的选中、焦点和滑动状态。
-      for (const face of dialog.querySelectorAll('.mahjong-tile-face[data-motif]')) {
-        paintFace(face, Number(face.dataset.motif));
-      }
-    }
+    if (wasCeladon !== (resolved === 'celadon')) porcelainSound?.stop();
     if (resolved === 'sakura') loadSakuraAtlas();
     paintAppearanceSample();
     dialog.toggleAttribute('data-framed', resolved === 'sakura' || resolved === 'blue-gold');

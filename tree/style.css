@@ -2146,9 +2146,6 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 .mahjong-tile-face, .mahjong-tile-face svg { display: block; width: 100%; height: 100%; }
 .mahjong-tile-surface { display: none; }
 .mahjong-tile-face { min-height: 0; pointer-events: none; }
-.mahjong-art-crystal { display: none; }
-.mahjong:is([data-appearance="sakura"], [data-appearance="rose"], [data-appearance="blue-gold"]) .mahjong-art-standard { display: none; }
-.mahjong:is([data-appearance="sakura"], [data-appearance="rose"], [data-appearance="blue-gold"]) .mahjong-art-crystal { display: inline; }
 .mahjong-tile-pick {
   position: absolute;
   inset: 0;
@@ -3176,10 +3173,6 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   position: relative;
   z-index: 1;
 }
-.mahjong[data-appearance="rose"] .mahjong-tile-face svg { transform: scale(1.1); }
-.mahjong[data-appearance="rose"] .mahjong-tile[data-suit="1"] svg [fill="#204d8c"],
-.mahjong[data-appearance="rose"] .mahjong-tile[data-suit="2"] svg [fill="#204d8c"] { fill: #256f46; }
-.mahjong[data-appearance="rose"] .mahjong-tile[data-suit="1"] svg [stroke="#204d8c"] { stroke: #256f46; }
 .mahjong[data-appearance="rose"] .mahjong-tile::after {
   background: linear-gradient(155deg, #ffffff30, transparent 30%);
   box-shadow: none;
@@ -3852,17 +3845,6 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   border-color: transparent;
   background: var(--mahjong-tile-image) center / 100% 100% no-repeat;
 }
-.mahjong[data-appearance="blue-gold"] .mahjong-art-two-dots {
-  --mahjong-dot-edge: #142f54;
-  --mahjong-dot-ring: #245476;
-  --mahjong-dot-center: #194e72;
-}
-.mahjong[data-framed] .mahjong-tile[data-suit="1"] .mahjong-art-crystal circle {
-  transform: scale(1.12);
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.mahjong[data-framed] .mahjong-tile-face svg { filter: drop-shadow(0 1px 0 #f1f7ff90); }
 .mahjong[data-framed] .mahjong-tile.is-self-draw:not(.is-selected):not([data-enhance]) {
   box-shadow: 0 0 0 2px #f2c773, var(--mahjong-tile-depth);
 }
@@ -4107,67 +4089,6 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
     / calc(94100% / var(--frame-w)) 216.77% no-repeat;
   clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
     16% 6%, 84% 6%, 92% 12%, 92% 88%, 84% 94%, 16% 94%, 8% 88%, 8% 12%, 16% 6%);
-}
-/* 只有图集内的牌替换矢量字，透明层只绘制笔画，牌芯亮度由同一套玻璃控制。 */
-.mahjong[data-appearance="sakura"][data-sakura-ink] .mahjong-tile:not([data-enhance], .has-effects):is(
-    [data-kind="0"], [data-kind="3"], [data-kind="5"], [data-kind="6"], [data-kind="10"],
-    [data-kind="15"], [data-kind="16"], [data-kind="17"], [data-kind="19"], [data-kind="24"]) {
-  --sakura-ink-layer: '';
-  --sakura-face-visibility: hidden;
-}
-.mahjong[data-appearance="sakura"] .mahjong-tile .mahjong-tile-face {
-  visibility: var(--sakura-face-visibility, inherit);
-}
-.mahjong[data-appearance="sakura"] .mahjong-tile:not([data-enhance])::after {
-  content: var(--sakura-ink-layer, none);
-  --sy: var(--face-y, 2);
-  --sw: var(--face-w, 111);
-  --sh: var(--face-h, 155);
-  background: var(--sakura-ink) calc(100% * var(--face-x) / (941 - var(--sw)))
-    calc(100% * var(--sy) / (336 - var(--sh))) / calc(94100% / var(--sw)) calc(33600% / var(--sh)) no-repeat;
-  clip-path: inset(9% 10% round 11%);
-}
-.mahjong[data-appearance="sakura"] [data-kind="0"] { --face-x: 47; --face-w: 117; }
-.mahjong[data-appearance="sakura"] [data-kind="3"] { --face-x: 175; }
-.mahjong[data-appearance="sakura"] [data-kind="5"] { --face-x: 297; }
-.mahjong[data-appearance="sakura"] [data-kind="6"] { --face-x: 418; }
-.mahjong[data-appearance="sakura"] [data-kind="10"] { --face-x: 540; --face-w: 109; }
-.mahjong[data-appearance="sakura"] [data-kind="15"] { --face-x: 780; --face-y: 0; --face-w: 113; }
-.mahjong[data-appearance="sakura"] [data-kind="16"] { --face-x: 219; --face-y: 177; --face-w: 117; --face-h: 156; }
-.mahjong[data-appearance="sakura"] [data-kind="17"] { --face-x: 346; --face-y: 177; --face-w: 121; --face-h: 157; }
-.mahjong[data-appearance="sakura"] [data-kind="19"] { --face-x: 478; --face-y: 178; --face-w: 115; }
-.mahjong[data-appearance="sakura"] [data-kind="24"] { --face-x: 604; --face-y: 177; --face-w: 119; --face-h: 157; }
-/* 原稿以外的牌沿用同色的万字、筒圈和竹节，强化牌仍显示专属材质。 */
-.mahjong[data-appearance="sakura"] .mahjong-art-two-dots {
-  --mahjong-dot-edge: #203957;
-  --mahjong-dot-ring: #324d80;
-  --mahjong-dot-center: #ffe3eb;
-}
-.mahjong[data-appearance="sakura"] .mahjong-art-crystal text:last-child { fill: #c80821; }
-.mahjong[data-appearance="sakura"] .mahjong-art-crystal text {
-  stroke: #ffedf1;
-  stroke-width: .55;
-  paint-order: stroke;
-}
-.mahjong[data-appearance="sakura"] .mahjong-tile:not([data-enhance]) .mahjong-tile-face svg {
-  filter: drop-shadow(0 .35px .25px #ffeff47a);
-}
-.mahjong[data-appearance="sakura"] .mahjong-tile:not([data-enhance]) .mahjong-art-crystal circle:is(
-    [fill="#f8f4e9"], [fill="#fff9ed"]) { fill: var(--sakura-light); }
-.mahjong[data-appearance="sakura"] .mahjong-art-crystal circle[fill="#751719"],
-.mahjong[data-appearance="sakura"] .mahjong-art-crystal circle[fill="#a52728"] { fill: #cb091e; }
-.mahjong[data-appearance="sakura"] .mahjong-art-crystal path[fill="#285a32"] {
-  fill: #317039;
-  stroke: #174522;
-  stroke-width: .55;
-}
-.mahjong[data-appearance="sakura"] .mahjong-art-crystal path[stroke="#91b57b"] {
-  stroke: #e9f9bf;
-  stroke-width: .85;
-}
-.mahjong[data-appearance="sakura"] .mahjong-art-crystal path[stroke="#17351f"] {
-  stroke: #f6ffdb;
-  stroke-width: .8;
 }
 .mahjong[data-appearance="sakura"] .mahjong-selection-actions:is(.is-recommended, .is-floating):not([hidden]) {
   border-color: transparent;
@@ -4627,9 +4548,6 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
     var(--mahjong-tile-color);
   border-color: var(--mahjong-tile-edge);
   box-shadow: inset 0 1px 2px #fff, inset 0 -2px 5px var(--mahjong-tile-glow), var(--mahjong-tile-depth);
-}
-.mahjong[data-appearance="celadon"] .mahjong-tile-face svg {
-  filter: drop-shadow(0 .55px .15px #ffffedc7);
 }
 .mahjong[data-appearance="celadon"] .mahjong-tile.is-selected:not(.is-kept) {
   translate: 0 -.45rem;

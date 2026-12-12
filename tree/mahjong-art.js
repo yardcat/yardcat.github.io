@@ -131,60 +131,6 @@ function drawBamboos(rank) {
   }).join('');
 }
 
-// 水晶牌桌用更大的书法牌字，留出透明牌边的高光。
-function drawCrystalCharacters(rank) {
-  const font = "'Kaiti SC', STKaiti, KaiTi, var(--serif), serif";
-  return `<text x="20" y="23" text-anchor="middle" fill="#211714" font-size="22" font-weight="800" font-family="${font}">${RANKS[rank - 1]}</text>`
-    + `<text x="20" y="46" text-anchor="middle" fill="#941917" font-size="22" font-weight="800" font-family="${font}">萬</text>`;
-}
-
-function crystalDot(cx, cy, r, center = GREEN) {
-  const redRing = center === RED && r < 10;
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${redRing ? '#751719' : 'var(--mahjong-dot-edge, #193d25)'}"/>`
-    + `<circle cx="${cx}" cy="${cy}" r="${(r * .82).toFixed(2)}" fill="#f8f4e9"/>`
-    + `<circle cx="${cx}" cy="${cy}" r="${(r * .68).toFixed(2)}" fill="${redRing ? '#a52728' : 'var(--mahjong-dot-ring, #32633a)'}"/>`
-    + `<circle cx="${cx}" cy="${cy}" r="${(r * .49).toFixed(2)}" fill="#fff9ed"/>`
-    + `<circle cx="${cx}" cy="${cy}" r="${(r * .31).toFixed(2)}" fill="${center === RED ? '#a52728' : `var(--mahjong-dot-center, ${center})`}"/>`;
-}
-
-function drawCrystalDots(rank) {
-  if (rank === 1) return crystalDot(20, 27, 12, RED);
-  if (rank === 2) return `<g class="mahjong-art-two-dots">${crystalDot(20, 16, 6.4)}${crystalDot(20, 38, 6.4)}</g>`;
-  if (rank === 3) return crystalDot(11.5, 13.5, 5.2) + crystalDot(20, 27, 5.2, RED) + crystalDot(28.5, 40.5, 5.2);
-  if (rank === 4) return [17, 37].map(y => crystalDot(12.5, y, 5.2) + crystalDot(27.5, y, 5.2)).join('');
-  if (rank === 5) return crystalDot(11.5, 14, 4.8) + crystalDot(28.5, 14, 4.8)
-    + crystalDot(20, 27, 4.8, RED) + crystalDot(11.5, 40, 4.8) + crystalDot(28.5, 40, 4.8);
-  if (rank === 6) return [13.5, 27, 40.5].map((y, i) => crystalDot(13, y, 4.4, i === 1 ? RED : GREEN)
-    + crystalDot(27, y, 4.4, i === 1 ? RED : GREEN)).join('');
-  if (rank === 7) return crystalDot(10.5, 11.5, 3.8) + crystalDot(20, 15, 3.8) + crystalDot(29.5, 18.5, 3.8)
-    + [29.5, 41.5].map(y => crystalDot(13, y, 4.1, RED) + crystalDot(27, y, 4.1, RED)).join('');
-  if (rank === 8) return [11, 21.5, 32.5, 43].map(y => crystalDot(13, y, 3.8) + crystalDot(27, y, 3.8)).join('');
-  return [13, 27, 41].map((y, row) => [10.5, 20, 29.5]
-    .map(x => crystalDot(x, y, 3.8, row === 1 ? RED : GREEN)).join('')).join('');
-}
-
-function crystalStalk(x, y, h) {
-  const bottom = y + h;
-  const middle = y + h / 2;
-  return `<path d="M${x} ${y} C${x - 2.3} ${y} ${x - 2.8} ${y + 1.6} ${x - 1.8} ${y + 3} L${x - 1.6} ${middle - 2} Q${x - 2.8} ${middle} ${x - 1.6} ${middle + 2} L${x - 1.8} ${bottom - 3} C${x - 2.8} ${bottom - 1.6} ${x - 2.3} ${bottom} ${x} ${bottom} C${x + 2.3} ${bottom} ${x + 2.8} ${bottom - 1.6} ${x + 1.8} ${bottom - 3} L${x + 1.6} ${middle + 2} Q${x + 2.8} ${middle} ${x + 1.6} ${middle - 2} L${x + 1.8} ${y + 3} C${x + 2.8} ${y + 1.6} ${x + 2.3} ${y} ${x} ${y} Z" fill="#285a32" stroke="#102c18" stroke-width=".9"/>`
-    + `<path d="M${x - .7} ${y + 2}v${h - 4}" stroke="#91b57b" stroke-width=".7" stroke-linecap="round" opacity=".8"/>`
-    + `<path d="M${x - 1.8} ${middle}h3.6" stroke="#17351f" stroke-width=".7" stroke-linecap="round"/>`;
-}
-
-function drawCrystalBamboos(rank) {
-  if (rank === 1) return crystalStalk(20, 7, 40);
-  if (rank === 2) return crystalStalk(14, 8, 38) + crystalStalk(26, 8, 38);
-  if (rank === 3) return crystalStalk(20, 7, 17) + crystalStalk(12, 29, 17) + crystalStalk(28, 29, 17);
-  if (rank === 4) return [9, 30].map(y => crystalStalk(13, y, 15) + crystalStalk(27, y, 15)).join('');
-  if (rank === 5) return crystalStalk(11, 9, 14) + crystalStalk(29, 9, 14) + crystalStalk(20, 20, 14)
-    + crystalStalk(11, 31, 14) + crystalStalk(29, 31, 14);
-  if (rank === 6) return [12, 20, 28].map(x => crystalStalk(x, 9, 15) + crystalStalk(x, 30, 15)).join('');
-  if (rank === 7) return crystalStalk(20, 6, 12)
-    + [11, 20, 29].map(x => crystalStalk(x, 21, 12) + crystalStalk(x, 36, 12)).join('');
-  if (rank === 8) return [9.5, 16.5, 23.5, 30.5].map(x => crystalStalk(x, 9, 14) + crystalStalk(x, 31, 14)).join('');
-  return [11, 20, 29].map(x => [7, 21, 35].map(y => crystalStalk(x, y, 12)).join('')).join('');
-}
-
 const cache = new Map();
 
 export function mahjongTileSvg(kind) {
@@ -192,8 +138,7 @@ export function mahjongTileSvg(kind) {
   const suit = tileSuit(kind);
   const rank = tileRank(kind);
   const body = suit === 0 ? drawCharacters(rank) : suit === 1 ? drawDots(rank) : drawBamboos(rank);
-  const crystalBody = suit === 0 ? drawCrystalCharacters(rank) : suit === 1 ? drawCrystalDots(rank) : drawCrystalBamboos(rank);
-  const svg = `<svg viewBox="0 0 40 54" aria-hidden="true"><g class="mahjong-art-standard">${body}</g><g class="mahjong-art-crystal">${crystalBody}</g></svg>`;
+  const svg = `<svg viewBox="0 0 40 54" aria-hidden="true">${body}</svg>`;
   cache.set(kind, svg);
   return svg;
 }
