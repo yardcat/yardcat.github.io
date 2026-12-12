@@ -25,6 +25,7 @@ import { onRequest as treasure } from './api/garden/treasure.js';
 import { onRequest as mahjong, onFreeRequest as freeMahjong, onRecordsRequest as mahjongRecords } from './api/garden/mahjong.js';
 import { onRequest as shashaMatch } from './api/garden/shasha-match.js';
 import { onRequest as comments } from './api/comments.js';
+import { onRequest as pond } from './api/pond.js';
 import { createFileKv } from './file-kv.js';
 import { createAdminHandler } from './admin/admin.mjs';
 
@@ -47,6 +48,7 @@ const routes = new Map([
   ['/api/majiang', freeMahjong],
   ['/api/garden/shasha-match', shashaMatch],
   ['/api/comments', comments],
+  ['/api/pond', pond],
 ]);
 
 const MIME = {
@@ -56,6 +58,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.webp': 'image/webp',
+  '.glb': 'model/gltf-binary',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -68,12 +71,18 @@ const MIME = {
   '.md': 'text/plain; charset=utf-8',
 };
 
-const COMPRESSIBLE = /^(text\/|application\/(json|javascript)|image\/svg)/;
+const COMPRESSIBLE = /^(text\/|application\/(json|javascript)|image\/svg|model\/gltf-binary)/;
 const gzipCache = new Map(); // 绝对路径 -> { mtimeMs, size, body }
 
 // 只暴露站点内容。仓库里还有 server/ tests/ AGENTS.md
 // 这些源码与文档，一律不对外，避免把接口实现和运维细节泄露出去。
 const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
+const POND_ASSETS = new Set([
+  '/pond', '/pond/', '/pond/index.html', '/pond/garden.webp',
+  '/pond/pond.css', '/pond/pond.js', '/pond/shoal.js', '/pond/koi.js', '/pond/water.js',
+  '/pond/scene.js', '/pond/tide.js', '/pond/rules.mjs', '/pond/garden.glb',
+  '/pond/vendor/three-r180.js', '/pond/vendor/LICENSE-three.txt',
+]);
 const MAHJONG_ASSETS = new Set([
   '/tree/style.css',
   '/tree/mahjong-eye-rest.webp',
@@ -102,6 +111,7 @@ const MAHJONG_ASSETS = new Set([
 
 function isPublic(pathname) {
   if (['/', '/index.html', '/majiang/index.html'].includes(pathname)) return true;
+  if (POND_ASSETS.has(pathname)) return true;
   if (['/zen', '/zen/', '/zen/index.html'].includes(pathname)) return true;
   const withSlash = pathname.endsWith('/') ? pathname : `${pathname}/`;
   return PUBLIC_PREFIXES.some(prefix => withSlash.startsWith(prefix));

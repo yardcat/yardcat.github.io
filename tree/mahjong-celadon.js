@@ -1,4 +1,4 @@
-import { tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.63';
+import { tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.74';
 
 // 青瓷釉下彩。笔画按 48 × 66 的牌面绘制，不依赖手机上安装的书法字体。
 const ink = '#103e4a';

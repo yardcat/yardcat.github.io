@@ -1,5 +1,5 @@
 // 自建服务器的端到端测试：起一个真实进程，用 fetch 打 HTTP。
-// 覆盖三件事：静态文件、gzip、四个接口的读写与乐观锁。
+// 覆盖静态文件、gzip、接口读写与乐观锁。
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -127,6 +127,47 @@ describe('静态资源', () => {
     const response = await fetch(`${BASE}/tree`, { redirect: 'manual' });
     assert.equal(response.status, 301);
     assert.equal(response.headers.get('location'), '/tree/');
+  });
+});
+
+describe('一亩方塘', () => {
+  it('入口跳转与模型加载正常，构建脚本和存档不对外开放', async () => {
+    const redirect = await fetch(`${BASE}/pond`, { redirect: 'manual' });
+    assert.equal(redirect.status, 301);
+    assert.equal(redirect.headers.get('location'), '/pond/');
+    const model = await fetch(`${BASE}/pond/garden.glb`);
+    assert.equal(model.status, 200);
+    assert.equal(model.headers.get('content-type'), 'model/gltf-binary');
+    assert.equal(Buffer.from(await model.arrayBuffer()).toString('ascii', 0, 4), 'glTF');
+    for (const pathname of ['/scripts/pond/garden.py', '/server/api/pond.js', '/data/pond.json']) {
+      assert.equal((await fetch(BASE + pathname)).status, 404);
+    }
+  });
+
+  it('同时投喂只记一次，每日照料有上限，解锁后才可改名', async () => {
+    const read = async () => (await fetch(`${BASE}/api/pond`)).json();
+    const care = (revision, action, extra) => post('/api/pond', { revision, action, ...extra });
+    assert.equal((await read()).revision, 0);
+    const meals = await Promise.all([care(0, 'feed'), care(0, 'feed')]);
+    assert.deepEqual(meals.map(response => response.status).sort(), [200, 409]);
+    const conflict = await meals.find(response => response.status === 409).json();
+    assert.equal(conflict.revision, 1);
+    assert.equal(conflict.state.feeds, 1);
+    const fish = { id: 6, name: '小墨' };
+    assert.equal((await care(1, 'rename', fish)).status, 400);
+    for (const [index, action] of ['feed', 'feed', 'cat', 'dog'].entries()) {
+      assert.equal((await care(index + 1, action)).status, 200);
+    }
+    for (const action of ['feed', 'cat', 'dog']) {
+      assert.equal((await (await care(5, action)).json()).revision, 5);
+    }
+    assert.equal((await care(5, 'rename', fish)).status, 200);
+    const saved = await read();
+    assert.equal(saved.revision, 6);
+    assert.equal(saved.state.feeds, 3);
+    assert.equal(saved.state.pets, 2);
+    assert.equal(saved.state.names[fish.id], fish.name);
+    assert.deepEqual(JSON.parse(await readFile(path.join(dataDir, 'pond.json'), 'utf8')), saved);
   });
 });
 

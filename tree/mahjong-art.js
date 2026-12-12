@@ -1,4 +1,4 @@
-import { MELD_BY_ID, MELDS, RANKS, SUITS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.63';
+import { MELD_BY_ID, MELDS, RANKS, SUITS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.74';
 
 const INK = '#1e2c3a';
 const RED = '#b92b27';
@@ -188,6 +188,7 @@ const special = {
   legacySixPairs: ['六对', hands.sixPairsHu, '持有「七对降阶」锦囊时，12 张六对也按七对系胡牌。'],
   twoSuits: ['两种花色', 'm55 p55', '示例同时有万和筒，可触发「河岸灯」。'],
   sameSuit: ['同花色', 'm345', '示例都是万字牌，可触发「一色绸」。'],
+  bigPairsBook: ['大对', hands.sevenPairs, '大对牌谱可升级五对、六对和七对系列。'],
   smallHuBook: ['小胡', standard(8), '示例是 8 张平胡，由两组面子和一对将组成。'],
   bigHuBook: ['大胡', standard(11), '示例是 11 张平胡，由三组面子和一对将组成。'],
   superHuBook: ['超级胡', standard(14), '示例是 14 张平胡，由四组面子和一对将组成。'],
@@ -197,6 +198,7 @@ const special = {
 const terms = {
   ...Object.fromEntries(MELDS.map(({ id, name }) => [name, id])),
   小对对胡: 'fivePairsHu',
+  大对: 'bigPairsBook',
   小胡: 'smallHuBook',
   大胡: 'bigHuBook',
   超级胡: 'superHuBook',

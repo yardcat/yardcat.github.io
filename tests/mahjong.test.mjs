@@ -295,6 +295,17 @@ test('构筑方向和点化牌种使用已生成的候选', () => {
   assert.equal(run.gold, 17);
 });
 
+test('新版对子方向只替换在售牌谱，保留已购格子和旧版货架', () => {
+  for (const [rulesVersion, last] of [[46, 'sequence'], [CURRENT_RULES, 'bigPairsBook']]) {
+    const run = createRun(operationId(1), { seed: 5, rulesVersion });
+    Object.assign(run, { phase: 'shop', cleared: 1,
+      shop: { jokers: ['double'], planets: ['pair', 'sequence'], offeredPlanets: ['pair', 'sequence', 'long'] } });
+    assert.equal(moveRun(run, { action: 'choose-route', item: 'pairs' }).error, undefined);
+    assert.deepEqual(run.shop.planets, ['pair', last]);
+    assert.deepEqual(run.shop.offeredPlanets, ['pair', last, 'long']);
+  }
+});
+
 test('精英桌翡翠点化也随机锁定牌种，玩家传入的牌种被忽略', () => {
   const run = createRun(operationId(1), { seed: 5 });
   Object.assign(run, { phase: 'shop', cleared: 4, elite: true, eliteRune: true, gold: 0,
@@ -330,10 +341,10 @@ test('精英桌翡翠牌种跨刷新沿用，那种牌点化光后才重抽', ()
   assert.notEqual(run.shop.eliteRuneKind, locked);
 });
 
-test('弃牌增益叠加，三花聚顶只加下一手，换关清除本关状态', () => {
+test('旧版弃牌增益叠加，三花聚顶只加下一手，换关清除本关状态', () => {
   const hand = [copy(0), copy(13), copy(22), copy(13, 1), copy(1), copy(2), copy(2, 1)];
   const run = createRun('discard-bonuses', {
-    seed: 9, opening: () => ({ hand, deck: [3, 4, 5, 6, 12, 13, 14, 15] }),
+    seed: 9, rulesVersion: 39, opening: () => ({ hand, deck: [3, 4, 5, 6, 12, 13, 14, 15] }),
   });
   run.tarotTriggers = { quicksand: [13] };
   run.props = { discardBoost: 1, discardRebate: 1 };
@@ -362,6 +373,23 @@ test('弃牌增益叠加，三花聚顶只加下一手，换关清除本关状�
   assert.equal(run.jokerGrowth.discardMomentum, 0);
   assert.equal(run.discardBoostUsed, false);
   assert.equal(run.discardRebateUsed, false);
+});
+
+test('新版弃牌回礼每关只返还一次 3 积分，刷新后不再出现旧道具', () => {
+  const run = createRun('discard-rebate', { seed: 9 });
+  run.props = { discardRebate: 1 };
+  for (let i = 0; i < 2; i++) {
+    const ids = run.hand.slice(0, 3).map(tile => tile.id);
+    assert.equal(moveRun(run, { action: 'discard', ids }).error, undefined);
+    assert.equal(run.gold, STARTING_GOLD + 3);
+  }
+  Object.assign(run, { phase: 'shop', shop: { rerollCost: 0 } });
+  assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  assert.equal(run.shop.tarots.length, 4);
+  assert.ok(!run.shop.props.includes('discardBoost'));
+  assert.ok(Number.isInteger(run.shop.triggerKinds.siphon));
+  assert.equal(run.shop.triggerKinds.copy, undefined);
+  assert.equal(run.shop.triggerKinds.dustSeal, undefined);
 });
 
 test('藏锋诀按共同牌种计分，落尘符按留牌张数计分，守岁符只在过关时发奖', () => {
@@ -443,7 +471,7 @@ test('牌灵在小铺买下后增加本局每关换牌次数与起手张数', ()
 });
 
 test('新版牌灵按新价扣积分，旧版牌灵价格和可叠加的上限照旧', () => {
-  for (const [rulesVersion, prices] of [[CURRENT_RULES, [12, 16]], [36, [16, 20]]]) {
+  for (const [rulesVersion, prices] of [[CURRENT_RULES, [12, 12]], [40, [12, 16]], [36, [16, 20]]]) {
     const run = createRun(operationId(1), { seed: 5, rulesVersion });
     Object.assign(run, { phase: 'shop', gold: 90, props: { extraHand: 1 },
       shop: { props: ['extraDiscardTile', 'pickThree', 'extraHand'] } });
@@ -453,7 +481,7 @@ test('新版牌灵按新价扣积分，旧版牌灵价格和可叠加的上限�
       assert.equal(run.gold, before - prices[index]);
     }
     const secondHand = moveRun(run, { action: 'buy-prop', item: 'extraHand' });
-    assert.equal(Boolean(secondHand.error), rulesVersion === CURRENT_RULES);
+    assert.equal(Boolean(secondHand.error), rulesVersion >= 37);
   }
 });
 
@@ -868,7 +896,7 @@ test('同种子牌墙稳定，刷新逐次加价，符箓按原价施放', () =>
   assert.equal(publicRun(run).shop.rerollCost, 5);
 });
 test('清一门牌灵上架即锁定花色，买下移除该门全部实体牌并跨刷新沿用', () => {
-  const run = createRun(operationId(1), { seed: 4 });
+  const run = createRun(operationId(1), { seed: 27 });
   Object.assign(run, { phase: 'shop', gold: 40,
     shop: { jokers: [], planets: [], tarots: [], props: ['clearSuit'], rerollCost: 0 } });
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
@@ -914,9 +942,9 @@ test('清一门牌灵积分不足不扣钱，同种子锁定的花色一致', ()
   assert.equal(setup(30).shop.propSuits.clearSuit, suit);
 });
 
-test('复制符与吸金符上架锁定牌种，买下后打出触发，同种子一致', () => {
+test('旧版复制符与吸金符上架锁定牌种，买下后打出触发，同种子一致', () => {
   const setup = () => {
-    const run = createRun(operationId(1), { seed: 5 });
+    const run = createRun(operationId(1), { seed: 5, rulesVersion: 39 });
     Object.assign(run, { phase: 'shop', gold: 40,
       shop: { jokers: [], planets: [], tarots: ['copy', 'siphon'], props: [], rerollCost: 0 } });
     assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
@@ -938,7 +966,7 @@ test('复制符与吸金符上架锁定牌种，买下后打出触发，同种�
     return { run, copyKind, siphonKind };
   };
   const locks = () => {
-    const run = createRun(operationId(1), { seed: 5 });
+    const run = createRun(operationId(1), { seed: 5, rulesVersion: 39 });
     Object.assign(run, { phase: 'shop', gold: 40,
       shop: { jokers: [], planets: [], tarots: ['copy', 'siphon'], props: [], rerollCost: 0 } });
     assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
@@ -1230,11 +1258,13 @@ test('点化符上架就锁定牌种，买下即点化该种牌，同种子结�
   assert.ok(moveRun(a, { action: 'buy-tarot', item: offered }).error);
 });
 
-test('一路顺：顺子连势按 ×1.2 累乘，过关后保留', () => {
-  // 1-2-3 万顺子，连势 3 时倍率是 1.2^4。
+test('一路顺按开局版本以 ×1.2 或 ×1.3 累乘，过关后保留', () => {
   const run3 = [copy(0), copy(1), copy(2)];
-  assert.equal(evaluateMeld(run3, { jokers: ['straightRun'] }).multiplier, 2.4);
-  assert.equal(evaluateMeld(run3, { jokers: ['straightRun'], jokerGrowth: { straightRun: 3 } }).multiplier, 4.1);
+  for (const [rulesVersion, first, fourth] of [[43, 2.4, 4.1], [CURRENT_RULES, 2.6, 5.7]]) {
+    const context = { rulesVersion, jokers: ['straightRun'] };
+    assert.equal(evaluateMeld(run3, context).multiplier, first);
+    assert.equal(evaluateMeld(run3, { ...context, jokerGrowth: { straightRun: 3 } }).multiplier, fourth);
+  }
   // 不是连张牌型时不吃倍率。
   assert.equal(evaluateMeld([copy(8), copy(8, 1)], { jokers: ['straightRun'], jokerGrowth: { straightRun: 3 } }).multiplier, 1);
 

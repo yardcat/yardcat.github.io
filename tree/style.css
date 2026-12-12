@@ -2364,6 +2364,8 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 .mahjong-preview-summary > div { display: grid; gap: .1rem; }
 .mahjong-preview-summary small { color: var(--ui-muted); font-size: .72rem; }
 .mahjong-preview-score { flex: none; text-align: end; }
+.mahjong-preview-reward { color: var(--ui-accent); font-size: 1rem; line-height: 1.15; }
+.mahjong-crystal-formula > .mahjong-preview-reward { justify-self: end; }
 .mahjong-preview-calculation { display: flex; flex-wrap: wrap; align-items: baseline; gap: .22rem .34rem; }
 .mahjong-crystal-formula { display: none; }
 .mahjong-triggers span { white-space: pre-line; }
