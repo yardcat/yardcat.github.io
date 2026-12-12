@@ -4318,6 +4318,517 @@ html.mahjong-open, html.mahjong-open body {
   }
 }
 
+/* 月下青瓷：上方给月轮留白，釉面牌始终使用同一组明暗层。 */
+.celadon-lotus, .celadon-selected { display: none; }
+.mahjong[data-appearance="celadon"], .mahjong-launch[data-appearance="celadon"] {
+  color-scheme: dark;
+  --ui-bg: #092f2c;
+  --ui-halo: #235744;
+  --ui-halo-end: #123e3d;
+  --ui-panel: #103d38;
+  --ui-raised: #24564c;
+  --ui-board: #0e3532;
+  --ui-paper-raised: #164940;
+  --ui-line: #b5d4b652;
+  --ui-text: #fff7db;
+  --ui-muted: #bfdbcc;
+  --ui-accent: #f8d694;
+  --ui-primary: #f6d28b;
+  --ui-primary-hover: #ffe9aa;
+  --ui-on-primary: #39260e;
+  --ui-action-ink: #f6f3d8;
+  --ui-blue-tint: #133f4b;
+  --ui-blue-ink: #acdfef;
+  --ui-violet-tint: #3b3854;
+  --ui-violet-ink: #eddaff;
+  --ui-jade-tint: #104f43;
+  --ui-jade-ink: #a7f2cd;
+  --ui-jade-fill: #278465;
+  --ui-coral-tint: #59362c;
+  --ui-coral-ink: #ffc5a5;
+  --ui-gold-tint: #503e24;
+  --ui-gold-ink: #ffdf99;
+  --ui-gold-line: #eac58075;
+  --ui-glass-solid: #113e38;
+  --ui-glass-tint: #113e38ec;
+  --ui-glass-edge: #b2daca88;
+  --ui-shadow-color: #01191373;
+  --ui-scrim: #001713ad;
+  --ui-score-ink: var(--ui-text);
+  --ui-score-muted: var(--ui-muted);
+  --ui-score-track: #041f1c99;
+  --ui-score-fill: #f8d993;
+  --mahjong-hu-border: #ffcf6a;
+  --mahjong-rim: #d3c18f78;
+  --mahjong-glint: #c8f0d619;
+  --mahjong-refract: #5cb79a18;
+  --mahjong-glass-clear: #0c3935ec;
+  --mahjong-glass-inner-clear: #1a493ffd;
+  --mahjong-glass-menu-clear: #0c342ff7;
+  --mahjong-menu-scrim: #031f1cb0;
+  --mahjong-card-radius: 1rem;
+  --mahjong-select-ring: #ffc667;
+  --mahjong-select-glow: #ffbf57a6;
+  --porcelain: radial-gradient(ellipse at 25% 12%, #ffffffa1, transparent 46%),
+    linear-gradient(132deg, #e8f7e2, #b9ddd0 42%, #d8ecd9 68%, #a1cdbd);
+  --gilt: linear-gradient(112deg, #fff1c5, #eac37b 38%, #f9dc9c 66%, #dca258);
+  --lacquer: linear-gradient(154deg, #246354de, #103e38ec 50%, #0b332fee);
+  --celadon-scene: url('./mahjong-celadon.webp?v=1.0.0');
+}
+.mahjong[data-appearance="celadon"][open] {
+  container-type: inline-size;
+  --mahjong-inset: clamp(.55rem, 2.8vw, 1rem);
+  background: linear-gradient(transparent 6%, #001f1c20 19%, #031f1c22 78%, #02191433),
+    var(--celadon-scene) center top / cover no-repeat var(--ui-bg);
+  color: var(--ui-text);
+  border-color: var(--mahjong-rim);
+  font-family: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+.mahjong[data-appearance="celadon"] .mahjong-header {
+  min-height: clamp(4.2rem, 13.5dvh, 8rem);
+  padding-top: max(.5rem, env(safe-area-inset-top));
+  padding-bottom: .5rem;
+}
+.mahjong[data-appearance="celadon"] .mahjong-header-actions {
+  gap: clamp(.18rem, 1cqw, .6rem);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.mahjong[data-appearance="celadon"] :is(.mahjong-title, .mahjong-header svg + span, #mahjong-hint[aria-pressed="false"] #mahjong-hint-label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mahjong[data-appearance="celadon"] #mahjong-hint[aria-pressed="false"] .mahjong-hint-short { display: inline; }
+.mahjong[data-appearance="celadon"] .mahjong-header :is(.button, #mahjong-settle) {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #e1d29591;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 30% 0%, #8ac1a04d, transparent 62%), #092f2de3;
+  box-shadow: inset 0 0 0 2px #05262285, inset 0 0 0 3px #ffedb91f, 0 .22rem .42rem #05272155;
+  color: #fff2c8;
+}
+.mahjong[data-appearance="celadon"] .mahjong-header-actions #mahjong-settle {
+  padding-inline: .5rem;
+  border-radius: 2rem;
+  font-size: clamp(.78rem, 3.2cqw, .9rem);
+}
+.mahjong[data-appearance="celadon"] .mahjong-header .button svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  color: inherit;
+}
+.mahjong[data-appearance="celadon"] .mahjong-hud {
+  gap: .45rem;
+  padding-block: 0;
+}
+.mahjong[data-appearance="celadon"] :is(.mahjong-scorecard, .mahjong-counts, .mahjong-lobby, .mahjong-receipt,
+    .mahjong-hand-card, .mahjong-preview, .mahjong-choices, .mahjong-shop-head) {
+  border: 1px solid var(--mahjong-rim);
+  border-radius: var(--mahjong-card-radius);
+  background: var(--lacquer);
+  box-shadow: inset 0 1px #d7ffda22, inset 0 -2px #00242066, 0 .35rem 1rem #00191040;
+}
+.mahjong[data-appearance="celadon"] .mahjong-scorecard {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "round boost" "score boost" "progress progress";
+  align-items: center;
+  gap: .25rem .5rem;
+  padding: .72rem 1rem .85rem;
+  background: linear-gradient(108deg, #0c332fee, #113f38d9 70%, #234d40e8);
+}
+.mahjong[data-appearance="celadon"] .mahjong-round { display: contents; }
+.mahjong[data-appearance="celadon"] .mahjong-round h3 {
+  grid-area: round;
+  font-size: clamp(.92rem, 4cqw, 1.22rem);
+  letter-spacing: .04em;
+  color: var(--ui-text);
+}
+.mahjong[data-appearance="celadon"] .mahjong-round-actions { grid-area: boost; }
+.mahjong[data-appearance="celadon"] .mahjong-round-actions .button {
+  min-width: 3.7rem;
+  background: #a3ecbf14;
+  border: 1px solid #e3c38a80;
+  border-radius: .7rem;
+  color: var(--ui-accent);
+  font-size: .9rem;
+  letter-spacing: .08em;
+}
+.mahjong[data-appearance="celadon"] .mahjong-round-score {
+  grid-area: score;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .6rem;
+  text-align: left;
+}
+.mahjong[data-appearance="celadon"] .mahjong-label { font-size: .81rem; }
+.mahjong[data-appearance="celadon"] .mahjong-score-numbers {
+  gap: .35rem;
+  flex-wrap: wrap;
+  font-size: clamp(.88rem, 3.8cqw, 1.05rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mahjong[data-appearance="celadon"] .mahjong-round-score strong,
+.mahjong[data-appearance="celadon"] .mahjong-total-box {
+  font-size: clamp(1.8rem, 7.6cqw, 2.3rem);
+  font-weight: 700;
+  color: #ffdd96;
+  text-shadow: 0 2px 2px #072520;
+}
+.mahjong[data-appearance="celadon"] .mahjong-hud progress {
+  grid-area: progress;
+  margin-top: .18rem;
+  height: .42rem;
+  background: #061f1c;
+  box-shadow: 0 1px #c7eed333;
+}
+.mahjong[data-appearance="celadon"] .mahjong-hud progress::-webkit-progress-value {
+  background: var(--gilt);
+  box-shadow: 0 0 .5rem #fbe49eaa;
+}
+.mahjong[data-appearance="celadon"] .mahjong-counts {
+  padding-block: .58rem;
+  border: 0;
+  background: #082f2bd9;
+  box-shadow: inset 0 1px #e5efbe36, inset 0 -1px #e5efbe26;
+}
+.mahjong[data-appearance="celadon"] .mahjong-stat {
+  font-size: clamp(.68rem, 2.88cqw, .82rem);
+  line-height: 1.25;
+}
+.mahjong[data-appearance="celadon"] .mahjong-stat strong { font-size: clamp(.95rem, 4.35cqw, 1.26rem); }
+.mahjong[data-appearance="celadon"] .mahjong-body { padding-block: clamp(.55rem, 1.65dvh, 1.1rem) .5rem; }
+.mahjong[data-appearance="celadon"] .mahjong-play-area { gap: clamp(.5rem, 1.45dvh, 1rem); }
+.mahjong[data-appearance="celadon"] .mahjong-hand-card {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  padding: .7rem clamp(.45rem, 2.5cqw, 1.4rem) clamp(1rem, 3dvh, 1.8rem);
+  border-color: #d9bc7db8;
+  background:
+    radial-gradient(ellipse at 48% 28%, #54a88745, transparent 68%),
+    linear-gradient(125deg, #23715ccc, #124d42ee 62%, #0c3933de);
+  box-shadow: inset 0 0 0 3px #082f2b9c, inset 0 0 0 4px #dcca884d,
+    inset 0 0 1.5rem #052c26c4, 0 .58rem 1.2rem #0019104a;
+}
+.mahjong[data-appearance="celadon"] .mahjong-hand-head {
+  gap: .6rem;
+  position: relative;
+  min-height: 2rem;
+  padding: 0 .48rem;
+}
+.mahjong[data-appearance="celadon"] .mahjong-hand-head h3 {
+  font-size: clamp(1.07rem, 4.5cqw, 1.35rem);
+  letter-spacing: .12em;
+}
+.mahjong[data-appearance="celadon"] .mahjong-hand-head h3 span {
+  font-size: .8rem;
+  letter-spacing: .02em;
+}
+.mahjong[data-appearance="celadon"] .celadon-lotus { display: block; color: #f2d290; }
+.mahjong[data-appearance="celadon"] .celadon-selected:not(:empty) {
+  display: inline;
+  font-size: .8rem;
+  color: var(--ui-gold-ink);
+}
+.mahjong[data-appearance="celadon"] .mahjong-hand-head:has(.celadon-selected:not(:empty)) .celadon-lotus { display: none; }
+.mahjong[data-appearance="celadon"] .mahjong-hand-wrap {
+  padding: .74rem 0 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.mahjong[data-appearance="celadon"] .mahjong-hand {
+  --mahjong-columns: 7;
+  --celadon-tile-max: 4.1rem;
+  --mahjong-tile-gap: clamp(.17rem, 1.16cqw, .54rem);
+  width: 100%;
+  max-width: calc(7 * var(--celadon-tile-max) + 6 * var(--mahjong-tile-gap));
+  margin-inline: auto;
+  padding-block: .35rem .18rem;
+  gap: clamp(.65rem, 3.4cqw, 1.15rem) var(--mahjong-tile-gap);
+}
+.mahjong[data-appearance="celadon"] .mahjong-tile {
+  width: calc((100% - 6 * var(--mahjong-tile-gap)) / 7);
+  aspect-ratio: 48 / 68;
+  border-radius: 16% / 12%;
+  padding: clamp(.08rem, .55cqw, .22rem);
+}
+.mahjong[data-appearance="celadon"] :is(.mahjong-tile, .mahjong-tarot-tile, .mahjong-appearance-tiles .mahjong-tile-face):not([data-enhance]) {
+  --mahjong-tile-depth: 0 .22rem 0 -.03rem #599987, 0 .27rem 0 #184a40,
+    0 .44rem .38rem -.05rem #001e19b0;
+  border: 1px solid #e9ffe7;
+  background: var(--porcelain);
+  box-shadow: inset 0 0 0 1px #568e7938, inset 0 1px 3px #fff,
+    inset 0 -2px 3px #82b4a5, var(--mahjong-tile-depth);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.mahjong[data-appearance="celadon"] .mahjong-tile::after {
+  background: linear-gradient(128deg, #fff7, transparent 22%, transparent 71%, #fff2 73%, transparent);
+  box-shadow: inset 1px 1px #ffffffad, inset -1px -1px #30796744;
+}
+/* 点化色留在釉层和边光上，牌芯保持浅色，让朱砂万字、竹节都清楚。 */
+.mahjong[data-appearance="celadon"] :is(.mahjong-tile, .mahjong-tarot-tile)[data-enhance] {
+  --mahjong-tile-depth: 0 .22rem 0 -.03rem color-mix(in srgb, var(--mahjong-tile-color) 58%, #183c35),
+    0 .4rem .4rem #03262288, var(--mahjong-tile-glow-shadow);
+  background: radial-gradient(ellipse at 42% 40%, #fffef6de, #fffef650 63%, transparent),
+    var(--mahjong-tile-color);
+  border-color: var(--mahjong-tile-edge);
+  box-shadow: inset 0 1px 2px #fff, inset 0 -2px 5px var(--mahjong-tile-glow), var(--mahjong-tile-depth);
+}
+.mahjong[data-appearance="celadon"] .mahjong-tile-face svg {
+  filter: drop-shadow(0 .55px .15px #ffffedc7);
+}
+.mahjong[data-appearance="celadon"] .mahjong-tile.is-selected:not(.is-kept) {
+  translate: 0 -.45rem;
+  scale: 1.055;
+  border-color: #fff3c2;
+  box-shadow: inset 0 0 0 1px #c28a37a6, 0 0 0 1.5px #ffd381,
+    0 0 .65rem #fbc45b99, var(--mahjong-tile-depth);
+}
+.mahjong[data-appearance="celadon"] .mahjong-tile.is-selected:not(.is-kept):not([data-enhance]) {
+  background: radial-gradient(ellipse at 35% 20%, #fffce8, transparent 73%), linear-gradient(140deg, #fff1cc, #ebc88a);
+}
+.mahjong[data-appearance="celadon"] .mahjong-tile.is-selected:not(.is-kept)::before {
+  content: '';
+  position: absolute;
+  top: -.45rem;
+  width: .32rem;
+  height: .32rem;
+  rotate: 45deg;
+  background: #ffeab1;
+  box-shadow: 0 0 .34rem #ffb845;
+  pointer-events: none;
+}
+.mahjong[data-appearance="celadon"] .mahjong-tile.is-self-draw:not(.is-selected) { outline: 2px solid #f4c56e; }
+.mahjong[data-appearance="celadon"] .mahjong-tile.is-missing-suit:not(.is-selected) { outline: 2px dashed #e99267; }
+.mahjong[data-appearance="celadon"] .mahjong-preview { padding: .7rem .9rem .42rem; }
+.mahjong[data-appearance="celadon"] .mahjong-preview-summary { align-items: center; }
+.mahjong[data-appearance="celadon"] .mahjong-preview-summary small { font-size: .78rem; }
+.mahjong[data-appearance="celadon"] .mahjong-preview-calculation { margin-block: .1rem; }
+.mahjong[data-appearance="celadon"] .mahjong-breakdown {
+  border-top: 1px solid var(--ui-line);
+  color: var(--ui-muted);
+}
+.mahjong[data-appearance="celadon"] .mahjong-meld-tag {
+  color: var(--ui-text);
+  font-size: clamp(1.12rem, 4.9cqw, 1.45rem);
+}
+.mahjong[data-appearance="celadon"] .mahjong-controls {
+  gap: .5rem;
+  padding-block: .45rem max(1rem, calc(env(safe-area-inset-bottom) + .4rem));
+  background: linear-gradient(transparent, #041f1b88);
+}
+.mahjong[data-appearance="celadon"] .mahjong-actions {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr) minmax(0, 1fr);
+  align-items: center;
+  gap: .65rem clamp(.32rem, 1.75cqw, .8rem);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.mahjong[data-appearance="celadon"] .mahjong-actions.has-no-peek { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 操作行独立占位，选牌时只有上方内容区缩短，三个常驻按钮不移动。 */
+.mahjong[data-appearance="celadon"] .mahjong-actions > .mahjong-selection-actions:not([hidden]) {
+  position: static;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: .42rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.mahjong[data-appearance="celadon"] .mahjong-controls .mahjong-selection-actions .button {
+  min-width: 0;
+  padding: .45rem clamp(.46rem, 2.15cqw, .9rem);
+  font-size: clamp(.82rem, 3.55cqw, 1rem);
+  border-radius: .78rem;
+}
+.mahjong[data-appearance="celadon"] .mahjong-selection-actions .hang {
+  border-color: #bfe1c6a3;
+  color: #f8f9de;
+  background: linear-gradient(#256350, #123e37);
+  box-shadow: inset 0 1px #f6ffe625, 0 .18rem .45rem #031a16a8;
+}
+.mahjong[data-appearance="celadon"] .mahjong-controls :is(#mahjong-peek-draw, #mahjong-hint, #mahjong-draw) {
+  min-height: clamp(3rem, 13.5cqw, 3.85rem);
+  padding: .4rem .28rem;
+  border: 1px solid #d6d5a6;
+  border-radius: 1.05rem;
+  font-size: clamp(1rem, 4.6cqw, 1.38rem);
+  letter-spacing: .07em;
+}
+.mahjong[data-appearance="celadon"] .mahjong-controls :is(#mahjong-peek-draw, #mahjong-draw):enabled {
+  color: #103e34;
+  background: var(--porcelain);
+  box-shadow: inset 0 0 0 2px #f5ffdf99, inset 0 0 0 3px #46857373,
+    0 3px 0 #649486, 0 6px 10px #001915a6;
+}
+.mahjong[data-appearance="celadon"] .mahjong-controls #mahjong-hint:enabled,
+.mahjong[data-appearance="celadon"] .primary:not(.is-self-draw):enabled {
+  color: var(--ui-on-primary);
+  background: radial-gradient(ellipse at 45% 0%, #fff9c7, transparent 58%), var(--gilt);
+  border: 1px solid #ffeec2;
+  box-shadow: inset 0 0 0 2px #ffefb7b5, inset 0 0 0 3px #97663080,
+    0 3px 0 #93622f, 0 6px 12px #031a15a1;
+  text-shadow: 0 1px #fff3ce85;
+}
+.mahjong[data-appearance="celadon"] .mahjong-controls #mahjong-hint[aria-pressed="true"]:enabled {
+  background: linear-gradient(145deg, #285c4e, #103b35);
+  color: #ffe6ab;
+  border-color: #dbc384;
+  box-shadow: inset 0 0 0 3px #bba37329, 0 3px 0 #092520;
+}
+.mahjong[data-appearance="celadon"] .mahjong-controls #mahjong-draw {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  line-height: 1.08;
+}
+.mahjong[data-appearance="celadon"] .mahjong-draw-price {
+  margin-top: .13rem;
+  letter-spacing: 0;
+  font: 600 .68rem/1.1 -apple-system, system-ui, sans-serif;
+}
+.mahjong[data-appearance="celadon"] .mahjong-draw-price::before { content: none; }
+.mahjong[data-appearance="celadon"] .button:active:enabled {
+  translate: 0 2px;
+  filter: brightness(.94);
+}
+.mahjong[data-appearance="celadon"] .button:focus-visible,
+.mahjong[data-appearance="celadon"] .mahjong-tile-pick:focus-visible {
+  outline: 2px solid #fff6b2;
+  outline-offset: 3px;
+}
+.mahjong[data-appearance="celadon"] .mahjong-lobby {
+  width: min(100%, 26rem);
+  margin: auto;
+  padding: clamp(1.2rem, 6cqw, 2.1rem);
+  text-align: center;
+  border-color: #eac985b8;
+}
+.mahjong[data-appearance="celadon"] .mahjong-lobby h3 {
+  font-size: clamp(1.5rem, 6.8cqw, 2.1rem);
+  color: #ffdf9e;
+  letter-spacing: .12em;
+}
+.mahjong[data-appearance="celadon"] .mahjong-lobby p { color: #e3eddb; }
+.mahjong[data-appearance="celadon"] .mahjong-lobby-actions .button { min-height: 3.15rem; font-size: 1rem; }
+.mahjong[data-appearance="celadon"] .mahjong-play-banner {
+  border-color: #edcd8e;
+  background: linear-gradient(155deg, #286956, #0b3430 78%);
+  box-shadow: inset 0 1px #f7ffdf52, 0 .45rem 1rem #011d19b5;
+  color: var(--ui-text);
+}
+.mahjong[data-appearance="celadon"] .mahjong-tarot-bonus {
+  color: #0e4337;
+  background: #d5edd8;
+  font-weight: 700;
+}
+.mahjong[data-appearance="celadon"] .mahjong-tarot-bonus .mahjong-param { color: inherit; }
+.mahjong[data-appearance="celadon"] .mahjong-shop-card,
+.mahjong[data-appearance="celadon"] .mahjong-joker {
+  background: linear-gradient(150deg, var(--card-color), #103c36 66%);
+  border-color: color-mix(in srgb, var(--card-accent) 45%, transparent);
+}
+.mahjong[data-appearance="celadon"] .mahjong-appearance-preview {
+  min-height: 6rem;
+  justify-content: flex-end;
+  background: var(--celadon-scene) center top / 100% auto no-repeat var(--ui-bg);
+}
+.mahjong[data-appearance="celadon"] .mahjong-appearance-sample-score { display: none; }
+.mahjong[data-appearance="celadon"] #mahjong-appearance-tiles .mahjong-tile-face { width: 2.3rem; height: 3.2rem; }
+.mahjong[data-appearance="celadon"] .mahjong-appearance-options input:checked + span {
+  border-color: var(--ui-accent);
+  background: #335c46;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mahjong[data-appearance="celadon"] .mahjong-hand .mahjong-tile {
+    transition: translate .17s cubic-bezier(.18, .78, .3, 1.2), scale .15s ease-out, box-shadow .18s;
+  }
+  .mahjong[data-appearance="celadon"] .mahjong-selection-actions:not([hidden]) { animation: celadon-lift .18s ease-out; }
+  .mahjong[data-appearance="celadon"] .button { transition: translate .12s, filter .15s; }
+}
+@keyframes celadon-lift {
+  from { opacity: .25; transform: translateY(.35rem); }
+  to { opacity: 1; transform: none; }
+}
+@media (min-width: 36.01rem) and (min-height: 31.01rem) {
+  .mahjong[data-appearance="celadon"][open] {
+    width: min(39rem, calc(100vw - 2rem));
+    height: min(94dvh, 65rem);
+    max-height: 94dvh;
+    background-size: cover;
+  }
+  .mahjong[data-appearance="celadon"] .mahjong-hud { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 45rem) {
+  .mahjong[data-appearance="celadon"] .mahjong-header { min-height: 10.8dvh; }
+  .mahjong[data-appearance="celadon"] .mahjong-scorecard { padding: .45rem .8rem .56rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-round-score strong { font-size: 1.5rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-counts { padding-block: .35rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-hand-card { padding-block: .5rem .95rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-hand-wrap { padding-top: .52rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-controls { padding-block: .2rem max(.6rem, env(safe-area-inset-bottom)); }
+}
+@media (orientation: landscape) and (max-height: 31rem) {
+  .mahjong[data-appearance="celadon"] .mahjong-header { padding-block: .18rem; min-height: 0; }
+  .mahjong[data-appearance="celadon"] .mahjong-hud {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+    align-items: center;
+  }
+  .mahjong[data-appearance="celadon"] .mahjong-scorecard { gap: .1rem; padding: .3rem .6rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-round h3 { font-size: .86rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-round-score strong { font-size: 1.14rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-stat { font-size: .72rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-body { padding-block: .3rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-play-area {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+  .mahjong[data-appearance="celadon"] .mahjong-hand-card { grid-column: 1; grid-row: 2 / span 2; }
+  .mahjong[data-appearance="celadon"] .mahjong-hand-head { min-height: 1.45rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-hand { --celadon-tile-max: 2.7rem; row-gap: .55rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-controls :is(#mahjong-peek-draw, #mahjong-draw, #mahjong-hint) { min-height: 44px; font-size: 1rem; }
+  .mahjong[data-appearance="celadon"] .mahjong-actions:has(.mahjong-selection-actions:not([hidden])) {
+    grid-template-columns: minmax(0, 2.7fr) repeat(3, minmax(0, 1fr));
+    gap: .35rem;
+  }
+  .mahjong[data-appearance="celadon"] .mahjong-actions.has-no-peek:has(.mahjong-selection-actions:not([hidden])) {
+    grid-template-columns: minmax(0, 2.7fr) repeat(2, minmax(0, 1fr));
+  }
+  .mahjong[data-appearance="celadon"] .mahjong-actions > .mahjong-selection-actions:not([hidden]) { grid-column: 1; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .mahjong[data-appearance="celadon"][open] {
+    --lacquer: var(--ui-panel);
+    --mahjong-glass-inner-clear: var(--ui-panel);
+    background: var(--ui-bg);
+  }
+  .mahjong[data-appearance="celadon"] :is(.mahjong-scorecard, .mahjong-counts, .mahjong-hand-card) { background: var(--ui-panel); }
+}
+
 /* 宝箱 / 小卖部分区 */
 .treasure-tabs { display: grid; flex: 0 0 auto; grid-template-columns: 1fr 1fr; gap: .3rem; margin-top: .7rem; padding: .22rem; border-radius: 999px; background: #efe9da; }
 .treasure-tabs button { padding: .34rem .5rem; border: 0; border-radius: 999px; background: transparent; color: #6a6552; font-size: .82rem; letter-spacing: .04em; transition: background .2s, color .2s; }

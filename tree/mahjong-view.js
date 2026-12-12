@@ -73,6 +73,11 @@ export function createMahjongDialog({ followGarden = false } = {}) {
           <div class="mahjong-hand-card">
             <div class="mahjong-hand-head">
               <h3>手牌 <span id="mahjong-hand-count"></span></h3>
+              <svg class="celadon-lotus" width="62" height="28" viewBox="0 0 62 28" fill="none" stroke="currentColor" aria-hidden="true">
+                <path d="M31 22Q21 15 31 2Q41 15 31 22ZM31 22Q16 21 15 7Q27 9 31 22Q35 9 47 7Q46 21 31 22Z"/>
+                <path d="M31 22Q14 26 7 14L17 15M31 22Q48 26 55 14L45 15M0 23H14M48 23H62M21 26H41" opacity=".65"/>
+              </svg>
+              <span class="celadon-selected" id="mahjong-selected-count" aria-hidden="true"></span>
             </div>
             <div class="mahjong-hand-wrap">
               <div id="mahjong-hand" class="mahjong-hand" role="group" aria-label="手牌"></div>
@@ -178,6 +183,13 @@ export function createMahjongDialog({ followGarden = false } = {}) {
             </span></label>
             <label><input name="mahjong-appearance" type="radio" value="blue-gold"><span>
               <i class="mahjong-blue-gold-swatch" aria-hidden="true"></i>蓝金
+            </span></label>
+            <label><input name="mahjong-appearance" type="radio" value="celadon"><span>
+              <svg class="celadon-swatch" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="11" fill="#145446" stroke="#e0c080"/>
+                <circle cx="10" cy="8" r="4" fill="#ffe6a2" stroke="none"/>
+                <path d="M3 15L8 11L12 15L17 9L21 14M6 18H18" stroke="#c1e4d1"/>
+              </svg>月下青瓷
             </span></label>
           </div>
         </fieldset>

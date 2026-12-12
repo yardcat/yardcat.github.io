@@ -3,6 +3,7 @@ import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
 } from './mahjong-engine.mjs?v=1.4.68';
+import { celadonTileSvg, createPorcelainSound } from './mahjong-celadon.js?v=1.0.0';
 import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.31';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_PLANETS, HU_TIERS,
@@ -300,6 +301,21 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   const standalone = root.classList.contains('mahjong-launch');
   const themeColor = document.querySelector('meta[name="theme-color"]');
   let appearance = 'system';
+  let porcelainSound;
+
+  function paintFace(face, kind) {
+    face.dataset.motif = kind;
+    face.innerHTML = dialog.dataset.appearance === 'celadon' ? celadonTileSvg(kind) : mahjongTileSvg(kind);
+  }
+
+  function paintAppearanceSample() {
+    const kinds = dialog.dataset.appearance === 'celadon' ? [3, 9, 18] : [1, 2];
+    find('appearance-tiles').replaceChildren(...kinds.map(kind => {
+      const tile = make('span', '', 'mahjong-tile-face');
+      paintFace(tile, kind);
+      return tile;
+    }));
+  }
 
   // Safari 的工具栏和页面边缘都取当前主题底色，退出牌桌时恢复后院当前时段的颜色。
   function syncBrowserTheme() {
@@ -335,11 +351,21 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     option.checked = true;
     const useDark = systemAppearance?.matches ?? (gardenPeriod === 'night');
     const resolved = appearance === 'system' ? (useDark ? 'dark' : 'light') : appearance;
+    const wasCeladon = dialog.dataset.appearance === 'celadon';
     dialog.dataset.appearance = resolved;
+    if (wasCeladon !== (resolved === 'celadon')) {
+      porcelainSound?.stop();
+      // 切换外观时只重绘牌字，保留手牌的选中、焦点和滑动状态。
+      for (const face of dialog.querySelectorAll('.mahjong-tile-face[data-motif]')) {
+        paintFace(face, Number(face.dataset.motif));
+      }
+    }
     if (resolved === 'sakura') loadSakuraAtlas();
+    paintAppearanceSample();
     dialog.toggleAttribute('data-framed', resolved === 'sakura' || resolved === 'blue-gold');
     if (standalone) root.dataset.appearance = resolved;
     if (standalone || dialog.open) syncBrowserTheme();
+    if (dialog.open) placeSelectionActions(find('selection-actions'));
     requestAnimationFrame(positionRecommendedMenu);
   }
 
@@ -352,16 +378,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     option.addEventListener('change', () => {
       if (!option.checked) return;
       applyAppearance(option.value);
-      placeSelectionActions(find('selection-actions'));
+      if (appearance === 'celadon') playSound('enter');
       try { localStorage.setItem(APPEARANCE_KEY, appearance); } catch { /* 仅保留本次设置。 */ }
     });
   }
-  for (const kind of [1, 2]) {
-    const tile = make('span', '', 'mahjong-tile-face');
-    tile.innerHTML = mahjongTileSvg(kind);
-    find('appearance-tiles').append(tile);
-  }
-
   const soundButton = find('sound');
   let soundEnabled = true;
   let audioContext;
@@ -378,6 +398,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       if (!Audio) return;
       audioContext ??= new Audio();
       if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+      if (dialog.dataset.appearance === 'celadon') {
+        porcelainSound ??= createPorcelainSound(audioContext);
+        porcelainSound.play(action, selection.size);
+        return;
+      }
       const start = audioContext.currentTime;
       const tones = action === 'play' ? [680, 460] : action === 'draw' ? [520, 740] : [560];
       tones.forEach((frequency, index) => {
@@ -403,6 +428,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     try { localStorage.setItem('mahjong-sound:v1', soundEnabled ? 'on' : 'off'); } catch { /* 仅保留本次设置。 */ }
     renderSound();
     if (soundEnabled) playSound('select');
+    else porcelainSound?.stop();
   });
   renderSound();
 
@@ -819,11 +845,13 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const useHandActions = dialog.dataset.appearance === 'blue-gold' && Boolean(state?.game?.pendingDraw);
     const floating = dialog.hasAttribute('data-framed') && !selfDraw && !useHandActions;
     menu.classList.toggle('is-floating', floating);
-    const parent = floating || recommended || selfDraw ? playActions : find('hand-actions');
+    const docked = dialog.dataset.appearance === 'celadon';
+    const parent = docked || floating || recommended || selfDraw ? playActions : find('hand-actions');
     if (menu.parentElement !== parent) parent.append(menu);
   }
 
   function positionRecommendedMenu() {
+    if (dialog.dataset.appearance === 'celadon') return;
     const menu = find('selection-actions');
     if (menu.hidden || menu.parentElement !== playActions || !menu.matches('.is-recommended, .is-floating')) return;
     const actionsRect = playActions.getBoundingClientRect();
@@ -852,6 +880,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const locked = Boolean(game.openingStep);
     const singleDrawDiscard = waitingForPeekDiscard();
     const selected = game.hand.filter(entry => selection.has(entry.id));
+    find('selected-count').textContent = selected.length ? `已选 ${selected.length} 张` : '';
     const drawnIds = [game.pendingDraw?.id, ...context.selfDrawCompanionIds];
     let play = locked ? null : resolvePlaySelection(selected, context);
     if (game.pendingDraw && !selected.some(tile => drawnIds.includes(tile.id))) {
@@ -983,7 +1012,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const surface = make('span', '', 'mahjong-tile-surface');
       surface.setAttribute('aria-hidden', 'true');
       const face = make('span', '', 'mahjong-tile-face');
-      face.innerHTML = mahjongTileSvg(kind);
+      paintFace(face, kind);
       tile.append(surface, button, face);
       const chips = (effect?.chips ?? 0) + (paid ? PAID_TILE_CHIPS : 0);
       const addMult = (effect?.addMult ?? 0) + (tempRuby ? ENHANCEMENTS.ruby.addMult : 0);
@@ -1168,7 +1197,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const box = make('div', '', 'mahjong-tarot-tile');
     if (enhance) box.dataset.enhance = enhance;
     const face = make('span', '', 'mahjong-tile-face');
-    face.innerHTML = mahjongTileSvg(kind);
+    paintFace(face, kind);
     box.append(face);
     return box;
   }
@@ -1703,6 +1732,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       return;
     }
     if (action === 'start') {
+      // 在开局手势内触发，避免 Safari 在等待入场凭证后拦截首个音效。
+      if (dialog.dataset.appearance === 'celadon') playSound('enter');
       send({ action: 'start', local: true, rulesVersion: CURRENT_RULES, operationId: requestId(),
         ...(!free && { walletRevision: state?.walletRevision ?? 0 }) });
       return;
@@ -1738,7 +1769,14 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       return;
     }
     if (['play', 'discard', 'draw', 'paid-draw', 'pick-draw', 'trim-hand', 'peek-draw', 'finish-draw'].includes(action)) {
-      playSound(['paid-draw', 'pick-draw'].includes(action) ? 'draw' : action === 'trim-hand' ? 'finish-draw' : action);
+      if (dialog.dataset.appearance === 'celadon') {
+        const passed = next.cleared > localRun.cleared || reason === 'cleared';
+        const cue = ['draw', 'paid-draw', 'pick-draw', 'peek-draw'].includes(action) ? 'draw'
+          : action === 'play' ? 'play' : 'discard';
+        playSound(passed ? 'clearRound' : cue);
+      } else {
+        playSound(['paid-draw', 'pick-draw'].includes(action) ? 'draw' : action === 'trim-hand' ? 'finish-draw' : action);
+      }
     }
     next.version += 1;
     next.updatedAt = Date.now();
@@ -1848,6 +1886,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   dialog.addEventListener('pointerdown', () => { dialog.dataset.pointerFocus = ''; }, true);
   dialog.addEventListener('keydown', () => { delete dialog.dataset.pointerFocus; }, true);
   dialog.addEventListener('close', () => {
+    porcelainSound?.stop();
     resetDrag();
     clearTimeout(coinTimer);
     root.classList.remove('mahjong-open');
@@ -1898,7 +1937,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       group.setAttribute('aria-label', kinds.map(tileName).join('、'));
       for (const kind of kinds) {
         const tile = make('span', '', 'mahjong-tile-face');
-        tile.innerHTML = mahjongTileSvg(kind);
+        paintFace(tile, kind);
         group.append(tile);
       }
       return group;
@@ -2045,6 +2084,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     }
     if (!changed) return;
     drag.moved = true;
+    const previousCount = selection.size;
     // 从手势开始时的选牌重建，回滑时不会误改原本就选中的牌。
     selection.clear();
     if (drag.single) {
@@ -2055,6 +2095,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         if (drag.adding && selection.size < HAND_LIMIT) selection.add(id);
         else if (!drag.adding) selection.delete(id);
       }
+    }
+    if (dialog.dataset.appearance === 'celadon' && selection.size !== previousCount) {
+      playSound(selection.size > previousCount ? 'trail' : 'backtrack');
     }
     if (!dragFrame) dragFrame = requestAnimationFrame(() => {
       dragFrame = 0;
@@ -2091,7 +2134,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   });
   window.addEventListener('blur', finishDrag);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) finishDrag();
+    if (document.hidden) {
+      porcelainSound?.stop();
+      finishDrag();
+    }
   });
   // 在牌面按钮收到点击前拦截滑动结束后产生的点击。
   hand.addEventListener('click', event => {
@@ -2110,7 +2156,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       selection.add(id);
     } else if (selection.size < HAND_LIMIT) selection.add(id);
     else return;
-    playSound('select');
+    playSound(dialog.dataset.appearance === 'celadon' && !selection.has(id) ? 'release' : 'select');
     renderSelection();
   });
   dialog.addEventListener('click', event => {
@@ -2156,6 +2202,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       && lastHintIds.every(id => selection.has(id))) {
       selection.clear();
       lastHintIds = [];
+      if (dialog.dataset.appearance === 'celadon') playSound('release');
       renderSelection();
       return;
     }
@@ -2171,9 +2218,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     }
     for (const tile of suggestion.tiles) selection.add(tile.id);
     lastHintIds = suggestion.tiles.map(tile => tile.id);
+    if (dialog.dataset.appearance === 'celadon') playSound('hint');
     renderSelection();
   });
   buttons.clear.addEventListener('click', () => {
+    if (dialog.dataset.appearance === 'celadon') playSound('release');
     selection.clear();
     lastHintIds = [];
     renderSelection();
