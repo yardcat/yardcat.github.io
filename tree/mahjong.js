@@ -573,7 +573,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       .flatMap(prop => {
         const term = make('dt', prop.name);
         const cap = propCapFor(prop, game?.rulesVersion);
-        term.append(make('small', `${propCostFor(prop, game?.rulesVersion)} 积分 · 本局最多 ${cap} 件`));
+        term.append(make('small', `${propCostFor(prop, game?.rulesVersion)} 积分 · 持有上限 ${cap} 张`));
         const description = propDescription(prop, game?.rulesVersion);
         const effect = ['discardBoost', 'discardRebate', 'carryDiscards', 'matchingDraw'].includes(prop.id)
           ? '' : propEffectText(prop.id, cap, game?.rulesVersion);
@@ -1700,7 +1700,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       settleRun(reason);
       return;
     }
-    const shopScrollTop = action === 'reroll' ? body.scrollTop : null;
+    const shopScrollTop = action === 'reroll' || action === 'buy-prop' ? body.scrollTop : null;
     const previousGold = localRun.gold;
     const next = { ...localRun };
     const { error, reason, notice, feedback } = moveRun(next, { action, ...details });

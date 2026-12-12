@@ -418,10 +418,11 @@ test('牌灵在小铺买下后增加本局每关换牌次数与起手张数', ()
   assert.equal(run.gold, 22);
   assert.equal(run.discards, 4);
   assert.equal(publicRun(run).props.extraDiscard, 1);
+  assert.deepEqual(publicRun(run).shop.props, ['extraHand']);
 
   assert.equal(moveRun(run, { action: 'buy-prop', item: 'extraHand' }).error, undefined);
   assert.equal(run.gold, 6);
-  assert.equal(publicRun(run).props.extraHand, 1);
+  assert.deepEqual(publicRun(run).props, { extraDiscard: 1, extraHand: 1 });
   assert.equal(publicRun(run).handSize, 12);
   // 同一间小铺只卖一件，买过后就不在货架上。
   assert.ok(moveRun(run, { action: 'buy-prop', item: 'extraHand' }).error);
