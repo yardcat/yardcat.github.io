@@ -1222,7 +1222,8 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
 
 /* 麻将 */
 html.mahjong-launch { background-color: var(--ui-bg); }
-html.mahjong-open, html.mahjong-open body {
+/* 牌桌打开时优先用牌桌的明暗模式，避免后院夜色覆盖浅色主题。 */
+html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   overflow: hidden;
   background: var(--mahjong-browser-bg, var(--ui-bg));
   color-scheme: var(--mahjong-browser-scheme, normal);
@@ -1501,7 +1502,7 @@ html.mahjong-open, html.mahjong-open body {
     radial-gradient(ellipse at -12% 0%, var(--mahjong-scene-mint), transparent 60%),
     radial-gradient(ellipse at 106% 90%, var(--mahjong-scene-violet), transparent 64%),
     linear-gradient(149deg, transparent 30%, var(--mahjong-scene-beam) 48%, transparent 63%),
-    linear-gradient(24deg, var(--mahjong-scene-blue), var(--mahjong-scene) 68%);
+    linear-gradient(24deg, var(--mahjong-scene-blue), var(--mahjong-scene) 68%) var(--ui-bg);
   color: var(--ui-text);
   box-shadow: var(--mahjong-glass-bevel), 0 .5rem 1.1rem var(--ui-shadow-color), 0 1.5rem 4rem var(--ui-shadow-color);
   font-family: -apple-system, BlinkMacSystemFont, system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
@@ -2711,6 +2712,39 @@ html.mahjong-open, html.mahjong-open body {
 .mahjong-guide-body p { margin-block: 0 .7rem; line-height: 1.55; }
 .mahjong-guide-body p:last-child { margin-bottom: 0; }
 .mahjong-settings-dialog { width: min(27rem, calc(100% - 2rem)); }
+.mahjong-theme-edge { display: none; }
+@supports (-webkit-touch-callout: none) or (font: -apple-system-body) {
+  /* Safari 可能沿用全屏弹窗之前的栏色。让它从固定的窄边取色，向内渐隐，不挤占布局。 */
+  .mahjong-theme-edge {
+    display: block;
+    position: fixed;
+    inset-inline: 0;
+    height: 12px;
+    z-index: 1;
+    pointer-events: none;
+    background-color: var(--ui-bg);
+    -webkit-mask-image: linear-gradient(var(--edge-direction), #000 5px, transparent);
+    mask-image: linear-gradient(var(--edge-direction), #000 5px, transparent);
+  }
+  .mahjong-theme-edge.is-top { top: 0; --edge-direction: to bottom; }
+  .mahjong-theme-edge.is-bottom { bottom: 0; --edge-direction: to top; }
+
+  /* 滤镜放在内层，防止设置面板成为固定定位的包含块，把上下边缘裁在面板里。 */
+  .mahjong .mahjong-settings-dialog[open] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .mahjong .mahjong-settings-dialog[open]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    -webkit-backdrop-filter: blur(24px) saturate(130%);
+    backdrop-filter: blur(24px) saturate(130%);
+  }
+}
 .mahjong-settings-dialog .mahjong-guide-header h3 { color: var(--ui-text); }
 .mahjong .mahjong-settings-close { display: grid; width: 44px; padding: 0; place-items: center; }
 .mahjong-settings-body { display: grid; gap: .85rem; }
@@ -4270,6 +4304,7 @@ html.mahjong-open, html.mahjong-open body {
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .mahjong .mahjong-settings-dialog[open]::after { content: none; }
   .mahjong[open] {
     --mahjong-glass-fill: var(--ui-glass-solid);
     --mahjong-glass-inner: var(--ui-panel);

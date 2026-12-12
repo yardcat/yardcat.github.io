@@ -737,7 +737,7 @@ function ensureMahjong() {
   if (mahjong) return Promise.resolve(mahjong);
   if (loadingMahjong) return loadingMahjong;
   loadingMahjong = Promise.all([
-    import('./mahjong-view.js?v=1.0.30'),
+    import('./mahjong-view.js?v=1.0.31'),
     import('./mahjong.js?v=3.7.156'),
   ]).then(([{ createMahjongDialog }, { mountMahjong }]) => {
     mahjong = mountMahjong(createMahjongDialog({ followGarden: true }), {

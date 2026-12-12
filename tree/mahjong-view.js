@@ -1,7 +1,12 @@
 export function createMahjongDialog({ followGarden = false } = {}) {
   const template = document.createElement('template');
+  // 设置会盖住牌桌的顶层，切换外观时两层都要露出同色的视口边缘。
+  const themeEdges = `
+    <span class="mahjong-theme-edge is-top" aria-hidden="true"></span>
+    <span class="mahjong-theme-edge is-bottom" aria-hidden="true"></span>`;
   template.innerHTML = `
   <dialog id="mahjong" class="mahjong" aria-labelledby="mahjong-title">
+    ${themeEdges}
     <div id="mahjong-feedback-layer" class="mahjong-feedback-layer" aria-hidden="true"></div>
     <span id="mahjong-gain-status" class="mahjong-gain-status" role="status" aria-live="polite"></span>
     <header class="mahjong-header">
@@ -159,6 +164,7 @@ export function createMahjongDialog({ followGarden = false } = {}) {
       </div>
     </footer>
     <dialog class="mahjong-guide-dialog mahjong-settings-dialog" id="mahjong-settings" aria-labelledby="mahjong-settings-title">
+      ${themeEdges}
       <header class="mahjong-guide-header">
         <h3 id="mahjong-settings-title">设置</h3>
         <button class="button hang mahjong-settings-close" id="mahjong-settings-close" type="button" aria-label="关闭设置" autofocus>
