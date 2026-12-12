@@ -10,7 +10,6 @@ export const HU_TIERS = {
   11: { name: '大胡', chips: 30, mult: 3, gold: 8 },
   14: { name: '超级胡', chips: 60, mult: 6, gold: 12 },
 };
-export const REROLL_BASE_COST = 3;
 export const MAX_KITS = 8;
 export const STARTING_HAND = 11;
 export const HAND_LIMIT = 14;
@@ -31,10 +30,13 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 33：加入长明匣、相思引和怀璧诀，牌灵改为四格货架。
 // 34：相思引每次最多额外摸一张同种牌。
 // 35：锦囊和牌谱各上架四张，保留本轮已经购买的卡位。
+// 36：小铺首次刷新降至 2 积分，之后每次加 1 积分。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
-export const CURRENT_RULES = 35;
-export const isSupportedRulesVersion = version => [29, 30, 31, 32, 33, 34, CURRENT_RULES].includes(version);
+const LOWER_REROLL_COST_RULES = 36;
+export const CURRENT_RULES = LOWER_REROLL_COST_RULES;
+export const isSupportedRulesVersion = version => [29, 30, 31, 32, 33, 34, 35, CURRENT_RULES].includes(version);
+export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
 export const SHOP_CARD_COUNT = 4;
 export const PROP_SHELF_RULES = 33;
 export const PROP_SHELF_SIZE = 4;

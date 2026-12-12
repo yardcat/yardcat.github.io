@@ -1,11 +1,11 @@
 import {
   BLINDS, BUILD_ROUTES, CURRENT_RULES, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES,
   HAND_LIMIT, HU_GOLD, HU_PLANETS, JOKERS, MATCHING_DRAW_LIMIT_RULES, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST,
-  PLAYS_PER_ROUND, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, REROLL_BASE_COST, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
+  PLAYS_PER_ROUND, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerRoom, meldStats,
-  itemAvailableInRules, planetIdFor, planetName, propCountFor, propEffectText, quicksandChipsFor, rewardFor,
+  itemAvailableInRules, planetIdFor, planetName, propCountFor, propEffectText, quicksandChipsFor, rerollBaseCostFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.61';
+} from './mahjong-rules.mjs?v=3.6.62';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -160,7 +160,7 @@ function weightedJokerOffers(ids, count, shuffleItems) {
   return chosen;
 }
 
-function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_BASE_COST) {
+function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = rerollBaseCostFor(run.rulesVersion)) {
   const fourCardShop = run.rulesVersion >= FOUR_CARD_SHOP_RULES;
   const canBuyJokers = jokerRoom(run.jokers);
   const availableJokers = Object.keys(JOKERS).filter(id => !run.jokers.includes(id)
@@ -169,7 +169,7 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
     && (run.rulesVersion >= 31 || !['pairKing', 'untouched'].includes(id))
     && (!JOKERS[id].late || run.cleared >= 4)
     && (fourCardShop || canBuyJokers));
-  const firstShop = run.cleared === 1 && rewardSummary && rerollCost === REROLL_BASE_COST && !run.shop;
+  const firstShop = run.cleared === 1 && rewardSummary && !run.shop;
   const openingJokers = firstShop ? availableJokers.filter(id =>
     (id === 'double' && run.roundMelds.some(meld => MELD_BY_ID[meld].family === '对子'))
     || (id === 'ginkgo' && run.roundMelds.some(meld => MELD_BY_ID[meld].family === '连张'))) : [];
@@ -789,7 +789,7 @@ export function moveRun(run, input, options = {}) {
       return {};
     }
     if (action === 'reroll') {
-      const paidCost = run.shop?.rerollCost ?? REROLL_BASE_COST;
+      const paidCost = run.shop?.rerollCost ?? rerollBaseCostFor(run.rulesVersion);
       if (run.gold < paidCost) return { error: `刷新商店需要 ${paidCost} 积分。` };
       run.gold -= paidCost;
       run.shop = rollShop(run, shuffleItems, run.shop.rewardSummary, paidCost + 1);

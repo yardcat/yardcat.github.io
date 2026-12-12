@@ -173,8 +173,8 @@ export function createMahjongDialog({ followGarden = false } = {}) {
             <label><input name="mahjong-appearance" type="radio" value="dark"><span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A8 8 0 0 1 9 4a8.5 8.5 0 1 0 11 11Z"/></svg>深色
             </span></label>
-            <label><input name="mahjong-appearance" type="radio" value="rose"><span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M12 10c-4-7 4-7 0 0Zm2 1c7-4 7 4 0 0Zm-1 3c4 7-4 7 0 0Zm-3-1c-7 4-7-4 0 0Z"/></svg>深玫瑰
+            <label><input name="mahjong-appearance" type="radio" value="sakura"><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M12 10c-4-7 4-7 0 0Zm2 1c7-4 7 4 0 0Zm-1 3c4 7-4 7 0 0Zm-3-1c-7 4-7-4 0 0Z"/></svg>樱花粉
             </span></label>
             <label><input name="mahjong-appearance" type="radio" value="blue-gold"><span>
               <i class="mahjong-blue-gold-swatch" aria-hidden="true"></i>蓝金

@@ -2,8 +2,8 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.66';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.29';
+} from './mahjong-engine.mjs?v=1.4.67';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.30';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_PLANETS, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
@@ -11,7 +11,7 @@ import {
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, isSupportedRulesVersion,
   itemAvailableInRules, jokerRoom, meldStats, planetName, propCountFor, propDescription, propEffectText, quicksandChipsFor,
   resolvePlaySelection, tileName, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.61';
+} from './mahjong-rules.mjs?v=3.6.62';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -306,10 +306,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const useDark = systemAppearance?.matches ?? (gardenPeriod === 'night');
     const resolved = appearance === 'system' ? (useDark ? 'dark' : 'light') : appearance;
     dialog.dataset.appearance = resolved;
-    dialog.toggleAttribute('data-framed', resolved === 'blue-gold');
+    dialog.toggleAttribute('data-framed', resolved === 'sakura' || resolved === 'blue-gold');
     if (standalone) {
       document.documentElement.dataset.appearance = resolved;
-      const themeColors = { light: '#ecf0ff', dark: '#141b30', rose: '#291822', 'blue-gold': '#0a1936' };
+      const themeColors = { light: '#ecf0ff', dark: '#141b30', sakura: '#fae8ed', 'blue-gold': '#0a1936' };
       themeColor?.setAttribute('content', themeColors[resolved]);
     }
     requestAnimationFrame(positionRecommendedMenu);
@@ -1205,7 +1205,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       head.append(jokerName('strong', joker), make('em', RARITY_LABELS[joker.rarity]));
       const desc = renderExampleText(make('small'), joker.description, { highlight: true });
       const label = owned ? '已收下' : full ? '锦囊位已满' : `收下 · ${joker.cost} 积分`;
-      const btn = make('button', label, 'button hang');
+      const btn = make('button', label, 'button primary');
       btn.type = 'button';
       btn.dataset.buyJoker = id;
       btn.disabled = blocked || game.gold < joker.cost || full || owned;
@@ -1229,7 +1229,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
           ? game.propSuits.clearSuit : undefined;
         const desc = renderExampleText(make('small'), propDescription(prop, game.rulesVersion), { highlight: true, suit });
         card.append(head, desc);
-        const btn = make('button', `买下 · ${cost} 积分`, 'button hang');
+        const btn = make('button', `买下 · ${cost} 积分`, 'button primary');
         btn.type = 'button';
         btn.dataset.buyProp = id;
         btn.disabled = blocked || game.gold < cost;
@@ -1268,7 +1268,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
           : id === 'pair' && game.rulesVersion >= 31
             ? '对子、两对、三对、四对各升一阶 · 每种牌型加成不同'
             : `永久 +${meld.levelChips} 底分、+${meld.levelMult} 倍`, { highlight: true });
-        const btn = make('button', bought ? '已研读' : `研读 · ${PLANET_COST} 积分`, 'button hang');
+        const btn = make('button', bought ? '已研读' : `研读 · ${PLANET_COST} 积分`, 'button primary');
         btn.type = 'button';
         btn.dataset.buyPlanet = id;
         btn.disabled = blocked || game.gold < PLANET_COST || bought;
@@ -1295,7 +1295,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
           renderTarotDetail(card, game, id, blocked);
           return card;
         }
-        const btn = make('button', cost ? `施展 · ${cost} 积分` : '免费施展', 'button hang');
+        const btn = make('button', cost ? `施展 · ${cost} 积分` : '免费施展', 'button primary');
         btn.type = 'button';
         btn.dataset.buyTarot = id;
         btn.disabled = blocked || game.gold < cost;

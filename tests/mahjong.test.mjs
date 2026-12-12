@@ -149,7 +149,11 @@ test('新版小铺为锦囊和牌谱各提供四个卡位，购买后保留展�
   assert.deepEqual(run.shop.planets, offeredPlanets.slice(1));
   assert.ok(moveRun(run, { action: 'buy-joker', item: joker }).error);
   assert.ok(moveRun(run, { action: 'buy-planet', item: planet }).error);
+  assert.equal(publicRun(run).shop.rerollCost, 2);
+  const goldBeforeReroll = run.gold;
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  assert.equal(run.gold, goldBeforeReroll - 2);
+  assert.equal(publicRun(run).shop.rerollCost, 3);
   assert.equal(new Set(run.shop.jokers).size, 4);
   assert.equal(new Set(run.shop.planets).size, 4);
   assert.ok(!run.shop.offeredJokers.includes(joker));
@@ -157,6 +161,7 @@ test('新版小铺为锦囊和牌谱各提供四个卡位，购买后保留展�
   const old = openShop(34);
   assert.equal(old.shop.jokers.length, 3);
   assert.equal(old.shop.planets.length, 2);
+  assert.equal(openShop(35).shop.rerollCost, 3);
 });
 
 test('本局锦囊不能退换', () => {
