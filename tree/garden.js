@@ -50,7 +50,9 @@ const leaves = createLeafLayer(document.querySelector('#leaf-layer'), scene, art
 const sky = createSky(scene, {
   onPeriodChange(period) {
     document.documentElement.dataset.period = period;
-    themeColor.content = period === 'night' ? '#141b30' : '#ecf0ff';
+    if (!document.documentElement.classList.contains('mahjong-open')) {
+      themeColor.content = period === 'night' ? '#141b30' : '#ecf0ff';
+    }
     mahjong?.setGardenPeriod(period);
   },
 });
@@ -736,7 +738,7 @@ function ensureMahjong() {
   if (loadingMahjong) return loadingMahjong;
   loadingMahjong = Promise.all([
     import('./mahjong-view.js?v=1.0.29'),
-    import('./mahjong.js?v=3.7.150'),
+    import('./mahjong.js?v=3.7.151'),
   ]).then(([{ createMahjongDialog }, { mountMahjong }]) => {
     mahjong = mountMahjong(createMahjongDialog({ followGarden: true }), {
       gardenPeriod: sky.state.period,

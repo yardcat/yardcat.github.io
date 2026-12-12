@@ -296,9 +296,25 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   }
   const appearanceOptions = [...settings.querySelectorAll('input[name="mahjong-appearance"]')];
   const systemAppearance = gardenPeriod === undefined ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  const standalone = document.documentElement.classList.contains('mahjong-launch');
-  const themeColor = standalone ? document.querySelector('meta[name="theme-color"]') : null;
+  const root = document.documentElement;
+  const standalone = root.classList.contains('mahjong-launch');
+  const themeColor = document.querySelector('meta[name="theme-color"]');
   let appearance = 'system';
+
+  // Safari 的工具栏和页面边缘都取当前主题底色，退出牌桌时恢复后院当前时段的颜色。
+  function syncBrowserTheme() {
+    const surface = dialog.open ? dialog : root;
+    const style = getComputedStyle(surface);
+    const color = style.getPropertyValue('--ui-bg').trim();
+    if (dialog.open) {
+      root.style.setProperty('--mahjong-browser-bg', color);
+      root.style.setProperty('--mahjong-browser-scheme', style.colorScheme);
+    } else {
+      root.style.removeProperty('--mahjong-browser-bg');
+      root.style.removeProperty('--mahjong-browser-scheme');
+    }
+    if (themeColor && color) themeColor.content = color;
+  }
 
   function applyAppearance(preference) {
     const option = appearanceOptions.find(input => input.value === preference) ?? appearanceOptions[0];
@@ -308,11 +324,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const resolved = appearance === 'system' ? (useDark ? 'dark' : 'light') : appearance;
     dialog.dataset.appearance = resolved;
     dialog.toggleAttribute('data-framed', resolved === 'sakura' || resolved === 'blue-gold');
-    if (standalone) {
-      document.documentElement.dataset.appearance = resolved;
-      const themeColors = { light: '#ecf0ff', dark: '#141b30', sakura: '#ef77a9', 'blue-gold': '#0a1936' };
-      themeColor?.setAttribute('content', themeColors[resolved]);
-    }
+    if (standalone) root.dataset.appearance = resolved;
+    if (standalone || dialog.open) syncBrowserTheme();
     requestAnimationFrame(positionRecommendedMenu);
   }
 
@@ -1775,7 +1788,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       dialog.showModal();
       body.scrollTop = 0;
     }
-    document.documentElement.classList.add('mahjong-open');
+    root.classList.add('mahjong-open');
+    syncBrowserTheme();
     eyeRest.sync();
     onToggle?.(true);
     try {
@@ -1821,7 +1835,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   dialog.addEventListener('close', () => {
     resetDrag();
     clearTimeout(coinTimer);
-    document.documentElement.classList.remove('mahjong-open');
+    root.classList.remove('mahjong-open');
+    syncBrowserTheme();
     delete dialog.dataset.pointerFocus;
     clearResumeNotice();
     find('feedback-layer').replaceChildren();
