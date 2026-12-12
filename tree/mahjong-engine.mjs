@@ -3,9 +3,10 @@ import {
   HAND_LIMIT, HU_GOLD, HU_PLANETS, JOKERS, MATCHING_DRAW_LIMIT_RULES, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST,
   PLAYS_PER_ROUND, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerRoom, meldStats,
-  itemAvailableInRules, planetIdFor, planetName, propCountFor, propEffectText, quicksandChipsFor, rerollBaseCostFor, rewardFor,
+  itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText,
+  quicksandChipsFor, rerollBaseCostFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.62';
+} from './mahjong-rules.mjs?v=3.6.63';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -199,7 +200,8 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = rerollBa
   const tarots = shuffleItems(Object.keys(TAROTS).filter(id => itemAvailableInRules(TAROTS[id], run.rulesVersion))).slice(0, 2);
   // 牌灵与增益同铺上架，买满的就不再出现，刷新也不会再补。
   const eligibleProps = Object.values(PROPS)
-    .filter(prop => itemAvailableInRules(prop, run.rulesVersion) && propCountFor(run.props, prop.id) < prop.cap)
+    .filter(prop => itemAvailableInRules(prop, run.rulesVersion)
+      && propCountFor(run.props, prop.id) < propCapFor(prop, run.rulesVersion))
     .map(prop => prop.id);
   // 牌灵单独洗牌，四格货架不改变别的货架或锁定牌种的随机序列。
   const props = run.rulesVersion >= PROP_SHELF_RULES
@@ -252,7 +254,7 @@ function deckOffers(run, shuffleItems) {
   const suitOpen = suit => Number.isInteger(suit)
     && tiles.some(id => tileSuit(kindInRun(run, id)) === suit);
   const lockedSuit = run.shop?.propSuits?.clearSuit;
-  const clearSuit = propCountFor(run.props, 'clearSuit') < PROPS.clearSuit.cap
+  const clearSuit = propCountFor(run.props, 'clearSuit') < propCapFor(PROPS.clearSuit, run.rulesVersion)
     ? (suitOpen(lockedSuit) ? lockedSuit : shuffleItems(SUITS.map((_, suit) => suit).filter(suitOpen))[0] ?? null)
     : null;
   return { enhanceKinds, tarotKinds, triggerKinds, eliteRuneKind, propSuits: { clearSuit } };
@@ -694,8 +696,8 @@ export function moveRun(run, input, options = {}) {
         return { error: '小铺里没有这件牌灵。' };
       }
       const owned = propCountFor(run.props, item);
-      if (owned >= prop.cap) return { error: `「${prop.name}」本局已经备满。` };
-      const cost = prop.cost;
+      if (owned >= propCapFor(prop, run.rulesVersion)) return { error: `「${prop.name}」本局已经备满。` };
+      const cost = propCostFor(prop, run.rulesVersion);
       if (run.gold < cost) return { error: `积分不够，「${prop.name}」需要 ${cost} 积分。` };
       // 清一门先校验上架锁定的花色，再扣钱，避免失败还扣积分。
       let clearedSuit = null;

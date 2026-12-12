@@ -5,7 +5,7 @@ import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { dealOpening } from '../server/_shared/mahjong-state.js';
 import { createRun, moveRun, publicRun, recordMove, replayRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
-  BLINDS, CURRENT_RULES, DISCARDS_PER_ROUND, HAND_LIMIT, HU_GOLD, HU_TIERS, PROPS, STARTING_GOLD, TICKET_ITEM_ID,
+  BLINDS, CURRENT_RULES, DISCARDS_PER_ROUND, HAND_LIMIT, HU_GOLD, HU_TIERS, STARTING_GOLD, TICKET_ITEM_ID,
   bestMeldInHand, evaluateMeld, listeningOptions, resolvePlaySelection, rewardFor, tileKind, TAROTS, waitingTiles,
 } from '../tree/mahjong-rules.mjs';
 
@@ -113,7 +113,6 @@ test('新版牌灵货架最多四种，购买后留空，旧版仍显示全部�
   assert.equal(new Set(run.shop.props).size, 4);
   assert.deepEqual(run.shop.props, shopRun(CURRENT_RULES).shop.props);
   const bought = run.shop.props.find(id => id !== 'clearSuit');
-  run.props[bought] = PROPS[bought].cap - 1;
   assert.equal(moveRun(run, { action: 'buy-prop', item: bought }).error, undefined);
   assert.equal(run.shop.props.length, 3);
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
@@ -436,10 +435,25 @@ test('牌灵在小铺买下后增加本局每关换牌次数与起手张数', ()
   assert.equal(moveRun(run, { action: 'play', ids: [0, 1] }).error, undefined);
   assert.equal(run.hand.length, 12);
 
-  Object.assign(run, { phase: 'shop', gold: 50, props: { extraDiscard: 3, extraHand: 2 },
+  Object.assign(run, { phase: 'shop', gold: 50,
     shop: { jokers: [], planets: [], tarots: [], props: ['extraHand'], rerollCost: 3 } });
   assert.ok(moveRun(run, { action: 'buy-prop', item: 'extraHand' }).error);
   assert.equal(run.gold, 50);
+});
+
+test('新版牌灵按新价扣积分，旧版牌灵价格和可叠加的上限照旧', () => {
+  for (const [rulesVersion, prices] of [[CURRENT_RULES, [12, 16]], [36, [16, 20]]]) {
+    const run = createRun(operationId(1), { seed: 5, rulesVersion });
+    Object.assign(run, { phase: 'shop', gold: 90, props: { extraHand: 1 },
+      shop: { props: ['extraDiscardTile', 'pickThree', 'extraHand'] } });
+    for (const [index, item] of ['extraDiscardTile', 'pickThree'].entries()) {
+      const before = run.gold;
+      assert.equal(moveRun(run, { action: 'buy-prop', item }).error, undefined);
+      assert.equal(run.gold, before - prices[index]);
+    }
+    const secondHand = moveRun(run, { action: 'buy-prop', item: 'extraHand' });
+    assert.equal(Boolean(secondHand.error), rulesVersion === CURRENT_RULES);
+  }
 });
 
 test('起手对照只改变每关发牌张数，出牌后仍补回十一张', () => {
@@ -871,7 +885,7 @@ test('清一门牌灵上架即锁定花色，买下移除该门全部实体牌�
   assert.ok(count > 0);
   const goldBefore = run.gold;
   assert.equal(moveRun(run, { action: 'buy-prop', item: 'clearSuit' }).error, undefined);
-  assert.equal(run.gold, goldBefore - 24);
+  assert.equal(run.gold, goldBefore - 16);
   assert.equal(run.props.clearSuit, 1);
   assert.equal(publicRun(run).removedCount, count);
   // 备满后不再上架，也没有锁定的花色。
@@ -891,10 +905,10 @@ test('清一门牌灵积分不足不扣钱，同种子锁定的花色一致', ()
     moveRun(run, { action: 'reroll' });
     return run;
   };
-  const poor = setup(23);
+  const poor = setup(15);
   const suit = poor.shop.propSuits.clearSuit;
   assert.ok(moveRun(poor, { action: 'buy-prop', item: 'clearSuit' }).error);
-  assert.equal(poor.gold, 23);
+  assert.equal(poor.gold, 15);
   assert.equal(poor.props.clearSuit, undefined);
   assert.equal(setup(30).shop.propSuits.clearSuit, suit);
 });

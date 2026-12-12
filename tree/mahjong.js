@@ -2,16 +2,17 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.67';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.30';
+} from './mahjong-engine.mjs?v=1.4.68';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.31';
 import {
   BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_PLANETS, HU_TIERS,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
-  SELF_DRAW_MULTIPLIER, SHOP_CARD_COUNT, SUITS,
+  SELF_DRAW_MULTIPLIER, SHOP_CARD_COUNT, SINGLE_PROP_PURCHASE_RULES, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, isSupportedRulesVersion,
-  itemAvailableInRules, jokerRoom, meldStats, planetName, propCountFor, propDescription, propEffectText, quicksandChipsFor,
+  itemAvailableInRules, jokerRoom, meldStats, planetName, propCapFor, propCostFor, propCountFor, propDescription,
+  propEffectText, quicksandChipsFor,
   resolvePlaySelection, tileName, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.62';
+} from './mahjong-rules.mjs?v=3.6.63';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -571,15 +572,19 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       .filter(prop => itemAvailableInRules(prop, game?.rulesVersion))
       .flatMap(prop => {
         const term = make('dt', prop.name);
-        term.append(make('small', `${prop.cost} 积分 · 本局最多 ${prop.cap} 件`));
+        const cap = propCapFor(prop, game?.rulesVersion);
+        term.append(make('small', `${propCostFor(prop, game?.rulesVersion)} 积分 · 本局最多 ${cap} 件`));
         const description = propDescription(prop, game?.rulesVersion);
         const effect = ['discardBoost', 'discardRebate', 'carryDiscards', 'matchingDraw'].includes(prop.id)
-          ? '' : propEffectText(prop.id, prop.cap, game?.rulesVersion);
+          ? '' : propEffectText(prop.id, cap, game?.rulesVersion);
         return [term, renderExampleText(make('dd'), effect ? `${description} 买满后${effect}。` : description)];
       }));
     const shelfHint = (game?.rulesVersion ?? CURRENT_RULES) >= PROP_SHELF_RULES
       ? `每次最多上架 ${PROP_SHELF_SIZE} 种，购买后可刷新补货。` : '';
-    find('guide-prop-limit').textContent = `牌灵买下后在本局常驻。每次上架每种限买 1 件，备满后不再上架。${shelfHint}`;
+    const purchaseHint = (game?.rulesVersion ?? CURRENT_RULES) >= SINGLE_PROP_PURCHASE_RULES
+      ? '每局每种限买 1 件，买过后本局不再上架。'
+      : '每次上架每种限买 1 件，备满后不再上架。';
+    find('guide-prop-limit').textContent = `牌灵买下后在本局常驻。${purchaseHint}${shelfHint}`;
   }
 
   function readRun() {
@@ -784,7 +789,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   function placeSelectionActions(menu) {
     const selfDraw = menu.classList.contains('is-self-draw-ready');
     const recommended = menu.classList.contains('is-recommended');
-    const floating = dialog.hasAttribute('data-framed') && !selfDraw;
+    const useHandActions = dialog.dataset.appearance === 'blue-gold' && Boolean(state?.game?.pendingDraw);
+    const floating = dialog.hasAttribute('data-framed') && !selfDraw && !useHandActions;
     menu.classList.toggle('is-floating', floating);
     const parent = floating || recommended || selfDraw ? playActions : find('hand-actions');
     if (menu.parentElement !== parent) parent.append(menu);
@@ -914,8 +920,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     lastDrawnKey = drawnKey;
     const { selfDrawAvailable, selfDrawTileId, selfDrawCompanionIds } = scoringContext(game);
     const sorted = [...game.hand].sort((a, b) => a.kind - b.kind || a.id - b.id);
-    find('hand-count').textContent = game.pendingDraw
-      ? `${sorted.length - recent.size} 张 · 新摸 ${recent.size} 张` : `${sorted.length} / ${HAND_LIMIT} 张`;
+    find('hand-count').textContent = `${sorted.length} / ${HAND_LIMIT} 张`;
     hand.replaceChildren(...sorted.map(({ id, kind, enhance, paid, tempRuby }) => {
       const suit = tileSuit(kind);
       const tile = make('div', '', 'mahjong-tile');
@@ -941,7 +946,6 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         tile.classList.add('is-self-draw');
       }
       const tags = details.map(([name]) => name);
-      if (!isSelfDrawTile && recent.has(id)) tags.push('新摸');
       if (suit === game.missingSuit) {
         tags.push('缺门');
         tile.classList.add('is-missing-suit');
@@ -989,10 +993,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         if (effects.length) status.tabIndex = -1;
         tile.append(status);
       }
-      if (recent.has(id)) {
-        tile.classList.add('is-recent');
-        if (animateDraw) tile.classList.add('is-drawn');
-      }
+      if (animateDraw && recent.has(id)) tile.classList.add('is-drawn');
       return tile;
     }));
     let drawIndex = 0;
@@ -1017,7 +1018,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       if (!rect.width || !rect.height) continue;
       if (discardSet.has(id)) {
         const ghost = tile.cloneNode(true);
-        ghost.classList.remove('is-selected', 'is-drawn', 'is-recent');
+        ghost.classList.remove('is-selected', 'is-drawn');
         ghost.classList.add('mahjong-tile-ghost');
         ghost.setAttribute('aria-hidden', 'true');
         ghost.querySelectorAll('button').forEach(btn => { btn.disabled = true; btn.tabIndex = -1; });
@@ -1105,7 +1106,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         const card = make('div', '', 'mahjong-joker is-prop');
         const head = make('div', '', 'mahjong-joker-title');
         const used = id === 'discardBoost' ? game.discardBoostUsed : id === 'discardRebate' ? game.discardRebateUsed : null;
-        const availability = used == null ? `${count}/${prop.cap}` : used ? '本关已用' : '本关可用';
+        const availability = used == null ? `${count}/${propCapFor(prop, game.rulesVersion)}` : used ? '本关已用' : '本关可用';
         head.append(make('strong', prop.name), make('em', `牌灵 · ${availability}`));
         const effect = id === 'carryDiscards' ? `本关带入的次数还剩 ${game.carriedDiscards} 次`
           : used == null ? propEffectText(id, count, game.rulesVersion) : '';
@@ -1220,11 +1221,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const propCards = shop.props?.length
       ? shop.props.map(id => {
         const prop = PROPS[id];
-        const cost = prop.cost;
+        const cost = propCostFor(prop, game.rulesVersion);
         const owned = propCountFor(game.props, id);
         const card = make('div', '', 'mahjong-shop-card is-prop');
         const head = make('div', '', 'mahjong-card-head');
-        head.append(make('strong', prop.name), make('em', `牌灵 · 已备 ${owned}/${prop.cap}`));
+        head.append(make('strong', prop.name), make('em', `牌灵 · 已备 ${owned}/${propCapFor(prop, game.rulesVersion)}`));
         const suit = id === 'clearSuit' && Number.isInteger(game.propSuits?.clearSuit)
           ? game.propSuits.clearSuit : undefined;
         const desc = renderExampleText(make('small'), propDescription(prop, game.rulesVersion), { highlight: true, suit });
@@ -1249,7 +1250,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         return card;
       })
       : [make('p', Object.values(PROPS).some(prop => itemAvailableInRules(prop, game.rulesVersion)
-        && propCountFor(game.props, prop.id) < prop.cap)
+        && propCountFor(game.props, prop.id) < propCapFor(prop, game.rulesVersion))
         ? '本轮牌灵已售罄，可刷新货架。' : '牌灵都已备满，本局不会再上架。', 'mahjong-shop-empty')];
     find('shop-props').replaceChildren(...propCards);
 
@@ -1699,6 +1700,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       settleRun(reason);
       return;
     }
+    const shopScrollTop = action === 'reroll' ? body.scrollTop : null;
     const previousGold = localRun.gold;
     const next = { ...localRun };
     const { error, reason, notice, feedback } = moveRun(next, { action, ...details });
@@ -1740,6 +1742,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     writeRun(localRun);
     state = { ...(state ?? {}), table: 'playing', game: publicRun(localRun) };
     render();
+    if (shopScrollTop !== null) body.scrollTop = shopScrollTop;
     playHandTransition(transition, transitionMode);
     if (action === 'continue-final') hand.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
   }

@@ -31,11 +31,13 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 34：相思引每次最多额外摸一张同种牌。
 // 35：锦囊和牌谱各上架四张，保留本轮已经购买的卡位。
 // 36：小铺首次刷新降至 2 积分，之后每次加 1 积分。
+// 37：每种牌灵本局限买一件，调整清一门、四张换牌和三选一的价格。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
 const LOWER_REROLL_COST_RULES = 36;
-export const CURRENT_RULES = LOWER_REROLL_COST_RULES;
-export const isSupportedRulesVersion = version => [29, 30, 31, 32, 33, 34, 35, CURRENT_RULES].includes(version);
+export const SINGLE_PROP_PURCHASE_RULES = 37;
+export const CURRENT_RULES = SINGLE_PROP_PURCHASE_RULES;
+export const isSupportedRulesVersion = version => [29, 30, 31, 32, 33, 34, 35, 36, CURRENT_RULES].includes(version);
 export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
 export const SHOP_CARD_COUNT = 4;
 export const PROP_SHELF_RULES = 33;
@@ -202,12 +204,20 @@ export const PROPS = {
     description: '摸打或加摸时，若牌墙里还有与首张相同的牌，最多额外摸 1 张。最多暂持 15 张。三选一以选中的牌为准。',
   },
 };
+const SINGLE_PROP_PRICES = { clearSuit: 16, extraDiscardTile: 12, pickThree: 16 };
+export const propCostFor = (prop, rulesVersion = CURRENT_RULES) =>
+  (rulesVersion >= SINGLE_PROP_PURCHASE_RULES ? SINGLE_PROP_PRICES[prop.id] : undefined) ?? prop.cost;
+export const propCapFor = (prop, rulesVersion = CURRENT_RULES) => rulesVersion >= SINGLE_PROP_PURCHASE_RULES ? 1 : prop.cap;
 export const propCountFor = (props, id) => Math.max(0, Math.min(PROPS[id]?.cap ?? 0, props?.[id] ?? 0));
 export const itemAvailableInRules = (item, rulesVersion = CURRENT_RULES) => rulesVersion >= (item?.sinceRules ?? 0);
 export const discardTileLimitFor = (props, discardBoostUsed = true) =>
   !discardBoostUsed && propCountFor(props, 'discardBoost') ? HAND_LIMIT
     : TILES_PER_DISCARD + propCountFor(props, 'extraDiscardTile');
 export function propDescription(prop, rulesVersion = CURRENT_RULES) {
+  if (rulesVersion >= SINGLE_PROP_PURCHASE_RULES) {
+    if (prop.id === 'extraDiscard') return '买下当关立刻多一次换牌机会，之后每关沿用。';
+    if (prop.id === 'extraHand') return '从下一关起，每关起手与补牌多 1 张（手牌上限仍是 14 张）。';
+  }
   if (prop.id === 'matchingDraw' && rulesVersion < MATCHING_DRAW_LIMIT_RULES) {
     return '每次摸打或加摸时，牌墙里与首张摸牌相同的牌会一起摸到，最多暂持 15 张。三选一以选中的牌为准。';
   }
