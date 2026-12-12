@@ -88,13 +88,10 @@ export function createMahjongDialog({ followGarden = false } = {}) {
           <p id="mahjong-draw-hint" class="mahjong-placeholder" hidden></p>
           <div id="mahjong-preview" class="mahjong-preview" hidden>
             <div id="mahjong-formula" class="mahjong-formula" aria-live="polite"></div>
-            <div class="mahjong-preview-footer">
-              <div id="mahjong-preview-actions" class="mahjong-preview-actions"></div>
-              <details class="mahjong-breakdown" id="mahjong-breakdown" hidden>
-                <summary>计分明细</summary>
-                <div id="mahjong-triggers" class="mahjong-triggers"></div>
-              </details>
-            </div>
+            <details class="mahjong-breakdown" id="mahjong-breakdown" hidden>
+              <summary>计分明细</summary>
+              <div id="mahjong-triggers" class="mahjong-triggers"></div>
+            </details>
           </div>
         </div>
         <div id="mahjong-shop" class="mahjong-shop" hidden>
@@ -175,9 +172,6 @@ export function createMahjongDialog({ followGarden = false } = {}) {
             </span></label>
             <label><input name="mahjong-appearance" type="radio" value="dark"><span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A8 8 0 0 1 9 4a8.5 8.5 0 1 0 11 11Z"/></svg>深色
-            </span></label>
-            <label><input name="mahjong-appearance" type="radio" value="sakura"><span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M12 10c-4-7 4-7 0 0Zm2 1c7-4 7 4 0 0Zm-1 3c4 7-4 7 0 0Zm-3-1c-7 4-7-4 0 0Z"/></svg>樱花粉
             </span></label>
             <label><input name="mahjong-appearance" type="radio" value="rose"><span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M12 10c-4-7 4-7 0 0Zm2 1c7-4 7 4 0 0Zm-1 3c4 7-4 7 0 0Zm-3-1c-7 4-7-4 0 0Z"/></svg>深玫瑰
@@ -314,6 +308,16 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         </section>
         <p id="mahjong-reward-guide">过四关至少返 22 沙币，过五关至少返 34 沙币，通关至少返 95 沙币。已过关的超额得分会提高返还，单场最高 200 沙币。</p>
         <p id="mahjong-final-guide" hidden>终局达标后锁定通关。可以立即结算，也可以继续打剩余手数。追加得分计入总分、排行和超额沙币返还，结算按已过关数与超额得分计算沙币返还。</p>
+      </div>
+    </dialog>
+    <dialog class="mahjong-eye-rest" id="mahjong-eye-rest" aria-labelledby="mahjong-eye-rest-title" aria-describedby="mahjong-eye-rest-note">
+      <div class="mahjong-eye-rest-art" aria-hidden="true"></div>
+      <div class="mahjong-eye-rest-content">
+        <h3 id="mahjong-eye-rest-title" tabindex="-1" autofocus>让眼睛休息一下</h3>
+        <p id="mahjong-eye-rest-note">抬头看看窗外，望一望远处。</p>
+        <div class="mahjong-eye-rest-timer" id="mahjong-eye-rest-timer" role="timer" aria-label="剩余休息时间">01:00</div>
+        <button type="button" id="mahjong-eye-rest-close" disabled>倒计时结束后可关闭</button>
+        <span class="mahjong-gain-status" id="mahjong-eye-rest-status" role="status"></span>
       </div>
     </dialog>
   </dialog>

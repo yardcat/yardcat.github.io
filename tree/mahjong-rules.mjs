@@ -29,8 +29,13 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 31：新牌局移除听用、连势、三带二和七对降阶，加入成双锦、三对和四对。
 // 32：加入弃牌相关的牌灵、牌符和锦囊，旧牌局保留原货架与换牌规则。
 // 33：加入长明匣、相思引和怀璧诀，牌灵改为四格货架。
-export const CURRENT_RULES = 33;
-export const isSupportedRulesVersion = version => [29, 30, 31, 32, CURRENT_RULES].includes(version);
+// 34：相思引每次最多额外摸一张同种牌。
+// 35：锦囊和牌谱各上架四张，保留本轮已经购买的卡位。
+export const MATCHING_DRAW_LIMIT_RULES = 34;
+export const FOUR_CARD_SHOP_RULES = 35;
+export const CURRENT_RULES = 35;
+export const isSupportedRulesVersion = version => [29, 30, 31, 32, 33, 34, CURRENT_RULES].includes(version);
+export const SHOP_CARD_COUNT = 4;
 export const PROP_SHELF_RULES = 33;
 export const PROP_SHELF_SIZE = 4;
 export const ELITE_TARGET = 5000;
@@ -192,7 +197,7 @@ export const PROPS = {
   },
   matchingDraw: {
     id: 'matchingDraw', name: '相思引', cost: 8, kind: 'draw', cap: 1, sinceRules: 33,
-    description: '每次摸打或加摸时，牌墙里与首张摸牌相同的牌会一起摸到，最多暂持 15 张。三选一以选中的牌为准。',
+    description: '摸打或加摸时，若牌墙里还有与首张相同的牌，最多额外摸 1 张。最多暂持 15 张。三选一以选中的牌为准。',
   },
 };
 export const propCountFor = (props, id) => Math.max(0, Math.min(PROPS[id]?.cap ?? 0, props?.[id] ?? 0));
@@ -200,7 +205,14 @@ export const itemAvailableInRules = (item, rulesVersion = CURRENT_RULES) => rule
 export const discardTileLimitFor = (props, discardBoostUsed = true) =>
   !discardBoostUsed && propCountFor(props, 'discardBoost') ? HAND_LIMIT
     : TILES_PER_DISCARD + propCountFor(props, 'extraDiscardTile');
-export const propEffectText = (id, count = 1) => {
+export function propDescription(prop, rulesVersion = CURRENT_RULES) {
+  if (prop.id === 'matchingDraw' && rulesVersion < MATCHING_DRAW_LIMIT_RULES) {
+    return '每次摸打或加摸时，牌墙里与首张摸牌相同的牌会一起摸到，最多暂持 15 张。三选一以选中的牌为准。';
+  }
+  return prop.description;
+}
+
+export const propEffectText = (id, count = 1, rulesVersion = CURRENT_RULES) => {
   if (id === 'extraDiscard') return `当前每关可换牌 ${DISCARDS_PER_ROUND + count} 次`;
   if (id === 'extraHand') return `本局起手与补牌 ${STARTING_HAND + count} 张`;
   if (id === 'extraDiscardTile') return `本局单次普通换牌上限为 ${discardTileLimitFor({ [id]: count })} 张`;
@@ -209,7 +221,9 @@ export const propEffectText = (id, count = 1) => {
   if (id === 'carryDiscards') return '从下一关起，可将本关没用完的新换牌次数带到后一关';
   if (id === 'drawDiscount') return '本局每次加摸减少 1 积分（最低 0 积分）';
   if (id === 'pickThree') return '本局每次加摸改为从牌墙顶 3 张中任选 1 张';
-  if (id === 'matchingDraw') return '摸打或加摸时，牌墙里的同种牌会随首张牌一起摸进';
+  if (id === 'matchingDraw') return rulesVersion < MATCHING_DRAW_LIMIT_RULES
+    ? '摸打或加摸时，牌墙里的同种牌会随首张牌一起摸进'
+    : '摸打或加摸时，最多额外摸 1 张同种牌';
   return '';
 };
 

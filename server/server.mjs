@@ -76,6 +76,7 @@ const gzipCache = new Map(); // 绝对路径 -> { mtimeMs, size, body }
 const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 const MAHJONG_ASSETS = new Set([
   '/tree/style.css',
+  '/tree/mahjong-eye-rest.webp',
   '/tree/mahjong-sakura.webp',
   '/tree/mahjong-sakura-skin.webp',
   '/tree/mahjong-sakura-tile.webp',

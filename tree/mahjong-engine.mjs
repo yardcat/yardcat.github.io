@@ -1,11 +1,11 @@
 import {
-  BLINDS, BUILD_ROUTES, CURRENT_RULES, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_GOLD,
-  HU_PLANETS, JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST, PLAYS_PER_ROUND, PROPS, REROLL_BASE_COST,
-  PROP_SHELF_RULES, PROP_SHELF_SIZE, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
+  BLINDS, BUILD_ROUTES, CURRENT_RULES, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES,
+  HAND_LIMIT, HU_GOLD, HU_PLANETS, JOKERS, MATCHING_DRAW_LIMIT_RULES, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST,
+  PLAYS_PER_ROUND, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, REROLL_BASE_COST, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerRoom, meldStats,
   itemAvailableInRules, planetIdFor, planetName, propCountFor, propEffectText, quicksandChipsFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.59';
+} from './mahjong-rules.mjs?v=3.6.61';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -95,9 +95,11 @@ function drawFromDeck(run, count, paid = false) {
 }
 
 function receiveDraw(run, first, { needsDiscard = false, label = '摸进' } = {}) {
-  // 同牌从现有牌墙按顺序取出，最多沿用摸打时暂持 15 张的空间。
+  // 旧牌局按原上限取同牌，保证续局和服务端重放取到相同的实体牌。
+  const maxExtra = run.rulesVersion < MATCHING_DRAW_LIMIT_RULES ? HAND_LIMIT : 1;
+  const extraSlots = Math.max(0, Math.min(maxExtra, HAND_LIMIT - run.hand.length));
   const matches = propCountFor(run.props, 'matchingDraw')
-    ? run.deck.filter(id => kindInRun(run, id) === first.kind).slice(0, Math.max(0, HAND_LIMIT - run.hand.length))
+    ? run.deck.filter(id => kindInRun(run, id) === first.kind).slice(0, extraSlots)
     : [];
   if (matches.length) run.deck = run.deck.filter(id => !matches.includes(id));
   const companions = matches.map(id => makeTile(run, id, first.paid));
@@ -159,12 +161,14 @@ function weightedJokerOffers(ids, count, shuffleItems) {
 }
 
 function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_BASE_COST) {
+  const fourCardShop = run.rulesVersion >= FOUR_CARD_SHOP_RULES;
+  const canBuyJokers = jokerRoom(run.jokers);
   const availableJokers = Object.keys(JOKERS).filter(id => !run.jokers.includes(id)
     && itemAvailableInRules(JOKERS[id], run.rulesVersion)
     && (run.rulesVersion < 31 || !['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(id))
     && (run.rulesVersion >= 31 || !['pairKing', 'untouched'].includes(id))
     && (!JOKERS[id].late || run.cleared >= 4)
-    && jokerRoom(run.jokers));
+    && (fourCardShop || canBuyJokers));
   const firstShop = run.cleared === 1 && rewardSummary && rerollCost === REROLL_BASE_COST && !run.shop;
   const openingJokers = firstShop ? availableJokers.filter(id =>
     (id === 'double' && run.roundMelds.some(meld => MELD_BY_ID[meld].family === '对子'))
@@ -174,8 +178,10 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
   const openingJoker = routeJokers.length ? weightedJokerOffers(routeJokers, 1, shuffleItems)[0]
     : openingJokers.length ? shuffleItems(openingJokers)[0] : null;
   const rest = availableJokers.filter(id => id !== openingJoker);
-  const offers = weightedJokerOffers(rest, openingJoker ? 2 : 3, shuffleItems);
-  const jokers = openingJoker ? [openingJoker, ...offers] : offers;
+  const jokerCount = fourCardShop ? SHOP_CARD_COUNT : 3;
+  const offers = weightedJokerOffers(rest, jokerCount - Number(Boolean(openingJoker)), shuffleItems);
+  const offeredJokers = openingJoker ? [openingJoker, ...offers] : offers;
+  const jokers = canBuyJokers ? offeredJokers : [];
   const directedIds = run.rulesVersion >= 31 ? [...new Set(run.roundPlanets ?? [])]
     : [...new Set(run.roundMelds.map(id => planetIdFor(id, run.rulesVersion)))];
   const directed = directedIds.length ? shuffleItems(directedIds)[0] : null;
@@ -183,14 +189,12 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
   const routePlanets = run.buildRoute
     ? otherPlanets.filter(id => BUILD_ROUTES[run.buildRoute]?.planets.includes(id)
       || (run.rulesVersion >= 31 && run.buildRoute === 'hu' && Object.hasOwn(HU_PLANETS, id))) : [];
-  let planets;
-  if (routePlanets.length) {
-    const target = shuffleItems(routePlanets)[0];
-    planets = directed ? [directed, target]
-      : [target, shuffleItems(otherPlanets.filter(id => id !== target))[0]];
-  } else {
-    const shuffled = shuffleItems(otherPlanets);
-    planets = directed ? [directed, shuffled[0]] : shuffled.slice(0, 2);
+  const planetCount = fourCardShop ? SHOP_CARD_COUNT : 2;
+  const planets = directed ? [directed] : [];
+  if (routePlanets.length) planets.push(shuffleItems(routePlanets)[0]);
+  if (planets.length < planetCount) {
+    // 优先保留出过的牌型与构筑方向，其余格子从未上架的牌谱中补齐。
+    planets.push(...shuffleItems(otherPlanets.filter(id => !planets.includes(id))).slice(0, planetCount - planets.length));
   }
   const tarots = shuffleItems(Object.keys(TAROTS).filter(id => itemAvailableInRules(TAROTS[id], run.rulesVersion))).slice(0, 2);
   // 牌灵与增益同铺上架，买满的就不再出现，刷新也不会再补。
@@ -200,7 +204,9 @@ function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = REROLL_B
   // 牌灵单独洗牌，四格货架不改变别的货架或锁定牌种的随机序列。
   const props = run.rulesVersion >= PROP_SHELF_RULES
     ? seededShuffle(run, 'propRandom', eligibleProps).slice(0, PROP_SHELF_SIZE) : eligibleProps;
+  // 展示保留已购卡片，购买仍使用下面会随库存扣除的在售列表。
   return { jokers, planets, tarots, props, rerollCost, rewardSummary, notice: '',
+    ...(fourCardShop && { offeredJokers, offeredPlanets: planets }),
     ...deckOffers(run, shuffleItems) };
 }
 
@@ -633,13 +639,17 @@ export function moveRun(run, input, options = {}) {
       }
       run.buildRoute = item;
       const route = BUILD_ROUTES[item];
-      if (!run.shop.jokers.some(id => route.jokers.includes(id))) {
+      const displayed = run.shop.offeredJokers;
+      const canReplace = !displayed || (run.shop.jokers.length > 0 && jokerRoom(run.jokers));
+      if (canReplace && !run.shop.jokers.some(id => route.jokers.includes(id))) {
         const available = route.jokers.filter(id => !run.jokers.includes(id) && !run.shop.jokers.includes(id)
           && (run.rulesVersion < 31 || !['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(id))
           && (!JOKERS[id].late || run.cleared >= 4));
         if (available.length) {
           const [offer] = weightedJokerOffers(available, 1, shuffleItems);
-          run.shop = { ...run.shop, jokers: [offer, ...run.shop.jokers.slice(1)] };
+          const slot = displayed ? Math.max(0, displayed.indexOf(run.shop.jokers[0])) : 0;
+          run.shop = { ...run.shop, jokers: [offer, ...run.shop.jokers.slice(1)],
+            ...(displayed && { offeredJokers: [...displayed.slice(0, slot), offer, ...displayed.slice(slot + 1)] }) };
         }
       }
       run.shop = { ...run.shop, notice: `已选择${route.name}方向，之后的小铺会优先提供相关锦囊和牌谱。` };
@@ -704,7 +714,7 @@ export function moveRun(run, input, options = {}) {
         ? `下一关起手 ${handSizeFor(run)} 张，之后每关都按这个张数补牌`
         : item === 'clearSuit'
           ? `牌库里的 ${clearedIds.length} 张${SUITS[clearedSuit]}牌已移除，下关生效`
-          : propEffectText(item, owned + 1);
+          : propEffectText(item, owned + 1, run.rulesVersion);
       const notice = `已备好「${prop.name}」，${effect}。`;
       run.shop = { ...run.shop, props: run.shop.props.filter(id => id !== item), notice };
       return {};

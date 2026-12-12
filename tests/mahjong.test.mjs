@@ -14,33 +14,40 @@ const fixtureTime = Date.UTC(2026, 11, 6, 12);
 const copy = (kind, n = 0, enhance) => ({ id: kind * 4 + n, kind, ...(enhance && { enhance }) });
 const operationId = n => `33333333-3333-4333-8333-${String(n).padStart(12, '0')}`;
 
-test('相思引摸打从牌墙取走同种实体牌，暂持 15 张后仍只弃一张', () => {
-  const hand = Array.from({ length: 11 }, (_, kind) => copy(kind));
-  const run = createRun('matching-peek', { seed: 7, opening: () => ({ hand, deck: [48, 52, 49, 53, 50, 51] }) });
-  run.props = { matchingDraw: 1 };
-  run.enhancements[50] = 'gold';
-  const result = moveRun(run, { action: 'peek-draw' });
-  assert.match(result.notice, /相思引.*4 张/);
-  assert.deepEqual(run.deck, [52, 53]);
-  assert.deepEqual(run.recentIds, [48, 49, 50, 51]);
-  assert.equal(publicRun(run).hand.length, HAND_LIMIT + 1);
-  assert.equal(run.discards, DISCARDS_PER_ROUND - 1);
-  assert.equal(run.hand.find(tile => tile.id === 50).enhance, 'gold');
-  assert.deepEqual(scoringContext(run).selfDrawCompanionIds, [49, 50, 51]);
-  assert.equal(moveRun(run, { action: 'finish-draw', ids: [0] }).error, undefined);
-  assert.equal(run.hand.length, HAND_LIMIT);
-  assert.ok(run.hand.some(tile => tile.id === 48));
+test('新版相思引摸打只额外取第一张同种实体牌，旧牌局按开局规则摸牌', () => {
+  const versions = [
+    { rulesVersion: CURRENT_RULES, companions: [49], remaining: [52, 53, 50, 51] },
+    { rulesVersion: 33, companions: [49, 50, 51], remaining: [52, 53] },
+  ];
+  for (const { rulesVersion, companions, remaining } of versions) {
+    const hand = Array.from({ length: 11 }, (_, kind) => copy(kind));
+    const run = createRun('matching-peek', { seed: 7, rulesVersion,
+      opening: () => ({ hand, deck: [48, 52, 49, 53, 50, 51] }) });
+    run.props = { matchingDraw: 1 };
+    run.enhancements[49] = 'gold';
+    const result = moveRun(run, { action: 'peek-draw' });
+    assert.ok(result.notice.startsWith(`相思引 · 摸进 ${companions.length + 1} 张`));
+    assert.deepEqual(run.deck, remaining);
+    assert.deepEqual(run.recentIds, [48, ...companions]);
+    assert.equal(publicRun(run).hand.length, hand.length + companions.length + 1);
+    assert.equal(run.discards, DISCARDS_PER_ROUND - 1);
+    assert.equal(run.hand.find(tile => tile.id === 49).enhance, 'gold');
+    assert.deepEqual(scoringContext(run).selfDrawCompanionIds, companions);
+    assert.equal(moveRun(run, { action: 'finish-draw', ids: [0] }).error, undefined);
+    assert.equal(run.hand.length, hand.length + companions.length);
+    assert.ok(run.hand.some(tile => tile.id === 48));
+  }
 });
 
 test('相思引配合三选一以选中的牌为准，同牌加摸只扣一次费用', () => {
   const hand = Array.from({ length: 11 }, (_, kind) => copy(kind));
-  const run = createRun('matching-pick', { seed: 7, opening: () => ({ hand, deck: [48, 52, 56, 53, 49] }) });
+  const run = createRun('matching-pick', { seed: 7, opening: () => ({ hand, deck: [48, 52, 56, 53, 49, 54] }) });
   run.props = { matchingDraw: 1, pickThree: 1 };
   assert.equal(moveRun(run, { action: 'paid-draw' }).error, undefined);
   assert.deepEqual(run.pendingPick.tiles.map(tile => tile.id), [48, 52, 56]);
   assert.match(moveRun(run, { action: 'pick-draw', ids: [52] }).notice, /相思引.*2 张/);
   assert.deepEqual(run.recentIds, [52, 53]);
-  assert.deepEqual(run.deck, [49, 48, 56]);
+  assert.deepEqual(run.deck, [49, 54, 48, 56]);
   assert.equal(run.gold, STARTING_GOLD - 1);
   assert.deepEqual(run.hand.slice(-2).map(tile => tile.paid), [true, true]);
 });
@@ -115,6 +122,41 @@ test('新版牌灵货架最多四种，购买后留空，旧版仍显示全部�
   const old = shopRun(32);
   assert.ok(old.shop.props.length > 4);
   assert.ok(!old.shop.props.includes('carryDiscards'));
+});
+
+test('新版小铺为锦囊和牌谱各提供四个卡位，购买后保留展示并在刷新时换货', () => {
+  const openShop = rulesVersion => {
+    const opening = () => ({ hand: [copy(0), copy(0, 1)], deck: [48, 52, 56] });
+    const run = createRun('four-card-shop', { seed: 7, rulesVersion, opening });
+    run.roundPoints = BLINDS[0].target - 1;
+    run.gold = 100;
+    assert.equal(moveRun(run, { action: 'play', ids: [0, 1] }).error, undefined);
+    return run;
+  };
+  const run = openShop(CURRENT_RULES);
+  const { offeredJokers, offeredPlanets } = run.shop;
+  assert.equal(new Set(offeredJokers).size, 4);
+  assert.equal(new Set(offeredPlanets).size, 4);
+  const [joker] = offeredJokers;
+  const [planet] = offeredPlanets;
+  assert.equal(joker, 'double');
+  assert.equal(planet, 'pair');
+  assert.equal(moveRun(run, { action: 'buy-joker', item: joker }).error, undefined);
+  assert.equal(moveRun(run, { action: 'buy-planet', item: planet }).error, undefined);
+  assert.deepEqual(run.shop.offeredJokers, offeredJokers);
+  assert.deepEqual(run.shop.offeredPlanets, offeredPlanets);
+  assert.deepEqual(run.shop.jokers, offeredJokers.slice(1));
+  assert.deepEqual(run.shop.planets, offeredPlanets.slice(1));
+  assert.ok(moveRun(run, { action: 'buy-joker', item: joker }).error);
+  assert.ok(moveRun(run, { action: 'buy-planet', item: planet }).error);
+  assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  assert.equal(new Set(run.shop.jokers).size, 4);
+  assert.equal(new Set(run.shop.planets).size, 4);
+  assert.ok(!run.shop.offeredJokers.includes(joker));
+
+  const old = openShop(34);
+  assert.equal(old.shop.jokers.length, 3);
+  assert.equal(old.shop.planets.length, 2);
 });
 
 test('本局锦囊不能退换', () => {
@@ -1033,6 +1075,7 @@ test('持有八个锦囊后，小铺拒绝购买第九个', () => {
   assert.deepEqual(run.jokers, kits);
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
   assert.deepEqual(run.shop.jokers, []);
+  assert.equal(new Set(run.shop.offeredJokers).size, 4);
 });
 
 test('加摸按 1→2→3→4 积分递增，第四张后维持 4 积分且都算手气牌', () => {
@@ -1136,7 +1179,7 @@ test('后院牌桌与独立麻将的记录按时间合并', async () => {
 
 test('点化符上架就锁定牌种，买下即点化该种牌，同种子结果一致', () => {
   const build = () => {
-    const run = createRun(operationId(1), { seed: 5 });
+    const run = createRun(operationId(1), { seed: 6 });
     // 起手先刷一次货架，让符牌按种子洗出真实的牌符组合。
     Object.assign(run, { phase: 'shop', cleared: 1, gold: 30,
       shop: { jokers: [], planets: [], tarots: ['gild'], props: [], rerollCost: 3 } });
