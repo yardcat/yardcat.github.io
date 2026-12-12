@@ -941,6 +941,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       button.type = 'button';
       button.dataset.tile = id;
       tile.dataset.suit = suit;
+      tile.dataset.kind = kind;
       if (enhance || tempRuby) tile.dataset.enhance = enhance ?? 'ruby';
       const details = [];
       const effect = ENHANCEMENTS[enhance];
