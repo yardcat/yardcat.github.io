@@ -310,7 +310,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     dialog.toggleAttribute('data-framed', resolved === 'sakura' || resolved === 'blue-gold');
     if (standalone) {
       document.documentElement.dataset.appearance = resolved;
-      const themeColors = { light: '#ecf0ff', dark: '#141b30', sakura: '#fae8ed', 'blue-gold': '#0a1936' };
+      const themeColors = { light: '#ecf0ff', dark: '#141b30', sakura: '#ef77a9', 'blue-gold': '#0a1936' };
       themeColor?.setAttribute('content', themeColors[resolved]);
     }
     requestAnimationFrame(positionRecommendedMenu);
