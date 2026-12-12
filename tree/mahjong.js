@@ -72,7 +72,7 @@ function jokerGrowthText(id, growth) {
 function tarotTriggerTag(tarot, kind, boss) {
   if (tarot.trigger === 'quicksand') return `弃+${quicksandChipsFor(kind, boss)}底`;
   if (tarot.trigger === 'dustSeal') return `留+${tarot.chips}底`;
-  if (tarot.trigger === 'yearKeeper') return `守岁+${tarot.gold}积`;
+  if (tarot.trigger === 'yearKeeper') return `留+${tarot.gold}积`;
   return tarot.trigger === 'gold' ? '+2积' : '复制';
 }
 
@@ -316,6 +316,19 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (themeColor && color) themeColor.content = color;
   }
 
+  // 图集只提供牌字和边框。加载失败时保留矢量牌字，避免出现空白牌。
+  let sakuraAtlas;
+  function loadSakuraAtlas() {
+    if (sakuraAtlas) return;
+    sakuraAtlas = new Image();
+    sakuraAtlas.onload = () => {
+      dialog.style.setProperty('--sakura-atlas', `url("${sakuraAtlas.src}")`);
+      dialog.dataset.sakuraReady = '';
+    };
+    sakuraAtlas.onerror = () => { sakuraAtlas = null; };
+    sakuraAtlas.src = new URL('./mahjong-sakura-atlas.webp?v=1.0.0', import.meta.url).href;
+  }
+
   function applyAppearance(preference) {
     const option = appearanceOptions.find(input => input.value === preference) ?? appearanceOptions[0];
     appearance = option.value;
@@ -323,6 +336,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const useDark = systemAppearance?.matches ?? (gardenPeriod === 'night');
     const resolved = appearance === 'system' ? (useDark ? 'dark' : 'light') : appearance;
     dialog.dataset.appearance = resolved;
+    if (resolved === 'sakura') loadSakuraAtlas();
     dialog.toggleAttribute('data-framed', resolved === 'sakura' || resolved === 'blue-gold');
     if (standalone) root.dataset.appearance = resolved;
     if (standalone || dialog.open) syncBrowserTheme();

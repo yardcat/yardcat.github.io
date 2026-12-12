@@ -80,6 +80,7 @@ const MAHJONG_ASSETS = new Set([
   '/tree/mahjong-sakura.webp',
   '/tree/mahjong-sakura-skin.webp',
   '/tree/mahjong-sakura-tile.webp',
+  '/tree/mahjong-sakura-atlas.webp',
   '/tree/mahjong-blue-gold.webp',
   '/tree/mahjong-blue-gold-skin.webp',
   '/tree/mahjong-blue-gold-tile.webp',
