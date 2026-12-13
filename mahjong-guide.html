@@ -105,18 +105,18 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
       <div id="tarots"></div>
       <h3>牌谱</h3>
       <p>小铺每轮上架 4 本牌谱，每本 3 积分，升一阶。货架会优先给上一关实际打出过的牌型或胡牌系列留一格。</p>
-      <p>聚财牌谱每升一阶，过关奖励再加 2 积分，出牌前余额每满 10 积分再加 0.5 倍，得分再乘 1.2。</p>
+      <p>聚财牌谱每升一阶，过关奖励再加 2 积分，出牌前余额每满 10 积分再加 0.5 倍，得分再乘 1.2。学过后，可将当前能出的牌型聚财：每张牌换 1 积分，牌面点数总和 ×2 累加为本关后续每手底分；消耗 1 次换牌机会并换回同样张数的牌。</p>
     </details>
   </section>
   <footer>计分采用花开半夏八关牌桌规则。</footer>
 </main>
 <script type="module">
-import { playRewardsFor } from './tree/mahjong-engine.mjs?v=1.4.92';
+import { playRewardsFor } from './tree/mahjong-engine.mjs?v=1.4.94';
 import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
   PROPS, SUITS, TAROTS, itemAvailableInRules, meldGoldFor, meldStats, planetIdFor, planetName, propCostFor, propDescription,
   resolvePlaySelection, tarotDescriptionFor, tileName, WEALTH_BOOK,
-} from './tree/mahjong-rules.mjs?v=3.6.86';
+} from './tree/mahjong-rules.mjs?v=3.6.88';
 
 const $ = id => document.getElementById(id);
 const hand = [];

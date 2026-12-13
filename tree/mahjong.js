@@ -2,7 +2,7 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, playRewardsFor, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.92';
+} from './mahjong-engine.mjs?v=1.4.94';
 import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.23';
 import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.56';
 import {
@@ -12,9 +12,9 @@ import {
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, diamondChipsFor, diamondChipsPerPlayFor, discardTileLimitFor, extraDrawCost, isSingleSuit, isSupportedRulesVersion,
   growthChipsPerTrigger, itemAvailableInRules, jokerFor, jokerRoom, lastResortFactor, meldGoldFor, meldStats, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propDescription,
   propEffectText, quicksandChipsFor,
-  resolvePlaySelection, selfDrawMultiplierFor, straightRunFactor, tarotCostFor, tarotDescriptionFor, tarotGoldFor, tileName, tileSuit,
-  WEALTH_BOOK, wealthBookEffects,
-} from './mahjong-rules.mjs?v=3.6.86';
+  resolvePlaySelection, selfDrawMultiplierFor, straightRunFactor, tarotCostFor, tarotDescriptionFor, tarotGoldFor, tileName, tileRank, tileSuit,
+  WEALTH_BOOK, WEALTH_CONVERSION_RULES, wealthBookEffects,
+} from './mahjong-rules.mjs?v=3.6.88';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -257,7 +257,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   }
   const selection = new Set();
   const buttons = Object.fromEntries(
-    ['start', 'draw', 'discard', 'play', 'hint', 'clear', 'settle', 'reroll', 'next-round', 'elite'].map(action => [action, find(action)]),
+    ['start', 'draw', 'discard', 'play', 'wealth', 'hint', 'clear', 'settle', 'reroll', 'next-round', 'elite'].map(action => [action, find(action)]),
   );
   let token;
   let state;
@@ -335,6 +335,12 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const face = make('span', '', 'mahjong-tile-face');
     paintFace(face, entry.kind);
     tile.append(face);
+    if (triggers.includes('yearKeeper')) {
+      tile.dataset.yearKeeper = 'true';
+      const stamp = make('span', '岁', 'mahjong-year-keeper-stamp');
+      stamp.setAttribute('aria-hidden', 'true');
+      tile.append(stamp);
+    }
   }
 
   function paintAppearanceSample() {
@@ -1009,6 +1015,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     buttons.play.disabled = blocked || buttons.play.hidden;
     const selfDraw = meld?.selfDrawBonus !== undefined;
     const playGold = meld ? playRewardsFor(meld, play.tiles, game).total : 0;
+    const wealthChips = play?.tiles.reduce((total, tile) => total + tileRank(tile.kind) * 2, 0) ?? 0;
+    buttons.wealth.hidden = !meld || game.rulesVersion < WEALTH_CONVERSION_RULES || !(game.levels?.[WEALTH_BOOK.id] > 0);
+    buttons.wealth.disabled = blocked || buttons.wealth.hidden || !game.discards || !game.deckCount;
+    buttons.wealth.textContent = `聚财 · +${play?.tiles.length ?? 0} 积分`;
+    buttons.wealth.title = `消耗 1 次换牌机会，换回同样张数的牌；本关后续每手底分 +${wealthChips}。`;
     const playLabel = playIds.length < selected.length ? `出 ${playIds.length} 张` : '出牌';
     buttons.play.classList.toggle('is-self-draw', selfDraw);
     buttons.play.textContent = canFinishDraw ? '打出所选' : meld
@@ -1123,6 +1134,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       };
       if (effects.length) {
         const strip = effectButton('mahjong-tile-effects');
+        if (triggers.includes('yearKeeper')) strip.classList.add('is-year-keeper');
         // 多重效果换行会挤掉小屏上的花色，收在原有的牌面详情里。
         if (tile.dataset.glass === 'prism' && effects.length > 2) {
           strip.textContent = `${effects.length} 项`;
@@ -1220,6 +1232,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       game.changedCount ? `改牌 ×${game.changedCount}` : '',
       game.removedCount ? `移除 ×${game.removedCount}` : '',
       game.roundQuicksandChips ? `流沙符 · 本关每手 +${game.roundQuicksandChips} 底分` : '',
+      game.roundWealthChips ? `聚财 · 本关每手 +${game.roundWealthChips} 底分` : '',
     ].filter(Boolean);
     find('deck-enhances').textContent = parts.join(' · ') || '当前牌库没有牌符改动。';
 
@@ -2320,6 +2333,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   });
   find('peek-draw').addEventListener('click', () => act('peek-draw'));
   buttons.discard.addEventListener('click', () => act('discard', { ids: [...selection] }));
+  buttons.wealth.addEventListener('click', () => act('wealth-convert', { ids: playIds }));
   buttons.play.addEventListener('click', () => {
     if (state?.game?.pendingDraw && selection.size === 1) act('finish-draw', { ids: [...selection] });
     else act('play', { ids: playIds });

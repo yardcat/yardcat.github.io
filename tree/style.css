@@ -2166,6 +2166,37 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 .mahjong [data-glass="gold"] { --glass-slot: 5; --glass-base: #ffd254; }
 .mahjong [data-glass="prism"] { --glass-slot: 6; --glass-base: #ece2ff; }
 .mahjong [data-glass="diamond"] { --glass-slot: 7; --glass-base: #d9f6ff; }
+.mahjong :is(.mahjong-tile, .mahjong-tarot-tile)[data-year-keeper] {
+  border-color: #ffe2a0;
+  border-bottom-color: #a7652f;
+  box-shadow: 0 0 0 1px #d89a3f9c, 0 3px 10px #9a5b2840, var(--mahjong-tile-depth);
+}
+.mahjong :is(.mahjong-tile, .mahjong-tarot-tile)[data-year-keeper]:not([data-glass]) {
+  --mahjong-tile-color: #fff0bd;
+  --mahjong-tile-edge: #bd7a30;
+  --mahjong-tile-reflection: #f4c96f9c;
+  background-image: radial-gradient(ellipse at 76% 82%, #fff1b880, transparent 55%),
+    linear-gradient(145deg, #fff8df, #f2d184 62%, #e7b55e);
+}
+.mahjong .mahjong-year-keeper-stamp {
+  position: absolute;
+  z-index: 3;
+  top: .08rem;
+  inset-inline-end: .08rem;
+  display: grid;
+  place-items: center;
+  width: .7rem;
+  aspect-ratio: 1;
+  border: 1px solid #fff0c2;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #e9b75c, #a73832 78%);
+  box-shadow: 0 0 0 1px #8b4c2878, inset 0 1px 2px #fff0bc;
+  color: #fff3cf;
+  font-size: .46rem;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+}
 :is(.mahjong-tile, .mahjong-tarot-tile)[data-glass] {
   --mahjong-tile-depth: 0 .1rem .1rem #04182f52, 0 .28rem .38rem -.07rem #051a2a5c;
   grid-template-columns: minmax(0, 1fr);
@@ -2279,6 +2310,10 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   cursor: help;
 }
 .mahjong-tile:not(.is-selected) .mahjong-tile-quicksand {
+  display: flex;
+  pointer-events: none;
+}
+.mahjong-tile:not(.is-selected) .mahjong-tile-effects.is-year-keeper {
   display: flex;
   pointer-events: none;
 }

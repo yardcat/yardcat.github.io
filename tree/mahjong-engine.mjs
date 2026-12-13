@@ -3,10 +3,10 @@ import {
   HAND_LIMIT, HU_GOLD, HU_PLANETS, JOKERS, KIT_REFRESH_RULES, MATCHING_DRAW_LIMIT_RULES, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST,
   PLAYS_PER_ROUND, PLAY_REWARDS_RULES, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS, WEALTH_BOOK,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerFor, jokerRoom, meldStats,
-  itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText, tarotCostFor, tarotGoldFor,
+  itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText, tarotCostFor, tarotGoldFor, WEALTH_CONVERSION_RULES,
   quicksandChipsFor, rerollBaseCostFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit, wealthBookEffects,
-} from './mahjong-rules.mjs?v=3.6.86';
+} from './mahjong-rules.mjs?v=3.6.88';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -315,7 +315,7 @@ export function createRun(id, { now = Date.now(), opening, seed = crypto.getRand
     ...dealt,
     ...random,
     roundResults: [], roundMelds: [],
-    removedIds: [], tileKinds: {}, jokerGrowth: {}, roundDrawSpend: 0,
+    removedIds: [], tileKinds: {}, jokerGrowth: {}, roundDrawSpend: 0, roundWealthChips: 0,
     wildRandom: seed ^ 0x76F43C21,
     ...(experimentalOpeningSize !== STARTING_HAND && { experimentalOpeningSize }),
     phase: 'playing',
@@ -371,7 +371,7 @@ export function publicRun(run) {
     discardBoostUsed: run.discardBoostUsed ?? false, discardRebateUsed: run.discardRebateUsed ?? false,
     carriedDiscards: run.carriedDiscards ?? 0, nextRoundCarry: run.nextRoundCarry ?? 0,
     openingCarry: run.openingCarry ?? 0,
-    roundQuicksandChips: run.roundQuicksandChips ?? 0,
+    roundQuicksandChips: run.roundQuicksandChips ?? 0, roundWealthChips: run.roundWealthChips ?? 0,
     jokers, levels, hand: run.pendingDraw ? [...hand, run.pendingDraw] : hand, lastFamily, lastPlay, recentIds, enhancedCounts,
     shop,
     // 货架上每张点化符锁定的牌种，前端要按它画牌面。
@@ -422,7 +422,8 @@ export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
     selfDrawCompanionIds: selfDrawTileId != null && selfDrawTileId === run.selfDrawTileId
       && propCountFor(run.props, 'matchingDraw') ? (run.recentIds ?? []).filter(id => id !== selfDrawTileId) : [],
     huOnly: Boolean(run.pendingDraw),
-    hand, discards: run.discards, roundQuicksandChips: run.roundQuicksandChips, tarotTriggers: run.tarotTriggers,
+    hand, discards: run.discards, roundQuicksandChips: run.roundQuicksandChips,
+    roundWealthChips: run.roundWealthChips ?? 0, tarotTriggers: run.tarotTriggers,
     untouchedRound: (run.roundDraws ?? 0) === 0 && run.discards === roundDiscardsFor(run),
     jokerGrowth: run.jokerGrowth, removedCount: run.removedCount ?? run.removedIds?.length,
     wildKind: run.wildKind,
@@ -488,6 +489,38 @@ export function playRewardsFor(meld, tiles, game) {
   const wealthGold = propCountFor(game.props, 'wealthPlay') ? 2 : 0;
   const total = huGold + meldGold + jokerGold + siphonGold + hoarderGold + wealthGold;
   return { total, huGold, meldGold, jokerGold, siphonGold, ...(hoarderGold && { hoarderGold }), ...(wealthGold && { wealthGold }) };
+}
+
+function convertMeldToWealth(run, ids) {
+  if (run.phase !== 'playing' || run.rulesVersion < WEALTH_CONVERSION_RULES
+    || !(run.levels?.[WEALTH_BOOK.id] > 0)) return { error: '请先研读聚财牌谱，再使用聚财。' };
+  if (run.openingStep) return { error: '请先完成定缺。' };
+  if (!run.discards) return { error: '本关的换牌次数已经用完。' };
+  const source = run.pendingDraw ? [...run.hand, run.pendingDraw] : run.hand;
+  const selected = selectTiles(source, ids, 2, HAND_LIMIT);
+  if (!selected) return { error: `请选择 2–${HAND_LIMIT} 张手牌聚财。` };
+  const context = scoringContext(run);
+  const meld = evaluateMeld(selected, context);
+  if (!meld) return { error: '请选择当前可以打出的牌型聚财。' };
+  if (run.pendingDraw && (meld.family !== '川麻胡牌'
+    || !ids.some(id => id === run.pendingDraw.id || context.selfDrawCompanionIds.includes(id)))) {
+    return { error: '请用新摸的牌胡牌，或先打出一张牌。' };
+  }
+  const deck = deckAfterDiscard(run, selected);
+  if (!deck.length) return { error: '封牌匣会封存余下的牌，请调整要聚财的牌。' };
+  const chips = selected.reduce((total, tile) => total + tileRank(tile.kind) * 2, 0);
+  run.deck = deck;
+  run.hand = run.hand.filter(tile => !ids.includes(tile.id));
+  run.pendingDraw = null;
+  run.selfDrawTileId = null;
+  run.roundWealthChips = (run.roundWealthChips ?? 0) + chips;
+  run.gold += selected.length;
+  spendDiscard(run);
+  if (new Set(selected.map(tile => tile.kind)).size < selected.length
+    || selected.some(tile => [1, 9].includes(tileRank(tile.kind)))) growJoker(run, 'scrap');
+  run.recentIds = drawFromDeck(run, selected.length);
+  const effect = discardEffects(run, selected);
+  return { notice: `聚财 · 消耗 1 次换牌，获得 ${selected.length} 积分 · 本关底分 +${chips}${effect}` };
 }
 
 function play(run, ids, shuffleItems, shuffleBoss) {
@@ -605,8 +638,14 @@ function play(run, ids, shuffleItems, shuffleBoss) {
       run.gold += bookGold;
     }
     if (propCountFor(run.props, 'fewerDiscardsGold')) {
-      feedback.fewerDiscardsGold = 5;
+      feedback.fewerDiscardsGold = 7;
       run.gold += feedback.fewerDiscardsGold;
+    }
+    const unusedActionsGold = propCountFor(run.props, 'unusedDiscardsGold')
+      ? (Math.max(0, run.discards ?? 0) + Math.max(0, run.plays ?? 0)) * 5 : 0;
+    if (unusedActionsGold) {
+      feedback.unusedDiscardsGold = unusedActionsGold;
+      run.gold += unusedActionsGold;
     }
     if (run.cleared === blinds.length) {
       if (!run.plays) return { reason: 'cleared', feedback };
@@ -615,7 +654,8 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     }
     if (propCountFor(run.props, 'carryDiscards')) {
       // 把本关的新额度单独记下，旧额度到期，也不能靠小铺购买追补。
-      run.nextRoundCarry = run.discards - (run.carriedDiscards ?? 0);
+      run.nextRoundCarry = propCountFor(run.props, 'unusedDiscardsGold')
+        ? 0 : run.discards - (run.carriedDiscards ?? 0);
     }
     const base = blind.reward;
     const handsBonus = run.plays;
@@ -626,7 +666,8 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     run.shop = rollShop(run, shuffleItems, { base, handsBonus, interest, total });
     if (propCountFor(run.props, 'freeReroll')) run.shop = withFreeReroll(run.shop);
     const extras = [playGold && `出牌奖励 +${playGold} 积分`, drawRefund && `借东风返还 ${drawRefund} 积分`,
-      feedback.yearKeeperGold && `守岁符 +${feedback.yearKeeperGold} 积分`].filter(Boolean);
+      feedback.yearKeeperGold && `守岁符 +${feedback.yearKeeperGold} 积分`,
+      feedback.unusedDiscardsGold && `余换生金 +${feedback.unusedDiscardsGold} 积分`].filter(Boolean);
     return { feedback, ...(extras.length && { notice: extras.join(' · ') }) };
   }
   if (!run.plays) {
@@ -689,6 +730,7 @@ export function moveRun(run, input, options = {}) {
     return { notice: receiveDraw(run, chosen, { needsDiscard, label: needsDiscard ? '三选一摸进' : '三选一收下' }) };
   }
   if (run.pendingPick) return { error: '请先从翻开的牌中选 1 张收入手牌。' };
+  if (action === 'wealth-convert') return convertMeldToWealth(run, ids);
 
   if (run.pendingDraw) {
     if (action === 'play') return play(run, ids, shuffleItems, shuffleBoss);
@@ -917,6 +959,7 @@ export function moveRun(run, input, options = {}) {
       run.roundDrawSpend = 0;
       run.roundPoints = 0;
       run.plays = PLAYS_PER_ROUND;
+      run.roundWealthChips = 0;
       run.openingCarry = run.nextRoundCarry ?? 0;
       run.carriedDiscards = run.openingCarry;
       run.nextRoundCarry = 0;

@@ -53,6 +53,8 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 56：提高钻石符、吸金符和守岁符的收益。
 // 57：调整吸金符、清一色和守财猫的积分奖励。
 // 58：新增按局内积分增加得分或收益的增益。
+// 59：增加将剩余换牌次数转为积分的牌灵，并强化积分流派。
+// 60：聚财牌谱允许用合法牌型换积分并累加本关底分。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
 const LOWER_REROLL_COST_RULES = 36;
@@ -79,7 +81,9 @@ const SINGLE_SUIT_ROUND_RULES = 55;
 const TAROT_REWARDS_RULES = 56;
 export const PLAY_REWARDS_RULES = 57;
 export const WEALTH_BUILD_RULES = 58;
-export const CURRENT_RULES = WEALTH_BUILD_RULES;
+export const UNUSED_DISCARD_GOLD_RULES = 59;
+export const WEALTH_CONVERSION_RULES = 60;
+export const CURRENT_RULES = WEALTH_CONVERSION_RULES;
 export const isSupportedRulesVersion = version => Number.isInteger(version) && version >= 29 && version <= CURRENT_RULES;
 export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
 export const SHOP_CARD_COUNT = 4;
@@ -384,7 +388,11 @@ export const PROPS = {
   },
   fewerDiscardsGold: {
     id: 'fewerDiscardsGold', name: '惜换生财', cost: 6, kind: 'discard', cap: 1, sinceRules: WEALTH_BUILD_RULES,
-    description: '从下一关起，每关少 1 次换牌机会，过关额外获得 5 积分。',
+    description: '从下一关起，每关少 1 次换牌机会，过关额外获得 7 积分。',
+  },
+  unusedDiscardsGold: {
+    id: 'unusedDiscardsGold', name: '余换生金', cost: 6, kind: 'gold', cap: 1, sinceRules: UNUSED_DISCARD_GOLD_RULES,
+    description: '每次过关时，将剩余换牌次数与未出牌次数合并兑换积分，每次 +5。',
   },
 };
 const SINGLE_PROP_PRICES = { clearSuit: 16, extraDiscardTile: 12, pickThree: 16 };
@@ -668,7 +676,8 @@ function scoreMeld(tiles, context, replacement) {
   if (tiles.length < 2 || tiles.length > HAND_LIMIT) return null;
   const { jokers = [], levels = {}, lastFamily = null, gold = 0, playsLeft = PLAYS_PER_ROUND,
     boss = null, huBlocked = false, lastMeldId = null,
-    selfDrawAvailable = false, selfDrawTileId, selfDrawCompanionIds = [], roundQuicksandChips = 0, tarotTriggers } = context;
+    selfDrawAvailable = false, selfDrawTileId, selfDrawCompanionIds = [], roundQuicksandChips = 0,
+    roundWealthChips = 0, tarotTriggers } = context;
   const gapRun = jokers.includes('gapRun');
   const includesDraw = selfDrawAvailable && selfDrawTileId != null
     && tiles.some(tile => tile.id === selfDrawTileId || selfDrawCompanionIds.includes(tile.id));
@@ -776,7 +785,8 @@ function scoreMeld(tiles, context, replacement) {
   for (const meld of MELDS) {
     if (!matches[meld.id] || (context.huOnly && meld.family !== '川麻胡牌')) continue;
     const stats = meldStats(meld.id, levels, tiles.length, context.rulesVersion);
-    let chips = stats.chips + tileChips + enhanceAddChips + diamondChips + paidCount * PAID_TILE_CHIPS + roundQuicksandChips + dustChips;
+    let chips = stats.chips + tileChips + enhanceAddChips + diamondChips + paidCount * PAID_TILE_CHIPS
+      + roundQuicksandChips + roundWealthChips + dustChips;
     let mult = stats.mult + enhanceAddMult + paidCount * PAID_TILE_MULT;
     const factors = [];
     const multiplyMult = factor => {
@@ -789,6 +799,10 @@ function scoreMeld(tiles, context, replacement) {
     const multFactors = [];
     const addFactorPart = part => (context.rulesVersion === 29 ? multParts : multFactors).push(part);
     const triggers = [];
+    if (roundWealthChips) {
+      chipParts.push(`聚财(${roundWealthChips})`);
+      triggers.push(`聚财牌谱 ${roundWealthChips}底`);
+    }
     const wealthLevel = levels[WEALTH_BOOK.id];
     if (wealthLevel && (context.rulesVersion ?? CURRENT_RULES) >= WEALTH_BUILD_RULES) {
       const book = wealthBookEffects(wealthLevel, gold);
