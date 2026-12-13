@@ -55,6 +55,7 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 58：新增按局内积分增加得分或收益的增益。
 // 59：增加将剩余换牌次数转为积分的牌灵，并强化积分流派。
 // 60：聚财牌谱允许用合法牌型换积分并累加本关底分。
+// 61：新牌局移除积分流派选择，保留积分增益本身。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
 const LOWER_REROLL_COST_RULES = 36;
@@ -83,7 +84,8 @@ export const PLAY_REWARDS_RULES = 57;
 export const WEALTH_BUILD_RULES = 58;
 export const UNUSED_DISCARD_GOLD_RULES = 59;
 export const WEALTH_CONVERSION_RULES = 60;
-export const CURRENT_RULES = WEALTH_CONVERSION_RULES;
+const WEALTH_ROUTE_REMOVED_RULES = 61;
+export const CURRENT_RULES = WEALTH_ROUTE_REMOVED_RULES;
 export const isSupportedRulesVersion = version => Number.isInteger(version) && version >= 29 && version <= CURRENT_RULES;
 export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
 export const SHOP_CARD_COUNT = 4;
@@ -103,7 +105,7 @@ export const BUILD_ROUTES = {
     planets: ['sequence', 'fourRun', 'long', 'pingHu'] },
   hu: { name: '留听', jokers: ['lamp', 'wind', 'shiny', 'smallHu', 'wildcard', 'flexSevenPairs', 'selfDrawBloom'],
     planets: ['pingHu', 'sevenPairs', 'daiYaoJiu'] },
-  wealth: { name: '积分', jokers: ['wealthChips', 'hoarder'], planets: ['wealthBook'], sinceRules: WEALTH_BUILD_RULES },
+  wealth: { name: '积分', jokers: ['wealthChips', 'hoarder'], planets: ['wealthBook'], sinceRules: WEALTH_BUILD_RULES, untilRules: WEALTH_ROUTE_REMOVED_RULES },
 };
 export const extraDrawCost = (roundDraws = 0, props = null) => Math.max(
   0,
