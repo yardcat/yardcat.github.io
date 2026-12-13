@@ -1,12 +1,12 @@
 import {
   BLINDS, BUILD_ROUTES, CURRENT_RULES, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, FOUR_TAROT_SHOP_RULES, GROWTH_BALANCE_RULES,
   HAND_LIMIT, HU_GOLD, HU_PLANETS, JOKERS, KIT_REFRESH_RULES, MATCHING_DRAW_LIMIT_RULES, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST,
-  PLAYS_PER_ROUND, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
+  PLAYS_PER_ROUND, PLAY_REWARDS_RULES, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS, WEALTH_BOOK,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerFor, jokerRoom, meldStats,
   itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText, tarotCostFor, tarotGoldFor,
   quicksandChipsFor, rerollBaseCostFor, rewardFor,
-  tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.83';
+  tileKind, tileName, tileRank, tileSuit, wealthBookEffects,
+} from './mahjong-rules.mjs?v=3.6.86';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -17,11 +17,15 @@ const activeTiles = run => WALL_IDS.filter(id => !run.removedIds?.includes(id));
 const kindInRun = (run, id) => run.tileKinds?.[id] ?? tileKind(id);
 // 起手张数按本局买下的「多抓一张」累加，手牌上限仍由 HAND_LIMIT 把关。
 const handSizeFor = run => (run.experimentalOpeningSize ?? STARTING_HAND) + propCountFor(run.props, 'extraHand');
+const roundDiscardsFor = run => DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard')
+  - propCountFor(run.props, 'fewerDiscardsGold') + (run.openingCarry ?? 0);
 const PLANET_IDS = MELDS.map(meld => meld.id);
 export const availablePlanets = (rulesVersion = CURRENT_RULES) => [...new Set([...PLANET_IDS
   .filter(id => rulesVersion < 31 ? !['threePair', 'fourPair', 'fivePairsHu', 'sixPairsHu'].includes(id)
     : !['house', 'pureHouse'].includes(id) && MELD_BY_ID[id].family !== '川麻胡牌')
-  .map(id => planetIdFor(id, rulesVersion)), ...(rulesVersion >= 31 ? Object.keys(HU_PLANETS).filter(id => itemAvailableInRules(HU_PLANETS[id], rulesVersion)) : [])])];
+  .map(id => planetIdFor(id, rulesVersion)), ...(rulesVersion >= 31 ? Object.keys(HU_PLANETS).filter(id => itemAvailableInRules(HU_PLANETS[id], rulesVersion)) : []),
+  ...(itemAvailableInRules(WEALTH_BOOK, rulesVersion) ? [WEALTH_BOOK.id] : [])])];
+const nextPlanetLevel = (run, id) => (run.levels[id] ?? (id === WEALTH_BOOK.id ? 0 : 1)) + 1;
 
 export function shuffle(items) {
   const order = [...items];
@@ -419,8 +423,7 @@ export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
       && propCountFor(run.props, 'matchingDraw') ? (run.recentIds ?? []).filter(id => id !== selfDrawTileId) : [],
     huOnly: Boolean(run.pendingDraw),
     hand, discards: run.discards, roundQuicksandChips: run.roundQuicksandChips, tarotTriggers: run.tarotTriggers,
-    untouchedRound: (run.roundDraws ?? 0) === 0
-      && run.discards === DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard') + (run.openingCarry ?? 0),
+    untouchedRound: (run.roundDraws ?? 0) === 0 && run.discards === roundDiscardsFor(run),
     jokerGrowth: run.jokerGrowth, removedCount: run.removedCount ?? run.removedIds?.length,
     wildKind: run.wildKind,
     huBlocked: run.boss === 'missingSuit'
@@ -471,6 +474,22 @@ function discardEffects(run, tiles) {
   return notices.length ? ` ${notices.join(' · ')}` : '';
 }
 
+// 计分预览和正式出牌都用实际打出的牌以及出牌前的积分余额。
+export function playRewardsFor(meld, tiles, game) {
+  const rulesVersion = game.rulesVersion ?? CURRENT_RULES;
+  const huGold = meld.family === '川麻胡牌' ? meld.huGold ?? HU_GOLD : 0;
+  const meldGold = meld.meldGold ?? 0;
+  const jokerGold = game.jokers?.includes('treasure258') && tiles.every(tile => [2, 5, 8].includes(tileRank(tile.kind))) ? 2 : 0;
+  const siphonKinds = game.tarotTriggers?.siphon ?? [];
+  const siphonCount = tiles.filter(tile => siphonKinds.includes(tile.kind)).length;
+  const siphonGold = tarotGoldFor('siphon', rulesVersion) * (rulesVersion >= PLAY_REWARDS_RULES ? siphonCount : Math.min(1, siphonCount));
+  const hoarderGold = rulesVersion >= PLAY_REWARDS_RULES && game.jokers?.includes('hoarder')
+    ? Math.floor((game.gold ?? 0) / 2) : 0;
+  const wealthGold = propCountFor(game.props, 'wealthPlay') ? 2 : 0;
+  const total = huGold + meldGold + jokerGold + siphonGold + hoarderGold + wealthGold;
+  return { total, huGold, meldGold, jokerGold, siphonGold, ...(hoarderGold && { hoarderGold }), ...(wealthGold && { wealthGold }) };
+}
+
 function play(run, ids, shuffleItems, shuffleBoss) {
   const source = run.pendingDraw ? [...run.hand, run.pendingDraw] : run.hand;
   const selected = selectTiles(source, ids, 2, HAND_LIMIT);
@@ -493,18 +512,11 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     // -1 表示本关已经混色，只有进入下一关才会重置。
     run.roundPlayedSuit = selected.every(tile => tileSuit(tile.kind) === suit) ? suit : -1;
   }
-  // 触发效果按实体牌的当前牌种判定：复制符过继的新牌也能继续触发。
-  const fired = new Set();
-  for (const tile of selected) {
-    for (const [id, kinds] of Object.entries(run.tarotTriggers ?? {})) {
-      const trigger = TAROTS[id]?.trigger;
-      if ((trigger === 'copy' || trigger === 'gold') && kinds.includes(kindInRun(run, tile.id))) fired.add(trigger);
-    }
-  }
+  const copyFired = selected.some(tile => run.tarotTriggers?.copy?.includes(tile.kind));
   run.pendingDraw = null;
   run.pendingCopy = false;
   run.hand = run.hand.filter(entry => !ids.includes(entry.id));
-  const copyReady = fired.has('copy') && run.hand.length < HAND_LIMIT;
+  const copyReady = copyFired && run.hand.length < HAND_LIMIT;
   run.points += meld.score;
   run.roundPoints += meld.score;
   run.plays -= 1;
@@ -539,13 +551,9 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     run.jokerGrowth = { ...run.jokerGrowth,
       straightRun: meld.family === '连张' ? (run.jokerGrowth?.straightRun ?? 0) + 1 : 0 };
   }
-  const huGold = meld.family === '川麻胡牌' ? meld.huGold ?? HU_GOLD : 0;
-  const meldGold = meld.meldGold ?? 0;
-  const jokerGold = run.jokers.includes('treasure258') && selected.every(tile => [2, 5, 8].includes(tileRank(tile.kind))) ? 2 : 0;
-  const siphonGold = fired.has('gold') ? tarotGoldFor('siphon', run.rulesVersion) : 0;
-  run.gold += huGold + meldGold + jokerGold + siphonGold;
-  const playGold = huGold + meldGold + jokerGold + siphonGold;
-  const feedback = { score: meld.score, huGold, meldGold, jokerGold, siphonGold, roundGold: 0, refundGold: 0 };
+  const { total: playGold, ...rewards } = playRewardsFor(meld, selected, run);
+  run.gold += playGold;
+  const feedback = { score: meld.score, ...rewards, roundGold: 0, refundGold: 0 };
   if (diamonds.length) feedback.diamondCount = diamonds.length;
   if (meld.selfDrawBonus !== undefined) {
     run.selfDrawUsed = true;
@@ -591,6 +599,15 @@ function play(run, ids, shuffleItems, shuffleBoss) {
       feedback.yearKeeperGold = tarotGoldFor('yearKeeper', run.rulesVersion);
       run.gold += feedback.yearKeeperGold;
     }
+    const bookGold = wealthBookEffects(run.levels[WEALTH_BOOK.id]).roundGold;
+    if (bookGold) {
+      feedback.wealthBookGold = bookGold;
+      run.gold += bookGold;
+    }
+    if (propCountFor(run.props, 'fewerDiscardsGold')) {
+      feedback.fewerDiscardsGold = 5;
+      run.gold += feedback.fewerDiscardsGold;
+    }
     if (run.cleared === blinds.length) {
       if (!run.plays) return { reason: 'cleared', feedback };
       run.phase = 'final-choice';
@@ -617,7 +634,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     return { reason: 'failed', feedback };
   }
   const notes = playGold ? [`出牌奖励 +${playGold} 积分`] : [];
-  if (fired.has('copy')) notes.push(copyReady ? '复制符已触发 · 请选一张手牌复制' : '手牌已满，复制符未触发');
+  if (copyFired) notes.push(copyReady ? '复制符已触发 · 请选一张手牌复制' : '手牌已满，复制符未触发');
   if (copyReady) {
     // 留住补牌，等玩家选完复制目标再补，避免复制后超过 14 张。
     run.pendingCopy = true;
@@ -703,15 +720,17 @@ export function moveRun(run, input, options = {}) {
 
   if (run.phase === 'shop') {
     if (action === 'choose-route') {
-      if (run.cleared !== 1 || run.buildRoute || !Object.hasOwn(BUILD_ROUTES, item)) {
+      if (run.cleared !== 1 || run.buildRoute || !Object.hasOwn(BUILD_ROUTES, item)
+        || !itemAvailableInRules(BUILD_ROUTES[item], run.rulesVersion)) {
         return { error: '当前无法选择构筑方向。' };
       }
       run.buildRoute = item;
       const route = BUILD_ROUTES[item];
       const displayed = run.shop.offeredJokers;
       const canReplace = !displayed || (run.shop.jokers.length > 0 && jokerRoom(run.jokers));
-      if (canReplace && !run.shop.jokers.some(id => route.jokers.includes(id))) {
-        const available = route.jokers.filter(id => !run.jokers.includes(id) && !run.shop.jokers.includes(id)
+      const openingRouteJokers = item === 'wealth' ? ['wealthChips'] : route.jokers;
+      if (canReplace && !run.shop.jokers.some(id => openingRouteJokers.includes(id))) {
+        const available = openingRouteJokers.filter(id => !run.jokers.includes(id) && !run.shop.jokers.includes(id)
           && itemAvailableInRules(JOKERS[id], run.rulesVersion)
           && (run.rulesVersion < 31 || !['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(id))
           && (!JOKERS[id].late || run.cleared >= 4));
@@ -723,12 +742,13 @@ export function moveRun(run, input, options = {}) {
         }
       }
       const displayedPlanets = run.shop.offeredPlanets ?? run.shop.planets;
-      if (run.rulesVersion >= GROWTH_BALANCE_RULES && item === 'pairs'
-        && run.shop.planets?.length && !displayedPlanets.includes('bigPairsBook')) {
+      const preferredBook = item === 'wealth' ? WEALTH_BOOK.id
+        : item === 'pairs' && run.rulesVersion >= GROWTH_BALANCE_RULES ? 'bigPairsBook' : null;
+      if (preferredBook && run.shop.planets?.length && !displayedPlanets.includes(preferredBook)) {
         const replaced = run.shop.planets.at(-1);
         run.shop = { ...run.shop,
-          planets: run.shop.planets.map(id => id === replaced ? 'bigPairsBook' : id),
-          offeredPlanets: displayedPlanets.map(id => id === replaced ? 'bigPairsBook' : id) };
+          planets: run.shop.planets.map(id => id === replaced ? preferredBook : id),
+          offeredPlanets: displayedPlanets.map(id => id === replaced ? preferredBook : id) };
       }
       run.shop = { ...run.shop, notice: `已选择${route.name}方向，之后的小铺会优先提供相关锦囊和牌谱。` };
       return {};
@@ -745,7 +765,7 @@ export function moveRun(run, input, options = {}) {
     }
     if (action === 'claim-planet') {
       if (!run.elitePrize || !availablePlanets(run.rulesVersion).includes(item)) return { error: '请从可领取的牌谱中选一本。' };
-      run.levels = { ...run.levels, [item]: (run.levels[item] ?? 1) + 1 };
+      run.levels = { ...run.levels, [item]: nextPlanetLevel(run, item) };
       run.elitePrize = false;
       return {};
     }
@@ -793,7 +813,7 @@ export function moveRun(run, input, options = {}) {
         : item === 'clearSuit'
           ? `牌库里的 ${clearedIds.length} 张${SUITS[clearedSuit]}牌已移除，下关生效`
           : propEffectText(item, owned + 1, run.rulesVersion);
-      const notice = `已备好「${prop.name}」，${effect}。`;
+      const notice = effect ? `已备好「${prop.name}」，${effect}。` : `已备好「${prop.name}」。`;
       run.shop = { ...run.shop, props: run.shop.props.filter(id => id !== item), notice };
       if (item === 'freeReroll') run.shop = withFreeReroll(run.shop);
       return {};
@@ -803,7 +823,7 @@ export function moveRun(run, input, options = {}) {
       if (run.gold < PLANET_COST) return { error: `积分不够，研读牌谱需要 ${PLANET_COST} 积分。` };
       const name = planetName(item);
       run.gold -= PLANET_COST;
-      const nextLevel = (run.levels[item] ?? 1) + 1;
+      const nextLevel = nextPlanetLevel(run, item);
       run.levels = { ...run.levels, [item]: nextLevel };
       run.shop = { ...run.shop, planets: run.shop.planets.filter(id => id !== item), notice: `「${name}」已精进至 ${nextLevel} 阶！` };
       return {};
@@ -900,7 +920,7 @@ export function moveRun(run, input, options = {}) {
       run.openingCarry = run.nextRoundCarry ?? 0;
       run.carriedDiscards = run.openingCarry;
       run.nextRoundCarry = 0;
-      run.discards = DISCARDS_PER_ROUND + propCountFor(run.props, 'extraDiscard') + run.openingCarry;
+      run.discards = roundDiscardsFor(run);
       run.discardBoostUsed = false;
       run.discardRebateUsed = false;
       run.roundQuicksandChips = 0;

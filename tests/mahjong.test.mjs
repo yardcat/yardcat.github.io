@@ -1079,7 +1079,7 @@ test('复制符复制手牌中的指定牌，复制后可继续打出且不超�
   assert.equal(run.hand.find(tile => tile.id === 109).kind, 20);
 });
 
-test('吸金符一手打出多张锁定牌时只加 3 积分，别的牌种不加', () => {
+test('吸金符一手打出多张锁定牌时按每张 2 积分叠加，别的牌种不加', () => {
   const run = createRun(operationId(3), { seed: 13 });
   Object.assign(run, { phase: 'playing', round: 0, cleared: 0, roundPoints: 0, plays: 4,
     tarotTriggers: { siphon: [7] }, tileKinds: {},
@@ -1088,11 +1088,11 @@ test('吸金符一手打出多张锁定牌时只加 3 积分，别的牌种不�
   const gold = run.gold;
   const hit = moveRun(run, { action: 'play', ids: [28, 29] });
   assert.equal(hit.error, undefined);
-  assert.equal(run.gold, gold + 3);
+  assert.equal(run.gold, gold + 4);
   assert.equal(hit.feedback.huGold, 0);
   const missed = moveRun(run, { action: 'play', ids: [80, 81] });
   assert.equal(missed.error, undefined);
-  assert.equal(run.gold, gold + 3);
+  assert.equal(run.gold, gold + 4);
 });
 
 test('第三关直接定缺且保留换牌次数', () => {

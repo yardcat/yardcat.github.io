@@ -242,6 +242,7 @@ progress::-moz-progress-bar { background: #5f9774; }
 }
 
 main:not(.live) .spatial, .live #water, .live .scene img, .quiet .spatial.icon { display: none; }
+main.live { --frame: 1.17; }
 .live .scene { aspect-ratio: var(--frame); }
 .live #speech[data-pet]::before { content: '♥'; margin-right: .42em; color: #d66b51; }
 #world { pointer-events: auto; touch-action: none; cursor: grab; }

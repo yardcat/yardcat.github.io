@@ -6,7 +6,7 @@
 
 在仓库根目录运行 `sh scripts/pond/build.sh`。脚本使用 Blender 5.2 的 Python 接口制作场景，并在临时目录安装指定版本的 Three.js、esbuild 和 gltfpack。macOS 默认使用应用程序目录中的 Blender，其他位置用 `BLENDER` 环境变量指定可执行文件。
 
-- `garden.py` 以 Y 轴向上建模，在写入 Blender 时转换坐标。方塘边长 8，水面高度 0，池底高度 −3。
+- `garden.py` 以 Y 轴向上建模，在写入 Blender 时转换坐标。模型基准边长为 8，水深为 3。`scene.js` 按 `pondScale` 将长宽拓展到 9.6，按 `waterDepth` 将水深增至 4。水面位于 Y = 0，池底位于 Y = −4。
 - 导出时保留顶点颜色、骨架和节点名。压缩时使用 `-kn` 和 `-vpf`，确保 `scene.js` 可以按名称定位船、灯、树和猫狗骨架。
 - `vendor.js` 是引擎导出清单。变更 Three.js 或 Meshoptimizer 版本时，需同步更新静态资源文件名、引用、许可说明和服务端白名单。
 - 替换模型后需更新 `pond/pond.js` 的模型版本参数，以及 `pond/index.html` 的入口版本。

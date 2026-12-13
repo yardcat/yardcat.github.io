@@ -51,6 +51,8 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 54：加入本关封存换出牌种的牌灵封牌匣。
 // 55：加入按本关出牌花色计分的锦囊一色到底。
 // 56：提高钻石符、吸金符和守岁符的收益。
+// 57：调整吸金符、清一色和守财猫的积分奖励。
+// 58：新增按局内积分增加得分或收益的增益。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
 const LOWER_REROLL_COST_RULES = 36;
@@ -75,7 +77,9 @@ const FREE_REROLL_RULES = 53;
 const SEAL_DISCARD_RULES = 54;
 const SINGLE_SUIT_ROUND_RULES = 55;
 const TAROT_REWARDS_RULES = 56;
-export const CURRENT_RULES = TAROT_REWARDS_RULES;
+export const PLAY_REWARDS_RULES = 57;
+export const WEALTH_BUILD_RULES = 58;
+export const CURRENT_RULES = WEALTH_BUILD_RULES;
 export const isSupportedRulesVersion = version => Number.isInteger(version) && version >= 29 && version <= CURRENT_RULES;
 export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
 export const SHOP_CARD_COUNT = 4;
@@ -95,6 +99,7 @@ export const BUILD_ROUTES = {
     planets: ['sequence', 'fourRun', 'long', 'pingHu'] },
   hu: { name: '留听', jokers: ['lamp', 'wind', 'shiny', 'smallHu', 'wildcard', 'flexSevenPairs', 'selfDrawBloom'],
     planets: ['pingHu', 'sevenPairs', 'daiYaoJiu'] },
+  wealth: { name: '积分', jokers: ['wealthChips', 'hoarder'], planets: ['wealthBook'], sinceRules: WEALTH_BUILD_RULES },
 };
 export const extraDrawCost = (roundDraws = 0, props = null) => Math.max(
   0,
@@ -128,11 +133,11 @@ export const BOSS_MODIFIERS = {
 export const BLINDS = [
   { name: '一局 · 试手清风', target: 300, reward: 5 },
   { name: '二局 · 听雨摸牌', target: 700, reward: 6 },
-  { name: '三局 · 定缺', target: 1800, reward: 7, boss: 'missingSuit' },
-  { name: '四局 · 兰亭雅集', target: 3500, reward: 8 },
-  { name: '五局 · 竹下小歇', target: 6500, reward: 8 },
-  { name: '六局 · 熟张', target: 12000, reward: 8, boss: 'repeatMeld' },
-  { name: '七局 · 月下牌桌', target: 18000, reward: 8 },
+  { name: '三局 · 定缺', target: 1500, reward: 7, boss: 'missingSuit' },
+  { name: '四局 · 兰亭雅集', target: 2600, reward: 8 },
+  { name: '五局 · 竹下小歇', target: 4200, reward: 9 },
+  { name: '六局 · 熟张', target: 12000, reward: 10, boss: 'repeatMeld' },
+  { name: '七局 · 月下牌桌', target: 18000, reward: 10 },
   { name: '终局 · 花开半夏', target: 25000, boss: 'seal' },
 ];
 
@@ -142,7 +147,11 @@ export const JOKERS = {
   double: { id: 'double', name: '双喜结', rarity: 'common', cost: 4, description: '出牌含对子：+40 底分，+3 倍；每多一对 +1 倍' },
   lamp: { id: 'lamp', name: '河岸灯', rarity: 'common', cost: 4, description: '打出两种花色：+45 底分，+2 倍' },
   terminal: { id: 'terminal', name: '幺九印', rarity: 'common', cost: 5, description: '每张 1/9：+30 底分，+1 倍' },
-  hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, description: '每留 2 积分：+6 底分' },
+  hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, description: '每次出牌，按出牌前持有的积分计算，每持有 2 积分奖励 1 积分。' },
+  wealthChips: {
+    id: 'wealthChips', name: '积玉成山', rarity: 'common', cost: 5, sinceRules: WEALTH_BUILD_RULES,
+    description: '出牌前每持有 1 积分，当手 +5 底分，无上限。',
+  },
   clay: { id: 'clay', name: '青瓦印', rarity: 'rare', cost: 6, description: '刻子/杠/大番胡：×1.5 倍' },
   silk: { id: 'silk', name: '一色绸', rarity: 'rare', cost: 6, description: '选牌同花色：+4 倍，×1.4 倍' },
   singleSuitRound: {
@@ -242,8 +251,9 @@ export function jokerFor(id, rulesVersion = CURRENT_RULES) {
   if (rulesVersion < SELF_DRAW_GROWTH_RULES && id === 'lastResort') {
     return { ...joker, description: joker.description.replace('×1.6', '×' + lastResortFactor(rulesVersion)) };
   }
-  if (rulesVersion < SELF_DRAW_GROWTH_RULES && id === 'hoarder') {
-    return { ...joker, description: joker.description + '（封顶 +90 底分）' };
+  if (rulesVersion < PLAY_REWARDS_RULES && id === 'hoarder') {
+    const cap = rulesVersion < SELF_DRAW_GROWTH_RULES ? '（封顶 +90 底分）' : '';
+    return { ...joker, description: `每留 2 积分：+6 底分${cap}` };
   }
   if (rulesVersion < GROWTH_BALANCE_RULES && id === 'jadeCraft') {
     return { ...joker, description: joker.description.replace('+10', '+3') };
@@ -271,7 +281,7 @@ export const TAROTS = {
   emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', description: '×1.5 倍' },
   fortune: { id: 'fortune', name: '招财符', cost: 3, grantGold: 6, description: '+6 积分 · 净赚 +3 积分' },
   copy: { id: 'copy', name: '复制符', cost: 5, trigger: 'copy', untilRules: KIT_REFRESH_RULES, description: '打出锁定牌种时复制 1 张手牌 · 手牌不超过 14 张' },
-  siphon: { id: 'siphon', name: '吸金符', cost: 5, trigger: 'gold', gold: 3 },
+  siphon: { id: 'siphon', name: '吸金符', cost: 5, trigger: 'gold', gold: 2 },
   bamboo: { id: 'bamboo', name: '竹韵符', cost: 4, edit: 'enhance', enhance: 'bamboo', description: '留在手牌中 ×1.25 倍' },
   diamond: {
     id: 'diamond', name: '钻石符', cost: 6, enhance: 'diamond', sinceRules: DIAMOND_RULES,
@@ -290,6 +300,7 @@ export const TAROTS = {
 };
 
 export function tarotGoldFor(id, rulesVersion = CURRENT_RULES) {
+  if (id === 'siphon' && rulesVersion === TAROT_REWARDS_RULES) return 3;
   if (rulesVersion < TAROT_REWARDS_RULES) {
     if (id === 'siphon') return 2;
     if (id === 'yearKeeper') return 3;
@@ -301,7 +312,11 @@ export function tarotDescriptionFor(tarot, rulesVersion = CURRENT_RULES) {
   if (tarot.id === 'diamond') {
     return `每打出一次，这张牌的底分永久 +${diamondChipsPerPlayFor(rulesVersion)}，当手生效。每张牌单独累计。`;
   }
-  if (tarot.id === 'siphon') return `打出锁定牌种时 +${tarotGoldFor(tarot.id, rulesVersion)} 积分，每手仅触发一次。`;
+  if (tarot.id === 'siphon') {
+    const gold = tarotGoldFor(tarot.id, rulesVersion);
+    return rulesVersion >= PLAY_REWARDS_RULES ? `每打出 1 张锁定牌，+${gold} 积分，同一手可叠加。`
+      : `打出锁定牌种时 +${gold} 积分，每手仅触发一次。`;
+  }
   if (tarot.id === 'yearKeeper') return `过关时，手牌中保留该牌，+${tarotGoldFor(tarot.id, rulesVersion)} 积分。`;
   return tarot.description;
 }
@@ -362,6 +377,14 @@ export const PROPS = {
   sealDiscard: {
     id: 'sealDiscard', name: '封牌匣', cost: 6, kind: 'discard', cap: 1, sinceRules: SEAL_DISCARD_RULES,
     description: '换牌或摸打时丢弃的牌，其同种牌本关不再摸到。满手加摸时丢弃的牌也算，下关恢复。',
+  },
+  wealthPlay: {
+    id: 'wealthPlay', name: '八方来财', cost: 8, kind: 'gold', cap: 1, sinceRules: WEALTH_BUILD_RULES,
+    description: '每次出牌额外获得 2 积分。',
+  },
+  fewerDiscardsGold: {
+    id: 'fewerDiscardsGold', name: '惜换生财', cost: 6, kind: 'discard', cap: 1, sinceRules: WEALTH_BUILD_RULES,
+    description: '从下一关起，每关少 1 次换牌机会，过关额外获得 5 积分。',
   },
 };
 const SINGLE_PROP_PRICES = { clearSuit: 16, extraDiscardTile: 12, pickThree: 16 };
@@ -443,6 +466,7 @@ export const MELDS = [
 
 export const MELD_BY_ID = Object.fromEntries(MELDS.map(meld => [meld.id, meld]));
 export function meldGoldFor(id, rulesVersion = CURRENT_RULES, level = 1) {
+  if (id === 'qingYiSe' && rulesVersion >= PLAY_REWARDS_RULES) return 3;
   if (rulesVersion < 31) return 0;
   if (id === 'quad') return 5;
   if (rulesVersion < MELD_GOLD_RULES) return id === 'fourPair' ? 2 : 0;
@@ -455,6 +479,18 @@ export const HU_PLANETS = {
   superHuBook: { id: 'superHuBook', name: '超级胡', family: '川麻胡牌' },
   bigPairsBook: { id: 'bigPairsBook', name: '大对', family: '川麻胡牌', sinceRules: BIG_PAIRS_PLANET_RULES },
 };
+export const WEALTH_BOOK = {
+  id: 'wealthBook', name: '聚财', sinceRules: WEALTH_BUILD_RULES,
+  goldPerLevel: 2, goldPerMultiplier: 10, multPerStep: 0.5, factor: 1.2,
+};
+export function wealthBookEffects(level, gold = 0) {
+  if (!level) return { roundGold: 0, mult: 0, factor: 1 };
+  return {
+    roundGold: level * WEALTH_BOOK.goldPerLevel,
+    mult: Math.floor(gold / WEALTH_BOOK.goldPerMultiplier) * WEALTH_BOOK.multPerStep * level,
+    factor: WEALTH_BOOK.factor ** level,
+  };
+}
 const SEVEN_PAIR_TYPES = new Set(['sevenPairs', 'longQiDui', 'qingQiDui', 'jiangQiDui', 'qingLongQiDui', 'fivePairsHu', 'sixPairsHu']);
 export function isPairPlay(meld, tiles) {
   if (meld.family === '对子') return true;
@@ -481,7 +517,8 @@ export function planetIdFor(id, rulesVersion = CURRENT_RULES, tileCount) {
   return COMMON_HU_TYPES.has(id) ? 'pingHu' : 'daiYaoJiu';
 }
 export function planetName(id) {
-  return HU_PLANETS[id]?.name ?? ({ pingHu: '平胡系', sevenPairs: '七对系', daiYaoJiu: '大番胡系' })[id] ?? MELD_BY_ID[id].name;
+  return HU_PLANETS[id]?.name ?? (id === WEALTH_BOOK.id ? WEALTH_BOOK.name : undefined)
+    ?? ({ pingHu: '平胡系', sevenPairs: '七对系', daiYaoJiu: '大番胡系' })[id] ?? MELD_BY_ID[id].name;
 }
 
 export const tileSuit = kind => Math.floor(kind / 9);
@@ -752,6 +789,19 @@ function scoreMeld(tiles, context, replacement) {
     const multFactors = [];
     const addFactorPart = part => (context.rulesVersion === 29 ? multParts : multFactors).push(part);
     const triggers = [];
+    const wealthLevel = levels[WEALTH_BOOK.id];
+    if (wealthLevel && (context.rulesVersion ?? CURRENT_RULES) >= WEALTH_BUILD_RULES) {
+      const book = wealthBookEffects(wealthLevel, gold);
+      if (book.mult) {
+        mult += book.mult;
+        multParts.push(`${WEALTH_BOOK.name}牌谱(${book.mult})`);
+        triggers.push(`${WEALTH_BOOK.name}牌谱 +${book.mult}倍`);
+      }
+      multiplyMult(book.factor);
+      const factor = Number(book.factor.toFixed(4));
+      addFactorPart(`${WEALTH_BOOK.name}牌谱(×${factor})`);
+      triggers.push(`${WEALTH_BOOK.name}牌谱 ×${factor}`);
+    }
     const planetFactor = planetFactorFor(meld.id, stats.level, context.rulesVersion);
     if (planetFactor > 1) {
       const factorText = `×${Number(planetFactor.toFixed(3))}`;
@@ -853,9 +903,14 @@ function scoreMeld(tiles, context, replacement) {
         chips += bonus; mult += terminals;
         chipParts.push(`${joker.name}(${bonus})`); multParts.push(`${joker.name}(${terminals})`);
         triggers.push(`${joker.name} ${bonus}底 ${terminals}倍`);
-      } else if (id === 'hoarder' && gold >= 2) {
+      } else if (id === 'hoarder' && gold >= 2 && (context.rulesVersion ?? CURRENT_RULES) < PLAY_REWARDS_RULES) {
         const chipsHeld = Math.floor(gold / 2) * 6;
         const bonus = (context.rulesVersion ?? CURRENT_RULES) >= SELF_DRAW_GROWTH_RULES ? chipsHeld : Math.min(90, chipsHeld);
+        chips += bonus;
+        chipParts.push(`${joker.name}(${bonus})`);
+        triggers.push(`${joker.name} ${bonus}底`);
+      } else if (id === 'wealthChips' && gold > 0) {
+        const bonus = gold * 5;
         chips += bonus;
         chipParts.push(`${joker.name}(${bonus})`);
         triggers.push(`${joker.name} ${bonus}底`);

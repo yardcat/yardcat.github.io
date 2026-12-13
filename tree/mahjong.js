@@ -1,19 +1,20 @@
 import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
-  availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.89';
-import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.20';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.53';
+  availablePlanets, canSettleRun, createRun, moveRun, playRewardsFor, publicRun, recordMove, scoringContext,
+} from './mahjong-engine.mjs?v=1.4.92';
+import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.23';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.56';
 import {
-  BIG_PAIRS_PLANET_RULES, BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_GOLD, HU_PLANETS, HU_TIERS, KIT_REFRESH_RULES,
+  BIG_PAIRS_PLANET_RULES, BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_PLANETS, HU_TIERS, KIT_REFRESH_RULES,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
-  SELF_DRAW_MULTIPLIER, PLANET_UPGRADE_RULES, SEPARATE_LONG_PLANET_RULES, SHOP_CARD_COUNT, SINGLE_PROP_PURCHASE_RULES, SUITS,
+  SELF_DRAW_MULTIPLIER, PLANET_UPGRADE_RULES, PLAY_REWARDS_RULES, SEPARATE_LONG_PLANET_RULES, SHOP_CARD_COUNT, SINGLE_PROP_PURCHASE_RULES, SUITS,
   TAROTS, TICKET_ITEM_ID, bestMeldInHand, diamondChipsFor, diamondChipsPerPlayFor, discardTileLimitFor, extraDrawCost, isSingleSuit, isSupportedRulesVersion,
   growthChipsPerTrigger, itemAvailableInRules, jokerFor, jokerRoom, lastResortFactor, meldGoldFor, meldStats, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propDescription,
   propEffectText, quicksandChipsFor,
-  resolvePlaySelection, selfDrawMultiplierFor, straightRunFactor, tarotCostFor, tarotDescriptionFor, tarotGoldFor, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.83';
+  resolvePlaySelection, selfDrawMultiplierFor, straightRunFactor, tarotCostFor, tarotDescriptionFor, tarotGoldFor, tileName, tileSuit,
+  WEALTH_BOOK, wealthBookEffects,
+} from './mahjong-rules.mjs?v=3.6.86';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -33,13 +34,6 @@ function make(tag, text, className) {
   if (text) element.textContent = text;
   if (className) element.className = className;
   return element;
-}
-
-function playGoldFor(meld, tiles, game) {
-  let total = (meld.family === '川麻胡牌' ? meld.huGold ?? HU_GOLD : 0) + (meld.meldGold ?? 0);
-  if (game.jokers?.includes('treasure258') && tiles.every(tile => [2, 5, 8].includes(tileRank(tile.kind)))) total += 2;
-  if (tiles.some(tile => game.tarotTriggers?.siphon?.includes(tile.kind))) total += tarotGoldFor('siphon', game.rulesVersion);
-  return total;
 }
 
 function choiceButton(label, action, disabled, primary = false) {
@@ -486,6 +480,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       if (feedback.huGold) entries.push({ kind: 'gold', label: '胡牌积分', amount: feedback.huGold, anchor: goldAnchor });
       if (feedback.meldGold) entries.push({ kind: 'gold', label: '牌型积分', amount: feedback.meldGold, anchor: goldAnchor });
       if (feedback.jokerGold) entries.push({ kind: 'gold', label: '增益积分', amount: feedback.jokerGold, anchor: goldAnchor });
+      if (feedback.hoarderGold) entries.push({ kind: 'gold', label: '守财猫', amount: feedback.hoarderGold, anchor: goldAnchor });
+      if (feedback.wealthGold) entries.push({ kind: 'gold', label: '八方来财', amount: feedback.wealthGold, anchor: goldAnchor });
+      if (feedback.wealthBookGold) entries.push({ kind: 'gold', label: '聚财牌谱', amount: feedback.wealthBookGold, anchor: goldAnchor });
+      if (feedback.fewerDiscardsGold) entries.push({ kind: 'gold', label: '惜换生财', amount: feedback.fewerDiscardsGold, anchor: goldAnchor });
       if (feedback.siphonGold) entries.push({ kind: 'gold', label: '吸金符', amount: feedback.siphonGold, anchor: goldAnchor });
       if (feedback.roundGold) entries.push({ kind: 'gold', label: '过关积分', amount: feedback.roundGold, anchor: goldAnchor });
       if (feedback.yearKeeperGold) entries.push({ kind: 'gold', label: '守岁符', amount: feedback.yearKeeperGold, anchor: goldAnchor });
@@ -1010,7 +1008,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     buttons.play.hidden = !canFinishDraw && !meld;
     buttons.play.disabled = blocked || buttons.play.hidden;
     const selfDraw = meld?.selfDrawBonus !== undefined;
-    const playGold = meld ? playGoldFor(meld, play.tiles, game) : 0;
+    const playGold = meld ? playRewardsFor(meld, play.tiles, game).total : 0;
     const playLabel = playIds.length < selected.length ? `出 ${playIds.length} 张` : '出牌';
     buttons.play.classList.toggle('is-self-draw', selfDraw);
     buttons.play.textContent = canFinishDraw ? '打出所选' : meld
@@ -1272,12 +1270,18 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     find('prop-count').textContent = owned.length ? `${owned.length} 件` : '';
 
     const levels = Object.entries(game.levels ?? {})
-      .filter(([, level]) => Number(level) > 1)
+      .filter(([id, level]) => Number(level) > (id === WEALTH_BOOK.id ? 0 : 1))
       .sort((left, right) => MELDS.findIndex(meld => meld.id === left[0])
         - MELDS.findIndex(meld => meld.id === right[0]));
     const levelNodes = levels.length
       ? levels.map(([id, level]) => {
         const row = make('div', '', 'mahjong-planet-row');
+        if (id === WEALTH_BOOK.id) {
+          const effects = wealthBookEffects(level, game.gold);
+          row.append(make('strong', `${WEALTH_BOOK.name}牌谱 · ${level} 阶`),
+            make('span', `过关 +${effects.roundGold} 积分 · 按余额 +${effects.mult} 倍 · ×${Number(effects.factor.toFixed(4))}`));
+          return row;
+        }
         const stats = HU_PLANETS[id] ? null : meldStats(id, game.levels, undefined, game.rulesVersion);
         row.append(renderExampleText(make('strong'), `${planetName(id)}牌谱 · ${level} 阶`),
           make('span', stats ? `${stats.chips} 底分 × ${stats.mult} 倍` : id === 'bigPairsBook' ? '五对、六对和七对系列各升一阶' : '该类胡牌各升一阶'));
@@ -1314,7 +1318,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (Number.isInteger(kind)) {
       const copy = make('div', '', 'mahjong-tarot-copy');
       const triggerBonuses = {
-        copy: '复制 1 张', gold: `+${tarotGoldFor(id, game.rulesVersion)} 积分`, quicksand: `弃牌 +${quicksandChipsFor(kind)} 底分`,
+        copy: '复制 1 张',
+        gold: `${game.rulesVersion >= PLAY_REWARDS_RULES ? '每张 ' : ''}+${tarotGoldFor(id, game.rulesVersion)} 积分`,
+        quicksand: `弃牌 +${quicksandChipsFor(kind)} 底分`,
       };
       const bonus = enhance === 'diamond' ? `每次打出 +${diamondChipsPerPlayFor(game.rulesVersion)} 底分`
         : enhance ? ENHANCEMENTS[enhance]?.bonus : triggerBonuses[trigger] ?? tarotTriggerTag(tarot, kind, undefined, game.rulesVersion);
@@ -1415,16 +1421,20 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       ? displayedPlanets.map(id => {
         const bought = !shop.planets.includes(id);
         const meld = MELD_BY_ID[id] ?? HU_PLANETS[id];
-        const level = HU_PLANETS[id] ? (game.levels?.[id] ?? 1) : meldStats(id, game.levels, undefined, game.rulesVersion).level;
+        const wealthBook = id === WEALTH_BOOK.id;
+        const level = wealthBook ? (game.levels?.[id] ?? 0)
+          : HU_PLANETS[id] ? (game.levels?.[id] ?? 1) : meldStats(id, game.levels, undefined, game.rulesVersion).level;
         const card = make('div', '', 'mahjong-shop-card is-planet');
         const head = make('div', '', 'mahjong-card-head');
         head.append(renderExampleText(make('strong'), `${planetName(id)}牌谱`),
-          make('em', bought ? `已升至 ${level} 阶` : `${level}阶 → ${level + 1}阶`));
+          make('em', bought ? `已升至 ${level} 阶` : level ? `${level}阶 → ${level + 1}阶` : '研读至 1 阶'));
         const upgradeText = game.rulesVersion >= PLANET_UPGRADE_RULES
           ? id === 'long' ? '每升一阶，长顺出牌奖励 +1 积分'
             : id === 'triple' ? '每升一阶，刻子得分额外 ×1.5 倍' : ''
           : '';
-        const description = upgradeText || (id === 'bigPairsBook' ? '五对、六对和七对系列各升一阶 · 每种牌型加成不同' : HU_PLANETS[id] ? '该类胡牌各升一阶 · 每种牌型加成不同' : meld.family === '川麻胡牌'
+        const description = wealthBook
+          ? `每升一阶，过关奖励再 +${WEALTH_BOOK.goldPerLevel} 积分，出牌前每持有 ${WEALTH_BOOK.goldPerMultiplier} 积分再 +${WEALTH_BOOK.multPerStep} 倍，得分再 ×${WEALTH_BOOK.factor}。`
+          : upgradeText || (id === 'bigPairsBook' ? '五对、六对和七对系列各升一阶 · 每种牌型加成不同' : HU_PLANETS[id] ? '该类胡牌各升一阶 · 每种牌型加成不同' : meld.family === '川麻胡牌'
           ? `该系胡牌各升一阶 · +${meld.levelChips} 底分、+${meld.levelMult} 倍/阶`
           : id === 'pair' && game.rulesVersion >= 31
             ? '对子、两对、三对、四对各升一阶 · 每种牌型加成不同'
@@ -1498,7 +1508,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     choices.replaceChildren();
     choices.classList.toggle('is-elite-option', game.cleared === 3);
 
-    if (game.cleared === 3) {
+    if (game.cleared === 1 && !game.buildRoute && itemAvailableInRules(BUILD_ROUTES.wealth, game.rulesVersion)) {
+      choices.append(choiceButton('选择积分流派', () => act('choose-route', { item: 'wealth' }), blocked));
+    } else if (game.cleared === 3) {
       const target = ELITE_TARGET.toLocaleString('zh-CN');
       const reward = '考题为「熟张」，连续打同名牌型时计八折。过关后可自选牌谱，并随机指定一种牌点化为翡翠。';
       choices.append(make('strong', '第四关 · 精英桌'),

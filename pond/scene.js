@@ -1,10 +1,21 @@
 import * as T from './vendor/three-r180.js';
 import { clamp } from './shoal.js?v=2.0.0';
-import { createSchool } from './koi.js?v=2.0.0';
-import { createTide } from './tide.js?v=2.0.1';
+import { createSchool } from './koi.js?v=2.0.2';
+import { createTide } from './tide.js?v=2.0.4';
 
 const tau = Math.PI * 2;
 const cycle = ['晴昼', '黄昏', '月夜', '随时间'];
+
+// 模型按 8 × 8 建模。地形只扩展水平两轴，房屋、栈桥和树按各自落脚点平移。
+const pondScale = 1.2;
+const halfSide = 4 * pondScale;
+// 以水面为零点，石基和水草随池底下移，岸边、船和镜面反射沿用同一条水线。
+const waterDepth = 4;
+const bedOffset = 3 - waterDepth;
+const bankShift = (x, z) => new T.Vector3(x * (pondScale - 1), 0, z * (pondScale - 1));
+const cottageShift = bankShift(-2.99, -.70);
+const jettyShift = bankShift(-1.56, 2.54);
+const treeShift = bankShift(2.18, -2.99);
 
 function createLighting(renderer, shore, below, nodes, daylight) {
   if (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float')) {
@@ -18,12 +29,13 @@ function createLighting(renderer, shore, below, nodes, daylight) {
   const sun = new T.DirectionalLight(0xffe3ae, 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -6, right: 6, bottom: -6, top: 6, near: .1, far: 30 });
+  const span = 6 * pondScale;
+  Object.assign(sun.shadow.camera, { left: -span, right: span, bottom: -span, top: span, near: .1, far: 30 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = .021;
   sun.shadow.bias = -.0003;
   const lamps = new T.PointLight(0xffa144, 1.4, 4);
-  lamps.position.set(-1.24, 1.53, -.85);
+  lamps.position.set(-1.24, 1.53, -.85).add(cottageShift);
   shore.add(sky, sun, lamps);
   const aqua = new T.HemisphereLight(0xfff6dc, 0x318783, 2.35);
   below.add(aqua);
@@ -59,8 +71,8 @@ function createLighting(renderer, shore, below, nodes, daylight) {
 
 function createPets(nodes) {
   const pets = [
-    { name: 'Cat', x: -1.26, y: .296, z: 2.5, turn: -.13, travel: .21, pet: -10 },
-    { name: 'Dog', x: .45, y: .209, z: -2.68, turn: -.98, travel: .66, pet: -10 },
+    { name: 'Cat', x: -1.26 + jettyShift.x, y: .296, z: 2.5 + jettyShift.z, turn: -.13, travel: .21, pet: -10 },
+    { name: 'Dog', x: .45 * pondScale, y: .209, z: -2.68 * pondScale, turn: -.98, travel: .66, pet: -10 },
   ];
   function tick(time) {
     for (const pet of pets) {
@@ -115,6 +127,7 @@ function createDetails(shore, below, nodes, tide) {
   shore.add(ginkgo);
   ginkgo.attach(nodes.Boughs);
   ginkgo.attach(nodes.Ginkgo);
+  ginkgo.position.add(treeShift);
   const leaf = nodes.GinkgoLeaf;
   leaf.removeFromParent();
   const leaves = particles(shore, leaf.geometry, leaf.material, 17);
@@ -126,8 +139,8 @@ function createDetails(shore, below, nodes, tide) {
     const progress = clamp((time - launched) / 15, 0, 1);
     const a = -progress * tau;
     const boat = nodes.Boat;
-    boat.position.set(1.36 + 1.11 * Math.cos(a), .013 * Math.sin(time * 1.7),
-      .93 + 1.29 * Math.sin(a) - .99 * Math.cos(a));
+    boat.position.set((1.36 + 1.11 * Math.cos(a)) * pondScale, .013 * Math.sin(time * 1.7),
+      (.93 + 1.29 * Math.sin(a) - .99 * Math.cos(a)) * pondScale);
     const heading = Math.atan2(1.29 * Math.cos(a) + .99 * Math.sin(a), 1.11 * Math.sin(a));
     boat.rotation.set(.065 * Math.cos(time * 1.5),
       heading - .325 * Math.pow(Math.cos(progress * Math.PI), 12) + .06 * Math.sin(time * .51),
@@ -142,14 +155,15 @@ function createDetails(shore, below, nodes, tide) {
       const drift = clamp(age - duration, 0, 2);
       const height = 2.82 + .47 * Math.sin(i * 3.4);
       obj.position.set(1.95 + Math.cos(i * 7) + .23 * Math.cos(12 * t + i) - .08 * drift,
-        height * (1 - t) + .026, -2.55 + .51 * Math.sin(i * 2.4) + 3.1 * t + .16 * drift);
+        height * (1 - t) + .026, -2.55 + .51 * Math.sin(i * 2.4) + 3.1 * t + .16 * drift).add(treeShift);
       obj.rotation.set(.76 * Math.sin(18 * t + i) * (1 - t), i + t * 5 + drift * .24,
         (1 - t) * (1 + Math.cos(12 * t + i)));
       obj.scale.setScalar((.14 + .021 * (i % 4)) * Math.min(1, 8 * t, 2 - drift));
     });
     bubbles(true, (obj, i) => {
       const u = (time * (.09 + i % 7 * .014) + .367 * i) % 1;
-      obj.position.set(3.24 * Math.sin(i * 3.9) + .06 * Math.cos(i + u * 13), -2.8 + 2.77 * u, 3.19 * Math.cos(i * 1.5));
+      obj.position.set(3.24 * pondScale * Math.sin(i * 3.9) + .06 * Math.cos(i + u * 13),
+        .2 - waterDepth + (waterDepth - .23) * u, 3.19 * pondScale * Math.cos(i * 1.5));
       obj.scale.setScalar((.019 + .01 * (i % 4)) * Math.sin(Math.PI * u));
     });
     food(time - feeding < 5, (obj, i) => {
@@ -190,19 +204,28 @@ export async function createScene(element, canvas, model, onAction) {
     node.receiveShadow = true;
     if (actions[node.name]) targets.push(node);
   });
+  for (const name of ['Base', 'Shore', 'Reeds', 'Lotus']) {
+    nodes[name].scale.set(pondScale, 1, pondScale);
+  }
+  nodes.Base.position.y += bedOffset;
+  nodes.Reeds.position.y += bedOffset;
+  nodes.Cottage.position.add(cottageShift);
+  nodes.Lanterns.position.add(cottageShift);
+  nodes.Jetty.position.add(jettyShift);
   below.add(nodes.Reeds);
   shore.add(garden);
   const floor = new T.Mesh(new T.PlaneGeometry(30, 30), new T.ShadowMaterial({ opacity: .15 }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -3.288;
+  floor.position.y = -waterDepth - .288;
   floor.receiveShadow = true;
   shore.add(floor);
-  // 方塘对角线长约 11.31，左右给石基各留一点余量。
-  const halfWidth = 5.8;
+  // 按方塘对角线取景，给石基留出余量，保持原来的俯视角度。
+  const halfWidth = Math.SQRT2 * halfSide + .14;
+  const targetY = -.4 + bedOffset / 2;
   const camera = new T.OrthographicCamera(-halfWidth, halfWidth, halfWidth, -halfWidth, .1, 70);
-  camera.position.set(12, 6.78, 12);
+  camera.position.set(12, 7 + targetY, 12);
   const controls = new T.OrbitControls(camera, canvas);
-  controls.target.y = -.22;
+  controls.target.y = targetY;
   controls.enablePan = false;
   controls.minPolarAngle = .19;
   controls.maxPolarAngle = 1.415;
@@ -214,8 +237,10 @@ export async function createScene(element, canvas, model, onAction) {
   const clock = { value: 0 };
   const daylight = { value: 1 };
   const eye = { value: new T.Vector3() };
-  const tide = createTide(renderer, shore, below, camera, { clock, daylight, eye });
-  const school = createSchool(below, daylight, clock, eye);
+  const tide = createTide(renderer, shore, below, camera, {
+    clock, daylight, eye, halfSide: { value: halfSide }, waterDepth: { value: waterDepth },
+  });
+  const school = createSchool(below, daylight, clock, eye, { halfSide, pondScale, waterDepth });
   school.grow(0, 0);
   const light = createLighting(renderer, shore, below, nodes, daylight);
   const pets = createPets(nodes);
@@ -224,18 +249,21 @@ export async function createScene(element, canvas, model, onAction) {
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
   const projected = new T.Vector3();
-  const anchors = { home: [-2.4, 2.02, -.83], tree: [2.12, 3, -2.67] };
+  const anchors = {
+    home: new T.Vector3(-2.4, 2.02, -.83).add(cottageShift),
+    tree: new T.Vector3(2.12, 3, -2.67).add(treeShift),
+  };
   const buttons = [...element.querySelectorAll('.spot')];
   let paused = false;
   let frame = 0;
   let last = 0;
   let settle;
   let press;
-  let meal = [1, 1.69];
+  let meal = [pondScale, 1.69 * pondScale];
 
   function project(who) {
     if (who === 'feed') projected.set(meal[0], .32, meal[1]);
-    else if (anchors[who]) projected.set(...anchors[who]);
+    else if (anchors[who]) projected.copy(anchors[who]);
     else projected.copy(({ cat: nodes.CatRig, dog: nodes.DogRig, boat: nodes.Boat })[who].position);
     projected.project(camera);
     return [(1 + projected.x) * 50, (1 - projected.y) * 50];
@@ -365,8 +393,8 @@ export async function createScene(element, canvas, model, onAction) {
     pet(who) { pets.touch(who, clock.value); still(.5); },
     shake() { details.shake(clock.value); still(2); },
     launch() { details.launch(clock.value); still(6); },
-    feed(x = 1, z = 1.69, hungry = true) {
-      meal = [clamp(x, -1.33, 3.38), clamp(z, -1.58, 3.38)];
+    feed(x = pondScale, z = 1.69 * pondScale, hungry = true) {
+      meal = [clamp(x, -1.33 * pondScale, 3.38 * pondScale), clamp(z, -1.58 * pondScale, 3.38 * pondScale)];
       tide.ripple.set(...meal, clock.value);
       school.gather(...meal, clock.value);
       details.feed(clock.value, hungry);

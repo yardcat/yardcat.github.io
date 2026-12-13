@@ -175,7 +175,7 @@ function fishMesh() {
 }
 
 // 同一份鱼身网格配不同花纹；体长参与碰撞半径和游动速度。
-export function createSchool(group, daylight, clock, eye) {
+export function createSchool(group, daylight, clock, eye, { halfSide, pondScale, waterDepth }) {
   const { vertices, indices } = fishMesh();
   const geometry = new T.BufferGeometry();
   for (const [index, name] of ['position', 'normal', 'detail'].entries()) {
@@ -217,6 +217,7 @@ export function createSchool(group, daylight, clock, eye) {
 
   function spawn(id) {
     const [x, y, z, angle] = starts[id];
+    const depth = y * waterDepth / 3;
     const motion = new T.Vector3(0, id * 2, 0);
     const material = new T.ShaderMaterial({
       side: T.DoubleSide, transparent: true, vertexShader: vertex, fragmentShader: fragment,
@@ -227,12 +228,12 @@ export function createSchool(group, daylight, clock, eye) {
       },
     });
     const mesh = new T.Mesh(geometry, material);
-    mesh.position.set(x, y, z);
+    mesh.position.set(x * pondScale, depth, z * pondScale);
     mesh.userData.fish = id;
     group.add(mesh);
     fish.push({
       id, mesh, motion, p: mesh.position, v: new T.Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(.54),
-      steering: new T.Vector3(), depth: y, angle,
+      steering: new T.Vector3(), depth, angle,
     });
   }
 
@@ -286,7 +287,7 @@ export function createSchool(group, daylight, clock, eye) {
       }
       for (const axis of ['x', 'z']) {
         const lead = p[axis] + v[axis] * 1.15;
-        const edge = 3.62 - extent;
+        const edge = halfSide - .38 - extent;
         steering[axis] += 1.92 * (clamp(lead, -edge, edge) - lead);
       }
       steering.y -= v.y * 1.2;
@@ -295,18 +296,18 @@ export function createSchool(group, daylight, clock, eye) {
       const { mesh, p, v, steering, motion } = f;
       v.addScaledVector(steering.clampLength(0, 2.5), dt).clampLength(attraction ? .07 : .34, .63 + attraction * 1.06);
       p.addScaledVector(v, dt);
-      const bound = 3.95 - mesh.scale.x * .615;
+      const bound = halfSide - .05 - mesh.scale.x * .615;
       p.x = clamp(p.x, -bound, bound);
       p.z = clamp(p.z, -bound, bound);
-      p.y = clamp(p.y, -2.57, -.35);
+      p.y = clamp(p.y, .43 - waterDepth, -.35);
       const angle = attraction > .7 && v.length() < .22 ? Math.atan2(target.z - p.z, target.x - p.x) : Math.atan2(v.z, v.x);
       const turn = Math.atan2(Math.sin(angle - f.angle), Math.cos(angle - f.angle));
       f.angle += clamp(turn, -dt * 3.3, dt * 3.3);
       mesh.rotation.set(0, -f.angle, clamp(v.y * .42, -.29, .29), 'YXZ');
       motion.y += dt * (1.8 + 3 * v.length());
       motion.z = clamp(turn, -.68, .68);
-      const height = 3 + p.y;
-      footprint.position.set(p.x - height * .18, -2.988, p.z - height * .09);
+      const height = waterDepth + p.y;
+      footprint.position.set(p.x - height * .18, .012 - waterDepth, p.z - height * .09);
       footprint.rotation.set(-Math.PI / 2, -f.angle, 0, 'YXZ');
       footprint.scale.set(mesh.scale.x * .92, mesh.scale.x * .24 + height * .1, 1);
       footprint.updateMatrix();

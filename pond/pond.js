@@ -413,7 +413,7 @@ async function start() {
     if (!window.WebGL2RenderingContext || !window.WebAssembly) throw new Error('浏览器缺少 WebGL 2 或 WebAssembly');
     // 模型和引擎并行下载，避免弱网下等 JS 全部解析完才开始请求模型。
     const [{ createScene }, model] = await Promise.all([
-      import('./scene.js?v=2.0.3'),
+      import('./scene.js?v=2.0.6'),
       fetch(new URL('./garden.glb?v=2.0.1', import.meta.url)).then(response => {
         if (!response.ok) throw new Error('方塘模型加载失败');
         return response.arrayBuffer();
