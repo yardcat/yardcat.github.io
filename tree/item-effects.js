@@ -1,4 +1,4 @@
-import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.3.1';
+import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.3.2';
 import { createCampfireFlame } from './campfire-flame.js?v=1.0.2';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.1';
 

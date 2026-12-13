@@ -58,7 +58,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 /* 参考 B 站弹幕：没有底板，白字加描边阴影直接压在画面上，靠字形本身保证可读性 */
 .barrage-item {
   position: absolute;
-  top: calc(var(--barrage-lane) * 24%);
+  top: calc(var(--barrage-lane) * 33.333%);
   left: 100%;
   padding: .04em .12em;
   color: #fff;
@@ -336,6 +336,18 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   --wood-near: color-mix(in srgb, var(--near) 54%, #91a9bc);
 }
 .scene[data-season="winter"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 75%, #a8bfda), color-mix(in srgb, var(--sky-mid) 72%, #dbe8f4) 55%, var(--sky-bot)); }
+.winter-snowman, .winter-snowcap { display: none; }
+.scene[data-season="winter"] .winter-snowcap { display: inline; fill: color-mix(in srgb, #fbfdff, #89a3c3 calc(var(--night) * 78%)); }
+.winter-snowcap .snow-shadow { fill: color-mix(in srgb, var(--far) 50%, #d6e8f7); }
+.scene[data-season="winter"] .winter-snowman {
+  display: block;
+  left: 38%;
+  bottom: 12%;
+  width: clamp(4.8rem, 10cqw, 7.25rem);
+  translate: -50%;
+  z-index: 7200;
+  filter: brightness(calc(1 - var(--night) * .28));
+}
 .scene[data-season="winter"] .m-near-top { stop-color: color-mix(in srgb, var(--near) 65%, #cfdee6); }
 .scene[data-season="winter"] .m-near-bot { stop-color: color-mix(in srgb, var(--near) 48%, #e4eff5); }
 .scene[data-season="winter"] .meadow { background: linear-gradient(color-mix(in srgb, #f3f9fc, #687a9a calc(var(--night) * 65%)), color-mix(in srgb, #cbdce8, #465873 calc(var(--night) * 72%))); }
@@ -356,10 +368,19 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .season-weather-layer { inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
 .scene[data-season="spring"] .season-weather-layer { z-index: 6; }
 .season-weather-layer i { position: absolute; left: var(--x); }
-.season-flake { top: -1rem; width: var(--flake-size); height: var(--flake-size); border-radius: 50%; background: radial-gradient(circle, #f8fdff 55%, #96bdda66 100%); opacity: .84; animation: season-snow var(--fall-time) var(--fall-delay) linear infinite; }
+.scene[data-season="winter"] .season-weather-layer { container-type: size; }
+.season-flake { top: -1.5rem; width: var(--flake-size); height: var(--flake-size); opacity: .9; animation: season-snow var(--fall-time) var(--fall-delay) linear infinite; }
+.season-flake:empty { border-radius: 50%; background: radial-gradient(circle, #f8fdff 55%, #96bdda66 100%); opacity: .78; }
+.season-flake svg { display: block; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 1px #5885aa85); }
 .season-blossom { bottom: var(--y); color: #f4c4d9; font: 650 clamp(.75rem, 2.4vw, 1.15rem) var(--serif); text-shadow: 0 1px 2px #49664788; }
 .season-blossom:nth-child(3n) { color: #fff1ce; }
-@keyframes season-snow { from { transform: translate(0, 0); } to { transform: translate(var(--drift), min(102vh, 48rem)); } }
+@keyframes season-snow {
+  from { transform: translate(0, 0) rotate(0deg); }
+  to {
+    transform: translate(var(--drift), 105vh) rotate(var(--spin, 0deg));
+    transform: translate(var(--drift), calc(100cqh + 2rem)) rotate(var(--spin, 0deg));
+  }
+}
 @media (prefers-reduced-motion: reduce) { .season-flake { top: var(--rest-y); } }
 .garden-prop { position: absolute; pointer-events: none; isolation: isolate; }
 .basking-stone { left: 71%; bottom: 9%; width: clamp(3rem, 11vw, 7.5rem); height: clamp(.85rem, 2.6vw, 1.8rem); translate: -50%; z-index: 7200; border-radius: 48% 55% 41% 46% / 74% 67% 34% 29%; background: linear-gradient(165deg, #dadbc6 11%, #b6bfaa 43%, #929e8c 51%, #778872 100%); box-shadow: 0 .27rem .44rem #344d405e, inset 0 .1rem .12rem #eff1dc9e; }
@@ -832,7 +853,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
     font-size: clamp(.95rem, 4vw, 1.12rem);
   }
   .welcome-banner span { min-height: 2.15rem; }
-  .barrage-layer { top: calc(9.5rem + env(safe-area-inset-top)); left: 0; right: 0; width: 100%; height: min(18vh, 8rem); }
+  .barrage-layer { top: calc(9.5rem + env(safe-area-inset-top)); left: 0; right: 0; width: 100%; height: clamp(5rem, 18vh, 8rem); }
   .dig-caption { left: 50%; }
   .item-pouch, .debug-panel, .debug-reopen { right: var(--scene-right-inset); left: auto; translate: none; }
   .time-switch { top: calc(7.6rem + env(safe-area-inset-top)); left: var(--scene-left-inset); }
@@ -5180,12 +5201,11 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .shasha-stage[data-performance] .shasha-frames { background-position: 40% 0; }
+  .barrage-layer { height: auto; display: grid; justify-items: center; gap: .4rem; }
   .barrage-item {
-    top: 0;
-    left: 50%;
+    position: static;
     width: max-content;
     max-width: 85%;
-    transform: translateX(-50%);
     white-space: normal;
     overflow-wrap: anywhere;
   }

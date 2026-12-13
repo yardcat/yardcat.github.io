@@ -11,6 +11,7 @@ const SHAPES = [
   'classic', 'orb', 'drop', 'fan',
 ];
 const ARCHIVE_LIMIT = 30;
+export const BARRAGE_LIMIT = 100;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function blank() {
@@ -23,7 +24,7 @@ function normalize(data) {
     revision: Number(data.revision) || 0,
     chimes: Array.isArray(data.chimes) ? data.chimes : [],
     archive: Array.isArray(data.archive) ? data.archive : [],
-    barrage: Array.isArray(data.barrage) ? data.barrage : [],
+    barrage: Array.isArray(data.barrage) ? data.barrage.slice(0, BARRAGE_LIMIT) : [],
   };
 }
 

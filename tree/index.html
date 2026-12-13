@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.242">
-  <script type="module" src="./garden.js?v=3.36.265"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.244">
+  <script type="module" src="./garden.js?v=3.36.268"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.265" hidden>v3.36.265</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.268" hidden>v3.36.268</span>
     </header>
 
     <div class="garden-layout">
@@ -42,6 +42,8 @@
         </div>
         <svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
           <defs>
+            <clipPath id="snow-far"><use href="#mountain-far"/></clipPath>
+            <clipPath id="snow-mid"><use href="#mountain-mid"/></clipPath>
             <linearGradient id="m-grad-far" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" class="m-far-top"/>
               <stop offset="1" class="m-far-bot"/>
@@ -63,10 +65,17 @@
           <path id="mountain-far" class="m-far" d="M0 300V162C52 142 86 112 124 114c38 2 72 44 106 46 38 2 84-66 122-86 24-12 42-6 62 12l88 84c26-16 62-44 86-48 22-4 40 6 58 20l104 68c34-34 72-86 102-100 24-11 40-2 58 18l90 88c34-24 72-52 96-56 22-4 40 6 58 20l46 28V300Z"/>
           <path class="m-shade m-shade-far" d="M124 114c18 14 34 38 56 62l-52 8c-12-24-16-48-4-70ZM352 74c20 26 42 58 76 92l44 16-70-88c-14-14-30-26-50-20ZM852 110c22 30 48 64 82 96l38 14-72-92c-14-16-28-24-48-18Z"/>
           <path class="m-ridge m-ridge-far" d="M10 162c38-18 76-46 114-48M236 160c38-20 80-66 116-86M504 170c26-16 60-44 84-48M752 210c34-36 70-86 100-100M1002 216c34-24 70-52 94-56"/>
+          <g class="winter-snowcap" clip-path="url(#snow-far)">
+            <path d="M0 0H1200V205L1140 181 1132 188 1109 172 1095 181 1087 177 1033 198 998 203 927 151 922 159 896 142 892 152 869 126 853 139 845 134 821 160 824 146 778 180 725 185 627 143 618 150 595 135 585 146 577 141 517 162 483 154 431 118 425 126 395 103 408 120 379 90 367 104 358 99 332 131 337 114 277 152 218 153 179 139 171 145 143 128 136 140 121 132 73 149 0 161Z"/>
+            <path class="snow-shadow" d="M368 68l-36 46 5-18-60 38 4-36Zm13 1 27 51-29-30-12 14Zm490 35-50 56 3-14-46 34 24-47Zm9 0 42 55-26-17-4 10-23-26Z"/>
+          </g>
           <rect class="m-mist" x="0" y="168" width="1200" height="58" fill="url(#m-valley-mist)"/>
           <path id="mountain-mid" class="m-mid" d="M0 300V206c48-14 90-42 126-58 22-10 38-6 58 8l82 54c38-24 84-62 116-68 22-4 38 4 56 18l94 58c38-16 74-34 104-36 22-2 40 6 60 18l118 68c38-20 74-42 106-48 22-4 40 2 62 14 78 38 148 56 218 52V300Z"/>
           <path class="m-shade m-shade-mid" d="M142 148c20 20 44 44 74 66l32 8-64-66c-14-10-26-12-42-8ZM382 142c22 22 50 48 84 74l40 12-74-70c-16-12-32-18-50-16ZM636 182c26 20 56 44 92 64l42 10-76-62c-20-12-38-16-58-12ZM920 220c26 18 58 38 98 54l44 8-82-52c-20-10-38-12-60-10Z"/>
           <path class="m-ridge m-ridge-mid" d="M6 205c44-14 86-40 120-57M270 208c36-24 80-60 112-66M534 216c36-16 72-32 102-34M816 266c36-20 72-40 104-46"/>
+          <g class="winter-snowcap" clip-path="url(#snow-mid)" opacity=".86">
+            <path d="M0 0H1200V274L1020 242 979 244 950 230 941 238 925 231 879 242 799 255 673 203 665 209 645 192 623 206 618 199 535 218 456 181 444 182 407 158 414 171 391 155 371 171 369 162 293 190 240 199 166 165 160 173 134 156 122 165 108 160 23 194 0 205Z"/>
+          </g>
           <rect class="m-mist" x="0" y="210" width="1200" height="48" fill="url(#m-valley-mist)"/>
           <path id="mountain-near" class="m-near" d="M0 300V238c124-38 232-24 374-8 142 16 264 14 416-12 136-23 274-34 410 12v70Z"/>
           <path class="m-ridge m-ridge-near" d="M12 235c116-34 222-22 362-6M640 238c52-4 102-10 150-18 130-22 262-32 394 10"/>
@@ -278,6 +287,36 @@
             <div class="garden-prop basking-stone" aria-hidden="true"></div>
             <img class="garden-prop leaf-pile" src="./leaves-pile.svg" alt="" aria-hidden="true">
           </div>
+          <svg class="garden-prop winter-snowman" viewBox="0 0 124 138" aria-hidden="true">
+            <defs>
+              <radialGradient id="snowball" cx=".34" cy=".24" r=".79">
+                <stop stop-color="#fff"/><stop offset=".62" stop-color="#f2fbff"/><stop offset="1" stop-color="#b1cce2"/>
+              </radialGradient>
+            </defs>
+            <ellipse cx="62" cy="126" rx="52" ry="9" fill="#6685ab" opacity=".27"/>
+            <path d="M36 91 9 67m9 8-1-14m3 16-15-2m83 15 26-27m-9 10 2-15m-4 18 16-4" stroke="#745044" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <g fill="url(#snowball)" stroke="#94b5cd" stroke-width="1.4">
+              <path d="M62 64c-23 0-39 23-39 43 0 17 17 22 39 22s39-5 39-22c0-20-16-43-39-43Z"/>
+              <ellipse cx="62" cy="50" rx="31" ry="28"/>
+            </g>
+            <g fill="#334354">
+              <circle cx="53" cy="48" r="3.2"/><circle cx="76" cy="48" r="3.2"/>
+              <circle cx="64" cy="95" r="3.6"/><circle cx="64" cy="110" r="3.6"/>
+            </g>
+            <path d="M57 62q8 9 17 0" fill="none" stroke="#485363" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M62 53q-3 5 2 6l18-4-17-4Z" fill="#ef863a"/>
+            <path d="M42 56h6m33 0h5" stroke="#ffb4af" stroke-width="6" stroke-linecap="round"/>
+            <g transform="rotate(-9 62 34)">
+              <path d="M34 33Q37 6 59 9q23 0 30 24" fill="#c84241"/>
+              <circle cx="56" cy="10" r="8" fill="url(#snowball)"/>
+              <path d="M32 35q28-7 59 0" fill="none" stroke="#ec6250" stroke-width="12" stroke-linecap="round"/>
+              <path d="M40 30v8m11-10v8m11-9v8m11-7v8m11-6v8" stroke="#ffac87" stroke-width="2.5"/>
+            </g>
+            <path d="M47 76q-1 15-14 26l14 7q13-15 12-31" fill="#196c70"/>
+            <path d="M39 71q22 10 46 0" stroke="#248b88" stroke-width="13" fill="none" stroke-linecap="round"/>
+            <path d="M39 96l12 6m-8-13 12 6m-6-22-3 11m12-9-2 11" stroke="#ffdc92" stroke-width="3"/>
+            <path d="M13 127q11-12 27-1t30 1q29-12 41 0-49 12-98 0" fill="#edf8ff"/>
+          </svg>
           <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
           <div class="shasha-walker" id="shasha-walker" role="img" aria-label="沙沙在院里散步" hidden>
             <div class="shasha-walk-sway"><div class="shasha-walk-sprite"></div></div>

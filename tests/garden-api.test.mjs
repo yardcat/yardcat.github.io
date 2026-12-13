@@ -134,7 +134,7 @@ test('garden: ?with=barrage 带回弹幕与服务器时间', async () => {
   assert.ok(body.serverTime > 0);
 });
 
-test('barrage: 写入幂等，最多保留 50 条', async () => {
+test('barrage: 写入幂等，最多保留最新 100 条', async () => {
   const kv = createKV();
   await call(barrage, kv, { method: 'POST', body: { id: UUID_A, text: '第一次' } });
   const repeat = await read(await call(barrage, kv, { method: 'POST', body: { id: UUID_A, text: '第一次' } }));
@@ -143,12 +143,14 @@ test('barrage: 写入幂等，最多保留 50 条', async () => {
   const list = await read(await call(barrage, kv));
   assert.equal(list.body.messages.length, 1, '同 id 不应重复入库');
 
-  for (let i = 0; i < 60; i += 1) {
+  for (let i = 0; i < 110; i += 1) {
     const id = `${String(i).padStart(8, '0')}-1111-4111-8111-111111111111`;
     await call(barrage, kv, { method: 'POST', body: { id, text: `m${i}` } });
   }
   const capped = await read(await call(barrage, kv));
-  assert.equal(capped.body.messages.length, 50);
+  assert.equal(capped.body.messages.length, 100);
+  assert.equal(capped.body.messages[0].text, 'm109');
+  assert.equal(capped.body.messages.at(-1).text, 'm10');
 });
 
 test('treasure: 首次 sync 用本地存档建箱', async () => {
@@ -261,6 +263,7 @@ test('treasure: 柳随风每次留一件固定礼物，领取后可以按单件�
     assert.equal(body.prices[gift.id], prices[gift.id]);
     const group = body.treasureSets.find(set => set.id === 'liu-memories');
     assert.equal(group.name, '柳随风的思念');
+    assert.equal(group.price, 534);
     assert.deepEqual(group.items, Object.keys(prices));
     const repeat = await operate({ action: 'sync' });
     assert.deepEqual(repeat.body.visitor.gift, gift);
@@ -280,6 +283,22 @@ test('treasure: 柳随风每次留一件固定礼物，领取后可以按单件�
   assert.deepEqual(collected, new Set(Object.keys(prices)));
 });
 
+test('treasure: 柳随风的思念按双倍总价出售，每次只扣一套', async () => {
+  const kv = createKV();
+  const operate = async body => read(await call(treasure, kv, { method: 'POST', body }));
+  const items = { 'liu-integrity': 2, 'liu-peanut-cake': 1, 'liu-fried-rice': 1, 'liu-keyboard': 1, 'liu-lamb-noodles': 1 };
+  const { body } = await operate({ action: 'sync', legacy: { coins: 10, items } });
+  const sell = { action: 'sell-set', item: 'liu-memories' };
+  const sold = await operate({ ...sell, revision: body.treasure.revision });
+  assert.equal(sold.status, 200);
+  assert.equal(sold.body.soldFor, 534);
+  assert.equal(sold.body.treasure.coins, 544);
+  assert.deepEqual(sold.body.treasure.items, { 'liu-integrity': 1 });
+  const incomplete = await operate({ ...sell, revision: sold.body.treasure.revision });
+  assert.equal(incomplete.status, 409);
+  assert.equal(incomplete.body.treasure.coins, 544);
+});
+
 test('treasure: 首屏只返回待领摘要，旧礼物可翻页和领取', async t => {
   const kv = createKV();
   const operate = async body => read(await call(treasure, kv, { method: 'POST', body }));
@@ -287,7 +306,7 @@ test('treasure: 首屏只返回待领摘要，旧礼物可翻页和领取', asyn
   let now = Date.parse('2026-12-06T05:00:00Z');
   t.mock.method(Date, 'now', () => now);
   await operate({ action: 'sync' });
-  for (let day = 0; day < 5; day += 1) {
+  for (let day = 0; day < 7; day += 1) {
     now += 24 * hour;
     await operate({ action: 'sync' });
   }
@@ -309,6 +328,7 @@ test('treasure: 首屏只返回待领摘要，旧礼物可翻页和领取', asyn
       assert.ok(cursor === undefined || visit.slot < cursor);
       assert.equal(collected.has(visit.slot), false);
       collected.add(visit.slot);
+      assert.equal(Boolean(visit.gift), visit.id === 'liu-suifeng');
       if (visit.gift && !visit.claimed) oldestGift = visit;
     }
     cursor = page.body.nextBefore;

@@ -1,7 +1,8 @@
 import { requestBarrage, requestId } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 
-const PLAY_INTERVAL = 4500;
+const PLAY_INTERVAL = 1300;
+const MESSAGE_LIMIT = 100;
 // 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
 const isPaused = () => document.hidden
   || document.documentElement.dataset.scenePaused === '1'
@@ -16,12 +17,9 @@ const SPEED_MIN = 88;
 const SPEED_MAX = 152;
 const DURATION_MIN = 6500;
 const DURATION_MAX = 15000;
-const LANES = 4;
-// 同一泳道里新弹幕追上前一条的安全余量（秒），小于它就算会撞。
-const SAFE_GAP = .35;
+const LANES = 3;
 
-// 后端返回的 50 条本来就是最新在前，这里再按 createdAt 倒序兜底一次：
-// 本地缓存和旧快照的顺序不一定可靠，缺时间戳时保持数组里的原顺序。
+// 缓存和旧快照的顺序不一定可靠，缺时间戳时保持原顺序。
 function latestFirst(list) {
   return list
     .map((message, index) => ({ id: message.id, at: Number(message.createdAt) || 0, index }))
@@ -45,54 +43,35 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
   let priority;
   let lastId;
   let lastPlayed = -Infinity;
-  let lane = 0;
+  let timer;
   let refreshing = false;
   let pending;
-  // 速度不一致时，后发的快弹幕会追上前面的慢弹幕，所以要挑一条撞不上的泳道：
-  // 用「追上所需时间 − 前一条完全离场时间」算余量，余量够就选，否则选余量最大的。
-  function pickLane(speed, now) {
-    const width = layer.clientWidth;
-    let best = null;
-    for (let step = 0; step < LANES; step += 1) {
-      const index = (lane + step) % LANES;
-      let slack = Infinity;
-      for (const item of layer.children) {
-        if (Number(item.dataset.lane) !== index) continue;
-        const ahead = Number(item.dataset.speed);
-        const elapsed = (now - Number(item.dataset.started)) / 1000;
-        const left = width - ahead * elapsed;
-        const tail = item.offsetWidth;
-        const exit = (left + tail) / ahead;
-        const catchUp = speed > ahead ? (width - left - tail) / (speed - ahead) : Infinity;
-        slack = Math.min(slack, catchUp - exit);
-      }
-      if (slack > SAFE_GAP) {
-        lane = (index + 1) % LANES;
-        return index;
-      }
-      if (!best || slack > best.slack) best = { index, slack };
-    }
-    lane = (best.index + 1) % LANES;
-    return best.index;
+
+  // 一条轨道只放一条，离场后补位。首屏错开出现，避免三条同时挤在右边。
+  function schedule() {
+    clearTimeout(timer);
+    if (isPaused() || layer.childElementCount >= LANES || (!messages.size && !priority)) return;
+    const delay = Math.max(0, lastPlayed + PLAY_INTERVAL - performance.now());
+    timer = setTimeout(() => playNext(), delay);
   }
 
   function playNext(preview) {
-    const now = performance.now();
-    if (isPaused() || (!preview && now - lastPlayed < PLAY_INTERVAL)) return;
-
+    if (isPaused()) return;
+    if (!preview && layer.childElementCount >= LANES) return;
     queue = queue.filter(id => messages.has(id));
     // 一轮播完再从最新的一条重新开始，而不是随机抽。
     if (!queue.length) queue = latestFirst([...messages.values()]);
     if (queue.length > 1 && queue[0] === lastId) queue.push(queue.shift());
     const visible = new Set([...layer.children].map(item => item.dataset.messageId));
     const ready = queue.findIndex(id => !visible.has(id));
+    if (priority && visible.has(priority.id)) priority = undefined;
     const next = preview ?? priority ?? messages.get(queue[ready]);
     if (!next) return;
     if (!preview) {
       priority = undefined;
       queue = queue.filter(id => id !== next.id);
       lastId = next.id;
-      lastPlayed = now;
+      lastPlayed = performance.now();
     }
 
     const item = document.createElement('span');
@@ -104,26 +83,30 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
     item.textContent = next.text;
     // 先挂住动画量出真实宽度，再按随机速度反推时长，弹幕之间就不会一个速度。
     item.style.animationName = 'none';
-    if (reduced.matches) layer.replaceChildren();
+    if (preview && layer.childElementCount >= LANES) layer.firstElementChild.remove();
+    const occupied = new Set([...layer.children].map(entry => Number(entry.dataset.lane)));
+    let index = 0;
+    while (occupied.has(index)) index += 1;
     layer.append(item);
 
     const width = layer.clientWidth;
     const speed = SPEED_MIN + Math.random() * (SPEED_MAX - SPEED_MIN);
     const duration = Math.min(DURATION_MAX, Math.max(DURATION_MIN, (width + item.offsetWidth) / speed * 1000));
-    const index = pickLane(speed, now);
     item.dataset.lane = index;
-    item.dataset.speed = speed;
-    item.dataset.started = now;
     item.style.setProperty('--barrage-lane', index);
     item.style.setProperty('--barrage-width', `${width}px`);
     item.style.setProperty('--barrage-duration', `${Math.round(duration)}ms`);
     item.style.animationName = '';
 
-    const removal = setTimeout(() => item.remove(), reduced.matches ? PLAY_INTERVAL : duration + 900);
-    item.addEventListener('animationend', () => {
+    function finish() {
       clearTimeout(removal);
+      if (item.parentNode !== layer) return;
       item.remove();
-    }, { once: true });
+      schedule();
+    }
+    const removal = setTimeout(finish, reduced.matches ? 6500 : duration + 900);
+    item.addEventListener('animationend', finish, { once: true });
+    schedule();
   }
 
   async function refresh() {
@@ -132,7 +115,6 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
     try {
       const { messages: latest } = await requestBarrage();
       setMessages(latest);
-      playNext();
     } catch { /* Keep the unexpired messages and retry on the next refresh. */ }
     finally { refreshing = false; }
   }
@@ -141,12 +123,14 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
   function setMessages(list) {
     if (!Array.isArray(list)) return;
     const previous = messages;
-    messages = new Map(list.map(message => [message.id, message]));
-    // 刷新带回来的新弹幕排到队首，保证最新的先播；队列里还没播的保持原有先后。
-    const arrived = [...new Set(latestFirst(list))].filter(id => !previous.has(id));
-    const fresh = new Set(arrived);
-    queue = [...arrived, ...queue.filter(id => messages.has(id) && !fresh.has(id))];
+    const byId = new Map(list.map(message => [message.id, message]));
+    const ids = [...new Set(latestFirst(list))].slice(0, MESSAGE_LIMIT);
+    messages = new Map(ids.map(id => [id, byId.get(id)]));
+    // 从旧缓存扩到 100 条时，补回的历史消息应排在未播的新消息之后。
+    const waiting = new Set(queue);
+    queue = ids.filter(id => !previous.has(id) || waiting.has(id));
     onMessages?.();
+    schedule();
   }
 
   const limit = bindCharacterLimit(input, count, MAX_LENGTH, () => {
@@ -158,7 +142,10 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
   editor.addEventListener('cancel', event => {
     if (send.disabled) event.preventDefault();
   });
-  reduced.addEventListener?.('change', () => layer.replaceChildren());
+  reduced.addEventListener?.('change', () => {
+    layer.replaceChildren();
+    schedule();
+  });
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -176,14 +163,13 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
     try {
       const { message } = await requestBarrage(pending);
       priority = message;
-      messages.set(message.id, priority);
-      onMessages?.();
+      setMessages([message, ...list().filter(entry => entry.id !== message.id)]);
       pending = undefined;
       input.value = '';
       limit.sync();
       editor.close();
       notify('弹幕已发送。');
-      playNext();
+      schedule();
     } catch (error) {
       status.textContent = error.message;
       input.focus();
@@ -195,11 +181,15 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
   });
 
   if (poll) refresh();
-  setInterval(playNext, PLAY_INTERVAL);
   function syncPause() {
-    if (isPaused()) layer.replaceChildren();
-    else if (poll) refresh();
-    else playNext();
+    if (isPaused()) {
+      clearTimeout(timer);
+      layer.replaceChildren();
+      lastPlayed = -Infinity;
+      return;
+    }
+    if (poll) refresh();
+    schedule();
   }
   document.addEventListener('visibilitychange', syncPause);
   document.addEventListener('garden:pause', syncPause);

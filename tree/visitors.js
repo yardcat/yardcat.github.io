@@ -1,13 +1,13 @@
-import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.3.1';
-import { HOUR, LIU_GIFTS, MINUTE, VISIT_WINDOW, visitForSlot, visitSlotAt } from './visitor-schedule.mjs?v=1.0.0';
+import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.3.2';
+import { HOUR, LIU_GIFTS, MINUTE, VISIT_WINDOW, visitForSlot, visitSlotAt } from './visitor-schedule.mjs?v=1.0.1';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.1';
 
 const GUESTS = {
-  wukong: { fallback: '🐵', arrival: 2100, color: '#ffdc7a', previewGift: 'peach' },
+  wukong: { fallback: '🐵', arrival: 2100, color: '#ffdc7a' },
   daiyu: { fallback: '🌸', arrival: 3800, color: '#ffd1df' },
-  guanyu: { fallback: '🐎', arrival: 1900, color: '#f6ce9e', previewGift: 'old-coin' },
+  guanyu: { fallback: '🐎', arrival: 1900, color: '#f6ce9e' },
   gojo: { fallback: '🕶️', arrival: 1000, color: '#a9d3ff' },
-  naruto: { fallback: '🍥', arrival: 1000, color: '#ffb375', previewGift: 'ninja-ramen' },
+  naruto: { fallback: '🍥', arrival: 1000, color: '#ffb375' },
   'liu-suifeng': { fallback: '👓', arrival: 1600, color: '#f19ab9', previewGifts: LIU_GIFTS },
 };
 
@@ -259,7 +259,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     if (actor) clearActor();
     shownSlot = visit.slot;
     const remaining = readAt === null ? deadline : Math.min(deadline, performance.now() + readAt - Date.now());
-    drawVisit(visit.id, Boolean(visit.gift), remaining, leaveGift, {
+    drawVisit(visit.id, remaining, leaveGift, {
       browsed: readAt !== null,
       onRead: delay => saveDeparture(visit.slot, Date.now() + delay),
     });
@@ -302,10 +302,9 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     };
   }
 
-  function drawVisit(id, hasGift, deadline, leaveGift, { browsed = false, onRead } = {}) {
+  function drawVisit(id, deadline, leaveGift, { browsed = false, onRead } = {}) {
     const guest = GUESTS[id];
-    const { name: guestName, lines: greeting, parting } = VISITOR_COPY.guests[id];
-    const lines = hasGift && parting ? [...greeting, parting] : greeting;
+    const { name: guestName, lines } = VISITOR_COPY.guests[id];
     const stay = Math.max(0, deadline - performance.now());
     // 快到告别时间时直接显示访客，给告别留出完整的展示时间。
     const arrival = stay >= guest.arrival + SPEECH_DURATION ? guest.arrival : 0;
@@ -440,10 +439,15 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     clearActor();
     clearGift();
     previewing = true;
-    const { arrival, previewGift, previewGifts } = GUESTS[id];
-    const gift = previewGifts ? previewGifts[Math.floor(Math.random() * previewGifts.length)] : previewGift;
+    const { arrival, previewGifts } = GUESTS[id];
+    const gift = previewGifts ? previewGifts[Math.floor(Math.random() * previewGifts.length)] : null;
     const deadline = performance.now() + (fixedStay ?? (arrival + VISIT_WINDOW));
-    drawVisit(id, Boolean(gift), deadline, () => {
+    drawVisit(id, deadline, () => {
+      if (!gift) {
+        // 让访客先走出画面，再恢复正常排期。
+        previewTimer = setTimeout(stopPreview, EXIT_DURATION + 50);
+        return;
+      }
       dropGift(gift, () => {
         previewItem(gift);
         return true;

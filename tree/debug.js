@@ -1,7 +1,7 @@
 import { requestMahjongRecords } from './shared-garden.js?v=3.5.5';
 
 const LOG_LIMIT = 40;
-const BARRAGE_LIMIT = 50;
+const BARRAGE_LIMIT = 100;
 const TITLE_CLICKS = 5;
 const MAX_CLICK_GAP = 1200;
 const TAP_SLOP = 10;

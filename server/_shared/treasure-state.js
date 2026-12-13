@@ -34,10 +34,12 @@ const treasureSets = [
   { id: 'yard-keepsakes', items: ['mahjong', 'medal'] },
   { id: 'river-finds', items: ['shell', 'glass', 'pebble'] },
   { id: 'buried-finds', items: ['amethyst', 'old-coin', 'bone'] },
-  // 收到的纪念宝物归在同一组，按单件价格结算。
-  { id: 'liu-memories', items: LIU_GIFTS, price: null },
-].map(({ price, ...set }) => ({ ...set, name: TREASURE_GROUP_NAMES[set.id], price: price === undefined ? 2 * set.items.reduce((sum, id) => sum + prices[id], 0) : price }));
-const setsById = new Map(treasureSets.filter(set => set.price !== null).map(set => [set.id, set]));
+  { id: 'liu-memories', items: LIU_GIFTS },
+].map(set => ({
+  ...set, name: TREASURE_GROUP_NAMES[set.id],
+  price: 2 * set.items.reduce((sum, id) => sum + prices[id], 0),
+}));
+const setsById = new Map(treasureSets.map(set => [set.id, set]));
 const tierSize = new Map();
 for (const [, , stars] of loot) tierSize.set(stars, (tierSize.get(stars) ?? 0) + 1);
 const weightOf = stars => RARITY_SHARE[stars] / tierSize.get(stars);

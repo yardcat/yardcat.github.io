@@ -1,4 +1,4 @@
-import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.3.1';
+import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.3.2';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.1';
 
 const STROLL_POINTS = [
