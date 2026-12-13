@@ -2,7 +2,7 @@ import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-co
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { shashaImage } from './shasha-art.js?v=1.0.2';
-import { STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.0.0';
+import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.0.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -699,24 +699,18 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     clearTimeout(stockingTimer);
     const now = Date.now() + stockingClock;
     const due = saved?.stockingDue;
-    stockings.hidden = !Number.isSafeInteger(due) || seasonIndex(now) !== 0;
-    if (stockings.hidden || document.hidden) return;
     const count = stockingCount(due, now);
-    stockings.toggleAttribute('data-empty', !count);
+    stockings.hidden = !count;
+    if (!Number.isSafeInteger(due) || seasonIndex(now) !== 0 || document.hidden) return;
     if (count) {
       stockingLabel.textContent = count > 1 ? `×${count}` : '拆开';
       stockings.setAttribute('aria-label', `有 ${count} 双圣诞袜，打开一双获得 ${STOCKING_REWARD} 沙币`);
-      return;
     }
-    const wait = due - winterTime(now);
-    const minutes = Math.ceil(wait / 60000);
-    const time = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-    stockingLabel.textContent = time;
-    stockings.setAttribute('aria-label', `距离下一双圣诞袜还有 ${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分钟`);
-    stockingTimer = setTimeout(renderStockings, (wait % 60000 || 60000) + 20);
+    const wait = due + count * STOCKING_INTERVAL - winterTime(now);
+    stockingTimer = setTimeout(renderStockings, wait + 20);
   }
 
-  // 倒计时和跨季显示只更新本地，领奖才请求宝箱。
+  // 新袜子生成或换季时只更新本地，领奖才请求宝箱。
   new MutationObserver(renderStockings).observe(scene, { attributes: true, attributeFilter: ['data-season'] });
   document.addEventListener('visibilitychange', renderStockings);
   stockings.addEventListener('click', async () => {
@@ -727,11 +721,13 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       showCaption('圣诞袜还在准备中', `冬天每 12 小时挂上一双，每双有 ${STOCKING_REWARD} 沙币。`);
       return;
     }
+    // 领完最后一双后按钮会隐藏，先记住星光的位置。
+    const rect = stockings.getBoundingClientRect();
     stockings.disabled = true;
     try {
       const result = await change('claim-stocking', saved.stockingDue);
       if (!result) return;
-      hooks.onStocking?.(stockings);
+      hooks.onStocking?.(rect);
       showCaption(`圣诞袜里有 ${STOCKING_REWARD} 沙币！`, `宝箱现有 ${result.treasure.coins} 沙币`);
     } finally {
       stockings.disabled = false;

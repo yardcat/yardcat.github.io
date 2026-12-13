@@ -339,12 +339,15 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .winter-snowman, .winter-snowcap, .christmas-tree { display: none; }
 .scene[data-season="winter"] .christmas-tree {
   display: block;
-  left: 65%;
-  bottom: 18%;
+  left: 70%;
+  bottom: 13%;
   width: clamp(6.25rem, min(15cqw, 21vh), 10.5rem);
   translate: -50%;
 }
 .christmas-tree svg { display: block; width: 100%; }
+.scene[data-season="winter"]:has(.campfire:not([hidden])) .christmas-tree {
+  left: max(70%, calc(var(--campfire-x) + 5.25rem));
+}
 .christmas-tree > svg { filter: brightness(calc(1 - var(--night) * .15)) drop-shadow(0 .18rem .18rem #243f523d); }
 .fir-star, .fir-lights { filter: drop-shadow(0 0 4px #ffcc57); }
 #christmas-stockings {
@@ -358,8 +361,6 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   display: inline-block; padding: .15rem .42rem; border: 1px solid #fff0be; border-radius: 1rem;
   background: #932d32; color: #fff6d7; font: 700 .72rem/1.15 system-ui; white-space: nowrap;
 }
-#christmas-stockings[data-empty] svg { display: none; }
-#christmas-stockings[data-empty] span { background: #17473ee8; font-variant-numeric: tabular-nums; }
 @keyframes stocking-swing { 0%, 100% { rotate: -5deg; } 50% { rotate: 5deg; } }
 .scene[data-season="winter"] .winter-snowcap { display: inline; fill: color-mix(in srgb, #fbfdff, #89a3c3 calc(var(--night) * 78%)); }
 .winter-snowcap .snow-shadow { fill: color-mix(in srgb, var(--far) 50%, #d6e8f7); }
@@ -891,6 +892,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   .time-switch { top: calc(7.6rem + env(safe-area-inset-top)); left: var(--scene-left-inset); }
   .debug-panel { max-height: calc(100% - 11rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   .tree-stage { width: min(76%, 32rem); bottom: max(12%, 6.5rem); }
+  .scene[data-season="winter"] .christmas-tree { left: 68%; bottom: max(13%, 5.75rem); }
   .critters { bottom: clamp(3.5rem, 8vh, 5rem); }
   .garden-controls {
     width: min(100%, 35.5rem);

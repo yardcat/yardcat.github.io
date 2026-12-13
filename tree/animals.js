@@ -517,7 +517,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     stage.parentElement.style.setProperty('--tree-depth', treeDepth);
     if (christmasTree) {
       const box = christmasTree.getBoundingClientRect();
-      if (box.height) christmasTree.style.zIndex = String(depthAt(box.top + box.height * 205 / 218) + 1);
+      // 风铃跟大树共用层级，圣诞树下移后也要给风铃留出前景。
+      if (box.height) christmasTree.style.zIndex = String(Math.min(treeDepth - 2, depthAt(box.top + box.height * 205 / 218) + 1));
     }
     if (snowman) {
       const box = snowman.getBoundingClientRect();

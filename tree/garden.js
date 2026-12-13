@@ -1,7 +1,7 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.2';
 ﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.6';
 import { createLeafLayer } from './leaves.js?v=3.1.10';
-import { createCritters } from './animals.js?v=3.2.22';
+import { createCritters } from './animals.js?v=3.2.23';
 import { createSky } from './sky.js?v=3.1.4';
 import { createFx } from './fx.js?v=3.1.3';
 import { createFireworks } from './fireworks.js?v=3.6.0';
@@ -10,7 +10,7 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.5';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.28';
+import { mountTreasure } from './treasure.js?v=3.22.29';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.6';
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.15';
 import { createVisitors } from './visitors.js?v=1.7.8';
@@ -684,9 +684,8 @@ function previewOutfit(group, value) {
 }
 const treasure = mountTreasure(scene, isTreeAt, {
   onServerTime: seasons.syncClock,
-  onStocking: button => {
+  onStocking: rect => {
     const box = scene.getBoundingClientRect();
-    const rect = button.getBoundingClientRect();
     fx.burst(rect.left + rect.width / 2 - box.left, rect.top + rect.height / 2 - box.top, 'star', 14, '#ffdc72');
   },
   useItem,
