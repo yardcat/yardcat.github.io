@@ -2,7 +2,7 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, playRewardsFor, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.97';
+} from './mahjong-engine.mjs?v=1.4.98';
 import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.23';
 import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.56';
 import {
@@ -266,6 +266,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   let state;
   let rankingRequest = 0;
   let localRun = null;
+  let rejectedRun = null;
   let pending;
   let busy = false;
   let dirtyWallet = false;
@@ -1046,7 +1047,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     buttons.hint.setAttribute('aria-pressed', String(Boolean(hintCancels)));
     buttons.hint.title = hintCancels ? '撤销推荐选中的牌' : '自动选牌，出牌需另行确认';
     find('selection-tip').hidden = selectionTipDismissed || !selection.size || Boolean(hintCancels);
-    buttons.settle.disabled = blocked;
+    if (rejectedRun !== localRun) buttons.settle.disabled = blocked;
     const peek = find('peek-draw');
     peek.hidden = locked || Boolean(game.pendingDraw);
     playActions.classList.toggle('has-no-peek', peek.hidden);
@@ -1641,7 +1642,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     status.textContent = busy ? '正在更新牌桌…' : message || (pending ? '上一笔操作尚未确认，请按原编号重试。'
       : state?.table === 'busy' ? '有访客正在打牌，结算后才能开新一把。本次未消耗入场券。' : resumeNotice);
     retry.hidden = busy || (!pending && Boolean(state) && !localRun?.settledReason);
-    retry.textContent = pending ? '重试本次操作' : '重试连接';
+    retry.textContent = pending ? '重试本次操作' : localRun?.settledReason ? '重试结算' : '重试连接';
     find('lobby').hidden = state?.table !== 'open';
     const walletDisplay = find('wallet');
     walletDisplay.hidden = !free;
@@ -1664,9 +1665,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     find('controls').hidden = !ordinaryActions && !inShop;
     playActions.hidden = !ordinaryActions;
     find('shop-actions').hidden = !inShop;
-    buttons.settle.hidden = (!playing && !inShop) || !canSettleRun(game);
-    buttons.settle.disabled = blocked;
-    buttons.settle.textContent = finalPassed ? '结算通关' : '放弃';
+    const rejected = localRun && rejectedRun === localRun;
+    buttons.settle.hidden = !rejected && ((!playing && !inShop) || !canSettleRun(game));
+    buttons.settle.disabled = rejected ? !localTableReady || busy || Boolean(pending || confirmAction) : blocked;
+    buttons.settle.textContent = rejected ? '放弃本局' : finalPassed ? '结算通关' : '放弃';
     find('receipt').hidden = !receipt;
     if (viewChanged) {
       body.scrollTop = 0;
@@ -1778,6 +1780,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
           });
         }
         localRun = null;
+        rejectedRun = null;
         writeRun(null);
         state = operation.action === 'restart' ? { ...response, receipt: undefined } : response;
         if (operation.action === 'settle' && response.receipt?.id) eyeRest.countGame(response.receipt.id);
@@ -1809,6 +1812,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         for (const id of selection) if (!ids.has(id)) selection.delete(id);
       }
       if (mutation && error.status >= 400 && error.status < 500) {
+        if (operation.action === 'settle' && error.snapshot?.code === 'invalid_replay'
+          && operation.runId === localRun?.id) rejectedRun = localRun;
         if (free && operation.action === 'start') updateCoins(wallet => {
           if (wallet.start?.operationId !== operation.operationId) return;
           wallet.balance += 20;
@@ -1952,12 +1957,14 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     confirmDetails = details;
     const game = state?.game;
     const finalPassed = game && game.cleared === game.totalRounds;
-    const titles = { start: '使用入场券', settle: finalPassed ? '结算通关' : '放弃本局' };
+    const titles = { start: '使用入场券', settle: finalPassed ? '结算通关' : '放弃本局', restart: '放弃本局' };
     find('confirm-title').textContent = titles[action];
     find('confirm-action').textContent = action === 'start' ? '开局' : '确认';
     let description;
     if (action === 'start') {
       description = '使用 1 张「花开半夏入场券」开新局？';
+    } else if (action === 'restart') {
+      description = `放弃后将删除本局进度，不记录成绩，也不返还${free ? '麻币' : '入场券或沙币'}。确定放弃吗？`;
     } else {
       description = free ? `确定${finalPassed ? '结算通关成绩' : '结束这局并结算当前成绩'}？`
         : `现在${finalPassed ? '结算' : '放弃'}预计返 ${game.payout} 沙币。结算后结束这把牌。`;
@@ -2316,7 +2323,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (tarot && !tarot.disabled) return act('buy-tarot', { item: tarot.dataset.buyTarot });
   });
   buttons.start.addEventListener('click', () => free ? act('start') : confirm('start'));
-  buttons.settle.addEventListener('click', () => confirm('settle'));
+  buttons.settle.addEventListener('click', () => confirm(localRun && rejectedRun === localRun ? 'restart' : 'settle'));
   find('final-settle').addEventListener('click', () => act('settle'));
   find('final-continue').addEventListener('click', () => act('continue-final'));
   buttons.draw.addEventListener('click', () => {

@@ -55,7 +55,8 @@ function seededShuffle(run, key, items) {
 const RECORDED_ACTIONS = ['draw', 'discard', 'play', 'buy-joker', 'buy-planet',
   'buy-tarot', 'reroll', 'next-round', 'choose-suit', 'move-joker',
   'claim-planet', 'edit-tarot', 'claim-elite-rune', 'continue-final',
-  'peek-draw', 'finish-draw', 'choose-route', 'buy-prop', 'paid-draw', 'trim-hand', 'copy-tile', 'pick-draw'];
+  'peek-draw', 'finish-draw', 'choose-route', 'buy-prop', 'paid-draw', 'trim-hand', 'copy-tile', 'pick-draw',
+  'wealth-convert'];
 
 function settlementReason(run) {
   return run.cleared === BLINDS.length ? 'cleared' : 'left';
@@ -74,7 +75,9 @@ export function replayRun(id, seed, moves, { rulesVersion } = {}) {
   for (const entry of moves) {
     if (reason || !Array.isArray(entry) || entry.length !== 2 || !Number.isInteger(entry[0])) return null;
     const [code, value] = entry;
-    const action = RECORDED_ACTIONS[code];
+    // 旧版聚财漏登编号，indexOf 写入了 -1。仍须按本局规则逐步核验牌谱、手牌和换牌次数。
+    const action = code === -1 && rulesVersion >= WEALTH_CONVERSION_RULES && rulesVersion <= 61 && Array.isArray(value)
+      ? 'wealth-convert' : RECORDED_ACTIONS[code];
     if (!action) return null;
     if (Array.isArray(value) ? value.length > HAND_LIMIT || value.some(id => typeof id !== 'string' && !Number.isInteger(id))
       : value !== null && typeof value !== 'string' && !Number.isInteger(value)) return null;

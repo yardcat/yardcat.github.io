@@ -185,7 +185,16 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
       return respond(200, null, undefined, ticket ? { localResume: publicTicket(ticket) } : {});
     }
     if (action === 'restart') {
-      if (free) return respond(200);
+      if (free) {
+        const start = ledger.starts[runId];
+        if (start?.token === token) {
+          ledger.abandoned.push({ startedAt: start.startedAt, endedAt: now, points: null, reason: 'abandoned' });
+          delete ledger.starts[runId];
+          ledger.settledRuns = { ...ledger.settledRuns, [token]: [...(ledger.settledRuns?.[token] ?? []), runId] };
+          changed = true;
+        }
+        return respond(200);
+      }
       const ticket = ledger.localTickets.find(entry => entry.token === token && entry.id === runId);
       if (ticket) {
         const replay = Array.isArray(input.moves) && input.moves.length <= MAX_MAHJONG_MOVES
@@ -253,7 +262,7 @@ export function operateMahjong(store, input, { now = Date.now(), free = false } 
     if (ticket.rulesVersion !== rulesVersion) return respond(409, '牌局规则版本不一致，请刷新后重试。');
     if (!Array.isArray(input.moves) || input.moves.length > MAX_MAHJONG_MOVES) return respond(400, '牌局记录有误，请重试。');
     const replay = replayRun(runId, ticket.seed, input.moves, ticket);
-    if (!replay) return respond(400, '牌局记录有误，无法结算。');
+    if (!replay) return respond(400, '牌局记录有误，无法结算。', runId, { code: 'invalid_replay' });
     if (!canSettleRun(replay.run)) return respond(409, '请继续进入第六关。');
     coins = recordSettlement(ledger, coins, now, replay.reason, token, runId, replay.run, ticket.startedAt, free);
     if (free) {

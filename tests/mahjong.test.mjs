@@ -212,7 +212,7 @@ test('先摸后打允许使用新牌自摸，选其他短手会被拒绝', () =>
   assert.equal(result.feedback.score, run.lastPlay.score);
   assert.equal(result.feedback.huGold, HU_GOLD);
   assert.equal(result.feedback.roundGold, 0);
-  assert.equal(run.gold, STARTING_GOLD + HU_GOLD);
+  assert.equal(run.gold, STARTING_GOLD + HU_GOLD + 3);
   assert.equal(run.pendingDraw, null);
 });
 
@@ -721,7 +721,7 @@ test('定缺检查未选手牌，清缺后可按牌墙等张加摸自摸', () =>
   });
   Object.assign(run, { round: 2, cleared: 2, boss: 'missingSuit', openingStep: 'suit' });
 
-  assert.deepEqual(BLINDS.map(blind => blind.target), [300, 700, 1800, 3500, 6500, 12000, 18000, 25000]);
+  assert.deepEqual(BLINDS.map(blind => blind.target), [300, 700, 1500, 2600, 4200, 12000, 18000, 25000]);
   assert.equal(moveRun(run, { action: 'choose-suit', item: 2 }).error, undefined);
   assert.equal(evaluateMeld([...wait, win], scoringContext(run)), null);
   assert.equal(moveRun(run, { action: 'discard', ids: [missing.id] }).error, undefined);
@@ -1120,7 +1120,7 @@ test('加摸自摸翻倍并返还胡牌积分', () => {
   assert.equal(result.error, undefined);
   assert.equal(run.lastPlay.score, ordinary.score * 2);
   assert.equal(result.feedback.huGold, HU_GOLD);
-  assert.equal(run.gold, STARTING_GOLD - 1 + HU_GOLD + result.feedback.roundGold);
+  assert.equal(run.gold, STARTING_GOLD - 1 + HU_GOLD + 3 + result.feedback.roundGold);
 });
 
 test('满手后可继续付费加摸，指定弃牌且保留普通换牌次数', () => {
@@ -1331,4 +1331,45 @@ test('一路顺按开局版本以 ×1.2 或 ×1.3 累乘，过关后保留', () 
   assert.equal(run.phase, 'shop');
   assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
   assert.equal(run.jokerGrowth.straightRun, 1);
+});
+
+test('聚财新旧编号都能按原牌局结算，错误手牌仍拒绝', async () => {
+  const ids = [96, 6, 98, 7];
+  const move = recordMove('wealth-convert', { ids });
+  assert.deepEqual(move, [22, ids]);
+  for (const rulesVersion of [60, 61]) {
+    const opening = [[2, [69, 11, 53, 8, 52, 71]], [4, 'wealthBook'], [7, null]];
+    assert.equal(replayRun('bad', 7, [...opening, [-1, [96, 96]]], { rulesVersion }), null);
+    for (const entry of [move, [-1, ids]]) {
+      const kv = memoryKv(20, 0);
+      const row = await kv.get('treasure');
+      const runId = operationId(1);
+      row.state.mahjong = { localTickets: [{ id: runId, token, rulesVersion, seed: 7 }] };
+      await kv.put('treasure', JSON.stringify(row));
+      const moves = [...opening, entry];
+      const replay = replayRun(runId, 7, moves, { rulesVersion });
+      assert.ok(replay.run.roundWealthChips > 0);
+      const response = await api(mahjong, kv, { action: 'settle', local: true, token,
+        runId, rulesVersion, operationId: operationId(2), moves });
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).receipt.points, 512);
+    }
+  }
+});
+
+test('独立麻将回放失败后可确认放弃，不重复记账', async () => {
+  const kv = memoryKv(0, 0);
+  const base = { local: true, token, rulesVersion: CURRENT_RULES };
+  const runId = operationId(1);
+  await api(freeMahjong, kv, { ...base, action: 'start', operationId: runId });
+  const settle = { ...base, runId, action: 'settle', operationId: operationId(2), moves: [[-1, [1, 2]]] };
+  const failed = await api(freeMahjong, kv, settle);
+  assert.equal(failed.status, 400);
+  assert.equal((await failed.json()).code, 'invalid_replay');
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await api(freeMahjong, kv, { ...settle, action: 'restart', operationId: operationId(3) })).status, 200);
+  }
+  const { records } = await (await onRecords({ request: new Request('http://garden.test/'), kv })).json();
+  assert.deepEqual(records.map(record => record.reason), ['abandoned']);
+  assert.equal((await api(freeMahjong, kv, { ...settle, moves: [] })).status, 409);
 });
