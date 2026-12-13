@@ -4,10 +4,10 @@ import {
   PLAYS_PER_ROUND, PLAY_REWARDS_RULES, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS, WEALTH_BOOK,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerFor, jokerRoom, meldStats,
   itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText, tarotCostFor, tarotGoldFor,
-  WEALTH_CONVERSION_RULES,
+  HOARDER_ROUND_RULES, WEALTH_CONVERSION_RULES,
   quicksandChipsFor, rerollBaseCostFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit, wealthBookEffects,
-} from './mahjong-rules.mjs?v=3.6.91';
+} from './mahjong-rules.mjs?v=3.6.93';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -488,7 +488,7 @@ export function playRewardsFor(meld, tiles, game) {
   const siphonKinds = game.tarotTriggers?.siphon ?? [];
   const siphonCount = tiles.filter(tile => siphonKinds.includes(tile.kind)).length;
   const siphonGold = tarotGoldFor('siphon', rulesVersion) * (rulesVersion >= PLAY_REWARDS_RULES ? siphonCount : Math.min(1, siphonCount));
-  const hoarderGold = rulesVersion >= PLAY_REWARDS_RULES && game.jokers?.includes('hoarder')
+  const hoarderGold = rulesVersion >= PLAY_REWARDS_RULES && rulesVersion < HOARDER_ROUND_RULES && game.jokers?.includes('hoarder')
     ? Math.floor((game.gold ?? 0) / 2) : 0;
   const wealthGold = propCountFor(game.props, 'wealthPlay') ? 2 : 0;
   const total = huGold + meldGold + jokerGold + siphonGold + hoarderGold + wealthGold;
@@ -630,6 +630,11 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     run.gold += drawRefund;
     feedback.refundGold = drawRefund;
     const interest = Math.min(5, Math.floor(run.gold / 5));
+    // 与利息使用同一份余额，避免各项过关奖励互相放大。
+    if (run.rulesVersion >= HOARDER_ROUND_RULES && propCountFor(run.props, 'hoarder')) {
+      feedback.hoarderGold = Math.floor(run.gold / 2);
+      run.gold += feedback.hoarderGold;
+    }
     // 过关手已经离开手牌；后续补牌与终局继续出牌都不会再触发。
     const yearKeeperKinds = run.tarotTriggers?.yearKeeper ?? [];
     if (run.hand.some(tile => yearKeeperKinds.includes(tile.kind))) {
@@ -670,6 +675,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     run.shop = rollShop(run, shuffleItems, { base, handsBonus, interest, total });
     if (propCountFor(run.props, 'freeReroll')) run.shop = withFreeReroll(run.shop);
     const extras = [playGold && `出牌奖励 +${playGold} 积分`, drawRefund && `借东风返还 ${drawRefund} 积分`,
+      feedback.hoarderGold && run.rulesVersion >= HOARDER_ROUND_RULES && `守财猫 +${feedback.hoarderGold} 积分`,
       feedback.yearKeeperGold && `守岁符 +${feedback.yearKeeperGold} 积分`,
       feedback.unusedDiscardsGold && `余换生金 +${feedback.unusedDiscardsGold} 积分`].filter(Boolean);
     return { feedback, ...(extras.length && { notice: extras.join(' · ') }) };

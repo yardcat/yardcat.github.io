@@ -283,7 +283,7 @@ test('听牌建议基于当前余牌，并反映定缺限制', () => {
 test('构筑方向和点化牌种使用已生成的候选', () => {
   const run = createRun(operationId(1), { seed: 5 });
   Object.assign(run, { phase: 'shop', cleared: 1, gold: 20,
-    shop: { jokers: ['lamp', 'terminal', 'hoarder'], tarots: ['gild'],
+    shop: { jokers: ['lamp', 'terminal', 'wealthChips'], tarots: ['gild'],
       enhanceKinds: { gold: [0, 1, 2], jade: [0, 1, 2] },
       tarotKinds: { gild: { kind: 1, enhance: 'gold' } }, rerollCost: 3 } });
   assert.equal(moveRun(run, { action: 'choose-route', item: 'pairs' }).error, undefined);
@@ -1165,7 +1165,7 @@ test('听用和隔山顺参与实际成牌，五张小胡遵守定缺', () => {
 
 test('持有八个锦囊后，小铺拒绝购买第九个', () => {
   const run = createRun(operationId(9), { seed: 77 });
-  const kits = ['double', 'ginkgo', 'lamp', 'terminal', 'hoarder', 'clay', 'silk', 'bloom'];
+  const kits = ['double', 'ginkgo', 'lamp', 'terminal', 'wealthChips', 'clay', 'silk', 'bloom'];
   Object.assign(run, {
     phase: 'shop', gold: 100,
     shop: { jokers: [...kits, 'lastStand'], planets: [], tarots: [], props: [], rerollCost: 3 },

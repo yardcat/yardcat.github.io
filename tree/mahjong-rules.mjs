@@ -56,6 +56,7 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 59：增加将剩余换牌次数转为积分的牌灵，并强化积分流派。
 // 60：聚财牌谱允许用合法牌型换积分并累加本关底分。
 // 61：新牌局移除积分流派选择，保留积分增益本身。
+// 62：守财猫移入牌灵，每关首次达标时奖励一次积分。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
 const LOWER_REROLL_COST_RULES = 36;
@@ -85,7 +86,8 @@ export const WEALTH_BUILD_RULES = 58;
 export const UNUSED_DISCARD_GOLD_RULES = 59;
 export const WEALTH_CONVERSION_RULES = 60;
 const WEALTH_ROUTE_REMOVED_RULES = 61;
-export const CURRENT_RULES = WEALTH_ROUTE_REMOVED_RULES;
+export const HOARDER_ROUND_RULES = 62;
+export const CURRENT_RULES = HOARDER_ROUND_RULES;
 export const isSupportedRulesVersion = version => Number.isInteger(version) && version >= 29 && version <= CURRENT_RULES;
 export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
 export const SHOP_CARD_COUNT = 4;
@@ -153,7 +155,7 @@ export const JOKERS = {
   double: { id: 'double', name: '双喜结', rarity: 'common', cost: 4, description: '出牌含对子：+40 底分，+3 倍；每多一对 +1 倍' },
   lamp: { id: 'lamp', name: '河岸灯', rarity: 'common', cost: 4, description: '打出两种花色：+45 底分，+2 倍' },
   terminal: { id: 'terminal', name: '幺九印', rarity: 'common', cost: 5, description: '每张 1/9：+30 底分，+1 倍' },
-  hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, description: '每次出牌，按出牌前持有的积分计算，每持有 2 积分奖励 1 积分。' },
+  hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, untilRules: HOARDER_ROUND_RULES, description: '每次出牌，按出牌前持有的积分计算，每持有 2 积分奖励 1 积分。' },
   wealthChips: {
     id: 'wealthChips', name: '积玉成山', rarity: 'common', cost: 5, sinceRules: WEALTH_BUILD_RULES,
     description: '出牌前每持有 1 积分，当手 +5 底分，无上限。',
@@ -395,6 +397,10 @@ export const PROPS = {
   unusedDiscardsGold: {
     id: 'unusedDiscardsGold', name: '余换生金', cost: 6, kind: 'gold', cap: 1, sinceRules: UNUSED_DISCARD_GOLD_RULES,
     description: '每次过关时，将剩余换牌次数与未出牌次数合并兑换积分，每次 +5。',
+  },
+  hoarder: {
+    id: 'hoarder', name: '守财猫', cost: 6, kind: 'gold', cap: 1, sinceRules: HOARDER_ROUND_RULES,
+    description: '每关首次达标时，每持有 2 积分奖励 1 积分。按达标这一手出牌后、发放过关奖励前的积分计算。',
   },
 };
 const SINGLE_PROP_PRICES = { clearSuit: 16, extraDiscardTile: 12, pickThree: 16 };
