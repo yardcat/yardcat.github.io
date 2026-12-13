@@ -407,8 +407,8 @@ test('藏锋诀按共同牌种计分，落尘符按留牌张数计分，守岁�
   run.roundPoints = BLINDS[0].target - forecast.score;
   const result = moveRun(run, { action: 'play', ids: played.map(tile => tile.id) });
   assert.equal(run.phase, 'shop');
-  assert.equal(result.feedback.yearKeeperGold, 3);
-  assert.equal(run.gold, STARTING_GOLD + result.feedback.roundGold + 3);
+  assert.equal(result.feedback.yearKeeperGold, 4);
+  assert.equal(run.gold, STARTING_GOLD + result.feedback.roundGold + 4);
 
   const finalRun = createRun('final-held-bonus', {
     seed: 5, opening: () => ({ hand: [...played, ...kept], deck: [16, 17, 18, 19] }),
@@ -417,13 +417,13 @@ test('藏锋诀按共同牌种计分，落尘符按留牌张数计分，守岁�
   finalRun.round = BLINDS.length - 1;
   finalRun.cleared = finalRun.round;
   finalRun.roundPoints = BLINDS[finalRun.round].target - 1;
-  assert.equal(moveRun(finalRun, { action: 'play', ids: played.map(tile => tile.id) }).feedback.yearKeeperGold, 3);
+  assert.equal(moveRun(finalRun, { action: 'play', ids: played.map(tile => tile.id) }).feedback.yearKeeperGold, 4);
   assert.equal(finalRun.phase, 'final-choice');
   assert.equal(moveRun(finalRun, { action: 'continue-final' }).error, undefined);
   const extra = moveRun(finalRun, { action: 'play', ids: kept.slice(0, 2).map(tile => tile.id) });
   assert.ok(extra.feedback);
   assert.equal(extra.feedback.yearKeeperGold, undefined);
-  assert.equal(finalRun.gold, STARTING_GOLD + 3);
+  assert.equal(finalRun.gold, STARTING_GOLD + 4);
 });
 
 test('规则 31 的既有牌局可以重放，旧商店不会上架规则 32 的增益', () => {
@@ -1079,7 +1079,7 @@ test('复制符复制手牌中的指定牌，复制后可继续打出且不超�
   assert.equal(run.hand.find(tile => tile.id === 109).kind, 20);
 });
 
-test('吸金符打出锁定牌种时每次加 2 积分，别的牌种不加', () => {
+test('吸金符一手打出多张锁定牌时只加 3 积分，别的牌种不加', () => {
   const run = createRun(operationId(3), { seed: 13 });
   Object.assign(run, { phase: 'playing', round: 0, cleared: 0, roundPoints: 0, plays: 4,
     tarotTriggers: { siphon: [7] }, tileKinds: {},
@@ -1088,11 +1088,11 @@ test('吸金符打出锁定牌种时每次加 2 积分，别的牌种不加', ()
   const gold = run.gold;
   const hit = moveRun(run, { action: 'play', ids: [28, 29] });
   assert.equal(hit.error, undefined);
-  assert.equal(run.gold, gold + 2);
+  assert.equal(run.gold, gold + 3);
   assert.equal(hit.feedback.huGold, 0);
   const missed = moveRun(run, { action: 'play', ids: [80, 81] });
   assert.equal(missed.error, undefined);
-  assert.equal(run.gold, gold + 2);
+  assert.equal(run.gold, gold + 3);
 });
 
 test('第三关直接定缺且保留换牌次数', () => {

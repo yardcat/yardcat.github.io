@@ -50,6 +50,7 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 53：加入每关可免费刷新一次小铺的牌灵焕然一新。
 // 54：加入本关封存换出牌种的牌灵封牌匣。
 // 55：加入按本关出牌花色计分的锦囊一色到底。
+// 56：提高钻石符、吸金符和守岁符的收益。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
 const LOWER_REROLL_COST_RULES = 36;
@@ -73,7 +74,8 @@ const DIAMOND_RULES = 52;
 const FREE_REROLL_RULES = 53;
 const SEAL_DISCARD_RULES = 54;
 const SINGLE_SUIT_ROUND_RULES = 55;
-export const CURRENT_RULES = SINGLE_SUIT_ROUND_RULES;
+const TAROT_REWARDS_RULES = 56;
+export const CURRENT_RULES = TAROT_REWARDS_RULES;
 export const isSupportedRulesVersion = version => Number.isInteger(version) && version >= 29 && version <= CURRENT_RULES;
 export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
 export const SHOP_CARD_COUNT = 4;
@@ -105,14 +107,15 @@ export const ENHANCEMENTS = {
   jade: { id: 'jade', name: '翡翠牌', tag: '翠', multiply: 1.5, bonus: '×1.5 倍', description: '×1.5 倍' },
   bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', holdMultiply: 1.25, bonus: '留牌 ×1.25 倍', description: '留牌 ×1.25 倍' },
   diamond: {
-    id: 'diamond', name: '钻石牌', tag: '钻', sinceRules: DIAMOND_RULES, chipsPerPlay: 10,
-    bonus: '每次打出 +10 底分', description: '每打出一次，这张牌的底分永久 +10，当手生效。每张牌单独累计。',
+    id: 'diamond', name: '钻石牌', tag: '钻', sinceRules: DIAMOND_RULES, chipsPerPlay: 30,
   },
 };
 
 // 预览包含当手的成长，只有出牌成功后才会写入次数。
-export const diamondChipsFor = tile =>
-  ((tile.diamondPlays ?? 0) + (tile.enhance === 'diamond' ? 1 : 0)) * ENHANCEMENTS.diamond.chipsPerPlay;
+export const diamondChipsPerPlayFor = (rulesVersion = CURRENT_RULES) =>
+  rulesVersion < TAROT_REWARDS_RULES ? 10 : ENHANCEMENTS.diamond.chipsPerPlay;
+export const diamondChipsFor = (tile, rulesVersion) =>
+  ((tile.diamondPlays ?? 0) + (tile.enhance === 'diamond' ? 1 : 0)) * diamondChipsPerPlayFor(rulesVersion);
 
 export const BOSS_MODIFIERS = {
   sealWan: { id: 'sealWan', name: '万字静默', description: '本局万字不计牌面底分（仍可组牌型）' },
@@ -268,11 +271,10 @@ export const TAROTS = {
   emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', description: '×1.5 倍' },
   fortune: { id: 'fortune', name: '招财符', cost: 3, grantGold: 6, description: '+6 积分 · 净赚 +3 积分' },
   copy: { id: 'copy', name: '复制符', cost: 5, trigger: 'copy', untilRules: KIT_REFRESH_RULES, description: '打出锁定牌种时复制 1 张手牌 · 手牌不超过 14 张' },
-  siphon: { id: 'siphon', name: '吸金符', cost: 5, trigger: 'gold', description: '打出时 +2 积分' },
+  siphon: { id: 'siphon', name: '吸金符', cost: 5, trigger: 'gold', gold: 3 },
   bamboo: { id: 'bamboo', name: '竹韵符', cost: 4, edit: 'enhance', enhance: 'bamboo', description: '留在手牌中 ×1.25 倍' },
   diamond: {
     id: 'diamond', name: '钻石符', cost: 6, enhance: 'diamond', sinceRules: DIAMOND_RULES,
-    description: ENHANCEMENTS.diamond.description,
   },
   quicksand: {
     id: 'quicksand', name: '流沙符', cost: 3, trigger: 'quicksand', sinceRules: 32, chipFactor: 5,
@@ -283,10 +285,26 @@ export const TAROTS = {
     description: '每手结算时，每留一张锁定牌，当手 +20 底分，最多 +60 底分。',
   },
   yearKeeper: {
-    id: 'yearKeeper', name: '守岁符', cost: 4, trigger: 'yearKeeper', sinceRules: 32, gold: 3,
-    description: '过关时，手牌中保留该牌，+3 积分',
+    id: 'yearKeeper', name: '守岁符', cost: 4, trigger: 'yearKeeper', sinceRules: 32, gold: 4,
   },
 };
+
+export function tarotGoldFor(id, rulesVersion = CURRENT_RULES) {
+  if (rulesVersion < TAROT_REWARDS_RULES) {
+    if (id === 'siphon') return 2;
+    if (id === 'yearKeeper') return 3;
+  }
+  return TAROTS[id]?.gold ?? 0;
+}
+
+export function tarotDescriptionFor(tarot, rulesVersion = CURRENT_RULES) {
+  if (tarot.id === 'diamond') {
+    return `每打出一次，这张牌的底分永久 +${diamondChipsPerPlayFor(rulesVersion)}，当手生效。每张牌单独累计。`;
+  }
+  if (tarot.id === 'siphon') return `打出锁定牌种时 +${tarotGoldFor(tarot.id, rulesVersion)} 积分，每手仅触发一次。`;
+  if (tarot.id === 'yearKeeper') return `过关时，手牌中保留该牌，+${tarotGoldFor(tarot.id, rulesVersion)} 积分。`;
+  return tarot.description;
+}
 
 const PRE_REBALANCE_TAROT_PRICES = { siphon: 6, bamboo: 5 };
 export const tarotCostFor = (tarot, rulesVersion = CURRENT_RULES) =>
@@ -690,7 +708,7 @@ function scoreMeld(tiles, context, replacement) {
       tileChips += baseChips * repeats;
     }
     if (tile.paid) paidCount += 1;
-    diamondChips += diamondChipsFor(tile) * repeats;
+    diamondChips += diamondChipsFor(tile, context.rulesVersion) * repeats;
     if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += ENHANCEMENTS.gold.chips * repeats; }
     else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += ENHANCEMENTS.ruby.addMult * repeats; }
     else if (tile.enhance === 'jade') { enhancedCount += 1; enhanceXMult *= ENHANCEMENTS.jade.multiply ** repeats; }

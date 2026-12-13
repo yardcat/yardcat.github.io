@@ -83,9 +83,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
     <p>同一关的出牌得分累加，达标即过关。前七关过关后进小铺，领取基础奖励、每剩一次出牌机会加 1 积分、每剩 5 积分加 1 利息，利息最多 5。局内积分可带到下一关。</p>
     <p>「增益」包含锦囊、牌灵、牌符和牌谱。锦囊在本局常驻，最多持有 8 个，每次出牌检查触发条件。过第四关后，小铺才可能上架「五张小胡」「隔山顺」。</p>
     <p>牌库从 108 张万、筒、条开始。点化符对实体牌生效，下一关会用改过的牌库重新洗牌。金边 +30 底分，朱砂 +4 倍，翡翠 ×1.5 倍，竹韵留牌 ×1.25 倍。</p>
-    <p>吸金符上架时就锁定一种牌。每手打出这种牌可得 2 积分，同一手打出多张也只触发一次。</p>
+    <p>吸金符上架时就锁定一种牌。每手打出这种牌可得 3 积分，同一手打出多张也只触发一次。</p>
     <p>点化类的牌符（点金、朱砂、翡翠、竹韵、钻石）上架时就已随机指定一种牌，牌面上画着那张牌并标好加成，不能再自选。买下即把牌库里所有这种牌一起点化。</p>
-    <p>钻石符售价 6 积分。每张钻石牌第一次打出加 10 底分，下一次打出这张牌加 20，依次累加。同种牌分开计算，换牌、弃牌不增长。本局跨关保留，换成其他点化后保留已获得的底分，停止增长。</p>
+    <p>钻石符售价 6 积分。每张钻石牌第一次打出加 30 底分，下一次打出这张牌加 60，依次累加。同种牌分开计算，换牌、弃牌不增长。本局跨关保留，换成其他点化后保留已获得的底分，停止增长。</p>
     <h3>结算</h3>
     <p>终局达标后锁定通关。可以立即结算，也可以继续打剩余手数，打完自动结算，中途也可结算。追加得分计入总分、排行和超额返还。</p>
     <p>通过第五关后，在小铺选购完毕即可进入第六关。放弃、失败和通关均按已过关数及各关超额得分结算，单把最多返还 200 沙币。过四关的基础返还为 22 沙币，过五关为 34 沙币，通关至少返还 95 沙币。</p>
@@ -112,8 +112,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
   PROPS, SUITS, TAROTS, itemAvailableInRules, meldGoldFor, meldStats, planetIdFor, planetName, propCostFor, propDescription,
-  resolvePlaySelection, tileName,
-} from './tree/mahjong-rules.mjs?v=3.6.82';
+  resolvePlaySelection, tarotDescriptionFor, tileName,
+} from './tree/mahjong-rules.mjs?v=3.6.83';
 
 const $ = id => document.getElementById(id);
 const hand = [];
@@ -215,7 +215,7 @@ for (const prop of Object.values(PROPS)) {
 }
 for (const tarot of Object.values(TAROTS)) {
   if (!itemAvailableInRules(tarot)) continue;
-  entry('tarots', tarot.name + ' · ' + tarot.cost + ' 积分', tarot.description);
+  entry('tarots', tarot.name + ' · ' + tarot.cost + ' 积分', tarotDescriptionFor(tarot));
 }
 
 function renderJokers() {

@@ -3,10 +3,10 @@ import {
   HAND_LIMIT, HU_GOLD, HU_PLANETS, JOKERS, KIT_REFRESH_RULES, MATCHING_DRAW_LIMIT_RULES, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST,
   PLAYS_PER_ROUND, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerFor, jokerRoom, meldStats,
-  itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText, tarotCostFor,
+  itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText, tarotCostFor, tarotGoldFor,
   quicksandChipsFor, rerollBaseCostFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.82';
+} from './mahjong-rules.mjs?v=3.6.83';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -542,7 +542,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   const huGold = meld.family === '川麻胡牌' ? meld.huGold ?? HU_GOLD : 0;
   const meldGold = meld.meldGold ?? 0;
   const jokerGold = run.jokers.includes('treasure258') && selected.every(tile => [2, 5, 8].includes(tileRank(tile.kind))) ? 2 : 0;
-  const siphonGold = fired.has('gold') ? 2 : 0;
+  const siphonGold = fired.has('gold') ? tarotGoldFor('siphon', run.rulesVersion) : 0;
   run.gold += huGold + meldGold + jokerGold + siphonGold;
   const playGold = huGold + meldGold + jokerGold + siphonGold;
   const feedback = { score: meld.score, huGold, meldGold, jokerGold, siphonGold, roundGold: 0, refundGold: 0 };
@@ -588,7 +588,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     // 过关手已经离开手牌；后续补牌与终局继续出牌都不会再触发。
     const yearKeeperKinds = run.tarotTriggers?.yearKeeper ?? [];
     if (run.hand.some(tile => yearKeeperKinds.includes(tile.kind))) {
-      feedback.yearKeeperGold = TAROTS.yearKeeper.gold;
+      feedback.yearKeeperGold = tarotGoldFor('yearKeeper', run.rulesVersion);
       run.gold += feedback.yearKeeperGold;
     }
     if (run.cleared === blinds.length) {
