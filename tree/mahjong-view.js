@@ -44,8 +44,6 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <progress id="mahjong-progress" aria-label="本局得分进度"></progress>
       </div>
       <div id="mahjong-counts" class="mahjong-counts"></div>
-      <p id="mahjong-boss" class="mahjong-boss" hidden></p>
-      <p id="mahjong-last-play" class="mahjong-last-play" role="status"></p>
     </div>
     <div class="mahjong-body">
       <p id="mahjong-status" class="mahjong-status" role="status"></p>

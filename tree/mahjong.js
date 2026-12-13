@@ -1710,26 +1710,6 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       tableStat('积分', String(game.gold ?? 0), 'gold'),
       tableStat('总得分', (game.points ?? 0).toLocaleString('zh-CN')),
     );
-    const bossNode = find('boss');
-    if (game.boss && !inShop) {
-      const mod = BOSS_MODIFIERS[game.boss];
-      bossNode.hidden = false;
-      const missingCount = game.missingSuit == null ? 0
-        : game.hand.filter(tile => tileSuit(tile.kind) === game.missingSuit).length;
-      const suit = SUITS[game.missingSuit];
-      const missing = suit ? ` · 缺${suit}${missingCount ? ` · 剩 ${missingCount} 张` : '已清'}` : '';
-      bossNode.textContent = `本局考题 · ${mod.name} · ${mod.description}${missing}`;
-    } else {
-      bossNode.hidden = true;
-    }
-
-    const lastPlay = find('last-play');
-    const lastSelfDraw = game.lastPlay?.selfDrawBonus !== undefined;
-    lastPlay.classList.toggle('is-self-draw', lastSelfDraw);
-    const lastPlayText = lastSelfDraw ? selfDrawText(game.lastPlay) : playing && game.lastPlay
-      ? `上手 ${game.lastPlay.name}（${game.lastPlay.huTier ?? familyLabel(game.lastFamily)}） · ${game.lastPlay.score} 分${game.rulesVersion < 31 ? ' · 换类触发连势' : ''}` : '';
-    if (lastPlay.textContent !== lastPlayText) lastPlay.textContent = lastPlayText;
-
     renderBonuses(game);
     if (inShop) renderShop(game, blocked);
     if (playing) renderHand(game);
@@ -1942,7 +1922,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     localRun = next;
     selection.clear();
     lastHintIds = [];
-    message = [notice, ...growthNotices].filter(Boolean).join(' · ');
+    const hideDiscardNotice = ['discard', 'trim-hand', 'finish-draw'].includes(action)
+      || (action === 'paid-draw' && notice?.includes('换出 '));
+    message = [hideDiscardNotice ? '' : notice, ...growthNotices].filter(Boolean).join(' · ');
     showGains(feedback, next.gold - previousGold);
     if (action === 'play') playPlayEffect(next.lastPlay);
     if (usedDiscardBoost && dialog.open) {
