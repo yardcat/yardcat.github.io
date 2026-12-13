@@ -1,5 +1,5 @@
 import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.3.2';
-import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.1';
+import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.2';
 
 const STROLL_POINTS = [
   { x: 29, bottom: 13 },
@@ -34,6 +34,8 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
   let depthFrame;
   let touchedKey = null;
   let petCooldownUntil = 0;
+  let snackCooldownUntil = 0;
+  let releasePaw;
 
   function setPose(next) {
     pose = next;
@@ -48,14 +50,14 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
     });
   }
 
-  function findTouchTarget(react = false) {
+  function findTouchTarget() {
     const walkerRect = walker.getBoundingClientRect();
     if (!walkerRect.width || !walkerRect.height) return null;
-    const pet = critters?.petNear(walkerRect, react);
-    if (pet) return { key: `pet:${pet.id}`, kind: 'pet', direction: pet.direction };
+    const pet = critters?.petNear(walkerRect);
+    if (pet) return { ...pet, key: `pet:${pet.id}`, kind: 'reach' };
     if (fire && !fire.hidden) {
       const direction = touchDirection(walkerRect, fire.getBoundingClientRect());
-      if (direction) return { key: 'campfire', kind: 'campfire', direction };
+      if (direction) return { key: 'campfire', kind: 'pet', direction };
     }
     return null;
   }
@@ -85,7 +87,7 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
           touchedKey = target.key;
           if (Math.random() < .5) {
             stopWalking();
-            startActivity('pet');
+            startActivity(target.kind);
             return;
           }
         }
@@ -101,11 +103,17 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
     syncDepth();
   }
 
+  function clearActivity() {
+    releasePaw?.();
+    releasePaw = null;
+    walker.classList.remove('is-petting', 'is-mirroring', 'is-reaching', 'is-snacking');
+  }
+
   function stopWalking() {
     clearTimeout(timer);
     cancelAnimationFrame(depthFrame);
     activity += 1;
-    walker.classList.remove('is-petting', 'is-mirroring');
+    clearActivity();
     setPose('walk');
     if (!leg) return;
     // 表演或切后台时停在当前脚下，恢复以后继续走完这一段。
@@ -133,6 +141,15 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
       { left: `${destination.x}%`, bottom: `${destination.bottom}%` },
     ], { duration, fill: 'forwards' });
     leg = { animation, destination, duration };
+    // 只在长路段中途偶尔停下来吃一口，续走同一段时不重复抽中。
+    if (duration > 3500 && performance.now() >= snackCooldownUntil && Math.random() < .26) {
+      timer = setTimeout(() => {
+        if (leg?.animation !== animation) return;
+        snackCooldownUntil = performance.now() + 45000;
+        stopWalking();
+        startActivity('snack');
+      }, duration * (.35 + Math.random() * .3));
+    }
     trackDepth();
     animation.onfinish = () => {
       if (leg?.animation !== animation) return;
@@ -149,23 +166,27 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
 
   async function startActivity(kind) {
     const current = ++activity;
+    const paws = kind === 'reach' ? critters.preparePaws() : true;
     let sheet;
+    let pawsReady;
     let outfit;
     do {
       outfit = getOutfit();
-      sheet = await loadSheet(kind, outfit);
+      [sheet, pawsReady] = await Promise.all([loadSheet(kind, outfit), paws]);
       if (current !== activity || performing || document.hidden || motion.matches) return;
     } while (outfit !== getOutfit());
-    if (!sheet) { walk(); return; }
-    if (kind === 'pet') {
-      const target = findTouchTarget(true);
-      if (!target) { walk(); return; }
+    if (!sheet || !pawsReady) { walk(); return; }
+    let target;
+    if (kind === 'pet' || kind === 'reach') {
+      target = findTouchTarget();
+      if (target?.kind !== kind) { walk(); return; }
       petCooldownUntil = performance.now() + 9000;
       touchedKey = target.key;
       walker.style.setProperty('--shasha-facing', target.direction);
     }
     setPose(kind);
-    walker.classList.add(kind === 'pet' ? 'is-petting' : 'is-mirroring');
+    walker.classList.add({ pet: 'is-petting', reach: 'is-reaching', mirror: 'is-mirroring', snack: 'is-snacking' }[kind]);
+    if (kind === 'reach') releasePaw = target.offerPaw(walker, sprite);
     timer = setTimeout(async () => {
       const current = activity;
       let outfit;
@@ -174,15 +195,15 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
         await setPose('walk');
         if (current !== activity || performing || document.hidden || motion.matches) return;
       } while (outfit !== getOutfit());
-      walker.classList.remove('is-petting', 'is-mirroring');
+      clearActivity();
       walk();
-    }, 3200);
+    }, kind === 'snack' ? 2800 : 3200);
   }
 
   function rest() {
     if (Math.random() >= .6) { walk(); return; }
     const nearby = performance.now() >= petCooldownUntil ? findTouchTarget() : null;
-    startActivity(nearby && Math.random() < .75 ? 'pet' : 'mirror');
+    startActivity(nearby && Math.random() < .75 ? nearby.kind : 'mirror');
   }
 
   function update() {
@@ -192,7 +213,7 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
     if (!visible || motion.matches) stopWalking();
     walker.hidden = !visible;
     if (visible) syncDepth();
-    if (visible && !motion.matches && !leg) {
+    if (visible && !motion.matches && !leg && pose === 'walk') {
       clearTimeout(timer);
       timer = setTimeout(walk, 700);
     }

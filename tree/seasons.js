@@ -1,8 +1,7 @@
+import { seasonIndex } from './season-schedule.mjs?v=1.0.0';
 import { SEASON_COPY } from './garden-copy.mjs?v=1.3.2';
 const DAY = 24 * 60 * 60 * 1000;
 const BEIJING_OFFSET = 8 * 60 * 60 * 1000;
-// 以北京时间 2026-12-05 的冬天为轮换起点。
-const FIRST_DAY = Date.UTC(2026, 11, 5) / DAY;
 const SEASONS = [
   { id: 'winter', icon: '❄' },
   { id: 'spring', icon: '✿' },
@@ -32,8 +31,7 @@ function snowCrystal(shape) {
 }
 
 export function seasonAt(now) {
-  const day = Math.floor((now + BEIJING_OFFSET) / DAY) - FIRST_DAY;
-  return SEASONS[((day % SEASONS.length) + SEASONS.length) % SEASONS.length];
+  return SEASONS[seasonIndex(now)];
 }
 
 export function createSeasons(scene) {
@@ -43,6 +41,7 @@ export function createSeasons(scene) {
   const weather = badge.querySelector('#season-weather');
   const layer = scene.querySelector('#season-weather-layer');
   let timer;
+  let clockOffset = 0;
   let override = null;
   let current;
 
@@ -86,7 +85,7 @@ export function createSeasons(scene) {
 
   function update() {
     clearTimeout(timer);
-    const now = Date.now();
+    const now = Date.now() + clockOffset;
     apply(override ?? seasonAt(now));
     const toMidnight = DAY - (now + BEIJING_OFFSET) % DAY;
     timer = setTimeout(update, toMidnight + 50);
@@ -99,5 +98,10 @@ export function createSeasons(scene) {
 
   document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
   update();
-  return { current: () => current.id, setOverride };
+  function syncClock(serverTime) {
+    if (!Number.isFinite(serverTime)) return;
+    clockOffset = serverTime - Date.now();
+    update();
+  }
+  return { current: () => current.id, setOverride, syncClock };
 }

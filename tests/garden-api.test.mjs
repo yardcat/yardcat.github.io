@@ -6,6 +6,7 @@ import { onRequest as garden } from '../server/api/garden.js';
 import { onRequest as barrage } from '../server/api/garden/barrage.js';
 import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { onRequest as comments } from '../server/api/comments.js';
+import { seasonIndex, stockingCount } from '../tree/season-schedule.mjs';
 
 const UUID_A = '11111111-1111-4111-8111-111111111111';
 const UUID_B = '22222222-2222-4222-8222-222222222222';
@@ -205,6 +206,42 @@ test('treasure: 树木装扮按价格购买并可共享切换', async () => {
   assert.equal(worn.status, 200);
   assert.equal(worn.body.treasure.coins, 1500);
   assert.equal(worn.body.treasure.wardrobe.equipped.tree, 'tree-maple');
+});
+
+test('四季按北京时间周一轮换，首个冬季延续至 12 月 20 日', () => {
+  const monday = Date.parse('2026-12-14T00:00:00+08:00');
+  const week = 7 * 86400000;
+  assert.equal(seasonIndex(monday - 1), 0);
+  assert.equal(seasonIndex(monday + week - 1), 0);
+  assert.deepEqual([0, 1, 2, 3, 4].map(i => seasonIndex(monday + i * week)), [0, 1, 2, 3, 0]);
+});
+
+test('圣诞袜每双只给 50 沙币，离线累积，非冬季暂停', async t => {
+  const kv = createKV();
+  const operate = async body => read(await call(treasure, kv, { method: 'POST', body }));
+  let now = Date.parse('2026-12-19T18:00:00+08:00');
+  t.mock.method(Date, 'now', () => now);
+  const sync = async () => (await operate({ action: 'sync' })).body.treasure;
+  const claim = (state, item = state.stockingDue) => operate({ action: 'claim-stocking', revision: state.revision, item });
+  const start = await sync();
+  const first = await claim(start);
+  assert.equal(first.body.treasure.coins, start.coins + 50);
+  now += 12 * 3600000 - 1;
+  assert.equal((await claim(await sync())).body.code, 'stocking-unavailable');
+  now += 1;
+  assert.equal(stockingCount((await sync()).stockingDue, now), 1);
+  now += 12 * 3600000;
+  const stock = await sync();
+  assert.equal(stockingCount(stock.stockingDue, now), 2);
+  const second = await claim(stock);
+  assert.equal(second.body.treasure.coins, start.coins + 100);
+  assert.equal((await claim(second.body.treasure, stock.stockingDue)).body.code, 'stocking-unavailable');
+  now = Date.parse('2026-12-21T00:00:00+08:00');
+  assert.equal((await claim(await sync())).body.code, 'stocking-unavailable');
+  now = Date.parse('2027-01-11T00:00:00+08:00');
+  assert.equal(stockingCount((await sync()).stockingDue, now), 1);
+  now += 6 * 3600000;
+  assert.equal(stockingCount((await sync()).stockingDue, now), 2);
 });
 
 test('treasure: 卖东西加沙币，买道具扣沙币', async () => {

@@ -1,7 +1,8 @@
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.3.2';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
-import { shashaImage } from './shasha-art.js?v=1.0.1';
+import { shashaImage } from './shasha-art.js?v=1.0.2';
+import { STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.0.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -76,6 +77,10 @@ function goodsIcon(item, className = 'pouch-glyph') {
 export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const meadow = document.querySelector('#dig-meadow');
   const shovel = document.querySelector('#shovel');
+  const stockings = scene.querySelector('#christmas-stockings');
+  const stockingLabel = stockings.querySelector('span');
+  let stockingClock = 0;
+  let stockingTimer;
   const shovelCount = document.querySelector('#shovel-dig-count');
   const quota = document.querySelector('#treasure-dig-quota');
   const caption = document.querySelector('#dig-caption');
@@ -150,6 +155,9 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (typeof result.mahjongActive === 'boolean') mahjongActive = result.mahjongActive;
     receivedAt = performance.now();
     serverTime = result.serverTime;
+    stockingClock = serverTime - Date.now();
+    hooks.onServerTime?.(serverTime);
+    renderStockings();
     storageWarning.hidden = true;
     render();
     hooks.onVisitor?.(result);
@@ -229,7 +237,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       return result;
     } catch (error) {
       reportError(error);
-      if (action === 'dig' || action === 'claim-visitor') showCaption(error.message);
+      if (action === 'dig' || action === 'claim-visitor' || action === 'claim-stocking') showCaption(error.message);
       else if (message === feedback) setFeedback(error.message);
       else message.textContent = error.message;
     } finally {
@@ -686,6 +694,49 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     caption.replaceChildren(...(item ? [icon(item.id, item.stars), copy] : [copy]));
     captionTimeout = setTimeout(() => caption.replaceChildren(), 3200);
   }
+
+  function renderStockings() {
+    clearTimeout(stockingTimer);
+    const now = Date.now() + stockingClock;
+    const due = saved?.stockingDue;
+    stockings.hidden = !Number.isSafeInteger(due) || seasonIndex(now) !== 0;
+    if (stockings.hidden || document.hidden) return;
+    const count = stockingCount(due, now);
+    stockings.toggleAttribute('data-empty', !count);
+    if (count) {
+      stockingLabel.textContent = count > 1 ? `×${count}` : '拆开';
+      stockings.setAttribute('aria-label', `有 ${count} 双圣诞袜，打开一双获得 ${STOCKING_REWARD} 沙币`);
+      return;
+    }
+    const wait = due - winterTime(now);
+    const minutes = Math.ceil(wait / 60000);
+    const time = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+    stockingLabel.textContent = time;
+    stockings.setAttribute('aria-label', `距离下一双圣诞袜还有 ${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分钟`);
+    stockingTimer = setTimeout(renderStockings, (wait % 60000 || 60000) + 20);
+  }
+
+  // 倒计时和跨季显示只更新本地，领奖才请求宝箱。
+  new MutationObserver(renderStockings).observe(scene, { attributes: true, attributeFilter: ['data-season'] });
+  document.addEventListener('visibilitychange', renderStockings);
+  stockings.addEventListener('click', async () => {
+    if (changing || !saved) return showCaption('等一下，宝箱正在更新');
+    const now = Date.now() + stockingClock;
+    if (!stockingCount(saved.stockingDue, now)) {
+      renderStockings();
+      showCaption('圣诞袜还在准备中', `冬天每 12 小时挂上一双，每双有 ${STOCKING_REWARD} 沙币。`);
+      return;
+    }
+    stockings.disabled = true;
+    try {
+      const result = await change('claim-stocking', saved.stockingDue);
+      if (!result) return;
+      hooks.onStocking?.(stockings);
+      showCaption(`圣诞袜里有 ${STOCKING_REWARD} 沙币！`, `宝箱现有 ${result.treasure.coins} 沙币`);
+    } finally {
+      stockings.disabled = false;
+    }
+  });
 
   async function claimVisitor(slot) {
     if (changing) {

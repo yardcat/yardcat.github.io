@@ -3,6 +3,8 @@ const ORIGINAL_ART = {
   sing: './shasha-frames/sing.webp?v=3',
   walk: './shasha-frames/walk.webp?v=3',
   pet: './shasha-frames/pet.webp?v=1',
+  reach: './shasha-frames/reach.webp?v=1',
+  snack: './shasha-frames/snack.webp?v=1',
   mirror: './shasha-frames/mirror.webp?v=1',
   idle: '../feed/assets/shasha-idle.webp',
   eating: '../feed/assets/shasha-eating.webp',
@@ -11,7 +13,7 @@ const ORIGINAL_ART = {
 };
 
 export function shashaOutfit(id) {
-  return id === 'shasha-suit' || id === 'shasha-hanfu' ? id : '';
+  return id === 'shasha-hanfu' ? id : '';
 }
 
 export function shashaImage(action, outfit = '') {

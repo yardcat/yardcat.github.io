@@ -336,7 +336,31 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   --wood-near: color-mix(in srgb, var(--near) 54%, #91a9bc);
 }
 .scene[data-season="winter"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 75%, #a8bfda), color-mix(in srgb, var(--sky-mid) 72%, #dbe8f4) 55%, var(--sky-bot)); }
-.winter-snowman, .winter-snowcap { display: none; }
+.winter-snowman, .winter-snowcap, .christmas-tree { display: none; }
+.scene[data-season="winter"] .christmas-tree {
+  display: block;
+  left: 65%;
+  bottom: 18%;
+  width: clamp(6.25rem, min(15cqw, 21vh), 10.5rem);
+  translate: -50%;
+}
+.christmas-tree svg { display: block; width: 100%; }
+.christmas-tree > svg { filter: brightness(calc(1 - var(--night) * .15)) drop-shadow(0 .18rem .18rem #243f523d); }
+.fir-star, .fir-lights { filter: drop-shadow(0 0 4px #ffcc57); }
+#christmas-stockings {
+  position: absolute; left: 50%; top: 48%; translate: -50% 0;
+  width: 52%; min-width: 3.3rem; min-height: 2.8rem;
+  padding: 0; border: 0; border-radius: .65rem; background: transparent;
+  pointer-events: auto; filter: drop-shadow(0 .1rem .12rem #40250c88);
+}
+#christmas-stockings svg { transform-origin: 50% 10%; animation: stocking-swing 3s ease-in-out infinite; }
+#christmas-stockings span {
+  display: inline-block; padding: .15rem .42rem; border: 1px solid #fff0be; border-radius: 1rem;
+  background: #932d32; color: #fff6d7; font: 700 .72rem/1.15 system-ui; white-space: nowrap;
+}
+#christmas-stockings[data-empty] svg { display: none; }
+#christmas-stockings[data-empty] span { background: #17473ee8; font-variant-numeric: tabular-nums; }
+@keyframes stocking-swing { 0%, 100% { rotate: -5deg; } 50% { rotate: 5deg; } }
 .scene[data-season="winter"] .winter-snowcap { display: inline; fill: color-mix(in srgb, #fbfdff, #89a3c3 calc(var(--night) * 78%)); }
 .winter-snowcap .snow-shadow { fill: color-mix(in srgb, var(--far) 50%, #d6e8f7); }
 .scene[data-season="winter"] .winter-snowman {
@@ -345,7 +369,6 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   bottom: 12%;
   width: clamp(4.8rem, 10cqw, 7.25rem);
   translate: -50%;
-  z-index: 7200;
   filter: brightness(calc(1 - var(--night) * .28));
 }
 .scene[data-season="winter"] .m-near-top { stop-color: color-mix(in srgb, var(--near) 65%, #cfdee6); }
@@ -678,6 +701,15 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .pet[data-skin] .b-run .pet-sprite { animation: dressed-trot .26s ease-in-out infinite; }
 .pet[data-skin] .b-nap .pet-sprite, .pet[data-skin] .a-sleep .pet-sprite { animation: dressed-nap 1.8s ease-in-out infinite; }
 .pet[data-skin] .cat-eyelids { display: none; }
+.pet.is-greeting { z-index: var(--paw-depth) !important; }
+.pet.is-giving-paw .cat-eyelids { display: none; }
+.pet.is-giving-paw.cat { --paw-row: 50%; }
+.pet.is-giving-paw.panda, .pet.is-giving-paw.capybara { --paw-row: 100%; }
+.pet.is-giving-paw.capybara, .pet.is-giving-paw[data-skin$="-hanfu"] { --paw-col: 50%; }
+.pet.is-giving-paw[data-skin$="-suit"] { --paw-col: 100%; }
+.pet.is-giving-paw .pet-sprite {
+  background: url('./pet-skins/paws.webp?v=1') no-repeat var(--paw-col, 0%) var(--paw-row, 0%) / 300% 300%;
+}
 @keyframes dressed-trot { 25% { translate: 0 -.15rem; rotate: -3deg; } 75% { translate: 0 -.15rem; rotate: 3deg; } }
 @keyframes dressed-nap { 0%, 100% { rotate: -7deg; scale: 1 .96; } 50% { rotate: -7deg; scale: 1.02 1; } }
 
@@ -5065,7 +5097,15 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 .shasha-walk-sprite { aspect-ratio: 2 / 3; scale: var(--shasha-facing, 1) 1; background: no-repeat 0 0 / 600% 100%; filter: drop-shadow(0 .2rem .24rem #263f304d); }
 .shasha-walker.is-strolling .shasha-walk-sprite { animation: shasha-frames 1.22s steps(1, end) infinite; }
 .shasha-walker.is-strolling .shasha-walk-sway { animation: shasha-stroll-sway 1.22s ease-in-out infinite; }
-.shasha-walker:is(.is-petting, .is-mirroring) .shasha-walk-sprite { background-position: center bottom; background-size: 100% 100%; }
+.shasha-walker:is(.is-petting, .is-mirroring, .is-reaching) .shasha-walk-sprite { background-position: center bottom; background-size: 100% 100%; }
+.shasha-walker.is-snacking .shasha-walk-sprite {
+  background-size: 200% 100%;
+  animation: shasha-snack 1.4s step-end 2;
+}
+@keyframes shasha-snack {
+  0%, 87% { background-position: 0 0; }
+  36% { background-position: 100% 0; }
+}
 .shasha-walker.is-petting .shasha-walk-sway { animation: shasha-pet-sway .85s ease-in-out infinite alternate; }
 .shasha-walker.is-mirroring .shasha-walk-sway { animation: shasha-mirror-sway 1.4s ease-in-out infinite alternate; }
 @keyframes shasha-pet-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }

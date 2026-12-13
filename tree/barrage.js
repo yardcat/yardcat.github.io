@@ -11,13 +11,9 @@ const MAX_LENGTH = 32;
 const PALETTE = ['mint', 'rose', 'peach', 'lilac', 'blue'];
 // B 站弹幕以白字为主，彩色只作点缀，避免整屏花掉。
 const COLOR_RATE = .28;
-// 每条弹幕的滚动速度在区间内随机（px/秒），时长由「路程 ÷ 速度」算出，
-// 这样长短不一的弹幕都能完整划出屏幕，不会被提前裁掉。
-const SPEED_MIN = 88;
-const SPEED_MAX = 152;
-const DURATION_MIN = 6500;
-const DURATION_MAX = 15000;
-const LANES = 3;
+// 用穿过一屏的时间区分快慢，避免手机上的短句全被最短时长拉成同速。
+const CROSS_TIMES = [3.6, 5.8, 9];
+const LANES = CROSS_TIMES.length;
 
 // 缓存和旧快照的顺序不一定可靠，缺时间戳时保持原顺序。
 function latestFirst(list) {
@@ -90,8 +86,12 @@ export function createBarrage(notify, { poll = true, onMessages } = {}) {
     layer.append(item);
 
     const width = layer.clientWidth;
-    const speed = SPEED_MIN + Math.random() * (SPEED_MAX - SPEED_MIN);
-    const duration = Math.min(DURATION_MAX, Math.max(DURATION_MIN, (width + item.offsetWidth) / speed * 1000));
+    const used = new Set([...layer.children].map(entry => Number(entry.dataset.pace)));
+    const available = CROSS_TIMES.filter(time => !used.has(time));
+    const pace = available[Math.floor(Math.random() * available.length)];
+    item.dataset.pace = pace;
+    const speed = Math.max(width, 360) / pace * (.89 + Math.random() * .22);
+    const duration = (width + item.offsetWidth) / speed * 1000;
     item.dataset.lane = index;
     item.style.setProperty('--barrage-lane', index);
     item.style.setProperty('--barrage-width', `${width}px`);

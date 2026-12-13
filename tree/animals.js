@@ -28,7 +28,7 @@ function makeFlyingCritter(className) {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
 const ATLAS_BASE_INSET = .08;
-// 同一深度从下到上留给树、飘叶和五只动物。
+// 同一深度从下到上留给树、雪人、五只动物和沙沙。
 const LAYERS_PER_DEPTH = 8;
 const depthIndex = bottom => Math.round(Math.max(0, Math.min(100, 100 - bottom)) * 100) * LAYERS_PER_DEPTH;
 const depthScale = bottom => 1 - Math.min(28, Math.max(0, bottom)) * .012;
@@ -42,6 +42,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   const treeBase = TREE_BASE_Y / VIEW.h;
   stage.style.setProperty('--tree-base', `${treeBase * 100}%`);
   let treeDepth;
+  const snowman = hooks.snowman;
+  const christmasTree = hooks.christmasTree;
 
   function center(el, top = false) {
     const s = sceneBox();
@@ -265,6 +267,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   function chatter() {
     if (praising || quiet()) return;
     const agent = agents[Math.floor(Math.random() * agents.length)];
+    if (agent.el.classList.contains('is-greeting')) return;
     const line = nextChatter(agent.kind);
     if (!line) return;
     say(agent.el, line.text);
@@ -512,6 +515,15 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     const rootY = tree.top + tree.height * treeBase;
     treeDepth = depthAt(rootY);
     stage.parentElement.style.setProperty('--tree-depth', treeDepth);
+    if (christmasTree) {
+      const box = christmasTree.getBoundingClientRect();
+      if (box.height) christmasTree.style.zIndex = String(depthAt(box.top + box.height * 205 / 218) + 1);
+    }
+    if (snowman) {
+      const box = snowman.getBoundingClientRect();
+      // SVG 的落地阴影中心在 y=126，底部留白不计入前后位置。
+      if (box.height) snowman.style.zIndex = String(depthAt(box.top + box.height * 126 / 138) + 1);
+    }
     for (const agent of agents) {
       agent.groundInset = agent.el.offsetHeight * ATLAS_BASE_INSET / ground.height * 100;
       renderPet(agent);
@@ -521,6 +533,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   const depthObserver = new ResizeObserver(measureDepth);
   depthObserver.observe(host);
   depthObserver.observe(stage);
+  if (snowman) depthObserver.observe(snowman);
+  if (christmasTree) depthObserver.observe(christmasTree);
   agents.forEach(agent => depthObserver.observe(agent.el));
 
   let last = performance.now();
@@ -620,7 +634,52 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     }
   }
 
-  function petNear(walkerRect, react = false) {
+  let pawSheet;
+  function preparePaws() {
+    if (!pawSheet) {
+      const image = new Image();
+      image.src = new URL('./pet-skins/paws.webp?v=1', import.meta.url).href;
+      pawSheet = image.decode().then(() => true, () => { pawSheet = null; return false; });
+    }
+    return pawSheet;
+  }
+
+  function offerPaw(agent, direction, walker, sprite) {
+    const { el } = agent;
+    pauseAI(agent, 3200);
+    agent.facing = -direction;
+    renderPet(agent);
+    const pet = el.getBoundingClientRect();
+    const girl = sprite.getBoundingClientRect();
+    // 两张图都按右朝向制作。用缩放后的手心、爪尖对位，不依赖手机抬高后的地面坐标。
+    const palmX = girl.left + girl.width * (.5 + direction * .31);
+    const palmY = girl.top + girl.height * .675;
+    const pawX = pet.left + pet.width * (.5 - direction * .30);
+    const pawY = pet.top + pet.height * .60;
+    const scale = pet.width / el.offsetWidth;
+    const contact = `translate(${(palmX - pawX) / scale}px, ${(palmY - pawY) / scale}px)`;
+    const move = el.animate([
+      { transform: 'none', easing: 'ease-out' }, { transform: contact, offset: .17 },
+      { transform: contact, offset: .84, easing: 'ease-in-out' }, { transform: 'none' },
+    ], { duration: 3200 });
+    el.style.setProperty('--paw-depth', Number(walker.style.zIndex) + 1);
+    el.classList.add('is-greeting');
+    const lift = setTimeout(() => {
+      el.classList.add('is-giving-paw');
+      hooks.fx?.burst(...center(el, true), 'heart', 4);
+    }, 560);
+    const lower = setTimeout(() => el.classList.remove('is-giving-paw'), 2650);
+    return () => {
+      clearTimeout(lift);
+      clearTimeout(lower);
+      move.cancel();
+      el.classList.remove('is-greeting', 'is-giving-paw');
+      el.style.removeProperty('--paw-depth');
+      if (agent.mode === 'busy') agent.timer = 0;
+    };
+  }
+
+  function petNear(walkerRect) {
     if (!walkerRect?.width || !walkerRect.height) return null;
     const walkerX = walkerRect.left + walkerRect.width / 2;
     // 用渲染框直接判断接触，避免移动端 .critters 抬高后与沙沙坐标系不一致。
@@ -636,13 +695,10 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       .sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx));
     const nearby = candidates[0];
     if (!nearby) return null;
-    if (react) {
-      pauseAI(nearby.agent, 3200);
-      play(nearby.agent.el, 'wag', 2400);
-      hooks.fx?.burst(...center(nearby.agent.el, true), 'heart', 5);
-    }
-    return { id: nearby.agent.kind, direction: nearby.dx < 0 ? -1 : 1 };
+    const direction = nearby.dx < 0 ? -1 : 1;
+    return { id: nearby.agent.kind, direction,
+      offerPaw: (walker, sprite) => offerPaw(nearby.agent, direction, walker, sprite) };
   }
 
-  return { scare, greet, cheer, praise, dress, petNear, depthAt, scaleAt: sceneY => depthScale(depthPercentAt(sceneY)), isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  return { scare, greet, cheer, praise, dress, petNear, preparePaws, depthAt, scaleAt: sceneY => depthScale(depthPercentAt(sceneY)), isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
 }

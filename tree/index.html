@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.244">
-  <script type="module" src="./garden.js?v=3.36.268"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.247">
+  <script type="module" src="./garden.js?v=3.36.271"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.268" hidden>v3.36.268</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.271" hidden>v3.36.271</span>
     </header>
 
     <div class="garden-layout">
@@ -287,6 +287,54 @@
             <div class="garden-prop basking-stone" aria-hidden="true"></div>
             <img class="garden-prop leaf-pile" src="./leaves-pile.svg" alt="" aria-hidden="true">
           </div>
+          <div class="garden-prop christmas-tree" id="christmas-tree">
+            <svg viewBox="0 0 160 218" aria-hidden="true">
+              <defs>
+                <linearGradient id="fir-green" x2=".3" y2="1">
+                  <stop stop-color="#6cb695"/><stop offset=".55" stop-color="#307b62"/><stop offset="1" stop-color="#16483e"/>
+                </linearGradient>
+                <radialGradient id="fir-star">
+                  <stop stop-color="#fffddd"/><stop offset=".6" stop-color="#ffd45d"/><stop offset="1" stop-color="#ed953d"/>
+                </radialGradient>
+                <g id="fir-tier">
+                  <path d="M0-79Q-26-38-69-6l14 4-13 11q17 2 31-5l-7 11 28-4L0 20l16-9 28 4-7-11q14 7 31 5L55-2l14-4Q26-38 0-79" fill="url(#fir-green)" stroke="#205848" stroke-width="2" stroke-linejoin="round"/>
+                  <path d="M-68-6Q-37-30-17-55L0-64l17 9Q37-30 68-6q-7 6-20 0-12 8-22-1Q7 6-5-3q-14 7-25-3-12 8-20 1-9 4-18-1" fill="#c2dfec"/>
+                  <path d="M-67-8Q-35-35 0-76 38-32 66-8q-9 4-20-3-14 8-22-2Q8-1-6-9q-14 7-23-3-11 7-22 2-9 5-16 2" fill="#f4fcff"/>
+                </g>
+              </defs>
+              <ellipse cx="80" cy="205" rx="66" ry="10" fill="#426081" opacity=".27"/>
+              <path d="M70 164h20l4 41q-12 5-28 0Z" fill="#704731"/>
+              <path d="M73 182h5l-2 22h-5Z" fill="#ac7953"/>
+              <use href="#fir-tier" transform="translate(80 170)"/>
+              <use href="#fir-tier" transform="translate(80 136) scale(.84)"/>
+              <use href="#fir-tier" transform="translate(80 103) scale(.68)"/>
+              <use href="#fir-tier" transform="translate(80 73) scale(.52 .67)"/>
+              <g fill="none" stroke="#efc367" stroke-width="2.5" stroke-linecap="round">
+                <path d="M51 75Q81 91 111 66M38 100q42 32 84 4M22 155q66 43 117-6"/>
+                <path class="fir-lights" d="M51 75Q81 91 111 66M38 100q42 32 84 4M22 155q66 43 117-6" stroke="#fff8af" stroke-width="5" stroke-dasharray="1 13"/>
+              </g>
+              <g fill="#d34041" stroke="#fff3c7" stroke-width="1.6">
+                <circle cx="70" cy="58" r="6"/><circle cx="105" cy="94" r="6"/>
+                <circle cx="33" cy="136" r="7"/><circle cx="121" cy="168" r="6"/>
+                <circle cx="57" cy="101" r="5" fill="#ffbd46"/><circle cx="126" cy="131" r="7" fill="#ffbd46"/>
+                <circle cx="45" cy="173" r="6" fill="#87c7ec"/><circle cx="90" cy="69" r="5" fill="#87c7ec"/>
+              </g>
+              <path class="fir-star" d="M80 2l7 14 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2Z" fill="url(#fir-star)" stroke="#fff0ae" stroke-width="2"/>
+            </svg>
+            <button type="button" id="christmas-stockings" aria-label="查看圣诞袜" hidden>
+              <svg viewBox="0 0 100 76" aria-hidden="true">
+                <g id="stocking-left" stroke-linejoin="round">
+                  <path d="M42 21Q53 3 43 4q-9 2-5 14" fill="none" stroke="#f9cf65" stroke-width="4"/>
+                  <path d="M22 20h23v32c0 9-6 14-14 14H14C0 66 0 44 14 44h8Z" fill="#d5353c" stroke="#852a30" stroke-width="3"/>
+                  <path d="M17 44v22h-3C0 66 0 44 14 44Zm28 5q-14 0-14 17 16 0 14-17" fill="#ffedcf"/>
+                  <rect x="17" y="13" width="32" height="14" rx="5" fill="#fffaf2" stroke="#e7d6bd" stroke-width="2"/>
+                  <path d="M33 30v14m-6-11 12 8m-12 0 12-8" stroke="#fff" stroke-width="2.8"/>
+                </g>
+                <use href="#stocking-left" transform="translate(100 4) scale(-1 1)"/>
+              </svg>
+              <span aria-hidden="true"></span>
+            </button>
+          </div>
           <svg class="garden-prop winter-snowman" viewBox="0 0 124 138" aria-hidden="true">
             <defs>
               <radialGradient id="snowball" cx=".34" cy=".24" r=".79">
@@ -403,7 +451,7 @@
         <details>
           <summary>全部装扮预览</summary>
           <p class="debug-preview-note">仅在本页面预览，不购买或更改全院装扮。</p>
-          <div class="debug-row"><label for="debug-outfit-shasha">沙沙</label><select id="debug-outfit-shasha" data-debug-outfit="shasha"><option value="follow">跟随实际</option><option value="default">原样</option><option value="shasha-suit">西装</option><option value="shasha-hanfu">汉服</option></select></div>
+          <div class="debug-row"><label for="debug-outfit-shasha">沙沙</label><select id="debug-outfit-shasha" data-debug-outfit="shasha"><option value="follow">跟随实际</option><option value="default">原样</option><option value="shasha-hanfu">汉服</option></select></div>
           <div class="debug-row"><label for="debug-outfit-dog">旺财</label><select id="debug-outfit-dog" data-debug-outfit="dog"><option value="follow">跟随实际</option><option value="default">原样</option><option value="dog-suit">西装</option><option value="dog-hanfu">汉服</option></select></div>
           <div class="debug-row"><label for="debug-outfit-cat">猫咪</label><select id="debug-outfit-cat" data-debug-outfit="cat"><option value="follow">跟随实际</option><option value="default">原样</option><option value="cat-suit">西装</option><option value="cat-hanfu">汉服</option></select></div>
           <div class="debug-row"><label for="debug-outfit-tree">树木</label><select id="debug-outfit-tree" data-debug-outfit="tree"><option value="follow">跟随实际</option><option value="default">银杏</option><option value="tree-maple">枫树</option><option value="tree-cherry">樱花树</option><option value="tree-money">摇钱树</option><option value="tree-gold">金钱树</option><option value="tree-ginseng">人参果树</option></select></div>
