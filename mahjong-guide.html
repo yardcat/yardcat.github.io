@@ -78,13 +78,14 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
     <p>2–5 张、三对和四对可打短手。8 张小胡加 10 底分、1 倍，奖励 6 积分。11 张大胡加 45 底分、4 倍，奖励 8 积分。14 张超级胡加 95 底分、7 倍，奖励 10 积分。</p>
     <p>「五张小胡」允许用一副面子和一对将打出五张平胡，一阶为 50 底分、4 倍，胡牌奖励 6 积分。选中至少 8 张同门牌时，整组若无法成牌，牌桌会尝试从中选出一手胡牌，其余牌留手。</p>
     <p>小胡包含 8 张胡牌和五对，大胡包含 11 张胡牌和六对，超级胡为 14 张胡牌。五张小胡也属于小胡；五对或六对里四张相同可算两对。第三关开局直接定缺，直到整手都没有缺门牌才能胡。牌桌会显示等张和单摸概率，选 1–5 张看短手进张，选 7、9、10、11 或 13 张看胡牌等张。</p>
-    <p>加摸每关依次花 1、2、3、4 积分，之后每张 4 积分。付费加摸的手气牌打出时加 10 底分。「摸打」消耗 1 次换牌机会，摸后可选一张打出；新牌能成胡时，可用推荐按钮或手动选出胡牌牌型，再确认出牌。第一关起，用摸打或加摸新摸到的牌成胡算自摸，每关一次，得分 ×2。</p>
+    <p>加摸每关依次花 1、2、3、4 积分，之后每张 4 积分。付费加摸的手气牌打出时加 10 底分。「摸打」消耗 1 次换牌机会，摸后可选一张打出。新牌能成胡时，可用推荐按钮或手动选出胡牌牌型，再确认出牌。用摸打或加摸新摸到的牌成胡算自摸，每关一次，基础倍率 ×2。获得「妙手生花」后，首次自摸 ×3，此后每次自摸再加 1 倍，跨关保留。</p>
     <h3>过关与小铺</h3>
     <p>同一关的出牌得分累加，达标即过关。前七关过关后进小铺，领取基础奖励、每剩一次出牌机会加 1 积分、每剩 5 积分加 1 利息，利息最多 5。局内积分可带到下一关。</p>
-    <p>「增益」包含锦囊、牌灵、牌符和牌谱。锦囊在本局常驻，最多持有 6 个，每次出牌检查触发条件。过第四关后，小铺才可能上架「五张小胡」「隔山顺」。</p>
+    <p>「增益」包含锦囊、牌灵、牌符和牌谱。锦囊在本局常驻，最多持有 8 个，每次出牌检查触发条件。过第四关后，小铺才可能上架「五张小胡」「隔山顺」。</p>
     <p>牌库从 108 张万、筒、条开始。点化符对实体牌生效，下一关会用改过的牌库重新洗牌。金边 +30 底分，朱砂 +4 倍，翡翠 ×1.5 倍，竹韵留牌 ×1.25 倍。</p>
-    <p>复制符和吸金符上架时就锁定一种牌，买下后打出这种牌即触发：复制符可复制一张手牌（复制后不超过 14 张，满手则不触发），吸金符每次打出 +2 积分。同一张复制牌还能继续触发。</p>
-    <p>点化类的牌符（点金、朱砂、翡翠、竹韵）上架时就已随机指定一种牌，牌面上画着那张牌并标好加成，不能再自选。买下即把牌库里所有这种牌一起点化。</p>
+    <p>吸金符上架时就锁定一种牌。每手打出这种牌可得 2 积分，同一手打出多张也只触发一次。</p>
+    <p>点化类的牌符（点金、朱砂、翡翠、竹韵、钻石）上架时就已随机指定一种牌，牌面上画着那张牌并标好加成，不能再自选。买下即把牌库里所有这种牌一起点化。</p>
+    <p>钻石符售价 6 积分。每张钻石牌第一次打出加 10 底分，下一次打出这张牌加 20，依次累加。同种牌分开计算，换牌、弃牌不增长。本局跨关保留，换成其他点化后保留已获得的底分，停止增长。</p>
     <h3>结算</h3>
     <p>终局达标后锁定通关。可以立即结算，也可以继续打剩余手数，打完自动结算，中途也可结算。追加得分计入总分、排行和超额返还。</p>
     <p>通过第五关后，在小铺选购完毕即可进入第六关。放弃、失败和通关均按已过关数及各关超额得分结算，单把最多返还 200 沙币。过四关的基础返还为 22 沙币，过五关为 34 沙币，通关至少返还 95 沙币。</p>
@@ -98,17 +99,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
       <div id="items"></div>
       <h3>牌灵</h3>
       <p>可以同时持有多种牌灵，每种的持有上限为 1 张。牌灵买下后在本局常驻，持有的牌灵不再上架。小铺每次最多上架 4 种。</p>
-      <ul>
-        <li><strong>多换一手</strong> · 8 积分 · 本局每关换牌次数 +1，买下当关立刻多一次。</li>
-        <li><strong>不过如此</strong> · 8 积分 · 每关第一次选牌超过普通换牌上限时，可换掉所有所选手牌，消耗 1 次换牌机会。</li>
-        <li><strong>弃牌回礼</strong> · 8 积分 · 每关第一次一次性弃掉至少 3 张手牌，返还 2 积分。</li>
-        <li><strong>长明匣</strong> · 10 积分 · 过关时将本关新获得但没用完的换牌次数带到下一关。带入的次数优先扣除，关末到期。</li>
-        <li><strong>相思引</strong> · 8 积分 · 摸打或加摸时，若牌墙里还有与首张相同的牌，最多额外摸 1 张。最多暂持 15 张。三选一以选中的牌为准。</li>
-        <li><strong>四张换牌</strong> · 12 积分 · 本局普通换牌每次最多换 4 张。</li>
-        <li><strong>清一门</strong> · 16 积分 · 上架时锁定一门花色，买下即移除该门全部实体牌，下一关生效。</li>
-        <li><strong>三选一</strong> · 16 积分 · 加摸时翻开牌墙顶 3 张，选 1 张收入手牌，其余放回牌底。</li>
-        <li><strong>多抓一张</strong> · 16 积分 · 从下一关起，每关起手与补牌 +1 张，手牌上限仍是 14 张。</li>
-      </ul>
+      <div id="props"></div>
       <h3>牌符</h3>
       <div id="tarots"></div>
       <h3>牌谱</h3>
@@ -120,8 +111,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 <script type="module">
 import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
-  SELF_DRAW_MULTIPLIER, SUITS, TAROTS, meldStats, planetIdFor, planetName, resolvePlaySelection, tileName,
-} from './tree/mahjong-rules.mjs?v=3.6.63';
+  PROPS, SUITS, TAROTS, itemAvailableInRules, meldGoldFor, meldStats, planetIdFor, planetName, propCostFor, propDescription,
+  resolvePlaySelection, tileName,
+} from './tree/mahjong-rules.mjs?v=3.6.79';
 
 const $ = id => document.getElementById(id);
 const hand = [];
@@ -198,9 +190,11 @@ for (const meld of MELDS.filter(meld => !['house', 'pureHouse'].includes(meld.id
   const name = planetName(planet);
   addPlanetField(planet);
   const stats = meldStats(meld.id, {});
-  const reward = meld.id === 'fourPair' ? '，奖励 2 积分' : meld.id === 'quad' ? '，奖励 5 积分' : '';
+  const gold = meldGoldFor(meld.id);
+  const reward = gold ? `，奖励 ${gold} 积分` : '';
+  const extra = meld.id === 'triple' ? '，得分再乘 1.5' : meld.id === 'long' ? '，出牌奖励再加 1 积分' : '';
   entry('melds', `${meld.name} · ${meld.family === '川麻胡牌' ? '按胡牌张数归类' : `${name}牌谱`}`,
-    `${meld.description}${reward}。1 阶 ${stats.chips} 底分、${stats.mult} 倍。每升一阶加 ${meld.levelChips} 底分和 ${meld.levelMult} 倍。`);
+    `${meld.description}${reward}。1 阶 ${stats.chips} 底分、${stats.mult} 倍。每升一阶加 ${meld.levelChips} 底分和 ${meld.levelMult} 倍${extra}。`);
 }
 
 $('boss').append(option('', '无考题'),
@@ -210,11 +204,17 @@ const jokerNotes = {
   clay: '刻子/杠/大番胡：×1.5 倍。',
   shiny: '每张点化牌：×1.4 倍（含借东风临时朱砂）。',
 };
-for (const joker of Object.values(JOKERS).filter(joker => !['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(joker.id))) {
+const availableJokers = Object.values(JOKERS).filter(joker => itemAvailableInRules(joker)
+  && !['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(joker.id));
+for (const joker of availableJokers) {
   const description = jokerNotes[joker.id] ?? joker.description;
   entry('items', `${joker.name} · ${joker.cost} 积分`, description + (joker.late ? '（过第四关后才可能上架）' : ''));
 }
+for (const prop of Object.values(PROPS)) {
+  if (itemAvailableInRules(prop)) entry('props', prop.name + ' · ' + propCostFor(prop) + ' 积分', propDescription(prop));
+}
 for (const tarot of Object.values(TAROTS)) {
+  if (!itemAvailableInRules(tarot)) continue;
   entry('tarots', tarot.name + ' · ' + tarot.cost + ' 积分', tarot.description);
 }
 
@@ -222,7 +222,7 @@ function renderJokers() {
   const host = $('jokers');
   host.replaceChildren();
   $('joker-count').textContent = `（${jokers.length}/${MAX_KITS}）`;
-  for (const id of [...jokers, ...Object.keys(JOKERS).filter(id => !['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(id) && !jokers.includes(id))]) {
+  for (const id of [...jokers, ...availableJokers.map(joker => joker.id).filter(id => !jokers.includes(id))]) {
     const joker = JOKERS[id];
     const row = document.createElement('div');
     row.className = 'joker';
@@ -266,6 +266,9 @@ untouched.checked = true;
 addField('本关未摸打、换牌或加摸', untouched);
 const growth = Object.fromEntries(['bloom', 'scrap'].map(id => [id, numberField(JOKERS[id].name + '成长次数', 0)]));
 growth.pairKing = numberField('成双锦已累计底分', 0);
+growth.drunkenPairs = numberField('醉双思已打出对数', 0);
+growth.lastResort = numberField('绝处逢生已触发次数', 0);
+growth.selfDrawBloom = numberField('妙手生花此前自摸次数', 0);
 
 function tileFlag(tile, key, text) {
   const label = document.createElement('label');
@@ -300,8 +303,20 @@ function renderHand() {
     enhance.setAttribute('aria-label', name.textContent + '点化');
     enhance.append(option('', '普通'), ...Object.values(ENHANCEMENTS).map(entry => option(entry.id, entry.name)));
     enhance.value = tile.enhance ?? '';
+    const history = document.createElement('label');
+    const plays = document.createElement('input');
+    plays.type = 'number';
+    plays.min = 0;
+    plays.value = tile.diamondPlays ?? 0;
+    plays.oninput = () => {
+      tile.diamondPlays = Math.max(0, Math.floor(plays.valueAsNumber || 0));
+      renderScore();
+    };
+    history.append('钻石已打出次数', plays);
+    history.hidden = tile.enhance !== 'diamond' && !tile.diamondPlays;
     enhance.onchange = () => {
       tile.enhance = enhance.value;
+      history.hidden = tile.enhance !== 'diamond' && !tile.diamondPlays;
       renderScore();
     };
     const remove = document.createElement('button');
@@ -310,7 +325,7 @@ function renderHand() {
       hand.splice(hand.indexOf(tile), 1);
       renderHand();
     };
-    card.append(name, enhance, tileFlag(tile, 'paid', '手气'), tileFlag(tile, 'kept', '留手'), remove);
+    card.append(name, enhance, history, tileFlag(tile, 'paid', '手气'), tileFlag(tile, 'kept', '留手'), remove);
     host.append(card);
   }
   draw.value = hand.some(tile => String(tile.id) === previousDraw) ? previousDraw : '';
@@ -341,7 +356,7 @@ function renderScore() {
   $('score').textContent = meld ? `${formatNumber(meld.score)} 分` : '—';
   $('formula').textContent = meld
     ? `${meld.chips} 底分 × ${Number(meld.actualMultiplier.toFixed(3))} 倍`
-      + (meld.repeatFactor === 0.8 ? ' × 0.8' : '') + (selfDraw ? ` × ${SELF_DRAW_MULTIPLIER}（自摸）` : '')
+      + (meld.repeatFactor === 0.8 ? ' × 0.8' : '') + (selfDraw ? ` × ${meld.selfDrawMultiplier}（自摸）` : '')
     : context.huBlocked ? '清掉整手的缺门牌后才能胡牌。也可试算短手。' : '请选择能成牌的短手或胡牌。';
 
   const detail = $('detail');

@@ -1,4 +1,4 @@
-import { MELD_BY_ID, MELDS, RANKS, SUITS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.74';
+import { MELD_BY_ID, MELDS, RANKS, SUITS, tileRank, tileSuit } from './mahjong-rules.mjs?v=3.6.79';
 
 const INK = '#1e2c3a';
 const RED = '#b92b27';
@@ -132,7 +132,16 @@ function drawBamboos(rank) {
 }
 
 const cache = new Map();
+const glassMaterials = new Set(['bamboo', 'jade', 'ruby', 'quicksand', 'siphon', 'gold', 'diamond']);
 
+// 只统计能叠加的牌符效果，手气牌、自摸候选等状态不改变玻璃材质。
+export function tileGlassFor({ enhance, tempRuby, tempJade }, triggers = []) {
+  const layers = [enhance, tempRuby && 'ruby', tempJade && 'jade', ...triggers].filter(Boolean);
+  if (layers.length > 1) return 'prism';
+  return glassMaterials.has(layers[0]) ? layers[0] : null;
+}
+
+// 玻璃牌身由手牌与小铺共用，牌芯只按实际牌种缓存。
 export function mahjongTileSvg(kind) {
   if (cache.has(kind)) return cache.get(kind);
   const suit = tileSuit(kind);

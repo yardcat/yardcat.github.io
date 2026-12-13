@@ -98,6 +98,7 @@ const MAHJONG_ASSETS = new Set([
   '/tree/mahjong-crystal-frame.webp',
   '/tree/mahjong-tile-ivory.webp',
   '/tree/mahjong-tile-crystal.webp',
+  '/tree/mahjong-glass-tiles.webp',
   '/tree/mahjong-button-pale.webp',
   '/tree/mahjong-button-rose.webp',
   '/tree/character-limit.js',

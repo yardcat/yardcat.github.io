@@ -3,10 +3,10 @@ import {
   HAND_LIMIT, HU_GOLD, HU_PLANETS, JOKERS, KIT_REFRESH_RULES, MATCHING_DRAW_LIMIT_RULES, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST,
   PLAYS_PER_ROUND, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerFor, jokerRoom, meldStats,
-  itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText,
+  itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText, tarotCostFor,
   quicksandChipsFor, rerollBaseCostFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.74';
+} from './mahjong-rules.mjs?v=3.6.79';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -80,11 +80,16 @@ export function replayRun(id, seed, moves, { rulesVersion } = {}) {
   return { run, reason: reason ?? settlementReason(run) };
 }
 
-function makeTile(run, id, paid = false, extraDraw = paid) {
+function tileModifiers(run, id) {
   const enhance = run.enhancements?.[id];
+  const diamondPlays = run.diamondPlays?.[id];
+  return { ...(enhance && { enhance }), ...(diamondPlays && { diamondPlays }) };
+}
+
+function makeTile(run, id, paid = false, extraDraw = paid) {
   const tempRuby = (paid || (extraDraw && run.rulesVersion >= KIT_REFRESH_RULES)) && run.jokers.includes('wind');
   const tempJade = extraDraw && run.jokers.includes('jadeHand');
-  return { id, kind: kindInRun(run, id), ...(enhance && { enhance }), ...(paid && { paid: true }),
+  return { id, kind: kindInRun(run, id), ...tileModifiers(run, id), ...(paid && { paid: true }),
     ...(tempRuby && { tempRuby: true }), ...(tempJade && { tempJade: true }) };
 }
 
@@ -234,10 +239,13 @@ function deckOffers(run, shuffleItems) {
       return [id, Number.isInteger(kind) ? kind : null];
     })
     .filter(([, kind]) => Number.isInteger(kind)));
-  const enhanceKinds = Object.fromEntries(Object.keys(ENHANCEMENTS).map(enhance => [
-    enhance, shuffleItems(kinds.filter(kind => tiles.some(id =>
-      kindInRun(run, id) === kind && run.enhancements[id] !== enhance))).slice(0, 3),
-  ]));
+  // 旧牌局不能为新点化消耗洗牌随机数，否则后续小铺无法按原记录重放。
+  const enhanceKinds = Object.fromEntries(Object.values(ENHANCEMENTS)
+    .filter(effect => itemAvailableInRules(effect, run.rulesVersion))
+    .map(({ id: enhance }) => [
+      enhance, shuffleItems(kinds.filter(kind => tiles.some(id =>
+        kindInRun(run, id) === kind && run.enhancements[id] !== enhance))).slice(0, 3),
+    ]));
   // 点化符上架时就随机锁定一种牌，玩家不用再选；卡片直接画出这张牌。
   // 用 enhanceKinds 已洗好的首位，不额外消耗随机序列，旧牌局重放不受影响。
   const tarotKinds = Object.fromEntries(Object.entries(TAROTS)
@@ -332,12 +340,14 @@ export function publicRun(run) {
   for (const id of run.deck) {
     const kind = kindInRun(run, id);
     remaining[kind] += 1;
-    if (run.enhancements?.[id]) (remainingEnhanced[kind] ??= []).push({ kind, enhance: run.enhancements[id] });
+    if (run.enhancements?.[id] || run.diamondPlays?.[id]) {
+      (remainingEnhanced[kind] ??= []).push({ kind, ...tileModifiers(run, id) });
+    }
   }
   const enhancedCounts = { gold: 0, ruby: 0, jade: 0, bamboo: 0 };
   for (const [id, type] of Object.entries(run.enhancements ?? {})) {
     if (run.removedIds?.includes(Number(id))) continue;
-    if (Object.hasOwn(enhancedCounts, type)) enhancedCounts[type] += 1;
+    if (Object.hasOwn(ENHANCEMENTS, type)) enhancedCounts[type] = (enhancedCounts[type] ?? 0) + 1;
   }
   const {
     id, version, phase, round, boss, points, cleared, roundPoints, gold, plays, discards,
@@ -458,6 +468,12 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     || !ids.some(id => id === run.pendingDraw.id || context.selfDrawCompanionIds.includes(id)))) {
     return { error: '请用新摸的牌胡牌，或先打出一张牌。' };
   }
+  // 成长跟随实体牌，换点化也保留已获得的底分。将星印重复计分只算打出一次。
+  const diamonds = selected.filter(tile => tile.enhance === 'diamond');
+  if (diamonds.length) {
+    run.diamondPlays = { ...run.diamondPlays };
+    for (const tile of diamonds) run.diamondPlays[tile.id] = (tile.diamondPlays ?? 0) + 1;
+  }
   // 触发效果按实体牌的当前牌种判定：复制符过继的新牌也能继续触发。
   const fired = new Set();
   for (const tile of selected) {
@@ -510,8 +526,12 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   const siphonGold = fired.has('gold') ? 2 : 0;
   run.gold += huGold + meldGold + jokerGold + siphonGold;
   const playGold = huGold + meldGold + jokerGold + siphonGold;
-  const feedback = { score: meld.score, huGold, meldGold, jokerGold, roundGold: 0, refundGold: 0 };
-  if (meld.selfDrawBonus !== undefined) run.selfDrawUsed = true;
+  const feedback = { score: meld.score, huGold, meldGold, jokerGold, siphonGold, roundGold: 0, refundGold: 0 };
+  if (diamonds.length) feedback.diamondCount = diamonds.length;
+  if (meld.selfDrawBonus !== undefined) {
+    run.selfDrawUsed = true;
+    growJoker(run, 'selfDrawBloom');
+  }
   run.selfDrawTileId = null;
   const blinds = BLINDS;
   const blind = blinds[run.round];
@@ -780,7 +800,7 @@ export function moveRun(run, input, options = {}) {
       }
       // 点化符的牌种（含精英桌翡翠）已随机锁定，传进来的目标会被忽略。
       const target = prize ? run.shop?.eliteRuneKind : run.shop?.tarotKinds?.[id]?.kind;
-      const cost = prize ? 0 : TAROTS[id].cost;
+      const cost = prize ? 0 : tarotCostFor(TAROTS[id], run.rulesVersion);
       if (run.gold < cost) return { error: `改牌需要 ${cost} 积分。` };
       const notice = editDeck(run, id, target, sources);
       if (!notice) return { error: '没有可改造的牌，或牌库里的这种牌已经点化过了。' };
@@ -794,7 +814,7 @@ export function moveRun(run, input, options = {}) {
       if (!run.shop?.tarots.includes(item)) return { error: '小铺里没有这张牌符。' };
       const tarot = TAROTS[item];
       if (!itemAvailableInRules(tarot, run.rulesVersion)) return { error: '小铺里没有这张牌符。' };
-      const cost = tarot.cost;
+      const cost = tarotCostFor(tarot, run.rulesVersion);
       if (run.gold < cost) return { error: `积分不够，请「${tarot.name}」需要 ${cost} 积分。` };
       // 点化符：把架上锁定的牌种全部点化，下一关生效。
       if (tarot.enhance) {

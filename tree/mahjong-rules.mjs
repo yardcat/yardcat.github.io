@@ -42,6 +42,10 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 45：新增按打出的对子永久成长的醉双思。
 // 46：新增四种跨关保留成长的锦囊。
 // 47：调整成长锦囊强度，并让对子方向优先提供大对牌谱。
+// 48：新牌局移除断门令，旧牌局保留原效果以便继续结算。
+// 49：调整袖里乾坤倍率、牌灵和牌符价格，以及废牌生金的品质与价格。
+// 50：移除四张换牌，调整牌灵价格，并增加长顺与刻子牌谱的升级效果。
+// 51：增强醉双思、绝处逢生，取消守财猫上限，加入自摸成长锦囊妙手生花。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
 const LOWER_REROLL_COST_RULES = 36;
@@ -56,20 +60,31 @@ export const STRAIGHT_RUN_FACTOR_RULES = 44;
 export const DRUNKEN_PAIRS_RULES = 45;
 export const GROWTH_KITS_RULES = 46;
 export const GROWTH_BALANCE_RULES = 47;
-export const CURRENT_RULES = GROWTH_BALANCE_RULES;
-export const isSupportedRulesVersion = version => [29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, CURRENT_RULES].includes(version);
+export const CUT_SUIT_REMOVED_RULES = 48;
+export const SHOP_REBALANCE_RULES = 49;
+export const PLANET_UPGRADE_RULES = 50;
+export const REMOVE_EXTRA_DISCARD_TILE_RULES = PLANET_UPGRADE_RULES;
+export const SELF_DRAW_GROWTH_RULES = 51;
+const DIAMOND_RULES = 52;
+export const CURRENT_RULES = DIAMOND_RULES;
+export const isSupportedRulesVersion = version => Number.isInteger(version) && version >= 29 && version <= CURRENT_RULES;
 export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
 export const SHOP_CARD_COUNT = 4;
 export const PROP_SHELF_RULES = 33;
 export const PROP_SHELF_SIZE = 4;
 export const ELITE_TARGET = 5000;
 export const SELF_DRAW_MULTIPLIER = 2;
+// 试算把本次自摸算进去，次数只在确认出牌时写回。
+export function selfDrawMultiplierFor({ jokers, jokerGrowth, rulesVersion = CURRENT_RULES } = {}) {
+  if (rulesVersion < SELF_DRAW_GROWTH_RULES || !jokers?.includes('selfDrawBloom')) return SELF_DRAW_MULTIPLIER;
+  return SELF_DRAW_MULTIPLIER + (jokerGrowth?.selfDrawBloom ?? 0) + 1;
+}
 export const BUILD_ROUTES = {
   pairs: { name: '对子', jokers: ['double', 'replay258', 'treasure258', 'holdTerminal', 'bloom', 'shortBurst', 'flexSevenPairs', 'drunkenPairs'],
     planets: ['pair', 'twoPair', 'linkedPair', 'sevenPairs'] },
   runs: { name: '顺子', jokers: ['ginkgo', 'silk', 'tea', 'chainMaster', 'gapRun', 'sleeve', 'straightRun'],
     planets: ['sequence', 'fourRun', 'long', 'pingHu'] },
-  hu: { name: '留听', jokers: ['lamp', 'wind', 'shiny', 'smallHu', 'wildcard', 'flexSevenPairs'],
+  hu: { name: '留听', jokers: ['lamp', 'wind', 'shiny', 'smallHu', 'wildcard', 'flexSevenPairs', 'selfDrawBloom'],
     planets: ['pingHu', 'sevenPairs', 'daiYaoJiu'] },
 };
 export const extraDrawCost = (roundDraws = 0, props = null) => Math.max(
@@ -82,7 +97,15 @@ export const ENHANCEMENTS = {
   ruby: { id: 'ruby', name: '朱砂牌', tag: '朱', addMult: 4, bonus: '+4 倍', description: '+4 倍' },
   jade: { id: 'jade', name: '翡翠牌', tag: '翠', multiply: 1.5, bonus: '×1.5 倍', description: '×1.5 倍' },
   bamboo: { id: 'bamboo', name: '竹韵牌', tag: '竹', holdMultiply: 1.25, bonus: '留牌 ×1.25 倍', description: '留牌 ×1.25 倍' },
+  diamond: {
+    id: 'diamond', name: '钻石牌', tag: '钻', sinceRules: DIAMOND_RULES, chipsPerPlay: 10,
+    bonus: '每次打出 +10 底分', description: '每打出一次，这张牌的底分永久 +10，当手生效。每张牌单独累计。',
+  },
 };
+
+// 预览包含当手的成长，只有出牌成功后才会写入次数。
+export const diamondChipsFor = tile =>
+  ((tile.diamondPlays ?? 0) + (tile.enhance === 'diamond' ? 1 : 0)) * ENHANCEMENTS.diamond.chipsPerPlay;
 
 export const BOSS_MODIFIERS = {
   sealWan: { id: 'sealWan', name: '万字静默', description: '本局万字不计牌面底分（仍可组牌型）' },
@@ -105,11 +128,11 @@ export const BLINDS = [
 
 // 描述只用于卡片和指南，数值统一写成「+N 底分 / +N 倍 / ×N 倍」，由前端高亮。
 export const JOKERS = {
-  ginkgo: { id: 'ginkgo', name: '银杏签', rarity: 'common', cost: 4, description: '顺子/四连顺/长顺，或两副顺子胡牌：+50 底分，+2 倍' },
-  double: { id: 'double', name: '双喜结', rarity: 'common', cost: 4, description: '出牌含对子：+40 底分，+3 倍；第二对起每多一对 +1 倍，四张相同算两对' },
+  ginkgo: { id: 'ginkgo', name: '银杏签', rarity: 'common', cost: 4, description: '顺子, 包含顺子：+50 底分，+2 倍' },
+  double: { id: 'double', name: '双喜结', rarity: 'common', cost: 4, description: '出牌含对子：+40 底分，+3 倍；每多一对 +1 倍' },
   lamp: { id: 'lamp', name: '河岸灯', rarity: 'common', cost: 4, description: '打出两种花色：+45 底分，+2 倍' },
   terminal: { id: 'terminal', name: '幺九印', rarity: 'common', cost: 5, description: '每张 1/9：+30 底分，+1 倍' },
-  hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, description: '每留 2 积分：+6 底分（封顶 +90 底分）' },
+  hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, description: '每留 2 积分：+6 底分' },
   clay: { id: 'clay', name: '青瓦印', rarity: 'rare', cost: 6, description: '刻子/杠/大番胡：×1.5 倍' },
   silk: { id: 'silk', name: '一色绸', rarity: 'rare', cost: 6, description: '选牌同花色：+4 倍，×1.4 倍' },
   chainMaster: { id: 'chainMaster', name: '连庄符', rarity: 'rare', cost: 6, description: '连势：×1.6 倍' },
@@ -118,13 +141,13 @@ export const JOKERS = {
   gambler: { id: 'gambler', name: '好运签', rarity: 'rare', cost: 6, description: '每张手气牌：+1 倍，×1.25 倍' },
   shiny: { id: 'shiny', name: '翡翠匠', rarity: 'legendary', cost: 8, description: '每张点化牌：×1.4 倍' },
   grandmaster: { id: 'grandmaster', name: '花开半夏', rarity: 'legendary', cost: 9, description: '所有牌型：+40 底分，×1.8 倍' },
-  cutSuit: { id: 'cutSuit', name: '断门令', rarity: 'rare', cost: 6, description: '每移除 6 张：+2 倍' },
+  cutSuit: { id: 'cutSuit', name: '断门令', rarity: 'rare', cost: 6, untilRules: CUT_SUIT_REMOVED_RULES, description: '每移除 6 张：+2 倍' },
   holdTerminal: { id: 'holdTerminal', name: '幺九坐镇', rarity: 'rare', cost: 6, description: '手中每张 1/9：×1.2 倍' },
   replay258: { id: 'replay258', name: '将星印', rarity: 'rare', cost: 7, description: '每张 2/5/8：额外计一次牌面与点化' },
   treasure258: { id: 'treasure258', name: '聚宝将', rarity: 'common', cost: 5, description: '出牌全 2/5/8：×1.8 倍，+2 积分' },
   tea: { id: 'tea', name: '茶馆老客', rarity: 'rare', cost: 6, description: '每次连势：此后出牌永久 +1.5 倍' },
   bloom: { id: 'bloom', name: '杠上开花', rarity: 'rare', cost: 6, description: '每次刻子/杠：此后倍率永久 +0.25 倍' },
-  scrap: { id: 'scrap', name: '废牌生金', rarity: 'common', cost: 5, description: '换牌弃对子/幺九：永久 +15 底分' },
+  scrap: { id: 'scrap', name: '废牌生金', rarity: 'rare', cost: 6, description: '换牌弃对子/幺九：永久 +15 底分' },
   wind: { id: 'wind', name: '红酥手', rarity: 'rare', cost: 6, description: '加摸附带临时朱砂' },
   noDiscards: { id: 'noDiscards', name: '破釜沉舟', rarity: 'rare', cost: 6, description: '换牌用尽：×1.8 倍' },
   // 仅供规则 29、30 的续局和牌谱重放使用。
@@ -132,7 +155,7 @@ export const JOKERS = {
   smallHu: { id: 'smallHu', name: '五张小胡', rarity: 'legendary', cost: 9, late: true, description: '一面子+一对将按平胡评估' },
   gapRun: { id: 'gapRun', name: '隔山顺', rarity: 'rare', cost: 7, late: true, description: '同门隔一点的三张可组顺子/胡牌面子' },
   shortBurst: { id: 'shortBurst', name: '短兵破阵', rarity: 'rare', cost: 7, description: '非胡牌且 ≤5 张：+6 倍，×2.2 倍' },
-  sleeve: { id: 'sleeve', name: '袖里乾坤', rarity: 'legendary', cost: 8, description: '每留 1 张未出牌：×1.18 倍' },
+  sleeve: { id: 'sleeve', name: '袖里乾坤', rarity: 'legendary', cost: 8, description: '每留 1 张未出牌：×1.2 倍' },
   flexSevenPairs: { id: 'flexSevenPairs', name: '七对降阶', rarity: 'rare', cost: 7, description: '10 张（五对）或 12 张（六对）也可按七对系胡牌' },
   pairKing: { id: 'pairKing', name: '成双锦', rarity: 'legendary', cost: 10, description: '本关连续打出对子类或全由对子组成的胡牌：累加每手牌型底分并加到当手；打出其他牌型或进入下一关后归零' },
   untouched: { id: 'untouched', name: '原手生辉', rarity: 'legendary', cost: 9, description: '本关未摸打、换牌或加摸：出牌 +50 底分，+5 倍' },
@@ -157,7 +180,7 @@ export const JOKERS = {
   },
   drunkenPairs: {
     id: 'drunkenPairs', name: '醉双思', rarity: 'legendary', cost: 9, sinceRules: DRUNKEN_PAIRS_RULES,
-    description: '每打出一对，此后出牌永久 +8 底分；四张相同算两对',
+    description: '每打出一对，此后出牌永久 +15 底分，四张相同算两对',
   },
   blankVerse: {
     id: 'blankVerse', name: '留白成诗', rarity: 'legendary', cost: 7, sinceRules: GROWTH_KITS_RULES,
@@ -173,23 +196,40 @@ export const JOKERS = {
   },
   lastResort: {
     id: 'lastResort', name: '绝处逢生', rarity: 'legendary', cost: 9, sinceRules: GROWTH_KITS_RULES,
-    description: '用本关最后一次出牌机会过关，此后出牌永久 ×1.2 倍，每次触发乘算',
+    description: '用本关最后一次出牌机会过关，此后出牌永久 ×1.6 倍，每次触发乘算',
+  },
+  selfDrawBloom: {
+    id: 'selfDrawBloom', name: '妙手生花', rarity: 'legendary', cost: 9, sinceRules: SELF_DRAW_GROWTH_RULES,
+    description: '每次自摸，先将自摸倍率 +1 再计分。首次 ×3，跨关累计。',
   },
 };
 
 export const growthChipsPerTrigger = (id, rulesVersion = CURRENT_RULES) => {
-  if (id === 'drunkenPairs') return rulesVersion >= GROWTH_BALANCE_RULES ? 8 : 5;
+  if (id === 'drunkenPairs') return rulesVersion >= SELF_DRAW_GROWTH_RULES ? 15 : rulesVersion >= GROWTH_BALANCE_RULES ? 8 : 5;
   if (id === 'jadeCraft') return rulesVersion >= GROWTH_BALANCE_RULES ? 10 : 3;
   return 3;
 };
 
 export const straightRunFactor = (rulesVersion = CURRENT_RULES) => rulesVersion >= STRAIGHT_RUN_FACTOR_RULES ? 1.3 : 1.2;
+export const lastResortFactor = (rulesVersion = CURRENT_RULES) => rulesVersion >= SELF_DRAW_GROWTH_RULES ? 1.6 : 1.2;
 
 export function jokerFor(id, rulesVersion = CURRENT_RULES) {
   const joker = JOKERS[id];
+  if (id === 'scrap' && rulesVersion < SHOP_REBALANCE_RULES) {
+    return { ...joker, rarity: 'common', cost: 5 };
+  }
+  if (id === 'sleeve' && rulesVersion < SHOP_REBALANCE_RULES) {
+    return { ...joker, description: joker.description.replace('×1.2', '×1.18') };
+  }
   if (rulesVersion < GROWTH_BALANCE_RULES && id === 'blankVerse') return { ...joker, rarity: 'rare' };
-  if (rulesVersion < GROWTH_BALANCE_RULES && id === 'drunkenPairs') {
-    return { ...joker, description: joker.description.replace('+8', '+5') };
+  if (rulesVersion < SELF_DRAW_GROWTH_RULES && id === 'drunkenPairs') {
+    return { ...joker, description: joker.description.replace('+15', '+' + growthChipsPerTrigger(id, rulesVersion)) };
+  }
+  if (rulesVersion < SELF_DRAW_GROWTH_RULES && id === 'lastResort') {
+    return { ...joker, description: joker.description.replace('×1.6', '×' + lastResortFactor(rulesVersion)) };
+  }
+  if (rulesVersion < SELF_DRAW_GROWTH_RULES && id === 'hoarder') {
+    return { ...joker, description: joker.description + '（封顶 +90 底分）' };
   }
   if (rulesVersion < GROWTH_BALANCE_RULES && id === 'jadeCraft') {
     return { ...joker, description: joker.description.replace('+10', '+3') };
@@ -212,16 +252,20 @@ export function jokerFor(id, rulesVersion = CURRENT_RULES) {
 export const jokerRoom = jokers => (jokers?.length ?? 0) < MAX_KITS;
 
 export const TAROTS = {
-  gild: { id: 'gild', name: '点金符', cost: 3, enhance: 'gold', description: '同种牌全部点化 · +30 底分' },
-  crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', description: '同种牌全部点化 · +4 倍' },
-  emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', description: '同种牌全部点化 · ×1.5 倍' },
+  gild: { id: 'gild', name: '点金符', cost: 3, enhance: 'gold', description: '+30 底分' },
+  crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', description: '+4 倍' },
+  emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', description: '×1.5 倍' },
   fortune: { id: 'fortune', name: '招财符', cost: 3, grantGold: 6, description: '+6 积分 · 净赚 +3 积分' },
   copy: { id: 'copy', name: '复制符', cost: 5, trigger: 'copy', untilRules: KIT_REFRESH_RULES, description: '打出锁定牌种时复制 1 张手牌 · 手牌不超过 14 张' },
-  siphon: { id: 'siphon', name: '吸金符', cost: 6, trigger: 'gold', description: '打出锁定牌种时 +2 积分' },
-  bamboo: { id: 'bamboo', name: '竹韵符', cost: 5, edit: 'enhance', enhance: 'bamboo', description: '同种牌全部点化 · 留牌 ×1.25 倍' },
+  siphon: { id: 'siphon', name: '吸金符', cost: 5, trigger: 'gold', description: '打出时 +2 积分' },
+  bamboo: { id: 'bamboo', name: '竹韵符', cost: 4, edit: 'enhance', enhance: 'bamboo', description: '留在手牌中 ×1.25 倍' },
+  diamond: {
+    id: 'diamond', name: '钻石符', cost: 6, enhance: 'diamond', sinceRules: DIAMOND_RULES,
+    description: ENHANCEMENTS.diamond.description,
+  },
   quicksand: {
     id: 'quicksand', name: '流沙符', cost: 3, trigger: 'quicksand', sinceRules: 32, chipFactor: 5,
-    description: '每弃掉一张锁定牌种，将该牌的牌面底分 ×5 加入本关累计，之后每次出牌都加这笔底分。过关清零。',
+    description: '换掉该牌, 之后每次出牌底分 ×5, 当前关生效',
   },
   dustSeal: {
     id: 'dustSeal', name: '落尘符', cost: 4, trigger: 'dustSeal', sinceRules: 32, untilRules: KIT_REFRESH_RULES, chips: 20, maxChips: 60,
@@ -229,9 +273,13 @@ export const TAROTS = {
   },
   yearKeeper: {
     id: 'yearKeeper', name: '守岁符', cost: 4, trigger: 'yearKeeper', sinceRules: 32, gold: 3,
-    description: '每关过关时，打完过关的那手牌后仍留有至少一张锁定牌，就 +3 积分，每关结算一次。',
+    description: '过关时，手牌中保留该牌，+3 积分',
   },
 };
+
+const PRE_REBALANCE_TAROT_PRICES = { siphon: 6, bamboo: 5 };
+export const tarotCostFor = (tarot, rulesVersion = CURRENT_RULES) =>
+  (rulesVersion < SHOP_REBALANCE_RULES ? PRE_REBALANCE_TAROT_PRICES[tarot.id] : undefined) ?? tarot.cost;
 
 export const PLANET_COST = 3;
 
@@ -239,15 +287,16 @@ export const PLANET_COST = 3;
 export const PROPS = {
   extraDiscard: {
     id: 'extraDiscard', name: '多换一手', cost: 8, kind: 'discard', cap: 3,
-    description: '买一件叠一次，买下当关立刻多一次，之后每关沿用。',
+    description: '多一次换牌机会',
   },
   extraHand: {
     id: 'extraHand', name: '多抓一张', cost: 16, kind: 'hand', cap: 2,
-    description: '买一件叠一张，最多补到 13 张（手牌上限仍是 14 张）。',
+    description: '初始手牌数量变成12张',
   },
   extraDiscardTile: {
-    id: 'extraDiscardTile', name: '四张换牌', cost: 16, kind: 'discard', cap: 1,
-    description: '普通换牌每次最多可换 4 张。',
+    id: 'extraDiscardTile', name: '多换益善', cost: 16, kind: 'discard', cap: 1,
+    untilRules: REMOVE_EXTRA_DISCARD_TILE_RULES,
+    description: '普通换牌每次最多可换 4 张',
   },
   discardBoost: {
     id: 'discardBoost', name: '不过如此', cost: 8, kind: 'discard', cap: 1, sinceRules: 32, untilRules: KIT_REFRESH_RULES,
@@ -255,33 +304,37 @@ export const PROPS = {
   },
   discardRebate: {
     id: 'discardRebate', name: '弃牌回礼', cost: 8, kind: 'discard', cap: 1, sinceRules: 32,
-    description: '每关第一次一次性弃掉至少 3 张手牌，返还 3 积分。',
+    description: '每关第一次换掉 3 张以上手牌，返还 3 积分。',
   },
   carryDiscards: {
     id: 'carryDiscards', name: '长明匣', cost: 10, kind: 'discard', cap: 1, sinceRules: 33,
-    description: '过关时，将本关新获得但没用完的换牌次数带到下一关。带来的次数优先使用，到期清除。',
+    description: '过关时，将本关没用完的换牌次数带到下一关',
   },
   clearSuit: {
     id: 'clearSuit', name: '清一门', cost: 24, kind: 'wall', cap: 1,
-    description: '移除一门花色 ·下关生效',
+    description: '移除一门花色',
   },
   drawDiscount: {
     id: 'drawDiscount', name: '摸牌减费', cost: 10, kind: 'draw', cap: 1,
-    description: '每次加摸少花 1 积分（最低 0 积分）。',
+    description: '每次加摸少花 1 积分',
   },
   pickThree: {
     id: 'pickThree', name: '三选一', cost: 20, kind: 'draw', cap: 1,
-    description: '加摸时翻开牌墙顶 3 张牌选 1 张收入手牌，其余放回牌底。',
+    description: '加摸时翻开牌墙顶 3 张牌选 1 张收入手牌，其余放回牌底',
   },
   matchingDraw: {
     id: 'matchingDraw', name: '相思引', cost: 8, kind: 'draw', cap: 1, sinceRules: 33,
-    description: '摸打或加摸时，若牌墙里还有与首张相同的牌，最多额外摸 1 张。最多暂持 15 张。三选一以选中的牌为准。',
+    description: '摸牌时，多获得 1 张相同的牌',
   },
 };
 const SINGLE_PROP_PRICES = { clearSuit: 16, extraDiscardTile: 12, pickThree: 16 };
 const NEW_PROP_PRICES = { carryDiscards: 8, pickThree: 12, discardRebate: 6 };
+const REBALANCED_PROP_PRICES = { extraHand: 12, extraDiscardTile: 8, pickThree: 10 };
+const PLANET_REBALANCED_PROP_PRICES = { clearSuit: 12, drawDiscount: 8 };
 export const propCostFor = (prop, rulesVersion = CURRENT_RULES) =>
-  (rulesVersion >= FOUR_TAROT_SHOP_RULES ? NEW_PROP_PRICES[prop.id] : undefined)
+  (rulesVersion >= PLANET_UPGRADE_RULES ? PLANET_REBALANCED_PROP_PRICES[prop.id] : undefined)
+  ?? (rulesVersion >= SHOP_REBALANCE_RULES ? REBALANCED_PROP_PRICES[prop.id] : undefined)
+  ?? (rulesVersion >= FOUR_TAROT_SHOP_RULES ? NEW_PROP_PRICES[prop.id] : undefined)
   ?? (rulesVersion >= SINGLE_PROP_PURCHASE_RULES ? SINGLE_PROP_PRICES[prop.id] : undefined) ?? prop.cost;
 export const propCapFor = (prop, rulesVersion = CURRENT_RULES) => rulesVersion >= SINGLE_PROP_PURCHASE_RULES ? 1 : prop.cap;
 export const propCountFor = (props, id) => Math.max(0, Math.min(PROPS[id]?.cap ?? 0, props?.[id] ?? 0));
@@ -350,11 +403,12 @@ export const MELDS = [
 ];
 
 export const MELD_BY_ID = Object.fromEntries(MELDS.map(meld => [meld.id, meld]));
-export function meldGoldFor(id, rulesVersion = CURRENT_RULES) {
+export function meldGoldFor(id, rulesVersion = CURRENT_RULES, level = 1) {
   if (rulesVersion < 31) return 0;
   if (id === 'quad') return 5;
   if (rulesVersion < MELD_GOLD_RULES) return id === 'fourPair' ? 2 : 0;
-  return ({ long: 2, threePair: 2, fourPair: 4 })[id] ?? 0;
+  const reward = ({ long: 2, threePair: 2, fourPair: 4 })[id] ?? 0;
+  return id === 'long' && rulesVersion >= PLANET_UPGRADE_RULES ? reward + Math.max(0, level - 1) : reward;
 }
 export const HU_PLANETS = {
   smallHuBook: { id: 'smallHuBook', name: '小胡', family: '川麻胡牌' },
@@ -407,6 +461,9 @@ export function meldStats(id, levels = {}, tileCount, rulesVersion = CURRENT_RUL
     mult: multiplier + (level - 1) * meld.levelMult,
   };
 }
+
+export const planetFactorFor = (id, level = 1, rulesVersion = CURRENT_RULES) =>
+  id === 'triple' && rulesVersion >= PLANET_UPGRADE_RULES ? 1.5 ** Math.max(0, level - 1) : 1;
 
 function isSealedByBoss(kind, boss) {
   const suit = tileSuit(kind);
@@ -598,6 +655,7 @@ function scoreMeld(tiles, context, replacement) {
   let paidCount = 0;
   let enhancedCount = 0;
   let enhanceAddChips = 0;
+  let diamondChips = 0;
   let enhanceAddMult = 0;
   let enhanceXMult = 1;
   const is258 = kind => [2, 5, 8].includes(tileRank(kind));
@@ -611,10 +669,11 @@ function scoreMeld(tiles, context, replacement) {
       tileChips += baseChips * repeats;
     }
     if (tile.paid) paidCount += 1;
+    diamondChips += diamondChipsFor(tile) * repeats;
     if (tile.enhance === 'gold') { enhancedCount += 1; enhanceAddChips += ENHANCEMENTS.gold.chips * repeats; }
     else if (tile.enhance === 'ruby') { enhancedCount += 1; enhanceAddMult += ENHANCEMENTS.ruby.addMult * repeats; }
     else if (tile.enhance === 'jade') { enhancedCount += 1; enhanceXMult *= ENHANCEMENTS.jade.multiply ** repeats; }
-    else if (tile.enhance === 'bamboo') enhancedCount += 1;
+    else if (tile.enhance === 'bamboo' || tile.enhance === 'diamond') enhancedCount += 1;
     if (tile.tempRuby) {
       if (!tile.enhance && !tile.tempJade) enhancedCount += 1;
       enhanceAddMult += ENHANCEMENTS.ruby.addMult * repeats;
@@ -641,7 +700,7 @@ function scoreMeld(tiles, context, replacement) {
   for (const meld of MELDS) {
     if (!matches[meld.id] || (context.huOnly && meld.family !== '川麻胡牌')) continue;
     const stats = meldStats(meld.id, levels, tiles.length, context.rulesVersion);
-    let chips = stats.chips + tileChips + enhanceAddChips + paidCount * PAID_TILE_CHIPS + roundQuicksandChips + dustChips;
+    let chips = stats.chips + tileChips + enhanceAddChips + diamondChips + paidCount * PAID_TILE_CHIPS + roundQuicksandChips + dustChips;
     let mult = stats.mult + enhanceAddMult + paidCount * PAID_TILE_MULT;
     const factors = [];
     const multiplyMult = factor => {
@@ -654,6 +713,13 @@ function scoreMeld(tiles, context, replacement) {
     const multFactors = [];
     const addFactorPart = part => (context.rulesVersion === 29 ? multParts : multFactors).push(part);
     const triggers = [];
+    const planetFactor = planetFactorFor(meld.id, stats.level, context.rulesVersion);
+    if (planetFactor > 1) {
+      const factorText = `×${Number(planetFactor.toFixed(3))}`;
+      multiplyMult(planetFactor);
+      addFactorPart(`刻子牌谱(${factorText})`);
+      triggers.push(`刻子牌谱 ${factorText}`);
+    }
     if (roundQuicksandChips) {
       chipParts.push(`流沙符(${roundQuicksandChips})`);
       triggers.push(`流沙符 ${roundQuicksandChips}底`);
@@ -670,6 +736,10 @@ function scoreMeld(tiles, context, replacement) {
     if (enhanceAddChips) {
       chipParts.push(`金边(${enhanceAddChips})`);
       triggers.push(`金边牌 ${enhanceAddChips}底`);
+    }
+    if (diamondChips) {
+      chipParts.push(`钻石符(${diamondChips})`);
+      triggers.push(`钻石符 ${diamondChips}底`);
     }
     if (enhanceAddMult) {
       multParts.push(`朱砂(${enhanceAddMult})`);
@@ -745,7 +815,8 @@ function scoreMeld(tiles, context, replacement) {
         chipParts.push(`${joker.name}(${bonus})`); multParts.push(`${joker.name}(${terminals})`);
         triggers.push(`${joker.name} ${bonus}底 ${terminals}倍`);
       } else if (id === 'hoarder' && gold >= 2) {
-        const bonus = Math.min(90, Math.floor(gold / 2) * 6);
+        const chipsHeld = Math.floor(gold / 2) * 6;
+        const bonus = (context.rulesVersion ?? CURRENT_RULES) >= SELF_DRAW_GROWTH_RULES ? chipsHeld : Math.min(90, chipsHeld);
         chips += bonus;
         chipParts.push(`${joker.name}(${bonus})`);
         triggers.push(`${joker.name} ${bonus}底`);
@@ -800,7 +871,8 @@ function scoreMeld(tiles, context, replacement) {
         addFactorPart(`${joker.name}(×2.2)`);
         triggers.push(`${joker.name} 6倍×2.2`);
       } else if (id === 'sleeve' && kept.length > 0) {
-        const factor = Number((1.18 ** kept.length).toFixed(2));
+        const sleeveFactor = (context.rulesVersion ?? CURRENT_RULES) >= SHOP_REBALANCE_RULES ? 1.2 : 1.18;
+        const factor = Number((sleeveFactor ** kept.length).toFixed(2));
         multiplyMult(factor);
         addFactorPart(`${joker.name}(×${factor})`);
         triggers.push(`${joker.name} ×${factor}`);
@@ -819,7 +891,7 @@ function scoreMeld(tiles, context, replacement) {
           extraChips = growth * growthChipsPerTrigger(id, context.rulesVersion);
         }
         if (id === 'earlyFinish') extraMult = growth * 0.5;
-        if (id === 'lastResort') factor = 1.2 ** growth;
+        if (id === 'lastResort') factor = lastResortFactor(context.rulesVersion) ** growth;
         if (id === 'discardMomentum') extraMult = growth;
         if (id === 'hiddenEdge') extraChips = Math.min(90, sharedKinds * 30);
         if (id === 'heldPair' && hasHeldPair) extraMult = 2;
@@ -842,17 +914,19 @@ function scoreMeld(tiles, context, replacement) {
     const repeatFactor = boss === 'repeatMeld' && meld.id === lastMeldId ? 0.8 : 1;
     const rawScore = chips * mult * repeatFactor;
     const baseScore = Math.round(rawScore);
-    const selfDraw = includesDraw && meld.family === '川麻胡牌';
-    const score = selfDraw ? Math.round(rawScore * SELF_DRAW_MULTIPLIER) : baseScore;
+    const selfDraw = includesDraw && isHu;
+    const selfDrawMultiplier = selfDraw ? selfDrawMultiplierFor(context) : 1;
+    const score = selfDraw ? Math.round(rawScore * selfDrawMultiplier) : baseScore;
+    const meldGold = meldGoldFor(meld.id, context.rulesVersion, stats.level);
     if (!best || score >= best.score) {
       best = {
         id: meld.id, name: meld.name, family: meld.family, level: stats.level,
         chips: Math.round(chips), multiplier: Number(mult.toFixed(1)), actualMultiplier: mult,
         chipParts, multParts, triggers, chain, score, repeatFactor,
-        ...(meldGoldFor(meld.id, context.rulesVersion) && { meldGold: meldGoldFor(meld.id, context.rulesVersion) }),
+        ...(meldGold && { meldGold }),
         ...(huTier && { huTier: huTier.name, huGold: huTier.gold }),
         ...(!huTier && isHu && tiles.length === 5 && (context.rulesVersion ?? CURRENT_RULES) >= 31 && { huTier: '小胡' }),
-        ...(selfDraw && { selfDrawBonus: score - baseScore }),
+        ...(selfDraw && { selfDrawMultiplier, selfDrawBonus: score - baseScore }),
       };
     }
   }
@@ -896,7 +970,7 @@ export function* iterateListeningOptions(hand, counts, context = {}, enhanced = 
   const seen = new Set();
   function* collect(start, length) {
     if (selected.length === length) {
-      const signature = selected.map(tile => [tile.kind, tile.enhance ?? '', Boolean(tile.paid), Boolean(tile.tempRuby), Boolean(tile.tempJade)].join(':'))
+      const signature = selected.map(tile => [tile.kind, tile.enhance ?? '', tile.diamondPlays ?? 0, Boolean(tile.paid), Boolean(tile.tempRuby), Boolean(tile.tempJade)].join(':'))
         .sort().join('|');
       if (seen.has(signature)) { yield null; return; }
       seen.add(signature);

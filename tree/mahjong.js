@@ -2,18 +2,18 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.80';
-import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.11';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg } from './mahjong-art.js?v=2.0.43';
+} from './mahjong-engine.mjs?v=1.4.85';
+import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.16';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.49';
 import {
   BIG_PAIRS_PLANET_RULES, BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_GOLD, HU_PLANETS, HU_TIERS, KIT_REFRESH_RULES,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
-  SELF_DRAW_MULTIPLIER, SEPARATE_LONG_PLANET_RULES, SHOP_CARD_COUNT, SINGLE_PROP_PURCHASE_RULES, SUITS,
-  TAROTS, TICKET_ITEM_ID, bestMeldInHand, discardTileLimitFor, extraDrawCost, isSingleSuit, isSupportedRulesVersion,
-  growthChipsPerTrigger, itemAvailableInRules, jokerFor, jokerRoom, meldGoldFor, meldStats, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propDescription,
+  SELF_DRAW_MULTIPLIER, PLANET_UPGRADE_RULES, SEPARATE_LONG_PLANET_RULES, SHOP_CARD_COUNT, SINGLE_PROP_PURCHASE_RULES, SUITS,
+  TAROTS, TICKET_ITEM_ID, bestMeldInHand, diamondChipsFor, discardTileLimitFor, extraDrawCost, isSingleSuit, isSupportedRulesVersion,
+  growthChipsPerTrigger, itemAvailableInRules, jokerFor, jokerRoom, lastResortFactor, meldGoldFor, meldStats, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propDescription,
   propEffectText, quicksandChipsFor,
-  resolvePlaySelection, straightRunFactor, tileName, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.74';
+  resolvePlaySelection, selfDrawMultiplierFor, straightRunFactor, tarotCostFor, tileName, tileRank, tileSuit,
+} from './mahjong-rules.mjs?v=3.6.79';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -33,6 +33,13 @@ function make(tag, text, className) {
   if (text) element.textContent = text;
   if (className) element.className = className;
   return element;
+}
+
+function playGoldFor(meld, tiles, game) {
+  let total = (meld.family === '川麻胡牌' ? meld.huGold ?? HU_GOLD : 0) + (meld.meldGold ?? 0);
+  if (game.jokers?.includes('treasure258') && tiles.every(tile => [2, 5, 8].includes(tileRank(tile.kind)))) total += 2;
+  if (tiles.some(tile => game.tarotTriggers?.siphon?.includes(tile.kind))) total += 2;
+  return total;
 }
 
 function choiceButton(label, action, disabled, primary = false) {
@@ -66,7 +73,8 @@ function jokerGrowthText(id, growth, rulesVersion) {
   if (id === 'drunkenPairs') return `已打出 ${growth} 对 · 后续出牌 +${growth * growthChipsPerTrigger(id, rulesVersion)} 底分`;
   if (id === 'blankVerse' || id === 'jadeCraft') return `本局永久 +${growth * growthChipsPerTrigger(id, rulesVersion)} 底分`;
   if (id === 'earlyFinish') return `本局永久 +${growth * 0.5} 倍`;
-  if (id === 'lastResort') return `触发 ${growth} 次 · 本局永久 ×${Number((1.2 ** growth).toFixed(3))} 倍`;
+  if (id === 'lastResort') return `触发 ${growth} 次 · 本局永久 ×${Number((lastResortFactor(rulesVersion) ** growth).toFixed(3))} 倍`;
+  if (id === 'selfDrawBloom') return `已自摸 ${growth} 次 · 下次自摸 ×${SELF_DRAW_MULTIPLIER + growth + 1}`;
   if (id === 'discardMomentum') return `本关后续出牌 +${growth} 倍`;
   if (id === 'threeSuitDiscard') return growth ? '下一手 +4 倍' : '';
   if (id === 'pairKing') return `本关已累计 +${growth} 底分 · 下手对子继续累加`;
@@ -81,6 +89,11 @@ function tarotTriggerTag(tarot, kind, boss) {
   return tarot.trigger === 'gold' ? '+2积' : '复制';
 }
 
+function tileChoiceLabel(tile) {
+  const chips = diamondChipsFor(tile);
+  return [tileName(tile.kind), ENHANCEMENTS[tile.enhance]?.tag, chips && `+${chips}底`,
+    tile.tempJade && '临时翠', tile.tempRuby && '临时朱'].filter(Boolean).join(' · ');
+}
 
 function fillPairs(list, pairs) {
   list.replaceChildren(...pairs.flatMap(([key, value]) => [make('dt', key), make('dd', value)]));
@@ -94,7 +107,7 @@ function tableStat(label, value, tone = '') {
 
 function selfDrawText(meld) {
   const name = meld.huTier ? `${meld.huTier} · ${meld.name}` : meld.name;
-  return `自摸！${name} · ${meld.score} 分（奖励 +${meld.selfDrawBonus} 分）`;
+  return `自摸 ×${meld.selfDrawMultiplier ?? SELF_DRAW_MULTIPLIER} · ${name} · ${meld.score} 分（奖励 +${meld.selfDrawBonus} 分）`;
 }
 
 function formatRankingDate(timestamp) {
@@ -312,6 +325,24 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     face.innerHTML = mahjongTileSvg(kind);
   }
 
+  function tileTriggers(game, kind) {
+    return Object.keys(game.tarotTriggers ?? {})
+      .filter(id => TAROTS[id]?.trigger && game.tarotTriggers[id].includes(kind));
+  }
+
+  function paintTile(tile, entry, triggers) {
+    const glass = tileGlassFor(entry, triggers);
+    if (glass) tile.dataset.glass = glass;
+    else if (tile.classList.contains('mahjong-tile')) {
+      const surface = make('span', '', 'mahjong-tile-surface');
+      surface.setAttribute('aria-hidden', 'true');
+      tile.prepend(surface);
+    }
+    const face = make('span', '', 'mahjong-tile-face');
+    paintFace(face, entry.kind);
+    tile.append(face);
+  }
+
   function paintAppearanceSample() {
     const kinds = dialog.dataset.appearance === 'celadon' ? [3, 9, 18] : [1, 2];
     find('appearance-tiles').replaceChildren(...kinds.map(kind => {
@@ -455,6 +486,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       if (feedback.huGold) entries.push({ kind: 'gold', label: '胡牌积分', amount: feedback.huGold, anchor: goldAnchor });
       if (feedback.meldGold) entries.push({ kind: 'gold', label: '牌型积分', amount: feedback.meldGold, anchor: goldAnchor });
       if (feedback.jokerGold) entries.push({ kind: 'gold', label: '增益积分', amount: feedback.jokerGold, anchor: goldAnchor });
+      if (feedback.siphonGold) entries.push({ kind: 'gold', label: '吸金符', amount: feedback.siphonGold, anchor: goldAnchor });
       if (feedback.roundGold) entries.push({ kind: 'gold', label: '过关积分', amount: feedback.roundGold, anchor: goldAnchor });
       if (feedback.yearKeeperGold) entries.push({ kind: 'gold', label: '守岁符', amount: feedback.yearKeeperGold, anchor: goldAnchor });
       if (feedback.refundGold) entries.push({ kind: 'gold', label: '返还积分', amount: feedback.refundGold, anchor: goldAnchor });
@@ -521,7 +553,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       banner.append(
         make('span', tagText, 'mahjong-hu-tag'),
         make('strong', lastPlay.name, 'mahjong-hu-name'),
-        make('span', `${scoreText} 分${lastPlay.selfDrawBonus !== undefined ? ` · 自摸 ×${SELF_DRAW_MULTIPLIER}` : ''}`, 'mahjong-hu-score'),
+        make('span', `${scoreText} 分${lastPlay.selfDrawBonus !== undefined ? ` · 自摸 ×${lastPlay.selfDrawMultiplier ?? SELF_DRAW_MULTIPLIER}` : ''}`, 'mahjong-hu-score'),
       );
       layer.append(banner);
       setTimeout(() => banner.remove(), 2200);
@@ -582,7 +614,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     renderExampleText(find('guide-hu-tiers'), Object.entries(HU_TIERS).map(([count, tier]) =>
       `${count} 张${tier.name}加 ${tier.chips} 底分、${tier.mult} 倍，奖励 ${tier.gold} 积分`).join('。') + '。');
     find('draw-guide').textContent = '加摸需要积分。摸到第 14 张后，可用新牌胡牌或打一张。摸打消耗 1 次换牌机会。';
-    renderExampleText(find('self-draw-guide'), `从第一关起，用摸打或加摸新摸到的牌完成胡牌，即为自摸，五张小胡也可触发。每关一次，得分 ×${SELF_DRAW_MULTIPLIER}。普通换牌和出牌补手会结束当前自摸机会。`);
+    const drawGrowth = itemAvailableInRules(JOKERS.selfDrawBloom, game?.rulesVersion)
+      ? '持有「妙手生花」时，首次自摸 ×3，以后每次自摸再加 1 倍，跨关保留。' : '';
+    renderExampleText(find('self-draw-guide'), `从第一关起，用摸打或加摸新摸到的牌完成胡牌，即为自摸，五张小胡也可触发。每关一次，基础得分 ×${SELF_DRAW_MULTIPLIER}。${drawGrowth}普通换牌和出牌补手会结束当前自摸机会。`);
     const planetShelf = fourCardShop ? `每轮上架 ${SHOP_CARD_COUNT} 本。` : '';
     renderExampleText(find('guide-planet-cost'), `过关后可在小铺花 ${PLANET_COST} 积分研读一本。${planetShelf}${game?.rulesVersion < 31 ? '短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。' : (game?.rulesVersion ?? CURRENT_RULES) >= BIG_PAIRS_PLANET_RULES
         ? '对子、两对、三对和四对共用对子牌谱；五对、六对和七对系列共用大对牌谱，其余胡牌按张数使用小胡、大胡或超级胡牌谱。'
@@ -605,7 +639,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         const term = make('dt');
         term.append(category, exampleButton(name, id, { count }), ` · ${stats.level}阶`);
         term.dataset.guideGroup = String(!count ? 0 : bigPairs ? 4 : count === 14 ? 3 : count === 11 || count === 12 ? 2 : 1);
-        const gold = meldGoldFor(id, game?.rulesVersion);
+        const gold = meldGoldFor(id, game?.rulesVersion, stats.level);
         const reward = gold ? ` · 奖励 ${gold} 积分` : '';
         term.append(make('small', `${familyLabel(family)} · ${description}${reward}`));
         const value = make('dd', `${stats.chips} 底分 x ${stats.mult} 倍`);
@@ -688,15 +722,13 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     }
   }
 
-  function renderFormula(meld, selectedCount, game, context, sameSuit, playedCount) {
+  function renderFormula(meld, selectedCount, game, context, sameSuit, playedCount, playGold) {
     const formula = find('formula');
     const breakdown = find('breakdown');
     const triggers = find('triggers');
     breakdown.hidden = !meld;
     if (meld) {
       const selfDraw = meld.selfDrawBonus !== undefined;
-      const huGold = meld.family === '川麻胡牌' ? meld.huGold ?? HU_GOLD : 0;
-      const playGold = huGold + (meld.meldGold ?? 0);
       const handType = meld.huTier ?? (meld.family !== '川麻胡牌' ? '短手' : playedCount === 5 ? '小胡' : '胡牌');
       const kept = selectedCount - playedCount;
       const handLabel = `${playedCount} 张${handType}${kept ? ` · ${kept} 张留手` : ''}`;
@@ -712,10 +744,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const resultText = game.cleared === game.totalRounds ? '已通关' : remaining ? `还差 ${remaining}` : '可过关';
       const scoreInfo = make('div', '', 'mahjong-preview-score');
       scoreInfo.append(make('strong', `${meld.score} 分`, 'mahjong-total-box'), make('small', resultText));
-      if (playGold) scoreInfo.append(make('strong', `牌型积分 +${playGold}`, 'mahjong-preview-reward'));
+      if (playGold) scoreInfo.append(make('strong', `出牌积分 +${playGold}`, 'mahjong-preview-reward'));
       summary.append(handInfo, scoreInfo);
       const adjustment = meld.repeatFactor === 0.8 ? [make('span', '× 0.8', 'mahjong-op')] : [];
-      if (selfDraw) adjustment.push(make('span', '× ' + SELF_DRAW_MULTIPLIER, 'mahjong-op'));
+      if (selfDraw) adjustment.push(make('span', '× ' + meld.selfDrawMultiplier, 'mahjong-op'));
       const calculation = make('div', '', 'mahjong-preview-calculation');
       calculation.append(chips, times, mult, ...adjustment);
       if (selfDraw) calculation.append(make('strong', `自摸 +${meld.selfDrawBonus} 分`, 'mahjong-self-draw-preview'));
@@ -732,7 +764,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const crystalRows = make('dl', '', 'mahjong-crystal-formula-rows');
       const multiplierText = `${displayMultiplier === meld.actualMultiplier ? '' : '约 '}${displayMultiplier} 倍`
         + (meld.repeatFactor === 0.8 ? ' · 熟张 ×0.8' : '')
-        + (selfDraw ? ` · 自摸 ×${SELF_DRAW_MULTIPLIER}` : '');
+        + (selfDraw ? ` · 自摸 ×${meld.selfDrawMultiplier}` : '');
       const rewards = [selfDraw && `自摸 +${meld.selfDrawBonus} 分`].filter(Boolean);
       for (const [label, value] of [
         ['牌型', `${meld.name} · ${meld.level} 阶${rewards.length ? ` · ${rewards.join(' · ')}` : ''}`],
@@ -742,7 +774,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         crystalRows.append(make('dt', label), make('dd', value));
       }
       crystal.append(crystalHead);
-      if (playGold) crystal.append(make('strong', `牌型积分 +${playGold}`, 'mahjong-preview-reward'));
+      if (playGold) crystal.append(make('strong', `出牌积分 +${playGold}`, 'mahjong-preview-reward'));
       crystal.append(crystalRows);
       formula.replaceChildren(summary, calculation, crystal);
       const chipDetail = `底分：${formatMultiplier(meld.chipParts.join(' + '))} = ${meld.chips}`;
@@ -754,7 +786,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         return `${name} ${effect.join(' 然后 ')}`;
       });
       const multDetail = `倍率顺序 ${multSteps.join(' → ')}`;
-      const result = selfDraw ? `自摸奖励 ${meld.selfDrawBonus} 分`
+      const result = selfDraw ? `自摸 ×${meld.selfDrawMultiplier}，奖励 ${meld.selfDrawBonus} 分`
         : meld.repeatFactor === 0.8 ? '熟张按八折计分后取整' : '底分乘以实际倍率后取整';
       triggers.replaceChildren(make('span', chipDetail), make('span', multDetail), make('span', result));
     } else {
@@ -775,8 +807,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     node.hidden = false;
     if (game.pendingCopy) {
       const choices = game.hand.map(tile => {
-        const label = `${tileName(tile.kind)}${tile.enhance && ENHANCEMENTS[tile.enhance] ? ` · ${ENHANCEMENTS[tile.enhance].tag}` : ''}${tile.tempJade ? ' · 临时翠' : ''}${tile.tempRuby ? ' · 临时朱' : ''}`;
-        const button = choiceButton(label, () => act('copy-tile', { ids: [tile.id] }), blocked, true);
+        const button = choiceButton(tileChoiceLabel(tile), () => act('copy-tile', { ids: [tile.id] }), blocked, true);
         button.dataset.copyTile = String(tile.id);
         return button;
       });
@@ -792,8 +823,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         if (chosen != null) act('pick-draw', { ids: [chosen] });
       }, true, true);
       const choices = game.pendingPick.tiles.map(tile => {
-        const label = `${tileName(tile.kind)}${tile.enhance && ENHANCEMENTS[tile.enhance] ? ` · ${ENHANCEMENTS[tile.enhance].tag}` : ''}${tile.tempJade ? ' · 临时翠' : ''}${tile.tempRuby ? ' · 临时朱' : ''}`;
-        const button = choiceButton(label, () => {
+        const button = choiceButton(tileChoiceLabel(tile), () => {
           chosen = tile.id;
           choices.forEach(entry => entry.setAttribute('aria-pressed', String(entry === button)));
           confirm.textContent = `确认收下 ${tileName(tile.kind)}`;
@@ -980,10 +1010,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     buttons.play.hidden = !canFinishDraw && !meld;
     buttons.play.disabled = blocked || buttons.play.hidden;
     const selfDraw = meld?.selfDrawBonus !== undefined;
+    const playGold = meld ? playGoldFor(meld, play.tiles, game) : 0;
     const playLabel = playIds.length < selected.length ? `出 ${playIds.length} 张` : '出牌';
     buttons.play.classList.toggle('is-self-draw', selfDraw);
     buttons.play.textContent = canFinishDraw ? '打出所选' : meld
-      ? `${selfDraw ? '自摸' : playLabel} · ${meld.score} 分`
+      ? `${selfDraw ? '自摸' : playLabel} · ${meld.score} 分${playGold ? ` · +${playGold} 积分` : ''}`
       : '出牌';
     const selectionActions = find('selection-actions');
     const recommended = Boolean(hintCancels && meld && !locked && !game.pendingDraw && !selfDraw);
@@ -1002,7 +1033,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     peek.hidden = locked || Boolean(game.pendingDraw);
     playActions.classList.toggle('has-no-peek', peek.hidden);
     peek.disabled = blocked || peek.hidden || !game.discards || !game.deckCount;
-    renderFormula(meld, selected.length, game, context, sameSuit, playIds.length);
+    renderFormula(meld, selected.length, game, context, sameSuit, playIds.length, playGold);
     renderRoundChoices(game, tableBlocked);
 
     find('preview').hidden = !locked && !selected.length;
@@ -1020,9 +1051,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const animateDraw = drawnKey !== lastDrawnKey;
     lastDrawnKey = drawnKey;
     const { selfDrawAvailable, selfDrawTileId, selfDrawCompanionIds } = scoringContext(game);
+    const selfDrawMultiplier = selfDrawMultiplierFor(game);
     const sorted = [...game.hand].sort((a, b) => a.kind - b.kind || a.id - b.id);
     find('hand-count').textContent = `${sorted.length} / ${HAND_LIMIT} 张`;
-    hand.replaceChildren(...sorted.map(({ id, kind, enhance, paid, tempRuby, tempJade }) => {
+    hand.replaceChildren(...sorted.map(entry => {
+      const { id, kind, enhance, paid, tempRuby, tempJade } = entry;
       const suit = tileSuit(kind);
       const tile = make('div', '', 'mahjong-tile');
       const button = make('button', '', 'mahjong-tile-pick');
@@ -1033,9 +1066,14 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       if (enhance || tempRuby || tempJade) tile.dataset.enhance = enhance ?? (tempJade ? 'jade' : 'ruby');
       const details = [];
       const effect = ENHANCEMENTS[enhance];
-      if (effect) details.push([effect.name, effect.description]);
-      const triggers = Object.keys(game.tarotTriggers ?? {})
-        .filter(id => TAROTS[id]?.trigger && game.tarotTriggers[id].includes(kind));
+      const diamondChips = diamondChipsFor(entry);
+      if (enhance === 'diamond') {
+        details.push([effect.name, `此前打出 ${entry.diamondPlays ?? 0} 次，本次打出共 +${diamondChips} 底分。${effect.description}`]);
+      } else {
+        if (effect) details.push([effect.name, effect.description]);
+        if (diamondChips) details.push(['钻石符', `已永久获得 +${diamondChips} 底分，更换点化后仍然保留。`]);
+      }
+      const triggers = tileTriggers(game, kind);
       for (const id of triggers) details.push([TAROTS[id].name, TAROTS[id].description]);
       if (tempRuby) details.push(['临时朱砂', `${jokerFor('wind', game.rulesVersion).name}赋予这张牌临时朱砂。打出时倍率加 ${ENHANCEMENTS.ruby.addMult}，可和原有点化叠加。`]);
       if (tempJade) details.push(['临时翡翠', `玄玉手赋予这张牌临时翡翠。打出时倍率 ×${ENHANCEMENTS.jade.multiply}，可和原有点化叠加。`]);
@@ -1043,7 +1081,6 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       if (wild) details.push(['听用', JOKERS.wildcard.description]);
       if (paid) details.push(['手气牌', `付费加摸获得。打出时额外增加 ${PAID_TILE_CHIPS} 底分。`]);
       const isSelfDrawTile = selfDrawAvailable && (id === selfDrawTileId || selfDrawCompanionIds.includes(id));
-      const selfDrawMultiplier = SELF_DRAW_MULTIPLIER;
       if (isSelfDrawTile) {
         details.push(['自摸候选', `用这张牌胡牌时，当手得分 ×${selfDrawMultiplier}。每关可触发一次。`]);
         tile.classList.add('is-self-draw');
@@ -1055,12 +1092,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       }
       const name = tileName(kind);
       button.setAttribute('aria-label', [name, ...tags].join('，'));
-      const surface = make('span', '', 'mahjong-tile-surface');
-      surface.setAttribute('aria-hidden', 'true');
-      const face = make('span', '', 'mahjong-tile-face');
-      paintFace(face, kind);
-      tile.append(surface, button, face);
-      const chips = (effect?.chips ?? 0) + (paid ? PAID_TILE_CHIPS : 0);
+      tile.append(button);
+      paintTile(tile, entry, triggers);
+      const chips = (effect?.chips ?? 0) + diamondChips + (paid ? PAID_TILE_CHIPS : 0);
       const addMult = (effect?.addMult ?? 0) + (tempRuby ? ENHANCEMENTS.ruby.addMult : 0);
       const effects = [
         effect?.multiply && `×${effect.multiply}`,
@@ -1086,15 +1120,19 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       };
       if (effects.length) {
         const strip = effectButton('mahjong-tile-effects');
-        strip.append(...effects.map(value => make('span', value)));
-        tile.classList.add('has-effects');
+        // 多重效果换行会挤掉小屏上的花色，收在原有的牌面详情里。
+        if (tile.dataset.glass === 'prism' && effects.length > 2) {
+          strip.textContent = `${effects.length} 项`;
+          strip.setAttribute('aria-label', `查看${name}的 ${effects.length} 项加成，${effects.join('，')}`);
+        } else {
+          strip.append(...effects.map(value => make('span', value)));
+        }
         tile.append(strip);
       }
       if (wild || isSelfDrawTile) {
         const status = effectButton('mahjong-tile-status');
         if (wild) status.append(make('span', '听'));
         if (isSelfDrawTile) status.append(make('span', `自摸 ×${selfDrawMultiplier}`, 'mahjong-tile-self-draw'));
-        if (effects.length) status.tabIndex = -1;
         tile.append(status);
       }
       if (animateDraw && recent.has(id)) tile.classList.add('is-drawn');
@@ -1175,6 +1213,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       enhanced.ruby ? `朱×${enhanced.ruby}` : '',
       enhanced.jade ? `翠×${enhanced.jade}` : '',
       enhanced.bamboo ? `竹×${enhanced.bamboo}` : '',
+      enhanced.diamond ? `钻石×${enhanced.diamond}` : '',
       game.changedCount ? `改牌 ×${game.changedCount}` : '',
       game.removedCount ? `移除 ×${game.removedCount}` : '',
       game.roundQuicksandChips ? `流沙符 · 本关每手 +${game.roundQuicksandChips} 底分` : '',
@@ -1240,12 +1279,14 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   }
 
   // 牌符上架就锁定了牌种：卡片直接画出这张牌，右边写明效果和加成。
-  function tarotPreview(kind, enhance) {
+  function tarotPreview(game, kind, tarot) {
     const box = make('div', '', 'mahjong-tarot-tile');
+    // 新点化会替换旧点化，触发符则与已有点化、其他触发符共存。
+    const enhance = tarot.enhance ?? game.deckTiles?.find(tile => tile.kind === kind)?.enhance;
+    const triggers = tileTriggers(game, kind);
+    if (tarot.trigger && !triggers.includes(tarot.id)) triggers.push(tarot.id);
     if (enhance) box.dataset.enhance = enhance;
-    const face = make('span', '', 'mahjong-tile-face');
-    paintFace(face, kind);
-    box.append(face);
+    paintTile(box, { kind, enhance }, triggers);
     return box;
   }
 
@@ -1256,7 +1297,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (!enhance && !trigger) return;
     const locked = enhance ? game.tarotKinds?.[id] : game.triggerKinds?.[id];
     const kind = enhance ? locked?.kind : locked;
-    const cost = tarot.cost;
+    const cost = tarotCostFor(tarot, game.rulesVersion);
     const done = enhance && locked && game.shop?.enhanceKinds?.[enhance]
       && !game.shop.enhanceKinds[enhance].includes(locked.kind);
     const row = make('div', '', 'mahjong-tarot-preview');
@@ -1276,7 +1317,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const note = enhance ? `牌库里的 ${tileName(kind)} 全变`
         : triggerNotes[trigger] ?? `打出 ${name} 时触发`;
       copy.append(make('div', note, 'mahjong-tarot-note'));
-      row.append(tarotPreview(kind, enhance), copy);
+      row.append(tarotPreview(game, kind, tarot), copy);
     } else {
       row.append(make('div', enhance ? '牌库里已经没有可点化的牌种了。'
         : '牌库里已经没有可触发的牌种了。', 'mahjong-tarot-note'));
@@ -1368,13 +1409,18 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         const head = make('div', '', 'mahjong-card-head');
         head.append(renderExampleText(make('strong'), `${planetName(id)}牌谱`),
           make('em', bought ? `已升至 ${level} 阶` : `${level}阶 → ${level + 1}阶`));
-        const desc = renderExampleText(make('small'), id === 'bigPairsBook' ? '五对、六对和七对系列各升一阶 · 每种牌型加成不同' : HU_PLANETS[id] ? '该类胡牌各升一阶 · 每种牌型加成不同' : meld.family === '川麻胡牌'
+        const upgradeText = game.rulesVersion >= PLANET_UPGRADE_RULES
+          ? id === 'long' ? '每升一阶，长顺出牌奖励 +1 积分'
+            : id === 'triple' ? '每升一阶，刻子得分额外 ×1.5 倍' : ''
+          : '';
+        const description = upgradeText || (id === 'bigPairsBook' ? '五对、六对和七对系列各升一阶 · 每种牌型加成不同' : HU_PLANETS[id] ? '该类胡牌各升一阶 · 每种牌型加成不同' : meld.family === '川麻胡牌'
           ? `该系胡牌各升一阶 · +${meld.levelChips} 底分、+${meld.levelMult} 倍/阶`
           : id === 'pair' && game.rulesVersion >= 31
             ? '对子、两对、三对、四对各升一阶 · 每种牌型加成不同'
             : id === 'sequence' && game.rulesVersion >= KIT_REFRESH_RULES && game.rulesVersion < SEPARATE_LONG_PLANET_RULES
               ? '顺子和长顺各升一阶 · 每种牌型加成不同'
-            : `永久 +${meld.levelChips} 底分、+${meld.levelMult} 倍`, { highlight: true });
+              : `永久 +${meld.levelChips} 底分、+${meld.levelMult} 倍`);
+        const desc = renderExampleText(make('small'), description, { highlight: true });
         const btn = make('button', bought ? '已研读' : `研读 · ${PLANET_COST} 积分`, 'button primary');
         btn.type = 'button';
         btn.dataset.buyPlanet = id;
@@ -1389,7 +1435,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const tarotCards = displayedTarots.length
       ? displayedTarots.map(id => {
         const tarot = TAROTS[id];
-        const cost = tarot.cost;
+        const cost = tarotCostFor(tarot, game.rulesVersion);
         const card = make('div', '', 'mahjong-shop-card is-tarot');
         const head = make('div', '', 'mahjong-card-head');
         const enhances = Boolean(tarot.enhance);
@@ -1465,7 +1511,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
           const copy = make('div', '', 'mahjong-tarot-copy');
           copy.append(make('span', ENHANCEMENTS.jade.bonus, 'mahjong-tarot-bonus'));
           copy.append(make('div', `牌库里的 ${tileName(runeKind)} 全变`, 'mahjong-tarot-note'));
-          row.append(tarotPreview(runeKind, 'jade'), copy);
+          row.append(tarotPreview(game, runeKind, TAROTS.emerald), copy);
           choices.append(make('p', '精英桌奖励 · 翡翠点化'), row);
           choices.append(choiceButton('领取翡翠点化',
             () => act('claim-elite-rune', { ids: ['emerald'] }), blocked, true));
@@ -1814,7 +1860,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       settleRun(reason);
       return;
     }
-    const shopScrollTop = action === 'reroll' || action === 'buy-prop' ? body.scrollTop : null;
+    const shopScrollProgress = action === 'reroll' || action === 'buy-prop'
+      ? Math.min(1, Math.max(0, body.scrollTop / Math.max(1, body.scrollHeight - body.clientHeight)))
+      : null;
     const previousGold = localRun.gold;
     const next = { ...localRun };
     const { error, reason, notice, feedback } = moveRun(next, { action, ...details });
@@ -1839,6 +1887,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const growthNotices = Object.entries(next.jokerGrowth ?? {})
       .filter(([id, value]) => value > (localRun.jokerGrowth?.[id] ?? 0))
       .map(([id, value]) => `${JOKERS[id].name} · ${jokerGrowthText(id, value, next.rulesVersion)}`);
+    if (feedback?.diamondCount) {
+      growthNotices.push(`钻石符 · ${feedback.diamondCount} 张牌每张永久 +${ENHANCEMENTS.diamond.chipsPerPlay} 底分`);
+    }
     const transitionMode = action === 'play' ? 'play' : 'discard';
     const transition = ['play', 'discard', 'trim-hand', 'finish-draw'].includes(action)
       ? captureHandSnapshot(details?.ids)
@@ -1863,7 +1914,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     writeRun(localRun);
     state = { ...(state ?? {}), table: 'playing', game: publicRun(localRun) };
     render();
-    if (shopScrollTop !== null) body.scrollTop = shopScrollTop;
+    if (shopScrollProgress !== null) requestAnimationFrame(() => {
+      body.scrollTop = shopScrollProgress * Math.max(0, body.scrollHeight - body.clientHeight);
+    });
     playHandTransition(transition, transitionMode);
     if (action === 'continue-final') hand.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
   }
@@ -2100,6 +2153,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (!event.isPrimary || event.button !== 0) return;
     resetDrag();
     suppressHandClick = false;
+    // 让加成按钮自己接收点击，避免选牌手势把详情点击转为取消选牌。
+    if (event.target.closest('.mahjong-tile-effects, .mahjong-tile-status')) return;
     const button = event.target.closest('.mahjong-tile')?.querySelector('[data-tile]');
     if (!button || button.disabled) return;
     const origin = hand.getBoundingClientRect();
