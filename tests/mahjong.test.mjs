@@ -449,7 +449,7 @@ test('牌灵在小铺买下后增加本局每关换牌次数与起手张数', ()
   assert.deepEqual(publicRun(run).shop.props, ['extraHand']);
 
   assert.equal(moveRun(run, { action: 'buy-prop', item: 'extraHand' }).error, undefined);
-  assert.equal(run.gold, 6);
+  assert.equal(run.gold, 10);
   assert.deepEqual(publicRun(run).props, { extraDiscard: 1, extraHand: 1 });
   assert.equal(publicRun(run).handSize, 12);
   // 同一间小铺只卖一件，买过后就不在货架上。
@@ -471,12 +471,17 @@ test('牌灵在小铺买下后增加本局每关换牌次数与起手张数', ()
 });
 
 test('新版牌灵按新价扣积分，旧版牌灵价格和可叠加的上限照旧', () => {
-  for (const [rulesVersion, prices] of [[CURRENT_RULES, [12, 12]], [40, [12, 16]], [36, [16, 20]]]) {
+  for (const [rulesVersion, prices] of [[CURRENT_RULES, [null, 10]], [40, [12, 16]], [36, [16, 20]]]) {
     const run = createRun(operationId(1), { seed: 5, rulesVersion });
     Object.assign(run, { phase: 'shop', gold: 90, props: { extraHand: 1 },
       shop: { props: ['extraDiscardTile', 'pickThree', 'extraHand'] } });
     for (const [index, item] of ['extraDiscardTile', 'pickThree'].entries()) {
       const before = run.gold;
+      if (prices[index] === null) {
+        assert.ok(moveRun(run, { action: 'buy-prop', item }).error);
+        assert.equal(run.gold, before);
+        continue;
+      }
       assert.equal(moveRun(run, { action: 'buy-prop', item }).error, undefined);
       assert.equal(run.gold, before - prices[index]);
     }
@@ -895,8 +900,57 @@ test('同种子牌墙稳定，刷新逐次加价，符箓按原价施放', () =>
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
   assert.equal(publicRun(run).shop.rerollCost, 5);
 });
+
+test('焕然一新买下立刻可用，免费刷新不推高原价，下一关恢复', () => {
+  const run = createRun(operationId(1), { seed: 5 });
+  Object.assign(run, { phase: 'shop', gold: 6, shop: { props: ['freeReroll'], rerollCost: 4 } });
+  assert.equal(moveRun(run, { action: 'buy-prop', item: 'freeReroll' }).error, undefined);
+  assert.equal(run.gold, 0);
+  assert.equal(run.shop.rerollCost, 0);
+  assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
+  assert.equal(run.gold, 0);
+  assert.equal(run.shop.rerollCost, 4);
+  assert.ok(moveRun(run, { action: 'reroll' }).error);
+  const hand = [copy(0), copy(0, 1)];
+  assert.equal(moveRun(run, { action: 'next-round' }, { opening: () => ({ hand, deck: [] }) }).error, undefined);
+  run.roundPoints = BLINDS[run.round].target;
+  assert.equal(moveRun(run, { action: 'play', ids: [0, 1] }).error, undefined);
+  assert.equal(run.shop.rerollCost, 0);
+});
+
+test('封牌匣在普通换牌和摸打丢弃后封存同种牌', () => {
+  for (const action of ['discard', 'finish-draw']) {
+    const hand = [copy(0), copy(1)];
+    const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck: [1, 8, 2, 12] }) });
+    run.props = { sealDiscard: 1 };
+    if (action === 'finish-draw') run.pendingDraw = copy(4);
+    assert.equal(moveRun(run, { action, ids: [0] }).error, undefined);
+    assert.deepEqual(run.deck, action === 'discard' ? [12] : [8, 12]);
+    assert.equal(publicRun(run).remaining[0], 0);
+  }
+});
+
+test('一色到底第一手生效，混色后停用，过关重置', () => {
+  const hand = [copy(0), copy(0, 1), copy(9), copy(9, 1), copy(1), copy(1, 1)];
+  const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck: [] }) });
+  run.jokers = ['singleSuitRound'];
+  const first = evaluateMeld(hand.slice(0, 2), scoringContext(run));
+  assert.ok(first.chipParts.includes('一色到底(20)'));
+  assert.ok(first.multParts.includes('一色到底(3)'));
+  assert.equal(moveRun(run, { action: 'play', ids: [0, 1] }).feedback.score, first.score);
+  assert.equal(publicRun(run).roundPlayedSuit, 0);
+  assert.equal(moveRun(run, { action: 'play', ids: [36, 37] }).error, undefined);
+  assert.equal(publicRun(run).roundPlayedSuit, -1);
+  assert.ok(!evaluateMeld(run.hand, scoringContext(run)).chipParts.includes('一色到底(20)'));
+  run.roundPoints = BLINDS[run.round].target;
+  assert.equal(moveRun(run, { action: 'play', ids: [4, 5] }).error, undefined);
+  assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
+  assert.equal(publicRun(run).roundPlayedSuit, undefined);
+});
+
 test('清一门牌灵上架即锁定花色，买下移除该门全部实体牌并跨刷新沿用', () => {
-  const run = createRun(operationId(1), { seed: 27 });
+  // 固定规则版本，保留这组上架、下架、再上架的牌灵抽签顺序。
+  const run = createRun(operationId(1), { seed: 27, rulesVersion: 43 });
   Object.assign(run, { phase: 'shop', gold: 40,
     shop: { jokers: [], planets: [], tarots: [], props: ['clearSuit'], rerollCost: 0 } });
   assert.equal(moveRun(run, { action: 'reroll' }).error, undefined);
@@ -934,10 +988,10 @@ test('清一门牌灵积分不足不扣钱，同种子锁定的花色一致', ()
     moveRun(run, { action: 'reroll' });
     return run;
   };
-  const poor = setup(15);
+  const poor = setup(11);
   const suit = poor.shop.propSuits.clearSuit;
   assert.ok(moveRun(poor, { action: 'buy-prop', item: 'clearSuit' }).error);
-  assert.equal(poor.gold, 15);
+  assert.equal(poor.gold, 11);
   assert.equal(poor.props.clearSuit, undefined);
   assert.equal(setup(30).shop.propSuits.clearSuit, suit);
 });
@@ -962,7 +1016,7 @@ test('旧版复制符与吸金符上架锁定牌种，买下后打出触发，�
     assert.equal(moveRun(run, { action: 'buy-tarot', item: 'copy' }).error, undefined);
     assert.equal(moveRun(run, { action: 'buy-tarot', item: 'siphon' }).error, undefined);
     assert.deepEqual(run.tarotTriggers, { copy: [copyKind], siphon: [siphonKind] });
-    assert.equal(run.gold, 40 - TAROTS.copy.cost - TAROTS.siphon.cost);
+    assert.equal(run.gold, 40 - 5 - 6);
     return { run, copyKind, siphonKind };
   };
   const locks = () => {

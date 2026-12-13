@@ -113,7 +113,7 @@ import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
   PROPS, SUITS, TAROTS, itemAvailableInRules, meldGoldFor, meldStats, planetIdFor, planetName, propCostFor, propDescription,
   resolvePlaySelection, tileName,
-} from './tree/mahjong-rules.mjs?v=3.6.79';
+} from './tree/mahjong-rules.mjs?v=3.6.82';
 
 const $ = id => document.getElementById(id);
 const hand = [];
@@ -264,6 +264,9 @@ const untouched = document.createElement('input');
 untouched.type = 'checkbox';
 untouched.checked = true;
 addField('本关未摸打、换牌或加摸', untouched);
+const roundPlayedSuit = document.createElement('select');
+roundPlayedSuit.append(option('', '尚未出牌'), ...SUITS.map((suit, index) => option(index, suit)), option(-1, '已打出多种花色'));
+addField('本关已打出的花色（一色到底）', roundPlayedSuit);
 const growth = Object.fromEntries(['bloom', 'scrap'].map(id => [id, numberField(JOKERS[id].name + '成长次数', 0)]));
 growth.pairKing = numberField('成双锦已累计底分', 0);
 growth.drunkenPairs = numberField('醉双思已打出对数', 0);
@@ -342,6 +345,7 @@ function renderScore() {
   const selected = hand.filter(tile => !tile.kept).map(tile => ({ ...tile, tempRuby: tile.paid && jokers.includes('wind') }));
   const context = {
     hand, levels, jokers, lastFamily: previous?.family, lastMeldId: previous?.id,
+    roundPlayedSuit: roundPlayedSuit.value === '' ? undefined : Number(roundPlayedSuit.value),
     gold: number($('gold')), playsLeft: number($('plays')), boss,
     huBlocked: boss === 'missingSuit' && $('blocked').checked,
     selfDrawAvailable: draw.value !== '',

@@ -46,6 +46,10 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 49：调整袖里乾坤倍率、牌灵和牌符价格，以及废牌生金的品质与价格。
 // 50：移除四张换牌，调整牌灵价格，并增加长顺与刻子牌谱的升级效果。
 // 51：增强醉双思、绝处逢生，取消守财猫上限，加入自摸成长锦囊妙手生花。
+// 52：新增按实体牌累计底分的钻石符。
+// 53：加入每关可免费刷新一次小铺的牌灵焕然一新。
+// 54：加入本关封存换出牌种的牌灵封牌匣。
+// 55：加入按本关出牌花色计分的锦囊一色到底。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
 const LOWER_REROLL_COST_RULES = 36;
@@ -66,7 +70,10 @@ export const PLANET_UPGRADE_RULES = 50;
 export const REMOVE_EXTRA_DISCARD_TILE_RULES = PLANET_UPGRADE_RULES;
 export const SELF_DRAW_GROWTH_RULES = 51;
 const DIAMOND_RULES = 52;
-export const CURRENT_RULES = DIAMOND_RULES;
+const FREE_REROLL_RULES = 53;
+const SEAL_DISCARD_RULES = 54;
+const SINGLE_SUIT_ROUND_RULES = 55;
+export const CURRENT_RULES = SINGLE_SUIT_ROUND_RULES;
 export const isSupportedRulesVersion = version => Number.isInteger(version) && version >= 29 && version <= CURRENT_RULES;
 export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
 export const SHOP_CARD_COUNT = 4;
@@ -135,6 +142,10 @@ export const JOKERS = {
   hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, description: '每留 2 积分：+6 底分' },
   clay: { id: 'clay', name: '青瓦印', rarity: 'rare', cost: 6, description: '刻子/杠/大番胡：×1.5 倍' },
   silk: { id: 'silk', name: '一色绸', rarity: 'rare', cost: 6, description: '选牌同花色：+4 倍，×1.4 倍' },
+  singleSuitRound: {
+    id: 'singleSuitRound', name: '一色到底', rarity: 'common', cost: 5, sinceRules: SINGLE_SUIT_ROUND_RULES,
+    description: '本关从第一手到当手都只打出同一花色时，当手 +20 底分、+3 倍。换牌和摸打弃牌不影响。',
+  },
   chainMaster: { id: 'chainMaster', name: '连庄符', rarity: 'rare', cost: 6, description: '连势：×1.6 倍' },
   lastStand: { id: 'lastStand', name: '压轴戏', rarity: 'rare', cost: 6, description: '最后一手：+6 倍，×1.5 倍' },
   fullHand: { id: 'fullHand', name: '满堂红', rarity: 'rare', cost: 6, description: '满 5 张：+50 底分，×1.5 倍' },
@@ -326,6 +337,14 @@ export const PROPS = {
     id: 'matchingDraw', name: '相思引', cost: 8, kind: 'draw', cap: 1, sinceRules: 33,
     description: '摸牌时，多获得 1 张相同的牌',
   },
+  freeReroll: {
+    id: 'freeReroll', name: '焕然一新', cost: 6, kind: 'shop', cap: 1, sinceRules: FREE_REROLL_RULES,
+    description: '买下当关起，每关可免费刷新小铺 1 次。次数不累积，免费刷新不涨价。',
+  },
+  sealDiscard: {
+    id: 'sealDiscard', name: '封牌匣', cost: 6, kind: 'discard', cap: 1, sinceRules: SEAL_DISCARD_RULES,
+    description: '换牌或摸打时丢弃的牌，其同种牌本关不再摸到。满手加摸时丢弃的牌也算，下关恢复。',
+  },
 };
 const SINGLE_PROP_PRICES = { clearSuit: 16, extraDiscardTile: 12, pickThree: 16 };
 const NEW_PROP_PRICES = { carryDiscards: 8, pickThree: 12, discardRebate: 6 };
@@ -366,6 +385,8 @@ export const propEffectText = (id, count = 1, rulesVersion = CURRENT_RULES) => {
   if (id === 'carryDiscards') return '从下一关起，可将本关没用完的新换牌次数带到后一关';
   if (id === 'drawDiscount') return '本局每次加摸减少 1 积分（最低 0 积分）';
   if (id === 'pickThree') return '本局每次加摸改为从牌墙顶 3 张中任选 1 张';
+  if (id === 'freeReroll') return '本关可立即免费刷新 1 次';
+  if (id === 'sealDiscard') return '下关起生效，每关结束时解封';
   if (id === 'matchingDraw') return rulesVersion < MATCHING_DRAW_LIMIT_RULES
     ? '摸打或加摸时，牌墙里的同种牌会随首张牌一起摸进'
     : '摸打或加摸时，最多额外摸 1 张同种牌';
@@ -834,6 +855,13 @@ function scoreMeld(tiles, context, replacement) {
         multParts.push(`${joker.name}(4)`);
         addFactorPart(`${joker.name}(×1.4)`);
         triggers.push(`${joker.name} 4倍×1.4`);
+      } else if (id === 'singleSuitRound' && physicalSuits === 1
+        && (context.roundPlayedSuit == null || context.roundPlayedSuit === tileSuit(tiles[0].kind))) {
+        chips += 20;
+        mult += 3;
+        chipParts.push(`${joker.name}(20)`);
+        multParts.push(`${joker.name}(3)`);
+        triggers.push(`${joker.name} 20底 3倍`);
       } else if (id === 'chainMaster' && chain) {
         multiplyMult(1.6);
         addFactorPart(`${joker.name}(×1.6)`);

@@ -6,7 +6,7 @@ import {
   itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText, tarotCostFor,
   quicksandChipsFor, rerollBaseCostFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.79';
+} from './mahjong-rules.mjs?v=3.6.82';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -165,6 +165,11 @@ function weightedJokerOffers(ids, count, shuffleItems, rulesVersion) {
     chosen.push(groups[rarity].shift());
   }
   return chosen;
+}
+
+// 可能已经付费刷新过才买到牌灵，免费用完后恢复购买前的价格。
+function withFreeReroll(shop) {
+  return { ...shop, nextPaidRerollCost: shop.rerollCost, rerollCost: 0 };
 }
 
 function rollShop(run, shuffleItems, rewardSummary = null, rerollCost = rerollBaseCostFor(run.rulesVersion)) {
@@ -381,6 +386,7 @@ export function publicRun(run) {
     propSuits: run.shop?.propSuits ?? {},
     deckCount: run.deck.length, expiresAt: updatedAt + DAY, remaining, remainingEnhanced,
     rulesVersion: run.rulesVersion, totalRounds: blinds.length,
+    roundPlayedSuit: run.roundPlayedSuit,
     target: run.elite ? ELITE_TARGET : blinds[round].target,
     nextBoss: run.nextBoss, elite: run.elite, openingStep: run.openingStep,
     missingSuit: run.missingSuit,
@@ -405,6 +411,7 @@ export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
   return {
     jokers: run.jokers, levels: run.levels, lastFamily: run.lastFamily,
     rulesVersion: run.rulesVersion,
+    roundPlayedSuit: run.roundPlayedSuit,
     lastMeldId: run.lastPlay?.id, gold: run.gold, playsLeft: run.plays, boss: run.boss,
     selfDrawAvailable: !run.selfDrawUsed,
     selfDrawTileId, missingSuit: run.missingSuit,
@@ -430,6 +437,13 @@ function growJoker(run, id) {
 function spendDiscard(run) {
   run.discards -= 1;
   if (run.carriedDiscards > 0) run.carriedDiscards -= 1;
+}
+
+// 只调整本关牌墙。下一关仍从完整的有效牌库重新洗牌。
+function deckAfterDiscard(run, tiles) {
+  if (!propCountFor(run.props, 'sealDiscard')) return run.deck;
+  const kinds = new Set(tiles.map(tile => tile.kind));
+  return run.deck.filter(id => !kinds.has(kindInRun(run, id)));
 }
 
 function discardEffects(run, tiles) {
@@ -473,6 +487,11 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   if (diamonds.length) {
     run.diamondPlays = { ...run.diamondPlays };
     for (const tile of diamonds) run.diamondPlays[tile.id] = (tile.diamondPlays ?? 0) + 1;
+  }
+  if (run.jokers.includes('singleSuitRound')) {
+    const suit = run.roundPlayedSuit ?? tileSuit(selected[0].kind);
+    // -1 表示本关已经混色，只有进入下一关才会重置。
+    run.roundPlayedSuit = selected.every(tile => tileSuit(tile.kind) === suit) ? suit : -1;
   }
   // 触发效果按实体牌的当前牌种判定：复制符过继的新牌也能继续触发。
   const fired = new Set();
@@ -588,6 +607,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     feedback.roundGold = total;
     run.phase = 'shop';
     run.shop = rollShop(run, shuffleItems, { base, handsBonus, interest, total });
+    if (propCountFor(run.props, 'freeReroll')) run.shop = withFreeReroll(run.shop);
     const extras = [playGold && `出牌奖励 +${playGold} 积分`, drawRefund && `借东风返还 ${drawRefund} 积分`,
       feedback.yearKeeperGold && `守岁符 +${feedback.yearKeeperGold} 积分`].filter(Boolean);
     return { feedback, ...(extras.length && { notice: extras.join(' · ') }) };
@@ -660,6 +680,7 @@ export function moveRun(run, input, options = {}) {
     const discarded = selectTiles(source, ids, 1, 1)?.[0];
     if (!discarded) return { error: '请选择一张要打出的牌。' };
     run.hand = source.filter(tile => tile.id !== discarded.id);
+    run.deck = deckAfterDiscard(run, [discarded]);
     if ([1, 9].includes(tileRank(discarded.kind))) growJoker(run, 'scrap');
     run.pendingDraw = null;
     run.selfDrawTileId = null;
@@ -774,6 +795,7 @@ export function moveRun(run, input, options = {}) {
           : propEffectText(item, owned + 1, run.rulesVersion);
       const notice = `已备好「${prop.name}」，${effect}。`;
       run.shop = { ...run.shop, props: run.shop.props.filter(id => id !== item), notice };
+      if (item === 'freeReroll') run.shop = withFreeReroll(run.shop);
       return {};
     }
     if (action === 'buy-planet') {
@@ -849,8 +871,9 @@ export function moveRun(run, input, options = {}) {
       const paidCost = run.shop?.rerollCost ?? rerollBaseCostFor(run.rulesVersion);
       if (run.gold < paidCost) return { error: `刷新商店需要 ${paidCost} 积分。` };
       run.gold -= paidCost;
-      run.shop = rollShop(run, shuffleItems, run.shop.rewardSummary, paidCost + 1);
-      run.shop.notice = '已刷新商店货品。';
+      const nextCost = run.shop.nextPaidRerollCost ?? (paidCost + 1);
+      run.shop = rollShop(run, shuffleItems, run.shop.rewardSummary, nextCost);
+      run.shop.notice = paidCost ? '已刷新商店货品。' : '已免费刷新，本关免费次数已用完。';
       return {};
     }
     if (action === 'next-round') {
@@ -895,6 +918,7 @@ export function moveRun(run, input, options = {}) {
       run.recentIds = [];
       run.elite = elite;
       run.roundMelds = [];
+      delete run.roundPlayedSuit;
       run.roundPlanets = [];
       run.nextBoss = null;
       run.missingSuit = null;
@@ -917,6 +941,7 @@ export function moveRun(run, input, options = {}) {
     const discarded = selectTiles(run.hand, ids, 1, 1)?.[0];
     if (!discarded) return { error: '请选择一张手牌打出。' };
     run.hand = run.hand.filter(tile => tile.id !== discarded.id);
+    run.deck = deckAfterDiscard(run, [discarded]);
     run.selfDrawTileId = null;
     run.recentIds = run.recentIds.filter(id => id !== discarded.id);
     return { notice: `已打出 ${tileName(discarded.kind)}。${discardEffects(run, [discarded])}` };
@@ -951,6 +976,9 @@ export function moveRun(run, input, options = {}) {
     if (run.hand.length >= HAND_LIMIT) {
       replaced = selectTiles(run.hand, ids, 1, 1)?.[0];
       if (!replaced) return { error: '手牌已满，请选 1 张要弃掉的牌再加摸。' };
+      const deck = deckAfterDiscard(run, [replaced]);
+      if (!deck.length) return { error: '封牌匣会封存余下的牌，请选择另一张弃牌。' };
+      run.deck = deck;
       run.hand = run.hand.filter(tile => tile.id !== replaced.id);
     }
     run.gold -= cost;
@@ -973,6 +1001,9 @@ export function moveRun(run, input, options = {}) {
     const discarded = selectTiles(run.hand, ids, 1, limit);
     if (!discarded) return { error: `每次请选择 1–${limit} 张手牌换掉。` };
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
+    const deck = deckAfterDiscard(run, discarded);
+    if (!deck.length) return { error: '封牌匣会封存余下的牌，请调整要换出的牌。' };
+    run.deck = deck;
     run.hand = run.hand.filter(entry => !ids.includes(entry.id));
     if (new Set(discarded.map(tile => tile.kind)).size < discarded.length
       || discarded.some(tile => [1, 9].includes(tileRank(tile.kind)))) growJoker(run, 'scrap');

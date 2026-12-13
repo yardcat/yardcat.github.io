@@ -2,9 +2,9 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.85';
-import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.16';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.49';
+} from './mahjong-engine.mjs?v=1.4.88';
+import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.19';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.52';
 import {
   BIG_PAIRS_PLANET_RULES, BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_GOLD, HU_PLANETS, HU_TIERS, KIT_REFRESH_RULES,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
@@ -13,7 +13,7 @@ import {
   growthChipsPerTrigger, itemAvailableInRules, jokerFor, jokerRoom, lastResortFactor, meldGoldFor, meldStats, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propDescription,
   propEffectText, quicksandChipsFor,
   resolvePlaySelection, selfDrawMultiplierFor, straightRunFactor, tarotCostFor, tileName, tileRank, tileSuit,
-} from './mahjong-rules.mjs?v=3.6.79';
+} from './mahjong-rules.mjs?v=3.6.82';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -665,7 +665,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         const cap = propCapFor(prop, game?.rulesVersion);
         term.append(make('small', `${propCostFor(prop, game?.rulesVersion)} 积分 · 持有上限 ${cap} 张`));
         const description = propDescription(prop, game?.rulesVersion);
-        const effect = ['discardBoost', 'discardRebate', 'carryDiscards', 'matchingDraw'].includes(prop.id)
+        const effect = ['discardBoost', 'discardRebate', 'carryDiscards', 'matchingDraw', 'freeReroll', 'sealDiscard'].includes(prop.id)
           ? '' : propEffectText(prop.id, cap, game?.rulesVersion);
         return [term, renderExampleText(make('dd'), effect ? `${description} 买满后${effect}。` : description)];
       }));
@@ -1102,8 +1102,13 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         effect?.holdMultiply && `留×${effect.holdMultiply}`,
         addMult && `+${addMult}倍`,
         chips && `+${chips}底`,
-        ...triggers.map(id => tarotTriggerTag(TAROTS[id], kind, game.boss)),
       ].filter(Boolean);
+      for (const trigger of triggers) {
+        const tag = tarotTriggerTag(TAROTS[trigger], kind, game.boss);
+        effects.push(tag);
+        // 换牌前就能看见流沙收益，多符牌的其他加成仍等选中后再显示。
+        if (trigger === 'quicksand') tile.append(make('span', tag, 'mahjong-tile-quicksand'));
+      }
       const effectButton = className => {
         const trigger = make('button', '', className);
         trigger.type = 'button';
@@ -1234,6 +1239,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       renderExampleText(desc, joker.description, { highlight: true });
       const extra = [value, wild].filter(Boolean).join(' · ');
       if (extra) desc.append(` · ${extra}`);
+      if (id === 'singleSuitRound' && game.roundPlayedSuit != null) {
+        desc.append(game.roundPlayedSuit === -1 ? ' · 本关已混色' : ` · 本关已打出${SUITS[game.roundPlayedSuit]}`);
+      }
       card.append(head, desc);
       return card;
     };
@@ -1248,11 +1256,13 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         const count = propCountFor(props, id);
         const card = make('div', '', 'mahjong-joker is-prop');
         const head = make('div', '', 'mahjong-joker-title');
-        const used = id === 'discardBoost' ? game.discardBoostUsed : id === 'discardRebate' ? game.discardRebateUsed : null;
+        const used = id === 'discardBoost' ? game.discardBoostUsed
+          : id === 'discardRebate' ? game.discardRebateUsed
+          : id === 'freeReroll' && game.shop ? game.shop.rerollCost > 0 : null;
         const availability = used == null ? `${count}/${propCapFor(prop, game.rulesVersion)}` : used ? '本关已用' : '本关可用';
         head.append(make('strong', prop.name), make('em', `牌灵 · ${availability}`));
         const effect = id === 'carryDiscards' ? `本关带入的次数还剩 ${game.carriedDiscards} 次`
-          : used == null ? propEffectText(id, count, game.rulesVersion) : '';
+          : used == null && id !== 'freeReroll' && id !== 'sealDiscard' ? propEffectText(id, count, game.rulesVersion) : '';
         const description = [effect, propDescription(prop, game.rulesVersion)].filter(Boolean).join(' · ');
         card.append(head, renderExampleText(make('small'), description));
         return card;
