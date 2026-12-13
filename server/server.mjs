@@ -80,6 +80,8 @@ const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 const POND_ASSETS = new Set([
   '/pond', '/pond/', '/pond/index.html', '/pond/garden.webp',
   '/pond/pond.css', '/pond/pond.js', '/pond/shoal.js', '/pond/koi.js', '/pond/water.js',
+  '/pond/progress.mjs', '/pond/fishery.mjs', '/pond/fishing.js', '/pond/fishing.css',
+  '/pond/river-bend.webp', '/pond/sea-cove.webp', '/pond/kitchen.webp',
   '/pond/scene.js', '/pond/tide.js', '/pond/rules.mjs', '/pond/garden.glb',
   '/pond/vendor/three-r180.js', '/pond/vendor/LICENSE-three.txt',
 ]);

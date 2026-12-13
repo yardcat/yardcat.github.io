@@ -165,7 +165,7 @@ footer { height: var(--foot); display: grid; align-content: center; gap: 12px; z
   letter-spacing: .04em;
   padding: 0 8px;
 }
-nav { display: flex; justify-content: center; gap: clamp(8px, 3.5vw, 24px); }
+nav { display: flex; justify-content: center; gap: clamp(4px, 1.8vw, 16px); }
 nav button {
   display: flex;
   align-items: center;
@@ -178,16 +178,20 @@ nav button {
   border-radius: 40px;
   background: linear-gradient(#fffdf6, #fff6e3);
   box-shadow: inset 0 -2px 2px #ae77321a, 0 3px 8px #98623612;
-  width: clamp(86px, 25vw, 112px);
+  width: min(21vw, 112px);
   height: 50px;
 }
 nav svg { width: 26px; height: 26px; }
 nav [data-action="feed"] {
-  width: clamp(106px, 30vw, 142px);
+  width: min(24vw, 132px);
   background: linear-gradient(#39775a, #20583f);
   border-color: #27583d;
   color: #fff6dc;
   box-shadow: inset 0 0 0 3px #265d44, inset 0 0 0 4px #ebcc807a, 0 4px 10px #22483127;
+}
+@media (max-width: 380px) {
+  nav button { font-size: .91rem; gap: 2px; }
+  nav svg { width: 21px; }
 }
 main.quiet { --foot: 0px; --head: 0px; }
 .quiet footer, .quiet #days, .quiet #sound { display: none; }
@@ -258,8 +262,8 @@ progress::-moz-progress-bar { background: #5f9774; }
   #days svg { width: 20px; }
   footer { position: absolute; right: max(10px, env(safe-area-inset-right)); top: 54%; width: 104px; }
   #status { font-size: .76rem; padding: 0; }
-  nav { flex-direction: column; align-items: center; gap: 9px; }
-  nav button, nav [data-action="feed"] { height: 43px; width: 98px; }
+  nav { flex-direction: column; align-items: center; gap: 5px; }
+  nav button, nav [data-action="feed"] { height: min(11vh, 43px); width: 98px; }
 }
 
 main:not(.live) .spatial, .live #water, .live .scene img, .quiet .spatial.icon { display: none; }

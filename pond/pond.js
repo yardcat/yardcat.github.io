@@ -1,4 +1,6 @@
-import { KOI, applyCare, dayNumber, pondState } from './rules.mjs?v=2.0.0';
+import { createFishing } from './fishing.js?v=1.0.0';
+import { applyCare, pondState } from './progress.mjs?v=1.0.0';
+import { KOI, dayNumber } from './rules.mjs?v=2.0.0';
 import { SIDE, clamp } from './shoal.js?v=2.0.0';
 
 const $ = selector => document.querySelector(selector);
@@ -24,6 +26,11 @@ let messageTimer;
 let dayTimer;
 let audio;
 let state = readState();
+const fishing = createFishing(panel, {
+  read: () => state.fishery,
+  mode: () => shared ? '共享' : saved ? '本机' : '暂时无法保存',
+  commit: care, drop,
+});
 
 function readState() {
   let raw;
@@ -71,13 +78,14 @@ async function remote(command) {
     const snapshot = await response.json();
     if (!snapshot.state || !Number.isSafeInteger(snapshot.revision)) throw new Error();
     shared = true;
-    state = snapshot.state;
+    state = pondState(snapshot.state);
     revision = snapshot.revision;
     lastPull = Date.now();
     refresh();
     if (response.status === 409) {
       if (page === 'home') home();
       if (page === 'album') album();
+      if (page === 'fishing') fishing.refresh();
       notice('有人刚照料过方塘，已更新进度，请再点一次');
       return false;
     }
@@ -215,6 +223,7 @@ document.addEventListener('keydown', event => {
 });
 
 function showPanel(title, name) {
+  dialog.classList.toggle('fishing', name === 'fishing');
   page = name;
   $('#panel-title').textContent = title;
   if (!dialog.open) {
@@ -239,8 +248,8 @@ function home() {
       '<button class="care" data-care="' + action + '">' + label +
       '<strong class="' + (done ? 'done' : '') + '">' + value + ' ›</strong></button>'
     ).join('') +
-    '<p class="note" role="status">' + (shared ? '共养中，所有访客都能照料和改名。' :
-      (saved ? '当前进度仅保存在本机。共享方塘由所有访客一起照料和改名，两份进度独立。' : '此浏览器无法保存本机进度。')) +
+    '<p class="note" role="status">' + (shared ? '共养中，所有访客共用渔钱、鱼篓和钓具，也能照料和改名。' :
+      (saved ? '当前进度仅保存在本机。进入共享方塘后，所有访客一起照料，也共用鱼篓、渔钱和钓具。两份进度独立。' : '此浏览器无法保存本机进度。')) +
     '每日次数按北京时间零点更新。</p><button class="mode">' + (shared ? '回到本机方塘' : '进入共享方塘') + '</button>';
   showPanel('方塘小院', 'home');
 }
@@ -300,6 +309,7 @@ panel.addEventListener('click', event => {
   }
 });
 dialog.addEventListener('close', () => {
+  if (page === 'fishing') fishing.stop();
   page = '';
   water?.pause(false);
 });
@@ -311,6 +321,11 @@ dialog.addEventListener('click', event => {
 
 async function act(action, x, y) {
   if (typeof action === 'number') return album(action);
+  if (action === 'fishing') {
+    if (pending) return say('正在同步方塘，请稍等');
+    fishing.open();
+    return showPanel('柳湾渔家', 'fishing');
+  }
   if (action === 'album') return album();
   if (action === 'home') return home();
   if (!water) return say('小院还在布置，请稍等');
@@ -377,6 +392,7 @@ async function sync() {
   } else if (saved) state = readState();
   refresh();
   if (page === 'home') home();
+  if (page === 'fishing') fishing.refresh();
   if (page === 'album' && document.activeElement?.tagName !== 'INPUT') album(selected);
   status.textContent = hint();
 }

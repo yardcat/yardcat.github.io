@@ -1,6 +1,6 @@
 import { fail, HttpError, json, readJson } from '../_shared/http.js';
 import { updateKv } from '../_shared/kv.js';
-import { applyCare, pondState } from '../../pond/rules.mjs';
+import { applyCare, pondState } from '../../pond/progress.mjs';
 
 export async function onRequest({ request, kv }) {
   try {
@@ -20,7 +20,7 @@ export async function onRequest({ request, kv }) {
         return { result: json({ code: 'conflict', state, revision }, 409) };
       }
       const before = JSON.stringify(state);
-      if (!applyCare(state, data)) throw new HttpError(400, '照料动作或鱼名有误。');
+      if (!applyCare(state, data)) throw new HttpError(400, '操作无效，请检查鱼名、鱼篓或渔钱。');
       // 吃饱后仍可以逗鱼，重复摸猫狗也不用写磁盘。
       if (before === JSON.stringify(state)) return { result: json({ revision, state }) };
       const value = { revision: revision + 1, state };
