@@ -789,7 +789,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   }
 
   scene.addEventListener('click', event => {
-    if (!active || event.target.closest('button, .pet, .debug-panel, .time-switch, .item-pouch')) return;
+    if (!active || event.target.closest('button, a, .pet, .debug-panel, .time-switch, .item-pouch')) return;
     const box = scene.getBoundingClientRect();
     const groundBox = meadow.getBoundingClientRect();
     const x = event.clientX;

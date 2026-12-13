@@ -73,6 +73,7 @@ ECS 的管理页面和接口由 `garden` 进程通过私有 Unix 套接字 `/run
 | `tree-art.js` | 银杏树绘制（canvas）、树形坐标、叶片配色，导出 `VIEW` / `branchPositions` |
 | `leaves.js` | 落叶层：按生长阶段飘落、堆在地面 |
 | `animals.js` | 院里的小动物：猫、狗、鸟，含 `cheer(kind)` 逗狗 |
+| `ground-depth.js` | 用小院内的落地 Y 坐标统一排列地面物件和角色 |
 | `sky.js` | 昼夜插值：天空色、日月位置、雾气，支持调试覆盖时段 |
 | `fx.js` | 氛围粒子：萤火虫、光尘、点击爱心/星星、流星 |
 | `fireworks.js` | 商店烟花的 canvas 动画，按树冠像素求空位 |
@@ -145,7 +146,7 @@ garden.js import  tree-art 3.1.0 · leaves 3.1.2 · animals 3.2.9 · sky 3.1.2
 - 排版以 `clamp()` 做流体字号，不写死 px 断点字号。
 - 响应式断点：`500`、`800`（配合 `(pointer: coarse)` 的 `950`）、`480`、`360`。
 - `prefers-reduced-motion: reduce` 有两处：关掉眨眼/装饰动画，JS 侧（`fx.js` / `fireworks.js` / `garden.js`）也各自判断。
-- 场景元素靠 `z-index` 分层：背景 1–13，动物/道具 7000–7600，粒子层 81000–82000；弹窗用原生 `<dialog>` 顶层，不参与这套数字。新增元素先看邻居再定值，别随手写 9999。
+- 地面物件统一放在 `#scene-depth` 下，新增静物加 `.garden-prop`，默认按底边 Y 坐标自动排序，越靠下越靠前。图片底部有留白时用 `data-ground="0.94"` 标出落点占图高的比例。有名牌等附属内容时，可在实际立绘上加 `data-foot`。移动角色在更新位置时调用 `groundDepth.place`，传入相对小院顶部的落地 Y 像素值。不要给地面物件写固定 `z-index`，也不要用独立层级的容器隔开需要相互遮挡的物件。风铃、飞鸟、提示和弹窗独立分层。
 
 ### 3.5 可访问性与移动端
 

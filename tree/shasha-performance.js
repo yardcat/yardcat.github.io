@@ -17,7 +17,7 @@ function touchDirection(walkerRect, targetRect) {
   return dx < 0 ? -1 : 1;
 }
 
-function createStroll(scene, loadSheet, getOutfit, critters) {
+function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   const walker = scene.querySelector('#shasha-walker');
   const sprite = walker.querySelector('.shasha-walk-sprite');
   const fire = scene.querySelector('#campfire');
@@ -65,9 +65,10 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
   function syncDepth() {
     const rect = walker.getBoundingClientRect();
     if (!rect.height) return;
-    const zIndex = String((critters?.depthAt(rect.bottom) ?? 0) + 7);
-    const scale = (critters?.scaleAt(rect.bottom) ?? 1).toFixed(3);
-    if (walker.style.zIndex !== zIndex) walker.style.zIndex = zIndex;
+    // 行走图的鞋底在画面高度约 91% 处，下面是透明留白。
+    const foot = rect.top + rect.height * .91;
+    groundDepth.place(walker, foot - walker.parentElement.getBoundingClientRect().top, 7);
+    const scale = (critters?.scaleAt(foot) ?? 1).toFixed(3);
     if (walker.style.getPropertyValue('--depth-scale') !== scale) walker.style.setProperty('--depth-scale', scale);
   }
 
@@ -219,6 +220,9 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
     }
   }
 
+  const resize = new ResizeObserver(syncDepth);
+  resize.observe(walker.parentElement);
+  resize.observe(walker);
   place();
   setPose('walk');
   motion.addEventListener('change', update);
@@ -233,7 +237,7 @@ function createStroll(scene, loadSheet, getOutfit, critters) {
   };
 }
 
-export function createShashaPerformance(scene, { fx, critters }) {
+export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
   const stage = scene.querySelector('#shasha-stage');
   const portrait = stage.querySelector('.shasha-portrait');
   const frames = stage.querySelector('.shasha-frames');
@@ -257,7 +261,7 @@ export function createShashaPerformance(scene, { fx, critters }) {
     return loading;
   }
 
-  const stroll = createStroll(scene, loadSheet, () => outfit, critters);
+  const stroll = createStroll(scene, loadSheet, () => outfit, critters, groundDepth);
 
   function showPortrait(expression) {
     portraitExpression = expression;

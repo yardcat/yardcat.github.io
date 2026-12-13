@@ -172,6 +172,38 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   pointer-events: none;
 }
 .yard-scenery { bottom: 29%; }
+/* 小屋中心在背景宽度的 86%。手机横向拖动时，路牌先贴住可见画面右边。 */
+.pond-guide {
+  left: 0;
+  bottom: calc(29% + min(12.5%, 10.1cqw));
+  width: min(99%, 86% + 4.4rem);
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+  z-index: 9;
+}
+.pond-sign {
+  position: sticky;
+  right: max(.6rem, env(safe-area-inset-right));
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 2.5rem;
+  padding: .25rem .55rem;
+  border: 2px solid #e8c28b;
+  border-radius: .65rem;
+  color: #fff5cf;
+  background: linear-gradient(#825336, #583723);
+  box-shadow: inset 0 0 0 1px #503019, 0 .15rem .35rem #25372745;
+  text-decoration: none;
+  font: 650 clamp(.78rem, 1.45vw, .91rem)/1.2 var(--serif);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.pond-sign svg { width: 1.48rem; }
+.pond-sign span { font: 700 1.3rem/1 system-ui; }
+.pond-sign:hover { filter: brightness(1.12); }
+.pond-sign:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .m-far { fill: url(#m-grad-far); }
 .m-mid { fill: url(#m-grad-mid); }
 .m-near { fill: url(#m-grad-near); }
@@ -407,8 +439,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 @media (prefers-reduced-motion: reduce) { .season-flake { top: var(--rest-y); } }
 .garden-prop { position: absolute; pointer-events: none; isolation: isolate; }
-.basking-stone { left: 71%; bottom: 9%; width: clamp(3rem, 11vw, 7.5rem); height: clamp(.85rem, 2.6vw, 1.8rem); translate: -50%; z-index: 7200; border-radius: 48% 55% 41% 46% / 74% 67% 34% 29%; background: linear-gradient(165deg, #dadbc6 11%, #b6bfaa 43%, #929e8c 51%, #778872 100%); box-shadow: 0 .27rem .44rem #344d405e, inset 0 .1rem .12rem #eff1dc9e; }
-.leaf-pile { left: 24%; bottom: 3%; width: clamp(3.4rem, 12vw, 8.5rem); translate: -50%; z-index: 7520; }
+.basking-stone { left: 71%; bottom: 9%; width: clamp(3rem, 11vw, 7.5rem); height: clamp(.85rem, 2.6vw, 1.8rem); translate: -50%; border-radius: 48% 55% 41% 46% / 74% 67% 34% 29%; background: linear-gradient(165deg, #dadbc6 11%, #b6bfaa 43%, #929e8c 51%, #778872 100%); box-shadow: 0 .27rem .44rem #344d405e, inset 0 .1rem .12rem #eff1dc9e; }
+.leaf-pile { left: 24%; bottom: 3%; width: clamp(3.4rem, 12vw, 8.5rem); translate: -50%; }
 .scene:has(.tree-stage[data-phase="growing"]) .leaf-pile { filter: hue-rotate(18deg) saturate(.74); }
 .grass-tufts { position: absolute; inset: 0; pointer-events: none; }
 .grass-tufts i { position: absolute; left: var(--x); bottom: var(--y); width: 1.45rem; height: .48rem; scale: var(--s, 1); border-radius: 50%; background: radial-gradient(ellipse, #526b4844, transparent 73%); opacity: .65; }
@@ -416,15 +448,18 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .grass-tufts i::after { left: .62rem; height: .6rem; rotate: 32deg; background: #8da477; }
 
 .scene-depth { inset: 0; z-index: 7; pointer-events: none; }
-.tree-stage { position: absolute; z-index: var(--tree-depth); left: 50%; bottom: 8%; width: min(78%, 44rem); transform: translateX(-50%); }
+.tree-stage { position: absolute; left: 50%; bottom: 8%; width: min(78%, 44rem); transform: translateX(-50%); }
+/* 风铃是悬挂交互层，始终在地面物件上方、飞鸟与气泡下方。 */
+.chime-stage { z-index: 80008; }
+.chime-stage .tree-art { aspect-ratio: 640 / 540; }
 .tree-art { position: relative; transform: scale(var(--tree-scale, .62)); transform-origin: center var(--tree-base, 94%); transition: transform .8s ease-out; }
 #ginkgo-tree { display: block; width: 100%; height: auto; }
 .branch-chimes { position: absolute; inset: 0; pointer-events: none; }
 
-.tree-art.is-shaking { animation: tree-shake .9s ease-in-out; }
-.tree-art.is-breeze { animation: tree-breeze 2.6s ease-in-out; }
-.tree-art.is-shaking .chime-body { --swing: 12deg; animation-duration: .45s; animation-delay: 0s; }
-.tree-art.is-breeze .chime-body { --swing: 9deg; animation-duration: 1.3s; }
+.scene-depth.is-shaking .tree-art { animation: tree-shake .9s ease-in-out; }
+.scene-depth.is-breeze .tree-art { animation: tree-breeze 2.6s ease-in-out; }
+.scene-depth.is-shaking .chime-body { --swing: 12deg; animation-duration: .45s; animation-delay: 0s; }
+.scene-depth.is-breeze .chime-body { --swing: 9deg; animation-duration: 1.3s; }
 @keyframes tree-shake { 0%, 100% { rotate: 0deg; } 12% { rotate: -2.2deg; } 28% { rotate: 2deg; } 44% { rotate: -1.5deg; } 60% { rotate: 1.1deg; } 78% { rotate: -.5deg; } }
 @keyframes tree-breeze { 0%, 100% { rotate: 0deg; } 30% { rotate: .9deg; } 55% { rotate: -.6deg; } 80% { rotate: .3deg; } }
 
@@ -5005,13 +5040,13 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 @keyframes yard-flower-bloom { from { opacity: 0; transform: translateY(.55rem) scale(.16); } }
 
 /* 客人各走各的进场路线，礼物留在河岸边。 */
-.visitor-layer { inset: 0; z-index: 10; pointer-events: none; }
+.visitor-layer { position: absolute; inset: 0; pointer-events: none; }
 .visitor {
   --visitor-x: 32%; --visitor-bottom: 16%; --entry-x: -70vw; --entry-motion: guest-step;
   position: absolute; left: var(--visitor-x); bottom: var(--visitor-bottom); translate: -50%;
   width: clamp(5.25rem, 15vw, 10rem); text-align: center;
 }
-.visitor[data-guest="wukong"] { --visitor-x: 38%; --visitor-bottom: 37%; --entry-motion: guest-cloud; width: clamp(7.25rem, 19vw, 12.5rem); }
+.visitor[data-guest="wukong"] { z-index: 81000; --visitor-x: 38%; --visitor-bottom: 37%; --entry-motion: guest-cloud; width: clamp(7.25rem, 19vw, 12.5rem); }
 .visitor[data-guest="guanyu"] { --visitor-x: 66%; --entry-x: 75vw; --entry-motion: guest-ride; width: clamp(7rem, 19vw, 12rem); }
 .visitor[data-guest="gojo"] { --visitor-x: 68%; --entry-motion: guest-portal; }
 .visitor[data-guest="naruto"] { --visitor-x: 37%; --entry-motion: guest-dash; }
@@ -5055,7 +5090,7 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 }
 .visitor-speech:empty, .visitor.is-leaving .visitor-speech { display: none; }
 .visitor-gift {
-  position: absolute; left: 54%; bottom: 16%; translate: -50%; display: inline-flex; align-items: center; gap: .35rem;
+  position: absolute; z-index: 82000; left: 54%; bottom: 16%; translate: -50%; display: inline-flex; align-items: center; gap: .35rem;
   min-height: 44px; padding: .31rem .75rem; border-radius: 999px; border-color: #dabe78; background: #fff3d5;
   white-space: nowrap; font-size: .8rem; font-weight: 650; pointer-events: auto; animation: guest-gift-in .65s ease-out both;
 }
@@ -5117,7 +5152,7 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   25% { rotate: -4deg; translate: -.11rem -.11rem; }
   75% { rotate: 4deg; translate: .11rem -.11rem; }
 }
-.shasha-stage { z-index: 10; left: 52%; bottom: 17.5%; width: clamp(7.75rem, 20vw, 12.25rem); translate: -50%; scale: var(--depth-scale, 1); transform-origin: center bottom; pointer-events: none; }
+.shasha-stage { position: absolute; left: 52%; bottom: 17.5%; width: clamp(7.75rem, 20vw, 12.25rem); translate: -50%; scale: var(--depth-scale, 1); transform-origin: center bottom; pointer-events: none; }
 .shasha-portrait, .shasha-frames { display: block; width: 100%; filter: drop-shadow(0 .3rem .36rem #263f305a); }
 .shasha-portrait { height: auto; }
 .shasha-frames { aspect-ratio: 2 / 3; background-repeat: no-repeat; background-size: 600% 100%; }
@@ -5187,7 +5222,9 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 .firework-layer { inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 .scene { --campfire-x: 66%; --campfire-bottom: 10.5%; }
-.campfire { z-index: 8; left: var(--campfire-x); bottom: var(--campfire-bottom); translate: -50%; width: clamp(3.55rem, 9vw, 5.35rem); height: clamp(3.25rem, 8vw, 5rem); padding: 0; border: 0; border-radius: 1rem; background: transparent; }
+/* 锅和火共用木柴的落地点，内部按 DOM 顺序叠放。 */
+.hearth { left: var(--campfire-x); bottom: var(--campfire-bottom); translate: -50%; width: clamp(3.55rem, 9vw, 5.35rem); height: clamp(3.25rem, 8vw, 5rem); }
+.campfire { position: absolute; pointer-events: auto; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 1rem; background: transparent; }
 .campfire::before { content: ''; position: absolute; inset: 8% -59% -20%; background: radial-gradient(ellipse at 50% 71%, #ffcf7d9c, #ef863d46 26%, transparent 65%); opacity: calc(.56 + var(--night) * .44); pointer-events: none; }
 .campfire-logs, .campfire-embers { position: absolute; inset: 0; pointer-events: none; }
 .campfire-flames { position: absolute; left: 6%; bottom: 8%; width: 88%; height: 97%; pointer-events: none; filter: drop-shadow(0 0 .24rem #f87b3a78); }
@@ -5199,7 +5236,7 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 .campfire-embers i:nth-child(4) { left: 61%; animation-delay: -.82s; }
 @keyframes campfire-ember { 0% { transform: translate(0, 0) scale(.6); opacity: .15; } 20% { opacity: .95; } 100% { transform: translate(.55rem, -1.8rem) scale(.2); opacity: 0; } }
 
-.yard-hotpot { z-index: 9; left: var(--campfire-x); bottom: calc(var(--campfire-bottom) + clamp(2.15rem, 5vw, 3.5rem)); translate: -50%; width: clamp(3.65rem, 9vw, 5.2rem); height: clamp(2.75rem, 6vw, 3.75rem); border: 0; border-radius: .85rem; background: transparent; }
+.yard-hotpot { position: absolute; pointer-events: auto; left: 50%; bottom: clamp(2.15rem, 5vw, 3.5rem); translate: -50%; width: clamp(3.65rem, 9vw, 5.2rem); height: clamp(2.75rem, 6vw, 3.75rem); border: 0; border-radius: .85rem; background: transparent; }
 .hotpot-pan { position: absolute; bottom: 10%; left: 9%; width: 82%; height: 49%; border: .11rem solid #8e6045; border-radius: 40% 40% 52% 52% / 24% 24% 80% 80%; background: linear-gradient(#ac7351, #6d4538 68%, #4f312d); box-shadow: 0 .19rem .2rem #42302f58, -1rem -.1rem 0 -.72rem #5b3931, 1rem -.1rem 0 -.72rem #5b3931; }
 .hotpot-pan::before { content: ''; position: absolute; inset: -34% -1% 37%; border-radius: 50%; border: .12rem solid #ae7951; background: radial-gradient(circle at 31% 48%, #fbdb8a 0 7%, transparent 9%), radial-gradient(circle at 65% 56%, #ebdca3 0 7%, transparent 9%), radial-gradient(circle at 50% 38%, #91a16b 0 8%, transparent 10%), linear-gradient(12deg, #be592c, #e99c51 72%); }
 .hotpot-steam { position: absolute; inset: 0; pointer-events: none; }

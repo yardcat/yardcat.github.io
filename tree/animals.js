@@ -1,5 +1,4 @@
 import { ANIMAL_COPY } from './garden-copy.mjs?v=1.3.2';
-import { TREE_BASE_Y, VIEW } from './tree-art.js?v=3.1.6';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
 const FRAME_MS = 1000 / 30;
@@ -28,9 +27,6 @@ function makeFlyingCritter(className) {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
 const ATLAS_BASE_INSET = .08;
-// 同一深度从下到上留给树、雪人、五只动物和沙沙。
-const LAYERS_PER_DEPTH = 8;
-const depthIndex = bottom => Math.round(Math.max(0, Math.min(100, 100 - bottom)) * 100) * LAYERS_PER_DEPTH;
 const depthScale = bottom => 1 - Math.min(28, Math.max(0, bottom)) * .012;
 
 export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
@@ -39,11 +35,9 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   // 动物定位换算成像素偏移，需要知道 .critters 的实际尺寸；尺寸变化时在 measureDepth 里更新。
   let hostWidth = 1;
   let hostHeight = 1;
-  const treeBase = TREE_BASE_Y / VIEW.h;
-  stage.style.setProperty('--tree-base', `${treeBase * 100}%`);
-  let treeDepth;
-  const snowman = hooks.snowman;
-  const christmasTree = hooks.christmasTree;
+  let hostBottom = 0;
+  const { groundDepth } = hooks;
+  const stone = host.querySelector('.basking-stone');
 
   function center(el, top = false) {
     const s = sceneBox();
@@ -315,7 +309,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       timer: rand(1.2, 3.8),
       target: null,
       groundInset: 0,
-      lastXY: '', lastZ: '', lastScale: '', lastF: '',
+      lastXY: '', lastScale: '', lastF: '',
     };
 
     const react = () => {
@@ -481,7 +475,6 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   function renderPet(agent) {
     const footDepth = agent.y + agent.groundInset;
     const scale = depthScale(footDepth);
-    const lz = String(depthIndex(footDepth) + agent.index + 2);
     const ls = scale.toFixed(3);
     const lf = String(agent.facing);
     // 位置写成 translate，而不是 left/bottom：一只动物每帧改一次布局属性，
@@ -494,7 +487,10 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       agent.el.style.translate = `calc(-50% + ${px}px) ${-py}px`;
       agent.lastXY = lx;
     }
-    if (lz !== agent.lastZ) { agent.el.style.zIndex = lz; agent.lastZ = lz; }
+    // 用实际平移量和缩放后的脚底留白，避免每帧重新读取五只动物的布局。
+    const inset = agent.groundInset * hostHeight / 100 * scale;
+    groundDepth.place(agent.el, hostBottom - py - inset, agent.index + 1,
+      agent.el.classList.contains('is-on-stone') ? stone : null);
     if (ls !== agent.lastScale) { agent.el.style.setProperty('--depth-scale', ls); agent.lastScale = ls; }
     if (lf !== agent.lastF) { agent.el.style.setProperty('--facing', lf); agent.lastF = lf; }
   }
@@ -503,28 +499,12 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     if (!ground.height) return 0;
     return (ground.bottom - sceneY) / ground.height * 100;
   }
-  function depthAt(sceneY) {
-    return depthIndex(depthPercentAt(sceneY));
-  }
   function measureDepth() {
     const ground = host.getBoundingClientRect();
     if (!ground.height) return;
     hostWidth = ground.width;
     hostHeight = ground.height;
-    const tree = stage.getBoundingClientRect();
-    const rootY = tree.top + tree.height * treeBase;
-    treeDepth = depthAt(rootY);
-    stage.parentElement.style.setProperty('--tree-depth', treeDepth);
-    if (christmasTree) {
-      const box = christmasTree.getBoundingClientRect();
-      // 风铃跟大树共用层级，圣诞树下移后也要给风铃留出前景。
-      if (box.height) christmasTree.style.zIndex = String(Math.min(treeDepth - 2, depthAt(box.top + box.height * 205 / 218) + 1));
-    }
-    if (snowman) {
-      const box = snowman.getBoundingClientRect();
-      // SVG 的落地阴影中心在 y=126，底部留白不计入前后位置。
-      if (box.height) snowman.style.zIndex = String(depthAt(box.top + box.height * 126 / 138) + 1);
-    }
+    hostBottom = ground.bottom - stage.parentElement.getBoundingClientRect().top;
     for (const agent of agents) {
       agent.groundInset = agent.el.offsetHeight * ATLAS_BASE_INSET / ground.height * 100;
       renderPet(agent);
@@ -533,9 +513,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   measureDepth();
   const depthObserver = new ResizeObserver(measureDepth);
   depthObserver.observe(host);
-  depthObserver.observe(stage);
-  if (snowman) depthObserver.observe(snowman);
-  if (christmasTree) depthObserver.observe(christmasTree);
+  depthObserver.observe(stage.parentElement);
   agents.forEach(agent => depthObserver.observe(agent.el));
 
   let last = performance.now();
@@ -701,5 +679,5 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       offerPaw: (walker, sprite) => offerPaw(nearby.agent, direction, walker, sprite) };
   }
 
-  return { scare, greet, cheer, praise, dress, petNear, preparePaws, depthAt, scaleAt: sceneY => depthScale(depthPercentAt(sceneY)), isBehindTree: pet => Number(pet.style.zIndex) < treeDepth };
+  return { scare, greet, cheer, praise, dress, petNear, preparePaws, scaleAt: sceneY => depthScale(depthPercentAt(sceneY)), isBehindTree: pet => Number(pet.style.zIndex) < Number(stage.style.zIndex) };
 }

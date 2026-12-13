@@ -1,7 +1,8 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.2';
-﻿import { VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.6';
+﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.6';
 import { createLeafLayer } from './leaves.js?v=3.1.10';
-import { createCritters } from './animals.js?v=3.2.23';
+import { createGroundDepth } from './ground-depth.js?v=1.0.0';
+import { createCritters } from './animals.js?v=3.2.25';
 import { createSky } from './sky.js?v=3.1.4';
 import { createFx } from './fx.js?v=3.1.3';
 import { createFireworks } from './fireworks.js?v=3.6.0';
@@ -10,10 +11,10 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.5';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.29';
+import { mountTreasure } from './treasure.js?v=3.22.30';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.6';
-import { createShashaPerformance } from './shasha-performance.js?v=1.3.15';
-import { createVisitors } from './visitors.js?v=1.7.8';
+import { createShashaPerformance } from './shasha-performance.js?v=1.3.16';
+import { createVisitors } from './visitors.js?v=1.7.9';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.8';
 import { createRiver } from './river.js?v=1.0.3';
@@ -26,7 +27,11 @@ const BLOOM = 16 * HOUR;
 const FRUIT = 22 * HOUR;
 const MAX_CHIMES = branchPositions.length;
 
+const depthLayer = document.querySelector('#scene-depth');
 const stage = document.querySelector('#tree-stage');
+stage.dataset.ground = String(TREE_BASE_Y / VIEW.h);
+depthLayer.style.setProperty('--tree-base', `${TREE_BASE_Y / VIEW.h * 100}%`);
+const groundDepth = createGroundDepth(depthLayer);
 const artwork = document.querySelector('#tree-art');
 const canvas = document.querySelector('#ginkgo-tree');
 const phaseLabel = document.querySelector('#phase');
@@ -132,9 +137,7 @@ function ripple(x, y) {
   ring.addEventListener('animationend', () => ring.remove());
 }
 const critters = createCritters(scene, document.querySelector('#critters'), stage, document.querySelector('#perched-bird'), {
-  fx, leaves, ripple,
-  snowman: scene.querySelector('.winter-snowman'),
-  christmasTree: scene.querySelector('#christmas-tree'),
+  fx, leaves, ripple, groundDepth,
 });
 const chimesOnTree = document.querySelector('#branch-chimes');
 const chimeList = document.querySelector('#chime-list');
@@ -217,7 +220,7 @@ function renderTree() {
   const cycleAge = elapsed % CYCLE;
   const growth = Math.min(1, elapsed / BLOOM);
   const progress = Math.floor(growth * 100);
-  artwork.style.setProperty('--tree-scale', (.76 + growth * .28).toFixed(3));
+  depthLayer.style.setProperty('--tree-scale', (.76 + growth * .28).toFixed(3));
   growthMeter.value = progress;
   growthValue.textContent = `${progress}%`;
   growthMeter.hidden = growthLabel.hidden = progress === 100;
@@ -623,7 +626,7 @@ barrage = createBarrage(notify, { poll: false, onMessages: () => debug?.renderBa
 
 const hotpotMeal = createHotpotMeal(document.querySelector('#hotpot-meal'));
 const campfire = createCampfire(scene, (title, line) => treasure.showCaption(title, line), hotpotMeal.open);
-const shashaPerformance = createShashaPerformance(scene, { fx, critters });
+const shashaPerformance = createShashaPerformance(scene, { fx, critters, groundDepth });
 let visitors;
 const useItem = createItemEffects(scene, {
   fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire,
@@ -906,14 +909,14 @@ function isTreeAt(clientX, clientY) {
 }
 
 scene.addEventListener('click', event => {
-  if (event.target.closest('button, .time-switch, .debug-panel, .item-pouch')) return;
+  if (event.target.closest('button, a, .time-switch, .debug-panel, .item-pouch')) return;
   const pet = event.target.closest('.pet');
   if (pet && (event.detail === 0 || !critters.isBehindTree(pet))) return;
   if (!isTreeAt(event.clientX, event.clientY)) return;
   event.stopPropagation();
-  artwork.classList.remove('is-shaking');
+  depthLayer.classList.remove('is-shaking');
   void artwork.offsetWidth;
-  artwork.classList.add('is-shaking');
+  depthLayer.classList.add('is-shaking');
   showRustleWord(event);
   playRustle();
   const box = scene.getBoundingClientRect();
@@ -922,16 +925,16 @@ scene.addEventListener('click', event => {
   fx.burst(event.clientX - box.left, event.clientY - box.top, 'spark', 8);
 }, true);
 artwork.addEventListener('animationend', event => {
-  if (event.target === artwork) artwork.classList.remove('is-shaking', 'is-breeze');
+  if (event.target === artwork) depthLayer.classList.remove('is-shaking', 'is-breeze');
 });
 
 // 阵风：树轻轻摇动，叶子飘落，小鸟受惊
 leaves.onGust(strength => {
   if (strength > .9) critters.scare();
-  if (artwork.classList.contains('is-shaking')) return;
-  artwork.classList.remove('is-breeze');
+  if (depthLayer.classList.contains('is-shaking')) return;
+  depthLayer.classList.remove('is-breeze');
   void artwork.offsetWidth;
-  artwork.classList.add('is-breeze');
+  depthLayer.classList.add('is-breeze');
 });
 
 // ---- 昼夜切换、星星、点击河面/天空/草地、鼠标光晕 ----
@@ -969,7 +972,7 @@ function fishJump(x, y) {
 }
 
 scene.addEventListener('click', event => {
-  if (event.target.closest('button, .tree-art, .pet, .time-switch, .debug-panel, .item-pouch')) return;
+  if (event.target.closest('button, a, .tree-art, .pet, .time-switch, .debug-panel, .item-pouch')) return;
   const box = scene.getBoundingClientRect();
   const x = event.clientX - box.left;
   const y = event.clientY - box.top;

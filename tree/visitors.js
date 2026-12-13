@@ -312,11 +312,14 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     figure.className = 'visitor';
     if (arrival) figure.classList.add('is-arriving');
     figure.dataset.guest = id;
+    // 悟空乘云，其他访客按立绘脚底排序，忽略下方的姓名牌。
+    if (id !== 'wukong') figure.dataset.ground = '.94';
     figure.style.setProperty('--arrival', `${arrival}ms`);
     figure.style.setProperty('--visitor-accent', guest.color);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'visitor-portrait';
+    button.dataset.foot = '';
     button.setAttribute('aria-label', `和${guestName}说话`);
     const image = document.createElement('img');
     image.alt = '';

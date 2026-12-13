@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.249">
-  <script type="module" src="./garden.js?v=3.36.273"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.251">
+  <script type="module" src="./garden.js?v=3.36.275"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.273" hidden>v3.36.273</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.275" hidden>v3.36.275</span>
     </header>
 
     <div class="garden-layout">
@@ -195,6 +195,18 @@
             <ellipse class="scenery-lamplight" cx="54" cy="50" rx="12" ry="10"/>
           </g>
         </svg>
+        <div class="pond-guide">
+          <a class="pond-sign" href="/pond/">
+            <svg viewBox="0 0 32 24" aria-hidden="true">
+              <path fill="#e48646" d="M9 12 1 5l1 7-1 7zM11 10q4-9 11-7l-2 6z"/>
+              <path fill="#fff4ce" d="M7 12Q18-3 31 12 18 27 7 12"/>
+              <path fill="#e27339" d="M13 7q6-3 10 0-5 3-4 11-6-1-8-4 4-3 2-7"/>
+              <circle cx="25" cy="11" r="1.6" fill="#263b32"/>
+            </svg>
+            柳随风的鱼塘
+            <span aria-hidden="true">›</span>
+          </a>
+        </div>
         <div class="railway" id="railway" aria-hidden="true">
           <div class="railway-train" hidden></div>
         </div>
@@ -274,9 +286,12 @@
             <div class="tree-art" id="tree-art">
               <canvas id="ginkgo-tree" width="1280" height="1080" aria-hidden="true"></canvas>
               <div class="perched" id="perched-bird" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="tree-stage chime-stage">
+            <div class="tree-art">
               <div class="branch-chimes" id="branch-chimes"></div>
             </div>
-
           </div>
           <div class="critters" id="critters">
             <div class="grass-tufts" aria-hidden="true">
@@ -285,9 +300,9 @@
               <i style="--x:84%;--y:5%;--s:1.15"></i><i style="--x:94%;--y:15%;--s:.73"></i>
             </div>
             <div class="garden-prop basking-stone" aria-hidden="true"></div>
-            <img class="garden-prop leaf-pile" src="./leaves-pile.svg" alt="" aria-hidden="true">
+            <img class="garden-prop leaf-pile" data-ground=".754" src="./leaves-pile.svg" alt="" aria-hidden="true">
           </div>
-          <div class="garden-prop christmas-tree" id="christmas-tree">
+          <div class="garden-prop christmas-tree" data-ground=".94" id="christmas-tree">
             <svg viewBox="0 0 160 218" aria-hidden="true">
               <defs>
                 <linearGradient id="fir-green" x2=".3" y2="1">
@@ -335,7 +350,7 @@
               <span aria-hidden="true"></span>
             </button>
           </div>
-          <svg class="garden-prop winter-snowman" viewBox="0 0 124 138" aria-hidden="true">
+          <svg class="garden-prop winter-snowman" data-ground=".913" viewBox="0 0 124 138" aria-hidden="true">
             <defs>
               <radialGradient id="snowball" cx=".34" cy=".24" r=".79">
                 <stop stop-color="#fff"/><stop offset=".62" stop-color="#f2fbff"/><stop offset="1" stop-color="#b1cce2"/>
@@ -369,26 +384,28 @@
           <div class="shasha-walker" id="shasha-walker" role="img" aria-label="沙沙在院里散步" hidden>
             <div class="shasha-walk-sway"><div class="shasha-walk-sprite"></div></div>
           </div>
+          <div class="garden-prop hearth" data-ground=".86">
+            <button class="campfire" id="campfire" type="button" aria-label="查看火堆剩余时间" hidden>
+              <canvas class="campfire-flames" width="68" height="80" aria-hidden="true"></canvas>
+              <span class="campfire-logs" aria-hidden="true"></span>
+              <span class="campfire-embers" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </button>
+            <button class="yard-hotpot" id="yard-hotpot" type="button" aria-label="请沙沙吃火锅" aria-haspopup="dialog" aria-controls="hotpot-meal" hidden>
+              <span class="hotpot-steam" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="hotpot-pan" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="visitor-layer" id="visitor-layer"></div>
+          <div class="shasha-stage" data-ground=".91" id="shasha-stage" hidden>
+            <img class="shasha-portrait" src="../feed/assets/shasha-idle.webp" alt="沙沙" loading="lazy" decoding="async">
+            <div class="shasha-frames" role="img" aria-label="沙沙的全身立绘" hidden></div>
+            <span aria-hidden="true">♪</span><span aria-hidden="true">♫</span>
+            <div class="shasha-lyrics" role="status" aria-atomic="true"></div>
+          </div>
         </div>
 
         <div class="pointer-glow" aria-hidden="true"></div>
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
-        <button class="campfire" id="campfire" type="button" aria-label="查看火堆剩余时间" hidden>
-          <canvas class="campfire-flames" width="68" height="80" aria-hidden="true"></canvas>
-          <span class="campfire-logs" aria-hidden="true"></span>
-          <span class="campfire-embers" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        </button>
-        <button class="yard-hotpot" id="yard-hotpot" type="button" aria-label="请沙沙吃火锅" aria-haspopup="dialog" aria-controls="hotpot-meal" hidden>
-          <span class="hotpot-steam" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="hotpot-pan" aria-hidden="true"></span>
-        </button>
-        <div class="visitor-layer" id="visitor-layer"></div>
-        <div class="shasha-stage" id="shasha-stage" hidden>
-          <img class="shasha-portrait" src="../feed/assets/shasha-idle.webp" alt="沙沙" loading="lazy" decoding="async">
-          <div class="shasha-frames" role="img" aria-label="沙沙的全身立绘" hidden></div>
-          <span aria-hidden="true">♪</span><span aria-hidden="true">♫</span>
-          <div class="shasha-lyrics" role="status" aria-atomic="true"></div>
-        </div>
         <div class="season-weather-layer" id="season-weather-layer" aria-hidden="true"></div>
         <div class="yard-toys" hidden>
           <button class="milk-tea" id="milk-tea" type="button" hidden>
