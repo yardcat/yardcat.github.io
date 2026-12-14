@@ -14,13 +14,13 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.251">
-  <script type="module" src="./garden.js?v=3.36.275"></script>
+  <link rel="stylesheet" href="./style.css?v=3.36.253">
+  <script type="module" src="./garden.js?v=3.36.276"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.275" hidden>v3.36.275</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.36.276" hidden>v3.36.276</span>
     </header>
 
     <div class="garden-layout">
@@ -196,6 +196,18 @@
           </g>
         </svg>
         <div class="pond-guide">
+          <a class="pond-sign" href="/farm/">
+            <svg viewBox="0 0 32 24" aria-hidden="true">
+              <circle cx="25" cy="6" r="4.5" fill="#ffd878"/>
+              <path fill="#87a956" d="M1 17Q11 11 19 15T31 14V22H1Z"/>
+              <path fill="#fff1c5" d="M6 10 13 4l7 6v9H6Z"/>
+              <path fill="#e47543" d="m3 11 10-9 10 9-2 2-8-7-8 7Z"/>
+              <path fill="#975337" d="M10 19v-5a3 3 0 0 1 6 0v5Z"/>
+              <path fill="#efb84f" d="M1 23q13-6 30-5v5Z"/>
+            </svg>
+            柳随风的农场
+            <span aria-hidden="true">›</span>
+          </a>
           <a class="pond-sign" href="/pond/">
             <svg viewBox="0 0 32 24" aria-hidden="true">
               <path fill="#e48646" d="M9 12 1 5l1 7-1 7zM11 10q4-9 11-7l-2 6z"/>

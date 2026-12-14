@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#182943">
+  <title>柳随风的农场 · AUREA</title>
+  <link rel="stylesheet" href="./style.css?v=1.0.0">
+</head>
+<body>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-6-6 6 6 6-6M3 15v6h18v-6"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></symbol>
+    <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12L3 7m9 5 9-5m-4.5 2.5-9-5"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M3 3v18m4-9h15M13 6l-6 6 6 6"/></symbol>
+    <symbol id="lens" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 6 6M7 10h6m-3-3v6"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="2.5" d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 5 2.3c-1.5 1.2-2 1.4-2 3M12 17v.2"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 5-1 8-5 6 1-8Z" fill="currentColor"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1 1 9"/></symbol>
+  </svg>
+
+  <main id="gallery">
+    <img id="poster" src="./art/cover.webp?v=1" alt="柏树与农舍前，金黄的麦田铺向远山。" fetchpriority="high">
+    <canvas id="painting" tabindex="0" role="img" aria-label="风吹麦浪"></canvas>
+    <div id="veil" aria-hidden="true"></div>
+    <header>
+      <a class="brand" href="/tree/" aria-label="柳随风的农场，返回小院" title="返回小院">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="22"/>
+          <path d="M3 26q12-10 25-3t17 5M4 31q11-9 22-3t17 5M7 36q9-8 19-3t14 5M11 41q7-7 16-2l7 4M26 22q10-6 19 0"/>
+          <circle cx="22" cy="14" r="4.1"/>
+        </svg>
+        <b lang="en">AUREA</b><span>柳随风的农场</span>
+      </a>
+      <nav class="tools" aria-label="观展工具">
+        <button id="music" aria-label="音乐" title="音乐 M" aria-pressed="false">
+          <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>音乐</span>
+        </button>
+        <button id="styles" aria-label="画风与音乐" title="画风与音乐 P"><svg aria-hidden="true"><use href="#layers"/></svg><span>画风</span></button>
+        <button id="wallpaper" aria-label="导出壁纸" title="导出壁纸 E"><svg aria-hidden="true"><use href="#download"/></svg><span>4K 壁纸</span></button>
+        <button id="full" aria-label="全屏" title="全屏 F"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+      </nav>
+    </header>
+    <div id="route" class="glass" hidden>
+      <button id="tour"><svg aria-hidden="true"><use href="#compass"/></svg><span></span></button>
+      <button id="home"><svg aria-hidden="true"><use href="#reset"/></svg>复位</button>
+    </div>
+    <div id="zoom" class="glass" hidden>
+      <button id="less" aria-label="缩小">−</button><output id="scale">100%</output><button id="more" aria-label="放大">+</button>
+      <button id="restore"><svg aria-hidden="true"><use href="#reset"/></svg>还原</button>
+    </div>
+    <footer>
+      <div class="caption">
+        <button id="stick" aria-label="拖动摇杆行走，键盘可用 WASD" hidden><span></span></button>
+        <div>
+          <div class="edition">
+            <span id="number">01</span><span class="rule"></span>08
+            <button id="cycle" title="下一种画风 V"><span>厚涂油彩</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+          <div aria-live="polite"><h1>风吹麦浪</h1><p id="english" lang="en">Wind in the Wheat</p></div>
+        </div>
+        <button class="paper" id="enter"><svg aria-hidden="true"><use href="#cube"/></svg><span>进入 3D</span></button>
+      </div>
+      <div class="selection">
+        <nav class="carousel" aria-label="切换画作">
+          <button id="prev" aria-label="上一幅"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <div id="works"></div>
+          <button id="next" aria-label="下一幅"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </nav>
+        <div class="actions">
+          <button id="inspect"><svg aria-hidden="true"><use href="#lens"/></svg><span>细看</span></button>
+          <span id="hint"></span>
+          <button id="motion" aria-label="暂停画面"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+          <button id="guide" aria-label="观展指南"><svg aria-hidden="true"><use href="#help"/></svg></button>
+        </div>
+      </div>
+    </footer>
+    <div role="status" id="notice"></div>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <h2 id="settings-title">画风与音乐</h2>
+    <h3>画面材质<button id="defaults">恢复默认</button></h3>
+    <div id="finishes" class="options"></div>
+    <h3>背景音乐<button id="listen">播放</button></h3>
+    <p id="track"></p>
+    <label>音量<input id="volume" type="range" value="55"><output></output></label>
+    <div class="files">
+      <button id="choose">选择本地音乐</button><button id="original" hidden>切回原声</button>
+      <input id="file" type="file" accept="audio/*" hidden>
+    </div>
+    <h3>画面细节</h3>
+    <label>时间流速<input id="speed" type="range" value="45"><output></output></label>
+    <label>笔触光泽<input id="shine" type="range" value="42"><output></output></label>
+    <label>飘浮微粒<input id="dust" type="range" value="50"><output></output></label>
+  </dialog>
+
+  <dialog id="export" aria-labelledby="export-title">
+    <h2 id="export-title">收藏壁纸</h2>
+    <div class="mat"><canvas id="preview" aria-label="壁纸构图预览"></canvas></div>
+    <h3><span id="work-name"></span><small id="size"></small></h3>
+    <div class="options" id="formats">
+      <button>电脑横屏</button><button>手机竖屏</button><button>当前比例</button>
+    </div>
+    <div class="options" id="pixels"><button>4K · 3840 px</button><button>高清 · 1920 px</button></div>
+    <p>保留当前视角和画风，按所选尺寸重绘。大尺寸会放大原画。</p>
+    <button id="save" class="paper"><svg aria-hidden="true"><use href="#download"/></svg>下载壁纸</button>
+    <p role="status" id="result"></p>
+  </dialog>
+
+  <dialog id="manual" aria-labelledby="manual-title">
+    <h2 id="manual-title">观展指南</h2>
+    <h3>走进画里</h3>
+    <p>轻点画面或按 Enter 入画。拖动转头，轻点远处迈步，拖动摇杆或按 WASD 行走。点指南针自动前行，再点一次停下。</p>
+    <h3>细看笔触</h3>
+    <p>点「细看」定格。用滚轮、双指或 ＋ / − 缩放，拖动平移，双击还原。点画名上方的材质切换画风。</p>
+    <h3>听见风景</h3>
+    <p>打开音乐后，在画前左右轻扫，拨响旋律。你也可以在「画风」里选择本地音乐，文件仅在本机播放。</p>
+    <h3>快捷键</h3>
+    <dl>
+      <dt>← →　1 – 8</dt><dd>切换画作</dd>
+      <dt>Z　V　空格</dt><dd>细看、画风、暂停</dd>
+      <dt>M　P　E</dt><dd>音乐、设置、壁纸</dd>
+      <dt>R　0</dt><dd>自动行走、复位</dd>
+      <dt>F　Esc</dt><dd>全屏、返回</dd>
+    </dl>
+  </dialog>
+  <script type="module" src="./gallery.js?v=1.0.0"></script>
+</body>
+</html>
