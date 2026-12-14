@@ -1,6 +1,6 @@
-import { createPainter, frame, clamp } from './paint.js?v=1.3.0';
+import { createPainter, frame, clamp } from './paint.js?v=1.3.1';
 import { createSound } from './sound.js?v=1.1.0';
-import { heightAt, house, pathAt, routeToHouse, stepOnLand } from './land.js?v=1.3.0';
+import { heightAt, house, pathAt, routeToHouse, stepOnLand } from './land.js?v=1.3.1';
 
 const title = document.querySelector('h1').textContent;
 const styles = ['厚涂油彩', '刮刀油画', '柔和粉彩', '淡彩水绘', '琥珀罩染', '水墨浅绛'];
@@ -73,7 +73,9 @@ async function loadPaint() {
   loadingPaint = true;
   $('enter').disabled = true;
   try {
-    view.materials = await Promise.all([loadArt('sky.webp?v=1'), loadArt('pigments.webp?v=1')]);
+    view.materials = await Promise.all([
+      loadArt('sky.webp?v=1'), loadArt('pigments.webp?v=1'), loadArt('limewash.webp?v=1'),
+    ]);
   } catch (error) {
     console.warn(error);
     notify('漫游材质加载失败，点「进入 3D」重试');

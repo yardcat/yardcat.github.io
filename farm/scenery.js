@@ -1,10 +1,10 @@
-import { buildLand, fieldEdge, heightAt } from './land.js?v=1.3.0';
+import { buildLand, fieldEdge, heightAt } from './land.js?v=1.3.1';
 
 // 顶点依次存位置、颜色和受风幅度，复位和导出时保持种子不变。
 export function buildScenery() {
   let seed = 761;
   const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
-  let vertices = new Float32Array(6300000);
+  let vertices = new Float32Array(6800000);
   let used = 0;
   const tau = 2 * Math.PI;
   const pick = colors => colors[Math.floor(random() * colors.length)];

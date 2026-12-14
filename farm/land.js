@@ -1,11 +1,13 @@
+import { buildCottage } from './cottage.js?v=1.0.0';
+
 // 约定世界单位为米，入口朝 +Z，农舍的两扇门分别朝向小径和后山。
-export const house = { x: -1.2, z: 22, floor: 1.5 };
+export const house = { x: -1.2, z: 22, floor: 1.5, scale: .78, angle: .44 };
 export const trees = [[4.1, 22.1, 9.6], [6.55, 22.8, 11.8],
   [-24, .7, 7], [-26, -.8, 5.6], [17, -9, 6], [-9, -17, 8], [31, 35, 7.4]];
 // 门、墙体、碰撞和自动寻路共用农舍的朝向与比例。
-const scale = .78;
-const cos = Math.cos(.44);
-const sin = Math.sin(.44);
+const { scale } = house;
+const cos = Math.cos(house.angle);
+const sin = Math.sin(house.angle);
 function fromHouse(u, v) {
   return { x: house.x + scale * (u * cos - v * sin), z: house.z + scale * (u * sin + v * cos) };
 }
@@ -275,12 +277,18 @@ export function buildLand({ point, facet, triangle, random, pick, group }) {
   // 低矮灌木沿墙根生长，避开前后门和自动绕行的路线。
   for (const [u, v, width] of [[-5.8, -2.5, 1.01], [-4.5, -3.4, .56], [-2.9, -3.3, .42],
     [3.9, -3.4, .45], [5.7, .7, .81], [-4.8, 2, 1.12], [2.9, 3.9, .57], [4.1, 4.6, .74]]) {
-    const { x, z } = fromHouse(u, v);
     for (let j = 0; j < 11; j++) {
       const a = j * 2.4;
       const r = width * (.29 + random() * .32);
-      const dx = x + width * .84 * Math.sin(a), dz = z + width * .56 * Math.cos(a);
-      shrub(dx, dz, r * 1.23, pick([0x889339, 0x3e613a, 0x39453c, 0x838857]));
+      // 给叶尖留出伸展空间，尤其是转角处，避免从屋内看到穿墙的枝叶。
+      const clearance = r * 1.58 / scale;
+      const du = u + width * .84 * Math.sin(a) / scale;
+      const dv = v + width * .56 * Math.cos(a) / scale;
+      const alongSide = Math.abs(u) - 4 > Math.abs(v) - 3;
+      const bush = alongSide
+        ? fromHouse(Math.sign(u) * Math.max(Math.abs(du), 4 + clearance), dv)
+        : fromHouse(du, Math.sign(v) * Math.max(Math.abs(dv), 3 + clearance));
+      shrub(bush.x, bush.z, r * 1.23, pick([0x889339, 0x3e613a, 0x39453c, 0x838857]));
     }
   }
   for (let i = 0; i < 500; i++) {
@@ -292,128 +300,7 @@ export function buildLand({ point, facet, triangle, random, pick, group }) {
   }
   group('plants');
 
-  // 所有构件用房屋中心的局部坐标。前后门贯通，屋面内外共用坡度。
-  const local = (u, y, v) => {
-    const { x, z } = fromHouse(u, v);
-    return [x, house.floor + y * .735, z];
-  };
-  function box(x, y, z, width, height, depth, color) {
-    const l = x - width / 2, r = x + width / 2;
-    const a = z - depth / 2, b = z + depth / 2;
-    const layer = h => [local(l, h, a), local(r, h, a), local(r, h, b), local(l, h, b)];
-    const low = layer(y);
-    const high = layer(y + height);
-    facet(...high, color);
-    facet(...low, color, 0, .73, .73);
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4;
-      facet(low[i], low[j], high[j], high[i], color);
-    }
-  }
-
-  const plaster = 0xffdf98;
-  const timber = 0x814128;
-  const stone = 0xe5b479;
-  const tiles = [0xdd5a27, 0xca5228, 0xf27c29, 0xe36d32, 0xc34720];
-  function windowFrame(x, z, side, gable) {
-    function piece(u, y, offset, width, height, d, color) {
-      if (gable) box(x + side * offset, y, z + u, d, height, width, color);
-      else box(x + u, y, z + side * offset, width, height, d, color);
-    }
-    // 窗洞前后贯通，从屋内可以透过窗棂看到田野，阳光也能落到地板上。
-    piece(0, 1.12, -.075, 1.24, .09, .29, timber);
-    piece(0, 2.67, -.075, 1.24, .1, .29, timber);
-    piece(0, 1.21, -.04, .06, 1.46, .095, 0xffdfaa);
-    piece(0, 1.93, -.04, 1.04, .065, .095, 0xffdfaa);
-    piece(0, 1, -.025, 1.53, .13, .5, 0xffefbd);
-    piece(0, 2.77, -.035, 1.54, .15, .37, stone);
-    for (const sign of [-1, 1]) {
-      piece(.57 * sign, 1.21, -.075, .1, 1.46, .29, timber);
-      piece(.9 * sign, 1.15, .075, .51, 1.59, .1, 0x564638);
-      for (let i = 0; i < 11; i++) piece(.9 * sign, 1.26 + i * .123, .14, .41, .076, .051, 0x907447);
-    }
-  }
-
-  for (const s of [-1, 1]) {
-    box(3.915 * s, -.08, 0, .17, 1.29, 6, plaster);
-    box(3.915 * s, 2.67, 0, .17, 1.73, 6, plaster);
-    box(3.915 * s, 1.21, 0, .17, 1.46, 1.8, plaster);
-    triangle(local(-4, 4.39, 3 * s), local(4, 4.39, 3 * s), local(0, 6.28, 3 * s), plaster);
-    box(0, 2.67, 2.91 * s, 7.66, 1.73, .18, plaster);
-    for (const t of [-1, 1]) {
-      box(3.915 * s, 1.21, t * 2.47, .17, 1.46, 1.06, plaster);
-      box(t * 2.35, -.08, 2.91 * s, 2.96, 1.29, .18, plaster);
-      box(t * 1.385, 1.21, 2.91 * s, 1.03, 1.46, .18, plaster);
-      box(t * 3.385, 1.21, 2.91 * s, .89, 1.46, .18, plaster);
-      box(t * 2.44, 0, 3.01 * s, 3.1, .31, .09, stone);
-      box(t * .94, 0, 2.91 * s, .17, 2.68, .31, timber);
-      windowFrame(t * 2.42, 3 * s, s, false);
-      windowFrame(4 * s, t * 1.42, s, true);
-      for (let i = 0; i < 12; i++) {
-        box(t * 3.86, .34 * i, s * 2.9, i % 2 ? .39 : .51, .31, .31, stone);
-      }
-    }
-    box(0, 2.64, 2.91 * s, 2.27, .21, .46, timber);
-    box(0, 4.29, s * 3, 8.15, .1, .21, stone);
-    box(s * 4.01, 4.23, 0, .17, .18, 6.12, timber);
-    box(0, 4.42, s * 3.025, .76, .89, .12, 0x493027);
-    box(0, 4.36, s * 3.1, .94, .11, .24, stone);
-    for (let j = 0; j < 5; j++) box(0, 4.5 + j * .16, s * 3.1, .73, .068, .07, timber);
-
-    const roof = (x, t, extra) => local(t * s * 4.48, 6.27 - t * 2.12 + extra, x * .782);
-    facet(roof(-4.38, 0, 0), roof(4.38, 0, 0), roof(4.38, 1, 0), roof(-4.38, 1, 0), 0x803821);
-    for (let i = 0; i < 43; i++) {
-      const x = -4.39 + i * .204;
-      for (let j = 0; j < 14; j++) {
-        const t = j / 14, b = (j + 1) / 14;
-        const color = pick(tiles);
-        for (const rim of [x, x + .204]) {
-          facet(roof(rim, t, .01), roof(x + .102, t, .061),
-            roof(x + .102, b, .096), roof(rim, b, .038), color, 0, .84, 1.08);
-        }
-      }
-    }
-    box(s * 4.48, 4, 0, .095, .17, 6.88, timber);
-    for (let i = 0; i < 11; i++) {
-      const x = -4.27 + i * .853;
-      for (const t of [-1, 1]) {
-        facet(roof(x + t * .068, 0, -.13), roof(x + t * .068, 0, .02),
-          roof(x + t * .068, 1, .02), roof(x + t * .068, 1, -.13), timber);
-      }
-      facet(roof(x - .068, 0, -.13), roof(x + .068, 0, -.13),
-        roof(x + .068, 1, -.13), roof(x - .068, 1, -.13), timber);
-    }
-  }
-
-  for (let i = 0; i < 25; i++) {
-    box(0, -.042, -2.88 + i * .24, 7.68, .055, .237, pick([0xbe8858, 0xc98d5d, 0xcd9663]));
-  }
-  for (const x of [-3.3, -1.65, 0, 1.65, 3.3]) box(x, 3.87, 0, .16, .23, 5.8, timber);
-  box(0, 6.15, 0, .25, .23, 6.95, 0xce5523);
-  box(2.64, 5.02, -.82, .69, 1.89, .62, stone);
-  box(2.64, 6.91, -.82, .82, .16, .77, timber);
-  box(2.64, 7.07, -.82, .91, .14, .86, 0xcf572f);
-  group('cottage');
-
-  // 窗棂间的玻璃需要透出室内和远景，单独在不透明物体之后绘制。
-  for (const s of [-1, 1]) {
-    for (const t of [-1, 1]) {
-      const x = t * 2.42, z = t * 1.42;
-      const pane = (u, y) => local(x + u, y, s * 2.92);
-      const sidePane = (u, y) => local(s * 3.92, y, z + u);
-      for (const p of [pane, sidePane]) {
-        facet(p(-.52, 1.21), p(.52, 1.21), p(.52, 2.67), p(-.52, 2.67), 0x492d2b);
-      }
-    }
-  }
-  group('glass');
-
-  // 远望时逆光下的屋内较暗，走近后视线适应阴影，两扇门始终敞开。
-  for (const s of [-1, 1]) {
-    facet(local(-.87, 0, 2.88 * s), local(.87, 0, 2.88 * s),
-      local(.87, 2.64, 2.88 * s), local(-.87, 2.64, 2.88 * s), 0x351c15);
-  }
-  group('doorShade');
+  buildCottage({ facet, triangle, random, pick, group }, fromHouse, house.floor);
 
   // 燕群的身体、尾羽和两段翼随同一条空间轨迹运动。第七个分量表示翼尖抬升权重。
   for (let i = 0; i < 8; i++) {
