@@ -1,15 +1,11 @@
-// 每幅画用不同的调和节奏。五声音阶让手指即兴弹出的音也能与伴奏相合。
-const scores = [
-  ['风车慢转', 50, .47], ['水面来信', 53, .64], ['月亮的船', 45, .72], ['向灯塔', 43, .53],
-  ['枫叶落下', 48, .51], ['春水谣', 55, .58], ['蓝调街灯', 46, .61], ['初雪清晨', 52, .76],
-];
+// 五声音阶让手指即兴弹出的音也能与麦田伴奏相合。
+const score = { title: '风车慢转', root: 50, beat: .47 };
 const notes = [0, 2, 4, 7, 9];
 const melody = [0, 3, 5, 7, 8, 5, 3, 5, 4, 6, 8, 9, 6, 4, 3, 1];
 
 export function createSound(refresh, notify) {
   const player = new Audio();
   let context, master, timer, fileUrl, filename;
-  let index = 0;
   let active = false;
   let volume = .55;
   let step = 0;
@@ -19,7 +15,7 @@ export function createSound(refresh, notify) {
   player.loop = true;
 
   function update() {
-    refresh(active, filename || '《' + scores[index][0] + '》 · 钟琴与弦音', !!fileUrl);
+    refresh(active, filename || '《' + score.title + '》 · 钟琴与弦音', !!fileUrl);
   }
 
   function setVolume(value) {
@@ -42,7 +38,7 @@ export function createSound(refresh, notify) {
   }
 
   function playNote(degree, strength, duration) {
-    const midi = scores[index][1] + notes[degree % 5] + Math.floor(degree / 5) * 12;
+    const midi = score.root + notes[degree % 5] + Math.floor(degree / 5) * 12;
     const hz = 440 * 2 ** ((midi - 69) / 12);
     const now = context.currentTime;
     for (const [ratio, level] of [[1, 1], [2.002, .23], [3.01, .07]]) {
@@ -62,9 +58,9 @@ export function createSound(refresh, notify) {
   function phrase() {
     if (!active || fileUrl) return;
     if (step % 4 === 0) playNote([0, 4, 3, 1][(step / 4) % 4], .16, 4);
-    if (step % 8 !== 7) playNote(5 + melody[(step + 2 * index) % melody.length], .085, 2.9);
+    if (step % 8 !== 7) playNote(5 + melody[step % melody.length], .085, 2.9);
     step++;
-    timer = setTimeout(phrase, scores[index][2] * 1000);
+    timer = setTimeout(phrase, score.beat * 1000);
   }
 
   function stop() {
@@ -117,12 +113,7 @@ export function createSound(refresh, notify) {
     playNote(7 + key, .08, 1.7);
   }
 
-  function select(scene) {
-    index = scene;
-    step = 0;
-    update();
-  }
-
+  update();
   setVolume(volume);
-  return { toggle, select, strum, setVolume, useFile };
+  return { toggle, strum, setVolume, useFile };
 }

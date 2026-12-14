@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#182943">
   <title>柳随风的农场 · AUREA</title>
-  <link rel="stylesheet" href="./style.css?v=1.0.0">
+  <link rel="stylesheet" href="./style.css?v=1.2.0">
 </head>
 <body>
   <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -27,8 +27,8 @@
 
   <main id="gallery">
     <img id="poster" src="./art/cover.webp?v=1" alt="柏树与农舍前，金黄的麦田铺向远山。" fetchpriority="high">
-    <canvas id="painting" tabindex="0" role="img" aria-label="风吹麦浪"></canvas>
-    <div id="veil" aria-hidden="true"></div>
+    <canvas id="painting" tabindex="0" role="img" aria-label="风吹麦浪。云朵在蓝天翻卷，一条小路穿过金色麦田，通向柏树旁的农舍。"></canvas>
+    <button id="retry" class="paper" hidden>重新加载麦田</button>
     <header>
       <a class="brand" href="/tree/" aria-label="柳随风的农场，返回小院" title="返回小院">
         <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -49,6 +49,7 @@
     </header>
     <div id="route" class="glass" hidden>
       <button id="tour"><svg aria-hidden="true"><use href="#compass"/></svg><span></span></button>
+      <button id="orbit" title="绕屋一周 B">绕屋一周</button>
       <button id="home"><svg aria-hidden="true"><use href="#reset"/></svg>复位</button>
     </div>
     <div id="zoom" class="glass" hidden>
@@ -59,26 +60,17 @@
       <div class="caption">
         <button id="stick" aria-label="拖动摇杆行走，键盘可用 WASD" hidden><span></span></button>
         <div>
-          <div class="edition">
-            <span id="number">01</span><span class="rule"></span>08
-            <button id="cycle" title="下一种画风 V"><span>厚涂油彩</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-          </div>
-          <div aria-live="polite"><h1>风吹麦浪</h1><p id="english" lang="en">Wind in the Wheat</p></div>
+          <button id="cycle" title="下一种画风 V"><span>厚涂油彩</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <h1>风吹麦浪</h1>
+          <p id="english" lang="en">Wind in the Wheat</p>
         </div>
         <button class="paper" id="enter"><svg aria-hidden="true"><use href="#cube"/></svg><span>进入 3D</span></button>
       </div>
-      <div class="selection">
-        <nav class="carousel" aria-label="切换画作">
-          <button id="prev" aria-label="上一幅"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-          <div id="works"></div>
-          <button id="next" aria-label="下一幅"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-        </nav>
-        <div class="actions">
-          <button id="inspect"><svg aria-hidden="true"><use href="#lens"/></svg><span>细看</span></button>
-          <span id="hint"></span>
-          <button id="motion" aria-label="暂停画面"><svg aria-hidden="true"><use href="#pause"/></svg></button>
-          <button id="guide" aria-label="观展指南"><svg aria-hidden="true"><use href="#help"/></svg></button>
-        </div>
+      <div class="actions">
+        <button id="inspect"><svg aria-hidden="true"><use href="#lens"/></svg><span>细看</span></button>
+        <span id="hint"></span>
+        <button id="motion" aria-label="暂停画面"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+        <button id="guide" aria-label="观展指南"><svg aria-hidden="true"><use href="#help"/></svg></button>
       </div>
     </footer>
     <div role="status" id="notice"></div>
@@ -117,20 +109,22 @@
   <dialog id="manual" aria-labelledby="manual-title">
     <h2 id="manual-title">观展指南</h2>
     <h3>走进画里</h3>
-    <p>轻点画面或按 Enter 入画。拖动转头，轻点远处迈步，拖动摇杆或按 WASD 行走。点指南针自动前行，再点一次停下。</p>
+    <p>轻点画面或按 Enter 入画。左右拖动可转满一圈，上下拖动可仰望天空或俯看脚下。用摇杆或 WASD 沿地面行走，轻点画面也能迈步。</p>
+    <h3>穿过农舍</h3>
+    <p>沿小径走进正门，穿过木地板，从后门出来就能上山。点「绕屋一周」可沿地面环绕农舍。拖动画面或自行迈步可随时中止。</p>
     <h3>细看笔触</h3>
     <p>点「细看」定格。用滚轮、双指或 ＋ / − 缩放，拖动平移，双击还原。点画名上方的材质切换画风。</p>
     <h3>听见风景</h3>
     <p>打开音乐后，在画前左右轻扫，拨响旋律。你也可以在「画风」里选择本地音乐，文件仅在本机播放。</p>
     <h3>快捷键</h3>
     <dl>
-      <dt>← →　1 – 8</dt><dd>切换画作</dd>
+      <dt>方向键</dt><dd>入画后转头，细看时平移</dd>
       <dt>Z　V　空格</dt><dd>细看、画风、暂停</dd>
       <dt>M　P　E</dt><dd>音乐、设置、壁纸</dd>
-      <dt>R　0</dt><dd>自动行走、复位</dd>
+      <dt>R　B　0</dt><dd>去小屋、绕屋、复位</dd>
       <dt>F　Esc</dt><dd>全屏、返回</dd>
     </dl>
   </dialog>
-  <script type="module" src="./gallery.js?v=1.0.0"></script>
+  <script type="module" src="./gallery.js?v=1.2.0"></script>
 </body>
 </html>

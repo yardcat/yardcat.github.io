@@ -79,9 +79,8 @@ const gzipCache = new Map(); // 绝对路径 -> { mtimeMs, size, body }
 const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 const FARM_ASSETS = new Set([
   '/farm', '/farm/', '/farm/index.html', '/farm/style.css', '/farm/gallery.js',
-  '/farm/paint.js', '/farm/scenery.js', '/farm/sound.js', '/farm/art/thumbs.webp', '/farm/art/cover.webp',
-  '/farm/art/wheat.webp', '/farm/art/lotus.webp', '/farm/art/night.webp', '/farm/art/sea.webp',
-  '/farm/art/maple.webp', '/farm/art/bridge.webp', '/farm/art/rain.webp', '/farm/art/snow.webp',
+  '/farm/land.js', '/farm/world.js',
+  '/farm/paint.js', '/farm/scenery.js', '/farm/sound.js', '/farm/art/cover.webp', '/farm/art/wheat.webp',
 ]);
 const POND_ASSETS = new Set([
   '/pond', '/pond/', '/pond/index.html', '/pond/garden.webp',

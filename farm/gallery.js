@@ -1,17 +1,8 @@
-import { createPainter, frame, clamp } from './paint.js?v=1.0.0';
-import { createSound } from './sound.js?v=1.0.0';
-import { pathAt } from './scenery.js?v=1.0.0';
+import { createPainter, frame, clamp } from './paint.js?v=1.2.0';
+import { createSound } from './sound.js?v=1.1.0';
+import { heightAt, house, routeToHouse, stepOnLand } from './land.js?v=1.2.0';
 
-const works = [
-  ['wheat', '风吹麦浪', 'Wind in the Wheat', '红瓦小屋', '云朵在蓝天翻卷，一条小路穿过金色麦田，通向柏树旁的农舍。'],
-  ['lotus', '睡莲初醒', 'Water Lilies', '睡莲深处', '粉色睡莲浮在水面，柳树的倒影映着晨光。'],
-  ['night', '星河入梦', 'Sea of Stars', '湖畔灯火', '弯月和星云照亮了蓝色山谷里的一座小镇。'],
-  ['sea', '潮声灯塔', 'Beacon at Sea', '白色灯塔', '巨浪拍向礁石，云层间的阳光落在灯塔上。'],
-  ['maple', '枫林晚照', 'Amber Forest', '林间小溪', '斜阳穿过红叶，溪水在林间闪着金光。'],
-  ['bridge', '春水江南', 'Spring Canal', '石拱桥', '桃花盛开，一艘乌篷船正穿过柳树下的石拱桥。'],
-  ['rain', '巴黎听雨', 'Paris in the Rain', '街角咖啡馆', '红伞下的两个人走在巴黎雨夜，石板路上倒映着街灯。'],
-  ['snow', '雪峰晨曦', 'Alpine Dawn', '雪山湖畔', '日光染红山尖，松林旁的小木屋亮着灯。'],
-];
+const title = document.querySelector('h1').textContent;
 const styles = ['厚涂油彩', '刮刀油画', '柔和粉彩', '淡彩水绘', '琥珀罩染', '水墨浅绛'];
 const $ = id => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -20,15 +11,14 @@ const gallery = $('gallery');
 let painter = createPainter($('painting'));
 const canvas = painter.canvas;
 const view = {
-  scene: 0, style: 0, mode: 'gallery', time: 0, speed: .45, shine: .42, dust: .5,
+  style: 0, mode: 'gallery', time: 0, speed: .45, shine: .42, dust: .5,
   light: [.42, .36], x: .5, y: .5, zoom: 1,
   camera: { x: 0, z: 0, yaw: 0, pitch: 0 },
 };
 let image;
-let requested = 0;
 let paused = reduced.matches;
 let dirty = true;
-let tour = false;
+let tour = null;
 let noticeTimer;
 let lastFrame = 0;
 let animation = 0;
@@ -69,57 +59,24 @@ const sound = createSound((active, name, local) => {
   $('original').hidden = !local;
 }, notify);
 
-function metadata() {
-  const i = view.scene;
-  const [, name, english, , description] = works[i];
-  document.querySelector('h1').textContent = name;
-  $('english').textContent = english;
-  canvas.setAttribute('aria-label', name + '。' + description);
-  $('number').textContent = String(i + 1).padStart(2, '0');
-  gallery.style.setProperty('--progress', (i + 1) / works.length * 100 + '%');
-  choices($('works'), i);
-  const strip = $('works');
-  const button = strip.children[i];
-  if (strip.scrollWidth > strip.clientWidth) {
-    strip.scrollTo({
-      left: button.offsetLeft - strip.offsetLeft + (button.offsetWidth - strip.clientWidth) / 2,
-      behavior: reduced.matches ? 'instant' : 'smooth',
-    });
-  }
-  sound.select(i);
-}
-
-let loadToken = 0;
-async function showWork(number) {
-  const i = (number + works.length) % works.length;
-  const token = ++loadToken;
-  requested = i;
-  gallery.classList.toggle('loading', !!image && i !== view.scene);
+async function loadWheat() {
   gallery.setAttribute('aria-busy', 'true');
-  $('wallpaper').disabled = true;
+  $('retry').hidden = true;
   try {
-    const next = new Image();
-    next.src = './art/' + works[i][0] + '.webp?v=1';
-    await next.decode();
-    // 连续切换时较早的下载可能最后完成，不能让旧图覆盖新选择。
-    if (token !== loadToken) return;
-    image = next;
-    view.scene = i;
-    metadata();
-    mode(view.mode === 'zoom' ? 'gallery' : view.mode);
+    const wheat = new Image();
+    wheat.src = './art/wheat.webp?v=1';
+    await wheat.decode();
+    image = wheat;
     draw();
     $('poster').hidden = true;
   } catch (error) {
-    if (token !== loadToken) return;
+    image = null;
     console.warn(error);
-    requested = view.scene;
-    notify('画作暂时无法显示，点缩略图重试');
+    $('retry').hidden = false;
+    notify('麦田暂时无法显示，请重新加载');
   } finally {
-    if (token === loadToken) {
-      $('wallpaper').disabled = $('enter').disabled = $('inspect').disabled = !image;
-      gallery.classList.remove('loading');
-      gallery.setAttribute('aria-busy', 'false');
-    }
+    $('wallpaper').disabled = $('enter').disabled = $('inspect').disabled = !image;
+    gallery.setAttribute('aria-busy', 'false');
   }
 }
 
@@ -130,15 +87,18 @@ function changeStyle(i) {
   dirty = true;
 }
 
-function setTour(active) {
-  tour = active;
-  $('tour').querySelector('span').textContent = active ? '停止行走' : '去' + works[view.scene][3];
-  $('tour').setAttribute('aria-pressed', String(active));
+function setTour(next) {
+  tour = next;
+  const headingHome = !!tour && !tour.orbit;
+  $('tour').querySelector('span').textContent = headingHome ? '停止行走' : '去红瓦小屋';
+  $('tour').setAttribute('aria-pressed', String(headingHome));
+  $('orbit').textContent = tour?.orbit ? '停止绕行' : '绕屋一周';
+  $('orbit').setAttribute('aria-pressed', String(!!tour?.orbit));
 }
 
 function reset() {
   setTour(false);
-  Object.assign(view.camera, { x: 0, z: 0, yaw: 0, pitch: 0 });
+  Object.assign(view.camera, { x: 0, z: 0, yaw: 0, pitch: -.08 });
   Object.assign(view, { x: .5, y: .5, zoom: 1 });
   $('scale').value = '100%';
   dirty = true;
@@ -164,7 +124,7 @@ function mode(next) {
   icon($('inspect'), zooming ? 'back' : 'lens');
   $('motion').hidden = zooming || !painter.canWalk;
   const zoomHint = touch.matches ? '双指缩放' : '滚轮缩放';
-  $('hint').textContent = walking ? '拖动转头 · ' + (touch.matches ? '摇杆行走' : 'WASD 行走')
+  $('hint').textContent = walking ? '360° 环视 · ' + (touch.matches ? '摇杆行走' : 'WASD 行走')
     : zooming ? '拖动平移 · 双击还原' : (painter.canWalk ? '点击入画' : '点击细看') + '　·　' + zoomHint;
   if (zooming) {
     view.zoom = 2;
@@ -178,10 +138,16 @@ function toggleWalk() {
   mode(view.mode === 'walk' ? 'gallery' : 'walk');
 }
 
-function toggleTour() {
+function toggleTour(orbit = false) {
   if (view.mode !== 'walk') return;
-  if (view.camera.z >= 10) reset();
-  setTour(!tour);
+  if (tour?.orbit === orbit) return setTour(null);
+  const route = routeToHouse(view.camera, orbit);
+  if (!route.length) {
+    setTour(null);
+    notify('请先离开障碍物，再开始漫游');
+    return;
+  }
+  setTour({ orbit, route, angle: 0 });
 }
 
 function toggleInspect() {
@@ -220,38 +186,57 @@ function zoomBy(factor, x = .5, y = .5) {
 
 function look(dx, dy) {
   const c = view.camera;
-  c.yaw = clamp(c.yaw + dx, -.42, .42);
-  c.pitch = clamp(c.pitch + dy, -.17, .24);
+  c.yaw = (c.yaw + dx) % (2 * Math.PI);
+  c.pitch = clamp(c.pitch + dy, -Math.PI / 2, Math.PI / 2);
   dirty = true;
 }
 
 function move(side, forward) {
   const c = view.camera;
-  c.x = clamp(c.x + Math.cos(c.yaw) * side + Math.sin(c.yaw) * forward, -3.2, 3.2);
-  c.z = clamp(c.z + Math.cos(c.yaw) * forward - Math.sin(c.yaw) * side, 0, 10);
+  stepOnLand(c, Math.cos(c.yaw) * side + Math.sin(c.yaw) * forward,
+    Math.cos(c.yaw) * forward - Math.sin(c.yaw) * side);
   dirty = true;
+}
+
+function followRoute(c, dt) {
+  let target = tour.route[0];
+  const circling = !target && tour.orbit;
+  if (circling) {
+    tour.angle = Math.min(Math.PI * 2, tour.angle + dt * .32);
+    target = { x: house.x + 10 * Math.sin(tour.angle), z: house.z - 10 * Math.cos(tour.angle) };
+  }
+  if (target) {
+    const dx = target.x - c.x;
+    const dz = target.z - c.z;
+    const distance = Math.hypot(dx, dz);
+    const t = Math.min(1, 3.5 * dt / Math.max(.0001, distance));
+    stepOnLand(c, dx * t, dz * t);
+    if (t === 1 && !circling) tour.route.shift();
+  }
+  const aim = circling || !tour.route.length ? house : tour.route[Math.min(3, tour.route.length - 1)];
+  const dx = aim.x - c.x;
+  const dz = aim.z - c.z;
+  const yaw = Math.atan2(dx, dz) - c.yaw;
+  const dy = heightAt(aim.x, aim.z) - heightAt(c.x, c.z) + (aim === house ? 1.24 : 0);
+  const pitch = -Math.atan2(dy, Math.max(2, Math.hypot(dx, dz)));
+  // 经过正后方时走最短转角，避免镜头突然转一整圈。
+  look(Math.atan2(Math.sin(yaw), Math.cos(yaw)) * dt * 5, (pitch - c.pitch) * dt * 4);
+  if (!tour.route.length && (!tour.orbit || tour.angle >= Math.PI * 2)) {
+    if (Math.abs(Math.sin(yaw * .5)) < .015 && Math.abs(pitch - c.pitch) < .02) setTour(null);
+  }
 }
 
 function walk(dt) {
   const c = view.camera;
-  if (tour) {
-    const target = view.scene === 0 ? pathAt(c.z + .5) : Math.sin(c.z * .6) * .46;
-    const ahead = view.scene === 0 ? pathAt(c.z + 3) : target;
-    c.x += (target - c.x) * dt * 2.5;
-    c.yaw += ((ahead - target) * .075 - c.yaw) * dt * 3;
-    c.pitch *= 1 - dt * 3;
-    c.z = Math.min(10, c.z + dt * 1.3);
-    if (c.z >= 10) setTour(false);
-    dirty = true;
-    return;
-  }
+  if (tour) return followRoute(c, dt);
   const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b));
   const x = clamp(stick.x + axis('d', 'a'), -1, 1);
   const z = clamp(stick.y + axis('w', 's'), -1, 1);
-  if (x || z) move(x * dt * 2.4, z * dt * 2.4);
+  const speed = dt * 3.3 / Math.max(1, Math.hypot(x, z));
+  if (x || z) move(x * speed, z * speed);
   const yaw = axis('arrowright', 'arrowleft');
   const pitch = axis('arrowdown', 'arrowup');
-  if (yaw || pitch) look(yaw * dt * .51, pitch * dt * .38);
+  if (yaw || pitch) look(yaw * dt * 1.85, pitch * dt * 1.22);
 }
 
 function draw() {
@@ -325,7 +310,7 @@ canvas.addEventListener('pointermove', event => {
   } else if (view.mode === 'zoom') {
     pan(dx, dy);
   } else if (view.mode === 'walk') {
-    look(-dx * 1.35, -dy * .95);
+    look(-dx * Math.PI * 1.25, -dy * Math.PI * .86);
   }
 });
 
@@ -405,7 +390,7 @@ function preview() {
   const [w, h] = dimensions();
   choices($('formats'), format);
   choices($('pixels'), pixels === 3840 ? 0 : 1);
-  $('work-name').textContent = works[view.scene][1];
+  $('work-name').textContent = title;
   $('size').textContent = 'PNG · ' + w + ' × ' + h;
   $('result').textContent = '';
   const scale = 680 / pixels;
@@ -422,7 +407,7 @@ async function download() {
   $('save').disabled = true;
   $('result').textContent = '正在绘制壁纸…';
   const [w, h] = dimensions();
-  const name = works[view.scene][1] + '-' + styles[view.style] + '-' + w + 'x' + h + '.png';
+  const name = title + '-' + styles[view.style] + '-' + w + 'x' + h + '.png';
   try {
     const blob = await painter.capture(image, view, w, h);
     if (!blob) throw new Error('图片生成失败');
@@ -468,12 +453,6 @@ Array.from($('pixels').children).forEach((button, i) => {
   button.onclick = () => { pixels = i ? 1920 : 3840; preview(); };
 });
 
-works.forEach(([, name], i) => {
-  const button = addButton($('works'), '', () => showWork(i));
-  button.setAttribute('aria-label', name);
-  button.title = name;
-  button.style.setProperty('--pos', i / (works.length - 1) * 100 + '%');
-});
 styles.forEach((style, i) => addButton($('finishes'), style, () => changeStyle(i)));
 for (const range of document.querySelectorAll('input[type="range"]')) {
   range.oninput = () => {
@@ -510,18 +489,18 @@ $('motion').onclick = () => setPaused(!paused);
 $('cycle').onclick = () => changeStyle(view.style + 1);
 $('enter').onclick = toggleWalk;
 $('inspect').onclick = toggleInspect;
-$('tour').onclick = toggleTour;
+$('tour').onclick = () => toggleTour();
+$('orbit').onclick = () => toggleTour(true);
 $('home').onclick = $('restore').onclick = reset;
 $('less').onclick = () => zoomBy(.8);
 $('more').onclick = () => zoomBy(1.25);
-$('prev').onclick = () => showWork(requested - 1);
-$('next').onclick = () => showWork(requested + 1);
+$('retry').onclick = loadWheat;
 
 const shortcuts = {
-  enter: toggleWalk, z: toggleInspect, f: fullscreen, e: wallpaper, m: sound.toggle, r: toggleTour,
+  enter: toggleWalk, z: toggleInspect, f: fullscreen, e: wallpaper, m: sound.toggle,
+  r: $('tour').onclick, b: $('orbit').onclick,
   p: $('styles').onclick, v: $('cycle').onclick, ' ': $('motion').onclick, '0': reset,
   '=': $('more').onclick, '+': $('more').onclick, '-': $('less').onclick,
-  arrowleft: $('prev').onclick, arrowright: $('next').onclick,
   escape: () => {
     gallery.classList.remove('immersive');
     fullIcon();
@@ -538,8 +517,6 @@ window.addEventListener('keydown', event => {
   } else if (view.mode === 'zoom' && key.startsWith('arrow')) {
     pan((Number(key === 'arrowleft') - Number(key === 'arrowright')) * .1,
       (Number(key === 'arrowup') - Number(key === 'arrowdown')) * .1);
-  } else if (/^[1-8]$/.test(key)) {
-    if (!event.repeat) showWork(Number(key) - 1);
   } else if (Object.hasOwn(shortcuts, key)) {
     if (!event.repeat || ['+', '=', '-'].includes(key)) shortcuts[key]();
   } else return;
@@ -572,9 +549,8 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 
 $('wallpaper').disabled = $('enter').disabled = $('inspect').disabled = true;
-metadata();
 changeStyle(0);
 setPaused(paused);
 mode('gallery');
-showWork(0);
+loadWheat();
 animation = requestAnimationFrame(tick);
