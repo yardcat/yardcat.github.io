@@ -33,7 +33,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
         <div class="grid">
           <label class="field">关卡<select id="round"></select></label>
           <label class="field">剩余出牌次数<select id="plays"><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
-          <label class="field">局内积分<input id="gold" type="number" min="0" value="0"></label>
+          <label class="field">局内金币<input id="gold" type="number" min="0" value="0"></label>
           <label class="field">上一手牌型<select id="previous"></select></label>
           <label class="field">关卡考题<select id="boss"></select></label>
           <label class="field">最后摸到的牌<select id="selfdraw"></select></label>
@@ -74,19 +74,19 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
   <section class="panel rules" id="rules">
     <h2>八关玩法与道具</h2>
     <h3>开局与出牌</h3>
-    <p>每把消耗 1 张「花开半夏入场券」，小卖部售价 20 沙币。开局带 10 局内积分。每关 11 张起手、4 次出牌、通常有 3 次普通换牌。每次换 1–3 张，出牌后若本关继续，就从牌墙免费补至 11 张。手牌上限 14 张。</p>
-    <p>2–5 张、三对和四对可打短手。8 张小胡加 10 底分、1 倍，奖励 6 积分。11 张大胡加 45 底分、4 倍，奖励 8 积分。14 张超级胡加 95 底分、7 倍，奖励 10 积分。</p>
-    <p>「五张小胡」允许用一副面子和一对将打出五张平胡，一阶为 50 底分、4 倍，胡牌奖励 6 积分。选中至少 8 张同门牌时，整组若无法成牌，牌桌会尝试从中选出一手胡牌，其余牌留手。</p>
+    <p>每把消耗 1 张「花开半夏入场券」，小卖部售价 20 沙币。开局带 10 局内金币。每关 11 张起手、4 次出牌、通常有 3 次普通换牌。每次换 1–3 张，出牌后若本关继续，就从牌墙免费补至 11 张。手牌上限 14 张。</p>
+    <p>2–5 张、三对和四对可打短手。8 张小胡加 10 底分、1 倍，奖励 6 金币。11 张大胡加 45 底分、4 倍，奖励 8 金币。14 张超级胡加 95 底分、7 倍，奖励 10 金币。</p>
+    <p>「五张小胡」允许用一副面子和一对将打出五张平胡，一阶为 50 底分、4 倍，胡牌奖励 6 金币。选中至少 8 张同门牌时，整组若无法成牌，牌桌会尝试从中选出一手胡牌，其余牌留手。</p>
     <p>小胡包含 8 张胡牌和五对，大胡包含 11 张胡牌和六对，超级胡为 14 张胡牌。五张小胡也属于小胡；五对或六对里四张相同可算两对。第三关开局直接定缺，直到整手都没有缺门牌才能胡。牌桌会显示等张和单摸概率，选 1–5 张看短手进张，选 7、9、10、11 或 13 张看胡牌等张。</p>
-    <p>加摸每关依次花 1、2、3、4 积分，之后每张 4 积分。付费加摸的手气牌打出时加 10 底分。「摸打」消耗 1 次换牌机会，摸后可选一张打出。新牌能成胡时，可用推荐按钮或手动选出胡牌牌型，再确认出牌。用摸打或加摸新摸到的牌成胡算自摸，每关一次，基础倍率 ×2。获得「妙手生花」后，首次自摸 ×3，此后每次自摸再加 1 倍，跨关保留。</p>
+    <p>加摸每关依次花 1、2、3、4 金币，之后每张 4 金币。付费加摸的手气牌打出时加 10 底分。「摸打」消耗 1 次换牌机会，摸后可选一张打出。新牌能成胡时，可用推荐按钮或手动选出胡牌牌型，再确认出牌。用摸打或加摸新摸到的牌成胡算自摸，每关一次，基础倍率 ×2。获得「妙手生花」后，首次自摸 ×3，此后每次自摸再加 1 倍，跨关保留。</p>
     <h3>过关与小铺</h3>
-    <p>同一关的出牌得分累加，达标即过关。前七关过关后进小铺，领取基础奖励、每剩一次出牌机会加 1 积分、每剩 5 积分加 1 利息，利息最多 5。局内积分可带到下一关。</p>
+    <p>同一关的出牌得分累加，达标即过关。前七关过关后进小铺，领取基础奖励、每剩一次出牌机会加 1 金币、每剩 5 金币加 1 利息，利息最多 5。局内金币可带到下一关。</p>
     <p>「增益」包含锦囊、牌灵、牌符和牌谱。锦囊在本局常驻，最多持有 8 个，每次出牌检查触发条件。过第四关后，小铺才可能上架「五张小胡」「隔山顺」。</p>
-    <p>积玉成山、聚财牌谱等积分增益会在小铺中随机出现。</p>
+    <p>积玉成山、聚财牌谱等金币增益会在小铺中随机出现。</p>
     <p>牌库从 108 张万、筒、条开始。点化符对实体牌生效，下一关会用改过的牌库重新洗牌。金边 +30 底分，朱砂 +4 倍，翡翠 ×1.5 倍，竹韵留牌 ×1.25 倍。</p>
-    <p>吸金符上架时就锁定一种牌。每打出一张锁定牌获得 2 积分，同一手可以叠加。清一色在胡牌奖励外再加 3 积分。守财猫按出牌前的余额计算，每持有 2 积分奖励 1 积分。</p>
+    <p>吸金符上架时就锁定一种牌。每打出一张锁定牌获得 2 金币，同一手可以叠加。清一色在胡牌奖励外再加 3 金币。守财猫按出牌前的余额计算，每持有 2 金币奖励 1 金币。</p>
     <p>点化类的牌符（点金、朱砂、翡翠、竹韵、钻石）上架时就已随机指定一种牌，牌面上画着那张牌并标好加成，不能再自选。买下即把牌库里所有这种牌一起点化。</p>
-    <p>钻石符售价 6 积分。每张钻石牌第一次打出加 30 底分，下一次打出这张牌加 60，依次累加。同种牌分开计算，换牌、弃牌不增长。本局跨关保留，换成其他点化后保留已获得的底分，停止增长。</p>
+    <p>钻石符售价 6 金币。每张钻石牌第一次打出加 30 底分，下一次打出这张牌加 60，依次累加。同种牌分开计算，换牌、弃牌不增长。本局跨关保留，换成其他点化后保留已获得的底分，停止增长。</p>
     <h3>结算</h3>
     <p>终局达标后锁定通关。可以立即结算，也可以继续打剩余手数，打完自动结算，中途也可结算。追加得分计入总分、排行和超额返还。</p>
     <p>通过第五关后，在小铺选购完毕即可进入第六关。放弃、失败和通关均按已过关数及各关超额得分结算，单把最多返还 200 沙币。过四关的基础返还为 22 沙币，过五关为 34 沙币，通关至少返还 95 沙币。</p>
@@ -104,19 +104,19 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
       <h3>牌符</h3>
       <div id="tarots"></div>
       <h3>牌谱</h3>
-      <p>小铺每轮上架 4 本牌谱，每本 3 积分，升一阶。货架会优先给上一关实际打出过的牌型或胡牌系列留一格。</p>
-      <p>聚财牌谱每升一阶，过关奖励再加 2 积分，出牌前余额每满 10 积分再加 0.5 倍，得分再乘 1.2。学过后，可将当前能出的牌型聚财：每张牌换 1 积分，牌面点数总和 ×2 累加为本关后续每手底分；消耗 1 次换牌机会并换回同样张数的牌，不消耗出牌次数。</p>
+      <p>小铺每轮上架 4 本牌谱，每本 3 金币，升一阶。货架会优先给上一关实际打出过的牌型或胡牌系列留一格。</p>
+      <p>聚财牌谱每升一阶，过关奖励再加 2 金币，出牌前余额每满 10 金币再加 0.5 倍，得分再乘 1.2。学过后，可将当前能出的牌型聚财：每张牌换 1 金币，牌面点数总和 ×2 累加为本关后续每手底分；消耗 1 次换牌机会并换回同样张数的牌，不消耗出牌次数。</p>
     </details>
   </section>
   <footer>计分采用花开半夏八关牌桌规则。</footer>
 </main>
 <script type="module">
-import { playRewardsFor } from './tree/mahjong-engine.mjs?v=1.4.97';
+import { playRewardsFor } from './tree/mahjong-engine.mjs?v=1.4.101';
 import {
   BLINDS, BOSS_MODIFIERS, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, HAND_LIMIT, HU_PLANETS, JOKERS, MAX_KITS, MELD_BY_ID, MELDS,
   PROPS, SUITS, TAROTS, itemAvailableInRules, meldGoldFor, meldStats, planetIdFor, planetName, propCostFor, propDescription,
   resolvePlaySelection, tarotDescriptionFor, tileName, WEALTH_BOOK,
-} from './tree/mahjong-rules.mjs?v=3.6.91';
+} from './tree/mahjong-rules.mjs?v=3.6.94';
 
 const $ = id => document.getElementById(id);
 const hand = [];
@@ -159,7 +159,7 @@ const rounds = BLINDS;
 const formatNumber = value => value.toLocaleString('zh-CN');
 for (const [index, round] of rounds.entries()) {
   $('round').append(option(index, round.name));
-  const note = [round.reward ? `基础奖励 ${round.reward} 积分` : '通关结算',
+  const note = [round.reward ? `基础奖励 ${round.reward} 金币` : '通关结算',
     round.boss === 'seal' ? '万、筒、条随机一门静默' : BOSS_MODIFIERS[round.boss]?.description].filter(Boolean).join('。');
   entry('rounds', `${round.name} · ${formatNumber(round.target)} 分`, note + '。');
   if (index === 3) {
@@ -195,8 +195,8 @@ for (const meld of MELDS.filter(meld => !['house', 'pureHouse'].includes(meld.id
   addPlanetField(planet);
   const stats = meldStats(meld.id, {});
   const gold = meldGoldFor(meld.id);
-  const reward = gold ? `，奖励 ${gold} 积分` : '';
-  const extra = meld.id === 'triple' ? '，得分再乘 1.5' : meld.id === 'long' ? '，出牌奖励再加 1 积分' : '';
+  const reward = gold ? `，奖励 ${gold} 金币` : '';
+  const extra = meld.id === 'triple' ? '，得分再乘 1.5' : meld.id === 'long' ? '，出牌奖励再加 1 金币' : '';
   entry('melds', `${meld.name} · ${meld.family === '川麻胡牌' ? '按胡牌张数归类' : `${name}牌谱`}`,
     `${meld.description}${reward}。1 阶 ${stats.chips} 底分、${stats.mult} 倍。每升一阶加 ${meld.levelChips} 底分和 ${meld.levelMult} 倍${extra}。`);
 }
@@ -212,14 +212,14 @@ const availableJokers = Object.values(JOKERS).filter(joker => itemAvailableInRul
   && !['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(joker.id));
 for (const joker of availableJokers) {
   const description = jokerNotes[joker.id] ?? joker.description;
-  entry('items', `${joker.name} · ${joker.cost} 积分`, description + (joker.late ? '（过第四关后才可能上架）' : ''));
+  entry('items', `${joker.name} · ${joker.cost} 金币`, description + (joker.late ? '（过第四关后才可能上架）' : ''));
 }
 for (const prop of Object.values(PROPS)) {
-  if (itemAvailableInRules(prop)) entry('props', prop.name + ' · ' + propCostFor(prop) + ' 积分', propDescription(prop));
+  if (itemAvailableInRules(prop)) entry('props', prop.name + ' · ' + propCostFor(prop) + ' 金币', propDescription(prop));
 }
 for (const tarot of Object.values(TAROTS)) {
   if (!itemAvailableInRules(tarot)) continue;
-  entry('tarots', tarot.name + ' · ' + tarot.cost + ' 积分', tarotDescriptionFor(tarot));
+  entry('tarots', tarot.name + ' · ' + tarot.cost + ' 金币', tarotDescriptionFor(tarot));
 }
 
 function renderJokers() {
@@ -377,9 +377,9 @@ function renderScore() {
   for (const text of [
     `打出 ${play.tiles.length} 张 · ${names(play.tiles)}`,
     kept.length ? `留手 ${kept.length} 张 · ${names(kept)}` : '',
-    rewards.huGold ? `胡牌奖励 +${rewards.huGold} 积分` : '',
-    rewards.meldGold ? `牌型奖励 +${rewards.meldGold} 积分` : '',
-    rewards.hoarderGold ? `守财猫 +${rewards.hoarderGold} 积分` : '',
+    rewards.huGold ? `胡牌奖励 +${rewards.huGold} 金币` : '',
+    rewards.meldGold ? `牌型奖励 +${rewards.meldGold} 金币` : '',
+    rewards.hoarderGold ? `守财猫 +${rewards.hoarderGold} 金币` : '',
     '底分 · ' + meld.chipParts.join('，'),
     '倍率顺序 · ' + meld.multParts.join(' → '),
     ...meld.triggers,

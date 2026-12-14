@@ -156,7 +156,7 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <button class="button hang" id="mahjong-peek-draw" type="button">摸打</button>
         <button class="button hang" id="mahjong-hint" type="button"><span id="mahjong-hint-label">推荐选牌</span><span class="mahjong-hint-short" aria-hidden="true">推荐</span></button>
         <button class="button hang" id="mahjong-draw" type="button" aria-describedby="mahjong-draw-hint">
-          <span id="mahjong-draw-label">加摸</span><small class="mahjong-draw-price" id="mahjong-draw-price">1 积分</small>
+          <span id="mahjong-draw-label">加摸</span><small class="mahjong-draw-price" id="mahjong-draw-price">1 金币</small>
         </button>
       </div>
       <div id="mahjong-shop-actions" class="mahjong-shop-actions" role="group" aria-label="小铺操作" hidden>
@@ -298,8 +298,8 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <p id="mahjong-guide-hu-tiers"></p>
         <p>第三关开局直接定缺，清掉缺门后才能胡牌。摸打后可选一张打出；新牌能成胡时，也可以点「自摸」或「胡牌」选牌，或手动选牌，再确认出牌。</p>
         <p id="mahjong-self-draw-guide"></p>
-        <p><strong>积分</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 积分多领 1 积分，利息上限为 5。每关的加摸费用按 1→2→3→4 积分递增，之后每次 4 积分。付费摸来的手气牌计分时加 10 底分。</p>
-        <p>学过聚财牌谱后，可将当前能出的牌型聚财：每张牌换 1 积分，牌面点数总和 ×2 累加为本关后续每手底分；消耗 1 次换牌机会并换回同样张数的牌，不消耗出牌次数。</p>
+        <p><strong>金币</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 金币多领 1 金币，利息上限为 5。每关的加摸费用按 1→2→3→4 金币递增，之后每次 4 金币。付费摸来的手气牌计分时加 10 底分。</p>
+        <p>学过聚财牌谱后，可将当前能出的牌型聚财：每张牌换 1 金币，牌面点数总和 ×2 累加为本关后续每手底分；消耗 1 次换牌机会并换回同样张数的牌，不消耗出牌次数。</p>
         <p id="mahjong-draw-guide"></p>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-planet-title">
           <h4 id="mahjong-guide-planet-title">牌谱 · 升级指定牌型</h4>
@@ -320,7 +320,7 @@ export function createMahjongDialog({ followGarden = false } = {}) {
           </details>
         </section>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-prop-title">
-          <h4 id="mahjong-guide-prop-title">牌灵 · 花积分加手感</h4>
+          <h4 id="mahjong-guide-prop-title">牌灵 · 花金币加手感</h4>
           <p id="mahjong-guide-prop-limit"></p>
           <details>
             <summary>查看牌灵的费用与效果</summary>

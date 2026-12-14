@@ -2,7 +2,7 @@ export const TICKET_ITEM_ID = 'mahjong-ticket';
 export const ENTRY_FEE = 20;
 export const DRAW_COSTS = [1, 2, 3, 4];
 export const STARTING_GOLD = 10;
-// 五张小胡的局内积分奖励。
+// 五张小胡的局内金币奖励。
 export const HU_GOLD = 6;
 // 无改牌的 108 张牌中，随机成标准胡的概率约为 0.034%、0.011%、0.0051%。
 export const HU_TIERS = {
@@ -30,10 +30,10 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 33：加入长明匣、相思引和怀璧诀，牌灵改为四格货架。
 // 34：相思引每次最多额外摸一张同种牌。
 // 35：锦囊和牌谱各上架四张，保留本轮已经购买的卡位。
-// 36：小铺首次刷新降至 2 积分，之后每次加 1 积分。
+// 36：小铺首次刷新降至 2 金币，之后每次加 1 金币。
 // 37：每种牌灵本局限买一件，调整清一门、四张换牌和三选一的价格。
-// 38：长顺、三对和四对调整积分奖励，旧牌局保留原规则以便重放。
-// 39：五张小胡改为传说品质，售价 9 积分。
+// 38：长顺、三对和四对调整金币奖励，旧牌局保留原规则以便重放。
+// 39：五张小胡改为传说品质，售价 9 金币。
 // 40：调整锦囊、牌灵和牌符，并合并顺子与长顺牌谱。
 // 41：调整牌灵价格，牌符货架扩至四张并保留已购买卡位。
 // 42：恢复独立的长顺牌谱。
@@ -51,12 +51,12 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 54：加入本关封存换出牌种的牌灵封牌匣。
 // 55：加入按本关出牌花色计分的锦囊一色到底。
 // 56：提高钻石符、吸金符和守岁符的收益。
-// 57：调整吸金符、清一色和守财猫的积分奖励。
-// 58：新增按局内积分增加得分或收益的增益。
-// 59：增加将剩余换牌次数转为积分的牌灵，并强化积分流派。
-// 60：聚财牌谱允许用合法牌型换积分并累加本关底分。
-// 61：新牌局移除积分流派选择，保留积分增益本身。
-// 62：守财猫移入牌灵，每关首次达标时奖励一次积分。
+// 57：调整吸金符、清一色和守财猫的金币奖励。
+// 58：新增按局内金币增加得分或收益的增益。
+// 59：增加将剩余换牌次数转为金币的牌灵，并强化金币流派。
+// 60：聚财牌谱允许用合法牌型换金币并累加本关底分。
+// 61：新牌局移除金币流派选择，保留金币增益本身。
+// 62：守财猫移入牌灵，每关首次达标时奖励一次金币。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
 const LOWER_REROLL_COST_RULES = 36;
@@ -107,7 +107,7 @@ export const BUILD_ROUTES = {
     planets: ['sequence', 'fourRun', 'long', 'pingHu'] },
   hu: { name: '留听', jokers: ['lamp', 'wind', 'shiny', 'smallHu', 'wildcard', 'flexSevenPairs', 'selfDrawBloom'],
     planets: ['pingHu', 'sevenPairs', 'daiYaoJiu'] },
-  wealth: { name: '积分', jokers: ['wealthChips', 'hoarder'], planets: ['wealthBook'], sinceRules: WEALTH_BUILD_RULES, untilRules: WEALTH_ROUTE_REMOVED_RULES },
+  wealth: { name: '金币', jokers: ['wealthChips', 'hoarder'], planets: ['wealthBook'], sinceRules: WEALTH_BUILD_RULES, untilRules: WEALTH_ROUTE_REMOVED_RULES },
 };
 export const extraDrawCost = (roundDraws = 0, props = null) => Math.max(
   0,
@@ -155,10 +155,10 @@ export const JOKERS = {
   double: { id: 'double', name: '双喜结', rarity: 'common', cost: 4, description: '出牌含对子：+40 底分，+3 倍；每多一对 +1 倍' },
   lamp: { id: 'lamp', name: '河岸灯', rarity: 'common', cost: 4, description: '打出两种花色：+45 底分，+2 倍' },
   terminal: { id: 'terminal', name: '幺九印', rarity: 'common', cost: 5, description: '每张 1/9：+30 底分，+1 倍' },
-  hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, untilRules: HOARDER_ROUND_RULES, description: '每次出牌，按出牌前持有的积分计算，每持有 2 积分奖励 1 积分。' },
+  hoarder: { id: 'hoarder', name: '守财猫', rarity: 'common', cost: 5, untilRules: HOARDER_ROUND_RULES, description: '每次出牌，按出牌前持有的金币计算，每持有 2 金币奖励 1 金币。' },
   wealthChips: {
     id: 'wealthChips', name: '积玉成山', rarity: 'common', cost: 5, sinceRules: WEALTH_BUILD_RULES,
-    description: '出牌前每持有 1 积分，当手 +5 底分，无上限。',
+    description: '出牌前每持有 1 金币，当手 +5 底分，无上限。',
   },
   clay: { id: 'clay', name: '青瓦印', rarity: 'rare', cost: 6, description: '刻子/杠/大番胡：×1.5 倍' },
   silk: { id: 'silk', name: '一色绸', rarity: 'rare', cost: 6, description: '选牌同花色：+4 倍，×1.4 倍' },
@@ -175,7 +175,7 @@ export const JOKERS = {
   cutSuit: { id: 'cutSuit', name: '断门令', rarity: 'rare', cost: 6, untilRules: CUT_SUIT_REMOVED_RULES, description: '每移除 6 张：+2 倍' },
   holdTerminal: { id: 'holdTerminal', name: '幺九坐镇', rarity: 'rare', cost: 6, description: '手中每张 1/9：×1.2 倍' },
   replay258: { id: 'replay258', name: '将星印', rarity: 'rare', cost: 7, description: '每张 2/5/8：额外计一次牌面与点化' },
-  treasure258: { id: 'treasure258', name: '聚宝将', rarity: 'common', cost: 5, description: '出牌全 2/5/8：×1.8 倍，+2 积分' },
+  treasure258: { id: 'treasure258', name: '聚宝将', rarity: 'common', cost: 5, description: '出牌全 2/5/8：×1.8 倍，+2 金币' },
   tea: { id: 'tea', name: '茶馆老客', rarity: 'rare', cost: 6, description: '每次连势：此后出牌永久 +1.5 倍' },
   bloom: { id: 'bloom', name: '杠上开花', rarity: 'rare', cost: 6, description: '每次刻子/杠：此后倍率永久 +0.25 倍' },
   scrap: { id: 'scrap', name: '废牌生金', rarity: 'rare', cost: 6, description: '换牌弃对子/幺九：永久 +15 底分' },
@@ -261,7 +261,7 @@ export function jokerFor(id, rulesVersion = CURRENT_RULES) {
   }
   if (rulesVersion < PLAY_REWARDS_RULES && id === 'hoarder') {
     const cap = rulesVersion < SELF_DRAW_GROWTH_RULES ? '（封顶 +90 底分）' : '';
-    return { ...joker, description: `每留 2 积分：+6 底分${cap}` };
+    return { ...joker, description: `每留 2 金币：+6 底分${cap}` };
   }
   if (rulesVersion < GROWTH_BALANCE_RULES && id === 'jadeCraft') {
     return { ...joker, description: joker.description.replace('+10', '+3') };
@@ -287,7 +287,7 @@ export const TAROTS = {
   gild: { id: 'gild', name: '点金符', cost: 3, enhance: 'gold', description: '+30 底分' },
   crimson: { id: 'crimson', name: '朱砂符', cost: 4, enhance: 'ruby', description: '+4 倍' },
   emerald: { id: 'emerald', name: '翡翠符', cost: 5, enhance: 'jade', description: '×1.5 倍' },
-  fortune: { id: 'fortune', name: '招财符', cost: 3, grantGold: 6, description: '+6 积分 · 净赚 +3 积分' },
+  fortune: { id: 'fortune', name: '招财符', cost: 3, grantGold: 6, description: '+6 金币 · 净赚 +3 金币' },
   copy: { id: 'copy', name: '复制符', cost: 5, trigger: 'copy', untilRules: KIT_REFRESH_RULES, description: '打出锁定牌种时复制 1 张手牌 · 手牌不超过 14 张' },
   siphon: { id: 'siphon', name: '吸金符', cost: 5, trigger: 'gold', gold: 2 },
   bamboo: { id: 'bamboo', name: '竹韵符', cost: 4, edit: 'enhance', enhance: 'bamboo', description: '留在手牌中 ×1.25 倍' },
@@ -322,10 +322,10 @@ export function tarotDescriptionFor(tarot, rulesVersion = CURRENT_RULES) {
   }
   if (tarot.id === 'siphon') {
     const gold = tarotGoldFor(tarot.id, rulesVersion);
-    return rulesVersion >= PLAY_REWARDS_RULES ? `每打出 1 张锁定牌，+${gold} 积分，同一手可叠加。`
-      : `打出锁定牌种时 +${gold} 积分，每手仅触发一次。`;
+    return rulesVersion >= PLAY_REWARDS_RULES ? `每打出 1 张锁定牌，+${gold} 金币，同一手可叠加。`
+      : `打出锁定牌种时 +${gold} 金币，每手仅触发一次。`;
   }
-  if (tarot.id === 'yearKeeper') return `过关时，手牌中保留该牌，+${tarotGoldFor(tarot.id, rulesVersion)} 积分。`;
+  if (tarot.id === 'yearKeeper') return `过关时，手牌中保留该牌，+${tarotGoldFor(tarot.id, rulesVersion)} 金币。`;
   return tarot.description;
 }
 
@@ -356,7 +356,7 @@ export const PROPS = {
   },
   discardRebate: {
     id: 'discardRebate', name: '弃牌回礼', cost: 8, kind: 'discard', cap: 1, sinceRules: 32,
-    description: '每关第一次换掉 3 张以上手牌，返还 3 积分。',
+    description: '每关第一次换掉 3 张以上手牌，返还 3 金币。',
   },
   carryDiscards: {
     id: 'carryDiscards', name: '长明匣', cost: 10, kind: 'discard', cap: 1, sinceRules: 33,
@@ -368,7 +368,7 @@ export const PROPS = {
   },
   drawDiscount: {
     id: 'drawDiscount', name: '摸牌减费', cost: 10, kind: 'draw', cap: 1,
-    description: '每次加摸少花 1 积分',
+    description: '每次加摸少花 1 金币',
   },
   pickThree: {
     id: 'pickThree', name: '三选一', cost: 20, kind: 'draw', cap: 1,
@@ -388,19 +388,19 @@ export const PROPS = {
   },
   wealthPlay: {
     id: 'wealthPlay', name: '八方来财', cost: 8, kind: 'gold', cap: 1, sinceRules: WEALTH_BUILD_RULES,
-    description: '每次出牌额外获得 2 积分。',
+    description: '每次出牌额外获得 2 金币。',
   },
   fewerDiscardsGold: {
     id: 'fewerDiscardsGold', name: '惜换生财', cost: 6, kind: 'discard', cap: 1, sinceRules: WEALTH_BUILD_RULES,
-    description: '从下一关起，每关少 1 次换牌机会，过关额外获得 7 积分。',
+    description: '从下一关起，每关少 1 次换牌机会，过关额外获得 7 金币。',
   },
   unusedDiscardsGold: {
     id: 'unusedDiscardsGold', name: '余换生金', cost: 6, kind: 'gold', cap: 1, sinceRules: UNUSED_DISCARD_GOLD_RULES,
-    description: '每次过关时，将剩余换牌次数与未出牌次数合并兑换积分，每次 +5。',
+    description: '每次过关时，将剩余换牌次数与未出牌次数合并兑换金币，每次 +5。',
   },
   hoarder: {
     id: 'hoarder', name: '守财猫', cost: 6, kind: 'gold', cap: 1, sinceRules: HOARDER_ROUND_RULES,
-    description: '每关首次达标时，每持有 2 积分奖励 1 积分。按达标这一手出牌后、发放过关奖励前的积分计算。',
+    description: '每关首次达标时，每持有 2 金币奖励 1 金币。按达标这一手出牌后、发放过关奖励前的金币计算。',
   },
 };
 const SINGLE_PROP_PRICES = { clearSuit: 16, extraDiscardTile: 12, pickThree: 16 };
@@ -421,7 +421,7 @@ export const discardTileLimitFor = (props, discardBoostUsed = true) =>
     : TILES_PER_DISCARD + propCountFor(props, 'extraDiscardTile');
 export function propDescription(prop, rulesVersion = CURRENT_RULES) {
   if (prop.id === 'discardRebate' && rulesVersion < KIT_REFRESH_RULES) {
-    return '每关第一次一次性弃掉至少 3 张手牌，返还 2 积分。';
+    return '每关第一次一次性弃掉至少 3 张手牌，返还 2 金币。';
   }
   if (rulesVersion >= SINGLE_PROP_PURCHASE_RULES) {
     if (prop.id === 'extraDiscard') return '买下当关立刻多一次换牌机会，之后每关沿用。';
@@ -438,9 +438,9 @@ export const propEffectText = (id, count = 1, rulesVersion = CURRENT_RULES) => {
   if (id === 'extraHand') return `本局起手与补牌 ${STARTING_HAND + count} 张`;
   if (id === 'extraDiscardTile') return `本局单次普通换牌上限为 ${discardTileLimitFor({ [id]: count })} 张`;
   if (id === 'discardBoost') return '每关可进行一次超出普通上限的换牌';
-  if (id === 'discardRebate') return `每关首次一次性弃掉至少 3 张手牌返还 ${rulesVersion >= KIT_REFRESH_RULES ? 3 : 2} 积分`;
+  if (id === 'discardRebate') return `每关首次一次性弃掉至少 3 张手牌返还 ${rulesVersion >= KIT_REFRESH_RULES ? 3 : 2} 金币`;
   if (id === 'carryDiscards') return '从下一关起，可将本关没用完的新换牌次数带到后一关';
-  if (id === 'drawDiscount') return '本局每次加摸减少 1 积分（最低 0 积分）';
+  if (id === 'drawDiscount') return '本局每次加摸减少 1 金币（最低 0 金币）';
   if (id === 'pickThree') return '本局每次加摸改为从牌墙顶 3 张中任选 1 张';
   if (id === 'freeReroll') return '本关可立即免费刷新 1 次';
   if (id === 'sealDiscard') return '下关起生效，每关结束时解封';

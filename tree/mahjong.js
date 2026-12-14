@@ -2,9 +2,9 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, playRewardsFor, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.100';
-import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.25';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.58';
+} from './mahjong-engine.mjs?v=1.4.101';
+import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.26';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.59';
 import {
   BIG_PAIRS_PLANET_RULES, BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_PLANETS, HU_TIERS, KIT_REFRESH_RULES,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
@@ -14,7 +14,7 @@ import {
   propEffectText, quicksandChipsFor,
   resolvePlaySelection, selfDrawMultiplierFor, straightRunFactor, tarotCostFor, tarotDescriptionFor, tarotGoldFor, tileName, tileRank, tileSuit,
   WEALTH_BOOK, WEALTH_CONVERSION_RULES, wealthBookEffects,
-} from './mahjong-rules.mjs?v=3.6.93';
+} from './mahjong-rules.mjs?v=3.6.94';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -54,7 +54,7 @@ function formatMultiplier(text) {
 function statText(text) {
   return String(text)
     .replace(/x\s*(?=\d)/g, '×')
-    .replace(/([+×]?\d+(?:\.\d+)?\s*(?:底分|倍|积分|张))/g, '<strong class="mahjong-param">$1</strong>');
+    .replace(/([+×]?\d+(?:\.\d+)?\s*(?:底分|倍|金币|张))/g, '<strong class="mahjong-param">$1</strong>');
 }
 
 function familyLabel(family) {
@@ -487,19 +487,19 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     }
     const goldAnchor = find('counts').querySelector('.mahjong-stat.is-gold strong');
     if (feedback) {
-      if (feedback.huGold) entries.push({ kind: 'gold', label: '胡牌积分', amount: feedback.huGold, anchor: goldAnchor });
-      if (feedback.meldGold) entries.push({ kind: 'gold', label: '牌型积分', amount: feedback.meldGold, anchor: goldAnchor });
-      if (feedback.jokerGold) entries.push({ kind: 'gold', label: '增益积分', amount: feedback.jokerGold, anchor: goldAnchor });
+      if (feedback.huGold) entries.push({ kind: 'gold', label: '胡牌金币', amount: feedback.huGold, anchor: goldAnchor });
+      if (feedback.meldGold) entries.push({ kind: 'gold', label: '牌型金币', amount: feedback.meldGold, anchor: goldAnchor });
+      if (feedback.jokerGold) entries.push({ kind: 'gold', label: '增益金币', amount: feedback.jokerGold, anchor: goldAnchor });
       if (feedback.hoarderGold) entries.push({ kind: 'gold', label: '守财猫', amount: feedback.hoarderGold, anchor: goldAnchor });
       if (feedback.wealthGold) entries.push({ kind: 'gold', label: '八方来财', amount: feedback.wealthGold, anchor: goldAnchor });
       if (feedback.wealthBookGold) entries.push({ kind: 'gold', label: '聚财牌谱', amount: feedback.wealthBookGold, anchor: goldAnchor });
       if (feedback.fewerDiscardsGold) entries.push({ kind: 'gold', label: '惜换生财', amount: feedback.fewerDiscardsGold, anchor: goldAnchor });
       if (feedback.siphonGold) entries.push({ kind: 'gold', label: '吸金符', amount: feedback.siphonGold, anchor: goldAnchor });
-      if (feedback.roundGold) entries.push({ kind: 'gold', label: '过关积分', amount: feedback.roundGold, anchor: goldAnchor });
+      if (feedback.roundGold) entries.push({ kind: 'gold', label: '过关金币', amount: feedback.roundGold, anchor: goldAnchor });
       if (feedback.yearKeeperGold) entries.push({ kind: 'gold', label: '守岁符', amount: feedback.yearKeeperGold, anchor: goldAnchor });
-      if (feedback.refundGold) entries.push({ kind: 'gold', label: '返还积分', amount: feedback.refundGold, anchor: goldAnchor });
+      if (feedback.refundGold) entries.push({ kind: 'gold', label: '返还金币', amount: feedback.refundGold, anchor: goldAnchor });
     } else if (goldChange > 0) {
-      entries.push({ kind: 'gold', label: '获得积分', amount: goldChange, anchor: goldAnchor });
+      entries.push({ kind: 'gold', label: '获得金币', amount: goldChange, anchor: goldAnchor });
     }
     if (!entries.length || !dialog.open) return;
 
@@ -620,13 +620,13 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const fourCardShop = (game?.rulesVersion ?? CURRENT_RULES) >= FOUR_CARD_SHOP_RULES;
     find('guide-small-pairs').hidden = game?.rulesVersion < 31;
     renderExampleText(find('guide-hu-tiers'), Object.entries(HU_TIERS).map(([count, tier]) =>
-      `${count} 张${tier.name}加 ${tier.chips} 底分、${tier.mult} 倍，奖励 ${tier.gold} 积分`).join('。') + '。');
-    find('draw-guide').textContent = '加摸需要积分。摸到第 14 张后，可用新牌胡牌或打一张。摸打消耗 1 次换牌机会。';
+      `${count} 张${tier.name}加 ${tier.chips} 底分、${tier.mult} 倍，奖励 ${tier.gold} 金币`).join('。') + '。');
+    find('draw-guide').textContent = '加摸需要金币。摸到第 14 张后，可用新牌胡牌或打一张。摸打消耗 1 次换牌机会。';
     const drawGrowth = itemAvailableInRules(JOKERS.selfDrawBloom, game?.rulesVersion)
       ? '持有「妙手生花」时，首次自摸 ×3，以后每次自摸再加 1 倍，跨关保留。' : '';
     renderExampleText(find('self-draw-guide'), `从第一关起，用摸打或加摸新摸到的牌完成胡牌，即为自摸，五张小胡也可触发。每关一次，基础得分 ×${SELF_DRAW_MULTIPLIER}。${drawGrowth}普通换牌和出牌补手会结束当前自摸机会。`);
     const planetShelf = fourCardShop ? `每轮上架 ${SHOP_CARD_COUNT} 本。` : '';
-    renderExampleText(find('guide-planet-cost'), `过关后可在小铺花 ${PLANET_COST} 积分研读一本。${planetShelf}${game?.rulesVersion < 31 ? '短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。' : (game?.rulesVersion ?? CURRENT_RULES) >= BIG_PAIRS_PLANET_RULES
+    renderExampleText(find('guide-planet-cost'), `过关后可在小铺花 ${PLANET_COST} 金币研读一本。${planetShelf}${game?.rulesVersion < 31 ? '短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。' : (game?.rulesVersion ?? CURRENT_RULES) >= BIG_PAIRS_PLANET_RULES
         ? '对子、两对、三对和四对共用对子牌谱；五对、六对和七对系列共用大对牌谱，其余胡牌按张数使用小胡、大胡或超级胡牌谱。'
         : '对子、两对、三对和四对共用对子牌谱；胡牌按张数使用小胡、大胡或超级胡牌谱。'}第四关精英桌考「熟张」，过关可自选一本牌谱，并随机指定一种牌点化为翡翠。`);
     const jokerShelf = fourCardShop ? `小铺每轮上架 ${SHOP_CARD_COUNT} 个。` : '';
@@ -648,7 +648,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         term.append(category, exampleButton(name, id, { count }), ` · ${stats.level}阶`);
         term.dataset.guideGroup = String(!count ? 0 : bigPairs ? 4 : count === 14 ? 3 : count === 11 || count === 12 ? 2 : 1);
         const gold = meldGoldFor(id, game?.rulesVersion, stats.level);
-        const reward = gold ? ` · 奖励 ${gold} 积分` : '';
+        const reward = gold ? ` · 奖励 ${gold} 金币` : '';
         term.append(make('small', `${familyLabel(family)} · ${description}${reward}`));
         const value = make('dd', `${stats.chips} 底分 x ${stats.mult} 倍`);
         value.append(make('small', `每阶 +${levelChips} 底分、${levelMult} 倍`));
@@ -663,7 +663,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         && (!['wildcard', 'tea', 'chainMaster', 'flexSevenPairs'].includes(joker.id) || game?.rulesVersion < 31)
         && (!['pairKing', 'untouched'].includes(joker.id) || !game || game.rulesVersion >= 31)).flatMap(joker => {
       const term = jokerName('dt', joker);
-      term.append(make('small', `${joker.cost} 积分`));
+      term.append(make('small', `${joker.cost} 金币`));
       return [term, renderExampleText(make('dd'), joker.description, { highlight: true })];
     }));
     find('guide-props').replaceChildren(...Object.values(PROPS)
@@ -671,7 +671,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       .flatMap(prop => {
         const term = make('dt', prop.name);
         const cap = propCapFor(prop, game?.rulesVersion);
-        term.append(make('small', `${propCostFor(prop, game?.rulesVersion)} 积分 · 持有上限 ${cap} 张`));
+        term.append(make('small', `${propCostFor(prop, game?.rulesVersion)} 金币 · 持有上限 ${cap} 张`));
         const description = propDescription(prop, game?.rulesVersion);
         const effect = ['discardBoost', 'discardRebate', 'carryDiscards', 'matchingDraw', 'freeReroll', 'sealDiscard'].includes(prop.id)
           ? '' : propEffectText(prop.id, cap, game?.rulesVersion);
@@ -752,7 +752,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const resultText = game.cleared === game.totalRounds ? '已通关' : remaining ? `还差 ${remaining}` : '可过关';
       const scoreInfo = make('div', '', 'mahjong-preview-score');
       scoreInfo.append(make('strong', `${meld.score} 分`, 'mahjong-total-box'), make('small', resultText));
-      if (playGold) scoreInfo.append(make('strong', `出牌积分 +${playGold}`, 'mahjong-preview-reward'));
+      if (playGold) scoreInfo.append(make('strong', `出牌金币 +${playGold}`, 'mahjong-preview-reward'));
       summary.append(handInfo, scoreInfo);
       const adjustment = meld.repeatFactor === 0.8 ? [make('span', '× 0.8', 'mahjong-op')] : [];
       if (selfDraw) adjustment.push(make('span', '× ' + meld.selfDrawMultiplier, 'mahjong-op'));
@@ -782,7 +782,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         crystalRows.append(make('dt', label), make('dd', value));
       }
       crystal.append(crystalHead);
-      if (playGold) crystal.append(make('strong', `出牌积分 +${playGold}`, 'mahjong-preview-reward'));
+      if (playGold) crystal.append(make('strong', `出牌金币 +${playGold}`, 'mahjong-preview-reward'));
       crystal.append(crystalRows);
       formula.replaceChildren(summary, calculation, crystal);
       const chipDetail = `底分：${formatMultiplier(meld.chipParts.join(' + '))} = ${meld.chips}`;
@@ -1009,7 +1009,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     find('draw-label').textContent = !game.deckCount ? '牌墙已空' : fullHand && !game.pendingDraw ? '打出所选' : '加摸';
     const drawPrice = find('draw-price');
     drawPrice.hidden = !game.deckCount || Boolean(game.pendingDraw) || fullHand;
-    if (!drawPrice.hidden) drawPrice.textContent = `${drawCost} 积分`;
+    if (!drawPrice.hidden) drawPrice.textContent = `${drawCost} 金币`;
     buttons.draw.disabled = blocked || locked || Boolean(game.pendingDraw) || !game.deckCount
       || (fullHand ? selected.length !== 1 : game.gold < drawCost);
     const discardLimit = discardTileLimitFor(game.props, game.discardBoostUsed ?? false);
@@ -1030,12 +1030,12 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     buttons.wealth.hidden = !meld || !game.discards || game.rulesVersion < WEALTH_CONVERSION_RULES
       || !(game.levels?.[WEALTH_BOOK.id] > 0);
     buttons.wealth.disabled = blocked || buttons.wealth.hidden || !game.discards || !game.deckCount;
-    buttons.wealth.textContent = `聚财 · +${play?.tiles.length ?? 0} 积分`;
+    buttons.wealth.textContent = `聚财 · +${play?.tiles.length ?? 0} 金币`;
     buttons.wealth.title = `消耗 1 次换牌机会，换回同样张数的牌；本关后续每手底分 +${wealthChips}。`;
     const playLabel = playIds.length < selected.length ? `出 ${playIds.length} 张` : '出牌';
     buttons.play.classList.toggle('is-self-draw', selfDraw);
     buttons.play.textContent = canFinishDraw ? '打出所选' : !meld ? '出牌'
-      : `${selfDraw ? '自摸' : playLabel} · ${meld.score.toLocaleString('zh-CN')} 分${playGold ? ` · +${playGold} 积分` : ''}`;
+      : `${selfDraw ? '自摸' : playLabel} · ${meld.score.toLocaleString('zh-CN')} 分${playGold ? ` · +${playGold} 金币` : ''}`;
     const selectionActions = find('selection-actions');
     const recommended = Boolean(hintCancels && meld && !locked && !game.pendingDraw && !selfDraw);
     selectionActions.classList.toggle('is-recommended', recommended);
@@ -1302,7 +1302,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         if (id === WEALTH_BOOK.id) {
           const effects = wealthBookEffects(level, game.gold);
           row.append(make('strong', `${WEALTH_BOOK.name}牌谱 · ${level} 阶`),
-            make('span', `过关 +${effects.roundGold} 积分 · 按余额 +${effects.mult} 倍 · ×${Number(effects.factor.toFixed(4))} · 可将合法牌型聚财`));
+            make('span', `过关 +${effects.roundGold} 金币 · 按余额 +${effects.mult} 倍 · ×${Number(effects.factor.toFixed(4))} · 可将合法牌型聚财`));
           return row;
         }
         const stats = HU_PLANETS[id] ? null : meldStats(id, game.levels, undefined, game.rulesVersion);
@@ -1310,7 +1310,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
           make('span', stats ? `${stats.chips} 底分 × ${stats.mult} 倍` : id === 'bigPairsBook' ? '五对、六对和七对系列各升一阶' : '该类胡牌各升一阶'));
         return row;
       })
-      : [make('p', '本局还没研读牌谱，小铺里每本 3 积分。', 'mahjong-joker-empty')];
+      : [make('p', '本局还没研读牌谱，小铺里每本 3 金币。', 'mahjong-joker-empty')];
     find('planet-levels').replaceChildren(...levelNodes);
     find('planet-count').textContent = levels.length ? `${levels.length} 本` : '';
   }
@@ -1342,7 +1342,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const copy = make('div', '', 'mahjong-tarot-copy');
       const triggerBonuses = {
         copy: '复制 1 张',
-        gold: `${game.rulesVersion >= PLAY_REWARDS_RULES ? '每张 ' : ''}+${tarotGoldFor(id, game.rulesVersion)} 积分`,
+        gold: `${game.rulesVersion >= PLAY_REWARDS_RULES ? '每张 ' : ''}+${tarotGoldFor(id, game.rulesVersion)} 金币`,
         quicksand: `弃牌 +${quicksandChipsFor(kind)} 底分`,
       };
       const bonus = enhance === 'diamond' ? `每次打出 +${diamondChipsPerPlayFor(game.rulesVersion)} 底分`
@@ -1362,7 +1362,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       row.append(make('div', enhance ? '牌库里已经没有可点化的牌种了。'
         : '牌库里已经没有可触发的牌种了。', 'mahjong-tarot-note'));
     }
-    const btn = make('button', `施展 · ${cost} 积分`, 'button primary');
+    const btn = make('button', `施展 · ${cost} 金币`, 'button primary');
     btn.type = 'button';
     btn.disabled = blocked || game.gold < cost || !Number.isInteger(kind) || Boolean(done);
     btn.addEventListener('click', () => act('buy-tarot', { item: id }));
@@ -1372,11 +1372,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   function renderShop(game, blocked) {
     const shop = game.shop;
     if (!shop) return;
-    find('shop-balance').textContent = `${game.gold ?? 0} 积分`;
+    find('shop-balance').textContent = `${game.gold ?? 0} 金币`;
     find('shop-kit-count').textContent = `${game.jokers.length} / ${MAX_KITS}`;
     const summary = shop.rewardSummary;
     find('shop-reward').textContent = summary
-      ? `过局 +${summary.base} · 余手 +${summary.handsBonus} · 利息 +${summary.interest} = +${summary.total} 积分`
+      ? `过局 +${summary.base} · 余手 +${summary.handsBonus} · 利息 +${summary.interest} = +${summary.total} 金币`
       : '';
     const routeName = game.buildRoute && BUILD_ROUTES[game.buildRoute]?.name;
     const carry = game.nextRoundCarry && `长明匣 · 下一关多 ${game.nextRoundCarry} 次换牌机会`;
@@ -1390,7 +1390,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const head = make('div', '', 'mahjong-card-head');
       head.append(jokerName('strong', joker), make('em', RARITY_LABELS[joker.rarity]));
       const desc = renderExampleText(make('small'), joker.description, { highlight: true });
-      const label = owned ? '已收下' : full ? '锦囊位已满' : `收下 · ${joker.cost} 积分`;
+      const label = owned ? '已收下' : full ? '锦囊位已满' : `收下 · ${joker.cost} 金币`;
       const btn = make('button', label, 'button primary');
       btn.type = 'button';
       btn.dataset.buyJoker = id;
@@ -1415,7 +1415,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
           ? game.propSuits.clearSuit : undefined;
         const desc = renderExampleText(make('small'), propDescription(prop, game.rulesVersion), { highlight: true, suit });
         card.append(head, desc);
-        const btn = make('button', `买下 · ${cost} 积分`, 'button primary');
+        const btn = make('button', `买下 · ${cost} 金币`, 'button primary');
         btn.type = 'button';
         btn.dataset.buyProp = id;
         btn.disabled = blocked || game.gold < cost;
@@ -1452,12 +1452,12 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         head.append(renderExampleText(make('strong'), `${planetName(id)}牌谱`),
           make('em', bought ? `已升至 ${level} 阶` : level ? `${level}阶 → ${level + 1}阶` : '研读至 1 阶'));
         const upgradeText = game.rulesVersion >= PLANET_UPGRADE_RULES
-          ? id === 'long' ? '每升一阶，长顺出牌奖励 +1 积分'
+          ? id === 'long' ? '每升一阶，长顺出牌奖励 +1 金币'
             : id === 'triple' ? '每升一阶，刻子得分额外 ×1.5 倍' : ''
           : '';
         const description = wealthBook
-          ? `每升一阶，过关奖励再 +${WEALTH_BOOK.goldPerLevel} 积分，出牌前每持有 ${WEALTH_BOOK.goldPerMultiplier} 积分再 +${WEALTH_BOOK.multPerStep} 倍，得分再 ×${WEALTH_BOOK.factor}。`
-            + '选中可出的牌型可聚财：每张换 1 积分，并将牌点总和 ×2 累加为本关后续每手底分；消耗 1 次换牌机会并换回同样张数的牌，不消耗出牌次数。'
+          ? `每升一阶，过关奖励再 +${WEALTH_BOOK.goldPerLevel} 金币，出牌前每持有 ${WEALTH_BOOK.goldPerMultiplier} 金币再 +${WEALTH_BOOK.multPerStep} 倍，得分再 ×${WEALTH_BOOK.factor}。`
+            + '选中可出的牌型可聚财：每张换 1 金币，并将牌点总和 ×2 累加为本关后续每手底分；消耗 1 次换牌机会并换回同样张数的牌，不消耗出牌次数。'
           : upgradeText || (id === 'bigPairsBook' ? '五对、六对和七对系列各升一阶 · 每种牌型加成不同' : HU_PLANETS[id] ? '该类胡牌各升一阶 · 每种牌型加成不同' : meld.family === '川麻胡牌'
           ? `该系胡牌各升一阶 · +${meld.levelChips} 底分、+${meld.levelMult} 倍/阶`
           : id === 'pair' && game.rulesVersion >= 31
@@ -1466,7 +1466,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
               ? '顺子和长顺各升一阶 · 每种牌型加成不同'
               : `永久 +${meld.levelChips} 底分、+${meld.levelMult} 倍`);
         const desc = renderExampleText(make('small'), description, { highlight: true });
-        const btn = make('button', bought ? '已研读' : `研读 · ${PLANET_COST} 积分`, 'button primary');
+        const btn = make('button', bought ? '已研读' : `研读 · ${PLANET_COST} 金币`, 'button primary');
         btn.type = 'button';
         btn.dataset.buyPlanet = id;
         btn.disabled = blocked || game.gold < PLANET_COST || bought;
@@ -1499,7 +1499,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
           renderTarotDetail(card, game, id, blocked);
           return card;
         }
-        const btn = make('button', cost ? `施展 · ${cost} 积分` : '免费施展', 'button primary');
+        const btn = make('button', cost ? `施展 · ${cost} 金币` : '免费施展', 'button primary');
         btn.type = 'button';
         btn.dataset.buyTarot = id;
         btn.disabled = blocked || game.gold < cost;
@@ -1509,7 +1509,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       : [make('p', '这批点化符已用完。', 'mahjong-shop-empty')];
     find('shop-tarots').replaceChildren(...tarotCards);
 
-    buttons.reroll.textContent = shop.rerollCost ? `刷新 · ${shop.rerollCost} 积分` : '免费刷新';
+    buttons.reroll.textContent = shop.rerollCost ? `刷新 · ${shop.rerollCost} 金币` : '免费刷新';
     buttons.reroll.disabled = blocked || game.gold < shop.rerollCost;
     const nextBlind = BLINDS[game.round + 1];
     buttons['next-round'].textContent = nextBlind
@@ -1709,7 +1709,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       tableStat('可出牌', String(game.plays)),
       tableStat('换牌/摸打', String(game.discards)),
       tableStat('余牌', `${game.deckCount}/${game.deckSize ?? 108}`),
-      tableStat('积分', String(game.gold ?? 0), 'gold'),
+      tableStat('金币', String(game.gold ?? 0), 'gold'),
       tableStat('总得分', (game.points ?? 0).toLocaleString('zh-CN')),
     );
     renderBonuses(game);

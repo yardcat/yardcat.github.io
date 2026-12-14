@@ -7,7 +7,7 @@ import {
   HOARDER_ROUND_RULES, WEALTH_CONVERSION_RULES,
   quicksandChipsFor, rerollBaseCostFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit, wealthBookEffects,
-} from './mahjong-rules.mjs?v=3.6.93';
+} from './mahjong-rules.mjs?v=3.6.94';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -474,12 +474,12 @@ function discardEffects(run, tiles) {
     run.discardRebateUsed = true;
     const rebate = run.rulesVersion >= KIT_REFRESH_RULES ? 3 : 2;
     run.gold += rebate;
-    notices.push(`弃牌回礼 +${rebate} 积分`);
+    notices.push(`弃牌回礼 +${rebate} 金币`);
   }
   return notices.length ? ` ${notices.join(' · ')}` : '';
 }
 
-// 计分预览和正式出牌都用实际打出的牌以及出牌前的积分余额。
+// 计分预览和正式出牌都用实际打出的牌以及出牌前的金币余额。
 export function playRewardsFor(meld, tiles, game) {
   const rulesVersion = game.rulesVersion ?? CURRENT_RULES;
   const huGold = meld.family === '川麻胡牌' ? meld.huGold ?? HU_GOLD : 0;
@@ -524,7 +524,7 @@ function convertMeldToWealth(run, ids) {
     || selected.some(tile => [1, 9].includes(tileRank(tile.kind)))) growJoker(run, 'scrap');
   run.recentIds = drawFromDeck(run, selected.length);
   const effect = discardEffects(run, selected);
-  return { notice: `聚财 · 消耗 1 次换牌，获得 ${selected.length} 积分 · 本关底分 +${chips}${effect}` };
+  return { notice: `聚财 · 消耗 1 次换牌，获得 ${selected.length} 金币 · 本关底分 +${chips}${effect}` };
 }
 
 function play(run, ids, shuffleItems, shuffleBoss) {
@@ -674,17 +674,17 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     run.phase = 'shop';
     run.shop = rollShop(run, shuffleItems, { base, handsBonus, interest, total });
     if (propCountFor(run.props, 'freeReroll')) run.shop = withFreeReroll(run.shop);
-    const extras = [playGold && `出牌奖励 +${playGold} 积分`, drawRefund && `借东风返还 ${drawRefund} 积分`,
-      feedback.hoarderGold && run.rulesVersion >= HOARDER_ROUND_RULES && `守财猫 +${feedback.hoarderGold} 积分`,
-      feedback.yearKeeperGold && `守岁符 +${feedback.yearKeeperGold} 积分`,
-      feedback.unusedDiscardsGold && `余换生金 +${feedback.unusedDiscardsGold} 积分`].filter(Boolean);
+    const extras = [playGold && `出牌奖励 +${playGold} 金币`, drawRefund && `借东风返还 ${drawRefund} 金币`,
+      feedback.hoarderGold && run.rulesVersion >= HOARDER_ROUND_RULES && `守财猫 +${feedback.hoarderGold} 金币`,
+      feedback.yearKeeperGold && `守岁符 +${feedback.yearKeeperGold} 金币`,
+      feedback.unusedDiscardsGold && `余换生金 +${feedback.unusedDiscardsGold} 金币`].filter(Boolean);
     return { feedback, ...(extras.length && { notice: extras.join(' · ') }) };
   }
   if (!run.plays) {
     run.recentIds = [];
     return { reason: 'failed', feedback };
   }
-  const notes = playGold ? [`出牌奖励 +${playGold} 积分`] : [];
+  const notes = playGold ? [`出牌奖励 +${playGold} 金币`] : [];
   if (copyFired) notes.push(copyReady ? '复制符已触发 · 请选一张手牌复制' : '手牌已满，复制符未触发');
   if (copyReady) {
     // 留住补牌，等玩家选完复制目标再补，避免复制后超过 14 张。
@@ -832,7 +832,7 @@ export function moveRun(run, input, options = {}) {
         return { error: `锦囊位已满（最多 ${MAX_KITS} 个）。` };
       }
       const cost = jokerFor(item, run.rulesVersion).cost;
-      if (run.gold < cost) return { error: `积分不够，请「${JOKERS[item].name}」需要 ${cost} 积分。` };
+      if (run.gold < cost) return { error: `金币不够，请「${JOKERS[item].name}」需要 ${cost} 金币。` };
       run.gold -= cost;
       run.jokers = [...run.jokers, item];
       run.shop = { ...run.shop, jokers: run.shop.jokers.filter(id => id !== item), notice: `已收下锦囊「${JOKERS[item].name}」。` };
@@ -846,8 +846,8 @@ export function moveRun(run, input, options = {}) {
       const owned = propCountFor(run.props, item);
       if (owned >= propCapFor(prop, run.rulesVersion)) return { error: `「${prop.name}」本局已经备满。` };
       const cost = propCostFor(prop, run.rulesVersion);
-      if (run.gold < cost) return { error: `积分不够，「${prop.name}」需要 ${cost} 积分。` };
-      // 清一门先校验上架锁定的花色，再扣钱，避免失败还扣积分。
+      if (run.gold < cost) return { error: `金币不够，「${prop.name}」需要 ${cost} 金币。` };
+      // 清一门先校验上架锁定的花色，再扣钱，避免失败还扣金币。
       let clearedSuit = null;
       let clearedIds = [];
       if (item === 'clearSuit') {
@@ -872,7 +872,7 @@ export function moveRun(run, input, options = {}) {
     }
     if (action === 'buy-planet') {
       if (!run.shop?.planets.includes(item)) return { error: '小铺里没有这卷牌谱。' };
-      if (run.gold < PLANET_COST) return { error: `积分不够，研读牌谱需要 ${PLANET_COST} 积分。` };
+      if (run.gold < PLANET_COST) return { error: `金币不够，研读牌谱需要 ${PLANET_COST} 金币。` };
       const name = planetName(item);
       run.gold -= PLANET_COST;
       const nextLevel = nextPlanetLevel(run, item);
@@ -895,7 +895,7 @@ export function moveRun(run, input, options = {}) {
       // 点化符的牌种（含精英桌翡翠）已随机锁定，传进来的目标会被忽略。
       const target = prize ? run.shop?.eliteRuneKind : run.shop?.tarotKinds?.[id]?.kind;
       const cost = prize ? 0 : tarotCostFor(TAROTS[id], run.rulesVersion);
-      if (run.gold < cost) return { error: `改牌需要 ${cost} 积分。` };
+      if (run.gold < cost) return { error: `改牌需要 ${cost} 金币。` };
       const notice = editDeck(run, id, target, sources);
       if (!notice) return { error: '没有可改造的牌，或牌库里的这种牌已经点化过了。' };
       if (prize) run.eliteRune = false;
@@ -909,7 +909,7 @@ export function moveRun(run, input, options = {}) {
       const tarot = TAROTS[item];
       if (!itemAvailableInRules(tarot, run.rulesVersion)) return { error: '小铺里没有这张牌符。' };
       const cost = tarotCostFor(tarot, run.rulesVersion);
-      if (run.gold < cost) return { error: `积分不够，请「${tarot.name}」需要 ${cost} 积分。` };
+      if (run.gold < cost) return { error: `金币不够，请「${tarot.name}」需要 ${cost} 金币。` };
       // 点化符：把架上锁定的牌种全部点化，下一关生效。
       if (tarot.enhance) {
         const notice = editDeck(run, item, run.shop?.tarotKinds?.[item]?.kind, []);
@@ -936,12 +936,12 @@ export function moveRun(run, input, options = {}) {
       run.gold -= cost;
       run.gold += tarot.grantGold;
       run.shop = { ...run.shop, tarots: run.shop.tarots.filter(id => id !== item),
-        notice: `「${tarot.name}」生财：收获 ${tarot.grantGold} 积分！` };
+        notice: `「${tarot.name}」生财：收获 ${tarot.grantGold} 金币！` };
       return {};
     }
     if (action === 'reroll') {
       const paidCost = run.shop?.rerollCost ?? rerollBaseCostFor(run.rulesVersion);
-      if (run.gold < paidCost) return { error: `刷新商店需要 ${paidCost} 积分。` };
+      if (run.gold < paidCost) return { error: `刷新商店需要 ${paidCost} 金币。` };
       run.gold -= paidCost;
       const nextCost = run.shop.nextPaidRerollCost ?? (paidCost + 1);
       run.shop = rollShop(run, shuffleItems, run.shop.rewardSummary, nextCost);
@@ -1023,7 +1023,7 @@ export function moveRun(run, input, options = {}) {
     if (run.hand.length >= HAND_LIMIT) return { error: '请先打出一张手牌。' };
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
     const cost = drawCostFor(run);
-    if (run.gold < cost) return { error: `本次加摸需要 ${cost} 积分。` };
+    if (run.gold < cost) return { error: `本次加摸需要 ${cost} 金币。` };
     if (propCountFor(run.props, 'pickThree') > 0) {
       const picked = run.deck.slice(0, Math.min(3, run.deck.length));
       run.deck = run.deck.slice(picked.length);
@@ -1044,7 +1044,7 @@ export function moveRun(run, input, options = {}) {
   if (action === 'draw') {
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
     const cost = drawCostFor(run);
-    if (run.gold < cost) return { error: `本次加摸需要 ${cost} 积分。` };
+    if (run.gold < cost) return { error: `本次加摸需要 ${cost} 金币。` };
     let replaced = null;
     if (run.hand.length >= HAND_LIMIT) {
       replaced = selectTiles(run.hand, ids, 1, 1)?.[0];

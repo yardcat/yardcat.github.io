@@ -351,7 +351,7 @@ test('旧版弃牌增益叠加，三花聚顶只加下一手，换关清除本�
   run.jokers = ['threeSuitDiscard', 'discardMomentum'];
   const discarded = hand.slice(0, 4).map(tile => tile.id);
   const change = moveRun(run, { action: 'discard', ids: discarded });
-  assert.match(change.notice, /不过如此.*流沙符 \+100 底分.*弃牌回礼 \+2 积分/);
+  assert.match(change.notice, /不过如此.*流沙符 \+100 底分.*弃牌回礼 \+2 金币/);
   assert.equal(run.discards, 2);
   assert.equal(run.gold, STARTING_GOLD + 2);
   assert.equal(publicRun(run).discardBoostUsed, true);
