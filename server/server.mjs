@@ -80,6 +80,7 @@ const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 const FARM_ASSETS = new Set([
   '/farm', '/farm/', '/farm/index.html', '/farm/style.css', '/farm/gallery.js',
   '/farm/land.js', '/farm/world.js',
+  '/farm/art/sky.webp', '/farm/art/pigments.webp',
   '/farm/paint.js', '/farm/scenery.js', '/farm/sound.js', '/farm/art/cover.webp', '/farm/art/wheat.webp',
 ]);
 const POND_ASSETS = new Set([

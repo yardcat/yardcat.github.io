@@ -35,7 +35,7 @@ svg { width: 1.4em; height: 1.4em; fill: none; stroke: currentColor; stroke-widt
 .icons { position: absolute; width: 0; height: 0; }
 main { position: fixed; inset: 0; isolation: isolate; user-select: none; -webkit-user-select: none; }
 #painting, #poster, main::after { position: absolute; inset: 0; width: 100%; height: 100%; }
-#poster { object-fit: cover; }
+#poster { object-fit: cover; object-position: 66% center; }
 #poster:not([hidden]) + #painting { visibility: hidden; }
 #painting { cursor: pointer; touch-action: none; outline: none; }
 #painting:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; }
@@ -144,6 +144,7 @@ dialog::backdrop { background: #090e1d40; }
 .close { position: absolute; right: 14px; top: 19px; width: 44px; }
 h2 { font: 500 24px var(--serif); letter-spacing: .08em; }
 h3 { display: flex; align-items: center; justify-content: space-between; margin: 21px 0 10px; font-size: 15px; font-weight: 500; }
+dialog a { color: #ffdc95; text-underline-offset: .2em; }
 dialog p, dl, label { font-size: 13px; line-height: 1.85; color: #ede9e0dd; overflow-wrap: anywhere; }
 dialog h3 button, .files button { min-height: 30px; color: var(--gold); font-size: 13px; }
 .files { gap: 1em; }

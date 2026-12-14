@@ -1,4 +1,4 @@
-import { createWorld } from './world.js?v=1.2.0';
+import { createWorld } from './world.js?v=1.3.0';
 
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -6,7 +6,9 @@ export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 export function frame(aspect, imageAspect, view) {
   const w = Math.min(1, aspect / imageAspect) / view.zoom;
   const h = Math.min(1, imageAspect / aspect) / view.zoom;
-  return [clamp(view.x, w / 2, 1 - w / 2), clamp(view.y, h / 2, 1 - h / 2), w, h];
+  // 横竖屏切换时让农舍落在与封面相同的位置，细看仍以手势中心为准。
+  const x = view.mode === 'gallery' ? w / 2 + .66 * (1 - w) : view.x;
+  return [clamp(x, w / 2, 1 - w / 2), clamp(view.y, h / 2, 1 - h / 2), w, h];
 }
 
 const screenVertex = `#version 300 es
@@ -16,14 +18,6 @@ void main() {
   uv = vec2(p.x, 1.0 - p.y);
   gl_Position = vec4(2.0 * p - 1.0, 0.0, 1.0);
 }`;
-
-const camera = `
-uniform float clockTime;
-mat2 turn(float a) {
-  float c = cos(a), s = sin(a);
-  return mat2(c, -s, s, c);
-}
-`;
 
 const palette = `
 uniform int finish;
@@ -55,7 +49,7 @@ uniform sampler2D art;
 uniform vec4 crop;
 uniform vec2 light;
 uniform float shine;
-${camera}
+uniform float clockTime;
 ${palette}
 void main() {
   vec2 p = crop.xy + (uv - .5) * crop.zw;
@@ -79,44 +73,6 @@ void main() {
   col += shine * (relief + glow * .08 + glint + .025 * sin(5. * p.x + clockTime));
   outColor = vec4(col, 1.);
 }`;
-
-// 每只鸟的两侧翅膀由肩、腕、翼尖组成。向下拍时伸展，上抬时腕部先收拢。
-const birdVertex = `#version 300 es
-${camera}
-uniform vec4 crop;
-out float shade;
-const int corners[9] = int[9](0, 1, 2, 2, 1, 3, 2, 3, 4);
-void main() {
-  int index = gl_VertexID / 18;
-  float n = float(index);
-  int joint = corners[gl_VertexID % 9];
-  float side = (gl_VertexID % 18 < 9) ? 1. : -1.;
-  float flap = clockTime * (5.3 + n * .17) + n * 4.;
-  float wrist = .22 + sin(flap) * .39;
-  float extension = .84 - .14 * cos(flap);
-  vec2 wing = vec2(0., -.21);
-  if (joint == 1) wing = vec2(.02, -.04);
-  if (joint == 2) wing = vec2(.36, wrist * .5 - .08);
-  if (joint == 3) wing = vec2(.41, wrist * .5 + .06);
-  if (joint == 4) wing = vec2(extension, wrist + .28 * sin(flap - .86));
-  wing.x *= side;
-  wing = turn(.28 * sin(clockTime * .8 + n) - .23) * wing;
-  float flight = fract(.19 + clockTime * .021);
-  float column = floor((n + 1.) * .5);
-  float row = index % 2 == 0 ? -column : column;
-  vec2 p = vec2(1.05 - flight * 1.35 + column * .044,
-    .28 + row * .033 + .016 * sin(clockTime + n) + .06 * sin(6.28 * flight));
-  p += wing * vec2(.008, -.014) * (1. + .25 * sin(n * 3.7));
-  p = .5 + (p - crop.xy) / crop.zw;
-  shade = .64 + .15 * sin(n + flap * .15);
-  gl_Position = vec4(p.x * 2. - 1., 1. - p.y * 2., 0., 1.);
-}`;
-
-const birdFragment = `#version 300 es
-precision highp float;
-in float shade;
-out vec4 outColor;
-void main() { outColor = vec4(.07, .12, .17, shade); }`;
 
 // 麦田里的光尘随风飘动。用顶点编号固定位置，暂停时无需更新粒子缓存。
 const fleckVertex = `#version 300 es
@@ -172,7 +128,6 @@ function makeProgram(gl, vertex, fragment) {
 function createGL(gl) {
   const useArt = makeProgram(gl, screenVertex, background);
   const drawWorld = createWorld(gl, makeProgram, palette);
-  const useBirds = makeProgram(gl, birdVertex, birdFragment);
   const useFlecks = makeProgram(gl, fleckVertex, fleckFragment);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) {
@@ -203,10 +158,6 @@ function createGL(gl) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.enable(gl.BLEND);
-    const birds = useBirds();
-    gl.uniform1f(birds.clockTime, view.time);
-    gl.uniform4fv(birds.crop, crop);
-    gl.drawArrays(gl.TRIANGLES, 0, 7 * 18);
     if (view.dust && view.mode !== 'zoom') {
       const f = useFlecks();
       gl.uniform1f(f.clockTime, view.time);
