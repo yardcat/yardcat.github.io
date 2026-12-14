@@ -25,7 +25,7 @@ import { onRequest as treasure } from './api/garden/treasure.js';
 import { onRequest as mahjong, onFreeRequest as freeMahjong, onRecordsRequest as mahjongRecords } from './api/garden/mahjong.js';
 import { onRequest as shashaMatch } from './api/garden/shasha-match.js';
 import { onRequest as comments } from './api/comments.js';
-import { onRequest as pond } from './api/pond.js';
+import { onRequest as pond, subscribePond } from './api/pond.js';
 import { createFileKv } from './file-kv.js';
 import { createAdminHandler } from './admin/admin.mjs';
 
@@ -81,6 +81,9 @@ const POND_ASSETS = new Set([
   '/pond', '/pond/', '/pond/index.html', '/pond/garden.webp',
   '/pond/pond.css', '/pond/pond.js', '/pond/shoal.js', '/pond/koi.js', '/pond/water.js',
   '/pond/progress.mjs', '/pond/fishery.mjs', '/pond/fishing.js', '/pond/fishing.css',
+  '/pond/together.js',
+  '/pond/fish-world.js', '/pond/fish-models.js', '/pond/fish-coast.js',
+  '/pond/fish-rod.js', '/pond/fish-table.js', '/pond/fish-guests.js',
   '/pond/river-bend.webp', '/pond/sea-cove.webp', '/pond/kitchen.webp',
   '/pond/scene.js', '/pond/tide.js', '/pond/rules.mjs', '/pond/garden.glb',
   '/pond/vendor/three-r180.js', '/pond/vendor/LICENSE-three.txt',
@@ -248,6 +251,11 @@ async function handleRequest(req, res, mahjongOnly = false) {
     }
 
     const handler = routes.get(routeKey);
+
+    // 事件流要边写边送出，不能经过会一次性读完整个响应体的 sendWebResponse。
+    if (routeKey === '/api/pond/live' && req.method === 'GET') {
+      return await subscribePond(kv, res, url.searchParams.get('client'));
+    }
 
     if (handler) {
       if (req.method === 'OPTIONS') {

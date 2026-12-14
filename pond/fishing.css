@@ -1,181 +1,314 @@
 dialog.fishing {
-  width: min(95vw, 536px);
-  max-width: 96vw;
-  max-height: 94vh;
-  max-height: 94dvh;
-  padding: 17px clamp(12px, 4vw, 22px) 20px;
-  background: linear-gradient(145deg, #f8efd7, #fffcf3 42%, #fcf4df);
-  scrollbar-width: thin;
+  --tea: #183e36;
+  --cream: #fff6dd;
+  --citrus: #ffd574;
+  --glass: #102e2bd9;
+  --edge: max(16px, env(safe-area-inset-left));
+  --right: max(16px, env(safe-area-inset-right));
+  --size: clamp(.8rem, 1.55vw, .94rem);
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #194941;
+  color: var(--cream);
+  user-select: none;
+  -webkit-user-select: none;
 }
-.fishing h2 { margin-bottom: 5px; font-size: 1.3rem; }
-.fishing .f-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.fishing .purse { font-size: .82rem; color: var(--muted); }
-.fishing .purse b { color: #945213; font-size: 1rem; }
-.fishing .purse b::before {
-  content: '';
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: radial-gradient(#ac6418 24%, #f4cb66 28% 53%, #df9b32 60%);
-  vertical-align: -1px;
-  margin-right: 5px;
+dialog.fishing::backdrop { background: #153c35; backdrop-filter: none; }
+dialog.fishing h2 { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.fishing #panel { position: absolute; inset: 0; font-size: var(--size); line-height: 1.45; }
+dialog.fishing .icon {
+  top: var(--top);
+  right: var(--right);
+  z-index: 4;
+  width: 42px;
+  height: 42px;
+  color: var(--cream);
+  background: var(--glass);
+  border-color: #fff4d047;
 }
 .fishing #panel button {
-  border-radius: 12px;
-  background: #fffcf3;
-  border: 1px solid var(--line);
-  padding: 6px 10px;
   font-weight: 600;
   min-height: 39px;
+  border-radius: 30px;
+  padding: 5px clamp(10px, 1.6vw, 19px);
+  white-space: nowrap;
+  line-height: 1.22;
 }
-.fishing #panel button:is([aria-pressed="true"], .primary) {
-  background: linear-gradient(125deg, #377755, #23503e);
-  border-color: #2f6449;
-  color: #fffae8;
+.fishing #panel button:disabled { opacity: .71; cursor: default; }
+.fishing :is(button,canvas):focus-visible { outline-color: #fcb636; }
+.fishing .f-world {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
 }
-.fishing #panel button:disabled { color: #786f5f; background: #ede7d9; cursor: default; }
-.fishing #panel button.primary { width: 100%; min-height: 46px; font-size: 1rem; letter-spacing: .04em; }
-.fishing .tabs { margin: 9px 0; position: sticky; top: -17px; background: #fcf6e7; z-index: 2; padding: 5px 0; }
-.fishing .tabs button, .fishing .spots button, .fishing .methods button, .fishing .actions button { flex: 1; }
-.fishing #panel .tabs button { letter-spacing: .1em; padding-inline: 2px; }
-.fishing #panel .note { margin: 0; font-weight: 600; color: #98450d; }
-.fishing #panel .note:not(:empty) { padding-bottom: 9px; }
-.fishing #panel[data-fishing-tab="0"] .note { min-height: 31px; }
-.fishing #panel[data-fishing-tab="0"] .note:empty::before { content: '河海垂钓 · 塘中锦鲤只供观赏'; color: var(--muted); font-weight: 400; }
-.fishing .vista {
-  height: clamp(147px, 24vh, 208px);
-  margin-top: 10px;
-  background: #b3c7b2 center / cover no-repeat;
-  border-radius: 17px;
-  position: relative;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px #72581129;
-}
-.fishing .river { background-image: url('./river-bend.webp?v=1.0.0'); }
-.fishing .sea { background-image: url('./sea-cove.webp?v=1.0.0'); }
-.fishing .diner { background-image: url('./kitchen.webp?v=1.0.0'); height: 150px; }
-.fishing .diner > div:last-child {
+.fishing .f-world:active { cursor: grabbing; }
+.fishing .f-world:focus-visible { outline: 2px solid #fff1bd85; outline-offset: -2px; }
+.f-shade {
   position: absolute;
-  inset: auto 10px 10px;
-  padding: 6px 12px;
-  background: #fff9e8ee;
-  border-radius: 11px;
-  font-size: .84rem;
+  inset: 0;
+  background: linear-gradient(#0d1e2352, transparent 21%, transparent 67%, #0b1e22a1);
+  pointer-events: none;
 }
-.fishing .diner b { font-family: serif; font-size: 1rem; }
-.fishing .float {
+.f-bar {
   position: absolute;
-  top: 69%;
-  left: 50%;
-  height: 32px;
-  width: 8px;
-  background: linear-gradient(#ef441b 30%, #fffcd3 30% 50%, #db421e 50% 78%, #224439 78%);
-  border-radius: 45%;
-  box-shadow: 0 1px 3px #071c25;
-  animation: drift 2s ease-in-out infinite alternate;
+  top: var(--top);
+  left: var(--edge);
+  right: calc(52px + var(--right));
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
 }
-.fishing .float::before {
+.f-nav, .f-locations, .purse, .f-order, .f-options, .f-gauge, .fishing #panel .note:not(:empty) {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  padding: 3px;
+  background: var(--glass);
+  border-radius: 28px;
+  box-shadow: 0 4px 15px #0f24241c;
+  border: 1px solid #fff8d640;
+}
+.f-nav, .f-locations, .f-options { pointer-events: auto; }
+.fishing #panel [aria-pressed="true"] {
+  background: var(--cream);
+  color: var(--tea);
+  box-shadow: 0 2px 5px #0002;
+}
+.fishing #panel button:enabled:hover { box-shadow: inset 0 0 0 1px #f7c463b0; }
+.fishing #panel .f-nav button { min-height: 35px; }
+.fishing .purse {
+  padding: 0 16px;
+  min-height: 42px;
+  gap: 13px;
+  white-space: nowrap;
+}
+.fishing #panel .pair-badge {
+  pointer-events: auto;
+  position: absolute;
+  right: -52px;
+  top: 49px;
+  min-height: 32px;
+  padding: 5px 12px;
+  font-size: .91em;
+  color: #ffe7a0;
+  border: 1px solid #fff6da57;
+  background: var(--glass);
+}
+.fishing #panel .pair-panel [data-fish="wave"] { color: #fff3d9; background: #b84c2e; }
+.purse span { font-size: .84em; }
+.purse b { display: flex; align-items: center; color: var(--citrus); gap: .46em; }
+.purse b::before {
   content: '';
-  position: absolute;
-  bottom: 98%;
-  left: 3px;
-  height: 65vw;
-  border-left: 1px solid #fff9dcce;
-  transform: rotate(-57deg);
-  transform-origin: bottom;
-}
-.fishing .float::after {
-  content: '';
-  position: absolute;
-  bottom: -5px;
-  left: -24px;
-  width: 54px;
-  height: 12px;
-  border: 2px solid #fffbe1;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  animation: rings 2s ease-out infinite;
+  background: radial-gradient(#7f3e19 22%, #ffda7d 26% 51%, #d79737 55%);
 }
-.fishing .wait .float { animation-duration: .65s; }
-.fishing .bite .float { top: 78%; animation-duration: .14s; }
-.fishing .bite .float::after { animation-duration: .5s; }
-.fishing #panel .bite ~ button.primary { background: #b74c17; border-color: #a04413; }
-@keyframes drift { to { transform: translateY(-5px) rotate(8deg); } }
-@keyframes rings { from { transform: scale(.3); } to { transform: scale(1.8); opacity: 0; } }
-.fishing .landing {
+.f-tray {
   position: absolute;
-  inset: 9% 22%;
+  top: var(--top);
+  inset-inline: 0;
   display: grid;
   justify-items: center;
-  align-content: center;
-  background: #fffaede8;
-  box-shadow: 0 8px 22px #142f263b;
-  border: 1px solid #fffbec;
-  border-radius: 48% 48% 16px 16px;
-  animation: landed .33s ease-out;
+  gap: 10px;
+  pointer-events: none;
 }
-.fishing .landing b { font: bold 1.05rem/1.6 serif; }
-.fishing .landing span { color: #904d11; font-size: .82rem; }
-.fishing .landing svg { width: 110px; }
-@keyframes landed { from { opacity: .3; transform: translateY(22px) scale(.8); } }
-.fishing .stats { margin: 8px 0; color: var(--muted); font-size: .8rem; }
-.fishing #panel .stats button { padding: 4px 8px; min-height: 35px; }
-.fishing .guide { text-align: center; font-size: .8rem; padding: 9px 0 3px; }
-.fishing .actions { margin-top: 9px; }
-.fishing h3 { margin: 12px 0 6px; font-size: .91rem; }
-.fishing .stock { border-bottom: 1px solid var(--line); padding: 6px 0; }
-.fishing .stock div { flex: 1; }
-.fishing .stock svg { width: 17%; }
-.fishing .unknown svg { filter: grayscale(1); opacity: .5; }
-.fishing small { display: block; color: var(--muted); font-size: .76rem; }
-.fishing #panel .stock button { padding: 5px 8px; font-size: .81rem; }
-.fishing .ingredients { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.fishing #panel .ingredients button, .fishing #panel .methods button { padding: 4px 1px; font-size: .82rem; }
-.fishing .ingredients svg { width: 58px; margin: auto; }
-.fishing .methods + .guide { padding-bottom: 10px; }
-.fishing .equipment { padding: 10px 0; border-top: 1px solid var(--line); }
-.fishing .equipment b { font: bold 1.05rem serif; }
-.fishing .equipment span { color: #8c511b; }
-.fishing .equipment p { margin: 4px 0 8px; font-size: .82rem; }
-.fishing #panel .equipment button { width: 100%; font-size: .88rem; min-height: 40px; }
-@media (max-height: 520px) {
-  .fishing .vista { height: 125px; }
-  .fishing .landing svg { width: 78px; }
-  .fishing .tabs { position: static; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fishing .float, .fishing .float::after, .fishing .landing { animation: none; }
-}
-.fishing .cookbook { padding: 12px 0 0; font-size: .84rem; }
-.fishing summary { cursor: pointer; font-weight: bold; padding-block: 5px; }
-.fishing summary:focus-visible { outline: 2px solid var(--gold); }
-.fishing .cookbook .f-row { padding: 7px 0; border-bottom: 1px solid var(--line); }
-.fishing .cookbook b { color: #92520c; }
-.fishing .plate {
+.fishing #panel .f-locations button { min-height: 36px; font-family: 'Songti SC', 'SimSun', serif; font-size: 1.1em; letter-spacing: .06em; }
+.f-order { padding: 9px 20px; gap: 9px; max-width: min(450px, 94vw); border-radius: 16px; }
+.f-order b { color: var(--citrus); }
+.f-order span { font-size: .92em; }
+.f-sub { display: flex; gap: 7px; pointer-events: auto; }
+.fishing #panel .f-sub button { background: #142c2da8; min-height: 35px; padding: 4px 14px; font-size: .9em; }
+.f-target {
+  pointer-events: none;
   position: absolute;
-  left: 50%;
-  top: 18px;
-  margin-left: -64px;
-  width: 128px;
-  background: radial-gradient(ellipse, #daac6d 40%, #ffefcf 45%, #fffaf0 60%, #83a79b 62%, #fffaf0 67%);
+  inset: 50% auto auto 50%;
+  transform: translate(-50%,-50%);
+  width: 21px;
+  height: 21px;
   border-radius: 50%;
-  box-shadow: 0 6px 12px #48220b55;
-  animation: landed .35s ease-out;
+  border: 1.5px solid #fffff6e6;
+  box-shadow: 0 0 0 1px #1e382d49;
+  background: radial-gradient(white 2px, transparent 2.4px);
 }
-.fishing .plate svg { width: 101px; margin: auto; filter: sepia(.7) saturate(1.6); }
-.fishing .plate i {
+.f-stick {
   position: absolute;
-  left: 49%;
-  top: 0;
-  width: 4px;
-  height: 17px;
+  left: calc(var(--edge) + 2vw);
+  bottom: calc(var(--bottom) + 3vh);
+  width: clamp(82px, 13vmin, 115px);
+  aspect-ratio: 1;
+  touch-action: none;
   border-radius: 50%;
-  background: white;
-  box-shadow: -16px -3px white, 16px 4px white;
-  filter: blur(2px);
-  animation: steam 1.6s ease-out infinite;
+  border: 1px solid #fffcdd96;
+  background: #0a272849;
+  display: grid;
+  place-items: center;
+  cursor: move;
 }
-@keyframes steam { to { opacity: 0; transform: translate(4px,-19px) scale(1.6); } }
-@media (prefers-reduced-motion: reduce) {
-  .fishing .plate, .fishing .plate i { animation: none; }
+.f-stick i {
+  width: 42%;
+  height: 42%;
+  border-radius: 50%;
+  background: #fffae29c;
+  box-shadow: 0 3px 9px #0002, inset 0 0 0 2px #fffc;
+}
+.f-stick::before, .f-stick::after { content: ''; position: absolute; inset: 7px 49%; background: linear-gradient(#fff7da 6%,transparent 6% 94%,#fff7da 94%); }
+.f-stick::after { transform: rotate(90deg); }
+.f-controls {
+  position: absolute;
+  inset: auto var(--right) calc(var(--bottom) + 6px) var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  align-items: center;
+  pointer-events: none;
+  text-align: center;
+}
+.f-controls .f-primary { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.f-primary span, .f-hint {
+  color: #fffdf4;
+  font-weight: 600;
+  letter-spacing: .035em;
+  text-shadow: 0 1px 4px #061510, 0 0 9px #061510;
+}
+.f-hint { background: #102a2e89; border-radius: 22px; padding: 6px 16px; }
+.fishing #panel .primary {
+  min-height: 54px;
+  min-width: clamp(155px, 19vw, 234px);
+  padding: 9px 25px;
+  background: linear-gradient(#ffe396, #ffc258);
+  border: 1px solid #fff0b4;
+  box-shadow: inset 0 -3px 0 #c47b2961, 0 6px 18px #18302e38;
+  color: #412911;
+  font: bold clamp(1.05rem, 1.85vw, 1.25rem)/1.2 'Songti SC', 'SimSun', serif;
+  letter-spacing: .1em;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.fishing #panel[data-phase="bite"] .primary { background: #f35420; color: white; }
+.fishing #panel[data-phase="bite"] .f-hint { background: #9a3512db; }
+.f-options { max-width: 100%; }
+.f-options.ingredients {
+  position: relative;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  max-width: min(95%, 580px);
+}
+.fishing #panel .f-options button { min-height: 36px; }
+.f-gauge { width: min(88vw, 350px); display: grid; padding: 9px 16px; border-radius: 16px; }
+.f-gauge label { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.f-gauge progress { margin: 0; background: #0b231f; height: 9px; }
+.f-gauge progress::-webkit-progress-bar { background: #0b231f; }
+.f-gauge progress::-webkit-progress-value { background: var(--fill, #ffcd65); }
+.f-gauge progress::-moz-progress-bar { background: var(--fill, #ffcd65); }
+.stress { --fill: #84ebbf; }
+.stress.taut { --fill: #ff7445; }
+.fishing #panel .note {
+  position: absolute;
+  inset: 26% auto auto 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--cream);
+  width: max-content;
+  max-width: 92vw;
+  z-index: 3;
+  pointer-events: none;
+}
+.fishing #panel .note:empty { display: none; }
+.f-drawer {
+  position: absolute;
+  inset: calc(var(--top) + 58px) auto var(--bottom) var(--edge);
+  width: min(435px, 100% - var(--right) - var(--edge));
+  padding: 0 18px 18px;
+  background: #fffaee;
+  border: 1px solid #f9ecc8;
+  box-shadow: 0 14px 42px #162d2c55;
+  color: var(--tea);
+  border-radius: 23px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  z-index: 2;
+}
+.f-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.drawer-heading { position: sticky; top: 0; z-index: 1; background: #fffaee; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.drawer-heading b, .equipment b { font: bold 1.1rem 'Songti SC', serif; }
+.fishing #panel .f-drawer button { padding-inline: 12px; background: #ebe8d3; }
+.fishing #panel .f-drawer :is(.buy, [data-fish^="dish"]) { background: var(--tea); color: var(--cream); }
+.f-drawer .stock { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.stock i { width: 10px; height: 28px; border-radius: 10px; background: var(--scale); }
+.stock div { flex: 1; }
+.f-drawer small { display: block; color: var(--muted); margin-top: 2px; }
+.f-drawer .stats, .f-drawer h3 { margin-top: 15px; }
+.f-drawer h3 { font-size: 1.05em; color: #94531b; }
+.f-drawer p { margin: 8px 0; }
+.equipment { padding-block: 18px; border-bottom: 1px solid var(--line); }
+.equipment button { width: 100%; }
+@media (max-width: 1150px) {
+  .f-tray { top: calc(var(--top) + 54px); gap: 7px; }
+  .fishing #panel .note { top: 34%; }
+}
+@media (max-width: 650px) {
+  .fishing #panel .pair-badge { top: 48px; right: 0; }
+  .fishing #panel[data-place="0"] .f-tray { justify-items: start; left: var(--edge); }
+  .fishing #panel[data-place="1"] .f-tray { top: calc(var(--top) + 85px); }
+  dialog.fishing { --edge: max(8px, env(safe-area-inset-left)); --right: max(8px, env(safe-area-inset-right)); }
+  .fishing #panel .f-nav button { padding-inline: clamp(7px, 2.2vw, 12px); }
+  .f-nav { gap: 0; }
+  .purse span { display: none; }
+  .fishing .purse { padding-inline: 9px; }
+  .f-order { padding: 8px 13px; gap: 5px; flex-direction: column; text-align: center; }
+  .f-controls { gap: 7px; }
+  .f-controls .f-primary { gap: 6px; flex-direction: column; }
+  .fishing #panel .primary { min-height: 49px; }
+  .fishing #panel .methods button { padding-inline: clamp(4px,1.6vw,10px); font-size: clamp(.7rem,3.14vw,.82rem); }
+  .f-stick { bottom: calc(var(--bottom) + 4px); width: 76px; }
+  .fishing #panel[data-phase="ready"] .f-primary { margin-left: 36px; }
+  /* 窄屏抽屉横跨整个视口，顶部留出第二行的渔记入口。 */
+  .f-drawer { top: calc(var(--top) + 88px); padding-inline: 12px; }
+}
+@media (max-width: 370px) {
+  .fishing #panel .f-nav button { padding-inline: 5px; }
+  .purse b::before { display: none; }
+  .fishing .purse { padding-inline: 5px; font-size: .91em; }
+  .fishing #panel .f-drawer button { padding-inline: 8px; }
+}
+@media (max-height: 620px) {
+  .f-tray { gap: 4px; }
+  .f-controls { gap: 4px; }
+  .fishing #panel .primary { min-height: 43px; }
+  .fishing #panel :is(.f-options, .f-locations, .f-sub) button { min-height: 32px; }
+  .fishing #panel .note { top: 43%; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  dialog.fishing { --top: max(7px, env(safe-area-inset-top)); --bottom: max(5px, env(safe-area-inset-bottom)); }
+  .f-tray { top: calc(var(--top) + 49px); left: var(--edge); right: auto; justify-items: start; max-width: 37%; }
+  .f-order { display: block; font-size: .87em; padding: 8px 10px; }
+  .f-order span { display: block; }
+  .f-controls { align-items: end; }
+  .f-controls .f-primary { gap: 6px; flex-direction: row; }
+  .f-controls .f-hint { max-width: 52vw; }
+  .fishing #panel[data-phase="menu"] .f-options { max-width: 44vw; }
+  .fishing #panel .methods button { padding-inline: 5px; font-size: .76rem; white-space: normal; }
+  .fishing #panel .f-options button { padding-block: 3px; }
+  .fishing #panel[data-phase="menu"] .f-primary span { display: none; }
+  .fishing #panel .f-gauge { width: 33vw; }
+  .f-stick { width: 74px; bottom: var(--bottom); }
+  .fishing #panel .f-nav button { padding-inline: 8px; }
 }

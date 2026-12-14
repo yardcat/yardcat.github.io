@@ -1,4 +1,4 @@
-import * as T from './vendor/three-r180.js';
+import * as T from './vendor/three-r180.js?v=2.0.0';
 
 const vertex = `
   varying vec3 world;

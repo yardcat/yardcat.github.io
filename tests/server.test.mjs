@@ -169,6 +169,72 @@ describe('一亩方塘', () => {
     assert.equal(saved.state.names[fish.id], fish.name);
     assert.deepEqual(JSON.parse(await readFile(path.join(dataDir, 'pond.json'), 'utf8')), saved);
   });
+
+  it('匿名同伴去重、同时收竿、断线重发和共同消费', { timeout: 15000 }, async () => {
+    const first = 'a'.repeat(32), second = 'b'.repeat(32);
+    const connections = new AbortController();
+    const read = async () => (await fetch(BASE+'/api/pond')).json();
+    const submit = (client, revision, op, extra) =>
+      post('/api/pond', { action: 'fishery', client, revision, op, ...extra });
+    async function listen(client) {
+      const res = await fetch(BASE+'/api/pond/live?client='+client, { signal: connections.signal });
+      assert.match(res.headers.get('content-type'), /text\/event-stream/);
+      const stream = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      return async predicate => {
+        for (;;) {
+          while (buffer.includes('\n\n')) {
+            const split = buffer.indexOf('\n\n');
+            const event = buffer.slice(0,split);
+            buffer = buffer.slice(split+2);
+            if (event.startsWith('data: ')) {
+              const value = JSON.parse(event.slice(6));
+              if (predicate(value)) return value;
+            }
+          }
+          const { value, done } = await stream.read();
+          assert.equal(done,false);
+          buffer += value;
+        }
+      };
+    }
+    try {
+      const snapshot = await read();
+      const a = await listen(first);
+      assert.equal((await a(v => 'online' in v)).online,false);
+      await listen(first);
+      assert.equal((await a(v => 'online' in v)).online,false);
+      const b = await listen(second);
+      await Promise.all([a(v => v.online), b(v => v.online)]);
+      const cast = (client, key, spot) => submit(client,snapshot.revision,'catch',{ ticket: key.repeat(32), spot });
+      const catches = await Promise.all([cast(first,'1',0),cast(second,'2',1)]);
+      assert.deepEqual(catches.map(r => r.status),[200,200]);
+      const [{ receipt: river }, { receipt: sea }] = await Promise.all(catches.map(r => r.json()));
+      assert.ok(river.id < 8 && sea.id >= 8);
+      const again = await (await cast(first,'1',0)).json();
+      assert.deepEqual(again.receipt,river);
+      assert.equal(again.revision,snapshot.revision+2);
+      const pushed = await b(v => v.revision === again.revision);
+      assert.equal(pushed.state.fishery.stock[river.id],1);
+      assert.equal(pushed.state.fishery.stock[sea.id],1);
+      assert.ok(pushed.state.fishery.journal.every(row => !('player' in row)));
+      const meal = await (await submit(second,again.revision,'cook',{ id: river.id, style: 2 })).json();
+      assert.equal(meal.state.fishery.stock[river.id],0);
+      const sold = await (await submit(first,meal.revision,'sell',{ id: sea.id })).json();
+      const buy = client => submit(client,sold.revision,'upgrade',{ id: 1 });
+      const orders = await Promise.all([buy(first),buy(second)]);
+      assert.deepEqual(orders.map(r => r.status).sort(),[200,409]);
+      const upgraded = await a(v => v.revision === sold.revision+1);
+      assert.equal(upgraded.state.fishery.levels[1],2);
+      assert.equal(upgraded.state.fishery.coins,sold.state.fishery.coins-35);
+      await submit(first,upgraded.revision,'wave');
+      const waved = await b(v => v.revision === upgraded.revision+1);
+      assert.equal(waved.state.fishery.journal[0].op,'wave');
+      assert.deepEqual(await read(),waved);
+    } finally {
+      connections.abort();
+    }
+  });
 });
 
 describe('庭院接口', () => {

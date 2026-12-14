@@ -1,5 +1,7 @@
 // 下标是存档里的鱼种编号。新增鱼种只往末尾追加，锦鲤不进入渔获。
 export const waters = ['柳溪河湾', '听潮海湾'];
+export const journalLimit = 24;
+export const validId = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
 export const methods = ['姜葱清蒸', '酱香红烧', '炭火盐烤'];
 export const species = [
   // 名称、钓点、竿级、单价、相对权重、拿手做法、背色、体形
@@ -51,6 +53,8 @@ export function fisheryState(raw) {
     caught,
     recipes: species.map(f => raw?.recipes?.[f.id] === true),
     stock: species.map(f => Math.min(caught[f.id], count(raw?.stock?.[f.id]))),
+    // 旧渔记保留动作和结果，去掉旧版署名。
+    journal: Array.isArray(raw?.journal) ? raw.journal.slice(0, journalLimit).map(({ player, ...entry }) => entry) : [],
   };
 }
 
@@ -74,13 +78,19 @@ function draw(s, spot) {
   return pool.find(f => (ticket -= odds(f)) < 0) || pool[0];
 }
 
-export function applyFishery(s, { op, spot, id, style }) {
+// 只信任提交的动作。渔获、收入、装备等级和时间均从本次实际结算提取。
+export function applyFishery(s, { op, spot, id, style, client, ticket }) {
+  const event = { op, at: Date.now() };
+  if (validId(client)) event.client = client;
+  const coins = s.coins;
   if (op === 'catch') {
     if (spot !== 0 && spot !== 1) return false;
     const f = draw(s, spot);
     const amount = Math.random() < (s.levels[1] - 1) * .1 ? 2 : 1;
     s.stock[f.id] += amount;
     s.caught[f.id] += amount;
+    Object.assign(event, { id: f.id, amount, first: s.caught[f.id] === amount });
+    if (validId(ticket)) event.ticket = ticket;
   } else if (op === 'sellAll') {
     const value = basketValue(s);
     if (!value) return false;
@@ -92,15 +102,35 @@ export function applyFishery(s, { op, spot, id, style }) {
     if (!cost || cost > s.coins) return false;
     s.coins -= cost;
     s.levels[id]++;
+    Object.assign(event, { id, level: s.levels[id] });
   } else if (op === 'sell' || op === 'cook') {
     if (!Number.isInteger(id) || !s.stock[id]) return false;
     if (op === 'cook') {
       if (!Number.isInteger(style) || !methods[style]) return false;
       s.coins += dishPrice(s, species[id], style);
-      if (species[id].style === style) s.recipes[id] = true;
+      event.style = style;
+      if (species[id].style === style) {
+        event.debut = !s.recipes[id];
+        s.recipes[id] = true;
+      }
       s.served++;
     } else s.coins += species[id].price;
     s.stock[id]--;
-  } else return false;
+    event.id = id;
+  } else if (op !== 'wave') return false;
+  if (s.coins !== coins) event.coins = s.coins - coins;
+  s.journal.unshift(event);
+  s.journal.length = Math.min(s.journal.length, journalLimit);
   return true;
+}
+
+export function describe(event, client) {
+  const { op, id, style, amount, level, coins } = event;
+  const who = !event.client ? '' : event.client === client ? '我' : '同伴';
+  if (op === 'catch') return who+'在'+waters[species[id].spot]+'钓到了'+species[id].name+' × '+amount;
+  if (op === 'upgrade') return who+'把咱们的'+gear[id].name+'升级成了'+gear[id].tiers[level-1];
+  if (op === 'wave') return who+'挥了挥手 ♡';
+  const what = op === 'cook' ? '端出了'+methods[style]+species[id].name :
+    op === 'sell' ? '卖了一条'+species[id].name : '卖掉了鱼篓里的鱼';
+  return who+what+'，赚了 '+coins+' 渔钱';
 }

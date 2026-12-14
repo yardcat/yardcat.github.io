@@ -1,5 +1,6 @@
-import { createFishing } from './fishing.js?v=1.0.0';
-import { applyCare, pondState } from './progress.mjs?v=1.0.0';
+import { createFishing } from './fishing.js?v=2.2.1';
+import { pondState } from './progress.mjs?v=1.2.0';
+import { createTogether, pairPanel } from './together.js?v=1.1.0';
 import { KOI, dayNumber } from './rules.mjs?v=2.0.0';
 import { SIDE, clamp } from './shoal.js?v=2.0.0';
 
@@ -12,114 +13,43 @@ const panel = $('#panel');
 const sound = $('#sound');
 const view = $('#view');
 let water;
-const storageKey = 'pond:care:v1';
-const modeKey = 'pond:shared:v1';
-let saved = true;
-let shared = false;
-let pending = false;
-let revision = 0;
-let lastPull = 0;
 let page = '';
 let selected = 0;
 let speechTimer;
 let messageTimer;
 let dayTimer;
 let audio;
-let state = readState();
+let state = pondState();
+const together = createTogether({ onChange, onPresence, notice });
+const care = together.commit;
 const fishing = createFishing(panel, {
   read: () => state.fishery,
-  mode: () => shared ? '共享' : saved ? '本机' : '暂时无法保存',
-  commit: care, drop,
+  together, commit: care, drop,
 });
-
-function readState() {
-  let raw;
-  try {
-    raw = JSON.parse(localStorage.getItem(storageKey));
-  } catch {
-    saved = false;
-  }
-  return pondState(raw);
-}
-
-function writeState() {
-  if (shared) return;
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(state));
-    saved = true;
-  } catch {
-    saved = false;
-  }
-}
 
 function notice(text) {
   if (dialog.open) panel.querySelector('.note').textContent = text;
   else say(text);
 }
 
-// 两份存档互不覆盖，进入共享方塘只读服务器存档。写操作只发送本次动作。
-async function remote(command) {
-  if (pending) {
-    notice('上一次照料还在保存，请稍等');
-    return false;
-  }
-  pending = true;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 9000);
-  try {
-    const response = await fetch('/api/pond', {
-      signal: controller.signal,
-      ...(command ? {
-        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body: JSON.stringify({ ...command, revision }),
-      } : {}),
-    });
-    if (!response.ok && response.status !== 409) throw new Error();
-    const snapshot = await response.json();
-    if (!snapshot.state || !Number.isSafeInteger(snapshot.revision)) throw new Error();
-    shared = true;
-    state = pondState(snapshot.state);
-    revision = snapshot.revision;
-    lastPull = Date.now();
-    refresh();
-    if (response.status === 409) {
-      if (page === 'home') home();
-      if (page === 'album') album();
-      if (page === 'fishing') fishing.refresh();
-      notice('有人刚照料过方塘，已更新进度，请再点一次');
-      return false;
-    }
-    return true;
-  } catch {
-    notice(shared ? '暂时连不上共享方塘，请稍后再试' : '共享方塘暂不可用，仍在本机方塘');
-    return false;
-  } finally {
-    clearTimeout(timeout);
-    pending = false;
-  }
-}
-
-async function changeMode() {
-  if (pending) return;
-  if (shared) {
-    shared = false;
-    state = readState();
-  } else if (!await remote()) return;
-  try {
-    localStorage.setItem(modeKey, shared ? 'yes' : 'no');
-  } catch {
-    saved = false;
-  }
-  refresh();
-  status.textContent = hint();
+function onPresence() {
+  if (page === 'fishing') fishing.presence();
   if (page === 'home') home();
+  if (!page && !messageTimer) status.textContent = hint();
 }
 
-async function care(command) {
-  if (shared) return remote(command);
-  if (pending || !applyCare(state, command)) return false;
-  writeState();
-  return true;
+function onChange(next, { own, first, changed }) {
+  const previous = state;
+  const latest = next.fishery.journal[0];
+  const partnerEvent = !own && !first && changed && latest &&
+    together.fromPeer(latest) && latest.at !== previous.fishery.journal[0]?.at;
+  state = next;
+  refresh();
+  if (page === 'home') home();
+  if (page === 'album' && !own && document.activeElement?.tagName !== 'INPUT') album(selected);
+  if (page === 'fishing' && !own && (changed || first)) fishing.refresh(partnerEvent ? latest : null);
+  if (!page && partnerEvent) say(together.describe(latest));
+  else if (!page && !own) status.textContent = hint();
 }
 
 function points() {
@@ -127,22 +57,19 @@ function points() {
 }
 
 function age() {
-  return (shared ? '共养第 ' : '相伴第 ') + (state.day - state.since + 1) + ' 天';
+  return '共养第 ' + (state.day - state.since + 1) + ' 天';
 }
 
 function refresh() {
-  const today = dayNumber();
-  if (!shared && state.day !== today) {
-    state.day = today;
-    state.meals = 0;
-    state.cat = state.dog = false;
-  }
   $('#age').textContent = age();
   water?.grow(points(), state.feeds);
 }
 
 function hint() {
-  if (!shared && !saved) return '当前浏览器无法保存，进度仅在本次停留时有效';
+  if (!together.ready) return '正在连接方塘…';
+  if (together.peer) return '同伴也在方塘 · 点「钓鱼」一起去水边';
+  const last = state.fishery.journal.find(together.fromPeer);
+  if (last) return '渔记 · '+together.describe(last);
   if (water?.project && !points()) return '拖动旋转，双指或滚轮缩放，轻点水面喂鱼';
   if (!points()) return '轻点水面喂鱼，摸摸岸边的猫狗';
   if (state.meals === 3) return '鱼儿吃饱了，点点小船，去塘里转转';
@@ -153,7 +80,7 @@ function say(message, who = '') {
   clearTimeout(speechTimer);
   clearTimeout(messageTimer);
   status.textContent = message;
-  messageTimer = setTimeout(() => { status.textContent = hint(); }, 4600);
+  messageTimer = setTimeout(() => { messageTimer = null; status.textContent = hint(); }, 4600);
   speech.hidden = !who;
   if (who) {
     speech.toggleAttribute('data-pet', who === 'cat' || who === 'dog');
@@ -248,9 +175,7 @@ function home() {
       '<button class="care" data-care="' + action + '">' + label +
       '<strong class="' + (done ? 'done' : '') + '">' + value + ' ›</strong></button>'
     ).join('') +
-    '<p class="note" role="status">' + (shared ? '共养中，所有访客共用渔钱、鱼篓和钓具，也能照料和改名。' :
-      (saved ? '当前进度仅保存在本机。进入共享方塘后，所有访客一起照料，也共用鱼篓、渔钱和钓具。两份进度独立。' : '此浏览器无法保存本机进度。')) +
-    '每日次数按北京时间零点更新。</p><button class="mode">' + (shared ? '回到本机方塘' : '进入共享方塘') + '</button>';
+    '<p class="note" role="status">每日次数按北京时间零点更新。</p>'+pairPanel(together,state.fishery);
   showPanel('方塘小院', 'home');
 }
 
@@ -293,11 +218,11 @@ panel.addEventListener('submit', async event => {
   }
   if (!await care({ action: 'rename', id: selected, name }) || !input.isConnected) return;
   panel.querySelector('[aria-pressed="true"] span').textContent = name;
-  note.textContent = shared || saved ? '记住啦，以后就叫「' + name + '」' : '本次改名只能在当前页面保留';
+  note.textContent = '记住啦，以后就叫「' + name + '」';
 });
 
 panel.addEventListener('click', event => {
-  if (event.target.closest('.mode')) return changeMode();
+  if (event.target.closest('[data-reload]')) return together.sync();
   const entry = event.target.closest('[data-id]');
   const care = event.target.closest('[data-care]');
   if (entry) {
@@ -322,7 +247,8 @@ dialog.addEventListener('click', event => {
 async function act(action, x, y) {
   if (typeof action === 'number') return album(action);
   if (action === 'fishing') {
-    if (pending) return say('正在同步方塘，请稍等');
+    if (together.busy) return say('正在同步方塘，请稍等');
+    if (!together.connected) together.sync();
     fishing.open();
     return showPanel('柳湾渔家', 'fishing');
   }
@@ -385,43 +311,25 @@ scene.addEventListener('pointermove', event => {
   scene.style.cursor = water.targetAt(...coordinates(event)) === null ? '' : 'pointer';
 });
 
-async function sync() {
-  if (shared) {
-    if (pending || (Date.now() - lastPull < 300000 && state.day === dayNumber())) return;
-    if (!await remote()) return;
-  } else if (saved) state = readState();
-  refresh();
-  if (page === 'home') home();
-  if (page === 'fishing') fishing.refresh();
-  if (page === 'album' && document.activeElement?.tagName !== 'INPUT') album(selected);
-  status.textContent = hint();
-}
-
 function scheduleDayChange() {
   clearTimeout(dayTimer);
   const midnight = (dayNumber() + 1) * 86400000 - 8 * 3600000;
   dayTimer = setTimeout(() => {
-    sync();
+    together.sync();
     scheduleDayChange();
   }, midnight - Date.now() + 100);
 }
 
-window.addEventListener('storage', event => {
-  if (!shared && (event.key === storageKey || event.key === null)) sync();
-});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     clearTimeout(dayTimer);
     audio?.suspend();
   } else {
-    sync();
     scheduleDayChange();
     if (sound.getAttribute('aria-pressed') === 'true') audio?.resume();
   }
 });
-// 首次打开就记下相伴日期，即使当天只是看了一会儿鱼。
-if (saved) writeState();
-if (saved && localStorage.getItem(modeKey) === 'yes') changeMode();
+together.start();
 scheduleDayChange();
 
 async function start() {
@@ -429,7 +337,7 @@ async function start() {
     if (!window.WebGL2RenderingContext || !window.WebAssembly) throw new Error('浏览器缺少 WebGL 2 或 WebAssembly');
     // 模型和引擎并行下载，避免弱网下等 JS 全部解析完才开始请求模型。
     const [{ createScene }, model] = await Promise.all([
-      import('./scene.js?v=2.0.6'),
+      import('./scene.js?v=2.0.7'),
       fetch(new URL('./garden.glb?v=2.0.1', import.meta.url)).then(response => {
         if (!response.ok) throw new Error('方塘模型加载失败');
         return response.arrayBuffer();

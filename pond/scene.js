@@ -1,7 +1,7 @@
-import * as T from './vendor/three-r180.js';
+import * as T from './vendor/three-r180.js?v=2.0.0';
 import { clamp } from './shoal.js?v=2.0.0';
-import { createSchool } from './koi.js?v=2.0.2';
-import { createTide } from './tide.js?v=2.0.4';
+import { createSchool } from './koi.js?v=2.0.3';
+import { createTide } from './tide.js?v=2.0.5';
 
 const tau = Math.PI * 2;
 const cycle = ['晴昼', '黄昏', '月夜', '随时间'];

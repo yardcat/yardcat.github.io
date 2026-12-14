@@ -278,16 +278,22 @@ main.live { --frame: 1.17; }
   height: 10%;
   transform: translate(-50%, -50%);
 }
-#panel .mode {
-  display: block;
+.pair-panel { margin-block: 14px 6px; text-align: left; color: var(--ink); }
+.pair-panel > b { display: block; font-size: 1rem; text-align: center; }
+.pair-panel .pair-actions { display: flex; gap: 8px; margin-block: 10px; }
+.pair-panel .pair-actions button {
+  flex: 1;
+  min-height: 42px;
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 24px;
-  margin: 12px auto 0;
-  padding: 8px 18px;
+  font-weight: 600;
   background: #f7efd9;
 }
-.mode[disabled] { opacity: .6; }
+.pair-panel h3 { margin-top: 16px; font-size: 1rem; }
+.pair-panel ol { padding: 0; margin: 0; list-style: none; }
+.pair-panel li { padding-block: 10px; border-bottom: 1px solid var(--line); }
+.pair-panel time { display: block; color: var(--muted); font-size: .75rem; }
 @media (max-width: 440px) {
   header { gap: 5px; left: 10px; right: 10px; }
   header .icon { width: 39px; height: 39px; }
