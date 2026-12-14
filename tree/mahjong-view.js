@@ -237,6 +237,11 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <button class="button hang" id="mahjong-joker-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
+        <section class="mahjong-guide-section" aria-labelledby="mahjong-bonus-title">
+          <h4 id="mahjong-bonus-title">当前固定加成</h4>
+          <div id="mahjong-bonus-totals" class="mahjong-counts"></div>
+          <p>只算每手都会生效的部分（含本关临时加成）；按牌型、留牌或点化触发的加成不计入。</p>
+        </section>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-kit-title">
           <h4 id="mahjong-kit-title">锦囊 <small id="mahjong-joker-count"></small></h4>
           <div id="mahjong-jokers" class="mahjong-jokers"></div>

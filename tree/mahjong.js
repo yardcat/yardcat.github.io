@@ -61,6 +61,44 @@ function familyLabel(family) {
   return `${family === '川麻胡牌' ? '胡牌' : family}类`;
 }
 
+// 增益页顶部的总览：只汇总每手都会吃到的底分、加倍和乘倍。
+// 按牌型、留牌或点化触发的条件加成不在这里假装成常驻数值。
+function fixedBonusTotals(game) {
+  const kits = game.jokers ?? [];
+  const growth = game.jokerGrowth ?? {};
+  const rules = game.rulesVersion ?? CURRENT_RULES;
+  let chips = (game.roundQuicksandChips ?? 0) + (game.roundWealthChips ?? 0);
+  let addMult = 0;
+  let xMult = 1;
+  if (kits.includes('grandmaster')) {
+    chips += 40;
+    xMult *= 1.8;
+  }
+  if (kits.includes('wealthChips') && game.gold > 0) chips += game.gold * 5;
+  // 旧牌局的守财猫锦囊按出牌前金币给底分；新规则已改成过关时结算的牌灵。
+  if (kits.includes('hoarder') && rules < PLAY_REWARDS_RULES && game.gold >= 2) {
+    chips += Math.min(90, Math.floor(game.gold / 2) * 6);
+  }
+  if (kits.includes('scrap')) chips += (growth.scrap ?? 0) * 15;
+  if (kits.includes('cutSuit')) addMult += 2 * Math.floor((game.removedCount ?? 0) / 6);
+  if (kits.includes('drunkenPairs')) chips += (growth.drunkenPairs ?? 0) * growthChipsPerTrigger('drunkenPairs', rules);
+  if (kits.includes('blankVerse')) chips += (growth.blankVerse ?? 0) * growthChipsPerTrigger('blankVerse', rules);
+  if (kits.includes('jadeCraft')) chips += (growth.jadeCraft ?? 0) * growthChipsPerTrigger('jadeCraft', rules);
+  if (kits.includes('bloom')) xMult *= 1 + (growth.bloom ?? 0) * 0.25;
+  if (kits.includes('earlyFinish')) addMult += (growth.earlyFinish ?? 0) * 0.5;
+  // 茶馆老客的连势在规则 31 之后已随旧机制停用，只在续局里显示。
+  if (kits.includes('tea') && rules < 31) addMult += (growth.tea ?? 0) * 1.5;
+  if (kits.includes('discardMomentum')) addMult += growth.discardMomentum ?? 0;
+  if (kits.includes('lastResort')) xMult *= lastResortFactor(rules) ** (growth.lastResort ?? 0);
+  const wealthLevel = game.levels?.[WEALTH_BOOK.id];
+  if (wealthLevel) {
+    const book = wealthBookEffects(wealthLevel, game.gold, rules);
+    addMult += book.mult;
+    xMult *= book.factor;
+  }
+  return { chips: Math.round(chips), addMult, xMult };
+}
+
 function jokerGrowthText(id, growth, rulesVersion) {
   if (id === 'tea') return `连势 ${growth} 次 · ${growth * 1.5} 倍`;
   if (id === 'bloom') return `成长 ${growth} 次 · x ${1 + growth * 0.25}`;
@@ -244,6 +282,11 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     finishForm.replaceWith(finishClose.parentElement);
   }
   const jokerDialog = find('joker-dialog');
+  find('bonus-totals').replaceChildren(
+    tableStat('固定底分', '+0', 'gold'),
+    tableStat('加倍', '+0'),
+    tableStat('乘倍', '×1'),
+  );
   const jokerOpenButton = find('joker-open');
   const jokerCloseButton = find('joker-close');
   const buyTicketButton = find('buy-ticket');
@@ -1237,6 +1280,12 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
 
   function renderBonuses(game) {
     const kits = (game.jokers ?? []);
+    const fixed = fixedBonusTotals(game);
+    find('bonus-totals').replaceChildren(
+      tableStat('固定底分', `+${fixed.chips}`, 'gold'),
+      tableStat('加倍', `+${Number(fixed.addMult.toFixed(2))}`),
+      tableStat('乘倍', `×${Number(fixed.xMult.toFixed(2))}`),
+    );
     find('joker-count').textContent = `${kits.length}/${MAX_KITS}`;
     const enhanced = game.enhancedCounts ?? {};
     const parts = [
