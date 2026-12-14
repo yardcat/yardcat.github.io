@@ -4,10 +4,10 @@ import {
   PLAYS_PER_ROUND, PLAY_REWARDS_RULES, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS, WEALTH_BOOK,
   discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerFor, jokerRoom, meldStats,
   itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText, tarotCostFor, tarotGoldFor,
-  HOARDER_ROUND_RULES, WEALTH_CONVERSION_RULES,
+  HOARDER_ROUND_RULES, WEALTH_CONVERSION_RULES, hasWealthConversion, hoarderRoundGoldStepFor,
   quicksandChipsFor, rerollBaseCostFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit, wealthBookEffects,
-} from './mahjong-rules.mjs?v=3.6.94';
+} from './mahjong-rules.mjs?v=3.6.101';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -496,8 +496,11 @@ export function playRewardsFor(meld, tiles, game) {
 }
 
 function convertMeldToWealth(run, ids) {
-  if (run.phase !== 'playing' || run.rulesVersion < WEALTH_CONVERSION_RULES
-    || !(run.levels?.[WEALTH_BOOK.id] > 0)) return { error: '请先研读聚财牌谱，再使用聚财。' };
+  if (run.phase !== 'playing') return { error: '请在出牌阶段使用聚财。' };
+  if (!hasWealthConversion(run)) {
+    return { error: itemAvailableInRules(JOKERS.wealthConvert, run.rulesVersion)
+      ? '请先收下锦囊「聚财有道」。' : '请先研读聚财牌谱，再使用聚财。' };
+  }
   if (run.openingStep) return { error: '请先完成定缺。' };
   if (!run.discards) return { error: '本关的换牌次数已经用完。' };
   const source = run.pendingDraw ? [...run.hand, run.pendingDraw] : run.hand;
@@ -632,7 +635,7 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     const interest = Math.min(5, Math.floor(run.gold / 5));
     // 与利息使用同一份余额，避免各项过关奖励互相放大。
     if (run.rulesVersion >= HOARDER_ROUND_RULES && propCountFor(run.props, 'hoarder')) {
-      feedback.hoarderGold = Math.floor(run.gold / 2);
+      feedback.hoarderGold = Math.floor(run.gold / hoarderRoundGoldStepFor(run.rulesVersion));
       run.gold += feedback.hoarderGold;
     }
     // 过关手已经离开手牌；后续补牌与终局继续出牌都不会再触发。

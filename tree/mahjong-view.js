@@ -299,7 +299,7 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <p>第三关开局直接定缺，清掉缺门后才能胡牌。摸打后可选一张打出；新牌能成胡时，也可以点「自摸」或「胡牌」选牌，或手动选牌，再确认出牌。</p>
         <p id="mahjong-self-draw-guide"></p>
         <p><strong>金币</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 金币多领 1 金币，利息上限为 5。每关的加摸费用按 1→2→3→4 金币递增，之后每次 4 金币。付费摸来的手气牌计分时加 10 底分。</p>
-        <p>学过聚财牌谱后，可将当前能出的牌型聚财：每张牌换 1 金币，牌面点数总和 ×2 累加为本关后续每手底分；消耗 1 次换牌机会并换回同样张数的牌，不消耗出牌次数。</p>
+        <p id="mahjong-guide-wealth" hidden></p>
         <p id="mahjong-draw-guide"></p>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-planet-title">
           <h4 id="mahjong-guide-planet-title">牌谱 · 升级指定牌型</h4>

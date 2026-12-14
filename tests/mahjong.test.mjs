@@ -6,7 +6,7 @@ import { dealOpening } from '../server/_shared/mahjong-state.js';
 import { createRun, moveRun, publicRun, recordMove, replayRun, scoringContext } from '../tree/mahjong-engine.mjs';
 import {
   BLINDS, CURRENT_RULES, DISCARDS_PER_ROUND, HAND_LIMIT, HU_GOLD, HU_TIERS, STARTING_GOLD, TICKET_ITEM_ID,
-  bestMeldInHand, evaluateMeld, listeningOptions, resolvePlaySelection, rewardFor, tileKind, TAROTS, waitingTiles,
+  bestMeldInHand, evaluateMeld, listeningOptions, resolvePlaySelection, rewardFor, tileKind, TAROTS, waitingTiles, wealthBookEffects,
 } from '../tree/mahjong-rules.mjs';
 
 const token = '11111111-1111-4111-8111-111111111111';
@@ -250,6 +250,26 @@ test('过关反馈将出牌得分和过关积分分别记录', () => {
   // 规则 31 起四张同牌（杠）出牌即给 5 积分，这笔先入账再参与利息，所以要在过关积分之外单独算。
   assert.equal(result.feedback.meldGold, 5);
   assert.equal(run.gold, STARTING_GOLD + result.feedback.meldGold + result.feedback.roundGold);
+});
+
+test('守财猫返还与聚财牌谱乘数按开局规则结算', () => {
+  const hand = Array.from({ length: 4 }, (_, index) => copy(8, index));
+  for (const [rulesVersion, refund, mult, factor] of [[62, 7, 2, 1.44], [63, 3, 2, 1.4]]) {
+    const run = createRun(operationId(1), { seed: 5, rulesVersion, opening: () => ({ hand, deck: [] }) });
+    run.props = { hoarder: 1 };
+    const result = moveRun(run, { action: 'play', ids: hand.map(tile => tile.id) });
+    assert.equal(result.feedback.meldGold, 5);
+    assert.equal(result.feedback.hoarderGold, refund);
+    assert.equal(run.gold, STARTING_GOLD + 5 + refund + result.feedback.roundGold);
+
+    assert.deepEqual(wealthBookEffects(2, 29, rulesVersion), { roundGold: 4, mult, factor });
+    run.shop.planets = ['wealthBook', 'pair'];
+    run.gold = 6;
+    assert.equal(moveRun(run, { action: 'buy-planet', item: 'wealthBook' }).error, undefined);
+    assert.equal(run.gold, 3);
+    assert.equal(moveRun(run, { action: 'buy-planet', item: 'pair' }).error, undefined);
+    assert.equal(run.gold, 0);
+  }
 });
 
 test('满手先摸后可从十五张中用新牌整胡', () => {
@@ -1331,6 +1351,31 @@ test('一路顺按开局版本以 ×1.2 或 ×1.3 累乘，过关后保留', () 
   assert.equal(run.phase, 'shop');
   assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
   assert.equal(run.jokerGrowth.straightRun, 1);
+});
+
+test('新牌局收下聚财有道后可聚财，研读牌谱无法解锁', () => {
+  const hand = [copy(8), copy(8, 1)];
+  const deck = [copy(0).id, copy(1).id];
+  const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand, deck }) });
+  const convert = { action: 'wealth-convert', ids: hand.map(tile => tile.id) };
+  run.levels = { wealthBook: 1 };
+  assert.match(moveRun(run, convert).error, /聚财有道/);
+
+  run.levels = {};
+  run.phase = 'shop';
+  run.shop = { jokers: ['wealthConvert'] };
+  assert.equal(moveRun(run, { action: 'buy-joker', item: 'wealthConvert' }).error, undefined);
+  assert.deepEqual(run.jokers, ['wealthConvert']);
+  assert.equal(run.gold, STARTING_GOLD - 7);
+
+  run.phase = 'playing';
+  const plays = run.plays;
+  assert.equal(moveRun(run, convert).error, undefined);
+  assert.equal(run.gold, STARTING_GOLD - 7 + 2);
+  assert.equal(run.roundWealthChips, 36);
+  assert.equal(run.discards, DISCARDS_PER_ROUND - 1);
+  assert.equal(run.plays, plays);
+  assert.equal(run.hand.length, hand.length);
 });
 
 test('聚财新旧编号都能按原牌局结算，错误手牌仍拒绝', async () => {

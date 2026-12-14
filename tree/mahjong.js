@@ -2,9 +2,9 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, playRewardsFor, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.101';
-import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.26';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.59';
+} from './mahjong-engine.mjs?v=1.4.108';
+import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.33';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.66';
 import {
   BIG_PAIRS_PLANET_RULES, BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_PLANETS, HU_TIERS, KIT_REFRESH_RULES,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
@@ -13,8 +13,8 @@ import {
   growthChipsPerTrigger, itemAvailableInRules, jokerFor, jokerRoom, lastResortFactor, meldGoldFor, meldStats, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propDescription,
   propEffectText, quicksandChipsFor,
   resolvePlaySelection, selfDrawMultiplierFor, straightRunFactor, tarotCostFor, tarotDescriptionFor, tarotGoldFor, tileName, tileRank, tileSuit,
-  WEALTH_BOOK, WEALTH_CONVERSION_RULES, wealthBookEffects,
-} from './mahjong-rules.mjs?v=3.6.94';
+  WEALTH_BOOK, WEALTH_CONVERSION_RULES, hasWealthConversion, wealthBookDescription, wealthBookEffects,
+} from './mahjong-rules.mjs?v=3.6.101';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -629,6 +629,13 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     renderExampleText(find('guide-planet-cost'), `过关后可在小铺花 ${PLANET_COST} 金币研读一本。${planetShelf}${game?.rulesVersion < 31 ? '短手按牌型升级，胡牌按平胡系、七对系、大番胡系升级。' : (game?.rulesVersion ?? CURRENT_RULES) >= BIG_PAIRS_PLANET_RULES
         ? '对子、两对、三对和四对共用对子牌谱；五对、六对和七对系列共用大对牌谱，其余胡牌按张数使用小胡、大胡或超级胡牌谱。'
         : '对子、两对、三对和四对共用对子牌谱；胡牌按张数使用小胡、大胡或超级胡牌谱。'}第四关精英桌考「熟张」，过关可自选一本牌谱，并随机指定一种牌点化为翡翠。`);
+    const wealthJoker = jokerFor('wealthConvert', game?.rulesVersion);
+    const hasWealthJoker = itemAvailableInRules(wealthJoker, game?.rulesVersion);
+    const wealthGuide = find('guide-wealth');
+    wealthGuide.hidden = !hasWealthJoker && game?.rulesVersion < WEALTH_CONVERSION_RULES;
+    wealthGuide.textContent = hasWealthJoker
+      ? `稀有锦囊「${wealthJoker.name}」售价 ${wealthJoker.cost} 金币。${wealthJoker.description}`
+      : `研读聚财牌谱后，${wealthJoker.description}`;
     const jokerShelf = fourCardShop ? `小铺每轮上架 ${SHOP_CARD_COUNT} 个。` : '';
     find('guide-joker-limit').textContent = `${jokerShelf}锦囊属于增益，最多持有 ${MAX_KITS} 个。收下后在本局常驻，每次出牌都会检查触发条件。`;
     find('guide-mult-order').textContent = game?.rulesVersion === 29
@@ -1027,8 +1034,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const selfDraw = meld?.selfDrawBonus !== undefined;
     const playGold = meld ? playRewardsFor(meld, play.tiles, game).total : 0;
     const wealthChips = play?.tiles.reduce((total, tile) => total + tileRank(tile.kind) * 2, 0) ?? 0;
-    buttons.wealth.hidden = !meld || !game.discards || game.rulesVersion < WEALTH_CONVERSION_RULES
-      || !(game.levels?.[WEALTH_BOOK.id] > 0);
+    buttons.wealth.hidden = !meld || !game.discards || !hasWealthConversion(game);
     buttons.wealth.disabled = blocked || buttons.wealth.hidden || !game.discards || !game.deckCount;
     buttons.wealth.textContent = `聚财 · +${play?.tiles.length ?? 0} 金币`;
     buttons.wealth.title = `消耗 1 次换牌机会，换回同样张数的牌；本关后续每手底分 +${wealthChips}。`;
@@ -1300,9 +1306,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       ? levels.map(([id, level]) => {
         const row = make('div', '', 'mahjong-planet-row');
         if (id === WEALTH_BOOK.id) {
-          const effects = wealthBookEffects(level, game.gold);
+          const effects = wealthBookEffects(level, game.gold, game.rulesVersion);
           row.append(make('strong', `${WEALTH_BOOK.name}牌谱 · ${level} 阶`),
-            make('span', `过关 +${effects.roundGold} 金币 · 按余额 +${effects.mult} 倍 · ×${Number(effects.factor.toFixed(4))} · 可将合法牌型聚财`));
+            make('span', `过关 +${effects.roundGold} 金币 · 按余额 +${effects.mult} 倍 · ×${Number(effects.factor.toFixed(4))}`));
           return row;
         }
         const stats = HU_PLANETS[id] ? null : meldStats(id, game.levels, undefined, game.rulesVersion);
@@ -1310,7 +1316,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
           make('span', stats ? `${stats.chips} 底分 × ${stats.mult} 倍` : id === 'bigPairsBook' ? '五对、六对和七对系列各升一阶' : '该类胡牌各升一阶'));
         return row;
       })
-      : [make('p', '本局还没研读牌谱，小铺里每本 3 金币。', 'mahjong-joker-empty')];
+      : [make('p', '本局还没研读牌谱，可在小铺购买。', 'mahjong-joker-empty')];
     find('planet-levels').replaceChildren(...levelNodes);
     find('planet-count').textContent = levels.length ? `${levels.length} 本` : '';
   }
@@ -1456,8 +1462,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
             : id === 'triple' ? '每升一阶，刻子得分额外 ×1.5 倍' : ''
           : '';
         const description = wealthBook
-          ? `每升一阶，过关奖励再 +${WEALTH_BOOK.goldPerLevel} 金币，出牌前每持有 ${WEALTH_BOOK.goldPerMultiplier} 金币再 +${WEALTH_BOOK.multPerStep} 倍，得分再 ×${WEALTH_BOOK.factor}。`
-            + '选中可出的牌型可聚财：每张换 1 金币，并将牌点总和 ×2 累加为本关后续每手底分；消耗 1 次换牌机会并换回同样张数的牌，不消耗出牌次数。'
+          ? wealthBookDescription(game.rulesVersion)
+            + (game.rulesVersion >= WEALTH_CONVERSION_RULES && !itemAvailableInRules(JOKERS.wealthConvert, game.rulesVersion)
+              ? JOKERS.wealthConvert.description : '')
           : upgradeText || (id === 'bigPairsBook' ? '五对、六对和七对系列各升一阶 · 每种牌型加成不同' : HU_PLANETS[id] ? '该类胡牌各升一阶 · 每种牌型加成不同' : meld.family === '川麻胡牌'
           ? `该系胡牌各升一阶 · +${meld.levelChips} 底分、+${meld.levelMult} 倍/阶`
           : id === 'pair' && game.rulesVersion >= 31

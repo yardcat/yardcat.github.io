@@ -57,6 +57,7 @@ export const RANKS = ['一', '二', '三', '四', '五', '六', '七', '八', '�
 // 60：聚财牌谱允许用合法牌型换金币并累加本关底分。
 // 61：新牌局移除金币流派选择，保留金币增益本身。
 // 62：守财猫移入牌灵，每关首次达标时奖励一次金币。
+// 63：守财猫改为每持有 4 金币返还 1 金币，聚财牌谱改为每满 10 金币按阶加倍数，独立乘数改为按阶线性增长，主动聚财移入稀有锦囊「聚财有道」。
 export const MATCHING_DRAW_LIMIT_RULES = 34;
 export const FOUR_CARD_SHOP_RULES = 35;
 const LOWER_REROLL_COST_RULES = 36;
@@ -87,7 +88,9 @@ export const UNUSED_DISCARD_GOLD_RULES = 59;
 export const WEALTH_CONVERSION_RULES = 60;
 const WEALTH_ROUTE_REMOVED_RULES = 61;
 export const HOARDER_ROUND_RULES = 62;
-export const CURRENT_RULES = HOARDER_ROUND_RULES;
+const ECONOMY_BALANCE_RULES = 63;
+export const CURRENT_RULES = ECONOMY_BALANCE_RULES;
+export const hoarderRoundGoldStepFor = (rulesVersion = CURRENT_RULES) => rulesVersion >= ECONOMY_BALANCE_RULES ? 4 : 2;
 export const isSupportedRulesVersion = version => Number.isInteger(version) && version >= 29 && version <= CURRENT_RULES;
 export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
 export const SHOP_CARD_COUNT = 4;
@@ -159,6 +162,10 @@ export const JOKERS = {
   wealthChips: {
     id: 'wealthChips', name: '积玉成山', rarity: 'common', cost: 5, sinceRules: WEALTH_BUILD_RULES,
     description: '出牌前每持有 1 金币，当手 +5 底分，无上限。',
+  },
+  wealthConvert: {
+    id: 'wealthConvert', name: '聚财有道', rarity: 'rare', cost: 7, sinceRules: ECONOMY_BALANCE_RULES,
+    description: '可将当前能出的牌型聚财：每张换 1 金币，牌面点数总和 ×2 累加为本关后续每手底分。消耗 1 次换牌机会，换回同样张数的牌。',
   },
   clay: { id: 'clay', name: '青瓦印', rarity: 'rare', cost: 6, description: '刻子/杠/大番胡：×1.5 倍' },
   silk: { id: 'silk', name: '一色绸', rarity: 'rare', cost: 6, description: '选牌同花色：+4 倍，×1.4 倍' },
@@ -400,7 +407,7 @@ export const PROPS = {
   },
   hoarder: {
     id: 'hoarder', name: '守财猫', cost: 6, kind: 'gold', cap: 1, sinceRules: HOARDER_ROUND_RULES,
-    description: '每关首次达标时，每持有 2 金币奖励 1 金币。按达标这一手出牌后、发放过关奖励前的金币计算。',
+    description: hoarderRoundDescription(),
   },
 };
 const SINGLE_PROP_PRICES = { clearSuit: 16, extraDiscardTile: 12, pickThree: 16 };
@@ -419,7 +426,12 @@ export const itemAvailableInRules = (item, rulesVersion = CURRENT_RULES) => Bool
 export const discardTileLimitFor = (props, discardBoostUsed = true) =>
   !discardBoostUsed && propCountFor(props, 'discardBoost') ? HAND_LIMIT
     : TILES_PER_DISCARD + propCountFor(props, 'extraDiscardTile');
+function hoarderRoundDescription(rulesVersion) {
+  return `每关首次达标时，每持有 ${hoarderRoundGoldStepFor(rulesVersion)} 金币返还 1 金币。按达标这一手出牌后、发放过关奖励前的金币计算。`;
+}
+
 export function propDescription(prop, rulesVersion = CURRENT_RULES) {
+  if (prop.id === 'hoarder') return hoarderRoundDescription(rulesVersion);
   if (prop.id === 'discardRebate' && rulesVersion < KIT_REFRESH_RULES) {
     return '每关第一次一次性弃掉至少 3 张手牌，返还 2 金币。';
   }
@@ -497,16 +509,31 @@ export const HU_PLANETS = {
 };
 export const WEALTH_BOOK = {
   id: 'wealthBook', name: '聚财', sinceRules: WEALTH_BUILD_RULES,
-  goldPerLevel: 2, goldPerMultiplier: 10, multPerStep: 0.5, factor: 1.2,
+  goldPerLevel: 2, goldPerMultiplier: 10, multPerStep: 0.5, factorPerLevel: 0.2,
 };
-export function wealthBookEffects(level, gold = 0) {
+export function hasWealthConversion(game) {
+  if (itemAvailableInRules(JOKERS.wealthConvert, game.rulesVersion)) return game.jokers?.includes('wealthConvert') ?? false;
+  return game.rulesVersion >= WEALTH_CONVERSION_RULES && game.levels?.[WEALTH_BOOK.id] > 0;
+}
+
+export function wealthBookEffects(level, gold = 0, rulesVersion = CURRENT_RULES) {
   if (!level) return { roundGold: 0, mult: 0, factor: 1 };
+  const balanced = rulesVersion >= ECONOMY_BALANCE_RULES;
   return {
     roundGold: level * WEALTH_BOOK.goldPerLevel,
     mult: Math.floor(gold / WEALTH_BOOK.goldPerMultiplier) * WEALTH_BOOK.multPerStep * level,
-    factor: WEALTH_BOOK.factor ** level,
+    factor: balanced ? 1 + WEALTH_BOOK.factorPerLevel * level : 1.2 ** level,
   };
 }
+export function wealthBookDescription(rulesVersion = CURRENT_RULES) {
+  const { goldPerLevel, goldPerMultiplier, factorPerLevel } = WEALTH_BOOK;
+  const { mult, factor } = wealthBookEffects(1, goldPerMultiplier, rulesVersion);
+  const multiplier = rulesVersion >= ECONOMY_BALANCE_RULES
+    ? `得分再 ×（1 + ${factorPerLevel} × 阶数）`
+    : `每阶得分再 ×${factor}`;
+  return `每升一阶，过关奖励再 +${goldPerLevel} 金币。出牌前余额每满 ${goldPerMultiplier} 金币，加 ${mult} × 阶数倍。${multiplier}。`;
+}
+
 const SEVEN_PAIR_TYPES = new Set(['sevenPairs', 'longQiDui', 'qingQiDui', 'jiangQiDui', 'qingLongQiDui', 'fivePairsHu', 'sixPairsHu']);
 export function isPairPlay(meld, tiles) {
   if (meld.family === '对子') return true;
@@ -809,11 +836,11 @@ function scoreMeld(tiles, context, replacement) {
     const triggers = [];
     if (roundWealthChips) {
       chipParts.push(`聚财(${roundWealthChips})`);
-      triggers.push(`聚财牌谱 ${roundWealthChips}底`);
+      triggers.push(`聚财 +${roundWealthChips} 底分`);
     }
     const wealthLevel = levels[WEALTH_BOOK.id];
     if (wealthLevel && (context.rulesVersion ?? CURRENT_RULES) >= WEALTH_BUILD_RULES) {
-      const book = wealthBookEffects(wealthLevel, gold);
+      const book = wealthBookEffects(wealthLevel, gold, context.rulesVersion);
       if (book.mult) {
         mult += book.mult;
         multParts.push(`${WEALTH_BOOK.name}牌谱(${book.mult})`);
