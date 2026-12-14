@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#182943">
   <title>柳随风的农场 · AUREA</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=1.3.0">
+  <link rel="stylesheet" href="./style.css?v=1.4.0">
 </head>
 <body>
   <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -14,7 +14,6 @@
     <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-6-6 6 6 6-6M3 15v6h18v-6"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
     <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6"/></symbol>
-    <symbol id="arrow" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></symbol>
     <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12L3 7m9 5 9-5m-4.5 2.5-9-5"/></symbol>
     <symbol id="back" viewBox="0 0 24 24"><path d="M3 3v18m4-9h15M13 6l-6 6 6 6"/></symbol>
     <symbol id="lens" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 6 6M7 10h6m-3-3v6"/></symbol>
@@ -26,9 +25,9 @@
     <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1 1 9"/></symbol>
   </svg>
 
-  <main id="gallery">
-    <img id="poster" src="./art/cover.webp?v=2" alt="柏树与农舍前，金黄的麦田铺向远山。" fetchpriority="high">
-    <canvas id="painting" tabindex="0" role="img" aria-label="风吹麦浪。云朵在蓝天翻卷，一条小路穿过金色麦田，通向柏树旁的农舍。"></canvas>
+  <main id="gallery" data-mode="gallery">
+    <img id="poster" src="./art/cover.webp?v=2" alt="" fetchpriority="high">
+    <canvas id="painting" tabindex="0" role="button" aria-label="风吹麦浪，进入 3D"></canvas>
     <button id="retry" class="paper" hidden>重新加载麦田</button>
     <header>
       <a class="brand" href="/tree/" aria-label="柳随风的农场，返回小院" title="返回小院">
@@ -57,19 +56,13 @@
       <button id="less" aria-label="缩小">−</button><output id="scale">100%</output><button id="more" aria-label="放大">+</button>
       <button id="restore"><svg aria-hidden="true"><use href="#reset"/></svg>还原</button>
     </div>
-    <footer>
+    <footer hidden>
       <div class="caption">
         <button id="stick" aria-label="拖动摇杆行走，键盘可用 WASD" hidden><span></span></button>
-        <div>
-          <button id="cycle" title="下一种画风 V"><span>厚涂油彩</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-          <h1>风吹麦浪</h1>
-          <p id="english" lang="en">Wind in the Wheat</p>
-        </div>
         <button class="paper" id="enter"><svg aria-hidden="true"><use href="#cube"/></svg><span>进入 3D</span></button>
       </div>
       <div class="actions">
         <button id="inspect"><svg aria-hidden="true"><use href="#lens"/></svg><span>细看</span></button>
-        <span id="hint"></span>
         <button id="motion" aria-label="暂停画面"><svg aria-hidden="true"><use href="#pause"/></svg></button>
         <button id="guide" aria-label="观展指南"><svg aria-hidden="true"><use href="#help"/></svg></button>
       </div>
@@ -111,10 +104,10 @@
     <h2 id="manual-title">观展指南</h2>
     <h3>走进画里</h3>
     <p>轻点画面或按 Enter 入画。左右拖动可转满一圈，上下拖动可仰望天空或俯看脚下。用摇杆或 WASD 沿地面行走，轻点画面也能迈步。</p>
-    <h3>穿过农舍</h3>
-    <p>沿小径走进正门，穿过木地板，从后门出来就能上山。点「绕屋一周」可沿地面环绕农舍。拖动画面或自行迈步可随时中止。</p>
+    <h3>走近农舍</h3>
+    <p>点「去红瓦小屋」沿小径走到屋前，点「绕屋一周」环绕农舍。拖动画面或自行迈步可随时中止。</p>
     <h3>细看笔触</h3>
-    <p>点「细看」定格。用滚轮、双指或 ＋ / − 缩放，拖动平移，双击还原。点画名上方的材质切换画风。</p>
+    <p>用滚轮或双指缩放原画，拖动平移，双击还原。点右上角的「画风」切换画面材质。</p>
     <h3>听见风景</h3>
     <p>打开音乐后，在画前左右轻扫，拨响旋律。你也可以在「画风」里选择本地音乐，文件仅在本机播放。</p>
     <h3>原画来源</h3>
@@ -128,6 +121,12 @@
       <dt>F　Esc</dt><dd>全屏、返回</dd>
     </dl>
   </dialog>
-  <script type="module" src="./gallery.js?v=1.3.1"></script>
+  <script>
+    // 慢网下封面可能先于模块出现，先记住这次点击，画廊就绪后接管。
+    document.getElementById('painting').onclick = event => {
+      event.currentTarget.dataset.enter = 'true';
+    };
+  </script>
+  <script type="module" src="./gallery.js?v=1.4.0"></script>
 </body>
 </html>

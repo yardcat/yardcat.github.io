@@ -1,6 +1,7 @@
-import { buildLand, fieldEdge, heightAt } from './land.js?v=1.3.1';
+import { buildLand, fieldEdge, heightAt } from './land.js?v=1.4.0';
+import { buildCottage } from './cottage.js?v=1.1.0';
 
-// 顶点依次存位置、颜色和受风幅度，复位和导出时保持种子不变。
+// 农舍正面复用颜色分量存原画坐标，其他物体仍使用 RGB。
 export function buildScenery() {
   let seed = 761;
   const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
@@ -9,7 +10,7 @@ export function buildScenery() {
   const tau = 2 * Math.PI;
   const pick = colors => colors[Math.floor(random() * colors.length)];
 
-  function point(p, color, light, wind) {
+  function vertex(p, r, g, b, detail) {
     if (used + 7 > vertices.length) {
       const larger = new Float32Array(vertices.length * 2);
       larger.set(vertices);
@@ -18,10 +19,14 @@ export function buildScenery() {
     vertices[used++] = p[0];
     vertices[used++] = p[1];
     vertices[used++] = p[2];
-    vertices[used++] = (color >> 16) * light / 255;
-    vertices[used++] = ((color >> 8) & 255) * light / 255;
-    vertices[used++] = (color & 255) * light / 255;
-    vertices[used++] = wind;
+    vertices[used++] = r;
+    vertices[used++] = g;
+    vertices[used++] = b;
+    vertices[used++] = detail;
+  }
+
+  function point(p, color, light, wind) {
+    vertex(p, (color >> 16) * light / 255, ((color >> 8) & 255) * light / 255, (color & 255) * light / 255, wind);
   }
 
   function triangle(a, b, c, color, wind = 0, light = 1) {
@@ -46,6 +51,7 @@ export function buildScenery() {
     start = used / 7;
   }
   buildLand({ point, facet, triangle, group, pick, random });
+  buildCottage({ vertex, facet, triangle, group });
   // 让农舍和山坡的细节调整不影响麦田和花簇的布局。
   seed = 761;
 

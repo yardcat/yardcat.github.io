@@ -1,16 +1,8 @@
-import { buildCottage } from './cottage.js?v=1.0.0';
+import { house } from './cottage.js?v=1.1.0';
 
-// 约定世界单位为米，入口朝 +Z，农舍的两扇门分别朝向小径和后山。
-export const house = { x: -1.2, z: 22, floor: 1.5, scale: .78, angle: .44 };
-export const trees = [[4.1, 22.1, 9.6], [6.55, 22.8, 11.8],
+export { house };
+export const trees = [[3.1, 24.8, 9.8], [5.35, 24, 11.6],
   [-24, .7, 7], [-26, -.8, 5.6], [17, -9, 6], [-9, -17, 8], [31, 35, 7.4]];
-// 门、墙体、碰撞和自动寻路共用农舍的朝向与比例。
-const { scale } = house;
-const cos = Math.cos(house.angle);
-const sin = Math.sin(house.angle);
-function fromHouse(u, v) {
-  return { x: house.x + scale * (u * cos - v * sin), z: house.z + scale * (u * sin + v * cos) };
-}
 const tau = Math.PI * 2;
 const radius = 96;
 const extent = radius + 12;
@@ -18,11 +10,12 @@ const size = 2 * extent + 1;
 const heights = new Float32Array(size * size);
 const clamp01 = t => Math.min(1, Math.max(0, t));
 const smooth = t => clamp01(t) ** 2 * (3 - 2 * clamp01(t));
+export const startZ = -10;
 
 export function pathAt(z) {
-  const meander = house.x + .82 * Math.cos((z + 10) * .64) + .22 * Math.sin((z + 10) * .4);
+  const meander = house.x + .82 * Math.cos((z - startZ) * .64) + .22 * Math.sin((z - startZ) * .4);
   const yard = smooth((Math.abs(z - house.z) - 4) / 7);
-  const door = house.x - Math.max(-3, Math.min(3, z - house.z)) * scale * sin;
+  const door = house.x + house.doorOffset;
   return door + (meander - door) * yard;
 }
 
@@ -34,7 +27,11 @@ function hill(x, z) {
   const fold = Math.sin(.23 * x + .31 * z) * 1.9 + Math.sin(.43 * x - .11 * z) * 1.1;
   const crest = Math.sin(x * .17) * 7 + Math.cos(z * .17) * 5;
   const ridge = Math.exp(-(((r - 78 + crest) / 13) ** 2)) * (4 + 1.58 * Math.sin(x * .09 - z * .14) + fold * .23);
-  return house.floor + (meadow - house.floor) * farm +
+  // 从缓坡顶望向农舍，屋前的麦田略低于院坪，给画里的门窗留出视线。
+  const rise = .9 * (1 - smooth(Math.hypot(x - house.x, z - startZ) / 10));
+  const approach = .62 * smooth((z - 8) / 8) * smooth((house.z - 3 - z) / 2)
+    * (1 - smooth((Math.abs(x - house.x) - 4) / 6));
+  return house.floor + (meadow - house.floor) * farm + rise - approach +
     (valley - meadow + fold * .13) * smooth((r - 17) / 17) + ridge - 14 * smooth((r - radius) / 12);
 }
 
@@ -63,17 +60,10 @@ export function fieldEdge(x, z) {
   return Math.min(yard, Math.abs(x - pathAt(z)) - .68);
 }
 
-// 只拦住实体墙和树干。前后墙中段留空，入口与院内地坪等高。
-const walls = [
-  [-4, -3.83, -3, 3], [3.83, 4, -3, 3],
-  [-4, -.87, -3, -2.82], [.87, 4, -3, -2.82],
-  [-4, -.87, 2.82, 3], [.87, 4, 2.82, 3],
-];
+// 门窗属于墙绘，整个房屋占地都要避让，屋檐下给相机留出余量。
 function clear(x, z) {
-  const u = ((x - house.x) * cos + (z - house.z) * sin) / scale;
-  const v = ((z - house.z) * cos - (x - house.x) * sin) / scale;
-  return !walls.some(([l, r, a, b]) => u > l - .24 && u < r + .24 && v > a - .24 && v < b + .24)
-    && !trees.some(([tx, tz]) => (tx - x) ** 2 + (tz - z) ** 2 < .19);
+  if (Math.abs(x - house.x) < house.halfWidth + .36 && Math.abs(z - house.z) < house.halfDepth + .36) return false;
+  return !trees.some(([tx, tz]) => (tx - x) ** 2 + (tz - z) ** 2 < .19);
 }
 
 export function stepOnLand(c, dx, dz) {
@@ -94,7 +84,7 @@ export function stepOnLand(c, dx, dz) {
   }
 }
 
-// 沿可见的门口、屋角和树干两侧找短路，自动漫游同样要遵守墙体和树干的阻挡。
+// 沿屋角和树干两侧找短路，自动漫游和手动行走共用碰撞范围。
 function passage(from, to) {
   const n = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / .09);
   for (let i = 1; i <= n; i++) {
@@ -104,7 +94,8 @@ function passage(from, to) {
 }
 
 export function routeToHouse(c, orbit) {
-  const destination = orbit ? { x: house.x, z: 12 } : fromHouse(0, -7);
+  const destination = orbit ? { x: house.x, z: house.z - 10 }
+    : { x: house.x + house.doorOffset, z: house.z - 7 };
   if (c.z < 11 && Math.abs(c.x - pathAt(c.z)) < 2.5 && c.z > -12) {
     const route = [];
     for (let z = c.z + .55; z < destination.z; z += .55) route.push({ x: pathAt(z), z });
@@ -114,8 +105,9 @@ export function routeToHouse(c, orbit) {
   if (passage(c, destination)) return [destination];
   const nodes = [{ x: c.x, z: c.z, distance: 0 }, destination];
   for (const s of [-1, 1]) {
-    for (const x of [-4.7, 0, 4.7]) nodes.push(fromHouse(x, s * 3.7));
-    nodes.push(fromHouse(0, s * 2.3));
+    for (const side of [-1, 1]) {
+      nodes.push({ x: house.x + side * (house.halfWidth + .8), z: house.z + s * (house.halfDepth + .8) });
+    }
     for (const [x, z] of trees) {
       nodes.push({ x: x + s * .88, z }, { x, z: z + s * .88 });
     }
@@ -274,21 +266,15 @@ export function buildLand({ point, facet, triangle, random, pick, group }) {
       shrub(u, z, w, pick([0x818238, 0x55734c, 0x355848]));
     }
   }
-  // 低矮灌木沿墙根生长，避开前后门和自动绕行的路线。
-  for (const [u, v, width] of [[-5.8, -2.5, 1.01], [-4.5, -3.4, .56], [-2.9, -3.3, .42],
-    [3.9, -3.4, .45], [5.7, .7, .81], [-4.8, 2, 1.12], [2.9, 3.9, .57], [4.1, 4.6, .74]]) {
+  // 原画左边的树丛较高，正面留出偏右的门口与小径。
+  for (const [u, v, width] of [[-4.75, -1.1, 1.15], [-3.65, -2.55, .58], [-2, -2.7, .4],
+    [-.56, -2.68, .48], [2.84, -2.7, .37], [4, .2, .73], [-3.9, 2, 1.12], [2.7, 3, .7]]) {
     for (let j = 0; j < 11; j++) {
       const a = j * 2.4;
       const r = width * (.29 + random() * .32);
-      // 给叶尖留出伸展空间，尤其是转角处，避免从屋内看到穿墙的枝叶。
-      const clearance = r * 1.58 / scale;
-      const du = u + width * .84 * Math.sin(a) / scale;
-      const dv = v + width * .56 * Math.cos(a) / scale;
-      const alongSide = Math.abs(u) - 4 > Math.abs(v) - 3;
-      const bush = alongSide
-        ? fromHouse(Math.sign(u) * Math.max(Math.abs(du), 4 + clearance), dv)
-        : fromHouse(du, Math.sign(v) * Math.max(Math.abs(dv), 3 + clearance));
-      shrub(bush.x, bush.z, r * 1.23, pick([0x889339, 0x3e613a, 0x39453c, 0x838857]));
+      const x = house.x + u + width * .84 * Math.sin(a);
+      const z = house.z + v + width * .56 * Math.cos(a);
+      shrub(x, z, r * 1.23, pick([0x889339, 0x3e613a, 0x39453c, 0x838857]));
     }
   }
   for (let i = 0; i < 500; i++) {
@@ -299,8 +285,6 @@ export function buildLand({ point, facet, triangle, random, pick, group }) {
     spindle(x, heightAt(x, z), z, s, s * .43, s * .82, pick([0xe5b77a, 0xd49b60, 0xf3cfa1]), .45, 5, 3);
   }
   group('plants');
-
-  buildCottage({ facet, triangle, random, pick, group }, fromHouse, house.floor);
 
   // 燕群的身体、尾羽和两段翼随同一条空间轨迹运动。第七个分量表示翼尖抬升权重。
   for (let i = 0; i < 8; i++) {

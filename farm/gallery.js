@@ -1,12 +1,12 @@
-import { createPainter, frame, clamp } from './paint.js?v=1.3.1';
+import { createPainter, frame, clamp } from './paint.js?v=1.4.0';
+import { openingCamera } from './world.js?v=1.4.0';
 import { createSound } from './sound.js?v=1.1.0';
-import { heightAt, house, pathAt, routeToHouse, stepOnLand } from './land.js?v=1.3.1';
+import { heightAt, house, routeToHouse, stepOnLand } from './land.js?v=1.4.0';
 
-const title = document.querySelector('h1').textContent;
+const title = '风吹麦浪';
 const styles = ['厚涂油彩', '刮刀油画', '柔和粉彩', '淡彩水绘', '琥珀罩染', '水墨浅绛'];
 const $ = id => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const touch = matchMedia('(pointer: coarse)');
 const gallery = $('gallery');
 let painter = createPainter($('painting'));
 const canvas = painter.canvas;
@@ -18,6 +18,7 @@ const view = {
 let image;
 let paused = reduced.matches;
 let dirty = true;
+let atEntrance = false;
 let tour = null;
 let noticeTimer;
 let lastFrame = 0;
@@ -68,20 +69,26 @@ async function loadArt(file) {
 
 // 先展示原画，漫游材质只在支持 WebGL 的设备上加载，失败时仍能放大观赏。
 let loadingPaint = false;
+let pendingWalk = false;
+function waitForWalk(waiting) {
+  pendingWalk = waiting;
+  canvas.setAttribute('aria-busy', String(waiting));
+}
+
 async function loadPaint() {
   if (loadingPaint) return;
   loadingPaint = true;
-  $('enter').disabled = true;
   try {
     view.materials = await Promise.all([
       loadArt('sky.webp?v=1'), loadArt('pigments.webp?v=1'), loadArt('limewash.webp?v=1'),
     ]);
+    if (pendingWalk) mode('walk');
   } catch (error) {
     console.warn(error);
-    notify('漫游材质加载失败，点「进入 3D」重试');
+    if (pendingWalk) notify('漫游材质加载失败，请再点一次画面');
+    waitForWalk(false);
   } finally {
     loadingPaint = false;
-    $('enter').disabled = false;
   }
 }
 
@@ -94,6 +101,7 @@ async function loadWheat() {
     $('poster').hidden = true;
   } catch (error) {
     image = null;
+    waitForWalk(false);
     console.warn(error);
     $('retry').hidden = false;
     notify('麦田暂时无法显示，请重新加载');
@@ -101,18 +109,19 @@ async function loadWheat() {
     $('wallpaper').disabled = $('enter').disabled = $('inspect').disabled = !image;
     gallery.setAttribute('aria-busy', 'false');
     if (image && painter.canWalk) loadPaint();
+    else if (image && pendingWalk) mode('zoom');
   }
 }
 
 function changeStyle(i) {
   view.style = i % styles.length;
   choices($('finishes'), view.style);
-  $('cycle').querySelector('span').textContent = styles[view.style];
   dirty = true;
 }
 
 function setTour(next) {
   tour = next;
+  if (tour) atEntrance = false;
   const headingHome = !!tour && !tour.orbit;
   $('tour').querySelector('span').textContent = headingHome ? '停止行走' : '去红瓦小屋';
   $('tour').setAttribute('aria-pressed', String(headingHome));
@@ -122,25 +131,28 @@ function setTour(next) {
 
 function reset() {
   setTour(false);
-  const aspect = canvas.clientWidth / canvas.clientHeight;
-  const yaw = -.215 * Math.min(1, aspect / 1.75);
-  Object.assign(view.camera, { x: pathAt(-10), z: -10, yaw, pitch: .018 });
   Object.assign(view, { x: .5, y: .5, zoom: 1 });
+  atEntrance = view.mode === 'walk';
+  if (atEntrance) {
+    const aspect = canvas.clientWidth / canvas.clientHeight;
+    const crop = frame(aspect, image.width / image.height, { ...view, mode: 'gallery' });
+    view.camera = openingCamera(aspect, crop);
+  }
   $('scale').value = '100%';
   dirty = true;
 }
 
 function mode(next) {
-  if (next === 'walk' && !painter.canWalk) {
-    notify('此设备暂不支持 WebGL 2，可使用细看模式');
-    next = 'zoom';
-  }
-  reset();
+  waitForWalk(false);
   releaseControls();
   view.mode = next;
+  reset();
   gallery.dataset.mode = next;
   const walking = next === 'walk';
   const zooming = next === 'zoom';
+  gallery.querySelector('footer').hidden = next === 'gallery';
+  canvas.setAttribute('role', next === 'gallery' ? 'button' : 'img');
+  canvas.setAttribute('aria-label', title + (walking ? '，3D 漫游' : zooming ? '，细看' : painter.canWalk ? '，进入 3D' : '，放大原画'));
   $('route').hidden = $('stick').hidden = !walking;
   $('zoom').hidden = !zooming;
   $('enter').hidden = !painter.canWalk;
@@ -149,9 +161,6 @@ function mode(next) {
   icon($('enter'), walking ? 'back' : 'cube');
   icon($('inspect'), zooming ? 'back' : 'lens');
   $('motion').hidden = zooming || !painter.canWalk;
-  const zoomHint = touch.matches ? '双指缩放' : '滚轮缩放';
-  $('hint').textContent = walking ? '360° 环视 · ' + (touch.matches ? '摇杆行走' : 'WASD 行走')
-    : zooming ? '拖动平移 · 双击还原' : (painter.canWalk ? '点击入画' : '点击细看') + '　·　' + zoomHint;
   if (zooming) {
     view.x = frame(canvas.clientWidth / canvas.clientHeight, image.width / image.height, { ...view, mode: 'gallery' })[0];
     view.zoom = 2;
@@ -159,13 +168,14 @@ function mode(next) {
   }
 }
 
-async function toggleWalk() {
-  if (!image) return;
+function toggleWalk() {
+  if (view.mode === 'walk') return mode('gallery');
+  // 点击封面和点击原画共用一次入场请求，材质加载完后无需再次点击。
+  if (!image) return waitForWalk(true);
   if (!painter.canWalk) return toggleInspect();
-  if (loadingPaint) return notify('正在铺开麦田，请稍候');
-  if (!view.materials) await loadPaint();
-  if (!view.materials) return;
-  mode(view.mode === 'walk' ? 'gallery' : 'walk');
+  if (view.materials) return mode('walk');
+  waitForWalk(true);
+  loadPaint();
 }
 
 function toggleTour(orbit = false) {
@@ -215,6 +225,7 @@ function zoomBy(factor, x = .5, y = .5) {
 }
 
 function look(dx, dy) {
+  atEntrance = false;
   const c = view.camera;
   c.yaw = (c.yaw + dx) % (2 * Math.PI);
   c.pitch = clamp(c.pitch + dy, -Math.PI / 2, Math.PI / 2);
@@ -222,6 +233,7 @@ function look(dx, dy) {
 }
 
 function move(side, forward) {
+  atEntrance = false;
   const c = view.camera;
   stepOnLand(c, Math.cos(c.yaw) * side + Math.sin(c.yaw) * forward,
     Math.cos(c.yaw) * forward - Math.sin(c.yaw) * side);
@@ -247,7 +259,7 @@ function followRoute(c, dt) {
   const dx = aim.x - c.x;
   const dz = aim.z - c.z;
   const yaw = Math.atan2(dx, dz) - c.yaw;
-  const dy = heightAt(aim.x, aim.z) - heightAt(c.x, c.z) + (aim === house ? 1.24 : 0);
+  const dy = heightAt(aim.x, aim.z) - heightAt(c.x, c.z) - (aim === house ? .3 : 0);
   const pitch = -Math.atan2(dy, Math.max(2, Math.hypot(dx, dz)));
   // 经过正后方时走最短转角，避免镜头突然转一整圈。
   look(Math.atan2(Math.sin(yaw), Math.cos(yaw)) * dt * 5, (pitch - c.pitch) * dt * 4);
@@ -303,7 +315,7 @@ const separation = () => {
 };
 
 canvas.addEventListener('pointerdown', event => {
-  if (!image || event.button !== 0) return;
+  if (event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, travel: 0 });
   moved = pointers.size > 1;
@@ -351,11 +363,12 @@ canvas.addEventListener('pointerup', event => {
   } else if (view.mode === 'zoom') {
     if (event.timeStamp - lastTap < 330) reset();
     lastTap = event.timeStamp;
-  } else {
-    toggleWalk();
   }
 });
 canvas.addEventListener('pointercancel', event => pointers.delete(event.pointerId));
+canvas.onclick = event => {
+  if (view.mode === 'gallery' && (!event.detail || !moved)) toggleWalk();
+};
 canvas.addEventListener('wheel', event => {
   event.preventDefault();
   zoomBy(Math.exp(-clamp(event.deltaY * (event.deltaMode ? .04 : .0018), -.48, .48)),
@@ -516,7 +529,6 @@ $('save').onclick = download;
 $('full').onclick = fullscreen;
 $('guide').onclick = () => openDialog('manual');
 $('motion').onclick = () => setPaused(!paused);
-$('cycle').onclick = () => changeStyle(view.style + 1);
 $('enter').onclick = toggleWalk;
 $('inspect').onclick = toggleInspect;
 $('tour').onclick = () => toggleTour();
@@ -529,7 +541,7 @@ $('retry').onclick = loadWheat;
 const shortcuts = {
   enter: toggleWalk, z: toggleInspect, f: fullscreen, e: wallpaper, m: sound.toggle,
   r: $('tour').onclick, b: $('orbit').onclick,
-  p: $('styles').onclick, v: $('cycle').onclick, ' ': $('motion').onclick, '0': reset,
+  p: $('styles').onclick, v: () => changeStyle(view.style + 1), ' ': $('motion').onclick, '0': reset,
   '=': $('more').onclick, '+': $('more').onclick, '-': $('less').onclick,
   escape: () => {
     gallery.classList.remove('immersive');
@@ -540,7 +552,12 @@ const shortcuts = {
 window.addEventListener('keydown', event => {
   if (event.ctrlKey || event.altKey || event.metaKey || dialogOpen()) return;
   const key = event.key.toLowerCase();
-  if ((key === 'enter' || key === ' ') && event.target.closest('button')) return;
+  if ((key === 'enter' || key === ' ') && event.target.closest('button, a')) return;
+  if (key === ' ' && event.target === canvas && view.mode === 'gallery') {
+    event.preventDefault();
+    if (!event.repeat) toggleWalk();
+    return;
+  }
   if (view.mode === 'walk' && /^(w|a|s|d|arrow(up|down|left|right))$/.test(key)) {
     setTour(false);
     keys.add(key);
@@ -555,6 +572,8 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
 
 window.addEventListener('resize', () => {
+  // 只有尚未移动过的入场镜头跟随原画重新构图，行走中转屏不打断漫游。
+  if (atEntrance) reset();
   dirty = true;
   if ($('export').open) preview();
 });
@@ -582,5 +601,9 @@ $('wallpaper').disabled = $('enter').disabled = $('inspect').disabled = true;
 changeStyle(0);
 setPaused(paused);
 mode('gallery');
+if (canvas.dataset.enter) {
+  delete canvas.dataset.enter;
+  toggleWalk();
+}
 loadWheat();
 animation = requestAnimationFrame(tick);

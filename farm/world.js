@@ -1,5 +1,22 @@
-import { buildScenery } from './scenery.js?v=1.3.1';
-import { heightAt, house } from './land.js?v=1.3.1';
+import { buildScenery } from './scenery.js?v=1.4.0';
+import { heightAt, house, pathAt, startZ } from './land.js?v=1.4.0';
+
+const eyeHeight = 1.64;
+const halfView = aspect => .63 * Math.min(1, (16 / 9) / aspect);
+
+// 将原画裁切后的墙脚位置反投影为视角，横竖屏入场和复位都对准同一个点。
+export function openingCamera(aspect, [cx, cy, width, height]) {
+  const z = startZ, x = pathAt(z);
+  const dx = house.x - x, dz = house.z - house.halfDepth - z;
+  const span = halfView(aspect);
+  const horizontal = (house.focus[0] - cx) * 2 * span * aspect / width;
+  const vertical = (cy - house.focus[1]) * 2 * span / height;
+  const shift = Math.atan(horizontal);
+  const yaw = Math.atan2(dx, dz) - shift;
+  const depth = Math.hypot(dx, dz) * Math.cos(shift);
+  const pitch = Math.atan(vertical) - Math.atan2(house.floor - heightAt(x, z) - eyeHeight, depth);
+  return { x, z, yaw, pitch };
+}
 
 // 两个着色器共享太阳方向和正交投影。将阴影集中在房子和近处的田野。
 const lighting = `
@@ -114,8 +131,6 @@ in float distanceToEye;
 ${dome}
 uniform sampler2D oils;
 uniform sampler2D limewash;
-uniform vec4 cottageSpace;
-uniform float cottageFloor;
 uniform sampler2DShadow shadeMap;
 uniform bool hasShadow;
 uniform float shine;
@@ -156,67 +171,26 @@ vec3 pigment(vec2 tile, vec2 st) {
   return texture(oils, tile * .5 + .014 + f * .472).rgb;
 }
 
-// 笔触跟随房子的局部坐标。整幅墙绘跨过各段墙体，绕屋移动时不会随镜头滑动。
+// 正面直接取原画的颜色，走近时叠上石灰墙的细笔触。背面和檐侧独立受光。
 vec3 cottagePaint(vec3 normal, out float relief) {
-  mat2 turn = mat2(cottageSpace.z, -cottageSpace.w, cottageSpace.w, cottageSpace.z);
-  vec2 q = turn * (anchor.xz - cottageSpace.xy);
-  vec2 n = turn * normal.xz;
-  float h = anchor.y - cottageFloor;
-  bool flank = abs(n.x) > abs(n.y);
-  bool horizontal = abs(normal.y) > .72;
-  float u = flank ? q.y : q.x;
-  vec2 st = horizontal ? q : vec2(u, -h);
-  float shade = visibility(anchor, max(0., dot(normal, sun)));
-  float facing = clamp(.55 - .28 * n.y + .25 * n.x + .3 * normal.y, .06, 1.);
-  float lit = facing * (.48 + .52 * shade);
-  vec3 c = tint;
-  relief = 0.;
-  if (edge < .5) {
-    vec2 uv = vec2(.5 + u * (flank ? .158 : .119), .99 - h * (flank ? .296 : .205));
-    vec2 stepUV = 1. / vec2(textureSize(limewash, 0));
-    vec3 coat = texture(limewash, uv).rgb;
-    float outside = smoothstep(1.38, 2.65, dot(q, n));
-    lit = mix(.16 + lit * .31, mix(lit, facing, .59), outside);
-    float ridge = lightness(texture(limewash, uv + stepUV).rgb - texture(limewash, uv - stepUV).rgb);
-    float eaves = smoothstep(2.58, 3.18, h - (flank ? 0. : .347 * (4. - abs(u))));
-    float wear = noiseAt(st * vec2(1.17, 1.72) + coat.gb * .52);
-    vec3 chalk = vec3(1., .99, .82);
-    vec3 apricot = vec3(.99, .62, .23);
-    vec3 lavender = vec3(.46, .41, .64);
-    vec3 wash = mix(apricot, chalk, smoothstep(.2, .86, coat.b * .7 + wear * .51));
-    float violet = smoothstep(.26, .68, coat.b - coat.g * .45 + .32 * (1. - lit));
-    c = mix(coat, mix(wash, lavender, violet), .34) * (.82 + .2 * tint);
-    float bounce = smoothstep(.52, .87, lit) * (1. - eaves);
-    c = mix(c, lavender * (.39 + coat * .69), .32 * (1. - lit) + .33 * eaves);
-    c += bounce * vec3(.05, .094, .123) * (.74 + .42 * wear);
-    // 窗台与拱门下缘留一层带有冷色的接触阴影。
-    vec2 windowDelta = vec2(abs(u) - (flank ? 1.42 : 2.42), h - 1.46);
-    float sill = length(max(abs(windowDelta) - vec2(.68, .74), 0.));
-    float arch = abs(length(vec2(u * .8, max(0., h - 1.81))) - .79);
-    float nearTrim = 1. - smoothstep(0., .19, min(sill, flank ? 1. : arch));
-    c *= 1. - nearTrim * vec3(.21, .23, .13);
-    relief = ridge * .82 + .122 * (coat.g - .71);
-  } else if (edge < 1.5) {
-    vec3 rock = pigment(vec2(1., 0.), st * vec2(.78, 1.08));
-    c *= .37 + .81 * rock;
-    relief = (rock.g - .6) * .48;
-  } else if (edge < 3.5 || edge > 5.5) {
-    // 横梁、立柱、地板沿木纹拉长笔触，边缘留出磨损的亮色。
-    vec2 along = edge > 5.5 ? q : (edge < 2.5 ? st : st.yx);
-    along.y += .032 * sin(5. * along.x + 1.75 * sin(12. * along.y));
-    vec3 stroke = pigment(vec2(1., 0.), along * vec2(.46, 3.1));
-    float line = smoothstep(.72, .94, stroke.g);
-    c *= .43 + .95 * stroke.g;
-    c += line * (tint.b > tint.r ? vec3(.24, .31, .24) : vec3(.33, .21, .09));
-    relief = (stroke.g - .61) * .44;
-  } else if (edge < 4.5) {
-    vec3 red = pigment(vec2(0.), (horizontal ? q : st) * vec2(.76, 1.39));
-    c *= vec3(.69, .28, .25) + red.g * vec3(.58, 1.06, .85);
-    relief = (red.g - .56) * .36;
-  } else {
-    relief = (pigment(vec2(0., 1.), st * 2.5).g - .76) * .43;
+  vec2 st = abs(normal.y) > .7 ? anchor.xz : vec2(abs(normal.x) > .7 ? anchor.z : anchor.x, -anchor.y);
+  float diffuse = max(0., dot(normal, sun));
+  float shade = visibility(anchor, diffuse);
+  if (edge > 1.5) {
+    vec3 red = pigment(vec2(0.), st * vec2(.82, 1.5));
+    relief = (red.g - .57) * .28;
+    return tint * (.51 + .69 * red.g) * (.86 + .35 * shade * diffuse);
   }
-  return c * mix(vec3(.71, .67, .85), vec3(1.22, 1.14, 1.03), lit);
+  vec2 uv = fract(st * vec2(.31, .46) * .5);
+  vec3 coat = texture(limewash, 1. - abs(uv * 2. - 1.)).rgb;
+  relief = (lightness(coat) - .73) * .15;
+  if (edge < .5) {
+    vec3 original = texture(art, tint.xy).rgb;
+    float nearWall = 1. - smoothstep(3., 19., distanceToEye);
+    vec3 brush = (coat - vec3(.87, .72, .55)) * .33;
+    return original * (1. + nearWall * brush) * (.95 + .05 * shade);
+  }
+  return tint * (.45 + .69 * coat) * (.75 + .42 * shade * diffuse);
 }
 
 vec3 terrain(vec3 base, vec2 q) {
@@ -245,10 +219,6 @@ void main() {
   vec2 grainPos = anchor.xz + anchor.y * vec2(.41, .83);
   float grain = randomAt(floor(grainPos * 137.)) - .5;
   float highlight = 0.;
-  if (kind == 9) {
-    outColor = vec4(tint, .81 * smoothstep(4., 19., distanceToEye));
-    return;
-  }
   if (kind == 0) {
     vec3 n = normalize(anchor - center);
     float halo = pow(max(dot(n, normalize(vec3(-74., 101., -53.))), 0.), 26.);
@@ -257,12 +227,6 @@ void main() {
     base = vec3(1., .98, .81);
   } else if (kind == 4) {
     base = cottagePaint(normal, highlight);
-  } else if (kind == 8) {
-    vec2 st = vec2(anchor.x + anchor.z, -anchor.y);
-    float gleam = pigment(vec2(0., 1.), st * vec2(.6, 1.24)).g;
-    base += vec3(0., .027, .05);
-    base += vec3(.16, .24, .32) * smoothstep(.63, 1., gleam);
-    base += vec3(.42, .28, .12) * smoothstep(.91, 1., gleam);
   } else if (kind != 7) {
     float diffuse = max(0., dot(normal, sun));
     float shadow = kind == 5 ? 1. : visibility(anchor, diffuse);
@@ -292,10 +256,10 @@ void main() {
     base = mix(base, vec3(.55, .69, .94), .46 * haze);
   }
   vec3 col = paint(base + highlight * (.25 + shine), grain, highlight);
-  outColor = vec4(col + grain * .025, kind == 8 ? .69 : 1.);
+  outColor = vec4(col + grain * .025, 1.);
 }`;
 
-// 屋檐、百叶窗和树木不动，深度纹理在首次入画时生成一次。
+// 房屋和树木不动，深度纹理在首次入画时生成一次。
 function shadows(gl, makeProgram, ranges) {
   const useShadow = makeProgram(gl, `#version 300 es
 layout(location=0) in vec3 position;
@@ -412,9 +376,9 @@ export function createWorld(gl, makeProgram, palette) {
     const u = useWorld();
     const c = view.camera;
     const aspect = width / height;
-    const fov = Math.max(.48, Math.min(.77, 1.02 / aspect));
+    const fov = halfView(aspect);
     gl.uniform4f(u.eye, c.x, c.z, c.yaw, c.pitch);
-    const altitude = heightAt(c.x, c.z) + 1.64;
+    const altitude = heightAt(c.x, c.z) + eyeHeight;
     gl.uniform1f(u.altitude, altitude);
     gl.uniform2f(u.span, fov * aspect, fov);
     gl.uniform1f(u.clockTime, view.time);
@@ -424,8 +388,6 @@ export function createWorld(gl, makeProgram, palette) {
     gl.uniform1i(u.panorama, 2);
     gl.uniform1i(u.oils, 3);
     gl.uniform1i(u.limewash, 4);
-    gl.uniform4f(u.cottageSpace, house.x, house.z, Math.cos(house.angle) / house.scale, Math.sin(house.angle) / house.scale);
-    gl.uniform1f(u.cottageFloor, house.floor);
     gl.uniform1i(u.hasShadow, hasShadow ? 1 : 0);
     function render(kind, range) {
       gl.uniform1i(u.kind, kind);
@@ -443,12 +405,6 @@ export function createWorld(gl, makeProgram, palette) {
     }
     gl.uniform1i(u.kind, 6);
     drawFields(c, altitude, fov * aspect);
-    gl.enable(gl.BLEND);
-    gl.depthMask(false);
-    render(8, groups.glass);
-    render(9, groups.doorShade);
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST);
   };
