@@ -447,7 +447,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (lampSheet) return;
     lampSheet = document.createElement('link');
     lampSheet.rel = 'stylesheet';
-    lampSheet.href = new URL('./mahjong-winter-lamp.css?v=1.1.1', import.meta.url).href;
+    lampSheet.href = new URL('./mahjong-winter-lamp.css?v=1.1.2', import.meta.url).href;
     lampSheet.onload = () => {
       if (dialog.hasAttribute('data-lamp-scene') && (standalone || dialog.open)) syncBrowserTheme();
     };
@@ -485,10 +485,9 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     } else {
       lampObserver?.disconnect();
     }
-    // 让键盘顺序与画面一致，琉璃主题的摸打放在推荐和加摸之间。
+    // 只有冬夜暖灯把摸打放在手牌旁，切回其他主题时恢复默认顺序。
     const peek = find('peek-draw');
     if (lamp) dialog.querySelector('.mahjong-hand-head').append(peek);
-    else if (snowGlass) buttons.draw.before(peek);
     else if (peek.nextElementSibling !== buttons.hint) buttons.hint.before(peek);
     paintAppearanceSample();
     dialog.toggleAttribute('data-framed', resolved === 'sakura' || resolved === 'blue-gold');

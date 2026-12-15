@@ -478,11 +478,15 @@
   box-shadow: inset -1px 1px 2px #fff5d4, inset -2px 3px 6px #ffb04299;
 }
 /* 靠灯的几张牌在上沿和右侧接住金色反光。按整排位置衰减，避免末排居中时突然过亮。 */
-#mahjong[data-lamp-scene] .mahjong-tile-surface::after {
+#mahjong[data-lamp-scene] .mahjong-tile-surface::after,
+#mahjong[data-appearance="snow-glass"] .mahjong-hand .mahjong-tile[data-glass]::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  pointer-events: none;
+}
+#mahjong[data-appearance="winter-lamp"] .mahjong-tile-surface::after {
   background: radial-gradient(ellipse 90% 62% at 91% 8%, #fff9c9, #ffd45d99 37%, transparent 90%),
     linear-gradient(105deg, transparent 47%, #ffce5c52 84%, #fff7beab);
   box-shadow: inset -1px 1px 2px #fffad6, inset -3px 3px 6px #ffc03ba8;
@@ -857,6 +861,17 @@
   background: radial-gradient(ellipse at right top, #fff1c4, #ffb95648 42%, transparent 75%);
   box-shadow: inset -1px 1px 2px #fff9d9;
 }
+/* 琉璃牌的亮斑落在花色下方。特殊牌没有独立牌面层，直接在图集上叠同一束光。 */
+#mahjong[data-appearance="snow-glass"] .mahjong-tile-surface::after,
+#mahjong[data-appearance="snow-glass"] .mahjong-hand .mahjong-tile[data-glass]::before {
+  background: radial-gradient(ellipse 110% 85% at 93% 6%, #fffef0, #fff4ac 24%, #ffdb6999 52%, transparent 92%),
+    linear-gradient(105deg, transparent 44%, #ffcf5c66 84%, #fff9c6cc);
+  box-shadow: inset -2px 2px 5px #fffbd4, inset -4px 4px 8px #ffc03ba8, 2px -2px 9px #ffcb5680;
+  opacity: clamp(0, (var(--lamp-light, 0) - .4) * 2.6, 1);
+}
+#mahjong[data-appearance="snow-glass"] .mahjong-hand .mahjong-tile[data-glass]::before {
+  opacity: clamp(0, (var(--lamp-light, 0) - .4) * 1.1, .55);
+}
 #mahjong[data-appearance="snow-glass"] #mahjong-hint:enabled {
   background: linear-gradient(145deg, #ffe3ab, #ffbd67 75%, #ec9b4b);
   color: #40230c;
@@ -902,13 +917,10 @@
   #mahjong[data-appearance="snow-glass"] .mahjong-tile { max-width: clamp(2rem, 10.8dvh, 3rem); }
   #mahjong[data-appearance="snow-glass"] .mahjong-hand-wrap { padding-block: .1rem; }
   #mahjong[data-appearance="snow-glass"] .mahjong-hand-head { min-height: 1.4rem; }
-  #mahjong[data-appearance="snow-glass"] .mahjong-actions:has(.mahjong-selection-actions:not([hidden])) {
-    grid-template-columns: 2.6fr 1fr 1fr 1.2fr;
+  /* 选牌操作单独占一行，底栏三个按钮仍与默认主题对齐。 */
+  #mahjong[data-appearance="snow-glass"]:has(.mahjong-selection-actions:not([hidden])) .mahjong-tile {
+    max-width: clamp(2rem, 9dvh, 3rem);
   }
-  #mahjong[data-appearance="snow-glass"] .mahjong-actions.has-no-peek:has(.mahjong-selection-actions:not([hidden])) {
-    grid-template-columns: 2.6fr 1fr 1.2fr;
-  }
-  #mahjong[data-appearance="snow-glass"] .mahjong-selection-actions:not([hidden]) { grid-column: 1; }
 }
 #mahjong[data-appearance="snow-glass"] .mahjong-appearance-preview {
   background: linear-gradient(105deg, #0d21377a, transparent), var(--lamp-art) center 12% / cover;
