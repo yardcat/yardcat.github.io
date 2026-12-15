@@ -165,6 +165,17 @@ export function createMahjongDialog({ followGarden = false } = {}) {
         <button id="mahjong-next-round" class="button primary" type="button">下一局</button>
       </div>
     </footer>
+    ${followGarden ? `
+    <div class="mahjong-shasha" hidden>
+      <div class="mahjong-shasha-anchor">
+        <button class="mahjong-shasha-pet" type="button" aria-label="小沙沙" title="点一下换动作，拖动或用方向键移动">
+          <span class="mahjong-shasha-sprite" aria-hidden="true"></span>
+          <span class="mahjong-shasha-zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+          <span class="mahjong-shasha-notes" aria-hidden="true"><i>♪</i><i>♫</i></span>
+        </button>
+        <span class="mahjong-shasha-bubble" role="status" aria-atomic="true"></span>
+      </div>
+    </div>` : ''}
     <dialog class="mahjong-guide-dialog mahjong-settings-dialog" id="mahjong-settings" aria-labelledby="mahjong-settings-title">
       ${themeEdges}
       <header class="mahjong-guide-header">
@@ -209,6 +220,11 @@ export function createMahjongDialog({ followGarden = false } = {}) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM15 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></svg>
           <span>声音</span><span class="mahjong-switch-track" aria-hidden="true"></span>
         </button>
+        ${followGarden ? `
+        <button id="mahjong-shasha-switch" class="mahjong-sound-switch" type="button" role="switch" aria-checked="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 16 0v5a8 8 0 0 1-16 0zM4 12c4 0 8-3 9-6 1 3 4 5 7 5M9 14v1m6-1v1m-4 3q1 1 2 0"/></svg>
+          <span>悬浮小沙沙</span><span class="mahjong-switch-track" aria-hidden="true"></span>
+        </button>` : ''}
       </div>
     </dialog>
     <dialog class="mahjong-guide-dialog mahjong-tile-details" id="mahjong-tile-details" aria-labelledby="mahjong-tile-details-title">

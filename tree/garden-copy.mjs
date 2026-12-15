@@ -215,6 +215,14 @@ export const PERFORMANCE_COPY = {
   },
 };
 
+export const MAHJONG_SHASHA_COPY = {
+  idle: ['我饿了', '我困了', '我讨厌上班', '什么时候放假啊', '我又要迟到了'],
+  million: ['嘻嘻，我真厉害'],
+  hundredThousand: ['这一手有我的风采了', '普普通通啦'],
+  tenThousand: ['小分而已', '不过如此'],
+  low: ['哎呀，别打啦，不可能超过我啦', '小沙沙觉得你打得不行', '沙沙我呀，真是看不下去啦', '手机给我，我教你吧', '你真菜'],
+};
+
 export const ITEM_EFFECT_COPY = {
   fortunes: [
     '今日上上签：今天的快乐加倍， 打麻将赢钱多多。',

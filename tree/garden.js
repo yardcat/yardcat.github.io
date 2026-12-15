@@ -1,22 +1,22 @@
-import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.2';
+import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.3.3';
 ﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.6';
 import { createLeafLayer } from './leaves.js?v=3.1.10';
 import { createGroundDepth } from './ground-depth.js?v=1.0.0';
-import { createCritters } from './animals.js?v=3.2.25';
+import { createCritters } from './animals.js?v=3.2.26';
 import { createSky } from './sky.js?v=3.1.4';
 import { createFx } from './fx.js?v=3.1.3';
 import { createFireworks } from './fireworks.js?v=3.6.0';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
 import { createBarrage } from './barrage.js?v=3.4.12';
-import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.5';
+import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.6';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.22.30';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.6';
-import { createShashaPerformance } from './shasha-performance.js?v=1.3.16';
-import { createVisitors } from './visitors.js?v=1.7.9';
+import { mountTreasure } from './treasure.js?v=3.22.31';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.7';
+import { createShashaPerformance } from './shasha-performance.js?v=1.3.17';
+import { createVisitors } from './visitors.js?v=1.7.10';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.0.8';
+import { createSeasons } from './seasons.js?v=1.0.9';
 import { createRiver } from './river.js?v=1.0.3';
 import { createRailway } from './railway.js?v=1.0.0';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
@@ -747,15 +747,22 @@ function ensureMahjong() {
   if (mahjong) return Promise.resolve(mahjong);
   if (loadingMahjong) return loadingMahjong;
   loadingMahjong = Promise.all([
-    import('./mahjong-view.js?v=1.0.41'),
-    import('./mahjong.js?v=3.7.208'),
-  ]).then(([{ createMahjongDialog }, { mountMahjong }]) => {
-    mahjong = mountMahjong(createMahjongDialog({ followGarden: true }), {
+    import('./mahjong-view.js?v=1.0.42'),
+    import('./mahjong.js?v=3.7.209'),
+    import('./mahjong-shasha.js?v=1.0.0'),
+  ]).then(([{ createMahjongDialog }, { mountMahjong }, { createMahjongShasha }]) => {
+    const dialog = createMahjongDialog({ followGarden: true });
+    const shasha = createMahjongShasha(dialog);
+    mahjong = mountMahjong(dialog, {
       gardenPeriod: sky.state.period,
       syncWallet: treasure.sync,
       openShop: treasure.openShop,
       onRunChange: () => treasure.refreshMahjong(),
-      onToggle: setScenePaused,
+      onPlay: shasha.react,
+      onToggle(open) {
+        setScenePaused(open);
+        shasha.sync();
+      },
     });
     return mahjong;
   }).catch(error => {

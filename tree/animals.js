@@ -1,4 +1,4 @@
-import { ANIMAL_COPY } from './garden-copy.mjs?v=1.3.2';
+import { ANIMAL_COPY } from './garden-copy.mjs?v=1.3.3';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
 const FRAME_MS = 1000 / 30;

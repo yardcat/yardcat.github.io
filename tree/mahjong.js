@@ -235,7 +235,7 @@ function bindEyeRest(tableDialog, find) {
 }
 
 export function mountMahjong(dialog, { free = false, showRanking = true, showRankingDetails = true, showFinishDialog = true,
-  gardenPeriod, syncWallet, openShop, onToggle, onRunChange } = {}) {
+  gardenPeriod, syncWallet, openShop, onToggle, onRunChange, onPlay } = {}) {
   const storageKey = key => free ? `majiang:${key}` : key;
   const find = name => dialog.querySelector(`#mahjong-${name}`);
   const eyeRest = bindEyeRest(dialog, find);
@@ -1987,7 +1987,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       || (action === 'paid-draw' && notice?.includes('换出 '));
     message = [hideDiscardNotice ? '' : notice, ...growthNotices].filter(Boolean).join(' · ');
     showGains(feedback, next.gold - previousGold);
-    if (action === 'play') playPlayEffect(next.lastPlay);
+    if (action === 'play') {
+      playPlayEffect(next.lastPlay);
+      onPlay?.(next.lastPlay.score);
+    }
     if (usedDiscardBoost && dialog.open) {
       const banner = make('div', '', 'mahjong-play-banner mahjong-discard-boost-banner');
       banner.append(make('strong', PROPS.discardBoost.name));

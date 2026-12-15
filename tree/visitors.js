@@ -1,4 +1,4 @@
-import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.3.2';
+import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.3.3';
 import { HOUR, LIU_GIFTS, MINUTE, VISIT_WINDOW, visitForSlot, visitSlotAt } from './visitor-schedule.mjs?v=1.0.1';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.2';
 

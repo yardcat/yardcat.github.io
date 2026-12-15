@@ -1902,6 +1902,131 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   overflow: hidden;
   pointer-events: none;
 }
+
+/* 只让人物本身接收拖动，台词和音符覆盖到手牌时仍可滑选。 */
+.mahjong-shasha {
+  position: absolute;
+  inset: max(.4rem, env(safe-area-inset-top)) max(.4rem, env(safe-area-inset-right))
+    max(.4rem, env(safe-area-inset-bottom)) max(.4rem, env(safe-area-inset-left));
+  z-index: 9;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.mahjong-shasha-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(3.45rem, min(17vw, 10vh), 5.6rem);
+  aspect-ratio: 2 / 3;
+}
+.mahjong-shasha-pet {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 42%;
+  background: transparent;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.mahjong-shasha-pet.is-dragging { cursor: grabbing; }
+.mahjong-shasha-pet::before {
+  content: '';
+  position: absolute;
+  inset: 91% 15% 0;
+  background: radial-gradient(ellipse, #24162955, transparent 70%);
+}
+.mahjong-shasha-sprite {
+  --pet-sheet: url('./shasha-frames/mahjong.webp?v=1');
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--pet-sheet) no-repeat
+    calc(var(--column) * 100% / 3) calc(var(--row) * 20%) / 400% 600%;
+  filter: drop-shadow(0 0 1px #fff9) drop-shadow(0 .15rem .13rem #29132140);
+  pointer-events: none;
+}
+.mahjong-shasha-pet.is-dragging .mahjong-shasha-sprite {
+  filter: drop-shadow(0 0 .2rem #fff4c6) drop-shadow(0 .32rem .25rem #29132155);
+}
+.mahjong-shasha-pet[data-action="sing"] .mahjong-shasha-sprite {
+  background-image: var(--sing-sheet);
+  background-size: 600% 100%;
+  background-position: 60% 0;
+}
+.mahjong-shasha-bubble:not(:empty) {
+  position: absolute;
+  top: 12%;
+  left: calc(100% + .18rem);
+  width: max-content;
+  max-width: min(14em, var(--room) - .5rem);
+  padding: .46em .85em;
+  border: 1px solid #d9ac76;
+  border-radius: 1rem;
+  background: linear-gradient(#fffdf6, #fff4e2);
+  box-shadow: inset 0 0 0 2px #fffc, 0 .19rem .62rem #391c2930;
+  color: #58362a;
+  font: 650 clamp(.8rem, 3.55vw, .95rem)/1.45 -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  text-align: center;
+  text-wrap: balance;
+}
+.mahjong-shasha-bubble:not(:empty)::before {
+  content: '';
+  position: absolute;
+  top: .82em;
+  left: -.33em;
+  width: .58em;
+  height: .58em;
+  border: solid #d9ac76;
+  border-width: 0 0 1px 1px;
+  background: #fff9ed;
+  transform: rotate(45deg);
+}
+.is-right .mahjong-shasha-bubble:not(:empty) { right: calc(100% + .18rem); left: auto; }
+.is-right .mahjong-shasha-bubble:not(:empty)::before { right: -.33em; left: auto; transform: rotate(225deg); }
+.mahjong-shasha-zzz, .mahjong-shasha-notes {
+  display: none;
+  position: absolute;
+  inset: 0;
+  color: #fff8d6;
+  font: 900 clamp(1.1rem, 5.3vw, 1.55rem)/1 system-ui, sans-serif;
+  text-shadow: 0 1px 2px #52332f, 0 0 4px #6e4033;
+  pointer-events: none;
+}
+.mahjong-shasha-pet[data-action="sleep"] .mahjong-shasha-zzz,
+.mahjong-shasha-pet[data-action="sing"] .mahjong-shasha-notes { display: block; }
+.mahjong-shasha-pet.is-dragging:not([data-reacting]) .mahjong-shasha-sprite {
+  animation: none;
+  background: var(--pet-sheet) no-repeat calc(100% / 3) 0 / 400% 600%;
+}
+.mahjong-shasha-pet.is-dragging :is(.mahjong-shasha-zzz, .mahjong-shasha-notes) { display: none; }
+.mahjong-shasha-zzz i, .mahjong-shasha-notes i { position: absolute; font-style: normal; }
+.mahjong-shasha-zzz i:first-child { top: 28%; right: 21%; font-size: .55em; }
+.mahjong-shasha-zzz i:nth-child(2) { top: 15%; right: 11%; font-size: .75em; animation-delay: -.6s; }
+.mahjong-shasha-zzz i:last-child { top: 0; right: 0; animation-delay: -1.2s; }
+.mahjong-shasha-notes i:first-child { top: 18%; left: 0; color: #ffccdf; }
+.mahjong-shasha-notes i:last-child { top: 10%; right: 0; animation-delay: -.85s; }
+@media (prefers-reduced-motion: no-preference) {
+  .mahjong-shasha-pet[data-pair] .mahjong-shasha-sprite {
+    animation: mahjong-shasha-pair var(--beat) step-end infinite;
+  }
+  .mahjong-shasha-pet[data-action="sing"] .mahjong-shasha-sprite {
+    animation: shasha-frames 2.16s step-end infinite;
+  }
+  .mahjong-shasha-pet[data-action="million"] .mahjong-shasha-sprite { animation: mahjong-shasha-hop .44s ease-out 2; }
+  .mahjong-shasha-zzz i, .mahjong-shasha-notes i { animation: shasha-dance-note 1.7s ease-in-out infinite; }
+}
+@keyframes mahjong-shasha-pair {
+  0%, 95% { background-position-x: calc(var(--column) * 100% / 3); }
+  44% { background-position-x: calc((var(--column) + 1) * 100% / 3); }
+}
+@keyframes mahjong-shasha-hop { 45% { transform: translateY(-8%); } }
+
 .mahjong-gain-status {
   position: absolute;
   width: 1px;
