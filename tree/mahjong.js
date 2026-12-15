@@ -391,7 +391,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   }
 
   function paintAppearanceSample() {
-    const kinds = dialog.dataset.appearance === 'winter-lamp' ? [19, 4, 14]
+    const kinds = dialog.hasAttribute('data-lamp-scene') ? [19, 4, 14]
       : dialog.dataset.appearance === 'celadon' ? [3, 9, 18] : [1, 2];
     find('appearance-tiles').replaceChildren(...kinds.map(kind => {
       const tile = make('span', '', 'mahjong-tile-face');
@@ -430,7 +430,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
 
   // 末排居中、横屏换行都会改变受光位置。先读完整排的落点，再一次写回亮度。
   function lightHand() {
-    if (!dialog.open || dialog.dataset.appearance !== 'winter-lamp') return;
+    if (!dialog.open || !dialog.hasAttribute('data-lamp-scene')) return;
     const width = hand.clientWidth;
     if (!width) return;
     const tiles = [...hand.children];
@@ -447,14 +447,14 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (lampSheet) return;
     lampSheet = document.createElement('link');
     lampSheet.rel = 'stylesheet';
-    lampSheet.href = new URL('./mahjong-winter-lamp.css?v=1.0.1', import.meta.url).href;
+    lampSheet.href = new URL('./mahjong-winter-lamp.css?v=1.1.1', import.meta.url).href;
     lampSheet.onload = () => {
-      if (dialog.dataset.appearance === 'winter-lamp' && (standalone || dialog.open)) syncBrowserTheme();
+      if (dialog.hasAttribute('data-lamp-scene') && (standalone || dialog.open)) syncBrowserTheme();
     };
     lampSheet.onerror = () => {
       lampSheet.remove();
       lampSheet = null;
-      if (dialog.dataset.appearance === 'winter-lamp') applyAppearance('dark');
+      if (dialog.hasAttribute('data-lamp-scene')) applyAppearance('dark');
     };
     document.head.append(lampSheet);
   }
@@ -471,25 +471,28 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (wasCeladon !== (resolved === 'celadon')) porcelainSound?.stop();
     if (resolved === 'sakura') loadSakuraAtlas();
     const lamp = resolved === 'winter-lamp';
+    const snowGlass = resolved === 'snow-glass';
+    dialog.toggleAttribute('data-lamp-scene', lamp || snowGlass);
     if (wasLamp !== lamp) {
       for (const face of dialog.querySelectorAll('.mahjong-tile-face[data-motif]')) {
         paintFace(face, Number(face.dataset.motif));
       }
     }
-    if (lamp) {
+    if (lamp || snowGlass) {
       loadLampSheet();
       lampObserver ??= new ResizeObserver(lightHand);
       lampObserver.observe(hand);
     } else {
       lampObserver?.disconnect();
     }
-    // 保留同一个摸打按钮，换回其他主题时恢复操作栏的原顺序。
+    // 让键盘顺序与画面一致，琉璃主题的摸打放在推荐和加摸之间。
     const peek = find('peek-draw');
     if (lamp) dialog.querySelector('.mahjong-hand-head').append(peek);
-    else if (peek.parentElement !== playActions) playActions.prepend(peek);
+    else if (snowGlass) buttons.draw.before(peek);
+    else if (peek.nextElementSibling !== buttons.hint) buttons.hint.before(peek);
     paintAppearanceSample();
     dialog.toggleAttribute('data-framed', resolved === 'sakura' || resolved === 'blue-gold');
-    dialog.toggleAttribute('data-docked', lamp || resolved === 'celadon');
+    dialog.toggleAttribute('data-docked', lamp || snowGlass || resolved === 'celadon');
     if (standalone) root.dataset.appearance = resolved;
     if (standalone || dialog.open) syncBrowserTheme();
     if (dialog.open) placeSelectionActions(find('selection-actions'));
@@ -1270,7 +1273,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       drawIndex += 1;
     }
     renderSelection();
-    if (dialog.dataset.appearance === 'winter-lamp') requestAnimationFrame(lightHand);
+    if (dialog.hasAttribute('data-lamp-scene')) requestAnimationFrame(lightHand);
     if (focusedTile) hand.querySelector(`[data-tile="${focusedTile}"]:not(:disabled)`)?.focus({ preventScroll: true });
   }
 

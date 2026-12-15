@@ -1,5 +1,5 @@
 /* 冬夜暖灯。窗台、桌沿和木雕分别在原画高度的 39%、47.5% 和 91%。 */
-:is(.mahjong, .mahjong-launch)[data-appearance="winter-lamp"] {
+:is(.mahjong, .mahjong-launch):is([data-appearance="winter-lamp"], [data-appearance="snow-glass"]) {
   color-scheme: dark;
   --ui-bg: #191923;
   --ui-halo: #293852;
@@ -67,7 +67,7 @@
   font-family: var(--serif);
   font-variant-numeric: tabular-nums;
 }
-#mahjong[data-appearance="winter-lamp"]::backdrop {
+#mahjong[data-lamp-scene]::backdrop {
   background: radial-gradient(ellipse at 80% 5%, #49302b, transparent 52%), linear-gradient(135deg, #1a2436, #131015);
 }
 @media (min-width: 36.01rem) and (min-height: 31.01rem) {
@@ -81,7 +81,7 @@
 }
 
 /* 灯罩、窗前空气与毡面共用右上角的光源。雪只经过室外，不落到茶具和手牌上。 */
-#mahjong[data-appearance="winter-lamp"]::before {
+#mahjong[data-lamp-scene]::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -93,17 +93,17 @@
     radial-gradient(ellipse 62% 26% at 89% 69%, #ffb24c4a, transparent 100%);
   mix-blend-mode: screen;
 }
-#mahjong[data-appearance="winter-lamp"] .mahjong-snow {
+#mahjong[data-lamp-scene] .mahjong-snow {
   inset: 0 8% 61% 9%;
   z-index: -2;
   background: none;
   box-shadow: none;
   mask-image: linear-gradient(transparent, #000 38%, #000 88%, transparent);
 }
-#mahjong[data-appearance="winter-lamp"] .mahjong-snow-track i { scale: .6; }
+#mahjong[data-lamp-scene] .mahjong-snow-track i { scale: .6; }
 #mahjong[data-appearance="winter-lamp"] .mahjong-shasha { bottom: calc(var(--lamp-rail) + .25rem); }
 @media (prefers-reduced-motion: no-preference) {
-  #mahjong[data-appearance="winter-lamp"]::before { animation: winter-lamplight 6s ease-in-out infinite alternate; }
+  #mahjong[data-lamp-scene]::before { animation: winter-lamplight 6s ease-in-out infinite alternate; }
 }
 @keyframes winter-lamplight {
   0%, 65% { opacity: .42; }
@@ -460,18 +460,33 @@
   filter: blur(1px);
   box-shadow: none;
 }
-#mahjong[data-appearance="winter-lamp"] .mahjong-tile-surface {
+/* 让 offsetLeft 和手牌宽度以同一块区域为准，避免把玻璃面板的内边距算进光照。 */
+#mahjong[data-lamp-scene] .mahjong-hand { position: relative; }
+#mahjong[data-lamp-scene] .mahjong-tile-surface {
   display: block;
   position: absolute;
-  inset: 0 0 var(--lamp-foot);
+  inset: 0 0 var(--lamp-foot, 0);
   border-radius: inherit;
   pointer-events: none;
+  opacity: var(--lamp-light, .38);
+}
+#mahjong[data-appearance="winter-lamp"] .mahjong-tile-surface {
   background: radial-gradient(ellipse 37% 4.2% at 75% 3%, #fff7cc, transparent),
     linear-gradient(#ffcb649e, #ffcc636c 4%, #fff8c2c3 5%, #ffad464a 9%, #fff1d8 12%, transparent 16%),
     radial-gradient(ellipse 92% 84% at 90% 2%, #fff4ce, #ffba6775 28%, transparent 90%),
     linear-gradient(90deg, #ffcd9040 2%, #ffe5c254 65%, #ffbd6455 96%, #fff6c98a);
   box-shadow: inset -1px 1px 2px #fff5d4, inset -2px 3px 6px #ffb04299;
-  opacity: var(--lamp-light, .38);
+}
+/* 靠灯的几张牌在上沿和右侧接住金色反光。按整排位置衰减，避免末排居中时突然过亮。 */
+#mahjong[data-lamp-scene] .mahjong-tile-surface::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 90% 62% at 91% 8%, #fff9c9, #ffd45d99 37%, transparent 90%),
+    linear-gradient(105deg, transparent 47%, #ffce5c52 84%, #fff7beab);
+  box-shadow: inset -1px 1px 2px #fffad6, inset -3px 3px 6px #ffc03ba8;
+  opacity: clamp(0, (var(--lamp-light, .38) - .4) * 2, 1);
 }
 #mahjong[data-appearance="winter-lamp"] .mahjong-tile:not([data-glass]) .mahjong-tile-face {
   width: 100%;
@@ -506,7 +521,7 @@
   row-gap: 1.1cqh;
 }
 #mahjong[data-appearance="winter-lamp"] #mahjong-draw {
-  grid-column: 1;
+  grid-column: 2;
   grid-row: 2;
   display: grid;
   justify-items: center;
@@ -517,7 +532,7 @@
   margin-top: .1em;
 }
 #mahjong[data-appearance="winter-lamp"] .mahjong-draw-price::before { content: none; }
-#mahjong[data-appearance="winter-lamp"] #mahjong-hint { grid-area: 2 / 2; }
+#mahjong[data-appearance="winter-lamp"] #mahjong-hint { grid-area: 2 / 1; }
 #mahjong[data-appearance="winter-lamp"] #mahjong-hint[aria-pressed="false"] #mahjong-hint-label { display: none; }
 #mahjong[data-appearance="winter-lamp"] #mahjong-hint[aria-pressed="false"] .mahjong-hint-short { display: inline; }
 #mahjong[data-appearance="winter-lamp"] .mahjong-selection-actions {
@@ -551,6 +566,9 @@
   z-index: -1;
   inset: 0;
   filter: drop-shadow(0 2px 0 #7c4219) drop-shadow(-.15rem .35rem .28rem #060f0eab);
+}
+#mahjong[data-appearance="winter-lamp"] .mahjong-actions > :is(#mahjong-hint, #mahjong-draw)::before {
+  transform: scaleX(-1);
 }
 #mahjong[data-appearance="winter-lamp"] :is(#mahjong-draw, .mahjong-selection-actions .hang)::before {
   --y: 800;
@@ -641,7 +659,7 @@
 }
 #mahjong[data-appearance="winter-lamp"] .mahjong-appearance-sample-score { display: none; }
 #mahjong[data-appearance="winter-lamp"] #mahjong-appearance-tiles .mahjong-tile-face { width: 2.3rem; height: 3.35rem; }
-#mahjong[data-appearance="winter-lamp"] .mahjong-appearance-options input:checked + span {
+#mahjong[data-lamp-scene] .mahjong-appearance-options input:checked + span {
   background: linear-gradient(105deg, #222d45, #413033 64%, #935227);
   border-color: var(--ui-accent);
 }
@@ -741,19 +759,168 @@
     width: 55%;
     margin: auto;
   }
-  #mahjong[data-appearance="winter-lamp"] .mahjong-actions:not(:has(.mahjong-selection-actions:not([hidden]))) #mahjong-draw { grid-area: 1 / 1; }
-  #mahjong[data-appearance="winter-lamp"] .mahjong-actions:not(:has(.mahjong-selection-actions:not([hidden]))) #mahjong-hint { grid-area: 1 / 2; }
+  #mahjong[data-appearance="winter-lamp"] .mahjong-actions:not(:has(.mahjong-selection-actions:not([hidden]))) #mahjong-hint { grid-area: 1 / 1; }
+  #mahjong[data-appearance="winter-lamp"] .mahjong-actions:not(:has(.mahjong-selection-actions:not([hidden]))) #mahjong-draw { grid-area: 1 / 2; }
   #mahjong[data-appearance="winter-lamp"] .mahjong-selection-actions { grid-area: 1 / 1; }
-  #mahjong[data-appearance="winter-lamp"] #mahjong-draw { grid-area: 1 / 2; }
-  #mahjong[data-appearance="winter-lamp"] #mahjong-hint { grid-area: 1 / 3; }
+  #mahjong[data-appearance="winter-lamp"] #mahjong-hint { grid-area: 1 / 2; }
+  #mahjong[data-appearance="winter-lamp"] #mahjong-draw { grid-area: 1 / 3; }
+}
+/* 雪窗琉璃沿用默认牌桌的网格、牌谱和操作面板。只有空闲高度用来露出窗景。 */
+#mahjong[data-appearance="snow-glass"] {
+  --ui-bg: #142337;
+  --ui-panel: #202d3c;
+  --ui-raised: #344351;
+  --ui-paper-raised: #2b3948;
+  --ui-text: #fff5e5;
+  --ui-muted: #d4e1ed;
+  --ui-accent: #ffda99;
+  --ui-glass-solid: #192838;
+  --ui-glass-tint: #172432eb;
+  --ui-line: #bcd7eb52;
+  --ui-score-ink: #fff0d5;
+  --ui-score-muted: #e9e2d6;
+  --ui-score-track: #0a192c85;
+  --mahjong-card-radius: 1.25rem;
+  --mahjong-rim: #ffdfaa64;
+  --mahjong-glint: #ffeed335;
+  --mahjong-refract: #90cdff1f;
+  --mahjong-glass-clear: #0e1f34a8;
+  --mahjong-glass-inner-clear: #577d9c32;
+  --mahjong-glass-menu-clear: #112032ed;
+  --mahjong-glass-sheen: linear-gradient(125deg, #ceeaff21, transparent 36%, transparent 62%, #ffb25d26);
+  --mahjong-tile-density: 86%;
+  --mahjong-select-ring: #ffe5ad;
+  --mahjong-select-glow: #ffac45c9;
+  --ui-shadow-color: #070f1b59;
+}
+#mahjong[data-appearance="snow-glass"][open] {
+  isolation: isolate;
+  background: linear-gradient(#06152b52, transparent 39%, #0b142139 66%, #05121c66),
+    var(--lamp-art) center / 100% 100% no-repeat var(--ui-bg);
+}
+@media (min-width: 36.01rem) and (min-height: 31.01rem) {
+  #mahjong[data-appearance="snow-glass"][open] {
+    height: min(92dvh, 52rem);
+    background-size: cover, 100% 145%;
+    background-position: center, center 38%;
+  }
+}
+@media (orientation: landscape) and (max-height: 31rem) {
+  #mahjong[data-appearance="snow-glass"][open] {
+    background-size: cover, 100% auto;
+    background-position: center, center 14%;
+  }
+}
+#mahjong[data-appearance="snow-glass"] :is(.mahjong-table:has(.mahjong-play-area:not([hidden])), #mahjong-lobby) {
+  margin-block-start: auto;
+}
+#mahjong[data-appearance="snow-glass"] #mahjong-lobby { margin-block-end: 6%; }
+#mahjong[data-appearance="snow-glass"] :is(.mahjong-title, .mahjong-hand-head, .mahjong-selection-tip) {
+  text-shadow: 0 1px 4px #03101c, 0 0 8px #101623;
+}
+#mahjong[data-appearance="snow-glass"] .mahjong-scorecard {
+  background: linear-gradient(115deg, #152b48be 4%, #182636b8 55%, #573625a6);
+}
+#mahjong[data-appearance="snow-glass"] .mahjong-round h3 {
+  font-size: clamp(.85rem, 3.65vw, 1rem);
+  text-wrap: balance;
+}
+/* 预估分与标签共用上行，长关卡名和目标分不因选牌而挤到下一行。 */
+#mahjong[data-appearance="snow-glass"] .mahjong-round-score {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-items: end;
+  gap: .1rem .2rem;
+}
+#mahjong[data-appearance="snow-glass"] .mahjong-score-numbers { display: contents; }
+#mahjong[data-appearance="snow-glass"] .mahjong-label { grid-area: 1 / 2; }
+#mahjong[data-appearance="snow-glass"] #mahjong-score-gain { grid-area: 1 / 1; }
+#mahjong[data-appearance="snow-glass"] #mahjong-score { grid-area: 2 / 1; }
+#mahjong[data-appearance="snow-glass"] #mahjong-target { grid-area: 2 / 2; }
+#mahjong[data-appearance="snow-glass"] .mahjong-hud progress { margin: .16rem 0; }
+#mahjong[data-appearance="snow-glass"] .mahjong-hud progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #dc944e, #ffdd93 85%, #fff3c8);
+  box-shadow: 0 0 .6rem #ffc3716b;
+}
+#mahjong[data-appearance="snow-glass"] .mahjong-hand-wrap {
+  background: linear-gradient(120deg, #142a35ae, #122d30a1 60%, #543b226b);
+}
+#mahjong[data-appearance="snow-glass"] :is(.mahjong-tile, .mahjong-tarot-tile, .mahjong-appearance-tiles .mahjong-tile-face):not([data-glass]) {
+  --mahjong-tile-color: #fff6e6;
+  --mahjong-tile-reflection: #ffb85c70;
+  --mahjong-tile-edge: #719286;
+  --mahjong-tile-sheen: linear-gradient(150deg, #fffefaca, transparent 38%, transparent 75%, #ffedbf66);
+  --mahjong-tile-depth: inset 0 -2px 3px #74523632, 0 2px 2px #07141792, -3px 6px 8px #090d1559;
+}
+#mahjong[data-appearance="snow-glass"] .mahjong-tile-surface {
+  background: radial-gradient(ellipse at right top, #fff1c4, #ffb95648 42%, transparent 75%);
+  box-shadow: inset -1px 1px 2px #fff9d9;
+}
+#mahjong[data-appearance="snow-glass"] #mahjong-hint:enabled {
+  background: linear-gradient(145deg, #ffe3ab, #ffbd67 75%, #ec9b4b);
+  color: #40230c;
+}
+#mahjong[data-appearance="snow-glass"] #mahjong-peek-draw:enabled {
+  background: linear-gradient(135deg, #365676, #203650);
+  color: #edf7ff;
+}
+#mahjong[data-appearance="snow-glass"] #mahjong-draw:enabled {
+  background: linear-gradient(135deg, #315957, #1b363a);
+  color: #ffebc2;
+}
+/* 操作区为推荐的组合单独留行，避开牌下方的计分明细。 */
+#mahjong[data-appearance="snow-glass"] .mahjong-selection-actions:not([hidden]) {
+  position: static;
+  grid-area: 1 / 1 / 2 / -1;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  flex-wrap: wrap;
+}
+#mahjong[data-appearance="snow-glass"] .mahjong-selection-actions .button {
+  flex: 1 1 auto;
+  padding-inline: .55rem;
+}
+@media (orientation: portrait) and (max-height: 40rem) {
+  #mahjong[data-appearance="snow-glass"] .mahjong-hand { --mahjong-columns: 7; --mahjong-tile-gap: .16rem; }
+  #mahjong[data-appearance="snow-glass"] .mahjong-hand-wrap { padding-block: .1rem; }
+  #mahjong[data-appearance="snow-glass"] .mahjong-preview:not(:has(details[open])) {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding-block: .25rem;
+  }
+  #mahjong[data-appearance="snow-glass"] .mahjong-formula { gap: .1rem; line-height: 1.15; }
+  #mahjong[data-appearance="snow-glass"] .mahjong-breakdown summary { font-size: .74rem; }
+  #mahjong[data-appearance="snow-glass"] .mahjong-play-area { row-gap: .2rem; }
+}
+@media (orientation: landscape) and (max-height: 31rem) and (min-width: 40rem) {
+  #mahjong[data-appearance="snow-glass"] .mahjong-round-score strong { font-size: 1.25rem; }
+  #mahjong[data-appearance="snow-glass"] .mahjong-hand { padding-block: .25rem; }
+  #mahjong[data-appearance="snow-glass"] .mahjong-tile { max-width: clamp(2rem, 10.8dvh, 3rem); }
+  #mahjong[data-appearance="snow-glass"] .mahjong-hand-wrap { padding-block: .1rem; }
+  #mahjong[data-appearance="snow-glass"] .mahjong-hand-head { min-height: 1.4rem; }
+  #mahjong[data-appearance="snow-glass"] .mahjong-actions:has(.mahjong-selection-actions:not([hidden])) {
+    grid-template-columns: 2.6fr 1fr 1fr 1.2fr;
+  }
+  #mahjong[data-appearance="snow-glass"] .mahjong-actions.has-no-peek:has(.mahjong-selection-actions:not([hidden])) {
+    grid-template-columns: 2.6fr 1fr 1.2fr;
+  }
+  #mahjong[data-appearance="snow-glass"] .mahjong-selection-actions:not([hidden]) { grid-column: 1; }
+}
+#mahjong[data-appearance="snow-glass"] .mahjong-appearance-preview {
+  background: linear-gradient(105deg, #0d21377a, transparent), var(--lamp-art) center 12% / cover;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  #mahjong[data-appearance="winter-lamp"][open] {
+  #mahjong[data-lamp-scene][open] {
     --lamp-ink: var(--ui-panel);
     --mahjong-glass-inner-clear: var(--ui-panel);
     background: var(--ui-bg);
   }
-  #mahjong[data-appearance="winter-lamp"]::before,
-  #mahjong[data-appearance="winter-lamp"]::after,
-  #mahjong[data-appearance="winter-lamp"] .mahjong-snow { display: none; }
+  #mahjong[data-appearance="snow-glass"] :is(.mahjong-hand-wrap, .mahjong-scorecard) { background: var(--ui-panel); }
+  #mahjong[data-lamp-scene]::before,
+  #mahjong[data-lamp-scene]::after,
+  #mahjong[data-lamp-scene] .mahjong-snow { display: none; }
 }

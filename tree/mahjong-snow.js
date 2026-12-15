@@ -41,7 +41,7 @@ export function bindMahjongSnow(dialog, gardenScene) {
 
     // 后院已经用服务器时间校准，调试切季也沿用小院当前的季节。
     const now = Date.now();
-    const winter = dialog.dataset.appearance === 'winter-lamp'
+    const winter = dialog.hasAttribute('data-lamp-scene')
       || (gardenScene ? gardenScene.dataset.season === 'winter' : seasonIndex(now) === 0);
     if (winter && !layer.childElementCount) layer.append(...makeSnow());
     layer.hidden = !winter;
@@ -49,7 +49,7 @@ export function bindMahjongSnow(dialog, gardenScene) {
   }
 
   const observer = new MutationObserver(sync);
-  observer.observe(dialog, { attributes: true, attributeFilter: ['open', 'data-appearance'] });
+  observer.observe(dialog, { attributes: true, attributeFilter: ['open', 'data-lamp-scene'] });
   if (gardenScene) observer.observe(gardenScene, { attributes: true, attributeFilter: ['data-season'] });
   document.addEventListener('visibilitychange', sync);
 }

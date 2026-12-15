@@ -1,4 +1,4 @@
-import { bindMahjongSnow } from './mahjong-snow.js?v=1.0.1';
+import { bindMahjongSnow } from './mahjong-snow.js?v=1.0.2';
 
 export function createMahjongDialog({ followGarden = false, gardenScene } = {}) {
   const template = document.createElement('template');
@@ -203,6 +203,14 @@ export function createMahjongDialog({ followGarden = false, gardenScene } = {}) 
             <label><input name="mahjong-appearance" type="radio" value="dark"><span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A8 8 0 0 1 9 4a8.5 8.5 0 1 0 11 11Z"/></svg>深色
             </span></label>
+            <label><input name="mahjong-appearance" type="radio" value="snow-glass"><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="2" width="20" height="20" rx="6" fill="#294059" stroke="#e6b875"/>
+                <path d="M12 2v20M2 12h20" stroke="#ffdca3"/>
+                <circle cx="17" cy="7" r="2.6" fill="#ffca71" stroke="none"/>
+                <path d="M4 17q3-3 8 0t8 0" stroke="#d9f3ff"/>
+              </svg>雪窗琉璃
+            </span></label>
             <label><input name="mahjong-appearance" type="radio" value="sakura"><span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M12 10c-4-7 4-7 0 0Zm2 1c7-4 7 4 0 0Zm-1 3c4 7-4 7 0 0Zm-3-1c-7 4-7-4 0 0Z"/></svg>樱花粉
             </span></label>
@@ -216,7 +224,7 @@ export function createMahjongDialog({ followGarden = false, gardenScene } = {}) 
                 <path d="M3 15L8 11L12 15L17 9L21 14M6 18H18" stroke="#c1e4d1"/>
               </svg>月下青瓷
             </span></label>
-            <label class="mahjong-lamp-option"><input name="mahjong-appearance" type="radio" value="winter-lamp"><span>
+            <label><input name="mahjong-appearance" type="radio" value="winter-lamp"><span>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 1v3M8 4h8m-8 13h8m-4 0v5m-2-2v2m4-2v2" stroke="#b0783a"/>
                 <rect x="4" y="5" width="16" height="11" rx="5" fill="#ffbf5a" stroke="#9c542a"/>
