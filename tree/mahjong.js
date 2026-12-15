@@ -447,7 +447,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     if (lampSheet) return;
     lampSheet = document.createElement('link');
     lampSheet.rel = 'stylesheet';
-    lampSheet.href = new URL('./mahjong-winter-lamp.css?v=1.1.2', import.meta.url).href;
+    lampSheet.href = new URL('./mahjong-winter-lamp.css?v=1.1.3', import.meta.url).href;
     lampSheet.onload = () => {
       if (dialog.hasAttribute('data-lamp-scene') && (standalone || dialog.open)) syncBrowserTheme();
     };

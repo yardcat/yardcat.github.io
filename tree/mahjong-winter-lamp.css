@@ -769,7 +769,7 @@
   #mahjong[data-appearance="winter-lamp"] #mahjong-hint { grid-area: 1 / 2; }
   #mahjong[data-appearance="winter-lamp"] #mahjong-draw { grid-area: 1 / 3; }
 }
-/* 雪窗琉璃沿用默认牌桌的网格、牌谱和操作面板。只有空闲高度用来露出窗景。 */
+/* 雪窗琉璃沿用默认牌桌的网格、牌谱和操作面板。 */
 #mahjong[data-appearance="snow-glass"] {
   --ui-bg: #142337;
   --ui-panel: #202d3c;
@@ -815,10 +815,8 @@
     background-position: center, center 14%;
   }
 }
-#mahjong[data-appearance="snow-glass"] :is(.mahjong-table:has(.mahjong-play-area:not([hidden])), #mahjong-lobby) {
-  margin-block-start: auto;
-}
-#mahjong[data-appearance="snow-glass"] #mahjong-lobby { margin-block-end: 6%; }
+/* 只有开局面板下移露出窗景，牌局中的手牌跟随默认布局靠上排列。 */
+#mahjong[data-appearance="snow-glass"] #mahjong-lobby { margin-block: auto 6%; }
 #mahjong[data-appearance="snow-glass"] :is(.mahjong-title, .mahjong-hand-head, .mahjong-selection-tip) {
   text-shadow: 0 1px 4px #03101c, 0 0 8px #101623;
 }
