@@ -35,6 +35,8 @@ export function createMahjongShasha(dialog) {
     '.mahjong-header, .mahjong-round-actions, .mahjong-lobby-actions, .mahjong-hand-wrap, '
     + '.mahjong-choices, .mahjong-shop-bonuses, .mahjong-controls',
   );
+  // 暖灯把计数栏放到了手牌上方，默认站位也要避开最右一格的总得分。
+  const lampObstacles = dialog.querySelectorAll('.mahjong-counts, .mahjong-play-area');
   pet.style.setProperty('--sing-sheet', `url("${shashaImage('sing')}")`);
 
   let enabled = true;
@@ -137,7 +139,9 @@ export function createMahjongShasha(dialog) {
     if (drag) return place(x, y);
     if (position) return place(position.x * maxX, position.y * maxY);
     // 只在还没拖动时自动找位置。从下往上让开手牌、定缺和终局选择等操作区。
-    const boxes = [...occupied].map(el => el.getBoundingClientRect())
+    const lamp = dialog.dataset.appearance === 'winter-lamp';
+    const obstacles = lamp ? [...occupied, ...lampObstacles] : [...occupied];
+    const boxes = obstacles.map(el => el.getBoundingClientRect())
       .filter(box => box.height && box.top < bounds.bottom && box.bottom > bounds.top)
       .sort((a, b) => b.bottom - a.bottom);
     for (const left of [maxX, 0, maxX / 2]) {
@@ -148,7 +152,7 @@ export function createMahjongShasha(dialog) {
       }
       if (feet - height >= bounds.top) return place(left, feet - bounds.top - height);
     }
-    place(maxX, dialog.querySelector('.mahjong-header').offsetHeight);
+    place(lamp ? 0 : maxX, dialog.querySelector('.mahjong-header').offsetHeight);
   }
 
   function remember() {
@@ -206,7 +210,7 @@ export function createMahjongShasha(dialog) {
       bubble.textContent = '';
       return;
     }
-    for (const el of [field, anchor, ...occupied]) resize.observe(el);
+    for (const el of [field, anchor, ...occupied, ...lampObstacles]) resize.observe(el);
     layout();
     idle();
   }

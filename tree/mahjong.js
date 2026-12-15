@@ -4,7 +4,7 @@ import {
   availablePlanets, canSettleRun, createRun, moveRun, playRewardsFor, publicRun, recordMove, scoringContext,
 } from './mahjong-engine.mjs?v=1.4.108';
 import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.33';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.66';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.67';
 import {
   BIG_PAIRS_PLANET_RULES, BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_PLANETS, HU_TIERS, KIT_REFRESH_RULES,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
@@ -363,7 +363,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
 
   function paintFace(face, kind) {
     face.dataset.motif = kind;
-    face.innerHTML = mahjongTileSvg(kind);
+    face.innerHTML = mahjongTileSvg(kind, dialog.dataset.appearance);
   }
 
   function tileTriggers(game, kind) {
@@ -391,7 +391,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
   }
 
   function paintAppearanceSample() {
-    const kinds = dialog.dataset.appearance === 'celadon' ? [3, 9, 18] : [1, 2];
+    const kinds = dialog.dataset.appearance === 'winter-lamp' ? [19, 4, 14]
+      : dialog.dataset.appearance === 'celadon' ? [3, 9, 18] : [1, 2];
     find('appearance-tiles').replaceChildren(...kinds.map(kind => {
       const tile = make('span', '', 'mahjong-tile-face');
       paintFace(tile, kind);
@@ -427,6 +428,37 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     sakuraAtlas.src = new URL('./mahjong-sakura-atlas.webp?v=1.0.0', import.meta.url).href;
   }
 
+  // 末排居中、横屏换行都会改变受光位置。先读完整排的落点，再一次写回亮度。
+  function lightHand() {
+    if (!dialog.open || dialog.dataset.appearance !== 'winter-lamp') return;
+    const width = hand.clientWidth;
+    if (!width) return;
+    const tiles = [...hand.children];
+    const positions = tiles.map(tile => (tile.offsetLeft + tile.offsetWidth / 2) / width);
+    tiles.forEach((tile, index) => {
+      tile.style.setProperty('--lamp-light', (.1 + .9 * positions[index] ** 1.2).toFixed(2));
+    });
+  }
+
+  // 暖灯的场景、图集和专属排版仅在首次选用时加载。
+  let lampSheet;
+  let lampObserver;
+  function loadLampSheet() {
+    if (lampSheet) return;
+    lampSheet = document.createElement('link');
+    lampSheet.rel = 'stylesheet';
+    lampSheet.href = new URL('./mahjong-winter-lamp.css?v=1.0.1', import.meta.url).href;
+    lampSheet.onload = () => {
+      if (dialog.dataset.appearance === 'winter-lamp' && (standalone || dialog.open)) syncBrowserTheme();
+    };
+    lampSheet.onerror = () => {
+      lampSheet.remove();
+      lampSheet = null;
+      if (dialog.dataset.appearance === 'winter-lamp') applyAppearance('dark');
+    };
+    document.head.append(lampSheet);
+  }
+
   function applyAppearance(preference) {
     const option = appearanceOptions.find(input => input.value === preference) ?? appearanceOptions[0];
     appearance = option.value;
@@ -434,11 +466,30 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const useDark = systemAppearance?.matches ?? (gardenPeriod === 'night');
     const resolved = appearance === 'system' ? (useDark ? 'dark' : 'light') : appearance;
     const wasCeladon = dialog.dataset.appearance === 'celadon';
+    const wasLamp = dialog.dataset.appearance === 'winter-lamp';
     dialog.dataset.appearance = resolved;
     if (wasCeladon !== (resolved === 'celadon')) porcelainSound?.stop();
     if (resolved === 'sakura') loadSakuraAtlas();
+    const lamp = resolved === 'winter-lamp';
+    if (wasLamp !== lamp) {
+      for (const face of dialog.querySelectorAll('.mahjong-tile-face[data-motif]')) {
+        paintFace(face, Number(face.dataset.motif));
+      }
+    }
+    if (lamp) {
+      loadLampSheet();
+      lampObserver ??= new ResizeObserver(lightHand);
+      lampObserver.observe(hand);
+    } else {
+      lampObserver?.disconnect();
+    }
+    // 保留同一个摸打按钮，换回其他主题时恢复操作栏的原顺序。
+    const peek = find('peek-draw');
+    if (lamp) dialog.querySelector('.mahjong-hand-head').append(peek);
+    else if (peek.parentElement !== playActions) playActions.prepend(peek);
     paintAppearanceSample();
     dialog.toggleAttribute('data-framed', resolved === 'sakura' || resolved === 'blue-gold');
+    dialog.toggleAttribute('data-docked', lamp || resolved === 'celadon');
     if (standalone) root.dataset.appearance = resolved;
     if (standalone || dialog.open) syncBrowserTheme();
     if (dialog.open) placeSelectionActions(find('selection-actions'));
@@ -978,13 +1029,13 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const useHandActions = dialog.dataset.appearance === 'blue-gold' && Boolean(state?.game?.pendingDraw);
     const floating = dialog.hasAttribute('data-framed') && !selfDraw && !useHandActions;
     menu.classList.toggle('is-floating', floating);
-    const docked = dialog.dataset.appearance === 'celadon';
+    const docked = dialog.hasAttribute('data-docked');
     const parent = docked || floating || recommended || selfDraw ? playActions : find('hand-actions');
     if (menu.parentElement !== parent) parent.append(menu);
   }
 
   function positionRecommendedMenu() {
-    if (dialog.dataset.appearance === 'celadon') return;
+    if (dialog.hasAttribute('data-docked')) return;
     const menu = find('selection-actions');
     if (menu.hidden || menu.parentElement !== playActions || !menu.matches('.is-recommended, .is-floating')) return;
     const actionsRect = playActions.getBoundingClientRect();
@@ -1219,6 +1270,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       drawIndex += 1;
     }
     renderSelection();
+    if (dialog.dataset.appearance === 'winter-lamp') requestAnimationFrame(lightHand);
     if (focusedTile) hand.querySelector(`[data-tile="${focusedTile}"]:not(:disabled)`)?.focus({ preventScroll: true });
   }
 
@@ -1758,7 +1810,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const roundStatus = finalPassed ? ' · 已通关' : inShop ? ' · 已过关' : '';
     find('round').textContent = `${game.round + 1}/${game.totalRounds ?? blinds.length} · ${blind.name}${game.elite ? ' · 精英' : ''}${roundStatus}`;
     find('score').textContent = (game.roundPoints ?? 0).toLocaleString('zh-CN');
-    find('target').textContent = `/ ${target.toLocaleString('zh-CN')}`;
+    find('target').replaceChildren(make('span', '/ '), target.toLocaleString('zh-CN'));
     find('progress').max = target;
     find('progress').value = Math.min(game.roundPoints ?? 0, target);
     find('counts').replaceChildren(

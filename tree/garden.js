@@ -16,7 +16,7 @@ import { createCampfire, createHotpotMeal, createItemEffects } from './item-effe
 import { createShashaPerformance } from './shasha-performance.js?v=1.3.17';
 import { createVisitors } from './visitors.js?v=1.7.10';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.0.9';
+import { createSeasons } from './seasons.js?v=1.0.10';
 import { createRiver } from './river.js?v=1.0.3';
 import { createRailway } from './railway.js?v=1.0.0';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
@@ -747,11 +747,11 @@ function ensureMahjong() {
   if (mahjong) return Promise.resolve(mahjong);
   if (loadingMahjong) return loadingMahjong;
   loadingMahjong = Promise.all([
-    import('./mahjong-view.js?v=1.0.42'),
-    import('./mahjong.js?v=3.7.209'),
-    import('./mahjong-shasha.js?v=1.0.0'),
+    import('./mahjong-view.js?v=1.0.44'),
+    import('./mahjong.js?v=3.7.211'),
+    import('./mahjong-shasha.js?v=1.0.1'),
   ]).then(([{ createMahjongDialog }, { mountMahjong }, { createMahjongShasha }]) => {
-    const dialog = createMahjongDialog({ followGarden: true });
+    const dialog = createMahjongDialog({ followGarden: true, gardenScene: scene });
     const shasha = createMahjongShasha(dialog);
     mahjong = mountMahjong(dialog, {
       gardenPeriod: sky.state.period,

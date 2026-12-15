@@ -1,4 +1,6 @@
-export function createMahjongDialog({ followGarden = false } = {}) {
+import { bindMahjongSnow } from './mahjong-snow.js?v=1.0.1';
+
+export function createMahjongDialog({ followGarden = false, gardenScene } = {}) {
   const template = document.createElement('template');
   // 设置会盖住牌桌的顶层，切换外观时两层都要露出同色的视口边缘。
   const themeEdges = `
@@ -6,6 +8,7 @@ export function createMahjongDialog({ followGarden = false } = {}) {
     <span class="mahjong-theme-edge is-bottom" aria-hidden="true"></span>`;
   template.innerHTML = `
   <dialog id="mahjong" class="mahjong" aria-labelledby="mahjong-title">
+    <div class="mahjong-snow" aria-hidden="true" hidden></div>
     ${themeEdges}
     <div id="mahjong-feedback-layer" class="mahjong-feedback-layer" aria-hidden="true"></div>
     <span id="mahjong-gain-status" class="mahjong-gain-status" role="status" aria-live="polite"></span>
@@ -19,6 +22,9 @@ export function createMahjongDialog({ followGarden = false } = {}) {
       <div class="mahjong-header-actions">
         <button id="mahjong-settings-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg><span>设置</span>
+          <svg class="mahjong-lamp-gear" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M10 1h4l.7 3 1.6.7L19 3l2.8 2.9-1.7 2.7.7 1.5L24 11v3l-3.2.8-.7 1.6 1.6 2.5-2.9 2.8-2.6-1.7-1.6.7L14 24h-4l-.8-3.3-1.6-.7L5 21.7l-2.8-2.8 1.7-2.6-.7-1.5L0 14v-3.6l3.2-.8.7-1.5L2.3 5.5l2.8-2.7 2.7 1.7 1.5-.6ZM16.8 12a4.8 4.8 0 1 0-9.6 0 4.8 4.8 0 1 0 9.6 0"/>
+          </svg>
         </button>
         <button id="mahjong-ranking-open" class="button hang" type="button" aria-haspopup="dialog" aria-controls="mahjong-ranking">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7h5v7m0 0V5h6v15m0 0v-9h5v9M3 20h18"/></svg><span>排行</span>
@@ -210,6 +216,13 @@ export function createMahjongDialog({ followGarden = false } = {}) {
                 <path d="M3 15L8 11L12 15L17 9L21 14M6 18H18" stroke="#c1e4d1"/>
               </svg>月下青瓷
             </span></label>
+            <label class="mahjong-lamp-option"><input name="mahjong-appearance" type="radio" value="winter-lamp"><span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 1v3M8 4h8m-8 13h8m-4 0v5m-2-2v2m4-2v2" stroke="#b0783a"/>
+                <rect x="4" y="5" width="16" height="11" rx="5" fill="#ffbf5a" stroke="#9c542a"/>
+                <ellipse cx="12" cy="10.5" rx="3.6" ry="5.5" fill="#fff0b8" stroke="#e39442"/>
+              </svg>冬夜暖灯
+            </span></label>
           </div>
         </fieldset>
         <div class="mahjong-appearance-preview" aria-hidden="true">
@@ -366,5 +379,6 @@ export function createMahjongDialog({ followGarden = false } = {}) {
   `;
   const dialog = template.content.firstElementChild;
   document.body.append(dialog);
+  bindMahjongSnow(dialog, gardenScene);
   return dialog;
 }

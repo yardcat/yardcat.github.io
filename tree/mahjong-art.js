@@ -5,7 +5,7 @@ const RED = '#b92b27';
 const BLUE = '#204d8c';
 const GREEN = '#256f46';
 
-function dot(cx, cy, r, color) {
+function classicDot(cx, cy, r, color) {
   return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/>`
     + `<circle cx="${cx}" cy="${cy}" r="${(r * 0.58).toFixed(2)}" fill="none" stroke="#fff8e6" stroke-width="${Math.max(0.8, r * 0.16).toFixed(2)}"/>`
     + `<circle cx="${cx}" cy="${cy}" r="${(r * 0.24).toFixed(2)}" fill="#fff8e6"/>`;
@@ -28,7 +28,7 @@ function bigOneDot() {
 const STALK_LIGHT = { [BLUE]: '#8fb2dd', [GREEN]: '#82bd9b', [RED]: '#e39188' };
 const STALK_DARK = { [BLUE]: '#16346a', [GREEN]: '#184b2d', [RED]: '#7c1d19' };
 
-function stalk(x, y, h, color) {
+function classicStalk(x, y, h, color) {
   // 竹竿做成圆角、带高光和两道竹节，比纯色矩形更有质感。
   const w = 3.4;
   const l = x - w / 2;
@@ -62,14 +62,30 @@ function birdOneBamboo() {
     + `<path d="M13 34c-3-1-5-3-6-6 3 0 6 2 7 5M27 32c3-1 5-3 6-6-3 0-6 2-7 5" fill="${GREEN}" opacity=".8"/>`;
 }
 
-function drawCharacters(rank) {
+function drawCharacters(rank, simplified) {
   return `<text x="20" y="23.5" text-anchor="middle" fill="${INK}" font-size="16" font-weight="800" font-family="var(--serif), serif">${RANKS[rank - 1]}</text>`
-    + `<text x="20" y="42.5" text-anchor="middle" fill="${RED}" font-size="15.5" font-weight="800" font-family="var(--serif), serif">萬</text>`;
+    + `<text x="20" y="42.5" text-anchor="middle" fill="${RED}" font-size="15.5" font-weight="800" font-family="var(--serif), serif">${simplified ? '万' : '萬'}</text>`;
 }
 
-function drawDots(rank) {
+// 暖色象牙面用深绿、朱红两色。圆环留空，透出每张牌自身的受光颜色。
+function lampDot(cx, cy, r, color) {
+  const ink = color === RED ? '#a52919' : '#394726';
+  return `<g fill="${ink}"><circle cx="${cx}" cy="${cy}" r="${r * .84}" fill="none" stroke="${ink}" stroke-width="${r * .36}"/>`
+    + `<circle cx="${cx}" cy="${cy}" r="${r * .36}"/></g>`;
+}
+
+function lampStalk(x, y, h, color) {
+  const ink = color === RED ? '#a12a16' : '#2d4725';
+  return `<g transform="translate(${x} ${y}) scale(${h / 15})">`
+    + `<path d="M-2.6 3Q-3.2 0 0 0T2.6 3L2 6.7Q3 7.6 2.1 8.6L2.6 12Q3.1 15 0 15T-2.6 12L-2 8.6Q-3 7.6-2 6.7Z" fill="${ink}" stroke="#291e0e" stroke-width=".48"/>`
+    + '<path d="M.35 2.3V6.5m0 2.2v4M-.6 7.6h1.9" fill="none" stroke="#f5dfab" stroke-width="1.15" stroke-linecap="round"/></g>';
+}
+
+function drawDots(rank, lamp) {
+  const dot = lamp ? lampDot : classicDot;
   if (rank === 1) return bigOneDot();
   if (rank === 2) return dot(20, 17, 6.2, BLUE) + dot(20, 37, 6.2, GREEN);
+  if (rank === 3 && lamp) return dot(20, 13, 5.5, GREEN) + dot(20, 27, 5.5, RED) + dot(20, 41, 5.5, GREEN);
   if (rank === 3) return dot(11.5, 13.5, 5, BLUE) + dot(20, 27, 5, RED) + dot(28.5, 40.5, 5, GREEN);
   if (rank === 4) {
     return dot(12.5, 17, 5.2, BLUE) + dot(27.5, 17, 5.2, GREEN)
@@ -81,7 +97,8 @@ function drawDots(rank) {
       + dot(11.5, 40, 4.6, GREEN) + dot(28.5, 40, 4.6, BLUE);
   }
   if (rank === 6) {
-    return dot(13, 13.5, 4.4, GREEN) + dot(27, 13.5, 4.4, GREEN)
+    const top = lamp ? RED : GREEN;
+    return dot(13, 13.5, 4.4, top) + dot(27, 13.5, 4.4, top)
       + dot(13, 27, 4.4, RED) + dot(27, 27, 4.4, RED)
       + dot(13, 40.5, 4.4, RED) + dot(27, 40.5, 4.4, RED);
   }
@@ -99,7 +116,7 @@ function drawDots(rank) {
   }).join('');
 }
 
-function drawBamboos(rank) {
+function drawBamboos(rank, stalk) {
   if (rank === 1) return birdOneBamboo();
   if (rank === 2) return stalk(20, 9, 15, BLUE) + stalk(20, 30, 15, GREEN);
   if (rank === 3) return stalk(20, 9, 15, BLUE) + stalk(13, 30, 15, GREEN) + stalk(27, 30, 15, GREEN);
@@ -141,14 +158,17 @@ export function tileGlassFor({ enhance, tempRuby, tempJade }, triggers = []) {
   return glassMaterials.has(layers[0]) ? layers[0] : null;
 }
 
-// 玻璃牌身由手牌与小铺共用，牌芯只按实际牌种缓存。
-export function mahjongTileSvg(kind) {
-  if (cache.has(kind)) return cache.get(kind);
+// 暖灯的刻字和竹节单独缓存，切换外观时仍沿用原来的牌种与牌符。
+export function mahjongTileSvg(kind, appearance) {
+  const lamp = appearance === 'winter-lamp';
+  const key = lamp ? `lamp-${kind}` : kind;
+  if (cache.has(key)) return cache.get(key);
   const suit = tileSuit(kind);
   const rank = tileRank(kind);
-  const body = suit === 0 ? drawCharacters(rank) : suit === 1 ? drawDots(rank) : drawBamboos(rank);
+  const body = suit === 0 ? drawCharacters(rank, lamp) : suit === 1 ? drawDots(rank, lamp)
+    : drawBamboos(rank, lamp ? lampStalk : classicStalk);
   const svg = `<svg viewBox="0 0 40 54" aria-hidden="true">${body}</svg>`;
-  cache.set(kind, svg);
+  cache.set(key, svg);
   return svg;
 }
 

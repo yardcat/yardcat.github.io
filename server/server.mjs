@@ -100,6 +100,9 @@ const MAHJONG_ASSETS = new Set([
   '/tree/mahjong-eye-rest.webp',
   '/tree/mahjong-celadon.webp',
   '/tree/mahjong-celadon.js',
+  '/tree/mahjong-winter-lamp.css',
+  '/tree/mahjong-winter-lamp.webp',
+  '/tree/mahjong-winter-lamp-skin.webp',
   '/tree/mahjong-sakura.webp',
   '/tree/mahjong-sakura-skin.webp',
   '/tree/mahjong-sakura-tile.webp',
@@ -120,6 +123,9 @@ const MAHJONG_ASSETS = new Set([
   '/tree/mahjong-engine.mjs',
   '/tree/mahjong-rules.mjs',
   '/tree/mahjong-view.js',
+  '/tree/mahjong-snow.js',
+  '/tree/season-schedule.mjs',
+  '/tree/snow-art.js',
 ]);
 
 function isPublic(pathname) {

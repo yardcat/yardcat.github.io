@@ -1601,6 +1601,70 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   background: linear-gradient(#301723c7, #3b1c2dcf),
     url('./mahjong-sakura.webp?v=2.0.0') center / cover no-repeat, var(--ui-bg);
 }
+
+/* 霜光留在两角，雪层在玻璃面板后面，桌面的主题色仍能透出来。 */
+.mahjong-snow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 103% -8%, #e8f8ff59, transparent 38%),
+    radial-gradient(ellipse at -6% 105%, #dcedff35, transparent 35%);
+  box-shadow: inset 0 1px #f6fdff78, inset 0 -1px #e7f4ff40;
+}
+.mahjong-snow-track {
+  position: absolute;
+  top: var(--snow-rest);
+  left: var(--snow-x);
+  height: 100%;
+  opacity: .65;
+}
+.mahjong-snow-track i {
+  display: block;
+  width: var(--snow-size);
+  height: var(--snow-size);
+}
+.mahjong-snow-dust {
+  border-radius: 50%;
+  background: #f6fcffbf;
+  box-shadow: 0 0 4px #e1f4ff8c;
+}
+.mahjong-snow-crystal {
+  color: #f8fdffed;
+  filter: drop-shadow(0 1px 1px #416b9366);
+}
+.mahjong-snow-crystal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mahjong-snow-track {
+    top: -1.5rem;
+    animation: mahjong-snow-fall var(--snow-time) var(--snow-delay) linear infinite;
+  }
+  .mahjong-snow-track i {
+    animation: mahjong-snow-sway var(--snow-time) var(--snow-delay) ease-in-out infinite;
+  }
+}
+@keyframes mahjong-snow-fall {
+  0% { opacity: 0; transform: translateY(0); }
+  16%, 76% { opacity: .85; }
+  100% { opacity: 0; transform: translateY(calc(100% + 3rem)); }
+}
+@keyframes mahjong-snow-sway {
+  0% { transform: translateX(0) rotate(-24deg); }
+  48% { transform: translateX(var(--snow-drift)) rotate(28deg); }
+  100% { transform: translateX(0) rotate(var(--snow-turn)); }
+}
+
 .mahjong[data-appearance="rose"] .button:enabled {
   background-image: linear-gradient(135deg, #ffffff7d 0%, #ffffff1c 8%, transparent 8.5%),
     linear-gradient(315deg, #ffffff47 0%, transparent 16%),
@@ -3063,6 +3127,15 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   box-shadow: var(--mahjong-glass-shadow);
 }
 .mahjong-appearance-options input:focus-visible + span { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.mahjong-lamp-gear { display: none; }
+.mahjong-lamp-option { grid-column: 1 / -1; }
+.mahjong-appearance-options .mahjong-lamp-option > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .46rem;
+  min-height: 44px;
+}
 .mahjong-appearance-preview {
   display: flex;
   align-items: center;
