@@ -89,7 +89,9 @@ export const WEALTH_CONVERSION_RULES = 60;
 const WEALTH_ROUTE_REMOVED_RULES = 61;
 export const HOARDER_ROUND_RULES = 62;
 const ECONOMY_BALANCE_RULES = 63;
-export const CURRENT_RULES = ECONOMY_BALANCE_RULES;
+// 64：加入剧终、同花引、满手符、聚沙，以及空手和主动摸牌锦囊。
+const FINAL_CURTAIN_RULES = 64;
+export const CURRENT_RULES = FINAL_CURTAIN_RULES;
 export const hoarderRoundGoldStepFor = (rulesVersion = CURRENT_RULES) => rulesVersion >= ECONOMY_BALANCE_RULES ? 4 : 2;
 export const isSupportedRulesVersion = version => Number.isInteger(version) && version >= 29 && version <= CURRENT_RULES;
 export const rerollBaseCostFor = rulesVersion => rulesVersion >= LOWER_REROLL_COST_RULES ? 2 : 3;
@@ -240,6 +242,14 @@ export const JOKERS = {
     id: 'selfDrawBloom', name: '妙手生花', rarity: 'legendary', cost: 9, sinceRules: SELF_DRAW_GROWTH_RULES,
     description: '每次自摸，先将自摸倍率 +1 再计分。首次 ×3，跨关累计。',
   },
+  emptyHand: {
+    id: 'emptyHand', name: '空手回响', rarity: 'rare', cost: 6, sinceRules: FINAL_CURTAIN_RULES,
+    description: '打空手牌，且因剧终或牌墙摸空而不会补牌时，当手 ×5 倍。',
+  },
+  drawStreak: {
+    id: 'drawStreak', name: '摸牌成势', rarity: 'rare', cost: 7, sinceRules: FINAL_CURTAIN_RULES,
+    description: '本关每主动摸 1 次牌，当手 ×1.2 倍，乘算叠加。摸打和加摸各算一次，过关清零。',
+  },
 };
 
 export const growthChipsPerTrigger = (id, rulesVersion = CURRENT_RULES) => {
@@ -311,6 +321,10 @@ export const TAROTS = {
   },
   yearKeeper: {
     id: 'yearKeeper', name: '守岁符', cost: 4, trigger: 'yearKeeper', sinceRules: 32, gold: 4,
+  },
+  fullRefill: {
+    id: 'fullRefill', name: '满手符', cost: 3, trigger: 'fullRefill', sinceRules: FINAL_CURTAIN_RULES,
+    description: '打出锁定牌种时，从牌墙补到 14 张手牌。持有剧终时也会补牌。',
   },
 };
 
@@ -408,6 +422,18 @@ export const PROPS = {
   hoarder: {
     id: 'hoarder', name: '守财猫', cost: 6, kind: 'gold', cap: 1, sinceRules: HOARDER_ROUND_RULES,
     description: hoarderRoundDescription(),
+  },
+  finalCurtain: {
+    id: 'finalCurtain', name: '剧终', cost: 8, kind: 'play', cap: 1, sinceRules: FINAL_CURTAIN_RULES,
+    description: `出牌后不自动补牌，${TAROTS.fullRefill.name}触发时除外。每手 +20 底分，每打出 1 张牌另 +1 倍。`,
+  },
+  suitDraw: {
+    id: 'suitDraw', name: '同花引', cost: 8, kind: 'draw', cap: 1, sinceRules: FINAL_CURTAIN_RULES,
+    description: '加摸的牌与当前所有手牌同花色，或手牌为空时，加摸费固定为 1 金币。原价为 0 时仍免费，三选一按收下的牌计费。',
+  },
+  gatherSand: {
+    id: 'gatherSand', name: '聚沙', cost: 10, kind: 'play', cap: 1, sinceRules: FINAL_CURTAIN_RULES,
+    description: '用完本关最后一次出牌机会后，从本关弃牌中自动打出得分最高的一手，并计入过关结算。',
   },
 };
 const SINGLE_PROP_PRICES = { clearSuit: 16, extraDiscardTile: 12, pickThree: 16 };
@@ -569,6 +595,12 @@ export const tileRank = kind => kind % 9 + 1;
 export const tileName = kind => `${tileRank(kind)}${SUITS[tileSuit(kind)]}`;
 export const tileKind = id => Math.floor(id / 4);
 export const isSingleSuit = tiles => tiles.length > 0 && tiles.every(tile => tileSuit(tile.kind) === tileSuit(tiles[0].kind));
+
+export function playRefillTarget({ props, tarotTriggers }, tiles) {
+  const refillKinds = tarotTriggers?.fullRefill;
+  if (refillKinds?.length && tiles.some(tile => refillKinds.includes(tile.kind))) return HAND_LIMIT;
+  return propCountFor(props, 'finalCurtain') > 0 ? 0 : null;
+}
 
 export function meldStats(id, levels = {}, tileCount, rulesVersion = CURRENT_RULES) {
   const meld = MELD_BY_ID[id];
@@ -807,6 +839,12 @@ function scoreMeld(tiles, context, replacement) {
   const terminals = tiles.filter(tile => isTerminal(tile.kind)).length;
   const selected = new Set(tiles.map(tile => tile.id));
   const kept = (context.hand ?? []).filter(tile => !selected.has(tile.id));
+  const finale = propCountFor(context.props, 'finalCurtain') > 0;
+  // 按正常出牌流程判断能否补牌，否则达标后才跳过补牌会让触发条件反过来依赖当手分数。
+  const emptyHand = jokers.includes('emptyHand') && context.hand
+    && kept.every(tile => tile.id === context.pendingDrawId)
+    && (context.deckCount === 0 || playRefillTarget(context, tiles) === 0);
+  const drawFactor = 1.2 ** (context.roundActiveDraws ?? 0);
   const hasHeldPair = jokers.includes('heldPair') && new Set(kept.map(tile => tile.kind)).size < kept.length;
   const dustKinds = tarotTriggers?.dustSeal ?? [];
   const dustChips = Math.min(TAROTS.dustSeal.maxChips,
@@ -834,6 +872,14 @@ function scoreMeld(tiles, context, replacement) {
     const multFactors = [];
     const addFactorPart = part => (context.rulesVersion === 29 ? multParts : multFactors).push(part);
     const triggers = [];
+    if (finale) {
+      const name = PROPS.finalCurtain.name;
+      chips += 20;
+      mult += tiles.length;
+      chipParts.push(`${name}(20)`);
+      multParts.push(`${name}(${tiles.length})`);
+      triggers.push(`${name} 20底 ${tiles.length}倍`);
+    }
     if (roundWealthChips) {
       chipParts.push(`聚财(${roundWealthChips})`);
       triggers.push(`聚财 +${roundWealthChips} 底分`);
@@ -1050,12 +1096,18 @@ function scoreMeld(tiles, context, replacement) {
         // 连顺把当前这手也计入连势，旧牌局继续使用原倍率。
         if (id === 'straightRun' && meld.family === '连张') factor = Number((straightRunFactor(context.rulesVersion) ** (growth + 1)).toFixed(2));
         if (id === 'noDiscards' && context.discards === 0) factor = 1.8;
+        if (id === 'emptyHand' && emptyHand) factor = 5;
+        if (id === 'drawStreak') factor = drawFactor;
         chips += extraChips;
         mult += extraMult;
         multiplyMult(factor);
         if (extraChips) chipParts.push(`${joker.name}(${extraChips})`);
         if (extraMult) multParts.push(`${joker.name}(${extraMult})`);
-        if (factor !== 1) addFactorPart(`${joker.name}(×${Number(factor.toFixed(3))})`);
+        if (factor !== 1) {
+          const factorText = `×${Number(factor.toFixed(3))}`;
+          addFactorPart(`${joker.name}(${factorText})`);
+          if (id === 'emptyHand' || id === 'drawStreak') triggers.push(`${joker.name} ${factorText}`);
+        }
       }
     }
 
@@ -1094,6 +1146,8 @@ export function waitingTiles(selected, counts, context = {}, enhanced = {}, { pa
       const tiles = variants.length < count ? [...variants, { kind }] : variants;
       // 等张只展示牌种，临时编号用于模拟刚摸到的实体牌。
       const drawContext = { ...context, selfDrawTileId: -1, selfDrawCompanionIds: [] };
+      if (context.jokers?.includes('drawStreak')) drawContext.roundActiveDraws = (context.roundActiveDraws ?? 0) + 1;
+      if (context.jokers?.includes('emptyHand')) drawContext.deckCount = total - 1;
       const tempRuby = paid && context.jokers?.includes('wind');
       const tempJade = paid && context.jokers?.includes('jadeHand');
       const scores = tiles.map(tile => evaluateMeld([...selected, { ...tile, id: -1, paid, tempRuby, tempJade }], drawContext)).filter(Boolean);
@@ -1190,6 +1244,103 @@ export function bestMeldInHand(hand, context = {}, { huOnly = false, accepts } =
   for (const length of lengths) {
     if (length <= hand.length) combinations(0, length);
   }
+  return best;
+}
+
+// 弃牌堆可能超过手牌上限，先按可出的牌型枚举牌种，再核算各实体牌的点化。
+export function bestMeldInDiscardPile(pile, context) {
+  const buckets = Array.from({ length: 27 }, () => []);
+  for (const tile of pile) buckets[tile.kind].push(tile);
+  const counts = Array(27).fill(0);
+  const seen = new Set();
+  const chosen = [];
+  let best = null;
+
+  function consider() {
+    const key = counts.join(',');
+    if (seen.has(key)) return;
+    seen.add(key);
+    const kinds = counts.flatMap((count, kind) => count ? [kind] : []);
+    const blocksHu = context.boss === 'missingSuit' && kinds.some(kind => tileSuit(kind) === context.missingSuit);
+    const scoring = blocksHu && !context.huBlocked ? { ...context, huBlocked: true } : context;
+
+    function chooseTiles(index, start, remaining) {
+      if (!remaining) {
+        const next = kinds[index + 1];
+        if (next != null) chooseTiles(index + 1, 0, counts[next]);
+        else {
+          const meld = evaluateMeld(chosen, scoring);
+          if (meld && (!best || meld.score > best.meld.score
+            || (meld.score === best.meld.score && chosen.length > best.tiles.length))) {
+            best = { meld, tiles: [...chosen] };
+          }
+        }
+        return;
+      }
+      const bucket = buckets[kinds[index]];
+      const variants = new Set();
+      for (let slot = start; slot <= bucket.length - remaining; slot += 1) {
+        const tile = bucket[slot];
+        const variant = [tile.enhance, tile.diamondPlays, tile.paid, tile.tempRuby, tile.tempJade].join(':');
+        if (variants.has(variant)) continue;
+        variants.add(variant);
+        chosen.push(tile);
+        chooseTiles(index, slot + 1, remaining - 1);
+        chosen.pop();
+      }
+    }
+
+    chooseTiles(0, 0, counts[kinds[0]]);
+  }
+
+  function withGroup(group, visit) {
+    if (group.some(([kind, count]) => counts[kind] + count > buckets[kind].length)) return;
+    for (const [kind, count] of group) counts[kind] += count;
+    visit();
+    for (const [kind, count] of group) counts[kind] -= count;
+  }
+
+  const pairs = [];
+  const groups = [];
+  const runShapes = [[3, 1], [4, 1], [5, 1]];
+  if (context.jokers.includes('gapRun')) runShapes.push([3, 2]);
+  for (const [kind, bucket] of buckets.entries()) {
+    if (bucket.length >= 2) pairs.push([[kind, 2]]);
+    if (bucket.length >= 3) {
+      const triple = [[kind, 3]];
+      groups.push(triple);
+      withGroup(triple, consider);
+    }
+    if (bucket.length >= 4) withGroup([[kind, 4]], consider);
+    for (const [length, step] of runShapes) {
+      if (tileRank(kind) + (length - 1) * step > 9) continue;
+      const run = Array.from({ length }, (_, offset) => [kind + offset * step, 1]);
+      if (run.some(([entry]) => !buckets[entry].length)) continue;
+      withGroup(run, consider);
+      if (length === 3) groups.push(run);
+    }
+  }
+
+  function choosePairs(start, made) {
+    if (made && (made >= 5 || counts.every(count => count <= 2))) consider();
+    if (made >= (context.huBlocked ? 4 : Math.min(7, Math.floor(pile.length / 2)))) return;
+    for (let index = start; index < pairs.length; index += 1) {
+      withGroup(pairs[index], () => choosePairs(index, made + 1));
+    }
+  }
+
+  function chooseMelds(start, made) {
+    if (made >= 2 || (made === 1 && context.jokers.includes('smallHu'))) {
+      for (const pair of pairs) withGroup(pair, consider);
+    }
+    if (made >= Math.min(4, Math.floor((pile.length - 2) / 3))) return;
+    for (let index = start; index < groups.length; index += 1) {
+      withGroup(groups[index], () => chooseMelds(index, made + 1));
+    }
+  }
+
+  choosePairs(0, 0);
+  if (!context.huBlocked && pairs.length) chooseMelds(0, 0);
   return best;
 }
 

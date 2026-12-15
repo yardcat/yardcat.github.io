@@ -2,9 +2,9 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, playRewardsFor, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.108';
-import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.33';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.67';
+} from './mahjong-engine.mjs?v=1.4.112';
+import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.37';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.71';
 import {
   BIG_PAIRS_PLANET_RULES, BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_PLANETS, HU_TIERS, KIT_REFRESH_RULES,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
@@ -14,7 +14,7 @@ import {
   propEffectText, quicksandChipsFor,
   resolvePlaySelection, selfDrawMultiplierFor, straightRunFactor, tarotCostFor, tarotDescriptionFor, tarotGoldFor, tileName, tileRank, tileSuit,
   WEALTH_BOOK, WEALTH_CONVERSION_RULES, hasWealthConversion, wealthBookDescription, wealthBookEffects,
-} from './mahjong-rules.mjs?v=3.6.101';
+} from './mahjong-rules.mjs?v=3.6.105';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -119,6 +119,7 @@ function tarotTriggerTag(tarot, kind, boss, rulesVersion) {
   if (tarot.trigger === 'quicksand') return `弃+${quicksandChipsFor(kind, boss)}底`;
   if (tarot.trigger === 'dustSeal') return `留+${tarot.chips}底`;
   if (tarot.trigger === 'yearKeeper') return `留+${tarotGoldFor(tarot.id, rulesVersion)}积`;
+  if (tarot.trigger === 'fullRefill') return '补至14张';
   return tarot.trigger === 'gold' ? `+${tarotGoldFor(tarot.id, rulesVersion)}积` : '复制';
 }
 
@@ -934,10 +935,12 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         if (chosen != null) act('pick-draw', { ids: [chosen] });
       }, true, true);
       const choices = game.pendingPick.tiles.map(tile => {
-        const button = choiceButton(tileChoiceLabel(tile, game.rulesVersion), () => {
+        const price = tile.drawCost == null ? '' : ` · ${tile.drawCost} 金币`;
+        const label = tileChoiceLabel(tile, game.rulesVersion) + price;
+        const button = choiceButton(label, () => {
           chosen = tile.id;
           choices.forEach(entry => entry.setAttribute('aria-pressed', String(entry === button)));
-          confirm.textContent = `确认收下 ${tileName(tile.kind)}`;
+          confirm.textContent = `确认收下 ${tileName(tile.kind)}${price}`;
           confirm.disabled = blocked;
           // 只在副本上推演，包含相思引和满手摸牌，不改变真实牌墙或牌谱。
           const projection = JSON.parse(JSON.stringify(localRun));
@@ -969,7 +972,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
           preview.textContent = suggestion
             ? `${prefix}推荐 ${suggestion.meld.name} · ${suggestion.tiles.map(entry => tileName(entry.kind)).join('、')} · 预计 ${suggestion.meld.score} 分`
             : '收下后暂时没有可推荐的牌型。';
-        }, blocked);
+        }, blocked || (tile.drawCost != null && game.gold < tile.drawCost));
         button.dataset.pickTile = String(tile.id);
         button.setAttribute('aria-pressed', 'false');
         return button;
@@ -1112,7 +1115,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     find('draw-label').textContent = !game.deckCount ? '牌墙已空' : fullHand && !game.pendingDraw ? '打出所选' : '加摸';
     const drawPrice = find('draw-price');
     drawPrice.hidden = !game.deckCount || Boolean(game.pendingDraw) || fullHand;
-    if (!drawPrice.hidden) drawPrice.textContent = `${drawCost} 金币`;
+    if (!drawPrice.hidden) drawPrice.textContent = game.nextDrawMaxCost == null
+      ? `${drawCost} 金币` : `${drawCost}–${game.nextDrawMaxCost} 金币`;
     buttons.draw.disabled = blocked || locked || Boolean(game.pendingDraw) || !game.deckCount
       || (fullHand ? selected.length !== 1 : game.gold < drawCost);
     const discardLimit = discardTileLimitFor(game.props, game.discardBoostUsed ?? false);
@@ -1369,6 +1373,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       renderExampleText(desc, joker.description, { highlight: true });
       const extra = [value, wild].filter(Boolean).join(' · ');
       if (extra) desc.append(` · ${extra}`);
+      if (id === 'drawStreak') {
+        const draws = game.roundDraws + game.roundPeekDraws;
+        desc.append(` · 本关已摸 ${draws} 次，当前 ×${Number((1.2 ** draws).toFixed(3))} 倍`);
+      }
       if (id === 'singleSuitRound' && game.roundPlayedSuit != null) {
         desc.append(game.roundPlayedSuit === -1 ? ' · 本关已混色' : ` · 本关已打出${SUITS[game.roundPlayedSuit]}`);
       }
@@ -2042,8 +2050,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     message = [hideDiscardNotice ? '' : notice, ...growthNotices].filter(Boolean).join(' · ');
     showGains(feedback, next.gold - previousGold);
     if (action === 'play') {
-      playPlayEffect(next.lastPlay);
-      onPlay?.(next.lastPlay.score);
+      playPlayEffect(feedback.sandPlay ?? next.lastPlay);
+      onPlay?.(feedback.score);
     }
     if (usedDiscardBoost && dialog.open) {
       const banner = make('div', '', 'mahjong-play-banner mahjong-discard-boost-banner');
