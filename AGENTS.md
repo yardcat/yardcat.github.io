@@ -54,7 +54,7 @@ python3 -m http.server 8123
 
 ### 服务器数据管理
 
-随发布安装新版 `server/garden.service` 并重启后，在 Windows 双击 `scripts/open-garden-admin.cmd`。启动器用现有 OpenSSH 密钥连接 ECS，在本机回环地址建立临时隧道，确认目标使用 `/opt/garden/data` 后打开浏览器。关闭启动窗口或按 Ctrl+C 断开。启动器沿用已记录的 SSH 主机密钥。
+随发布安装新版 `server/garden.service` 并重启后，Windows 双击 `scripts/open-garden-admin.cmd`，macOS / Linux 在终端运行 `./scripts/open-garden-admin.sh`。启动器用现有 OpenSSH 密钥连接 ECS，在本机回环地址建立临时隧道，确认目标使用 `/opt/garden/data` 后打开浏览器。关闭启动窗口或按 Ctrl+C 断开。启动器沿用已记录的 SSH 主机密钥。
 
 ECS 的管理页面和接口由 `garden` 进程通过私有 Unix 套接字 `/run/garden-admin/admin.sock` 提供，目录只允许服务用户访问。管理入口沿用 SSH 端口，游戏的 HTTP 端口不提供管理路由。
 

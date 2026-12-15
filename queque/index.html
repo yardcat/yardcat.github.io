@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10483d">
+  <title>雀雀高升 · 麻将连碰</title>
+  <link rel="icon" href="sparrow.webp?v=1.0.0">
+  <link rel="stylesheet" href="style.css?v=1.0.0">
+  <script defer src="rules.js?v=1.0.0"></script>
+  <script defer src="game.js?v=1.0.0"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="volume" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor" stroke-width="1.2"/>
+        <path d="M16 8a5.6 5.6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+      </symbol>
+      <symbol id="quiet" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor" stroke-width="1.2"/>
+        <path d="m17 9 5 6m0-6-5 6"/>
+      </symbol>
+      <symbol id="restart" viewBox="0 0 24 24">
+        <path d="M3.5 10a8.6 8.6 0 1 1 .9 6M3.3 4.2v6.3h6.2"/>
+      </symbol>
+      <symbol id="help" viewBox="0 0 24 24">
+        <path d="M7.7 8.4a4.3 4.3 0 1 1 6.2 3.6c-1.8 1-2 1.3-2 3.1" stroke-width="2.5"/>
+        <circle cx="11.9" cy="19.3" r="1.5" stroke="none" fill="currentColor"/>
+      </symbol>
+      <symbol id="trophy" viewBox="0 0 24 24">
+        <path d="M6.5 3.5h11c0 8-1.3 11.4-5.5 11.4S6.5 11.5 6.5 3.5Z" fill="currentColor"/>
+        <path d="M6 6H2.3q0 6 5.3 6M18 6h3.7q0 6-5.3 6M12 15v4m-4 1.5h8"/>
+      </symbol>
+      <symbol id="undo" viewBox="0 0 24 24">
+        <path d="M8.7 4 3 9.6l5.7 5.7M4 9.6h10a6.6 6.6 0 0 1 6.6 6.6v2.9"/>
+      </symbol>
+      <symbol id="swap" viewBox="0 0 24 24">
+        <path d="M3 7.5h17.4L16 3m5 13.5H3.6L8 21"/>
+      </symbol>
+      <symbol id="book" viewBox="0 0 24 24">
+        <path d="M2.6 4.4c3.5-1 6.4-.6 9.4 1.6 3-2.2 5.9-2.6 9.4-1.6v14.4c-3.5-1.2-6.7-.8-9.4 1.4-2.7-2.2-5.9-2.6-9.4-1.4zM12 6v14"/>
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="m9 5 7 7-7 7"/>
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m5 5 14 14M5 19 19 5"/>
+      </symbol>
+      <symbol id="feather" viewBox="0 0 32 32">
+        <path fill="currentColor" stroke="none" d="M7 23C5 11 17 3 30 2c-.8 5.3-2 9-4.7 12.7l-6.1 1.9 4.4.2A19.5 19.5 0 0 1 11 24l-2 .1C14 18 18 13 24 8 16.6 12.5 11 18 7 23Z"/>
+        <path d="M3 29Q10 17 22 10" stroke-width="2.6"/>
+      </symbol>
+      <symbol id="corner" viewBox="0 0 60 60">
+        <path d="M2 56V15A13 13 0 0 1 15 2h41M2 31h9V11h20V2M11 24h13V11M17.5 17.5H24V24" />
+        <path d="m29 29 3-8 3 8 8 3-8 3-3 8-3-8-8-3z" stroke="none" fill="currentColor"/>
+      </symbol>
+      <symbol id="cloud" viewBox="0 0 152 44">
+        <path d="M0 35h72c16 0 15-17 4-17s-8 10-3 10h30c12 0 14-16 3-16h-4C100 0 81-1 78 12c-10-6-21 0-20 9-9-9-20-3-21 4H13m42 3h-9m39-16c2-6 12-4 10 3-1 4-6 4-6 1m-4 19h59m-30-9h36m-24-7h12"/>
+      </symbol>
+      <symbol id="bamboo" viewBox="-11 -30 22 60">
+        <path d="M-8-22Q-12-28 0-29T8-22L6-7Q11-1 6 7l2 15Q12 29 0 29T-8 22l2-15Q-11 0-6-7z" fill="currentColor"/>
+        <path d="M-4-19v11m0 16v11M-5-2v4" stroke="#ffffdd" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M-9-21Q0-18 9-21M-7-6Q0-4 7-6M-8 5Q0 7 8 5M-8 21Q0 23 8 21" stroke="#fff2cb" stroke-width="1.5" fill="none"/>
+      </symbol>
+      <symbol id="wan" viewBox="0 0 60 54">
+        <path d="M5 7 53 5M20 2l2 9M40 1l-2 10M14 15l32-1-1 15-30 1zM16 22l29-1M30 15l-1 30M9 52 8 36l44-2-1 17-7-2M17 46l23-3-2-4 5 7" fill="none" stroke="currentColor" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <main class="game">
+    <h1><img src="title.webp?v=1.0.0" alt="雀雀高升 · 麻将" width="730" height="243"></h1>
+    <nav class="settings" aria-label="游戏选项">
+      <button type="button" class="disc" id="sound" title="关闭声音" aria-label="关闭声音" aria-pressed="true">
+        <svg class="icon" aria-hidden="true"><use href="#volume"/></svg>
+      </button>
+      <button type="button" class="disc" id="restart-game" title="重新开局" aria-label="重新开局">
+        <svg class="icon" aria-hidden="true"><use href="#restart"/></svg>
+      </button>
+      <button type="button" class="disc" id="how" title="玩法说明" aria-label="玩法说明">
+        <svg class="icon" aria-hidden="true"><use href="#help"/></svg>
+      </button>
+    </nav>
+
+    <section class="score plaque" aria-label="得分">
+      <img class="bird" src="sparrow.webp?v=1.0.0" alt="" width="428" height="428" draggable="false">
+      <div class="scores">
+        <h2 class="caption">本局得分</h2>
+        <strong id="points">0</strong>
+        <div class="record"><svg class="icon" aria-hidden="true"><use href="#trophy"/></svg>
+          <span>最高分</span> <b id="best">0</b>
+        </div>
+      </div>
+    </section>
+
+    <button type="button" class="plaque album" id="album" aria-label="查看升阶牌谱">
+      <span><svg class="icon" aria-hidden="true"><use href="#book"/></svg>牌谱</span>
+      <span id="goal"></span>
+    </button>
+
+    <section class="arena" aria-label="麻将牌桌">
+      <div class="table" id="table">
+        <div class="felt">
+          <div class="launch" aria-hidden="true">
+            <svg class="cloud"><use href="#cloud"/></svg>
+            <svg class="cloud"><use href="#cloud"/></svg>
+            <div id="current"></div>
+          </div>
+          <div class="field">
+            <div class="watermark" aria-hidden="true">
+              <svg viewBox="0 0 240 240" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="120" cy="120" r="104"/>
+                <circle cx="120" cy="120" r="94" stroke-dasharray="3 4"/>
+                <circle cx="120" cy="120" r="69"/>
+                <path d="M38 137 74 99l15 14 39-52 40 58 12-10 28 34M66 150l42-42 17 19 13-11 32 37M80 163h80m-65 10h51m-34 10h17"/>
+                <circle cx="155" cy="85" r="11"/>
+                <use href="#cloud" x="-20" y="112" width="120" height="40"/>
+                <use href="#cloud" x="132" y="122" width="126" height="42"/>
+              </svg>
+            </div>
+            <div id="guide" aria-hidden="true"><i></i><span></span></div>
+            <div id="pieces"></div>
+            <div id="lanes" role="group" aria-label="选择落牌列"></div>
+            <div id="effects" aria-hidden="true"></div>
+          </div>
+          <div id="callout" aria-hidden="true"></div>
+        </div>
+        <svg class="corner tl" aria-hidden="true"><use href="#corner"/></svg>
+        <svg class="corner tr" aria-hidden="true"><use href="#corner"/></svg>
+        <svg class="corner br" aria-hidden="true"><use href="#corner"/></svg>
+        <svg class="corner bl" aria-hidden="true"><use href="#corner"/></svg>
+      </div>
+      <p class="hint"><span id="hint">点中间一列，试试三连碰</span></p>
+      <span id="status" class="sr" role="status"></span>
+    </section>
+
+    <section class="reserve plaque" aria-label="接下来的两张牌">
+      <h2 class="caption">下两张</h2>
+      <div class="waiting">
+        <button type="button" id="next"></button>
+        <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+        <button type="button" id="later"></button>
+      </div>
+      <span class="swap-note"><svg class="icon" aria-hidden="true"><use href="#swap"/></svg>点牌交换</span>
+    </section>
+
+    <div class="actions">
+      <button class="plaque" type="button" id="undo-move" disabled>
+        <svg class="icon" aria-hidden="true"><use href="#undo"/></svg>撤回
+      </button>
+      <button class="plaque" type="button" id="fly" aria-pressed="false">
+        <span><svg class="icon" aria-hidden="true"><use href="#feather"/></svg>飞碰</span>
+        <span id="energy" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      </button>
+    </div>
+  </main>
+
+  <dialog id="panel" aria-labelledby="panel-heading">
+    <button type="button" class="close" id="close-panel" aria-label="关闭">
+      <svg class="icon" aria-hidden="true"><use href="#close"/></svg>
+    </button>
+    <h2 id="panel-heading"></h2>
+    <div id="content"></div>
+    <div id="choices"></div>
+  </dialog>
+  <noscript>开启 JavaScript 后就能开始打牌。</noscript>
+</body>
+</html>

@@ -77,6 +77,11 @@ const gzipCache = new Map(); // 绝对路径 -> { mtimeMs, size, body }
 // 只暴露站点内容。仓库里还有 server/ tests/ AGENTS.md
 // 这些源码与文档，一律不对外，避免把接口实现和运维细节泄露出去。
 const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
+const QUEQUE_ASSETS = new Set([
+  '/queque', '/queque/', '/queque/index.html', '/queque/style.css',
+  '/queque/rules.js', '/queque/game.js',
+  '/queque/mountains.webp', '/queque/title.webp', '/queque/sparrow.webp',
+]);
 const FARM_ASSETS = new Set([
   '/farm', '/farm/', '/farm/index.html', '/farm/style.css', '/farm/gallery.js',
   '/farm/land.js', '/farm/world.js',
@@ -130,6 +135,7 @@ const MAHJONG_ASSETS = new Set([
 
 function isPublic(pathname) {
   if (['/', '/index.html', '/majiang/index.html'].includes(pathname)) return true;
+  if (QUEQUE_ASSETS.has(pathname)) return true;
   if (FARM_ASSETS.has(pathname)) return true;
   if (POND_ASSETS.has(pathname)) return true;
   if (['/zen', '/zen/', '/zen/index.html'].includes(pathname)) return true;
