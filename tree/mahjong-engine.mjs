@@ -1,13 +1,13 @@
 import {
   BLINDS, BUILD_ROUTES, CURRENT_RULES, DISCARDS_PER_ROUND, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, FOUR_TAROT_SHOP_RULES, GROWTH_BALANCE_RULES,
-  HAND_LIMIT, HU_GOLD, HU_PLANETS, JOKERS, KIT_REFRESH_RULES, MATCHING_DRAW_LIMIT_RULES, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST,
+  HAND_LIMIT, HU_GOLD, HU_PLANETS, JOKERS, KIT_REFRESH_RULES, MATCHING_DRAW_LIMIT_RULES, MATCHING_TILE_FREE_DRAW_RULES, MAX_KITS, MELD_BY_ID, MELDS, PLANET_COST,
   PLAYS_PER_ROUND, PLAY_REWARDS_RULES, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE, SHOP_CARD_COUNT, STARTING_GOLD, STARTING_HAND, SUITS, TAROTS, WEALTH_BOOK,
-  discardTileLimitFor, evaluateMeld, extraDrawCost, isPairPlay, isSupportedRulesVersion, jokerFor, jokerRoom, meldStats,
+  allowsTemporaryEnhancement, discardTileLimitFor, evaluateMeld, extraDrawCost, isFreeSequence, isPairPlay, isSupportedRulesVersion, jokerFor, jokerRoom, meldStats,
   itemAvailableInRules, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propEffectText, tarotCostFor, tarotGoldFor,
   HOARDER_ROUND_RULES, WEALTH_CONVERSION_RULES, hasWealthConversion, hoarderRoundGoldStepFor,
-  bestMeldInDiscardPile, playRefillTarget, quicksandChipsFor, rerollBaseCostFor, rewardFor,
+  bestMeldInDiscardPile, bloomGrowthForMeld, playRefillTarget, quicksandChipsFor, rerollBaseCostFor, rewardFor,
   tileKind, tileName, tileRank, tileSuit, wealthBookEffects,
-} from './mahjong-rules.mjs?v=3.6.105';
+} from './mahjong-rules.mjs?v=3.6.117';
 
 const DAY = 86400000;
 const WALL_IDS = Array.from({ length: 108 }, (_, id) => id);
@@ -95,9 +95,12 @@ function tileModifiers(run, id) {
 }
 
 function makeTile(run, id, paid = false, extraDraw = paid) {
-  const tempRuby = (paid || (extraDraw && run.rulesVersion >= KIT_REFRESH_RULES)) && run.jokers.includes('wind');
-  const tempJade = extraDraw && run.jokers.includes('jadeHand');
-  return { id, kind: kindInRun(run, id), ...tileModifiers(run, id), ...(paid && { paid: true }),
+  const modifiers = tileModifiers(run, id);
+  const tempRuby = (paid || (extraDraw && run.rulesVersion >= KIT_REFRESH_RULES))
+    && run.jokers.includes('wind') && allowsTemporaryEnhancement(modifiers.enhance, 'ruby', run.rulesVersion);
+  const tempJade = extraDraw && run.jokers.includes('jadeHand')
+    && allowsTemporaryEnhancement(modifiers.enhance, 'jade', run.rulesVersion);
+  return { id, kind: kindInRun(run, id), ...modifiers, ...(paid && { paid: true }),
     ...(tempRuby && { tempRuby: true }), ...(tempJade && { tempJade: true }) };
 }
 
@@ -109,7 +112,7 @@ function drawFromDeck(run, count, paid = false) {
   return taken;
 }
 
-function receiveDraw(run, first, { needsDiscard = false, label = '摸进' } = {}) {
+function receiveDraw(run, first, { needsDiscard = false, extraDraw = false, label = '摸进' } = {}) {
   // 旧牌局按原上限取同牌，保证续局和服务端重放取到相同的实体牌。
   const maxExtra = run.rulesVersion < MATCHING_DRAW_LIMIT_RULES ? HAND_LIMIT : 1;
   const extraSlots = Math.max(0, Math.min(maxExtra, HAND_LIMIT - run.hand.length));
@@ -117,7 +120,7 @@ function receiveDraw(run, first, { needsDiscard = false, label = '摸进' } = {}
     ? run.deck.filter(id => kindInRun(run, id) === first.kind).slice(0, extraSlots)
     : [];
   if (matches.length) run.deck = run.deck.filter(id => !matches.includes(id));
-  const companions = matches.map(id => makeTile(run, id, first.paid, Boolean(first.paid || first.tempJade || first.tempRuby)));
+  const companions = matches.map(id => makeTile(run, id, first.paid, extraDraw));
   const pending = needsDiscard || run.hand.length + companions.length + 1 > HAND_LIMIT;
   run.pendingDraw = pending ? first : null;
   run.hand = [...run.hand, ...(pending ? companions : [first, ...companions])];
@@ -344,9 +347,13 @@ export function createRun(id, { now = Date.now(), opening, seed = crypto.getRand
 }
 
 function drawCostFor(run, id, hand = run.hand) {
-  const cost = extraDrawCost(run.roundDraws ?? 0, run.props);
-  if (cost < 2 || id == null || !propCountFor(run.props, 'suitDraw')) return cost;
-  const suit = tileSuit(kindInRun(run, id));
+  const cost = extraDrawCost(run.roundDraws ?? 0, run.props, run.rulesVersion);
+  if (cost === 0 || id == null || !propCountFor(run.props, 'suitDraw')) return cost;
+  const kind = kindInRun(run, id);
+  if (run.rulesVersion >= MATCHING_TILE_FREE_DRAW_RULES) {
+    return hand.some(tile => tile.kind === kind) ? 0 : cost;
+  }
+  const suit = tileSuit(kind);
   return hand.every(tile => tileSuit(tile.kind) === suit) ? 1 : cost;
 }
 
@@ -358,7 +365,7 @@ function spendDraw(run, cost) {
 
 function offerDrawChoices(run) {
   const picked = run.deck.slice(0, 3);
-  // 同花引按选中的牌结账，翻牌时只确认有至少一个付得起的选项。
+  // 蝶恋花按选中的牌结账，翻牌时只确认有至少一个付得起的选项。
   const deferred = propCountFor(run.props, 'suitDraw') > 0;
   const cost = drawCostFor(run);
   const tiles = picked.map(id => {
@@ -468,9 +475,9 @@ export function scoringContext(run, selfDrawTileId = run.selfDrawTileId) {
   };
 }
 
-function growJoker(run, id) {
+function growJoker(run, id, amount = 1) {
   if (run.jokers.includes(id)) {
-    run.jokerGrowth = { ...run.jokerGrowth, [id]: (run.jokerGrowth[id] ?? 0) + 1 };
+    run.jokerGrowth = { ...run.jokerGrowth, [id]: (run.jokerGrowth[id] ?? 0) + amount };
   }
 }
 
@@ -581,7 +588,9 @@ function applyPlayedMeld(run, meld, selected) {
   run.lastFamily = meld.family;
   run.lastPlay = meld;
   if (meld.chain) growJoker(run, 'tea');
-  if (meld.id === 'triple' || meld.id === 'quad') growJoker(run, 'bloom');
+  if (meld.id === 'triple' || meld.id === 'quad') {
+    growJoker(run, 'bloom', bloomGrowthForMeld(meld.id, run.rulesVersion));
+  }
   if (run.jokers.includes('blankVerse')) {
     const groups = Math.floor(run.hand.length / 3);
     if (groups) run.jokerGrowth = { ...run.jokerGrowth,
@@ -640,7 +649,9 @@ function play(run, ids, shuffleItems, shuffleBoss) {
   run.pendingCopy = false;
   run.hand = run.hand.filter(entry => !ids.includes(entry.id));
   const copyReady = copyFired && run.hand.length < HAND_LIMIT;
-  run.plays -= 1;
+  const freeSequence = isFreeSequence(meld, run);
+  if (!freeSequence) run.plays -= 1;
+  const freeSequenceNotice = freeSequence ? `${JOKERS.freeSequence.name} · 本手保留出牌次数` : '';
   const goldBefore = run.gold;
   const feedback = applyPlayedMeld(run, meld, selected);
   feedback.roundGold = 0;
@@ -733,17 +744,18 @@ function play(run, ids, shuffleItems, shuffleBoss) {
     run.phase = 'shop';
     run.shop = rollShop(run, shuffleItems, { base, handsBonus, interest, total });
     if (propCountFor(run.props, 'freeReroll')) run.shop = withFreeReroll(run.shop);
-    const extras = [sandNotice, playGold && `出牌奖励 +${playGold} 金币`, drawRefund && `借东风返还 ${drawRefund} 金币`,
+    const extras = [sandNotice, freeSequenceNotice, playGold && `出牌奖励 +${playGold} 金币`, drawRefund && `借东风返还 ${drawRefund} 金币`,
       feedback.hoarderGold && run.rulesVersion >= HOARDER_ROUND_RULES && `守财猫 +${feedback.hoarderGold} 金币`,
       feedback.yearKeeperGold && `守岁符 +${feedback.yearKeeperGold} 金币`,
-      feedback.unusedDiscardsGold && `余换生金 +${feedback.unusedDiscardsGold} 金币`].filter(Boolean);
+      feedback.unusedDiscardsGold && `${PROPS.unusedDiscardsGold.name} +${feedback.unusedDiscardsGold} 金币`].filter(Boolean);
     return { feedback, ...(extras.length && { notice: extras.join(' · ') }) };
   }
   if (!run.plays) {
     run.recentIds = [];
     return { reason: 'failed', feedback, ...(sandNotice && { notice: sandNotice }) };
   }
-  const notes = playGold ? [`出牌奖励 +${playGold} 金币`] : [];
+  const notes = freeSequence ? [freeSequenceNotice] : [];
+  if (playGold) notes.push(`出牌奖励 +${playGold} 金币`);
   if (copyFired) notes.push(copyReady ? '复制符已触发 · 请选一张手牌复制' : '手牌已满，复制符未触发');
   if (copyReady) {
     // 留住补牌，等玩家选完复制目标再补，避免复制后超过 14 张。
@@ -803,7 +815,7 @@ export function moveRun(run, input, options = {}) {
     run.deck = [...run.deck, ...restIds];
     run.pendingPick = null;
     const needsDiscard = run.hand.length >= HAND_LIMIT - 1;
-    return { notice: receiveDraw(run, tile, { needsDiscard, label: needsDiscard ? '三选一摸进' : '三选一收下' }) };
+    return { notice: receiveDraw(run, tile, { needsDiscard, extraDraw: true, label: needsDiscard ? '三选一摸进' : '三选一收下' }) };
   }
   if (run.pendingPick) return { error: '请先从翻开的牌中选 1 张收入手牌。' };
   if (action === 'wealth-convert') return convertMeldToWealth(run, ids);
@@ -1101,7 +1113,7 @@ export function moveRun(run, input, options = {}) {
     if (run.gold < cost) return { error: `本次加摸需要 ${cost} 金币。` };
     run.deck = rest;
     spendDraw(run, cost);
-    return { notice: receiveDraw(run, makeTile(run, id, cost > 0, true), { needsDiscard: true }) };
+    return { notice: receiveDraw(run, makeTile(run, id, cost > 0, true), { needsDiscard: true, extraDraw: true }) };
   }
   if (action === 'draw') {
     if (!run.deck.length) return { error: '本关牌库已经摸空啦。' };
@@ -1127,7 +1139,7 @@ export function moveRun(run, input, options = {}) {
     run.hand = hand;
     run.deck = rest;
     spendDraw(run, cost);
-    const notice = receiveDraw(run, makeTile(run, id, cost > 0, true));
+    const notice = receiveDraw(run, makeTile(run, id, cost > 0, true), { extraDraw: true });
     return { notice: replaced ? `换出 ${tileName(replaced.kind)}，${notice}${discardEffects(run, [replaced])}` : notice };
   }
   if (action === 'discard') {

@@ -335,12 +335,12 @@ export function createMahjongDialog({ followGarden = false, gardenScene } = {}) 
         <button class="button hang" id="mahjong-guide-close" type="button" autofocus>关闭</button>
       </header>
       <div class="mahjong-guide-body">
-        <p data-example-text>每局 11 张起手，最多出牌 4 次，出牌后免费补回 11 张。2–5 张、三对和四对可打短手。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
+        <p data-example-text>每关 11 张起手，有 4 次出牌机会。出牌后若本关继续，通常免费补回 11 张。2–5 张、三对和四对可打短手。八关牌桌的龙七对与清龙七对已含首根，余下每根加 2 倍。</p>
         <p id="mahjong-guide-small-pairs" data-example-text hidden>小胡包含 8 张胡牌和五对，大胡包含 11 张胡牌和六对，超级胡为 14 张胡牌。五张小胡也属于小胡；五对或六对里四张相同算两对。</p>
         <p id="mahjong-guide-hu-tiers"></p>
         <p>第三关开局直接定缺，清掉缺门后才能胡牌。摸打后可选一张打出；新牌能成胡时，也可以点「自摸」或「胡牌」选牌，或手动选牌，再确认出牌。</p>
         <p id="mahjong-self-draw-guide"></p>
-        <p><strong>金币</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 金币多领 1 金币，利息上限为 5。每关的加摸费用按 1→2→3→4 金币递增，之后每次 4 金币。付费摸来的手气牌计分时加 10 底分。</p>
+        <p><strong>金币</strong>用来加摸和在小铺买东西。过关发放基础奖励、余手奖励和利息，每留 5 金币多领 1 金币，利息上限为 5。付费摸来的手气牌计分时加 10 底分。</p>
         <p id="mahjong-guide-wealth" hidden></p>
         <p id="mahjong-draw-guide"></p>
         <section class="mahjong-guide-section" aria-labelledby="mahjong-guide-planet-title">

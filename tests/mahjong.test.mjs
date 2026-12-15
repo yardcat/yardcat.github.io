@@ -602,12 +602,12 @@ test('小丑牌计分：筹码×倍率、牌面点数、牌型升级、牌面强
   assert.equal(boosted.multiplier, 18.2);
   assert.equal(boosted.score, 3185);
 
-  // 牌面强化：金(+30筹)、红(+4倍)、翠(×1.5倍) + 翡翠匠(每张强化牌×1.4)
+  // 牌面强化：金(+30筹)、红(+4倍)、翠(×1.25倍) + 翡翠匠(每张强化牌×1.4)
   const enhancedPair = [copy(8, 0, 'gold'), copy(8, 1, 'jade')];
   const enhScore = evaluateMeld(enhancedPair, { jokers: ['shiny'] });
-  // chips = 15 + (18+18) + 30 = 81; mult = 1 * 1.5 * 1.96 = 2.94 -> 238
+  // chips = 15 + (18+18) + 30 = 81; mult = 1 * 1.25 * 1.96 = 2.45 -> 198
   assert.equal(enhScore.chips, 81);
-  assert.equal(enhScore.score, Math.round(81 * 1.5 * 1.96));
+  assert.equal(enhScore.score, Math.round(81 * 1.25 * 1.96));
 
   // 手气牌（付费加摸）自带 +10 底分，搭配「好运签」增益 +1 倍且 ×1.25 倍
   const paidPair = [{ ...copy(0), paid: true }, copy(0, 1)];
@@ -1165,7 +1165,7 @@ test('满手后可继续付费加摸，指定弃牌且保留普通换牌次数',
   assert.equal(run.gold, 3);
   assert.ok(moveRun(run, { action: 'draw', ids: [hand[1].id] }).error);
   assert.equal(run.hand.some(tile => tile.id === hand[1].id), true);
-  run.gold = 4;
+  run.gold = 5;
   assert.equal(moveRun(run, { action: 'draw', ids: [hand[1].id] }).error, undefined);
   assert.equal(run.roundDraws, 5);
   assert.equal(run.gold, 0);
@@ -1200,26 +1200,49 @@ test('持有八个锦囊后，小铺拒绝购买第九个', () => {
   assert.equal(new Set(run.shop.offeredJokers).size, 4);
 });
 
-test('加摸按 1→2→3→4 积分递增，第四张后维持 4 积分且都算手气牌', () => {
+test('加摸从 1 金币递增至 8 金币，封顶后保持 8 金币且都算手气牌', () => {
   const kinds = [0, 1, 2, 3, 4, 5, 9, 10, 11];
   const tiles = kinds.map(kind => copy(kind));
-  const deck = [18, 19, 20, 21, 22].map(kind => copy(kind).id);
+  const deck = [18, 19, 20, 21, 22, 23, 24, 25, 26].map(kind => copy(kind).id);
   const run = createRun(operationId(1), { seed: 5, opening: () => ({ hand: tiles, deck }) });
-  run.gold = 20;
-  assert.equal(publicRun(run).nextDrawCost, 1);
-  for (const cost of [1, 2, 3, 4]) {
+  run.gold = 50;
+  for (const cost of [1, 2, 3, 4, 5, 6, 7, 8, 8]) {
     assert.equal(publicRun(run).nextDrawCost, cost);
     const before = run.gold;
-    assert.equal(moveRun(run, { action: 'draw' }).error, undefined);
+    const ids = run.hand.length >= HAND_LIMIT ? [run.hand[0].id] : [];
+    assert.equal(moveRun(run, { action: 'draw', ids }).error, undefined);
     assert.equal(run.gold, before - cost);
     assert.equal(run.hand.at(-1).paid, true);
     assert.equal(run.discards, 3);
   }
-  assert.equal(publicRun(run).nextDrawCost, 4);
   Object.assign(run, { round: 3, phase: 'shop', openingStep: null });
   assert.equal(moveRun(run, { action: 'next-round' }).error, undefined);
+  assert.equal(publicRun(run).nextDrawCost, 1);
   assert.equal(run.discards, 3);
 });
+test('顺手而为保留三种顺子的出牌次数，旧牌局仍只为三张顺子免次数', () => {
+  const cases = [
+    { rulesVersion: CURRENT_RULES, kinds: [0, 1, 2], meld: 'sequence', remaining: 1 },
+    { rulesVersion: CURRENT_RULES, kinds: [0, 1, 2, 3], meld: 'fourRun', remaining: 1 },
+    { rulesVersion: CURRENT_RULES, kinds: [0, 1, 2, 3, 4], meld: 'long', remaining: 1 },
+    { rulesVersion: CURRENT_RULES, kinds: [0, 0], meld: 'pair', remaining: 0 },
+    { rulesVersion: 75, kinds: [0, 1, 2, 3], meld: 'fourRun', remaining: 0 },
+  ];
+  for (const { rulesVersion, kinds, meld, remaining } of cases) {
+    const tiles = kinds.map((kind, index) => copy(kind, kind === kinds[index - 1] ? 1 : 0));
+    const hand = [...tiles, ...[9, 10, 11, 12, 13, 14].map(kind => copy(kind))];
+    const deck = [18, 19, 20, 21, 22, 23].map(kind => copy(kind).id);
+    const run = createRun(operationId(1), { seed: 5, rulesVersion, opening: () => ({ hand, deck }) });
+    Object.assign(run, { round: 1, plays: 1, jokers: ['freeSequence', 'lastStand'] });
+    const ids = tiles.map(tile => tile.id);
+    assert.equal(moveRun(run, { action: 'play', ids }).error, undefined);
+    assert.equal(run.lastPlay.id, meld);
+    assert.equal(run.plays, remaining);
+    assert.equal(run.lastPlay.triggers.some(trigger => trigger.startsWith('压轴戏')), remaining === 0);
+    if (remaining) assert.equal(run.hand.length, 11);
+  }
+});
+
 test('按服务端重放结算前两关的牌局并更新排行榜', async () => {
   const scoringJokers = ['ginkgo', 'double', 'clay', 'silk', 'grandmaster'];
   let completed;

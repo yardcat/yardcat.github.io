@@ -2,19 +2,19 @@ import { requestId, requestMahjong } from './shared-garden.js?v=3.5.5';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import {
   availablePlanets, canSettleRun, createRun, moveRun, playRewardsFor, publicRun, recordMove, scoringContext,
-} from './mahjong-engine.mjs?v=1.4.112';
-import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.37';
-import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.71';
+} from './mahjong-engine.mjs?v=1.4.124';
+import { createPorcelainSound } from './mahjong-celadon.js?v=1.0.49';
+import { exampleIdFor, exampleTerms, handExample, mahjongTileSvg, tileGlassFor } from './mahjong-art.js?v=2.0.83';
 import {
   BIG_PAIRS_PLANET_RULES, BLINDS, BOSS_MODIFIERS, BUILD_ROUTES, CURRENT_RULES, ELITE_TARGET, ENHANCEMENTS, FOUR_CARD_SHOP_RULES, HAND_LIMIT, HU_PLANETS, HU_TIERS, KIT_REFRESH_RULES,
   JOKERS, MAX_KITS, MELD_BY_ID, MELDS, PAID_TILE_CHIPS, PLANET_COST, PROPS, PROP_SHELF_RULES, PROP_SHELF_SIZE,
   SELF_DRAW_MULTIPLIER, PLANET_UPGRADE_RULES, PLAY_REWARDS_RULES, SEPARATE_LONG_PLANET_RULES, SHOP_CARD_COUNT, SINGLE_PROP_PURCHASE_RULES, SUITS,
-  TAROTS, TICKET_ITEM_ID, bestMeldInHand, diamondChipsFor, diamondChipsPerPlayFor, discardTileLimitFor, extraDrawCost, isSingleSuit, isSupportedRulesVersion,
+  TAROTS, TICKET_ITEM_ID, bestMeldInHand, bloomMultiplier, diamondChipsFor, diamondChipsPerPlayFor, discardTileLimitFor, enhancementFor, extraDrawCost, isFreeSequence, isSingleSuit, isSupportedRulesVersion,
   growthChipsPerTrigger, itemAvailableInRules, jokerFor, jokerRoom, lastResortFactor, meldGoldFor, meldStats, planetIdFor, planetName, propCapFor, propCostFor, propCountFor, propDescription,
   propEffectText, quicksandChipsFor,
   resolvePlaySelection, selfDrawMultiplierFor, straightRunFactor, tarotCostFor, tarotDescriptionFor, tarotGoldFor, tileName, tileRank, tileSuit,
   WEALTH_BOOK, WEALTH_CONVERSION_RULES, hasWealthConversion, wealthBookDescription, wealthBookEffects,
-} from './mahjong-rules.mjs?v=3.6.105';
+} from './mahjong-rules.mjs?v=3.6.117';
 
 const TOKEN_KEY = 'garden-mahjong-token:v1';
 const PENDING_KEY = 'garden-mahjong-pending:v1';
@@ -84,7 +84,7 @@ function fixedBonusTotals(game) {
   if (kits.includes('drunkenPairs')) chips += (growth.drunkenPairs ?? 0) * growthChipsPerTrigger('drunkenPairs', rules);
   if (kits.includes('blankVerse')) chips += (growth.blankVerse ?? 0) * growthChipsPerTrigger('blankVerse', rules);
   if (kits.includes('jadeCraft')) chips += (growth.jadeCraft ?? 0) * growthChipsPerTrigger('jadeCraft', rules);
-  if (kits.includes('bloom')) xMult *= 1 + (growth.bloom ?? 0) * 0.25;
+  if (kits.includes('bloom')) xMult *= bloomMultiplier(growth.bloom, rules);
   if (kits.includes('earlyFinish')) addMult += (growth.earlyFinish ?? 0) * 0.5;
   // 茶馆老客的连势在规则 31 之后已随旧机制停用，只在续局里显示。
   if (kits.includes('tea') && rules < 31) addMult += (growth.tea ?? 0) * 1.5;
@@ -101,7 +101,7 @@ function fixedBonusTotals(game) {
 
 function jokerGrowthText(id, growth, rulesVersion) {
   if (id === 'tea') return `连势 ${growth} 次 · ${growth * 1.5} 倍`;
-  if (id === 'bloom') return `成长 ${growth} 次 · x ${1 + growth * 0.25}`;
+  if (id === 'bloom') return `后续出牌 ×${bloomMultiplier(growth, rulesVersion)} 倍`;
   if (id === 'scrap') return `成长 ${growth} 次 · ${growth * 15} 底分`;
   if (id === 'drunkenPairs') return `已打出 ${growth} 对 · 后续出牌 +${growth * growthChipsPerTrigger(id, rulesVersion)} 底分`;
   if (id === 'blankVerse' || id === 'jadeCraft') return `本局永久 +${growth * growthChipsPerTrigger(id, rulesVersion)} 底分`;
@@ -718,7 +718,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     find('guide-small-pairs').hidden = game?.rulesVersion < 31;
     renderExampleText(find('guide-hu-tiers'), Object.entries(HU_TIERS).map(([count, tier]) =>
       `${count} 张${tier.name}加 ${tier.chips} 底分、${tier.mult} 倍，奖励 ${tier.gold} 金币`).join('。') + '。');
-    find('draw-guide').textContent = '加摸需要金币。摸到第 14 张后，可用新牌胡牌或打一张。摸打消耗 1 次换牌机会。';
+    const drawCostCap = extraDrawCost(Infinity, null, game?.rulesVersion);
+    find('draw-guide').textContent = `每关加摸从 1 金币起，每次加 1 金币，最高 ${drawCostCap} 金币。摸到第 14 张后，可用新牌胡牌或打一张。摸打消耗 1 次换牌机会。`;
     const drawGrowth = itemAvailableInRules(JOKERS.selfDrawBloom, game?.rulesVersion)
       ? '持有「妙手生花」时，首次自摸 ×3，以后每次自摸再加 1 倍，跨关保留。' : '';
     renderExampleText(find('self-draw-guide'), `从第一关起，用摸打或加摸新摸到的牌完成胡牌，即为自摸，五张小胡也可触发。每关一次，基础得分 ×${SELF_DRAW_MULTIPLIER}。${drawGrowth}普通换牌和出牌补手会结束当前自摸机会。`);
@@ -1092,7 +1093,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     playIds = play?.tiles.map(tile => tile.id) ?? [];
     const played = new Set(playIds);
     const sameSuit = selected.length >= 8 && isSingleSuit(selected);
-    const drawCost = game.nextDrawCost ?? extraDrawCost(game.roundDraws ?? 0, game.props);
+    const drawCost = game.nextDrawCost ?? extraDrawCost(game.roundDraws ?? 0, game.props, game.rulesVersion);
     const fullHand = game.hand.length >= HAND_LIMIT;
     const tableBlocked = !localTableReady || busy || Boolean(pending) || Boolean(confirmAction)
       || Boolean(localRun?.settledReason);
@@ -1139,9 +1140,10 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     buttons.wealth.textContent = `聚财 · +${play?.tiles.length ?? 0} 金币`;
     buttons.wealth.title = `消耗 1 次换牌机会，换回同样张数的牌；本关后续每手底分 +${wealthChips}。`;
     const playLabel = playIds.length < selected.length ? `出 ${playIds.length} 张` : '出牌';
+    const freeSequence = isFreeSequence(meld, game);
     buttons.play.classList.toggle('is-self-draw', selfDraw);
     buttons.play.textContent = canFinishDraw ? '打出所选' : !meld ? '出牌'
-      : `${selfDraw ? '自摸' : playLabel} · ${meld.score.toLocaleString('zh-CN')} 分${playGold ? ` · +${playGold} 金币` : ''}`;
+      : `${selfDraw ? '自摸' : playLabel} · ${meld.score.toLocaleString('zh-CN')} 分${playGold ? ` · +${playGold} 金币` : ''}${freeSequence ? ' · 不扣次数' : ''}`;
     const selectionActions = find('selection-actions');
     const recommended = Boolean(hintCancels && meld && !locked && !game.pendingDraw && !selfDraw);
     selectionActions.classList.toggle('is-recommended', recommended);
@@ -1179,6 +1181,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
     const selfDrawMultiplier = selfDrawMultiplierFor(game);
     const sorted = [...game.hand].sort((a, b) => a.kind - b.kind || a.id - b.id);
     find('hand-count').textContent = `${sorted.length} / ${HAND_LIMIT} 张`;
+    const jade = enhancementFor('jade', game.rulesVersion);
     hand.replaceChildren(...sorted.map(entry => {
       const { id, kind, enhance, paid, tempRuby, tempJade } = entry;
       const suit = tileSuit(kind);
@@ -1190,7 +1193,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       tile.dataset.kind = kind;
       if (enhance || tempRuby || tempJade) tile.dataset.enhance = enhance ?? (tempJade ? 'jade' : 'ruby');
       const details = [];
-      const effect = ENHANCEMENTS[enhance];
+      const effect = enhancementFor(enhance, game.rulesVersion);
       const diamondChips = diamondChipsFor(entry, game.rulesVersion);
       if (enhance === 'diamond') {
         details.push([effect.name, `此前打出 ${entry.diamondPlays ?? 0} 次，本次打出共 +${diamondChips} 底分。${tarotDescriptionFor(TAROTS.diamond, game.rulesVersion)}`]);
@@ -1200,8 +1203,8 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       }
       const triggers = tileTriggers(game, kind);
       for (const id of triggers) details.push([TAROTS[id].name, tarotDescriptionFor(TAROTS[id], game.rulesVersion)]);
-      if (tempRuby) details.push(['临时朱砂', `${jokerFor('wind', game.rulesVersion).name}赋予这张牌临时朱砂。打出时倍率加 ${ENHANCEMENTS.ruby.addMult}，可和原有点化叠加。`]);
-      if (tempJade) details.push(['临时翡翠', `玄玉手赋予这张牌临时翡翠。打出时倍率 ×${ENHANCEMENTS.jade.multiply}，可和原有点化叠加。`]);
+      if (tempRuby) details.push(['临时朱砂', `${jokerFor('wind', game.rulesVersion).name}赋予这张牌临时朱砂。打出时倍率加 ${ENHANCEMENTS.ruby.addMult}。`]);
+      if (tempJade) details.push(['临时翡翠', `玄玉手赋予这张牌临时翡翠。打出时倍率 ×${jade.multiply}。`]);
       const wild = game.jokers.includes('wildcard') && kind === game.wildKind;
       if (wild) details.push(['听用', JOKERS.wildcard.description]);
       if (paid) details.push(['手气牌', `付费加摸获得。打出时额外增加 ${PAID_TILE_CHIPS} 底分。`]);
@@ -1223,7 +1226,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
       const addMult = (effect?.addMult ?? 0) + (tempRuby ? ENHANCEMENTS.ruby.addMult : 0);
       const effects = [
         effect?.multiply && `×${effect.multiply}`,
-        tempJade && `×${ENHANCEMENTS.jade.multiply}`,
+        tempJade && `×${jade.multiply}`,
         effect?.holdMultiply && `留×${effect.holdMultiply}`,
         addMult && `+${addMult}倍`,
         chips && `+${chips}底`,
@@ -1463,7 +1466,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         quicksand: `弃牌 +${quicksandChipsFor(kind)} 底分`,
       };
       const bonus = enhance === 'diamond' ? `每次打出 +${diamondChipsPerPlayFor(game.rulesVersion)} 底分`
-        : enhance ? ENHANCEMENTS[enhance]?.bonus : triggerBonuses[trigger] ?? tarotTriggerTag(tarot, kind, undefined, game.rulesVersion);
+        : enhance ? enhancementFor(enhance, game.rulesVersion)?.bonus : triggerBonuses[trigger] ?? tarotTriggerTag(tarot, kind, undefined, game.rulesVersion);
       if (bonus) copy.append(make('span', bonus, 'mahjong-tarot-bonus'));
       const name = tileName(kind);
       const triggerNotes = {
@@ -1672,7 +1675,7 @@ export function mountMahjong(dialog, { free = false, showRanking = true, showRan
         if (Number.isInteger(runeKind)) {
           const row = make('div', '', 'mahjong-tarot-preview');
           const copy = make('div', '', 'mahjong-tarot-copy');
-          copy.append(make('span', ENHANCEMENTS.jade.bonus, 'mahjong-tarot-bonus'));
+          copy.append(make('span', enhancementFor('jade', game.rulesVersion).bonus, 'mahjong-tarot-bonus'));
           copy.append(make('div', `牌库里的 ${tileName(runeKind)} 全变`, 'mahjong-tarot-note'));
           row.append(tarotPreview(game, runeKind, TAROTS.emerald), copy);
           choices.append(make('p', '精英桌奖励 · 翡翠点化'), row);
