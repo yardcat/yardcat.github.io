@@ -179,6 +179,21 @@ button.primary {
   background: linear-gradient(145deg, #bfe9d8, #88c7b5);
   color: #103b34;
 }
+#difficulty {
+  display: block;
+  width: 100%;
+  min-height: max(34px, 8cqw);
+  margin-bottom: .9cqw;
+  color: var(--glass-jade);
+  font-size: max(13px, 3.6cqw);
+  font-weight: 700;
+  border-radius: 4cqw;
+  background: linear-gradient(110deg, #c8e3d950, #fffbe291, #c8e3d950);
+}
+.mode[aria-pressed="true"] { background: #c7e7d6; border-radius: 3cqw; }
+.mode span { font-weight: 700; }
+.mode .sub { font-weight: 400; margin-top: .5cqw; font-size: 3.15cqw; }
+.mode.row { padding-inline: 1.6cqw; }
 .home-links { display: flex; gap: 1cqw; }
 .home-links button { flex: 1; padding-inline: 1cqw; white-space: nowrap; }
 .home-links .play { flex: 1.7; font-size: max(15px, 4.2cqw); }
@@ -233,7 +248,17 @@ button.primary {
   border: .55cqw solid #ffb841;
 }
 #wave { font-size: 4.05cqw; letter-spacing: .02em; }
-.flower b { color: #ae402f; font-size: 5cqw; }
+.wallet { display: inline-flex; align-items: center; gap: .65cqw; font-size: 3.8cqw; color: #704010; }
+.wallet i {
+  display: inline-grid;
+  place-items: center;
+  width: 4.9cqw; height: 4.9cqw;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fff7a5, #efad30 70%);
+  border: .44cqw solid #c17b1d;
+  box-shadow: inset 0 0 0 .35cqw #fff39e, 0 .3cqw .2cqw #8c5111;
+}
+.wallet i::after { content: ''; width: 1.25cqw; height: 1.25cqw; background: #ac6519; border-radius: .2cqw; }
 #rate { color: var(--glass-jade); }
 .pause::after { display: inline-block; content: ''; width: 1.2cqw; height: 3.5cqw; border-inline: .9cqw solid currentColor; }
 .wave-info, #toast {
@@ -252,6 +277,8 @@ button.primary {
   text-align: center;
   white-space: nowrap;
 }
+#boss:not([hidden]) { font-size: 3cqw; white-space: nowrap; }
+.wave-info:has(#boss:not([hidden])) .forecast { max-width: 51cqw; overflow: hidden; text-overflow: ellipsis; }
 .forecast::after { content: ' ›'; color: var(--glass-jade); }
 .drawing .wave-info { display: none; }
 #toast { background: #502716f5; border: 1px solid #f6cd7680; z-index: 4; pointer-events: none; white-space: normal; }
@@ -304,7 +331,7 @@ button.primary {
 }
 #commands .primary { min-width: 21cqw; }
 .link { font-size: max(12px, 3.45cqw); padding: .65em; color: var(--glass-jade); text-decoration: underline; text-underline-offset: .35em; }
-/* 备战区用和抽卡相同的卡面，换人、看羁绊都在地图下方操作。 */
+/* 暂存区用和抽卡相同的卡面，换人、看羁绊都在地图下方操作。 */
 #lineup {
   margin-bottom: 1cqw;
   border-radius: 4cqw;
@@ -323,6 +350,7 @@ button.primary {
   white-space: nowrap;
 }
 #synergies b, #bench-count { min-width: 12cqw; color: var(--glass-jade); }
+#synergies small { display: block; font-size: .85em; color: #9d531b; }
 .bond {
   flex: 1;
   border-radius: 1.45cqw;
@@ -352,21 +380,79 @@ button.primary {
   border-radius: 9%;
   box-shadow: inset 0 .6cqw 1.2cqw #24443811;
 }
-.cards { justify-content: space-evenly; gap: 1.2cqw; margin-block: 3.4cqw 1.4cqw; }
-.card {
+#economy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 7.4cqw;
+  margin-bottom: .9cqw;
+  font-size: max(11px, 3.2cqw);
+  border-top: 1px solid #33565124;
+  padding-top: .65cqw;
+}
+#earnings {
+  color: #654116;
+  padding: 1cqw 1.4cqw;
+  font-weight: 600;
+}
+#expand, #commands .draw-button {
+  font-weight: 700;
+  color: #55300e;
+  background: linear-gradient(#fff0bc, #f5c36a);
+  border-radius: 6cqw;
+  box-shadow: inset 0 1px #fff6d3, 0 .35cqw .7cqw #5c421b38;
+  border: 1px solid #dbac57;
+}
+#expand { padding: 1cqw 2.4cqw; min-height: 7.2cqw; }
+#commands .draw-button { min-width: 18cqw; }
+#bench .card { touch-action: none; -webkit-touch-callout: none; }
+#bench .swiping { z-index: 4; pointer-events: auto; filter: drop-shadow(0 2cqw 2cqw #081e2977); }
+#bench .selected { outline: .65cqw solid #ffe273; transform: translateY(-1cqw); }
+.cards { justify-content: space-evenly; gap: 1.2cqw; margin-block: 2.3cqw 1.6cqw; }
+.card, .sold {
   position: relative;
   display: block;
   width: 16.7cqw;
   aspect-ratio: 2/3;
-  container-type: inline-size;
   flex: none;
-  background: #384862 url('./ranks.webp?v=2.0.0') var(--frame) 50% / 300% 100% no-repeat;
-  border-radius: 5% / 3.5%;
-  box-shadow: 0 .68cqw 1.4cqw #13273870, 0 0 0 .2cqw var(--rarity);
-  --ink: #172f49;
+  border-radius: 6% / 4%;
 }
-.card[data-rank="1"] { --ink: #42216c; }
-.card[data-rank="2"] { --ink: #831d13; }
+.sold {
+  display: grid;
+  place-items: center;
+  font: bold 3.6cqw var(--serif);
+  color: #466158;
+  border: 1px solid #395d494d;
+  background: repeating-linear-gradient(45deg, #7b9c9426 0 1cqw, #7b9c9417 1cqw 2cqw);
+  box-shadow: inset 0 .4cqw 1.5cqw #18302436;
+}
+.card {
+  container-type: inline-size;
+  background: var(--ink);
+  box-shadow: 0 .5cqw 1.3cqw #13273870, 0 0 0 .38cqw var(--rarity);
+}
+.card[data-cost="1"] { --ink: #425465; --frame: 0%; --tint: grayscale(1) brightness(1.32); }
+.card[data-cost="2"] { --ink: #12597a; --frame: 0%; --tint: hue-rotate(-16deg) saturate(2.6) brightness(1.2); }
+.card[data-cost="3"] { --ink: #0d287b; --frame: 50%; --tint: hue-rotate(-31deg) saturate(2) brightness(.76); }
+.card[data-cost="4"] { --ink: #55216f; --frame: 50%; --tint: saturate(1.6); }
+.card[data-cost="5"] { --ink: #803907; --frame: 100%; --tint: hue-rotate(16deg) saturate(1.36) brightness(1.08); }
+/* 只给底图着色，人物肤色、价格和星标不跟着变。 */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: url('./ranks.webp?v=2.0.0') var(--frame) 50% / 300% 100% no-repeat;
+  filter: var(--tint);
+}
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2.8cqw var(--rarity), inset 0 0 12cqw var(--rarity);
+}
 .card .figure {
   position: absolute;
   top: 9%;
@@ -396,19 +482,35 @@ button.primary {
   text-shadow: 0 .09em .1em #140612;
 }
 .card .grade {
-  top: 86%;
-  font-size: 14cqw;
-  line-height: 1.14;
-  letter-spacing: .08em;
-  color: var(--rarity);
-  text-shadow: 0 .05em .18em #170710;
-  background: linear-gradient(90deg, transparent 10%, var(--ink) 33% 67%, transparent 90%);
+  top: 85%;
+  color: #ffdf60;
+  font: 800 17cqw/1.1 sans-serif;
+  letter-spacing: .045em;
+  text-shadow: 0 1px 2px #451d05;
+  background: linear-gradient(90deg, transparent 4%, #361a0ce0 28% 72%, transparent 96%);
+}
+.card .price {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  top: -3%;
+  left: -5%;
+  width: 32%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #fffdf0;
+  font: 800 22cqw/1 Georgia, serif;
+  text-shadow: 0 .04em .1em #132435;
+  background: var(--ink);
+  box-shadow: 0 0 0 2cqw var(--rarity), 0 1cqw 4cqw #0a163c91;
 }
 .card .match {
-  top: 2%;
-  width: 74%;
+  top: 1%;
+  width: 56%;
   left: auto;
-  right: -2%;
+  right: 0;
+  z-index: 1;
   color: #512405;
   font: 800 17cqw/1.4 'PingFang SC', sans-serif;
   background: linear-gradient(#fff7b9, #ffc449);
@@ -420,18 +522,11 @@ button.primary {
   z-index: 1;
 }
 .cards .card[aria-pressed="true"] { transform: translateY(-1cqw) scale(1.08); }
-.card[data-num]::after {
-  content: attr(data-num);
-  position: absolute;
-  top: -5%; left: -5%;
-  width: 28%; aspect-ratio: 1;
-  font: bold 19cqw/28cqw Georgia, serif;
-  color: var(--cream);
-  background: #132e30; border-radius: 50%;
-  border: 1px solid var(--gold);
-}
+#chosen { flex: 1; }
+#fold { width: 7.5cqw; height: 7.5cqw; line-height: 1; font-size: 6cqw; border-radius: 50%; background: #154e4412; }
 #draft { padding: 1.4cqw 2.5cqw; }
 #draft .summary { min-height: 4.9cqw; }
+#draft .actions button { min-height: max(40px, 9.3cqw); }
 #draft .link { padding: .6cqw 1cqw; }
 #draft .actions { margin-top: 1cqw; }
 #card-info { min-height: 3.75em; font-size: max(12px, 3.25cqw); line-height: 1.25; }
@@ -486,14 +581,14 @@ h3 { color: var(--glass-ink); font-size: 4.5cqw; margin: 3cqw 0 1cqw; }
 .collection .card { width: 100%; }
 .portrait { width: min(44cqw, 32vh); margin: 0 auto 3cqw; animation: show .4s; }
 .entry { text-align: center; min-width: 0; }
-.entry > span { font-size: 3.1cqw; display: block; margin-top: 1.2cqw; color: var(--glass-muted); }
+.entry > span { font-size: 2.92cqw; display: block; margin-top: 1.2cqw; color: var(--glass-muted); }
 .center { text-align: center; }
 .medal { font: bold 9cqw var(--serif); color: var(--glass-jade); padding: 2.5cqw 0; text-align: center; }
 .seal { display: inline-block; color: #ffd9ac; background: #872e22; border: 1px solid #f5bc71; padding: .1em .46em; margin: .36em; border-radius: .6em; font-size: 3.3cqw; }
 .input { width: 100%; padding: .55em; border: 1px solid #234d4a44; border-radius: 2.6cqw; background: #ffffffb3; font-size: max(16px, 4cqw); }
 
-/* 横向窗口把操作放在校园右侧，抽牌时也能用整个窗口的高度看路线。 */
-@media (orientation: landscape) {
+/* 横屏和接近方形的平板把操作放在右侧，抽牌时仍能看清整条路线。 */
+@media (orientation: landscape), (min-width: 700px) and (min-aspect-ratio: 7/10) {
   #stage {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     grid-template: 'world controls' minmax(0, 1fr) / min(50%, calc(var(--screen-height) * .68)) minmax(0, 1fr);
@@ -528,6 +623,13 @@ h3 { color: var(--glass-ink); font-size: 4.5cqw; margin: 3cqw 0 1cqw; }
   #toolbar { grid-template-columns: 1fr; padding: 1.5cqw; border-radius: 5cqw; }
   #toolbar .summary { display: flex; justify-content: space-between; padding-inline: 2cqw; }
   #commands button { flex: 1; min-width: 0; padding-inline: .5cqw; }
+}
+/* 矮屏打开商店时保留上滑暂存牌的空间。 */
+@media (orientation: portrait) and (max-width: 699px) and (min-aspect-ratio: 2/3) {
+  .drawing #synergies { display: none; }
+  .drawing #economy { border-top: none; }
+  .drawing #card-info { min-height: 2.5em; }
+  .drawing #card-info span { display: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   #stage, #hud { --glass-fill: #e8f2ed; --glass-menu: #eff6f1; --glass-edge: #567971; --glass-sheen: none; }

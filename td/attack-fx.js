@@ -57,7 +57,7 @@ export function strike(ctx, x, y, u, v, t, k, color, calm) {
       ctx.strokeStyle = ink;
       ctx.stroke();
     }
-    // 星屑沿弧线向两侧散开，稀有和传说多出一缕随行的紫光或金光。
+    // 星屑沿弧线向两侧散开，二星和三星多出一缕随行的紫光或金光。
     for (let i = 1; i <= 5 + rank * 3; i++) {
       const a = tail + (p - tail) * (i / (6 + rank * 3));
       const angle = seed + i * 2.4 + k * 6;

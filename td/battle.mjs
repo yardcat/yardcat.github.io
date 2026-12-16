@@ -1,4 +1,4 @@
-import { col, row, distance, route, towers, enemies, waves, stops, bonuses, statsFor } from './rules.mjs?v=2.0.0';
+import { col, row, distance, route, towers, enemies, waves, stops, bonuses, statsFor, interest, payout, difficulties, belongs } from './rules.mjs?v=3.0.0';
 
 export const STEP = 1 / 30;
 const { path, milestones } = route();
@@ -21,15 +21,16 @@ export function position(f, d) {
 export function startBattle(game) {
   if (game.phase !== 'ready' || !game.towers.length) return;
   const wave = waves[game.wave];
+  const mode = difficulties[game.difficulty - 1];
   const buffs = bonuses(game.towers);
   const defenses = game.towers.map(t => ({
-    ...t, ...tile(t.cell), ...statsFor(t, buffs), off: 0, next: 0, target: -1, combo: 0, casts: 0,
+    ...t, ...tile(t.cell), ...statsFor(t, buffs, game.wave, game.towers), off: 0, next: 0, target: -1, combo: 0, casts: 0,
   }));
   game.stats.fullCoverage ||= path.every(cell => defenses.some(t => distance(t.cell, cell) <= t.range));
   const kids = [];
   let family = 0;
   const queue = wave.order.map((type, i) => {
-    const spawn = { type, at: i * wave.gap + .5, family: 0 };
+    const spawn = { type, at: i * wave.gap * mode.gap + .5, family: 0 };
     if (type < 2) kids.push(spawn);
     if ((type === 2 || type === 3) && kids.length) {
       const kid = kids.shift();
@@ -40,13 +41,15 @@ export function startBattle(game) {
   game.phase = 'battle';
   game.fight = {
     path, milestones, time: 0, nextId: 1, queue, units: [], effects: [], notes: [],
-    shasha: 0, danced: 0, defenses, buffs,
+    // 开战锁定利息，本波即时赏金从下一波开始计息。
+    nextEclipse: 7, interest: game.wave === waves.length - 1 ? 0 : interest(game.coins), bounty: 0, shasha: 0, danced: 0, defenses, buffs,
   };
 }
 
 function spawn(game, type, d = 0, family = 0, kind = 'person') {
   const f = game.fight;
-  const hp = Math.round(waves[game.wave].hp * (kind === 'echo' ? .01 : kind === 'bag' ? .26 : enemies[type].factor));
+  const factor = kind === 'echo' ? .01 : kind === 'bag' ? .26 : enemies[type].factor;
+  const hp = Math.max(1, Math.round(waves[game.wave].hp * difficulties[game.difficulty - 1].health * factor));
   const m = {
     id: f.nextId++, kind, type, family, hp, max: hp, shield: 0, d, ...position(f, d), face: 1,
     stun: 0, slow: 0, marked: 0, silent: 0, claim: 0, acting: 0, singing: 0,
@@ -125,8 +128,12 @@ function hit(game, m, damage, type = -1) {
   if (m.kind === 'bag') {
     game.stats.bags++;
     effect(f, 'stamp', m, '#fff4a6', '拦下了！', null, .85);
-  } else effect(f, 'stamp', m, '#ffdb7b', real(m) ? '已阅' : '✓');
+  } else if (!real(m)) effect(f, 'stamp', m, '#ffdb7b', '✓');
   if (!real(m)) return;
+  effect(f, 'stamp', m, '#ffdf70', boss(m) ? '+5 块' : '+1', null, .7);
+  const bounty = boss(m) ? 5 : 1;
+  game.coins += bounty;
+  f.bounty += bounty;
   game.stats.stopped++;
   if (m.type === 5) game.stats.cooks++;
   if (m.type === 7) game.stats.danced = Math.max(game.stats.danced, ++f.danced);
@@ -216,7 +223,7 @@ function walk(game, m, dancers) {
   m.dance = nearby.some(n => n.singing > f.time);
   if (real(m)) special(game, m);
   if (m.stun > f.time || m.claim > f.time || m.breath > f.time || m.throwing > f.time) return;
-  let speed = enemies[m.type].speed;
+  let speed = enemies[m.type].speed * difficulties[game.difficulty - 1].speed;
   if (canAct && m.type === 0 && m.straight >= 3) speed *= 2;
   if (canAct && boss(m) && m.phase > 0) speed *= m.phase === 1 ? 1.16 : 1.52;
   if (nearby.length) speed *= 1.35;
@@ -279,7 +286,7 @@ function teach(game, t) {
   const f = game.fight;
   if (t.off > f.time || t.next > f.time) return;
   const { type, rank, range, cooldown, power } = t;
-  const { frost, flare } = f.buffs;
+  const { frost, flare, poetry, decree, oath } = f.buffs;
   const nearby = f.units.filter(m => alive(m) && dist(t, m) <= range);
   if (!nearby.length) return;
   nearby.sort((a, b) => {
@@ -292,10 +299,11 @@ function teach(game, t) {
   t.next = f.time + cooldown;
   t.shot = f.time;
   t.casts++;
-  t.combo = t.target === first.id ? Math.min(t.combo + 1, 6) : 0;
+  const stacks = type === 2 && decree && first.marked > f.time ? decree : 1;
+  t.combo = t.target === first.id ? Math.min(t.combo + stacks, 6) : 0;
   t.target = first.id;
   const every = period => t.casts % period === 0;
-  let damage = power * (1.2 + game.wave * .1);
+  let damage = power;
   let targets = [first];
   const around = radius => nearby.filter(m => dist(m, first) <= radius);
   const gust = type === 8 && every(5 - rank);
@@ -335,15 +343,17 @@ function teach(game, t) {
 
   // 羁绊按出手次数计数，穿透、弹射和溅射不会递归触发。先记录落点，再处理击退。
   const impact = { x: first.x, y: first.y };
-  const splash = flare && every(flare) ? f.units.filter(m => alive(m) && dist(impact, m) <= 1.25) : null;
-  if (frost && every(frost)) {
-    freeze(game, first, .45, true);
+  const splash = flare && belongs(type, 'flare') && every(flare) ? f.units.filter(m => alive(m) && dist(impact, m) <= 1.25) : null;
+  if (frost && belongs(type, 'frost') && every(frost)) {
+    freeze(game, first, .5, true);
     effect(f, 'bloom', first, '#9aefff');
   }
   let from = t;
   for (const [i, m] of targets.entries()) {
     if (!alive(m)) continue;
     let amount = damage;
+    if (poetry && type === 0 && m.slow > f.time) amount *= 1 + poetry / 100;
+    if (oath && belongs(type, 'oath') && (boss(m) || m.shield > 0)) amount *= 1 + oath / 100;
     if (type === 1) {
       freeze(game, m, 1.5 + rank * .5);
       if (rank && every(5 - rank)) freeze(game, m, rank === 1 ? .5 : .8, true);
@@ -373,9 +383,10 @@ function finish(game) {
   if (!game.minutes) game.phase = 'lost';
   else if (game.wave === waves.length - 1) game.phase = 'won';
   else {
-    game.flowers += 1 + (game.wave === 5 ? 2 : 0) + game.fight.buffs.harvest;
+    game.coins += payout(game);
+    if (game.fight.buffs.scheme) game.discount = true;
     game.wave++;
-    game.phase = 'plan';
+    game.phase = 'ready';
   }
   game.fight = null;
 }
@@ -392,6 +403,15 @@ export function step(game) {
       (f.spoken ??= {})[m.type] = true;
       say(f, m, enemies[m.type].line);
     }
+  }
+  if (f.buffs.eclipse && f.time >= f.nextEclipse) {
+    f.nextEclipse += f.buffs.eclipse;
+    for (const m of f.units.slice()) {
+      if (!real(m) || !alive(m)) continue;
+      freeze(game, m, boss(m) ? .5 : 1, true);
+      effect(f, 'bloom', m, '#c8beff');
+    }
+    say(f, f.defenses.find(t => t.type === 9), '双月同辉');
   }
   const dancers = f.units.filter(m => m.type === 7 && !muted(f, m) && m.stun <= f.time);
   for (const m of f.units.slice()) {

@@ -1,7 +1,7 @@
-import { summary, towers, waves } from './rules.mjs?v=2.0.0';
+import { summary, towers, waves, difficulties } from './rules.mjs?v=3.0.0';
 import { points } from './score.mjs?v=1.0.0';
 
-const SAVE = 'teacher-td:round:v2';
+const SAVE = 'teacher-td:round:v3';
 const BOOK = 'teacher-td:book:v1';
 const API = '/api/teacher/leaderboard';
 
@@ -41,7 +41,8 @@ export function createRecords() {
     name: '值日老师' + Math.floor(1000 + Math.random() * 9000),
     pending: [], best: 0, runs: 0, badges: [], last: null,
   };
-  book.legends ??= [];
+  book.threeStars ??= [];
+  book.unlocked ??= 1;
   const saveBook = () => write(BOOK, book);
   saveBook();
   let top = null;
@@ -51,18 +52,18 @@ export function createRecords() {
     const game = read(SAVE);
     try {
       if (!game || game.id === book.last?.id || !waves[game.wave] || !game.minutes
-        || !['plan', 'draw', 'reserve', 'ready', 'battle'].includes(game.phase)
-        || (game.phase === 'battle' && (!game.fight?.path || !game.fight.milestones))
-        || (game.phase === 'draw' && game.cards?.length !== 5)
-        || (game.phase === 'reserve' && game.cards?.length !== 4)) return null;
+        || !difficulties[game.difficulty - 1] || game.difficulty > book.unlocked
+        || !['ready', 'battle'].includes(game.phase) || !Number.isInteger(game.coins)
+        || game.cards?.length !== 5 || !Array.isArray(game.bench)
+        || (game.phase === 'battle' && (!game.fight?.path || !game.fight.milestones))) return null;
       return game;
     } catch { return null; }
   }
 
   function discover(type) {
-    if (book.legends.includes(type)) return;
-    book.legends.push(type);
-    if (book.legends.length === towers.length) book.badges.push('群英荟萃');
+    if (book.threeStars.includes(type)) return;
+    book.threeStars.push(type);
+    if (book.threeStars.length === towers.length) book.badges.push('群英荟萃');
     saveBook();
   }
 
@@ -72,6 +73,10 @@ export function createRecords() {
     const score = points(result);
     const entry = { ...result, score, name: book.name };
     const badges = [];
+    const passed = game.phase === 'won';
+    const unlocked = passed && game.difficulty === book.unlocked && book.unlocked < difficulties.length;
+    if (unlocked) book.unlocked++;
+    if (passed && game.difficulty === difficulties.length) badges.push('巅峰守校人');
     if (entry.cleared === 12) {
       badges.push('准点下班');
       if (!entry.heroes) badges.push('人民教师的基本素养');
@@ -85,7 +90,7 @@ export function createRecords() {
     if (game.towers.some(t => t.type === 0) && game.towers.some(t => t.type === 1)) badges.push('诗酒趁年华');
     if (game.towers.some(t => t.type === 5) && game.towers.some(t => t.type === 11)) badges.push('五虎同袍');
     book.badges = [...new Set([...book.badges, ...badges])];
-    book.last = { ...entry, stats: game.stats, badges, rank: null };
+    book.last = { ...entry, difficulty: game.difficulty, unlocked, stats: game.stats, badges, rank: null };
     book.best = Math.max(book.best, score);
     book.runs++;
     book.pending.push(entry);

@@ -1,6 +1,6 @@
-import { W, H, CELLS, stops, trees, towers, colors, row, col, busy, route, newGame, bonuses, statsFor } from './rules.mjs?v=2.0.0';
-import { position } from './battle.mjs?v=2.0.0';
-import { strike } from './attack-fx.js?v=2.0.0';
+import { W, H, CELLS, stops, trees, towers, colors, stars, row, col, buildable, route, newGame, bonuses, statsFor } from './rules.mjs?v=3.0.0';
+import { position } from './battle.mjs?v=3.0.0';
+import { strike } from './attack-fx.js?v=3.0.0';
 
 const { path } = route();
 // campus-route.webp 的石板路已经铺在底图上。落点、射程与点选共用 900 × 1600 画布上的格距。
@@ -118,11 +118,11 @@ export function createScene(canvas, invalidate) {
   function turret(t, time, calm) {
     const [x, y] = xy(t.cell);
     const { type, rank } = t;
-    const color = colors[rank];
+    const color = colors[towers[type].cost - 1];
     const angle = calm ? 0 : time * 2.1 + type;
     const flash = !calm && t.shot !== undefined ? Math.max(0, 1 - (time - t.shot) / .32) : 0;
     ellipse(x, y + 20, 40, 13, '#35221b66');
-    ellipse(x, y + 16, 35, 12, ['#45576c', '#662c91', '#9a371d'][rank], '#542d1a');
+    ellipse(x, y + 16, 35, 12, '#263a47', '#542d1a');
     ellipse(x, y + 12, 35, 11, towers[type].color + 'aa', color, 3);
     if (rank || flash) {
       ellipse(x, y + 12, 39 + flash * 6, 14 + flash * 4, null, color, 2);
@@ -134,7 +134,7 @@ export function createScene(canvas, invalidate) {
     const sheet = type < 6 ? 'guardians' : 'guardians-2';
     const lift = calm ? 0 : 1.6 * Math.sin(angle) + 4 * Math.sin(flash * Math.PI);
     sprite(sheet, [type % 3, Math.floor(type % 6 / 3), 1, 1, 3, 2], x, y + 18 - lift, 86 + 6 * rank);
-    label(x, y + 21, ['◆', '◆◆', '✦✦✦'][rank], 15, color);
+    label(x, y + 20, stars[rank], 20, '#ffe475');
     if (t.off > time) label(x, y - 43, '停', 28, '#ffbbbc');
   }
   function person(m, time, calm) {
@@ -215,14 +215,41 @@ export function createScene(canvas, invalidate) {
       ray(x, y - 58, px(e.ex), py(e.ey) - 29, e.color, calm ? 1 : k);
     }
   }
-  function focus({ cell, type, rank }, r) {
+  function focus({ cell, type }, r) {
     const [x, y] = xy(cell);
     const color = towers[type].color;
     ellipse(x, y, r * DX, r * DY, color + '3b', '#fff9cb', 4);
     ctx.setLineDash([9, 10]);
     ellipse(x, y, r * DX - 8, r * DY - 8, null, color, 3);
     ctx.setLineDash([]);
-    ellipse(x, y, 45, 34, '#fff4ae3b', colors[rank], 5);
+    ellipse(x, y, 45, 34, '#fff4ae3b', colors[towers[type].cost - 1], 5);
+  }
+
+  function selection(cell, occupied) {
+    const [x, y] = xy(cell);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = occupied ? '#ffcc481c' : '#ffc0296b';
+    ctx.fillRect(-41, -33, 82, 66);
+    ctx.beginPath();
+    ctx.rect(-41, -33, 82, 66);
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = '#76421acc';
+    ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#ffdb59';
+    ctx.stroke();
+    for (const ax of [-1, 1]) for (const ay of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(ax * 25, ay * 33);
+      ctx.lineTo(ax * 41, ay * 33);
+      ctx.lineTo(ax * 41, ay * 17);
+      ctx.strokeStyle = '#ffffe5';
+      ctx.stroke();
+    }
+    if (!occupied) label(0, 0, '＋', 38, '#fffecd', '#955a15');
+    ctx.restore();
   }
 
   function paint(game, ui) {
@@ -234,40 +261,23 @@ export function createScene(canvas, invalidate) {
       const active = f.defenses.find(t => t.cell === ui.cell);
       if (active) focus(active, active.range);
     }
-    const draft = g.phase === 'draw';
-    const planning = ['plan', 'ready', 'draw', 'reserve'].includes(g.phase);
+    const planning = g.phase === 'ready';
     if (planning) {
       directions();
-      if (g.phase === 'plan' || ui.placing) {
-        ctx.strokeStyle = '#53492338';
-        ctx.lineWidth = 2;
+      if (ui.placing) {
         for (let cell = 0; cell < CELLS; cell++) {
-          if (busy(g, cell)) continue;
+          if (!buildable(cell) || g.towers.some(t => t.cell === cell)) continue;
           const [x, y] = xy(cell);
-          ctx.strokeRect(x - DX / 2, y - DY / 2, DX, DY);
-          ellipse(x, y, 4, 3, '#ffffd7a1');
+          ellipse(x, y, 7, 6, '#fffaca', '#836018aa', 2);
         }
       }
-      const selected = draft ? { ...g.cards[ui.pick], cell: g.picks[ui.pick] } : g.towers.find(t => t.cell === ui.cell);
-      if (selected) {
-        const team = draft ? [...g.towers, selected] : g.towers;
-        focus(selected, statsFor(selected, bonuses(team)).range);
-      }
-      if (ui.cell >= 0) {
-        const [x, y] = xy(ui.cell);
-        ctx.strokeStyle = '#fff2a5';
-        ctx.lineWidth = 5;
-        ctx.strokeRect(x - 43, y - 35, 86, 70);
-      }
+      const selected = g.towers.find(t => t.cell === ui.cell);
+      if (selected) focus(selected, statsFor(selected, bonuses(g.towers)).range);
     }
     const objects = [];
     for (const c of trees) {
       const [x, y] = xy(c);
       objects.push([y, () => prop(3, x, y + 25, 91)]);
-    }
-    for (const c of g.desks) {
-      const [x, y] = xy(c);
-      objects.push([y, () => prop(2, x, y + 33, 84)]);
     }
     for (const t of f?.defenses ?? g.towers) objects.push([py(row(t.cell)), () => turret(t, time, ui.calm)]);
     if (!game) {
@@ -300,14 +310,7 @@ export function createScene(canvas, invalidate) {
         const [x, y] = xy(c);
         label(x, y, ['校门', '食堂', '广场', '车站'][i], 23, '#fff6cb', '#72502a');
       }
-      g.picks.forEach((cell, i) => {
-        const [x, y] = xy(cell);
-        const active = draft && i === ui.pick;
-        if (active) turret({ cell, ...g.cards[i] }, time, ui.calm);
-        const cy = active ? y + 14 : y;
-        ellipse(x, cy, 27, 27, active ? '#bc3227' : '#173f36', '#ffdf84', 5);
-        label(x, cy, String(i + 1), 31);
-      });
+      if (buildable(ui.cell)) selection(ui.cell, g.towers.some(t => t.cell === ui.cell));
     }
     for (const e of f?.effects ?? []) effect(e, time, ui.calm);
     if (game && ui.cursor >= 0) {
