@@ -172,6 +172,7 @@ function home() {
   paint();
   close();
 }
+
 function play(round) {
   close();
   game = round;
@@ -299,7 +300,7 @@ function update() {
     const count = game.picks.length;
     const combos = options(game.towers);
     $('prompt').textContent = swap ? '点课桌完成调座' : tower ? address(tower.cell) + ' · ' + towers[tower.type].name
-      : desk ? '普通课桌 · 挡路' : ready ? '布阵完成' : '点空地摆五格　' + count + '/5';
+      : desk ? '普通课桌 · 挡路' : ready ? '布阵完成' : '点空地布阵 ' + count + '/5';
     $('route').textContent = '路线 ' + (route(game).path.length - 1) + ' 格';
     const buttons = [];
     if (swap) {
@@ -339,7 +340,6 @@ function choose(i) {
   const possible = options([...game.towers, card]).filter(o => o.first === card || o.second === card);
   $('chance').textContent = game.epic ? '本轮已出现史诗' : '史诗保底 ' + (game.dry + 1) + '/4';
   $('chosen').textContent = def.name + ' · ' + def.role;
-  $('chosen').style.color = colors[card.rank];
   $('card-info').textContent = '射程 ' + def.range + ' 格　' + (possible.length
     ? '可合成 ' + [...new Set(possible.map(o => towers[o.type].name))].join('、') : def.detail);
   $('reroll').disabled = game.flowers < 2;

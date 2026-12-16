@@ -7,23 +7,25 @@
   <title>沙沙老师下班记 · 校园塔防</title>
   <base href="/td/">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=1.0.1">
-  <script type="module" src="./game.js?v=1.0.0"></script>
+  <link rel="stylesheet" href="./style.css?v=1.0.2">
+  <script type="module" src="./game.js?v=1.0.1"></script>
 </head>
 <body>
   <main id="stage" aria-label="沙沙老师下班记">
     <div id="world">
-      <canvas id="board" width="900" height="1600" tabindex="-1" aria-label="校园布阵。点格子或用方向键选择，回车确认。"></canvas>
+      <div class="campus">
+        <canvas id="board" width="900" height="1600" tabindex="-1" aria-label="校园布阵。点格子或用方向键选择，回车确认。"></canvas>
+      </div>
     </div>
     <section id="home" aria-labelledby="title">
       <div class="mast">
         <p class="ribbon">老师，就耽误您两分钟！</p>
         <h1 id="title"><span>沙沙老师</span>下班记<small>塔<br>防</small></h1>
+        <p id="best"></p>
       </div>
       <div class="start-panel">
-        <p id="best"></p>
-        <button class="primary play" id="start">开始布阵</button>
         <div class="home-links">
+          <button class="primary play" id="start">开始布阵</button>
           <button data-action="help">玩法</button>
           <button data-action="gallery">图鉴</button>
           <button data-action="rank">下班榜</button>
@@ -40,8 +42,10 @@
         <button id="rate" data-action="rate" aria-label="切换战斗速度"></button>
         <button class="pause" data-action="pause" aria-label="暂停和菜单"></button>
       </header>
-      <button class="forecast" id="forecast" data-action="enemy"></button>
-      <div id="boss" hidden><span>家长群（500）</span><meter id="boss-bar" min="0" max="1" value="1"></meter></div>
+      <div class="wave-info">
+        <button class="forecast" id="forecast" data-action="enemy"></button>
+        <div id="boss" hidden><span>家长群（500）</span><meter id="boss-bar" min="0" max="1" value="1"></meter></div>
+      </div>
       <section class="panel" id="toolbar">
         <div class="summary"><strong id="prompt"></strong><span id="route"></span></div>
         <div class="actions" id="commands"></div>
