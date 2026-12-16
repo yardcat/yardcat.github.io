@@ -26,6 +26,7 @@ import { onRequest as mahjong, onFreeRequest as freeMahjong, onRecordsRequest as
 import { onRequest as shashaMatch } from './api/garden/shasha-match.js';
 import { onRequest as comments } from './api/comments.js';
 import { onRequest as pond, subscribePond } from './api/pond.js';
+import { onRequest as teacherRank } from './api/teacher.js';
 import { createFileKv } from './file-kv.js';
 import { createAdminHandler } from './admin/admin.mjs';
 
@@ -49,6 +50,7 @@ const routes = new Map([
   ['/api/garden/shasha-match', shashaMatch],
   ['/api/comments', comments],
   ['/api/pond', pond],
+  ['/api/teacher/leaderboard', teacherRank],
 ]);
 
 const MIME = {
@@ -77,6 +79,12 @@ const gzipCache = new Map(); // 绝对路径 -> { mtimeMs, size, body }
 // 只暴露站点内容。仓库里还有 server/ tests/ AGENTS.md
 // 这些源码与文档，一律不对外，避免把接口实现和运维细节泄露出去。
 const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
+const TD_ASSETS = new Set([
+  '/td', '/td/', '/td/index.html', '/td/style.css', '/td/game.js',
+  '/td/rules.mjs', '/td/battle.mjs', '/td/score.mjs', '/td/scene.js', '/td/records.js',
+  '/td/campus.webp', '/td/towers.webp', '/td/mythic.webp', '/td/supplies.webp',
+  '/td/moods.webp', '/td/gestures.webp', '/td/visitors.webp', '/td/parade.webp',
+]);
 const QUEQUE_ASSETS = new Set([
   '/queque', '/queque/', '/queque/index.html', '/queque/style.css',
   '/queque/rules.js', '/queque/game.js',
@@ -135,6 +143,7 @@ const MAHJONG_ASSETS = new Set([
 
 function isPublic(pathname) {
   if (['/', '/index.html', '/majiang/index.html'].includes(pathname)) return true;
+  if (TD_ASSETS.has(pathname)) return true;
   if (QUEQUE_ASSETS.has(pathname)) return true;
   if (FARM_ASSETS.has(pathname)) return true;
   if (POND_ASSETS.has(pathname)) return true;
@@ -197,6 +206,8 @@ async function serveStatic(req, res, pathname, headOnly) {
     res.writeHead(400).end('Bad Request');
     return;
   }
+  // 保留短入口 /td，页面通过 <base> 从 /td/ 加载相对资源。
+  if (relative === '/td') relative = '/td/';
   if (relative.endsWith('/')) relative += 'index.html';
 
   const full = path.join(ROOT, relative);

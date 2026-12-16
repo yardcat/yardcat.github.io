@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102b27">
+  <title>沙沙老师下班记 · 校园塔防</title>
+  <base href="/td/">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css?v=1.0.0">
+  <script type="module" src="./game.js?v=1.0.0"></script>
+</head>
+<body>
+  <main id="stage" aria-label="沙沙老师下班记">
+    <div id="world">
+      <canvas id="board" width="900" height="1600" tabindex="-1" aria-label="校园布阵。点格子或用方向键选择，回车确认。"></canvas>
+    </div>
+    <section id="home" aria-labelledby="title">
+      <div class="mast">
+        <p class="ribbon">老师，就耽误您两分钟！</p>
+        <h1 id="title"><span>沙沙老师</span>下班记<small>塔<br>防</small></h1>
+      </div>
+      <div class="start-panel">
+        <p id="best"></p>
+        <button class="primary play" id="start">开始布阵</button>
+        <div class="home-links">
+          <button data-action="help">玩法</button>
+          <button data-action="gallery">图鉴</button>
+          <button data-action="rank">下班榜</button>
+        </div>
+        <button class="name-link" data-action="rename" id="nickname"></button>
+      </div>
+    </section>
+
+    <div id="hud" hidden>
+      <header class="status">
+        <span class="clock"><i aria-hidden="true"></i><strong id="minutes"></strong> 分钟</span>
+        <button id="wave" data-action="enemy"></button>
+        <span class="flower"><b aria-hidden="true">✿</b> <strong id="flowers"></strong></span>
+        <button id="rate" data-action="rate" aria-label="切换战斗速度"></button>
+        <button class="pause" data-action="pause" aria-label="暂停和菜单"></button>
+      </header>
+      <button class="forecast" id="forecast" data-action="enemy"></button>
+      <div id="boss" hidden><span>家长群（500）</span><meter id="boss-bar" min="0" max="1" value="1"></meter></div>
+      <section class="panel" id="toolbar">
+        <div class="summary"><strong id="prompt"></strong><span id="route"></span></div>
+        <div class="actions" id="commands"></div>
+      </section>
+      <section class="panel" id="draft" aria-label="五抽留一" hidden>
+        <div class="summary"><strong>五抽留一</strong><span id="chance"></span></div>
+        <div id="hand" class="cards"></div>
+        <div class="summary"><strong id="chosen"></strong><button class="link" data-action="inspect">查看原画</button></div>
+        <p id="card-info" role="status"></p>
+        <div class="actions">
+          <button id="reroll" data-action="reroll">锁此牌重抽　✿ 2</button>
+          <button id="keep" class="primary" data-action="keep">留用</button>
+        </div>
+      </section>
+    </div>
+    <p role="status" id="toast" hidden></p>
+    <dialog id="sheet" aria-labelledby="sheet-title">
+      <header>
+        <button id="back" data-action="back" aria-label="返回">‹</button>
+        <h2 id="sheet-title"></h2>
+        <button class="close" data-action="close" aria-label="关闭">×</button>
+      </header>
+      <div id="content"></div>
+    </dialog>
+    <noscript>请打开 JavaScript 后游玩。</noscript>
+  </main>
+</body>
+</html>

@@ -130,6 +130,44 @@ describe('静态资源', () => {
   });
 });
 
+describe('沙沙老师下班记', () => {
+  it('短入口直接返回游戏，目录入口和相对资源指向同一份文件', async () => {
+    const response = await fetch(BASE + '/td', { redirect: 'manual' });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-cache');
+    const html = await response.text();
+    assert.match(html, /沙沙老师下班记/);
+    assert.match(html, /<base href="\/td\/">/);
+    for (const path of ['/td/', '/td/index.html']) {
+      assert.equal(await (await fetch(BASE + path)).text(), html);
+    }
+    for (const file of ['style.css', 'game.js', 'scene.js', 'rules.mjs', 'battle.mjs', 'score.mjs', 'records.js',
+      'campus.webp', 'towers.webp', 'mythic.webp', 'supplies.webp', 'moods.webp', 'gestures.webp', 'visitors.webp', 'parade.webp']) {
+      const asset = await fetch(BASE + '/td/' + file + '?v=1.0.0', { method: 'HEAD' });
+      assert.equal(asset.status, 200, file);
+    }
+    for (const path of ['/teacher', '/teacher/', '/td/README.md', '/server/api/teacher.js', '/data/teacher-ranking.json']) {
+      assert.equal((await fetch(BASE + path)).status, 404, path);
+    }
+  });
+
+  it('下班榜直接使用本地分数，同局补交不会重复入榜', async () => {
+    const url = '/api/teacher/leaderboard';
+    const entry = { id: 'one', name: '值日老师', cleared: 12, minutes: 8, stopped: 66, heroes: 1, score: 12345 };
+    const second = { ...entry, id: 'two', name: '柳随风', score: 23456 };
+    await Promise.all([post(url, entry), post(url, second)]);
+    const retry = await post(url, entry);
+    assert.equal(retry.status, 200);
+    const { rank, top } = await retry.json();
+    assert.equal(rank, 2);
+    assert.deepEqual(top.map(row => row.score), [23456, 12345]);
+    assert.equal('id' in top[0], false);
+    assert.deepEqual(await (await fetch(BASE + url)).json(), { top });
+    const stored = JSON.parse(await readFile(path.join(dataDir, 'teacher-ranking.json'), 'utf8'));
+    assert.deepEqual(stored.map(row => row.id), ['two', 'one']);
+  });
+});
+
 describe('一亩方塘', () => {
   it('入口跳转与模型加载正常，构建脚本和存档不对外开放', async () => {
     const redirect = await fetch(`${BASE}/pond`, { redirect: 'manual' });
