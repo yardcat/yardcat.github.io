@@ -1,9 +1,25 @@
-import { route, summary, waves } from './rules.mjs?v=1.0.0';
+import { CELLS, busy, distance, route, summary, waves } from './rules.mjs?v=1.1.0';
+import { restoreBattle } from './battle.mjs?v=1.1.0';
 import { points } from './score.mjs?v=1.0.0';
 
 const SAVE = 'teacher-td:round:v1';
 const BOOK = 'teacher-td:book:v1';
 const API = '/api/teacher/leaderboard';
+const { path } = route();
+
+// 旧局允许在新路面摆放。先保留所有合法落点，再按塔、手牌、课桌的顺序就近挪位。
+function restorePlots(game) {
+  const free = Array.from({ length: CELLS }, (_, cell) => cell).filter(cell => !busy(game, cell));
+  function relocate(cell) {
+    if (!path.includes(cell)) return cell;
+    if (!free.length) throw new Error('存档中的布阵位置过多。');
+    free.sort((a, b) => distance(cell, a) - distance(cell, b));
+    return free.shift();
+  }
+  for (const tower of game.towers) tower.cell = relocate(tower.cell);
+  game.picks = game.picks.map(relocate);
+  game.desks = game.desks.map(relocate);
+}
 
 async function request(entry) {
   const controller = new AbortController();
@@ -50,9 +66,11 @@ export function createRecords() {
     const game = read(SAVE);
     try {
       if (!game || game.id === book.last?.id || !waves[game.wave] || !game.minutes
-        || !['plan', 'draw', 'ready', 'battle'].includes(game.phase) || !route(game)
-        || (game.phase === 'battle' && !game.fight?.path)
+        || !['plan', 'draw', 'ready', 'battle'].includes(game.phase)
+        || (game.phase === 'battle' && (!game.fight?.path || !game.fight.milestones))
         || (game.phase === 'draw' && game.cards?.length !== 5)) return null;
+      restorePlots(game);
+      if (game.phase === 'battle') restoreBattle(game);
       return game;
     } catch { return null; }
   }
@@ -76,7 +94,8 @@ export function createRecords() {
       if (entry.minutes === 15) badges.push('全校放假');
     }
     if (game.stats.notes >= 10) badges.push('教育闭环');
-    if (game.stats.peak >= 3 * (route({ towers: [], picks: [], desks: [] }).path.length - 1)) badges.push('校园规划大师');
+    // 旧局若已达成三倍路程，续玩结算时仍能获得印章。
+    if (game.stats.fullCoverage || game.stats.peak >= 3 * (path.length - 1)) badges.push('校园规划大师');
     if (game.stats.cooks && !game.stats.shaken && entry.cleared === 12) badges.push('祖传手艺失灵');
     if (game.stats.danced >= 5) badges.push('社区终于安静了');
     if (game.stats.fastBoss) badges.push('不好意思，已读不回');

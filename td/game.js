@@ -1,12 +1,13 @@
 import {
   W, CELLS, col, row, stops, trees, address, quality, colors, towers, lines, enemies, waves,
   recipes, route, newGame, togglePlot, suggest, reveal, redraw, retain, options, merge,
-} from './rules.mjs?v=1.0.0';
-import { startBattle, step, STEP } from './battle.mjs?v=1.0.0';
-import { cellAt, createScene } from './scene.js?v=1.0.0';
-import { createRecords } from './records.js?v=1.0.0';
+} from './rules.mjs?v=1.1.0';
+import { startBattle, step, STEP } from './battle.mjs?v=1.1.0';
+import { cellAt, createScene } from './scene.js?v=1.1.1';
+import { createRecords } from './records.js?v=1.1.0';
 
 const $ = id => document.getElementById(id);
+const { path } = route();
 const records = createRecords();
 const { book } = records;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -231,8 +232,8 @@ function selectCell(cell) {
   } else if (tower || desk !== -1) {
     if (tower && ui.cell === cell) return towerDetails(tower);
     ui.cell = cell === ui.cell ? -1 : cell;
-  } else if (stops.includes(cell)) {
-    return toast('校门 → 食堂 → 广场 → 车站，途经点不能摆放。');
+  } else if (path.includes(cell)) {
+    return toast('这是来客的固定路线，请在路旁空地布阵。');
   } else if (trees.includes(cell)) {
     return toast('银杏花坛是固定地形。');
   } else if (game.phase === 'plan') {
@@ -300,8 +301,8 @@ function update() {
     const count = game.picks.length;
     const combos = options(game.towers);
     $('prompt').textContent = swap ? '点课桌完成调座' : tower ? address(tower.cell) + ' · ' + towers[tower.type].name
-      : desk ? '普通课桌 · 挡路' : ready ? '布阵完成' : '点空地布阵 ' + count + '/5';
-    $('route').textContent = '路线 ' + (route(game).path.length - 1) + ' 格';
+      : desk ? address(ui.cell) + ' · 普通课桌' : ready ? '布阵完成' : '点路旁空地 ' + count + '/5';
+    $('route').textContent = '固定路线 · ' + (path.length - 1) + ' 格';
     const buttons = [];
     if (swap) {
       buttons.push(button('取消调座', () => { swap = null; update(); }));
@@ -477,8 +478,8 @@ function inspectWave() {
 function help(previous = null) {
   const page = show('准时下班指南', previous);
   for (const [heading, text] of [
-    ['一、摆五格，留一张', '点校园空地或用推荐布阵摆五格，再点翻牌。每张牌绑定一个编号，留一张成为塔，其余变成课桌。落点确认前可再点一次撤回。'],
-    ['二、让来客多绕路', '每人依次经过校门、食堂、广场、车站。布阵时点课桌可免费收起，不能把路封死。点塔查看射程，再点一次看详情。迎战时点来客可暂停查看状态。'],
+    ['一、沿路布阵', '十二波来客都走固定路线，从校门出发，经过食堂和广场，最后到车站。点路旁的五块空地，或用「推荐布阵」选位。再点一次编号可撤回。'],
+    ['二、翻五张，留一张', '点「翻牌」，按编号选一张牌建塔，其余四格变成课桌。布阵时可免费收起课桌，腾出空地。点塔查看射程，再点一次看详情。迎战时点来客可暂停查看状态。'],
     ['三、留材料，召唤柳随风', '普通、精良、史诗概率为 70%、26%、4%，威力为 1、1.4、2 倍。三轮没见史诗，下轮保底。锁住一张花两朵小红花重抽，其余牌重发。每过一波送一朵，第六波另送两朵。'],
     ['四、认准家庭编号', '孩子写下检讨后，对应的家长踩中会清盾、沉默三秒并损失三成嘴硬值。提前教育小鬼很划算。'],
     ['五、守住十五分钟', '孩子、成年人、首领抵达车站分别扣 1、2、5 分钟。守完十二波还有余量就通关。每过一波得一万分，每剩一分钟得三百分，每劝退一人得十二分，每位柳随风加一百分。'],

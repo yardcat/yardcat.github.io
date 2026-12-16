@@ -2,7 +2,7 @@
   --screen-height: 100vh;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --campus-art: url('./campus.webp?v=1.0.0');
+  --campus-art: url('./campus-route.webp?v=1.0.0');
   --gold: #ffda83;
   --cream: #fff2cd;
   --glass-fill: #e8f2ed;
@@ -41,7 +41,7 @@ body::before {
   position: fixed;
   inset: -32px;
   z-index: -1;
-  background: linear-gradient(#201c144d, #0b2428db), var(--campus-art) center / cover;
+  background: linear-gradient(165deg, #4e322559, #14372e96 52%, #092c34e0), var(--campus-art) center / cover;
   filter: blur(25px);
 }
 button, input { font: inherit; color: inherit; }
@@ -57,6 +57,8 @@ button:disabled { cursor: default; opacity: .48; }
 button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 #stage {
   --map-top: calc(var(--safe-top) + 22cqw);
+  --map-span: .77;
+  --map-overhang: 8%;
   position: relative;
   display: grid;
   grid-template:
@@ -72,7 +74,11 @@ button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px s
   -webkit-user-select: none;
   background: linear-gradient(175deg, #34534222, #102b2e75);
 }
-#stage:has(> #home:not([hidden])) { --map-top: var(--safe-top); }
+#stage:has(> #home:not([hidden])) {
+  --map-top: var(--safe-top);
+  --map-span: 1;
+  --map-overhang: 0%;
+}
 #stage.drawing { --map-top: calc(var(--safe-top) + 13cqw); }
 #world {
   grid-area: world;
@@ -80,32 +86,23 @@ button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px s
   isolation: isolate;
   container-type: size;
 }
-/* 首排塔顶到车站脚下占原画的 15%～92%，可用高度决定等比放大的上限。 */
+/* 首页保留整幅画。局内高度不足时，优先保住原画 15%～92% 的塔顶到车站。 */
 .campus {
   position: absolute;
   inset: auto 0 0;
   margin-inline: auto;
-  width: min(100%, calc((100cqh - var(--map-top)) * 9 / 16 / .77));
-  transform: translateY(8%);
-  background: var(--campus-art) center / 100% 100% no-repeat;
+  width: min(100%, calc((100cqh - var(--map-top)) * 9 / 16 / var(--map-span)));
+  transform: translateY(clamp(0px, calc(100% - 100cqh), var(--map-overhang)));
 }
-/* 长屏只延展原画上下各 8% 的天空和河岸，画布与校园主体共用同一比例。 */
-.campus::before, .campus::after {
+/* 原画与画布共用比例，只让画缘淡入环境底色，避免拉长天际线和河岸。 */
+.campus::before {
   content: '';
   position: absolute;
-  inset-inline: 0;
+  inset: 0;
   z-index: -1;
-  background: var(--campus-art) center top / 100% 1250% no-repeat;
+  background: var(--campus-art) center / 100% 100% no-repeat;
+  mask-image: linear-gradient(transparent, #000 2%, #000 96%, transparent);
   pointer-events: none;
-}
-.campus::before {
-  bottom: 92%;
-  height: max(8%, calc(100cqh - 84%));
-}
-.campus::after {
-  top: 92%;
-  height: max(8%, calc(var(--screen-height) - 100cqh));
-  background-position: center bottom;
 }
 #board { display: block; width: 100%; height: auto; touch-action: none; }
 #home, #hud {
@@ -117,9 +114,9 @@ button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px s
 #home::before {
   position: absolute;
   inset: 0 0 auto;
-  height: 42%;
+  height: 34%;
   content: '';
-  background: linear-gradient(#132e3966, #16170923 63%, transparent);
+  background: radial-gradient(ellipse at 50% 20%, #24201970, transparent 70%);
   pointer-events: none;
 }
 .mast { position: absolute; inset: max(5%, calc(var(--safe-top) + 1.5cqw)) 0 auto; }

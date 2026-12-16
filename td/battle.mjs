@@ -1,6 +1,7 @@
-import { col, row, distance, route, towers, enemies, waves, stops } from './rules.mjs?v=1.0.0';
+import { col, row, distance, route, towers, enemies, waves, stops } from './rules.mjs?v=1.1.0';
 
 export const STEP = 1 / 30;
+const { path, milestones } = route();
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const tile = c => ({ x: col(c), y: row(c) });
@@ -30,9 +31,7 @@ export function position(f, d) {
 export function startBattle(game) {
   if (game.phase !== 'ready') return;
   const wave = waves[game.wave];
-  const turns = route(game);
-  if (!turns) return;
-  game.stats.peak = Math.max(game.stats.peak, turns.path.length - 1);
+  game.stats.fullCoverage ||= path.every(cell => game.towers.some(t => distance(t.cell, cell) <= towers[t.type].range));
   const kids = [];
   let family = 0;
   const queue = wave.order.map((type, i) => {
@@ -46,7 +45,7 @@ export function startBattle(game) {
   });
   game.phase = 'battle';
   game.fight = {
-    ...turns, time: 0, nextId: 1, queue, units: [], effects: [], notes: [], quiet: 0, party: 0, shasha: 0, danced: 0,
+    path, milestones, time: 0, nextId: 1, queue, units: [], effects: [], notes: [], quiet: 0, party: 0, shasha: 0, danced: 0,
     defenses: game.towers.map(t => ({
       ...t, ...tile(t.cell), off: 0, next: 0, target: -1, combo: 0, rage: 0, casts: 0,
       special: ({ 9: 18, 10: 15, 11: 12, 12: 6 })[t.type] ?? null,
@@ -58,6 +57,44 @@ export function startBattle(game) {
     say(f, hero(f, duo[0]), duo[2]);
     if (duo[3]) f.reply = { speaker: duo[1], line: duo[3] };
   }
+}
+
+export function restoreBattle(game) {
+  const f = game.fight;
+  const oldPath = f.path;
+  const oldStops = f.milestones;
+  f.path = path;
+  f.milestones = milestones;
+  if (oldPath.length === path.length && oldPath.every((cell, i) => cell === path[i])) return;
+
+  // 按各段进度迁移旧战斗，避免越过食堂、广场，或把检讨书和占座包留在旧路上。
+  function project(d) {
+    const leg = oldStops.findIndex(end => d <= end);
+    if (leg < 0) return path.length - 1;
+    const start = oldStops[leg - 1] ?? 0;
+    const fraction = (d - start) / (oldStops[leg] - start);
+    const from = milestones[leg - 1] ?? 0;
+    return from + fraction * (milestones[leg] - from);
+  }
+  for (const item of [...f.units, ...f.notes]) {
+    item.d = project(item.d);
+    Object.assign(item, position(f, item.d));
+    for (const memo of Object.values(item.records ?? {})) {
+      if (memo.enter !== undefined) memo.enter = project(memo.enter);
+    }
+  }
+  // 迎战时按塔的顺序复制防御状态，调位后同步以旧塔位为键的技能记录。
+  for (const [i, defense] of f.defenses.entries()) {
+    const cell = game.towers[i].cell;
+    if (defense.cell === cell) continue;
+    for (const m of f.units) {
+      if (!m.records[defense.cell]) continue;
+      m.records[cell] = m.records[defense.cell];
+      delete m.records[defense.cell];
+    }
+    Object.assign(defense, { cell }, tile(cell));
+  }
+  f.effects = [];
 }
 
 function spawn(game, type, d = 0, family = 0, kind = 'person') {

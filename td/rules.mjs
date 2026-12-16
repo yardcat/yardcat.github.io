@@ -3,6 +3,19 @@ export const H = 13;
 export const CELLS = W * H;
 export const stops = [1, 34, 73, 114];
 export const trees = [3, 14, 27, 39, 53, 58, 63, 78, 84, 98, 100, 112];
+
+// 首页、布阵和十二波迎战共用同一条路。途经点按路程计数，供插队和首领增援使用。
+const path = Object.freeze([
+  1, 10, 19, 20, 21, 22, 23, 24, 25, 34,
+  43, 52, 51, 50, 49, 48, 47, 46, 55, 64, 73,
+  74, 75, 76, 85, 86, 87, 96, 105, 114,
+]);
+const milestones = Object.freeze(stops.slice(1).map(cell => path.indexOf(cell)));
+
+export function route() {
+  return { path, milestones };
+}
+
 export const col = c => c % W;
 export const row = c => Math.floor(c / W);
 export const address = c => String.fromCharCode(65 + col(c)) + (row(c) + 1);
@@ -28,7 +41,7 @@ export const towers = [
   ['认真的柳随风', '这道题我讲过', '范围增伤 25%，再次经过重放上一次的伤害，最多两次。每波可调座一次。', 3.2, 36, .51, '#9affdc'],
 ].map(([name, role, detail, range, power, cooldown, color]) => ({ name, role, detail, range, power, cooldown, color }));
 
-export const lines = ['奶茶不冰了，饭也凉了。', '沙沙，今天吃火锅！', '我就想接她下个班，有这么难吗？', '刚刚，是谁在说话？', '这里多摆一张课桌，还能再绕七格。'];
+export const lines = ['奶茶不冰了，饭也凉了。', '沙沙，今天吃火锅！', '我就想接她下个班，有这么难吗？', '刚刚，是谁在说话？', '我算过了，站在这儿，同一个人能听两遍。'];
 export const recipes = [[0, 1, 6], [2, 4, 7], [3, 5, 8], [6, 5, 9], [8, 0, 10], [8, 2, 11], [7, 1, 12], [6, 3, 13]];
 
 export const enemies = [
@@ -60,43 +73,14 @@ export const waves = [
   ['我简单说两句', '010346781259', 449, 1.3],
 ].map(([title, order, hp, gap]) => ({ title, order: [...order].map(Number), hp, gap }));
 
-export const busy = (game, c) => stops.includes(c) || trees.includes(c) || game.desks.includes(c)
+export const busy = (game, c) => path.includes(c) || trees.includes(c) || game.desks.includes(c)
   || game.towers.some(t => t.cell === c) || game.picks.includes(c);
-
-// 分段走最短路。同一段不绕圈，但不同段允许重走，给折返阵和认真柳随风创造价值。
-const adjacent = Array.from({ length: CELLS }, (_, c) => [c + 1, c + W, c - 1, c - W]
-  .filter(k => k >= 0 && k < CELLS && Math.abs(col(k) - col(c)) <= 1));
-export function route(game, extra = -1) {
-  const blocked = new Set([...trees, ...game.desks, ...game.picks, ...game.towers.map(t => t.cell), extra]);
-  const path = [stops[0]];
-  const milestones = [];
-  for (let leg = 1; leg < stops.length; leg++) {
-    const start = stops[leg - 1];
-    const end = stops[leg];
-    const seen = new Int16Array(CELLS).fill(-1);
-    const queue = [start];
-    seen[start] = start;
-    for (let i = 0; i < queue.length && seen[end] === -1; i++) {
-      for (const next of adjacent[queue[i]]) {
-        if (seen[next] !== -1 || blocked.has(next) || (stops.includes(next) && next !== end)) continue;
-        seen[next] = queue[i];
-        queue.push(next);
-      }
-    }
-    if (seen[end] === -1) return null;
-    const part = [];
-    for (let c = end; c !== start; c = seen[c]) part.push(c);
-    path.push(...part.reverse());
-    milestones.push(path.length - 1);
-  }
-  return { path, milestones };
-}
 
 export function newGame() {
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
   return {
     id, wave: 0, minutes: 15, flowers: 2, dry: 0, phase: 'plan', towers: [], desks: [], picks: [], cards: [],
-    stats: { stopped: 0, notes: 0, bags: 0, distance: 0, peak: 0, danced: 0, cooks: 0, shaken: 0, fastBoss: false },
+    stats: { stopped: 0, notes: 0, bags: 0, distance: 0, fullCoverage: false, danced: 0, cooks: 0, shaken: 0, fastBoss: false },
     exchanged: false, fight: null,
   };
 }
@@ -107,22 +91,18 @@ export function togglePlot(game, cell) {
   if (i !== -1) game.picks.splice(i, 1);
   else if (busy(game, cell)) return '这个位置不能摆。';
   else if (game.picks.length === 5) return '已有五个位置，点编号可撤回。';
-  else if (!route(game, cell)) return '这会堵死道路，给同学们留个出口。';
   else game.picks.push(cell);
 }
 
 export function suggest(game) {
   if (game.phase !== 'plan') return;
   while (game.picks.length < 5) {
-    const { path } = route(game);
     const choices = [];
     for (let cell = 0; cell < CELLS; cell++) {
       if (busy(game, cell)) continue;
-      const preview = route(game, cell);
-      if (!preview) continue;
-      const coverage = preview.path.filter(p => distance(cell, p) <= 2.75).length;
+      const coverage = path.filter(p => distance(cell, p) <= 2.75).length;
       const crowded = game.picks.filter(p => distance(p, cell) < 2).length;
-      choices.push({ cell, value: coverage - 5 * crowded + Math.min(4, preview.path.length - path.length) });
+      choices.push({ cell, value: coverage - 5 * crowded });
     }
     if (!choices.length) return '请先收起几张旧课桌。';
     choices.sort((a, b) => b.value - a.value);

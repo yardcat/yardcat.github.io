@@ -1,9 +1,11 @@
-import { W, H, CELLS, stops, trees, towers, colors, row, col, route, newGame } from './rules.mjs?v=1.0.0';
-import { position } from './battle.mjs?v=1.0.0';
+import { W, H, CELLS, stops, trees, towers, colors, row, col, busy, route, newGame } from './rules.mjs?v=1.1.0';
+import { position } from './battle.mjs?v=1.1.0';
 
-const DX = 90, DY = 74;
-const px = x => 90 + x * DX;
-const py = y => 353 + y * DY;
+const { path } = route();
+// campus-route.webp 的石板路已经铺在底图上。落点、射程与点选共用 900 × 1600 画布上的格距。
+const DX = 87.5, DY = 72;
+const px = x => 85 + x * DX;
+const py = y => 339 + y * DY;
 const xy = cell => [px(col(cell)), py(row(cell))];
 const tau = Math.PI * 2;
 const held = (i, n) => Math.floor(i) % n;
@@ -22,53 +24,20 @@ function attract() {
   game.phase = 'home';
   game.towers = [[12, 3], [31, 7], [42, 2], [56, 1], [67, 8], [77, 5], [89, 6], [93, 11], [106, 0]]
     .map(([cell, type]) => ({ cell, type, rank: type >= 9 ? 4 : type >= 6 ? 3 : 2 }));
-  game.fight = { path: [1, 10, 19, 20, 21, 22, 23, 24, 25, 34, 43, 52, 51, 50, 49, 48, 47, 46,
-    55, 64, 73, 74, 75, 76, 85, 86, 87, 96, 105, 114], units: [], notes: [], effects: [], time: 0 };
+  game.fight = { path, units: [], notes: [], effects: [], time: 0 };
   return game;
 }
 
-function roadLayer(path) {
-  // 地面与护边离屏绘制，只有路线变化才重画石板和箭头。
-  const layer = document.createElement('canvas');
-  layer.width = 900;
-  layer.height = 1600;
-  const c = layer.getContext('2d');
-  const points = [[128, 305], ...path.map(xy), [623, 1310]];
-  const line = new Path2D();
-  line.moveTo(...points[0]);
-  for (let i = 1; i < points.length - 1; i++) {
-    const [x, y] = points[i];
-    const [u, v] = points[i + 1];
-    line.quadraticCurveTo(x, y, (x + u) / 2, (y + v) / 2);
+// 拐角前后各半格按二次曲线贴合圆弧路面。战斗判定仍使用原来的格子坐标。
+function roadPoint({ x, y, d }) {
+  const i = Math.round(d);
+  const prev = path[i - 1], cell = path[i], next = path[i + 1];
+  if (prev !== undefined && next !== undefined && cell - prev !== next - cell) {
+    const weight = (.5 - Math.abs(d - i)) ** 2 / 2;
+    x += (col(prev) + col(next) - 2 * col(cell)) * weight;
+    y += (row(prev) + row(next) - 2 * row(cell)) * weight;
   }
-  line.lineTo(...points.at(-1));
-  c.lineCap = 'round';
-  c.lineJoin = 'round';
-  for (const [width, ink] of [[68, '#67533583'], [64, '#987148'], [60, '#ffe1a0'], [53, '#d69962'], [50, '#efc38d']]) {
-    c.lineWidth = width;
-    c.strokeStyle = ink;
-    c.stroke(line);
-  }
-  c.lineCap = 'butt';
-  c.lineWidth = 47;
-  c.setLineDash([15, 2]);
-  c.strokeStyle = '#ffeac287';
-  c.stroke(line);
-  c.setLineDash([]);
-  for (let i = 2; i < points.length - 1; i += 3) {
-    const [x, y] = points[i];
-    const [u, v] = points[i + 1];
-    c.save();
-    c.translate((u + x) / 2, (v + y) / 2);
-    c.rotate(Math.atan2(v - y, u - x));
-    for (const [width, ink] of [[10, '#a36a2f'], [5, '#fff097']]) {
-      c.lineWidth = width;
-      c.strokeStyle = ink;
-      c.stroke(new Path2D('M-6 -11 L5 0 -6 11'));
-    }
-    c.restore();
-  }
-  return layer;
+  return [px(x), py(y)];
 }
 
 export function createScene(canvas, invalidate) {
@@ -85,7 +54,25 @@ export function createScene(canvas, invalidate) {
   }
 
   const demo = attract();
-  let cached, backdrop;
+  const chevron = new Path2D('M-6 -11 L5 0 -6 11');
+  function directions() {
+    for (let i = 1; i < path.length - 1; i += 3) {
+      const [x, y] = xy(path[i]);
+      const [u, v] = xy(path[i + 1]);
+      ctx.save();
+      ctx.translate((u + x) / 2, (v + y) / 2);
+      ctx.rotate(Math.atan2(v - y, u - x));
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#944417bf';
+      ctx.stroke(chevron);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#fff4b7';
+      ctx.stroke(chevron);
+      ctx.restore();
+    }
+  }
   function ellipse(x, y, rx, ry, fill, border, width = 3) {
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, 0, 0, tau);
@@ -150,7 +137,7 @@ export function createScene(canvas, invalidate) {
     if (t.off > time) label(x, y - 43, '停', 28, '#ffbbbc');
   }
   function person(m, time, calm) {
-    const x = px(m.x), y = py(m.y) + 9;
+    const [x, y] = roadPoint(m);
     const size = m.type === 9 ? 116 : m.type < 2 ? 56 : 68;
     const f = m.face;
     const t = calm || m.stun > time ? 0 : time + .21 * m.id;
@@ -236,14 +223,7 @@ export function createScene(canvas, invalidate) {
     const g = game ?? demo;
     const f = g.fight;
     const time = f && game ? f.time : ui.time;
-    const path = f?.path ?? route(g).path;
-    const signature = path.join(',');
-    if (signature !== cached) {
-      cached = signature;
-      backdrop = roadLayer(path);
-    }
     ctx.clearRect(0, 0, 900, 1600);
-    ctx.drawImage(backdrop, 0, 0);
     if (g.phase === 'battle') {
       const active = f.defenses.find(t => t.cell === ui.cell);
       if (active) focus(active.cell, active.type, active.rank);
@@ -251,13 +231,15 @@ export function createScene(canvas, invalidate) {
     const draft = g.phase === 'draw';
     const planning = ['plan', 'ready', 'draw'].includes(g.phase);
     if (planning) {
-      for (let cell = 0; cell < CELLS; cell++) {
-        const [x, y] = xy(cell);
-        if (g.phase === 'plan') {
-          ctx.strokeStyle = '#53492338';
-          ctx.lineWidth = 2;
+      directions();
+      if (g.phase === 'plan') {
+        ctx.strokeStyle = '#53492338';
+        ctx.lineWidth = 2;
+        for (let cell = 0; cell < CELLS; cell++) {
+          if (busy(g, cell)) continue;
+          const [x, y] = xy(cell);
           ctx.strokeRect(x - DX / 2, y - DY / 2, DX, DY);
-          if (!path.includes(cell)) ellipse(x, y, 4, 3, '#ffffd7a1');
+          ellipse(x, y, 4, 3, '#ffffd7a1');
         }
       }
       const selected = draft ? { ...g.cards[ui.pick], cell: g.picks[ui.pick] } : g.towers.find(t => t.cell === ui.cell);
@@ -280,14 +262,16 @@ export function createScene(canvas, invalidate) {
     }
     for (const t of f?.defenses ?? g.towers) objects.push([py(row(t.cell)), () => turret(t, ui.calm ? 0 : time)]);
     if (!game) {
+      const length = path.length - 1;
       f.units = Array.from({ length: 19 }, (_, i) => {
-        const d = (i * 1.52 + time * 1.18) % 29;
-        return { ...position(f, d), id: i, type: [0, 1, 4, 0, 7, 3, 2, 8][i % 8],
-          face: d > 10 && d < 17 ? -1 : 1, hp: 1 - d / 37, max: 1 };
+        const d = (i * length / 19 + time * 1.18) % length;
+        const step = Math.floor(d);
+        return { ...position(f, d), d, id: i, type: [0, 1, 4, 0, 7, 3, 2, 8][i % 8],
+          face: path[step + 1] < path[step] ? -1 : 1, hp: 1 - .8 * d / length, max: 1 };
       });
     }
     for (const m of f?.units ?? []) objects.push([py(m.y), () => person(m, time, ui.calm)]);
-    for (const n of f?.notes ?? []) label(px(n.x), py(n.y), '检' + n.family, 18);
+    for (const n of f?.notes ?? []) label(...roadPoint(n), '检' + n.family, 18);
     objects.sort((a, b) => a[0] - b[0]);
     for (const [, draw] of objects) draw();
     if (!game && !ui.calm) {
@@ -298,7 +282,7 @@ export function createScene(canvas, invalidate) {
       }
     }
     if (planning) {
-      for (let i = 0; i < W; i++) label(px(i), 296, String.fromCharCode(65 + i), 22);
+      for (let i = 0; i < W; i++) label(px(i), py(0) - DY / 2 - 18, String.fromCharCode(65 + i), 22);
       for (let i = 0; i < H; i++) label(23, py(i), String(i + 1), 21);
       for (const [i, c] of stops.entries()) {
         const [x, y] = xy(c);

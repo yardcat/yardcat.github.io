@@ -82,7 +82,7 @@ const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 const TD_ASSETS = new Set([
   '/td', '/td/', '/td/index.html', '/td/style.css', '/td/game.js',
   '/td/rules.mjs', '/td/battle.mjs', '/td/score.mjs', '/td/scene.js', '/td/records.js',
-  '/td/campus.webp', '/td/towers.webp', '/td/mythic.webp', '/td/supplies.webp',
+  '/td/campus.webp', '/td/campus-route.webp', '/td/towers.webp', '/td/mythic.webp', '/td/supplies.webp',
   '/td/moods.webp', '/td/gestures.webp', '/td/visitors.webp', '/td/parade.webp',
 ]);
 const QUEQUE_ASSETS = new Set([
