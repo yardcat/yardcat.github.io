@@ -1,5 +1,6 @@
-import { W, H, CELLS, stops, trees, towers, colors, row, col, busy, route, newGame } from './rules.mjs?v=1.1.0';
-import { position } from './battle.mjs?v=1.1.0';
+import { W, H, CELLS, stops, trees, towers, colors, row, col, busy, route, newGame, bonuses, statsFor } from './rules.mjs?v=2.0.0';
+import { position } from './battle.mjs?v=2.0.0';
+import { strike } from './attack-fx.js?v=2.0.0';
 
 const { path } = route();
 // campus-route.webp 的石板路已经铺在底图上。落点、射程与点选共用 900 × 1600 画布上的格距。
@@ -10,7 +11,6 @@ const xy = cell => [px(col(cell)), py(row(cell))];
 const tau = Math.PI * 2;
 const held = (i, n) => Math.floor(i) % n;
 const pose = (s, seq) => seq[held(s, seq.length)];
-const rayColors = ['#fff5ba', '#95fcff', '#f696ff', '#ffb765', '#ff7564'];
 
 export function cellAt(canvas, event) {
   const box = canvas.getBoundingClientRect();
@@ -22,8 +22,8 @@ export function cellAt(canvas, event) {
 function attract() {
   const game = newGame();
   game.phase = 'home';
-  game.towers = [[12, 3], [31, 7], [42, 2], [56, 1], [67, 8], [77, 5], [89, 6], [93, 11], [106, 0]]
-    .map(([cell, type]) => ({ cell, type, rank: type >= 9 ? 4 : type >= 6 ? 3 : 2 }));
+  game.towers = [12, 16, 28, 31, 42, 56, 60, 68, 77, 83, 93, 106]
+    .map((cell, type) => ({ cell, type, rank: [1, 0, 1, 2, 2, 1, 2, 1, 0, 2, 1, 1][type] }));
   game.fight = { path, units: [], notes: [], effects: [], time: 0 };
   return game;
 }
@@ -47,7 +47,7 @@ export function createScene(canvas, invalidate) {
     if (!sheets[key]) {
       const img = new Image();
       img.onload = invalidate;
-      img.src = './' + key + '.webp?v=1.0.0';
+      img.src = './' + key + '.webp?v=' + (key.startsWith('guardians') ? '2.0.0' : '1.0.0');
       sheets[key] = img;
     }
     return sheets[key];
@@ -112,28 +112,29 @@ export function createScene(canvas, invalidate) {
     const [centers, top, sh, sw] = strips[i];
     sprite(i < 3 ? 'gestures' : 'parade', [centers[fr] - sw / 2, top, sw, sh, 1619, 971], x, y, h, direction);
   }
-  function structure(i, x, y, h) {
-    const sy = [0, 354, 710][Math.floor(i / 4)];
-    const sh = [347, 347, 352][Math.floor(i / 4)];
-    sprite('towers', [i % 4 * 359, sy, 359, sh, 1448, 1086], x, y, h);
+  function prop(i, x, y, h) {
+    sprite('towers', [i * 359, 710, 359, 352, 1448, 1086], x, y, h);
   }
-  function hero(type, x, y, time) {
-    if (type === 11) {
-      gesture(0, pose(time * 7, [0, 1, 2, 0, 1, 2, 3, 3, 4, 2]), x, y, 82);
-    } else {
-      const i = type > 11 ? type - 10 : type - 9;
-      const fr = pose(time * 4, [0, 1, 2, 3, 2, 1]);
-      sprite('moods', [fr * 313, i * 313, 313, 313, 1254, 1254], x, y, 83);
-    }
-  }
-  function turret(t, time) {
+  function turret(t, time, calm) {
     const [x, y] = xy(t.cell);
-    const isHero = t.type >= 9;
-    const h = isHero ? 94 : t.type >= 6 ? 109 : 97;
-    ellipse(x, y + 16, 38, 13, '#4a351565', colors[t.rank], 4);
-    structure(isHero ? 9 : t.type, x, y + 24, h);
-    if (isHero) hero(t.type, x, y - 54, time);
-    label(x, y + 19, ['•', '◆', '◆◆', '✦', '★'][t.rank], 18, colors[t.rank]);
+    const { type, rank } = t;
+    const color = colors[rank];
+    const angle = calm ? 0 : time * 2.1 + type;
+    const flash = !calm && t.shot !== undefined ? Math.max(0, 1 - (time - t.shot) / .32) : 0;
+    ellipse(x, y + 20, 40, 13, '#35221b66');
+    ellipse(x, y + 16, 35, 12, ['#45576c', '#662c91', '#9a371d'][rank], '#542d1a');
+    ellipse(x, y + 12, 35, 11, towers[type].color + 'aa', color, 3);
+    if (rank || flash) {
+      ellipse(x, y + 12, 39 + flash * 6, 14 + flash * 4, null, color, 2);
+      for (let i = 0; i < 2 + rank; i++) {
+        const a = angle + i * tau / (2 + rank);
+        ellipse(x + Math.cos(a) * 34, y - 11 + Math.sin(a) * 18, 3, 4, color);
+      }
+    }
+    const sheet = type < 6 ? 'guardians' : 'guardians-2';
+    const lift = calm ? 0 : 1.6 * Math.sin(angle) + 4 * Math.sin(flash * Math.PI);
+    sprite(sheet, [type % 3, Math.floor(type % 6 / 3), 1, 1, 3, 2], x, y + 18 - lift, 86 + 6 * rank);
+    label(x, y + 21, ['◆', '◆◆', '✦✦✦'][rank], 15, color);
     if (t.off > time) label(x, y - 43, '停', 28, '#ffbbbc');
   }
   function person(m, time, calm) {
@@ -202,21 +203,26 @@ export function createScene(canvas, invalidate) {
         ctx.fill();
       }
       label(cx, cy, e.text, 24, e.color);
+    } else if (e.kind === 'strike') {
+      strike(ctx, x, y - 37, px(e.ex), py(e.ey) - 29, e, k, e.color, calm);
+    } else if (!calm && e.kind === 'bloom') {
+      ctx.globalAlpha = 1 - k;
+      ellipse(x, y - 22, 96 * k, 74 * k, e.color + '44', e.color, 5);
+      ctx.globalAlpha = 1;
     } else if (!calm && e.kind === 'wave') {
       ellipse(x, y, 200 * k, 163 * k, null, e.color, 4);
     } else if (e.kind === 'ray') {
       ray(x, y - 58, px(e.ex), py(e.ey) - 29, e.color, calm ? 1 : k);
     }
   }
-  function focus(cell, type, rank) {
+  function focus({ cell, type, rank }, r) {
     const [x, y] = xy(cell);
     const color = towers[type].color;
-    const r = towers[type].range;
     ellipse(x, y, r * DX, r * DY, color + '3b', '#fff9cb', 4);
     ctx.setLineDash([9, 10]);
     ellipse(x, y, r * DX - 8, r * DY - 8, null, color, 3);
     ctx.setLineDash([]);
-    ellipse(x, y, 45, 34, '#fff4ae3b', rayColors[rank], 5);
+    ellipse(x, y, 45, 34, '#fff4ae3b', colors[rank], 5);
   }
 
   function paint(game, ui) {
@@ -226,13 +232,13 @@ export function createScene(canvas, invalidate) {
     ctx.clearRect(0, 0, 900, 1600);
     if (g.phase === 'battle') {
       const active = f.defenses.find(t => t.cell === ui.cell);
-      if (active) focus(active.cell, active.type, active.rank);
+      if (active) focus(active, active.range);
     }
     const draft = g.phase === 'draw';
-    const planning = ['plan', 'ready', 'draw'].includes(g.phase);
+    const planning = ['plan', 'ready', 'draw', 'reserve'].includes(g.phase);
     if (planning) {
       directions();
-      if (g.phase === 'plan') {
+      if (g.phase === 'plan' || ui.placing) {
         ctx.strokeStyle = '#53492338';
         ctx.lineWidth = 2;
         for (let cell = 0; cell < CELLS; cell++) {
@@ -243,7 +249,10 @@ export function createScene(canvas, invalidate) {
         }
       }
       const selected = draft ? { ...g.cards[ui.pick], cell: g.picks[ui.pick] } : g.towers.find(t => t.cell === ui.cell);
-      if (selected) focus(selected.cell, selected.type, selected.rank);
+      if (selected) {
+        const team = draft ? [...g.towers, selected] : g.towers;
+        focus(selected, statsFor(selected, bonuses(team)).range);
+      }
       if (ui.cell >= 0) {
         const [x, y] = xy(ui.cell);
         ctx.strokeStyle = '#fff2a5';
@@ -254,13 +263,13 @@ export function createScene(canvas, invalidate) {
     const objects = [];
     for (const c of trees) {
       const [x, y] = xy(c);
-      objects.push([y, () => structure(11, x, y + 25, 91)]);
+      objects.push([y, () => prop(3, x, y + 25, 91)]);
     }
     for (const c of g.desks) {
       const [x, y] = xy(c);
-      objects.push([y, () => structure(10, x, y + 33, 84)]);
+      objects.push([y, () => prop(2, x, y + 33, 84)]);
     }
-    for (const t of f?.defenses ?? g.towers) objects.push([py(row(t.cell)), () => turret(t, ui.calm ? 0 : time)]);
+    for (const t of f?.defenses ?? g.towers) objects.push([py(row(t.cell)), () => turret(t, time, ui.calm)]);
     if (!game) {
       const length = path.length - 1;
       f.units = Array.from({ length: 19 }, (_, i) => {
@@ -275,10 +284,13 @@ export function createScene(canvas, invalidate) {
     objects.sort((a, b) => a[0] - b[0]);
     for (const [, draw] of objects) draw();
     if (!game && !ui.calm) {
-      for (const [i, j] of [[2, 4], [3, 10], [4, 13], [7, 16]]) {
-        const [x, y] = xy(g.towers[i].cell);
-        const target = f.units.find(m => Math.hypot(px(m.x) - x, py(m.y) - y) < 225);
-        if (target) ray(x, y - 56, px(target.x), py(target.y) - 28, towers[g.towers[i].type].color, (time * 1.7 + j * .34) % 1);
+      for (const [i, t] of g.towers.entries()) {
+        const beat = time * .84 + i * .37;
+        const k = (beat % 1) * 2.8;
+        if (k > 1) continue;
+        const [x, y] = xy(t.cell);
+        const target = f.units.find(m => Math.hypot(px(m.x) - x, py(m.y) - y) < 224);
+        if (target) strike(ctx, x, y - 37, px(target.x), py(target.y) - 28, t, k, towers[t.type].color, false);
       }
     }
     if (planning) {
@@ -291,7 +303,7 @@ export function createScene(canvas, invalidate) {
       g.picks.forEach((cell, i) => {
         const [x, y] = xy(cell);
         const active = draft && i === ui.pick;
-        if (active) turret({ cell, ...g.cards[i] }, time);
+        if (active) turret({ cell, ...g.cards[i] }, time, ui.calm);
         const cy = active ? y + 14 : y;
         ellipse(x, cy, 27, 27, active ? '#bc3227' : '#173f36', '#ffdf84', 5);
         label(x, cy, String(i + 1), 31);

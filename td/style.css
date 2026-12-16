@@ -304,46 +304,153 @@ button.primary {
 }
 #commands .primary { min-width: 21cqw; }
 .link { font-size: max(12px, 3.45cqw); padding: .65em; color: var(--glass-jade); text-decoration: underline; text-underline-offset: .35em; }
-.cards { margin-block: 3.6cqw .8cqw; }
+/* 备战区用和抽卡相同的卡面，换人、看羁绊都在地图下方操作。 */
+#lineup {
+  margin-bottom: 1cqw;
+  border-radius: 4cqw;
+  padding: .75cqw 2cqw 1.4cqw;
+}
+#synergies, #reserves, #bench {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .9cqw;
+}
+#synergies {
+  min-height: 7.8cqw;
+  width: 100%;
+  font-size: max(10px, 3cqw);
+  white-space: nowrap;
+}
+#synergies b, #bench-count { min-width: 12cqw; color: var(--glass-jade); }
+.bond {
+  flex: 1;
+  border-radius: 1.45cqw;
+  padding: .24em 0;
+  color: #4c6566;
+  background: #315b5a12;
+}
+.bond.level-1, .bond.level-2 { font-weight: 700; box-shadow: inset 0 1px 2px #fff7; }
+.bond.level-1 { background: linear-gradient(#317260, #16473f); color: #edfff1; }
+.bond.level-2, #commands .fuse, .actions .fuse {
+  background: linear-gradient(#ffe8a5, #e8ab46);
+  border-color: #fff1b7;
+  color: #55300e;
+}
+#bench-count { font-size: 3.4cqw; text-align: center; }
+#bench-count span { display: block; font-size: 3cqw; margin-top: .5cqw; }
+#bench { flex: 1; }
+#bench > * { flex: 1; min-width: 0; }
+.vacancy {
+  display: grid;
+  place-items: center;
+  color: #335b515c;
+  font-size: 5cqw;
+  aspect-ratio: 2/3;
+  background: linear-gradient(140deg, #32544b20, #6aa08b0a);
+  border: 1px dashed #42675957;
+  border-radius: 9%;
+  box-shadow: inset 0 .6cqw 1.2cqw #24443811;
+}
+.cards { justify-content: space-evenly; gap: 1.2cqw; margin-block: 3.4cqw 1.4cqw; }
 .card {
   position: relative;
   display: block;
-  width: 15.6cqw;
+  width: 16.7cqw;
   aspect-ratio: 2/3;
-  background-repeat: no-repeat;
-  background-size: 300% 200%;
-  background-position: var(--cx) var(--cy);
-  border-radius: 5% / 3.5%;
-  box-shadow: 0 1cqw 2cqw #060e18bf;
+  container-type: inline-size;
   flex: none;
+  background: #384862 url('./ranks.webp?v=2.0.0') var(--frame) 50% / 300% 100% no-repeat;
+  border-radius: 5% / 3.5%;
+  box-shadow: 0 .68cqw 1.4cqw #13273870, 0 0 0 .2cqw var(--rarity);
+  --ink: #172f49;
 }
-.card.item { background-image: url('./supplies.webp?v=1.0.0'); }
-.card.myth { background-image: url('./mythic.webp?v=1.0.0'); aspect-ratio: 4/9; }
-.cards .card { animation: deal .34s backwards; animation-delay: calc(var(--i) * 65ms); }
-.card .grade {
-  position: absolute; left: 4%; top: 72.8%; width: 92%;
-  border-radius: 4px; padding: .1em;
-  font: bold 2.6cqw/1.14 var(--serif);
-  color: var(--rarity);
-  background: #0d172a;
+.card[data-rank="1"] { --ink: #42216c; }
+.card[data-rank="2"] { --ink: #831d13; }
+.card .figure {
+  position: absolute;
+  top: 9%;
+  left: 2%;
+  width: 96%;
+  aspect-ratio: 1;
+  background: url('./guardians.webp?v=2.0.0') var(--cx) var(--cy) / 300% 200% no-repeat;
+  filter: drop-shadow(0 3cqw 3cqw #1407208a);
+}
+.figure.second { background-image: url('./guardians-2.webp?v=2.0.0'); }
+.card .hero-name, .card .grade, .card .match {
+  position: absolute;
+  left: 4%;
+  width: 92%;
+  border-radius: 15% / 48%;
+  text-align: center;
   white-space: nowrap;
+  font-family: var(--serif);
+  font-weight: 800;
+  color: #fffce8;
 }
-.cards .card[aria-pressed="true"] { transform: translateY(-1.3cqw) scale(1.1); box-shadow: 0 0 0 .5cqw #fff1b1, 0 0 4cqw #ffbb35; z-index: 1; }
+.card .hero-name {
+  top: 71%;
+  font-size: 19cqw;
+  line-height: 1.17;
+  background: linear-gradient(90deg, transparent, var(--ink) 12% 88%, transparent);
+  text-shadow: 0 .09em .1em #140612;
+}
+.card .grade {
+  top: 86%;
+  font-size: 14cqw;
+  line-height: 1.14;
+  letter-spacing: .08em;
+  color: var(--rarity);
+  text-shadow: 0 .05em .18em #170710;
+  background: linear-gradient(90deg, transparent 10%, var(--ink) 33% 67%, transparent 90%);
+}
+.card .match {
+  top: 2%;
+  width: 74%;
+  left: auto;
+  right: -2%;
+  color: #512405;
+  font: 800 17cqw/1.4 'PingFang SC', sans-serif;
+  background: linear-gradient(#fff7b9, #ffc449);
+  box-shadow: 0 2px 4px #47291b66;
+}
+.cards .card { animation: deal .34s backwards; animation-delay: calc(var(--i) * 65ms); }
+#bench .lit, .cards .card[aria-pressed="true"] {
+  box-shadow: 0 0 0 .5cqw #fff1b1, 0 0 2.3cqw .5cqw #ffab18;
+  z-index: 1;
+}
+.cards .card[aria-pressed="true"] { transform: translateY(-1cqw) scale(1.08); }
 .card[data-num]::after {
   content: attr(data-num);
   position: absolute;
-  top: -1cqw; left: -1cqw;
-  width: 4.8cqw; height: 4.8cqw;
-  font: bold 3.1cqw/4.8cqw Georgia, serif;
+  top: -5%; left: -5%;
+  width: 28%; aspect-ratio: 1;
+  font: bold 19cqw/28cqw Georgia, serif;
   color: var(--cream);
   background: #132e30; border-radius: 50%;
-  border: .32cqw solid var(--gold);
+  border: 1px solid var(--gold);
 }
 #draft { padding: 1.4cqw 2.5cqw; }
 #draft .summary { min-height: 4.9cqw; }
 #draft .link { padding: .6cqw 1cqw; }
 #draft .actions { margin-top: 1cqw; }
-#card-info { min-height: 2.5em; font-size: max(12px, 3.25cqw); line-height: 1.25; }
+#card-info { min-height: 3.75em; font-size: max(12px, 3.25cqw); line-height: 1.25; }
+#card-info b { color: var(--glass-jade); display: block; margin: .5cqw 0; }
+.bond-info {
+  margin-top: 2cqw;
+  border: 1px solid #2f59442c;
+  border-radius: 3cqw;
+  padding: 2cqw;
+  background-color: #ffffff66;
+}
+.bond-info.level-1 { background-color: #d0eee5; border-color: #89ccaf; }
+.bond-info.level-2 { background-color: #fcf0cf; border-color: #dca967; }
+.bond-info .enabled { font-size: 3.4cqw; font-weight: 700; color: #12604d; }
+.member-list { display: flex; font-size: 3.3cqw; gap: 1cqw; flex-wrap: wrap; }
+.member-list span { padding: .25em .55em; border-radius: 1em; background: #173d3512; }
+.member-list .on, .choices [aria-pressed="true"] { background: var(--glass-jade); color: #fffced; }
+.choices { display: flex; flex-wrap: wrap; gap: 1cqw; }
+.choices .pill { min-height: 8cqw; }
 #sheet {
   position: fixed; margin: auto;
   width: 93cqw;
@@ -377,10 +484,9 @@ h3 { color: var(--glass-ink); font-size: 4.5cqw; margin: 3cqw 0 1cqw; }
 .tabs button.current { border-color: var(--glass-jade); color: var(--glass-jade); }
 .collection { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.6cqw; }
 .collection .card { width: 100%; }
-.portrait { width: 58cqw; margin: 0 auto 3cqw; animation: show .4s; }
-.portrait.myth { width: 46cqw; }
-.reunion { display: flex; justify-content: center; margin: 3cqw 0; }
-.reunion .myth { width: 15.4cqw; margin-inline: .3cqw; animation: deal .5s backwards; animation-delay: calc(var(--i) * 110ms); }
+.portrait { width: min(44cqw, 32vh); margin: 0 auto 3cqw; animation: show .4s; }
+.entry { text-align: center; min-width: 0; }
+.entry > span { font-size: 3.1cqw; display: block; margin-top: 1.2cqw; color: var(--glass-muted); }
 .center { text-align: center; }
 .medal { font: bold 9cqw var(--serif); color: var(--glass-jade); padding: 2.5cqw 0; text-align: center; }
 .seal { display: inline-block; color: #ffd9ac; background: #872e22; border: 1px solid #f5bc71; padding: .1em .46em; margin: .36em; border-radius: .6em; font-size: 3.3cqw; }
@@ -430,7 +536,7 @@ h3 { color: var(--glass-ink); font-size: 4.5cqw; margin: 3cqw 0 1cqw; }
     backdrop-filter: none;
   }
 }
-@keyframes deal { from { opacity: 0; transform: translateY(5cqw) perspective(45cqw) rotateY(84deg); } }
+@keyframes deal { from { opacity: 0; transform: translateY(5cqw) scale(.86); } }
 @keyframes show { from { opacity: .5; transform: scale(.84); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }

@@ -1,10 +1,11 @@
 import {
-  W, CELLS, col, row, stops, trees, address, quality, colors, towers, lines, enemies, waves,
-  recipes, route, newGame, togglePlot, suggest, reveal, redraw, retain, options, merge,
-} from './rules.mjs?v=1.1.0';
-import { startBattle, step, STEP } from './battle.mjs?v=1.1.0';
-import { cellAt, createScene } from './scene.js?v=1.1.1';
-import { createRecords } from './records.js?v=1.1.0';
+  W, CELLS, col, row, stops, trees, address, quality, colors, towers, enemies, waves,
+  route, newGame, togglePlot, suggest, reveal, redraw, retain, reserve, options, merge,
+  roster, withdraw, place, capacity, BENCH_SIZE, formation, bonds, bonuses, statsFor,
+} from './rules.mjs?v=2.0.0';
+import { startBattle, step, STEP } from './battle.mjs?v=2.0.0';
+import { cellAt, createScene } from './scene.js?v=2.0.0';
+import { createRecords } from './records.js?v=2.0.0';
 
 const $ = id => document.getElementById(id);
 const { path } = route();
@@ -16,7 +17,6 @@ const ui = { pick: 0, cell: -1, cursor: -1, time: 0, calm: motion.matches };
 let resume = records.load();
 let game = null;
 let speed = 1;
-let swap = null;
 let back = null;
 let timer;
 let raf;
@@ -99,7 +99,7 @@ function loop() {
   cancelAnimationFrame(raf);
   lastTime = performance.now();
   if (document.hidden || $('sheet').open) return;
-  const idle = !ui.calm && (!game || game.towers.some(t => t.type >= 9));
+  const idle = !ui.calm && (!game || game.towers.length > 0);
   if (idle || game?.phase === 'battle') raf = requestAnimationFrame(tick);
 }
 function tick(now) {
@@ -139,7 +139,7 @@ function battleHud() {
   const left = f.queue.length + f.units.filter(m => m.kind === 'person').length;
   const chief = f.units.find(m => m.type === 9);
   const t = f.defenses.find(item => item.cell === ui.cell);
-  const key = [left, game.minutes, game.stats.stopped, chief?.id, f.quiet > f.time, ui.cell, t?.off > f.time].join('/');
+  const key = [left, game.minutes, game.stats.stopped, chief?.id, ui.cell, t?.off > f.time].join('/');
   if (chief) $('boss-bar').value = chief.hp / chief.max;
   if (key === lastHud) return;
   lastHud = key;
@@ -147,10 +147,10 @@ function battleHud() {
   $('minutes').textContent = game.minutes;
   if (t) {
     $('prompt').textContent = towers[t.type].name + (t.off > f.time ? ' · 停工' : ' · ' + towers[t.type].role);
-    $('route').textContent = '射程 ' + towers[t.type].range + ' 格';
+    $('route').textContent = '射程 ' + t.range + ' 格';
     return;
   }
-  $('prompt').textContent = f.quiet > f.time ? '全员禁言中' : '还有 ' + left + ' 人';
+  $('prompt').textContent = '还有 ' + left + ' 人';
   $('route').textContent = '已劝退 ' + game.stats.stopped + ' 人';
 }
 function homeText() {
@@ -164,7 +164,7 @@ function home() {
   game = null;
   ui.cell = -1;
   ui.cursor = -1;
-  swap = null;
+  ui.placing = null;
   $('home').hidden = false;
   $('board').tabIndex = -1;
   $('hud').hidden = true;
@@ -180,7 +180,7 @@ function play(round) {
   resume = null;
   ui.pick = 0;
   ui.cell = -1;
-  swap = null;
+  ui.placing = null;
   speed = 1;
   elapsed = 0;
   $('home').hidden = true;
@@ -191,7 +191,7 @@ function play(round) {
 }
 function nextWave() {
   if (game.phase !== 'ready') return;
-  swap = null;
+  ui.placing = null;
   ui.cell = -1;
   elapsed = 0;
   startBattle(game);
@@ -215,6 +215,7 @@ function selectCell(cell) {
     }
     return;
   }
+  if (game.phase === 'reserve') return;
   if (game.phase === 'draw') {
     const index = game.picks.indexOf(cell);
     if (index >= 0) choose(index);
@@ -222,12 +223,10 @@ function selectCell(cell) {
   }
   const tower = game.towers.find(t => t.cell === cell);
   const desk = game.desks.indexOf(cell);
-  if (swap) {
-    if (desk < 0) return toast('选一张普通课桌交换位置。');
-    game.desks[desk] = swap.cell;
-    swap.cell = cell;
-    game.exchanged = true;
-    swap = null;
+  if (ui.placing) {
+    const error = place(game, ui.placing, cell);
+    if (error) return toast(error);
+    ui.placing = null;
     ui.cell = cell;
   } else if (tower || desk !== -1) {
     if (tower && ui.cell === cell) return towerDetails(tower);
@@ -268,10 +267,10 @@ function changeSpeed() {
 }
 function update() {
   const phase = game.phase;
-  const drafting = phase === 'draw';
+  const drafting = phase === 'draw' || phase === 'reserve';
   $('stage').classList.toggle('drawing', drafting);
   $('draft').hidden = !drafting;
-  $('toolbar').hidden = drafting;
+  $('toolbar').hidden = $('lineup').hidden = drafting;
   $('boss').hidden = true;
   $('minutes').textContent = game.minutes;
   $('flowers').textContent = game.flowers;
@@ -279,174 +278,349 @@ function update() {
   $('wave').textContent = '第 ' + (game.wave + 1) + ' 波 / 12';
   $('forecast').textContent = waves[game.wave].title;
   if (drafting) {
+    const first = phase === 'draw';
+    $('draw-title').textContent = first ? '① 选一张上阵' : '② 选一张暂存';
+    $('reroll').hidden = !first;
+    $('skip').hidden = first;
     $('hand').replaceChildren(...game.cards.map((card, i) => {
-      const node = artwork(card.type, () => choose(i));
-      node.dataset.num = i + 1;
+      const node = artwork(card, () => choose(i));
       node.style.setProperty('--i', i);
-      const grade = el('span', quality[card.rank], 'grade');
-      grade.style.setProperty('--rarity', colors[card.rank]);
-      node.setAttribute('aria-label', (i + 1) + '号 ' + quality[card.rank] + towers[card.type].name);
-      node.append(grade);
+      if (first) node.dataset.num = i + 1;
+      if (completes(card)) node.append(el('span', '可合成', 'match'));
       return node;
     }));
     choose(ui.pick);
   } else if (phase === 'battle') {
     lastHud = '';
     battleHud();
-    $('commands').replaceChildren(button('本波来客', () => inspectWave()), button('图鉴', () => gallery()), button('暂停', pause, 'primary'));
+    $('commands').replaceChildren(button('本波来客', inspectWave), button('图鉴', () => gallery()), button('暂停', pause, 'primary'));
   } else {
     const ready = phase === 'ready';
     const tower = game.towers.find(t => t.cell === ui.cell);
     const desk = game.desks.includes(ui.cell);
     const count = game.picks.length;
-    const combos = options(game.towers);
-    $('prompt').textContent = swap ? '点课桌完成调座' : tower ? address(tower.cell) + ' · ' + towers[tower.type].name
-      : desk ? address(ui.cell) + ' · 普通课桌' : ready ? '布阵完成' : '点路旁空地 ' + count + '/5';
-    $('route').textContent = '固定路线 · ' + (path.length - 1) + ' 格';
+    const combos = options(game);
+    const moving = ui.placing;
+    const mustSwap = moving && game.bench.includes(moving) && game.towers.length >= capacity(game);
+    $('prompt').textContent = moving ? towers[moving.type].name + ' · 选位置' : tower ? quality[tower.rank] + ' · ' + towers[tower.type].name
+      : desk ? address(ui.cell) + ' · 课桌' : ready ? (game.towers.length ? '布阵完成' : '请从备战区上阵') : '点路旁空地 ' + count + '/5';
+    $('route').textContent = moving ? (mustSwap ? '点人物交换' : '点空地或人物') : !game.wave && !ready
+      ? '翻牌选人上阵' : '上阵 ' + game.towers.length + '/' + capacity(game) + (ready ? '' : ' · 翻牌 +1');
     const buttons = [];
-    if (swap) {
-      buttons.push(button('取消调座', () => { swap = null; update(); }));
+    if (moving) {
+      buttons.push(button('取消调位', () => { ui.placing = null; update(); }));
     } else {
-      const action = tower ? button('塔详情', () => towerDetails(tower)) : desk ? button('收起课桌', removeDesk)
-        : ready ? button('图鉴', () => gallery()) : button(count ? '撤回一格' : '玩法', () => {
+      const action = tower ? button('详情', () => towerDetails(tower)) : desk ? button('收起课桌', removeDesk)
+        : ready ? button('图鉴', () => gallery()) : button(count ? '撤回' : '玩法', () => {
           if (!count) return help();
           game.picks.pop();
           update();
         });
-      buttons.push(action, button(combos.length ? '合成 · ' + combos.length : '配方', () => workshop()));
-      if (ready) buttons.push(button('开始迎战', nextWave, 'primary'));
-      else if (count === 5) buttons.push(button('翻牌', prepare, 'primary'));
+      buttons.push(action, button(combos.length ? '合成 ' + combos.length : '三合一', () => workshop(), combos.length ? 'fuse' : 'pill'));
+      if (ready) {
+        const start = button('开始迎战', nextWave, 'primary');
+        start.disabled = !game.towers.length;
+        buttons.push(start);
+      } else if (count === 5) buttons.push(button('翻牌', prepare, 'primary'));
       else buttons.push(button('推荐布阵', autoPlace, 'primary'));
     }
     $('commands').replaceChildren(...buttons);
   }
+  if (!drafting) lineup();
   save();
   paint();
   loop();
 }
 
-function artwork(type, fn) {
-  const index = type >= 9 ? type - 9 : type;
+function lineup() {
+  const team = formation(game.towers);
+  const nodes = team.map(b => {
+    const chip = el('span', b.name + b.count, 'bond level-' + b.level);
+    chip.title = b.level ? b.describe(b.value) : '凑齐两人激活';
+    return chip;
+  });
+  $('synergies').replaceChildren(el('b', '羁绊 ›'), ...nodes);
+  $('reserves').hidden = game.phase === 'battle';
+  if ($('reserves').hidden) return;
+  $('bench-count').replaceChildren(el('b', '备战区'), el('span', game.bench.length + ' / ' + BENCH_SIZE));
+  const fusible = new Set(options(game).flat());
+  const slots = Array.from({ length: BENCH_SIZE }, (_, i) => {
+    const t = game.bench[i];
+    if (!t) {
+      const slot = button('＋', fillSlot, 'vacancy');
+      slot.setAttribute('aria-label', '将场上人物暂存到备战区');
+      return slot;
+    }
+    const card = artwork(t, () => towerDetails(t));
+    if (fusible.has(t)) card.classList.add('lit');
+    return card;
+  });
+  $('bench').replaceChildren(...slots);
+}
+
+function fillSlot() {
+  if (!game.towers.length) return benchView();
+  const selected = game.towers.find(t => t.cell === ui.cell);
+  if (selected) return toBench(selected);
+  const page = show('选择暂存的人物');
+  const grid = el('div', undefined, 'collection');
+  for (const t of game.towers) {
+    const slot = el('div', undefined, 'entry');
+    slot.append(artwork(t, () => toBench(t)), el('span', address(t.cell)));
+    grid.append(slot);
+  }
+  page.append(notes('点一张场上人物牌将其收回备战区。'), grid);
+}
+function toBench(t) {
+  if (!withdraw(game, t)) return;
+  ui.placing = null;
+  ui.cell = -1;
+  close();
+  update();
+}
+
+function artwork({ type, rank }, fn) {
   const card = fn ? button('', fn, 'card') : el('div', undefined, 'card portrait');
-  card.classList.add(type >= 9 ? 'myth' : 'item');
-  card.setAttribute('aria-label', towers[type].name);
-  card.style.setProperty('--cx', index % 3 * 50 + '%');
-  card.style.setProperty('--cy', index >= 3 ? '100%' : '0%');
+  card.dataset.rank = rank;
+  card.setAttribute('aria-label', quality[rank] + ' · ' + towers[type].name);
+  card.style.setProperty('--frame', rank * 50 + '%');
+  card.style.setProperty('--rarity', colors[rank]);
+  const figure = el('span', undefined, 'figure');
+  figure.setAttribute('aria-hidden', 'true');
+  if (type >= 6) figure.classList.add('second');
+  figure.style.setProperty('--cx', type % 3 * 50 + '%');
+  figure.style.setProperty('--cy', type % 6 >= 3 ? '100%' : '0%');
+  card.append(figure, el('b', towers[type].name, 'hero-name'), el('span', quality[rank], 'grade'));
   return card;
 }
+function affinities(type) {
+  return bonds.filter(b => b.members.includes(type)).map(b => b.name).join(' · ');
+}
+function copies(card) {
+  return roster(game).filter(t => card.type === t.type && card.rank === t.rank).length;
+}
+function completes(card) {
+  return card.rank < 2 && copies(card) >= 2;
+}
 function choose(i) {
-  ui.pick = i;
   const card = game.cards[i];
+  if (!card) return;
+  ui.pick = i;
+  const first = game.phase === 'draw';
   const def = towers[card.type];
-  const possible = options([...game.towers, card]).filter(o => o.first === card || o.second === card);
-  $('chance').textContent = game.epic ? '本轮已出现史诗' : '史诗保底 ' + (game.dry + 1) + '/4';
+  const chance = game.rare ? '已出稀有' : '稀有保底 ' + (game.dry + 1) + '/4';
+  $('chance').textContent = (first ? chance + ' · ' : '') + '备战区 ' + game.bench.length + '/' + BENCH_SIZE + ' ›';
   $('chosen').textContent = def.name + ' · ' + def.role;
-  $('card-info').textContent = '射程 ' + def.range + ' 格　' + (possible.length
-    ? '可合成 ' + [...new Set(possible.map(o => towers[o.type].name))].join('、') : def.detail);
+  const hints = [affinities(card.type)];
+  if (completes(card)) hints.push('可合成' + quality[card.rank + 1] + def.name);
+  else if (copies(card)) hints.push('已有 ' + copies(card) + ' 张同级');
+  if (first) {
+    const current = bonuses(game.towers);
+    const unlocked = formation([...game.towers, card]).filter(b => b.value !== current[b.key]);
+    if (unlocked.length) hints.push(unlocked.map(b => b.name + ' ' + b.count + ' 人').join('、') + '生效');
+  } else hints.push('暂存不触发羁绊');
+  $('card-info').replaceChildren(el('b', hints.join('　')), el('span', def.details[card.rank]));
   $('reroll').disabled = game.flowers < 2;
-  $('keep').textContent = '留用 ' + (i + 1) + ' 号';
+  $('keep').textContent = first ? '上阵 ' + def.name : game.bench.length < BENCH_SIZE ? '暂存 ' + def.name
+    : completes(card) ? '合成 / 替换' : '替换暂存牌';
   Array.from($('hand').children).forEach((node, k) => node.setAttribute('aria-pressed', String(k === i)));
   paint();
 }
 function keep() {
+  if (game.phase === 'reserve') {
+    if (game.bench.length < BENCH_SIZE) return storeCard(ui.pick);
+    const card = game.cards[ui.pick];
+    const page = show('备战区已满');
+    if (completes(card)) page.append(bar(button('直接合成' + quality[card.rank + 1] + towers[card.type].name, () => workshop(card), 'fuse')));
+    page.append(notes('选一张要移出的牌，腾出位置给' + quality[card.rank] + towers[card.type].name + '。'));
+    const grid = el('div', undefined, 'collection');
+    for (const t of game.bench) {
+      grid.append(artwork(t, () => {
+        const confirm = show('替换暂存牌？', keep);
+        confirm.append(el('p', quality[t.rank] + towers[t.type].name + ' 将离开本局，换入' + quality[card.rank] + towers[card.type].name + '。'),
+          bar(button('取消', close), button('确认替换', () => storeCard(ui.pick, t), 'primary')));
+      }));
+    }
+    page.append(grid, bar(button('返回选牌', close)));
+    return;
+  }
   const t = retain(game, ui.pick);
   if (!t) return;
   chime(659, 988);
   ui.cell = t.cell;
+  ui.pick = Math.max(0, game.cards.findIndex(completes));
   update();
-  if (options(game.towers).some(o => o.first === t || o.second === t)) toast('材料齐了！点「合成」选择落点。');
+}
+function storeCard(index, replace) {
+  if (!reserve(game, index, replace)) return;
+  close();
+  ui.pick = 0;
+  ui.cell = -1;
+  update();
+  if (options(game).length) toast('三张同名同级已齐，点「合成」选落点。');
+}
+function locationOf(t) {
+  if (game.cards.includes(t)) return '新牌';
+  return game.bench.includes(t) ? '备战 ' + (game.bench.indexOf(t) + 1) : address(t.cell);
+}
+function benchView() {
+  const page = show('备战区 · ' + game.bench.length + '/' + BENCH_SIZE);
+  const here = () => benchView();
+  const editable = ['plan', 'ready'].includes(game.phase);
+  page.append(notes('每波上阵后可暂存一张。备战牌能跨波保留和合成，上场后才计入羁绊。'));
+  if (game.bench.length) {
+    const grid = el('div', undefined, 'collection');
+    for (const t of game.bench) grid.append(artwork(t, () => editable ? towerDetails(t, here) : inspectCard(t, here)));
+    page.append(grid);
+  } else page.append(notes('还没有暂存的牌。'));
+  page.append(bar(button('羁绊详情', () => gallery(1, here)), button('返回', close, 'primary')));
+}
+function profile(page, t, active) {
+  const def = towers[t.type];
+  const stats = statsFor(t, bonuses(active ? game.towers : []));
+  page.append(artwork(t), el('p', def.role + '　·　' + affinities(t.type), 'center'),
+    notes((active ? '含羁绊' : '基础') + '　威力 ' + Math.round(stats.power) + '　射程 ' + stats.range + ' 格　间隔 ' + stats.cooldown.toFixed(2) + ' 秒'),
+    el('p', def.details[t.rank]));
 }
 function towerDetails(t, previous) {
-  const def = towers[t.type];
-  const page = show(def.name, previous);
-  if (t.type < 6 || t.type >= 9) page.append(artwork(t.type));
-  page.append(notes(quality[t.rank] + ' · ' + def.role + ' · 射程 ' + def.range + ' 格'), el('p', def.detail));
+  const benched = game.bench.includes(t);
+  const page = show(towers[t.type].name + ' · ' + locationOf(t), previous);
+  profile(page, t, !benched);
   if (game.phase === 'battle') {
     const time = game.fight.time;
     if (t.off > time) page.append(notes('停工中，还剩 ' + (t.off - time).toFixed(1) + ' 秒。'));
-    if (t.special !== null) page.append(notes('技能冷却剩余 ' + Math.max(0, t.special - time).toFixed(1) + ' 秒。'));
     page.append(bar(button('继续迎战', close, 'primary')));
     return;
   }
   const actions = [];
-  if (options(game.towers).some(o => o.first === t || o.second === t)) actions.push(button('合成', () => workshop(t), 'primary'));
-  if (!game.exchanged && game.desks.length && game.towers.some(o => o.type === 13)) {
-    actions.push(button('与课桌调座', () => { swap = t; close(); update(); }));
-  }
-  if (!actions.length) actions.push(button('知道了', close));
-  page.append(bar(...actions));
+  if (options(game).some(group => group.includes(t))) actions.push(button('合成', () => workshop(t), 'fuse'));
+  if (!benched && game.bench.length < BENCH_SIZE) actions.push(button('暂存', () => toBench(t)));
+  actions.push(button(benched ? '上阵 / 换人' : '调位', () => {
+    ui.placing = t;
+    ui.cell = t.cell ?? -1;
+    close();
+    update();
+  }, 'primary'));
+  page.append(bar(...actions), bar(button('查看三级技能', () => inspectCard(t, () => towerDetails(t, previous)))));
 }
+
 function workshop(filter = null) {
-  const list = options(game.towers).filter(o => !filter || o.first === filter || o.second === filter);
-  const page = show(list.length ? '教具合成' : '合成配方', filter ? () => towerDetails(filter) : null);
-  if (list.length) {
-    page.append(notes('选择保留的塔位，另一格变成可拆的课桌。合成必定成功。'));
-    for (const option of list) {
-      const { first, second, type } = option;
-      const commit = c => {
-        const t = merge(game, option, c);
-        if (!t) return;
-        records.discover(type);
-        if (type >= 9) chime(392, 523, 659, 784, 988, 1047);
-        else chime(523, 659, 784);
-        ui.cell = c;
-        close();
-        update();
-        if (type >= 9) inspectCard(type, null, true);
-        else toast('炼成了「' + towers[type].name + '」');
-      };
-      page.append(el('h3', towers[type].name), notes(towers[type].detail));
-      page.append(bar(...[first, second].map(t => button('留在 ' + address(t.cell) + ' · ' + towers[t.type].name, () => commit(t.cell)))));
+  const incoming = game.phase === 'reserve' ? filter : null;
+  const groups = options(game, incoming).filter(group => !filter || group.includes(filter));
+  const page = show('三合一', incoming ? keep : filter ? () => towerDetails(filter) : null);
+  page.append(notes(incoming ? '用新牌和两张同名同级牌直接合成。选择要保留的位置，无需另外腾出空格。'
+    : '三张同名、同级的人物牌可合成。选择想保留的位置，另两张会消耗。传说已满级。'));
+  if (!groups.length) {
+    page.append(el('h3', '普通 × 3 → 稀有　稀有 × 3 → 传说'));
+    const owned = roster(game);
+    for (const [i, t] of owned.entries()) {
+      if (t.rank === 2 || owned.findIndex(c => c.type === t.type && c.rank === t.rank) !== i) continue;
+      const line = el('div', undefined, 'row');
+      line.append(el('span', quality[t.rank] + ' · ' + towers[t.type].name), el('strong', copies(t) + ' / 3'));
+      page.append(line);
     }
-    page.append(el('h3', '全部配方'));
+    page.append(bar(button('人物图鉴', () => gallery(0, () => workshop()))));
+    return;
   }
-  recipesInto(page);
-}
-function recipesInto(page) {
-  page.append(notes('传说塔可用任意品质。召唤柳随风需要传说塔和指定史诗牌，史诗点名册可代替任意一张史诗牌。同一情绪每局限一位。'));
-  for (const [a, b, type] of recipes) {
-    const line = el('div', undefined, 'row');
-    const name = el('strong', towers[type].name);
-    name.style.color = type >= 9 ? '#ff997a' : '#ffcd72';
-    line.append(el('span', towers[a].name + ' ＋ ' + (type >= 9 ? '紫·' : '') + towers[b].name, 'sub'), name);
-    page.append(line);
+  for (const group of groups) {
+    const { type, rank } = group[0];
+    const selected = new Set(filter ? [filter] : []);
+    for (const t of group) if (selected.size < 3) selected.add(t);
+    const heading = quality[rank + 1] + ' · ' + towers[type].name;
+    page.append(el('h3', heading), notes(towers[type].details[rank + 1]));
+    const choices = el('div', undefined, 'choices');
+    const actions = bar();
+    function commit(keep) {
+      const t = merge(game, [...selected], keep);
+      if (!t) return;
+      if (t.rank === 2) records.discover(t.type);
+      chime(392, 523, 659, 784, 988, 1047);
+      ui.cell = t.cell ?? -1;
+      ui.pick = 0;
+      ui.placing = null;
+      close();
+      update();
+      towerDetails(t);
+    }
+    function refresh() {
+      choices.replaceChildren(...group.map(t => {
+        const choice = button(locationOf(t), () => {
+          if (selected.has(t)) selected.delete(t);
+          else if (selected.size < 3) selected.add(t);
+          refresh();
+        });
+        choice.disabled = t === filter || (!selected.has(t) && selected.size === 3);
+        choice.setAttribute('aria-pressed', String(selected.has(t)));
+        return choice;
+      }));
+      actions.replaceChildren(...(selected.size === 3
+        ? [...selected].filter(t => t !== incoming).map(t => button('留在' + locationOf(t), () => commit(t), 'primary'))
+        : [notes('已选 ' + selected.size + '/3，请再选 ' + (3 - selected.size) + ' 张。')]));
+    }
+    if (group.length > 3) page.append(notes('先取消一个选中位置，再选另一张同级牌。'), choices);
+    page.append(actions);
+    refresh();
   }
 }
 
-function inspectCard(type, previous, summoned = false) {
-  const page = show(summoned ? '神话降临' : towers[type].name, previous);
-  page.append(artwork(type));
-  if (type >= 9) page.append(el('p', '「' + lines[type - 9] + '」', 'center'));
-  page.append(notes(towers[type].detail));
-  if (summoned) page.append(bar(button('回到战场', close, 'primary')));
-  else if (previous) page.append(bar(button('返回', previous)));
+function inspectCard(t, previous) {
+  const page = show(towers[t.type].name, previous);
+  const tabs = el('div', undefined, 'tabs');
+  quality.forEach((name, rank) => {
+    tabs.append(button(name, () => inspectCard({ type: t.type, rank }, previous), rank === t.rank ? 'current' : ''));
+  });
+  page.append(tabs);
+  profile(page, t, false);
+  page.append(bar(button('羁绊详情', () => gallery(1, () => inspectCard(t, previous))), button('返回', previous ?? close)));
+}
+
+function bondsInto(page) {
+  const team = game?.towers ?? [];
+  const deployed = new Set(team.map(t => t.type));
+  page.append(notes('只计算上场的不同人物。同一人物上场多次只算一人。凑齐两人激活，四人时改用更强的效果。'));
+  const list = formation(team).sort((a, b) => b.count - a.count);
+  for (const b of list) {
+    const box = el('section', undefined, 'bond-info level-' + b.level);
+    const header = el('div', undefined, 'summary');
+    header.append(el('strong', b.name), el('b', b.count + '/4' + (b.level ? ' · 已激活' : '')));
+    const names = el('div', undefined, 'member-list');
+    for (const id of b.members) {
+      const member = el('span', towers[id].name, deployed.has(id) ? 'on' : '');
+      if (deployed.has(id)) member.prepend('✓ ');
+      names.append(member);
+    }
+    box.append(header, names);
+    b.values.forEach((n, i) => box.append(el('p', (i + 1) * 2 + ' 人　' + b.describe(n), b.level === i + 1 ? 'enabled' : 'sub')));
+    page.append(box);
+  }
 }
 function gallery(tab = 0, previous = null) {
   const page = show('校园图鉴', previous);
   const here = () => gallery(tab, previous);
   const tabs = el('div', undefined, 'tabs');
-  ['神话', '教具', '来客', '配方'].forEach((text, i) => {
+  ['人物', '羁绊', '来客'].forEach((text, i) => {
     tabs.append(button(text, () => gallery(i, previous), tab === i ? 'current' : ''));
   });
   page.append(tabs);
   if (tab === 2) {
     for (const enemy of enemies) page.append(el('h3', enemy.name), notes(enemy.detail), el('p', '「' + enemy.line + '」'));
-  } else if (tab === 3) recipesInto(page);
+  } else if (tab === 1) bondsInto(page);
   else {
     const grid = el('div', undefined, 'collection');
-    const ids = tab === 0 ? [9, 10, 11, 12, 13] : [0, 1, 2, 3, 4, 5];
-    page.append(notes(tab === 0 ? '已召唤 ' + book.heroes.length + '/5　·　点卡片可先看立绘与技能' : '卡面星星为画面装饰，抽到的品质看牌面下方的标记。'));
-    for (const type of ids) {
-      const card = artwork(type, () => inspectCard(type, here));
-      if (book.heroes.includes(type)) card.append(el('span', '已召唤', 'seal'));
-      grid.append(card);
-    }
+    page.append(notes('传说收集 ' + book.legends.length + '/' + towers.length + '　·　点人物查看三级卡面和技能'));
+    towers.forEach((def, type) => {
+      const owned = game ? roster(game).filter(t => t.type === type) : [];
+      const rank = book.legends.includes(type) ? 2 : Math.max(0, ...owned.map(t => t.rank));
+      const t = { type, rank };
+      const slot = el('div', undefined, 'entry');
+      slot.append(artwork(t, () => inspectCard(t, here)), el('span', affinities(type)));
+      grid.append(slot);
+    });
     page.append(grid);
-    if (tab === 0 && book.badges.length) {
+    if (book.badges.length) {
       page.append(el('h3', '值日印章'));
       for (const badge of book.badges) page.append(el('span', badge, 'seal'));
     }
-    if (tab === 1) for (const t of towers.slice(6, 9)) page.append(el('h3', t.name), notes(t.detail));
   }
 }
 function inspectVisitor(m) {
@@ -479,12 +653,13 @@ function help(previous = null) {
   const page = show('准时下班指南', previous);
   for (const [heading, text] of [
     ['一、沿路布阵', '十二波来客都走固定路线，从校门出发，经过食堂和广场，最后到车站。点路旁的五块空地，或用「推荐布阵」选位。再点一次编号可撤回。'],
-    ['二、翻五张，留一张', '点「翻牌」，按编号选一张牌建塔，其余四格变成课桌。布阵时可免费收起课桌，腾出空地。点塔查看射程，再点一次看详情。迎战时点来客可暂停查看状态。'],
-    ['三、留材料，召唤柳随风', '普通、精良、史诗概率为 70%、26%、4%，威力为 1、1.4、2 倍。三轮没见史诗，下轮保底。锁住一张花两朵小红花重抽，其余牌重发。每过一波送一朵，第六波另送两朵。'],
-    ['四、认准家庭编号', '孩子写下检讨后，对应的家长踩中会清盾、沉默三秒并损失三成嘴硬值。提前教育小鬼很划算。'],
-    ['五、守住十五分钟', '孩子、成年人、首领抵达车站分别扣 1、2、5 分钟。守完十二波还有余量就通关。每过一波得一万分，每剩一分钟得三百分，每劝退一人得十二分，每位柳随风加一百分。'],
+    ['二、先上阵，再暂存', '每波翻五张，选一人上阵，其余位置变成可收起的课桌。剩下四张可暂存一张，备战区有六格。布阵时点暂存牌可以上阵或换人，点两次场上人物可以调位或暂存。每波增加一个上阵位。'],
+    ['三、同名同级三合一', '三张普通合成稀有，三张稀有合成传说。场上和备战区可以一起用，选择其中一个位置保留。点羁绊栏看搭配，场上不同人物凑齐两人或四人有加成。'],
+    ['四、抽卡和重抽', '普通 90%，稀有 10%。首手有一张优先出已持有且未满级的人物。连续三轮没见稀有，下轮保底。上阵前花两朵小红花锁一张重抽其余四张。每过一波送一朵，第六波另送两朵。'],
+    ['五、认准家庭编号', '孩子写下检讨后，对应的家长踩中会清盾、发呆三秒并损失三成嘴硬值。迎战时点来客可暂停看状态。'],
+    ['六、守住十五分钟', '孩子、成年人、首领到站分别扣 1、2、5 分钟。守完十二波还有余量就通关。每守住一波得一万分，每剩一分钟得三百分，每劝退一人得十二分，场上每位传说加一百分。'],
   ]) page.append(el('h3', heading), el('p', text));
-  page.append(bar(button('查看配方', () => gallery(3, () => help(previous))), button('知道了', close, 'primary')));
+  page.append(bar(button('查看羁绊', () => gallery(1, () => help(previous))), button('知道了', close, 'primary')));
 }
 
 function rename() {
@@ -552,22 +727,13 @@ function results() {
   const state = notes(describeRank(record));
   page.append(el('p', record.minutes ? '「走嘛，火锅都开了！」' : '柳随风发来消息「没事，我等你。」', 'center'),
     el('div', record.score.toLocaleString() + ' 分', 'medal'));
-  if (record.minutes && book.heroes.length === 5) {
-    const strip = el('div', undefined, 'reunion');
-    for (let i = 0; i < 5; i++) {
-      const card = artwork(9 + i, () => inspectCard(9 + i, results));
-      card.style.setProperty('--i', i);
-      strip.append(card);
-    }
-    page.append(strip, el('p', '校门口有五个柳随风在等你。', 'center'));
-  }
   const rows = [
     ['守住的波次', record.cleared + ' / 12'],
     ['剩余时间', record.minutes + ' 分钟'],
     ['成功劝退', record.stopped + ' 人'],
     ['检讨书生效', record.stats.notes + ' 次'],
     ['收走占座包', record.stats.bags + ' 个'],
-    ['召唤柳随风', record.heroes + ' 位'],
+    ['传说人物', record.heroes + ' 位'],
   ];
   for (const [title, value] of rows) {
     const line = el('div', undefined, 'row');
@@ -618,7 +784,8 @@ function pause() {
 const commands = {
   help: () => help(), gallery: () => gallery(), rank: () => ranking(), rename, pause, enemy: inspectWave,
   close, back: () => back?.(), rate: changeSpeed, keep,
-  inspect: () => inspectCard(game.cards[ui.pick].type),
+  inspect: () => inspectCard(game.cards[ui.pick]), skip: () => storeCard(null),
+  bonds: () => gallery(1), bench: benchView,
   reroll: () => { redraw(game, ui.pick); chime(392, 494, 587, 784); update(); },
 };
 for (const node of document.querySelectorAll('[data-action]')) node.onclick = commands[node.dataset.action];
@@ -656,7 +823,7 @@ $('board').addEventListener('keydown', event => {
 document.addEventListener('keydown', e => {
   if (!game || $('sheet').open) return;
   if (e.key === 'Escape') pause();
-  if (game.phase === 'draw' && /^[1-5]$/.test(e.key)) choose(Number(e.key) - 1);
+  if (['draw', 'reserve'].includes(game.phase) && /^[1-5]$/.test(e.key)) choose(Number(e.key) - 1);
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {

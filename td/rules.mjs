@@ -20,29 +20,69 @@ export const col = c => c % W;
 export const row = c => Math.floor(c / W);
 export const address = c => String.fromCharCode(65 + col(c)) + (row(c) + 1);
 export const distance = (a, b) => Math.hypot(col(a) - col(b), row(a) - row(b));
-export const quality = ['普通', '精良', '史诗', '传说', '神话'];
-export const colors = ['#fff4cc', '#7edfff', '#e4a6ff', '#ffb553', '#ff846f'];
+export const quality = ['普通', '稀有', '传说'];
+export const colors = ['#e0f2ff', '#e4adff', '#ffd367'];
+export const BENCH_SIZE = 6;
 
-// 索引与教具、塔身、神话图集顺序一致。射程按地格计算，画面上的纵深压缩不改变判定。
+// 两张立绘图集各六人。序号也用于存档，新增角色从末尾追加。
 export const towers = [
-  ['粉笔', '直线穿透', '白色算式穿过同一直线上的敌人。', 2.75, 13, .68, '#92efff'],
-  ['下课铃', '群体减速', '铃声使周围敌人减速 35%，持续 1.5 秒。', 2.45, 11, 1.05, '#6fefee'],
-  ['红笔', '连续批改', '连续命中同一人，每次增加 22% 伤害，最多六层。', 3, 10, .47, '#ff6855'],
-  ['练习册', '连锁弹射', '作业在最多三个目标间传递。', 2.65, 13, .84, '#ffda75'],
-  ['点名册', '标记增伤', '点名使目标在 3 秒内多承受 40% 伤害。', 3.15, 16, .8, '#ee9cff'],
-  ['毕业纪念册', '闪光破盾', '消除目标护盾，闪光同时波及附近的人。', 2.9, 19, .9, '#fff0a7'],
-  ['拖堂结界', '退回重走', '范围减速。首次走出结界时退回三格，首领退两格。', 2.8, 26, .82, '#8bf6ff'],
-  ['朱批生死簿', '锁定强敌', '锁定最嘴硬的敌人，连击每层增伤 25%，最多八层。', 3.25, 20, .42, '#ff6556'],
-  ['全班传阅', '六重弹射', '向六人传阅，清除护盾，无盾时追加半次伤害。', 3, 29, .72, '#ffe684'],
-  ['忧郁的柳随风', '漫长的等待', '雨区减速 45%，首次离开时回退至多六格。每 18 秒全场发呆。', 3.2, 46, .79, '#82c6ff'],
-  ['开心的柳随风', '今天我请客', '附近两格攻速提升 30%，每波多一朵花。每 15 秒全场加速五秒。', 3.25, 42, .62, '#ffbdd3'],
-  ['狂暴的柳随风', '全员禁言', '按键连弹。敌人发动五次技能触发爆发，每 12 秒全场禁言四秒。', 3.25, 39, .46, '#ff9858'],
-  ['生气的柳随风', '你再说一遍', '优先锁定最硬的成年人。每六秒破盾打断，每十二秒按最大嘴硬值批改。', 3.65, 34, .38, '#ff5446'],
-  ['认真的柳随风', '这道题我讲过', '范围增伤 25%，再次经过重放上一次的伤害，最多两次。每波可调座一次。', 3.2, 36, .51, '#9affdc'],
-].map(([name, role, detail, range, power, cooldown, color]) => ({ name, role, detail, range, power, cooldown, color }));
+  ['李白', '月下飞诗', 2.95, 15, .68, '#48dff6',
+    ['月光穿透一线来客。', '月光加宽，穿透一线来客。', '宽月光穿透一线，每三击迸发满月，命中整个射程。']],
+  ['苏轼', '大江东去', 2.45, 11, 1.05, '#479fff',
+    ['水波席卷射程，减速 35% 持续 1.5 秒。', '水波减速 35% 持续 2 秒，每四击定身 0.5 秒。', '水波减速 35% 持续 2.5 秒，每三击定身 0.8 秒。']],
+  ['花木兰', '飞花连舞', 3, 11, .47, '#ff6d9a',
+    ['连击同一目标，每层增伤 22%，最多六层。', '连击每层增伤 32%，最多六层。', '连击每层增伤 42%，最多六层，满层时花瓣波及近邻。']],
+  ['孙悟空', '如意金光', 2.65, 13, .84, '#ffc63a',
+    ['金光在三名来客之间弹射。', '金光弹射至多五人，击碎护盾。', '金光弹射至多七人并破盾，对无盾目标额外增伤 50%。']],
+  ['武则天', '凤诏天下', 3.15, 16, .8, '#ff7850',
+    ['凤印标记一人，三秒内受到的伤害增加 40%。', '同时标记两人，三秒内受到的伤害增加 40%。', '同时标记三人，三秒内受到的伤害增加 40%。']],
+  ['关羽', '青龙偃月', 2.9, 18, .9, '#42e4a8',
+    ['青龙扫过目标周围 1.25 格，击碎护盾。', '青龙破盾范围扩大至 1.65 格。', '青龙破盾范围扩大至 2.05 格，并禁言一秒。']],
+  ['哪吒', '风火莲华', 2.7, 14, .56, '#ff7136',
+    ['每四击绽开火莲，席卷目标周围 1.4 格。', '每三击绽开火莲，席卷周围 1.7 格。', '每两击绽开火莲，席卷周围两格。']],
+  ['紫霞仙子', '霞光织梦', 3.1, 14, .73, '#c88bff',
+    ['星尘命中两人，每四击定身 0.6 秒。', '星尘命中三人，每三击定身 0.7 秒。', '星尘命中四人，每两击定身 0.8 秒。']],
+  ['诸葛亮', '借东风', 3, 17, .85, '#36d4c5',
+    ['每五击将领头的来客吹退一格。', '每四击吹退两人各 1.5 格。', '每三击吹退三人各两格。']],
+  ['嫦娥', '广寒清辉', 3.2, 14, .76, '#9ce9ff',
+    ['月华命中两人，对减速或定身者增伤 30%。', '月华命中三人，对减速或定身者增伤 50%。', '月华命中四人，对减速或定身者增伤 80%。']],
+  ['李清照', '暗香盈袖', 2.95, 13, .64, '#ffad38',
+    ['桂花命中两人，每五击破盾并禁言一秒。', '桂花命中两人，每四击破盾并禁言 1.5 秒。', '桂花命中三人，每三击破盾并禁言两秒。']],
+  ['赵云', '龙吟九霄', 3.2, 16, .6, '#699eff',
+    ['优先追击嘴硬值最高者，每四击造成双倍伤害。', '追击最强目标，每三击造成双倍伤害。', '追击最强目标，每两击造成双倍伤害并破盾。']],
+].map(([name, role, range, power, cooldown, color, details]) => ({ name, role, range, power, cooldown, color, details }));
 
-export const lines = ['奶茶不冰了，饭也凉了。', '沙沙，今天吃火锅！', '我就想接她下个班，有这么难吗？', '刚刚，是谁在说话？', '我算过了，站在这儿，同一个人能听两遍。'];
-export const recipes = [[0, 1, 6], [2, 4, 7], [3, 5, 8], [6, 5, 9], [8, 0, 10], [8, 2, 11], [7, 1, 12], [6, 3, 13]];
+// 每人同时属于两个阵营。战斗数值和说明共用阈值，四人效果替换两人效果。
+export const bonds = [
+  ['reach', '文墨', [0, 1, 8, 10], [.35, .7], n => '全队射程增加 ' + n + ' 格'],
+  ['strength', '战阵', [2, 4, 5, 11], [12, 24], n => '全队伤害提升 ' + n + '%'],
+  ['speed', '仙缘', [3, 6, 7, 9], [10, 20], n => '全队攻速提升 ' + n + '%'],
+  ['frost', '月华', [0, 7, 9, 10], [6, 4], n => '每人每 ' + n + ' 击定身主目标 0.45 秒'],
+  ['flare', '烈阳', [2, 3, 4, 6], [5, 3], n => '每人每 ' + n + ' 击对主目标周围 1.25 格追加 40% 伤害'],
+  ['harvest', '山河', [1, 5, 8, 11], [1, 2], n => '过波多得 ' + n + ' 朵小红花'],
+].map(([key, name, members, values, describe]) => ({ key, name, members, values, describe }));
+
+export function formation(team) {
+  const deployed = new Set(team.map(t => t.type));
+  return bonds.map(b => {
+    const count = b.members.filter(type => deployed.has(type)).length;
+    const level = Math.floor(count / 2);
+    return { ...b, count, level, value: b.values[level - 1] ?? 0 };
+  });
+}
+
+export function bonuses(team) {
+  return Object.fromEntries(formation(team).map(b => [b.key, b.value]));
+}
+
+export function statsFor(t, buffs) {
+  const def = towers[t.type];
+  return {
+    range: Math.round((def.range + t.rank * .35 + buffs.reach) * 100) / 100,
+    power: def.power * [1, 2.45, 5.6][t.rank] * (1 + buffs.strength / 100),
+    cooldown: def.cooldown / (1 + buffs.speed / 100),
+  };
+}
 
 export const enemies = [
   ['熊孩子', '连续走三格直路就加速，遇弯恢复。', '我没有啊！', 1.82, 1],
@@ -79,9 +119,9 @@ export const busy = (game, c) => path.includes(c) || trees.includes(c) || game.d
 export function newGame() {
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
   return {
-    id, wave: 0, minutes: 15, flowers: 2, dry: 0, phase: 'plan', towers: [], desks: [], picks: [], cards: [],
+    id, bench: [], wave: 0, minutes: 15, flowers: 2, dry: 0, phase: 'plan', towers: [], desks: [], picks: [], cards: [],
     stats: { stopped: 0, notes: 0, bags: 0, distance: 0, fullCoverage: false, danced: 0, cooks: 0, shaken: 0, fastBoss: false },
-    exchanged: false, fight: null,
+    fight: null,
   };
 }
 
@@ -110,16 +150,19 @@ export function suggest(game) {
   }
 }
 
-function card(epic) {
-  const p = Math.random();
-  return { type: Math.floor(Math.random() * 6), rank: epic || p < .04 ? 2 : p < .3 ? 1 : 0 };
+function card(rare, type = Math.floor(Math.random() * towers.length)) {
+  return { type, rank: rare || Math.random() < .1 ? 1 : 0 };
 }
 
 export function reveal(game) {
   if (game.phase !== 'plan' || game.picks.length !== 5) return;
   const guaranteed = game.dry >= 3 ? Math.floor(Math.random() * 5) : -1;
-  game.cards = game.picks.map((_, i) => card(i === guaranteed));
-  game.epic = game.cards.some(t => t.rank === 2);
+  // 每波为已有阵容留一次追同名的机会，其余位置仍能抽到所有人。
+  const pool = [...new Set(roster(game).filter(t => t.rank < 2).map(t => t.type))];
+  const repeat = pool[Math.floor(Math.random() * pool.length)];
+  const slot = Math.floor(Math.random() * 5);
+  game.cards = game.picks.map((_, i) => card(i === guaranteed, i === slot ? repeat : undefined));
+  game.rare = game.cards.some(t => t.rank === 1);
   game.phase = 'draw';
 }
 
@@ -127,49 +170,102 @@ export function redraw(game, lock) {
   if (game.phase !== 'draw' || game.flowers < 2 || !game.cards[lock]) return;
   game.flowers -= 2;
   game.cards = game.cards.map((t, i) => i === lock ? t : card(false));
-  game.epic ||= game.cards.some(t => t.rank === 2);
+  game.rare ||= game.cards.some(t => t.rank === 1);
 }
 
 export function retain(game, index) {
   if (game.phase !== 'draw' || !game.cards[index]) return;
-  const tower = { ...game.cards[index], cell: game.picks[index] };
+  const [tower] = game.cards.splice(index, 1);
+  tower.cell = game.picks[index];
   game.towers.push(tower);
   game.desks.push(...game.picks.filter(c => c !== tower.cell));
-  game.dry = game.epic ? 0 : game.dry + 1;
+  game.dry = game.rare ? 0 : game.dry + 1;
   game.picks = [];
-  game.cards = [];
-  game.phase = 'ready';
+  game.phase = 'reserve';
   return tower;
 }
 
-export function options(list) {
-  const result = [];
-  for (const [a, b, type] of recipes) {
-    if (type >= 9 && list.some(t => t.type === type)) continue;
-    for (const first of list.filter(t => t.type === a)) {
-      for (const second of list) {
-        const fits = type < 9 ? second.type === b : second.rank === 2 && (second.type === b || second.type === 4);
-        if (fits) result.push({ first, second, type });
-      }
+export function reserve(game, index, replace) {
+  if (game.phase !== 'reserve') return;
+  if (index !== null) {
+    const card = game.cards[index];
+    if (!card) return;
+    if (game.bench.length < BENCH_SIZE) game.bench.push(card);
+    else {
+      const spot = game.bench.indexOf(replace);
+      if (spot < 0) return;
+      game.bench[spot] = card;
     }
   }
-  return result;
+  game.cards = [];
+  game.phase = 'ready';
+  return true;
 }
 
-export function merge(game, option, cell) {
-  const { first, second, type } = option;
-  if (!['plan', 'ready'].includes(game.phase) || ![first.cell, second.cell].includes(cell)) return;
-  if (!options(game.towers).some(o => o.first === first && o.second === second && o.type === type)) return;
-  game.towers = game.towers.filter(t => t !== first && t !== second);
-  const tower = { cell, type, rank: type < 9 ? 3 : 4 };
-  game.desks.push(cell === first.cell ? second.cell : first.cell);
-  game.towers.push(tower);
-  return tower;
+export const roster = game => [...game.towers, ...game.bench];
+export const capacity = game => game.wave + Number(!['plan', 'draw'].includes(game.phase));
+const planning = game => ['plan', 'ready'].includes(game.phase);
+
+export function withdraw(game, tower) {
+  if (!planning(game) || game.bench.length >= BENCH_SIZE || !game.towers.includes(tower)) return;
+  game.towers.splice(game.towers.indexOf(tower), 1);
+  delete tower.cell;
+  game.bench.push(tower);
+  return true;
+}
+
+// 调位只在布阵期间进行。备战区满员时仍能直接换人，不会丢牌。
+export function place(game, card, cell) {
+  if (!planning(game) || !roster(game).includes(card)) return '请在布阵时调位。';
+  if (!Number.isInteger(cell) || cell < 0 || cell >= CELLS || path.includes(cell)
+    || trees.includes(cell) || game.picks.includes(cell)) return '请选择空地、课桌或场上人物。';
+  const target = game.towers.find(t => t.cell === cell);
+  const spot = game.bench.indexOf(card);
+  if (spot >= 0) {
+    if (target) {
+      delete target.cell;
+      game.bench[spot] = target;
+      game.towers[game.towers.indexOf(target)] = card;
+    } else {
+      if (game.towers.length >= capacity(game)) return '上阵已满，点场上人物可以直接互换。';
+      game.bench.splice(spot, 1);
+      game.towers.push(card);
+    }
+  } else if (target) target.cell = card.cell;
+  game.desks = game.desks.filter(c => c !== cell);
+  card.cell = cell;
+}
+
+export function options(game, incoming = null) {
+  const groups = new Map();
+  const cards = roster(game);
+  if (incoming && game.phase === 'reserve' && game.cards.includes(incoming)) cards.push(incoming);
+  for (const t of cards) {
+    if (t.rank >= 2) continue;
+    const key = t.type + '/' + t.rank;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(t);
+  }
+  return [...groups.values()].filter(group => group.length >= 3);
+}
+
+export function merge(game, members, keep) {
+  if (members.length !== 3 || new Set(members).size !== 3 || !members.includes(keep)) return;
+  // 满仓时只允许带一张待暂存牌参加合成，结果留在已有的位置。
+  const incoming = game.phase === 'reserve' && members.find(t => game.cards.includes(t));
+  if (!planning(game) && (!incoming || incoming === keep)) return;
+  if (!options(game, incoming).some(group => members.every(t => group.includes(t)))) return;
+  const consume = t => members.includes(t) && t !== keep;
+  game.towers = game.towers.filter(t => !consume(t));
+  game.bench = game.bench.filter(t => !consume(t));
+  keep.rank++;
+  if (incoming) reserve(game, null);
+  return keep;
 }
 
 export function summary(game) {
   return {
     id: game.id, cleared: game.phase === 'won' ? 12 : game.wave, minutes: game.minutes,
-    stopped: game.stats.stopped, heroes: game.towers.filter(t => t.type >= 9).length,
+    stopped: game.stats.stopped, heroes: game.towers.filter(t => t.rank === 2).length,
   };
 }
