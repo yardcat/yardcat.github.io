@@ -1,7 +1,7 @@
-import { W, H, towers, colors, row, col, buildable, route, newGame, bonuses, statsFor } from './rules.mjs?v=0.3.2';
-import { position, LEAD_STEPS } from './battle.mjs?v=0.3.2';
-import { castLight } from './attack-fx.js?v=0.3.1';
-import { cue, createMotion } from './hero-motion.js?v=0.3.2';
+import { W, H, towers, colors, row, col, buildable, route, newGame, bonuses, statsFor, isKid } from './rules.mjs?v=0.4.0';
+import { position, LEAD_STEPS } from './battle.mjs?v=0.4.0';
+import { castLight } from './attack-fx.js?v=0.4.0';
+import { cue, createMotion } from './hero-motion.js?v=0.4.0';
 
 const { path } = route();
 // campus-route.webp 的石板路已经铺在底图上。落点、射程与点选共用 900 × 1600 画布上的格距。
@@ -32,8 +32,8 @@ function attract() {
   const game = newGame();
   game.phase = 'home';
   game.towers = [
-    { cell: 30, type: 0, rank: 1 }, { cell: 42, type: 5, rank: 1 },
-    { cell: 65, type: 1, rank: 0 }, { cell: 88, type: 11, rank: 1 },
+    { cell: 30, type: 12, rank: 1 }, { cell: 42, type: 5, rank: 1 },
+    { cell: 65, type: 13, rank: 0 }, { cell: 88, type: 11, rank: 1 },
   ];
   game.fight = { path, units: [], notes: [], effects: [], time: 0 };
   return game;
@@ -58,7 +58,8 @@ export function createScene(canvas, invalidate) {
     if (!sheets[key]) {
       const img = new Image();
       img.onload = invalidate;
-      img.src = './' + key + '.webp?v=' + (key.startsWith('action-') ? '0.3.1' : '1.0.0');
+      const version = key === 'action-friends' || key === 'recess' ? '0.4.0' : key.startsWith('action-') ? '0.3.1' : '1.0.0';
+      img.src = './' + key + '.webp?v=' + version;
       sheets[key] = img;
     }
     return sheets[key];
@@ -106,7 +107,7 @@ export function createScene(canvas, invalidate) {
         }).filter(m => m.gap > 50).sort((a, b) => a.gap - b.gap);
         if (!targets.length) continue;
         const face = targets[0].x < x ? -1 : 1;
-        const count = [1, 3, 1, 3, 2, 1, 1, 2, 1, 2, 2, 1][t.type];
+        const count = [1, 3, 1, 3, 2, 1, 1, 2, 1, 2, 2, 1, 3, 1, 2, 3][t.type];
         const action = cue({ ...t, born, face, cooldown: .8, empowered: beat % 2 === 0 },
           x, y, targets.slice(0, count), time);
         if (action) {
@@ -171,9 +172,10 @@ export function createScene(canvas, invalidate) {
     const [centers, top, sh, sw] = strips[i];
     sprite(i < 3 ? 'gestures' : 'parade', [centers[fr] - sw / 2, top, sw, sh, 1619, 971], x, y, h, direction);
   }
+  const sizeOf = m => m.type === 9 ? 116 : isKid(m.type) ? 56 : 68;
   function person(m, time, calm, reaction) {
     const [x, y] = roadPoint(m);
-    const size = m.type === 9 ? 116 : m.type < 2 ? 56 : 68;
+    const size = sizeOf(m);
     const f = m.face;
     const t = calm || m.stun > time ? 0 : time + .21 * m.id;
     const action = m.acting > time;
@@ -194,7 +196,24 @@ export function createScene(canvas, invalidate) {
       sprite('visitors', [987, 680, 130, 145, 1122, 1402], x, y, 40);
     } else {
       if (m.kind === 'echo') ctx.globalAlpha *= .52;
-      if (m.type < 2) gesture(3 + m.type, held(t * 9, 5), x, y, size, f);
+      if (m.type >= 10) {
+        const leap = m.jump > time;
+        const boost = m.skating > time && m.slow <= time;
+        let frame = held(t * 7, 2);
+        if (leap) frame = 2;
+        else if (boost) frame = pose(t * 6, [2, 2, 3]);
+        else if (action) frame = m.acting - time > .48 ? 2 : 3;
+        const lift = leap && !calm ? 14 * Math.sin((m.jump - time) * Math.PI / .82) : 0;
+        if (boost) {
+          ctx.beginPath();
+          ctx.moveTo(x - f * 16, y - 7);
+          ctx.lineTo(x - f * 45, y - 5);
+          ctx.strokeStyle = '#aeffff';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+        sprite('recess', [frame, m.type - 10, 1, 1, 4, 4], x, y - lift, size, f);
+      } else if (m.type < 2) gesture(3 + m.type, held(t * 9, 5), x, y, size, f);
       else if (m.type === 4) gesture(2, pose(t * 5, [0, 0, 0, 1, 2, 3, 4, 1]), x, y, size, -f);
       else if (m.type === 5) gesture(1, pose(t * 5, [0, 0, 1, 2, 3, 4, 2, 0]), x, y, size, f);
       else if (m.type === 7) gesture(5, pose(t * 6, [0, 1, 2, 3, 2, 4]), x, y, size, f);
@@ -213,7 +232,7 @@ export function createScene(canvas, invalidate) {
   }
   function status(m, time) {
     const [x, y] = roadPoint(m);
-    const size = m.type === 9 ? 116 : m.type < 2 ? 56 : 68;
+    const size = sizeOf(m) + (m.jump > time ? 14 : 0);
     const top = y - (m.kind === 'bag' ? 41 : size) - 7;
     const width = m.type === 9 ? 90 : 39;
     ctx.fillStyle = '#3a201b';
@@ -222,7 +241,8 @@ export function createScene(canvas, invalidate) {
     ctx.fillRect(x - width / 2 + 2, top + 2, (width - 4) * Math.max(0, m.hp / m.max), 4);
     if (m.family) label(x - 23, top, String(m.family), 17, '#fff5a1');
     if (m.kind === 'bag') label(x, top - 17, Math.max(0, Math.ceil(m.arrive - time)) + '秒', 21);
-    const status = m.stun > time ? '✦' : m.breath > time ? '！' : m.claim > time ? '赔' : m.silent > time ? '禁' : m.kind === 'echo' ? '+1' : '';
+    const status = m.stun > time ? '✦' : m.breath > time ? '！' : m.claim > time ? '赔' : m.silent > time ? '禁'
+      : m.jump > time ? '跳' : m.skating > time && m.slow <= time ? '»' : m.kind === 'echo' ? '+1' : '';
     if (status) label(x, top - 17, status, 21);
   }
   function ray(x, y, u, v, color, k) {
@@ -259,6 +279,20 @@ export function createScene(canvas, invalidate) {
       ctx.globalAlpha = 1;
     } else if (!calm && e.kind === 'wave') {
       ellipse(x, y, 200 * k, 163 * k, null, e.color, 4);
+    } else if (e.kind === 'plane' && !calm) {
+      const dx = px(e.ex) - x, dy = py(e.ey) - y;
+      ctx.save();
+      ctx.translate(x + k * dx, y + k * dy - 43 - 28 * Math.sin(Math.PI * k));
+      ctx.rotate(Math.atan2(dy - 28 * Math.PI * Math.cos(Math.PI * k), dx));
+      ctx.beginPath();
+      ctx.moveTo(19, 0); ctx.lineTo(-14, -11); ctx.lineTo(-7, 0); ctx.lineTo(-14, 11); ctx.closePath();
+      ctx.fillStyle = e.color;
+      ctx.fill();
+      ctx.moveTo(-7, 0); ctx.lineTo(19, 0);
+      ctx.strokeStyle = '#425987';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
     } else if (e.kind === 'ray') {
       ray(x, y - 58, px(e.ex), py(e.ey) - 29, e.color, calm ? 1 : k);
     }
@@ -329,7 +363,7 @@ export function createScene(canvas, invalidate) {
       f.units = Array.from({ length: 6 }, (_, i) => {
         const d = (i * length / 6 + time * 1.18) % length;
         const step = Math.floor(d);
-        return { ...position(f, d), d, id: i, type: [0, 1, 4, 0, 7, 3, 2, 8][i % 8],
+        return { ...position(f, d), d, id: i, type: [0, 10, 4, 11, 7, 12][i],
           face: path[step + 1] < path[step] ? -1 : 1, hp: 1 - .8 * d / length, max: 1 };
       });
     }

@@ -24,7 +24,7 @@ export const colors = ['#ffffff', '#91e5ff', '#4479ff', '#d19aff', '#ffcf46'];
 export const BENCH_SIZE = 6;
 export const SHOP_SIZE = 3;
 
-// 两张立绘图集各六人。费用固定，星级只改变数值、技能和出手特效。
+// 稀有度与费用对应，局内合成等级单独存为 rank。新人物只追加，保留已收集的编号。
 // 名称、技能、费用、射程、威力、出手间隔、技能色、各星效果。
 export const towers = [
   ['李白', '月下飞诗', 1, 2.8, 12, .72, '#48dff6',
@@ -51,7 +51,17 @@ export const towers = [
     ['桂花命中两人，每五击破盾并禁言一秒。', '桂花命中两人，每四击破盾并禁言 1.5 秒。', '桂花命中三人，每三击破盾并禁言两秒。']],
   ['赵云', '龙吟九霄', 2, 3, 14, .62, '#699eff',
     ['优先追击嘴硬值最高者，每四击造成双倍伤害。', '追击最强目标，每三击造成双倍伤害。', '追击最强目标，每两击造成双倍伤害并破盾。']],
-].map(([name, role, cost, range, power, cooldown, color, details]) => ({ name, role, cost, range, power, cooldown, color, details }));
+  ['柳随风', '代码风暴', 4, 3.1, 19, .82, '#2deaf7',
+    ['敲下回车，代码命中目标及周围 1.35 格内的来客。', '代码覆盖目标周围 1.75 格。', '代码覆盖目标周围 2.15 格，每三次回车再增伤 50%。']],
+  ['沙沙', '凌空飞腿', 5, 2.75, 32, .56, '#ffb622',
+    ['跃向目标飞踢，暴击率 30%，暴击造成 2 倍伤害。', '暴击率 40%，暴击造成 2.5 倍伤害。', '暴击率 50%，暴击造成 3 倍伤害并击碎护盾。']],
+  ['00后小姐姐', '机车突进', 2, 2.9, 15, .76, '#ff8634',
+    ['骑摩托沿直线冲刺，命中车道上的所有来客。', '车道加宽，冲刺伤害提高 15%。', '车道再加宽，冲刺伤害提高 30%，每三击定身 0.5 秒。']],
+  ['沙沙室友', '宿舍高音', 2, 2.35, 11, .98, '#ef81ff',
+    ['向四周发出音波，无视跳跃闪避。', '音波无视跳跃闪避，每四击禁言一秒。', '音波无视跳跃闪避，每三击禁言 1.5 秒。']],
+].map(([name, role, cost, range, power, cooldown, color, details]) => ({
+  name, role, cost, rarity: cost, range, power, cooldown, color, details,
+}));
 
 // 阵营影响全队，职业有各自触发方式，双人奇缘还可以叠加在前两项之上。
 export const bonds = [
@@ -67,7 +77,9 @@ export const bonds = [
   ['奇缘', 'oath', '同袍', [5, 11], [35], n => '二人对有盾目标及首领增伤 ' + n + '%'],
   ['奇缘', 'eclipse', '双月', [7, 9], [10], n => '开战第 7 秒起每 ' + n + ' 秒全场定身一秒，首领减半'],
   ['奇缘', 'scheme', '妙计', [8, 10], [1], n => '过波后下次刷新只需 ' + n + ' 块，优惠不累积'],
-].map(([kind, key, name, members, values, describe]) => ({ kind, key, name, members, values, describe }));
+  ['羁绊', 'friends', '沙沙的朋友圈', [12, 14, 15], [15, 30], n => '朋友圈成员攻速提升 ' + n + '%', [2, 3]],
+].map(([kind, key, name, members, values, describe, thresholds = values.map((_, i) => (i + 1) * 2)]) =>
+  ({ kind, key, name, members, values, describe, thresholds }));
 
 const byKey = Object.fromEntries(bonds.map(b => [b.key, b]));
 export const belongs = (type, key) => byKey[key].members.includes(type);
@@ -78,7 +90,7 @@ export function formation(team) {
     const count = b.members.filter(type => deployed.has(type)).length;
     const misplaced = b.key === 'wheels' && count === 2 &&
       !team.some(a => a.type === 3 && team.some(c => c.type === 6 && distance(a.cell, c.cell) <= 2));
-    const level = misplaced ? 0 : Math.floor(count / 2);
+    const level = misplaced ? 0 : b.thresholds.filter(n => count >= n).length;
     return { ...b, count, level, misplaced, value: b.values[level - 1] ?? 0 };
   });
 }
@@ -91,7 +103,7 @@ export function statsFor(t, buffs, wave = 0, team = []) {
   const def = towers[t.type];
   const partner = buffs.wheels && belongs(t.type, 'wheels') && team.some(other =>
     other.type !== t.type && belongs(other.type, 'wheels') && distance(other.cell, t.cell) <= 2);
-  const speed = buffs.speed + (partner ? buffs.wheels : 0);
+  const speed = buffs.speed + (partner ? buffs.wheels : 0) + (belongs(t.type, 'friends') ? buffs.friends ?? 0 : 0);
   return {
     range: Math.round((def.range + t.rank * .25 + buffs.reach) * 100) / 100,
     power: def.power * [1, 1.9, 3.6][t.rank] * (1 + buffs.strength / 100) * (1 + wave * .06),
@@ -118,23 +130,29 @@ export const enemies = [
   ['广场舞大妈', '两格内队友加速 35%，每八秒起舞免疫减速。', '姐妹们，来！', 1.36, 1.5],
   ['大嗓门老登', '吸气两秒后让两座塔停工，半血时喊得更勤。', '喂！听得到吗？', 1.5, 1.63],
   ['家长群（500）', '途经点召唤小鬼，六成血量呼叫援军，四分之一血量冲刺回血。', '我简单说两句。', .94, 14],
+  ['滑板小子', '蹬地冲刺一秒，速度翻倍。减速或禁言可以压住冲刺。', '借过，刹车坏了！', 1.78, 1.12],
+  ['青蛙雨衣妹', '跳起时闪避普通攻击。音波能命中空中目标，定身和禁言可让她落地。', '水坑也要跳！', 1.53, 1.16],
+  ['纸飞机投手', '用纸飞机干扰四格内最远的防守者，令其停工 1.3 秒。', '接一下我的请假条！', 1.48, 1.21],
+  ['鼓号队长', '每五秒给两格内的其他小朋友增加 16% 护盾，最多叠两层。', '一二一，跟紧我！', 1.39, 1.52],
 ].map(([name, detail, line, speed, factor]) => ({ name, detail, line, speed, factor }));
 
-// 波次用出场顺序编排。孩子与家长在同波内按先后配对。
+export const isKid = type => type < 2 || (type >= 10 && type <= 13);
+
+// 每个十六进制位代表一人。a 至 d 依次为滑板、雨衣、纸飞机和鼓号队长。
 export const waves = [
-  ['他还是个孩子', '0000000', 33, 1.55],
-  ['不是哥们', '0010010100', 52, 1.36],
-  ['我跟校长很熟', '00201020102', 75, 1.38],
-  ['叫你家长来', '0103203013200', 99, 1.32],
-  ['我强调三个问题', '00142041204140', 130, 1.3],
-  ['今天食堂有红烧肉', '005012504150235', 162, 1.24],
-  ['这里有人了', '0106206106345616', 203, 1.19],
-  ['全民健身', '070010170071275710', 247, 1.12],
-  ['喂！听得到吗！', '0104184084210845308', 290, 1.08],
-  ['夕阳红旅游团', '013276575632671465786', 338, 1.05],
-  ['今天谁也别想下班', '0106543780126375801427658', 386, 1],
-  ['我简单说两句', '010346781259', 449, 1.3],
-].map(([title, order, hp, gap]) => ({ title, order: [...order].map(Number), hp, gap }));
+  ['他还是个孩子', '0000a0000', 35, 1.38],
+  ['不是哥们', '001b00a1010b0', 57, 1.19],
+  ['我跟校长很熟', '00c20a1020b102', 85, 1.16],
+  ['叫你家长来', '0d1032ab0301c3200', 115, 1.08],
+  ['我强调三个问题', '00c14d2041b20a4c140', 156, 1.04],
+  ['今天食堂有红烧肉', '0d05b0125a041c50b235', 199, 1],
+  ['这里有人了', '0106ad2061c06b345a6d16', 256, .96],
+  ['全民健身', '07a00d1b017c00a71d2757b10', 321, .91],
+  ['喂！听得到吗！', '01c04d1840b84a210c845d3b08', 387, .86],
+  ['夕阳红旅游团', '01a32d765b7563c267a14d657b8c6', 461, .82],
+  ['今天谁也别想下班', '0d10a6543c780b1263d75a801c427b65a8', 544, .77],
+  ['我简单说两句', '0d10a34bc67a8d1cb259', 651, .95],
+].map(([title, order, hp, gap]) => ({ title, order: [...order].map(code => parseInt(code, 16)), hp, gap }));
 
 export const roster = game => [...game.towers, ...game.bench];
 export const slotPrices = [5, 8, 12, 16, 20];

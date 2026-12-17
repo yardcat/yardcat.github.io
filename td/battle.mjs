@@ -1,4 +1,4 @@
-import { col, row, distance, route, enemies, waves, stops, bonuses, statsFor, interest, payout, difficulties, belongs } from './rules.mjs?v=0.3.2';
+import { col, row, distance, route, enemies, waves, stops, bonuses, statsFor, interest, payout, difficulties, belongs, isKid } from './rules.mjs?v=0.4.0';
 
 export const STEP = 1 / 30;
 // 表现层晚八帧显示战场，预留起手动作的时间，不推迟实际伤害或下次出手。
@@ -10,7 +10,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const tile = c => ({ x: col(c), y: row(c) });
 const alive = m => m.hp > 0;
 const real = m => m.kind === 'person';
-const child = m => m.type < 2;
+const child = m => isKid(m.type);
 const boss = m => m.type === 9;
 const muted = (f, m) => m.silent > f.time;
 
@@ -34,7 +34,7 @@ export function startBattle(game) {
   let family = 0;
   const queue = wave.order.map((type, i) => {
     const spawn = { type, at: i * wave.gap * mode.gap + .5, family: 0 };
-    if (type < 2) kids.push(spawn);
+    if (isKid(type)) kids.push(spawn);
     if ((type === 2 || type === 3) && kids.length) {
       const kid = kids.shift();
       kid.family = spawn.family = ++family;
@@ -58,8 +58,9 @@ function spawn(game, type, d = 0, family = 0, kind = 'person') {
     stun: 0, slow: 0, marked: 0, silent: 0, claim: 0, acting: 0, singing: 0,
     straight: 0, steps: 0, claimed: false, echoed: false, resist: {}, dance: false,
     ladle: true, shake: f.time + 4, next: f.time + (type === 8 ? 4 : 8), breath: 0,
-    phase: 0, stop: 0,
+    phase: 0, stop: 0, skating: 0, jump: 0,
   };
+  if (type >= 10) m.next = f.time + [2.4, 2, 3.5, 2.8][type - 10];
   f.units.push(m);
   return m;
 }
@@ -77,14 +78,14 @@ function say(f, m, text) {
 
 function interrupt(f, m, seconds) {
   m.shield = 0;
-  m.claim = m.breath = m.singing = 0;
+  m.claim = m.breath = m.singing = m.skating = m.jump = 0;
   m.silent = Math.max(m.silent, f.time + seconds);
   for (const item of f.units) if (item.owner === m.id) item.hp = 0;
 }
 
 function stop(f, m, seconds) {
   m.stun = Math.max(m.stun, f.time + seconds);
-  m.breath = 0;
+  m.breath = m.jump = m.skating = 0;
 }
 
 function freeze(game, m, duration, hard = false) {
@@ -103,6 +104,11 @@ function hit(game, m, damage, type = -1) {
   if (!alive(m)) return;
   const f = game.fight;
   const canAct = real(m) && !muted(f, m);
+  if (canAct && m.jump > f.time && type >= 0 && type !== 15) {
+    if (!m.dodged) effect(f, 'stamp', m, '#a6fe87', '闪避');
+    m.dodged = true;
+    return;
+  }
   if (canAct && m.type === 3 && !m.claimed) {
     m.claimed = true;
     m.claim = f.time + 3;
@@ -158,6 +164,30 @@ function disableNearby(f, m, count, duration) {
   enemySkill(f, m);
 }
 
+function recessSkill(f, m) {
+  m.next = f.time + [5, 5.5, 6, 5][m.type - 10];
+  enemySkill(f, m);
+  if (m.type === 10) {
+    m.skating = f.time + 1;
+  } else if (m.type === 11) {
+    m.jump = f.time + .82;
+    m.dodged = false;
+  } else if (m.type === 12) {
+    const far = f.defenses.filter(t => dist(m, t) <= 4 && t.off <= f.time)
+      .sort((a, b) => dist(m, b) - dist(m, a))[0];
+    if (!far) { m.next = f.time + .5; return; }
+    far.off = f.time + 1.3;
+    effect(f, 'plane', m, '#fffbe6', '', far, .38);
+  } else {
+    for (const n of f.units) {
+      if (n === m || !alive(n) || !real(n) || !child(n) || dist(m, n) > 2) continue;
+      // 已有更厚的首领护盾时，不用小鼓的上限削弱它。
+      n.shield = Math.max(n.shield, Math.min(n.max * .32, n.shield + n.max * .16));
+    }
+    effect(f, 'wave', m, '#55dfff');
+  }
+}
+
 function special(game, m) {
   const f = game.fight;
   if (muted(f, m) || m.stun > f.time) return;
@@ -188,7 +218,9 @@ function special(game, m) {
       m.hp = Math.min(m.max, m.hp + m.max * .04);
     }
   }
-  if (m.next > f.time || m.type < 5 || m.type > 8) return;
+  if (m.next > f.time) return;
+  if (m.type >= 10) return recessSkill(f, m);
+  if (m.type < 5 || m.type > 8) return;
   const limit = m.type === 6 ? f.milestones.find(d => d > m.d) : null;
   if (m.type === 6 && (limit === undefined || limit - m.d < 3)) {
     m.next = f.time + 1;
@@ -228,6 +260,7 @@ function walk(game, m, dancers) {
   if (m.stun > f.time || m.claim > f.time || m.breath > f.time || m.throwing > f.time) return;
   let speed = enemies[m.type].speed * difficulties[game.difficulty - 1].speed;
   if (canAct && m.type === 0 && m.straight >= 3) speed *= 2;
+  if (canAct && m.skating > f.time && m.slow <= f.time) speed *= 2;
   if (canAct && boss(m) && m.phase > 0) speed *= m.phase === 1 ? 1.16 : 1.52;
   if (nearby.length) speed *= 1.35;
   if (!m.dance && !(canAct && m.type === 2)) {
@@ -309,17 +342,20 @@ function teach(game, t) {
   let targets = [first];
   const around = radius => nearby.filter(m => dist(m, first) <= radius);
   const gust = type === 8 && every(5 - rank);
-  const critical = type === 11 && every(4 - rank);
+  const critical = (type === 11 && every(4 - rank)) || (type === 13 && Math.random() < [.3, .4, .5][rank]);
   switch (type) {
-    case 0: {
+    case 0:
+    case 14: {
       const dx = first.x - t.x, dy = first.y - t.y;
-      const width = (rank ? .94 : .57) * Math.hypot(dx, dy);
-      targets = rank === 2 && every(3) ? nearby : nearby.filter(m =>
+      const width = (type === 14 ? .7 + rank * .2 : rank ? .94 : .57) * Math.hypot(dx, dy);
+      if (type === 14) damage *= 1 + .15 * rank;
+      targets = type === 0 && rank === 2 && every(3) ? nearby : nearby.filter(m =>
         (m.x - t.x) * dx + (m.y - t.y) * dy >= 0 &&
         Math.abs((m.x - t.x) * dy - (m.y - t.y) * dx) < width);
       break;
     }
-    case 1: targets = nearby; break;
+    case 1:
+    case 15: targets = nearby; break;
     case 2:
       damage *= 1 + t.combo * (.22 + .1 * rank);
       if (rank === 2 && t.combo === 6) targets = around(1.25);
@@ -337,6 +373,13 @@ function teach(game, t) {
     case 8: if (gust) targets = nearby.slice(0, 1 + rank); break;
     case 10: targets = nearby.slice(0, rank === 2 ? 3 : 2); break;
     case 11: if (critical) damage *= 2; break;
+    case 12:
+      targets = around(1.35 + rank * .4);
+      if (rank === 2 && every(3)) damage *= 1.5;
+      break;
+    case 13:
+      if (critical) damage *= 2 + rank * .5;
+      break;
   }
 
   // 羁绊按出手次数计数，穿透、弹射和溅射不会递归触发。先记录落点，再处理击退。
@@ -365,7 +408,11 @@ function teach(game, t) {
     if (type === 7 && every(4 - rank)) freeze(game, m, .6 + rank * .1, true);
     if (type === 9 && (m.stun > f.time || m.slow > f.time)) amount *= [1.3, 1.5, 1.8][rank];
     if (type === 10 && every(5 - rank)) interrupt(f, m, 1 + rank * .5);
+    if (type === 14 && rank === 2 && every(3)) freeze(game, m, .5, true);
+    if (type === 15 && rank && every(5 - rank)) interrupt(f, m, .5 + rank * .5);
+    const dodging = m.jump > f.time && type !== 15;
     hit(game, m, amount, type);
+    if (dodging) continue;
     hits.push({
       x: m.x, y: m.y, d: m.d, id: m.id, size: m.kind === 'bag' ? 18 : boss(m) ? 51 : 30,
       broken: shielded && !m.shield,
@@ -378,6 +425,7 @@ function teach(game, t) {
   }
   if (hits.length) {
     const empowered = critical || gust || (type === 1 && rank > 0 && every(5 - rank))
+      || ((type === 12 || type === 14) && rank === 2 && every(3)) || (type === 15 && rank > 0 && every(5 - rank))
       || (type === 6 && every(4 - rank)) || (type === 2 && t.combo === 6)
       || (type === 0 && rank === 2 && every(3)) || (type === 7 && every(4 - rank)) || (type === 10 && every(5 - rank));
     f.effects.push({

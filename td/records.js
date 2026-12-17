@@ -1,4 +1,4 @@
-import { summary, towers, waves, difficulties, SHOP_SIZE } from './rules.mjs?v=0.3.2';
+import { summary, towers, waves, difficulties, SHOP_SIZE } from './rules.mjs?v=0.4.0';
 import { points } from './score.mjs?v=1.0.0';
 
 const SAVE = 'teacher-td:round:v3';

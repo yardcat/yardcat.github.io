@@ -1,8 +1,9 @@
-import { colors, stars, towers } from './rules.mjs?v=0.3.2';
-import { AFTERGLOW } from './battle.mjs?v=0.3.2';
-import { castLight, glint, arrival } from './attack-fx.js?v=0.3.1';
+import { colors, stars, towers } from './rules.mjs?v=0.4.0';
+import { AFTERGLOW } from './battle.mjs?v=0.4.0';
+import { castLight, glint, arrival } from './attack-fx.js?v=0.4.0';
 
 const sheets = ['action-dawn', 'action-jade', 'action-mist', 'action-moon'];
+const sheetFor = type => type >= 12 ? 'action-friends' : sheets[Math.floor(type / 3)];
 // 以立绘脚底为原点，按 270 × 180 的原画比例记录蓄力点、发光点和重心前移量。
 // 苏轼从杖底起浪，其他人从手中法器或兵刃尖端出光。
 const sockets = [
@@ -10,6 +11,8 @@ const sockets = [
   [44, -145, 95, -44, 15], [44, -105, 97, -108, 3], [-93, -143, 112, -85, 10],
   [-44, -140, 95, -85, 13], [57, -126, 74, -99, 4], [-68, -117, 99, -108, 6],
   [41, -132, 60, -92, 5], [-69, -136, 80, -91, 5], [101, -70, 124, -75, 14],
+  [61, -112, 68, -50, 4], [42, -73, 62, -77, 8],
+  [54, -58, 84, -31, 12], [48, -111, 56, -104, 4],
 ];
 const airborne = [3, 6, 7, 9];
 const serene = [4, 7, 8, 9, 10];
@@ -27,15 +30,25 @@ export function cue(e, x, y, targets, time) {
   if (age < -lead || age >= AFTERGLOW) return null;
   const [ax, ay, bx, by, step] = sockets[type];
   const size = height(rank) / 180;
-  const travel = Math.min(.104, lead * .43);
+  const rush = type === 13 || type === 14;
+  const travel = rush ? lead * .66 : Math.min(.104, lead * .43);
   const gather = clamp((age + lead) / (lead - travel));
   const flight = clamp(1 + age / travel);
   const recover = clamp(age / Math.min(.21, e.cooldown * .42));
   const faceUp = airborne.includes(type);
-  const dx = age < -travel ? -5 * gather : (step - 5 * (1 - flight) ** 2) * (1 - ease(recover));
-  const dy = age < -travel ? -Math.sin(gather * Math.PI / 2) * (faceUp ? 10 : 3)
+  let dx = age < -travel ? -5 * gather : (step - 5 * (1 - flight) ** 2) * (1 - ease(recover));
+  let dy = age < -travel ? -Math.sin(gather * Math.PI / 2) * (faceUp ? 10 : 3)
     : (faceUp ? -7 : 2) * (1 - recover);
-  const frame = age < -travel ? (gather < .44 ? 1 : 2) : recover < .24 ? 3 : recover < .81 ? 4 : 0;
+  let frame = age < -travel ? (gather < .44 ? 1 : 2) : recover < .24 ? 3 : recover < .81 ? 4 : 0;
+  if (type >= 12) frame = age < -travel ? 1 : recover < .39 ? 2 : recover < .92 ? 3 : 0;
+  if (rush && flight > 0) {
+    // 飞腿对准主目标，摩托车冲到车道尽头。落点始终是出手时锁定的位置。
+    const reach = t => Math.hypot(t.x - x, t.y - y);
+    const hit = type === 13 ? targets[0] : targets.reduce((a, b) => reach(a) > reach(b) ? a : b);
+    const p = ease(flight) * (1 - ease(recover));
+    dx = ((hit.x - x) * face - (type === 13 ? 32 : 9)) * p;
+    dy = (hit.y + 28 - y) * p - (type === 13 ? 37 : 5) * Math.sin(Math.PI * p);
+  }
   return {
     type, rank, cell: e.cell, face, age, gather, flight, recover, frame, targets,
     powered: e.empowered, fade: clamp(age / AFTERGLOW),
@@ -59,17 +72,21 @@ export function createMotion(need) {
   }
 
   function figure(ctx, sheet, type, frame, x, foot, h, face) {
-    const w = sheet.naturalWidth / 5, sh = sheet.naturalHeight / 3;
+    const campus = type >= 12;
+    const w = sheet.naturalWidth / (campus ? 4 : 5), sh = sheet.naturalHeight / (campus ? 4 : 3);
+    const width = campus ? h : 1.5 * h;
+    const sx = campus ? Math.min(frame, 3) : frame;
+    const sy = campus ? type - 12 : type % 3;
     ctx.save();
     ctx.translate(x, foot);
     ctx.scale(face, 1);
-    ctx.drawImage(sheet, frame * w, type % 3 * sh, w, sh, -.75 * h, -.95 * h, 1.5 * h, h);
+    ctx.drawImage(sheet, sx * w, sy * sh, w, sh, -width / 2, -.95 * h, width, h);
     ctx.restore();
   }
 
   function hero(ctx, t, x, y, time, action, calm, showGrade = true) {
     const { type, rank } = t;
-    const sheet = need(sheets[Math.floor(type / 3)]);
+    const sheet = need(sheetFor(type));
     const light = colors[towers[type].cost - 1];
     const ink = towers[type].color;
     const spin = calm ? 0 : time * 2 + type;
@@ -116,7 +133,7 @@ export function createMotion(need) {
     if (sheet.naturalWidth) {
       if (disabled) ctx.globalAlpha = .62;
       // 只在冲刺换帧处留一帧低亮残影，角色本身逐帧重画，不拉伸。
-      if (pose && frame === 3 && pose.flight < .96) {
+      if (pose && (frame === 3 || type === 13 || type === 14) && pose.flight < .96) {
         ctx.globalAlpha = .24 * (1 - pose.flight);
         figure(ctx, sheet, type, 2, x - 5 * face, y + 9, h, face);
         ctx.globalAlpha = 1;
@@ -151,12 +168,14 @@ export function createMotion(need) {
     const ctx = canvas.getContext('2d');
     const { type, rank } = card;
     const actor = { type, rank, face: 1, cooldown: .78, cell: 0, born: .64 };
-    actor.empowered = [2, 6, 7, 8, 10, 11].includes(type) || type === 0 && rank === 2 || type === 1 && rank > 0;
+    actor.empowered = [2, 6, 7, 8, 10, 11, 13].includes(type) || type === 0 && rank === 2 || type === 1 && rank > 0
+      || (type === 12 || type === 14) && rank === 2 || type === 15 && rank > 0;
     const time = calm ? actor.born : (seconds % 2.15) * .6;
     const spots = [[275, 99], [334, 58], [339, 143], [241, 46], [237, 155], [199, 82], [196, 129]];
     if (type === 0 && !actor.empowered) spots[1] = [337, 99];
+    if (type === 14) spots.splice(0, 3, [206, 105], [278, 95], [348, 85]);
     const count = [actor.empowered ? 4 : 2, 3, rank === 2 ? 3 : 1, 3 + 2 * rank, 1 + rank, 3,
-      3, 2 + rank, 1 + rank, 2 + rank, rank === 2 ? 3 : 2, 1][type];
+      3, 2 + rank, 1 + rank, 2 + rank, rank === 2 ? 3 : 2, 1, 3 + rank, 1, 3, 4][type];
     const targets = spots.slice(0, count).map(([x, y]) => ({ x, y }));
     const action = cue(actor, 86, 139, targets, time);
     ctx.save();
@@ -180,7 +199,7 @@ export function createMotion(need) {
     hero(ctx, actor, 86, 139, time, action, false);
     if (action) castLight(ctx, action, false);
     ctx.restore();
-    return need(sheets[Math.floor(type / 3)]).complete;
+    return need(sheetFor(type)).complete;
   }
   return { hero, summon, preview };
 }

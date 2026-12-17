@@ -12,6 +12,10 @@ const shapes = [
   'M-7 -5 Q0 6 7 -5 A8 8 0 1 1 -7 -5',
   'M0 -2 C0 -11 10 -7 4 -1 C14 -3 8 8 2 4 C4 13 -6 10 -3 4 C-12 8 -11 -3 -4 -1 C-10 -10 0 -10 0 -2',
   'M0 -11 L5 0 L0 10 L-5 0 Z',
+  'M-4 -8 L-11 0 L-4 8 L-1 5 L-6 0 L-1 -5 Z M4 -8 L11 0 L4 8 L1 5 L6 0 L1 -5 Z',
+  'M0 9 Q-13 6 -10 -6 L-3 -9 L0 -3 L3 -9 L10 -6 Q14 5 0 9 Z',
+  'M-7 -9 L2 -9 L8 0 L2 9 L-7 9 L-1 0 Z',
+  'M0 4 L0 -10 L10 -7 L10 -3 L3 -5 L3 4 A5 4 0 1 1 0 4 Z',
 ].map(path => new Path2D(path));
 const accents = ['#eafaff', '#ecc4ff', '#ffdc66'];
 const tau = Math.PI * 2;
@@ -427,6 +431,77 @@ function swordEnd(tip, targets) {
   return { x: tip.x + dx * factor, y: tip.y + dy * factor };
 }
 
+function campusLight(ctx, a, scale, crowded) {
+  const { type, targets, tipX, tipY, ink, flight, fade, powered, face } = a;
+  const hit = targets[0];
+  if (type === 12) {
+    // 键盘弹出的代码沿三条弧线飞出，命中后在群攻中心展开括号。
+    const words = ['</>', '{}', '=>'];
+    ctx.font = 'bold 21px monospace';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < (crowded ? 1 : 3); i++) {
+      const dest = targets[i] ?? hit;
+      const k = clamp(flight * 1.25 - i * .12 + fade);
+      const x = tipX + (dest.x - tipX) * k;
+      const y = tipY + (dest.y - tipY) * k - 32 * Math.sin(Math.PI * k) + 18 * (i - 1) - 36 * fade;
+      ctx.strokeStyle = '#083653';
+      ctx.lineWidth = 5;
+      ctx.strokeText(words[i], x, y);
+      ctx.fillStyle = '#adffff';
+      ctx.fillText(words[i], x, y);
+    }
+    if (a.age >= 0) {
+      const w = (24 + 74 * Math.sqrt(fade)) * scale;
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(hit.x + s * (w - 16), hit.y - w * .57);
+        ctx.lineTo(hit.x + s * w, hit.y - w * .57);
+        ctx.lineTo(hit.x + s * w, hit.y + w * .57);
+        ctx.lineTo(hit.x + s * (w - 16), hit.y + w * .57);
+        light(ctx, ink, 4);
+      }
+    }
+  } else if (type === 15) {
+    const radius = Math.max(86, ...targets.map(t => Math.hypot(t.x - tipX, t.y - tipY)));
+    for (let i = 0; i < 3; i++) {
+      const r = Math.max(0, (flight + fade * .6 - .2 * i) * radius);
+      if (!r) continue;
+      ring(ctx, tipX, tipY, r, .86 * r, ink + 'a8', 5);
+      ring(ctx, tipX, tipY, r, .86 * r, '#fff4ff', 1.8);
+      const theta = i * 2.1 + fade;
+      fleck(ctx, shapes[15], tipX + Math.cos(theta) * r, tipY + .86 * Math.sin(theta) * r, -.3, 1.6, ink);
+    }
+  } else {
+    const x = a.x + a.dx, y = a.y + a.dy;
+    if (type === 13) {
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y - 19);
+      ctx.quadraticCurveTo((x + a.x) * .5, Math.min(y, a.y) - 82, x + 28 * face, y - 41);
+      light(ctx, ink, powered ? 10 : 6);
+      if (a.age >= 0) {
+        slash(ctx, hit.x - face * 7, hit.y, 41 * scale, 3 * fade, 3.6, ink, powered ? 19 : 10);
+        if (powered) {
+          ctx.font = 'bold 24px sans-serif';
+          ctx.strokeStyle = '#8c2906';
+          ctx.lineWidth = 4;
+          ctx.fillStyle = '#fff98a';
+          const text = '暴击 ×' + (2 + a.rank * .5);
+          ctx.strokeText(text, hit.x - 38, hit.y - 25 - fade * 42);
+          ctx.fillText(text, hit.x - 38, hit.y - 25 - fade * 42);
+        }
+      }
+    } else {
+      for (let j = -1; j <= 1; j++) {
+        ctx.beginPath();
+        ctx.moveTo(a.x - face * 18, a.y - 9 + 10 * j);
+        ctx.lineTo(x - face * 21, y - 9 + 10 * j);
+        light(ctx, j === 0 ? '#74eaff' : ink, 4);
+      }
+      ring(ctx, x + 24 * face, y - 5, 12, 12, '#fff099', 4);
+    }
+  }
+}
+
 export function castLight(ctx, a, calm, crowded = false) {
   const { type, rank, age, flight, fade, powered, targets, ink, tipX, tipY } = a;
   if (calm) {
@@ -442,7 +517,8 @@ export function castLight(ctx, a, calm, crowded = false) {
   ctx.globalAlpha = 1 - fade * fade;
   ctx.save();
   ctx.globalAlpha *= 1 - clamp((fade - .14) * 2);
-  if (fade < .64) {
+  if (type >= 12) campusLight(ctx, a, scale, crowded);
+  else if (fade < .64) {
     if (type === 0 || type === 2 || type === 3 || type === 5) swing(ctx, a, scale);
     if (type === 1) tide(ctx, a, scale, crowded);
     else {

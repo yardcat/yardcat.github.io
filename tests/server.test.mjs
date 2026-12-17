@@ -143,6 +143,7 @@ describe('沙沙塔防', () => {
     }
     for (const file of ['style.css', 'game.js', 'scene.js', 'rules.mjs', 'battle.mjs', 'score.mjs', 'records.js',
       'hero-motion.js', 'attack-fx.js', 'action-dawn.webp', 'action-jade.webp', 'action-mist.webp', 'action-moon.webp',
+      'friends.webp', 'action-friends.webp', 'recess.webp',
       'campus-route.webp', 'campus.webp', 'towers.webp', 'mythic.webp', 'supplies.webp', 'moods.webp', 'gestures.webp', 'visitors.webp', 'parade.webp']) {
       const asset = await fetch(BASE + '/td/' + file + '?v=1.0.0', { method: 'HEAD' });
       assert.equal(asset.status, 200, file);

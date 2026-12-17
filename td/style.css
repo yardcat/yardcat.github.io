@@ -516,6 +516,31 @@ button.primary {
 #hand .figure { top: -4%; }
 #hand .hero-name { top: 76%; font-size: 18cqw; }
 #hand .price { width: 28%; font-size: 20cqw; }
+.campus-card::before { display: none; }
+.campus-card .figure, #hand .campus-card .figure, #bench .campus-card .figure {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: inherit;
+  background: url('./friends.webp?v=0.4.0') var(--cx) var(--cy) / 200% 200% no-repeat;
+  filter: none;
+}
+/* 方形小卡裁掉插画上下的装饰边，保留人物比例。 */
+#hand .campus-card .figure, #bench .campus-card .figure, .held.campus-card .figure {
+  overflow: hidden;
+  background-size: 200% 300%;
+  background-position-y: calc(13% + var(--cy) * .74);
+}
+#hand .campus-card .figure { background-size: 200% 268%; background-position-y: calc(10% + var(--cy) * .8); }
+.campus-card .rarity {
+  position: absolute; z-index: 1; right: 1%; top: 1%;
+  font: bold 14cqw/1.28 sans-serif; color: #fff5b0;
+  background: #241538da; padding: 0 .26em; border-radius: .32em;
+}
+.campus-card .hero-name { font-size: 16.3cqw; top: 72%; }
+#hand .campus-card .hero-name, #bench .campus-card .hero-name { font-size: 16cqw; }
+#bench .rarity, .held .rarity, .campus-card:has(.match) .rarity { display: none; }
 #chosen { flex: 1; }
 #fold { min-width: 44px; min-height: 44px; line-height: 1; font-size: max(21px, 5.6cqw); border-radius: 50%; }
 #draft .link { padding: .7cqw 2cqw; min-height: 44px; }
@@ -566,7 +591,7 @@ h3 { color: var(--glass-ink); font-size: 4.5cqw; margin: 3cqw 0 1cqw; }
 .sub { color: var(--glass-muted); font-size: 3.38cqw; }
 .row { padding: 2.2cqw .5cqw; border-bottom: 1px solid #234d4a29; gap: 1.6cqw; text-align: left; width: 100%; }
 .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.row strong, #content b { color: var(--glass-jade); }
+.row strong, #content b:not(.hero-name) { color: var(--glass-jade); }
 .row .pill { flex: none; min-height: 8.4cqw; padding: 1.3cqw; font-size: 3.7cqw; }
 .row .pill:only-child { width: 100%; }
 .stack button { width: 100%; margin: 1.1cqw 0; }

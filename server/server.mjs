@@ -84,6 +84,7 @@ const TD_ASSETS = new Set([
   '/td/rules.mjs', '/td/battle.mjs', '/td/score.mjs', '/td/scene.js', '/td/records.js',
   '/td/guardians.webp', '/td/guardians-2.webp', '/td/ranks.webp', '/td/attack-fx.js', '/td/hero-motion.js',
   '/td/action-dawn.webp', '/td/action-jade.webp', '/td/action-mist.webp', '/td/action-moon.webp',
+  '/td/friends.webp', '/td/action-friends.webp', '/td/recess.webp',
   '/td/campus.webp', '/td/campus-route.webp', '/td/towers.webp', '/td/mythic.webp', '/td/supplies.webp',
   '/td/moods.webp', '/td/gestures.webp', '/td/visitors.webp', '/td/parade.webp',
 ]);

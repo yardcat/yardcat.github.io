@@ -3,10 +3,10 @@ import {
   newGame, buildable, canRefresh, refresh, buy, sell, refund, refreshPrice, difficulties, options, merge,
   roster, withdraw, place, placementError, capacity, BENCH_SIZE, SHOP_SIZE, formation, bonds, bonuses, statsFor,
   slotPrice, slotPrices, expand, interest,
-} from './rules.mjs?v=0.3.2';
-import { startBattle, step, STEP } from './battle.mjs?v=0.3.2';
-import { cellAt, createScene } from './scene.js?v=0.3.2';
-import { createRecords } from './records.js?v=0.3.2';
+} from './rules.mjs?v=0.4.0';
+import { startBattle, step, STEP } from './battle.mjs?v=0.4.0';
+import { cellAt, createScene } from './scene.js?v=0.4.0';
+import { createRecords } from './records.js?v=0.4.0';
 
 const $ = id => document.getElementById(id);
 const records = createRecords();
@@ -519,6 +519,7 @@ function choose(i) {
     if (copies(card)) hint += ' · 已有 ' + copies(card) + ' 张';
   }
   $('chosen').textContent = def.name + ' · ' + def.role;
+  if (card.type >= 12 && !roster(game).length) hint = def.rarity + ' 星卡 · ' + hint;
   $('card-info').textContent = hint;
   $('purchase').disabled = game.coins < def.cost || (full && !matched);
   const action = full && matched ? '购买升星' : canDeploy ? '购买上阵' : '购买';
@@ -599,18 +600,25 @@ function artwork({ type, rank }, fn) {
   const card = fn ? button('', fn, 'card') : el('div', undefined, 'card portrait');
   const def = towers[type];
   card.dataset.cost = def.cost;
-  card.setAttribute('aria-label', def.name + ' · ' + starNames[rank] + ' · ' + def.cost + ' 块');
+  card.setAttribute('aria-label', def.name + ' · 稀有度 ' + def.rarity + ' 星 · ' + starNames[rank] + ' · ' + def.cost + ' 块');
   card.style.setProperty('--rarity', colors[def.cost - 1]);
   const figure = el('span', undefined, 'figure');
   figure.setAttribute('aria-hidden', 'true');
-  if (type >= 6) figure.classList.add('second');
-  figure.style.setProperty('--cx', type % 3 * 50 + '%');
-  figure.style.setProperty('--cy', type % 6 >= 3 ? '100%' : '0%');
+  if (type >= 12) {
+    card.classList.add('campus-card');
+    figure.style.setProperty('--cx', type % 2 * 100 + '%');
+    figure.style.setProperty('--cy', type >= 14 ? '100%' : '0%');
+    card.append(el('span', def.rarity + '★', 'rarity'));
+  } else {
+    if (type >= 6) figure.classList.add('second');
+    figure.style.setProperty('--cx', type % 3 * 50 + '%');
+    figure.style.setProperty('--cy', type % 6 >= 3 ? '100%' : '0%');
+  }
   card.append(figure, el('b', towers[type].name, 'hero-name'), el('span', stars[rank], 'grade'), el('span', String(def.cost), 'price'));
   return card;
 }
 function affinities(type) {
-  return bonds.filter(b => b.members.includes(type)).map(b => b.name).join(' · ');
+  return bonds.filter(b => b.members.includes(type)).map(b => b.name).join(' · ') || '独立作战';
 }
 function copies(card) {
   return roster(game).filter(t => card.type === t.type && card.rank === t.rank).length;
@@ -671,7 +679,7 @@ function profile(page, t, active) {
   const def = towers[t.type];
   const stats = statsFor(t, bonuses(active ? game.towers : []), active ? game.wave : 0, active ? game.towers : []);
   showSkill(page, t);
-  page.append(el('p', def.cost + ' 费 · ' + def.role + ' · ' + affinities(t.type), 'center'),
+  page.append(el('p', def.rarity + ' 星卡 · ' + def.cost + ' 费 · ' + def.role + ' · ' + affinities(t.type), 'center'),
     notes((active ? '本波' : '基础') + '　威力 ' + Math.round(stats.power) + '　射程 ' + stats.range + ' 格　间隔 ' + stats.cooldown.toFixed(2) + ' 秒'),
     el('p', def.details[t.rank]));
 }
@@ -779,7 +787,7 @@ function inspectCard(t, previous) {
   const page = show(towers[t.type].name, previous);
   const tabs = el('div', undefined, 'tabs');
   starNames.forEach((name, rank) => {
-    tabs.append(button(name, () => inspectCard({ type: t.type, rank }, previous), rank === t.rank ? 'current' : ''));
+    tabs.append(button('合成' + name, () => inspectCard({ type: t.type, rank }, previous), rank === t.rank ? 'current' : ''));
   });
   page.append(tabs);
   profile(page, t, false);
@@ -789,7 +797,7 @@ function inspectCard(t, previous) {
 function bondsInto(page) {
   const team = game?.towers ?? [];
   const deployed = new Set(team.map(t => t.type));
-  page.append(notes('每人有一个阵营、一个职业和一组奇缘。同名只算一人。阵营和职业凑齐两人激活、四人强化。奇缘由指定两人触发。'));
+  page.append(notes('只计算场上不同人物。阵营和职业两人激活、四人强化。奇缘由指定两人触发。沙沙的朋友圈两人激活、三人强化，沙沙本人独立作战。'));
   const list = formation(team).sort((a, b) => b.level - a.level || b.count - a.count);
   for (const b of list) {
     const box = el('section', undefined, 'bond-info level-' + b.level);
@@ -803,7 +811,7 @@ function bondsInto(page) {
       names.append(member);
     }
     box.append(header, names);
-    b.values.forEach((n, i) => box.append(el('p', (i + 1) * 2 + ' 人　' + b.describe(n), b.level === i + 1 ? 'enabled' : 'sub')));
+    b.values.forEach((n, i) => box.append(el('p', b.thresholds[i] + ' 人　' + b.describe(n), b.level === i + 1 ? 'enabled' : 'sub')));
     page.append(box);
   }
 }
@@ -847,7 +855,7 @@ function inspectVisitor(m) {
   else page.append(el('p', '「' + enemy.line + '」'), notes(enemy.detail));
   if (m.family) page.append(notes('家庭编号 ' + m.family + '，孩子的检讨书能让同编号的家长破防。'));
   const f = scene.current(game);
-  const effects = { arrive: '即将插队', stun: '发呆', marked: '已点名', silent: '禁言', claim: '坐地', breath: '吸气' };
+  const effects = { arrive: '即将插队', stun: '发呆', marked: '已点名', silent: '禁言', claim: '坐地', breath: '吸气', skating: '滑板冲刺', jump: '跳跃闪避' };
   for (const [key, text] of Object.entries(effects)) {
     if (m[key] > f.time) page.append(notes(text + '　' + (m[key] - f.time).toFixed(1) + ' 秒'));
   }
@@ -869,7 +877,8 @@ function help(previous = null) {
     ['五档难度', '初次从难度 1 开始。通关已解锁的最高难度才能开启下一档，最高难度 5。可在首页切换。'],
     ['一、拖牌上阵', '开局有 6 块。把商店里的人物拖到草地即可购买并上阵。也可以点「购买」放入暂存，再点草地。每次展示三张，付费刷新才换牌，跨波保留。'],
     ['二、调位和换人', '直接拖动场上人物调位，拖到另一人身上交换，拖回底部暂存。也可以点人物再点位置，点两次人物查看详情或出售。初始两位，点「扩位」花钱增加上阵人数，最多七位。'],
-    ['三、费用看颜色，实力看星级', '1 块白色、2 块浅蓝、3 块深蓝、4 块紫色、5 块金色。买到的都是一星。三张同名同星合成一张，最多三星。每次升星增加威力、射程与攻速，并强化技能。满仓时也能购买第三张直接合成。'],
+    ['三、卡牌稀有度与合成星级', '稀有度从 1 星到 5 星，依次对应白、浅蓝、深蓝、紫、金，费用等于稀有度。每张牌到手时的合成等级都是一星。三张同名同等级可升一级，最高三星。升星提高威力、射程与攻速，也强化技能。满仓时可买第三张直接合成。'],
+    ['朋友圈 · 一起下班', '柳随风、00后小姐姐和沙沙室友，任意两位同时上阵，成员攻速提升 15%，三人到齐提升 30%。沙沙独立作战，飞腿暴击专治嘴硬。'],
     ['四、搭配与收入', '阵营和职业两人激活、四人强化，指定两人还能触发奇缘。击退来客得 1 块，首领 5 块，分身和占座包不计。进入下一波得 2 块，加山河奖励及利息。开战时每存 10 块得 1 块利息，最多 4 块。卖出一星返原价，二星、三星分别比合成总价少 1、3 块。至少留一人。'],
     ['五、守住固定路线', '来客从校门经过食堂、广场去车站。孩子的检讨书能让同编号的家长清盾、发呆三秒并损失三成嘴硬值。迎战时点来客可暂停看状态。'],
     ['六、守住十五分钟', '孩子、成年人、首领到站分别扣 1、2、5 分钟。守完十二波还有余量就通关。每守住一波得一万分，每剩一分钟得三百分，每劝退一人得十二分，场上每位三星人物加一百分。'],
