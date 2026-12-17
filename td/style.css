@@ -329,6 +329,17 @@ button.primary {
   white-space: nowrap;
 }
 #formation, #combat { gap: 1.5cqw; margin-right: auto; min-width: 0; }
+#capacity.over { color: #982f1b; }
+#limit-note {
+  margin: .7cqw 0;
+  padding: .8cqw 1cqw;
+  border-radius: 2cqw;
+  background: #ffead3;
+  color: #852914;
+  font-size: max(12px, 3.35cqw);
+  font-weight: 700;
+  text-align: center;
+}
 #lineup button, #bench-count {
   min-height: max(44px, 9cqw);
   border-radius: 3cqw;

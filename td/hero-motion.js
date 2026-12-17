@@ -1,5 +1,5 @@
-import { colors, stars, towers } from './rules.mjs?v=0.4.0';
-import { AFTERGLOW } from './battle.mjs?v=0.4.0';
+import { colors, stars, towers } from './rules.mjs?v=0.4.2';
+import { AFTERGLOW } from './battle.mjs?v=0.4.2';
 import { castLight, glint, arrival } from './attack-fx.js?v=0.4.0';
 
 const sheets = ['action-dawn', 'action-jade', 'action-mist', 'action-moon'];

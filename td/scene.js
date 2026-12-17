@@ -1,7 +1,7 @@
-import { W, H, towers, colors, row, col, buildable, route, newGame, bonuses, statsFor, isKid } from './rules.mjs?v=0.4.0';
-import { position, LEAD_STEPS } from './battle.mjs?v=0.4.0';
+import { W, H, towers, colors, row, col, buildable, route, newGame, bonuses, statsFor, isKid, capacity, starNames } from './rules.mjs?v=0.4.2';
+import { position, LEAD_STEPS, CHAT_LIMIT, CHAT_DURATION, pickLine } from './battle.mjs?v=0.4.2';
 import { castLight } from './attack-fx.js?v=0.4.0';
-import { cue, createMotion } from './hero-motion.js?v=0.4.0';
+import { cue, createMotion } from './hero-motion.js?v=0.4.2';
 
 const { path } = route();
 // campus-route.webp 的石板路已经铺在底图上。落点、射程与点选共用 900 × 1600 画布上的格距。
@@ -12,6 +12,11 @@ const xy = cell => [px(col(cell)), py(row(cell))];
 const tau = Math.PI * 2;
 const held = (i, n) => Math.floor(i) % n;
 const pose = (s, seq) => seq[held(s, seq.length)];
+const labelFont = size => 'bold ' + size + 'px "Microsoft YaHei",sans-serif';
+const chatSize = 26;
+const chatHalfHeight = 23;
+const chatGap = 10;
+const chatStep = 2 * (chatHalfHeight + 9) + chatGap;
 
 export function cellAt(canvas, event, people = []) {
   const box = canvas.getBoundingClientRect();
@@ -51,6 +56,34 @@ function roadPoint({ x, y, d }) {
   return [px(x), py(y)];
 }
 
+// 在头顶和已占气泡的四边找最近的空位。间距包含两侧尖角，仍放不下时跳过这一句。
+function bubbleSpot(anchor, placed, speakers, previous) {
+  const { x, top, half } = anchor;
+  const edge = half + 12;
+  const home = Math.max(230, top - 58);
+  const xs = [Math.max(edge, Math.min(900 - edge, x)), x - half - 54, x + half + 54];
+  const ys = [home, home - chatStep, home + chatStep];
+  for (const b of placed) {
+    const space = half + b.half + chatGap;
+    xs.push(b.x - space, b.x + space);
+    ys.push(b.y - chatStep, b.y + chatStep);
+  }
+  let best, cost = Infinity;
+  for (const u of xs) for (const v of ys) {
+    // 矮屏只保证画布中间 76% 可见，给上下边缘留出气泡高度。
+    if (u < edge || u > 900 - edge || v < 230 || v > 1370) continue;
+    if (placed.some(b => Math.abs(u - b.x) < half + b.half + chatGap && Math.abs(v - b.y) < chatStep)) continue;
+    let score = Math.abs(u - x) + Math.abs(v - home);
+    if (speakers.some(a => Math.abs(u - a.x) < half + 48 && v > a.top - 45 && v < a.foot + 48)) score += 360;
+    if (previous) score += .65 * (Math.abs(u - previous.x) + Math.abs(v - previous.y));
+    if (score < cost) {
+      cost = score;
+      best = { x: u, y: v, half };
+    }
+  }
+  return best;
+}
+
 export function createScene(canvas, invalidate) {
   const ctx = canvas.getContext('2d');
   const sheets = {};
@@ -66,6 +99,17 @@ export function createScene(canvas, invalidate) {
   }
 
   const motion = createMotion(need);
+  let greetings = [];
+  const lastGreeting = new Map();
+  function summon(card, time, entering) {
+    motion.summon(card, time);
+    if (!entering) return;
+    const text = pickLine(towers[card.type].greetings, lastGreeting.get(card.type));
+    lastGreeting.set(card.type, text);
+    greetings = greetings.filter(e => e.card !== card && e.end > time);
+    greetings.push({ card, text, end: time + CHAT_DURATION });
+    if (greetings.length > CHAT_LIMIT) greetings.shift();
+  }
   // 预留起手时间。仅缓存最近几步可见的画面，血条、赏金和点选也读取同一帧。
   // 每步都会换一份 effects 数组，单条特效和检讨书生成后不会再修改。
   const frames = [];
@@ -140,7 +184,7 @@ export function createScene(canvas, invalidate) {
     if (border) { ctx.lineWidth = width; ctx.strokeStyle = border; ctx.stroke(); }
   }
   function label(x, y, text, size, color = '#fff6c4', edge = '#482914') {
-    ctx.font = 'bold ' + size + 'px "Microsoft YaHei",sans-serif';
+    ctx.font = labelFont(size);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeText(text, x, y); }
@@ -258,20 +302,57 @@ export function createScene(canvas, invalidate) {
     ctx.stroke();
     ellipse(...pos(k), 6, 6, '#fffada', color);
   }
+  // 战斗快照共用特效对象，排版只留在画布一侧。退场后停在最后一次看到的位置。
+  const chatLayout = new WeakMap();
+  function drawChats(chats, f, time) {
+    if (!chats.length) return;
+    ctx.font = labelFont(chatSize);
+    const speakers = chats.map(e => {
+      const previous = chatLayout.get(e);
+      const cell = e.card?.cell ?? e.cell;
+      const ally = cell !== undefined;
+      const m = !ally && f?.units.find(unit => unit.id === e.speaker);
+      const point = ally ? xy(cell) : m ? roadPoint(m) : previous?.point ?? roadPoint(e);
+      const [x, foot] = point;
+      const height = ally ? 96 : sizeOf(m || e) + (m?.jump > time ? 14 : 0);
+      const half = previous?.half ?? Math.ceil(ctx.measureText(e.text).width / 2) + 17;
+      return { e, previous, point, x, foot, top: foot - height, half, ally };
+    });
+    const placed = [];
+    for (const a of speakers) {
+      const spot = bubbleSpot(a, placed, speakers, a.previous);
+      if (!spot) continue;
+      placed.push(spot);
+      chatLayout.set(a.e, { ...spot, point: a.point });
+      const { x, y, half } = spot;
+      const h = chatHalfHeight;
+      ctx.fillStyle = a.ally ? '#103e3a' : '#552c2b';
+      ctx.strokeStyle = a.ally ? '#8bf5ce' : '#ffbb82';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x - half, y - h, half * 2, h * 2, 16);
+      else ctx.rect(x - half, y - h, half * 2, h * 2);
+      ctx.fill();
+      ctx.stroke();
+      const pin = Math.max(x - half + 23, Math.min(x + half - 23, a.x));
+      const dir = y > a.top + 24 ? -1 : 1;
+      ctx.beginPath();
+      ctx.moveTo(pin - 9, y + dir * (h - 2));
+      ctx.lineTo(pin + Math.max(-14, Math.min(14, a.x - pin)), y + dir * (h + 9));
+      ctx.lineTo(pin + 9, y + dir * (h - 2));
+      ctx.stroke();
+      ctx.fill();
+      label(x, y, a.e.text, chatSize, a.ally ? '#edfff7' : '#fff4cc', null);
+    }
+  }
   function effect(e, time, calm) {
     const k = (time - e.born) / (e.end - e.born);
     const x = px(e.x), y = py(e.y);
-    if (e.kind === 'chat' || e.kind === 'stamp') {
+    if (e.kind === 'stamp') {
       const w = Math.min(777, 24 + e.text.length * 24);
       const cx = Math.max(w / 2 + 8, Math.min(892 - w / 2, x));
-      const cy = y - (e.kind === 'chat' ? 104 : 53) - (calm ? 0 : k * 27);
-      if (e.kind === 'chat') {
-        ctx.fillStyle = '#19352fee';
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(cx - w / 2, cy - 21, w, 42, 17);
-        else ctx.rect(cx - w / 2, cy - 21, w, 42);
-        ctx.fill();
-      }
+      const cy = y - 53 - (calm ? 0 : k * 27);
       label(cx, cy, e.text, 24, e.color);
     } else if (!calm && e.kind === 'bloom') {
       ctx.globalAlpha = 1 - k;
@@ -345,14 +426,20 @@ export function createScene(canvas, invalidate) {
     }
     const planning = g.phase === 'ready';
     const drag = planning && ui.drag;
+    let defenders = f?.defenses ?? g.towers;
+    let preview;
     if (drag?.valid) {
-      const preview = { ...drag.card, cell: drag.cell };
-      const others = g.towers.filter(t => t !== drag.card && t.cell !== drag.cell);
-      if (drag.card.cell !== undefined) {
-        const other = g.towers.find(t => t.cell === drag.cell && t !== drag.card);
-        if (other) others.push(other);
+      const { rank, materials, moving, target } = drag.plan;
+      preview = { ...drag.card, cell: drag.cell, rank };
+      defenders = g.towers.filter(t => t !== drag.card && t.cell !== drag.cell);
+      if (moving && target) defenders.push({ ...target, cell: drag.card.cell });
+      // 松手前保留材料的原位置，射程和星级按合成后的阵容预览。
+      const team = [...defenders.filter(t => !materials.includes(t)), preview];
+      focus(preview, statsFor(preview, bonuses(team), g.wave, team).range);
+      for (const t of materials) {
+        const [x, y] = xy(t.cell);
+        ellipse(x, y + 10, 43, 21, '#ffdf6455', '#ffed94', 5);
       }
-      focus(preview, statsFor(preview, bonuses([...others, preview])).range);
     } else if (planning && !drag) {
       const selected = g.towers.find(t => t.cell === ui.cell);
       if (selected) focus(selected, statsFor(selected, bonuses(g.towers)).range);
@@ -379,9 +466,8 @@ export function createScene(canvas, invalidate) {
         else reactions.set(target.id, action);
       }
     }
-    for (const t of f?.defenses ?? g.towers) {
+    for (const t of defenders) {
       const [x, y] = xy(t.cell);
-      if (drag?.valid && t === drag.card) continue;
       objects.push([y, () => motion.hero(ctx, t, x, y, time, poses.get(t.cell), ui.calm, !!game)]);
     }
     for (const m of f?.units ?? []) {
@@ -397,11 +483,15 @@ export function createScene(canvas, invalidate) {
       const [x, y] = xy(drag.cell);
       if (drag.valid) {
         selection(drag.cell, true);
-        motion.hero(ctx, { ...drag.card, cell: drag.cell }, x, y, time, null, true);
-        const swap = g.towers.some(t => t !== drag.card && t.cell === drag.cell);
-        const cost = g.cards.includes(drag.card) ? towers[drag.card.type].cost + '块 · ' : '';
-        const action = swap ? '交换' : drag.card.cell !== undefined ? '调位' : '上阵';
-        label(x, y - 108, cost + action, 26);
+        motion.hero(ctx, preview, x, y, time, null, true);
+        const { shop, rank, count, target, moving } = drag.plan;
+        const cost = shop ? towers[drag.card.type].cost + '块 · ' : '';
+        const action = rank > drag.card.rank ? '合成' + starNames[rank] : target ? '交换' : moving ? '调位' : '上阵';
+        const excess = count - capacity(g);
+        const text = cost + action + (excess > 0 ? ' · 超员' + excess : '');
+        ctx.font = labelFont(25);
+        const edge = ctx.measureText(text).width / 2 + 10;
+        label(Math.max(edge, Math.min(900 - edge, x)), y - 108, text, 25, excess > 0 ? '#ffb595' : '#fff6c4');
       } else {
         ellipse(x, y, 37, 28, '#aa251785', '#ffdfb6', 4);
         label(x, y, '×', 38, '#fff2d5', '#8e2821');
@@ -410,7 +500,12 @@ export function createScene(canvas, invalidate) {
     } else if (planning && !drag && buildable(ui.cell)) {
       selection(ui.cell, g.towers.some(t => t.cell === ui.cell));
     }
-    for (const e of f?.effects ?? []) if (e.kind !== 'cast') effect(e, time, ui.calm);
+    const chats = [];
+    for (const e of f?.effects ?? []) {
+      if (e.kind === 'chat') {
+        if (chats.length < CHAT_LIMIT) chats.push(e);
+      } else if (e.kind !== 'cast') effect(e, time, ui.calm);
+    }
     if (game && ui.cursor >= 0) {
       const [x, y] = xy(ui.cursor);
       ctx.lineWidth = 5;
@@ -419,6 +514,13 @@ export function createScene(canvas, invalidate) {
       ctx.strokeStyle = '#fff494';
       ctx.strokeRect(x - 38, y - 30, 76, 60);
     }
+    if (planning) {
+      greetings = greetings.filter(e => e.end > time && g.towers.includes(e.card));
+      drawChats(greetings.filter(e => e.card !== drag?.card), f, time);
+    } else {
+      greetings = [];
+      drawChats(chats, f, time);
+    }
   }
-  return { paint, record, current, summon: motion.summon, preview: motion.preview };
+  return { paint, record, current, summon, preview: motion.preview };
 }

@@ -1,9 +1,14 @@
-import { col, row, distance, route, enemies, waves, stops, bonuses, statsFor, interest, payout, difficulties, belongs, isKid } from './rules.mjs?v=0.4.0';
+import { col, row, distance, route, enemies, towers, waves, stops, bonuses, statsFor, interest, payout, difficulties, belongs, isKid, canStartBattle } from './rules.mjs?v=0.4.2';
 
 export const STEP = 1 / 30;
 // 表现层晚八帧显示战场，预留起手动作的时间，不推迟实际伤害或下次出手。
 export const LEAD_STEPS = 8;
 export const AFTERGLOW = .32;
+export const CHAT_LIMIT = 3;
+export const CHAT_DURATION = 1.5;
+const ATTACK_CHAT_CHANCE = .3;
+const CHAT_COOLDOWN = 2.4;
+const speech = { entry: 0, combat: 1, skill: 2, finale: 3 };
 const { path, milestones } = route();
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -22,7 +27,7 @@ export function position(f, d) {
 }
 
 export function startBattle(game) {
-  if (game.phase !== 'ready' || !game.towers.length) return;
+  if (!canStartBattle(game)) return;
   const wave = waves[game.wave];
   const mode = difficulties[game.difficulty - 1];
   const buffs = bonuses(game.towers);
@@ -62,6 +67,10 @@ function spawn(game, type, d = 0, family = 0, kind = 'person') {
   };
   if (type >= 10) m.next = f.time + [2.4, 2, 3.5, 2.8][type - 10];
   f.units.push(m);
+  // 增援和队列来客都从这里入场。同一波的同类只报到一次。
+  if (real(m) && !f.spoken?.[type] && say(f, m, enemies[type].line, speech.entry)) {
+    (f.spoken ??= {})[type] = true;
+  }
   return m;
 }
 
@@ -72,8 +81,51 @@ function effect(f, kind, point, color, text = '', dest, span = .48) {
   });
 }
 
-function say(f, m, text) {
-  if (f.effects.filter(e => e.kind === 'chat').length < 3) effect(f, 'chat', m, '#fff5c7', text, null, 1.15);
+// 台词单独抽取，不改变商店和沙沙暴击的随机序列。
+const dialogueRoll = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+export function pickLine(lines, previous) {
+  const choices = lines.filter(text => text !== previous);
+  return choices[Math.floor(dialogueRoll() * choices.length)];
+}
+
+function say(f, m, text, priority = speech.skill) {
+  if (!text) return false;
+  const speaker = m.id ?? 'tower-' + m.cell;
+  const chats = f.effects.filter(e => e.kind === 'chat');
+  // 一人只留一句。满屏时优先保留技能提示，普通受击不互相抢话，也不排队补播。
+  let replace = chats.find(e => e.speaker === speaker);
+  if (!replace && chats.length >= CHAT_LIMIT) {
+    replace = chats.reduce((a, b) => (a.priority ?? 0) <= (b.priority ?? 0) ? a : b);
+  }
+  if (replace) {
+    if ((replace.priority ?? 0) >= priority) return false;
+    f.effects.splice(f.effects.indexOf(replace), 1);
+  }
+  f.effects.push({
+    kind: 'chat', speaker, priority, text, x: m.x, y: m.y, d: m.d, type: m.type,
+    cell: m.cell, born: f.time, end: f.time + CHAT_DURATION,
+  });
+  if (priority === speech.combat) m.talkAt = f.time + CHAT_COOLDOWN;
+  return true;
+}
+
+function reply(f, m) {
+  if (m.talkAt > f.time) return;
+  const lines = enemies[m.type].replies;
+  const index = f.replies?.[m.type] ?? 0;
+  if (say(f, m, lines[index], speech.combat)) {
+    (f.replies ??= {})[m.type] = (index + 1) % lines.length;
+  }
+}
+
+function attackLine(f, m) {
+  if (m.talkAt > f.time || dialogueRoll() >= ATTACK_CHAT_CHANCE) return;
+  if (real(m)) {
+    say(f, m, enemies[m.type].skillLine, speech.combat);
+  } else {
+    const text = pickLine(towers[m.type].attacks, m.lastLine);
+    if (say(f, m, text, speech.combat)) m.lastLine = text;
+  }
 }
 
 function interrupt(f, m, seconds) {
@@ -133,6 +185,7 @@ function hit(game, m, damage, type = -1) {
   const loss = Math.max(0, n - m.shield);
   m.shield = Math.max(0, m.shield - n);
   m.hp -= loss;
+  if (canAct && (!boss(m) || alive(m))) reply(f, m);
   if (alive(m)) return;
   if (m.kind === 'bag') {
     game.stats.bags++;
@@ -148,7 +201,7 @@ function hit(game, m, damage, type = -1) {
   if (m.type === 7) game.stats.danced = Math.max(game.stats.danced, ++f.danced);
   if (boss(m) && m.sprint !== undefined && f.time - m.sprint <= 5) game.stats.fastBoss = true;
   if (child(m) && m.family) f.notes.push({ family: m.family, d: m.d, x: m.x, y: m.y });
-  if (boss(m)) say(f, m, '收到，谢谢沙老师。');
+  if (boss(m)) say(f, m, '收到，谢谢沙老师。', speech.finale);
 }
 
 function enemySkill(f, m) {
@@ -157,6 +210,7 @@ function enemySkill(f, m) {
 
 function disableNearby(f, m, count, duration) {
   const nearby = f.defenses.filter(t => dist(m, t) < 3.5).sort((a, b) => dist(m, a) - dist(m, b));
+  if (nearby.length) attackLine(f, m);
   for (const t of nearby.slice(0, count)) {
     t.off = Math.max(t.off, f.time + duration);
     effect(f, 'ray', m, '#ae68db', '', t);
@@ -186,6 +240,7 @@ function recessSkill(f, m) {
     }
     effect(f, 'wave', m, '#55dfff');
   }
+  attackLine(f, m);
 }
 
 function special(game, m) {
@@ -230,6 +285,7 @@ function special(game, m) {
   enemySkill(f, m);
   if (m.type === 5) {
     const hurt = f.units.filter(n => real(n) && n !== m && alive(n) && dist(m, n) < 3 && n.hp < n.max);
+    if (!hurt.length) return;
     for (const n of hurt.slice(0, 2)) {
       n.hp = Math.min(n.max, n.hp + n.max * .16);
       effect(f, 'stamp', n, '#5cff8a', '+');
@@ -246,8 +302,9 @@ function special(game, m) {
     effect(f, 'wave', m, '#ff75ae');
   } else {
     m.breath = f.time + 2;
+    return; // 大嗓门在真正喊出声时才触发台词。
   }
-  say(f, m, enemies[m.type].line);
+  attackLine(f, m);
 }
 
 function walk(game, m, dancers) {
@@ -334,6 +391,8 @@ function teach(game, t) {
   t.next = f.time + cooldown;
   if (Math.abs(first.x - t.x) > .15) t.face = Math.sign(first.x - t.x);
   t.casts++;
+  // 按出手抽一次，群攻、弹射和额外溅射共用这一句。
+  attackLine(f, t);
   const stacks = type === 2 && decree && first.marked > f.time ? decree : 1;
   t.combo = t.target === first.id ? Math.min(t.combo + stacks, 6) : 0;
   t.target = first.id;
@@ -462,11 +521,7 @@ export function step(game) {
   }
   while (f.queue.length && f.queue[0].at <= f.time) {
     const event = f.queue.shift();
-    const m = spawn(game, event.type, 0, event.family);
-    if (!f.spoken?.[m.type]) {
-      (f.spoken ??= {})[m.type] = true;
-      say(f, m, enemies[m.type].line);
-    }
+    spawn(game, event.type, 0, event.family);
   }
   if (f.buffs.eclipse && f.time >= f.nextEclipse) {
     f.nextEclipse += f.buffs.eclipse;

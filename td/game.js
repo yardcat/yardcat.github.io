@@ -2,11 +2,11 @@ import {
   W, CELLS, col, row, stops, starNames, stars, colors, towers, enemies, waves,
   newGame, buildable, canRefresh, refresh, buy, sell, refund, refreshPrice, difficulties, options, merge,
   roster, withdraw, place, placementError, capacity, BENCH_SIZE, SHOP_SIZE, formation, bonds, bonuses, statsFor,
-  slotPrice, slotPrices, expand, interest,
-} from './rules.mjs?v=0.4.0';
-import { startBattle, step, STEP } from './battle.mjs?v=0.4.0';
-import { cellAt, createScene } from './scene.js?v=0.4.0';
-import { createRecords } from './records.js?v=0.4.0';
+  slotPrice, slotPrices, expand, interest, fieldFusion, placementPlan, canStartBattle, mergeSavedField,
+} from './rules.mjs?v=0.4.2';
+import { startBattle, step, STEP, CHAT_DURATION } from './battle.mjs?v=0.4.2';
+import { cellAt, createScene } from './scene.js?v=0.4.2';
+import { createRecords } from './records.js?v=0.4.2';
 
 const $ = id => document.getElementById(id);
 const records = createRecords();
@@ -110,7 +110,9 @@ function loop() {
     return;
   }
   const idle = !ui.calm && (!game || game.towers.length > 0);
-  if (idle || game?.phase === 'battle') raf = requestAnimationFrame(tick);
+  if (idle || game?.phase === 'battle' || (game?.phase === 'ready' && ui.time < ui.introUntil)) {
+    raf = requestAnimationFrame(tick);
+  }
 }
 function tick(now) {
   const fighting = game?.phase === 'battle';
@@ -133,8 +135,7 @@ function tick(now) {
       if (game.phase === 'ready') {
         ui.cell = -1;
         chime(523, 659, 784);
-        update();
-        toast('赏金 +' + round.bounty + '　过波 +' + (2 + round.buffs.harvest) + '　利息 +' + round.interest);
+        enterFormation('赏金 +' + round.bounty + '　过波 +' + (2 + round.buffs.harvest) + '　利息 +' + round.interest);
       } else finish();
       return;
     }
@@ -145,7 +146,8 @@ function tick(now) {
     battleHud();
   } else ui.time += dt;
   paint();
-  raf = requestAnimationFrame(tick);
+  // 减少动态效果时也要让出场白到期，随后停掉布阵页的刷新。
+  if (fighting || !ui.calm || ui.time < ui.introUntil) raf = requestAnimationFrame(tick);
 }
 function battleHud() {
   const f = scene.current(game);
@@ -212,6 +214,18 @@ function home() {
   close();
 }
 
+function enterFormation(message = '') {
+  const upgraded = mergeSavedField(game);
+  for (const t of upgraded) {
+    if (t.rank === 2) records.discover(t.type);
+    summon(t);
+  }
+  update();
+  const lines = upgraded.map(t => towers[t.type].name + ' 自动升至' + starNames[t.rank]);
+  if (message) lines.unshift(message);
+  if (lines.length) toast(lines.join(' · '));
+}
+
 function play(round) {
   close();
   game = round;
@@ -226,11 +240,12 @@ function play(round) {
   $('home').hidden = true;
   $('board').tabIndex = 0;
   $('hud').hidden = false;
-  update();
+  if (game.phase === 'ready') enterFormation();
+  else update();
   if (!records.writable) toast('本机无法保存，关闭页面会丢失进度。');
 }
 function nextWave() {
-  if (game.phase !== 'ready' || !game.towers.length) return;
+  if (!canStartBattle(game)) return;
   ui.shop = false;
   ui.placing = null;
   ui.cell = -1;
@@ -271,9 +286,9 @@ function selectCell(cell) {
   update();
 }
 
-function summon(t) {
-  scene.summon(t, ui.time);
-  ui.introUntil = ui.time + .66;
+function summon(t, entering = false) {
+  scene.summon(t, ui.time, entering);
+  ui.introUntil = Math.max(ui.introUntil, ui.time + (entering ? CHAT_DURATION : .66));
 }
 
 function clearSelection() {
@@ -294,22 +309,27 @@ function selectCard(t) {
 function deploy(t, cell) {
   if (game.phase !== 'ready') return;
   const before = formation(game.towers);
+  const entering = t.cell === undefined;
+  const rank = t.rank;
   const error = place(game, t, cell);
   if (error) return toast(error);
+  const upgraded = t.rank > rank;
+  if (upgraded && t.rank === 2) records.discover(t.type);
   close();
   ui.shop = false;
-  summon(t);
+  summon(t, entering && !upgraded);
   clearSelection();
   const after = formation(game.towers);
   const gained = after.filter((b, i) => b.level > before[i].level);
   const separate = after.some(b => b.misplaced && b.members.includes(t.type));
-  if (gained.length) {
-    toast('激活 ' + gained.map(b => b.name).join(' · ') + (separate ? ' · 风火需靠近' : ''));
-    chime(523, 659, 784, 1047);
-  } else {
-    if (separate) toast('悟空与哪吒靠近到两格内可激活风火。');
-    chime(523, 784);
-  }
+  const messages = [];
+  if (upgraded) messages.push(towers[t.type].name + (t.rank - rank > 1 ? ' 连升至' : ' 升至') + starNames[t.rank]);
+  if (gained.length) messages.push('激活 ' + gained.map(b => b.name).join(' · '));
+  if (separate) messages.push('悟空与哪吒靠近到两格内可激活风火。');
+  if (messages.length) toast(messages.join(' · '));
+  if (upgraded) chime(392, 523, 659, 784, 988, 1047);
+  else if (gained.length) chime(523, 659, 784, 1047);
+  else chime(523, 784);
 }
 
 // 手指移动超过阈值才接管点击。拖动中不重排面板，以免地图和落点跟着变。
@@ -338,8 +358,9 @@ function draggable(node, getCard, tap = node.onclick) {
     const box = $('tray').getBoundingClientRect();
     const overTray = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
     const recall = card.cell !== undefined && overTray;
-    const cell = overTray ? -1 : cellAt($('board'), e);
-    return { card, cell, overTray, recall, valid: !placementError(game, card, cell) };
+    const cell = overTray ? -1 : cellAt($('board'), e, card.cell === undefined ? game.towers : []);
+    const plan = placementPlan(game, card, cell);
+    return { card, cell, overTray, recall, plan, valid: !plan.error };
   }
   node.onpointermove = e => {
     if (origin?.id !== e.pointerId) return;
@@ -415,6 +436,18 @@ function changeSpeed() {
 function update() {
   cancelDrag?.();
   const fighting = game.phase === 'battle';
+  const excess = game.towers.length - capacity(game);
+  const over = !fighting && excess > 0;
+  $('capacity').textContent = '上阵 ' + game.towers.length + '/' + capacity(game);
+  $('capacity').classList.toggle('over', over);
+  $('limit-note').hidden = !over;
+  if (over) {
+    const choices = ['合成', '出售'];
+    if (game.bench.length < BENCH_SIZE) choices.unshift('暂存');
+    if (slotPrice(game)) choices.push('扩位');
+    const last = choices.pop();
+    $('limit-note').textContent = '超出 ' + excess + ' 人，请先' + choices.join('、') + '或' + last + '再迎战';
+  } else $('limit-note').textContent = '';
   $('draft').hidden = !ui.shop;
   $('toolbar').hidden = ui.shop;
   $('formation').hidden = fighting;
@@ -447,11 +480,11 @@ function update() {
     }
     if (selected || ui.cell >= 0) buttons.push(button('取消', clearSelection));
     const start = button('迎战', nextWave, 'primary');
-    start.disabled = !game.towers.length;
+    start.disabled = !canStartBattle(game);
+    if (over) start.setAttribute('aria-describedby', 'limit-note');
     buttons.push(start);
     $('commands').replaceChildren(...buttons);
     const price = slotPrice(game);
-    $('capacity').textContent = '上阵 ' + game.towers.length + '/' + capacity(game);
     $('expand').hidden = !price;
     $('expand').textContent = price ? '扩位 ' + price + '块' : '';
     $('expand').disabled = !price || game.coins < price;
@@ -505,13 +538,15 @@ function choose(i) {
   const def = towers[card.type];
   const full = game.bench.length === BENCH_SIZE;
   const matched = completes(card);
+  const fusion = fieldFusion(game.towers, card);
   const canDeploy = buildable(ui.cell) && !placementError(game, card, ui.cell);
-  let hint = '拖到草地直接上阵，点购买放入暂存';
+  let hint = '拖到草地直接购买上阵，点购买放入暂存';
   if (game.coins < def.cost) hint = '还差 ' + (def.cost - game.coins) + ' 块';
-  else if (full) hint = matched ? '暂存已满，可直接买入升星' : '暂存已满，先上阵、升星或出售';
+  else if (fusion.rank > card.rank) hint = '拖上场自动合成' + starNames[fusion.rank] + '，保留落点';
   else if (canDeploy) hint = '购买后放在选中的位置';
-  else if (matched) hint = '再买一张即可升星';
-  else if (game.towers.length >= capacity(game)) hint = '拖到场上人物可换人，点购买可暂存';
+  else if (full) hint = matched ? '可买入升星，也可拖到空地直接购买' : '暂存已满，拖到空地仍可购买上阵';
+  else if (matched) hint = '包含暂存牌，买入后可点「升星」合成';
+  else if (game.towers.length >= capacity(game)) hint = '仍可拖上场购买，超员时无法迎战';
   else if (roster(game).length) {
     const current = formation(game.towers);
     const unlocked = formation([...game.towers, card]).filter((b, j) => b.level > current[j].level);
@@ -521,22 +556,22 @@ function choose(i) {
   $('chosen').textContent = def.name + ' · ' + def.role;
   if (card.type >= 12 && !roster(game).length) hint = def.rarity + ' 星卡 · ' + hint;
   $('card-info').textContent = hint;
-  $('purchase').disabled = game.coins < def.cost || (full && !matched);
-  const action = full && matched ? '购买升星' : canDeploy ? '购买上阵' : '购买';
+  $('purchase').disabled = game.coins < def.cost || (full && !matched && !canDeploy);
+  const action = canDeploy ? '购买上阵' : full && matched ? '购买升星' : '购买';
   $('purchase').textContent = action + ' · ' + def.cost + ' 块';
 }
 function purchase() {
   const t = game.cards[ui.pick];
   if (!t || game.coins < towers[t.type].cost) return;
-  if (game.bench.length === BENCH_SIZE && completes(t)) return workshop(t);
   if (buildable(ui.cell) && !placementError(game, t, ui.cell)) return deploy(t, ui.cell);
+  if (game.bench.length === BENCH_SIZE && completes(t)) return workshop(t);
   if (!buy(game, t)) return;
   chime(659, 988);
   ui.cell = -1;
   ui.shop = false;
   ui.placing = t;
   update();
-  toast(game.towers.length < capacity(game) ? '已暂存，点草地上阵' : '已暂存，点场上人物交换');
+  toast('已暂存，点草地上阵或点场上人物交换');
 }
 function reroll() {
   if (!refresh(game)) return;
@@ -875,9 +910,9 @@ function help(previous = null) {
   const page = show('沙沙塔防 · 玩法', previous);
   for (const [heading, text] of [
     ['五档难度', '初次从难度 1 开始。通关已解锁的最高难度才能开启下一档，最高难度 5。可在首页切换。'],
-    ['一、拖牌上阵', '开局有 6 块。把商店里的人物拖到草地即可购买并上阵。也可以点「购买」放入暂存，再点草地。每次展示三张，付费刷新才换牌，跨波保留。'],
-    ['二、调位和换人', '直接拖动场上人物调位，拖到另一人身上交换，拖回底部暂存。也可以点人物再点位置，点两次人物查看详情或出售。初始两位，点「扩位」花钱增加上阵人数，最多七位。'],
-    ['三、卡牌稀有度与合成星级', '稀有度从 1 星到 5 星，依次对应白、浅蓝、深蓝、紫、金，费用等于稀有度。每张牌到手时的合成等级都是一星。三张同名同等级可升一级，最高三星。升星提高威力、射程与攻速，也强化技能。满仓时可买第三张直接合成。'],
+    ['一、拖牌上阵', '开局有 6 块。从商店拖到草地，松手直接购买并上阵，暂存满了也能买。落在路上不扣钱。也可以点「购买」放入暂存。每手三张，付费刷新才换牌，跨波保留。'],
+    ['二、布阵和迎战', '拖动场上人物调位、互换，拖回底部暂存。点两次人物可查看详情或出售。布阵时可以超员，迎战前须把人数降到上限以内，或点「扩位」。初始可带两人迎战，最多扩到七人。'],
+    ['三、三合一升星', '卡牌稀有度从 1 到 5 星，依次对应白、浅蓝、深蓝、紫、金，费用等于稀有度。合成等级从一星起步。场上三张同名同星自动合成，保留最后的落点。可以直接拖到同名材料身上，凑齐三张二星还能连升三星。要用暂存牌可点「升星」手动合成。升星强化属性与技能，卡牌稀有度和费用不变。'],
     ['朋友圈 · 一起下班', '柳随风、00后小姐姐和沙沙室友，任意两位同时上阵，成员攻速提升 15%，三人到齐提升 30%。沙沙独立作战，飞腿暴击专治嘴硬。'],
     ['四、搭配与收入', '阵营和职业两人激活、四人强化，指定两人还能触发奇缘。击退来客得 1 块，首领 5 块，分身和占座包不计。进入下一波得 2 块，加山河奖励及利息。开战时每存 10 块得 1 块利息，最多 4 块。卖出一星返原价，二星、三星分别比合成总价少 1、3 块。至少留一人。'],
     ['五、守住固定路线', '来客从校门经过食堂、广场去车站。孩子的检讨书能让同编号的家长清盾、发呆三秒并损失三成嘴硬值。迎战时点来客可暂停看状态。'],

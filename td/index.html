@@ -7,14 +7,14 @@
   <title>沙沙塔防</title>
   <base href="/td/">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=0.4.1">
-  <script type="module" src="./game.js?v=0.4.0"></script>
+  <link rel="stylesheet" href="./style.css?v=0.4.2">
+  <script type="module" src="./game.js?v=0.4.2"></script>
 </head>
 <body>
   <main id="stage" aria-label="沙沙塔防">
     <div id="world">
       <div class="campus">
-        <canvas id="board" width="900" height="1600" tabindex="-1" aria-label="将人物拖到草地上阵，也可以点人物再点空地。方向键选格，回车确认。"></canvas>
+        <canvas id="board" width="900" height="1600" tabindex="-1" aria-label="商店拖牌到草地直接购买。场上三张同名同星自动合成，超员无法迎战。方向键选格，回车确认。"></canvas>
       </div>
     </div>
     <section id="home" aria-labelledby="title">
@@ -46,6 +46,7 @@
         </div>
       </header>
       <section class="panel" id="tray" aria-label="操作区">
+        <p id="limit-note" role="status" hidden></p>
         <div id="toolbar">
           <div id="lineup">
             <div id="formation">
