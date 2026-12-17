@@ -130,19 +130,20 @@ describe('静态资源', () => {
   });
 });
 
-describe('沙沙老师下班记', () => {
+describe('沙沙塔防', () => {
   it('短入口直接返回游戏，目录入口和相对资源指向同一份文件', async () => {
     const response = await fetch(BASE + '/td', { redirect: 'manual' });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-cache');
     const html = await response.text();
-    assert.match(html, /沙沙老师下班记/);
+    assert.match(html, /沙沙塔防/);
     assert.match(html, /<base href="\/td\/">/);
     for (const path of ['/td/', '/td/index.html']) {
       assert.equal(await (await fetch(BASE + path)).text(), html);
     }
     for (const file of ['style.css', 'game.js', 'scene.js', 'rules.mjs', 'battle.mjs', 'score.mjs', 'records.js',
-      'campus.webp', 'towers.webp', 'mythic.webp', 'supplies.webp', 'moods.webp', 'gestures.webp', 'visitors.webp', 'parade.webp']) {
+      'hero-motion.js', 'attack-fx.js', 'action-dawn.webp', 'action-jade.webp', 'action-mist.webp', 'action-moon.webp',
+      'campus-route.webp', 'campus.webp', 'towers.webp', 'mythic.webp', 'supplies.webp', 'moods.webp', 'gestures.webp', 'visitors.webp', 'parade.webp']) {
       const asset = await fetch(BASE + '/td/' + file + '?v=1.0.0', { method: 'HEAD' });
       assert.equal(asset.status, 200, file);
     }

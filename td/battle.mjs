@@ -1,6 +1,9 @@
-import { col, row, distance, route, towers, enemies, waves, stops, bonuses, statsFor, interest, payout, difficulties, belongs } from './rules.mjs?v=3.0.0';
+import { col, row, distance, route, enemies, waves, stops, bonuses, statsFor, interest, payout, difficulties, belongs } from './rules.mjs?v=0.3.2';
 
 export const STEP = 1 / 30;
+// 表现层晚八帧显示战场，预留起手动作的时间，不推迟实际伤害或下次出手。
+export const LEAD_STEPS = 8;
+export const AFTERGLOW = .32;
 const { path, milestones } = route();
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -61,10 +64,10 @@ function spawn(game, type, d = 0, family = 0, kind = 'person') {
   return m;
 }
 
-function effect(f, kind, point, color, text = '', dest, span = .48, caster) {
+function effect(f, kind, point, color, text = '', dest, span = .48) {
   f.effects.push({
     kind, x: point.x, y: point.y, color, text, ex: dest?.x, ey: dest?.y,
-    born: f.time, end: f.time + span, type: caster?.type, rank: caster?.rank,
+    born: f.time, end: f.time + span,
   });
 }
 
@@ -295,9 +298,8 @@ function teach(game, t) {
     return b.d - a.d;
   });
   const first = nearby[0];
-  const color = towers[type].color;
   t.next = f.time + cooldown;
-  t.shot = f.time;
+  if (Math.abs(first.x - t.x) > .15) t.face = Math.sign(first.x - t.x);
   t.casts++;
   const stacks = type === 2 && decree && first.marked > f.time ? decree : 1;
   t.combo = t.target === first.id ? Math.min(t.combo + stacks, 6) : 0;
@@ -317,10 +319,7 @@ function teach(game, t) {
         Math.abs((m.x - t.x) * dy - (m.y - t.y) * dx) < width);
       break;
     }
-    case 1:
-      targets = nearby;
-      effect(f, 'wave', t, color);
-      break;
+    case 1: targets = nearby; break;
     case 2:
       damage *= 1 + t.combo * (.22 + .1 * rank);
       if (rank === 2 && t.combo === 6) targets = around(1.25);
@@ -331,7 +330,6 @@ function teach(game, t) {
     case 6:
       if (every(4 - rank)) {
         targets = around(1.4 + rank * .3);
-        effect(f, 'bloom', first, color);
       }
       break;
     case 7:
@@ -348,9 +346,11 @@ function teach(game, t) {
     freeze(game, first, .5, true);
     effect(f, 'bloom', first, '#9aefff');
   }
-  let from = t;
-  for (const [i, m] of targets.entries()) {
+  // 一个动作只挥动一次，保留每个受击点（包括被击退或已退场的来客）。
+  const hits = [];
+  for (const m of targets) {
     if (!alive(m)) continue;
+    const shielded = m.shield > 0;
     let amount = damage;
     if (poetry && type === 0 && m.slow > f.time) amount *= 1 + poetry / 100;
     if (oath && belongs(type, 'oath') && (boss(m) || m.shield > 0)) amount *= 1 + oath / 100;
@@ -366,12 +366,24 @@ function teach(game, t) {
     if (type === 9 && (m.stun > f.time || m.slow > f.time)) amount *= [1.3, 1.5, 1.8][rank];
     if (type === 10 && every(5 - rank)) interrupt(f, m, 1 + rank * .5);
     hit(game, m, amount, type);
-    if (i < 4 || type === 3) effect(f, 'strike', from, color, '', m, .46, t);
-    if (type === 3) from = m;
+    hits.push({
+      x: m.x, y: m.y, d: m.d, id: m.id, size: m.kind === 'bag' ? 18 : boss(m) ? 51 : 30,
+      broken: shielded && !m.shield,
+      fallen: alive(m) ? undefined : { type: m.type, kind: m.kind, face: m.face },
+    });
     if (gust && real(m) && alive(m)) {
       m.d = Math.max(0, m.d - (1 + rank * .5));
       Object.assign(m, position(f, m.d));
     }
+  }
+  if (hits.length) {
+    const empowered = critical || gust || (type === 1 && rank > 0 && every(5 - rank))
+      || (type === 6 && every(4 - rank)) || (type === 2 && t.combo === 6)
+      || (type === 0 && rank === 2 && every(3)) || (type === 7 && every(4 - rank)) || (type === 10 && every(5 - rank));
+    f.effects.push({
+      kind: 'cast', type, rank, cell: t.cell, face: t.face, hits, empowered, cooldown,
+      born: f.time, end: f.time + AFTERGLOW,
+    });
   }
   if (splash) {
     effect(f, 'bloom', impact, '#ffbe4f');
@@ -396,6 +408,10 @@ export function step(game) {
   const f = game.fight;
   f.time += STEP;
   f.effects = f.effects.filter(e => e.end > f.time);
+  if (f.finishAt) {
+    if (f.time >= f.finishAt) finish(game);
+    return;
+  }
   while (f.queue.length && f.queue[0].at <= f.time) {
     const event = f.queue.shift();
     const m = spawn(game, event.type, 0, event.family);
@@ -429,5 +445,6 @@ export function step(game) {
     }
   }
   f.units = f.units.filter(m => alive(m) && (!m.owner || f.units.some(n => n.id === m.owner && alive(n))));
-  if (!f.queue.length && !f.units.length) finish(game);
+  // 收住最后一击的余光，再切回商店或结算页。
+  if (!f.queue.length && !f.units.length) f.finishAt = f.time + LEAD_STEPS * STEP + AFTERGLOW;
 }

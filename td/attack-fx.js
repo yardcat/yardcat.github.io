@@ -29,64 +29,459 @@ function fleck(ctx, shape, x, y, spin, scale, color) {
   ctx.restore();
 }
 
-export function strike(ctx, x, y, u, v, t, k, color, calm) {
-  const { rank, type } = t;
+const clamp = n => Math.max(0, Math.min(1, n));
+
+// 轮廓压深一层，让白色高光在明亮的草地和石板路上也能看清。
+function stroke(ctx, width, color) {
+  ctx.lineWidth = width;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+}
+
+function light(ctx, ink, width) {
+  stroke(ctx, width * 2.1, ink + '45');
+  stroke(ctx, width + 2, '#11224565');
+  stroke(ctx, width, ink);
+  stroke(ctx, width * .36, '#ffffeb');
+}
+
+function ring(ctx, x, y, rx, ry, color, width = 2) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, tau);
+  stroke(ctx, width, color);
+}
+
+export function glint(ctx, x, y, r, ink) {
+  if (r < .5) return;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.55);
+  g.addColorStop(0, '#ffffef');
+  g.addColorStop(.24, ink + 'ee');
+  g.addColorStop(1, ink + '00');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r * 1.6, y - r * 1.6, r * 3.2, r * 3.2);
+  fleck(ctx, shapes[7], x, y, 0, r / 10, '#fffde5');
+}
+
+export function arrival(ctx, x, y, k, ink, rank) {
+  ctx.save();
+  ctx.translate(x, y);
+  const pulse = clamp((k - .47) / .53);
+  const size = Math.min(1, k * 5);
+  const gold = rank === 2 ? '#ffdc66' : '#fff3bb';
+  const beam = ctx.createLinearGradient(0, 0, 0, -165);
+  beam.addColorStop(0, ink + 'ba');
+  beam.addColorStop(.3, ink + '60');
+  beam.addColorStop(1, ink + '00');
+  ctx.globalAlpha = (1 - pulse) * size;
+  ctx.fillStyle = beam;
+  ctx.fillRect(-34, -165, 68, 165);
+  for (let i = 0; i < 9; i++) {
+    const a = i * tau / 9 + k * 2;
+    const r = 47 * size;
+    const h = (i * 47 + k * 145) % 143;
+    ctx.fillRect(Math.cos(a) * r, -h, 2, h);
+    fleck(ctx, shapes[7], Math.cos(a) * r, Math.sin(a) * 14 - h, a, .35 + .6 * (1 - h / 143), gold);
+  }
+  ring(ctx, 0, 0, 48 * size, 17 * size, ink, 6);
+  ring(ctx, 0, 0, 48 * size, 17 * size, gold);
+  if (pulse > 0) {
+    const r = 33 + Math.sqrt(pulse) * (50 + rank * 9);
+    ring(ctx, 0, 0, r, r * .42, ink, 9 * (1 - pulse));
+    ring(ctx, 0, 0, r + 3, r * .42 + 1, '#fffec5', 3);
+    for (let i = 0; i < 12; i++) {
+      const a = i * tau / 12 + .1;
+      fleck(ctx, shapes[3], r * Math.cos(a), r * .42 * Math.sin(a) - 24 * Math.sin(pulse * Math.PI),
+        a + 4 * pulse, (1 - pulse) * .95, gold);
+    }
+  }
+  ctx.restore();
+}
+
+const sword = new Path2D('M10 0 L-7 -6 -53 -5 -60 -15 -65 -14 -61 -3 -82 -3 -86 0 -82 3 -61 3 -65 14 -60 15 -53 5 -7 6 Z');
+const lance = new Path2D('M20 0 L-26 -11 -20 -5 -43 -4 -43 4 -20 5 -26 11 Z');
+const tassel = new Path2D('M-33 0 Q-49 -12 -69 -7 Q-49 -3 -78 7 L-55 7 -64 17 Q-43 12 -33 0');
+const dragon = new Path2D('M20 1 L10 -6 3 -6 -11 -17 -8 -10 -34 -15 -21 -6 -42 -1 -21 3 -31 13 -9 10 1 5 14 11 18 7 6 3 21 5 Z');
+const pinion = new Path2D('M0 0 Q13 -10 30 -43 Q32 -27 20 -15 L40 -34 Q36 -17 26 -10 L45 -19 Q35 -2 0 0 Z');
+const comb = new Path2D('M-20 -8 L-34 -23 -17 -16 -22 -24 -3 -9 Z');
+const breaker = new Path2D('M-45 9 C-21 9 -25 -17 0 -20 Q22 -22 20 -7 Q9 -17 3 -4 Q5 -11 14 -5 Q4 6 43 9 Q5 20 -45 9 Z');
+const lotus = new Path2D('M0 0 Q-18 -16 0 -43 Q18 -16 0 0 Z');
+
+function glyph(ctx, path, ink, edge = '#fff9c1', width = 2) {
+  ctx.fillStyle = ink;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = width;
+  ctx.fill(path);
+  ctx.stroke(path);
+}
+
+// 外侧是刀刃的亮边，内侧随转角收尖。改变角度时刀光跟着手腕走。
+function slash(ctx, x, y, radius, end, span, ink, width, squash = .8) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, squash);
+  const start = end - span;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, start, end);
+  stroke(ctx, width * 1.55, ink + '55');
+  for (let i = 14; i >= 0; i--) {
+    const a = start + span * i / 14;
+    const r = radius - width * Math.sin(i * Math.PI / 14);
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.fillStyle = ink;
+  ctx.fill();
+  stroke(ctx, 1.6, '#19486280');
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, start, end);
+  stroke(ctx, 3.6, '#fffed5');
+  ctx.beginPath();
+  ctx.arc(0, 0, radius + 6, start + span * .24, end - span * .13);
+  stroke(ctx, 1.9, '#fff6a6');
+  ctx.restore();
+}
+
+function swing(ctx, a, scale) {
+  const { type, x, y, face, flight, recover, ink } = a;
+  ctx.save();
+  ctx.translate(x + 6 * face, y - 35);
+  ctx.scale(face, 1);
+  const edge = -2.18 * (1 - flight) + recover * 1.3;
+  const size = (type === 5 ? 70 : 61) * scale;
+  const arc = (type === 5 ? 2.54 : 1.94) * (.5 + flight * .5);
+  slash(ctx, 0, 0, size, edge + .17, arc, ink, (type === 5 ? 22 : 12) * scale);
+  if (type === 2) {
+    ctx.scale(1, -1);
+    slash(ctx, 3, -6, size - 8, edge + .2, arc, '#ffb4d9', 9);
+  }
+  ctx.restore();
+}
+
+function spear(ctx, powered, scale) {
+  if (powered) {
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(-18, 16 * side);
+      ctx.rotate(-.11 * side);
+      glyph(ctx, lance, '#679fff88', '#b0faff');
+      ctx.restore();
+    }
+  }
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(-100 * scale, 16 * side);
+    ctx.lineTo(0, 2 * side);
+    stroke(ctx, 3, '#baf9ff');
+  }
+  glyph(ctx, tassel, '#ef455d', '#ffdba5', 1.2);
+  glyph(ctx, lance, '#a4eeff', '#195fdb', 3);
+  glyph(ctx, lance, '#9ae6ff', '#f9ffff', 1.7);
+  ctx.beginPath();
+  ctx.moveTo(-42, 0);
+  ctx.lineTo(18, 0);
+  stroke(ctx, 3, '#ffffff');
+}
+
+function dragonHead(ctx) {
+  glyph(ctx, dragon, '#0b9479', '#9affdf');
+  glyph(ctx, comb, '#ffb02a');
+  ctx.beginPath();
+  ctx.moveTo(15, -2);
+  ctx.bezierCurveTo(25, -22, -1, -22, -8, -24);
+  ctx.moveTo(14, 4);
+  ctx.bezierCurveTo(6, 21, -4, 20, -22, 16);
+  stroke(ctx, 1.8, '#ffe98d');
+  glint(ctx, 0, -4, 5, '#ffb544');
+}
+
+// 轨迹在兵器尖端的局部坐标内绘制。短距离时依旧保持刀刃和枪头的大小。
+function projectile(ctx, a, from, to, progress, scale, secondary) {
+  const { type, ink, powered, fade } = a;
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  const spin = progress * 4 + fade * 3;
+  ctx.save();
+  ctx.translate(from.x, from.y);
+  ctx.rotate(Math.atan2(dy, dx));
+  if (secondary) ctx.globalAlpha *= .78;
+  const bend = [0, 0, 14, 9, 31, 11, 21, 38, 18, 46, 23, 0][type] * (dx < 0 ? 1 : -1)
+    * Math.min(1, length / 112);
+  const tail = Math.min(progress, type === 3 && secondary ? clamp((fade - .28) * 2.7) : fade * 1.52);
+  const offset = n => 4 * bend * n * (1 - n);
+  const width = (secondary ? 4 : [9, 9, 7, 10, 6, 15, 8, 5, 9, 6, 12, 10][type]) * scale;
+  ctx.beginPath();
+  ctx.moveTo(tail * length, offset(tail));
+  const mid = (tail + progress) / 2;
+  ctx.quadraticCurveTo(mid * length, 2 * offset(mid) - (offset(tail) + offset(progress)) / 2,
+    length * progress, offset(progress));
+  if (type === 10) {
+    stroke(ctx, width + 3, '#ffcc60');
+    stroke(ctx, width, '#202441');
+  } else light(ctx, ink, width);
+  if (type === 11 || type === 0) {
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(length * tail, side * 15 * scale);
+      ctx.lineTo(length * progress, 0);
+      stroke(ctx, 2, '#bffbff');
+    }
+  }
+  ctx.translate(length * progress, offset(progress));
+  ctx.rotate(Math.atan2(4 * bend * (1 - 2 * progress), length));
+  const s = (secondary ? .72 : 1) * scale;
+  ctx.scale(s, s);
+  switch (type) {
+    case 0:
+      glyph(ctx, sword, '#8cefff', '#165488', 3.5);
+      glyph(ctx, sword, '#a0fcff', '#f2ffff');
+      ctx.fillStyle = '#d58324';
+      ctx.fillRect(-78, -2, 22, 4);
+      ctx.fillStyle = '#ffda61';
+      ctx.fillRect(-60, -11, 4, 22);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(-51, -1.5, 52, 3);
+      break;
+    case 2:
+      slash(ctx, -26, 0, 31, .86, 1.9, ink, 10, 1.3);
+      break;
+    case 3:
+      if (!secondary) {
+        ctx.fillStyle = '#c52d24';
+        ctx.fillRect(-65, -3, 67, 6);
+        ctx.fillStyle = '#ffda54';
+        ctx.fillRect(-15, -5, 18, 10);
+        ctx.fillRect(-21, -5, 3, 10);
+      }
+      glint(ctx, 4, 0, secondary ? 11 : 18, ink);
+      break;
+    case 4:
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.scale(-1, side);
+        ctx.rotate(.6 + Math.sin(spin) * .36);
+        glyph(ctx, pinion, '#ff7739');
+        ctx.restore();
+      }
+      glint(ctx, 0, 0, 16, '#ffc540');
+      break;
+    case 5:
+      if (dx < 0) ctx.scale(1, -1);
+      dragonHead(ctx);
+      break;
+    case 6:
+      ctx.rotate(spin);
+      ring(ctx, 0, 0, 20, 20, '#ef4624', 9);
+      ring(ctx, 0, 0, 20, 20, '#ffeb6a', 4);
+      for (let i = 0; i < 4; i++) {
+        fleck(ctx, shapes[6], 22, 0, -.3, 1, '#ff7136');
+        ctx.rotate(tau / 4);
+      }
+      break;
+    case 7:
+      glint(ctx, 0, 0, 24, ink);
+      fleck(ctx, shapes[7], 0, 0, spin, 1.8, '#ffd3ff');
+      break;
+    case 8:
+      for (let i = 0; i < 3; i++) {
+        slash(ctx, -i * 15, 0, 22, .85, 1.7, '#8affde', 6, 1.35);
+      }
+      break;
+    case 9:
+      ctx.rotate(spin);
+      glint(ctx, 0, 0, 23, ink);
+      fleck(ctx, shapes[0], 0, 0, 0, 2.3, '#fffacb');
+      break;
+    case 10:
+      fleck(ctx, shapes[10], 0, 0, spin, 1.65, '#ffb42e');
+      glint(ctx, 0, 0, 7, '#fff78f');
+      break;
+    case 11:
+      spear(ctx, powered, scale);
+      break;
+  }
+  ctx.restore();
+}
+
+// 竹杖敲地时先起近浪，再把带白沫的浪头推向最远的受击者。
+function tide(ctx, a, scale, crowded) {
+  const { flight, fade, tipX, tipY, targets, ink } = a;
+  const limit = Math.max(96, ...targets.map(t => Math.hypot(t.x - tipX, (t.y - tipY) * 1.2)));
+  const r = 8 + (limit - 8) * flight ** 2 + 34 * fade;
+  ctx.save();
+  ctx.translate(tipX, tipY);
+  ctx.scale(1, .82);
+  ring(ctx, 0, 0, r, r, '#338ad585', 19 * scale);
+  ring(ctx, 0, 0, r, r, '#9bfaff', 6);
+  ring(ctx, 0, 0, r + 5, r + 5, '#fffce7', 2);
+  ring(ctx, 0, 0, r * .7, r * .7, '#9afaffc0', 3);
+  const count = crowded ? 4 : 7;
+  for (let i = 0; i < count; i++) {
+    ctx.save();
+    ctx.rotate(i * tau / count + .46 * fade);
+    ctx.translate(0, -r);
+    const s = Math.min(1, r / 108) * scale;
+    ctx.scale(s, s);
+    glyph(ctx, breaker, '#49c6fc', '#efffff', 3);
+    fleck(ctx, shapes[1], 20, -23 - 18 * fade, .5, .73, ink);
+    fleck(ctx, shapes[5], -15, 23, fade * 6, 1.2, '#59bc75');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function burst(ctx, a, target, scale, crowded) {
+  const { type, rank, fade, powered, ink, face } = a;
+  const { x, y } = target;
+  const p = Math.sqrt(fade);
+  const r = (10 + p * 39) * scale;
   const accent = accents[rank];
-  const shape = shapes[type];
+  ctx.save();
+  ctx.translate(x, y);
+  if (type === 4) {
+    ctx.save();
+    ctx.translate(0, -12 * p);
+    ctx.rotate(-.19);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#bc201ee6';
+    ctx.fillRect(-21, -21, 42, 42);
+    ctx.strokeStyle = '#ffe598';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(-19, -19, 38, 38);
+    ctx.fillStyle = '#ffeda5';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 29px serif';
+    ctx.fillText('凤', 0, 1);
+    ctx.restore();
+  } else if (type === 6 && powered) {
+    for (let i = 0; i < 9; i++) {
+      ctx.save();
+      ctx.rotate(i * tau / 9 + fade * .6);
+      ctx.scale(.65 + .55 * p, .48 + p * 1.25);
+      glyph(ctx, lotus, '#ff482ebf', '#ffeb67', 2.5);
+      ctx.scale(.49, .8);
+      glyph(ctx, lotus, '#ffb132', '#fff4c3');
+      ctx.restore();
+    }
+  } else if (type === 8) {
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.translate(0, 18 - 19 * i - 18 * fade);
+      ctx.rotate(-.22);
+      slash(ctx, 0, 0, (17 + i * 11) * scale, i + fade * 7, 4.8, '#67ffcf', 11, .34);
+      ctx.restore();
+    }
+  } else if (type === 5 || type === 0 || type === 2) {
+    ctx.save();
+    ctx.scale(face, 1);
+    slash(ctx, -36 + p * 21, 0, 45 * scale, .95 + fade, 2.28, ink, type === 5 ? 21 : 11, 1.25);
+    if (type === 2 || type === 0 && powered) {
+      ctx.scale(1, -1);
+      slash(ctx, -25, 0, 36 * scale, .85 + fade, 2.25, '#ffe4a0', 9, 1.4);
+    }
+    ctx.restore();
+  } else if (type === 11) {
+    ctx.save();
+    ctx.rotate(Math.atan2(y - a.tipY, x - a.tipX));
+    for (let i = 0; i < (powered ? 3 : 2); i++) {
+      ring(ctx, 36 * p - 24 * i, 0, r * .32, r, i ? ink : '#b1f8ff', 4);
+    }
+    ctx.restore();
+  } else if (type === 7) {
+    for (let i = 0; i < 4; i++) {
+      fleck(ctx, shapes[7], r * .74, 0, fade, 1.16, '#ffc1ff');
+      ctx.rotate(tau / 4);
+    }
+  } else if (type === 9) {
+    fleck(ctx, shapes[0], 0, 0, p - 1.64, 2.7 + 2 * p, '#fff8ba');
+  } else if (type === 10) {
+    slash(ctx, 0, 0, r * .82, p * 6.5, 5.16, '#1e2c46', 11);
+  }
+  if (type !== 4) glint(ctx, 0, 0, (powered ? 37 : 25) * scale * (1 - fade), ink);
+  if (rank || powered || type === 3) ring(ctx, 0, 0, r, r, powered ? '#fff7b3' : accent, 2.5);
+  const count = crowded ? 5 : 8 + rank * 3 + (powered ? 3 : 0);
+  for (let i = 0; i < count; i++) {
+    const angle = i * tau / count + x * .35 + y * .73;
+    const radius = r * (1.08 + .38 * Math.cos(i * 11));
+    const u = Math.cos(angle) * radius, v = Math.sin(angle) * radius;
+    const fall = 34 * fade * fade - 12 * p;
+    if (i % 2 === 0) {
+      ctx.beginPath();
+      ctx.moveTo(u * .54, v * .54 + fall);
+      ctx.lineTo(u, v + fall);
+      stroke(ctx, 3, accent);
+    }
+    fleck(ctx, shapes[i % 3 ? type : 7], u, v + fall, angle + fade * 4, (1 - fade * .57) * scale,
+      i % 3 ? ink : accent);
+  }
+  ctx.restore();
+}
+
+// 月光要穿过同一线上的所有来客，前方有占座包时主目标未必是最远的一个。
+function swordEnd(tip, targets) {
+  const dx = targets[0].x - tip.x, dy = targets[0].y - tip.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1) return targets[0];
+  let reach = length;
+  for (const t of targets) reach = Math.max(reach, ((t.x - tip.x) * dx + (t.y - tip.y) * dy) / length);
+  const factor = (reach + 16) / length;
+  return { x: tip.x + dx * factor, y: tip.y + dy * factor };
+}
+
+export function castLight(ctx, a, calm, crowded = false) {
+  const { type, rank, age, flight, fade, powered, targets, ink, tipX, tipY } = a;
   if (calm) {
-    fleck(ctx, shape, u, v, 0, 1.2, color);
+    if (age >= 0) for (const t of targets) fleck(ctx, shapes[type], t.x, t.y, 0, 1.3, ink);
     return;
   }
-  const seed = x * .73 + v * .13 + type;
-  const lift = [4, 34, 44, 14, 56, 7, 16, 48, 29, 52, 35, 5][type];
-  const p = Math.min(1, k / .48);
-  const fade = Math.max(0, (k - .48) / .52);
-  const cx = a => x + (u - x) * a;
-  const cy = a => y + (v - y) * a - 4 * lift * a * (1 - a);
+  if (a.gather < 1) return;
+  const scale = 1 + .1 * rank + (powered ? .14 : 0);
+  const tip = { x: tipX, y: tipY };
   ctx.save();
   ctx.lineCap = 'round';
-  if (k < .76) {
-    const tail = Math.max(0, (k - .18) / .58);
-    ctx.globalAlpha = Math.min(1, (.76 - k) * 4);
-    ctx.beginPath();
-    ctx.moveTo(cx(tail), cy(tail));
-    const mid = (p + tail) / 2;
-    ctx.quadraticCurveTo(cx(mid), 2 * cy(mid) - (cy(p) + cy(tail)) / 2, cx(p), cy(p));
-    for (const [width, ink] of [[14 + rank * 3, color + '60'], [6 + rank, color], [2.6, '#fffde8']]) {
-      ctx.lineWidth = width;
-      ctx.strokeStyle = ink;
-      ctx.stroke();
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = 1 - fade * fade;
+  ctx.save();
+  ctx.globalAlpha *= 1 - clamp((fade - .14) * 2);
+  if (fade < .64) {
+    if (type === 0 || type === 2 || type === 3 || type === 5) swing(ctx, a, scale);
+    if (type === 1) tide(ctx, a, scale, crowded);
+    else {
+      const dest = type === 0 && !powered ? swordEnd(tip, targets) : targets[0];
+      projectile(ctx, a, tip, dest, type === 3 ? clamp(flight / .62) : flight, scale, false);
     }
-    // 星屑沿弧线向两侧散开，二星和三星多出一缕随行的紫光或金光。
-    for (let i = 1; i <= 5 + rank * 3; i++) {
-      const a = tail + (p - tail) * (i / (6 + rank * 3));
-      const angle = seed + i * 2.4 + k * 6;
-      const r = 4 + (p - a) * 22;
-      fleck(ctx, i % 2 ? shape : shapes[7], cx(a) + Math.cos(angle) * r, cy(a) + Math.sin(angle) * r,
-        angle, .35 + .18 * Math.sin(i), i % 2 ? color : accent);
+    if (!crowded) glint(ctx, tipX, tipY, (1 - fade) * 12, ink);
+    for (let i = 1; i < targets.length; i++) {
+      if (type === 3) {
+        // 金箍棒先碰到第一人，再把金光沿着全部落点传开。
+        const chain = clamp((flight - .62) * .68 + fade * 2.4);
+        const p = clamp(chain * (targets.length - 1) - (i - 1));
+        if (p > 0) projectile(ctx, a, targets[i - 1], targets[i], p, scale, true);
+      } else if ([4, 7, 8, 9, 10].includes(type) || type === 0 && powered && i < 5) {
+        projectile(ctx, a, tip, targets[i], flight, scale, true);
+      }
     }
-    if (!fade) fleck(ctx, shape, cx(p), cy(p), p * 3, 1.3 + rank * .25, color);
   }
-  if (fade) {
-    ctx.globalAlpha = 1 - fade;
-    const radius = 9 + Math.sqrt(fade) * (28 + rank * 10);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = rank ? accent : color;
-    ctx.beginPath();
-    ctx.arc(u, v, radius, 0, tau);
-    ctx.stroke();
-    if (rank === 2) {
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(u, v, radius + 6, 0, tau);
-      ctx.stroke();
+  ctx.restore();
+  if (age >= 0) {
+    for (const t of targets) {
+      if (!t.broken) continue;
+      for (let i = 0; i < 6; i++) {
+        const angle = i * tau / 6 + .3;
+        const r = 24 + 43 * Math.sqrt(fade);
+        fleck(ctx, shapes[11], t.x + Math.cos(angle) * r, t.y + Math.sin(angle) * r + 25 * fade * fade,
+          angle + 5 * fade, 1.4 - fade, '#70eaff');
+      }
     }
-    const count = 7 + rank * 4;
-    for (let i = 0; i < count; i++) {
-      const a = seed + i * tau / count;
-      const r = radius * (.94 + Math.sin(4 * i) * .42);
-      fleck(ctx, i % 3 ? shape : shapes[7], u + Math.cos(a) * r, v + Math.sin(a) * r + 32 * fade * fade,
-        a + fade * 3, (1 - fade * .7) * (i % 3 ? .95 : 1.3), i % 3 ? color : accent);
+    burst(ctx, a, targets[0], scale, crowded);
+    for (let i = 1; i < targets.length; i++) {
+      const { x, y } = targets[i];
+      if (type === 4 || !crowded && i < 3 && (type === 8 || type === 9)) {
+        burst(ctx, a, targets[i], scale * .65, true);
+      } else {
+        const r = (crowded ? 12 : 19) * scale;
+        glint(ctx, x, y, r * (1 - fade), ink);
+        fleck(ctx, shapes[type], x, y - 30 * fade, fade * 4, 1.1, ink);
+      }
     }
   }
   ctx.restore();

@@ -1,6 +1,7 @@
-import { W, H, CELLS, stops, trees, towers, colors, stars, row, col, buildable, route, newGame, bonuses, statsFor } from './rules.mjs?v=3.0.0';
-import { position } from './battle.mjs?v=3.0.0';
-import { strike } from './attack-fx.js?v=3.0.0';
+import { W, H, towers, colors, row, col, buildable, route, newGame, bonuses, statsFor } from './rules.mjs?v=0.3.2';
+import { position, LEAD_STEPS } from './battle.mjs?v=0.3.2';
+import { castLight } from './attack-fx.js?v=0.3.1';
+import { cue, createMotion } from './hero-motion.js?v=0.3.2';
 
 const { path } = route();
 // campus-route.webp 的石板路已经铺在底图上。落点、射程与点选共用 900 × 1600 画布上的格距。
@@ -12,18 +13,28 @@ const tau = Math.PI * 2;
 const held = (i, n) => Math.floor(i) % n;
 const pose = (s, seq) => seq[held(s, seq.length)];
 
-export function cellAt(canvas, event) {
+export function cellAt(canvas, event, people = []) {
   const box = canvas.getBoundingClientRect();
-  const x = Math.round(((event.clientX - box.left) / box.width * 900 - px(0)) / DX);
-  const y = Math.round(((event.clientY - box.top) / box.height * 1600 - py(0)) / DY);
+  const u = (event.clientX - box.left) * 900 / box.width;
+  const v = (event.clientY - box.top) * 1600 / box.height;
+  // 拿起时允许点头和身体，落下时按脚底选格，避免相邻人物挡住空地。
+  const person = people.find(t => {
+    const [x, y] = xy(t.cell);
+    return Math.abs(x - u) < 38 && v > y - 58 && v <= y + 14;
+  });
+  if (person) return person.cell;
+  const x = Math.round((u - px(0)) / DX);
+  const y = Math.round((v - py(0)) / DY);
   return x >= 0 && x < W && y >= 0 && y < H ? y * W + x : -1;
 }
 
 function attract() {
   const game = newGame();
   game.phase = 'home';
-  game.towers = [12, 16, 28, 31, 42, 56, 60, 68, 77, 83, 93, 106]
-    .map((cell, type) => ({ cell, type, rank: [1, 0, 1, 2, 2, 1, 2, 1, 0, 2, 1, 1][type] }));
+  game.towers = [
+    { cell: 30, type: 0, rank: 1 }, { cell: 42, type: 5, rank: 1 },
+    { cell: 65, type: 1, rank: 0 }, { cell: 88, type: 11, rank: 1 },
+  ];
   game.fight = { path, units: [], notes: [], effects: [], time: 0 };
   return game;
 }
@@ -47,32 +58,80 @@ export function createScene(canvas, invalidate) {
     if (!sheets[key]) {
       const img = new Image();
       img.onload = invalidate;
-      img.src = './' + key + '.webp?v=' + (key.startsWith('guardians') ? '2.0.0' : '1.0.0');
+      img.src = './' + key + '.webp?v=' + (key.startsWith('action-') ? '0.3.1' : '1.0.0');
       sheets[key] = img;
     }
     return sheets[key];
   }
 
-  const demo = attract();
-  const chevron = new Path2D('M-6 -11 L5 0 -6 11');
-  function directions() {
-    for (let i = 1; i < path.length - 1; i += 3) {
-      const [x, y] = xy(path[i]);
-      const [u, v] = xy(path[i + 1]);
-      ctx.save();
-      ctx.translate((u + x) / 2, (v + y) / 2);
-      ctx.rotate(Math.atan2(v - y, u - x));
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 10;
-      ctx.strokeStyle = '#944417bf';
-      ctx.stroke(chevron);
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = '#fff4b7';
-      ctx.stroke(chevron);
-      ctx.restore();
+  const motion = createMotion(need);
+  // 预留起手时间。仅缓存最近几步可见的画面，血条、赏金和点选也读取同一帧。
+  // 每步都会换一份 effects 数组，单条特效和检讨书生成后不会再修改。
+  const frames = [];
+  let source;
+  function record(game) {
+    const f = game.fight;
+    if (f !== source) {
+      frames.length = 0;
+      source = f;
     }
+    if (!f) return;
+    frames.push({
+      time: f.time, effects: f.effects, notes: f.notes.slice(), queue: f.queue.slice(),
+      units: f.units.map(m => ({ ...m })), defenses: f.defenses.map(t => ({ ...t })),
+      bounty: f.bounty, interest: f.interest, coins: game.coins, minutes: game.minutes, stopped: game.stats.stopped,
+    });
+    if (frames.length > LEAD_STEPS + 1) frames.shift();
   }
+  function current(game) {
+    if (game.fight !== source) record(game);
+    return frames[0];
+  }
+  function casts(game, f, time) {
+    const actions = [];
+    if (!game) {
+      const length = path.length - 1;
+      for (const [i, t] of demo.towers.entries()) {
+        const offset = i * .88;
+        const period = demo.towers.length * .88;
+        const beat = Math.round((time - offset) / period);
+        const born = beat * period + offset;
+        if (Math.abs(time - born) > .34) continue;
+        const [x, y] = xy(t.cell);
+        // 首页的来客也一直在走，按刀光落下的时刻计算落点。
+        const targets = f.units.map(m => {
+          const d = (m.d + (born - time) * 1.18 + length) % length;
+          const [u, v] = roadPoint({ ...position(f, d), d });
+          return { id: m.id, x: u, y: v - 26, gap: Math.hypot(u - x, v - y) };
+        }).filter(m => m.gap > 50).sort((a, b) => a.gap - b.gap);
+        if (!targets.length) continue;
+        const face = targets[0].x < x ? -1 : 1;
+        const count = [1, 3, 1, 3, 2, 1, 1, 2, 1, 2, 2, 1][t.type];
+        const action = cue({ ...t, born, face, cooldown: .8, empowered: beat % 2 === 0 },
+          x, y, targets.slice(0, count), time);
+        if (action) {
+          t.face = face;
+          actions.push(action);
+        }
+      }
+    } else if (f) {
+      // 这一帧正在收势的攻击可能已在逻辑层结束，下一击又可能正在提前蓄力。
+      const upcoming = game.fight.effects.filter(e => e.kind === 'cast' && e.born > time);
+      for (const e of f.effects.concat(upcoming)) {
+        if (e.kind !== 'cast') continue;
+        const targets = e.hits.map(m => {
+          const [x, y] = roadPoint(m);
+          const fallen = m.fallen && { ...m.fallen, id: m.id, x: m.x, y: m.y, d: m.d, hp: 0 };
+          return { id: m.id, x, y: y - m.size, broken: m.broken, fallen };
+        });
+        const action = cue(e, ...xy(e.cell), targets, time);
+        if (action) actions.push(action);
+      }
+    }
+    return actions;
+  }
+
+  const demo = attract();
   function ellipse(x, y, rx, ry, fill, border, width = 3) {
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, 0, 0, tau);
@@ -112,42 +171,29 @@ export function createScene(canvas, invalidate) {
     const [centers, top, sh, sw] = strips[i];
     sprite(i < 3 ? 'gestures' : 'parade', [centers[fr] - sw / 2, top, sw, sh, 1619, 971], x, y, h, direction);
   }
-  function prop(i, x, y, h) {
-    sprite('towers', [i * 359, 710, 359, 352, 1448, 1086], x, y, h);
-  }
-  function turret(t, time, calm) {
-    const [x, y] = xy(t.cell);
-    const { type, rank } = t;
-    const color = colors[towers[type].cost - 1];
-    const angle = calm ? 0 : time * 2.1 + type;
-    const flash = !calm && t.shot !== undefined ? Math.max(0, 1 - (time - t.shot) / .32) : 0;
-    ellipse(x, y + 20, 40, 13, '#35221b66');
-    ellipse(x, y + 16, 35, 12, '#263a47', '#542d1a');
-    ellipse(x, y + 12, 35, 11, towers[type].color + 'aa', color, 3);
-    if (rank || flash) {
-      ellipse(x, y + 12, 39 + flash * 6, 14 + flash * 4, null, color, 2);
-      for (let i = 0; i < 2 + rank; i++) {
-        const a = angle + i * tau / (2 + rank);
-        ellipse(x + Math.cos(a) * 34, y - 11 + Math.sin(a) * 18, 3, 4, color);
-      }
-    }
-    const sheet = type < 6 ? 'guardians' : 'guardians-2';
-    const lift = calm ? 0 : 1.6 * Math.sin(angle) + 4 * Math.sin(flash * Math.PI);
-    sprite(sheet, [type % 3, Math.floor(type % 6 / 3), 1, 1, 3, 2], x, y + 18 - lift, 86 + 6 * rank);
-    label(x, y + 20, stars[rank], 20, '#ffe475');
-    if (t.off > time) label(x, y - 43, '停', 28, '#ffbbbc');
-  }
-  function person(m, time, calm) {
+  function person(m, time, calm, reaction) {
     const [x, y] = roadPoint(m);
     const size = m.type === 9 ? 116 : m.type < 2 ? 56 : 68;
     const f = m.face;
     const t = calm || m.stun > time ? 0 : time + .21 * m.id;
     const action = m.acting > time;
+    ctx.save();
+    const k = reaction ? reaction.age / .16 : 0;
+    if (m.hp === 0) ctx.globalAlpha = 1 - k * k;
     ellipse(x, y, size * .33, 6, '#52321855');
+    if (reaction) {
+      const force = m.hp === 0 ? 21 * k : (reaction.powered ? 11 : 6) * Math.sin(Math.PI * k);
+      ctx.translate(force * Math.sign(x - reaction.x), -force * .56);
+      if (m.hp === 0) {
+        ctx.translate(x, y);
+        ctx.rotate(.4 * k * reaction.face);
+        ctx.translate(-x, -y);
+      }
+    }
     if (m.kind === 'bag') {
       sprite('visitors', [987, 680, 130, 145, 1122, 1402], x, y, 40);
     } else {
-      if (m.kind === 'echo') ctx.globalAlpha = .52;
+      if (m.kind === 'echo') ctx.globalAlpha *= .52;
       if (m.type < 2) gesture(3 + m.type, held(t * 9, 5), x, y, size, f);
       else if (m.type === 4) gesture(2, pose(t * 5, [0, 0, 0, 1, 2, 3, 4, 1]), x, y, size, -f);
       else if (m.type === 5) gesture(1, pose(t * 5, [0, 0, 1, 2, 3, 4, 2, 0]), x, y, size, f);
@@ -161,15 +207,19 @@ export function createScene(canvas, invalidate) {
         const sw = strip === 2 ? [263, 260, 240, 333][fr] : 273;
         sprite('visitors', [sx, cuts[0], sw, cuts[1], 1122, 1402], x, y, size, f);
       }
-      ctx.globalAlpha = 1;
     }
+    ctx.restore();
+    if (m.shield > 0) ellipse(x, y - size * .45, size * .47, size * .59, '#6ae7fe28', '#aef8ff');
+  }
+  function status(m, time) {
+    const [x, y] = roadPoint(m);
+    const size = m.type === 9 ? 116 : m.type < 2 ? 56 : 68;
     const top = y - (m.kind === 'bag' ? 41 : size) - 7;
     const width = m.type === 9 ? 90 : 39;
     ctx.fillStyle = '#3a201b';
     ctx.fillRect(x - width / 2, top, width, 8);
     ctx.fillStyle = m.shield > 0 ? '#80dbff' : '#ff6747';
     ctx.fillRect(x - width / 2 + 2, top + 2, (width - 4) * Math.max(0, m.hp / m.max), 4);
-    if (m.shield > 0) ellipse(x, y - size * .45, size * .47, size * .59, '#6ae7fe28', '#aef8ff');
     if (m.family) label(x - 23, top, String(m.family), 17, '#fff5a1');
     if (m.kind === 'bag') label(x, top - 17, Math.max(0, Math.ceil(m.arrive - time)) + '秒', 21);
     const status = m.stun > time ? '✦' : m.breath > time ? '！' : m.claim > time ? '赔' : m.silent > time ? '禁' : m.kind === 'echo' ? '+1' : '';
@@ -203,8 +253,6 @@ export function createScene(canvas, invalidate) {
         ctx.fill();
       }
       label(cx, cy, e.text, 24, e.color);
-    } else if (e.kind === 'strike') {
-      strike(ctx, x, y - 37, px(e.ex), py(e.ey) - 29, e, k, e.color, calm);
     } else if (!calm && e.kind === 'bloom') {
       ctx.globalAlpha = 1 - k;
       ellipse(x, y - 22, 96 * k, 74 * k, e.color + '44', e.color, 5);
@@ -254,7 +302,7 @@ export function createScene(canvas, invalidate) {
 
   function paint(game, ui) {
     const g = game ?? demo;
-    const f = g.fight;
+    const f = game ? current(game) : demo.fight;
     const time = f && game ? f.time : ui.time;
     ctx.clearRect(0, 0, 900, 1600);
     if (g.phase === 'battle') {
@@ -262,57 +310,73 @@ export function createScene(canvas, invalidate) {
       if (active) focus(active, active.range);
     }
     const planning = g.phase === 'ready';
-    if (planning) {
-      directions();
-      if (ui.placing) {
-        for (let cell = 0; cell < CELLS; cell++) {
-          if (!buildable(cell) || g.towers.some(t => t.cell === cell)) continue;
-          const [x, y] = xy(cell);
-          ellipse(x, y, 7, 6, '#fffaca', '#836018aa', 2);
-        }
+    const drag = planning && ui.drag;
+    if (drag?.valid) {
+      const preview = { ...drag.card, cell: drag.cell };
+      const others = g.towers.filter(t => t !== drag.card && t.cell !== drag.cell);
+      if (drag.card.cell !== undefined) {
+        const other = g.towers.find(t => t.cell === drag.cell && t !== drag.card);
+        if (other) others.push(other);
       }
+      focus(preview, statsFor(preview, bonuses([...others, preview])).range);
+    } else if (planning && !drag) {
       const selected = g.towers.find(t => t.cell === ui.cell);
       if (selected) focus(selected, statsFor(selected, bonuses(g.towers)).range);
     }
     const objects = [];
-    for (const c of trees) {
-      const [x, y] = xy(c);
-      objects.push([y, () => prop(3, x, y + 25, 91)]);
-    }
-    for (const t of f?.defenses ?? g.towers) objects.push([py(row(t.cell)), () => turret(t, time, ui.calm)]);
     if (!game) {
       const length = path.length - 1;
-      f.units = Array.from({ length: 19 }, (_, i) => {
-        const d = (i * length / 19 + time * 1.18) % length;
+      f.units = Array.from({ length: 6 }, (_, i) => {
+        const d = (i * length / 6 + time * 1.18) % length;
         const step = Math.floor(d);
         return { ...position(f, d), d, id: i, type: [0, 1, 4, 0, 7, 3, 2, 8][i % 8],
           face: path[step + 1] < path[step] ? -1 : 1, hp: 1 - .8 * d / length, max: 1 };
       });
     }
-    for (const m of f?.units ?? []) objects.push([py(m.y), () => person(m, time, ui.calm)]);
+    const actions = !game && ui.calm ? [] : casts(game, f, time);
+    const poses = new Map(), reactions = new Map();
+    for (const action of actions) {
+      poses.set(action.cell, action);
+      if (ui.calm || action.age < 0 || action.age > .16) continue;
+      for (const target of action.targets) {
+        // 已劝退的来客只留下短暂的后仰残像，不参与索敌、点选和人数统计。
+        const m = target.fallen;
+        if (m) objects.push([py(m.y), () => person(m, time, false, action)]);
+        else reactions.set(target.id, action);
+      }
+    }
+    for (const t of f?.defenses ?? g.towers) {
+      const [x, y] = xy(t.cell);
+      if (drag?.valid && t === drag.card) continue;
+      objects.push([y, () => motion.hero(ctx, t, x, y, time, poses.get(t.cell), ui.calm, !!game)]);
+    }
+    for (const m of f?.units ?? []) {
+      const reaction = reactions.get(m.id);
+      objects.push([py(m.y), () => person(m, time, ui.calm, reaction)]);
+    }
     for (const n of f?.notes ?? []) label(...roadPoint(n), '检' + n.family, 18);
     objects.sort((a, b) => a[0] - b[0]);
     for (const [, draw] of objects) draw();
-    if (!game && !ui.calm) {
-      for (const [i, t] of g.towers.entries()) {
-        const beat = time * .84 + i * .37;
-        const k = (beat % 1) * 2.8;
-        if (k > 1) continue;
-        const [x, y] = xy(t.cell);
-        const target = f.units.find(m => Math.hypot(px(m.x) - x, py(m.y) - y) < 224);
-        if (target) strike(ctx, x, y - 37, px(target.x), py(target.y) - 28, t, k, towers[t.type].color, false);
+    for (const action of actions) castLight(ctx, action, ui.calm, actions.length > 4);
+    if (game) for (const m of f?.units ?? []) status(m, time);
+    if (drag && drag.cell >= 0) {
+      const [x, y] = xy(drag.cell);
+      if (drag.valid) {
+        selection(drag.cell, true);
+        motion.hero(ctx, { ...drag.card, cell: drag.cell }, x, y, time, null, true);
+        const swap = g.towers.some(t => t !== drag.card && t.cell === drag.cell);
+        const cost = g.cards.includes(drag.card) ? towers[drag.card.type].cost + '块 · ' : '';
+        const action = swap ? '交换' : drag.card.cell !== undefined ? '调位' : '上阵';
+        label(x, y - 108, cost + action, 26);
+      } else {
+        ellipse(x, y, 37, 28, '#aa251785', '#ffdfb6', 4);
+        label(x, y, '×', 38, '#fff2d5', '#8e2821');
+        label(x, y - 82, buildable(drag.cell) ? '无法上阵' : '固定路线', 24, '#fff2d5', '#8e2821');
       }
+    } else if (planning && !drag && buildable(ui.cell)) {
+      selection(ui.cell, g.towers.some(t => t.cell === ui.cell));
     }
-    if (planning) {
-      for (let i = 0; i < W; i++) label(px(i), py(0) - DY / 2 - 18, String.fromCharCode(65 + i), 22);
-      for (let i = 0; i < H; i++) label(23, py(i), String(i + 1), 21);
-      for (const [i, c] of stops.entries()) {
-        const [x, y] = xy(c);
-        label(x, y, ['校门', '食堂', '广场', '车站'][i], 23, '#fff6cb', '#72502a');
-      }
-      if (buildable(ui.cell)) selection(ui.cell, g.towers.some(t => t.cell === ui.cell));
-    }
-    for (const e of f?.effects ?? []) effect(e, time, ui.calm);
+    for (const e of f?.effects ?? []) if (e.kind !== 'cast') effect(e, time, ui.calm);
     if (game && ui.cursor >= 0) {
       const [x, y] = xy(ui.cursor);
       ctx.lineWidth = 5;
@@ -322,5 +386,5 @@ export function createScene(canvas, invalidate) {
       ctx.strokeRect(x - 38, y - 30, 76, 60);
     }
   }
-  return { paint };
+  return { paint, record, current, summon: motion.summon, preview: motion.preview };
 }

@@ -1,19 +1,19 @@
 import {
-  W, CELLS, col, row, stops, trees, address, starNames, stars, colors, towers, enemies, waves,
+  W, CELLS, col, row, stops, starNames, stars, colors, towers, enemies, waves,
   newGame, buildable, canRefresh, refresh, buy, sell, refund, refreshPrice, difficulties, options, merge,
-  roster, withdraw, place, capacity, BENCH_SIZE, formation, bonds, bonuses, statsFor,
-  slotPrice, slotPrices, expand, payout, interest,
-} from './rules.mjs?v=3.0.0';
-import { startBattle, step, STEP } from './battle.mjs?v=3.0.0';
-import { cellAt, createScene } from './scene.js?v=3.0.0';
-import { createRecords } from './records.js?v=3.0.0';
+  roster, withdraw, place, placementError, capacity, BENCH_SIZE, SHOP_SIZE, formation, bonds, bonuses, statsFor,
+  slotPrice, slotPrices, expand, interest,
+} from './rules.mjs?v=0.3.2';
+import { startBattle, step, STEP } from './battle.mjs?v=0.3.2';
+import { cellAt, createScene } from './scene.js?v=0.3.2';
+import { createRecords } from './records.js?v=0.3.2';
 
 const $ = id => document.getElementById(id);
 const records = createRecords();
 const { book } = records;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const scene = createScene($('board'), paint);
-const ui = { shop: false, placing: null, pick: 0, cell: -1, cursor: -1, time: 0, calm: motion.matches };
+const ui = { shop: false, placing: null, drag: null, pick: 0, cell: -1, cursor: -1, time: 0, introUntil: 0, calm: motion.matches };
 let resume = records.load();
 let selectedDifficulty = resume?.difficulty ?? book.unlocked;
 let game = null;
@@ -21,6 +21,8 @@ let speed = 1;
 let back = null;
 let timer;
 let raf;
+let replay = null;
+let cancelDrag = null;
 let lastTime;
 let elapsed = 0;
 let nextSave = 0;
@@ -73,11 +75,13 @@ function toast(text) {
   timer = setTimeout(() => { $('toast').hidden = true; }, 2300);
 }
 function show(title, previous = null) {
+  cancelDrag?.();
   const sheet = $('sheet');
   $('toast').hidden = true;
   $('sheet-title').textContent = title;
   $('back').hidden = !previous;
   back = previous;
+  replay = null;
   $('content').replaceChildren();
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
@@ -85,6 +89,7 @@ function show(title, previous = null) {
   return $('content');
 }
 function close() {
+  replay = null;
   if ($('sheet').open) $('sheet').close();
   loop();
 }
@@ -99,13 +104,18 @@ function save() {
 function loop() {
   cancelAnimationFrame(raf);
   lastTime = performance.now();
-  if (document.hidden || $('sheet').open) return;
+  if (document.hidden) return;
+  if ($('sheet').open) {
+    if (replay) raf = requestAnimationFrame(replay);
+    return;
+  }
   const idle = !ui.calm && (!game || game.towers.length > 0);
   if (idle || game?.phase === 'battle') raf = requestAnimationFrame(tick);
 }
 function tick(now) {
   const fighting = game?.phase === 'battle';
-  if (now - lastTime < (game && !fighting ? 120 : 30)) {
+  const idle = game && !fighting && ui.time >= ui.introUntil;
+  if (now - lastTime < (idle ? 78 : fighting && speed === 2 ? 14 : 30)) {
     raf = requestAnimationFrame(tick);
     return;
   }
@@ -116,6 +126,7 @@ function tick(now) {
     elapsed += dt * speed;
     while (elapsed >= STEP && game.phase === 'battle') {
       step(game);
+      scene.record(game);
       elapsed -= STEP;
     }
     if (game.phase !== 'battle') {
@@ -137,25 +148,19 @@ function tick(now) {
   raf = requestAnimationFrame(tick);
 }
 function battleHud() {
-  const f = game.fight;
+  const f = scene.current(game);
   const left = f.queue.length + f.units.filter(m => m.kind === 'person').length;
   const chief = f.units.find(m => m.type === 9);
   const t = f.defenses.find(item => item.cell === ui.cell);
-  const key = [left, game.coins, game.minutes, game.stats.stopped, chief?.id, ui.cell, t?.off > f.time].join('/');
+  const key = [left, f.coins, f.minutes, f.stopped, chief?.id, ui.cell, t?.off > f.time].join('/');
   if (chief) $('boss-bar').value = chief.hp / chief.max;
   if (key === lastHud) return;
   lastHud = key;
-  $('coins').textContent = game.coins;
-  economy();
+  $('coins').textContent = f.coins;
   $('boss').hidden = !chief;
-  $('minutes').textContent = game.minutes;
-  if (t) {
-    $('prompt').textContent = towers[t.type].name + (t.off > f.time ? ' · 停工' : ' · ' + towers[t.type].role);
-    $('route').textContent = '射程 ' + t.range + ' 格';
-    return;
-  }
-  $('prompt').textContent = '还有 ' + left + ' 人';
-  $('route').textContent = '已劝退 ' + game.stats.stopped + ' 人';
+  $('minutes').textContent = f.minutes;
+  $('prompt').textContent = t ? towers[t.type].name + (t.off > f.time ? ' · 停工' : ' · 射程 ' + t.range)
+    : chief ? '首领' : '剩余 ' + left + ' 人';
 }
 function pickDifficulty() {
   const page = show('选择难度');
@@ -185,11 +190,12 @@ function pickDifficulty() {
 
 function homeText() {
   const mode = difficulties[selectedDifficulty - 1];
-  $('difficulty').textContent = '难度 ' + mode.level + ' · ' + mode.name + '　已解锁 ' + book.unlocked + '/5　›';
-  $('nickname').textContent = book.name + '　·　局末自动上榜　✎';
-  $('best').textContent = resume ? '第 ' + (resume.wave + 1) + ' 波　·　还剩 ' + resume.minutes + ' 分钟'
-    : book.best ? '本机最高分　' + book.best.toLocaleString() : '守住十二波，赶上六点的末班车';
-  $('start').textContent = resume ? '继续值日' : '开始值日';
+  $('difficulty').textContent = '难度 ' + mode.level + ' ›';
+  $('nickname').textContent = book.name + ' · 自动上榜 ✎';
+  $('best').hidden = !resume && !book.best;
+  $('best').textContent = resume ? '第 ' + (resume.wave + 1) + ' 波 · 剩余 ' + resume.minutes + ' 分钟'
+    : '最高分 ' + (book.best ?? 0).toLocaleString();
+  $('start').textContent = resume ? '继续游戏' : '开始游戏';
 }
 function home() {
   if (game) { save(); resume = game; }
@@ -200,7 +206,7 @@ function home() {
   $('home').hidden = false;
   $('board').tabIndex = -1;
   $('hud').hidden = true;
-  $('stage').classList.remove('drawing');
+  ui.shop = false;
   homeText();
   paint();
   close();
@@ -214,7 +220,7 @@ function play(round) {
   ui.pick = 0;
   ui.cell = -1;
   ui.placing = null;
-  ui.shop = false;
+  ui.shop = game.phase === 'ready' && !roster(game).length;
   speed = 1;
   elapsed = 0;
   $('home').hidden = true;
@@ -229,6 +235,7 @@ function nextWave() {
   ui.placing = null;
   ui.cell = -1;
   elapsed = 0;
+  ui.time = Math.max(ui.time, ui.introUntil);
   startBattle(game);
   chime(784, 587);
   update();
@@ -236,7 +243,7 @@ function nextWave() {
 function selectCell(cell) {
   if (!game || cell < 0) return;
   if (game.phase === 'battle') {
-    const f = game.fight;
+    const f = scene.current(game);
     const t = f.defenses.find(item => item.cell === cell);
     if (t && ui.cell === cell) return towerDetails(t);
     ui.cell = t ? cell : -1;
@@ -250,129 +257,205 @@ function selectCell(cell) {
     }
     return;
   }
-  if (!buildable(cell)) return toast(trees.includes(cell) ? '银杏花坛不能上阵。' : '这里是固定路线，请点路旁空地。');
-  if (ui.placing) return deploy(ui.placing, cell);
+  if (!buildable(cell)) return toast('路上不能放人，请点草地。');
   const tower = game.towers.find(t => t.cell === cell);
-  if (tower && ui.cell === cell) return towerDetails(tower);
+  if (ui.placing) {
+    if (ui.placing === tower) return towerDetails(tower);
+    return deploy(ui.placing, cell);
+  }
   ui.cell = ui.cell === cell ? -1 : cell;
-  ui.shop = false;
+  if (tower) {
+    ui.shop = false;
+    ui.placing = tower;
+  } else if (!game.bench.length && !game.towers.length) ui.shop = true;
   update();
 }
 
-// 选格后，轻点「上阵」和向上甩牌落在同一个位置。也可以先选人，再点地面。
-function deploy(t, cell = ui.cell) {
-  if (game.phase !== 'ready') return;
-  close();
-  ui.shop = false;
-  if (!buildable(cell)) {
-    ui.placing = t;
-    ui.cell = -1;
-    update();
-    toast('点路旁空地上阵，点场上人物可互换。');
-    return;
-  }
-  const before = formation(game.towers);
-  const error = place(game, t, cell);
-  ui.placing = error ? t : null;
+function summon(t) {
+  scene.summon(t, ui.time);
+  ui.introUntil = ui.time + .66;
+}
+
+function clearSelection() {
+  ui.placing = null;
   ui.cell = -1;
   update();
+}
+
+function selectCard(t) {
+  if (ui.placing === t) return towerDetails(t);
+  if (buildable(ui.cell)) return deploy(t, ui.cell);
+  ui.placing = t;
+  ui.cell = -1;
+  update();
+}
+
+// 点选、拖放和先选地再买牌都在松手或确认时执行一次，经过同一套羁绊判断。
+function deploy(t, cell) {
+  if (game.phase !== 'ready') return;
+  const before = formation(game.towers);
+  const error = place(game, t, cell);
   if (error) return toast(error);
+  close();
+  ui.shop = false;
+  summon(t);
+  clearSelection();
   const after = formation(game.towers);
   const gained = after.filter((b, i) => b.level > before[i].level);
   const separate = after.some(b => b.misplaced && b.members.includes(t.type));
   if (gained.length) {
-    toast('激活 ' + gained.map(b => b.name + (b.kind === '奇缘' ? '' : ' ' + b.count + ' 人')).join(' · ') + (separate ? ' · 风火需靠近' : ''));
+    toast('激活 ' + gained.map(b => b.name).join(' · ') + (separate ? ' · 风火需靠近' : ''));
     chime(523, 659, 784, 1047);
   } else {
-    if (separate) toast('孙悟空和哪吒靠近到两格内可激活风火。');
+    if (separate) toast('悟空与哪吒靠近到两格内可激活风火。');
     chime(523, 784);
   }
 }
 
-function benchCard(t) {
-  const card = artwork(t, e => {
-    if (!moved || !e.detail) towerDetails(t);
-  });
-  let origin = null;
+// 手指移动超过阈值才接管点击。拖动中不重排面板，以免地图和落点跟着变。
+function draggable(node, getCard, tap = node.onclick) {
+  let origin;
+  let ghost;
   let moved = false;
-  card.onpointerdown = e => {
-    if (!e.isPrimary || e.button !== 0) return;
-    moved = false;
-    origin = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    card.setPointerCapture(e.pointerId);
+  node.onclick = e => {
+    if (!moved || !e.detail) tap(e);
   };
-  card.onpointermove = e => {
+  node.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0 || cancelDrag) return;
+    moved = false;
+    if (!game || game.phase !== 'ready') return;
+    const card = getCard(e);
+    if (!card) return;
+    origin = { id: e.pointerId, x: e.clientX, y: e.clientY, card };
+    node.setPointerCapture(e.pointerId);
+    cancelDrag = () => {
+      moved = true;
+      reset();
+    };
+  };
+  function dropAt(e) {
+    const card = origin.card;
+    const box = $('tray').getBoundingClientRect();
+    const overTray = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+    const recall = card.cell !== undefined && overTray;
+    const cell = overTray ? -1 : cellAt($('board'), e);
+    return { card, cell, overTray, recall, valid: !placementError(game, card, cell) };
+  }
+  node.onpointermove = e => {
     if (origin?.id !== e.pointerId) return;
-    const x = e.clientX - origin.x, y = e.clientY - origin.y;
-    if (Math.hypot(x, y) > 9) moved = true;
-    if (!moved || ui.calm) return;
-    card.classList.add('swiping');
-    card.style.transform = 'translate(' + x * .25 + 'px,' + Math.max(-72, Math.min(0, y)) + 'px) scale(1.1)';
+    if (!moved && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < 9) return;
+    moved = true;
+    const drag = dropAt(e);
+    // 尚未进入格子时用跟手头像，进入地图以后由画布预览真实站位。
+    if (drag.cell < 0 && !drag.recall && !ui.calm) {
+      if (!ghost) {
+        ghost = artwork(drag.card);
+        ghost.className = 'card held';
+        ghost.setAttribute('aria-hidden', 'true');
+        $('stage').append(ghost);
+      }
+      ghost.hidden = false;
+      ghost.style.transform = 'translate3d(' + e.clientX + 'px,' + e.clientY + 'px,0) translate(-50%,-110%)';
+    } else if (ghost) ghost.hidden = true;
+    if (ui.drag && drag.cell === ui.drag.cell && drag.recall === ui.drag.recall) return;
+    ui.drag = drag;
+    ui.cursor = -1;
+    node.classList.add('dragging');
+    $('recall').hidden = drag.card.cell === undefined || game.bench.length === BENCH_SIZE;
+    $('recall').classList.toggle('over', drag.recall);
+    paint();
   };
   function reset() {
     origin = null;
-    card.classList.remove('swiping');
-    card.style.removeProperty('transform');
+    cancelDrag = null;
+    ghost?.remove();
+    ghost = null;
+    if (!ui.drag) return;
+    ui.drag = null;
+    node.classList.remove('dragging');
+    $('recall').hidden = true;
+    paint();
   }
-  card.onpointerup = e => {
-    if (origin?.id !== e.pointerId) return;
-    const dx = e.clientX - origin.x;
-    const up = origin.y - e.clientY;
-    reset();
-    if (up < 28 || up < Math.abs(dx) * .9) return;
-    moved = true;
-    const drop = cellAt($('board'), e);
-    deploy(t, buildable(ui.cell) ? ui.cell : drop);
+  node.onpointercancel = node.onlostpointercapture = e => {
+    if (origin?.id === e.pointerId) reset();
   };
-  card.onpointercancel = card.onlostpointercapture = reset;
+  node.onpointerup = e => {
+    if (origin?.id !== e.pointerId) return;
+    const up = origin.y - e.clientY;
+    const fling = up > 28 && up > Math.abs(e.clientX - origin.x) * .9;
+    const { card, cell, recall, overTray } = dropAt(e);
+    moved ||= Math.hypot(e.clientX - origin.x, up) >= 9;
+    reset();
+    if (!moved) return;
+    if (recall) {
+      if (game.bench.length === BENCH_SIZE) return toast('暂存已满。');
+      return toBench(card);
+    }
+    if (cell >= 0) {
+      if (cell !== card.cell) deploy(card, cell);
+    } else if (fling && overTray && game.bench.includes(card) && buildable(ui.cell)) {
+      deploy(card, ui.cell);
+    }
+  };
+}
+
+function benchCard(t) {
+  const card = artwork(t, () => selectCard(t));
+  draggable(card, () => t);
+  card.setAttribute('aria-pressed', String(ui.placing === t));
   return card;
 }
 
 function changeSpeed() {
   speed = speed === 1 ? 2 : 1;
   $('rate').textContent = '×' + speed;
+  $('rate').setAttribute('aria-label', '当前 ' + speed + ' 倍速，点击切换');
   toast(speed === 2 ? '战斗已切换到二倍速' : '战斗已恢复一倍速');
 }
 function update() {
+  cancelDrag?.();
   const fighting = game.phase === 'battle';
-  $('stage').classList.toggle('drawing', ui.shop);
   $('draft').hidden = !ui.shop;
   $('toolbar').hidden = ui.shop;
+  $('formation').hidden = fighting;
+  $('combat').hidden = !fighting;
+  $('rate').hidden = !fighting;
+  $('commands').hidden = fighting;
   $('boss').hidden = true;
   $('minutes').textContent = game.minutes;
   $('coins').textContent = game.coins;
   $('rate').textContent = '×' + speed;
-  $('wave').textContent = '第 ' + (game.wave + 1) + ' 波 / 12';
-  $('forecast').textContent = '难度 ' + game.difficulty + ' · ' + waves[game.wave].title;
+  $('rate').setAttribute('aria-label', '当前 ' + speed + ' 倍速，点击切换');
+  $('wave').textContent = (game.wave + 1) + '/' + waves.length + ' 波';
+  $('wave').setAttribute('aria-label', '第 ' + (game.wave + 1) + ' 波，查看来客');
+  const selected = !fighting && ui.placing;
+  $('details').hidden = !selected;
+  if (selected) {
+    $('details').textContent = towers[selected.type].name + ' ›';
+    $('details').onclick = () => towerDetails(selected);
+  }
   if (fighting) {
     lastHud = '';
     battleHud();
-    $('commands').replaceChildren(button('本波来客', inspectWave), button('图鉴', () => gallery()), button('暂停', pause, 'primary'));
   } else if (ui.shop) renderShop();
   else {
-    const tower = game.towers.find(t => t.cell === ui.cell);
-    const count = options(game).length;
-    const moving = ui.placing;
-    const full = game.towers.length >= capacity(game);
-    const buttons = [];
-    $('route').textContent = game.wave === waves.length - 1 ? '最终波' : '过波 +' + payout(game) + ' 块';
-    if (moving) {
-      $('prompt').textContent = towers[moving.type].name + (full && game.bench.includes(moving) ? ' · 点人物交换' : ' · 点地面上阵');
-      buttons.push(button('取消', () => { ui.placing = null; update(); }));
-    } else {
-      $('prompt').textContent = tower ? stars[tower.rank] + ' ' + towers[tower.type].name
-        : ui.cell >= 0 ? address(ui.cell) + (game.bench.length ? ' · 上滑暂存牌' : ' · 已选中')
-        : !roster(game).length ? '先抽牌购买' : full ? '已满员 · 可换人' : game.bench.length ? '点地面选格' : '上阵位有空余';
-      buttons.push(button('抽牌', openShop, 'draw-button'));
-      if (tower) buttons.push(button('详情', () => towerDetails(tower)));
-      else buttons.push(button(count ? '升星 ' + count : '合成', () => workshop(), count ? 'fuse' : 'pill'));
-      const start = button('迎战', nextWave, 'primary');
-      start.disabled = !game.towers.length;
-      buttons.push(start);
+    const sets = options(game);
+    const buttons = [button('抽牌', openShop, 'draw-button')];
+    if (sets.length) {
+      const name = sets.length === 1 ? towers[sets[0][0].type].name : '';
+      buttons.push(button(name + '升星', () => workshop(), 'fuse'));
     }
+    if (selected || ui.cell >= 0) buttons.push(button('取消', clearSelection));
+    const start = button('迎战', nextWave, 'primary');
+    start.disabled = !game.towers.length;
+    buttons.push(start);
     $('commands').replaceChildren(...buttons);
+    const price = slotPrice(game);
+    $('capacity').textContent = '上阵 ' + game.towers.length + '/' + capacity(game);
+    $('expand').hidden = !price;
+    $('expand').textContent = price ? '扩位 ' + price + '块' : '';
+    $('expand').disabled = !price || game.coins < price;
   }
-  economy();
   lineup();
   save();
   paint();
@@ -382,6 +465,7 @@ function update() {
 function openShop() {
   ui.shop = true;
   ui.placing = null;
+  if (game.towers.some(t => t.cell === ui.cell)) ui.cell = -1;
   ui.pick = game.cards.findIndex(t => t && towers[t.type].cost <= game.coins);
   update();
 }
@@ -393,12 +477,14 @@ function renderShop() {
   $('hand').replaceChildren(...game.cards.map((card, i) => {
     if (!card) return el('span', '已售', 'sold');
     const node = artwork(card, () => choose(i));
+    draggable(node, () => card);
     node.style.setProperty('--i', i);
     if (completes(card)) node.append(el('span', '升星', 'match'));
     return node;
   }));
   choose(game.cards[ui.pick] ? ui.pick : game.cards.findIndex(Boolean));
 }
+
 function choose(i) {
   const card = game.cards[i];
   if (i >= 0 && !card) return;
@@ -412,39 +498,44 @@ function choose(i) {
     if (game.cards[k]) node.setAttribute('aria-pressed', String(k === i));
   });
   if (!card) {
-    $('chosen').textContent = '本手已售完';
-    $('card-info').textContent = '花 ' + refreshPrice(game) + ' 块刷新五张新牌。过波后商店保留原样。';
+    $('chosen').textContent = '已售完';
+    $('card-info').textContent = '刷新可更换本手的 ' + SHOP_SIZE + ' 张牌';
     return;
   }
   const def = towers[card.type];
   const full = game.bench.length === BENCH_SIZE;
   const matched = completes(card);
-  const hints = [affinities(card.type)];
-  if (game.coins < def.cost) hints.push('还差 ' + (def.cost - game.coins) + ' 块');
-  else if (full && !matched) hints.push('暂存区已满，请先上阵、合成或出售');
-  else if (matched) hints.push(full ? '可直接买入升星' : '买入后可升二星');
-  else {
+  const canDeploy = buildable(ui.cell) && !placementError(game, card, ui.cell);
+  let hint = '拖到草地直接上阵，点购买放入暂存';
+  if (game.coins < def.cost) hint = '还差 ' + (def.cost - game.coins) + ' 块';
+  else if (full) hint = matched ? '暂存已满，可直接买入升星' : '暂存已满，先上阵、升星或出售';
+  else if (canDeploy) hint = '购买后放在选中的位置';
+  else if (matched) hint = '再买一张即可升星';
+  else if (game.towers.length >= capacity(game)) hint = '拖到场上人物可换人，点购买可暂存';
+  else if (roster(game).length) {
     const current = formation(game.towers);
-    const preview = game.towers.filter(t => t.cell !== ui.cell);
-    const unlocked = formation([...preview, { ...card, cell: buildable(ui.cell) ? ui.cell : undefined }])
-      .filter((b, index) => b.level > current[index].level);
-    if (unlocked.length) hints.push('可激活' + unlocked.map(b => b.name).join('、'));
-    if (copies(card)) hints.push('已有 ' + copies(card) + ' 张一星');
+    const unlocked = formation([...game.towers, card]).filter((b, j) => b.level > current[j].level);
+    hint = unlocked.length ? '上阵激活 ' + unlocked.map(b => b.name).join(' · ') : affinities(card.type);
+    if (copies(card)) hint += ' · 已有 ' + copies(card) + ' 张';
   }
   $('chosen').textContent = def.name + ' · ' + def.role;
-  $('card-info').replaceChildren(el('b', hints.join('　')), el('span', def.details[0]));
+  $('card-info').textContent = hint;
   $('purchase').disabled = game.coins < def.cost || (full && !matched);
-  $('purchase').textContent = (full && matched ? '购买升星' : '购买') + ' · ' + def.cost + ' 块';
+  const action = full && matched ? '购买升星' : canDeploy ? '购买上阵' : '购买';
+  $('purchase').textContent = action + ' · ' + def.cost + ' 块';
 }
 function purchase() {
   const t = game.cards[ui.pick];
   if (!t || game.coins < towers[t.type].cost) return;
   if (game.bench.length === BENCH_SIZE && completes(t)) return workshop(t);
+  if (buildable(ui.cell) && !placementError(game, t, ui.cell)) return deploy(t, ui.cell);
   if (!buy(game, t)) return;
   chime(659, 988);
-  ui.pick = game.cards.findIndex(card => card && towers[card.type].cost <= game.coins);
+  ui.cell = -1;
+  ui.shop = false;
+  ui.placing = t;
   update();
-  toast(towers[t.type].name + ' 已暂存' + (copies(t) >= 3 ? '，可合成二星。' : '，选格后上滑卡牌上阵。'));
+  toast(game.towers.length < capacity(game) ? '已暂存，点草地上阵' : '已暂存，点场上人物交换');
 }
 function reroll() {
   if (!refresh(game)) return;
@@ -452,19 +543,9 @@ function reroll() {
   openShop();
 }
 
-function economy() {
-  const f = game.fight;
-  const price = slotPrice(game);
-  $('capacity').textContent = '上阵 ' + game.towers.length + '/' + capacity(game);
-  $('earnings').textContent = game.wave === waves.length - 1 ? (f ? '击退 +' + f.bounty + ' ›' : '最终波 · 钱袋 ›') : f ? '击退 +' + f.bounty + ' · 利息 +' + f.interest + ' ›'
-    : '预计利息 +' + interest(game.coins) + ' ›';
-  $('expand').hidden = !!f;
-  $('expand').textContent = price ? '解锁一位 · ' + price + ' 块' : '位置已全开';
-  $('expand').disabled = !price || game.coins < price;
-}
 function budget() {
-  const page = show('钱袋 · ' + game.coins + ' 块');
-  const f = game.fight;
+  const f = scene.current(game);
+  const page = show('钱袋 · ' + (f?.coins ?? game.coins) + ' 块');
   const earned = f ? f.interest : interest(game.coins);
   const final = game.wave === waves.length - 1;
   const harvest = bonuses(game.towers).harvest;
@@ -491,50 +572,23 @@ function unlockSlot() {
 }
 
 function lineup() {
-  const team = formation(game.towers);
-  const pairs = team.filter(b => b.kind === '奇缘' && b.level);
-  const nodes = team.filter(b => b.kind !== '奇缘').map(b => {
-    const chip = el('span', b.name + b.count, 'bond level-' + b.level);
-    chip.title = b.level ? b.describe(b.value) : '凑齐两人激活';
-    return chip;
-  });
-  const title = el('b', '羁绊 ›');
-  if (pairs.length) title.append(el('small', '奇缘 ' + pairs.length));
-  $('synergies').replaceChildren(title, ...nodes);
-  $('reserves').hidden = game.phase === 'battle';
+  const count = formation(game.towers).filter(b => b.level).length;
+  $('synergies').textContent = count ? '羁绊 ' + count : '羁绊';
+  $('synergies').classList.toggle('active', count > 0);
+  $('reserves').hidden = game.phase === 'battle' || ui.shop || !game.bench.length;
   if ($('reserves').hidden) return;
-  $('bench-count').replaceChildren(el('b', '暂存区'), el('span', game.bench.length + ' / ' + BENCH_SIZE));
+  $('bench-count').replaceChildren(el('b', '暂存'), el('span', game.bench.length + '/' + BENCH_SIZE));
   const fusible = new Set(options(game).flat());
-  const slots = Array.from({ length: BENCH_SIZE }, (_, i) => {
-    const t = game.bench[i];
-    if (!t) {
-      const slot = button('＋', fillSlot, 'vacancy');
-      slot.setAttribute('aria-label', '将场上人物移到暂存区');
-      return slot;
-    }
+  $('bench').replaceChildren(...game.bench.map(t => {
     const card = benchCard(t);
-    if (t === ui.placing) card.classList.add('selected');
     if (fusible.has(t)) card.classList.add('lit');
     return card;
-  });
-  $('bench').replaceChildren(...slots);
+  }));
 }
 
-function fillSlot() {
-  if (!game.towers.length) return benchView();
-  const selected = game.towers.find(t => t.cell === ui.cell);
-  if (selected) return toBench(selected);
-  const page = show('选择暂存的人物');
-  const grid = el('div', undefined, 'collection');
-  for (const t of game.towers) {
-    const slot = el('div', undefined, 'entry');
-    slot.append(artwork(t, () => toBench(t)), el('span', address(t.cell)));
-    grid.append(slot);
-  }
-  page.append(notes('点一张场上人物牌将其收回暂存区。'), grid);
-}
 function toBench(t) {
   if (!withdraw(game, t)) return;
+  ui.shop = false;
   ui.placing = null;
   ui.cell = -1;
   close();
@@ -566,12 +620,19 @@ function completes(card) {
 }
 function locationOf(t) {
   if (game.cards.includes(t)) return '新牌';
-  return game.bench.includes(t) ? '暂存 ' + (game.bench.indexOf(t) + 1) : address(t.cell);
+  if (game.bench.includes(t)) return '暂存 ' + (game.bench.indexOf(t) + 1);
+  const deployed = game.towers.filter(c => c.type === t.type && c.rank === t.rank).sort((a, b) => a.cell - b.cell);
+  if (deployed.length < 2) return '场上';
+  const index = deployed.findIndex(c => c.cell === t.cell);
+  const vertical = row(deployed[0].cell) !== row(deployed.at(-1).cell);
+  if (index === 0) return vertical ? '场上最上方' : '场上最左侧';
+  if (index === deployed.length - 1) return vertical ? '场上最下方' : '场上最右侧';
+  return '场上第 ' + (index + 1) + ' 位';
 }
 function benchView() {
   const page = show('暂存区 · ' + game.bench.length + '/' + BENCH_SIZE);
   const here = () => benchView();
-  page.append(notes('购买的牌保存在这里。点地面高亮格子，向上滑动暂存牌或点「上阵」。上场后才计入羁绊。'));
+  page.append(notes('拖人物到草地，或先点人物再点空地。上阵后才计入羁绊。'));
   if (game.bench.length) {
     const grid = el('div', undefined, 'collection');
     for (const t of game.bench) grid.append(artwork(t, () => towerDetails(t, here)));
@@ -579,10 +640,38 @@ function benchView() {
   } else page.append(notes('还没有暂存的牌。'));
   page.append(bar(button('羁绊详情', () => gallery(1, here)), button('返回', close, 'primary')));
 }
+function showSkill(page, t) {
+  const art = artwork(t);
+  const stage = el('canvas', undefined, 'skill-stage');
+  stage.width = 840;
+  stage.height = 412;
+  stage.setAttribute('role', 'img');
+  stage.setAttribute('aria-label', towers[t.type].name + ' · ' + towers[t.type].role + '招式演示');
+  const toggle = button('', () => display(stage.hidden), 'skill-toggle');
+  page.append(art, stage, toggle);
+  function display(playing) {
+    art.hidden = playing;
+    stage.hidden = !playing;
+    toggle.textContent = playing ? '查看卡面' : '演示招式';
+    let seconds = 0;
+    replay = playing ? now => {
+      if (now - lastTime >= 30) {
+        seconds += Math.min(.12, (now - lastTime) / 1000);
+        lastTime = now;
+        const loaded = scene.preview(stage, t, seconds, ui.calm);
+        if (ui.calm && loaded) return;
+      }
+      raf = requestAnimationFrame(replay);
+    } : null;
+    loop();
+  }
+  display(!ui.calm);
+}
 function profile(page, t, active) {
   const def = towers[t.type];
   const stats = statsFor(t, bonuses(active ? game.towers : []), active ? game.wave : 0, active ? game.towers : []);
-  page.append(artwork(t), el('p', def.cost + ' 费 · ' + def.role + ' · ' + affinities(t.type), 'center'),
+  showSkill(page, t);
+  page.append(el('p', def.cost + ' 费 · ' + def.role + ' · ' + affinities(t.type), 'center'),
     notes((active ? '本波' : '基础') + '　威力 ' + Math.round(stats.power) + '　射程 ' + stats.range + ' 格　间隔 ' + stats.cooldown.toFixed(2) + ' 秒'),
     el('p', def.details[t.rank]));
 }
@@ -591,7 +680,7 @@ function towerDetails(t, previous) {
   const page = show(towers[t.type].name + ' · ' + locationOf(t), previous);
   profile(page, t, !benched);
   if (game.phase === 'battle') {
-    const time = game.fight.time;
+    const time = scene.current(game).time;
     if (t.off > time) page.append(notes('停工中，还剩 ' + (t.off - time).toFixed(1) + ' 秒。'));
     page.append(bar(button('继续迎战', close, 'primary')));
     return;
@@ -599,8 +688,14 @@ function towerDetails(t, previous) {
   const actions = [];
   if (options(game).some(group => group.includes(t))) actions.push(button('合成升星', () => workshop(t), 'fuse'));
   if (!benched && game.bench.length < BENCH_SIZE) actions.push(button('暂存', () => toBench(t)));
-  const target = benched && buildable(ui.cell) ? ' · ' + address(ui.cell) : '';
-  actions.push(button(benched ? '上阵' + target : '调位', () => deploy(t, benched ? ui.cell : -1), 'primary'));
+  actions.push(button(benched ? '上阵' : '调位', () => {
+    close();
+    if (benched && buildable(ui.cell)) return deploy(t, ui.cell);
+    ui.placing = t;
+    ui.cell = t.cell ?? -1;
+    update();
+    toast('点草地放置，点人物交换');
+  }, 'primary'));
   const sale = button('出售 · ' + refund(t) + ' 块', () => {
     const confirm = show('出售人物？', () => towerDetails(t, previous));
     confirm.append(el('p', '出售' + starNames[t.rank] + towers[t.type].name + '，收回 ' + refund(t) + ' 块。'),
@@ -615,9 +710,27 @@ function towerDetails(t, previous) {
   sale.disabled = roster(game).length < 2;
   page.append(bar(...actions), bar(button('查看各星技能', () => inspectCard(t, () => towerDetails(t, previous))), sale));
 }
+function upgrade(members, keep) {
+  const t = merge(game, members, keep);
+  if (!t) return;
+  if (t.rank === 2) records.discover(t.type);
+  if (t.cell !== undefined) summon(t);
+  chime(392, 523, 659, 784, 988, 1047);
+  ui.shop = false;
+  ui.pick = 0;
+  close();
+  clearSelection();
+  toast(towers[t.type].name + ' 升至' + starNames[t.rank]);
+}
 function workshop(filter = null) {
   const incoming = filter && game.cards.includes(filter) ? filter : null;
   const groups = options(game, incoming).filter(group => !filter || group.includes(filter));
+  // 只有一组材料且最多一人在场时，保留上阵位置就不必再让玩家选一次。
+  if (groups.length === 1 && groups[0].length === 3) {
+    const group = groups[0];
+    const field = group.filter(t => t.cell !== undefined);
+    if (field.length <= 1) return upgrade(group, field[0] ?? group.find(t => t !== incoming));
+  }
   const page = show('三合一升星', filter && !incoming ? () => towerDetails(filter) : null);
   page.append(notes(incoming ? '选位置后支付 ' + towers[incoming.type].cost + ' 块，使用新牌和两张同名一星牌直接升星。'
     : '三张同名同星人物可合成，最多三星。选择要保留的位置，另两张会消耗。'));
@@ -641,19 +754,6 @@ function workshop(filter = null) {
     page.append(el('h3', heading), notes(towers[type].details[rank + 1]));
     const choices = el('div', undefined, 'choices');
     const actions = bar();
-    function commit(keep) {
-      const t = merge(game, [...selected], keep);
-      if (!t) return;
-      if (t.rank === 2) records.discover(t.type);
-      chime(392, 523, 659, 784, 988, 1047);
-      ui.shop = false;
-      ui.cell = t.cell ?? -1;
-      ui.pick = 0;
-      ui.placing = null;
-      close();
-      update();
-      towerDetails(t);
-    }
     function refresh() {
       choices.replaceChildren(...group.map(t => {
         const choice = button(locationOf(t), () => {
@@ -666,7 +766,7 @@ function workshop(filter = null) {
         return choice;
       }));
       actions.replaceChildren(...(selected.size === 3
-        ? [...selected].filter(t => t !== incoming).map(t => button('留在' + locationOf(t), () => commit(t), 'primary'))
+        ? [...selected].filter(t => t !== incoming).map(t => button('留在' + locationOf(t), () => upgrade([...selected], t), 'primary'))
         : [notes('已选 ' + selected.size + '/3，请再选 ' + (3 - selected.size) + ' 张。')]));
     }
     if (group.length > 3) page.append(notes('先取消一个选中位置，再选另一张同级牌。'), choices);
@@ -720,7 +820,7 @@ function gallery(tab = 0, previous = null) {
   } else if (tab === 1) bondsInto(page);
   else {
     const grid = el('div', undefined, 'collection');
-    page.append(notes('三星收集 ' + book.threeStars.length + '/' + towers.length + '　·　点人物查看各星属性和技能'));
+    page.append(notes('三星收集 ' + book.threeStars.length + '/' + towers.length + '　·　点人物查看招式演示和各星属性'));
     const entries = towers.map((def, type) => ({ type, cost: def.cost }));
     entries.sort((a, b) => a.cost - b.cost).forEach(({ type }) => {
       const owned = game ? roster(game).filter(t => t.type === type) : [];
@@ -746,7 +846,7 @@ function inspectVisitor(m) {
   else if (m.kind === 'echo') page.append(el('p', '纸分身会骗走攻击，抵达车站不会扣时间。'));
   else page.append(el('p', '「' + enemy.line + '」'), notes(enemy.detail));
   if (m.family) page.append(notes('家庭编号 ' + m.family + '，孩子的检讨书能让同编号的家长破防。'));
-  const f = game.fight;
+  const f = scene.current(game);
   const effects = { arrive: '即将插队', stun: '发呆', marked: '已点名', silent: '禁言', claim: '坐地', breath: '吸气' };
   for (const [key, text] of Object.entries(effects)) {
     if (m[key] > f.time) page.append(notes(text + '　' + (m[key] - f.time).toFixed(1) + ' 秒'));
@@ -756,7 +856,7 @@ function inspectVisitor(m) {
 function inspectWave() {
   const wave = waves[game.wave];
   const page = show('第 ' + (game.wave + 1) + ' 波');
-  page.append(el('h3', wave.title), notes('预计到访 ' + wave.order.length + ' 人，不含增援。'));
+  page.append(el('h3', '难度 ' + game.difficulty + ' · ' + wave.title), notes('预计到访 ' + wave.order.length + ' 人，不含增援。'));
   for (const type of new Set(wave.order)) {
     const enemy = enemies[type];
     page.append(el('h3', enemy.name + ' × ' + wave.order.filter(i => i === type).length), notes(enemy.detail));
@@ -764,11 +864,11 @@ function inspectWave() {
   page.append(bar(button('返回校园', close)));
 }
 function help(previous = null) {
-  const page = show('准时下班指南', previous);
+  const page = show('沙沙塔防 · 玩法', previous);
   for (const [heading, text] of [
     ['五档难度', '初次从难度 1 开始。通关已解锁的最高难度才能开启下一档，最高难度 5。可在首页切换。'],
-    ['一、先抽牌', '开局 6 块。点「抽牌」看五张卡，选中后点「购买」放入六格暂存区。可以连买，刷新一次 2 块。跨波保留当前手牌和已售位置，只有付费刷新才会换牌。'],
-    ['二、点地面，上滑出战', '选中路边空格，再把暂存牌往上甩，或点卡牌选「上阵」。也可先点上阵，再点位置。选中场上人物后上阵可以换人。点两次场上人物可调位、暂存或出售。初始两个上阵位，点「解锁一位」花钱扩充到最多七位。'],
+    ['一、拖牌上阵', '开局有 6 块。把商店里的人物拖到草地即可购买并上阵。也可以点「购买」放入暂存，再点草地。每次展示三张，付费刷新才换牌，跨波保留。'],
+    ['二、调位和换人', '直接拖动场上人物调位，拖到另一人身上交换，拖回底部暂存。也可以点人物再点位置，点两次人物查看详情或出售。初始两位，点「扩位」花钱增加上阵人数，最多七位。'],
     ['三、费用看颜色，实力看星级', '1 块白色、2 块浅蓝、3 块深蓝、4 块紫色、5 块金色。买到的都是一星。三张同名同星合成一张，最多三星。每次升星增加威力、射程与攻速，并强化技能。满仓时也能购买第三张直接合成。'],
     ['四、搭配与收入', '阵营和职业两人激活、四人强化，指定两人还能触发奇缘。击退来客得 1 块，首领 5 块，分身和占座包不计。进入下一波得 2 块，加山河奖励及利息。开战时每存 10 块得 1 块利息，最多 4 块。卖出一星返原价，二星、三星分别比合成总价少 1、3 块。至少留一人。'],
     ['五、守住固定路线', '来客从校门经过食堂、广场去车站。孩子的检讨书能让同编号的家长清盾、发呆三秒并损失三成嘴硬值。迎战时点来客可暂停看状态。'],
@@ -887,7 +987,7 @@ function restart() {
 }
 function pause() {
   save();
-  const page = show('值日暂停');
+  const page = show('游戏暂停');
   const stack = el('div', undefined, 'stack');
   const sound = button('', () => {
     records.sound(book.sound === false);
@@ -914,10 +1014,14 @@ $('sheet').addEventListener('click', e => {
   const r = $('sheet').getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
 });
-$('board').onclick = e => {
+draggable($('board'), e => {
+  const cell = cellAt($('board'), e, game.towers);
+  return game.towers.find(t => t.cell === cell);
+}, e => {
+  if (!game) return;
   ui.cursor = -1;
-  selectCell(cellAt($('board'), e));
-};
+  selectCell(cellAt($('board'), e, game.towers));
+});
 $('board').onfocus = () => {
   if (!game || !$('board').matches(':focus-visible')) return;
   ui.cursor = ui.cell >= 0 ? ui.cell : stops[0];
@@ -941,14 +1045,16 @@ $('board').addEventListener('keydown', event => {
 document.addEventListener('keydown', e => {
   if (!game || $('sheet').open) return;
   if (e.key === 'Escape') {
-    if (ui.shop) foldShop();
-    else if (ui.placing) { ui.placing = null; update(); }
+    if (cancelDrag) cancelDrag();
+    else if (ui.shop) foldShop();
+    else if (game.phase === 'ready' && (ui.placing || ui.cell >= 0)) clearSelection();
     else pause();
   }
-  if (ui.shop && /^[1-5]$/.test(e.key)) choose(Number(e.key) - 1);
+  if (ui.shop && Number(e.key) >= 1 && Number(e.key) <= SHOP_SIZE) choose(Number(e.key) - 1);
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    cancelDrag?.();
     save();
     if (game?.phase === 'battle' && !$('sheet').open) pause();
   }

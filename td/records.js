@@ -1,4 +1,4 @@
-import { summary, towers, waves, difficulties } from './rules.mjs?v=3.0.0';
+import { summary, towers, waves, difficulties, SHOP_SIZE } from './rules.mjs?v=0.3.2';
 import { points } from './score.mjs?v=1.0.0';
 
 const SAVE = 'teacher-td:round:v3';
@@ -54,7 +54,7 @@ export function createRecords() {
       if (!game || game.id === book.last?.id || !waves[game.wave] || !game.minutes
         || !difficulties[game.difficulty - 1] || game.difficulty > book.unlocked
         || !['ready', 'battle'].includes(game.phase) || !Number.isInteger(game.coins)
-        || game.cards?.length !== 5 || !Array.isArray(game.bench)
+        || game.cards?.length !== SHOP_SIZE || !Array.isArray(game.bench)
         || (game.phase === 'battle' && (!game.fight?.path || !game.fight.milestones))) return null;
       return game;
     } catch { return null; }

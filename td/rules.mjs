@@ -2,7 +2,6 @@ export const W = 9;
 export const H = 13;
 export const CELLS = W * H;
 export const stops = [1, 34, 73, 114];
-export const trees = [3, 14, 27, 39, 53, 58, 63, 78, 84, 98, 100, 112];
 
 // 首页、选格和十二波迎战共用同一条路。途经点按路程计数，供插队和首领增援使用。
 const path = Object.freeze([
@@ -18,12 +17,12 @@ export function route() {
 
 export const col = c => c % W;
 export const row = c => Math.floor(c / W);
-export const address = c => String.fromCharCode(65 + col(c)) + (row(c) + 1);
 export const distance = (a, b) => Math.hypot(col(a) - col(b), row(a) - row(b));
 export const starNames = ['一星', '二星', '三星'];
 export const stars = ['★', '★★', '★★★'];
 export const colors = ['#ffffff', '#91e5ff', '#4479ff', '#d19aff', '#ffcf46'];
 export const BENCH_SIZE = 6;
+export const SHOP_SIZE = 3;
 
 // 两张立绘图集各六人。费用固定，星级只改变数值、技能和出手特效。
 // 名称、技能、费用、射程、威力、出手间隔、技能色、各星效果。
@@ -157,7 +156,7 @@ export function expand(game) {
   return true;
 }
 
-export const buildable = c => Number.isInteger(c) && c >= 0 && c < CELLS && !path.includes(c) && !trees.includes(c);
+export const buildable = c => Number.isInteger(c) && c >= 0 && c < CELLS && !path.includes(c);
 export const refund = t => towers[t.type].cost * 3 ** t.rank - [0, 1, 3][t.rank];
 export const refreshPrice = game => game.discount ? 1 : 2;
 const offerPools = colors.map((_, i) => towers.flatMap((def, type) => def.cost === i + 1 ? [type] : []));
@@ -184,9 +183,9 @@ function stock(game) {
   const owned = roster(game);
   const maxed = new Set(owned.filter(t => t.rank === 2).map(t => t.type));
   const pool = [...new Set(owned.map(t => t.type))].filter(type => !maxed.has(type));
-  const featured = Math.floor(Math.random() * 5);
+  const featured = Math.floor(Math.random() * SHOP_SIZE);
   const weights = odds[Math.floor(game.wave / 4)];
-  game.cards = Array.from({ length: 5 }, (_, i) => {
+  game.cards = Array.from({ length: SHOP_SIZE }, (_, i) => {
     // 首手保底一费。之后每手留一格追同名，五费角色也有机会在十二波内凑齐九张。
     if (i === featured) return { type: sample(pool.length ? pool : offerPools[0]), rank: 0 };
     let roll = Math.random() * 100;
@@ -236,10 +235,23 @@ export function withdraw(game, tower) {
   return true;
 }
 
-// 先选格和先选牌都经过这里，满员时允许直接换人。
-export function place(game, card, cell) {
-  if (game.phase !== 'ready' || !roster(game).includes(card)) return '迎战前才能调位。';
+// 落点预览和松手共用同一套规则。商店拖放先确认能上阵，再扣钱。
+export function placementError(game, card, cell) {
+  if (game.phase !== 'ready' || !card) return '迎战前才能调位。';
   if (!buildable(cell)) return '请选择路旁空地或场上人物。';
+  if (game.cards.includes(card)) {
+    if (game.coins < towers[card.type].cost) return '金币不足。';
+    if (game.bench.length >= BENCH_SIZE) return '暂存已满，请先升星或腾出位置。';
+  } else if (!roster(game).includes(card)) return '人物不在队伍中。';
+  if (!game.towers.includes(card) && game.towers.length >= capacity(game) && !game.towers.some(t => t.cell === cell)) {
+    return '上阵已满，可换人或扩位。';
+  }
+}
+
+export function place(game, card, cell) {
+  const error = placementError(game, card, cell);
+  if (error) return error;
+  if (game.cards.includes(card) && !buy(game, card)) return '无法购买这张牌。';
   const target = game.towers.find(t => t.cell === cell);
   const spot = game.bench.indexOf(card);
   if (spot >= 0) {
@@ -248,7 +260,6 @@ export function place(game, card, cell) {
       game.bench[spot] = target;
       game.towers[game.towers.indexOf(target)] = card;
     } else {
-      if (game.towers.length >= capacity(game)) return '上阵已满，点场上人物可以直接互换。';
       game.bench.splice(spot, 1);
       game.towers.push(card);
     }
