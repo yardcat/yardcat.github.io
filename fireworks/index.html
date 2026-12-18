@@ -261,6 +261,21 @@
       pointer-events: none;
     }
 
+    /* 备案号固定在左下角，避开右下角的控制按钮。 */
+    .beian-link {
+      position: absolute;
+      left: 16px;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      z-index: 10;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 11px;
+      line-height: 1.4;
+      letter-spacing: .03em;
+      text-decoration: none;
+    }
+
+    .beian-link:hover { color: rgba(255, 255, 255, 0.85); text-decoration: underline; }
+
     .controls {
       position: absolute;
       right: 14px;
@@ -559,6 +574,7 @@
       <button id="btn-finale" class="btn" type="button">🎆 放波大烟花</button>
       <button id="btn-replay" class="btn" type="button">🔁 重播对话</button>
     </div>
+    <a class="beian-link" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a>
   </div>
 
   <script>

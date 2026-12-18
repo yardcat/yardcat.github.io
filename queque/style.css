@@ -668,3 +668,6 @@ dialog h2 { font: 900 clamp(24px, 5.4vmin, 32px)/1.35 var(--brush); letter-spaci
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* 备案号固定在屏幕底边，落在 .game 的底部内边距里。 */
+.beian-link { position: fixed; left: 50%; bottom: max(3px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 5; color: #f5ecd0a6; font: 500 10px/1.4 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .03em; white-space: nowrap; text-decoration: none; }
+.beian-link:hover { color: #fff; text-decoration: underline; }

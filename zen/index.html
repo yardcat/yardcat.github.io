@@ -138,7 +138,11 @@
     .like[aria-pressed="true"] { color: #a04348; }
     .like[aria-pressed="true"] svg { fill: currentColor; }
     .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .storage-note { grid-area: note; padding: 8px 16px; background: #fff1d3; color: #63491e; font-size: .82rem; }
+    .app-note { grid-area: note; display: grid; }
+    .storage-note { padding: 8px 16px; background: #fff1d3; color: #63491e; font-size: .82rem; }
+    .beian-note { padding: 6px 16px calc(6px + env(safe-area-inset-bottom)); text-align: center; font-size: .74rem; line-height: 1.5; letter-spacing: .03em; color: var(--muted); }
+    .beian-note a { color: inherit; text-decoration: none; }
+    .beian-note a:hover { color: var(--accent); text-decoration: underline; }
 
     @media (max-width: 680px) {
       .app { grid-template-areas: "sidebar" "nav" "note"; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }
@@ -233,7 +237,10 @@
         </div>
       </section>
     </main>
-    <p class="storage-note" id="storage-note" role="status" hidden>浏览器无法保存本次改动。当前页面仍可使用。</p>
+    <div class="app-note">
+      <p class="storage-note" id="storage-note" role="status" hidden>浏览器无法保存本次改动。当前页面仍可使用。</p>
+      <footer class="beian-note"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a></footer>
+    </div>
   </div>
   <template id="exchange-template">
     <article class="exchange">

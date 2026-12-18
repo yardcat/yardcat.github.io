@@ -418,6 +418,7 @@ systemctl status garden          # 状态
 | 数据 | `/opt/garden/data/` |
 | 服务 | systemd `garden`，已 enable，Node 20.2.1（`dnf install nodejs`） |
 | 安全组 | `sg-2vcchwnn7ouurobcoyrj`，入方向已放行 22 / 3389 / ICMP / **8080** |
+| 备案 | `沪ICP备2026070595号-1`（2026-12-18 备案通过）；所有对外页面底部展示备案号并链接 `https://beian.miit.gov.cn/`，新增页面时照抄该页脚 |
 
 **为什么用 8080 而不是 80**：域名未备案，境内节点的 80/443 会被拦截。IP 直连 + 非标端口不受影响，实测首字节 **29ms**。
 

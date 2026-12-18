@@ -175,6 +175,9 @@ h1 span { color: #fff8dc; }
   border-radius: 99px;
 }
 #difficulty { color: #ffdb84; }
+/* 备案号只出现在首页面板底部，进入牌局后随 #home 一起隐藏。 */
+.beian-link { font: 500 max(10px, 2.6cqw)/1.4 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .03em; color: #e9f4eeb3; text-decoration: none; }
+.beian-link:hover { color: #fffae2; text-decoration: underline; }
 .name-link {
   max-width: 100%;
   min-height: 32px;

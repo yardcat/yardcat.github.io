@@ -663,6 +663,23 @@
     }
 
     /* 底部选项操作区 */
+    /* 备案号压在控制卡片底部留白里，不挤占游戏区高度。 */
+    .phone-shell > .beian-link {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(1px + var(--safe-bottom));
+      z-index: 30;
+      text-align: center;
+      font-size: 10px;
+      line-height: 1.2;
+      letter-spacing: .02em;
+      color: var(--text-sub);
+      text-decoration: none;
+    }
+
+    .phone-shell > .beian-link:hover { color: var(--primary-dark); }
+
     .controls {
       position: relative;
       z-index: 20;
@@ -1000,6 +1017,7 @@
         <button class="primary-btn" id="restart-btn">再盛一碗继续哄 🍚</button>
       </div>
     </div>
+    <a class="beian-link" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a>
   </div>
 
   <script>

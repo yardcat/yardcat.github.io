@@ -27,6 +27,13 @@ button:disabled { opacity: .5; cursor: default; }
 h1, h2, p { margin: 0; }
 
 .garden { width: min(100% - 3rem, 80rem); margin: 0 auto; padding: 3rem 0 max(2.5rem, env(safe-area-inset-bottom)); }
+/* 备案号：后院首页底部与麻将入口页共用，夜间主题下用 --ui-muted 保持可读。 */
+.garden-beian { margin-top: 1.5rem; text-align: center; font-size: .78rem; line-height: 1.6; letter-spacing: .04em; color: var(--muted); }
+.garden-beian a { color: var(--ui-muted, var(--muted)); text-decoration: none; }
+.garden-beian a:hover { color: var(--gold); text-decoration: underline; }
+.beian-footer { position: fixed; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 0; text-align: center; font: 12px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; pointer-events: none; }
+.beian-footer a { color: var(--ui-text, inherit); opacity: .55; text-decoration: none; pointer-events: auto; }
+.beian-footer a:hover { opacity: .85; text-decoration: underline; }
 .garden-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.75rem; }
 .version { padding: .22rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; letter-spacing: .08em; white-space: nowrap; }
 .eyebrow { color: var(--gold); font-size: .72rem; font-weight: 600; letter-spacing: .32em; }

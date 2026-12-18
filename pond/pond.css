@@ -7,7 +7,7 @@
   --top: max(14px, env(safe-area-inset-top));
   --bottom: max(14px, env(safe-area-inset-bottom));
   --head: 0px;
-  --foot: 100px;
+  --foot: 116px;
   color-scheme: light;
   font: 16px/1.5 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', serif;
   color: var(--ink);
@@ -157,7 +157,10 @@ canvas { position: absolute; inset: 0; }
   transform: rotate(45deg);
   background: inherit;
 }
-footer { height: var(--foot); display: grid; align-content: center; gap: 12px; z-index: 1; }
+footer { height: var(--foot); display: grid; align-content: center; gap: 8px; z-index: 1; }
+/* 备案号：页脚第三行，跟随底部导航居中。 */
+.beian-link { justify-self: center; color: var(--muted); font: .68rem/1.4 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .03em; text-decoration: none; }
+.beian-link:hover { color: var(--gold); text-decoration: underline; }
 #status {
   text-align: center;
   color: var(--muted);
@@ -252,8 +255,8 @@ progress::-moz-progress-bar { background: #5f9774; }
   main { --head: 54px; }
 }
 @media (max-aspect-ratio: 4/5) {
-  main { --foot: 124px; }
-  footer { gap: 20px; }
+  main { --foot: 136px; }
+  footer { gap: 12px; }
 }
 @media (max-height: 525px) and (orientation: landscape) {
   main { --foot: 0px; --head: 0px; padding: 0; --side: min(100vw - 236px, var(--page) * var(--frame)); }

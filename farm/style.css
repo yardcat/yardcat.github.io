@@ -204,3 +204,6 @@ dt { color: var(--gold); }
 @media (prefers-reduced-motion: reduce) {
   *, *::after { animation: none !important; transition: none !important; }
 }
+/* 备案号放在画廊左下角，沿用玻璃片的深色底，避开顶部工具和底部操作条。 */
+.beian-link { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 6; padding: 4px 11px; border-radius: 999px; background: #191a1bb3; color: #fffaedd9; font: 11px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .03em; text-decoration: none; }
+.beian-link:hover { color: #fff; }
