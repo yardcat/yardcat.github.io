@@ -1,67 +1,115 @@
-import { W, H, towers, colors, row, col, buildable, route, newGame, bonuses, statsFor, isKid, capacity, starNames } from './rules.mjs?v=0.4.2';
-import { position, LEAD_STEPS, CHAT_LIMIT, CHAT_DURATION, pickLine } from './battle.mjs?v=0.4.2';
+import { W, towers, stars, row, col, pads, markers, buildable, route, bonuses, statsFor, isKid, capacity, starNames } from './rules.mjs?v=0.5.0';
+import { position, LEAD_STEPS, CHAT_LIMIT, CHAT_DURATION, pickLine } from './battle.mjs?v=0.5.0';
 import { castLight } from './attack-fx.js?v=0.4.0';
-import { cue, createMotion } from './hero-motion.js?v=0.4.2';
+import { cue, createMotion, pedestal } from './hero-motion.js?v=0.5.0';
+import { createRiverside, WORLD, HEIGHT, WATER } from './riverside.js?v=1.0.0';
 
 const { path } = route();
-// campus-route.webp 的石板路已经铺在底图上。落点、射程与点选共用 900 × 1600 画布上的格距。
-const DX = 87.5, DY = 72;
-const px = x => 85 + x * DX;
-const py = y => 339 + y * DY;
+const DEMO_SPEED = .68;
+const HERO = 186;
+const ROAD = 304;
+const DX = (WORLD - 98 - 91) / (W - 1);
+const px = x => 98 + x * DX;
+const py = y => y ? ROAD : HERO;
 const xy = cell => [px(col(cell)), py(row(cell))];
 const tau = Math.PI * 2;
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const held = (i, n) => Math.floor(i) % n;
 const pose = (s, seq) => seq[held(s, seq.length)];
-const labelFont = size => 'bold ' + size + 'px "Microsoft YaHei",sans-serif';
-const chatSize = 26;
-const chatHalfHeight = 23;
-const chatGap = 10;
-const chatStep = 2 * (chatHalfHeight + 9) + chatGap;
+const visitorSize = m => m.kind === 'bag' ? 40 : m.type === 9 ? 115 : isKid(m.type) ? 81 : 86;
 
-export function cellAt(canvas, event, people = []) {
-  const box = canvas.getBoundingClientRect();
-  const u = (event.clientX - box.left) * 900 / box.width;
-  const v = (event.clientY - box.top) * 1600 / box.height;
-  // 拿起时允许点头和身体，落下时按脚底选格，避免相邻人物挡住空地。
-  const person = people.find(t => {
-    const [x, y] = xy(t.cell);
-    return Math.abs(x - u) < 38 && v > y - 58 && v <= y + 14;
-  });
-  if (person) return person.cell;
-  const x = Math.round((u - px(0)) / DX);
-  const y = Math.round((v - py(0)) / DY);
-  return x >= 0 && x < W && y >= 0 && y < H ? y * W + x : -1;
+// 走出校门和走进小院时，脚步向门槛靠拢。点选、弹道和倒影共用落脚点。
+function roadPoint({ x }) {
+  const edge = Math.min(x, W - 1 - x);
+  return [px(x), ROAD - 53 * Math.max(0, 1 - edge / .8) ** 2];
 }
 
 function attract() {
-  const game = newGame();
-  game.phase = 'home';
-  game.towers = [
-    { cell: 30, type: 12, rank: 1 }, { cell: 42, type: 5, rank: 1 },
-    { cell: 65, type: 13, rank: 0 }, { cell: 88, type: 11, rank: 1 },
-  ];
-  game.fight = { path, units: [], notes: [], effects: [], time: 0 };
-  return game;
+  return {
+    phase: 'home',
+    towers: [
+      { cell: 2, type: 12, rank: 1 }, { cell: 4, type: 13, rank: 0 }, { cell: 6, type: 2, rank: 1 },
+      { cell: 8, type: 1, rank: 0 }, { cell: 10, type: 2, rank: 1 },
+      { cell: 11, type: 0, rank: 0 }, { cell: 13, type: 5, rank: 1, face: -1 },
+    ],
+    fight: { path, units: [], notes: [], effects: [], time: 0 },
+  };
 }
 
-// 拐角前后各半格按二次曲线贴合圆弧路面。战斗判定仍使用原来的格子坐标。
-function roadPoint({ x, y, d }) {
-  const i = Math.round(d);
-  const prev = path[i - 1], cell = path[i], next = path[i + 1];
-  if (prev !== undefined && next !== undefined && cell - prev !== next - cell) {
-    const weight = (.5 - Math.abs(d - i)) ** 2 / 2;
-    x += (col(prev) + col(next) - 2 * col(cell)) * weight;
-    y += (row(prev) + row(next) - 2 * row(cell)) * weight;
+function createCamera(canvas, actors) {
+  let width = 0, left = 0, scale = 1;
+  function move(x) {
+    left = clamp(x, 0, WORLD - width);
   }
-  return [px(x), py(y)];
+  function resize() {
+    const box = canvas.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2.5, 2280 / box.width, 1250 / box.height);
+    const fraction = width ? left / (WORLD - width) : 1;
+    // 窄屏也要完整露出校门和第一个阵位，多出来的高度留给河面和操作区。
+    width = clamp(HEIGHT * box.width / box.height, 354, HEIGHT * 2.6);
+    canvas.width = actors.width = Math.round(box.width * ratio);
+    canvas.height = Math.round(box.height * ratio);
+    actors.height = Math.min(canvas.height - 1, Math.round(canvas.width * WATER / width));
+    scale = width / box.width;
+    move(fraction * (WORLD - width));
+  }
+  function point(event) {
+    const b = canvas.getBoundingClientRect();
+    return [left + (event.clientX - b.left) * scale, (event.clientY - b.top) * scale];
+  }
+  function cellAt(event, people = []) {
+    const [u, v] = point(event);
+    if (u < left || u > left + width || v < 0 || v >= WATER) return -1;
+    const cell = Math.round((u - px(0)) / DX);
+    if (cell < 0 || cell >= W) return -1;
+    const occupied = people.some(t => t.cell === cell);
+    if (buildable(cell) && v >= (occupied ? 84 : 139) && v < 236) return cell;
+    return v >= 236 ? W + cell : -1;
+  }
+  function visitorAt(event, units) {
+    const [u, v] = point(event);
+    let nearest, best = Infinity;
+    for (const m of units) {
+      const [x, y] = roadPoint(m);
+      const h = visitorSize(m);
+      const gap = Math.hypot(x - u, y - h * .5 - v);
+      if (Math.abs(x - u) < h * .5 && v > y - h - 9 && v < y + 7 && gap < best) {
+        nearest = m;
+        best = gap;
+      }
+    }
+    return nearest;
+  }
+  function reveal(cell) {
+    const x = px(col(cell));
+    const margin = Math.min(67, width / 3);
+    move(clamp(left, x - width + margin, x - margin));
+  }
+  resize();
+  return {
+    resize, move, reveal, visitorAt, cellAt,
+    get left() { return left; },
+    get scale() { return scale; },
+    get width() { return width; },
+    get limit() { return WORLD - width; },
+    get middle() { return clamp(Math.round((left + width / 2 - px(0)) / DX), pads[0], pads.at(-1)); },
+    get fraction() { return left / (WORLD - width); },
+  };
 }
+
+const labelFont = size => 'bold ' + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+const chatSize = 13;
+const chatHalfHeight = 12;
+const chatGap = 5;
+const chatStep = 2 * (chatHalfHeight + 5) + chatGap;
 
 // 在头顶和已占气泡的四边找最近的空位。间距包含两侧尖角，仍放不下时跳过这一句。
-function bubbleSpot(anchor, placed, speakers, previous) {
+function bubbleSpot(anchor, placed, speakers, previous, camera) {
   const { x, top, half } = anchor;
-  const edge = half + 12;
-  const home = Math.max(230, top - 58);
-  const xs = [Math.max(edge, Math.min(900 - edge, x)), x - half - 54, x + half + 54];
+  const left = camera.left + half + 6, right = camera.left + camera.width - half - 6;
+  const home = Math.max(62, top - 32);
+  const xs = [clamp(x, left, right), x - half - 32, x + half + 32];
   const ys = [home, home - chatStep, home + chatStep];
   for (const b of placed) {
     const space = half + b.half + chatGap;
@@ -70,11 +118,11 @@ function bubbleSpot(anchor, placed, speakers, previous) {
   }
   let best, cost = Infinity;
   for (const u of xs) for (const v of ys) {
-    // 矮屏只保证画布中间 76% 可见，给上下边缘留出气泡高度。
-    if (u < edge || u > 900 - edge || v < 230 || v > 1370) continue;
+    // 镜头可以随时移动，避开顶栏和水面上的操作区。
+    if (u < left || u > right || v < 54 || v > ROAD - 15) continue;
     if (placed.some(b => Math.abs(u - b.x) < half + b.half + chatGap && Math.abs(v - b.y) < chatStep)) continue;
     let score = Math.abs(u - x) + Math.abs(v - home);
-    if (speakers.some(a => Math.abs(u - a.x) < half + 48 && v > a.top - 45 && v < a.foot + 48)) score += 360;
+    if (speakers.some(a => Math.abs(u - a.x) < half + 33 && v > a.top - 26 && v < a.foot + 24)) score += 180;
     if (previous) score += .65 * (Math.abs(u - previous.x) + Math.abs(v - previous.y));
     if (score < cost) {
       cost = score;
@@ -84,8 +132,12 @@ function bubbleSpot(anchor, placed, speakers, previous) {
   return best;
 }
 
-export function createScene(canvas, invalidate) {
-  const ctx = canvas.getContext('2d');
+export function createScene(canvas, map, invalidate) {
+  const view = canvas.getContext('2d', { alpha: false });
+  const actors = document.createElement('canvas');
+  const ctx = actors.getContext('2d');
+  const camera = createCamera(canvas, actors);
+  const mini = map.getContext('2d');
   const sheets = {};
   function need(key) {
     if (!sheets[key]) {
@@ -98,6 +150,7 @@ export function createScene(canvas, invalidate) {
     return sheets[key];
   }
 
+  const riverside = createRiverside(invalidate);
   const motion = createMotion(need);
   let greetings = [];
   const lastGreeting = new Map();
@@ -145,10 +198,10 @@ export function createScene(canvas, invalidate) {
         const [x, y] = xy(t.cell);
         // 首页的来客也一直在走，按刀光落下的时刻计算落点。
         const targets = f.units.map(m => {
-          const d = (m.d + (born - time) * 1.18 + length) % length;
+          const d = (m.d + (born - time) * DEMO_SPEED + length) % length;
           const [u, v] = roadPoint({ ...position(f, d), d });
-          return { id: m.id, x: u, y: v - 26, gap: Math.hypot(u - x, v - y) };
-        }).filter(m => m.gap > 50).sort((a, b) => a.gap - b.gap);
+          return { id: m.id, x: u, y: v - 38, gap: Math.hypot(u - x, v - y) };
+        }).filter(m => m.gap < 290).sort((a, b) => a.gap - b.gap);
         if (!targets.length) continue;
         const face = targets[0].x < x ? -1 : 1;
         const count = [1, 3, 1, 3, 2, 1, 1, 2, 1, 2, 2, 1, 3, 1, 2, 3][t.type];
@@ -167,7 +220,7 @@ export function createScene(canvas, invalidate) {
         const targets = e.hits.map(m => {
           const [x, y] = roadPoint(m);
           const fallen = m.fallen && { ...m.fallen, id: m.id, x: m.x, y: m.y, d: m.d, hp: 0 };
-          return { id: m.id, x, y: y - m.size, broken: m.broken, fallen };
+          return { id: m.id, x, y: y - visitorSize(m) * .45, broken: m.broken, fallen };
         });
         const action = cue(e, ...xy(e.cell), targets, time);
         if (action) actions.push(action);
@@ -184,12 +237,13 @@ export function createScene(canvas, invalidate) {
     if (border) { ctx.lineWidth = width; ctx.strokeStyle = border; ctx.stroke(); }
   }
   function label(x, y, text, size, color = '#fff6c4', edge = '#482914') {
-    ctx.font = labelFont(size);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeText(text, x, y); }
-    ctx.fillStyle = color;
-    ctx.fillText(text, x, y);
+    view.font = labelFont(size);
+    view.textAlign = 'center';
+    view.textBaseline = 'middle';
+    view.lineJoin = 'round';
+    if (edge) { view.strokeStyle = edge; view.lineWidth = 2.6; view.strokeText(text, x, y); }
+    view.fillStyle = color;
+    view.fillText(text, x, y);
   }
   function sprite(key, source, x, y, h, facing = 1) {
     const img = need(key);
@@ -216,16 +270,15 @@ export function createScene(canvas, invalidate) {
     const [centers, top, sh, sw] = strips[i];
     sprite(i < 3 ? 'gestures' : 'parade', [centers[fr] - sw / 2, top, sw, sh, 1619, 971], x, y, h, direction);
   }
-  const sizeOf = m => m.type === 9 ? 116 : isKid(m.type) ? 56 : 68;
   function person(m, time, calm, reaction) {
     const [x, y] = roadPoint(m);
-    const size = sizeOf(m);
+    const size = visitorSize(m);
     const f = m.face;
     const t = calm || m.stun > time ? 0 : time + .21 * m.id;
     const action = m.acting > time;
     ctx.save();
     const k = reaction ? reaction.age / .16 : 0;
-    if (m.hp === 0) ctx.globalAlpha = 1 - k * k;
+    ctx.globalAlpha = (m.hp === 0 ? 1 - k * k : 1) * Math.min(1, .24 + Math.min(m.x, W - 1 - m.x) * 2.5);
     ellipse(x, y, size * .33, 6, '#52321855');
     if (reaction) {
       const force = m.hp === 0 ? 21 * k : (reaction.powered ? 11 : 6) * Math.sin(Math.PI * k);
@@ -274,21 +327,6 @@ export function createScene(canvas, invalidate) {
     ctx.restore();
     if (m.shield > 0) ellipse(x, y - size * .45, size * .47, size * .59, '#6ae7fe28', '#aef8ff');
   }
-  function status(m, time) {
-    const [x, y] = roadPoint(m);
-    const size = sizeOf(m) + (m.jump > time ? 14 : 0);
-    const top = y - (m.kind === 'bag' ? 41 : size) - 7;
-    const width = m.type === 9 ? 90 : 39;
-    ctx.fillStyle = '#3a201b';
-    ctx.fillRect(x - width / 2, top, width, 8);
-    ctx.fillStyle = m.shield > 0 ? '#80dbff' : '#ff6747';
-    ctx.fillRect(x - width / 2 + 2, top + 2, (width - 4) * Math.max(0, m.hp / m.max), 4);
-    if (m.family) label(x - 23, top, String(m.family), 17, '#fff5a1');
-    if (m.kind === 'bag') label(x, top - 17, Math.max(0, Math.ceil(m.arrive - time)) + '秒', 21);
-    const status = m.stun > time ? '✦' : m.breath > time ? '！' : m.claim > time ? '赔' : m.silent > time ? '禁'
-      : m.jump > time ? '跳' : m.skating > time && m.slow <= time ? '»' : m.kind === 'echo' ? '+1' : '';
-    if (status) label(x, top - 17, status, 21);
-  }
   function ray(x, y, u, v, color, k) {
     const s = Math.max(0, k - .72);
     const pos = a => [x + (u - x) * a, y + (v - y) * a - 105 * a * (1 - a)];
@@ -302,64 +340,38 @@ export function createScene(canvas, invalidate) {
     ctx.stroke();
     ellipse(...pos(k), 6, 6, '#fffada', color);
   }
-  // 战斗快照共用特效对象，排版只留在画布一侧。退场后停在最后一次看到的位置。
-  const chatLayout = new WeakMap();
-  function drawChats(chats, f, time) {
-    if (!chats.length) return;
-    ctx.font = labelFont(chatSize);
-    const speakers = chats.map(e => {
-      const previous = chatLayout.get(e);
-      const cell = e.card?.cell ?? e.cell;
-      const ally = cell !== undefined;
-      const m = !ally && f?.units.find(unit => unit.id === e.speaker);
-      const point = ally ? xy(cell) : m ? roadPoint(m) : previous?.point ?? roadPoint(e);
-      const [x, foot] = point;
-      const height = ally ? 96 : sizeOf(m || e) + (m?.jump > time ? 14 : 0);
-      const half = previous?.half ?? Math.ceil(ctx.measureText(e.text).width / 2) + 17;
-      return { e, previous, point, x, foot, top: foot - height, half, ally };
-    });
-    const placed = [];
-    for (const a of speakers) {
-      const spot = bubbleSpot(a, placed, speakers, a.previous);
-      if (!spot) continue;
-      placed.push(spot);
-      chatLayout.set(a.e, { ...spot, point: a.point });
-      const { x, y, half } = spot;
-      const h = chatHalfHeight;
-      ctx.fillStyle = a.ally ? '#103e3a' : '#552c2b';
-      ctx.strokeStyle = a.ally ? '#8bf5ce' : '#ffbb82';
-      ctx.lineWidth = 2;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(x - half, y - h, half * 2, h * 2, 16);
-      else ctx.rect(x - half, y - h, half * 2, h * 2);
-      ctx.fill();
-      ctx.stroke();
-      const pin = Math.max(x - half + 23, Math.min(x + half - 23, a.x));
-      const dir = y > a.top + 24 ? -1 : 1;
-      ctx.beginPath();
-      ctx.moveTo(pin - 9, y + dir * (h - 2));
-      ctx.lineTo(pin + Math.max(-14, Math.min(14, a.x - pin)), y + dir * (h + 9));
-      ctx.lineTo(pin + 9, y + dir * (h - 2));
-      ctx.stroke();
-      ctx.fill();
-      label(x, y, a.e.text, chatSize, a.ally ? '#edfff7' : '#fff4cc', null);
-    }
+  function rect(c, x, y, w, h, r, fill, stroke, line = 1) {
+    c.beginPath();
+    if (c.roundRect) c.roundRect(x, y, w, h, r);
+    else c.rect(x, y, w, h);
+    if (fill) { c.fillStyle = fill; c.fill(); }
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = line; c.stroke(); }
+  }
+  function status(m, time) {
+    const [x, y] = roadPoint(m);
+    const top = y - visitorSize(m) - 10 - (m.jump > time ? 14 : 0);
+    const w = m.type === 9 ? 77 : 41;
+    const progress = clamp(m.hp / m.max, 0, 1);
+    const bar = view.createLinearGradient(0, top + 1, 0, top + 6);
+    bar.addColorStop(0, m.shield ? '#d5fcff' : '#ffb0a5');
+    bar.addColorStop(1, m.shield ? '#419ddd' : '#ec423d');
+    rect(view, x - w / 2, top, w, 7, 4, '#562d26', '#ffe7b4', .7);
+    rect(view, x - w / 2 + 1, top + 1, (w - 2) * progress, 5, 3, bar);
+    if (m.family) label(x - w / 2 - 6, top + 4, String(m.family), 11, '#fff5a1');
+    const symbol = m.kind === 'bag' ? Math.max(0, Math.ceil(m.arrive - time)) + '秒'
+      : m.stun > time ? '✦' : m.breath > time ? '！' : m.claim > time ? '赔'
+      : m.silent > time ? '禁' : m.jump > time ? '跳' : m.skating > time && m.slow <= time ? '»'
+      : m.kind === 'echo' ? '+1' : '';
+    if (symbol) label(x, top - 10, symbol, 14);
   }
   function effect(e, time, calm) {
-    const k = (time - e.born) / (e.end - e.born);
-    const x = px(e.x), y = py(e.y);
-    if (e.kind === 'stamp') {
-      const w = Math.min(777, 24 + e.text.length * 24);
-      const cx = Math.max(w / 2 + 8, Math.min(892 - w / 2, x));
-      const cy = y - 53 - (calm ? 0 : k * 27);
-      label(cx, cy, e.text, 24, e.color);
-    } else if (!calm && e.kind === 'bloom') {
+    const k = clamp((time - e.born) / (e.end - e.born), 0, 1);
+    const x = px(e.x), y = e.y ? roadPoint(e)[1] : HERO;
+    if (!calm && (e.kind === 'bloom' || e.kind === 'wave')) {
       ctx.globalAlpha = 1 - k;
-      ellipse(x, y - 22, 96 * k, 74 * k, e.color + '44', e.color, 5);
+      const radius = (e.kind === 'wave' ? 175 : 83) * k;
+      ellipse(x, y - 22, radius, radius * .64, e.color + '33', e.color, 3);
       ctx.globalAlpha = 1;
-    } else if (!calm && e.kind === 'wave') {
-      ellipse(x, y, 200 * k, 163 * k, null, e.color, 4);
     } else if (e.kind === 'plane' && !calm) {
       const dx = px(e.ex) - x, dy = py(e.ey) - y;
       ctx.save();
@@ -375,152 +387,268 @@ export function createScene(canvas, invalidate) {
       ctx.stroke();
       ctx.restore();
     } else if (e.kind === 'ray') {
-      ray(x, y - 58, px(e.ex), py(e.ey) - 29, e.color, calm ? 1 : k);
+      const to = e.ey ? roadPoint({ x: e.ex })[1] - 36 : HERO - 31;
+      ray(x, y - 48, px(e.ex), to, e.color, calm ? 1 : k);
     }
   }
-  function focus({ cell, type }, r) {
-    const [x, y] = xy(cell);
-    const color = towers[type].color;
-    ellipse(x, y, r * DX, r * DY, color + '3b', '#fff9cb', 4);
-    ctx.setLineDash([9, 10]);
-    ellipse(x, y, r * DX - 8, r * DY - 8, null, color, 3);
-    ctx.setLineDash([]);
-    ellipse(x, y, 45, 34, '#fff4ae3b', colors[towers[type].cost - 1], 5);
+  function stamp(e, time, calm) {
+    const x = px(e.x);
+    if (x < camera.left - 12 || x > camera.left + camera.width + 12) return;
+    const k = (time - e.born) / (e.end - e.born);
+    const w = Math.min(camera.width - 16, 19 + e.text.length * 14);
+    const cx = clamp(x, camera.left + w / 2 + 6, camera.left + camera.width - w / 2 - 6);
+    const cy = (e.y ? roadPoint(e)[1] : HERO) - 80 - (calm ? 0 : k * 17);
+    label(cx, cy, e.text, 16, e.color, '#49210d');
   }
 
-  function selection(cell, occupied) {
-    const [x, y] = xy(cell);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.lineJoin = 'round';
-    ctx.fillStyle = occupied ? '#ffcc481c' : '#ffc0296b';
-    ctx.fillRect(-41, -33, 82, 66);
-    ctx.beginPath();
-    ctx.rect(-41, -33, 82, 66);
-    ctx.lineWidth = 9;
-    ctx.strokeStyle = '#76421acc';
-    ctx.stroke();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = '#ffdb59';
-    ctx.stroke();
-    for (const ax of [-1, 1]) for (const ay of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(ax * 25, ay * 33);
-      ctx.lineTo(ax * 41, ay * 33);
-      ctx.lineTo(ax * 41, ay * 17);
-      ctx.strokeStyle = '#ffffe5';
-      ctx.stroke();
+  // 战斗快照共用特效对象，排版只留在画布一侧。退场后停在最后一次看到的位置。
+  const chatLayout = new WeakMap();
+  function drawChats(chats, f, time) {
+    if (!chats.length) return;
+    view.font = labelFont(chatSize);
+    const speakers = chats.map(e => {
+      const previous = chatLayout.get(e);
+      const cell = e.card?.cell ?? e.cell;
+      const ally = cell !== undefined;
+      const m = !ally && f?.units.find(unit => unit.id === e.speaker);
+      const point = ally ? xy(cell) : m ? roadPoint(m) : previous?.point ?? roadPoint(e);
+      const [x, foot] = point;
+      const height = ally ? 101 : visitorSize(m || e) + (m?.jump > time ? 14 : 0);
+      const half = Math.min(camera.width / 2 - 8, Math.ceil(view.measureText(e.text).width / 2) + 9);
+      return { e, previous, point, x, foot, top: foot - height, half, ally };
+    }).filter(a => a.x >= camera.left && a.x <= camera.left + camera.width);
+    const placed = [];
+    for (const a of speakers) {
+      const spot = bubbleSpot(a, placed, speakers, a.previous, camera);
+      if (!spot) continue;
+      placed.push(spot);
+      chatLayout.set(a.e, { ...spot, point: a.point });
+      const { x, y, half } = spot;
+      const h = chatHalfHeight;
+      view.fillStyle = a.ally ? '#103e3a' : '#552c2b';
+      view.strokeStyle = a.ally ? '#8bf5ce' : '#ffbb82';
+      view.lineWidth = 1.25;
+      view.lineJoin = 'round';
+      view.beginPath();
+      if (view.roundRect) view.roundRect(x - half, y - h, half * 2, h * 2, 9);
+      else view.rect(x - half, y - h, half * 2, h * 2);
+      view.fill();
+      view.stroke();
+      const pin = Math.max(x - half + 12, Math.min(x + half - 12, a.x));
+      const dir = y > a.top + 12 ? -1 : 1;
+      view.beginPath();
+      view.moveTo(pin - 5, y + dir * (h - 2));
+      view.lineTo(pin + clamp(a.x - pin, -7, 7), y + dir * (h + 5));
+      view.lineTo(pin + 5, y + dir * (h - 2));
+      view.stroke();
+      view.fill();
+      label(x, y, a.e.text, chatSize, a.ally ? '#edfff7' : '#fff4cc', null);
     }
-    if (!occupied) label(0, 0, '＋', 38, '#fffecd', '#955a15');
+  }
+  function empty(x, active) {
+    const y = HERO + 13;
+    pedestal(view, x, y, false);
+    view.save();
+    view.translate(x, y - 11);
+    view.beginPath();
+    view.ellipse(0, 0, 21, 15, 0, 0, tau);
+    view.fillStyle = active ? '#e28f25aa' : '#62432155';
+    view.fill();
+    view.lineWidth = active ? 2 : 1;
+    view.strokeStyle = '#fff5c9';
+    view.stroke();
+    view.beginPath();
+    view.moveTo(-7, 0);
+    view.lineTo(7, 0);
+    view.moveTo(0, -7);
+    view.lineTo(0, 7);
+    view.lineWidth = 3.5;
+    view.lineCap = 'round';
+    view.shadowColor = '#ffd02c';
+    view.shadowBlur = 7;
+    view.stroke();
+    view.restore();
+  }
+  function highlight(cell) {
+    const [x, y] = xy(cell);
+    view.beginPath();
+    view.ellipse(x, y + (row(cell) ? 0 : 13), 44, 16, 0, 0, tau);
+    view.strokeStyle = '#764117';
+    view.lineWidth = 4;
+    view.stroke();
+    view.lineWidth = 2;
+    view.strokeStyle = '#fff6a6';
+    view.stroke();
+  }
+  function focus(t, range) {
+    // 只画射程在道路上的截面，端点与战斗索敌使用相同的欧氏距离。
+    const radius = Math.sqrt(Math.max(0, range ** 2 - 1));
+    const from = px(Math.max(0, col(t.cell) - radius));
+    const to = px(Math.min(W - 1, col(t.cell) + radius));
+    const ink = towers[t.type].color;
+    rect(view, from, 246, to - from, 62, 13, ink + '4a', '#fffeda', 2);
+    view.setLineDash([5, 5]);
+    rect(view, from + 3, 249, to - from - 6, 56, 10, null, '#16453cb0', 1.5);
+    view.setLineDash([]);
+    highlight(t.cell);
+  }
+  function previewRange(g, f, drag, cell) {
+    if (drag?.valid) {
+      const { rank, materials, moving, target } = drag.plan;
+      const t = { ...drag.card, cell: drag.cell, rank };
+      const team = g.towers.filter(item => item !== drag.card && item.cell !== drag.cell && !materials.includes(item));
+      if (moving && target) team.push({ ...target, cell: drag.card.cell });
+      for (const mat of materials) highlight(mat.cell);
+      team.push(t);
+      focus(t, statsFor(t, bonuses(team)).range);
+    } else if (!drag && buildable(cell)) {
+      const t = (f?.defenses ?? g.towers).find(item => item.cell === cell);
+      if (t) focus(t, t.range ?? statsFor(t, bonuses(g.towers)).range);
+      else highlight(cell);
+    }
+  }
+  function deployHint(g, drag) {
+    const [x, y] = xy(drag.cell);
+    const { shop, rank, count, target, moving, error } = drag.plan;
+    const cost = shop ? towers[drag.card.type].cost + '块 · ' : '';
+    const action = rank > drag.card.rank ? '合成' + starNames[rank] : target ? '交换' : moving ? '调位' : '上阵';
+    const excess = count - capacity(g);
+    const text = error || cost + action + (excess > 0 ? ' · 超员' + excess : '');
+    view.font = labelFont(13);
+    const half = view.measureText(text).width / 2 + 12;
+    const cx = clamp(x, camera.left + half + 6, camera.left + camera.width - half - 6);
+    const cy = y - (row(drag.cell) ? 44 : 112);
+    rect(view, cx - half, cy - 13, half * 2, 26, 13, error || excess > 0 ? '#972e23ed' : '#104f42ed', '#ffeab3');
+    label(cx, cy, text, 13, '#fff5c1', null);
+  }
+
+  const ginkgo = new Path2D('M0 5Q-1 1 -8 -2Q-8 -6 -1 -6L0 -3 1 -6Q8 -6 8 -2Q1 1 0 5M0 3L1 7');
+  function routeMark(x) {
+    ctx.save();
+    ctx.translate(x, 316);
+    ctx.scale(1.18, .82);
+    ellipse(0, 0, 11, 10, '#704421', '#ffd886', 1.5);
+    ctx.fillStyle = '#ffdc65';
+    ctx.fill(ginkgo);
     ctx.restore();
+  }
+
+  function navigator(team, units) {
+    const w = map.width, h = map.height;
+    const line = x => 4 + (w - 8) * x / WORLD;
+    const dot = (x, y, r, color) => {
+      mini.beginPath();
+      mini.arc(line(x), y, r, 0, tau);
+      mini.fillStyle = color;
+      mini.fill();
+      mini.strokeStyle = '#45290f';
+      mini.lineWidth = 1.4;
+      mini.stroke();
+    };
+    mini.clearRect(0, 0, w, h);
+    rect(mini, 2, h / 2 - 1, w - 4, 3, 1, '#f4c771');
+    for (const i of markers) dot(px(i), h / 2, 7, '#ffe584');
+    for (const t of team) dot(px(col(t.cell)), h * .32, 5.5, '#7affdf');
+    for (const m of units) dot(px(m.x), h * .68, m.type === 9 ? 8 : 4.8, m.type === 9 ? '#ffcc31' : '#ff856a');
+    const start = line(camera.left);
+    rect(mini, start, 5, line(camera.left + camera.width) - start, h - 10, 12, '#ffd76738', '#ffe293', 3);
+    const value = String(Math.round(camera.fraction * 100));
+    if (map.getAttribute('aria-valuenow') !== value) map.setAttribute('aria-valuenow', value);
   }
 
   function paint(game, ui) {
     const g = game ?? demo;
     const f = game ? current(game) : demo.fight;
     const time = f && game ? f.time : ui.time;
-    ctx.clearRect(0, 0, 900, 1600);
-    if (g.phase === 'battle') {
-      const active = f.defenses.find(t => t.cell === ui.cell);
-      if (active) focus(active, active.range);
-    }
-    const planning = g.phase === 'ready';
-    const drag = planning && ui.drag;
-    let defenders = f?.defenses ?? g.towers;
-    let preview;
-    if (drag?.valid) {
-      const { rank, materials, moving, target } = drag.plan;
-      preview = { ...drag.card, cell: drag.cell, rank };
-      defenders = g.towers.filter(t => t !== drag.card && t.cell !== drag.cell);
-      if (moving && target) defenders.push({ ...target, cell: drag.card.cell });
-      // 松手前保留材料的原位置，射程和星级按合成后的阵容预览。
-      const team = [...defenders.filter(t => !materials.includes(t)), preview];
-      focus(preview, statsFor(preview, bonuses(team), g.wave, team).range);
-      for (const t of materials) {
-        const [x, y] = xy(t.cell);
-        ellipse(x, y + 10, 43, 21, '#ffdf6455', '#ffed94', 5);
-      }
-    } else if (planning && !drag) {
-      const selected = g.towers.find(t => t.cell === ui.cell);
-      if (selected) focus(selected, statsFor(selected, bonuses(g.towers)).range);
-    }
-    const objects = [];
+    const drag = g.phase === 'ready' && ui.drag;
+    const team = f?.defenses ?? g.towers;
     if (!game) {
       const length = path.length - 1;
-      f.units = Array.from({ length: 6 }, (_, i) => {
-        const d = (i * length / 6 + time * 1.18) % length;
-        const step = Math.floor(d);
-        return { ...position(f, d), d, id: i, type: [0, 10, 4, 11, 7, 12][i],
-          face: path[step + 1] < path[step] ? -1 : 1, hp: 1 - .8 * d / length, max: 1 };
+      f.units = Array.from({ length: 10 }, (_, i) => {
+        const d = (i * length / 10 + .87 + time * DEMO_SPEED) % length;
+        return { ...position(f, d), d, id: i, type: [0, 10, 11, 12, 13, 3, 2, 1, 0, 2][i],
+          face: 1, hp: 1, max: 1 };
       });
     }
+    const units = f?.units ?? [];
+    const { left, width } = camera;
+    const sx = canvas.width / width, sy = actors.height / WATER;
+    const clock = ui.calm ? 0 : ui.time;
+    const visible = x => x >= left - 90 && x <= left + width + 90;
+    view.setTransform(sx, 0, 0, sy, 0, 0);
+    riverside.paint(view, left, width, clock);
+    view.save();
+    view.translate(-left, 0);
+    for (const cell of pads) {
+      if (!visible(px(cell)) || team.some(t => t.cell === cell && !(drag?.valid && drag.card === t))) continue;
+      if (!drag?.valid || cell !== drag.cell) empty(px(cell), cell === ui.cell || cell === ui.cursor);
+    }
+    previewRange(g, f, drag, ui.cell);
+    view.restore();
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, actors.width, actors.height);
+    ctx.setTransform(sx, 0, 0, sy, -left * sx, 0);
+    for (const i of markers) routeMark(px(i));
     const actions = !game && ui.calm ? [] : casts(game, f, time);
-    const poses = new Map(), reactions = new Map();
+    const poses = new Map(), reactions = new Map(), fallen = [];
     for (const action of actions) {
       poses.set(action.cell, action);
       if (ui.calm || action.age < 0 || action.age > .16) continue;
       for (const target of action.targets) {
-        // 已劝退的来客只留下短暂的后仰残像，不参与索敌、点选和人数统计。
-        const m = target.fallen;
-        if (m) objects.push([py(m.y), () => person(m, time, false, action)]);
+        if (target.fallen) fallen.push([target.fallen, action]);
         else reactions.set(target.id, action);
       }
     }
-    for (const t of defenders) {
+    for (const t of team) {
       const [x, y] = xy(t.cell);
-      objects.push([y, () => motion.hero(ctx, t, x, y, time, poses.get(t.cell), ui.calm, !!game)]);
+      if (!visible(x) || (drag?.valid && (t === drag.card || t.cell === drag.cell))) continue;
+      motion.hero(ctx, t, x, y, time, poses.get(t.cell), ui.calm, false);
     }
-    for (const m of f?.units ?? []) {
-      const reaction = reactions.get(m.id);
-      objects.push([py(m.y), () => person(m, time, ui.calm, reaction)]);
+    if (drag?.valid) {
+      const { rank, moving, target } = drag.plan;
+      if (moving && target) motion.hero(ctx, target, ...xy(drag.card.cell), time, null, true, false);
+      motion.hero(ctx, { ...drag.card, cell: drag.cell, rank }, ...xy(drag.cell), time, null, true, false);
     }
-    for (const n of f?.notes ?? []) label(...roadPoint(n), '检' + n.family, 18);
-    objects.sort((a, b) => a[0] - b[0]);
-    for (const [, draw] of objects) draw();
+    for (const [m, action] of fallen) person(m, time, false, action);
+    for (const m of units) if (visible(px(m.x))) person(m, time, ui.calm, reactions.get(m.id));
     for (const action of actions) castLight(ctx, action, ui.calm, actions.length > 4);
-    if (game) for (const m of f?.units ?? []) status(m, time);
-    if (drag && drag.cell >= 0) {
-      const [x, y] = xy(drag.cell);
-      if (drag.valid) {
-        selection(drag.cell, true);
-        motion.hero(ctx, preview, x, y, time, null, true);
-        const { shop, rank, count, target, moving } = drag.plan;
-        const cost = shop ? towers[drag.card.type].cost + '块 · ' : '';
-        const action = rank > drag.card.rank ? '合成' + starNames[rank] : target ? '交换' : moving ? '调位' : '上阵';
-        const excess = count - capacity(g);
-        const text = cost + action + (excess > 0 ? ' · 超员' + excess : '');
-        ctx.font = labelFont(25);
-        const edge = ctx.measureText(text).width / 2 + 10;
-        label(Math.max(edge, Math.min(900 - edge, x)), y - 108, text, 25, excess > 0 ? '#ffb595' : '#fff6c4');
-      } else {
-        ellipse(x, y, 37, 28, '#aa251785', '#ffdfb6', 4);
-        label(x, y, '×', 38, '#fff2d5', '#8e2821');
-        label(x, y - 82, buildable(drag.cell) ? '无法上阵' : '固定路线', 24, '#fff2d5', '#8e2821');
-      }
-    } else if (planning && !drag && buildable(ui.cell)) {
-      selection(ui.cell, g.towers.some(t => t.cell === ui.cell));
+    for (const e of f?.effects ?? []) if (e.kind !== 'cast') effect(e, time, ui.calm);
+    view.drawImage(actors, 0, 0, width, actors.height / sy);
+    riverside.water(view, actors, left, width, clock, ui.calm);
+
+    view.save();
+    view.translate(-left, 0);
+    for (const t of team) {
+      const [x, y] = xy(t.cell);
+      if (!visible(x) || (drag?.valid && (t === drag.card || t.cell === drag.cell))) continue;
+      label(x, y - 91 - t.rank * 6, stars[t.rank], 15, '#ffdf40', '#623513');
+      if (t.off > time) label(x, y - 36, '停', 22, '#ffd0ca');
     }
-    const chats = [];
-    for (const e of f?.effects ?? []) {
-      if (e.kind === 'chat') {
-        if (chats.length < CHAT_LIMIT) chats.push(e);
-      } else if (e.kind !== 'cast') effect(e, time, ui.calm);
-    }
-    if (game && ui.cursor >= 0) {
-      const [x, y] = xy(ui.cursor);
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = '#183c36';
-      ctx.strokeRect(x - 42, y - 34, 84, 68);
-      ctx.strokeStyle = '#fff494';
-      ctx.strokeRect(x - 38, y - 30, 76, 60);
-    }
-    if (planning) {
+    for (const n of f?.notes ?? []) label(px(n.x), ROAD + 5, '检' + n.family, 12);
+    for (const m of units) if (visible(px(m.x))) status(m, time);
+    for (const e of f?.effects ?? []) if (e.kind === 'stamp') stamp(e, time, ui.calm);
+    if (g.phase === 'ready') {
       greetings = greetings.filter(e => e.end > time && g.towers.includes(e.card));
-      drawChats(greetings.filter(e => e.card !== drag?.card), f, time);
+      if (!drag) drawChats(greetings, f, time);
     } else {
       greetings = [];
-      drawChats(chats, f, time);
+      drawChats((f?.effects ?? []).filter(e => e.kind === 'chat').slice(0, CHAT_LIMIT), f, time);
     }
+    if (drag && drag.cell >= 0) deployHint(g, drag);
+    if (game && ui.cursor >= 0) highlight(ui.cursor);
+    view.restore();
+    if (game) navigator(team, units);
   }
-  return { paint, record, current, summon, preview: motion.preview };
+  function follow(game, dt) {
+    const units = current(game)?.units;
+    if (!units?.length) return;
+    const leader = Math.max(...units.filter(m => m.kind === 'person').map(m => px(m.x)));
+    if (!Number.isFinite(leader)) return;
+    // 领头的人被劝退时给下一位留出缓冲区，避免镜头每次命中都往回拉。
+    const offset = leader - camera.left;
+    const delta = offset - clamp(offset, camera.width * .28, camera.width * .59);
+    camera.move(camera.left + clamp(delta, -205, 280) * Math.min(1, dt * 3));
+  }
+  return { paint, record, current, camera, follow, summon, preview: motion.preview };
 }

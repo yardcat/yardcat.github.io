@@ -1,4 +1,4 @@
-import { col, row, distance, route, enemies, towers, waves, stops, bonuses, statsFor, interest, payout, difficulties, belongs, isKid, canStartBattle } from './rules.mjs?v=0.4.2';
+import { col, row, distance, route, enemies, towers, waves, markers, stops, bonuses, statsFor, interest, payout, difficulties, belongs, isKid, canStartBattle } from './rules.mjs?v=0.5.0';
 
 export const STEP = 1 / 30;
 // 表现层晚八帧显示战场，预留起手动作的时间，不推迟实际伤害或下次出手。
@@ -61,7 +61,7 @@ function spawn(game, type, d = 0, family = 0, kind = 'person') {
   const m = {
     id: f.nextId++, kind, type, family, hp, max: hp, shield: 0, d, ...position(f, d), face: 1,
     stun: 0, slow: 0, marked: 0, silent: 0, claim: 0, acting: 0, singing: 0,
-    straight: 0, steps: 0, claimed: false, echoed: false, resist: {}, dance: false,
+    straight: 0, claimed: false, echoed: false, resist: {}, dance: false,
     ladle: true, shake: f.time + 4, next: f.time + (type === 8 ? 4 : 8), breath: 0,
     phase: 0, stop: 0, skating: 0, jump: 0,
   };
@@ -277,7 +277,7 @@ function special(game, m) {
   if (m.type >= 10) return recessSkill(f, m);
   if (m.type < 5 || m.type > 8) return;
   const limit = m.type === 6 ? f.milestones.find(d => d > m.d) : null;
-  if (m.type === 6 && (limit === undefined || limit - m.d < 3)) {
+  if (m.type === 6 && (limit === undefined || limit - m.d < 1.6)) {
     m.next = f.time + 1;
     return;
   }
@@ -291,8 +291,8 @@ function special(game, m) {
       effect(f, 'stamp', n, '#5cff8a', '+');
     }
   } else if (m.type === 6) {
-    // 三秒内他自己能走四格多。给包留出抢先量，同时不能越过下一个必经点。
-    const bag = spawn(game, 6, Math.min(m.d + 7, limit), 0, 'bag');
+    // 包要能抢在本人前面，但不能穿过路标或院门。
+    const bag = spawn(game, 6, Math.min(m.d + 3.5, limit), 0, 'bag');
     bag.owner = m.id;
     bag.arrive = f.time + 3;
     m.throwing = f.time + 1.5;
@@ -315,7 +315,8 @@ function walk(game, m, dancers) {
   m.dance = nearby.some(n => n.singing > f.time);
   if (real(m)) special(game, m);
   if (m.stun > f.time || m.claim > f.time || m.breath > f.time || m.throwing > f.time) return;
-  let speed = enemies[m.type].speed * difficulties[game.difficulty - 1].speed;
+  // 一格是一个阵位的宽度，普通来客从校门走到院门约需二十秒。
+  let speed = enemies[m.type].speed * .53 * difficulties[game.difficulty - 1].speed;
   if (canAct && m.type === 0 && m.straight >= 3) speed *= 2;
   if (canAct && m.skating > f.time && m.slow <= f.time) speed *= 2;
   if (canAct && boss(m) && m.phase > 0) speed *= m.phase === 1 ? 1.16 : 1.52;
@@ -334,16 +335,15 @@ function walk(game, m, dancers) {
     bag.hp = 0;
   }
   for (let i = Math.floor(before) + 1; i <= Math.floor(next) && i < f.path.length; i++) {
-    const turn = i + 1 < f.path.length && f.path[i] - f.path[i - 1] !== f.path[i + 1] - f.path[i];
-    m.straight = turn ? 0 : m.straight + 1;
-    m.steps++;
-    if (canAct && turn && m.type === 2) {
+    const marker = markers.includes(i);
+    m.straight = marker ? 0 : m.straight + 1;
+    if (canAct && marker && m.type === 2) {
       stop(f, m, 1);
       m.acting = f.time + 1;
     }
-    if (canAct && m.type === 4) {
-      if (turn) m.shield = Math.min(.36 * m.max, m.shield + .12 * m.max);
-      if (m.steps % 12 === 0) disableNearby(f, m, 1, 3);
+    if (canAct && marker && m.type === 4) {
+      m.shield = Math.min(.36 * m.max, m.shield + .12 * m.max);
+      disableNearby(f, m, 1, 3);
     }
     if (boss(m) && m.stop < 2 && i === f.milestones[m.stop]) {
       m.stop++;
@@ -473,7 +473,7 @@ function teach(game, t) {
     hit(game, m, amount, type);
     if (dodging) continue;
     hits.push({
-      x: m.x, y: m.y, d: m.d, id: m.id, size: m.kind === 'bag' ? 18 : boss(m) ? 51 : 30,
+      x: m.x, y: m.y, d: m.d, id: m.id, kind: m.kind, type: m.type,
       broken: shielded && !m.shield,
       fallen: alive(m) ? undefined : { type: m.type, kind: m.kind, face: m.face },
     });
@@ -540,7 +540,7 @@ export function step(game) {
   for (const t of f.defenses) teach(game, t);
   // 沙沙在门口补一次点名，开局留到辅助牌也有容错。
   if (f.shasha <= f.time) {
-    const m = f.units.find(n => alive(n) && real(n) && n.d >= f.path.length - 3.5);
+    const m = f.units.find(n => alive(n) && real(n) && n.d >= f.path.length - 2.35);
     if (m) {
       f.shasha = f.time + .75;
       effect(f, 'ray', tile(stops[3]), '#fffbc5', '', m);

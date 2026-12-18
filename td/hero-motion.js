@@ -1,5 +1,5 @@
-import { colors, stars, towers } from './rules.mjs?v=0.4.2';
-import { AFTERGLOW } from './battle.mjs?v=0.4.2';
+import { colors, stars, towers } from './rules.mjs?v=0.5.0';
+import { AFTERGLOW } from './battle.mjs?v=0.5.0';
 import { castLight, glint, arrival } from './attack-fx.js?v=0.4.0';
 
 const sheets = ['action-dawn', 'action-jade', 'action-mist', 'action-moon'];
@@ -65,6 +65,19 @@ function disc(ctx, x, y, rx, ry, fill, rim, weight = 2) {
   if (rim) { ctx.lineWidth = weight; ctx.strokeStyle = rim; ctx.stroke(); }
 }
 
+export function pedestal(ctx, x, y, active) {
+  const rim = ctx.createLinearGradient(x - 33, y, x + 33, y);
+  ['#94602a', '#ffd789', '#bc812d', '#ffedac', '#a0652b'].forEach((c, i) => rim.addColorStop(i / 4, c));
+  const top = ctx.createLinearGradient(x, y - 10, x, y + 10);
+  top.addColorStop(0, active ? '#054443' : '#ac753d');
+  top.addColorStop(1, active ? '#41c6ac' : '#ffdb8b');
+  const radius = active ? 35 : 29;
+  disc(ctx, x, y + 5, radius + 3, 10, '#4c321873');
+  disc(ctx, x, y + 3, radius, 9, rim, '#714422', 1);
+  disc(ctx, x, y, radius, 9, top, '#fff1ad', 1.5);
+  disc(ctx, x, y, radius - 4, 7, null, rim, 1.6);
+}
+
 export function createMotion(need) {
   const arrivals = new WeakMap();
   function summon(t, time) {
@@ -119,9 +132,7 @@ export function createMotion(need) {
     }
 
     ctx.save();
-    disc(ctx, x, y + 19, 39, 13, '#30161360');
-    disc(ctx, x, y + 16, 35, 12, '#263a47', '#542d1a');
-    disc(ctx, x, y + 12, 35, 11, ink + 'b0', light, 3);
+    pedestal(ctx, x, y + 13, true);
     if (rank || pose) {
       const arc = pose ? (1 - pose.recover) * pose.gather : 0;
       disc(ctx, x, y + 12, 39 + arc * 7, 14 + arc * 4, null, light);
@@ -154,7 +165,7 @@ export function createMotion(need) {
       ctx.strokeText(stars[rank], x, y + 20);
       ctx.fillText(stars[rank], x, y + 20);
     }
-    if (disabled) {
+    if (disabled && showGrade) {
       ctx.font = 'bold 27px sans-serif';
       ctx.fillStyle = '#ffd0ca';
       ctx.strokeText('停', x, y - 42);

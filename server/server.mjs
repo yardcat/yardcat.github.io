@@ -82,6 +82,7 @@ const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
 const TD_ASSETS = new Set([
   '/td', '/td/', '/td/index.html', '/td/style.css', '/td/game.js',
   '/td/rules.mjs', '/td/battle.mjs', '/td/score.mjs', '/td/scene.js', '/td/records.js',
+  '/td/riverside.js', '/td/riverside-yard.webp', '/td/riverside-school.webp',
   '/td/guardians.webp', '/td/guardians-2.webp', '/td/ranks.webp', '/td/attack-fx.js', '/td/hero-motion.js',
   '/td/action-dawn.webp', '/td/action-jade.webp', '/td/action-mist.webp', '/td/action-moon.webp',
   '/td/friends.webp', '/td/action-friends.webp', '/td/recess.webp',

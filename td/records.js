@@ -1,7 +1,7 @@
-import { summary, towers, waves, difficulties, SHOP_SIZE } from './rules.mjs?v=0.4.2';
+import { summary, towers, waves, difficulties, SHOP_SIZE } from './rules.mjs?v=0.5.0';
 import { points } from './score.mjs?v=1.0.0';
 
-const SAVE = 'teacher-td:round:v3';
+const SAVE = 'teacher-td:round:v4';
 const BOOK = 'teacher-td:book:v1';
 const API = '/api/teacher/leaderboard';
 

@@ -7,15 +7,13 @@
   <title>沙沙塔防</title>
   <base href="/td/">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=0.4.3">
-  <script type="module" src="./game.js?v=0.4.2"></script>
+  <link rel="stylesheet" href="./style.css?v=0.5.0">
+  <script type="module" src="./game.js?v=0.5.0"></script>
 </head>
 <body>
   <main id="stage" aria-label="沙沙塔防">
     <div id="world">
-      <div class="campus">
-        <canvas id="board" width="900" height="1600" tabindex="-1" aria-label="商店拖牌到草地直接购买。场上三张同名同星自动合成，超员无法迎战。方向键选格，回车确认。"></canvas>
-      </div>
+      <canvas id="board" width="1839" height="855" tabindex="-1" aria-label="河岸战场。左右滑动查看全路，拖英雄到草岸圆台上阵。场上三张同名同星自动合成，超员无法迎战。方向键选位，回车确认。"></canvas>
     </div>
     <section id="home" aria-labelledby="title">
       <div class="mast">
@@ -43,9 +41,15 @@
         </div>
         <div class="controls">
           <button id="wave" data-action="enemy"></button>
+          <button id="rate" data-action="rate" aria-label="切换战斗速度" hidden></button>
           <button class="pause" data-action="pause" aria-label="暂停和菜单"></button>
         </div>
       </header>
+      <nav id="route" aria-label="战场视野">
+        <button id="school" aria-label="移到校门"><i aria-hidden="true"></i></button>
+        <canvas id="map" width="560" height="56" tabindex="0" role="slider" aria-label="左右拖动查看战场" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+        <button id="yard" aria-label="移到沙沙小院"><i aria-hidden="true"></i></button>
+      </nav>
       <section class="panel" id="tray" aria-label="操作区">
         <p id="limit-note" role="status" hidden></p>
         <div id="toolbar">
@@ -59,8 +63,8 @@
               <div id="boss" hidden><meter id="boss-bar" aria-label="首领剩余嘴硬值" min="0" max="1" value="1"></meter></div>
             </div>
             <button id="details" hidden></button>
+            <button id="follow" hidden>跟随</button>
             <button id="synergies" data-action="bonds"></button>
-            <button id="rate" data-action="rate" aria-label="切换战斗速度" hidden></button>
           </div>
           <div id="reserves" hidden>
             <button id="bench-count" data-action="bench"></button>
@@ -69,17 +73,19 @@
           <div class="actions" id="commands"></div>
         </div>
         <div id="draft" aria-label="抽牌商店" hidden>
-          <div class="summary">
-            <strong id="chosen"></strong>
-            <button class="link" id="inspect" data-action="inspect">看技能</button>
-            <button id="fold" data-action="fold" aria-label="收起商店">×</button>
-          </div>
           <div id="hand" class="cards"></div>
-          <p id="card-info" role="status"></p>
+          <div class="offer">
+            <div class="summary">
+              <strong id="chosen"></strong>
+              <button class="link" id="inspect" data-action="inspect">看技能</button>
+            </div>
+            <p id="card-info" role="status"></p>
+          </div>
           <div class="actions">
             <button id="reroll" data-action="reroll">刷新</button>
             <button id="purchase" class="primary" data-action="purchase">购买</button>
           </div>
+          <button id="fold" data-action="fold" aria-label="收起商店">×</button>
         </div>
         <div id="recall" hidden>拖到这里暂存</div>
       </section>

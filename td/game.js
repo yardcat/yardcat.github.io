@@ -1,18 +1,19 @@
 import {
-  W, CELLS, col, row, stops, starNames, stars, colors, towers, enemies, waves,
+  W, CELLS, col, row, pads, starNames, stars, colors, towers, enemies, waves,
   newGame, buildable, canRefresh, refresh, buy, sell, refund, refreshPrice, difficulties, options, merge,
   roster, withdraw, place, placementError, capacity, BENCH_SIZE, SHOP_SIZE, formation, bonds, bonuses, statsFor,
   slotPrice, slotPrices, expand, interest, fieldFusion, placementPlan, canStartBattle, mergeSavedField,
-} from './rules.mjs?v=0.4.2';
-import { startBattle, step, STEP, CHAT_DURATION } from './battle.mjs?v=0.4.2';
-import { cellAt, createScene } from './scene.js?v=0.4.2';
-import { createRecords } from './records.js?v=0.4.2';
+} from './rules.mjs?v=0.5.0';
+import { startBattle, step, STEP, CHAT_DURATION } from './battle.mjs?v=0.5.0';
+import { createScene } from './scene.js?v=0.5.0';
+import { createRecords } from './records.js?v=0.5.0';
 
 const $ = id => document.getElementById(id);
 const records = createRecords();
 const { book } = records;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const scene = createScene($('board'), paint);
+const scene = createScene($('board'), $('map'), paint);
+const { camera } = scene;
 const ui = { shop: false, placing: null, drag: null, pick: 0, cell: -1, cursor: -1, time: 0, introUntil: 0, calm: motion.matches };
 let resume = records.load();
 let selectedDifficulty = resume?.difficulty ?? book.unlocked;
@@ -97,7 +98,19 @@ function paint() {
   scene.paint(game, ui);
 }
 function save() {
-  if (game) records.save(game);
+  if (!game) return;
+  game.viewport = camera.fraction;
+  records.save(game);
+}
+function follow(enabled) {
+  game.tracking = enabled;
+  $('follow').hidden = game.phase !== 'battle' || enabled;
+}
+function pan(left) {
+  if (game?.tracking) follow(false);
+  ui.cursor = -1;
+  camera.move(left);
+  paint();
 }
 
 // 自动保存和后台暂停都只触及本机；防止恢复时把离开页面的整段时间算成漏怪。
@@ -109,20 +122,20 @@ function loop() {
     if (replay) raf = requestAnimationFrame(replay);
     return;
   }
-  const idle = !ui.calm && (!game || game.towers.length > 0);
-  if (idle || game?.phase === 'battle' || (game?.phase === 'ready' && ui.time < ui.introUntil)) {
+  if (!ui.calm || game?.phase === 'battle' || (game?.phase === 'ready' && ui.time < ui.introUntil)) {
     raf = requestAnimationFrame(tick);
   }
 }
 function tick(now) {
   const fighting = game?.phase === 'battle';
   const idle = game && !fighting && ui.time >= ui.introUntil;
-  if (now - lastTime < (idle ? 78 : fighting && speed === 2 ? 14 : 30)) {
+  if (now - lastTime < (idle ? 45 : fighting && speed === 2 ? 14 : 30)) {
     raf = requestAnimationFrame(tick);
     return;
   }
   const dt = Math.min((now - lastTime) / 1000, .16);
   lastTime = now;
+  if (!ui.calm || game?.phase === 'ready') ui.time += dt;
   if (fighting) {
     const round = game.fight;
     elapsed += dt * speed;
@@ -143,8 +156,9 @@ function tick(now) {
       save();
       nextSave = now + 4000;
     }
+    if (game.tracking && !cancelDrag) scene.follow(game, dt * speed);
     battleHud();
-  } else ui.time += dt;
+  }
   paint();
   // 减少动态效果时也要让出场白到期，随后停掉布阵页的刷新。
   if (fighting || !ui.calm || ui.time < ui.introUntil) raf = requestAnimationFrame(tick);
@@ -202,6 +216,7 @@ function homeText() {
 function home() {
   if (game) { save(); resume = game; }
   game = null;
+  camera.move(camera.limit);
   ui.cell = -1;
   ui.cursor = -1;
   ui.placing = null;
@@ -233,6 +248,7 @@ function play(round) {
   resume = null;
   ui.pick = 0;
   ui.cell = -1;
+  ui.cursor = -1;
   ui.placing = null;
   ui.shop = game.phase === 'ready' && !roster(game).length;
   speed = 1;
@@ -240,6 +256,8 @@ function play(round) {
   $('home').hidden = true;
   $('board').tabIndex = 0;
   $('hud').hidden = false;
+  camera.move((game.viewport ?? 0) * camera.limit);
+  follow(game.phase === 'battle' && game.tracking && !ui.calm);
   if (game.phase === 'ready') enterFormation();
   else update();
   if (!records.writable) toast('本机无法保存，关闭页面会丢失进度。');
@@ -249,9 +267,12 @@ function nextWave() {
   ui.shop = false;
   ui.placing = null;
   ui.cell = -1;
+  ui.cursor = -1;
   elapsed = 0;
   ui.time = Math.max(ui.time, ui.introUntil);
   startBattle(game);
+  camera.move(0);
+  follow(!ui.calm);
   chime(784, 587);
   update();
 }
@@ -264,15 +285,14 @@ function selectCell(cell) {
     ui.cell = t ? cell : -1;
     battleHud();
     paint();
-    if (!t) {
-      // 手指通常点在头顶，按人物中心而非脚底寻找最近的来客。
-      const gap = m => Math.hypot(col(cell) - m.x, row(cell) - m.y + .32);
-      const m = f.units.filter(n => gap(n) < .87).sort((a, b) => gap(a) - gap(b))[0];
+    if (!t && row(cell) && ui.cursor >= 0) {
+      const gap = m => Math.abs(col(cell) - m.x);
+      const m = f.units.filter(n => gap(n) < .65).sort((a, b) => gap(a) - gap(b))[0];
       if (m) inspectVisitor(m);
     }
     return;
   }
-  if (!buildable(cell)) return toast('路上不能放人，请点草地。');
+  if (!buildable(cell)) return toast('路上不能放人，请点草岸的圆台。');
   const tower = game.towers.find(t => t.cell === cell);
   if (ui.placing) {
     if (ui.placing === tower) return towerDetails(tower);
@@ -332,21 +352,22 @@ function deploy(t, cell) {
   else chime(523, 784);
 }
 
-// 手指移动超过阈值才接管点击。拖动中不重排面板，以免地图和落点跟着变。
+// 按下时只确定一次手势类型。路上、空地和水面都能拖镜头，只有备战时拿起英雄才调位。
 function draggable(node, getCard, tap = node.onclick) {
   let origin;
   let ghost;
   let moved = false;
+  let edgeFrame;
+  let lastPointer;
   node.onclick = e => {
-    if (!moved || !e.detail) tap(e);
+    if (!moved || (!e.detail && node !== $('board'))) tap(e);
   };
   node.onpointerdown = e => {
     if (!e.isPrimary || e.button !== 0 || cancelDrag) return;
     moved = false;
-    if (!game || game.phase !== 'ready') return;
-    const card = getCard(e);
-    if (!card) return;
-    origin = { id: e.pointerId, x: e.clientX, y: e.clientY, card };
+    const card = game?.phase === 'ready' && getCard(e);
+    if (!card && node !== $('board')) return;
+    origin = { id: e.pointerId, x: e.clientX, y: e.clientY, left: camera.left, card };
     node.setPointerCapture(e.pointerId);
     cancelDrag = () => {
       moved = true;
@@ -358,35 +379,66 @@ function draggable(node, getCard, tap = node.onclick) {
     const box = $('tray').getBoundingClientRect();
     const overTray = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
     const recall = card.cell !== undefined && overTray;
-    const cell = overTray ? -1 : cellAt($('board'), e, card.cell === undefined ? game.towers : []);
+    const cell = overTray ? -1 : camera.cellAt(e, game.towers);
     const plan = placementPlan(game, card, cell);
     return { card, cell, overTray, recall, plan, valid: !plan.error };
+  }
+  // 长按在屏幕边缘时地图继续滚动，即使手指停住，松手也按滚动后的落点结算。
+  function edgeScroll(now) {
+    if (!origin || !lastPointer) return;
+    const b = $('board').getBoundingClientRect();
+    const margin = Math.min(52, b.width * .09);
+    const x = lastPointer.clientX - b.left;
+    const y = lastPointer.clientY - b.top;
+    const dir = x < margin ? -1 : x > b.width - margin ? 1 : 0;
+    if (dir && y > 0 && y < b.height * .7) {
+      const dt = Math.min(45, now - origin.lastPan);
+      const before = camera.left;
+      camera.move(before + dir * dt * .52);
+      if (camera.left !== before) preview(lastPointer, true);
+    }
+    origin.lastPan = now;
+    edgeFrame = requestAnimationFrame(edgeScroll);
   }
   node.onpointermove = e => {
     if (origin?.id !== e.pointerId) return;
     if (!moved && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < 9) return;
     moved = true;
+    if (!origin.card) {
+      pan(origin.left + (origin.x - e.clientX) * camera.scale);
+      return;
+    }
+    if (!lastPointer) {
+      origin.lastPan = performance.now();
+      edgeFrame = requestAnimationFrame(edgeScroll);
+    }
+    lastPointer = e;
+    preview(e);
+  };
+  function preview(e, scrolled = false) {
     const drag = dropAt(e);
     // 尚未进入格子时用跟手头像，进入地图以后由画布预览真实站位。
     if (drag.cell < 0 && !drag.recall && !ui.calm) {
       if (!ghost) {
         ghost = artwork(drag.card);
-        ghost.className = 'card held';
+        ghost.classList.replace('portrait', 'held');
         ghost.setAttribute('aria-hidden', 'true');
         $('stage').append(ghost);
       }
       ghost.hidden = false;
       ghost.style.transform = 'translate3d(' + e.clientX + 'px,' + e.clientY + 'px,0) translate(-50%,-110%)';
     } else if (ghost) ghost.hidden = true;
-    if (ui.drag && drag.cell === ui.drag.cell && drag.recall === ui.drag.recall) return;
+    if (!scrolled && ui.drag && drag.cell === ui.drag.cell && drag.recall === ui.drag.recall) return;
     ui.drag = drag;
     ui.cursor = -1;
     node.classList.add('dragging');
     $('recall').hidden = drag.card.cell === undefined || game.bench.length === BENCH_SIZE;
     $('recall').classList.toggle('over', drag.recall);
     paint();
-  };
+  }
   function reset() {
+    cancelAnimationFrame(edgeFrame);
+    lastPointer = null;
     origin = null;
     cancelDrag = null;
     ghost?.remove();
@@ -398,14 +450,19 @@ function draggable(node, getCard, tap = node.onclick) {
     paint();
   }
   node.onpointercancel = node.onlostpointercapture = e => {
-    if (origin?.id === e.pointerId) reset();
+    if (origin?.id === e.pointerId) cancelDrag();
   };
   node.onpointerup = e => {
     if (origin?.id !== e.pointerId) return;
     const up = origin.y - e.clientY;
+    moved ||= Math.hypot(e.clientX - origin.x, up) >= 9;
+    if (!origin.card) {
+      if (moved) pan(origin.left + (origin.x - e.clientX) * camera.scale);
+      reset();
+      return;
+    }
     const fling = up > 28 && up > Math.abs(e.clientX - origin.x) * .9;
     const { card, cell, recall, overTray } = dropAt(e);
-    moved ||= Math.hypot(e.clientX - origin.x, up) >= 9;
     reset();
     if (!moved) return;
     if (recall) {
@@ -429,13 +486,15 @@ function benchCard(t) {
 
 function changeSpeed() {
   speed = speed === 1 ? 2 : 1;
-  $('rate').textContent = '×' + speed;
+  $('rate').textContent = speed + '×';
   $('rate').setAttribute('aria-label', '当前 ' + speed + ' 倍速，点击切换');
   toast(speed === 2 ? '战斗已切换到二倍速' : '战斗已恢复一倍速');
 }
 function update() {
   cancelDrag?.();
   const fighting = game.phase === 'battle';
+  $('hud').classList.toggle('fighting', fighting);
+  if (!fighting) follow(false);
   const excess = game.towers.length - capacity(game);
   const over = !fighting && excess > 0;
   $('capacity').textContent = '上阵 ' + game.towers.length + '/' + capacity(game);
@@ -457,9 +516,9 @@ function update() {
   $('boss').hidden = true;
   $('minutes').textContent = game.minutes;
   $('coins').textContent = game.coins;
-  $('rate').textContent = '×' + speed;
+  $('rate').textContent = speed + '×';
   $('rate').setAttribute('aria-label', '当前 ' + speed + ' 倍速，点击切换');
-  $('wave').textContent = (game.wave + 1) + '/' + waves.length + ' 波';
+  $('wave').textContent = '第 ' + (game.wave + 1) + ' / ' + waves.length + ' 波';
   $('wave').setAttribute('aria-label', '第 ' + (game.wave + 1) + ' 波，查看来客');
   const selected = !fighting && ui.placing;
   $('details').hidden = !selected;
@@ -540,7 +599,7 @@ function choose(i) {
   const matched = completes(card);
   const fusion = fieldFusion(game.towers, card);
   const canDeploy = buildable(ui.cell) && !placementError(game, card, ui.cell);
-  let hint = '拖到草地直接购买上阵，点购买放入暂存';
+  let hint = '拖到圆台上阵，左右滑动看全路';
   if (game.coins < def.cost) hint = '还差 ' + (def.cost - game.coins) + ' 块';
   else if (fusion.rank > card.rank) hint = '拖上场自动合成' + starNames[fusion.rank] + '，保留落点';
   else if (canDeploy) hint = '购买后放在选中的位置';
@@ -571,7 +630,7 @@ function purchase() {
   ui.shop = false;
   ui.placing = t;
   update();
-  toast('已暂存，点草地上阵或点场上人物交换');
+  toast('已暂存，点圆台上阵或点场上人物交换');
 }
 function reroll() {
   if (!refresh(game)) return;
@@ -667,15 +726,14 @@ function locationOf(t) {
   const deployed = game.towers.filter(c => c.type === t.type && c.rank === t.rank).sort((a, b) => a.cell - b.cell);
   if (deployed.length < 2) return '场上';
   const index = deployed.findIndex(c => c.cell === t.cell);
-  const vertical = row(deployed[0].cell) !== row(deployed.at(-1).cell);
-  if (index === 0) return vertical ? '场上最上方' : '场上最左侧';
-  if (index === deployed.length - 1) return vertical ? '场上最下方' : '场上最右侧';
+  if (index === 0) return '场上最左侧';
+  if (index === deployed.length - 1) return '场上最右侧';
   return '场上第 ' + (index + 1) + ' 位';
 }
 function benchView() {
   const page = show('暂存区 · ' + game.bench.length + '/' + BENCH_SIZE);
   const here = () => benchView();
-  page.append(notes('拖人物到草地，或先点人物再点空地。上阵后才计入羁绊。'));
+  page.append(notes('拖人物到圆台，或先点人物再点空地。上阵后才计入羁绊。'));
   if (game.bench.length) {
     const grid = el('div', undefined, 'collection');
     for (const t of game.bench) grid.append(artwork(t, () => towerDetails(t, here)));
@@ -737,7 +795,7 @@ function towerDetails(t, previous) {
     ui.placing = t;
     ui.cell = t.cell ?? -1;
     update();
-    toast('点草地放置，点人物交换');
+    toast('点圆台放置，点人物交换');
   }, 'primary'));
   const sale = button('出售 · ' + refund(t) + ' 块', () => {
     const confirm = show('出售人物？', () => towerDetails(t, previous));
@@ -851,7 +909,7 @@ function bondsInto(page) {
   }
 }
 function gallery(tab = 0, previous = null) {
-  const page = show('校园图鉴', previous);
+  const page = show('河岸图鉴', previous);
   const here = () => gallery(tab, previous);
   const tabs = el('div', undefined, 'tabs');
   ['人物', '羁绊', '来客'].forEach((text, i) => {
@@ -886,7 +944,7 @@ function inspectVisitor(m) {
   const page = show(bag ? '占座包' : m.kind === 'echo' ? '复读分身' : enemy.name);
   page.append(el('h3', '嘴硬值 ' + Math.ceil(m.hp) + ' / ' + m.max + (m.shield > 0 ? '　护盾 ' + Math.ceil(m.shield) : '')));
   if (bag) page.append(el('p', '打掉这个包可以阻止大爷插队。'));
-  else if (m.kind === 'echo') page.append(el('p', '纸分身会骗走攻击，抵达车站不会扣时间。'));
+  else if (m.kind === 'echo') page.append(el('p', '纸分身会骗走攻击，走进小院不会扣时间。'));
   else page.append(el('p', '「' + enemy.line + '」'), notes(enemy.detail));
   if (m.family) page.append(notes('家庭编号 ' + m.family + '，孩子的检讨书能让同编号的家长破防。'));
   const f = scene.current(game);
@@ -904,19 +962,20 @@ function inspectWave() {
     const enemy = enemies[type];
     page.append(el('h3', enemy.name + ' × ' + wave.order.filter(i => i === type).length), notes(enemy.detail));
   }
-  page.append(bar(button('返回校园', close)));
+  page.append(bar(button('返回河岸', close)));
 }
 function help(previous = null) {
   const page = show('沙沙塔防 · 玩法', previous);
   for (const [heading, text] of [
     ['五档难度', '初次从难度 1 开始。通关已解锁的最高难度才能开启下一档，最高难度 5。可在首页切换。'],
-    ['一、拖牌上阵', '开局有 6 块。从商店拖到草地，松手直接购买并上阵，暂存满了也能买。落在路上不扣钱。也可以点「购买」放入暂存。每手三张，付费刷新才换牌，跨波保留。'],
-    ['二、布阵和迎战', '拖动场上人物调位、互换，拖回底部暂存。点两次人物可查看详情或出售。布阵时可以超员，迎战前须把人数降到上限以内，或点「扩位」。初始可带两人迎战，最多扩到七人。'],
+    ['查看战场', '在空地、路面或水面左右滑动，也可以拖动小地图。绿点是英雄，红点是来客，金框是当前视野。迎战时镜头跟随领头的来客，手动滑动后点「跟随」恢复。'],
+    ['一、拖牌上阵', '开局有 6 块。从商店拖到草岸的圆台，松手直接购买并上阵，暂存满了也能买。落在路上不扣钱。也可以点「购买」放入暂存。每手三张，付费刷新才换牌，跨波保留。'],
+    ['二、布阵和迎战', '拖动场上人物调位、互换，在屏幕边缘稍作停留可以跨屏移动，拖回底部暂存。点两次人物可查看详情或出售。布阵时可以超员，迎战前须把人数降到上限以内，或点「扩位」。初始可带两人迎战，最多扩到七人。'],
     ['三、三合一升星', '卡牌稀有度从 1 到 5 星，依次对应白、浅蓝、深蓝、紫、金，费用等于稀有度。合成等级从一星起步。场上三张同名同星自动合成，保留最后的落点。可以直接拖到同名材料身上，凑齐三张二星还能连升三星。要用暂存牌可点「升星」手动合成。升星强化属性与技能，卡牌稀有度和费用不变。'],
     ['朋友圈 · 一起下班', '柳随风、00后小姐姐和沙沙室友，任意两位同时上阵，成员攻速提升 15%，三人到齐提升 30%。沙沙独立作战，飞腿暴击专治嘴硬。'],
     ['四、搭配与收入', '阵营和职业两人激活、四人强化，指定两人还能触发奇缘。击退来客得 1 块，首领 5 块，分身和占座包不计。进入下一波得 2 块，加山河奖励及利息。开战时每存 10 块得 1 块利息，最多 4 块。卖出一星返原价，二星、三星分别比合成总价少 1、3 块。至少留一人。'],
-    ['五、守住固定路线', '来客从校门经过食堂、广场去车站。孩子的检讨书能让同编号的家长清盾、发呆三秒并损失三成嘴硬值。迎战时点来客可暂停看状态。'],
-    ['六、守住十五分钟', '孩子、成年人、首领到站分别扣 1、2、5 分钟。守完十二波还有余量就通关。每守住一波得一万分，每剩一分钟得三百分，每劝退一人得十二分，场上每位三星人物加一百分。'],
+    ['五、守住河岸路', '来客从左侧校门走向右侧的沙沙小院。两处银杏路标会触发来客技能。孩子的检讨书能让同编号的家长清盾、发呆三秒并损失三成嘴硬值。迎战时点来客可暂停看状态。'],
+    ['六、守住十五分钟', '孩子、成年人、首领进入小院分别扣 1、2、5 分钟。守完十二波还有余量就通关。每守住一波得一万分，每剩一分钟得三百分，每劝退一人得十二分，场上每位三星人物加一百分。'],
   ]) page.append(el('h3', heading), el('p', text));
   page.append(bar(button('查看羁绊', () => gallery(1, () => help(previous))), button('知道了', close, 'primary')));
 }
@@ -982,7 +1041,7 @@ async function ranking(previous = null) {
 
 function results() {
   const record = book.last;
-  const page = show(record.minutes ? '准点下班！' : '末班车开走了');
+  const page = show(record.minutes ? '准点下班！' : '小院挤满了来客');
   const state = notes(describeRank(record));
   page.append(el('p', record.minutes ? '「走嘛，火锅都开了！」' : '柳随风发来消息「没事，我等你。」', 'center'),
     el('div', record.score.toLocaleString() + ' 分', 'medal'));
@@ -1040,7 +1099,7 @@ function pause() {
   });
   sound.textContent = book.sound === false ? '音效 · 关' : '音效 · 开';
   stack.append(button('继续', close, 'primary'), button('玩法说明', () => help(pause)),
-    button('校园图鉴', () => gallery(0, pause)), button('下班榜', () => ranking(pause)),
+    button('河岸图鉴', () => gallery(0, pause)), button('下班榜', () => ranking(pause)),
     sound, button('重新开局', restart), button('保存并回首页', home));
   page.append(stack, notes(records.writable ? '进度只保存在这个浏览器中。' : '本机存储不可用，关闭页面后无法续局。'));
 }
@@ -1058,34 +1117,117 @@ $('sheet').addEventListener('click', e => {
   const r = $('sheet').getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
 });
-draggable($('board'), e => {
-  const cell = cellAt($('board'), e, game.towers);
+const board = $('board');
+const map = $('map');
+draggable(board, e => {
+  const cell = camera.cellAt(e, game.towers);
   return game.towers.find(t => t.cell === cell);
 }, e => {
   if (!game) return;
   ui.cursor = -1;
-  selectCell(cellAt($('board'), e, game.towers));
+  if (game.phase === 'battle') {
+    const visitor = camera.visitorAt(e, scene.current(game).units);
+    if (visitor) return inspectVisitor(visitor);
+  }
+  const cell = camera.cellAt(e, game.towers);
+  if (cell < 0) {
+    if (game.phase === 'ready' && (ui.placing || ui.cell >= 0)) clearSelection();
+    return;
+  }
+  if (game.phase === 'battle' && buildable(cell)) follow(false);
+  selectCell(cell);
 });
-$('board').onfocus = () => {
-  if (!game || !$('board').matches(':focus-visible')) return;
-  ui.cursor = ui.cell >= 0 ? ui.cell : stops[0];
+
+$('follow').onclick = () => {
+  follow(true);
+  ui.cursor = ui.cell = -1;
+  scene.follow(game, .3);
+  battleHud();
   paint();
 };
-$('board').onblur = () => { ui.cursor = -1; paint(); };
-$('board').addEventListener('keydown', event => {
+$('school').onclick = () => pan(0);
+$('yard').onclick = () => pan(camera.limit);
+
+// 抓住视野框时保留按下位置，点击框外则让所点的路段居中。
+let scrub;
+function moveMap(e) {
+  const b = map.getBoundingClientRect();
+  const world = camera.limit + camera.width;
+  const x = ((e.clientX - b.left) / b.width * map.width - 4) / (map.width - 8) * world;
+  if (!scrub) {
+    const start = x - camera.left;
+    scrub = { id: e.pointerId, offset: start >= 0 && start <= camera.width ? start : camera.width / 2 };
+  }
+  pan(x - scrub.offset);
+}
+map.onpointerdown = e => {
+  if (!e.isPrimary || e.button !== 0 || cancelDrag) return;
+  map.setPointerCapture(e.pointerId);
+  moveMap(e);
+  cancelDrag = () => {
+    scrub = null;
+    cancelDrag = null;
+  };
+};
+map.onpointermove = e => { if (scrub?.id === e.pointerId) moveMap(e); };
+map.onpointercancel = map.onlostpointercapture = map.onpointerup = e => {
+  if (scrub?.id === e.pointerId) cancelDrag();
+};
+map.onkeydown = e => {
+  const delta = camera.width * .24;
+  const to = { ArrowLeft: camera.left - delta, ArrowRight: camera.left + delta,
+    Home: 0, End: camera.limit, PageUp: camera.left - camera.width, PageDown: camera.left + camera.width }[e.key];
+  if (typeof to !== 'number') return;
+  e.preventDefault();
+  pan(to);
+};
+for (const node of [board, map]) {
+  node.addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey || cancelDrag) return;
+    e.preventDefault();
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    const unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? camera.width : camera.scale;
+    pan(camera.left + delta * unit);
+  }, { passive: false });
+}
+board.onfocus = () => {
+  if (!game || !board.matches(':focus-visible')) return;
+  ui.cursor = ui.cell >= 0 ? ui.cell : camera.middle;
+  camera.reveal(ui.cursor);
+  paint();
+};
+board.onblur = () => { ui.cursor = -1; paint(); };
+board.addEventListener('keydown', event => {
   if (!game) return;
   const dir = { ArrowUp: -W, ArrowDown: W, ArrowLeft: -1, ArrowRight: 1 }[event.key];
-  if (ui.cursor < 0) ui.cursor = ui.cell >= 0 ? ui.cell : stops[0];
-  if (dir) {
+  if (ui.cursor < 0) ui.cursor = ui.cell >= 0 ? ui.cell : camera.middle;
+  if (dir || event.key === 'Home' || event.key === 'End') {
     event.preventDefault();
-    const next = ui.cursor + dir;
-    if (next >= 0 && next < CELLS && Math.abs(col(next) - col(ui.cursor)) <= 1) ui.cursor = next;
+    follow(false);
+    const next = event.key === 'Home' ? pads[0] : event.key === 'End' ? pads.at(-1) : ui.cursor + dir;
+    if (buildable(next) || (next >= W && next < CELLS && Math.abs(col(next) - col(ui.cursor)) <= 1)) {
+      ui.cursor = next;
+    } else if (dir === -W && row(ui.cursor)) {
+      ui.cursor = Math.min(pads.at(-1), Math.max(pads[0], col(ui.cursor)));
+    }
+    camera.reveal(ui.cursor);
     paint();
   } else if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
     if (!event.repeat) selectCell(ui.cursor);
   }
 });
+new ResizeObserver(() => {
+  cancelDrag?.();
+  camera.resize();
+  paint();
+}).observe(board);
+new ResizeObserver(([entry]) => {
+  const { width, height } = entry.contentRect;
+  if (!width || !height) return;
+  map.width = Math.max(64, Math.round(width * 56 / height));
+  paint();
+}).observe(map);
 document.addEventListener('keydown', e => {
   if (!game || $('sheet').open) return;
   if (e.key === 'Escape') {
@@ -1108,6 +1250,7 @@ window.addEventListener('pagehide', save);
 window.addEventListener('online', () => { if (book.pending.length) records.sync().catch(() => {}); });
 motion.addEventListener('change', () => {
   ui.calm = motion.matches;
+  if (ui.calm && game) follow(false);
   paint();
   loop();
 });

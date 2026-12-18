@@ -1,15 +1,12 @@
-export const W = 9;
-export const H = 13;
+// 每格等于相邻两个阵位的间距。上排靠院墙，下排沿河，两个门口留给来客进出。
+export const W = 16;
+export const H = 2;
 export const CELLS = W * H;
-export const stops = [1, 34, 73, 114];
-
-// 首页、选格和十二波迎战共用同一条路。途经点按路程计数，供插队和首领增援使用。
-const path = Object.freeze([
-  1, 10, 19, 20, 21, 22, 23, 24, 25, 34,
-  43, 52, 51, 50, 49, 48, 47, 46, 55, 64, 73,
-  74, 75, 76, 85, 86, 87, 96, 105, 114,
-]);
-const milestones = Object.freeze(stops.slice(1).map(cell => path.indexOf(cell)));
+export const pads = Object.freeze(Array.from({ length: W - 4 }, (_, i) => i + 2));
+const path = Object.freeze(Array.from({ length: W }, (_, i) => W + i));
+export const markers = Object.freeze([5, 10]);
+const milestones = Object.freeze([...markers, W - 1]);
+export const stops = [path[0], ...milestones.map(i => path[i])];
 
 export function route() {
   return { path, milestones };
@@ -136,15 +133,15 @@ export const difficulties = [
 ].map(([name, health, speed, gap], index) => ({ name, health, speed, gap, level: index + 1 }));
 
 export const enemies = [
-  ['熊孩子', '连续走三格直路就加速，遇弯恢复。', '我没有啊！', 1.82, 1,
+  ['熊孩子', '走满三格就加速，经过银杏路标恢复原速。', '我没有啊！', 1.82, 1,
     ['我写！我写！', '别告我妈！', '作业在狗肚子里！']],
   ['玩梗小鬼', '首次受控分出两个纸分身，同种塔的第四击减伤。', '急了急了。', 1.55, 1.05,
     ['不是，哥们？', '这段掐掉！', '刚才卡了！']],
-  ['老登', '免疫普通减速，每逢拐弯要点评一秒。', '我跟校长很熟。', 1.28, 2.25,
+  ['老登', '免疫普通减速，每到银杏路标停下点评一秒。', '我跟校长很熟。', 1.28, 2.25,
     ['我话还没说完！', '校长咋不接呢？', '年轻人手真快！']],
   ['讹人大妈', '首击坐地三秒，把期间伤害转为护盾。', '我的玉镯啊！', 1.3, 1.53,
     ['拍下来没？', '这回真疼！', '慢点，我还没躺！']],
-  ['德育老登', '每个拐角加一层盾，走十二格点停一座塔。', '我强调三点。', 1.28, 1.96,
+  ['德育老登', '每到银杏路标加一层盾，让附近一位英雄停工三秒。', '我强调三点。', 1.28, 1.96,
     ['哪个班的？', '扣两分！', '第三点忘了！'], '停课三秒！'],
   ['食堂抖勺大妈', '每四秒抖掉一击的八成伤害，每八秒治疗两名同伴。', '多给你点汤。', 1.36, 1.58,
     ['肉给你，停手！', '鸡腿掉了！', '这勺没抖啊！'], '加餐啦！'],
@@ -205,7 +202,7 @@ export function expand(game) {
   return true;
 }
 
-export const buildable = c => Number.isInteger(c) && c >= 0 && c < CELLS && !path.includes(c);
+export const buildable = cell => pads.includes(cell);
 export const refund = t => towers[t.type].cost * 3 ** t.rank - [0, 1, 3][t.rank];
 export const refreshPrice = game => game.discount ? 1 : 2;
 const offerPools = colors.map((_, i) => towers.flatMap((def, type) => def.cost === i + 1 ? [type] : []));
@@ -326,7 +323,7 @@ export function mergeSavedField(game) {
 // 预览和松手时重新计算同一份结果。布阵允许超员，人数限制只在迎战时生效。
 export function placementPlan(game, card, cell) {
   if (game.phase !== 'ready' || !card) return { error: '迎战前才能调位。' };
-  if (!buildable(cell)) return { error: '请选择路旁空地或场上人物。' };
+  if (!buildable(cell)) return { error: '请放到草岸的圆台上。' };
   const shop = game.cards.includes(card);
   const moving = game.towers.includes(card);
   if (shop && game.coins < towers[card.type].cost) return { error: '金币不足。' };
@@ -335,7 +332,7 @@ export function placementPlan(game, card, cell) {
   // 拖到合成材料身上时，原人物直接参与升星，无需挤入暂存区。
   const target = game.towers.find(t => t !== card && t.cell === cell && !materials.includes(t));
   if (shop && target && game.bench.length >= BENCH_SIZE) {
-    return { error: '暂存已满，无法换人，请拖到空地。' };
+    return { error: '暂存已满，无法换人，请拖到空圆台。' };
   }
   const count = game.towers.length + (moving || target ? 0 : 1) - materials.length;
   return { shop, moving, target, rank, materials, count };
