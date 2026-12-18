@@ -250,6 +250,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .scenery-shadow { fill: #19292346; }
 .scenery-lamplight { fill: url(#scenery-lamplight); opacity: calc(var(--night) * .85); }
 .cabin-smoke {
+  display: var(--cabin-smoke, inline);
   fill: none;
   stroke: color-mix(in srgb, var(--mist) 65%, transparent);
   stroke-width: 2.8;
@@ -276,7 +277,34 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   .railway-train { left: 50%; translate: -50%; }
 }
 .river, .river-motion { left: 0; bottom: 19%; width: 100%; height: 15%; }
-.river { overflow: visible; }
+.river {
+  overflow: visible;
+  pointer-events: none;
+  --willow-shade: #507755;
+  --willow-leaf: #83ad52;
+  --willow-tip: #bfdc74;
+}
+.scene[data-season="summer"] .river {
+  --willow-shade: #315f4e;
+  --willow-leaf: #528f54;
+  --willow-tip: #95c758;
+}
+.scene[data-season="autumn"] .river {
+  --willow-shade: #806036;
+  --willow-leaf: #bd8d37;
+  --willow-tip: #edbf58;
+}
+.scene[data-season="winter"] .river {
+  --willow-shade: #536377;
+  --willow-leaf: #706559;
+  --willow-tip: #90a5b1;
+  --willow-leaves: none;
+}
+#bank-willow { filter: brightness(calc(1 - var(--night) * .42)) saturate(calc(1 - var(--night) * .25)); }
+.willow-shade { color: var(--willow-shade); }
+.willow-fronds { color: var(--willow-leaf); }
+.willow-tip { color: var(--willow-tip); }
+.willow-leaves { display: var(--willow-leaves, inline); }
 .far-bank-stones { opacity: calc(.9 - var(--night) * .35); }
 .bank-stone-base { fill: color-mix(in srgb, var(--near) 48%, #7e8075); }
 .bank-stone-top { fill: color-mix(in srgb, var(--mist) 27%, #a4a598); }
@@ -286,7 +314,23 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   opacity: calc(.82 - var(--night) * .34);
   filter: blur(1.15px);
 }
-.mountain-reflection { opacity: .21; pointer-events: none; }
+/* 只摆动倒影，炊烟留在岸上，避免它持续触发整片倒影的滤镜重绘。 */
+.river-reflection {
+  --cabin-smoke: none;
+  opacity: .56;
+  filter: url(#river-ripples);
+  transform-origin: 0 12px;
+  animation: river-sway 3.8s ease-in-out infinite alternate;
+}
+@keyframes river-sway {
+  from { transform: skewX(-1.6deg); }
+  to { transform: skewX(1.6deg); }
+}
+.scene[data-season="winter"] .river-reflection {
+  opacity: .49;
+  filter: brightness(.84) saturate(.68);
+  animation: none;
+}
 .river-motion { pointer-events: none; }
 .meadow { left: -5%; bottom: 0; width: 110%; height: 22.5%; border-radius: 52% 46% 0 0 / 1.75rem 1.5rem 0 0; background: linear-gradient(var(--meadow-a), var(--meadow-b)); }
 .meadow::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(ellipse at 52% 0, #f6f2cb54, transparent 68%), radial-gradient(ellipse at 9% 80%, #49664727, transparent 29%), radial-gradient(ellipse at 88% 78%, #49664736, transparent 28%); }
@@ -371,11 +415,12 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 
 .scene[data-season="winter"] {
   --season-accent: #456989;
+  --snowcap: inline;
   --wood-distant: color-mix(in srgb, var(--near) 60%, #beceda);
   --wood-near: color-mix(in srgb, var(--near) 54%, #91a9bc);
 }
 .scene[data-season="winter"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 75%, #a8bfda), color-mix(in srgb, var(--sky-mid) 72%, #dbe8f4) 55%, var(--sky-bot)); }
-.winter-snowman, .winter-snowcap, .christmas-tree { display: none; }
+.winter-snowman, .christmas-tree { display: none; }
 .scene[data-season="winter"] .christmas-tree {
   display: block;
   left: 70%;
@@ -401,7 +446,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   background: #932d32; color: #fff6d7; font: 700 .72rem/1.15 system-ui; white-space: nowrap;
 }
 @keyframes stocking-swing { 0%, 100% { rotate: -5deg; } 50% { rotate: 5deg; } }
-.scene[data-season="winter"] .winter-snowcap { display: inline; fill: color-mix(in srgb, #fbfdff, #89a3c3 calc(var(--night) * 78%)); }
+/* 通过 use 复用的山峰和柳枝也要继承场景季节。 */
+.winter-snowcap { display: var(--snowcap, none); fill: color-mix(in srgb, #fbfdff, #89a3c3 calc(var(--night) * 78%)); }
 .winter-snowcap .snow-shadow { fill: color-mix(in srgb, var(--far) 50%, #d6e8f7); }
 .scene[data-season="winter"] .winter-snowman {
   display: block;
@@ -922,6 +968,8 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
   }
   .scene-scroll::-webkit-scrollbar { display: none; }
   .scene { width: clamp(46rem, 200vw, 66rem); min-height: 0; height: 100%; border-radius: 0; }
+  /* 桌面端柳树与圣诞树错开，手机端向右让出银杏树冠，倒影随岸景一起移动。 */
+  .bank-willow-right { translate: 119px -2px; }
   .welcome-banner {
     top: calc(6.9rem + env(safe-area-inset-top));
     width: min(14.5rem, calc(100% - 3.5rem));
