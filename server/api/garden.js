@@ -85,7 +85,7 @@ function hang(data, id, caption, shape, owner) {
   if (slot === undefined) {
     return { result: { status: 409, body: { ...snapshot(data), error: '枝头已经挂满六只风铃。' } } };
   }
-  const chime = { id, slot, text: caption };
+  const chime = { id, slot, text: caption, hungAt: Date.now() };
   if (shape) chime.shape = shape;
   if (owner) chime.owner = owner;
   return { patch: { chimes: [...data.chimes, chime] } };
@@ -109,6 +109,7 @@ function remove(data, id, owner) {
   assertOwned(chime, owner, '取下它');
   const chimes = data.chimes.filter(entry => entry.id !== id);
   const archived = { id: chime.id, text: chime.text, archivedAt: Date.now() };
+  if (chime.hungAt) archived.hungAt = chime.hungAt;
   const archive = [archived, ...data.archive.filter(entry => entry.id !== chime.id)].slice(0, ARCHIVE_LIMIT);
   return { patch: { chimes, archive } };
 }

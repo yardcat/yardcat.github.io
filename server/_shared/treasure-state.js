@@ -3,6 +3,9 @@ import { TREASURE_GROUP_NAMES } from '../../tree/garden-copy.mjs';
 import { ENTRY_FEE as MATCH_ENTRY_FEE, TICKET_ID as MATCH_TICKET } from '../../tree/shasha-match-engine.mjs';
 import { isSupportedRulesVersion } from '../../tree/mahjong-rules.mjs';
 import { TREASURE_COIN_LIMIT as MAX } from './store.js';
+import { applyGrowth, readGrowth } from './growth-state.js';
+import { publicGrowth } from './garden-activities.js';
+import { gardenDay } from '../../tree/growth-rules.mjs';
 import { GIFT_GOODS, HOUR, LIU_GIFTS, MINUTE, SLOTS_PER_HOUR, VISIT_WINDOW, visitForSlot, visitSlotAt } from '../../tree/visitor-schedule.mjs';
 
 const VISIT_HISTORY_LIMIT = 48;
@@ -143,6 +146,7 @@ function snapshot(row, now) {
   // 已下架的装扮不再显示或穿戴，保留存档中的原购买记录。
   const equipped = Object.fromEntries(Object.entries(wardrobe.equipped ?? {}).filter(([pet, id]) => skinShop[id]?.pet === pet));
   return { ...row.state, items: { ...row.state.items }, goods: { ...row.state.goods }, wardrobe: { ...wardrobe, equipped },
+    growth: readGrowth(row.state, now),
     campfireUntil, hotpotUntil: campfireUntil && row.state.hotpotUntil === campfireUntil ? campfireUntil : 0,
     digs: digs + hours, digRefilledAt: digRefilledAt + hours * HOUR, revision: row.revision };
 }
@@ -152,7 +156,7 @@ async function recordVisits(store, row, slot, now) {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const log = row.state.visitorLog ?? [];
     const latest = log.reduce((max, entry) => Math.max(max, entry.slot), -1);
-    if (latest >= slot && Number.isSafeInteger(row.state.stockingDue)) return row;
+    if (latest >= slot && Number.isSafeInteger(row.state.stockingDue) && row.state.growth?.daily?.day >= gardenDay(now)) return row;
     // 无人在线也按整点排期，下一次同步时补回近期漏记的来访。
     const earliest = latest < 0 ? slot : Math.max(latest + SLOTS_PER_HOUR, slot - (VISIT_HISTORY_LIMIT - 1) * SLOTS_PER_HOUR);
     const missed = [];
@@ -163,7 +167,8 @@ async function recordVisits(store, row, slot, now) {
     let completed = 0;
     const visitorLog = [...missed, ...log].filter(entry => (entry.gift && !entry.claimed) || ++completed <= VISIT_HISTORY_LIMIT);
     // 和首屏补记共用一次写入。只保存最早未领取的一双，离线期间无需定时写库。
-    const state = { ...row.state, visitorLog, stockingDue: row.state.stockingDue ?? winterTime(now) };
+    const state = { ...row.state, visitorLog, stockingDue: row.state.stockingDue ?? winterTime(now),
+      growth: readGrowth({ ...row.state, visitorLog }, now) };
     if (await store.save(SHARED_OWNER, row.revision, state)) return { revision: row.revision + 1, state };
     row = await store.read(SHARED_OWNER);
     if (!row) break;
@@ -185,7 +190,7 @@ function visitPage(row, before) {
 async function operateTreasure(store, input) {
   const { action, revision, item, before, visitorHistory } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin', 'growth'].includes(action)) return fail(400, '不支持这项宝箱操作。');
   if (action !== 'sync' && action !== 'visits' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'visits' && before !== undefined && (!Number.isSafeInteger(before) || before < 0)) return fail(400, '无效的访客记录页码。');
   if (action === 'sell' && (typeof item !== 'string' || !Object.hasOwn(prices, item))) return fail(400, '没有这种宝物。');
@@ -227,6 +232,7 @@ async function operateTreasure(store, input) {
   const reply = (status, current, extra) => {
     // 普通宝箱快照和错误响应都不会带出牌堆、续局凭证或结算账本。
     const { visitorLog = [], mahjong, shashaMatch, ...treasure } = current;
+    treasure.growth = publicGrowth(current.growth, gardenDay(now));
     const record = visitInProgress && visitorLog.find(entry => entry.slot === slot);
     const visitor = record ? { id: record.id, slot, endsAt: hourStart + VISIT_WINDOW, gift: record.claimed ? null : record.gift } : null;
     const pending = [];
@@ -310,18 +316,22 @@ async function operateTreasure(store, input) {
     const previousClaim = state.visitorClaims?.[visit.id] ?? -Infinity;
     state.visitorClaims = { ...state.visitorClaims, [visit.id]: Math.max(item, previousClaim) };
     claimed = visit.gift;
-  } else {
+  } else if (action === 'use') {
     if (!state.goods[item]) return reply(409, state, { error: '这一份已经用完了。' });
     if (item === 'campfire' && state.campfireUntil > now) return reply(409, state, { error: '院里的火堆还亮着，等它熄灭后再点下一堆。' });
     if (--state.goods[item] === 0) delete state.goods[item];
     if (item === 'campfire') state.campfireUntil = now + HOUR;
     used = item;
   }
+  const { event: growthEvent, error } = applyGrowth(state, action, item, now);
+  if (error) return reply(409, snapshot(row, now), { error });
+  // 同一准备项、建造或当日陪伴已经由另一台设备完成，直接返回同一份结果。
+  if (action === 'growth' && !growthEvent) return reply(200, state, { alreadyDone: true });
   const { revision: previous, ...values } = state;
   if (!await store.save(SHARED_OWNER, previous, values)) {
     return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
   }
-  return reply(200, { ...values, revision: previous + 1 }, { found, used, claimed, soldFor });
+  return reply(200, { ...values, revision: previous + 1 }, { found, used, claimed, soldFor, growthEvent });
 }
 
 export { operateTreasure };

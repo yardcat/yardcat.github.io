@@ -14,13 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.36.311">
-  <script type="module" src="./garden.js?v=3.36.309"></script>
+  <link rel="stylesheet" href="./style.css?v=3.38.0">
+  <link rel="stylesheet" href="./growth.css?v=1.0.0">
+  <script type="module" src="./garden.js?v=3.38.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.36.311" hidden>v3.36.311</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.38.0" hidden>v3.38.0</span>
     </header>
 
     <div class="garden-layout">
@@ -301,6 +302,52 @@
               <path d="m-18-14 4 1-3 9 1 4h-3l-2-5Zm7 2 3 1-1 7 1 3h-3l-1-5Zm17-3 4 1 1 8 3 6h-3L8-5Zm5 3 4 1 2 6 3 4h-3l-3-4Z"/>
               <path d="m25 1-1-6 4 3 2 3Z"/>
             </g>
+            <!-- 悬挂点是转轴，人物、绳结和座板一起摆。岸景、倒影和手记共用这幅图。 -->
+            <g id="swing-bloom">
+              <path d="M0-2C-7-11 8-11 3-2C12-7 13 6 4 3C12 10-3 12 0 4C-5 12-12 0-3 1C-13-1-6-10 0-2Z" fill="#ffac91"/>
+              <circle r="2.8" fill="#ffefae"/>
+            </g>
+            <g id="willow-swing-art" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="0" cy="73" rx="28" ry="3" fill="#46321c" opacity=".24"/>
+              <path d="M-49 31Q-30 4-14 1T31-1" fill="none" stroke="#654531" stroke-width="8"/>
+              <path d="M-46 25Q-30 3-14 0T30-2" fill="none" stroke="#b98550" stroke-width="3"/>
+              <path d="M-24 3q8-20 22-18M12-1q8-10 16-9" fill="none" stroke="#786342" stroke-width="2.5"/>
+              <path d="M-16-8q3-13 19-9Q-1-8-16-8M16-5Q26-23 40-14Q33-5 16-5M26 0Q40-4 45 7Q35 8 26 0" fill="var(--willow-leaf,#669348)"/>
+              <path d="M-24-5v11m4-12V5M20-7v11m4-11V4" stroke="#ffe3a0" stroke-width="2.5"/>
+              <g class="swing-seat">
+                <path d="M-22 3l-3 53h50L22 3" fill="none" stroke="#713e24" stroke-width="4.5"/>
+                <path d="M-22 3l-3 53h50L22 3" fill="none" stroke="#ffdc85" stroke-width="2.8"/>
+                <path d="M-22 4l-9 13 5-1 2 5 2-17 8 13-5-1-2 4ZM22 4l-6 10 5-1 1 6 1-15 8 14 1-6 4 1Z" fill="#d76951"/>
+                <path d="M-27 53Q0 50 27 53l3 5H-30Z" fill="#ffe0a1" stroke="#824e34" stroke-width="1.8"/>
+                <rect x="-30" y="57" width="60" height="6" rx="2" fill="#ca7d40" stroke="#754331" stroke-width="1.8"/>
+                <path d="M-24 59h10m20 1h15" stroke="#fbc27a" stroke-width="1.5"/>
+                <g id="swing-rider" style="display:none">
+                  <path d="M-6 53l-2 14M6 53l3 14" stroke="#353d50" stroke-width="7"/>
+                  <path d="M-9 67h-4m22 0h4" stroke="#fff2cf" stroke-width="5"/>
+                  <image id="swing-shasha" x="-20" y="10" width="40" height="45" preserveAspectRatio="xMidYMax meet"/>
+                  <path d="M-16 48l-8-5m40 5 8-5" stroke="#ffe0bb" stroke-width="5"/>
+                </g>
+                <path d="M-25 51v5m50-5v5" stroke="#fff0bf" stroke-width="4"/>
+              </g>
+              <g id="swing-vine" style="display:none">
+                <path d="M-30-3Q0 10 33-6" fill="none" stroke="#527441" stroke-width="3"/>
+                <use href="#swing-bloom" transform="translate(-25 -1) scale(.9)"/>
+                <use href="#swing-bloom" transform="translate(-13 1) scale(.54)"/>
+                <use href="#swing-bloom" transform="translate(16 0) scale(.64)"/>
+                <use href="#swing-bloom" transform="translate(31 -5)"/>
+              </g>
+              <g id="swing-bird" style="display:none">
+                <path d="m-1-6-14-5 6-1Q-7-22 4-20Q13-18 10-8L8-5Z" fill="#387391"/>
+                <path d="M1-6Q-1-14 11-13Q12-5 1-6" fill="#fff2ca"/>
+                <circle cx="7" cy="-16" r="1.7" fill="#222d3b"/>
+                <path d="m11-16 6 3-6 2Z" fill="#ffac41"/>
+              </g>
+              <g id="swing-lamp" transform="translate(35 16)" style="display:none">
+                <circle r="18" fill="#ffdf74" style="opacity:calc(var(--night,0) * .36)"/>
+                <path d="M0-18V9" stroke="#92401a" stroke-width="2"/>
+                <rect x="-5" y="-6" width="10" height="12" rx="4" fill="#ffe180" stroke="#e67938" stroke-width="2"/>
+              </g>
+            </g>
             <g id="drinking-boar">
               <path d="m-22-13 3-4 12-4 13 1 8 5 3 7 4 6 5 3-1 3-8-1-7-5-13-1-11-3-6-5Z"/>
               <path d="m-15-8 4 1-2 8h-3Zm7 2 4 1-1 5h-4Zm14 0 4 1 2 6H8Zm5-7 2-5 4 6-1 4Z"/>
@@ -309,6 +356,16 @@
           <!-- 按水线高度分组，倒影围绕各组的落脚点翻转。 -->
           <g id="bank-ends">
             <use href="#bank-willow" transform="translate(156 12)"/>
+            <g id="swing-plank" transform="translate(193 5) rotate(-6)" style="display:none">
+              <rect width="45" height="8" rx="2" fill="#d59658" stroke="#795235" stroke-width="2"/>
+              <path d="M5 3h14M32 4h7" stroke="#f9d48c" stroke-width="2"/>
+            </g>
+            <g id="swing-rope" transform="translate(206 0)" fill="none" stroke="#925920" stroke-width="5" style="display:none">
+              <ellipse rx="12" ry="8"/>
+              <path d="M5 5q10 6 15-3"/>
+              <ellipse rx="12" ry="8" stroke="#ffe69a" stroke-width="2"/>
+            </g>
+            <use id="swing-on-bank" href="#willow-swing-art" transform="translate(210 -61)" style="display:none"/>
             <g class="far-bank-stones">
               <use href="#far-bank-stone" transform="translate(98 13) scale(.9 .57)"/>
               <use href="#far-bank-stone" transform="translate(117 14) scale(.43 .32)"/>
@@ -369,6 +426,9 @@
         <img class="riverbank" src="./riverbank.svg" alt="" aria-hidden="true">
 
         <div class="scene-depth" id="scene-depth">
+          <button type="button" class="garden-prop yard-hit" id="cabin-entry" aria-label="小屋，查看建设和回忆" aria-haspopup="dialog" aria-controls="growth-book" title="小屋 · 建设和回忆"></button>
+          <button type="button" class="garden-prop yard-hit" id="swing-entry" aria-label="陪沙沙荡秋千" title="陪沙沙荡秋千" hidden></button>
+          <button type="button" class="garden-prop yard-hit" id="willow-entry" aria-label="轻触垂柳接柳絮" title="接柳絮" hidden><span aria-hidden="true">✽</span></button>
           <div class="tree-stage" id="tree-stage" data-phase="growing">
             <div class="tree-art" id="tree-art">
               <canvas id="ginkgo-tree" width="1280" height="1080" aria-hidden="true"></canvas>
@@ -468,9 +528,9 @@
             <path d="M13 127q11-12 27-1t30 1q29-12 41 0-49 12-98 0" fill="#edf8ff"/>
           </svg>
           <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
-          <div class="shasha-walker" id="shasha-walker" role="img" aria-label="沙沙在院里散步" hidden>
-            <div class="shasha-walk-sway"><div class="shasha-walk-sprite"></div></div>
-          </div>
+          <button type="button" class="shasha-walker" id="shasha-walker" aria-label="和沙沙说话，看看心愿" aria-haspopup="dialog" aria-controls="growth-book" hidden>
+            <span class="shasha-walk-sway"><span class="shasha-walk-sprite"></span></span>
+          </button>
           <div class="garden-prop hearth" data-ground=".86">
             <button class="campfire" id="campfire" type="button" aria-label="查看火堆剩余时间" hidden>
               <canvas class="campfire-flames" width="68" height="80" aria-hidden="true"></canvas>
@@ -488,6 +548,7 @@
             <div class="shasha-frames" role="img" aria-label="沙沙的全身立绘" hidden></div>
             <span aria-hidden="true">♪</span><span aria-hidden="true">♫</span>
             <div class="shasha-lyrics" role="status" aria-atomic="true"></div>
+            <button class="stage-wishes" type="button" aria-haspopup="dialog" aria-controls="growth-book" aria-label="查看沙沙的心愿"></button>
           </div>
         </div>
 
@@ -506,11 +567,12 @@
       </div>
       <p class="welcome-banner"><span>谢谢沙沙宝贝</span></p>
       <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
-      <div class="season-badge" id="season-badge">
+      <button type="button" class="season-badge" id="season-badge" aria-controls="growth-book" aria-haspopup="dialog" title="去河岸探索">
         <span class="season-icon" id="season-icon" aria-hidden="true"></span>
         <span><strong id="season-name"></strong><small id="season-weather"></small></span>
-      </div>
+      </button>
       <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
+      <div id="growth-notice" role="status" aria-atomic="true"></div>
       <div class="item-pouch" id="item-pouch">
         <button class="pouch-toggle" id="pouch-toggle" type="button" aria-expanded="false" aria-controls="pouch-panel">
           <span aria-hidden="true">✦</span> 道具 <span id="pouch-count" hidden></span><span class="pouch-arrow" aria-hidden="true">⌄</span>
@@ -640,6 +702,10 @@
             </button>
             <div class="garden-actions-body" id="garden-actions-body">
               <div class="garden-status">
+                <button id="growth-entry" type="button" aria-controls="growth-book" aria-haspopup="dialog">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15C9 8 3 12 2 4c6 0 9 2 8 11Zm0 0C9 7 13 3 18 2q1 9-8 13M4 17h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <strong id="yard-level">后院</strong><span id="yard-title"></span><span>心愿 ›</span>
+                </button>
                 <p class="mobile-tree-summary" id="mobile-tree-summary">正在连接小院…</p>
                 <p class="feedback" id="feedback" role="status"></p>
               </div>
@@ -682,6 +748,48 @@
       <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a>
     </footer>
   </main>
+
+  <template id="growth-postcard">
+    <svg class="growth-postcard" viewBox="50 -124 324 175" aria-hidden="true">
+      <rect x="50" y="-124" width="324" height="175" fill="#ffedc8"/>
+      <circle cx="298" cy="-71" r="26" fill="#ffbc76"/>
+      <path d="M50-45 87-66Q127-88 187-45T268-46L293-38Q323-59 374-45V20H50Z" fill="#abc5ac"/>
+      <path d="M50-10Q103-16 172-6T276-20T374-29V25H50Z" fill="#739a82"/>
+      <path d="M50-2Q180 10 374-6V17H50" fill="#c3ca81"/>
+      <path d="M50 13Q130 8 235 14T374 11V52H50Z" fill="#84b7a3"/>
+      <path d="M286 20h31m-54 6h43m-11 7h26m-78 8h42M62 31h45m-19 8h44" stroke="#ffeecc" stroke-width="2.5" stroke-linecap="round"/>
+      <g transform="translate(0 24) scale(1 -.6)" opacity=".28">
+        <use href="#bank-willow" transform="translate(156 12)"/>
+        <use href="#willow-swing-art" transform="translate(210 -61)"/>
+      </g>
+      <use href="#bank-willow" transform="translate(156 12)"/>
+      <use href="#willow-swing-art" transform="translate(210 -61)"/>
+      <path d="M238-86q5-3 10 2 3-7 9-7m1 9q4-2 7 2 1-5 6-6" fill="none" stroke="#74593f" stroke-linecap="round" stroke-width="2.5"/>
+    </svg>
+  </template>
+  <dialog id="growth-book" aria-labelledby="growth-heading">
+    <header class="growth-head">
+      <div>
+        <h2 id="growth-heading">后院手记</h2>
+        <p id="growth-rank"></p>
+      </div>
+      <button type="button" id="growth-sync">同步</button>
+      <button type="button" id="growth-close" aria-label="关闭后院手记">×</button>
+      <progress id="growth-xp" aria-label="后院升级进度" value="0" max="1"></progress>
+    </header>
+    <nav aria-label="后院手记">
+      <button type="button" data-page="wishes">心愿</button>
+      <button type="button" data-page="pets">伙伴</button>
+      <button type="button" data-page="build">建设</button>
+      <button type="button" data-page="craft">工坊</button>
+      <button type="button" data-page="tree">银杏</button>
+      <button type="button" data-page="river">四季</button>
+      <button type="button" data-page="guests">来客</button>
+      <button type="button" data-page="memories">回忆</button>
+    </nav>
+    <div id="growth-body"></div>
+    <p id="growth-status" role="status" aria-atomic="true"></p>
+  </dialog>
 
   <dialog id="chime-dialog" aria-labelledby="dialog-title">
     <form id="chime-form">
@@ -734,6 +842,7 @@
     <div class="treasure-body">
       <div id="treasure-panel-items" role="tabpanel" aria-labelledby="treasure-tab-items">
         <p class="treasure-dig-quota" id="treasure-dig-quota"></p>
+        <button type="button" class="growth-pick" id="treasure-craft" aria-controls="growth-book" aria-haspopup="dialog">去工坊看配方和用料 ›</button>
         <p class="treasure-empty" id="treasure-empty" hidden data-garden-copy="emptyTreasure"></p>
         <div id="treasure-items" class="treasure-groups"></div>
       </div>

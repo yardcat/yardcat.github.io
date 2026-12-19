@@ -1,4 +1,5 @@
-import { ANIMAL_COPY } from './garden-copy.mjs?v=1.3.3';
+import { ANIMAL_COPY, GROWTH_COPY } from './garden-copy.mjs?v=1.5.0';
+import { bondStage } from './growth-rules.mjs?v=1.1.0';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
 const FRAME_MS = 1000 / 30;
@@ -32,6 +33,8 @@ const depthScale = bottom => 1 - Math.min(28, Math.max(0, bottom)) * .012;
 export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   const sceneBox = () => scene.getBoundingClientRect();
   const agents = [];
+  let swing, den, toy;
+  let walkerX = 0;
   // 动物定位换算成像素偏移，需要知道 .critters 的实际尺寸；尺寸变化时在 measureDepth 里更新。
   let hostWidth = 1;
   let hostHeight = 1;
@@ -222,12 +225,36 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   // 进门问候：随机挑一只动物开口，配一个小动作。
   function greet() {
     if (quiet()) return;
-    const agent = agents[Math.floor(Math.random() * agents.length)];
+    const friends = agents.filter(a => a.bond >= 1);
+    const group = friends.length ? friends : agents;
+    const agent = group[Math.floor(Math.random() * group.length)];
     const pool = greetingPool();
-    say(agent.el, pool[Math.floor(Math.random() * pool.length)]);
-    pauseAI(agent, 1100);
+    say(agent.el, agent.bond ? GROWTH_COPY.pets[agent.kind].hello : pool[Math.floor(Math.random() * pool.length)]);
+    if (agent.mode !== 'shade') pauseAI(agent, 1100);
     play(agent.el, 'hop', 700);
     hooks.fx?.burst(...center(agent.el, true), 'heart', 5);
+  }
+
+  function companion(kind, activity) {
+    const agent = agents.find(a => a.kind === kind);
+    const pet = GROWTH_COPY.pets[kind];
+    if (!agent) return;
+    host.querySelectorAll('.critter-bubble').forEach(bubble => bubble.remove());
+    say(agent.el, pet.reply);
+    if (activity === 'trick' && agent.bond >= 3) {
+      if (pet.pose === 'splash') actions.splash(agent.el, agent);
+      else {
+        pauseAI(agent, 3200);
+        setPose(agent, pet.pose);
+      }
+      hooks.fx?.burst(...center(agent.el), 'star', 12, '#ffdc72');
+    } else if (activity === 'pat') actions.blush(agent.el, agent);
+    else if (pet.act === 'wag') {
+      pauseAI(agent, 2100);
+      play(agent.el, 'wag', 2100);
+    } else actions[pet.act](agent.el, agent);
+    hooks.fx?.burst(...center(agent.el, true), 'heart', 6);
+    return agent.el;
   }
 
   // 投喂：指定动物蹦跳摇尾，冒爱心和星星。
@@ -299,11 +326,12 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     }
     el.append(inner);
     el.tabIndex = 0;
+    el.dataset.pet = config.kind;
     el.setAttribute('role', 'button');
-    el.setAttribute('aria-label', `和${ANIMAL_COPY.names[config.kind]}说话`);
+    el.setAttribute('aria-label', `和${GROWTH_COPY.pets[config.kind].name}说话，长按或按向下键查看亲密度`);
 
     const agent = {
-      ...config, index, el, inner,
+      ...config, index, el, inner, bond: 0,
       tx: config.x, ty: config.y,
       mode: 'idle', pose: null,
       timer: rand(1.2, 3.8),
@@ -313,13 +341,18 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     };
 
     const react = () => {
-      const line = ANIMAL_COPY.lines[Math.floor(Math.random() * ANIMAL_COPY.lines.length)];
-      host.querySelectorAll('.critter-bubble').forEach(bubble => bubble.remove());
-      say(el, line.text);
-      actions[line.act](el, agent);
+      if (agent.bond && Math.random() < .5) companion(agent.kind, 'pat');
+      else {
+        const line = ANIMAL_COPY.lines[Math.floor(Math.random() * ANIMAL_COPY.lines.length)];
+        host.querySelectorAll('.critter-bubble').forEach(bubble => bubble.remove());
+        say(el, line.text);
+        actions[line.act](el, agent);
+      }
+      hooks.onPet?.(agent.kind);
     };
     el.addEventListener('click', react);
     el.addEventListener('keydown', event => {
+      if (event.key === 'ArrowDown') { event.preventDefault(); hooks.onPetDetails?.(agent.kind); }
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); react(); }
     });
     host.append(el);
@@ -392,6 +425,112 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     setPose(agent, prop === 'stone' ? 'walk' : 'run');
   }
 
+  // 水獭能游到对岸，其余伙伴在近岸的草地上歇脚。只在启程时量一次岸线。
+  function visitShade(agent) {
+    if (!swing) return;
+    agent.home = false;
+    const box = swing.getBoundingClientRect();
+    const water = agent.kind === 'otter';
+    agent.tx = water ? 12 : 21;
+    agent.ty = water ? depthPercentAt(box.bottom) - agent.groundInset : 14;
+    agent.mode = 'shade';
+    agent.timer = 10;
+    setPose(agent, water ? 'swim' : 'walk');
+    if (motion.matches) {
+      agent.x = agent.tx;
+      agent.y = agent.ty;
+      restInShade(agent);
+      renderPet(agent);
+    }
+  }
+
+  function restInShade(agent) {
+    agent.mode = 'pose';
+    agent.timer = 7;
+    agent.facing = agent.kind === 'otter' ? 1 : -1;
+    setPose(agent, 'nap');
+    if (!quiet() && !isPaused()) say(agent.el, agent.home ? GROWTH_COPY.home : GROWTH_COPY.shade);
+  }
+
+  function gather() {
+    if (!swing) return;
+    visitShade(agents.find(a => a.kind === 'otter'));
+    const others = agents.filter(a => a.kind !== 'otter');
+    visitShade(others[Math.floor(Math.random() * others.length)]);
+  }
+
+  function setGrowth(growth, seat) {
+    for (const agent of agents) {
+      agent.bond = bondStage(growth.bonds[agent.kind]);
+      agent.el.classList.toggle('is-best-friend', agent.bond === 5);
+    }
+    const previous = swing;
+    swing = growth.swing.built && !growth.hidden.includes('swing') ? seat : null;
+    if (swing && !previous) gather();
+    const next = scene.querySelector('.yard-den');
+    if (den !== next) {
+      den = next;
+      if (den) visitDen();
+    }
+    if (growth.hidden.includes('toy')) finishFetch();
+  }
+
+  function visitDen() {
+    if (!den) return;
+    const a = agents.find(a => a.kind === 'otter');
+    a.tx = 10;
+    a.ty = depthPercentAt(den.getBoundingClientRect().bottom) - a.groundInset;
+    a.mode = 'shade';
+    a.timer = 10;
+    a.home = true;
+    setPose(a, 'swim');
+    if (motion.matches) {
+      a.x = a.tx;
+      a.y = a.ty;
+      restInShade(a);
+      renderPet(a);
+    }
+  }
+
+  function finishFetch() {
+    if (!toy) return;
+    toy.node.remove();
+    const dog = toy.dog;
+    toy = null;
+    if (dog.mode === 'fetch') pauseAI(dog, 600);
+  }
+
+  function leadToTreasure() {
+    const dog = agents.find(a => a.kind === 'dog');
+    finishFetch();
+    if (motion.matches) {
+      cheer('dog');
+    } else {
+      dog.tx = dog.x > 48 ? dog.x - 18 : dog.x + 18;
+      dog.ty = 7;
+      dog.mode = 'lead';
+      setPose(dog, 'run');
+    }
+    return dog.el;
+  }
+
+  function fetchToy(x, bone) {
+    finishFetch();
+    const dog = agents.find(a => a.kind === 'dog');
+    if (motion.matches) return cheer('dog');
+    const node = document.createElement('span');
+    node.className = 'garden-prop yard-bone';
+    node.style.left = x + '%';
+    node.style.bottom = '10%';
+    node.append(bone);
+    host.append(node);
+    toy = { node, dog, x: dog.x, y: dog.y, returning: false };
+    dog.mode = 'fetch';
+    dog.tx = x;
+    dog.ty = 10 - dog.groundInset;
+    setPose(dog, 'run');
+  }
+
   // ---- 动物自主行为决策 ----
   function pickWalk(agent) {
     const [x0, x1, y0, y1] = agent.area;
@@ -404,6 +543,15 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
 
   function decide(agent) {
     const night = scene.dataset.period === 'night';
+    if (den && agent.kind === 'otter' && Math.random() < .22) return visitDen();
+    if (swing && Math.random() < .07 && !agents.some(a => a.mode === 'shade')) return visitShade(agent);
+    if (agent.bond >= 2 && walkerX && Math.abs(agent.x - walkerX) < 35
+        && !agents.some(a => a.mode === 'follow-shasha')) {
+      agent.mode = 'follow-shasha';
+      agent.timer = 7;
+      setPose(agent, agent.kind === 'otter' ? 'swim' : 'walk');
+      return;
+    }
     const roll = Math.random();
 
     if (agent.kind === 'cat') {
@@ -550,11 +698,38 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
 
     for (const a of agents) {
       a.timer -= dt;
+      if (toy?.dog === a && a.mode !== 'fetch') finishFetch();
       if (a.mode === 'busy') {
         if (a.timer <= 0) { a.mode = 'idle'; a.timer = rand(.8, 2); }
         continue;
       }
-      if (a.mode === 'walk' || a.mode === 'run') {
+      if (a.mode === 'lead') {
+        if (moveToward(a, a.tx, a.ty, 16, dt)) {
+          cheer('dog');
+          hooks.leaves?.burstAt(...center(a.el));
+          say(a.el, GROWTH_COPY.found);
+        }
+      } else if (a.mode === 'fetch' && toy) {
+        if (moveToward(a, a.tx, a.ty, 29, dt)) {
+          if (toy.returning) {
+            finishFetch();
+            cheer('dog');
+          } else {
+            toy.returning = true;
+            toy.node.className = 'yard-carry';
+            toy.node.removeAttribute('style');
+            a.inner.append(toy.node);
+            a.tx = toy.x;
+            a.ty = toy.y;
+          }
+        }
+      } else if (a.mode === 'shade') {
+        if (moveToward(a, a.tx, a.ty, 15, dt) || a.timer <= 0) restInShade(a);
+      } else if (a.mode === 'follow-shasha') {
+        const near = Math.abs(walkerX - a.x) < 6;
+        if (!walkerX || a.timer <= 0) { a.mode = 'idle'; a.timer = 2; setPose(a, null); }
+        else if (!near) moveToward(a, walkerX, a.kind === 'otter' ? 21 : 10, 9, dt);
+      } else if (a.mode === 'walk' || a.mode === 'run') {
         const speed = a.mode === 'run' ? 22 : a.kind === 'capybara' ? 3.2 : a.kind === 'panda' ? 4.2 : a.kind === 'otter' ? 7 : 6.2;
         if (moveToward(a, a.tx, a.ty, speed, dt) || a.timer <= 0) {
           a.mode = 'idle'; a.timer = rand(1.5, 3.5); setPose(a, null);
@@ -679,5 +854,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       offerPaw: (walker, sprite) => offerPaw(nearby.agent, direction, walker, sprite) };
   }
 
-  return { scare, greet, cheer, praise, dress, petNear, preparePaws, scaleAt: sceneY => depthScale(depthPercentAt(sceneY)), isBehindTree: pet => Number(pet.style.zIndex) < Number(stage.style.zIndex) };
+  return { scare, greet, cheer, praise, dress, petNear, preparePaws, setGrowth, gather, companion, visitDen, fetchToy, leadToTreasure,
+    followWalker: x => { walkerX = x; },
+    scaleAt: sceneY => depthScale(depthPercentAt(sceneY)), isBehindTree: pet => Number(pet.style.zIndex) < Number(stage.style.zIndex) };
 }

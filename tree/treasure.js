@@ -1,4 +1,4 @@
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.3.3';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.5.0';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { shashaImage } from './shasha-art.js?v=1.0.2';
@@ -162,6 +162,9 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     render();
     hooks.onVisitor?.(result);
     hooks.onOutfits?.(saved.wardrobe?.equipped ?? {});
+    if (saved.growth) hooks.onGrowth?.(saved.growth, serverTime, {
+      revision: saved.revision, items: saved.items, outfits: saved.wardrobe?.equipped ?? {}, treasureSets,
+    });
     hooks.onCampfire?.(saved.campfireUntil ?? 0, serverTime, saved.hotpotUntil ?? 0);
     // 首屏的庭院快照跟着宝箱同步一起回来，省掉一次独立的云函数调用（见 load() 的 withFeed）。
     if (result.feed) hooks.onFeed?.(result.feed);
@@ -222,6 +225,10 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       return await requestTreasure({ ...operation, revision: saved.revision });
     } catch (error) {
       if (error.snapshot?.code !== 'conflict' || !error.snapshot.treasure) throw error;
+      if (action === 'growth' && item.confirm !== undefined) {
+        error.message = '共用库存有变化，已同步，请重新查看并确认用料。';
+        throw error;
+      }
       accept(error.snapshot);
       return requestTreasure({ ...operation, revision: saved.revision });
     }
@@ -234,15 +241,23 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const result = await send(action, item);
       accept(result);
       updates?.postMessage({ ownerKey, result });
+      // 奖励只在发起操作的页面播报，其他标签页同步数值即可。
+      if (result.growthEvent) hooks.onGrowthEvent?.(result.growthEvent);
       return result;
     } catch (error) {
       reportError(error);
-      if (action === 'dig' || action === 'claim-visitor' || action === 'claim-stocking') showCaption(error.message);
+      if (action === 'growth') hooks.onGrowthError?.(error.message);
+      else if (action === 'dig' || action === 'claim-visitor' || action === 'claim-stocking') showCaption(error.message);
       else if (message === feedback) setFeedback(error.message);
       else message.textContent = error.message;
     } finally {
       changing = false;
     }
+  }
+
+  function grow(item) {
+    if (changing || !saved) return hooks.onGrowthError?.(changing ? '宝箱正在更新，请稍后再试。' : '请先同步后院。');
+    return change('growth', item);
   }
 
   function quotaNow() {
@@ -927,11 +942,11 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     });
   }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && (chest.open || active || !pouchPanel.hidden)) syncThrottled();
+    if (!document.hidden && (hooks.onGrowth || chest.open || active || !pouchPanel.hidden)) syncThrottled();
   });
   // 切回窗口时对一次表：别的电脑挖到的、卖掉的，这边也能跟上。
   window.addEventListener('focus', () => {
-    if (chest.open || active || !pouchPanel.hidden) syncThrottled();
+    if (hooks.onGrowth || chest.open || active || !pouchPanel.hidden) syncThrottled();
   });
   // 只刷本地计时文案，不发请求。
   setInterval(() => {
@@ -965,6 +980,22 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     renderPouch();
   }
 
+  function putAwayTools() {
+    if (active) setActive(false);
+    setPouchOpen(false);
+  }
+
+  // 心愿只定位到道具，仍由玩家在原来的使用按钮上确认消耗。
+  async function findGood(id) {
+    putAwayTools();
+    setPouchOpen(true);
+    await sync();
+    if (pouchPanel.hidden) return;
+    const target = pouchItems.querySelector(`[data-shop="${id}"] button`);
+    if (!target) pouchStatus.textContent = '这份道具已经用完了，回去看看今天的心愿吧。';
+    (target ?? pouchToggle).focus();
+  }
+
   syncThrottled();
-  return { sync, syncThrottled, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
+  return { sync, syncThrottled, grow, putAwayTools, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
 }

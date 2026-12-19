@@ -1,4 +1,4 @@
-import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.3.3';
+import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.5.0';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.2';
 
 const STROLL_POINTS = [
@@ -67,7 +67,9 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     if (!rect.height) return;
     // 行走图的鞋底在画面高度约 91% 处，下面是透明留白。
     const foot = rect.top + rect.height * .91;
-    groundDepth.place(walker, foot - walker.parentElement.getBoundingClientRect().top, 7);
+    const yard = walker.parentElement.getBoundingClientRect();
+    groundDepth.place(walker, foot - yard.top, 7);
+    if (leg && yard.width) critters?.followWalker((rect.left + rect.width / 2 - yard.left) / yard.width * 100);
     const scale = (critters?.scaleAt(foot) ?? 1).toFixed(3);
     if (walker.style.getPropertyValue('--depth-scale') !== scale) walker.style.setProperty('--depth-scale', scale);
   }
@@ -111,6 +113,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   }
 
   function stopWalking() {
+    critters?.followWalker(0);
     clearTimeout(timer);
     cancelAnimationFrame(depthFrame);
     activity += 1;
@@ -157,6 +160,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
       spot = destination;
       place();
       leg = null;
+      critters?.followWalker(0);
       cancelAnimationFrame(depthFrame);
       animation.cancel();
       walker.classList.remove('is-strolling');
@@ -247,6 +251,7 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
   let portraitExpression = 'idle';
   let sequence = 0;
   let endTimer;
+  let leaveSwing;
 
   function loadSheet(id, selected = outfit) {
     const key = `${selected}:${id}`;
@@ -290,6 +295,8 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
   function stop() {
     sequence += 1;
     clearTimeout(endTimer);
+    leaveSwing?.();
+    leaveSwing = null;
     stroll.perform(false);
     stage.hidden = true;
     delete stage.dataset.performance;
@@ -349,6 +356,12 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
   }
 
   return {
+    ride(dismount) {
+      stop();
+      stroll.perform(true);
+      leaveSwing = dismount;
+      endTimer = setTimeout(stop, 8500);
+    },
     dance: (caption, food = 'peach') => play('dance', caption, PERFORMANCE_COPY.dance[food]),
     sing: caption => play('sing', caption),
     outfit: () => outfit,

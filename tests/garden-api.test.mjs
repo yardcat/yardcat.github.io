@@ -394,3 +394,217 @@ test('comments: 写入后能按时间倒序读回', async () => {
   const empty = await read(await call(comments, kv, { method: 'POST', body: { name: '', content: '' } }));
   assert.equal(empty.status, 400);
 });
+
+test('后院成长：旧箱补录、跨设备分工、秋千并发落成和首次心愿', async t => {
+  const kv = createKV();
+  let now = Date.parse('2026-12-18T23:58:00+08:00');
+  t.mock.method(Date, 'now', () => now);
+  const operate = async body => read(await call(treasure, kv, { method: 'POST', body }));
+  const sync = async () => (await operate({ action: 'sync', visitorHistory: 'paged' })).body.treasure;
+  const grow = (state, item, ownerKey = UUID_A) => operate({
+    action: 'growth', revision: state.revision, ownerKey, item: { day: state.growth.daily.day, ...item },
+  });
+  const wardrobe = { owned: ['dog-suit'], equipped: { dog: 'dog-suit' } };
+  const mahjong = { ledger: ['private-round'] };
+  const shashaMatch = { active: [{ id: 'private-match' }] };
+  await kv.put('treasure', JSON.stringify({ revision: 9, state: {
+    adopted: true, digs: 3, digRefilledAt: now, coins: 123, items: { pebble: 4 }, goods: {},
+    wardrobe, mahjong, shashaMatch,
+  } }));
+  const original = await sync();
+  assert.equal(original.growth.xp, 0);
+  assert.deepEqual(original.growth.memories, []);
+  assert.equal((await grow(original, { kind: 'build' })).status, 409);
+  assert.equal((await grow(original, { kind: 'ride' })).status, 409);
+  await grow(original, { kind: 'prepare', part: 'plank' });
+  const yesterday = await sync();
+  now += 3 * 60000;
+  const today = await sync();
+  assert.equal(today.growth.swing.plank, yesterday.growth.swing.plank);
+  assert.equal(today.growth.daily.day, '2026-12-19');
+  const second = await grow(today, { kind: 'prepare', part: 'rope' }, UUID_B);
+  const ready = second.body.treasure;
+  const results = await Promise.all([UUID_A, UUID_B].map(owner => grow(ready, { kind: 'build' }, owner)));
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+  const built = await sync();
+  const again = await grow(built, { kind: 'build' });
+  assert.equal(again.body.alreadyDone, true);
+  assert.equal(again.body.treasure.revision, built.revision);
+  assert.equal(built.growth.memories.filter(m => m.type === 'built').length, 1);
+  const ride = await grow(built, { kind: 'ride' });
+  assert.equal(ride.body.growthEvent.level, 2);
+  assert.equal(ride.body.growthEvent.wish, 'swing');
+  const played = ride.body.treasure;
+  assert.equal((await grow(played, { kind: 'ride' }, UUID_B)).body.alreadyDone, true);
+  now += 86400000;
+  const next = await sync();
+  assert.ok(next.growth.daily.wishes.includes('swing'));
+  await grow(next, { kind: 'ride' });
+  const final = await sync();
+  assert.equal(final.growth.memories.filter(m => m.type === 'first-wish').length, 1);
+  assert.equal(final.growth.memories.filter(m => m.type === 'first-ride').length, 1);
+  assert.equal(final.coins, 123);
+  assert.deepEqual(final.items, { pebble: 4 });
+  assert.deepEqual(final.wardrobe, wardrobe);
+  assert.equal(final.mahjong, undefined);
+  assert.equal(final.shashaMatch, undefined);
+  const { state } = await kv.get('treasure', 'json');
+  assert.deepEqual(state.mahjong, mahjong);
+  assert.deepEqual(state.shashaMatch, shashaMatch);
+});
+
+test('后院成长：陪伴按动物、动作和北京日期记账，旧请求不能替新一天领奖', async t => {
+  const kv = createKV();
+  let now = Date.parse('2026-12-18T23:59:59+08:00');
+  t.mock.method(Date, 'now', () => now);
+  const operate = async body => read(await call(treasure, kv, { method: 'POST', body }));
+  let state = (await operate({ action: 'sync', legacy: { growth: { xp: 9000 }, goods: { fireworks: 1 } } })).body.treasure;
+  assert.equal(state.growth.xp, 0);
+  const { day, wishes } = state.growth.daily;
+  assert.ok(wishes.includes('fireworks'));
+  const care = async (pet, activity, stamp = day) => {
+    const result = await operate({ action: 'growth', item: { kind: 'care', pet, activity, day: stamp }, revision: state.revision });
+    state = result.body.treasure;
+    return result;
+  };
+  assert.equal((await care('stranger', 'play')).status, 409);
+  assert.equal((await care('dog', 'feed')).status, 409);
+  for (const pet of ['dog', 'cat', 'panda', 'capybara', 'otter']) {
+    await care(pet, 'pat');
+    const revision = state.revision;
+    assert.equal((await care(pet, 'pat')).body.alreadyDone, true);
+    assert.equal(state.revision, revision);
+    await care(pet, 'play');
+    assert.equal(state.growth.bonds[pet], 10);
+  }
+  assert.deepEqual(state.growth.daily.done, [wishes[0]]);
+  const used = await operate({ action: 'use', item: 'fireworks', revision: state.revision });
+  assert.equal(used.body.growthEvent.wish, 'fireworks');
+  assert.equal(used.body.treasure.goods.fireworks, undefined);
+  now += 1000;
+  state = (await operate({ action: 'sync' })).body.treasure;
+  assert.equal((await care('dog', 'pat')).status, 409);
+  assert.deepEqual(state.growth.daily.done, []);
+  assert.equal(state.growth.bonds.dog, 10);
+  await care('dog', 'pat', state.growth.daily.day);
+  assert.equal(state.growth.bonds.dog, 15);
+  assert.equal(state.growth.memories.filter(m => m.type === 'first-care').length, 5);
+  assert.equal(state.growth.memories.filter(m => m.type === 'first-wish').length, 1);
+});
+
+async function sharedYard(t, initial = {}) {
+  const kv = createKV();
+  let now = Date.parse('2026-12-19T12:00:00+08:00');
+  t.mock.method(Date, 'now', () => now);
+  await kv.put('treasure', JSON.stringify({ revision: 1, state: {
+    coins: 100, items: {}, goods: {}, adopted: true, digs: 3, digRefilledAt: now, ...initial,
+  } }));
+  const post = async body => read(await call(treasure, kv, { method: 'POST', body }));
+  const sync = async () => (await post({ action: 'sync', withFeed: true })).body.treasure;
+  const grow = (state, item) => post({ action: 'growth', revision: state.revision,
+    item: { day: state.growth.daily.day, confirm: state.revision, ...item } });
+  return { kv, grow, sync, advance: ms => { now += ms; } };
+}
+
+test('工坊核对预览版本和材料，两台设备只扣一次，收起不拆除', async t => {
+  const { grow, sync } = await sharedYard(t, { items: { pebble: 8, shell: 3, glass: 1 } });
+  const state = await sync();
+  const make = { kind: 'craft', id: 'path' };
+  assert.equal((await grow(state, { ...make, confirm: null })).status, 409);
+  assert.equal((await grow(state, { ...make, id: 'chime' })).status, 409);
+  assert.equal((await grow(state, { ...make, id: 'house', cost: {} })).status, 409);
+  const pair = await Promise.all([grow(state, make), grow(state, make)]);
+  assert.deepEqual(pair.map(r => r.status).sort(), [200, 409]);
+  const crafted = await sync();
+  assert.deepEqual(crafted.items, { pebble: 3, shell: 3, glass: 1 });
+  assert.equal(crafted.growth.xp, 15);
+  assert.equal((await grow(crafted, make)).body.alreadyDone, true);
+  const display = { kind: 'display', id: 'path', show: false };
+  const hidden = (await grow(crafted, display)).body.treasure;
+  assert.deepEqual(hidden.growth.hidden, ['path']);
+  assert.equal((await grow(hidden, display)).body.alreadyDone, true);
+  const restored = (await grow(hidden, { ...display, show: true })).body.treasure;
+  assert.deepEqual(restored.growth.hidden, []);
+  assert.deepEqual(restored.items, crafted.items);
+  assert.equal(restored.growth.memories.filter(m => m.type === 'craft').length, 1);
+});
+
+test('银杏和四季只结算当日当季，花圃、伙伴与收藏跨季保存', async t => {
+  const { grow, sync, advance } = await sharedYard(t, { growth: { xp: 40, bonds: { panda: 200 } } });
+  let state = await sync();
+  const step = async (kind, id) => {
+    const result = await grow(state, { kind, id });
+    assert.equal(result.status, 200);
+    state = result.body.treasure;
+    return result.body;
+  };
+  await step('tree', 'wood');
+  assert.ok((await step('tree', 'wood')).alreadyDone);
+  assert.equal(state.growth.materials.wood, 3);
+  await step('craft', 'plot');
+  await step('plot', 'pink');
+  await step('help', 'panda');
+  assert.equal(state.growth.plot.stage, 2);
+  await step('plot', 'harvest');
+  assert.ok((await step('plot', 'harvest')).alreadyDone);
+  assert.ok((await step('plot', 'gold')).alreadyDone);
+  assert.equal(state.growth.materials.flower, 4);
+  assert.equal((await grow(state, { kind: 'explore', id: 'frog' })).status, 409);
+  await step('explore', 'snow');
+  assert.ok((await step('explore', 'snow')).alreadyDone);
+  const winter = state.growth.daily.day;
+  advance(2 * 86400000);
+  state = await sync();
+  assert.equal((await grow(state, { kind: 'tree', id: 'wood', day: winter })).status, 409);
+  assert.equal((await grow(state, { kind: 'tree', id: 'wrap' })).status, 409);
+  await step('plot', 'gold');
+  await step('explore', 'frog');
+  assert.equal(state.growth.collection.snow.count, 1);
+  assert.equal(state.growth.collection.frog.count, 1);
+  assert.equal(state.growth.materials.crystal, 2);
+  assert.equal(state.growth.treeCare, 1);
+});
+
+test('访客委托只能按真实来访推进，错过整点仍能接续', async t => {
+  const { grow, sync, advance } = await sharedYard(t, { growth: { materials: { wood: 2, fruit: 1 } } });
+  await sync();
+  advance(7 * 3600000);
+  let state = await sync();
+  const chapter = state => ({ kind: 'chapter', id: 'wukong', chapter: state.growth.friends.wukong.chapter,
+    slot: state.growth.friends.wukong.slot });
+  const first = await grow(state, chapter(state));
+  state = first.body.treasure;
+  assert.equal(state.growth.friends.wukong.chapter, 1);
+  assert.ok((await grow(state, chapter(state))).body.alreadyDone);
+  assert.equal(state.growth.materials.wood, 2);
+  advance(8 * 3600000);
+  state = await sync();
+  const last = (await grow(state, chapter(state))).body.treasure;
+  assert.equal(last.growth.friends.wukong.affinity, 20);
+  assert.equal(last.growth.friends.wukong.chapter, 2);
+  assert.equal(last.growth.materials.wood, undefined);
+});
+
+test('共享胶囊在北京零点前连冲突响应都不含正文，合影冻结当时的穿搭', async t => {
+  const { kv, grow, sync, advance } = await sharedYard(t, {
+    wardrobe: { owned: ['dog-suit'], equipped: { dog: 'dog-suit' } },
+  });
+  const state = await sync();
+  const capsule = { kind: 'album', type: 'capsule', id: UUID_A, date: '2026-12-20', text: '留给明天的一封信' };
+  assert.equal((await grow(state, { ...capsule, date: '2026-12-19' })).status, 409);
+  assert.equal((await grow(state, { ...capsule, date: '2027-02-29' })).status, 409);
+  const sealed = await grow(state, capsule);
+  assert.equal(sealed.status, 200);
+  assert.ok(!JSON.stringify(sealed.body).includes(capsule.text));
+  assert.ok(!JSON.stringify((await grow(state, capsule)).body).includes(capsule.text));
+  const before = await sync();
+  assert.equal(before.growth.album[0].text, undefined);
+  assert.equal((await grow(before, capsule)).body.alreadyDone, true);
+  const shot = await grow(before, { kind: 'album', type: 'photo', id: UUID_B, period: 'noon', text: '冬日' });
+  assert.equal(shot.body.treasure.growth.album[0].outfits.dog, 'dog-suit');
+  assert.equal((await kv.get('treasure', 'json')).state.growth.album[1].text, capsule.text);
+  advance(12 * 3600000 - 1);
+  assert.equal((await sync()).growth.album[1].text, undefined);
+  advance(1);
+  assert.equal((await sync()).growth.album[1].text, capsule.text);
+});

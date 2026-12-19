@@ -1,4 +1,4 @@
-import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.3.3';
+import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.5.0';
 import { HOUR, LIU_GIFTS, MINUTE, VISIT_WINDOW, visitForSlot, visitSlotAt } from './visitor-schedule.mjs?v=1.0.1';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.2';
 
@@ -25,7 +25,7 @@ const EXIT_DURATION = 1500;
 const KISS_DURATION = 1250;
 const visitTime = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
-export function createVisitors(scene, { fx, refresh, fetchVisits, claim, previewItem }) {
+export function createVisitors(scene, { fx, refresh, fetchVisits, claim, previewItem, onStory }) {
   const layer = scene.querySelector('#visitor-layer');
   const logToggle = document.querySelector('#visit-log-toggle');
   const logPanel = document.querySelector('#visit-log-panel');
@@ -106,7 +106,13 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     const rows = history.map(record => {
       const row = document.createElement('li');
       const details = document.createElement('span');
-      const name = document.createElement('strong');
+      const name = document.createElement('button');
+      name.type = 'button';
+      name.className = 'visit-story';
+      name.addEventListener('click', () => {
+        showLog(false);
+        onStory(record.id);
+      });
       name.textContent = VISITOR_COPY.guests[record.id]?.name ?? '访客';
       const timestamp = document.createElement('time');
       const date = new Date(record.at);
@@ -302,7 +308,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     };
   }
 
-  function drawVisit(id, deadline, leaveGift, { browsed = false, onRead } = {}) {
+  function drawVisit(id, deadline, leaveGift, { browsed = false, onRead, invited = false } = {}) {
     const guest = GUESTS[id];
     const { name: guestName, lines } = VISITOR_COPY.guests[id];
     const stay = Math.max(0, deadline - performance.now());
@@ -332,10 +338,14 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     }, { once: true });
     image.src = `./visitors/${id}.webp`;
     button.append(image);
-    const name = document.createElement('span');
+    const name = document.createElement(previewing && !invited ? 'span' : 'button');
     name.className = 'visitor-name';
     name.textContent = guestName;
-    name.setAttribute('aria-hidden', 'true');
+    if (!previewing || invited) {
+      name.type = 'button';
+      name.setAttribute('aria-label', '打开' + guestName + '的故事');
+      name.addEventListener('click', () => onStory(id));
+    }
     const bubble = document.createElement('p');
     bubble.className = 'visitor-speech';
     bubble.setAttribute('role', 'status');
@@ -435,7 +445,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     scheduleVisit();
   }
 
-  function preview(id, fixedStay) {
+  function preview(id, fixedStay, invited = false) {
     if (!Object.hasOwn(GUESTS, id)) return;
     clearTimeout(startTimer);
     clearTimeout(previewTimer);
@@ -456,11 +466,11 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
         return true;
       }, '试领');
       previewTimer = setTimeout(stopPreview, 30000);
-    }, { browsed: fixedStay !== undefined });
+    }, { browsed: fixedStay !== undefined, invited });
   }
 
-  function summonLiu() {
-    preview('liu-suifeng', SUMMON_STAY);
+  function summonLiu(invited = false) {
+    preview('liu-suifeng', SUMMON_STAY, invited);
   }
 
   function scheduleVisit() {
