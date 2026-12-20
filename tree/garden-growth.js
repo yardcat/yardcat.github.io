@@ -207,9 +207,8 @@ export function createGardenGrowth(scene, book, hooks) {
       return 'memories';
     }
     if (next === 'wishes') {
-      if (kind && ['skills', 'magic', 'defense'].includes(kind)) shashaSub = kind;
-      else if (kind === 'status' || kind === 'wish') shashaSub = 'skills';
-      else if (!kind) shashaSub = survival?.()?.hasBeast?.() ? 'defense' : 'skills';
+      // 柳随风战备与防卫已独立为专属弹窗，后院手记「沙沙」页只展示沙沙的体力与技能。
+      shashaSub = 'skills';
       return 'wishes';
     }
     if (next === 'craft') {
@@ -355,12 +354,7 @@ export function createGardenGrowth(scene, book, hooks) {
   }
 
   function drawWishes() {
-    body.append(subTabs([
-      ['skills', '沙沙 · 体力'],
-      ['magic', '随风 · 战备'],
-      ['defense', survival?.()?.hasBeast?.() ? '⚠ 随风迎战' : '随风 · 迎战'],
-    ], shashaSub, key => { shashaSub = key; }));
-    survival?.()?.renderSub?.(body, shashaSub);
+    survival?.()?.renderSub?.(body, 'skills');
   }
 
   function drawPets() {

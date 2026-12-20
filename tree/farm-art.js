@@ -37,10 +37,10 @@ function fieldDefs(p) {
   return `<radialGradient id="${p}turf"><stop stop-color="var(--field-turf)"/>
     <stop offset=".72" stop-color="var(--field-turf)" stop-opacity=".78"/>
     <stop offset="1" stop-color="var(--field-turf)" stop-opacity="0"/></radialGradient>`
-    + `<radialGradient id="${p}light"><stop offset="0" stop-color="#fffce0" stop-opacity="1"/>
-    <stop offset=".28" stop-color="#ffe58f" stop-opacity=".86"/>
-    <stop offset=".62" stop-color="#ffbc54" stop-opacity=".34"/>
-    <stop offset="1" stop-color="#ffaa38" stop-opacity="0"/></radialGradient>`
+    + `<radialGradient id="${p}light"><stop offset="0" stop-color="#fff7d6" stop-opacity=".72"/>
+    <stop offset=".34" stop-color="#ffd07b" stop-opacity=".38"/>
+    <stop offset=".7" stop-color="#f0a84d" stop-opacity=".12"/>
+    <stop offset="1" stop-color="#eb9e40" stop-opacity="0"/></radialGradient>`
     + grad(p + 'post', [[0, '#9a8066'], [.32, '#c8b093'], [.72, '#dfd0b9'], [.73, '#b19679'], [1, '#8c7258']], 0, 0, 1, 0);
 }
 
@@ -77,11 +77,11 @@ function borderPlants(x, y, scale = 1, blossom = 'var(--field-flower)') {
 
 function lantern(p, x, y, glowScale = 1) {
   return at(x, y, 1.15,
-    `<g class="fm-light">${oval(0, 0, 74 * glowScale, 68 * glowScale, `url(#${p}light)`)}${oval(0, 32, 62 * glowScale, 20 * glowScale, `url(#${p}light)`, 'opacity=".62"')}</g>`
+    `<g class="fm-light">${oval(0, 0, 52 * glowScale, 48 * glowScale, `url(#${p}light)`)}${oval(0, 26, 48 * glowScale, 16 * glowScale, `url(#${p}light)`, 'opacity=".42"')}</g>`
     + path('M-8-7L0-13L8-7Z', '#674f3a')
-    + rect(-5, -7, 10, 13, 2, '#f7d698', 'stroke="#946039" stroke-width="1.8"')
-    + line('M-6 6H6M0-7V5', '#8f6039', 1.3)
-    + `<g class="fm-light">${rect(-4.2, -6.2, 8.4, 11.4, 2, '#fff9cc')}${oval(0, -1, 18 * glowScale, 18 * glowScale, `url(#${p}light)`, 'opacity=".85"')}</g>`);
+    + rect(-5, -7, 10, 13, 2, '#f2cf8c', 'stroke="#8a603e" stroke-width="1.6"')
+    + line('M-6 6H6M0-7V5', '#825d40', 1.2)
+    + `<g class="fm-light">${rect(-4, -6, 8, 11, 2, '#fff0b8')}${oval(0, -1, 13 * glowScale, 13 * glowScale, `url(#${p}light)`, 'opacity=".52"')}</g>`);
 }
 
 function fieldSeasons() {
@@ -167,7 +167,7 @@ function shed(p) {
       + path('M308 82Q326 54 347 32H442Q461 54 482 81Q467 86 452 82Q430 87 406 81Q390 87 378 81L348 41Q329 63 311 84Z', '#f6fbff')
       + line('M345 35H444', '#fbfdff', 5.2)
     )
-    + lantern(p, 388, 106, 1.35);
+    + lantern(p, 388, 106, 1.15);
 }
 
 export function ranchPenSvg() {
@@ -193,7 +193,7 @@ export function ranchPenSvg() {
     + path('M378 192L446 192L442 216H386Z', '#94775a', 1.4, '#6e5742')
     + path('M378 192L386 183H442L449 192Z', '#98c4c9', 2.4, '#c4ad8f')
     + line('M392 187.5H426', '#f2f7ec', 1.2)
-    + lantern(p, 158, 72, 1.25);
+    + lantern(p, 158, 72, 1.05);
   return fieldSvg(defs, inner, 'ranch-pen-svg');
 }
 

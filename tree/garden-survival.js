@@ -40,6 +40,10 @@ export function createSurvival(scene, hooks) {
   const houseDialog = document.getElementById('shasha-house-dialog');
   const houseBody = document.getElementById('house-body');
   const houseStatus = document.getElementById('house-status');
+  const liuDialog = document.getElementById('liu-dialog');
+  const liuBody = document.getElementById('liu-body');
+  const liuStatus = document.getElementById('liu-status');
+  const liuTabButtons = Array.from(liuDialog?.querySelectorAll('[data-liu-tab]') ?? []);
   const miniSummary = document.getElementById('sv-mini-summary');
   const menuBeastDot = document.getElementById('menu-beast-dot');
   const menuHouseLabel = document.getElementById('menu-house-label');
@@ -53,6 +57,7 @@ export function createSurvival(scene, hooks) {
   const depthLayer = document.getElementById('scene-depth');
 
   let craftFilter = 'station';
+  let liuTab = 'magic';
   let snapshot;
   let serverTime = Date.now();
   let clockOffset = 0;
@@ -73,6 +78,7 @@ export function createSurvival(scene, hooks) {
 
   function showMsg(msg, isHouse = false) {
     if (isHouse && houseStatus) houseStatus.textContent = msg ?? '';
+    if (!isHouse && liuDialog?.open && liuStatus) liuStatus.textContent = msg ?? '';
     announce?.(msg);
   }
 
@@ -656,9 +662,24 @@ export function createSurvival(scene, hooks) {
     }
   }
 
+  function renderLiuDialog() {
+    if (!liuDialog || !liuBody) return;
+    const defenseBtn = liuTabButtons.find(b => b.dataset.liuTab === 'defense');
+    if (defenseBtn) defenseBtn.textContent = hasBeast() ? '⚠ 迎战猛兽' : '防卫迎战';
+    for (const b of liuTabButtons) b.setAttribute('aria-selected', String(b.dataset.liuTab === liuTab));
+    liuBody.replaceChildren();
+    if (!snapshot?.growth?.survival) {
+      liuBody.append(el('p', 'growth-hint', '正在读取柳随风的状态…'));
+      return;
+    }
+    if (liuTab === 'defense') renderDefense(liuBody);
+    else renderMagic(liuBody);
+  }
+
   function renderCurrent() {
     if (!snapshot) return;
     if (houseDialog?.open) renderHouse();
+    if (liuDialog?.open) renderLiuDialog();
     onRerender?.();
   }
 
@@ -675,12 +696,25 @@ export function createSurvival(scene, hooks) {
     }, 1000);
   }
 
+  function openLiu(nextTab) {
+    if (!liuDialog) return;
+    if (nextTab === 'magic' || nextTab === 'defense') liuTab = nextTab;
+    else liuTab = hasBeast() ? 'defense' : 'magic';
+    if (liuStatus) liuStatus.textContent = '';
+    if (!liuDialog.open) liuDialog.showModal();
+    renderLiuDialog();
+  }
+
   function open(nextTab = 'skills') {
     if (nextTab === 'craft') {
       openBook?.('craft', 'survival');
       return;
     }
-    openBook?.('wishes', nextTab === 'status' ? 'skills' : nextTab);
+    if (nextTab === 'magic' || nextTab === 'defense') {
+      openLiu(nextTab);
+      return;
+    }
+    openBook?.('wishes', 'skills');
   }
 
   function openHouse() {
@@ -690,8 +724,22 @@ export function createSurvival(scene, hooks) {
   }
 
   document.getElementById('house-close')?.addEventListener('click', () => houseDialog.close());
-  beastAlert?.addEventListener('click', () => open('defense'));
-  guardNode?.addEventListener('click', () => open(hasBeast() ? 'defense' : 'magic'));
+  document.getElementById('liu-close')?.addEventListener('click', () => liuDialog.close());
+  liuDialog?.addEventListener('click', e => {
+    if (e.target !== liuDialog) return;
+    const r = liuDialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) liuDialog.close();
+  });
+  for (const b of liuTabButtons) {
+    b.addEventListener('click', () => {
+      liuTab = b.dataset.liuTab;
+      if (liuStatus) liuStatus.textContent = '';
+      renderLiuDialog();
+      if (liuBody) liuBody.scrollTop = 0;
+    });
+  }
+  beastAlert?.addEventListener('click', () => openLiu('defense'));
+  guardNode?.addEventListener('click', () => openLiu(hasBeast() ? 'defense' : 'magic'));
 
   function accept(treasureState, time) {
     snapshot = treasureState;
@@ -705,5 +753,5 @@ export function createSurvival(scene, hooks) {
   const hasBeast = () => Boolean(snapshot?.growth?.survival?.activeBeast);
   const isHouseBuilt = () => Boolean(snapshot?.growth?.survival?.houseLevel > 0);
   const eatenPets = () => snapshot?.growth?.survival?.eatenPets ?? [];
-  return { accept, open, openHouse, renderSub, renderHouseCard, renderEatenPets, hasBeast, isHouseBuilt, eatenPets };
+  return { accept, open, openLiu, openHouse, renderSub, renderHouseCard, renderEatenPets, hasBeast, isHouseBuilt, eatenPets };
 }

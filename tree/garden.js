@@ -18,10 +18,10 @@ import { createVisitors } from './visitors.js?v=1.8.2';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.16';
 import { createRiver } from './river.js?v=1.0.4';
-import { createRailway } from './railway.js?v=1.0.1';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.5';
-import { createSurvival } from './garden-survival.js?v=1.3.2';
-import { createFarm } from './garden-farm.js?v=1.3.4';
+import { createRailway } from './railway.js?v=1.0.2';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.6';
+import { createSurvival } from './garden-survival.js?v=1.3.3';
+import { createFarm } from './garden-farm.js?v=1.3.5';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -736,7 +736,7 @@ const farm = createFarm(scene, {
 critters.setFields(farm.fields);
 document.querySelector('#menu-open-pouch')?.addEventListener('click', () => treasure.openPouch());
 document.querySelector('#menu-open-guests')?.addEventListener('click', () => growthBook.open('guests', null));
-document.querySelector('#menu-open-survival')?.addEventListener('click', () => growthBook.open('wishes', survival.hasBeast() ? 'defense' : 'magic'));
+document.querySelector('#menu-open-survival')?.addEventListener('click', () => survival.openLiu(survival.hasBeast() ? 'defense' : 'magic'));
 document.querySelector('#menu-open-craft')?.addEventListener('click', () => growthBook.open('craft'));
 document.querySelector('#menu-open-farm')?.addEventListener('click', () => farm.open('farm'));
 document.querySelector('#menu-open-house')?.addEventListener('click', () => {

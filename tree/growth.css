@@ -1020,35 +1020,37 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 @keyframes fm-firefly { from { opacity: .24; } to { transform: translate(3px, -6px); } }
 .scene[data-season="winter"] .fm-snow { display: inline; }
-.fm-light { opacity: calc(.22 + var(--night, 0) * .78); filter: brightness(2.35) saturate(1.18); }
-/* 独立于父 SVG 压暗滤镜外的柔和暖光晕，让牧场与菜圃灯笼周围在夜间真正亮起来。 */
+.fm-light { opacity: calc(.16 + var(--night, 0) * .72); filter: brightness(1.38) saturate(1.12); }
+/* 大范围低峰值暖琥珀漫射：让灯笼光柔和浸染牧场畜棚、干草、木栏与雪地，不再出现刺眼亮球配发灰环境。 */
 .yard-ranch-pen::before, .yard-farm-plot::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  mix-blend-mode: screen;
-  opacity: calc(.2 + var(--night, 0) * .8);
+  mix-blend-mode: soft-light;
+  opacity: calc(.22 + var(--night, 0) * .78);
 }
 .yard-ranch-pen::before {
   background:
-    radial-gradient(ellipse 30% 28% at 74.6% 27.2%, rgba(255, 232, 148, .92) 0%, rgba(255, 192, 92, .48) 34%, rgba(255, 174, 72, .14) 64%, transparent 100%),
-    radial-gradient(ellipse 26% 24% at 30.4% 18.5%, rgba(255, 232, 148, .85) 0%, rgba(255, 192, 92, .4) 36%, rgba(255, 174, 72, .1) 66%, transparent 100%);
+    radial-gradient(ellipse 52% 46% at 74.6% 29%, rgba(255, 206, 128, .66) 0%, rgba(242, 174, 88, .36) 42%, rgba(226, 154, 72, .12) 72%, transparent 100%),
+    radial-gradient(ellipse 46% 42% at 30.4% 22%, rgba(255, 206, 128, .56) 0%, rgba(242, 174, 88, .3) 44%, rgba(226, 154, 72, .1) 74%, transparent 100%),
+    radial-gradient(ellipse 84% 58% at 54% 48%, rgba(255, 210, 140, .24) 0%, transparent 100%);
 }
 .yard-farm-plot::before {
   background:
-    radial-gradient(ellipse 24% 22% at 83.5% 18.5%, rgba(255, 232, 148, .78) 0%, rgba(255, 192, 92, .34) 38%, transparent 72%);
+    radial-gradient(ellipse 44% 40% at 83.5% 22%, rgba(255, 206, 128, .52) 0%, rgba(242, 174, 88, .26) 46%, transparent 78%),
+    radial-gradient(ellipse 76% 52% at 56% 42%, rgba(255, 210, 140, .18) 0%, transparent 100%);
 }
 .farm-bed-svg, .ranch-pen-svg, .field-front, .yard-plot-crops, .yard-ranch-herd {
   display: block;
   width: 100%;
   height: auto;
   pointer-events: none;
-  filter: brightness(calc(1 - var(--night, 0) * .38)) saturate(calc(.86 - var(--night, 0) * .22));
+  filter: brightness(calc(1 - var(--night, 0) * .3)) saturate(calc(.9 - var(--night, 0) * .14));
 }
 .scene[data-season="winter"] :is(.farm-bed-svg, .ranch-pen-svg, .field-front) {
-  filter: brightness(calc(.96 - var(--night, 0) * .36)) saturate(calc(.64 - var(--night, 0) * .16)) contrast(.96);
+  filter: brightness(calc(.98 - var(--night, 0) * .28)) saturate(calc(.82 - var(--night, 0) * .1)) contrast(.98);
 }
 .scene[data-period="dusk"] :is(.farm-bed-svg, .ranch-pen-svg, .field-front) {
   filter: brightness(.92) sepia(.14) saturate(.92);
@@ -1116,6 +1118,18 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 
 .sv-badge.is-farm { background: linear-gradient(150deg, #6dc45f, #2f8b4e); }
+.sv-badge.is-liu {
+  background: linear-gradient(150deg, #5d84c9, #314b86);
+  overflow: hidden;
+  padding: .1rem;
+}
+.sv-badge.is-liu img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
 .fm-dialog-tabs { margin: .55rem var(--book-pad, 1rem) 0; }
 .fm-seed-grid {
   display: grid;
