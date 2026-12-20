@@ -1,7 +1,7 @@
 import {
   paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintGoldTreasure, paintGoldenApple, paintGinsengFruit, paintTreasureLeaf,
   leafPalettes, maplePalettes, cherryPalette, ginsengPalette, treasureTrees, treasureSeasons,
-} from './tree-art.js?v=3.4.0';
+} from './tree-art.js?v=3.4.1';
 
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 
@@ -246,6 +246,7 @@ export function createLeafLayer(canvas, groundCanvas, scene, tree) {
     setPhase,
     setTreeStyle,
     refreshArt,
+    resize() { resize(); refresh(); },
     gust,
     burstAt,
     onGust(callback) { onGust = callback; },

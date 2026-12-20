@@ -1,7 +1,7 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.9.0';
-﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.4.0';
+﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.4.1';
 import { createSceneView } from './scene-motion.js?v=1.0.0';
-import { createLeafLayer } from './leaves.js?v=3.3.0';
+import { createLeafLayer } from './leaves.js?v=3.3.1';
 import { createGroundDepth } from './ground-depth.js?v=1.1.0';
 import { createLiuGuard } from './liu-guard.js?v=1.4.2';
 import { createCritters } from './animals.js?v=3.9.3';
@@ -13,16 +13,16 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.14';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.37.1';
+import { mountTreasure } from './treasure.js?v=3.37.2';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.17';
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.5';
 import { createVisitors } from './visitors.js?v=1.8.8';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.2.2';
-import { createRiver } from './river.js?v=1.2.1';
+import { createRiver } from './river.js?v=1.2.2';
 import { createMeadowTexture } from './meadow.js?v=1.0.2';
 import { createRailway } from './railway.js?v=1.0.2';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.20';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.21';
 import { createSurvival } from './garden-survival.js?v=2.7.2';
 import { createFarm } from './garden-farm.js?v=1.20.5';
 import { createFlowerPlacement } from './garden-flowers.js?v=1.2.2';
@@ -35,6 +35,7 @@ const CYCLE = 24 * HOUR;
 const BLOOM = 16 * HOUR;
 const FRUIT = 22 * HOUR;
 const MAX_CHIMES = branchPositions.length;
+const MATURE_SCALE = 1.04;
 
 const depthLayer = document.querySelector('#scene-depth');
 const stage = document.querySelector('#tree-stage');
@@ -74,7 +75,7 @@ const sky = createSky(scene, {
   },
 });
 const waterline = document.querySelector('#river-outline');
-createRiver(document.querySelector('#river-motion'), scene, sky.state, waterline, sceneView);
+const river = createRiver(document.querySelector('#river-motion'), scene, sky.state, waterline, sceneView);
 createMeadowTexture(document.querySelector('#meadow-texture'), scene);
 createRailway(document.querySelector('#railway'));
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky, sceneView);
@@ -178,10 +179,36 @@ let readingTrigger;
 let state;
 let lastPhase;
 let treeOutfit = '';
+let treeDensity = treePixelScale();
+
+function treePixelScale() {
+  const pixels = stage.clientWidth * MATURE_SCALE * (window.devicePixelRatio || 1);
+  return Math.min(3.5, Math.max(2, Math.ceil(pixels * 4 / VIEW.w) / 4));
+}
+
+function resizeTree() {
+  const next = treePixelScale();
+  if (treeDensity === next) return;
+  treeDensity = next;
+  paintTree(lastPhase ?? 'growing');
+}
+
+function watchPixelRatio() {
+  const resolution = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+  resolution.addEventListener('change', () => {
+    resizeTree();
+    leaves.resize();
+    river?.resize();
+    watchPixelRatio();
+  }, { once: true });
+}
+new ResizeObserver(resizeTree).observe(stage);
+watchPixelRatio();
+
 function paintTree(phase) {
   const season = seasons.current();
   scene.dataset.treeStyle = treeOutfit.startsWith('tree-') ? treeOutfit.slice(5) : 'ginkgo';
-  drawTree(canvas, phase, treeOutfit, season);
+  drawTree(canvas, phase, treeOutfit, season, treeDensity);
 }
 
 function repaintTreeStyle() {
@@ -229,7 +256,7 @@ function renderTree() {
   const cycleAge = elapsed % CYCLE;
   const growth = Math.min(1, elapsed / BLOOM);
   const progress = Math.floor(growth * 100);
-  depthLayer.style.setProperty('--tree-scale', (.76 + growth * .28).toFixed(3));
+  depthLayer.style.setProperty('--tree-scale', (.76 + growth * (MATURE_SCALE - .76)).toFixed(3));
   growthMeter.value = progress;
   growthValue.textContent = `${progress}%`;
   growthMeter.hidden = growthLabel.hidden = progress === 100;

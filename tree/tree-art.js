@@ -1,6 +1,5 @@
 export const VIEW = { w: 640, h: 540 };
 export const TREE_BASE_Y = 510;
-const SCALE = 2;
 
 export const branchPositions = [
   [184, 248], [443, 248], [262, 333], [377, 328], [315, 193], [497, 197],
@@ -721,11 +720,14 @@ function paintWinterSnowCaps(context, tops = [
   context.restore();
 }
 
-export function drawTree(canvas, phase, treeStyle, season) {
-  canvas.width = VIEW.w * SCALE;
-  canvas.height = VIEW.h * SCALE;
+// 保持树枝、挂件和点击命中使用同一套设计坐标。合影离屏绘制时沿用原来的两倍画布。
+export function drawTree(canvas, phase, treeStyle, season, scale = 2) {
+  const width = VIEW.w * scale;
+  const height = VIEW.h * scale;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   const context = canvas.getContext('2d');
-  context.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  context.setTransform(scale, 0, 0, scale, 0, 0);
   context.clearRect(0, 0, VIEW.w, VIEW.h);
   paintGround(context);
   paintTrunk(context);

@@ -316,9 +316,11 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
     ({ width, height } = canvas.getBoundingClientRect());
     if (width && height) {
       // 提高细小闪光的清晰度，同时限制总画布像素，避免宽屏的填充压力过大。
-      const ratio = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(850000 / (width * height)));
-      canvas.width = Math.ceil(width * ratio);
-      canvas.height = Math.ceil(height * ratio);
+      const ratio = Math.min(3, window.devicePixelRatio || 1, Math.sqrt(1000000 / (width * height)));
+      const pixelWidth = Math.ceil(width * ratio);
+      const pixelHeight = Math.ceil(height * ratio);
+      if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+      if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
       ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     }
     refresh();
@@ -333,4 +335,5 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
     if (motion.matches && width && height && !isPaused()) draw();
   };
   resize();
+  return { resize };
 }
