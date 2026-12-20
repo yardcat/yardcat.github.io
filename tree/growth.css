@@ -1021,26 +1021,25 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 @keyframes fm-firefly { from { opacity: .24; } to { transform: translate(3px, -6px); } }
 .scene[data-season="winter"] .fm-snow { display: inline; }
 .fm-light { opacity: calc(.16 + var(--night, 0) * .72); filter: brightness(1.38) saturate(1.12); }
-/* 大范围低峰值暖琥珀漫射：让灯笼光柔和浸染牧场畜棚、干草、木栏与雪地，不再出现刺眼亮球配发灰环境。 */
+/* 扩大伪元素画布至四周 -24% 并使用纯透明指数衰减暖光，彻底避免矩形裁切边与混合模式方框伪影。 */
 .yard-ranch-pen::before, .yard-farm-plot::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -24%;
   z-index: 2;
   pointer-events: none;
-  mix-blend-mode: soft-light;
-  opacity: calc(.22 + var(--night, 0) * .78);
+  opacity: calc(.18 + var(--night, 0) * .82);
 }
 .yard-ranch-pen::before {
   background:
-    radial-gradient(ellipse 52% 46% at 74.6% 29%, rgba(255, 206, 128, .66) 0%, rgba(242, 174, 88, .36) 42%, rgba(226, 154, 72, .12) 72%, transparent 100%),
-    radial-gradient(ellipse 46% 42% at 30.4% 22%, rgba(255, 206, 128, .56) 0%, rgba(242, 174, 88, .3) 44%, rgba(226, 154, 72, .1) 74%, transparent 100%),
-    radial-gradient(ellipse 84% 58% at 54% 48%, rgba(255, 210, 140, .24) 0%, transparent 100%);
+    radial-gradient(ellipse 26% 24% at 66.6% 35.8%, rgba(255, 212, 138, .38) 0%, rgba(244, 182, 96, .18) 38%, rgba(228, 158, 76, .04) 70%, transparent 100%),
+    radial-gradient(ellipse 24% 22% at 36.8% 31.1%, rgba(255, 212, 138, .32) 0%, rgba(244, 182, 96, .15) 40%, rgba(228, 158, 76, .03) 72%, transparent 100%),
+    radial-gradient(ellipse 42% 36% at 51.4% 48.6%, rgba(255, 210, 140, .14) 0%, rgba(242, 180, 102, .05) 54%, transparent 100%);
 }
 .yard-farm-plot::before {
   background:
-    radial-gradient(ellipse 44% 40% at 83.5% 22%, rgba(255, 206, 128, .52) 0%, rgba(242, 174, 88, .26) 46%, transparent 78%),
-    radial-gradient(ellipse 76% 52% at 56% 42%, rgba(255, 210, 140, .18) 0%, transparent 100%);
+    radial-gradient(ellipse 22% 22% at 72.6% 31.1%, rgba(255, 212, 138, .3) 0%, rgba(244, 182, 96, .13) 40%, rgba(228, 158, 76, .03) 72%, transparent 100%),
+    radial-gradient(ellipse 40% 34% at 52.7% 45.9%, rgba(255, 210, 140, .11) 0%, rgba(242, 180, 102, .04) 54%, transparent 100%);
 }
 .farm-bed-svg, .ranch-pen-svg, .field-front, .yard-plot-crops, .yard-ranch-herd {
   display: block;
@@ -1118,18 +1117,60 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 
 .sv-badge.is-farm { background: linear-gradient(150deg, #6dc45f, #2f8b4e); }
-.sv-badge.is-liu {
-  background: linear-gradient(150deg, #5d84c9, #314b86);
-  overflow: hidden;
-  padding: .1rem;
+.liu-dialog-top {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: var(--book-pad, 1rem) var(--book-pad, 1rem) .5rem;
+  border-bottom: 1px solid var(--ios-glass-edge-soft, var(--ui-line));
 }
-.sv-badge.is-liu img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center bottom;
+.liu-dialog-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
 }
+#liu-close, #shasha-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  padding: 0;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 999px;
+  background: var(--ios-glass-card-strong, var(--ui-paper-raised));
+  color: var(--ui-muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+#liu-close:hover, #shasha-close:hover { color: var(--ui-text); }
+.shasha-dialog-top { justify-content: space-between; }
+.shasha-dialog-label { font-size: .96rem; font-weight: 700; color: var(--ui-text); }
+.book-simple-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: var(--book-pad, 1rem) var(--book-pad, 1rem) .6rem;
+  border-bottom: 1px solid var(--ios-glass-edge-soft, var(--ui-line));
+}
+.book-simple-head h2 { margin: 0; font-size: 1.05rem; font-weight: 750; color: var(--ui-text); }
+.book-simple-actions { display: flex; align-items: center; gap: .4rem; }
+.book-simple-actions button {
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 .68rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 999px;
+  background: var(--ios-glass-card-strong, var(--ui-paper-raised));
+  color: var(--ui-muted);
+  font-size: .84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#growth-close { padding: 0; font-size: 1.25rem; line-height: 1; }
+.book-simple-actions button:hover { color: var(--ui-text); }
 .fm-dialog-tabs { margin: .55rem var(--book-pad, 1rem) 0; }
 .fm-seed-grid {
   display: grid;

@@ -44,6 +44,9 @@ export function createSurvival(scene, hooks) {
   const liuBody = document.getElementById('liu-body');
   const liuStatus = document.getElementById('liu-status');
   const liuTabButtons = Array.from(liuDialog?.querySelectorAll('[data-liu-tab]') ?? []);
+  const shashaDialog = document.getElementById('shasha-dialog');
+  const shashaBody = document.getElementById('shasha-body');
+  const shashaStatus = document.getElementById('shasha-status');
   const miniSummary = document.getElementById('sv-mini-summary');
   const menuBeastDot = document.getElementById('menu-beast-dot');
   const menuHouseLabel = document.getElementById('menu-house-label');
@@ -79,6 +82,7 @@ export function createSurvival(scene, hooks) {
   function showMsg(msg, isHouse = false) {
     if (isHouse && houseStatus) houseStatus.textContent = msg ?? '';
     if (!isHouse && liuDialog?.open && liuStatus) liuStatus.textContent = msg ?? '';
+    if (!isHouse && shashaDialog?.open && shashaStatus) shashaStatus.textContent = msg ?? '';
     announce?.(msg);
   }
 
@@ -494,15 +498,6 @@ export function createSurvival(scene, hooks) {
       info.append(acts);
       arena.append(info);
       svBody.append(arena);
-    } else {
-      const left = Math.max(0, sv.nextBeastAt - now());
-      const quiet = el('section', 'growth-project');
-      const d = el('div');
-      d.append(el('strong', '', '当前院子很安全'),
-        el('p', '', `柳随风正在树下护卫。预计约 ${fmtSec(left)} 后可能有野兽来袭（老虎、棕熊、猎豹、狮子、巨鲨）。`),
-        btn('现在模拟一次来袭', () => run('beast-spawn', 'test'), 'growth-pick'));
-      quiet.append(d);
-      svBody.append(quiet);
     }
 
     svBody.append(el('h3', '', `已部署防御塔 · 总火力 ${stats.towerAtk} / 护院防御 ${stats.towerDef}`));
@@ -676,10 +671,24 @@ export function createSurvival(scene, hooks) {
     else renderMagic(liuBody);
   }
 
+  function renderShashaDialog() {
+    if (!shashaDialog || !shashaBody) return;
+    shashaBody.replaceChildren();
+    if (!snapshot?.growth?.survival) {
+      shashaBody.append(el('p', 'growth-hint', '正在读取沙沙的状态…'));
+      return;
+    }
+    activeHost = shashaBody;
+    renderStatus(shashaBody);
+    renderSkills(shashaBody);
+    startTicker();
+  }
+
   function renderCurrent() {
     if (!snapshot) return;
     if (houseDialog?.open) renderHouse();
     if (liuDialog?.open) renderLiuDialog();
+    if (shashaDialog?.open) renderShashaDialog();
     onRerender?.();
   }
 
@@ -705,6 +714,13 @@ export function createSurvival(scene, hooks) {
     renderLiuDialog();
   }
 
+  function openShasha() {
+    if (!shashaDialog) return;
+    if (shashaStatus) shashaStatus.textContent = '';
+    if (!shashaDialog.open) shashaDialog.showModal();
+    renderShashaDialog();
+  }
+
   function open(nextTab = 'skills') {
     if (nextTab === 'craft') {
       openBook?.('craft', 'survival');
@@ -714,7 +730,7 @@ export function createSurvival(scene, hooks) {
       openLiu(nextTab);
       return;
     }
-    openBook?.('wishes', 'skills');
+    openShasha();
   }
 
   function openHouse() {
@@ -725,11 +741,17 @@ export function createSurvival(scene, hooks) {
 
   document.getElementById('house-close')?.addEventListener('click', () => houseDialog.close());
   document.getElementById('liu-close')?.addEventListener('click', () => liuDialog.close());
-  liuDialog?.addEventListener('click', e => {
-    if (e.target !== liuDialog) return;
-    const r = liuDialog.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) liuDialog.close();
+  document.getElementById('shasha-close')?.addEventListener('click', () => shashaDialog.close());
+  const bindBackdropClose = dialog => dialog?.addEventListener('click', e => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
   });
+  bindBackdropClose(liuDialog);
+  bindBackdropClose(shashaDialog);
+  for (const node of document.querySelectorAll('#shasha-walker, .stage-wishes, #growth-entry')) {
+    node.addEventListener('click', () => openShasha());
+  }
   for (const b of liuTabButtons) {
     b.addEventListener('click', () => {
       liuTab = b.dataset.liuTab;
@@ -753,5 +775,5 @@ export function createSurvival(scene, hooks) {
   const hasBeast = () => Boolean(snapshot?.growth?.survival?.activeBeast);
   const isHouseBuilt = () => Boolean(snapshot?.growth?.survival?.houseLevel > 0);
   const eatenPets = () => snapshot?.growth?.survival?.eatenPets ?? [];
-  return { accept, open, openLiu, openHouse, renderSub, renderHouseCard, renderEatenPets, hasBeast, isHouseBuilt, eatenPets };
+  return { accept, open, openLiu, openShasha, openHouse, renderSub, renderHouseCard, renderEatenPets, hasBeast, isHouseBuilt, eatenPets };
 }

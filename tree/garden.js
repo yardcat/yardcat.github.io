@@ -19,8 +19,8 @@ import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.16';
 import { createRiver } from './river.js?v=1.0.4';
 import { createRailway } from './railway.js?v=1.0.2';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.6';
-import { createSurvival } from './garden-survival.js?v=1.3.3';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.7';
+import { createSurvival } from './garden-survival.js?v=1.3.5';
 import { createFarm } from './garden-farm.js?v=1.3.5';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 

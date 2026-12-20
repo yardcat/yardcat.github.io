@@ -15,13 +15,13 @@
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.47.10">
-  <link rel="stylesheet" href="./growth.css?v=1.10.7">
-  <script type="module" src="./garden.js?v=3.50.11"></script>
+  <link rel="stylesheet" href="./growth.css?v=1.10.10">
+  <script type="module" src="./garden.js?v=3.50.13"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.50.11" hidden>v3.50.11</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.50.13" hidden>v3.50.13</span>
     </header>
 
     <div class="garden-layout">
@@ -653,7 +653,7 @@
             <path d="M13 127q11-12 27-1t30 1q29-12 41 0-49 12-98 0" fill="#edf8ff"/>
           </svg>
           <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
-          <button type="button" class="shasha-walker" id="shasha-walker" aria-label="和沙沙说话，查看体力与技能" aria-haspopup="dialog" aria-controls="growth-book" hidden>
+          <button type="button" class="shasha-walker" id="shasha-walker" aria-label="和沙沙说话，查看体力与技能" aria-haspopup="dialog" aria-controls="shasha-dialog" hidden>
             <span class="shasha-walk-sway"><span class="shasha-walk-sprite"></span></span>
           </button>
           <button type="button" class="garden-prop yard-liu-guard" id="liu-guard" data-ground=".94" aria-label="护卫柳随风，查看战备与防卫" aria-haspopup="dialog" aria-controls="liu-dialog" title="护卫 · 柳随风">
@@ -681,7 +681,7 @@
             <div class="shasha-frames" role="img" aria-label="沙沙的全身立绘" hidden></div>
             <span aria-hidden="true">♪</span><span aria-hidden="true">♫</span>
             <div class="shasha-lyrics" role="status" aria-atomic="true"></div>
-            <button class="stage-wishes" type="button" aria-haspopup="dialog" aria-controls="growth-book" aria-label="查看沙沙的状态"></button>
+            <button class="stage-wishes" type="button" aria-haspopup="dialog" aria-controls="shasha-dialog" aria-label="查看沙沙的状态"></button>
           </div>
         </div>
 
@@ -700,7 +700,7 @@
       </div>
       <p class="welcome-banner"><span>谢谢沙沙宝贝</span></p>
       <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
-      <button type="button" class="game-hud" id="growth-entry" aria-controls="growth-book" aria-haspopup="dialog" aria-label="后院等级与状态，打开后院手记">
+      <button type="button" class="game-hud" id="growth-entry" aria-controls="shasha-dialog" aria-haspopup="dialog" aria-label="后院等级与沙沙体力">
         <span class="hud-lv-badge" aria-hidden="true">
           <small>LV</small>
           <strong id="yard-level-num">—</strong>
@@ -948,35 +948,13 @@
     </svg>
   </template>
   <dialog id="growth-book" aria-labelledby="growth-heading">
-    <header class="growth-head">
-      <div class="growth-head-main">
-        <div class="growth-level-badge" id="growth-level-badge" aria-hidden="true">
-          <small>LV</small>
-          <strong>—</strong>
-        </div>
-        <div class="growth-head-copy">
-          <h2 id="growth-heading">后院手记</h2>
-          <p id="growth-rank"></p>
-        </div>
-      </div>
-      <button type="button" id="growth-sync" aria-label="同步手记">同步</button>
-      <button type="button" id="growth-close" aria-label="关闭后院手记">×</button>
-      <div class="growth-xp-wrap">
-        <div class="growth-xp-meta">
-          <span>小院成长</span>
-          <span id="growth-xp-text">—</span>
-        </div>
-        <progress id="growth-xp" aria-label="后院升级进度" value="0" max="1"></progress>
+    <header class="book-simple-head">
+      <h2 id="growth-heading"></h2>
+      <div class="book-simple-actions">
+        <button type="button" id="growth-sync" aria-label="同步进度">同步</button>
+        <button type="button" id="growth-close" aria-label="关闭">×</button>
       </div>
     </header>
-    <nav aria-label="后院手记">
-      <button type="button" data-page="wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.4L20 9.2l-4.2 4 1.1 5.8-4.9-2.8-4.9 2.8 1.1-5.8L4 9.2l5.8-.8Z"/></svg><span>沙沙</span></button>
-      <button type="button" data-page="pets"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="1.8"/><circle cx="12" cy="6.8" r="1.8"/><circle cx="16" cy="9" r="1.8"/><path d="M12 12c-3.2 0-5.4 2.5-4.8 4.8.5 1.8 2.6 2.2 4.8 1.4 2.2.8 4.3.4 4.8-1.4.6-2.3-1.6-4.8-4.8-4.8Z"/></svg><span>伙伴</span></button>
-      <button type="button" data-page="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Zm5 9v-5a3 3 0 0 1 6 0v5"/></svg><span>建设</span></button>
-      <button type="button" data-page="craft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5 5l-5.5 5.5 3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3Z"/></svg><span>工坊</span></button>
-      <button type="button" data-page="guests"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5c.8-3.4 3.4-5.2 6.5-5.2s5.7 1.8 6.5 5.2"/></svg><span>来客</span><i class="nav-tab-dot" id="guests-tab-dot" aria-hidden="true" hidden></i></button>
-      <button type="button" data-page="memories"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h11a2 2 0 0 1 2 2v13H8a2 2 0 0 1-2-2Zm0 13a2 2 0 0 1 2-2h11M10 9h5"/></svg><span>回忆</span></button>
-    </nav>
     <div id="growth-body"></div>
     <p id="growth-status" role="status" aria-atomic="true"></p>
   </dialog>
@@ -1189,25 +1167,25 @@
     <p id="house-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 
-  <dialog id="liu-dialog" class="sv-dialog" aria-labelledby="liu-heading">
-    <header class="growth-head sv-head">
-      <div class="growth-head-main">
-        <div class="growth-level-badge sv-badge is-liu" aria-hidden="true">
-          <img src="./visitors/liu-suifeng.webp" alt="" decoding="async">
-        </div>
-        <div class="growth-head-copy">
-          <h2 id="liu-heading">护卫 · 柳随风</h2>
-          <p class="sv-sub">战备 · 魔法 · 猛兽防卫</p>
-        </div>
+  <dialog id="liu-dialog" class="sv-dialog" aria-label="柳随风战备与防卫">
+    <div class="liu-dialog-top">
+      <div class="growth-subtabs liu-dialog-tabs" role="tablist" aria-label="柳随风战备与防卫">
+        <button type="button" class="growth-subtab" role="tab" data-liu-tab="magic" aria-selected="true">战备与魔法</button>
+        <button type="button" class="growth-subtab" role="tab" data-liu-tab="defense" aria-selected="false">防卫迎战</button>
       </div>
       <button type="button" id="liu-close" aria-label="关闭柳随风菜单">×</button>
-    </header>
-    <div class="growth-subtabs fm-dialog-tabs" role="tablist" aria-label="柳随风战备与防卫">
-      <button type="button" class="growth-subtab" role="tab" data-liu-tab="magic" aria-selected="true">战备与魔法</button>
-      <button type="button" class="growth-subtab" role="tab" data-liu-tab="defense" aria-selected="false">防卫迎战</button>
     </div>
     <div id="liu-body" class="sv-body"></div>
     <p id="liu-status" class="sv-status" role="status" aria-atomic="true"></p>
+  </dialog>
+
+  <dialog id="shasha-dialog" class="sv-dialog" aria-label="沙沙状态与技能">
+    <div class="liu-dialog-top shasha-dialog-top">
+      <strong class="shasha-dialog-label">沙沙 · 体力与技能</strong>
+      <button type="button" id="shasha-close" aria-label="关闭沙沙菜单">×</button>
+    </div>
+    <div id="shasha-body" class="sv-body"></div>
+    <p id="shasha-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 </body>
 </html>
