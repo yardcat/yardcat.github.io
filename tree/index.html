@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.47.5">
-  <link rel="stylesheet" href="./growth.css?v=1.10.4">
-  <script type="module" src="./garden.js?v=3.50.5"></script>
+  <link rel="stylesheet" href="./style.css?v=3.47.8">
+  <link rel="stylesheet" href="./growth.css?v=1.10.5">
+  <script type="module" src="./garden.js?v=3.50.8"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.50.5" hidden>v3.50.5</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.50.8" hidden>v3.50.8</span>
     </header>
 
     <div class="garden-layout">
@@ -153,7 +153,8 @@
               <path fill="#b86c57" d="M5 30 29 11 53 11 73 25 48 30 29 15 8 31Z"/>
               <path fill="#d4846c" d="M29 11 53 11 73 25 48 30Z"/>
               <path fill="#a39382" d="M42 9h8v9l-8 1Z"/>
-              <path class="winter-snowcap" d="M5 29 29 10 53 10 73 24 48 29 29 14 8 30Z"/>
+              <path class="winter-snowcap" d="M4 30Q16 18 29 9H54Q65 16 74 25Q61 29 48 31L29 16Q17 25 6 32Z"/>
+              <path class="winter-snowcap" fill="#c7daec" d="M5 31 29 15 48 30 73 25 73 27 48 32 29 17 6 33Z"/>
               <rect x="23" y="34" width="10" height="10" rx="1" class="cottage-window"/>
               <path d="M55 32 63 30.5V39L55 40.5Z" class="cottage-window"/>
             </g>
@@ -223,7 +224,15 @@
             <path fill="#ebd9be" d="M71 42 80 35 88 42V50L71 53Z"/>
             <path fill="#954e3f" d="M68 43 80 33 91 41 80 37Z"/>
             <rect x="76" y="42.5" width="7" height="6" class="cottage-window"/>
-            <path class="winter-snowcap" d="M21 59 57 31 90 25 118 48 86 59 57 37 27 59ZM68 42 80 32 91 40 80 36ZM83 24l16-2v4l-16 2Z"/>
+            <!-- 屋顶、老虎窗、门楣雨棚与烟囱顶的蓬松厚雪（带淡蓝背阴底边） -->
+            <g class="winter-snowcap">
+              <path fill="#c8dceb" d="M19 61 57 31 90 25 120 49Q104 59 86 63Q72 52 57 42Q41 53 23 64Z"/>
+              <path d="M19 59Q36 42 57 29L90 23Q106 34 119 47Q103 55 86 59Q72 48 57 37Q41 48 24 61Z"/>
+              <path fill="#c8dceb" d="M67 43 80 32 92 41 80 38Z"/>
+              <path d="M67 41 80 30 92 39 80 36Z"/>
+              <path d="M32 74Q44.5 65 57 73Q44.5 72 32 75Z"/>
+              <path d="M82 24Q91 20 100 22V26L82 28Z"/>
+            </g>
           </g>
           <ellipse class="scenery-lamplight" cx="69.5" cy="77.5" rx="21" ry="15"/>
           <ellipse class="scenery-lamplight" cx="99" cy="69.5" rx="13" ry="10"/>
@@ -266,8 +275,18 @@
               <rect x="184" y="48" width="8" height="12" rx="1.5"/>
               <rect x="221" y="68" width="9" height="12" rx="1.5"/>
             </g>
-            <!-- 冬季桥面与石栏积雪 -->
-            <path class="winter-snowcap" d="M6 71Q60 32 120 30T234 71L231 75Q180 39 120 36T9 75Z"/>
+            <!-- 冬季桥面与每根石栏杆柱顶圆润积雪 -->
+            <g class="winter-snowcap">
+              <path fill="#c7daec" d="M6 72Q60 34 120 32T234 72L231 76Q180 40 120 37T9 76Z"/>
+              <path d="M6 70Q60 31 120 29T234 70L231 74Q180 37 120 34T9 74Z"/>
+              <ellipse cx="14.5" cy="68" rx="6" ry="2.6"/>
+              <ellipse cx="52" cy="48" rx="5.5" ry="2.4"/>
+              <ellipse cx="90" cy="34" rx="5.5" ry="2.4"/>
+              <ellipse cx="120" cy="29" rx="5.6" ry="2.4"/>
+              <ellipse cx="150" cy="34" rx="5.5" ry="2.4"/>
+              <ellipse cx="188" cy="48" rx="5.5" ry="2.4"/>
+              <ellipse cx="225.5" cy="68" rx="6" ry="2.6"/>
+            </g>
           </g>
         </svg>
         <div class="railway" id="railway" aria-hidden="true">

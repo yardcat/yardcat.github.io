@@ -50,16 +50,16 @@ export function createSeasons(scene) {
           speck.style.setProperty('--spin', index % 2 ? '-220deg' : '260deg');
         }
         const size = depth === 'near'
-          ? 12 + index % 11
+          ? 8 + index % 7
           : depth === 'mid'
-            ? (crystal ? 10 + index % 5 : 4 + index % 5)
-            : 3 + index % 3;
+            ? (crystal ? 10 + index % 5 : 4 + index % 4)
+            : 2.5 + index % 3;
         speck.style.setProperty('--flake-size', `${size}px`);
         speck.style.setProperty('--flake-alpha', depth === 'near'
-          ? (0.34 + (index % 3) * .08).toFixed(2)
+          ? (0.28 + (index % 3) * .08).toFixed(2)
           : depth === 'mid'
-            ? (0.74 + (index % 3) * .07).toFixed(2)
-            : (0.36 + (index % 3) * .08).toFixed(2));
+            ? (0.68 + (index % 3) * .08).toFixed(2)
+            : (0.34 + (index % 3) * .08).toFixed(2));
         speck.style.setProperty('--rest-y', `${(index * 23 + 8) % 95}%`);
         const driftSpan = depth === 'near' ? 28 + index % 26 : depth === 'mid' ? 14 + index % 18 : 6 + index % 12;
         speck.style.setProperty('--drift', `${(index % 2 ? -1 : 1) * driftSpan}px`);

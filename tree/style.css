@@ -406,13 +406,14 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  /* 统一主光源在银杏树顶洒下柔和暖池，两侧前景略收暗影拉出景深与焦点。 */
   background:
-    radial-gradient(ellipse 46% 36% at 49% 14%, #fff8cc6e, transparent 68%),
-    radial-gradient(ellipse 26% 18% at 49% 14%, #3d5b3426, transparent 70%),
-    radial-gradient(ellipse 28% 42% at 14% 26%, #d9ebb044, transparent 70%),
-    radial-gradient(ellipse 28% 40% at 88% 22%, #fff0c030, transparent 70%),
-    radial-gradient(ellipse at 9% 84%, #3c593c30, transparent 32%),
-    radial-gradient(ellipse at 89% 82%, #3a543938, transparent 32%);
+    radial-gradient(ellipse 46% 38% at 49% 16%, rgba(255, 246, 204, calc(.44 - var(--night, 0) * .16)), transparent 68%),
+    radial-gradient(ellipse 26% 18% at 49% 15%, rgba(56, 82, 48, calc(.14 + var(--night, 0) * .08)), transparent 70%),
+    radial-gradient(ellipse 28% 42% at 14% 26%, rgba(217, 235, 176, calc(.26 - var(--night, 0) * .18)), transparent 70%),
+    radial-gradient(ellipse 28% 40% at 88% 22%, rgba(255, 240, 192, calc(.2 - var(--night, 0) * .14)), transparent 70%),
+    radial-gradient(ellipse 34% 40% at 6% 92%, rgba(28, 46, 36, calc(.18 + var(--night, 0) * .18)), transparent 68%),
+    radial-gradient(ellipse 34% 40% at 94% 92%, rgba(26, 44, 34, calc(.2 + var(--night, 0) * .18)), transparent 68%);
 }
 /* 天空鸟群、河面睡莲、草地石径、野花雏菊 */
 .sky-birds {
@@ -637,8 +638,27 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 .scene[data-season="winter"] .m-near-top { stop-color: color-mix(in srgb, var(--near) 65%, #cfdee6); }
 .scene[data-season="winter"] .m-near-bot { stop-color: color-mix(in srgb, var(--near) 48%, #e4eff5); }
-.scene[data-season="winter"] .meadow { background: linear-gradient(color-mix(in srgb, #f3f9fc, #687a9a calc(var(--night) * 65%)), color-mix(in srgb, #cbdce8, #465873 calc(var(--night) * 72%))); }
-.scene[data-season="winter"] .meadow::after { background: radial-gradient(ellipse at 45% 0, #fff9, transparent 63%), radial-gradient(ellipse at 90% 45%, #879fbb4a, transparent 27%); }
+.scene[data-season="winter"] .meadow {
+  background:
+    radial-gradient(ellipse 36% 24% at 22% 58%, color-mix(in srgb, #fbfdff, #93a7c4 calc(var(--night) * 66%)) 0%, transparent 72%),
+    radial-gradient(ellipse 38% 26% at 78% 54%, color-mix(in srgb, #f8fcff, #8ca1bf calc(var(--night) * 68%)) 0%, transparent 72%),
+    radial-gradient(ellipse 28% 20% at 49% 18%, color-mix(in srgb, #edf5fc, #7488a9 calc(var(--night) * 66%)) 0%, transparent 70%),
+    linear-gradient(180deg,
+      color-mix(in srgb, #f2f8fc, #637799 calc(var(--night) * 68%)) 0%,
+      color-mix(in srgb, #ddeaf4, #4e6282 calc(var(--night) * 70%)) 52%,
+      color-mix(in srgb, #c2d5e5, #3b4f6e calc(var(--night) * 74%)) 100%);
+}
+/* 地上积雪的柔和起伏暗影、小径雪埂层次、树下暖池及围栏外雪堆冷影。 */
+.scene[data-season="winter"] .meadow::after {
+  background:
+    radial-gradient(ellipse 40% 30% at 49% 10%, rgba(255, 240, 200, calc(.3 + var(--night, 0) * .18)), transparent 68%),
+    radial-gradient(ellipse 24% 12% at 48% 12%, rgba(86, 114, 146, calc(.2 + var(--night, 0) * .14)), transparent 74%),
+    radial-gradient(ellipse 22% 14% at 32% 72%, rgba(126, 152, 182, calc(.22 + var(--night, 0) * .12)), transparent 72%),
+    radial-gradient(ellipse 24% 15% at 68% 78%, rgba(118, 146, 178, calc(.22 + var(--night, 0) * .12)), transparent 72%),
+    radial-gradient(ellipse 40% 24% at 45% 0%, rgba(255, 255, 255, calc(.55 - var(--night, 0) * .36)), transparent 64%),
+    radial-gradient(ellipse 30% 34% at 6% 90%, rgba(62, 84, 116, calc(.22 + var(--night, 0) * .2)), transparent 70%),
+    radial-gradient(ellipse 30% 34% at 94% 90%, rgba(60, 82, 114, calc(.22 + var(--night, 0) * .2)), transparent 70%);
+}
 .scene[data-season="winter"] .riverbank { filter: grayscale(.85) brightness(1.47); opacity: calc(.85 - var(--night) * .48); }
 .scene[data-season="winter"] .wa { stop-color: color-mix(in srgb, #d6eaf4, #60749d calc(var(--night) * 66%)); }
 .scene[data-season="winter"] .wb { stop-color: color-mix(in srgb, #9ec4db, #3a5579 calc(var(--night) * 77%)); }
@@ -649,7 +669,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .ice-edge { fill: none; stroke: #f0f7ff; stroke-width: 7; opacity: calc(.86 - var(--night) * .35); }
 .ice-cracks { fill: none; stroke: #5d91ad; opacity: calc(.58 - var(--night) * .24); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .ice-glints { fill: none; stroke: #f9fdff; opacity: .85; stroke-width: 1.45; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.scene[data-season="winter"] #ginkgo-tree { filter: saturate(.5) brightness(calc(1.04 - var(--night) * .22)) drop-shadow(0 -.12rem .08rem #f6fbffc7); }
+.scene[data-season="winter"] #ginkgo-tree { filter: saturate(.68) brightness(calc(1.02 - var(--night) * .26)); }
 .scene[data-season="winter"] :is(.grass-tufts, .leaf-layer) { opacity: .35; }
 
 .season-weather-layer { inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
@@ -666,19 +686,21 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .season-flake.is-far { z-index: 0; }
 .season-flake.is-mid { z-index: 1; }
 .season-flake.is-near { z-index: 2; }
-/* 用多层径向渐变模拟光学散焦（Bokeh）景深，替代高耗电的逐层 filter: blur()。 */
+/* 居中指数衰减雪雾渐变，消除圆球感与硬边缘；轻微错开长宽比更像自然失焦雪花。 */
 .season-flake.is-far:empty {
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(244, 250, 255, .9) 0%, rgba(214, 232, 248, .35) 55%, transparent 100%);
+  background: radial-gradient(circle, rgba(248, 252, 255, .72) 0%, rgba(230, 242, 252, .24) 38%, rgba(214, 232, 248, .04) 72%, transparent 100%);
 }
 .season-flake.is-mid:empty {
   border-radius: 50%;
-  background: radial-gradient(circle at 42% 40%, #ffffff 0%, #f2f9ff 44%, rgba(210, 229, 246, .35) 72%, transparent 100%);
+  background: radial-gradient(circle, rgba(255, 255, 255, .92) 0%, rgba(240, 248, 255, .42) 32%, rgba(216, 234, 250, .08) 68%, transparent 100%);
 }
 .season-flake.is-near:empty {
   border-radius: 50%;
-  background: radial-gradient(circle at 44% 44%, rgba(255, 255, 255, .86) 0%, rgba(240, 248, 255, .44) 36%, rgba(214, 232, 248, .14) 68%, transparent 100%);
+  scale: 1.18 .86;
+  background: radial-gradient(circle, rgba(255, 255, 255, .64) 0%, rgba(244, 250, 255, .32) 20%, rgba(226, 240, 252, .1) 46%, rgba(214, 232, 248, .02) 74%, transparent 100%);
 }
+.season-flake.is-near:nth-child(even):empty { scale: .88 1.16; }
 .season-flake svg {
   display: block;
   width: 100%;
@@ -919,24 +941,42 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .wa { stop-color: var(--water-a); }
 .wb { stop-color: var(--water-b); }
 
-/* 统一人物/动物的环境光影与接地阴影变量：日间自然、黄昏微暖、冬季冷清、夜间压暗降饱和不伤肤色。 */
+/* 统一人物/动物的环境光影与接地阴影变量：日间自然、黄昏微暖、冬季冷清、夜间压暗降饱和不伤肤色。
+   将 --tree-glow 的提亮计算下放到各角色自身选择器上，避免在 .scene 上提前求值失效。 */
 .scene {
-  --actor-filter: brightness(calc(1 - var(--night, 0) * .34)) saturate(calc(1 - var(--night, 0) * .28)) contrast(calc(1 + var(--night, 0) * .04));
+  --actor-bright: calc(1 - var(--night, 0) * .34);
+  --actor-sat: calc(1 - var(--night, 0) * .28);
+  --actor-sepia: 0;
+  --actor-contrast: calc(1 + var(--night, 0) * .04);
+  --tree-glow-boost: calc(.09 + var(--night, 0) * .28);
   --actor-shadow-core: color-mix(in srgb, rgba(24, 38, 28, .54), rgba(8, 14, 30, .68) calc(var(--night, 0) * 100%));
   --actor-shadow-soft: color-mix(in srgb, rgba(32, 50, 38, .28), rgba(10, 18, 36, .34) calc(var(--night, 0) * 100%));
 }
 .scene[data-period="dusk"] {
-  --actor-filter: brightness(.92) sepia(.14) saturate(1.06);
+  --actor-bright: .92;
+  --actor-sat: 1.06;
+  --actor-sepia: .14;
+  --actor-contrast: 1;
+  --tree-glow-boost: .16;
   --actor-shadow-core: rgba(48, 34, 28, .5);
   --actor-shadow-soft: rgba(58, 42, 34, .24);
 }
 .scene[data-season="winter"] {
-  --actor-filter: brightness(calc(.97 - var(--night, 0) * .32)) saturate(calc(.86 - var(--night, 0) * .24)) contrast(calc(1.02 + var(--night, 0) * .03));
+  --actor-bright: calc(.97 - var(--night, 0) * .32);
+  --actor-sat: calc(.86 - var(--night, 0) * .24);
+  --actor-contrast: calc(1.02 + var(--night, 0) * .03);
+  --tree-glow-boost: calc(.08 + var(--night, 0) * .28);
   --actor-shadow-core: color-mix(in srgb, rgba(46, 68, 92, .48), rgba(10, 18, 38, .66) calc(var(--night, 0) * 100%));
   --actor-shadow-soft: color-mix(in srgb, rgba(64, 88, 114, .24), rgba(14, 24, 46, .32) calc(var(--night, 0) * 100%));
 }
-#ginkgo-tree, .perched { filter: brightness(calc(1 - var(--night, 0) * .28)) saturate(calc(1 - var(--night, 0) * .24)); }
-.pet-sprite { filter: var(--actor-filter) drop-shadow(0 .12rem .18rem rgba(24, 36, 30, .18)); }
+#ginkgo-tree, .perched { filter: brightness(calc(1 - var(--night, 0) * .24)) saturate(calc(1 - var(--night, 0) * .2)); }
+.pet-sprite {
+  filter: brightness(calc(var(--actor-bright) + var(--tree-glow, 0) * var(--tree-glow-boost)))
+    sepia(var(--actor-sepia))
+    saturate(calc(var(--actor-sat) + var(--tree-glow, 0) * .08))
+    contrast(var(--actor-contrast))
+    drop-shadow(0 .12rem .18rem rgba(24, 36, 30, .18));
+}
 .pointer-glow { inset: 0; z-index: 8; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle 8rem at var(--mx, 50%) var(--my, 50%), #fff4c466, transparent); opacity: var(--glow-o, 0); transition: opacity .4s; }
 .fx-layer { inset: 0; z-index: 9; width: 100%; height: 100%; pointer-events: none; }
 .meteor { z-index: 5; width: 5rem; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff, transparent); rotate: 25deg; pointer-events: none; animation: meteor 1.1s ease-out forwards; }
@@ -5613,9 +5653,15 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; padding: 0;
   border: 0; border-radius: 1rem; background: transparent; pointer-events: auto;
 }
-.visitor-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: var(--actor-filter) drop-shadow(0 .18rem .22rem rgba(24, 34, 28, .22)); }
+.visitor-portrait img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  filter: brightness(calc(var(--actor-bright) + var(--tree-glow, 0) * var(--tree-glow-boost))) sepia(var(--actor-sepia)) saturate(var(--actor-sat)) contrast(var(--actor-contrast)) drop-shadow(0 .18rem .22rem rgba(24, 34, 28, .22));
+}
 .visitor-portrait > span { font-size: 3.5rem; }
-.visitor-kiss { position: absolute; left: 6%; bottom: 1.35rem; width: 131%; filter: var(--actor-filter) drop-shadow(0 .2rem .26rem rgba(24, 34, 28, .26)); }
+.visitor-kiss {
+  position: absolute; left: 6%; bottom: 1.35rem; width: 131%;
+  filter: brightness(calc(var(--actor-bright) + var(--tree-glow, 0) * var(--tree-glow-boost))) sepia(var(--actor-sepia)) saturate(var(--actor-sat)) contrast(var(--actor-contrast)) drop-shadow(0 .2rem .26rem rgba(24, 34, 28, .26));
+}
 .visitor.is-kissing :is(.visitor-portrait, .visitor-name),
 .scene:has(.visitor.is-kissing) :is(.shasha-walker, .shasha-stage) { visibility: hidden; }
 .visitor-hearts { display: none; position: absolute; inset: 0; pointer-events: none; color: #ee4f91; }
@@ -5683,15 +5729,20 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 
 .shasha-walker { position: absolute; translate: -50%; width: clamp(4rem, 9.2cqw, 7.2rem); pointer-events: none; isolation: isolate; }
 .shasha-walker::before {
-  content: ""; position: absolute; z-index: -1; left: 16%; right: 16%; bottom: 5%; height: 10%;
+  content: ""; position: absolute; z-index: -1; left: 16%; right: 16%; bottom: 4%; height: 10%;
   border-radius: 50%; pointer-events: none; scale: var(--depth-scale, 1);
   background: radial-gradient(ellipse at 50% 52%, var(--actor-shadow-core) 0%, var(--actor-shadow-soft) 50%, transparent 75%);
 }
-.shasha-walk-sway { scale: var(--depth-scale, 1); transform-origin: center 89%; }
-.shasha-walk-sprite { aspect-ratio: 2 / 3; scale: var(--shasha-facing, 1) 1; background: no-repeat 0 0 / 600% 100%; filter: var(--actor-filter) drop-shadow(0 .14rem .2rem rgba(24, 36, 30, .22)); }
+.shasha-walk-sway { scale: var(--depth-scale, 1); transform-origin: center 91%; }
+.shasha-walk-sprite {
+  aspect-ratio: 2 / 3; scale: var(--shasha-facing, 1) 1; background: no-repeat 0 0 / 600% 100%;
+  filter: brightness(calc(var(--actor-bright) + var(--tree-glow, 0) * var(--tree-glow-boost))) sepia(var(--actor-sepia)) saturate(calc(var(--actor-sat) + var(--tree-glow, 0) * .08)) contrast(var(--actor-contrast)) drop-shadow(0 .14rem .2rem rgba(24, 36, 30, .22));
+}
 .shasha-walker.is-strolling .shasha-walk-sprite { animation: shasha-frames 1.22s steps(1, end) infinite; }
 .shasha-walker.is-strolling .shasha-walk-sway { animation: shasha-stroll-sway 1.22s ease-in-out infinite; }
-.shasha-walker:is(.is-petting, .is-mirroring, .is-reaching) .shasha-walk-sprite { background-position: center bottom; background-size: 100% 100%; }
+.shasha-walker.is-reaching .shasha-walk-sprite { background-position: center bottom; background-size: 100% 100%; }
+/* mirror/pet 素材尺寸为 240x384（底部比 240x360 的走路图多 24px 透明留白），按 384/360 顶对齐还原真实比例并让鞋底贴合脚下阴影。 */
+.shasha-walker:is(.is-petting, .is-mirroring) .shasha-walk-sprite { background-position: center top; background-size: 100% 106.67%; }
 .shasha-walker.is-snacking .shasha-walk-sprite {
   background-size: 200% 100%;
   animation: shasha-snack 1.4s step-end 2;
@@ -5709,13 +5760,16 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   25% { rotate: -4deg; translate: -.11rem -.11rem; }
   75% { rotate: 4deg; translate: .11rem -.11rem; }
 }
-.shasha-stage { position: absolute; left: 50%; bottom: 20%; width: clamp(5.8rem, 13.5cqw, 11rem); translate: -50%; scale: var(--depth-scale, 1); transform-origin: center bottom; pointer-events: none; isolation: isolate; }
+.shasha-stage { --tree-glow: .62; position: absolute; left: 50%; bottom: 20%; width: clamp(5.8rem, 13.5cqw, 11rem); translate: -50%; scale: var(--depth-scale, 1); transform-origin: center bottom; pointer-events: none; isolation: isolate; }
 .shasha-stage::before {
   content: ""; position: absolute; z-index: -1; left: 18%; right: 18%; bottom: 2%; height: 9%;
   border-radius: 50%; pointer-events: none;
   background: radial-gradient(ellipse at 50% 52%, var(--actor-shadow-core) 0%, var(--actor-shadow-soft) 50%, transparent 75%);
 }
-.shasha-portrait, .shasha-frames { display: block; width: 100%; filter: var(--actor-filter) drop-shadow(0 .22rem .28rem rgba(24, 36, 30, .24)); }
+.shasha-portrait, .shasha-frames {
+  display: block; width: 100%;
+  filter: brightness(calc(var(--actor-bright) + var(--tree-glow, 0) * var(--tree-glow-boost))) sepia(var(--actor-sepia)) saturate(calc(var(--actor-sat) + var(--tree-glow, 0) * .08)) contrast(var(--actor-contrast)) drop-shadow(0 .22rem .28rem rgba(24, 36, 30, .24));
+}
 .shasha-portrait { height: auto; }
 .shasha-frames { aspect-ratio: 2 / 3; background-repeat: no-repeat; background-size: 600% 100%; }
 .shasha-stage > span { display: none; position: absolute; top: 12%; left: 0; color: #fff1bd; font: 800 1.5rem var(--serif); text-shadow: 0 2px 5px #714749; }

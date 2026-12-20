@@ -1,8 +1,8 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.5.0';
-﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.2.0';
-import { createLeafLayer } from './leaves.js?v=3.1.14';
+﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.2.1';
+import { createLeafLayer } from './leaves.js?v=3.1.15';
 import { createGroundDepth } from './ground-depth.js?v=1.0.0';
-import { createCritters } from './animals.js?v=3.8.3';
+import { createCritters } from './animals.js?v=3.8.5';
 import { createSky } from './sky.js?v=3.1.6';
 import { createFx } from './fx.js?v=3.1.3';
 import { createFireworks } from './fireworks.js?v=3.6.1';
@@ -13,15 +13,15 @@ import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import { mountTreasure } from './treasure.js?v=3.29.2';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.11';
-import { createShashaPerformance } from './shasha-performance.js?v=1.7.1';
+import { createShashaPerformance } from './shasha-performance.js?v=1.7.2';
 import { createVisitors } from './visitors.js?v=1.8.2';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.0.15';
+import { createSeasons } from './seasons.js?v=1.0.16';
 import { createRiver } from './river.js?v=1.0.4';
 import { createRailway } from './railway.js?v=1.0.1';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.4';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.5';
 import { createSurvival } from './garden-survival.js?v=1.3.2';
-import { createFarm } from './garden-farm.js?v=1.3.2';
+import { createFarm } from './garden-farm.js?v=1.3.4';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;

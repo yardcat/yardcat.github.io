@@ -664,6 +664,12 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       agent.el.classList.contains('is-on-stone') ? stone : null);
     if (ls !== agent.lastScale) { agent.el.style.setProperty('--depth-scale', ls); agent.lastScale = ls; }
     if (lf !== agent.lastF) { agent.el.style.setProperty('--facing', lf); agent.lastF = lf; }
+    // 靠近银杏树根 (49%, 44%) 时写入柔和提亮系数，变化足够大才写 DOM。
+    const glow = Math.max(0, 1 - Math.hypot((agent.x - 49) / 18, (agent.y - 44) / 16));
+    if (Math.abs(glow - (agent.lastGlow ?? -1)) >= .04) {
+      agent.lastGlow = glow;
+      agent.el.style.setProperty('--tree-glow', glow.toFixed(2));
+    }
   }
 
   function depthPercentAt(sceneY) {
@@ -755,7 +761,11 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
         if (a.timer <= 0) { a.mode = 'idle'; a.timer = rand(.8, 2); }
         continue;
       }
-      if (a.mode === 'lead') {
+      if (a.mode === 'approach-paw') {
+        if (moveToward(a, a.tx, a.ty, 13, dt) || a.timer <= 0) {
+          a.onPawArrived?.();
+        }
+      } else if (a.mode === 'lead') {
         if (moveToward(a, a.tx, a.ty, 16, dt)) {
           cheer('dog');
           hooks.leaves?.burstAt(...center(a.el));
@@ -852,68 +862,71 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
 
   function offerPaw(agent, direction, walker, sprite) {
     const { el } = agent;
-    // 结束握手后多留一点站定缓冲，避免 AI 立即起步行走产生滑步漂移。
-    pauseAI(agent, 5200);
-    agent.facing = -direction;
-    renderPet(agent);
+    // 清掉旧的握手状态，避免连续触发导致定时器或姿态重叠。
+    agent.clearPaw?.();
     const pet = el.getBoundingClientRect();
     const girl = sprite.getBoundingClientRect();
-    // 两张图都按右朝向制作。仅在水平方向凑近到手心位置并直接落定真实坐标，
-    // 不再用垂直位移悬空或结束回弹，彻底消除握手后的漂移感。
+    // 两张图都按右朝向制作。算出沙沙手心对应的真实草坪坐标（限制在动物活动区内），
+    // 全程走 step() + moveToward 迈腿走过去，不使用 transform 平移制造漂移感。
     const palmX = girl.left + girl.width * (.5 + direction * .31);
     const pawX = pet.left + pet.width * (.5 - direction * .30);
-    const scale = pet.width / el.offsetWidth;
-    const startX = agent.x;
-    const targetX = lawnX(agent, startX + (palmX - pawX) / hostWidth * 100);
-    const offsetX = (targetX - startX) * hostWidth / 100 / scale;
-    const move = el.animate([
-      { transform: 'translateX(0)', easing: 'ease-out' },
-      { transform: `translateX(${offsetX}px)` },
-    ], { duration: 260, fill: 'forwards' });
+    const targetX = lawnX(agent, agent.x + (palmX - pawX) / hostWidth * 100);
+    const girlFootY = girl.top + girl.height * .91;
+    const rawTargetY = depthPercentAt(girlFootY) - agent.groundInset;
+    const targetY = Math.max(agent.area[2], Math.min(agent.area[3], rawTargetY));
+    const walkPose = agent.kind === 'panda' ? 'waddle' : 'walk';
     let done = false;
-    const lift = setTimeout(() => {
-      if (done) return;
+    let arrived = false;
+    let lowerTimer;
+
+    const arrive = () => {
+      if (done || arrived) return;
+      arrived = true;
+      agent.onPawArrived = null;
+      setPose(agent, null);
+      agent.facing = -direction;
+      agent.mode = 'busy';
+      agent.timer = 4.5;
+      renderPet(agent);
       el.classList.add('is-giving-paw');
       hooks.fx?.burst(...center(el, true), 'heart', 4);
-    }, 320);
-    const lower = setTimeout(() => {
-      if (done) return;
-      el.classList.remove('is-giving-paw');
-    }, 2700);
-    const commitSpot = () => {
-      if (done) return;
-      // 凑近完成瞬间把水平落点写入真实坐标，之后不再挂着 transform 偏移。
-      agent.x = targetX;
-      agent.tx = targetX;
-      agent.ty = agent.y;
-      move.cancel();
-      renderPet(agent);
+      lowerTimer = setTimeout(() => {
+        if (!done) el.classList.remove('is-giving-paw');
+      }, 2200);
     };
-    move.onfinish = commitSpot;
+
     const clear = () => {
       if (done) return;
       done = true;
-      clearTimeout(lift);
-      clearTimeout(lower);
-      move.onfinish = null;
-      move.cancel();
-      agent.pawMove = null;
+      clearTimeout(lowerTimer);
+      agent.onPawArrived = null;
       agent.clearPaw = null;
       el.classList.remove('is-greeting', 'is-giving-paw');
       el.style.removeProperty('--paw-depth');
-      agent.x = targetX;
-      agent.tx = targetX;
-      agent.ty = agent.y;
-      renderPet(agent);
-      if (agent.mode === 'busy') {
+      if (agent.mode === 'approach-paw' || agent.mode === 'busy') {
+        setPose(agent, null);
         agent.mode = 'idle';
+        agent.tx = agent.x;
+        agent.ty = agent.y;
         agent.timer = rand(1.6, 2.8);
       }
+      renderPet(agent);
     };
-    agent.pawMove = move;
+
     agent.clearPaw = clear;
     el.style.setProperty('--paw-depth', Number(walker.style.zIndex) + 1);
     el.classList.add('is-greeting');
+
+    if (Math.hypot(targetX - agent.x, targetY - agent.y) < .8) {
+      arrive();
+    } else {
+      agent.mode = 'approach-paw';
+      agent.tx = targetX;
+      agent.ty = targetY;
+      agent.timer = 1.6;
+      agent.onPawArrived = arrive;
+      setPose(agent, walkPose);
+    }
     return clear;
   }
 

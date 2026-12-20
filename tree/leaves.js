@@ -1,4 +1,4 @@
-import { paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintBanknote, paintGoldTreasure, paintGinsengFruit, leafPalettes, maplePalettes, cherryPalette, moneyPalette, goldPalette, ginsengPalette } from './tree-art.js?v=3.2.0';
+import { paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintBanknote, paintGoldTreasure, paintGinsengFruit, leafPalettes, maplePalettes, cherryPalette, moneyPalette, goldPalette, ginsengPalette } from './tree-art.js?v=3.2.1';
 
 const COARSE_MOBILE = matchMedia('(max-width: 950px) and (pointer: coarse)');
 const FRAME_MS = COARSE_MOBILE.matches ? 1000 / 20 : 1000 / 30;

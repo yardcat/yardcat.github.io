@@ -37,8 +37,10 @@ function fieldDefs(p) {
   return `<radialGradient id="${p}turf"><stop stop-color="var(--field-turf)"/>
     <stop offset=".72" stop-color="var(--field-turf)" stop-opacity=".78"/>
     <stop offset="1" stop-color="var(--field-turf)" stop-opacity="0"/></radialGradient>`
-    + `<radialGradient id="${p}light"><stop stop-color="#ffef9c" stop-opacity=".9"/>
-    <stop offset="1" stop-color="#ffbd52" stop-opacity="0"/></radialGradient>`
+    + `<radialGradient id="${p}light"><stop offset="0" stop-color="#fffce0" stop-opacity="1"/>
+    <stop offset=".28" stop-color="#ffe58f" stop-opacity=".86"/>
+    <stop offset=".62" stop-color="#ffbc54" stop-opacity=".34"/>
+    <stop offset="1" stop-color="#ffaa38" stop-opacity="0"/></radialGradient>`
     + grad(p + 'post', [[0, '#9a8066'], [.32, '#c8b093'], [.72, '#dfd0b9'], [.73, '#b19679'], [1, '#8c7258']], 0, 0, 1, 0);
 }
 
@@ -73,12 +75,13 @@ function borderPlants(x, y, scale = 1, blossom = 'var(--field-flower)') {
     + snow('M-18-8q7-6 12 0m6-8 4 7 11-2', 5));
 }
 
-function lantern(p, x, y) {
+function lantern(p, x, y, glowScale = 1) {
   return at(x, y, 1.15,
-    path('M-8-7L0-13L8-7Z', '#674f3a')
+    `<g class="fm-light">${oval(0, 0, 74 * glowScale, 68 * glowScale, `url(#${p}light)`)}${oval(0, 32, 62 * glowScale, 20 * glowScale, `url(#${p}light)`, 'opacity=".62"')}</g>`
+    + path('M-8-7L0-13L8-7Z', '#674f3a')
     + rect(-5, -7, 10, 13, 2, '#f7d698', 'stroke="#946039" stroke-width="1.8"')
     + line('M-6 6H6M0-7V5', '#8f6039', 1.3)
-    + `<g class="fm-light">${oval(0, 0, 36, 36, `url(#${p}light)`)}${rect(-3.8, -6, 7.6, 11, 2, '#fff5b2')}</g>`);
+    + `<g class="fm-light">${rect(-4.2, -6.2, 8.4, 11.4, 2, '#fff9cc')}${oval(0, -1, 18 * glowScale, 18 * glowScale, `url(#${p}light)`, 'opacity=".85"')}</g>`);
 }
 
 function fieldSeasons() {
@@ -159,9 +162,12 @@ function shed(p) {
       + line(`M${x} 40l34 42`, '#d49a7f', 3.4)).join('')
     + line('M310 87L347 38H442', '#734a3c', 7.6)
     + line('M310 84L347 35H442', '#cf9379', 5.6)
-    + snow('M309 82L347 36H442L476 82H386L354 44', 10)
-    + winter(path('M308 86L347 36L442 36L482 86L382 86Z', '#e7f0f8'))
-    + lantern(p, 388, 106);
+    + winter(
+      path('M307 84Q325 56 347 34H443Q462 56 483 84Q468 91 452 86Q430 92 406 86Q390 92 378 86L349 44Q330 66 312 88Z', '#c9dcec')
+      + path('M308 82Q326 54 347 32H442Q461 54 482 81Q467 86 452 82Q430 87 406 81Q390 87 378 81L348 41Q329 63 311 84Z', '#f6fbff')
+      + line('M345 35H444', '#fbfdff', 5.2)
+    )
+    + lantern(p, 388, 106, 1.35);
 }
 
 export function ranchPenSvg() {
@@ -187,7 +193,7 @@ export function ranchPenSvg() {
     + path('M378 192L446 192L442 216H386Z', '#94775a', 1.4, '#6e5742')
     + path('M378 192L386 183H442L449 192Z', '#98c4c9', 2.4, '#c4ad8f')
     + line('M392 187.5H426', '#f2f7ec', 1.2)
-    + lantern(p, 158, 72);
+    + lantern(p, 158, 72, 1.25);
   return fieldSvg(defs, inner, 'ranch-pen-svg');
 }
 

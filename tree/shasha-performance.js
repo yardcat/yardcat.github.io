@@ -64,6 +64,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     return null;
   }
 
+  let lastGlow = -1;
   function syncDepth() {
     const rect = walker.getBoundingClientRect();
     if (!rect.height) return;
@@ -71,7 +72,17 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     const foot = rect.top + rect.height * .91;
     const yard = walker.parentElement.getBoundingClientRect();
     groundDepth.place(walker, foot - yard.top, 7);
-    if (leg && yard.width) critters?.followWalker((rect.left + rect.width / 2 - yard.left) / yard.width * 100);
+    if (yard.width && yard.height) {
+      const xPct = (rect.left + rect.width / 2 - yard.left) / yard.width * 100;
+      const bottomPct = (yard.bottom - foot) / yard.height * 100;
+      if (leg) critters?.followWalker(xPct);
+      // 靠近树下暖光区时平滑提亮沙沙。
+      const glow = Math.max(0, 1 - Math.hypot((xPct - 49) / 18, (bottomPct - 44) / 16));
+      if (Math.abs(glow - lastGlow) >= .04) {
+        lastGlow = glow;
+        walker.style.setProperty('--tree-glow', glow.toFixed(2));
+      }
+    }
     const scale = (critters?.scaleAt(foot) ?? 1).toFixed(3);
     if (walker.style.getPropertyValue('--depth-scale') !== scale) walker.style.setProperty('--depth-scale', scale);
   }

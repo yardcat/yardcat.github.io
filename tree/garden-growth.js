@@ -3,7 +3,7 @@ import { BOND_GAIN, BOND_MARKS, LEVEL_XP, PET_IDS, XP, bondStage, gardenDay, lev
 import { addControls, describe } from './growth-ui.js?v=1.0.0';
 import { createWorkshop } from './garden-workshop.js?v=1.4.0';
 import { createJourney } from './garden-journey.js?v=1.0.1';
-import { createMemories } from './garden-memories.js?v=1.0.2';
+import { createMemories } from './garden-memories.js?v=1.0.3';
 import { shashaImage } from './shasha-art.js?v=1.1.0';
 
 const date = new Intl.DateTimeFormat('zh-CN', {

@@ -546,6 +546,50 @@ function paintFoliage(context, phase, treeStyle, season) {
       paintSparkle(context, x + (random() - .5) * rx * 1.1, y - ry * .2 + (random() - .5) * ry * .7, 5.5 + random() * 4.5, '#fff9c7ee');
     }
   }
+  if (season === 'winter') paintWinterSnowCaps(context);
+}
+
+// 冬季在银杏树冠顶层和两侧外簇铺上蓬松厚实的积雪，保留底面淡蓝背阴与下方透出的叶片层次。
+function paintWinterSnowCaps(context) {
+  const tops = [
+    [144, 184, 40, 14], [190, 134, 46, 17], [236, 98, 48, 16],
+    [295, 64, 48, 18], [352, 82, 52, 18], [410, 108, 44, 17],
+    [468, 142, 46, 15], [516, 190, 38, 13], [462, 202, 34, 11],
+    [202, 198, 30, 10],
+  ];
+  context.save();
+  for (const [x, y, rx, ry] of tops) {
+    // 背阴浅蓝底边（体现积雪厚度）
+    context.fillStyle = 'rgba(182, 206, 228, .86)';
+    context.beginPath();
+    context.moveTo(x - rx * 1.02, y + ry * .38);
+    context.bezierCurveTo(x - rx * .76, y - ry * 1.05, x - rx * .12, y - ry * 1.25, x + rx * .14, y - ry * .92);
+    context.bezierCurveTo(x + rx * .55, y - ry * 1.18, x + rx * .92, y - ry * .42, x + rx * 1.02, y + ry * .36);
+    context.bezierCurveTo(x + rx * .62, y + ry * .86, x + rx * .2, y + ry * .62, x, y + ry * .76);
+    context.bezierCurveTo(x - rx * .28, y + ry * .6, x - rx * .68, y + ry * .84, x - rx * 1.02, y + ry * .38);
+    context.fill();
+
+    // 蓬松柔白雪帽主面
+    const grad = context.createLinearGradient(x, y - ry * 1.1, x, y + ry * .5);
+    grad.addColorStop(0, '#fbfdff');
+    grad.addColorStop(0.65, '#eef5fb');
+    grad.addColorStop(1, '#d3e2ef');
+    context.fillStyle = grad;
+    context.beginPath();
+    context.moveTo(x - rx * .96, y + ry * .12);
+    context.bezierCurveTo(x - rx * .72, y - ry * 1.08, x - rx * .12, y - ry * 1.28, x + rx * .14, y - ry * .95);
+    context.bezierCurveTo(x + rx * .56, y - ry * 1.22, x + rx * .9, y - ry * .46, x + rx * .96, y + ry * .1);
+    context.bezierCurveTo(x + rx * .54, y + ry * .48, x + rx * .18, y + ry * .26, x, y + ry * .42);
+    context.bezierCurveTo(x - rx * .28, y + ry * .26, x - rx * .62, y + ry * .48, x - rx * .96, y + ry * .12);
+    context.fill();
+  }
+  // 树杈拐角处的两点软雪
+  context.fillStyle = 'rgba(244, 249, 254, .88)';
+  context.beginPath();
+  context.ellipse(302, 306, 13, 4.5, -.28, 0, Math.PI * 2);
+  context.ellipse(342, 314, 11, 4, .32, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
 }
 
 export function drawTree(canvas, phase, treeStyle, season) {

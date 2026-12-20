@@ -475,7 +475,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   text-align: center;
   cursor: pointer;
   touch-action: manipulation;
-  filter: var(--actor-filter, brightness(calc(1 - var(--night, 0) * .3)));
+  filter: brightness(calc(var(--actor-bright, 1) + var(--tree-glow, 0) * var(--tree-glow-boost, .12))) sepia(var(--actor-sepia, 0)) saturate(var(--actor-sat, 1)) contrast(var(--actor-contrast, 1));
   transition: filter .2s ease;
 }
 .yard-liu-guard::before {
@@ -490,7 +490,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background: radial-gradient(ellipse at 50% 52%, var(--actor-shadow-core, rgba(24, 38, 28, .54)) 0%, var(--actor-shadow-soft, rgba(32, 50, 38, .28)) 50%, transparent 75%);
   pointer-events: none;
 }
-.yard-liu-guard:is(:hover, :focus-visible) { filter: var(--actor-filter, none) brightness(1.08) drop-shadow(0 0 .35rem rgba(255, 224, 130, .75)); }
+.yard-liu-guard:is(:hover, :focus-visible) { filter: brightness(calc(var(--actor-bright, 1) + .12)) drop-shadow(0 0 .35rem rgba(255, 224, 130, .75)); }
 .scene.is-digging .yard-liu-guard { pointer-events: none; }
 .scene:has(.visitor[data-guest="liu-suifeng"]) .yard-liu-guard { visibility: hidden; }
 .yard-liu-guard img {
@@ -1020,7 +1020,26 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 @keyframes fm-firefly { from { opacity: .24; } to { transform: translate(3px, -6px); } }
 .scene[data-season="winter"] .fm-snow { display: inline; }
-.fm-light { opacity: var(--night, 0); filter: brightness(1.65); }
+.fm-light { opacity: calc(.22 + var(--night, 0) * .78); filter: brightness(2.35) saturate(1.18); }
+/* 独立于父 SVG 压暗滤镜外的柔和暖光晕，让牧场与菜圃灯笼周围在夜间真正亮起来。 */
+.yard-ranch-pen::before, .yard-farm-plot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: calc(.2 + var(--night, 0) * .8);
+}
+.yard-ranch-pen::before {
+  background:
+    radial-gradient(ellipse 30% 28% at 74.6% 27.2%, rgba(255, 232, 148, .92) 0%, rgba(255, 192, 92, .48) 34%, rgba(255, 174, 72, .14) 64%, transparent 100%),
+    radial-gradient(ellipse 26% 24% at 30.4% 18.5%, rgba(255, 232, 148, .85) 0%, rgba(255, 192, 92, .4) 36%, rgba(255, 174, 72, .1) 66%, transparent 100%);
+}
+.yard-farm-plot::before {
+  background:
+    radial-gradient(ellipse 24% 22% at 83.5% 18.5%, rgba(255, 232, 148, .78) 0%, rgba(255, 192, 92, .34) 38%, transparent 72%);
+}
 .farm-bed-svg, .ranch-pen-svg, .field-front, .yard-plot-crops, .yard-ranch-herd {
   display: block;
   width: 100%;

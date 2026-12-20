@@ -4,7 +4,7 @@ import {
 } from './farm-rules.mjs?v=1.0.0';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldCropSvg, fieldFrontSvg, ranchAnimalSvg, ranchPenSvg,
-} from './farm-art.js?v=1.3.1';
+} from './farm-art.js?v=1.3.3';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
