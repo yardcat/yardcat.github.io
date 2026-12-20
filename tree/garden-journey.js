@@ -1,6 +1,6 @@
 import { GROWTH_COPY as copy, VISITOR_COPY, STORY_COPY, SEASON_COPY } from './garden-copy.mjs?v=1.5.0';
 import { CARE, CHAPTERS, EXPLORATIONS, GUESTS, HELP, PET_GIFTS, SEASONS, SOCIAL, SOUVENIRS, visible } from './growth-rules.mjs?v=1.1.0';
-import { artwork } from './garden-art.js?v=1.0.0';
+import { artwork } from './garden-art.js?v=1.1.0';
 import { describe, nameOf } from './growth-ui.js?v=1.0.0';
 import { shashaImage } from './shasha-art.js?v=1.0.2';
 

@@ -19,7 +19,7 @@ import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.12';
 import { createRiver } from './river.js?v=1.0.3';
 import { createRailway } from './railway.js?v=1.0.0';
-import { createGardenGrowth } from './garden-growth.js?v=1.1.0';
+import { createGardenGrowth } from './garden-growth.js?v=1.2.0';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;

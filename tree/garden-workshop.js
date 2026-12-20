@@ -1,5 +1,5 @@
 import { MATERIALS, RECIPES, CHAPTERS, SOUVENIRS, levelOf, stock, visible } from './growth-rules.mjs?v=1.1.0';
-import { artwork } from './garden-art.js?v=1.0.0';
+import { artwork } from './garden-art.js?v=1.1.0';
 import { nameOf } from './growth-ui.js?v=1.0.0';
 import { shashaImage } from './shasha-art.js?v=1.0.2';
 
@@ -90,7 +90,9 @@ export function createWorkshop(ui, journey, album) {
     else if (p.planted === ui.growth.daily.day) options.append(el('small', '', '明天再播种吧。'));
     else options.append(action('pink', '种粉花'), action('gold', '种金花'));
     info.append(el('h3', '', '花圃 · ' + stage), options);
-    hero.append(artwork('plot', p), info);
+    const frame = el('div', 'yard-art-frame is-hero');
+    frame.append(artwork('plot', p));
+    hero.append(frame, info);
     body.append(hero);
   }
 
@@ -101,7 +103,10 @@ export function createWorkshop(ui, journey, album) {
     if (visible(g, 'plot')) drawPlot();
     for (const [id, r] of made) {
       const line = row(r.name, visible(g, id) ? r.use : '已收好', manage(id));
-      line.prepend(artwork(id, g.plot));
+      line.classList.add('yard-built-card');
+      const frame = el('div', 'yard-art-frame');
+      frame.append(artwork(id, g.plot));
+      line.prepend(frame);
       body.append(line);
     }
     body.append(el('h3', '', '最初的心愿'));
@@ -111,7 +116,14 @@ export function createWorkshop(ui, journey, album) {
     const g = ui.growth;
     const level = levelOf(g.xp);
     const bag = el('div', 'yard-inventory');
-    for (const [id, name] of Object.entries(MATERIALS)) bag.append(el('span', '', name + ' ' + (g.materials[id] ?? 0)));
+    for (const [id, name] of Object.entries(MATERIALS)) {
+      const chip = el('span', 'yard-material');
+      chip.dataset.mat = id;
+      const dot = el('i');
+      dot.setAttribute('aria-hidden', 'true');
+      chip.append(dot, el('small', '', name), el('strong', '', String(g.materials[id] ?? 0)));
+      bag.append(chip);
+    }
     body.append(bag, el('p', 'growth-hint', '挖宝找石子和贝壳，银杏下拾木材和金叶，冬天去河边收集结晶。'),
       ui.chips([['all', '全部配方'], ['ready', '材料齐了'], ['new', '还没做过']], filter, key => {
         filter = key;
@@ -124,12 +136,21 @@ export function createWorkshop(ui, journey, album) {
       const ready = Object.entries(r.cost).every(([key, n]) => stock(g, ui.wallet, key) >= n);
       if ((filter === 'new' && g.built[id]) || (filter === 'ready' && (made || locked || !ready))) continue;
       const card = el('section', 'yard-recipe');
-      const content = el('div');
+      if (made) card.classList.add('is-made');
+      else if (locked) card.classList.add('is-locked');
+      else if (ready) card.classList.add('is-ready');
+      const frame = el('div', 'yard-art-frame');
+      frame.append(artwork(id, id === 'plot' ? { stage: 2, color: 'pink' } : {}));
+      const content = el('div', 'yard-recipe-body');
+      const heading = el('div', 'yard-recipe-head');
       const label = el('strong', '', r.name);
+      const badge = el('span', 'yard-badge', made ? '已建成' : locked ? `Lv.${r.level}` : ready ? '可制作' : '待集齐');
+      heading.append(label, badge);
       const materials = el('div', 'yard-cost');
       for (const [key, n] of Object.entries(r.cost)) {
         const have = stock(g, ui.wallet, key);
-        materials.append(el('small', have < n ? 'yard-short' : '', `${nameOf(key)} ${have}/${n}`));
+        const pill = el('small', 'yard-cost-pill ' + (have < n ? 'yard-short' : 'is-ready'), `${nameOf(key)} ${have}/${n}`);
+        materials.append(pill);
       }
       const action = button(made ? '管理' : locked ? r.level + ' 级' : ready ? '制作' : '看用料', async () => {
         if (made) return ui.switchPage('build');
@@ -138,11 +159,11 @@ export function createWorkshop(ui, journey, album) {
           ui.switchPage('build', true);
           announce(r.name + '已摆好 · 后院经验 +' + result.growthEvent.xp);
         }
-      });
+      }, 'growth-action yard-recipe-btn');
       action.disabled = locked;
-      content.append(label, el('small', '', r.use));
+      content.append(heading, el('small', 'yard-recipe-use', r.use));
       if (!made) content.append(materials);
-      card.append(artwork(id, id === 'plot' ? { stage: 2, color: 'pink' } : {}), content, action);
+      card.append(frame, content, action);
       count++;
       body.append(card);
     }

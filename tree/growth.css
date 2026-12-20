@@ -1,7 +1,19 @@
 /* 院里的实物按落地点排序。枝头装饰和道具缩略图沿用同一份矢量图。 */
 #season-badge { pointer-events: auto; text-align: left; }
 #willow-entry { left: 11.6%; bottom: 38%; height: 6%; color: #fff; text-shadow: 0 1px 5px #436145; font-size: 1.2rem; }
-#treasure-craft { color: var(--ui-jade-ink); background: var(--ui-jade-tint); padding: .45rem .75rem; margin: .35rem 0; font-weight: 600; }
+#treasure-craft {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  color: var(--ios-tint-jade-ink, var(--ui-jade-ink));
+  background: var(--ios-tint-jade, var(--ui-jade-tint));
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 999px;
+  padding: .46rem .88rem;
+  margin: .4rem 0;
+  font-weight: 650;
+  box-shadow: inset 0 1px 0 var(--ios-specular-soft, #ffffff55);
+}
 button.visitor-name { pointer-events: auto; border: 0; }
 .visit-story { padding: .2rem 0; color: var(--ui-jade-ink); font-weight: 700; border: 0; background: none; }
 .visit-story::after, #season-name::after { content: " ›"; opacity: .7; }
@@ -34,33 +46,182 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .growth-row > svg { flex: none; width: 14%; max-width: 4.3rem; }
 .growth-project > :is(svg:not(.growth-postcard), img) { width: 100%; max-height: 8rem; object-fit: contain; }
 .growth-project > div > h3 { margin-top: 0; }
-.yard-actions .growth-pick, .yard-sheet-head button, .growth-memories .growth-pick, .growth-row > .growth-pick,
-.yard-chips .growth-pick { background: var(--ui-raised); min-height: 2.36rem; padding: .37rem .67rem; color: var(--ui-text); }
-.yard-chips .growth-pick[aria-pressed=true] { color: var(--ui-jade-ink); background: var(--ui-jade-tint); }
-.yard-chips { margin: .45rem 0 .9rem; }
-.yard-inventory { padding: .75rem; border-radius: .9rem; background: var(--ui-gold-tint); color: var(--ui-gold-ink); }
-.yard-inventory span { font-size: .87em; padding-right: .55rem; font-weight: 600; }
-.yard-recipe {
-  display: grid; grid-template-columns: 19% minmax(0, 1fr) auto; gap: .72rem;
-  align-items: center; padding: .9rem 0; border-bottom: 1px solid var(--ui-line);
+/* 建筑/作品统一展陈窗：磨玻璃柔白背衬 + 顶部微高光 */
+.yard-art-frame {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 4.4rem;
+  aspect-ratio: 5 / 4;
+  padding: .34rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 1rem;
+  background:
+    radial-gradient(ellipse at 30% 18%, rgba(255, 255, 255, .72), transparent 62%),
+    linear-gradient(155deg, var(--ios-tint-jade, var(--ui-jade-tint)), var(--ios-glass-card, var(--ui-raised)));
+  box-shadow: inset 0 1px 0 var(--ios-specular-soft, #ffffff66), 0 6px 14px -8px rgba(24, 52, 48, .22);
+  overflow: hidden;
 }
-.yard-recipe svg { width: 100%; background: var(--ui-jade-tint); border-radius: .92rem; padding: .16rem; }
-.yard-recipe small { display: block; line-height: 1.5; }
-.yard-cost { margin-top: .28rem; }
-#growth-book .yard-cost small { color: var(--ui-jade-ink); font-weight: 600; }
-.yard-short, #growth-book .yard-cost .yard-short { color: var(--ui-coral-ink); }
+.yard-art-frame.is-hero {
+  width: 100%;
+  aspect-ratio: 5 / 4;
+  max-height: 8.6rem;
+  padding: .5rem;
+  border-radius: 1.15rem;
+}
+.yard-art-frame svg { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(34, 54, 48, .18)); }
+.yard-built-card { gap: .72rem; }
+.yard-actions .growth-pick, .yard-sheet-head button, .growth-memories .growth-pick, .growth-row > .growth-pick,
+.yard-chips .growth-pick {
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 999px;
+  background: var(--ios-glass-card-strong, var(--ui-raised));
+  min-height: 2.3rem;
+  padding: .36rem .76rem;
+  color: var(--ui-text);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--ios-specular-soft, #ffffff66);
+}
+.yard-chips .growth-pick[aria-pressed=true] {
+  color: var(--ios-tint-jade-ink, var(--ui-jade-ink));
+  border-color: var(--ios-tint-jade-ink, var(--ui-jade-ink));
+  background: var(--ios-tint-jade, var(--ui-jade-tint));
+  box-shadow: var(--ios-shadow-sm, none);
+}
+.yard-chips { margin: .55rem 0 .85rem; gap: .42rem; }
+/* 工坊材料托盘：独立磨玻璃数字芯片，色标快速辨识 */
+.yard-inventory {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .42rem;
+  padding: .55rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 1.25rem;
+  background: var(--ios-sheen, none), var(--ios-glass-card, var(--ui-gold-tint));
+  box-shadow: var(--ios-shadow-sm, none);
+}
+.yard-material {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .32rem;
+  padding: .38rem .52rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: .85rem;
+  background: var(--ios-glass-card-strong, var(--ui-paper-raised));
+  color: var(--ui-text);
+  box-shadow: inset 0 1px 0 var(--ios-specular-soft, #ffffff66);
+  --mat-color: #d99b42;
+}
+.yard-material[data-mat="wood"] { --mat-color: #a96d40; }
+.yard-material[data-mat="gold"] { --mat-color: #e6b33c; }
+.yard-material[data-mat="crystal"] { --mat-color: #5eaee2; }
+.yard-material[data-mat="fruit"] { --mat-color: #e67665; }
+.yard-material[data-mat="flower"] { --mat-color: #e87fa5; }
+.yard-material[data-mat="bookmark"] { --mat-color: #34917f; }
+.yard-material i {
+  width: .56rem;
+  height: .56rem;
+  border-radius: 999px;
+  background: var(--mat-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mat-color) 22%, transparent);
+}
+.yard-material small {
+  min-width: 0;
+  color: var(--ui-muted);
+  font-size: .74em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yard-material strong {
+  font-size: .92em;
+  font-weight: 750;
+  color: var(--ui-text);
+  font-variant-numeric: tabular-nums;
+}
+/* 工坊配方磨玻璃卡片 */
+.yard-recipe {
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr) auto;
+  gap: .75rem;
+  align-items: center;
+  padding: .75rem .78rem;
+  margin-top: .56rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 1.3rem;
+  background: var(--ios-sheen, none), var(--ios-glass-card, var(--ui-paper-raised));
+  box-shadow: var(--ios-shadow-sm, none);
+  transition: transform .15s ease, border-color .18s ease;
+}
+.yard-recipe:hover { border-color: var(--ui-accent); transform: translateY(-1px); }
+.yard-recipe.is-ready {
+  border-color: color-mix(in srgb, var(--ios-tint-jade-ink, #0b624b) 42%, var(--ios-glass-edge, #fff));
+  background: linear-gradient(145deg, var(--ios-tint-jade, var(--ui-jade-tint)), var(--ios-glass-card, var(--ui-paper-raised)) 58%);
+}
+.yard-recipe.is-locked { opacity: .8; }
+.yard-recipe.is-locked .yard-art-frame svg { filter: saturate(.45) opacity(.78); }
+.yard-recipe .yard-art-frame { width: 4.6rem; }
+.yard-recipe-body { min-width: 0; }
+.yard-recipe-head { display: flex; flex-wrap: wrap; align-items: center; gap: .34rem; }
+.yard-recipe-head strong { font-size: .96em; color: var(--ui-text); }
+.yard-badge {
+  padding: .08rem .46rem;
+  border-radius: 999px;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  background: var(--ios-glass-subtle, var(--ui-raised));
+  color: var(--ui-muted);
+  font-size: .68em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.yard-recipe.is-ready .yard-badge { background: var(--ios-tint-jade, var(--ui-jade-tint)); color: var(--ios-tint-jade-ink, var(--ui-jade-ink)); }
+.yard-recipe.is-made .yard-badge { background: var(--ios-tint-gold, var(--ui-gold-tint)); color: var(--ios-tint-gold-ink, var(--ui-gold-ink)); }
+.yard-recipe.is-locked .yard-badge { background: var(--ios-tint-violet, var(--ui-violet-tint)); color: var(--ios-tint-violet-ink, var(--ui-violet-ink)); }
+.yard-recipe-use { display: block; margin-top: .16rem; line-height: 1.45; }
+.yard-cost { margin-top: .34rem; gap: .3rem; }
+.yard-cost-pill {
+  padding: .12rem .48rem;
+  border-radius: 999px;
+  border: 1px solid var(--ios-glass-edge-soft, var(--ui-line));
+  background: var(--ios-glass-subtle, var(--ui-raised));
+  font-size: .74em;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+#growth-book .yard-cost .yard-cost-pill.is-ready {
+  background: var(--ios-tint-jade, var(--ui-jade-tint));
+  color: var(--ios-tint-jade-ink, var(--ui-jade-ink));
+}
+.yard-short, #growth-book .yard-cost .yard-short {
+  background: var(--ios-tint-coral, var(--ui-coral-tint));
+  color: var(--ios-tint-coral-ink, var(--ui-coral-ink));
+}
+.yard-recipe-btn { min-width: 4.1rem; padding: .42rem .76rem; font-size: .82em; }
+.yard-recipe.is-made .yard-recipe-btn {
+  background: var(--ios-glass-card-strong, var(--ui-raised));
+  color: var(--ui-text);
+  border-color: var(--ios-glass-edge, var(--ui-line));
+  box-shadow: inset 0 1px 0 var(--ios-specular-soft, #ffffff55);
+}
+.yard-recipe.is-locked .yard-recipe-btn {
+  background: var(--ios-glass-subtle, var(--ui-raised));
+  color: var(--ui-muted);
+  border-color: var(--ios-glass-edge-soft, var(--ui-line));
+}
 .yard-sheet {
   width: min(26rem, 100% - 1.2rem); max-height: min(90dvh, 44rem); overscroll-behavior: contain;
-  padding: clamp(.85rem, 4vw, 1.3rem); font-size: clamp(.9rem, 3.7vw, 1rem);
+  padding: clamp(.95rem, 4vw, 1.35rem); font-size: clamp(.9rem, 3.7vw, 1rem);
+  border-radius: 1.65rem;
   line-height: 1.65; overflow-wrap: anywhere;
 }
 .yard-sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .75rem; gap: .5rem; }
-.yard-sheet-head h3 { font-size: 1.14em; margin: 0; }
-.yard-sheet-head button { min-width: 2.4rem; color: var(--ui-muted); font-size: 1.25rem; line-height: 1; }
+.yard-sheet-head h3 { font-size: 1.12em; margin: 0; }
+.yard-sheet-head button { min-width: 2.3rem; min-height: 2.3rem; padding: 0; color: var(--ui-muted); font-size: 1.25rem; line-height: 1; }
 .yard-sheet :is(input:not([type=checkbox],[type=range]), textarea) {
-  display: block; margin-top: .65rem; border-radius: .7rem; padding: .68rem;
-  width: 100%; min-width: 0; background: var(--ui-paper-raised); color: var(--ui-text);
-  font: inherit; border: 1px solid var(--ui-line); resize: vertical;
+  display: block; margin-top: .65rem; border-radius: .9rem; padding: .68rem .8rem;
+  width: 100%; min-width: 0; background: var(--ios-glass-card-strong, var(--ui-paper-raised)); color: var(--ui-text);
+  font: inherit; border: 1px solid var(--ios-glass-edge, var(--ui-line)); resize: vertical;
 }
 .yard-sheet textarea { min-height: 7rem; }
 .yard-sheet textarea:focus-visible { outline: 2px solid var(--gold); }
@@ -184,13 +345,16 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .river-frog, .river-play .growth-pet-icon, .curl-stone { transition: none; }
 }
 @media (max-width: 410px) {
-  #growth-body .growth-project:not(:has(.growth-postcard)) { grid-template-columns: 31% minmax(0,1fr); }
-  .yard-recipe { grid-template-columns: 17% minmax(0, 1fr) auto; gap: .48rem; }
-  .yard-actions .growth-action, .growth-row .growth-action { padding-inline: .55rem; }
-  .growth-row > .yard-actions { max-width: 41%; }
+  #growth-body .growth-project:not(:has(.growth-postcard)) { grid-template-columns: 32% minmax(0, 1fr); }
+  .yard-inventory { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .yard-recipe { grid-template-columns: 3.75rem minmax(0, 1fr) auto; gap: .52rem; padding: .62rem .58rem; }
+  .yard-recipe .yard-art-frame, .yard-art-frame { width: 3.75rem; }
+  .yard-actions .growth-action, .growth-row .growth-action { padding-inline: .6rem; }
+  .growth-row > .yard-actions { max-width: 44%; }
 }
 @media (max-height: 480px) {
-  #growth-book nav { grid-template-columns: repeat(8, 1fr); }
-  #growth-book nav button { padding: .12rem; }
+  #growth-book nav { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  #growth-book nav button { padding: .16rem .08rem; }
+  #growth-book nav button svg { width: .98rem; height: .98rem; }
   .river-play { max-height: 48vh; margin-inline: auto; }
 }

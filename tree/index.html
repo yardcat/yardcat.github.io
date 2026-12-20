@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.38.0">
-  <link rel="stylesheet" href="./growth.css?v=1.0.0">
-  <script type="module" src="./garden.js?v=3.38.0"></script>
+  <link rel="stylesheet" href="./style.css?v=3.39.0">
+  <link rel="stylesheet" href="./growth.css?v=1.1.0">
+  <script type="module" src="./garden.js?v=3.39.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.38.0" hidden>v3.38.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.39.0" hidden>v3.39.0</span>
     </header>
 
     <div class="garden-layout">
@@ -85,42 +85,86 @@
         <div class="mist m2" aria-hidden="true"></div>
         <div class="mist m3" aria-hidden="true"></div>
         <svg class="sky-city" viewBox="0 0 264 201" aria-hidden="true">
+          <defs>
+            <linearGradient id="sc-rock-l" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#9cb2b7"/><stop offset="1" stop-color="#5d7785"/>
+            </linearGradient>
+            <linearGradient id="sc-rock-r" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#768d98"/><stop offset="1" stop-color="#47606f"/>
+            </linearGradient>
+            <linearGradient id="sc-grass" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#c9d6a7"/><stop offset=".6" stop-color="#91b489"/><stop offset="1" stop-color="#6b9174"/>
+            </linearGradient>
+            <linearGradient id="sc-wall" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fff6e6"/><stop offset="1" stop-color="#dfcbb0"/>
+            </linearGradient>
+            <linearGradient id="sc-roof-a" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#e39d7d"/><stop offset="1" stop-color="#aa6256"/>
+            </linearGradient>
+            <linearGradient id="sc-roof-b" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#87b2bd"/><stop offset="1" stop-color="#53798c"/>
+            </linearGradient>
+            <linearGradient id="sc-fall" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#e8fbff" stop-opacity=".95"/><stop offset="1" stop-color="#9edcf0" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
           <g class="sky-city-cloud">
-            <path d="M10 106 32 100l21 1 16-6 21 5-9 5-47 6Z"/>
-            <path d="m172 149 19-7 21 1 13-7 28 4-10 6-52 8Z"/>
+            <path d="M4 114Q12 103 27 106Q38 96 54 103Q69 98 83 107L92 112Q49 122 4 114Z"/>
+            <path d="M162 153Q174 143 190 146Q204 137 221 144Q238 140 255 149L259 152Q210 163 162 153Z"/>
           </g>
           <g class="sky-city-island">
-            <path fill="#697f89" d="m31 115 15 25 37 25 39 28 31-13 31-32 33-17 16-22-79-17Z"/>
-            <path fill="#9ea7a0" d="m31 115 15 25 36-7 1 32 25-10-11-30Z"/>
-            <path fill="#7c9196" d="m82 133 26 22 14 38-39-28Z"/>
-            <path fill="#566d78" d="m108 155 45 25-31 13Z"/>
-            <path fill="#819399" d="m108 155 22-28 29 16-6 37Z"/>
-            <path fill="#4e6672" d="m159 143 25 5-31 32Z"/>
-            <path fill="#889a98" d="m159 143 25 5 33-17-21-11Z"/>
-            <path fill="#a4b391" d="m31 115 34-22 61-14 71 10 36 20-37 15-66 9-53-3Z"/>
-            <path fill="#819c86" d="m31 115 55 2 44 16-53-3Z"/>
-            <path fill="#c4c4a0" d="m86 117 47-19 63 26-66 9Z"/>
-            <path fill="#8ba487" d="m133 98 64-9 36 20-37 15Z"/>
-            <path fill="#739180" d="m48 113 9-18 10 14-7 10Z"/>
-            <path fill="#627e76" d="m201 109 10-21 9 15-8 11Z"/>
+            <!-- 多面立体浮岩 -->
+            <path fill="url(#sc-rock-l)" d="M32 113 48 143 79 164 119 193 130 164 126 128 32 113Z"/>
+            <path fill="url(#sc-rock-r)" d="M126 128 119 193 156 179 188 148 218 131 232 111 126 128Z"/>
+            <path fill="#a9bbb5" opacity=".75" d="M32 113 55 135 81 127 89 152 109 138 104 123Z"/>
+            <path fill="#627b89" opacity=".7" d="M128 136 146 178 164 145Z"/>
+            <path fill="#526a78" opacity=".68" d="M180 124 188 148 218 131 215 117Z"/>
+            <!-- 浮岛细瀑布 -->
+            <path fill="url(#sc-fall)" d="M141 123Q144 144 140 165L148 163Q151 144 149 121Z"/>
+            <path fill="#fff" opacity=".6" d="M144 125v24m3-18v15" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
+            <!-- 柔和草坪顶面与层次坡地 -->
+            <path fill="url(#sc-grass)" d="M29 113Q63 87 125 81Q190 77 234 109Q196 129 133 133Q67 132 29 113Z"/>
+            <path fill="#82a785" opacity=".55" d="M31 113Q84 104 134 126Q188 124 231 109Q188 131 131 133Q66 132 31 113Z"/>
+            <path fill="#e3e2bc" opacity=".72" d="M84 114Q129 94 176 111Q134 126 84 114Z"/>
+            <!-- 岛边小树与垂藤 -->
+            <path fill="#5a8569" d="M44 114Q46 95 57 96Q66 95 66 112Z"/>
+            <path fill="#7aa67c" d="M51 112Q53 98 60 99Q65 100 63 111Z"/>
+            <path fill="#578266" d="M196 109Q199 90 211 91Q220 92 218 107Z"/>
+            <path fill="#80ab7e" d="M202 108Q204 94 212 95Q217 97 215 106Z"/>
+            <path fill="none" stroke="#669170" stroke-width="2" stroke-linecap="round" d="M68 122Q67 136 73 145M94 129Q92 145 97 155M173 127Q176 141 171 150"/>
           </g>
           <g class="sky-city-buildings">
-            <path fill="#b3a49b" d="m63 85 16-9 3 5 9-5V65l18-9 10 18 37-5v25l-45 19-48-7Z"/>
-            <path fill="#d7c8ad" d="m63 85 9-5v7l7-3v-8l7-3v8l8-3v-8l8-4v7l8-4v33l-16 8-31-4Z"/>
-            <path fill="#a8a3a4" d="m142 68 31-1 22 11v26l-25 10-28-9Z"/>
-            <path fill="#d3c2a8" d="m166 78 29 0v26l-25 10Z"/>
-            <path fill="#f0dcb9" d="m102 51 27-12 24 10v46l-26 13-25-13Z"/>
-            <path fill="#ae9f9e" d="m129 54 24-5v46l-26 13Z"/>
-            <path fill="#e0c9a5" d="m94 51 35-38 33 33-33 12Z"/>
-            <path fill="#b98977" d="m129 13 33 33-33 12Z"/>
-            <path fill="#d8a886" d="m94 51 35-38v45Z"/>
-            <path fill="#f2dbb4" d="m146 58 14-7 14 4v32l-14 8-14-6Z"/>
-            <path fill="#ae9690" d="m160 61 14-6v32l-14 8Z"/>
-            <path fill="#cc9d86" d="m141 58 19-22 19 18-19 8Z"/>
-            <path fill="#947b80" d="m160 36 19 18-19 8Z"/>
-            <path fill="#8b7371" d="M113 93V79l8-4v22l-4 2Z"/>
-            <path fill="#816f70" d="m173 97 0-12 6-2v12Z"/>
-            <path class="sky-city-windows" d="m110 63 5-2v8l-5 2Zm28-2 5-2v8l-5 2Zm14 7 4-2v7l-4 2ZM72 93l5-2v6l-5 2Z"/>
+            <!-- 远景拱墙与小城郭 -->
+            <path fill="#cebba2" d="M64 89 88 76 118 81 118 112 64 106Z"/>
+            <path fill="url(#sc-wall)" d="M64 89 92 94V112L64 106Z"/>
+            <path fill="#9d8d8a" d="M72 95Q76 90 80 95V108L72 107Z"/>
+            <!-- 左侧圆塔与蓝灰圆顶 -->
+            <path fill="url(#sc-wall)" d="M74 62H96V96Q85 101 74 96Z"/>
+            <path fill="#bdaea0" d="M85 62H96V96Q91 99 85 98Z"/>
+            <path fill="url(#sc-roof-b)" d="M70 64Q85 37 100 64Q85 69 70 64Z"/>
+            <path fill="#48687a" d="M85 45Q94 52 100 64Q93 67 85 67Z"/>
+            <!-- 主钟楼城堡 -->
+            <path fill="url(#sc-wall)" d="M104 49 130 39 156 49V101L130 113 104 101Z"/>
+            <path fill="#c4b2a1" d="M130 39 156 49V101L130 113Z"/>
+            <path fill="#8e736c" d="M113 105V86Q120 79 127 86V110Z"/>
+            <!-- 主尖顶陶瓦屋顶 + 金色风向旗 -->
+            <path fill="url(#sc-roof-a)" d="M97 52 130 11 163 52Q130 62 97 52Z"/>
+            <path fill="#9b544c" d="M130 11 163 52Q146 58 130 58Z"/>
+            <path fill="#f7dca0" d="M130 11V1M130 2l13 4-13 4Z"/>
+            <circle cx="130" cy="11" r="2.2" fill="#ffe6a8"/>
+            <!-- 右侧高塔与廊桥 -->
+            <path fill="url(#sc-wall)" d="M150 67 170 61 188 67V104L170 111 150 104Z"/>
+            <path fill="#b7a497" d="M170 61 188 67V104L170 111Z"/>
+            <path fill="url(#sc-roof-a)" d="M144 69 170 36 194 69Q170 76 144 69Z"/>
+            <path fill="#8e4e4b" d="M170 36 194 69Q182 73 170 73Z"/>
+            <path fill="#f4d599" d="M170 36v-6m0 0 8 3-8 2.5Z"/>
+            <!-- 右翼低屋 -->
+            <path fill="url(#sc-wall)" d="M180 86 202 83V102L180 105Z"/>
+            <path fill="url(#sc-roof-b)" d="M176 87 192 72 206 85Z"/>
+            <!-- 暖光窗格与钟盘 -->
+            <circle cx="130" cy="60" r="6" fill="#fff3c9" stroke="#9e7f60" stroke-width="1.4"/>
+            <path d="M130 60v-3.5m0 3.5 2.5 1.8" stroke="#6c5244" stroke-width="1.2" stroke-linecap="round"/>
+            <path class="sky-city-windows" d="M82 74a3 3 0 0 1 6 0v8h-6Zm28-2a3.5 3.5 0 0 1 7 0v10h-7Zm27-1a3 3 0 0 1 6 0v9h-6Zm22 5a3 3 0 0 1 6 0v8h-6Zm14 2a2.5 2.5 0 0 1 5 0v7h-5Zm19 14h5v6h-5Z"/>
           </g>
         </svg>
         <svg class="yard-scenery" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">
@@ -178,22 +222,61 @@
           </g>
 
           <g class="yard-cabin" id="yard-cabin" transform="translate(982 237)">
-            <ellipse class="scenery-shadow" cx="50" cy="71" rx="48" ry="5"/>
-            <path class="cabin-smoke" d="M72 5c-3-6 2-8 2-13s-3-6 0-12"/>
+            <defs>
+              <linearGradient id="yc-wall-l" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff4df"/><stop offset="1" stop-color="#e3cba6"/>
+              </linearGradient>
+              <linearGradient id="yc-wall-r" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#e2cbb0"/><stop offset="1" stop-color="#bfa483"/>
+              </linearGradient>
+              <linearGradient id="yc-roof" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#dc8865"/><stop offset="1" stop-color="#a85643"/>
+              </linearGradient>
+            </defs>
+            <ellipse class="scenery-shadow" cx="50" cy="71" rx="50" ry="6"/>
+            <path class="cabin-smoke" d="M74 5c-4-6 3-9 2-14s-4-6 0-12"/>
             <g class="scenery-building">
-              <path fill="#f1dec0" d="m11 33 22-19 38 20v30l-30 8-30-7Z"/>
-              <path fill="#d6bd99" d="m71 34 23-8v34l-23 4Z"/>
-              <path fill="#b79b78" d="m11 62 30 7 30-8 23-4v5l-23 5-30 7-30-6Z"/>
-              <path fill="#a87857" d="m22 46 13-2 3 4v22l-16-3Z"/>
-              <path fill="#e7af69" d="m47 44 13-2v14l-13 3Z"/>
-              <path fill="#a87857" d="m52 43 2-.4v15l-2 .4Zm-5 7 13-2v2l-13 2Z"/>
-              <path fill="#c88769" d="M5 36 31 10l52-1 16 20-28 9-39-18-18 18Z"/>
-              <path fill="#a36550" d="m31 10 52-1 16 20-28 9Z"/>
-              <path fill="#d39979" d="m42 13 15-1 7 4-16 1Zm14 11 18-2 6 4-17 3Z"/>
-              <path fill="#dec4a2" d="m67 6 13-1v16l-13 2Z"/>
-              <path fill="#a76e54" d="m65 4 16-1 2 4-17 2Z"/>
+              <!-- 小木栅栏与灌木 -->
+              <path fill="#6d9968" d="M3 65Q4 56 12 58Q17 53 23 60V69H3Z"/>
+              <path fill="#86b078" d="M6 64Q9 58 14 61Q18 57 20 65Z"/>
+              <path fill="#638e5f" d="M88 64Q91 55 98 58Q104 54 106 65Z"/>
+              <!-- 石砌烟囱 -->
+              <path fill="#cfc2b0" d="M68 4 81 3V24L68 26Z"/>
+              <path fill="#a39382" d="M75 3.5 81 3V24L75 25Z"/>
+              <path fill="#8e604c" d="M66 2 83 1 84 6 66 7Z"/>
+              <!-- 灰泥主墙与侧墙 -->
+              <path fill="url(#yc-wall-l)" d="M12 34 36 14 70 34V66L40 73 12 65Z"/>
+              <path fill="url(#yc-wall-r)" d="M70 34 94 26V60L70 66Z"/>
+              <!-- 屋檐阴影与暖棕木骨梁 -->
+              <path fill="#8f624633" d="M12 34 70 34V40L12 38Z"/>
+              <path fill="none" stroke="#996d4d" stroke-width="1.4" opacity=".65" d="M15 36V64M68 35V65M12 50H70M36 15V34M91 28V60"/>
+              <!-- 圆石地基 -->
+              <path fill="#9d9d8e" d="M11 61 40 69 70 62 95 57V62L70 68 40 75 11 66Z"/>
+              <!-- 弧形木门与门廊雨棚 -->
+              <path fill="#805337" d="M22 67V48a8 8 0 0 1 16 0v22Z"/>
+              <path fill="#5d3a26" d="M24 67V49a6 6 0 0 1 12 0v20Z"/>
+              <circle cx="33.5" cy="57" r="1.2" fill="#ffe188"/>
+              <path fill="#b8694e" d="M18 46Q30 39 42 44L41 47Q30 43 19 49Z"/>
+              <!-- 格子暖窗与花箱 -->
+              <path fill="#7c5238" d="M46 43 62 41V57L46 60Z"/>
+              <path fill="#f5c068" d="M48 45 60 43V55L48 58Z"/>
+              <path fill="#7c5238" d="M53 44h2v13h-2Zm-5 7 12-2v2l-12 2Z"/>
+              <path fill="#915f40" d="M45 58 63 55v4l-18 3Z"/>
+              <path fill="#6d9c5f" d="M47 57q4-4 7 0 5-4 8-1v1l-15 2Z"/>
+              <!-- 侧面小圆窗 -->
+              <ellipse cx="82" cy="44" rx="4.5" ry="5.5" fill="#7c5238"/>
+              <ellipse cx="82" cy="44" rx="3" ry="3.8" fill="#eab866"/>
+              <!-- 陶瓦双坡主屋顶与瓦纹 -->
+              <path fill="#7d3b2d" d="M4 37 33 10 83 8 100 28 70 39 36 19 10 39Z"/>
+              <path fill="url(#yc-roof)" d="M6 34 33 8 83 7 98 25 70 36 36 16 12 36Z"/>
+              <path fill="#984d3b" d="M33 8 83 7 98 25 70 36Z"/>
+              <path fill="none" stroke="#ffd8b4" stroke-width="1.3" stroke-linecap="round" opacity=".55" d="M40 12h36m-31 7h38m-30 7h33"/>
+              <!-- 屋顶老虎窗 -->
+              <path fill="#f0d9b8" d="M52 17 61 11 69 17V25L52 27Z"/>
+              <path fill="#a3523f" d="M49 18 61 9 72 17 61 13Z"/>
+              <path fill="#f0c06c" d="M57 18h7v6h-7Z"/>
             </g>
-            <ellipse class="scenery-lamplight" cx="54" cy="50" rx="12" ry="10"/>
+            <ellipse class="scenery-lamplight" cx="54" cy="50" rx="14" ry="11"/>
           </g>
         </svg>
         <div class="pond-guide">
@@ -703,8 +786,14 @@
             <div class="garden-actions-body" id="garden-actions-body">
               <div class="garden-status">
                 <button id="growth-entry" type="button" aria-controls="growth-book" aria-haspopup="dialog">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15C9 8 3 12 2 4c6 0 9 2 8 11Zm0 0C9 7 13 3 18 2q1 9-8 13M4 17h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <strong id="yard-level">后院</strong><span id="yard-title"></span><span>心愿 ›</span>
+                  <span class="growth-entry-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20"><path d="M10 15C9 8 3 12 2 4c6 0 9 2 8 11Zm0 0C9 7 13 3 18 2q1 9-8 13M4 17h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </span>
+                  <span class="growth-entry-info">
+                    <strong id="yard-level">后院</strong>
+                    <span id="yard-title"></span>
+                  </span>
+                  <span class="growth-entry-cta" aria-hidden="true">手记 ›</span>
                 </button>
                 <p class="mobile-tree-summary" id="mobile-tree-summary">正在连接小院…</p>
                 <p class="feedback" id="feedback" role="status"></p>
@@ -769,23 +858,35 @@
   </template>
   <dialog id="growth-book" aria-labelledby="growth-heading">
     <header class="growth-head">
-      <div>
-        <h2 id="growth-heading">后院手记</h2>
-        <p id="growth-rank"></p>
+      <div class="growth-head-main">
+        <div class="growth-level-badge" id="growth-level-badge" aria-hidden="true">
+          <small>LV</small>
+          <strong>—</strong>
+        </div>
+        <div class="growth-head-copy">
+          <h2 id="growth-heading">后院手记</h2>
+          <p id="growth-rank"></p>
+        </div>
       </div>
-      <button type="button" id="growth-sync">同步</button>
+      <button type="button" id="growth-sync" aria-label="同步手记">同步</button>
       <button type="button" id="growth-close" aria-label="关闭后院手记">×</button>
-      <progress id="growth-xp" aria-label="后院升级进度" value="0" max="1"></progress>
+      <div class="growth-xp-wrap">
+        <div class="growth-xp-meta">
+          <span>小院成长</span>
+          <span id="growth-xp-text">—</span>
+        </div>
+        <progress id="growth-xp" aria-label="后院升级进度" value="0" max="1"></progress>
+      </div>
     </header>
     <nav aria-label="后院手记">
-      <button type="button" data-page="wishes">心愿</button>
-      <button type="button" data-page="pets">伙伴</button>
-      <button type="button" data-page="build">建设</button>
-      <button type="button" data-page="craft">工坊</button>
-      <button type="button" data-page="tree">银杏</button>
-      <button type="button" data-page="river">四季</button>
-      <button type="button" data-page="guests">来客</button>
-      <button type="button" data-page="memories">回忆</button>
+      <button type="button" data-page="wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.4L20 9.2l-4.2 4 1.1 5.8-4.9-2.8-4.9 2.8 1.1-5.8L4 9.2l5.8-.8Z"/></svg><span>心愿</span></button>
+      <button type="button" data-page="pets"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="1.8"/><circle cx="12" cy="6.8" r="1.8"/><circle cx="16" cy="9" r="1.8"/><path d="M12 12c-3.2 0-5.4 2.5-4.8 4.8.5 1.8 2.6 2.2 4.8 1.4 2.2.8 4.3.4 4.8-1.4.6-2.3-1.6-4.8-4.8-4.8Z"/></svg><span>伙伴</span></button>
+      <button type="button" data-page="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Zm5 9v-5a3 3 0 0 1 6 0v5"/></svg><span>建设</span></button>
+      <button type="button" data-page="craft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5 5l-5.5 5.5 3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3Z"/></svg><span>工坊</span></button>
+      <button type="button" data-page="tree"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-7m0 0c-5 0-8-4-7-8 4-1 7 2 7 8Zm0 0c5 0 8-4 7-8-4-1-7 2-7 8ZM8 20h8"/></svg><span>银杏</span></button>
+      <button type="button" data-page="river"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10q4.5-4 9 0t9 0M3 15q4.5-4 9 0t9 0M7 6a5 5 0 0 1 10 0"/></svg><span>四季</span></button>
+      <button type="button" data-page="guests"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5c.8-3.4 3.4-5.2 6.5-5.2s5.7 1.8 6.5 5.2"/></svg><span>来客</span></button>
+      <button type="button" data-page="memories"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h11a2 2 0 0 1 2 2v13H8a2 2 0 0 1-2-2Zm0 13a2 2 0 0 1 2-2h11M10 9h5"/></svg><span>回忆</span></button>
     </nav>
     <div id="growth-body"></div>
     <p id="growth-status" role="status" aria-atomic="true"></p>

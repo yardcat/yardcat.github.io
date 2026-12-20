@@ -1,9 +1,9 @@
 import { GROWTH_COPY as copy, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.5.0';
 import { BOND_GAIN, BOND_MARKS, LEVEL_XP, PET_IDS, XP, bondStage, gardenDay, levelOf } from './growth-rules.mjs?v=1.1.0';
 import { addControls, describe } from './growth-ui.js?v=1.0.0';
-import { createWorkshop } from './garden-workshop.js?v=1.0.0';
-import { createJourney } from './garden-journey.js?v=1.0.0';
-import { createMemories } from './garden-memories.js?v=1.0.0';
+import { createWorkshop } from './garden-workshop.js?v=1.1.0';
+import { createJourney } from './garden-journey.js?v=1.0.1';
+import { createMemories } from './garden-memories.js?v=1.0.1';
 import { shashaImage } from './shasha-art.js?v=1.0.2';
 
 const date = new Intl.DateTimeFormat('zh-CN', {
@@ -151,6 +151,10 @@ export function createGardenGrowth(scene, book, hooks) {
     const level = levelOf(growth.xp);
     get('yard-level').textContent = '后院 ' + level + ' 级';
     get('yard-title').textContent = copy.levels[level - 1];
+    const badgeNum = get('growth-level-badge')?.querySelector('strong');
+    if (badgeNum) badgeNum.textContent = String(level);
+    const head = book.querySelector('.growth-head');
+    if (head) head.dataset.tier = level >= 10 ? 'legend' : level >= 7 ? 'warm' : level >= 4 ? 'sky' : 'jade';
     entry.setAttribute('aria-label', `后院 ${level} 级，${copy.levels[level - 1]}，打开后院手记`);
     const { plank, rope, built } = growth.swing;
     const shown = built && !growth.hidden.includes('swing');
@@ -418,8 +422,14 @@ export function createGardenGrowth(scene, book, hooks) {
     const meter = get('growth-xp');
     meter.max = next ? next - LEVEL_XP[level - 1] : 1;
     meter.value = next ? growth.xp - LEVEL_XP[level - 1] : 1;
-    const total = growth.xp + (next ? ' / ' + next : '');
-    get('growth-rank').textContent = `${level} 级 · ${copy.levels[level - 1]}　经验 ${total}`;
+    const total = next ? `${growth.xp} / ${next}` : `已满级 · ${growth.xp}`;
+    const badgeNum = get('growth-level-badge')?.querySelector('strong');
+    if (badgeNum) badgeNum.textContent = String(level);
+    const head = book.querySelector('.growth-head');
+    if (head) head.dataset.tier = level >= 10 ? 'legend' : level >= 7 ? 'warm' : level >= 4 ? 'sky' : 'jade';
+    get('growth-rank').textContent = `${level} 级 · ${copy.levels[level - 1]}`;
+    const xpText = get('growth-xp-text');
+    if (xpText) xpText.textContent = next ? `经验 ${total}` : total;
     ({ wishes: drawWishes, pets: drawPets, build: drawBuild, craft: workshop.drawCraft,
       tree: journey.drawTree, river: journey.drawRiver, guests: journey.drawGuests, memories: album.draw })[page]();
     const buttons = [...body.querySelectorAll('button')];
