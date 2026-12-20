@@ -366,7 +366,12 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   align-items: center;
   gap: .78rem;
 }
-#growth-book .sv-house-card > svg { width: 5.2rem; height: auto; max-height: 6rem; }
+#growth-book .sv-house-card > .house-art,
+#growth-book .sv-house-card > svg { width: 5.8rem; height: 5.8rem; object-fit: contain; filter: drop-shadow(0 .22rem .32rem rgba(48, 36, 22, .22)); }
+#house-body .growth-project > .house-art { width: 6.2rem; height: 6.2rem; object-fit: contain; filter: drop-shadow(0 .22rem .32rem rgba(48, 36, 22, .22)); }
+.sv-eaten-row { border-color: rgba(220, 72, 72, .45); background: rgba(235, 86, 86, .1); }
+.growth-pets .growth-pick.is-eaten { opacity: .82; border-color: rgba(214, 62, 82, .45); }
+.growth-pets .growth-pick.is-eaten strong { color: #c43044; }
 #growth-book .sv-house-card > div { min-width: 0; }
 .sv-house-card .yard-cost { margin: .32rem 0; }
 .sv-house-card .growth-action { margin-top: .25rem; }
@@ -456,14 +461,15 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .yard-shasha-house {
   left: 84%;
   bottom: 12%;
-  width: clamp(5.5rem, 15vw, 9.2rem);
+  width: clamp(6.4rem, 15vw, 10.6rem);
   translate: -50% 0;
   padding: 0;
   border: 0;
   background: transparent;
   pointer-events: auto;
 }
-.yard-shasha-house svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 .28rem .4rem rgba(24, 38, 32, .28)); }
+.yard-shasha-house .house-art,
+.yard-shasha-house svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 .3rem .42rem rgba(24, 38, 32, .3)); }
 .yard-shasha-house .house-glow { opacity: calc(.22 + var(--night, 0) * .78); }
 .house-zzz {
   display: none;
@@ -770,4 +776,148 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .beast-alert { top: calc(4.8rem + env(safe-area-inset-top)); font-size: .76rem; }
   .yard-beast { left: 63%; bottom: clamp(6.7rem, 15.6vh, 8.4rem); width: clamp(5.8rem, 23vw, 7.4rem); }
   .yard-beast .beast-tag { padding: .1rem .44rem; font-size: .68rem; }
+}
+
+/* ---------- 左侧农村菜圃种植区与右侧牧场牛羊区 ---------- */
+.yard-farm-plot, .yard-ranch-pen {
+  position: absolute;
+  bottom: 9.5%;
+  width: clamp(9.5rem, 19vw, 15.8rem);
+  translate: -50% 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.yard-farm-plot { left: 11.5%; }
+.yard-ranch-pen { left: 88.5%; }
+.farm-bed-svg, .ranch-pen-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 .22rem .34rem rgba(32, 42, 24, .22));
+  transition: transform .16s ease;
+}
+.yard-farm-plot:hover .farm-bed-svg, .yard-ranch-pen:hover .ranch-pen-svg { transform: translateY(-2px); }
+.yard-plot-crops, .yard-ranch-herd {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.plot-crop {
+  position: absolute;
+  width: 19%;
+  translate: -50% -78%;
+}
+.plot-crop svg { display: block; width: 100%; height: auto; }
+.plot-crop.is-ready svg { animation: fm-ready-bob 1.2s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px rgba(255, 224, 108, .75)); }
+.ranch-critter {
+  position: absolute;
+  width: 29%;
+  translate: -50% -72%;
+}
+.ranch-critter svg { display: block; width: 100%; height: auto; }
+.ranch-critter.is-cow svg { animation: fm-cow-sway 2.8s ease-in-out infinite alternate; }
+.ranch-critter.is-sheep svg { animation: fm-sheep-hop 1.9s ease-in-out infinite; }
+.ranch-bubble {
+  position: absolute;
+  left: 50%;
+  top: -32%;
+  translate: -50% 0;
+  font-style: normal;
+  font-size: clamp(.78rem, 1.5vw, 1.05rem);
+  padding: .08rem .28rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .92);
+  border: 1px solid rgba(255, 204, 102, .75);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .18);
+  animation: fm-ready-bob 1.1s ease-in-out infinite alternate;
+}
+.farm-float-tag {
+  position: absolute;
+  left: 50%;
+  bottom: -6%;
+  translate: -50% 0;
+  padding: .12rem .52rem;
+  border-radius: 999px;
+  border: 1px solid var(--ios-glass-edge, rgba(255, 255, 255, .55));
+  background: var(--ios-sheen, none), var(--ios-glass-card-strong, rgba(255, 255, 255, .78));
+  color: var(--ui-text, #1f2a24);
+  font-size: .7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px -4px rgba(18, 30, 22, .25);
+}
+.farm-float-tag.is-ready {
+  background: linear-gradient(150deg, #ffca4b, #ea8b28);
+  color: #fff;
+  border-color: rgba(255, 240, 180, .8);
+}
+@keyframes fm-ready-bob { from { translate: -50% 0; } to { translate: -50% -.28rem; } }
+.plot-crop.is-ready svg { animation-name: fm-crop-pulse; }
+@keyframes fm-crop-pulse { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+@keyframes fm-cow-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+@keyframes fm-sheep-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .plot-crop.is-ready svg, .ranch-critter svg, .ranch-bubble { animation: none; }
+}
+
+.sv-badge.is-farm { background: linear-gradient(150deg, #6dc45f, #2f8b4e); }
+.fm-dialog-tabs { margin: .55rem var(--book-pad, 1rem) 0; }
+.fm-seed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .4rem;
+  margin: .5rem 0 .65rem;
+}
+.fm-seed-chip {
+  display: grid;
+  justify-items: center;
+  gap: .1rem;
+  padding: .46rem .3rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: .95rem;
+  background: var(--ios-glass-card, rgba(255, 255, 255, .65));
+  color: var(--ui-text);
+  font-size: .78rem;
+  cursor: pointer;
+}
+.fm-seed-chip[aria-pressed="true"] {
+  border-color: #2f9e66;
+  background: var(--ios-tint-jade, rgba(47, 184, 142, .18));
+  box-shadow: 0 2px 8px -3px rgba(24, 134, 103, .45);
+}
+.fm-seed-glyph { font-size: 1.25rem; line-height: 1.1; }
+.fm-seed-chip small { font-size: .66rem; color: var(--ui-muted); }
+.fm-plot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .48rem;
+  margin: .6rem 0 .8rem;
+}
+.fm-plot-card {
+  display: grid;
+  justify-items: center;
+  gap: .24rem;
+  padding: .56rem .36rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 1rem;
+  background: var(--ios-glass-card, rgba(255, 255, 255, .68));
+  text-align: center;
+}
+.fm-plot-card svg { width: 2.6rem; height: 2.6rem; }
+.fm-plot-card.is-ready {
+  border-color: rgba(235, 174, 52, .7);
+  background: var(--ios-tint-gold, rgba(255, 224, 128, .22));
+}
+.fm-plot-empty { font-size: .75rem; color: var(--ui-muted); padding: .55rem 0; }
+.fm-plot-card .growth-pick, .fm-plot-card .growth-action { width: 100%; font-size: .7rem; padding: .24rem .3rem; min-height: 1.9rem; }
+.fm-cd { font-size: .68rem; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.fm-animal-thumb { flex: none; width: 3.1rem; display: grid; place-items: center; }
+.fm-animal-thumb svg { width: 100%; height: auto; }
+.fm-row-btns { display: inline-flex; gap: .28rem; flex: none; align-items: center; }
+@media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
+  .yard-farm-plot { left: 12%; bottom: clamp(6.6rem, 15.4vh, 8.2rem); width: 10.5rem; }
+  .yard-ranch-pen { left: 88%; bottom: clamp(6.6rem, 15.4vh, 8.2rem); width: 10.5rem; }
 }

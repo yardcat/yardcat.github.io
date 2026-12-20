@@ -100,9 +100,9 @@ export function createGardenGrowth(scene, book, hooks) {
   const notice = get('growth-notice');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let page = 'wishes';
-  let shashaSub = 'wish';
+  let shashaSub = 'skills';
   let craftSub = 'workshop';
-  let exploreSub = 'river';
+  let exploreSub = 'memories';
   let guestSub = 'records';
   let selected = 'dog';
   let growth, wallet;
@@ -154,6 +154,8 @@ export function createGardenGrowth(scene, book, hooks) {
     clockOffset = serverTime - Date.now();
     const level = levelOf(growth.xp);
     get('yard-level').textContent = '后院 ' + level + ' 级';
+    const hudLv = get('yard-level-num');
+    if (hudLv) hudLv.textContent = String(level);
     get('yard-title').textContent = copy.levels[level - 1];
     const badgeNum = get('growth-level-badge')?.querySelector('strong');
     if (badgeNum) badgeNum.textContent = String(level);
@@ -200,18 +202,14 @@ export function createGardenGrowth(scene, book, hooks) {
   }
 
   function resolveRoute(next = 'wishes', kind) {
-    if (next === 'tree' || next === 'memories') {
-      exploreSub = next;
-      return 'river';
-    }
-    if (next === 'river') {
-      if (kind === 'tree' || kind === 'memories' || kind === 'river') exploreSub = kind;
-      return 'river';
+    if (next === 'tree' || next === 'memories' || next === 'river') {
+      exploreSub = next === 'tree' ? 'tree' : 'memories';
+      return 'memories';
     }
     if (next === 'wishes') {
-      if (kind && ['wish', 'skills', 'magic', 'defense'].includes(kind)) shashaSub = kind;
-      else if (kind === 'status') shashaSub = 'skills';
-      else if (!kind) shashaSub = survival?.()?.hasBeast?.() ? 'defense' : 'wish';
+      if (kind && ['skills', 'magic', 'defense'].includes(kind)) shashaSub = kind;
+      else if (kind === 'status' || kind === 'wish') shashaSub = 'skills';
+      else if (!kind) shashaSub = survival?.()?.hasBeast?.() ? 'defense' : 'skills';
       return 'wishes';
     }
     if (next === 'craft') {
@@ -358,56 +356,24 @@ export function createGardenGrowth(scene, book, hooks) {
 
   function drawWishes() {
     body.append(subTabs([
-      ['wish', '心愿'],
       ['skills', '状态·技能'],
       ['magic', '魔法·装备'],
       ['defense', survival?.()?.hasBeast?.() ? '⚠ 防卫' : '防卫'],
     ], shashaSub, key => { shashaSub = key; }));
-    if (shashaSub !== 'wish') {
-      survival?.()?.renderSub?.(body, shashaSub);
-      return;
-    }
-    if (survival?.()?.hasBeast?.()) {
-      const alert = el('section', 'growth-project sv-inline-banner');
-      const d = el('div');
-      d.append(el('strong', '', '⚠ 有猛兽闯进后院了！'), el('p', '', '快去防卫页迎战，守护院里的小动物。'));
-      alert.append(d, button('去迎战', () => { shashaSub = 'defense'; render(); }, 'growth-action sv-danger-btn'));
-      body.append(alert);
-    }
-    const { daily, swing } = growth;
-    album.reminders();
-    if (!swing.ride) {
-      const project = el('section', 'growth-project');
-      project.append(get('growth-postcard').content.cloneNode(true));
-      const words = el('div');
-      words.append(el('small', '', '长久心愿 · 柳树下的秋千'), el('p', '', swing.built ? copy.wishes.swing : copy.project),
-        swing.built ? wishAction('swing') : button('一起准备', () => switchPage('build')));
-      project.append(words);
-      body.append(project);
-    }
-    body.append(el('h3', '', `${copy.seasons[daily.season]}心愿 · ${daily.done.length} / ${daily.wishes.length}`));
-    for (const id of daily.wishes) {
-      const done = daily.done.includes(id);
-      const card = el('div', 'growth-row');
-      const description = el('div');
-      const detail = SHOP_COPY[id] ? '使用 1 份' + SHOP_COPY[id].name : id === 'dig' ? '消耗 1 次挖宝机会' : '免费';
-      description.append(el('p', '', wishText(id)), el('small', '', detail + ' · 后院经验 +' + XP.wish));
-      if (PET_IDS.includes(id)) card.append(petIcon(id));
-      card.append(description, done ? el('strong', 'growth-done', '已完成') : wishAction(id));
-      body.append(card);
-    }
-    body.append(el('p', 'growth-hint', copy.today));
+    survival?.()?.renderSub?.(body, shashaSub);
   }
 
   function drawPets() {
+    survival?.()?.renderEatenPets?.(body);
+    const eaten = new Set(survival?.()?.eatenPets?.() ?? []);
     const picker = el('div', 'growth-pets');
     for (const id of PET_IDS) {
       const pick = button('', () => {
         selected = id;
         render();
-      }, 'growth-pick');
+      }, 'growth-pick' + (eaten.has(id) ? ' is-eaten' : ''));
       pick.setAttribute('aria-pressed', String(selected === id));
-      pick.append(petIcon(id), el('span', '', copy.pets[id].name), el('strong', '', '♥ ' + growth.bonds[id]));
+      pick.append(petIcon(id), el('span', '', copy.pets[id].name), el('strong', '', eaten.has(id) ? '需购回' : '♥ ' + growth.bonds[id]));
       picker.append(pick);
     }
     const pet = copy.pets[selected];
@@ -485,15 +451,13 @@ export function createGardenGrowth(scene, book, hooks) {
     else workshop.drawCraft();
   }
 
-  function drawExplore() {
+  function drawMemories() {
     body.append(subTabs([
-      ['river', '四季探索'],
-      ['tree', '银杏养护'],
       ['memories', '共同回忆'],
+      ['tree', '银杏养护'],
     ], exploreSub, key => { exploreSub = key; }));
     if (exploreSub === 'tree') journey.drawTree();
-    else if (exploreSub === 'memories') album.draw();
-    else journey.drawRiver();
+    else album.draw();
   }
 
   function drawGuests() {
@@ -532,7 +496,7 @@ export function createGardenGrowth(scene, book, hooks) {
     const xpText = get('growth-xp-text');
     if (xpText) xpText.textContent = next ? `经验 ${total}` : total;
     ({ wishes: drawWishes, pets: drawPets, build: drawBuild, craft: drawCraft,
-      river: drawExplore, guests: drawGuests })[page]();
+      memories: drawMemories, guests: drawGuests })[page]();
     const buttons = [...body.querySelectorAll('button')];
     for (const [i, node] of buttons.entries()) node.dataset.key = String(i);
     if (focus != null) {
@@ -542,15 +506,15 @@ export function createGardenGrowth(scene, book, hooks) {
   }
 
   function switchPage(next, fresh = false) {
-    page = resolveRoute(next, next === 'river' ? exploreSub : undefined);
+    page = resolveRoute(next, next === 'memories' ? exploreSub : undefined);
     status.textContent = '';
     render();
     body.scrollTop = 0;
     if (stale() || (!fresh && (page === 'build' || page === 'guests'))) refresh(page === 'build' || page === 'guests');
   }
 
-  get('season-badge').addEventListener('click', () => open('river'));
-  get('willow-entry').addEventListener('click', () => stale() ? open('river') : journey.play('willow'));
+  get('season-badge')?.addEventListener('click', () => open('memories'));
+  get('willow-entry')?.addEventListener('click', () => stale() ? open('memories') : journey.play('willow'));
   get('treasure-craft').addEventListener('click', () => {
     get('treasure').close();
     open('craft');
@@ -571,10 +535,10 @@ export function createGardenGrowth(scene, book, hooks) {
   function gardenChanged() {
     if (!growth) return;
     workshop.update();
-    if (book.open && page === 'river') render();
+    if (book.open && page === 'memories') render();
   }
   function refreshSurvivalView() {
-    if (book.open && (page === 'wishes' || page === 'craft' || page === 'build')) render();
+    if (book.open && (page === 'wishes' || page === 'pets' || page === 'craft' || page === 'build')) render();
   }
   return { accept, reward, announce, dress, pat, gardenChanged, refreshSurvivalView, open, openGuest: id => open('guests', id), openPet: id => open('pets', id) };
 }

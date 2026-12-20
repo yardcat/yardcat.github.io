@@ -6,6 +6,7 @@ import { TREASURE_COIN_LIMIT as MAX } from './store.js';
 import { applyGrowth, readGrowth } from './growth-state.js';
 import { publicGrowth } from './garden-activities.js';
 import { applySurvival, sellSurvivalMaterial, tickSurvival } from './survival-state.js';
+import { applyFarm } from './farm-state.js';
 import { buildSellPrices } from '../../tree/survival-rules.mjs';
 import { gardenDay } from '../../tree/growth-rules.mjs';
 import { GIFT_GOODS, HOUR, LIU_GIFTS, MINUTE, SLOTS_PER_HOUR, VISIT_WINDOW, visitForSlot, visitSlotAt } from '../../tree/visitor-schedule.mjs';
@@ -202,13 +203,13 @@ function visitPage(row, before) {
 async function operateTreasure(store, input) {
   const { action, revision, item, before, visitorHistory } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin', 'growth', 'survival'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm'].includes(action)) return fail(400, '不支持这项宝箱操作。');
   if (action !== 'sync' && action !== 'visits' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'visits' && before !== undefined && (!Number.isSafeInteger(before) || before < 0)) return fail(400, '无效的访客记录页码。');
   if (action === 'sell' && (typeof item !== 'string' || !Object.hasOwn(prices, item))) return fail(400, '没有这种宝物。');
   if (action === 'sell-set' && !setsById.has(item)) return fail(400, '没有这套宝物。');
   if (action === 'sell-good' && (typeof item !== 'string' || item === 'hotpot' || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具或礼物。');
-  if (action === 'sell-skin' && (typeof item !== 'string' || !Object.hasOwn(skinShop, item))) return fail(400, '没有这套装扮。');
+  if (action === 'sell-skin') return fail(400, '装扮不能卖出。');
   if (action === 'sell-material' && typeof item !== 'string') return fail(400, '缺少材料编号。');
   if (action === 'buy' && (typeof item !== 'string' || !Object.hasOwn(shop, item))) return fail(400, '小卖部里没有这件东西。');
   if (action === 'use' && (typeof item !== 'string' || ['hotpot', 'mahjong-ticket', MATCH_TICKET].includes(item) || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
@@ -298,15 +299,7 @@ async function operateTreasure(store, input) {
     if (--state.goods[item] === 0) delete state.goods[item];
     state.coins += soldFor;
   } else if (action === 'sell-skin') {
-    const outfit = skinShop[item];
-    const wardrobe = state.wardrobe;
-    if (!wardrobe.owned.includes(item)) return reply(409, state, { error: '还没拥有这套装扮。' });
-    soldFor = sellPrices.skins[item];
-    if (state.coins + soldFor > MAX) return reply(409, state, { error: '沙币已经放不下了。' });
-    const equipped = { ...wardrobe.equipped };
-    if (equipped[outfit.pet] === item) delete equipped[outfit.pet];
-    state.wardrobe = { owned: wardrobe.owned.filter(k => k !== item), equipped };
-    state.coins += soldFor;
+    return reply(400, state, { error: '装扮不能卖出。' });
   } else if (action === 'sell-material') {
     const res = sellSurvivalMaterial(state, item);
     if (res.error) return reply(409, state, { error: res.error });
@@ -319,6 +312,14 @@ async function operateTreasure(store, input) {
       return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
     }
     return reply(200, { ...values, revision: previous + 1 }, { growthEvent: svEvent });
+  } else if (action === 'farm') {
+    const { event: farmEvent, error: farmErr } = applyFarm(state, item, now);
+    if (farmErr) return reply(409, snapshot(row, now), { error: farmErr });
+    const { revision: previous, ...values } = state;
+    if (!await store.save(SHARED_OWNER, previous, values)) {
+      return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
+    }
+    return reply(200, { ...values, revision: previous + 1 }, { growthEvent: farmEvent });
   } else if (action === 'buy') {
     if (item === 'hotpot' && !state.campfireUntil) return reply(409, state, { error: '要先点燃火堆，才能买火锅。' });
     if (item === 'hotpot' && state.hotpotUntil) return reply(409, state, { error: '火堆上已经有一锅啦，点它就能开饭。' });

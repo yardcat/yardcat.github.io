@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.44.2">
-  <link rel="stylesheet" href="./growth.css?v=1.4.1">
-  <script type="module" src="./garden.js?v=3.44.2"></script>
+  <link rel="stylesheet" href="./style.css?v=3.45.0">
+  <link rel="stylesheet" href="./growth.css?v=1.6.0">
+  <script type="module" src="./garden.js?v=3.46.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.44.2" hidden>v3.44.2</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.46.0" hidden>v3.46.0</span>
     </header>
 
     <div class="garden-layout">
@@ -676,7 +676,7 @@
             <path d="M13 127q11-12 27-1t30 1q29-12 41 0-49 12-98 0" fill="#edf8ff"/>
           </svg>
           <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
-          <button type="button" class="shasha-walker" id="shasha-walker" aria-label="和沙沙说话，看看心愿" aria-haspopup="dialog" aria-controls="growth-book" hidden>
+          <button type="button" class="shasha-walker" id="shasha-walker" aria-label="和沙沙说话，查看状态" aria-haspopup="dialog" aria-controls="growth-book" hidden>
             <span class="shasha-walk-sway"><span class="shasha-walk-sprite"></span></span>
           </button>
           <div class="garden-prop hearth" data-ground=".86">
@@ -696,7 +696,7 @@
             <div class="shasha-frames" role="img" aria-label="沙沙的全身立绘" hidden></div>
             <span aria-hidden="true">♪</span><span aria-hidden="true">♫</span>
             <div class="shasha-lyrics" role="status" aria-atomic="true"></div>
-            <button class="stage-wishes" type="button" aria-haspopup="dialog" aria-controls="growth-book" aria-label="查看沙沙的心愿"></button>
+            <button class="stage-wishes" type="button" aria-haspopup="dialog" aria-controls="growth-book" aria-label="查看沙沙的状态"></button>
           </div>
         </div>
 
@@ -715,9 +715,18 @@
       </div>
       <p class="welcome-banner"><span>谢谢沙沙宝贝</span></p>
       <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
-      <button type="button" class="season-badge" id="season-badge" aria-controls="growth-book" aria-haspopup="dialog" title="去河岸探索">
-        <span class="season-icon" id="season-icon" aria-hidden="true"></span>
-        <span><strong id="season-name"></strong><small id="season-weather"></small></span>
+      <button type="button" class="game-hud" id="growth-entry" aria-controls="growth-book" aria-haspopup="dialog" aria-label="后院等级与状态，打开后院手记">
+        <span class="hud-lv-badge" aria-hidden="true">
+          <small>LV</small>
+          <strong id="yard-level-num">—</strong>
+        </span>
+        <span class="hud-body">
+          <span class="hud-title-row">
+            <strong id="yard-level">后院</strong>
+            <span id="yard-title"></span>
+          </span>
+          <span class="hud-meters" id="sv-mini-summary" aria-hidden="true"></span>
+        </span>
       </button>
       <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
       <button type="button" id="beast-alert" class="beast-alert" hidden></button>
@@ -750,6 +759,11 @@
           <button class="quick-menu-item" id="menu-open-craft" type="button">
             <span class="quick-menu-icon" aria-hidden="true">🔨</span>
             <span>工坊与合成</span>
+          </button>
+          <button class="quick-menu-item" id="menu-open-farm" type="button">
+            <span class="quick-menu-icon" aria-hidden="true">🌾</span>
+            <span>菜圃与牧场</span>
+            <span class="visit-log-dot" id="menu-farm-dot" aria-hidden="true" hidden></span>
           </button>
           <button class="quick-menu-item" id="menu-open-house" type="button">
             <span class="quick-menu-icon" aria-hidden="true">🏠</span>
@@ -868,17 +882,6 @@
             </button>
             <div class="garden-actions-body" id="garden-actions-body">
               <div class="garden-status">
-                <button id="growth-entry" type="button" aria-controls="growth-book" aria-haspopup="dialog">
-                  <span class="growth-entry-icon" aria-hidden="true">
-                    <svg viewBox="0 0 20 20"><path d="M10 15C9 8 3 12 2 4c6 0 9 2 8 11Zm0 0C9 7 13 3 18 2q1 9-8 13M4 17h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  </span>
-                  <span class="growth-entry-info">
-                    <strong id="yard-level">后院</strong>
-                    <span id="yard-title"></span>
-                  </span>
-                  <span class="sv-inline-stats" id="sv-mini-summary" aria-hidden="true"></span>
-                  <span class="growth-entry-cta" aria-hidden="true">手记 ›</span>
-                </button>
                 <p class="mobile-tree-summary" id="mobile-tree-summary">正在连接小院…</p>
                 <p class="feedback" id="feedback" role="status"></p>
               </div>
@@ -892,9 +895,6 @@
                 <button class="button hang treasure-action" id="shovel" type="button" aria-pressed="false">
                   <span class="treasure-icon" data-sprite="shovel" aria-hidden="true"></span><span>小铲子</span>
                   <span class="dig-count" id="shovel-dig-count" aria-hidden="true">—</span>
-                </button>
-                <button class="button hang treasure-action" id="open-treasure" type="button" aria-controls="treasure" aria-haspopup="dialog">
-                  <span class="treasure-icon" data-sprite="chest" aria-hidden="true"></span><span>宝箱</span>
                 </button>
               </div>
             </div>
@@ -967,8 +967,8 @@
       <button type="button" data-page="pets"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="1.8"/><circle cx="12" cy="6.8" r="1.8"/><circle cx="16" cy="9" r="1.8"/><path d="M12 12c-3.2 0-5.4 2.5-4.8 4.8.5 1.8 2.6 2.2 4.8 1.4 2.2.8 4.3.4 4.8-1.4.6-2.3-1.6-4.8-4.8-4.8Z"/></svg><span>伙伴</span></button>
       <button type="button" data-page="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Zm5 9v-5a3 3 0 0 1 6 0v5"/></svg><span>建设</span></button>
       <button type="button" data-page="craft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5 5l-5.5 5.5 3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3Z"/></svg><span>工坊</span></button>
-      <button type="button" data-page="river"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10q4.5-4 9 0t9 0M3 15q4.5-4 9 0t9 0M7 6a5 5 0 0 1 10 0"/></svg><span>探索</span></button>
       <button type="button" data-page="guests"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5c.8-3.4 3.4-5.2 6.5-5.2s5.7 1.8 6.5 5.2"/></svg><span>来客</span><i class="nav-tab-dot" id="guests-tab-dot" aria-hidden="true" hidden></i></button>
+      <button type="button" data-page="memories"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h11a2 2 0 0 1 2 2v13H8a2 2 0 0 1-2-2Zm0 13a2 2 0 0 1 2-2h11M10 9h5"/></svg><span>回忆</span></button>
     </nav>
     <div id="growth-body"></div>
     <p id="growth-status" role="status" aria-atomic="true"></p>
@@ -1146,6 +1146,25 @@
         <button class="button primary" id="send-barrage" type="submit">发送</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="farm-dialog" class="sv-dialog" aria-labelledby="farm-heading">
+    <header class="growth-head sv-head">
+      <div class="growth-head-main">
+        <div class="growth-level-badge sv-badge is-farm" aria-hidden="true">🌾</div>
+        <div class="growth-head-copy">
+          <h2 id="farm-heading">田园与牧场</h2>
+          <p class="sv-sub">左院种菜伐木 · 右院养牛养羊</p>
+        </div>
+      </div>
+      <button type="button" id="farm-close" aria-label="关闭田园与牧场">×</button>
+    </header>
+    <div class="growth-subtabs fm-dialog-tabs" role="tablist" aria-label="田园与牧场切换">
+      <button type="button" class="growth-subtab" role="tab" data-farm-tab="farm" aria-selected="true">菜地种植</button>
+      <button type="button" class="growth-subtab" role="tab" data-farm-tab="ranch" aria-selected="false">牧场牛羊</button>
+    </div>
+    <div id="farm-body" class="sv-body"></div>
+    <p id="farm-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 
   <dialog id="shasha-house-dialog" class="sv-dialog" aria-labelledby="house-heading">

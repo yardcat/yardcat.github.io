@@ -1,0 +1,194 @@
+import {
+  CROPS, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEED_SPEED_RATIO,
+  RANCH_ANIMALS, RANCH_CAPACITY, WATER_SPEED_RATIO, readFarm,
+} from '../../tree/farm-rules.mjs';
+import { computeStats } from '../../tree/survival-rules.mjs';
+import { TREASURE_COIN_LIMIT } from './store.js';
+
+const has = (obj, key) => typeof key === 'string' && Object.hasOwn(obj, key);
+
+export function applyFarm(state, payload, now) {
+  const { op, slot, crop, id } = payload ?? {};
+  const fail = error => ({ error });
+  if (!state.growth) return fail('后院数据还未就绪，请先同步。');
+  const farm = readFarm(state.growth.farm, now);
+  state.growth.farm = farm;
+  const msg = message => ({ event: { message } });
+
+  if (op === 'plant') {
+    if (!Number.isSafeInteger(slot) || slot < 0 || slot >= FARM_PLOTS) return fail('找不到这块菜地。');
+    if (!has(CROPS, crop)) return fail('没有这种作物种子。');
+    if (farm.plots[slot]) return fail('这块地已经种着作物啦。');
+    const spec = CROPS[crop];
+    if (state.coins < spec.seedCost) return fail(`沙币不够买${spec.name}种子（需要 ${spec.seedCost} 沙币）。`);
+    state.coins -= spec.seedCost;
+    farm.plots[slot] = { crop, plantedAt: now, readyAt: now + spec.growMs, watered: false };
+    return msg(`种下了${spec.name}，约 ${Math.round(spec.growMs / 60000)} 分钟后成熟。`);
+  }
+
+  if (op === 'water') {
+    if (!Number.isSafeInteger(slot) || slot < 0 || slot >= FARM_PLOTS) return fail('找不到这块菜地。');
+    const plot = farm.plots[slot];
+    if (!plot) return fail('这块地还没种作物呢。');
+    if (now >= plot.readyAt) return fail('作物已经成熟啦，快去收获吧。');
+    if (plot.watered) return fail('这株作物已经浇过水啦。');
+    const left = plot.readyAt - now;
+    plot.readyAt = now + Math.max(1000, Math.round(left * (1 - WATER_SPEED_RATIO)));
+    plot.watered = true;
+    return msg(`给${CROPS[plot.crop].name}浇了水，生长加快了 25%！`);
+  }
+
+  if (op === 'water-all') {
+    let count = 0;
+    for (const plot of farm.plots) {
+      if (!plot || plot.watered || now >= plot.readyAt) continue;
+      plot.readyAt = now + Math.max(1000, Math.round((plot.readyAt - now) * (1 - WATER_SPEED_RATIO)));
+      plot.watered = true;
+      count += 1;
+    }
+    if (!count) return fail('现在没有需要浇水的作物。');
+    return msg(`一口气浇了 ${count} 块菜地！`);
+  }
+
+  const collectPlot = idx => {
+    const plot = farm.plots[idx];
+    if (!plot || now < plot.readyAt) return null;
+    const spec = CROPS[plot.crop];
+    farm.plots[idx] = null;
+    if (spec.bonusMaterial) {
+      state.growth.materials = state.growth.materials ?? {};
+      state.growth.materials[spec.bonusMaterial] = (state.growth.materials[spec.bonusMaterial] ?? 0) + (spec.bonusCount ?? 1);
+    }
+    if (spec.sellCoins > 0) {
+      farm.products[plot.crop] = (farm.products[plot.crop] ?? 0) + 1;
+    }
+    return spec;
+  };
+
+  if (op === 'harvest') {
+    if (!Number.isSafeInteger(slot) || slot < 0 || slot >= FARM_PLOTS) return fail('找不到这块菜地。');
+    const spec = collectPlot(slot);
+    if (!spec) return fail('作物还没成熟呢。');
+    const extra = spec.bonusMaterial ? `并得到 ${spec.bonusCount ?? 1} 份${spec.bonusMaterial === 'wood' ? '木材' : spec.bonusMaterial === 'flower' ? '花朵' : '树果'}` : '';
+    return msg(`收获了${spec.name}${extra ? '，' + extra : ''}！`);
+  }
+
+  if (op === 'harvest-all') {
+    let count = 0;
+    let wood = 0;
+    for (let i = 0; i < FARM_PLOTS; i += 1) {
+      const spec = collectPlot(i);
+      if (!spec) continue;
+      count += 1;
+      if (spec.bonusMaterial === 'wood') wood += spec.bonusCount ?? 1;
+    }
+    if (!count) return fail('现在还没有成熟的作物。');
+    return msg(`共收获了 ${count} 块菜地${wood ? `，获得木材 ×${wood}` : ''}！`);
+  }
+
+  if (op === 'buy-animal') {
+    if (!has(RANCH_ANIMALS, id)) return fail('牧场没有这种动物。');
+    if (farm.animals.length >= RANCH_CAPACITY) return fail(`牧场最多养 ${RANCH_CAPACITY} 只牛羊。`);
+    const spec = RANCH_ANIMALS[id];
+    if (state.coins < spec.cost) return fail(`沙币不够买${spec.name}（需要 ${spec.cost} 沙币）。`);
+    state.coins -= spec.cost;
+    const uid = `${id}-${now.toString(36).slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
+    farm.animals.push({ id: uid, kind: id, readyAt: now + spec.produceMs, fed: false });
+    return msg(`牧场新来了一只${spec.name}！约 ${Math.round(spec.produceMs / 60000)} 分钟后可收取${spec.productName}。`);
+  }
+
+  if (op === 'feed-animal') {
+    const animal = farm.animals.find(a => a.id === id);
+    if (!animal) return fail('找不到这只牛羊。');
+    if (now >= animal.readyAt) return fail('已经可以收取产物啦！');
+    if (animal.fed) return fail('它刚吃饱饱的，不用再喂啦。');
+    let usedWheat = false;
+    if ((farm.products.wheat ?? 0) > 0) {
+      farm.products.wheat -= 1;
+      if (farm.products.wheat === 0) delete farm.products.wheat;
+      usedWheat = true;
+    } else if (state.coins >= FEED_COST_COINS) {
+      state.coins -= FEED_COST_COINS;
+    } else {
+      return fail(`没有小麦，买草料需要 ${FEED_COST_COINS} 沙币。`);
+    }
+    animal.readyAt = now + Math.max(1000, Math.round((animal.readyAt - now) * (1 - FEED_SPEED_RATIO)));
+    animal.fed = true;
+    const name = RANCH_ANIMALS[animal.kind].name;
+    return msg(`给${name}喂了${usedWheat ? '自家小麦' : '新鲜草料'}，产奶/产毛加速 35%！`);
+  }
+
+  const collectAnimal = animal => {
+    if (!animal || now < animal.readyAt) return null;
+    const spec = RANCH_ANIMALS[animal.kind];
+    animal.readyAt = now + spec.produceMs;
+    animal.fed = false;
+    farm.products[spec.productId] = (farm.products[spec.productId] ?? 0) + 1;
+    return spec;
+  };
+
+  if (op === 'collect') {
+    const animal = farm.animals.find(a => a.id === id);
+    const spec = collectAnimal(animal);
+    if (!spec) return fail('还没产出好呢，稍等一会儿吧。');
+    return msg(`收取了 1 份${spec.productName}！`);
+  }
+
+  if (op === 'collect-all') {
+    let milk = 0;
+    let wool = 0;
+    for (const animal of farm.animals) {
+      const spec = collectAnimal(animal);
+      if (!spec) continue;
+      if (spec.productId === 'milk') milk += 1;
+      if (spec.productId === 'wool') wool += 1;
+    }
+    if (!milk && !wool) return fail('现在还没有可收取的鲜奶或羊毛。');
+    const parts = [];
+    if (milk) parts.push(`鲜牛奶 ×${milk}`);
+    if (wool) parts.push(`绵羊毛 ×${wool}`);
+    return msg(`收取完成：${parts.join('、')}！`);
+  }
+
+  if (op === 'sell-product') {
+    if (!has(FARM_PRODUCTS, id)) return fail('没有这种农牧产物。');
+    if (!(farm.products[id] > 0)) return fail('仓库里没有这件东西。');
+    const spec = FARM_PRODUCTS[id];
+    if (state.coins + spec.price > TREASURE_COIN_LIMIT) return fail('沙币已经放不下了。');
+    farm.products[id] -= 1;
+    if (farm.products[id] === 0) delete farm.products[id];
+    state.coins += spec.price;
+    return msg(`卖出 1 份${spec.name}，获得 ${spec.price} 沙币。`);
+  }
+
+  if (op === 'sell-all-products') {
+    let total = 0;
+    for (const [k, qty] of Object.entries({ ...farm.products })) {
+      if (!has(FARM_PRODUCTS, k) || qty <= 0) continue;
+      total += FARM_PRODUCTS[k].price * qty;
+    }
+    if (total <= 0) return fail('仓库里暂无可卖出的产物。');
+    if (state.coins + total > TREASURE_COIN_LIMIT) return fail('沙币已经放不下了。');
+    farm.products = {};
+    state.coins += total;
+    return msg(`清空农牧仓库，共卖出 ${total} 沙币！`);
+  }
+
+  if (op === 'eat-product') {
+    if (!has(FARM_PRODUCTS, id)) return fail('没有这种食物。');
+    const spec = FARM_PRODUCTS[id];
+    if (spec.stamina <= 0 && spec.hp <= 0 && spec.mana <= 0) return fail('这件东西不能吃哦。');
+    if (!(farm.products[id] > 0)) return fail('仓库里没有这件食物了。');
+    const sv = state.growth.survival;
+    if (!sv) return fail('沙沙状态未就绪，请先同步。');
+    const stats = computeStats(sv);
+    farm.products[id] -= 1;
+    if (farm.products[id] === 0) delete farm.products[id];
+    if (spec.stamina) sv.stamina = Math.min(stats.maxStamina, sv.stamina + spec.stamina + stats.foodBonus);
+    if (spec.hp) sv.hp = Math.min(stats.maxHp, sv.hp + spec.hp);
+    if (spec.mana) sv.mana = Math.min(stats.maxMana, sv.mana + spec.mana);
+    return msg(`沙沙开心地吃了${spec.name}，精神满满！`);
+  }
+
+  return fail('不支持这项农田牧场操作。');
+}

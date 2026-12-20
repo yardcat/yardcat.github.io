@@ -16,9 +16,9 @@ export function seasonAt(now) {
 
 export function createSeasons(scene) {
   const badge = document.querySelector('#season-badge');
-  const name = badge.querySelector('#season-name');
-  const icon = badge.querySelector('#season-icon');
-  const weather = badge.querySelector('#season-weather');
+  const name = badge?.querySelector('#season-name');
+  const icon = badge?.querySelector('#season-icon');
+  const weather = badge?.querySelector('#season-weather');
   const layer = scene.querySelector('#season-weather-layer');
   let timer;
   let clockOffset = 0;
@@ -57,9 +57,9 @@ export function createSeasons(scene) {
     if (season === current) return;
     current = season;
     scene.dataset.season = season.id;
-    icon.textContent = season.icon;
-    name.textContent = season.name;
-    weather.textContent = season.weather;
+    if (icon) icon.textContent = season.icon;
+    if (name) name.textContent = season.name;
+    if (weather) weather.textContent = season.weather;
     layer.replaceChildren(...makeWeather(season.id));
   }
 

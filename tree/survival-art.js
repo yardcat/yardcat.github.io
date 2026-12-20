@@ -19,56 +19,13 @@ const star = (x, y, s, c = '#fff5b0') =>
   `<g transform="translate(${x} ${y}) scale(${s})">${path('M0-8Q1.2-1.2 6.5 0Q1.2 1.2 0 8Q-1.2 1.2-6.5 0Q-1.2-1.2 0-8', c)}</g>`;
 
 export function houseSvg(level = 1) {
-  const p = `sv${++svSeq}_`;
-  const roofTop = level >= 3 ? '#7c84d8' : level === 2 ? '#e08968' : '#d27c54';
-  const roofBot = level >= 3 ? '#474f9e' : level === 2 ? '#a55046' : '#964c33';
-  const wallTop = level >= 3 ? '#fffdf6' : '#fff5e2';
-  const wallBot = level >= 3 ? '#dde4f5' : '#e5cb9f';
-  const defs = grad(p + 'rf', [[0, roofTop], [1, roofBot]])
-    + grad(p + 'wl', [[0, wallTop], [1, wallBot]])
-    + grad(p + 'wn', [[0, '#fff9ce'], [1, '#f4bc58']])
-    + rGrad(p + 'gl', [[0, '#ffe998', .78], [1, '#ffd066', 0]]);
-
-  let inner = oval(70, 108, 56, 8, '#263c3438')
-    // 烟囱
-    + rect(92, 16, 15, 28, 2, '#cabaa4', 'stroke="#786857" stroke-width="1.4"')
-    + rect(89, 13, 21, 6, 2, '#8b7968')
-    + path('M100 10C96 4 104 0 100-6', 'none', 2.8, '#ffffffb0')
-    // 主墙与基座
-    + rect(24, 48, 92, 56, 4, `url(#${p}wl)`, 'stroke="#755038" stroke-width="1.6"')
-    + rect(21, 96, 98, 10, 3, '#b6b8ab', 'stroke="#6e7366" stroke-width="1.3"')
-    // 2 级及以上带侧翼小阁楼
-    + (level >= 2 ? rect(102, 58, 24, 44, 3, `url(#${p}wl)`, 'stroke="#755038" stroke-width="1.4"')
-      + path('M98 60L116 42L131 60Z', `url(#${p}rf)`, 1.4, '#6e3a2d')
-      + oval(114, 72, 6, 7, `url(#${p}wn)`, 'stroke="#704a32" stroke-width="1.3"') : '')
-    // 暖拱木门与台阶
-    + path('M41 104V74a13 13 0 0 1 26 0V104Z', '#7c4d32', 1.6, '#4f301e')
-    + oval(61, 88, 2.1, 2.1, '#ffe285')
-    + rect(37, 103, 34, 5, 2, '#d8d0be', 'stroke="#7a7365" stroke-width="1"')
-    // 暖光大花窗（带夜间光晕 class）
-    + `<g class="house-glow">${oval(90, 74, 24, 18, `url(#${p}gl)`)}</g>`
-    + rect(77, 62, 26, 22, 4, '#6d4730')
-    + rect(80, 65, 20, 16, 2.5, `url(#${p}wn)`)
-    + path('M90 65V81M80 73H100', 'none', 1.5, '#6d4730')
-    + rect(74, 83, 32, 5, 2, '#96613e')
-    + oval(82, 82, 4, 3, '#6da35e') + oval(90, 81.5, 4.5, 3.2, '#5f9452') + oval(98, 82, 4, 3, '#72a862')
-    + oval(84, 80.5, 2, 2, '#ff9fae') + oval(92, 80, 2.1, 2.1, '#ffe378')
-    // 屋顶
-    + path('M10 53L70 10L130 53Q70 59 10 53Z', `url(#${p}rf)`, 1.7, '#582f25')
-    + path('M14 50L70 14L126 50', 'none', 2.4, '#ffffff44')
-    // 山墙圆窗 / 3 级星光徽章
-    + oval(70, 35, 9, 9, '#6c4932')
-    + oval(70, 35, 6.8, 6.8, `url(#${p}wn)`)
-    + (level >= 3 ? star(70, 8, 1.25, '#ffe896') + star(22, 22, .75) + star(118, 24, .7) : '')
-    // 门边灌木与小花
-    + oval(22, 98, 11, 8, '#66995b') + oval(25, 95, 7, 5, '#95c470')
-    + oval(18, 96, 2.2, 2.2, '#ffadc0') + oval(26, 99, 2, 2, '#ffe588');
-
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 140 120');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = `<defs>${defs}</defs>${inner}`;
-  return svg;
+  const lv = Math.max(1, Math.min(3, level));
+  const img = document.createElement('img');
+  img.className = 'house-art';
+  img.src = new URL(`./house-sprites/house-${lv}.webp?v=1`, import.meta.url).href;
+  img.alt = lv === 1 ? '暖木小屋' : lv === 2 ? '花园石屋' : '星光别院';
+  img.draggable = false;
+  return img;
 }
 
 export function towerSvg(id) {

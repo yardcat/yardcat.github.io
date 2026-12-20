@@ -11,16 +11,17 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.8';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.27.0';
+import { mountTreasure } from './treasure.js?v=3.29.0';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.9';
 import { createShashaPerformance } from './shasha-performance.js?v=1.5.0';
 import { createVisitors } from './visitors.js?v=1.8.2';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.0.12';
+import { createSeasons } from './seasons.js?v=1.0.13';
 import { createRiver } from './river.js?v=1.0.3';
 import { createRailway } from './railway.js?v=1.0.0';
-import { createGardenGrowth } from './garden-growth.js?v=1.3.1';
-import { createSurvival } from './garden-survival.js?v=1.1.2';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.0';
+import { createSurvival } from './garden-survival.js?v=1.2.0';
+import { createFarm } from './garden-farm.js?v=1.0.0';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -720,10 +721,14 @@ const survival = createSurvival(scene, {
   onRerender: () => growthBook.refreshSurvivalView(),
   onAlertChange: active => { beastIncoming = active; syncMenuDot(); },
 });
+const farm = createFarm(scene, {
+  treasure: () => treasure, groundDepth, announce: growthBook.announce,
+});
 document.querySelector('#menu-open-pouch')?.addEventListener('click', () => treasure.openPouch());
 document.querySelector('#menu-open-guests')?.addEventListener('click', () => growthBook.open('guests', null));
 document.querySelector('#menu-open-survival')?.addEventListener('click', () => growthBook.open('wishes', survival.hasBeast() ? 'defense' : 'skills'));
 document.querySelector('#menu-open-craft')?.addEventListener('click', () => growthBook.open('craft'));
+document.querySelector('#menu-open-farm')?.addEventListener('click', () => farm.open('farm'));
 document.querySelector('#menu-open-house')?.addEventListener('click', () => {
   treasure.putAwayTools();
   if (survival.isHouseBuilt()) survival.openHouse();
@@ -734,6 +739,7 @@ const treasure = mountTreasure(scene, isTreeAt, {
   onGrowthEvent: growthBook.reward,
   onGrowthError: growthBook.announce,
   onSurvival: survival.accept,
+  onFarm: farm.accept,
   onServerTime: seasons.syncClock,
   onStocking: rect => {
     const box = scene.getBoundingClientRect();

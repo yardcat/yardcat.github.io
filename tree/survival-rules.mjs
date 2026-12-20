@@ -42,9 +42,6 @@ export function buildSellPrices({ itemPrices = {}, shop = {}, skinShop = {} }) {
     goods[id] = GIFT_ITEM_PRICES[id] ?? giftFallbackPrice(id);
   }
   const skins = {};
-  for (const [id, entry] of Object.entries(skinShop)) {
-    skins[id] = halfPrice(entry.price);
-  }
   const materials = {};
   for (const [id, meta] of Object.entries(SURVIVAL_ITEMS)) {
     materials[id] = meta.price;
@@ -290,7 +287,7 @@ export const BEAST_BY_ID = Object.fromEntries(BEAST_LIST.map(b => [b.id, b]));
 export const BEAST_INTERVAL_MS = 6 * HOUR_MS; // 每 6 小时可能来袭一次
 export const BEAST_FIRST_DELAY_MS = 2 * HOUR_MS; // 首次开启给予 2 小时缓冲
 export const BEAST_WINDOW_MS = 30 * MINUTE_MS; // 30 分钟内未击退会吃掉一只小动物
-export const REVIVE_COST_COINS = 60;
+export const REVIVE_COST_COINS = 500;
 
 export function pickBeast(wave = 1) {
   const pool = wave <= 1 ? BEAST_LIST.slice(0, 2)

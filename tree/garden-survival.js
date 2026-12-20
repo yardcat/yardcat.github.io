@@ -2,10 +2,10 @@ import {
   CRAFT_RECIPES, EDIBLE_EXTRAS, HOUSE_LEVELS, REVIVE_COST_COINS, SKILL_TASKS,
   SKILL_XP_TABLE, SPELLS, STATION_NAMES, SURVIVAL_ITEMS, TASK_BY_ID,
   computeStats, isBeijingNight, skillLevel,
-} from './survival-rules.mjs?v=1.0.0';
+} from './survival-rules.mjs?v=1.1.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.5.0';
-import { beastSvg, houseSvg, towerSvg } from './survival-art.js?v=1.1.0';
+import { beastSvg, houseSvg, towerSvg } from './survival-art.js?v=1.2.0';
 import { shashaImage } from './shasha-art.js?v=1.1.0';
 
 const PET_NAMES = { dog: '旺财', cat: '小猫', panda: '熊猫', capybara: '卡皮巴拉', otter: '水獭' };
@@ -156,16 +156,23 @@ export function createSurvival(scene, hooks) {
     const stats = computeStats(sv);
     if (miniSummary) {
       if (sv.activeBeast) {
-        miniSummary.replaceChildren(el('span', 'sv-inline-alert', `⚠ ${sv.activeBeast.name}来袭`));
+        miniSummary.replaceChildren(el('span', 'sv-inline-alert', `⚠ ${sv.activeBeast.name}来袭 · 迎战`));
       } else {
-        const chip = (cls, label, val, max) => {
-          const s = el('span', 'sv-inline-chip ' + cls, `${label} ${val}/${max}`);
-          return s;
+        const meter = (cls, label, val, max) => {
+          const row = el('span', 'hud-meter ' + cls);
+          const lbl = el('small', '', label);
+          const bar = el('span', 'hud-track');
+          const fill = el('i');
+          fill.style.width = `${Math.max(0, Math.min(100, Math.round(val / Math.max(1, max) * 100)))}%`;
+          bar.append(fill);
+          const num = el('b', '', `${val}/${max}`);
+          row.append(lbl, bar, num);
+          return row;
         };
         miniSummary.replaceChildren(
-          chip('is-sta', '体', sv.stamina, stats.maxStamina),
-          chip('is-hp', '命', sv.hp, stats.maxHp),
-          chip('is-mp', '法', sv.mana, stats.maxMana),
+          meter('is-sta', '体', sv.stamina, stats.maxStamina),
+          meter('is-hp', '命', sv.hp, stats.maxHp),
+          meter('is-mp', '法', sv.mana, stats.maxMana),
         );
       }
     }
@@ -231,16 +238,25 @@ export function createSurvival(scene, hooks) {
       svBody.append(list);
     }
 
-    // 被吃掉的伙伴
+    // 被吃掉的伙伴统一在手记「伙伴」页花 500 沙币购买唤回
     if (sv.eatenPets?.length) {
-      svBody.append(el('h3', '', '被猛兽叼走的伙伴'));
-      for (const petId of sv.eatenPets) {
-        const r = el('div', 'growth-row');
-        const info = el('div');
-        info.append(el('strong', '', PET_NAMES[petId] ?? petId), el('small', '', `被猛兽吃掉啦 · 消耗 ${REVIVE_COST_COINS} 沙币唤回`));
-        r.append(info, btn('唤回', () => run('revive-pet', petId), 'growth-action yard-recipe-btn'));
-        svBody.append(r);
-      }
+      svBody.append(el('p', 'sv-warn', `⚠ 有 ${sv.eatenPets.length} 位伙伴被猛兽叼走了，请前往手记「伙伴」页花 ${REVIVE_COST_COINS} 沙币购买唤回。`));
+    }
+  }
+
+  function renderEatenPets(target) {
+    const sv = snapshot?.growth?.survival;
+    if (!sv?.eatenPets?.length) return;
+    target.append(el('h3', '', '待唤回的伙伴'));
+    for (const petId of sv.eatenPets) {
+      const r = el('div', 'growth-row sv-eaten-row');
+      const info = el('div');
+      info.append(
+        el('strong', '', PET_NAMES[petId] ?? petId),
+        el('small', '', `被猛兽吃掉啦 · 需花费 ${REVIVE_COST_COINS} 沙币购买唤回`),
+      );
+      r.append(info, btn(`${REVIVE_COST_COINS} 沙币购回`, () => run('revive-pet', petId), 'growth-action sv-danger-btn'));
+      target.append(r);
     }
   }
 
@@ -625,5 +641,6 @@ export function createSurvival(scene, hooks) {
 
   const hasBeast = () => Boolean(snapshot?.growth?.survival?.activeBeast);
   const isHouseBuilt = () => Boolean(snapshot?.growth?.survival?.houseLevel > 0);
-  return { accept, open, openHouse, renderSub, renderHouseCard, hasBeast, isHouseBuilt };
+  const eatenPets = () => snapshot?.growth?.survival?.eatenPets ?? [];
+  return { accept, open, openHouse, renderSub, renderHouseCard, renderEatenPets, hasBeast, isHouseBuilt, eatenPets };
 }

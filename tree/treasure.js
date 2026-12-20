@@ -3,7 +3,7 @@ import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { shashaImage } from './shasha-art.js?v=1.1.0';
 import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.0.0';
-import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.0.0';
+import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.1.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
@@ -173,6 +173,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     });
     hooks.onCampfire?.(saved.campfireUntil ?? 0, serverTime, saved.hotpotUntil ?? 0);
     hooks.onSurvival?.(saved, serverTime);
+    hooks.onFarm?.(saved, serverTime);
     // 首屏的庭院快照跟着宝箱同步一起回来，省掉一次独立的云函数调用（见 load() 的 withFeed）。
     if (result.feed) hooks.onFeed?.(result.feed);
   }
@@ -270,6 +271,11 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   function survive(item) {
     if (changing || !saved) return hooks.onGrowthError?.(changing ? '宝箱正在更新，请稍后再试。' : '请先同步后院。');
     return change('survival', item);
+  }
+
+  function farm(item) {
+    if (changing || !saved) return hooks.onGrowthError?.(changing ? '宝箱正在更新，请稍后再试。' : '请先同步后院。');
+    return change('farm', item);
   }
 
   function quotaNow() {
@@ -529,12 +535,6 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
         const message = purchased ? `${pet.name}已换上${style.name}。` : `${purchaseMessage(`${pet.name}的${style.name}`, price)}已自动穿上。`;
         button.addEventListener('click', () => changeOutfit(button, purchased ? 'equip-skin' : 'buy-skin', message));
         card.append(image, name, button);
-        if (purchased && sellPrices?.skins?.[id]) {
-          const sellBtn = createWardrobeButton(id, `卖出 +${sellPrices.skins[id]}`, `半价卖出${pet.name}的${style.name}`, false);
-          sellBtn.classList.add('wardrobe-sell');
-          sellBtn.addEventListener('click', () => sellLoot('sell-skin', { id, name: `${pet.name}的${style.name}` }, sellBtn));
-          card.append(sellBtn);
-        }
         cards.append(card);
       }
       group.append(header, cards);
@@ -583,12 +583,6 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       button.classList.add(purchased ? 'shop-use' : 'shop-buy');
       button.addEventListener('click', () => changeOutfit(button, purchased ? 'equip-skin' : 'buy-skin', purchased ? `已换上${treeName}。` : purchaseMessage(`${treeName}装扮`, price) + '已自动换上。'));
       card.append(icon, name, button);
-      if (purchased && sellPrices?.skins?.[id]) {
-        const sellBtn = createWardrobeButton(id, `卖出 +${sellPrices.skins[id]}`, `半价卖出${treeName}装扮`, false);
-        sellBtn.classList.add('wardrobe-sell');
-        sellBtn.addEventListener('click', () => sellLoot('sell-skin', { id, name: `${treeName}装扮` }, sellBtn));
-        card.append(sellBtn);
-      }
       treeCards.append(card);
     }
     treeGroup.append(treeHeader, treeCards);
@@ -773,7 +767,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const fromPouch = message === pouchStatus;
     if (item.opensMatch) {
       message.textContent = '';
-      const opened = await hooks.openShashaMatch?.(fromPouch ? open : shopTabGoods, () => {
+      const opened = await hooks.openShashaMatch?.(fromPouch ? (open ?? pouchToggle) : shopTabGoods, () => {
         if (chest.open) chest.close();
       });
       if (opened === false) message.textContent = '暂时打不开沙沙消消乐，请重试。';
@@ -782,7 +776,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (item.opensMahjong) {
       setPouchOpen(false);
       if (chest.open) chest.close();
-      hooks.openMahjong?.({ useTicket: (saved?.goods?.[item.id] ?? 0) > 0, returnFocus: returnFocus ? open : null });
+      hooks.openMahjong?.({ useTicket: (saved?.goods?.[item.id] ?? 0) > 0, returnFocus: returnFocus ? (open ?? pouchToggle) : null });
       return;
     }
     if (fromPouch) message.textContent = `正在使用${item.name}…`;
@@ -799,7 +793,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const surfaceOpen = chest.open;
     setPouchOpen(false);
     if (chest.open) chest.close();
-    if (returnFocus && surfaceOpen) open.focus({ preventScroll: true });
+    if (returnFocus && surfaceOpen) (open ?? pouchToggle)?.focus({ preventScroll: true });
     hooks.useItem?.(result.used ?? item.id, showCaption);
   }
 
@@ -1030,7 +1024,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     });
   });
 
-  open.addEventListener('click', () => {
+  open?.addEventListener('click', () => {
     setActive(false);
     setPouchOpen(false);
     setFeedback();
@@ -1138,5 +1132,5 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   }
 
   syncThrottled();
-  return { sync, syncThrottled, grow, survive, putAwayTools, openPouch, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
+  return { sync, syncThrottled, grow, survive, farm, putAwayTools, openPouch, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
 }
