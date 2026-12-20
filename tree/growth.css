@@ -1,6 +1,6 @@
 /* 院里的实物按落地点排序。枝头装饰和道具缩略图沿用同一份矢量图。 */
 #season-badge { pointer-events: auto; text-align: left; }
-#willow-entry { left: 11.6%; bottom: 38%; height: 6%; color: #fff; text-shadow: 0 1px 5px #436145; font-size: 1.2rem; }
+#willow-entry { left: 6%; bottom: 66%; height: 13%; color: #fff; text-shadow: 0 1px 5px #436145; font-size: 1.2rem; }
 #treasure-craft {
   display: inline-flex;
   align-items: center;
@@ -459,9 +459,9 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 
 /* 场景中真实呈现的房子、防御塔、猛兽 */
 .yard-shasha-house {
-  left: calc(100% - var(--field-inset) - var(--field-width) * .61);
-  bottom: var(--field-back);
-  width: min(13cqw, 19vh, 9.5rem);
+  left: 82.5%;
+  bottom: 66%;
+  width: min(9cqw, 14vh, 7.25rem);
   translate: -50% 0;
   padding: 0;
   border: 0;
@@ -778,115 +778,52 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .yard-beast .beast-tag { padding: .1rem .44rem; font-size: .68rem; }
 }
 
-/* 两侧以可滚动的整幅院子为基准，手机上限用视口宽，滑到边上就能看全一块地。 */
-.scene-depth {
-  --field-width: min(29cqw, 27rem, max(15rem, 54vh));
-  --field-inset: clamp(.45rem, 15cqw - var(--field-width) / 2, 3cqw);
-  --field-bottom: 3%;
-  --field-back: calc(var(--field-bottom) + var(--field-width) * .36);
-}
-@media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
-  .scene-depth {
-    --field-width: min(29cqw, 92vw, 24rem, max(13rem, 48vh));
-    --field-bottom: max(calc(var(--scene-bottom-inset) + 4.4rem), 11%);
-  }
-}
-
+/* 围栏和木牌已经画在底图上。按钮跟随整幅画缩放，透明处让出河岸和秋千。 */
+.scene-depth { --field-back: 57%; }
 .yard-farm-plot, .yard-ranch-pen {
-  --field-turf: #adca7b;
-  --field-leaf: #698f4b;
-  --field-tip: #b2d87c;
-  --field-flower: #ff98b1;
-  bottom: var(--field-bottom);
-  width: var(--field-width);
+  top: 30.44%;
+  overflow: visible;
   padding: 0;
   border: 0;
-  border-radius: 16%;
   background: transparent;
-  line-height: 1;
+  color: inherit;
   cursor: pointer;
 }
-.yard-farm-plot { left: var(--field-inset); }
-.yard-ranch-pen { right: var(--field-inset); }
-/* 透明的天际部分让出点击，保留栏后小屋、工坊摆件的入口。 */
+.yard-farm-plot { left: 0; }
+.yard-ranch-pen { right: 0; }
 .yard-farm-plot::after, .yard-ranch-pen::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   pointer-events: auto;
 }
-.yard-farm-plot::after { clip-path: polygon(0 35%, 11% 24%, 12% 2%, 30% 2%, 33% 22%, 90% 20%, 100% 47%, 97% 98%, 2% 98%); }
-.yard-ranch-pen::after { clip-path: polygon(0 43%, 12% 20%, 59% 19%, 67% 1%, 88% 1%, 100% 29%, 97% 98%, 2% 98%); }
+.yard-farm-plot::after { clip-path: polygon(0 18%, 16% 16%, 23% 8%, 35% 12%, 93% 15%, 100% 32%, 96% 90%, 77% 100%, 0 100%); }
+.yard-ranch-pen::after { clip-path: polygon(0 32%, 15% 19%, 55% 16%, 62% 1%, 100% 1%, 100% 100%, 25% 100%, 0 83%); }
 .scene.is-digging :is(.yard-farm-plot, .yard-ranch-pen)::after { pointer-events: none; }
-
-.scene[data-season="summer"] :is(.yard-farm-plot, .yard-ranch-pen) {
-  --field-turf: #92bb63;
-  --field-leaf: #427c44;
-  --field-tip: #94c65c;
-  --field-flower: #ffe06d;
-}
-.scene[data-season="autumn"] :is(.yard-farm-plot, .yard-ranch-pen) {
-  --field-turf: #d8ad62;
-  --field-leaf: #947331;
-  --field-tip: #e1ad48;
-  --field-flower: #db7544;
-}
-.scene[data-season="winter"] :is(.yard-farm-plot, .yard-ranch-pen) {
-  --field-turf: #e3eff6;
-  --field-leaf: #759186;
-  --field-tip: #c1d9d6;
-}
-.fm-autumn, .fm-summer, .fm-snow, .scene[data-season="winter"] .fm-blooms { display: none; }
-.scene[data-season="autumn"] .fm-autumn { display: inline; }
-.scene[data-season="summer"] .fm-summer {
-  display: inline;
-  opacity: var(--night, 0);
-  filter: drop-shadow(0 0 3px #f6ff65);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .scene[data-season="summer"][data-period="night"] .fm-summer ellipse {
-    animation: fm-firefly 3s ease-in-out var(--fly-delay, 0s) infinite alternate;
-  }
-  .fm-summer ellipse:nth-child(even) { --fly-delay: -2s; }
-}
-@keyframes fm-firefly { from { opacity: .24; } to { transform: translate(3px, -6px); } }
-.scene[data-season="winter"] .fm-snow { display: inline; }
-.fm-light { opacity: var(--night, 0); filter: brightness(1.65); }
-.farm-bed-svg, .ranch-pen-svg, .field-front, .yard-plot-crops, .yard-ranch-herd {
+.yard-plot-crops, .yard-ranch-herd { position: absolute; inset: 0; }
+.farm-sprite {
   display: block;
-  width: 100%;
-  height: auto;
+  aspect-ratio: 1;
+  background: url('./yard-art/farm.webp?v=1') no-repeat 0 0 / 400% 300%;
   pointer-events: none;
-  filter: brightness(calc(1 - var(--night, 0) * .36)) saturate(calc(1 - var(--night, 0) * .18));
 }
-.field-front, .yard-plot-crops, .yard-ranch-herd { position: absolute; inset: 0; }
-.field-front { transition: filter .2s ease; }
-:is(.yard-farm-plot, .yard-ranch-pen):is(:hover, :focus-visible) .field-front {
-  filter: brightness(calc(1.08 - var(--night, 0) * .24)) drop-shadow(0 2px 2px #57362038);
-}
-
 .plot-crop, .ranch-critter {
   position: absolute;
-  translate: -50% -87%;
+  translate: -50% calc(-1 * var(--foot));
+  transform-origin: center var(--foot);
+  filter: var(--yard-light) drop-shadow(.08rem .15rem .1rem #44320447);
 }
-.plot-crop { width: 25%; }
-.plot-crop svg, .ranch-critter svg { display: block; width: 100%; height: auto; transform-origin: center 88%; }
-.plot-crop.is-ready svg {
-  animation: fm-crop-pulse 1.6s ease-in-out infinite alternate;
-  filter: drop-shadow(0 0 4px #ffe77f88);
-}
-.ranch-critter { width: 28%; translate: -50% -90%; }
-.yard-ranch-herd[data-size="1"] .ranch-critter { width: 38%; }
-.yard-ranch-herd[data-size="2"] .ranch-critter { width: 33%; }
-.ranch-critter.is-sheep:nth-child(odd), .ranch-critter.is-cow:nth-child(even) { scale: -1 1; }
-.ranch-critter.is-sheep:nth-child(odd) .ranch-bubble, .ranch-critter.is-cow:nth-child(even) .ranch-bubble { scale: -1 1; }
-.ranch-critter.is-cow svg { animation: fm-cow-sway 2.8s ease-in-out infinite alternate; }
-.ranch-critter.is-sheep svg { animation: fm-sheep-hop 2.4s ease-in-out infinite; }
-.ranch-critter:nth-child(even) svg { animation-delay: -.9s; }
+.plot-crop { width: 27.5%; }
+.plot-crop.is-sprout { width: 21%; }
+.plot-crop.is-growing { width: 24%; }
+.ranch-critter { width: 27%; }
+.ranch-critter.is-sheep { width: 25%; }
+.yard-ranch-herd[data-size="1"] .ranch-critter { width: 31%; }
+.yard-ranch-herd[data-size="2"] .ranch-critter { width: 29%; }
 .ranch-bubble {
   position: absolute;
-  left: 45%;
-  top: -8%;
+  left: 50%;
+  top: -4%;
   translate: -50% 0;
   font-style: normal;
   font-size: clamp(.72rem, 1.3cqw, 1rem);
@@ -894,14 +831,13 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   border-radius: 50%;
   background: #fff9e2ea;
   box-shadow: 0 1px 4px #71422945;
-  animation: fm-ready-bob 1.4s ease-in-out infinite alternate;
 }
 .farm-harvest {
   position: absolute;
-  left: 50%;
-  top: 1%;
+  left: 56%;
+  top: 92%;
   translate: -50% 0;
-  padding: .3rem .58rem;
+  padding: .22rem .55rem;
   border-radius: 1rem;
   border: 1px solid #fff4c8;
   color: #643810;
@@ -910,15 +846,23 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   white-space: nowrap;
   font-size: clamp(.73rem, 1.15cqw, .9rem);
   font-weight: 700;
-  pointer-events: auto;
 }
-.scene.is-digging .farm-harvest { pointer-events: none; }
+.yard-ranch-pen .farm-harvest { left: 49%; }
+:is(.yard-farm-plot, .yard-ranch-pen):is(:hover, :focus-visible)::before {
+  content: "";
+  position: absolute;
+  inset: 75% 22% 5% 32%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #fff2b35e, transparent 72%);
+}
 @keyframes fm-ready-bob { to { translate: -50% -.18rem; } }
-@keyframes fm-crop-pulse { to { transform: translateY(-2px); } }
-@keyframes fm-cow-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
-@keyframes fm-sheep-hop { 0%, 80%, 100% { transform: translateY(0); } 90% { transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) {
-  .plot-crop.is-ready svg, .ranch-critter svg, .ranch-bubble { animation: none; }
+@keyframes fm-crop-sway { from { rotate: -1deg; } to { rotate: 1.6deg; } }
+@keyframes fm-graze { 50% { scale: 1.01 .97; } }
+@media (prefers-reduced-motion: no-preference) {
+  .plot-crop.is-ready { animation: fm-crop-sway 2.9s ease-in-out infinite alternate; }
+  .ranch-critter { animation: fm-graze 3.8s ease-in-out infinite; }
+  :is(.plot-crop, .ranch-critter):nth-child(even) { animation-delay: -1.35s; }
+  .ranch-bubble { animation: fm-ready-bob 1.4s ease-in-out infinite alternate; }
 }
 
 .sv-badge.is-farm { background: linear-gradient(150deg, #6dc45f, #2f8b4e); }
@@ -946,7 +890,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background: var(--ios-tint-jade, rgba(47, 184, 142, .18));
   box-shadow: 0 2px 8px -3px rgba(24, 134, 103, .45);
 }
-.fm-seed-glyph { font-size: 1.25rem; line-height: 1.1; }
+.fm-seed-chip .farm-sprite { width: 2.15rem; }
 .fm-seed-chip small { font-size: .66rem; color: var(--ui-muted); }
 .fm-plot-grid {
   display: grid;
@@ -964,7 +908,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background: var(--ios-glass-card, rgba(255, 255, 255, .68));
   text-align: center;
 }
-.fm-plot-card svg { width: 2.6rem; height: 2.6rem; }
+.fm-plot-card .farm-sprite { width: 2.6rem; margin: auto; }
 .fm-plot-card.is-ready {
   border-color: rgba(235, 174, 52, .7);
   background: var(--ios-tint-gold, rgba(255, 224, 128, .22));
@@ -973,15 +917,5 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .fm-plot-card .growth-pick, .fm-plot-card .growth-action { width: 100%; font-size: .7rem; padding: .24rem .3rem; min-height: 1.9rem; }
 .fm-cd { font-size: .68rem; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
 .fm-animal-thumb { flex: none; width: 3.1rem; display: grid; place-items: center; }
-.fm-animal-thumb svg { width: 100%; height: auto; }
+.fm-animal-thumb .farm-sprite { width: 100%; }
 .fm-row-btns { display: inline-flex; gap: .28rem; flex: none; align-items: center; }
-/* 石头和叶堆留在两块地之间，窄桌面也给伙伴留出转身的空隙。 */
-.scene-depth .pet { max-width: 10.5cqw; }
-.scene-depth .leaf-pile {
-  left: max(26%, var(--field-inset) + var(--field-width) + 5.5cqw);
-  width: min(9cqw, 7rem);
-}
-.scene-depth .basking-stone {
-  left: min(70%, 100% - var(--field-inset) - var(--field-width) - 5.5cqw);
-  width: min(8cqw, 6rem);
-}

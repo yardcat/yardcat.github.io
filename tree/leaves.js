@@ -21,9 +21,14 @@ export function createLeafLayer(canvas, scene, tree) {
   let dpr = 1;
   let phase = 'growing';
   let treeStyle = '';
-  let season = '';
+  let season = scene.dataset.season;
+  const snowy = () => !treeStyle && season === 'winter';
+  const keepsGround = () => !snowy() && !disappearingFruit();
   const disappearingFruit = () => treeStyle === 'tree-ginseng' && season === 'autumn';
-  const paletteFor = () => treeStyle === 'tree-ginseng' ? (season === 'autumn' ? ginsengPalette : maplePalettes.green)
+  // 原画的叶色由当前季节决定，生长阶段仍控制落叶的数量和频率。
+  const paletteFor = () => !treeStyle
+    ? (season === 'autumn' ? leafPalettes.fruiting : leafPalettes.growing)
+    : treeStyle === 'tree-ginseng' ? (season === 'autumn' ? ginsengPalette : maplePalettes.green)
     : treeStyle === 'tree-money' ? (season === 'autumn' ? moneyPalette : maplePalettes.green)
     : treeStyle === 'tree-gold' ? (season === 'autumn' ? goldPalette : maplePalettes.green)
       : treeStyle === 'tree-cherry' ? cherryPalette : treeStyle === 'tree-maple' ? maplePalettes[season === 'autumn' ? 'autumn' : 'green'] : leafPalettes[phase];
@@ -74,7 +79,7 @@ export function createLeafLayer(canvas, scene, tree) {
 
   function groundPoint() {
     const box = treeBox();
-    const baseY = box.top + box.height * (506 / 540);
+    const baseY = box.top + box.height * (treeStyle ? 506 / 540 : .98);
     const x = box.left + box.width * (.5 + (Math.random() - .5) * .62);
     const y = baseY + (Math.random() - .25) * height * .07;
     return [x, y];
@@ -119,7 +124,7 @@ export function createLeafLayer(canvas, scene, tree) {
       needsRedraw = true;
     }
     const palette = paletteFor();
-    while (!disappearingFruit() && ground.length < GROUND_TARGET[phase]) {
+    while (keepsGround() && ground.length < GROUND_TARGET[phase]) {
       const [x, y] = groundPoint();
       addGround(x, y, pick(palette));
     }
@@ -201,7 +206,7 @@ export function createLeafLayer(canvas, scene, tree) {
       leaf.rotation += (leaf.spin + wind * .01) * dt;
       if (leaf.y >= leaf.landingY) {
         falling.splice(i, 1);
-        if (!disappearingFruit() && leaf.x > 0 && leaf.x < width) addGround(leaf.x, leaf.landingY, leaf.color, leaf.size, leaf.rotation);
+        if (keepsGround() && leaf.x > 0 && leaf.x < width) addGround(leaf.x, leaf.landingY, leaf.color, leaf.size, leaf.rotation);
         continue;
       }
       if (leaf.x < -30 || leaf.x > width + 30) { falling.splice(i, 1); }
@@ -214,7 +219,14 @@ export function createLeafLayer(canvas, scene, tree) {
     context.clearRect(0, 0, width, height);
     context.drawImage(groundCanvas, 0, 0, width, height);
     for (const leaf of falling) {
-      paintLeaf(context, leaf.x, leaf.y, leaf.size, leaf.rotation, leaf.color);
+      if (snowy()) {
+        context.fillStyle = '#f5fbff';
+        context.beginPath();
+        context.arc(leaf.x, leaf.y, leaf.size * .23, 0, Math.PI * 2);
+        context.fill();
+      } else {
+        paintLeaf(context, leaf.x, leaf.y, leaf.size, leaf.rotation, leaf.color);
+      }
     }
     needsRedraw = falling.length > 0;
   }

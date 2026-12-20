@@ -220,7 +220,7 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
     'luck-spray'(say) {
       const { width, height } = scene.getBoundingClientRect();
       for (const x of [.28, .5, .72]) fx.burst(x * width, height * .52, 'star', 18, '#ffd66b');
-      if (!reducedMotion.matches) fishJump(width * .5, height * .74);
+      if (!reducedMotion.matches) fishJump(width * .57, height * .406);
       say(ITEM_EFFECT_COPY.fortuneTitle, ITEM_EFFECT_COPY.fortunes[Math.floor(Math.random() * ITEM_EFFECT_COPY.fortunes.length)]);
     },
     'sunset-battery'(say) {

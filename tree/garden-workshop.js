@@ -5,13 +5,13 @@ import { shashaImage } from './shasha-art.js?v=1.1.0';
 
 // 树上的小物用树冠坐标，随树干缩放。地上物件用院子坐标，由 groundDepth 接管遮挡。
 const spots = {
-  path: [38, 5, 15], chime: [73, 45, 10, true], toy: [40, 8, 6], ice: [74, 22, 6],
-  plot: [19, 16, 11], nest: [31, 51, 12, true], den: [36, 21, 10], dock: [67, 20, 13],
-  bench: [27, 23, 10], lamp: [59, 13, 11], grill: [58, 5, 8], burrow: [9, 22, 8],
-  sky: [89, 60, 8], house: [58, 51, 19, true], twig: [35, 35, 14, true],
-  light: [49, 44, 72, true], wrap: [50, 13, 13, true], ring: [50, 9, 7, true],
-  wukong: [36, 17, 8], daiyu: [43, 10, 5], guanyu: [64, 5, 5], 'liu-suifeng': [68, 3, 7],
-  snowman: [31, 11, 8], wreath: [42, 32, 12, true], firefly: [65, 27, 9, true], leaves: [42, 32, 12, true],
+  path: [46, 2, 12], chime: [78, 43, 8, true], toy: [41, 14, 5], ice: [77, 9, 5],
+  plot: [25, 3, 9], nest: [17, 50, 9, true], den: [38, 53, 7], dock: [62, 52, 10],
+  bench: [35, 41, 7], lamp: [63, 18, 7], grill: [55, 6, 6], burrow: [7, 3, 6],
+  sky: [80, 79, 6], house: [55, 55, 13, true], twig: [35, 48, 10, true],
+  light: [49, 44, 72, true], wrap: [50, 15, 13, true], ring: [50, 9, 7, true],
+  wukong: [36, 17, 6], daiyu: [43, 10, 5], guanyu: [64, 5, 5], 'liu-suifeng': [68, 3, 7],
+  snowman: [31, 11, 7], wreath: [42, 32, 10, true], firefly: [65, 27, 9, true], leaves: [42, 32, 12, true],
 };
 const actions = {
   path: '找星星', chime: '听风铃', toy: '扔骨头', ice: '赏雪', plot: '去花圃', nest: '听鸟鸣', den: '找水獭',
@@ -49,8 +49,7 @@ export function createWorkshop(ui, journey, album) {
       node.setAttribute('aria-label', label);
     } else node.setAttribute('aria-hidden', 'true');
     node.style.left = x + '%';
-    node.style.bottom = ['plot', 'bench', 'ice', 'burrow'].includes(id)
-      ? `max(${bottom}%, var(--field-back))` : bottom + '%';
+    node.style.bottom = bottom + '%';
     node.style.width = width + '%';
     if (!inTree) node.dataset.ground = '.86';
     if (id === 'ring') node.dataset.years = years;

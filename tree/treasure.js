@@ -939,12 +939,12 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     dig(x, y);
   }, true);
 
-  // 键盘挖宝：焦点在场景上时回车/空格，挖右侧草地那一小片（原虚线圆圈的位置）。
+  // 键盘挖宝避开两侧围栏，把铲子落在石径旁的草地上。
   scene.addEventListener('keydown', event => {
     if (!active || event.target !== scene || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
     const box = scene.getBoundingClientRect();
-    dig(box.left + box.width * .83, box.top + box.height * .83);
+    dig(box.left + box.width * .54, box.top + box.height * .79);
   });
   shovel.addEventListener('click', async event => {
     if (active) {

@@ -1,12 +1,21 @@
 import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.5.0';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.0';
 
+// 起点留给沙沙和小狗相遇，沿石径穿过草坪，两端都留出半个人身宽。
 const STROLL_POINTS = [
-  { x: 29, bottom: 13 },
-  { x: 55, bottom: 16 },
-  { x: 76, bottom: 16 },
-  { x: 43, bottom: 12 },
+  { x: 39.5, bottom: 24 },
+  { x: 52, bottom: 34 },
+  { x: 60, bottom: 23 },
+  { x: 47, bottom: 18 },
 ];
+
+const STROLL_ART = {
+  walk: 'walk',
+  reach: 'gestures',
+  pet: 'gestures',
+  mirror: 'gestures',
+  snack: 'gestures',
+};
 
 function touchDirection(walkerRect, targetRect) {
   if (!walkerRect.width || !walkerRect.height || !targetRect.width || !targetRect.height) return 0;
@@ -45,6 +54,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     return loadSheet(next, outfit).then(sheet => {
       // 换装或动作切换后，较早结束的图片加载不能覆盖当前造型。
       if (request !== artRequest || outfit !== getOutfit() || !sheet) return false;
+      walker.toggleAttribute('data-illustrated', Boolean(sheet.dataset.illustrated));
       sprite.style.backgroundImage = `url("${sheet.src}")`;
       if (!ready) { ready = true; update(); }
       return true;
@@ -66,8 +76,8 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   function syncDepth() {
     const rect = walker.getBoundingClientRect();
     if (!rect.height) return;
-    // 行走图的鞋底在画面高度约 91% 处，下面是透明留白。
-    const foot = rect.top + rect.height * .91;
+    const baseline = walker.hasAttribute('data-illustrated') ? .88 : .91;
+    const foot = rect.top + rect.height * baseline;
     const yard = walker.parentElement.getBoundingClientRect();
     groundDepth.place(walker, foot - yard.top, 7);
     if (leg && yard.width) critters?.followWalker((rect.left + rect.width / 2 - yard.left) / yard.width * 100);
@@ -221,7 +231,11 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     if (visible) syncDepth();
     if (visible && !motion.matches && !leg && pose === 'walk') {
       clearTimeout(timer);
-      timer = setTimeout(walk, 700);
+      timer = setTimeout(() => {
+        const target = findTouchTarget();
+        if (target?.kind === 'reach' && performance.now() >= petCooldownUntil) startActivity('reach');
+        else walk();
+      }, 700);
     }
   }
 
@@ -255,13 +269,19 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
   let endTimer;
   let leaveSwing;
 
-  function loadSheet(id, selected = outfit) {
-    const key = `${selected}:${id}`;
+  function loadSheet(id, selected = outfit, fallback = false) {
+    // 只替换后院默认散步造型，已购装扮和舞台表演保留自己的动作表。
+    const illustration = !selected && !fallback && STROLL_ART[id];
+    const key = illustration || `${selected}:${id}`;
     if (sheets.has(key)) return sheets.get(key);
     const sheet = new Image();
-    sheet.src = shashaImage(id, selected);
+    if (illustration) sheet.dataset.illustrated = '1';
+    sheet.src = illustration
+      ? new URL(`./yard-art/${illustration}.webp?v=1`, import.meta.url).href
+      : shashaImage(id, selected);
     const loading = sheet.decode().then(() => sheet, () => {
       sheets.delete(key);
+      if (illustration) return loadSheet(id, '', true);
       return selected ? loadSheet(id, '') : null;
     });
     sheets.set(key, loading);
