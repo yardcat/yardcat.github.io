@@ -184,10 +184,23 @@ export function applyFarm(state, payload, now) {
     const stats = computeStats(sv);
     farm.products[id] -= 1;
     if (farm.products[id] === 0) delete farm.products[id];
-    if (spec.stamina) sv.stamina = Math.min(stats.maxStamina, sv.stamina + spec.stamina + stats.foodBonus);
-    if (spec.hp) sv.hp = Math.min(stats.maxHp, sv.hp + spec.hp);
-    if (spec.mana) sv.mana = Math.min(stats.maxMana, sv.mana + spec.mana);
-    return msg(`沙沙开心地吃了${spec.name}，精神满满！`);
+    const parts = [];
+    if (spec.stamina) {
+      const st = spec.stamina + stats.foodBonus;
+      sv.stamina = Math.min(stats.maxStamina, sv.stamina + st);
+      parts.push(`沙沙体力+${st}`);
+    }
+    const liuParts = [];
+    if (spec.hp) {
+      sv.hp = Math.min(stats.maxHp, sv.hp + spec.hp);
+      liuParts.push(`生命+${spec.hp}`);
+    }
+    if (spec.mana) {
+      sv.mana = Math.min(stats.maxMana, sv.mana + spec.mana);
+      liuParts.push(`法力+${spec.mana}`);
+    }
+    if (liuParts.length) parts.push(`柳随风${liuParts.join('、')}`);
+    return msg(`享用了${spec.name}：${parts.join('，')}！`);
   }
 
   return fail('不支持这项农田牧场操作。');

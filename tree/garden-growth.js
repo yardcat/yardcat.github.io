@@ -1,7 +1,7 @@
 import { GROWTH_COPY as copy, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.5.0';
 import { BOND_GAIN, BOND_MARKS, LEVEL_XP, PET_IDS, XP, bondStage, gardenDay, levelOf } from './growth-rules.mjs?v=1.1.0';
 import { addControls, describe } from './growth-ui.js?v=1.0.0';
-import { createWorkshop } from './garden-workshop.js?v=1.3.0';
+import { createWorkshop } from './garden-workshop.js?v=1.4.0';
 import { createJourney } from './garden-journey.js?v=1.0.1';
 import { createMemories } from './garden-memories.js?v=1.0.2';
 import { shashaImage } from './shasha-art.js?v=1.1.0';
@@ -356,9 +356,9 @@ export function createGardenGrowth(scene, book, hooks) {
 
   function drawWishes() {
     body.append(subTabs([
-      ['skills', '状态·技能'],
-      ['magic', '魔法·装备'],
-      ['defense', survival?.()?.hasBeast?.() ? '⚠ 防卫' : '防卫'],
+      ['skills', '沙沙 · 体力'],
+      ['magic', '随风 · 战备'],
+      ['defense', survival?.()?.hasBeast?.() ? '⚠ 随风迎战' : '随风 · 迎战'],
     ], shashaSub, key => { shashaSub = key; }));
     survival?.()?.renderSub?.(body, shashaSub);
   }
@@ -521,7 +521,7 @@ export function createGardenGrowth(scene, book, hooks) {
   });
   entry.addEventListener('click', () => open());
   get('cabin-entry').addEventListener('click', () => open('build'));
-  for (const node of scene.querySelectorAll('#shasha-walker, .stage-wishes')) node.addEventListener('click', () => open());
+  for (const node of scene.querySelectorAll('#shasha-walker, .stage-wishes')) node.addEventListener('click', () => open('wishes', 'skills'));
   seat.addEventListener('click', () => growth?.swing.built ? ride() : open('build'));
   syncButton.addEventListener('click', () => refresh(true));
   get('growth-close').addEventListener('click', () => book.close());

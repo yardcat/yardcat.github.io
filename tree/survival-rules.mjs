@@ -89,7 +89,7 @@ export const SURVIVAL_ITEMS = {
   'gold-bar': { name: '金锭', category: 'bar', price: 55, glyph: '🥇' },
   torch: { name: '火把', category: 'bar', price: 4, glyph: '🔥' },
 
-  // 食物与药剂（吃东西恢复体力/生命/法力）
+  // 食物与药剂（体力归沙沙，生命与法力归护卫柳随风）
   'baked-fruit': { name: '烤果子', category: 'food', price: 8, glyph: '🍎', stamina: 28, hp: 18 },
   'roasted-meat': { name: '烤兽排', category: 'food', price: 20, glyph: '🍖', stamina: 55, hp: 35 },
   'berry-bread': { name: '果酱面包', category: 'food', price: 14, glyph: '🍞', stamina: 45, hp: 22 },
@@ -105,7 +105,7 @@ export const SURVIVAL_ITEMS = {
   alchemy: { name: '炼金台', category: 'station', price: 32, glyph: '⚗️', station: true },
   loom: { name: '织布机', category: 'station', price: 28, glyph: '🧵', station: true },
 
-  // 武器 / 防具 / 法杖
+  // 武器 / 防具 / 法杖（由护卫柳随风装备）
   'wood-sword': { name: '木剑', category: 'gear', price: 10, glyph: '🗡️', slot: 'weapon', atk: 8 },
   'copper-sword': { name: '铜阔剑', category: 'gear', price: 28, glyph: '⚔️', slot: 'weapon', atk: 16 },
   'iron-sword': { name: '铁长剑', category: 'gear', price: 46, glyph: '⚔️', slot: 'weapon', atk: 26 },
@@ -123,18 +123,18 @@ export const SURVIVAL_ITEMS = {
   'arrow-tower': { name: '木箭塔', category: 'tower', price: 24, glyph: '🏹', tower: true, towerAtk: 14, towerDef: 3, desc: '自动射出木箭，抵御来犯猛兽。' },
   'cannon-tower': { name: '石炮塔', category: 'tower', price: 58, glyph: '💣', tower: true, towerAtk: 28, towerDef: 6, desc: '重石炮弹轰击老虎与棕熊。' },
   'frost-tower': { name: '冰晶塔', category: 'tower', price: 76, glyph: '❄️', tower: true, towerAtk: 34, towerDef: 8, slow: 0.2, desc: '发射寒冰射线，削弱猛兽攻击力。' },
-  'gold-tower': { name: '金光法塔', category: 'tower', price: 120, glyph: '🌟', tower: true, towerAtk: 52, towerDef: 12, manaRegen: 6, desc: '神圣金光守卫小院并回复法力。' },
+  'gold-tower': { name: '金光法塔', category: 'tower', price: 120, glyph: '🌟', tower: true, towerAtk: 52, towerDef: 12, manaRegen: 6, desc: '神圣金光守卫小院并为柳随风回复法力。' },
 
   // 房子室内家具布置（进入房子后合成与摆放）
   'furn-bed': { name: '软木大床', category: 'furniture', price: 26, glyph: '🛏️', furniture: true, slot: 'bed', sleepBonus: 12, desc: '夜晚在屋里睡觉额外回复体力。' },
   'furn-table': { name: '圆木餐桌', category: 'furniture', price: 20, glyph: '🍽️', furniture: true, slot: 'table', foodBonus: 6, desc: '吃饭更香，额外回复体力。' },
   'furn-sofa': { name: '云朵沙发', category: 'furniture', price: 28, glyph: '🛋️', furniture: true, slot: 'sofa', maxStamina: 15, desc: '沙沙更惬意，体力上限 +15。' },
   'furn-lamp': { name: '暖光落地灯', category: 'furniture', price: 18, glyph: '🪔', furniture: true, slot: 'lamp', sleepBonus: 4, desc: '夜里屋子亮起柔光，睡眠更香。' },
-  'furn-shelf': { name: '绘本书架', category: 'furniture', price: 32, glyph: '📚', furniture: true, slot: 'shelf', maxMana: 25, desc: '法力上限 +25，魔法更顺手。' },
+  'furn-shelf': { name: '绘本书架', category: 'furniture', price: 32, glyph: '📚', furniture: true, slot: 'shelf', maxMana: 25, desc: '护卫柳随风法力上限 +25，施法更顺手。' },
   'furn-rug': { name: '暖绒地毯', category: 'furniture', price: 24, glyph: '🧶', furniture: true, slot: 'rug', sleepBonus: 5, desc: '踩上去软乎乎，睡觉额外回体力。' },
-  'furn-hearth': { name: '砖砌壁炉', category: 'furniture', price: 48, glyph: '🔥', furniture: true, slot: 'hearth', def: 6, sleepBonus: 6, desc: '冬夜温暖全屋，防御 +6 并加回体。' },
+  'furn-hearth': { name: '砖砌壁炉', category: 'furniture', price: 48, glyph: '🔥', furniture: true, slot: 'hearth', def: 6, sleepBonus: 6, desc: '冬夜温暖全屋，柳随风防御 +6 并加沙沙回体。' },
   'furn-window': { name: '彩绘花窗', category: 'furniture', price: 30, glyph: '🪟', furniture: true, slot: 'window', desc: '窗外四季景致尽收眼底。' },
-  'furn-painting': { name: '星空挂画', category: 'furniture', price: 36, glyph: '🖼️', furniture: true, slot: 'painting', magicBonus: 8, desc: '魔法伤害 +8，装点温暖小屋。' },
+  'furn-painting': { name: '星空挂画', category: 'furniture', price: 36, glyph: '🖼️', furniture: true, slot: 'painting', magicBonus: 8, desc: '柳随风魔法伤害 +8，装点温暖小屋。' },
 };
 
 // 食物在既有道具/宝物中的回复数值
@@ -187,7 +187,7 @@ export const CRAFT_RECIPES = [
   { id: 'mana-potion', station: 'alchemy', cost: { gold: 2, glass: 1, crystal: 1 }, count: 1 },
   { id: 'energy-potion', station: 'alchemy', cost: { fruit: 2, flower: 2, 'gold-ore': 1 }, count: 1 },
 
-  // 武器 / 防具 / 法杖
+  // 武器 / 防具 / 法杖（由护卫柳随风装备）
   { id: 'wood-sword', station: 'workbench', cost: { plank: 5 }, count: 1 },
   { id: 'wood-armor', station: 'workbench', cost: { plank: 8 }, count: 1 },
   { id: 'copper-sword', station: 'anvil', cost: { 'copper-bar': 4, plank: 2 }, count: 1 },
@@ -264,15 +264,15 @@ export const TASK_BY_ID = Object.fromEntries(SKILL_TASKS.map(t => [t.id, t]));
 export const HOUSE_LEVELS = [
   { level: 1, name: '暖木小屋', cost: { wood: 10, stone: 6, sand: 4 }, sleepBase: 12, desc: '挡风避雨的小屋，晚上沙沙会进屋睡觉并恢复体力。' },
   { level: 2, name: '花窗洋房', cost: { plank: 10, stone: 12, glass: 4, 'iron-bar': 3 }, sleepBase: 18, desc: '更宽敞的木石洋房，夜间回复更快，可摆设更多家具。' },
-  { level: 3, name: '星光别墅', cost: { plank: 16, glass: 8, 'silver-bar': 4, 'gold-bar': 2 }, sleepBase: 26, desc: '小院里的梦幻家园，夜晚大幅恢复体力与生命。' },
+  { level: 3, name: '星光别墅', cost: { plank: 16, glass: 8, 'silver-bar': 4, 'gold-bar': 2 }, sleepBase: 26, desc: '小院里的梦幻家园，夜晚大幅恢复沙沙体力与柳随风生命。' },
 ];
 
-// ---------- 5. 魔法技能 ----------
+// ---------- 5. 魔法技能（护卫柳随风专属） ----------
 export const SPELLS = {
-  fireball: { name: '火球术', manaCost: 18, cost: { coal: 4, gold: 3 }, desc: '引爆烈焰重创猛兽，造成高额魔法伤害。' },
-  frost: { name: '冰霜新星', manaCost: 22, cost: { crystal: 3, glass: 2 }, desc: '冰封猛兽并使其本次攻击力降低 35%。' },
-  heal: { name: '治愈微风', manaCost: 20, cost: { flower: 4, fruit: 3 }, desc: '轻风拂面，恢复沙沙 45 生命与 24 体力。' },
-  shield: { name: '星光护盾', manaCost: 24, cost: { amethyst: 1, 'silver-bar': 1 }, desc: '唤起护盾，本战防御 +16 并反弹伤害。' },
+  fireball: { name: '火球术', manaCost: 18, cost: { coal: 4, gold: 3 }, desc: '柳随风引爆烈焰重创猛兽，造成高额魔法伤害。' },
+  frost: { name: '冰霜新星', manaCost: 22, cost: { crystal: 3, glass: 2 }, desc: '柳随风冰封猛兽并使其本次攻击力降低 35%。' },
+  heal: { name: '治愈微风', manaCost: 20, cost: { flower: 4, fruit: 3 }, desc: '柳随风唤起轻风，恢复自身 45 生命并帮沙沙恢复 24 体力。' },
+  shield: { name: '星光护盾', manaCost: 24, cost: { amethyst: 1, 'silver-bar': 1 }, desc: '柳随风唤起护盾，本战防御 +16 并反弹伤害。' },
 };
 
 // ---------- 6. 猛兽袭击 ----------
@@ -310,7 +310,7 @@ export function pickBeast(wave = 1) {
   };
 }
 
-// 计算沙沙当前综合战斗属性（含武器、防具、建筑技能、房屋家具、防御塔）
+// 计算属性：stamina/sleepRate/foodBonus 归沙沙，hp/mana/atk/def/magicBonus/塔属性归护卫柳随风。
 export function computeStats(survival) {
   const bLv = skillLevel(survival.skills?.building ?? 0);
   const wItem = SURVIVAL_ITEMS[survival.equipped?.weapon];

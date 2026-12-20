@@ -2,7 +2,9 @@ import {
   CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS,
   RANCH_ANIMALS, RANCH_CAPACITY, animalReady, cropStage,
 } from './farm-rules.mjs?v=1.0.0';
-import { FIELD_SIZE, PLOT_SLOTS, animalArt, cropArt } from './farm-art.js?v=1.2.0';
+import {
+  FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldCropSvg, fieldFrontSvg, ranchAnimalSvg, ranchPenSvg,
+} from './farm-art.js?v=1.3.0';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -25,12 +27,12 @@ function fmtLeft(ms) {
   return `${s}秒`;
 }
 
-// 按实际头数错开前后排，四只满栏时仍能看到每一只。
+// 按实际头数错开前后排，四只满栏时避开右后角畜棚与饮水槽。
 const HERD_SPOTS = [
-  [[246, 282]],
-  [[188, 225], [351, 308]],
-  [[205, 205], [145, 304], [355, 280]],
-  [[205, 205], [144, 290], [357, 275], [322, 355]],
+  [[230, 252]],
+  [[176, 212], [312, 268]],
+  [[192, 200], [142, 274], [326, 260]],
+  [[192, 196], [146, 268], [326, 240], [306, 296]],
 ];
 
 function placeAt(node, [x, y]) {
@@ -75,18 +77,16 @@ export function createFarm(scene, hooks) {
     }
   }
 
-  function mountField(kind, id, label, layerClass) {
+  function mountField(kind, id, label, landscape, layerClass) {
     const node = btn('', () => open(kind), 'garden-prop ' + id);
     node.id = id;
-    node.dataset.ground = '.96';
-    node.style.width = FIELD_SIZE.width / 1774 * 100 + '%';
-    node.style.height = FIELD_SIZE.height / 887 * 100 + '%';
+    node.dataset.ground = '.95';
     node.setAttribute('aria-haspopup', 'dialog');
     node.setAttribute('aria-controls', 'farm-dialog');
     const contents = el('span', layerClass);
     const count = el('span', 'farm-harvest');
     count.hidden = true;
-    node.append(contents, count);
+    node.append(landscape, contents, fieldFrontSvg(kind, label), count);
     depthLayer.append(node);
     function updateCount(total, details = '') {
       count.hidden = !total;
@@ -97,8 +97,8 @@ export function createFarm(scene, hooks) {
     return { node, contents, updateCount };
   }
 
-  const beds = mountField('farm', 'yard-farm-plot', '菜圃', 'yard-plot-crops');
-  const pen = mountField('ranch', 'yard-ranch-pen', '牧场', 'yard-ranch-herd');
+  const beds = mountField('farm', 'yard-farm-plot', '菜圃', farmBedSvg(), 'yard-plot-crops');
+  const pen = mountField('ranch', 'yard-ranch-pen', '牧场', ranchPenSvg(), 'yard-ranch-herd');
 
   function syncSceneProps() {
     const f = farmState();
@@ -117,9 +117,9 @@ export function createFarm(scene, hooks) {
       const plants = [];
       f.plots.forEach((plot, i) => {
         if (!plot) return;
-        const slot = cropArt(plot.crop, stages[i]);
-        slot.classList.add('plot-crop', 'is-' + stages[i]);
+        const slot = el('span', 'plot-crop is-' + stages[i]);
         placeAt(slot, PLOT_SLOTS[i]);
+        slot.append(fieldCropSvg(plot.crop, stages[i]));
         plants.push(slot);
       });
       beds.contents.replaceChildren(...plants);
@@ -130,9 +130,9 @@ export function createFarm(scene, hooks) {
       const slots = HERD_SPOTS[f.animals.length - 1];
       pen.contents.dataset.size = String(f.animals.length);
       const animals = f.animals.map((animal, i) => {
-        const wrap = animalArt(animal.kind, i % 2 === 1);
-        wrap.classList.add('ranch-critter', 'is-' + animal.kind);
+        const wrap = el('span', 'ranch-critter is-' + animal.kind);
         placeAt(wrap, slots[i]);
+        wrap.append(ranchAnimalSvg(animal.kind));
         if (ready[i]) wrap.append(el('i', 'ranch-bubble', RANCH_ANIMALS[animal.kind].productGlyph));
         return wrap;
       });
@@ -164,12 +164,16 @@ export function createFarm(scene, hooks) {
       const row = el('div', 'growth-row');
       const info = el('div');
       const edible = spec.stamina > 0 || spec.hp > 0 || spec.mana > 0;
+      const parts = [];
+      if (spec.stamina) parts.push(`沙沙体+${spec.stamina}`);
+      if (spec.hp) parts.push(`随风命+${spec.hp}`);
+      if (spec.mana) parts.push(`随风法+${spec.mana}`);
       info.append(
         el('strong', '', `${spec.glyph} ${spec.name} ×${qty}`),
-        el('small', '', `售价 ${spec.price} 沙币${edible ? ` · 吃: 体力+${spec.stamina}` : ''}`),
+        el('small', '', `售价 ${spec.price} 沙币${parts.length ? ` · ${parts.join(' ')}` : ''}`),
       );
       const acts = el('div', 'fm-row-btns');
-      if (edible) acts.append(btn('喂沙沙', () => run({ op: 'eat-product', id }), 'growth-pick'));
+      if (edible) acts.append(btn(spec.stamina ? '享用' : '给随风', () => run({ op: 'eat-product', id }), 'growth-pick'));
       acts.append(btn(`卖 +${spec.price}`, () => run({ op: 'sell-product', id }), 'growth-action yard-recipe-btn'));
       row.append(info, acts);
       target.append(row);
@@ -187,7 +191,7 @@ export function createFarm(scene, hooks) {
       const b = btn('', () => { selectedCrop = crop.id; render(); }, 'fm-seed-chip');
       b.setAttribute('aria-pressed', String(selectedCrop === crop.id));
       b.append(
-        cropArt(crop.id, 'ready'),
+        el('span', 'fm-seed-glyph', crop.glyph),
         el('strong', '', crop.name),
         el('small', '', `${crop.seedCost}币 · ${Math.round(crop.growMs / 60000)}分`),
       );
@@ -222,7 +226,7 @@ export function createFarm(scene, hooks) {
         const left = plot.readyAt - t;
         card.classList.add('is-' + stage);
         card.append(
-          cropArt(plot.crop, stage),
+          cropStageSvg(plot.crop, stage),
           el('strong', '', spec.name),
         );
         if (stage === 'ready') {
@@ -250,7 +254,7 @@ export function createFarm(scene, hooks) {
     for (const spec of Object.values(RANCH_ANIMALS)) {
       const card = el('div', 'growth-row');
       const iconWrap = el('span', 'fm-animal-thumb');
-      iconWrap.append(animalArt(spec.id));
+      iconWrap.append(ranchAnimalSvg(spec.id));
       const info = el('div');
       info.append(
         el('strong', '', `${spec.name} · ${spec.cost} 沙币`),
@@ -278,7 +282,7 @@ export function createFarm(scene, hooks) {
         const ready = animalReady(animal, t);
         const row = el('div', 'growth-row');
         const thumb = el('span', 'fm-animal-thumb');
-        thumb.append(animalArt(animal.kind));
+        thumb.append(ranchAnimalSvg(animal.kind));
         const info = el('div');
         info.append(el('strong', '', spec.name));
         if (ready) {

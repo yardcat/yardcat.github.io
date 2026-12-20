@@ -79,7 +79,7 @@ export function createLeafLayer(canvas, scene, tree) {
 
   function groundPoint() {
     const box = treeBox();
-    const baseY = box.top + box.height * (treeStyle ? 506 / 540 : .98);
+    const baseY = box.top + box.height * (506 / 540);
     const x = box.left + box.width * (.5 + (Math.random() - .5) * .62);
     const y = baseY + (Math.random() - .25) * height * .07;
     return [x, y];

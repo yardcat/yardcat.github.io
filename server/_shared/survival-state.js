@@ -76,7 +76,7 @@ export function tickSurvival(state, now) {
   const dtHours = Math.max(0, Math.min(72, (now - s.lastTickAt) / HOUR_MS));
   let changed = false;
 
-  // 法力自然恢复
+  // 柳随风法力自然恢复
   if (dtHours >= 0.05 && s.mana < stats.maxMana) {
     const regen = Math.floor(dtHours * (14 + stats.towerManaRegen));
     if (regen > 0) {
@@ -85,7 +85,7 @@ export function tickSurvival(state, now) {
     }
   }
 
-  // 有房子且在夜间（或处于睡眠模式）时：不消耗体力，逐步恢复体力与生命
+  // 有房子且在夜间（或处于睡眠模式）时：沙沙睡觉回体力，柳随风守夜休整回生命
   if (s.houseLevel > 0 && (night || s.sleeping)) {
     if (!s.sleeping && night) {
       s.sleeping = true;
@@ -133,7 +133,7 @@ export function tickSurvival(state, now) {
     changed = true;
   }
 
-  // 猛兽超时未击退：防御塔先齐射，仍未击倒则吃掉一只院里小动物并伤害沙沙
+  // 猛兽超时未击退：防御塔先齐射，仍未击倒则伤害护卫柳随风并叼走一只小动物，不伤沙沙体力
   if (s.activeBeast && s.beastArrivedAt && now - s.beastArrivedAt >= BEAST_WINDOW_MS) {
     const beast = s.activeBeast;
     const towerDmg = Math.round(stats.towerAtk * 2.2);
@@ -146,8 +146,7 @@ export function tickSurvival(state, now) {
       const rawAtk = beast.atk * (1 - stats.towerSlow);
       const dmg = Math.max(5, Math.round(rawAtk - stats.def));
       s.hp = Math.max(0, s.hp - dmg);
-      s.stamina = Math.max(0, s.stamina - 10);
-      eatOnePet(s, beast, `${beast.name}无人阻拦，对沙沙造成 ${dmg} 点伤害`);
+      eatOnePet(s, beast, `${beast.name}无人阻拦，对护卫柳随风造成 ${dmg} 点伤害`);
       s.activeBeast = null;
       s.beastArrivedAt = 0;
     }
@@ -312,21 +311,21 @@ export function applySurvival(state, item, now) {
     if (!meta || !meta.slot) return fail('这不是可穿戴装备。');
     if (s.equipped[meta.slot] === id) {
       s.equipped[meta.slot] = null;
-      return ok(`已卸下${meta.name}。`);
+      return ok(`已为柳随风卸下${meta.name}。`);
     }
     if (!getCount(state, id)) return fail('背包里还没有这件装备。');
     s.equipped[meta.slot] = id;
-    return ok(`沙沙已装备「${meta.name}」！`);
+    return ok(`护卫柳随风已装备「${meta.name}」！`);
   }
 
   if (op === 'learn-spell') {
     if (!has(SPELLS, id)) return fail('没有这个魔法。');
-    if (s.spells.includes(id)) return fail('沙沙已经学会这个魔法啦。');
+    if (s.spells.includes(id)) return fail('柳随风已经学会这个魔法啦。');
     const err = spendCost(state, SPELLS[id].cost);
     if (err) return fail(err);
     s.spells.push(id);
     state.growth.xp += 10;
-    return ok(`沙沙学会了魔法「${SPELLS[id].name}」！`);
+    return ok(`护卫柳随风学会了魔法「${SPELLS[id].name}」！`);
   }
 
   if (op === 'eat-food') {
@@ -343,11 +342,12 @@ export function applySurvival(state, item, now) {
     s.stamina = Math.min(stats.maxStamina, s.stamina + stAdd);
     s.hp = Math.min(stats.maxHp, s.hp + hpAdd);
     s.mana = Math.min(stats.maxMana, s.mana + mnAdd);
-    const parts = [];
-    if (stAdd) parts.push(`体力+${stAdd}`);
-    if (hpAdd) parts.push(`生命+${hpAdd}`);
-    if (mnAdd) parts.push(`法力+${mnAdd}`);
-    return ok(`沙沙美美吃了一份，${parts.join('、')}！`);
+    const liuParts = [];
+    if (hpAdd) liuParts.push(`生命+${hpAdd}`);
+    if (mnAdd) liuParts.push(`法力+${mnAdd}`);
+    if (stAdd && liuParts.length) return ok(`沙沙吃了一份（体力+${stAdd}），柳随风也补了${liuParts.join('、')}！`);
+    if (stAdd) return ok(`沙沙美美吃了一份，体力+${stAdd}！`);
+    return ok(`柳随风用了一份补给，${liuParts.join('、')}！`);
   }
 
   if (op === 'house-build') {
@@ -397,72 +397,62 @@ export function applySurvival(state, item, now) {
     let playerDmg = 0;
     let note = '';
     if (op === 'beast-cast') {
-      if (!s.spells.includes(id)) return fail('沙沙还没学会这个魔法。');
+      if (!s.spells.includes(id)) return fail('柳随风还没学会这个魔法。');
       const sp = SPELLS[id];
-      if (s.mana < sp.manaCost) return fail(`法力不足（需要 ${sp.manaCost}，当前 ${s.mana}）。`);
+      if (s.mana < sp.manaCost) return fail(`柳随风法力不足（需要 ${sp.manaCost}，当前 ${s.mana}）。`);
       s.mana -= sp.manaCost;
       if (id === 'heal') {
         s.hp = Math.min(stats.maxHp, s.hp + 45);
         s.stamina = Math.min(stats.maxStamina, s.stamina + 24);
-        note = '治愈微风回复 45 生命与 24 体力';
+        note = '柳随风唤起治愈微风：自身 +45 生命，沙沙 +24 体力';
       } else if (id === 'shield') {
         beast.shielded = true;
-        note = '星光护盾展开（防御 +16 并反弹）';
+        note = '柳随风展开星光护盾（防御 +16 并反弹）';
       } else if (id === 'frost') {
         playerDmg = Math.round(20 + stats.atk * 0.9 + stats.magicBonus);
         beast.slowed = true;
-        note = `冰霜新星造成 ${playerDmg} 伤害并减速`;
+        note = `柳随风施展冰霜新星，造成 ${playerDmg} 伤害并减速`;
       } else {
         playerDmg = Math.round(28 + stats.atk * 1.45 + stats.magicBonus);
-        note = `火球术造成 ${playerDmg} 伤害`;
+        note = `柳随风施展火球术，造成 ${playerDmg} 伤害`;
       }
     } else {
-      if (s.stamina <= 0) {
-        // 体力耗尽无法还击，猛兽直接吃掉小动物并伤害沙沙
-        const raw = beast.atk * (1 - stats.towerSlow - (beast.slowed ? 0.35 : 0));
-        const dmg = Math.max(6, Math.round(raw - stats.def));
-        s.hp = Math.max(0, s.hp - dmg);
-        eatOnePet(s, beast, `沙沙体力耗尽无法抵御，受到 ${dmg} 点伤害`);
-        s.activeBeast = null;
-        s.beastArrivedAt = 0;
-        return ok(`沙沙体力耗尽防守失利！受到 ${dmg} 点伤害，快吃东西补体力吧。`);
-      }
-      s.stamina = Math.max(0, s.stamina - 4);
+      // 战斗由护卫柳随风全权承担，不消耗沙沙体力。
       playerDmg = Math.round(stats.atk + randInt(0, 6));
-      note = `沙沙挥击造成 ${playerDmg} 伤害`;
+      note = `柳随风挥击造成 ${playerDmg} 伤害`;
     }
     const towerDmg = stats.towerAtk;
     const totalDmg = playerDmg + towerDmg;
     beast.hp -= totalDmg;
     if (towerDmg > 0) note += `，防御塔补射 ${towerDmg}`;
     if (beast.hp <= 0) {
-      grantBeastLoot(state, beast, now, s.battleLog, '成功击退');
+      grantBeastLoot(state, beast, now, s.battleLog, '柳随风成功击退');
       s.activeBeast = null;
       s.beastArrivedAt = 0;
-      return ok(`胜利！击退了「${beast.name}」，获得 ${beast.rewardCoins} 沙币、皮毛×${beast.pelt}、兽肉×${beast.meat}！`);
+      return ok(`胜利！柳随风击退了「${beast.name}」，获得 ${beast.rewardCoins} 沙币、皮毛×${beast.pelt}、兽肉×${beast.meat}！`);
     }
-    // 猛兽反击
+    // 猛兽反击伤害护卫柳随风
     const slowFactor = Math.max(0.4, 1 - stats.towerSlow - (beast.slowed ? 0.35 : 0));
     const bonusDef = beast.shielded ? 16 : 0;
     const beastDmg = Math.max(2, Math.round(beast.atk * slowFactor - (stats.def + bonusDef)));
     if (beast.shielded) beast.hp -= 12;
     s.hp = Math.max(0, s.hp - beastDmg);
-    s.battleLog.unshift(`${note}；${beast.name}反击造成 ${beastDmg} 伤害。`);
+    s.battleLog.unshift(`${note}；${beast.name}反击柳随风，造成 ${beastDmg} 伤害。`);
     s.battleLog = s.battleLog.slice(0, 12);
     if (beast.hp <= 0) {
-      grantBeastLoot(state, beast, now, s.battleLog, '护盾反杀');
+      grantBeastLoot(state, beast, now, s.battleLog, '柳随风护盾反杀');
       s.activeBeast = null;
       s.beastArrivedAt = 0;
-      return ok(`护盾反弹击退了「${beast.name}」！`);
+      return ok(`柳随风护盾反弹击退了「${beast.name}」！`);
     }
     if (s.hp <= 0) {
       s.hp = 15;
-      eatOnePet(s, beast, `沙沙被「${beast.name}」击倒`);
+      eatOnePet(s, beast, `护卫柳随风被「${beast.name}」击倒`);
       s.activeBeast = null;
       s.beastArrivedAt = 0;
-      return ok(`沙沙受伤撤退，小动物被「${beast.name}」叼走了！快吃点东西回复吧。`);
+      return ok(`柳随风护卫负伤暂退，小动物被「${beast.name}」叼走了！快给柳随风补点生命药水吧。`);
     }
-    return ok(`${note}；${beast.name}反击 -${beastDmg} 生命（剩余 ${beast.hp}/${beast.maxHp}）。`);
+    return ok(`${note}；${beast.name}反击柳随风 -${beastDmg} 生命（猛兽剩余 ${beast.hp}/${beast.maxHp}）。`);
   }
 
   if (op === 'revive-pet') {

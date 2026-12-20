@@ -2,7 +2,7 @@ import {
   CRAFT_RECIPES, EDIBLE_EXTRAS, HOUSE_LEVELS, REVIVE_COST_COINS, SKILL_TASKS,
   SKILL_XP_TABLE, SPELLS, STATION_NAMES, SURVIVAL_ITEMS, TASK_BY_ID,
   computeStats, isBeijingNight, skillLevel,
-} from './survival-rules.mjs?v=1.1.0';
+} from './survival-rules.mjs?v=1.2.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.5.0';
 import { beastSvg, houseSvg, towerSvg } from './survival-art.js?v=1.2.0';
@@ -44,6 +44,8 @@ export function createSurvival(scene, hooks) {
   const menuBeastDot = document.getElementById('menu-beast-dot');
   const menuHouseLabel = document.getElementById('menu-house-label');
   const beastAlert = document.getElementById('beast-alert');
+  const guardNode = document.getElementById('liu-guard');
+  const guardTag = document.getElementById('liu-guard-tag');
   const depthLayer = document.getElementById('scene-depth');
 
   let craftFilter = 'station';
@@ -145,7 +147,14 @@ export function createSurvival(scene, hooks) {
     }
     groundDepth?.refresh?.();
 
-    // 宠物消失与沙沙进屋睡觉联动
+    // 宠物消失、常驻护卫警备与沙沙进屋睡觉联动
+    if (guardNode) {
+      const alert = Boolean(sv.activeBeast);
+      guardNode.classList.toggle('is-alert', alert);
+      guardNode.classList.toggle('is-resting', Boolean(!alert && sv.houseLevel > 0 && (sv.sleeping || isBeijingNight(now()))));
+      guardNode.setAttribute('aria-label', alert ? `护卫柳随风迎战${sv.activeBeast.name}` : '护卫柳随风，查看战备与防卫');
+      if (guardTag) guardTag.textContent = alert ? '柳随风 · 迎战' : '护卫 · 柳随风';
+    }
     critters?.setEatenPets?.(sv.eatenPets ?? []);
     shasha?.setSleeping?.(Boolean(sv.houseLevel > 0 && (sv.sleeping || isBeijingNight(now()))));
   }
@@ -156,7 +165,7 @@ export function createSurvival(scene, hooks) {
     const stats = computeStats(sv);
     if (miniSummary) {
       if (sv.activeBeast) {
-        miniSummary.replaceChildren(el('span', 'sv-inline-alert', `⚠ ${sv.activeBeast.name}来袭 · 迎战`));
+        miniSummary.replaceChildren(el('span', 'sv-inline-alert', `⚠ ${sv.activeBeast.name}来袭 · 随风迎战`));
       } else {
         const meter = (cls, label, val, max) => {
           const row = el('span', 'hud-meter ' + cls);
@@ -170,9 +179,9 @@ export function createSurvival(scene, hooks) {
           return row;
         };
         miniSummary.replaceChildren(
-          meter('is-sta', '体', sv.stamina, stats.maxStamina),
-          meter('is-hp', '命', sv.hp, stats.maxHp),
-          meter('is-mp', '法', sv.mana, stats.maxMana),
+          meter('is-sta', '沙沙体', sv.stamina, stats.maxStamina),
+          meter('is-hp', '随风命', sv.hp, stats.maxHp),
+          meter('is-mp', '随风法', sv.mana, stats.maxMana),
         );
       }
     }
@@ -183,60 +192,67 @@ export function createSurvival(scene, hooks) {
     if (beastAlert) {
       if (sv.activeBeast) {
         beastAlert.hidden = false;
-        beastAlert.textContent = `⚠ 猛兽「${sv.activeBeast.name}」闯进后院了！生命 ${sv.activeBeast.hp}/${sv.activeBeast.maxHp} · 点此迎战`;
+        beastAlert.textContent = `⚠ 猛兽「${sv.activeBeast.name}」闯进后院了！生命 ${sv.activeBeast.hp}/${sv.activeBeast.maxHp} · 柳随风迎战`;
       } else {
         beastAlert.hidden = true;
       }
     }
   }
 
+  function renderFoodList(svBody, filterFn, heading, emptyHint) {
+    const stats = computeStats(snapshot.growth.survival);
+    svBody.append(el('h3', '', heading));
+    const foods = Object.keys(SURVIVAL_ITEMS).filter(k => SURVIVAL_ITEMS[k].category === 'food')
+      .concat(Object.keys(EDIBLE_EXTRAS))
+      .filter((id, i, arr) => arr.indexOf(id) === i && stock(id) > 0 && filterFn(
+        SURVIVAL_ITEMS[id]?.category === 'food' ? SURVIVAL_ITEMS[id] : EDIBLE_EXTRAS[id],
+      ));
+    if (!foods.length) {
+      svBody.append(el('p', 'growth-hint', emptyHint));
+      return;
+    }
+    const list = el('div', 'sv-food-grid');
+    for (const id of foods) {
+      const meta = SURVIVAL_ITEMS[id]?.category === 'food' ? SURVIVAL_ITEMS[id] : EDIBLE_EXTRAS[id];
+      const parts = [];
+      if (meta.stamina) parts.push(`沙沙体+${meta.stamina + stats.foodBonus}`);
+      if (meta.hp) parts.push(`随风命+${meta.hp}`);
+      if (meta.mana) parts.push(`随风法+${meta.mana}`);
+      const row = el('div', 'sv-food-item');
+      row.append(el('span', 'sv-glyph', itemGlyph(id)),
+        (() => { const d = el('div'); d.append(el('strong', '', `${itemName(id)} ×${stock(id)}`), el('small', '', parts.join(' '))); return d; })(),
+        btn(meta.stamina && !meta.hp && !meta.mana ? '喂沙沙' : '使用', () => run('eat-food', id), 'growth-action yard-recipe-btn'));
+      list.append(row);
+    }
+    svBody.append(list);
+  }
+
   function renderStatus(svBody) {
     const sv = snapshot.growth.survival;
     const stats = computeStats(sv);
     const card = el('section', 'sv-stats-card');
-    const grid = el('div', 'sv-stats-grid');
-    for (const [label, val, cls] of [
-      ['体力', `${sv.stamina} / ${stats.maxStamina}`, 'is-sta'],
-      ['生命', `${sv.hp} / ${stats.maxHp}`, 'is-hp'],
-      ['法力', `${sv.mana} / ${stats.maxMana}`, 'is-mp'],
-      ['攻击', String(stats.atk), ''],
-      ['防御', String(stats.def), ''],
-      ['塔火力', String(stats.towerAtk), ''],
-    ]) {
-      const box = el('div', 'sv-stat-box ' + cls);
-      box.append(el('small', '', label), el('strong', '', val));
-      grid.append(box);
-    }
-    card.append(grid);
+    const staminaPct = Math.max(0, Math.min(100, Math.round(sv.stamina / Math.max(1, stats.maxStamina) * 100)));
+    const head = el('div', 'sv-stamina-head');
+    head.append(el('small', '', '沙沙 · 体力'), el('strong', '', `${sv.stamina} / ${stats.maxStamina}`));
+    const bar = document.createElement('progress');
+    bar.className = 'sv-stamina-bar';
+    bar.max = stats.maxStamina;
+    bar.value = sv.stamina;
+    bar.setAttribute('aria-label', `沙沙体力 ${staminaPct}%`);
+    card.append(head, bar);
+    card.append(el('p', 'growth-hint', '战斗、装备与魔法已交由常驻护卫柳随风承担，沙沙只负责伐木、挖矿与生活休整。'));
     if (sv.stamina <= 0) card.append(el('p', 'sv-warn', '⚠ 沙沙体力耗尽！无法伐木挖矿，快喂点东西或进屋睡觉。'));
     else if (sv.houseLevel && (sv.sleeping || isBeijingNight(now()))) {
       card.append(el('p', 'growth-hint', `🌙 沙沙正在屋里休息，每小时回复 ${stats.sleepRate} 点体力（夜晚不扣体力）。`));
     }
     svBody.append(card);
 
-    // 吃东西补体力
-    svBody.append(el('h3', '', '吃东西补充体力'));
-    const foods = Object.keys(SURVIVAL_ITEMS).filter(k => SURVIVAL_ITEMS[k].category === 'food')
-      .concat(Object.keys(EDIBLE_EXTRAS))
-      .filter((id, i, arr) => arr.indexOf(id) === i && stock(id) > 0);
-    if (!foods.length) {
-      svBody.append(el('p', 'growth-hint', '暂时没有食物，去「工坊 → 生存合成」烤果子/面包，或在宝箱商店买零食吧。'));
-    } else {
-      const list = el('div', 'sv-food-grid');
-      for (const id of foods) {
-        const meta = SURVIVAL_ITEMS[id]?.category === 'food' ? SURVIVAL_ITEMS[id] : EDIBLE_EXTRAS[id];
-        const parts = [];
-        if (meta.stamina) parts.push(`体力+${meta.stamina + stats.foodBonus}`);
-        if (meta.hp) parts.push(`生命+${meta.hp}`);
-        if (meta.mana) parts.push(`法力+${meta.mana}`);
-        const row = el('div', 'sv-food-item');
-        row.append(el('span', 'sv-glyph', itemGlyph(id)),
-          (() => { const d = el('div'); d.append(el('strong', '', `${itemName(id)} ×${stock(id)}`), el('small', '', parts.join(' '))); return d; })(),
-          btn('吃一份', () => run('eat-food', id), 'growth-action yard-recipe-btn'));
-        list.append(row);
-      }
-      svBody.append(list);
-    }
+    renderFoodList(
+      svBody,
+      meta => meta.stamina > 0,
+      '吃东西补充沙沙体力',
+      '暂时没有食物，去「工坊 → 生存合成」烤果子/面包，或在宝箱商店买零食吧。',
+    );
 
     // 被吃掉的伙伴统一在手记「伙伴」页花 500 沙币购买唤回
     if (sv.eatenPets?.length) {
@@ -358,9 +374,41 @@ export function createSurvival(scene, hooks) {
     }
   }
 
+  function renderGuardCard(target) {
+    const sv = snapshot.growth.survival;
+    const stats = computeStats(sv);
+    const card = el('section', 'sv-stats-card sv-guard-card');
+    const head = el('div', 'sv-guard-head');
+    const avatar = el('img', 'sv-guard-avatar');
+    avatar.src = './visitors/liu-suifeng.webp';
+    avatar.alt = '柳随风';
+    const meta = el('div');
+    meta.append(
+      el('strong', '', '护卫 · 柳随风'),
+      el('small', '', sv.activeBeast ? '正在戒备猛兽，随时可以迎战！' : (sv.houseLevel && (sv.sleeping || isBeijingNight(now())) ? '守夜休整中，生命缓慢恢复。' : '常驻小院，守护沙沙与伙伴们。')),
+    );
+    head.append(avatar, meta);
+    const grid = el('div', 'sv-stats-grid');
+    for (const [label, val, cls] of [
+      ['生命', `${sv.hp} / ${stats.maxHp}`, 'is-hp'],
+      ['法力', `${sv.mana} / ${stats.maxMana}`, 'is-mp'],
+      ['攻击', String(stats.atk), ''],
+      ['防御', String(stats.def), ''],
+      ['法伤+', String(stats.magicBonus), ''],
+      ['塔火力', String(stats.towerAtk), ''],
+    ]) {
+      const box = el('div', 'sv-stat-box ' + cls);
+      box.append(el('small', '', label), el('strong', '', val));
+      grid.append(box);
+    }
+    card.append(head, grid);
+    target.append(card);
+  }
+
   function renderMagic(svBody) {
     const sv = snapshot.growth.survival;
-    svBody.append(el('h3', '', '装备穿戴'));
+    renderGuardCard(svBody);
+    svBody.append(el('h3', '', '柳随风装备穿戴'));
     const eqCard = el('div', 'sv-equip-row');
     for (const [slot, label] of [['weapon', '武器'], ['armor', '防具']]) {
       const id = sv.equipped[slot];
@@ -372,7 +420,7 @@ export function createSurvival(scene, hooks) {
 
     const ownedGear = Object.keys(SURVIVAL_ITEMS).filter(k => SURVIVAL_ITEMS[k].slot && stock(k) > 0);
     if (!ownedGear.length) {
-      svBody.append(el('p', 'growth-hint', '还没合成武器或防具，去「工坊 → 生存合成 → 武器防具」锻造吧！'));
+      svBody.append(el('p', 'growth-hint', '还没合成武器或防具，去「工坊 → 生存合成 → 武器防具」为柳随风锻造吧！'));
     } else {
       for (const id of ownedGear) {
         const m = SURVIVAL_ITEMS[id];
@@ -385,7 +433,7 @@ export function createSurvival(scene, hooks) {
       }
     }
 
-    svBody.append(el('h3', '', '魔法书'));
+    svBody.append(el('h3', '', '柳随风魔法书'));
     for (const [id, sp] of Object.entries(SPELLS)) {
       const learned = sv.spells.includes(id);
       const r = el('div', 'growth-row');
@@ -398,11 +446,19 @@ export function createSurvival(scene, hooks) {
       r.append(info, b);
       svBody.append(r);
     }
+
+    renderFoodList(
+      svBody,
+      meta => meta.hp > 0 || meta.mana > 0,
+      '为柳随风补充生命与法力',
+      '暂时没有补血或补蓝的补给，去「工坊 → 生存合成 → 食物药剂」制作药水或烤兽排吧。',
+    );
   }
 
   function renderDefense(svBody) {
     const sv = snapshot.growth.survival;
     const stats = computeStats(sv);
+    renderGuardCard(svBody);
     if (sv.activeBeast) {
       const b = sv.activeBeast;
       const arena = el('section', 'sv-beast-arena');
@@ -416,7 +472,7 @@ export function createSurvival(scene, hooks) {
       hpBar.value = Math.max(0, b.hp);
       info.append(hpBar);
       const acts = el('div', 'yard-actions');
-      acts.append(btn('⚔ 普攻（体力-4）', () => run('beast-attack', b.id), 'growth-action sv-danger-btn'));
+      acts.append(btn('⚔ 随风挥击', () => run('beast-attack', b.id), 'growth-action sv-danger-btn'));
       for (const spId of sv.spells) {
         const sp = SPELLS[spId];
         const sb = btn(`✨ ${sp.name}`, () => run('beast-cast', spId), 'growth-pick');
@@ -431,7 +487,7 @@ export function createSurvival(scene, hooks) {
       const quiet = el('section', 'growth-project');
       const d = el('div');
       d.append(el('strong', '', '当前院子很安全'),
-        el('p', '', `预计约 ${fmtSec(left)} 后可能有野兽来袭（老虎、棕熊、猎豹、狮子、巨鲨）。`),
+        el('p', '', `柳随风正在树下护卫。预计约 ${fmtSec(left)} 后可能有野兽来袭（老虎、棕熊、猎豹、狮子、巨鲨）。`),
         btn('现在模拟一次来袭', () => run('beast-spawn', 'test'), 'growth-pick'));
       quiet.append(d);
       svBody.append(quiet);
@@ -567,7 +623,7 @@ export function createSurvival(scene, hooks) {
       const lv = HOUSE_LEVELS[sv.houseLevel - 1];
       info.append(
         el('h3', '', `沙沙的小房子 · ${lv?.name ?? `${sv.houseLevel}级`}`),
-        el('p', '', sv.sleeping ? '沙沙正在屋里熟睡，夜晚不扣体力并逐步回复。' : '点院内小房子或下方按钮进入屋内布置、休息。'),
+        el('p', '', sv.sleeping ? '沙沙正在屋里熟睡回体力；柳随风守夜休整回生命。' : '点院内小房子或下方按钮进入屋内布置、休息（夜晚柳随风守夜回生命）。'),
         btn(sv.sleeping ? '进屋看看（熟睡中）' : '进入小房子', () => openHouse(), 'growth-action yard-recipe-btn'),
       );
     }
@@ -629,6 +685,7 @@ export function createSurvival(scene, hooks) {
 
   document.getElementById('house-close')?.addEventListener('click', () => houseDialog.close());
   beastAlert?.addEventListener('click', () => open('defense'));
+  guardNode?.addEventListener('click', () => open(hasBeast() ? 'defense' : 'magic'));
 
   function accept(treasureState, time) {
     snapshot = treasureState;

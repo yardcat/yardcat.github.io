@@ -1,9 +1,9 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.5.0';
 ﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.2.0';
-import { createLeafLayer } from './leaves.js?v=3.1.12';
+import { createLeafLayer } from './leaves.js?v=3.1.13';
 import { createGroundDepth } from './ground-depth.js?v=1.0.0';
-import { createCritters } from './animals.js?v=3.7.0';
-import { createSky } from './sky.js?v=3.1.5';
+import { createCritters } from './animals.js?v=3.8.1';
+import { createSky } from './sky.js?v=3.1.6';
 import { createFx } from './fx.js?v=3.1.3';
 import { createFireworks } from './fireworks.js?v=3.6.0';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
@@ -11,17 +11,17 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.8';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.29.1';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.10';
-import { createShashaPerformance } from './shasha-performance.js?v=1.6.0';
+import { mountTreasure } from './treasure.js?v=3.29.2';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.11';
+import { createShashaPerformance } from './shasha-performance.js?v=1.7.0';
 import { createVisitors } from './visitors.js?v=1.8.2';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.13';
 import { createRiver } from './river.js?v=1.0.3';
 import { createRailway } from './railway.js?v=1.0.0';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.2';
-import { createSurvival } from './garden-survival.js?v=1.2.1';
-import { createFarm } from './garden-farm.js?v=1.2.0';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.4';
+import { createSurvival } from './garden-survival.js?v=1.3.0';
+import { createFarm } from './garden-farm.js?v=1.3.1';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -32,6 +32,8 @@ const MAX_CHIMES = branchPositions.length;
 
 const depthLayer = document.querySelector('#scene-depth');
 const stage = document.querySelector('#tree-stage');
+stage.dataset.ground = String(TREE_BASE_Y / VIEW.h);
+depthLayer.style.setProperty('--tree-base', `${TREE_BASE_Y / VIEW.h * 100}%`);
 const groundDepth = createGroundDepth(depthLayer);
 const artwork = document.querySelector('#tree-art');
 const canvas = document.querySelector('#ginkgo-tree');
@@ -62,7 +64,7 @@ const sky = createSky(scene, {
     mahjong?.setGardenPeriod(period);
   },
 });
-const waterline = document.querySelector('#river-shape');
+const waterline = document.querySelector('#river-shape path');
 createRiver(document.querySelector('#river-motion'), scene, sky.state, waterline);
 createRailway(document.querySelector('#railway'));
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky);
@@ -181,45 +183,10 @@ let readingTrigger;
 let state;
 let lastPhase;
 let treeOutfit = '';
-// 挂点按透明银杏图中的树枝位置标注，换其他树装扮时沿用各自的画布坐标。
-const ginkgoBranches = [[33, 39], [40, 41], [56.5, 40], [65, 34], [23, 36], [76, 32]];
-let ginkgo;
 function paintTree(phase) {
   const season = seasons.current();
-  const style = ({ 'tree-maple': 'maple', 'tree-cherry': 'cherry', 'tree-money': 'money', 'tree-gold': 'gold', 'tree-ginseng': 'ginseng' })[treeOutfit];
-  if (style) {
-    ginkgo = null;
-    scene.dataset.treeStyle = style;
-    stage.dataset.ground = String(TREE_BASE_Y / VIEW.h);
-    depthLayer.style.setProperty('--tree-base', `${TREE_BASE_Y / VIEW.h * 100}%`);
-    drawTree(canvas, phase, treeOutfit, season);
-    return;
-  }
-
-  const variant = season === 'winter' ? 'snow' : season === 'autumn' ? 'gold' : 'green';
-  if (ginkgo?.variant === variant) return;
-  const image = new Image();
-  ginkgo = { image, variant };
-  image.onload = () => {
-    // 先解码再替换，快速切换季节时，迟到的上一张图不能盖住当前装扮。
-    if (ginkgo?.image !== image) return;
-    scene.dataset.treeStyle = 'ginkgo';
-    stage.dataset.ground = '.98';
-    depthLayer.style.setProperty('--tree-base', '98%');
-    // 摇树、长按和烟花避让都要读取真实的透明像素。
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    canvas.getContext('2d').drawImage(image, 0, 0);
-  };
-  image.onerror = () => {
-    if (ginkgo?.image !== image) return;
-    ginkgo = null;
-    scene.dataset.treeStyle = 'fallback';
-    stage.dataset.ground = String(TREE_BASE_Y / VIEW.h);
-    depthLayer.style.setProperty('--tree-base', `${TREE_BASE_Y / VIEW.h * 100}%`);
-    drawTree(canvas, lastPhase ?? phase, '', season);
-  };
-  image.src = `./yard-art/ginkgo-${variant}.webp?v=1`;
+  scene.dataset.treeStyle = ({ 'tree-maple': 'maple', 'tree-cherry': 'cherry', 'tree-money': 'money', 'tree-gold': 'gold', 'tree-ginseng': 'ginseng' })[treeOutfit] ?? 'ginkgo';
+  drawTree(canvas, phase, treeOutfit, season);
 }
 
 function repaintTreeStyle() {
@@ -408,9 +375,6 @@ function renderChimes() {
     chime.className = 'tree-chime';
     chime.style.setProperty('--branch-x', `${x / VIEW.w * 100}%`);
     chime.style.setProperty('--branch-y', `${y / VIEW.h * 100}%`);
-    const [gx, gy] = ginkgoBranches[slot];
-    chime.style.setProperty('--ginkgo-x', gx + '%');
-    chime.style.setProperty('--ginkgo-y', gy + '%');
     chime.style.setProperty('--delay', `${slot * -.7}s`);
     chime.style.setProperty('--chime-period', `${4.6 + slot * .37}s`);
     chime.style.setProperty('--chime-ink', art.colors.ink);
@@ -772,7 +736,7 @@ const farm = createFarm(scene, {
 critters.setFields(farm.fields);
 document.querySelector('#menu-open-pouch')?.addEventListener('click', () => treasure.openPouch());
 document.querySelector('#menu-open-guests')?.addEventListener('click', () => growthBook.open('guests', null));
-document.querySelector('#menu-open-survival')?.addEventListener('click', () => growthBook.open('wishes', survival.hasBeast() ? 'defense' : 'skills'));
+document.querySelector('#menu-open-survival')?.addEventListener('click', () => growthBook.open('wishes', survival.hasBeast() ? 'defense' : 'magic'));
 document.querySelector('#menu-open-craft')?.addEventListener('click', () => growthBook.open('craft'));
 document.querySelector('#menu-open-farm')?.addEventListener('click', () => farm.open('farm'));
 document.querySelector('#menu-open-house')?.addEventListener('click', () => {
@@ -1086,16 +1050,18 @@ scene.addEventListener('click', event => {
   const box = scene.getBoundingClientRect();
   const x = event.clientX - box.left;
   const y = event.clientY - box.top;
-  // 点击与鱼、波纹共用同一条水线，两边伸到水面前的围栏留给农牧操作。
-  const transform = waterline.getScreenCTM();
+  // clipPath 内的路径在部分浏览器没有独立变换矩阵，退回到河面纵带判断。
+  const ratio = y / box.height;
+  const transform = waterline?.getScreenCTM?.();
   const point = transform && new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
-  if (point && waterline.isPointInFill(point)) {
+  const inRiver = point ? waterline.isPointInFill(point) : (ratio > .34 && ratio < .46);
+  if (inRiver) {
     ripple(x, y);
     if (seasons.current() !== 'winter') {
       fx.burst(x, y, 'drop', 8);
       if (!reducedMotion.matches && Math.random() > .4) fishJump(x, y);
     }
-  } else if (y < box.height * .35) {
+  } else if (ratio < .34) {
     fx.burst(x, y, 'star', 14);
     leaves.gust(.8);
   } else {

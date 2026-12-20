@@ -14,26 +14,28 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.45.1">
-  <link rel="stylesheet" href="./growth.css?v=1.8.0">
-  <link rel="stylesheet" href="./yard.css?v=1.0.0">
-  <script type="module" src="./garden.js?v=3.48.0"></script>
+  <link rel="stylesheet" href="./style.css?v=3.47.1">
+  <link rel="stylesheet" href="./growth.css?v=1.10.1">
+  <script type="module" src="./garden.js?v=3.50.1"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.48.0" hidden>v3.48.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.50.1" hidden>v3.50.1</span>
     </header>
 
     <div class="garden-layout">
       <div class="scene-frame">
       <div class="scene-scroll" id="scene-scroll">
-      <section class="scene" id="scene" data-tree-style="ginkgo" aria-label="远山下的小河穿过石桥，岸边的银杏垂着风铃。左边是菜圃，右边是牧场，沙沙和小动物在树下的石径旁散步">
-        <div class="sky" aria-hidden="true"></div>
+      <section class="scene" id="scene" aria-label="远山下的小河穿过石拱桥，左岸有木屋和垂柳，中央银杏垂着风铃，弧形石径通向树下。左侧是六垄菜圃，右侧是木栏牧场，沙沙和护卫柳随风、小动物在草坪散步">
+        <div class="sky"></div>
         <div class="stars" id="stars" aria-hidden="true"></div>
         <div class="rays" aria-hidden="true"></div>
         <div class="sun" aria-hidden="true"></div>
         <div class="moon" aria-hidden="true"></div>
+        <div class="cloud c1" aria-hidden="true"></div>
+        <div class="cloud c2" aria-hidden="true"></div>
+        <div class="cloud c3" aria-hidden="true"></div>
         <svg class="sky-birds" viewBox="0 0 180 56" aria-hidden="true">
           <path d="M16 26q8-9 18-1 8-8 18 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
           <path d="M72 15q6-7 14-1 6-6 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -44,13 +46,232 @@
           <span class="spring-kite-sail"></span>
           <span class="spring-kite-tail"><i></i><i></i><i></i></span>
         </div>
+        <svg class="mountains" viewBox="0 0 1200 260" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <clipPath id="snow-far"><use href="#mountain-far"/></clipPath>
+            <clipPath id="snow-mid"><use href="#mountain-mid"/></clipPath>
+            <linearGradient id="m-grad-far" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="m-far-top"/>
+              <stop offset="1" class="m-far-bot"/>
+            </linearGradient>
+            <linearGradient id="m-grad-mid" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="m-mid-top"/>
+              <stop offset="1" class="m-mid-bot"/>
+            </linearGradient>
+            <linearGradient id="m-grad-near" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="m-near-top"/>
+              <stop offset="1" class="m-near-bot"/>
+            </linearGradient>
+            <linearGradient id="m-valley-mist" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="white" stop-opacity="0"/>
+              <stop offset=".55" stop-color="white" stop-opacity=".42"/>
+              <stop offset="1" stop-color="white" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path id="mountain-far" class="m-far" d="M0 260V140C48 118 92 84 134 86c42 2 76 42 114 44 40 2 84-62 126-82 26-12 46-6 66 12l88 76c26-16 62-42 86-46 22-4 40 6 58 18l98 60c36-32 76-82 108-96 24-10 42-2 60 16l92 80c34-24 72-50 96-54 22-4 40 6 58 18l16 10V260Z"/>
+          <path class="m-shade m-shade-far" d="M134 86c20 16 38 40 60 64l-54 8c-12-24-18-50-6-72ZM374 48c20 26 42 56 76 90l44 14-70-84c-14-14-30-26-50-20ZM878 72c22 30 48 62 82 92l38 12-72-86c-14-16-28-24-48-18Z"/>
+          <path class="m-ridge m-ridge-far" d="M10 140c40-20 82-50 124-54M248 130c40-18 82-62 120-82M528 136c26-16 60-42 84-46M770 168c36-34 74-82 106-96M1030 178c34-24 72-50 94-54"/>
+          <g id="far-snowcap" class="winter-snowcap" clip-path="url(#snow-far)">
+            <path d="M0 0H1200V165L1140 132 1126 142 1098 118 1082 132 1030 156 986 154 926 102 910 116 882 82 864 102 822 128 770 148 672 108 624 96 592 108 526 132 456 92 406 58 380 76 364 60 330 98 274 128 214 126 168 102 140 88 118 104 68 126 0 142Z"/>
+            <path class="snow-shadow" d="M374 48l-38 46 6-18-58 38 4-36Zm14 0 28 50-30-30-12 14Zm490 24-50 56 3-14-46 34 24-47Zm9 0 42 54-26-16-4 10-23-26Z"/>
+          </g>
+          <rect class="m-mist" x="0" y="138" width="1200" height="54" fill="url(#m-valley-mist)"/>
+          <path id="mountain-mid" class="m-mid" d="M0 260V172c50-16 94-44 134-60 22-8 40-4 60 8l82 52c40-24 88-60 120-66 22-4 38 4 56 16l92 54c40-16 76-34 106-36 22-2 40 6 60 18l116 64c40-20 78-44 112-50 22-4 40 2 62 14 70 36 134 52 200 46V260Z"/>
+          <path class="m-shade m-shade-mid" d="M152 114c20 20 44 42 74 64l32 8-64-64c-14-10-26-12-42-8ZM396 106c22 22 50 46 84 70l40 12-74-66c-16-12-32-18-50-16ZM650 140c26 20 56 42 92 62l42 10-76-60c-20-12-38-16-58-12ZM938 172c26 18 58 38 98 54l44 8-82-52c-20-10-38-12-60-10Z"/>
+          <path class="m-ridge m-ridge-mid" d="M8 172c46-16 90-42 126-59M276 172c38-24 84-58 118-65M544 176c38-16 74-32 104-34M826 222c38-20 76-42 108-48"/>
+          <g id="mid-snowcap" class="winter-snowcap" clip-path="url(#snow-mid)" opacity=".88">
+            <path d="M0 0H1200V226L1044 186 994 178 946 168 924 182 878 202 794 212 674 156 644 148 542 174 446 130 400 112 372 128 292 162 238 164 166 124 142 114 114 134 28 166 0 174Z"/>
+          </g>
+          <rect class="m-mist" x="0" y="180" width="1200" height="46" fill="url(#m-valley-mist)"/>
+          <path id="mountain-near" class="m-near" d="M0 260V204c130-34 242-22 384-6 144 16 266 14 416-12 138-22 270-32 400 10v64Z"/>
+          <path class="m-autumn-tint" d="M0 226c92-36 170-28 264-10s198 18 320-4 220-26 320-16 200 12 296-14v78H0Z"/>
+          <path class="m-ridge m-ridge-near" d="M12 202c120-32 230-20 370-4M648 202c52-4 102-10 150-18 130-22 260-30 390 10"/>
+        </svg>
+        <div class="mist m1" aria-hidden="true"></div>
+        <div class="mist m2" aria-hidden="true"></div>
+        <div class="mist m3" aria-hidden="true"></div>
+        <svg class="yard-scenery" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <g id="scenery-fir">
+              <path d="M-2 0v-9h4V0Z" class="wood-trunk"/>
+              <path d="M0-58 11-37 7-37 16-23 11-24 20-9 4-5-18-10-9-24-14-23-5-38-9-36Z"/>
+              <path d="M0-58 3-34 0-27 7-15 4-5-18-10-9-24-14-23-5-38-9-36Z" class="wood-light"/>
+            </g>
+            <g id="scenery-broadleaf">
+              <path d="M-2 0-3-17h5l2 17Z" class="wood-trunk"/>
+              <path d="m-22-16 4-15 14-11 13 2 11 7 5 13-8 10-18 1-16-3Z"/>
+              <path d="m-22-16 4-15 14-11 13 2 2 13-13 10-15 5Z" class="wood-light"/>
+            </g>
+            <g id="scenery-blossom">
+              <path d="M-2.5 0-3.5-18h7l2 18Z" class="wood-trunk"/>
+              <path d="M-26-18q-2-18 14-23 11-12 24-2 17 2 17 19-4 13-22 13-24 4-33-7Z" class="wood-blossom"/>
+              <path d="M-21-22q0-14 13-18 10-9 19-1-12 3-17 14-10 3-15 5Z" class="wood-blossom-light"/>
+            </g>
+          </defs>
+          <!-- 远岸林带错开留白，左侧衬小木屋与花树，右侧衬石拱桥与小农舍 -->
+          <g class="scenery-forest" id="scenery-forest">
+            <g class="wood-distant">
+              <use href="#scenery-broadleaf" transform="translate(18 196) scale(1.18 .92)"/>
+              <use href="#scenery-fir" transform="translate(52 198) scale(.92 .88)"/>
+              <use href="#scenery-broadleaf" transform="translate(88 200) scale(.96 .82)"/>
+              <use href="#scenery-blossom" transform="translate(178 202) scale(1.15 1.05)"/>
+              <use href="#scenery-fir" transform="translate(292 203) scale(.84 .95)"/>
+              <use href="#scenery-broadleaf" transform="translate(332 204) scale(1.06 .82)"/>
+              <use href="#scenery-broadleaf" transform="translate(382 205) scale(.8 .65)"/>
+              <use href="#scenery-broadleaf" transform="translate(768 204) scale(.82 .68)"/>
+              <use href="#scenery-fir" transform="translate(812 203) scale(.88 .96)"/>
+              <use href="#scenery-broadleaf" transform="translate(918 202) scale(.98 .86)"/>
+              <use href="#scenery-fir" transform="translate(966 202) scale(.78 .84)"/>
+              <use href="#scenery-blossom" transform="translate(1152 198) scale(1.22 1.1)"/>
+              <use href="#scenery-fir" transform="translate(1188 200) scale(.95 1.06)"/>
+            </g>
+            <g class="wood-near">
+              <use href="#scenery-fir" transform="translate(6 208) scale(.82 .86)"/>
+              <use href="#scenery-broadleaf" transform="translate(42 209) scale(1.02 .74)"/>
+              <use href="#scenery-blossom" transform="translate(198 209) scale(.82 .78)"/>
+              <use href="#scenery-broadleaf" transform="translate(310 210) scale(.94 .74)"/>
+              <use href="#scenery-broadleaf" transform="translate(356 211) scale(.76 .58)"/>
+              <use href="#scenery-broadleaf" transform="translate(794 210) scale(.84 .64)"/>
+              <use href="#scenery-fir" transform="translate(936 209) scale(.8 .84)"/>
+              <use href="#scenery-blossom" transform="translate(1078 207) scale(.86 .8)"/>
+              <use href="#scenery-broadleaf" transform="translate(1176 208) scale(.98 .76)"/>
+            </g>
+            <!-- 右远角奶油墙红瓦小农舍（呼应设计图远景农舍） -->
+            <g class="far-cottage" transform="translate(1090 162) scale(.82)">
+              <path fill="#f5ead4" d="M8 28 24 14 48 28V52H8Z"/>
+              <path fill="#d6c2a5" d="M48 28 70 22V47L48 52Z"/>
+              <path fill="#d97f5c" d="M2 30 24 10 52 10 74 24 48 31 24 16 6 32Z"/>
+              <path class="winter-snowcap" d="M2 29 24 9 52 9 74 23 48 30 24 15 6 31Z"/>
+              <rect x="20" y="34" width="10" height="11" rx="1" class="cottage-window"/>
+              <rect x="55" y="31" width="8" height="9" rx="1" class="cottage-window"/>
+            </g>
+          </g>
+          <!-- 远岸细木栅栏 -->
+          <g class="scenery-fence" stroke="#8e7356" stroke-width="2.2" stroke-linecap="round" opacity=".72">
+            <path d="M132 199h68m92 1h54m704-1h66" fill="none" stroke-width="1.8"/>
+            <path d="M136 194v16m16-16v16m16-16v16m16-16v16m112-15v16m18-16v16m18-16v16m712-16v16m18-16v16m18-16v16m18-16v16"/>
+          </g>
+        </svg>
+        <!-- 左岸木屋：独立等比 SVG，窗灯与炊烟随昼夜/四季切换 -->
+        <svg class="yard-cabin-svg" id="yard-cabin" viewBox="0 0 140 112" aria-hidden="true">
+          <defs>
+            <linearGradient id="yc-wall-l" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fff4df"/><stop offset="1" stop-color="#e3cba6"/>
+            </linearGradient>
+            <linearGradient id="yc-wall-r" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#e2cbb0"/><stop offset="1" stop-color="#bfa483"/>
+            </linearGradient>
+            <linearGradient id="yc-roof" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#dc8865"/><stop offset="1" stop-color="#a85643"/>
+            </linearGradient>
+            <radialGradient id="scenery-lamplight">
+              <stop offset="0" stop-color="#ffe2a2" stop-opacity=".95"/>
+              <stop offset=".45" stop-color="#ffd58c" stop-opacity=".42"/>
+              <stop offset="1" stop-color="#ffd58c" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <ellipse class="scenery-shadow" cx="70" cy="100" rx="56" ry="7"/>
+          <path class="cabin-smoke" d="M92 31c-5-8 4-11 2-18s-5-8 1-12"/>
+          <g class="scenery-building">
+            <path fill="#6d9968" d="M18 93Q20 82 29 85Q35 79 42 87V97H18Z"/>
+            <path fill="#86b078" d="M22 92Q25 85 31 88Q36 84 38 93Z"/>
+            <path fill="#638e5f" d="M106 92Q109 82 117 85Q124 81 126 94Z"/>
+            <path fill="#cfc2b0" d="M84 31 98 30V54L84 56Z"/>
+            <path fill="#a39382" d="M91 30.5 98 30V54L91 55Z"/>
+            <path fill="#8e604c" d="M82 28 100 27 101 33 82 34Z"/>
+            <path fill="url(#yc-wall-l)" d="M26 61 52 40 88 61V95L56 102 26 94Z"/>
+            <path fill="url(#yc-wall-r)" d="M88 61 114 52V88L88 95Z"/>
+            <path fill="#8f624633" d="M26 61 88 61V67L26 65Z"/>
+            <path fill="none" stroke="#996d4d" stroke-width="1.5" opacity=".68" d="M29 63V93M86 62V94M26 78H88M52 41V61M111 54V88"/>
+            <path fill="#9d9d8e" d="M25 90 56 98 88 90 115 85V91L88 97 56 104 25 95Z"/>
+            <path fill="#805337" d="M36 96V76a9 9 0 0 1 18 0v23Z"/>
+            <path fill="#5d3a26" d="M38.5 96V77a6.5 6.5 0 0 1 13 0v20Z"/>
+            <circle cx="48.5" cy="86" r="1.4" fill="#ffe188"/>
+            <path fill="#b8694e" d="M32 74Q45 66 58 72L57 75Q45 71 33 77Z"/>
+            <path fill="#7c5238" d="M62 71 79 69V86L62 89Z"/>
+            <path class="cottage-window" d="M64 73 77 71V84L64 87Z"/>
+            <path fill="#7c5238" d="M69.5 72h2v14h-2Zm-5.5 7 13-2v2l-13 2Z"/>
+            <path fill="#915f40" d="M61 87 80 84v4l-19 3Z"/>
+            <path fill="#6d9c5f" d="M63 86q4-4 7 0 6-4 9-1v1l-16 2Z"/>
+            <ellipse cx="101" cy="72" rx="5" ry="6" fill="#7c5238"/>
+            <ellipse cx="101" cy="72" rx="3.4" ry="4.2" class="cottage-window"/>
+            <path fill="#7d3b2d" d="M18 64 49 35 101 33 120 54 88 66 52 45 24 66Z"/>
+            <path fill="url(#yc-roof)" d="M20 61 49 33 101 32 118 51 88 63 52 42 26 63Z"/>
+            <path fill="#984d3b" d="M49 33 101 32 118 51 88 63Z"/>
+            <path fill="none" stroke="#ffd8b4" stroke-width="1.4" stroke-linecap="round" opacity=".55" d="M56 38h38m-32 7h40m-31 7h34"/>
+            <path fill="#f0d9b8" d="M69 44 79 37 88 44V52L69 54Z"/>
+            <path fill="#a3523f" d="M66 45 79 35 91 44 79 40Z"/>
+            <path class="cottage-window" d="M74.5 45h8v6.5h-8Z"/>
+            <path class="winter-snowcap" d="M19 60 49 32 101 31 118 50 88 62 52 41 25 62ZM66 44 79 34 91 43 79 39ZM82 28l19-1v4l-19 1Z"/>
+          </g>
+          <ellipse class="scenery-lamplight" cx="71" cy="79" rx="22" ry="16"/>
+          <ellipse class="scenery-lamplight" cx="101" cy="72" rx="14" ry="11"/>
+        </svg>
+        <!-- 右岸石拱桥：独立等比 SVG，永远保持圆弧石拱不变形 -->
+        <svg class="yard-bridge-svg" viewBox="0 0 240 104" aria-hidden="true">
+          <defs>
+            <linearGradient id="br-stone" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ebe5d5"/><stop offset="1" stop-color="#b9b5a6"/>
+            </linearGradient>
+            <linearGradient id="br-shade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#8b8e84"/><stop offset="1" stop-color="#646d68"/>
+            </linearGradient>
+          </defs>
+          <g class="scenery-building">
+            <!-- 桥身与拱洞 -->
+            <path fill="url(#br-stone)" stroke="#7c7d71" stroke-width="1.6" stroke-linejoin="round"
+              d="M6 84Q60 46 120 44T234 84V94H172A52 42 0 0 0 68 94H6Z"/>
+            <path fill="url(#br-shade)" d="M68 94A52 42 0 0 1 172 94H162A44 35 0 0 0 78 94Z"/>
+            <!-- 拱圈石块勾线 -->
+            <path fill="none" stroke="#858376" stroke-width="1.3" opacity=".7"
+              d="M61 94A59 48 0 0 1 179 94M78 65l-6-8M95 54l-4-9M120 49v-9M145 54l4-9M162 65l6-8"/>
+            <path fill="none" stroke="#f8f4e8" stroke-width="1.6" opacity=".6"
+              d="M22 81h20m154 0h20M44 72h16m120 0h16"/>
+            <!-- 拱顶桥面与石栏杆 -->
+            <path fill="none" stroke="#d5cfc0" stroke-width="5.5" stroke-linecap="round"
+              d="M6 74Q60 36 120 34T234 74"/>
+            <path fill="none" stroke="#7d7c70" stroke-width="1.5" stroke-linecap="round"
+              d="M6 71Q60 33 120 31T234 71M6 77Q60 39 120 37T234 77"/>
+            <g fill="#dfd9c9" stroke="#7d7c70" stroke-width="1.2">
+              <rect x="10" y="68" width="9" height="12" rx="1.5"/>
+              <rect x="48" y="48" width="8" height="12" rx="1.5"/>
+              <rect x="86" y="34" width="8" height="12" rx="1.5"/>
+              <rect x="116" y="29" width="8" height="12" rx="1.5"/>
+              <rect x="146" y="34" width="8" height="12" rx="1.5"/>
+              <rect x="184" y="48" width="8" height="12" rx="1.5"/>
+              <rect x="221" y="68" width="9" height="12" rx="1.5"/>
+            </g>
+            <!-- 冬季桥面与石栏积雪 -->
+            <path class="winter-snowcap" d="M6 71Q60 32 120 30T234 71L231 75Q180 39 120 36T9 75Z"/>
+          </g>
+        </svg>
         <div class="railway" id="railway" aria-hidden="true">
           <div class="railway-train" hidden></div>
         </div>
         <canvas class="firework-layer" id="firework-layer" aria-hidden="true"></canvas>
         <svg class="river" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
-          <path id="river-shape" fill="transparent" d="M0 15H1025V28L887 35 820 94 797 102H394L361 56 145 45 137 18 70 18 64 47 0 48Z"/>
           <defs>
+            <linearGradient id="river-gradient" x1="0" x2="0" y1="0" y2="1">
+              <stop class="wa" offset="0"/>
+              <stop class="wb" offset="1"/>
+            </linearGradient>
+            <clipPath id="river-shape">
+              <path d="M0 18C180 8 380 22 600 14S1000 8 1200 20V106C1020 116 800 100 600 110S200 118 0 104Z"/>
+            </clipPath>
+            <linearGradient id="reflection-fade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset=".1" stop-color="white"/>
+              <stop offset=".55" stop-color="white" stop-opacity=".72"/>
+              <stop offset="1" stop-color="white" stop-opacity="0"/>
+            </linearGradient>
+            <mask id="reflection-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="120">
+              <rect width="1200" height="120" fill="url(#reflection-fade)"/>
+            </mask>
+            <!-- 横向折射比纵向明显，保留树根与岸线的接点。流动的亮纹仍由河面画布绘制。 -->
+            <filter id="river-ripples" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency=".014 .28" numOctaves="1" seed="7"/>
+              <feColorMatrix values="1 0 0 0 0  0 .12 0 0 .44  0 0 0 0 0  0 0 0 0 1" result="waves"/>
+              <feDisplacementMap in="SourceGraphic" in2="waves" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
             <!-- 柳条共用一根弧线，枝组长短错开，冬天落叶后仍保留细枝。 -->
             <g id="willow-sprig">
               <path fill="none" stroke="currentColor" stroke-width="1.25" d="M0 0C-20 9-9 37-17 65"/>
@@ -96,7 +317,12 @@
               </g>
               <path class="winter-snowcap" d="M-66-61Q-50-84-28-68L-43-71-53-68ZM-44-75Q-21-100 5-74L-12-80-23-79-30-81ZM12-72Q30-93 49-77L33-79 28-76 23-77ZM33-57Q54-76 70-48L55-58 45-57 42-60Z"/>
             </g>
-            <!-- 手记仍引用柳树和秋千。主景只叠加建好的秋千，柳树已在原画内。 -->
+            <g id="far-bank-stone">
+              <path class="bank-stone-base" d="m-15 0 3-7 10-5 10 1 7 5 3 6-13 2Z"/>
+              <path class="bank-stone-top" d="m-12-7 10-5 10 1 7 5-13 1Z"/>
+              <path class="bank-stone-edge" d="m2-5 13-1 3 6-13 2Z"/>
+            </g>
+            <!-- 悬挂点是转轴，人物、绳结和座板一起摆。岸景、倒影和手记共用这幅图。 -->
             <g id="swing-bloom">
               <path d="M0-2C-7-11 8-11 3-2C12-7 13 6 4 3C12 10-3 12 0 4C-5 12-12 0-3 1C-13-1-6-10 0-2Z" fill="#ffac91"/>
               <circle r="2.8" fill="#ffefae"/>
@@ -142,26 +368,144 @@
               </g>
             </g>
           </defs>
-          <g transform="translate(-74 -4)">
-            <g id="swing-plank" transform="translate(193 5) rotate(-6)" style="display:none">
+          <!-- 按水线高度分组，倒影围绕各组的落脚点翻转。 -->
+          <g id="bank-ends">
+            <use href="#bank-willow" transform="translate(120 18) scale(.92)"/>
+            <g id="swing-plank" transform="translate(158 10) rotate(-6)" style="display:none">
               <rect width="45" height="8" rx="2" fill="#d59658" stroke="#795235" stroke-width="2"/>
               <path d="M5 3h14M32 4h7" stroke="#f9d48c" stroke-width="2"/>
             </g>
-            <g id="swing-rope" transform="translate(206 0)" fill="none" stroke="#925920" stroke-width="5" style="display:none">
+            <g id="swing-rope" transform="translate(171 5)" fill="none" stroke="#925920" stroke-width="5" style="display:none">
               <ellipse rx="12" ry="8"/>
               <path d="M5 5q10 6 15-3"/>
               <ellipse rx="12" ry="8" stroke="#ffe69a" stroke-width="2"/>
             </g>
-            <use id="swing-on-bank" href="#willow-swing-art" transform="translate(210 -61)" style="display:none"/>
+            <use id="swing-on-bank" href="#willow-swing-art" transform="translate(175 -56)" style="display:none"/>
+            <g class="far-bank-stones">
+              <use href="#far-bank-stone" transform="translate(52 17) scale(.9 .56)"/>
+              <use href="#far-bank-stone" transform="translate(212 18) scale(1.12 .7)"/>
+              <use href="#far-bank-stone" transform="translate(238 19) scale(.62 .42)"/>
+              <use href="#far-bank-stone" transform="translate(476 17) scale(.95 .62)"/>
+              <use href="#far-bank-stone" transform="translate(742 15) scale(.9 .56)"/>
+            </g>
+          </g>
+          <g id="bank-east">
+            <use class="bank-willow-right" href="#bank-willow" transform="translate(996 15) scale(-.86 .84)"/>
+            <use href="#bank-willow" transform="translate(1078 17) scale(.68 .7)"/>
+            <g class="far-bank-stones">
+              <use href="#far-bank-stone" transform="translate(838 17) scale(.9 .55)"/>
+              <use href="#far-bank-stone" transform="translate(1024 19) scale(1.05 .65)"/>
+              <use href="#far-bank-stone" transform="translate(1148 19) scale(.92 .6)"/>
+            </g>
+          </g>
+          <g clip-path="url(#river-shape)">
+            <rect width="1200" height="120" fill="url(#river-gradient)"/>
+            <g class="river-ice">
+              <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
+            </g>
+            <g class="river-reflection" mask="url(#reflection-mask)">
+              <g transform="translate(0 18) scale(1 -.42) translate(0 -260)" opacity=".52">
+                <use href="#mountain-far"/>
+                <use href="#far-snowcap"/>
+                <use href="#mountain-mid"/>
+                <use href="#mid-snowcap"/>
+                <use href="#mountain-near"/>
+              </g>
+              <g transform="translate(0 18) scale(1 -.58) translate(0 -210)">
+                <use href="#scenery-forest"/>
+              </g>
+              <!-- 石拱桥圆拱倒影：锚定桥底中心至右岸水线 x=858 -->
+              <g transform="translate(858 18) scale(.76 -.62) translate(-120 -90)" opacity=".68">
+                <path fill="#b9b5a6" d="M6 84Q60 46 120 44T234 84V94H172A52 42 0 0 0 68 94H6Z"/>
+                <path fill="#5d787d" opacity=".4" d="M68 94A52 42 0 0 1 172 94Z"/>
+              </g>
+              <!-- 左岸木屋暖光倒影：锚定屋底中心至左岸水线 x=228 -->
+              <g transform="translate(228 18) scale(.78 -.54) translate(-70 -96)" opacity=".62">
+                <rect x="26" y="45" width="88" height="46" fill="#d8c09c"/>
+                <polygon points="18,60 52,32 104,32 118,52 88,62" fill="#b4604a"/>
+                <rect x="64" y="68" width="14" height="16" class="cottage-window"/>
+              </g>
+              <use href="#bank-ends" transform="translate(0 18) scale(1 -.72) translate(0 -18)"/>
+              <use href="#bank-east" transform="translate(0 16) scale(1 -.72) translate(0 -16)"/>
+            </g>
+            <g class="river-ice">
+              <path class="ice-edge" d="M0 18C180 8 380 22 600 14S1000 8 1200 20M1200 106C1020 116 800 100 600 110S200 118 0 104"/>
+              <path class="ice-cracks" d="m78 38 92 8 53 21 70-9 39 15m-109-6-10 11 33 9m165-53 42 17 47 3 62 24 61-12 39 17m-209-32 20-13 41 6m235-21 21 16 65 11 36 19 69-10m-105-9-8 14 27 16m158-46 57 17 70-9 51 14"/>
+              <path class="ice-glints" d="M28 57h58m43 24h42m105-48h47m68 52h64m78-28h52m116 49h61m52-56h39m105 44h83m48-33h54"/>
+            </g>
           </g>
         </svg>
         <canvas class="river-motion" id="river-motion" aria-hidden="true"></canvas>
+        <svg class="river-lotus" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+          <g transform="translate(178 72)"><ellipse rx="19" ry="6" fill="#4f8b63"/><path d="M0 0 18-3 14 4Z" fill="#77b6bd"/><ellipse cx="-3" cy="-3" rx="6" ry="4" fill="#ffc4d6"/><ellipse cx="4" cy="-3" rx="5" ry="3.5" fill="#fff0f5"/><circle cx="0" cy="-3" r="2" fill="#ffe17c"/></g>
+          <g transform="translate(216 84) scale(.75)"><ellipse rx="19" ry="6" fill="#47805a"/><path d="M0 0 17-3 13 4Z" fill="#6aaab3"/></g>
+          <g transform="translate(998 68)"><ellipse rx="20" ry="6" fill="#4f8b63"/><path d="M0 0-18-2-14 4Z" fill="#77b6bd"/><ellipse cx="2" cy="-3" rx="6" ry="4" fill="#ffccd9"/><circle cx="1" cy="-3" r="2" fill="#ffe484"/></g>
+          <g transform="translate(1036 82) scale(.8)"><ellipse rx="18" ry="5.5" fill="#457d59"/></g>
+        </svg>
         <div class="meadow" id="dig-meadow" aria-hidden="true"></div>
+        <!-- 弧形踏脚石小径：从前景底部中央柔和蜿蜒至银杏树根 -->
+        <svg class="yard-stone-path" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">
+          <g class="stone-path-shadow" fill="#3a4c2d" opacity=".16">
+            <ellipse cx="596" cy="40" rx="18" ry="5.5"/>
+            <ellipse cx="614" cy="64" rx="22" ry="6.5"/>
+            <ellipse cx="604" cy="94" rx="26" ry="7.5"/>
+            <ellipse cx="584" cy="128" rx="30" ry="8.5"/>
+            <ellipse cx="598" cy="166" rx="33" ry="9.5"/>
+            <ellipse cx="622" cy="206" rx="37" ry="11"/>
+            <ellipse cx="598" cy="248" rx="42" ry="12.5"/>
+            <ellipse cx="556" cy="292" rx="47" ry="14"/>
+            <ellipse cx="578" cy="336" rx="53" ry="15.5"/>
+          </g>
+          <g class="stone-path-body" fill="#ece6d4" stroke="#a6a492" stroke-width="1.6">
+            <ellipse cx="594" cy="37" rx="18" ry="5.5"/>
+            <ellipse cx="612" cy="61" rx="22" ry="6.5"/>
+            <ellipse cx="602" cy="91" rx="26" ry="7.5"/>
+            <ellipse cx="582" cy="125" rx="30" ry="8.5"/>
+            <ellipse cx="596" cy="163" rx="33" ry="9.5"/>
+            <ellipse cx="620" cy="203" rx="37" ry="11"/>
+            <ellipse cx="596" cy="245" rx="42" ry="12.5"/>
+            <ellipse cx="554" cy="289" rx="47" ry="14"/>
+            <ellipse cx="576" cy="333" rx="53" ry="15.5"/>
+          </g>
+          <g class="stone-path-top" fill="#fffdf4" opacity=".55">
+            <ellipse cx="590" cy="35" rx="9" ry="2.2"/>
+            <ellipse cx="607" cy="59" rx="11" ry="2.6"/>
+            <ellipse cx="596" cy="88" rx="13" ry="3"/>
+            <ellipse cx="576" cy="122" rx="15" ry="3.4"/>
+            <ellipse cx="590" cy="160" rx="17" ry="3.8"/>
+            <ellipse cx="613" cy="200" rx="19" ry="4.2"/>
+            <ellipse cx="588" cy="241" rx="22" ry="4.8"/>
+            <ellipse cx="545" cy="285" rx="25" ry="5.4"/>
+            <ellipse cx="566" cy="328" rx="28" ry="6"/>
+          </g>
+        </svg>
+        <div class="yard-flora" aria-hidden="true">
+          <i class="yf-cluster" style="--x:33%;--y:40%"></i>
+          <i class="yf-cluster is-alt" style="--x:38%;--y:15%"></i>
+          <i class="yf-cluster" style="--x:43%;--y:6%"></i>
+          <i class="yf-cluster is-alt" style="--x:58%;--y:44%"></i>
+          <i class="yf-cluster" style="--x:63%;--y:16%"></i>
+          <i class="yf-cluster is-alt" style="--x:67%;--y:7%"></i>
+          <i class="yf-cluster" style="--x:46%;--y:36%"></i>
+          <i class="yf-cluster is-alt" style="--x:54%;--y:24%"></i>
+        </div>
+        <img class="riverbank" src="./riverbank.svg?v=2" alt="" aria-hidden="true">
+        <!-- 左上角银杏枝叶框景，随季节切换叶色 -->
+        <svg class="corner-bough" viewBox="0 0 210 150" aria-hidden="true">
+          <path d="M-8 38Q38 42 88 20T172-8" fill="none" stroke="#6c523c" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M46 34Q68 58 102 62M16 40Q28 68 52 84" fill="none" stroke="#7d6146" stroke-width="3" stroke-linecap="round"/>
+          <g class="cb-leaves">
+            <path d="M12 18q-14-20 8-24t18 22zM36 22q-12-22 10-22t14 24zM66 10q-10-18 12-18t12 20zM98 4q-12-16 10-18t14 18zM12 46q-16 14 2 24t22-18zM44 48q-14 18 4 24t18-20zM74 42q-10 18 8 22t14-20zM26 72q-12 18 6 22t14-18zM64 68q-8 16 8 18t12-16zM128 10q-8-14 10-14t10 16z" class="cb-shade"/>
+            <path d="M22 14q-10-16 8-18t14 18zM54 14q-8-16 10-16t10 18zM86 6q-8-14 10-14t10 14zM24 44q-10 12 4 18t16-14zM58 46q-8 12 6 16t12-14zM88 38q-6 14 6 16t12-14zM38 74q-8 12 4 16t10-14z" class="cb-light"/>
+          </g>
+          <path class="winter-snowcap" d="M-8 35Q38 38 88 16T170-10L174-5Q132 10 88 22T-8 41Z"/>
+        </svg>
+
         <div class="scene-depth" id="scene-depth">
           <button type="button" class="garden-prop yard-hit" id="cabin-entry" aria-label="小屋，查看建设和回忆" aria-haspopup="dialog" aria-controls="growth-book" title="小屋 · 建设和回忆"></button>
           <button type="button" class="garden-prop yard-hit" id="swing-entry" aria-label="陪沙沙荡秋千" title="陪沙沙荡秋千" hidden></button>
           <button type="button" class="garden-prop yard-hit" id="willow-entry" aria-label="轻触垂柳接柳絮" title="接柳絮" hidden><span aria-hidden="true">✽</span></button>
-          <div class="tree-stage" id="tree-stage" data-ground=".98" data-phase="growing">
+          <div class="tree-stage" id="tree-stage" data-phase="growing">
             <div class="tree-art" id="tree-art">
               <canvas id="ginkgo-tree" width="1280" height="1080" aria-hidden="true"></canvas>
               <div class="perched" id="perched-bird" aria-hidden="true"></div>
@@ -173,10 +517,48 @@
             </div>
           </div>
           <div class="critters" id="critters">
-            <div class="garden-prop basking-stone" data-ground=".66" aria-hidden="true"></div>
-            <div class="garden-prop leaf-pile" data-ground=".68" aria-hidden="true"></div>
+            <div class="grass-tufts" aria-hidden="true">
+              <i style="--x:34%;--y:38%;--s:.8"></i><i style="--x:42%;--y:44%;--s:.65"></i>
+              <i style="--x:55%;--y:41%;--s:.6"></i><i style="--x:64%;--y:35%;--s:.82"></i>
+              <i style="--x:36%;--y:12%;--s:.92"></i><i style="--x:62%;--y:10%;--s:1.02"></i>
+            </div>
+            <div class="garden-prop basking-stone" aria-hidden="true"></div>
+            <img class="garden-prop leaf-pile" data-ground=".754" src="./leaves-pile.svg" alt="" aria-hidden="true">
           </div>
-          <div class="garden-prop christmas-tree" data-ground=".88" id="christmas-tree">
+          <div class="garden-prop christmas-tree" data-ground=".94" id="christmas-tree">
+            <svg viewBox="0 0 160 218" aria-hidden="true">
+              <defs>
+                <linearGradient id="fir-green" x2=".3" y2="1">
+                  <stop stop-color="#6cb695"/><stop offset=".55" stop-color="#307b62"/><stop offset="1" stop-color="#16483e"/>
+                </linearGradient>
+                <radialGradient id="fir-star">
+                  <stop stop-color="#fffddd"/><stop offset=".6" stop-color="#ffd45d"/><stop offset="1" stop-color="#ed953d"/>
+                </radialGradient>
+                <g id="fir-tier">
+                  <path d="M0-79Q-26-38-69-6l14 4-13 11q17 2 31-5l-7 11 28-4L0 20l16-9 28 4-7-11q14 7 31 5L55-2l14-4Q26-38 0-79" fill="url(#fir-green)" stroke="#205848" stroke-width="2" stroke-linejoin="round"/>
+                  <path d="M-68-6Q-37-30-17-55L0-64l17 9Q37-30 68-6q-7 6-20 0-12 8-22-1Q7 6-5-3q-14 7-25-3-12 8-20 1-9 4-18-1" fill="#c2dfec"/>
+                  <path d="M-67-8Q-35-35 0-76 38-32 66-8q-9 4-20-3-14 8-22-2Q8-1-6-9q-14 7-23-3-11 7-22 2-9 5-16 2" fill="#f4fcff"/>
+                </g>
+              </defs>
+              <ellipse cx="80" cy="205" rx="66" ry="10" fill="#426081" opacity=".27"/>
+              <path d="M70 164h20l4 41q-12 5-28 0Z" fill="#704731"/>
+              <path d="M73 182h5l-2 22h-5Z" fill="#ac7953"/>
+              <use href="#fir-tier" transform="translate(80 170)"/>
+              <use href="#fir-tier" transform="translate(80 136) scale(.84)"/>
+              <use href="#fir-tier" transform="translate(80 103) scale(.68)"/>
+              <use href="#fir-tier" transform="translate(80 73) scale(.52 .67)"/>
+              <g fill="none" stroke="#efc367" stroke-width="2.5" stroke-linecap="round">
+                <path d="M51 75Q81 91 111 66M38 100q42 32 84 4M22 155q66 43 117-6"/>
+                <path class="fir-lights" d="M51 75Q81 91 111 66M38 100q42 32 84 4M22 155q66 43 117-6" stroke="#fff8af" stroke-width="5" stroke-dasharray="1 13"/>
+              </g>
+              <g fill="#d34041" stroke="#fff3c7" stroke-width="1.6">
+                <circle cx="70" cy="58" r="6"/><circle cx="105" cy="94" r="6"/>
+                <circle cx="33" cy="136" r="7"/><circle cx="121" cy="168" r="6"/>
+                <circle cx="57" cy="101" r="5" fill="#ffbd46"/><circle cx="126" cy="131" r="7" fill="#ffbd46"/>
+                <circle cx="45" cy="173" r="6" fill="#87c7ec"/><circle cx="90" cy="69" r="5" fill="#87c7ec"/>
+              </g>
+              <path class="fir-star" d="M80 2l7 14 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2Z" fill="url(#fir-star)" stroke="#fff0ae" stroke-width="2"/>
+            </svg>
             <button type="button" id="christmas-stockings" aria-label="查看圣诞袜" hidden>
               <svg viewBox="0 0 100 76" aria-hidden="true">
                 <g id="stocking-left" stroke-linejoin="round">
@@ -191,10 +573,43 @@
               <span aria-hidden="true"></span>
             </button>
           </div>
-          <div class="garden-prop winter-snowman" data-ground=".88" aria-hidden="true"></div>
+          <svg class="garden-prop winter-snowman" data-ground=".913" viewBox="0 0 124 138" aria-hidden="true">
+            <defs>
+              <radialGradient id="snowball" cx=".34" cy=".24" r=".79">
+                <stop stop-color="#fff"/><stop offset=".62" stop-color="#f2fbff"/><stop offset="1" stop-color="#b1cce2"/>
+              </radialGradient>
+            </defs>
+            <ellipse cx="62" cy="126" rx="52" ry="9" fill="#6685ab" opacity=".27"/>
+            <path d="M36 91 9 67m9 8-1-14m3 16-15-2m83 15 26-27m-9 10 2-15m-4 18 16-4" stroke="#745044" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <g fill="url(#snowball)" stroke="#94b5cd" stroke-width="1.4">
+              <path d="M62 64c-23 0-39 23-39 43 0 17 17 22 39 22s39-5 39-22c0-20-16-43-39-43Z"/>
+              <ellipse cx="62" cy="50" rx="31" ry="28"/>
+            </g>
+            <g fill="#334354">
+              <circle cx="53" cy="48" r="3.2"/><circle cx="76" cy="48" r="3.2"/>
+              <circle cx="64" cy="95" r="3.6"/><circle cx="64" cy="110" r="3.6"/>
+            </g>
+            <path d="M57 62q8 9 17 0" fill="none" stroke="#485363" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M62 53q-3 5 2 6l18-4-17-4Z" fill="#ef863a"/>
+            <path d="M42 56h6m33 0h5" stroke="#ffb4af" stroke-width="6" stroke-linecap="round"/>
+            <g transform="rotate(-9 62 34)">
+              <path d="M34 33Q37 6 59 9q23 0 30 24" fill="#c84241"/>
+              <circle cx="56" cy="10" r="8" fill="url(#snowball)"/>
+              <path d="M32 35q28-7 59 0" fill="none" stroke="#ec6250" stroke-width="12" stroke-linecap="round"/>
+              <path d="M40 30v8m11-10v8m11-9v8m11-7v8m11-6v8" stroke="#ffac87" stroke-width="2.5"/>
+            </g>
+            <path d="M47 76q-1 15-14 26l14 7q13-15 12-31" fill="#196c70"/>
+            <path d="M39 71q22 10 46 0" stroke="#248b88" stroke-width="13" fill="none" stroke-linecap="round"/>
+            <path d="M39 96l12 6m-8-13 12 6m-6-22-3 11m12-9-2 11" stroke="#ffdc92" stroke-width="3"/>
+            <path d="M13 127q11-12 27-1t30 1q29-12 41 0-49 12-98 0" fill="#edf8ff"/>
+          </svg>
           <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
-          <button type="button" class="shasha-walker" id="shasha-walker" aria-label="和沙沙说话，查看状态" aria-haspopup="dialog" aria-controls="growth-book" hidden>
+          <button type="button" class="shasha-walker" id="shasha-walker" aria-label="和沙沙说话，查看体力与技能" aria-haspopup="dialog" aria-controls="growth-book" hidden>
             <span class="shasha-walk-sway"><span class="shasha-walk-sprite"></span></span>
+          </button>
+          <button type="button" class="garden-prop yard-liu-guard" id="liu-guard" data-ground=".94" aria-label="护卫柳随风，查看战备与防卫" aria-haspopup="dialog" aria-controls="growth-book" title="护卫 · 柳随风">
+            <img src="./visitors/liu-suifeng.webp" alt="" decoding="async" data-foot>
+            <span class="liu-guard-tag" id="liu-guard-tag">护卫 · 柳随风</span>
           </button>
           <div class="garden-prop hearth" data-ground=".86">
             <button class="campfire" id="campfire" type="button" aria-label="查看火堆剩余时间" hidden>
@@ -270,7 +685,7 @@
           </button>
           <button class="quick-menu-item" id="menu-open-survival" type="button">
             <span class="quick-menu-icon" aria-hidden="true">⚔</span>
-            <span>沙沙与防卫</span>
+            <span>护卫与防卫</span>
             <span class="visit-log-dot" id="menu-beast-dot" aria-hidden="true" hidden>迎战</span>
           </button>
           <button class="quick-menu-item" id="menu-open-craft" type="button">
@@ -502,7 +917,7 @@
       </div>
     </header>
     <nav aria-label="后院手记">
-      <button type="button" data-page="wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.4L20 9.2l-4.2 4 1.1 5.8-4.9-2.8-4.9 2.8 1.1-5.8L4 9.2l5.8-.8Z"/></svg><span>沙沙</span></button>
+      <button type="button" data-page="wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.4L20 9.2l-4.2 4 1.1 5.8-4.9-2.8-4.9 2.8 1.1-5.8L4 9.2l5.8-.8Z"/></svg><span>沙沙与护卫</span></button>
       <button type="button" data-page="pets"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="1.8"/><circle cx="12" cy="6.8" r="1.8"/><circle cx="16" cy="9" r="1.8"/><path d="M12 12c-3.2 0-5.4 2.5-4.8 4.8.5 1.8 2.6 2.2 4.8 1.4 2.2.8 4.3.4 4.8-1.4.6-2.3-1.6-4.8-4.8-4.8Z"/></svg><span>伙伴</span></button>
       <button type="button" data-page="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Zm5 9v-5a3 3 0 0 1 6 0v5"/></svg><span>建设</span></button>
       <button type="button" data-page="craft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5 5l-5.5 5.5 3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3Z"/></svg><span>工坊</span></button>

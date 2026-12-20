@@ -107,9 +107,6 @@ export function createSky(scene, { onPeriodChange } = {}) {
     for (const [key, value] of Object.entries(vars)) style.setProperty(`--${key}`, value);
     style.setProperty('--night', p.night.toFixed(3));
     style.setProperty('--day', (1 - p.night).toFixed(3));
-    // 只在晨昏叠加两张原画，白天和深夜只下载当前的底图。
-    const light = p.night <= .01 ? 'day' : p.night >= .99 ? 'night' : 'twilight';
-    if (scene.dataset.light !== light) scene.dataset.light = light;
     style.setProperty('--mist-o', p.mistO.toFixed(3));
     style.setProperty('--cloud-o', p.cloudO.toFixed(3));
 

@@ -1,30 +1,371 @@
-// 原画 1774 × 887，左右各取 576 × 530 的围栏范围。坐标取植株根部和牛羊脚下，
-// 让菜单缩略图、田里实物和宠物避让共用同一套尺寸。
-export const FIELD_SIZE = { width: 576, height: 530 };
+// 农村菜圃（左侧六垄耕地）、牧场围栏（右侧草圈）、作物阶段与牛羊高清绘本风矢量插画。
+let fmSeq = 0;
+
+const path = (d, fill, w = 0, s = '#5a3a28', extra = '') =>
+  `<path d="${d}" fill="${fill}"${w ? ` stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"` : ''}${extra ? ' ' + extra : ''}/>`;
+const oval = (cx, cy, rx, ry, fill, extra = '') =>
+  `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
+const rect = (x, y, w, h, rx, fill, extra = '') =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
+const grad = (id, stops, x1 = 0, y1 = 0, x2 = 0, y2 = 1) =>
+  `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">`
+  + stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')
+  + '</linearGradient>';
+const makeSvg = (w, h, defs, inner, cls = '') => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('aria-hidden', 'true');
+  if (cls) svg.setAttribute('class', cls);
+  svg.innerHTML = `${defs ? `<defs>${defs}</defs>` : ''}${inner}`;
+  return svg;
+};
+
+// 按设计图 4:3 俯瞰全景构图：两层围栏之间渲染动态作物和牛羊，共享同一套画布坐标。
+export const FIELD_SIZE = { width: 520, height: 390 };
 export const PLOT_SLOTS = [
-  [132, 270], [298, 268], [451, 268],
-  [96, 385], [275, 382], [440, 377],
+  [142, 180], [262, 178], [378, 180],
+  [118, 272], [254, 276], [386, 272],
 ];
 
-// 图集四列三行。每格透明留白不同，单独记录落地线，长大或换姿势时脚下不跳动。
-const CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
-const FEET = [90, 89, 93, 86, 79, 77, 64, 74, 86, 77, 82, 73];
+const at = (x, y, scale, drawing) => `<g transform="translate(${x} ${y}) scale(${scale})">${drawing}</g>`;
+const line = (d, color, w = 1.6) => path(d, 'none', w, color);
+const winter = drawing => `<g class="fm-snow">${drawing}</g>`;
+const snow = (d, w = 5) => winter(line(d, '#f7fcff', w));
+const fieldSvg = (defs, drawing, cls) => makeSvg(FIELD_SIZE.width, FIELD_SIZE.height, defs, drawing, cls);
 
-function sprite(cell) {
-  const node = document.createElement('span');
-  node.className = 'farm-sprite';
-  node.setAttribute('aria-hidden', 'true');
-  node.style.backgroundPosition = (cell % 4) * 100 / 3 + '% ' + Math.floor(cell / 4) * 50 + '%';
-  node.style.setProperty('--foot', FEET[cell] + '%');
-  return node;
+function fieldDefs(p) {
+  return `<radialGradient id="${p}turf"><stop stop-color="var(--field-turf)"/>
+    <stop offset=".72" stop-color="var(--field-turf)" stop-opacity=".78"/>
+    <stop offset="1" stop-color="var(--field-turf)" stop-opacity="0"/></radialGradient>`
+    + `<radialGradient id="${p}light"><stop stop-color="#ffef9c" stop-opacity=".9"/>
+    <stop offset="1" stop-color="#ffbd52" stop-opacity="0"/></radialGradient>`
+    + grad(p + 'post', [[0, '#b57b4a'], [.3, '#ecc084'], [.72, '#f8d7a6'], [.73, '#c88f56'], [1, '#a96e40']], 0, 0, 1, 0);
 }
 
-export function cropArt(id, stage) {
-  if (stage === 'sprout') return sprite(6);
-  if (stage === 'growing') return sprite(7);
-  return sprite(CROPS[id]);
+// 浅色原木横栏：近处木桩更粗更高，横梁带柔和下垂弧线与木纹高光。
+function rails(p, stakes, size = 1) {
+  const bars = stakes.slice(1).map(([x, y], i) => {
+    const [a, b] = stakes[i];
+    return [13, 30].map(h => {
+      const d = `M${a} ${b - h * size}Q${(a + x) / 2} ${(b + y) / 2 + 4 - h * size} ${x} ${y - h * size}`;
+      return line(d, '#8f5d38', 9 * size)
+        + `<g transform="translate(0 -1.3)">${line(d, '#ecc28b', 6.4 * size)}</g>`
+        + `<g transform="translate(0 -3.2)">${line(d, '#fde5bc', 2 * size)}${h === 30 ? snow(d, 4.8 * size) : ''}</g>`;
+    }).join('');
+  }).join('');
+  return bars + stakes.map(([x, y]) => at(x, y, size,
+    rect(-6.5, -42, 13, 45, 3, `url(#${p}post)`, 'stroke="#8e5f39" stroke-width="1"')
+    + oval(0, -40.5, 6.8, 3, '#ffe2ae')
+    + oval(0, -40.5, 3.8, 1.4, '#dfb887')
+    + oval(-.6, -29, 1.7, 1.7, '#7e6049') + oval(-.6, -13, 1.5, 1.5, '#7e6049')
+    + winter(oval(-.5, -42.5, 8.6, 4.1, '#f6fbff'))
+  )).join('');
 }
 
-export function animalArt(kind, alternate = false) {
-  return sprite((kind === 'cow' ? 8 : 10) + Number(alternate));
+function borderPlants(x, y, scale = 1, blossom = 'var(--field-flower)') {
+  return at(x, y, scale,
+    oval(0, 2, 22, 3.5, '#37412826')
+    + path('M-18 2Q-18-5-27-10Q-14-11-9-3Q-11-16-5-23Q2-15 0-6Q8-20 14-16L11-5Q19-12 26-8L18 1Z', 'var(--field-leaf)')
+    + path('M-12 2Q-20-1-20-7Q-7-5-5 0Q-7-10-1-13L2-4Q15-12 16-6L8 2Z', 'var(--field-tip)')
+    + `<g class="fm-blooms">${[[-13, -11], [3, -18], [15, -7]].map(([a, b], i) =>
+      at(a, b, 1.15, path('M0-2C6-7 6 1 2 1C5 6-3 6-2 2C-8 1-5-5-2-2C-3-7 3-6 0-2', i === 1 ? '#fff9e0' : blossom)
+        + oval(0, 0, 1.9, 1.9, '#e9ac38'))).join('')}</g>`
+    + snow('M-18-8q7-6 12 0m6-8 4 7 11-2', 5));
+}
+
+function lantern(p, x, y) {
+  return at(x, y, 1.15,
+    path('M-8-7L0-13L8-7Z', '#674f3a')
+    + rect(-5, -7, 10, 13, 2, '#f7d698', 'stroke="#946039" stroke-width="1.8"')
+    + line('M-6 6H6M0-7V5', '#8f6039', 1.3)
+    + `<g class="fm-light">${oval(0, 0, 36, 36, `url(#${p}light)`)}${rect(-3.8, -6, 7.6, 11, 2, '#fff5b2')}</g>`);
+}
+
+function fieldSeasons() {
+  const leaves = [[46, 232, -22], [148, 340, 44], [186, 326, -28], [362, 338, 20], [452, 260, -33], [486, 290, 28]]
+    .map(([x, y, r]) => at(x, y, .88, `<g transform="rotate(${r})">`
+      + path('M0 4Q-5-1-12-3Q-10-14-1-11L0-7L2-11Q12-13 13-4Q4 0 0 4Z', '#f9b840')
+      + line('M2 9L0 4L-6-7M0 4L6-8', '#bd7c32', 1.3) + '</g>')).join('');
+  const lights = [[38, 178], [418, 198], [76, 98], [442, 72], [238, 86]].map(([x, y]) =>
+    oval(x, y, 2.3, 2.3, '#fff8a5')).join('');
+  return `<g class="fm-autumn">${leaves}</g><g class="fm-summer">${lights}</g>`;
+}
+
+// 戴草帽、穿牛仔背带裤、系红领巾的小稻草人，站在菜圃左后篱笆内侧。
+function scarecrow() {
+  return at(82, 28, 1.24,
+    line('M0 28L2 94M-36 40L37 36', '#946134', 5.2)
+    + path('M-8 32L-30 35L-28 46L-12 43L-14 66L13 66L11 43L29 45L31 33L9 32Z', '#fff2c8', 1.4, '#ad7747')
+    + path('M-10 34L-7 35L-6 45L7 45L8 34L11 34L12 66L-12 66Z', '#6494a4', 1.2, '#496a74')
+    + path('M-5 51H5V58L0 60L-5 58Z', '#93c6c6')
+    + path('M-10 30L9 29L16 35L20 48L11 45L7 39L-3 41Z', '#cb553c')
+    + oval(0, 21, 15, 14, '#f5ce8e', 'stroke="#a87240" stroke-width="1.2"')
+    + oval(-5.5, 20, 1.5, 2, '#553a2e') + oval(6.5, 20, 1.5, 2, '#553a2e')
+    + line('M-5 25.5q5.5 5 11 0', '#965632')
+    + oval(-9.5, 24.5, 3, 1.7, '#ec9a71') + oval(9.5, 24.5, 3, 1.7, '#ec9a71')
+    + `<g transform="rotate(-9)">`
+    + path('M-18 12Q-16-4-6-5Q5-6 9 11Z', '#e7ba58', 1.2, '#b37b3a')
+    + line('M-16 7.5L8 7.5', '#bf613d', 4.2)
+    + oval(-4, 13, 25, 4.4, '#ffdc86', 'stroke="#ac7536" stroke-width="1.2"')
+    + snow('M-14 1Q-7-7 4-1M-25 11Q-10 8 17 11', 4.5) + '</g>');
+}
+
+export function farmBedSvg() {
+  const p = `fm${++fmSeq}_`;
+  const defs = fieldDefs(p)
+    + grad(p + 'earth', [[0, '#96653d'], [.55, '#b67d4c'], [1, '#8c5a35']])
+    + grad(p + 'bed', [[0, '#9f6a41'], [.22, '#865331'], [.75, '#724426'], [1, '#5d371e']]);
+  const ridges = PLOT_SLOTS.map(([x, y], i) => at(x, y, i < 3 ? .92 : 1.06,
+    path('M-60 20L-52-24Q-48-34-34-34Q-2-36 38-33Q49-31 53-22L60 20Q58 31 44 33Q-14 36-49 32Q-61 30-60 20Z', '#54331d')
+    + path('M-59 17L-51-25Q-47-36-29-35L38-35Q48-33 52-23L59 16Q58 26 45 27Q-3 31-48 27Q-59 26-59 17Z', `url(#${p}bed)`)
+    + line('M-44-18q18-4 36-2m20 1 24 1M-47-2q16-3 38-2m22 0 28 2M-47 14l22 1m20 0 42-1', '#4d2d19', 2.8)
+    + line('M-44-21l18-1M-12-5h18M12 11h18', '#b77f51', 1.8)
+    + oval(-34, 8, 3.6, 2, '#4f2f1a') + oval(34, -10, 2.8, 1.8, '#c58f5f') + oval(10, 19, 3, 1.7, '#4a2b17')
+    + snow('M-51-25Q-41-35-28-33L20-34M34-34L48-31M-47 26L-28 27M24 27L44 26', 5.4)
+  )).join('');
+  const inner = oval(250, 232, 248, 134, `url(#${p}turf)`)
+    + rails(p, [[32, 236], [56, 152], [86, 108], [164, 98], [260, 95], [356, 98], [438, 108], [468, 156], [486, 236]], .9)
+    + path('M88 122Q262 104 434 122L470 302Q456 334 252 336Q56 334 38 302Z', `url(#${p}earth)`)
+    + path('M60 202Q258 218 452 200L458 220Q260 215 54 220Z', '#d6a46c', 0, '', 'opacity=".85"')
+    + path('M186 122L198 122L186 322H170ZM314 122H326L342 322H326Z', '#d4a068', 0, '', 'opacity=".85"')
+    + scarecrow()
+    // 攀花藤绕过菜圃后栏与右栏，呼应设计图里满篱柔花
+    + line('M124 88Q176 58 228 84T336 80T438 98L468 158', 'var(--field-leaf)', 3.6)
+    + [[62, 148], [138, 86], [202, 88], [274, 86], [346, 86], [418, 96], [462, 142]]
+      .map(([x, y], i) => borderPlants(x, y, .82, i % 2 ? '#c49ae8' : 'var(--field-flower)')).join('')
+    + lantern(p, 434, 72)
+    + ridges;
+  return fieldSvg(defs, inner, 'farm-bed-svg');
+}
+
+function shed(p) {
+  return oval(388, 152, 86, 17, '#4f40283d')
+    + path('M318 86L348 44H436L468 84V152H318Z', '#c98a52', 1.8, '#855334')
+    + path('M378 84H468V152H378Z', '#f7d9aa')
+    + rect(326, 88, 56, 62, 1.5, '#62442e') + rect(388, 88, 70, 62, 1.5, '#785137')
+    // 棚内金黄干草
+    + path('M328 143L404 108L456 108V148H328Z', '#e9ae54', 1.4, '#a86c33')
+    + line('M340 137l34-8m-10 10 48-12m-28-4 32-10m-12 29 38-9m-18-12 22-6', '#ffe499', 3.4)
+    + [320, 382, 462].map(x => rect(x, 84, 9.5, 70, 2, `url(#${p}post)`)).join('')
+    + line('M322 114l22-24m22 0 18 24 20-24m36 0 24 24', '#d5a062', 4.6)
+    + line('M318 90H466', '#8b5432', 7)
+    + path('M312 86L348 40L380 84Z', '#ffe2aa')
+    + line('M347 46V84M328 82L347 64L364 82', '#b57849', 3.4)
+    // 陶红瓦顶
+    + path('M348 42H440L482 86H382Z', `url(#${p}tile)`, 2.8, '#9d4f32')
+    + line('M362 58H454M372 72H468', '#a3553a', 1.5)
+    + [352, 366, 380, 394, 408, 422, 436].map(x =>
+      line(`M${x} 43l34 42`, '#a45231', 6.2)
+      + line(`M${x} 40l34 42`, '#f8ae72', 3.8)).join('')
+    + line('M310 87L347 38H442', '#863f30', 8.5)
+    + line('M310 84L347 35H442', '#f49761', 6.5)
+    + snow('M309 82L347 36H442L476 82H386L354 44', 10)
+    + winter(path('M308 86L347 36L442 36L482 86L382 86Z', '#edf6ff'))
+    + lantern(p, 388, 106);
+}
+
+export function ranchPenSvg() {
+  const p = `rn${++fmSeq}_`;
+  const defs = fieldDefs(p) + grad(p + 'tile', [[0, '#f59862'], [1, '#c05739']]);
+  const hayBales = [[78, 166], [116, 160], [92, 144]].map(([x, y]) =>
+    at(x, y, 1.15, rect(-15, -14, 32, 19, 3.5, '#d99337') + rect(-15, -17, 32, 14, 3.5, '#f6c25f')
+      + line('M-12-13l24-1M-9-7h24', '#ffe39c', 2.2) + line('M-6-17V2M10-17V2', '#ad753e', 1.6))).join('');
+  const shelfBales = [[428, 178], [462, 174], [442, 158]].map(([x, y]) =>
+    at(x, y, 1.05, rect(-15, -14, 32, 19, 3.5, '#d69034') + rect(-15, -17, 32, 14, 3.5, '#f7c564')
+      + line('M-12-13l24-1M-9-7h24', '#ffe39c', 2) + line('M-6-17V2M10-17V2', '#ad753e', 1.5))).join('');
+  const inner = oval(264, 232, 248, 134, `url(#${p}turf)`)
+    + rails(p, [[32, 236], [46, 158], [76, 110], [160, 100], [256, 97], [352, 100], [438, 112], [472, 160], [488, 236]], .92)
+    + path('M58 130Q124 108 214 122Q330 128 452 114L472 288Q338 358 46 292Z', 'var(--field-turf)', 0, '', 'opacity=".72"')
+    + path('M418 124Q396 178 312 194Q254 206 218 282L158 286Q216 196 298 182Q354 170 364 130Z', '#eed292', 0, '', 'opacity=".42"')
+    + [[92, 192], [174, 268], [228, 146], [344, 236], [248, 242], [392, 286], [140, 224], [414, 200], [72, 272], [308, 152], [438, 262]].map(([x, y]) =>
+      at(x, y, 1.15, oval(0, 1.5, 10, 2.5, '#445a2d1e')
+        + path('M-4 0L-9-6L-2-3L0-10L1-2L9-7L5 0Z', 'var(--field-leaf)'))).join('')
+    + shed(p)
+    + hayBales
+    + shelfBales
+    // 木质饮水槽与清亮水面
+    + path('M378 192L446 192L442 216H386Z', '#ac784b', 1.8, '#895434')
+    + path('M378 192L386 183H442L449 192Z', '#94d6dd', 2.8, '#deb37b')
+    + line('M392 187.5H426', '#fff8dc', 1.3)
+    + lantern(p, 158, 72);
+  return fieldSvg(defs, inner, 'ranch-pen-svg');
+}
+
+function wateringCan() {
+  return at(94, 344, 1.32,
+    line('M-12-19Q-35-24-24-8L-12-2M-10-19Q-14-43 9-32L13-18', '#507276', 5.2)
+    + line('M-12-20Q-35-25-24-9L-12-3M-10-20Q-14-44 9-33L13-19', '#b8dfde', 2.2)
+    + path('M9-9L31-25L34-22L13-1Z', '#7cb0ba', 1.5, '#4f7a84')
+    + line('M28-27L36-21', '#60878a', 5.2)
+    + path('M-16-19L13-19L15 0Q0 8-15 1Z', '#86bac2', 1.4, '#4e7678')
+    + path('M-11-17H-3V1H-10Z', '#b4dcdd')
+    + oval(-1, -19, 15, 4.2, '#5e8b92', 'stroke="#c5e6e2" stroke-width="2"')
+    + snow('M-14-19Q-2-23 11-19', 4));
+}
+
+// 暖灰平顶大石头（牧场左下围栏外）
+function borderBoulder(x, y, s = 1) {
+  return at(x, y, s,
+    oval(0, 8, 30, 7, '#34412e30')
+    + path('M-26 6Q-24-12-6-15Q16-18 26-3Q29 6 14 10Q-8 12-26 6Z', '#8c8a7e', 1.4, '#6a685e')
+    + path('M-21-2Q-15-13-4-14Q13-16 20-5Q8-1-21-2Z', '#c9c1ab')
+    + snow('M-20-6Q-6-16 14-10', 5));
+}
+
+// 前排栅栏、木牌与自然草花碎石过渡层，确保遮住田垄和牲畜脚边。
+export function fieldFrontSvg(kind, label) {
+  const p = `ff${++fmSeq}_`;
+  const farm = kind === 'farm';
+  const boardX = farm ? 276 : 246;
+  const fence = rails(p, [[32, 238], [48, 312], [134, 336], [218, 344], [302, 344], [386, 336], [468, 312], [488, 238]], farm ? .8 : .94);
+  const inner = fence
+    + (farm ? '' : borderBoulder(126, 342, 1.05))
+    + [[28, 314, 9], [56, 338, 13], [420, 346, 13], [442, 338, 9], [488, 286, 7]].map(([x, y, r]) =>
+      oval(x, y, r, r * .58, '#878675') + oval(x - 1, y - 2, r * .91, r * .44, '#c7bea2') + snow(`M${x - r * .6} ${y - 4}h${r}`)).join('')
+    + [[26, 230, .95], [48, 326, 1.2], [102, 348, 1.1], [176, 348, 1.3], [336, 352, 1.2], [388, 342, .9], [466, 324, 1.28], [490, 224, .92]]
+      .map(([x, y, s], i) => borderPlants(x, y, s, farm && i % 2 ? '#b894e0' : 'var(--field-flower)')).join('')
+    + fieldSeasons()
+    + (farm ? wateringCan() : '')
+    + at(boardX, 340, 1.35,
+      oval(0, 18, 48, 5, '#40432530')
+      + rect(-24, 0, 7, 19, 1, `url(#${p}post)`) + rect(17, 0, 7, 19, 1, `url(#${p}post)`)
+      + `<g transform="rotate(${farm ? -2.5 : 2.5})">`
+      + rect(-36, -18, 72, 30, 6, '#a2653e')
+      + rect(-36, -20, 72, 29, 6, '#f2c383', 'stroke="#b37b47" stroke-width="1.4"')
+      + line('M-31-15q12-4 28-2M14 4h16', '#ffdc9c', 1.7)
+      + oval(-29, -5, 1.9, 1.9, '#966445') + oval(29, -5, 1.9, 1.9, '#966445')
+      + `<text x="0" y="2" text-anchor="middle" font-size="21" font-weight="800" fill="#633c24">${label}</text>`
+      + snow('M-32-19Q-13-24 6-20L28-20', 5) + '</g>');
+  return fieldSvg(fieldDefs(p), inner, 'field-front');
+}
+
+// 作物各生长阶段绘本图标
+export function cropStageSvg(cropId, stage) {
+  if (stage === 'sprout') {
+    return makeSvg(48, 48, '', oval(24, 39, 12, 3.8, '#3f271544')
+      + path('M24 39V27', 'none', 3, '#69a24c')
+      + path('M24 29Q14 26 14 19Q22 18 24 29ZM24 27Q34 24 34 17Q26 16 24 27Z', '#8fd168', 1.3, '#467432'));
+  }
+  if (stage === 'growing') {
+    return makeSvg(48, 48, '', oval(24, 40, 14, 4, '#3f271544')
+      + path('M24 40V19', 'none', 3.4, '#5a9440')
+      + path('M24 31Q11 28 11 19Q21 18 24 31ZM24 29Q37 26 37 17Q27 16 24 29ZM24 21Q17 11 24 6Q31 11 24 21Z', '#78c259', 1.3, '#3c6b2a'));
+  }
+  const shadow = oval(24, 41, 14, 4, '#3a241440');
+  if (cropId === 'wheat') {
+    return makeSvg(48, 48, '', shadow
+      + path('M17 40Q15 24 22 10M24 40V8M31 40Q33 24 26 10', 'none', 2.4, '#c78c28')
+      + [[19, 15], [24, 12], [29, 15], [17, 22], [24, 19], [31, 22], [18, 29], [24, 26], [30, 29]]
+        .map(([x, y]) => oval(x, y, 3.2, 4.8, '#f5c74f', 'stroke="#9f6c18" stroke-width=".9"')).join('')
+      + path('M16 33H32', 'none', 2.5, '#a85a2c'));
+  }
+  if (cropId === 'carrot') {
+    return makeSvg(48, 48, '', shadow
+      + path('M24 19Q14 8 19 6Q24 12 24 19ZM24 19Q24 4 29 6Q27 13 24 19ZM24 19Q34 10 35 16Q28 18 24 19Z', '#62b34c', 1.1, '#3b732d')
+      + path('M16 20Q24 16 32 20L24 42Z', '#f28232', 1.5, '#9d4816')
+      + path('M20 26h5m-3 6h4', 'none', 1.4, '#ffd0a1'));
+  }
+  if (cropId === 'sunflower') {
+    const petals = Array.from({ length: 10 }, (_, i) => {
+      const a = i * 36 * Math.PI / 180;
+      const x = 24 + Math.cos(a) * 11;
+      const y = 20 + Math.sin(a) * 11;
+      return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="5.5" ry="3.2" fill="#ffd23d" stroke="#b57d10" stroke-width=".8" transform="rotate(${i * 36} ${x.toFixed(1)} ${y.toFixed(1)})"/>`;
+    }).join('');
+    return makeSvg(48, 48, '', shadow
+      + path('M24 42V25', 'none', 3.4, '#599441')
+      + path('M24 34Q14 34 13 27Q21 26 24 34ZM24 33Q34 32 35 26Q27 25 24 33Z', '#72bc53', 1.1, '#3e6e2c')
+      + petals + oval(24, 20, 7.2, 7.2, '#7d4b24', 'stroke="#4a2b14" stroke-width="1.2"')
+      + oval(22, 18, 2, 1.3, '#ba7a42'));
+  }
+  if (cropId === 'pumpkin') {
+    return makeSvg(48, 48, '', shadow
+      + path('M24 15Q25 8 30 9', 'none', 3, '#58823c')
+      + oval(16, 29, 9, 11, '#e67628', 'stroke="#8e3f12" stroke-width="1.3"')
+      + oval(32, 29, 9, 11, '#e67628', 'stroke="#8e3f12" stroke-width="1.3"')
+      + oval(24, 29, 10, 12, '#f79534', 'stroke="#8e3f12" stroke-width="1.4"')
+      + path('M21 21Q20 29 21 37', 'none', 1.8, '#ffcf82', 'opacity=".65"'));
+  }
+  if (cropId === 'strawberry') {
+    return makeSvg(48, 48, '', shadow
+      + path('M14 21Q14 14 24 16Q34 14 34 21Q29 41 24 42Q19 41 14 21Z', '#e8485e', 1.5, '#8a1e2f')
+      + path('M24 17L15 13L21 17L19 10L24 15L29 10L27 17L33 13Z', '#62b34c', 1.1, '#376c2a')
+      + [[19, 24], [24, 22], [29, 24], [21, 30], [27, 30], [24, 35]]
+        .map(([x, y]) => oval(x, y, 1.1, 1.6, '#ffe596')).join(''));
+  }
+  // sapling 银杏树苗
+  return makeSvg(48, 48, '', shadow
+    + path('M24 41V22', 'none', 4, '#8b5c34')
+    + oval(24, 17, 13, 11, '#e6be46', 'stroke="#8a6518" stroke-width="1.3"')
+    + oval(18, 19, 7, 6.5, '#f6d564') + oval(29, 14, 7.5, 6.5, '#fff09c'));
+}
+
+// 背包中一件作物代表一份产物，地里按一整垄绘制，叶子与土色包住根部避免悬空。
+export function fieldCropSvg(id, stage) {
+  const small = stage !== 'ready';
+  const patch = oval(45, 51, 39, 5.5, '#3b24134a');
+  const foliage = (x, y, size) => at(x, y, size,
+    path('M0 0Q-18-2-20-15Q-6-18 0-1Q-4-22 10-23Q16-10 3-2Q16-15 23-9Q17 2 0 0Z', '#55864a')
+    + path('M-1 0Q-15-1-14-9Q-5-11-1 0Q7-15 15-8Q13-2-1 0Z', '#89b74e'));
+  if (id === 'wheat' && !small) {
+    const stalks = Array.from({ length: 13 }, (_, i) => at(8 + i * 6, i % 2 ? 51 : 47, .82 + i % 3 * .1,
+      `<g transform="rotate(${(i - 6) * 1.9})">`
+      + line('M0 0V-44', '#ffdb79', 2)
+      + path('M0-1Q-8-8-8-19Q-2-16 0-6Q3-18 8-21Q7-11 0-1Z', '#e8a739')
+      + [-19, -26, -33].map(y => at(0, y, 1,
+        path('M0 0Q-6-3-5-10Q0-8 0-2Q2-9 6-10Q5-3 0 0Z', '#ffd565', .65, '#c18227'))).join('')
+      + oval(0, -43, 2.5, 5.8, '#ffe597') + '</g>')).join('');
+    return makeSvg(90, 60, '', patch + stalks);
+  }
+  if (id === 'carrot' && !small) {
+    return makeSvg(90, 60, '', patch + [17, 44, 71].map((x, i) => at(x, i === 1 ? 53 : 49, .92,
+      foliage(0, -12, .95) + line('M0-9Q-4-35 3-42', '#67a140', 3)
+      + path('M-10 0Q-15-18 0-18Q15-18 10 0Q0 2-10 0Z', '#f68932', 1.2, '#b05922')
+      + line('M-6-12h7M2-5h5', '#ffd08e', 2) + oval(0, 1, 14, 2.4, '#834b2e'))).join(''));
+  }
+  const plant = `plant${++fmSeq}`;
+  const defs = `<g id="${plant}">${cropStageSvg(id, stage).innerHTML}</g>`;
+  const cluster = !small && (id === 'pumpkin' || id === 'strawberry');
+  const stems = cluster ? foliage(27, 42, 1.35) + foliage(64, 45, 1.25) : '';
+  const size = small ? .95 : id === 'strawberry' ? .9 : 1.18;
+  const row = [[17, 47, .78], [73, 48, .85], [45, 53, 1]].map(([x, y, s]) =>
+    at(x, y, s * size, `<use href="#${plant}" x="-24" y="-41"/>`)).join('');
+  return makeSvg(90, 60, defs, patch + stems + row);
+}
+
+// 奶牛与绵羊绘本风角色插画
+export function ranchAnimalSvg(kind) {
+  const p = `ra${++fmSeq}_`;
+  if (kind === 'cow') {
+    const defs = grad(p + 'bd', [[0, '#ffffff'], [1, '#ece3d5']]);
+    const inner = oval(36, 52, 22, 4.5, '#2b3d2438')
+      + path('M14 30Q6 34 9 43', 'none', 2.4, '#6b5342') + oval(9, 44, 3, 2, '#5c4132')
+      + rect(20, 38, 6.5, 13, 2.5, '#f5efe6', 'stroke="#5c4636" stroke-width="1.2"')
+      + rect(38, 38, 6.5, 13, 2.5, '#f5efe6', 'stroke="#5c4636" stroke-width="1.2"')
+      + rect(20, 48, 6.5, 4, 1.5, '#4b382d') + rect(38, 48, 6.5, 4, 1.5, '#4b382d')
+      + oval(31, 31, 18, 12.5, `url(#${p}bd)`, 'stroke="#5c4636" stroke-width="1.5"')
+      + path('M22 21Q29 24 27 32Q21 31 19 25ZM35 28Q41 25 43 32Q39 38 33 34Z', '#5a4236')
+      + path('M43 27Q48 33 52 29', 'none', 2.2, '#d85f5f') + oval(47.5, 34, 2.6, 2.6, '#f6c94d', 'stroke="#8e6514" stroke-width=".9"')
+      + path('M46 15L43 9L49 12ZM57 15L60 9L54 12Z', '#e8cda8', 1, '#6e523a')
+      + oval(43, 18, 4.5, 2.8, '#5a4236', 'transform="rotate(-18 43 18)"')
+      + oval(59, 18, 4.5, 2.8, '#f5efe6', 'stroke="#5c4636" stroke-width="1.1" transform="rotate(18 59 18)"')
+      + oval(51, 21, 9.5, 8.8, `url(#${p}bd)`, 'stroke="#5c4636" stroke-width="1.4"')
+      + oval(51, 25.5, 7.6, 4.8, '#ffb8ba', 'stroke="#a8686a" stroke-width="1"')
+      + oval(48.5, 25.5, 1.1, 1.4, '#703d3f') + oval(53.5, 25.5, 1.1, 1.4, '#703d3f')
+      + oval(47.5, 19.5, 1.5, 1.8, '#2b2019') + oval(54.5, 19.5, 1.5, 1.8, '#2b2019');
+    return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-cow');
+  }
+  // 绵羊 sheep
+  const defs = grad(p + 'wl', [[0, '#fffef9'], [1, '#e8dfd0']]);
+  const inner = oval(34, 52, 20, 4.2, '#2b3d2438')
+    + rect(22, 38, 5, 13, 2, '#6b5344') + rect(37, 38, 5, 13, 2, '#6b5344')
+    + [[20, 29, 9], [31, 22, 11], [44, 28, 10], [27, 35, 10], [39, 35, 10], [33, 29, 12]]
+      .map(([x, y, r]) => oval(x, y, r, r * .88, `url(#${p}wl)`, 'stroke="#b2a491" stroke-width="1.1"')).join('')
+    + oval(14, 26, 4.5, 2.5, '#7a5a46', 'transform="rotate(-24 14 26)"')
+    + oval(28, 25, 4.5, 2.5, '#7a5a46', 'transform="rotate(24 28 25)"')
+    + oval(20, 27, 7.6, 8.2, '#876652', 'stroke="#523c2e" stroke-width="1.3"')
+    + oval(20, 19.5, 6.2, 4.2, '#fffef8')
+    + oval(17.5, 26, 1.4, 1.6, '#231812') + oval(22.5, 26, 1.4, 1.6, '#231812')
+    + path('M18 30q2 1.8 4 0', 'none', 1.2, '#3d281f');
+  return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-sheep');
 }

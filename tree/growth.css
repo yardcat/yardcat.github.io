@@ -1,6 +1,9 @@
 /* 院里的实物按落地点排序。枝头装饰和道具缩略图沿用同一份矢量图。 */
 #season-badge { pointer-events: auto; text-align: left; }
-#willow-entry { left: 6%; bottom: 66%; height: 13%; color: #fff; text-shadow: 0 1px 5px #436145; font-size: 1.2rem; }
+#willow-entry { left: 9.2%; bottom: 63%; height: max(9cqw, 44px); color: #fff; text-shadow: 0 1px 5px #436145; font-size: 1.2rem; }
+.garden-page .quick-menu { overflow-y: auto; overscroll-behavior: contain; }
+.quick-menu a.quick-menu-item { text-decoration: none; }
+.quick-menu svg.quick-menu-icon { width: 100%; }
 #treasure-craft {
   display: inline-flex;
   align-items: center;
@@ -457,11 +460,104 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 @keyframes beast-pulse { from { scale: 1; } to { scale: 1.04; } }
 
+/* 常驻护卫柳随风：平时守护小院，猛兽来袭切至警备迎战；访客本尊来送礼/叙旧时自动让位避免重影。 */
+.yard-liu-guard {
+  left: 59%;
+  bottom: 20%;
+  width: clamp(4.6rem, 9.8cqw, 7.6rem);
+  translate: -50% 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  filter: brightness(calc(1 - var(--night, 0) * .24));
+  transition: filter .2s ease;
+}
+.yard-liu-guard:is(:hover, :focus-visible) { filter: brightness(1.06) drop-shadow(0 0 .35rem rgba(255, 224, 130, .75)); }
+.scene.is-digging .yard-liu-guard { pointer-events: none; }
+.scene:has(.visitor[data-guest="liu-suifeng"]) .yard-liu-guard { visibility: hidden; }
+.yard-liu-guard img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 .22rem .3rem rgba(42, 54, 46, .34));
+  transform-origin: center bottom;
+}
+.yard-liu-guard.is-alert img { filter: drop-shadow(0 0 .36rem rgba(238, 92, 108, .55)) drop-shadow(0 .22rem .3rem rgba(42, 22, 22, .38)); }
+.liu-guard-tag {
+  position: absolute;
+  left: 50%;
+  top: calc(100% - .35rem);
+  translate: -50% 0;
+  padding: .12rem .48rem;
+  border: 1px solid rgba(255, 255, 255, .65);
+  border-radius: 999px;
+  background: rgba(255, 252, 244, .88);
+  color: #2f4a3a;
+  font-size: clamp(.66rem, 1cqw, .74rem);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px -4px rgba(24, 40, 34, .35);
+}
+.yard-liu-guard.is-alert .liu-guard-tag {
+  border-color: rgba(255, 224, 224, .8);
+  background: rgba(196, 44, 62, .92);
+  color: #fff;
+}
+.yard-liu-guard.is-resting .liu-guard-tag { opacity: .88; }
+@media (prefers-reduced-motion: no-preference) {
+  .yard-liu-guard img { animation: liu-guard-breathe 3.8s ease-in-out infinite alternate; }
+  .yard-liu-guard.is-alert img { animation: liu-guard-ready .9s ease-in-out infinite alternate; }
+}
+@keyframes liu-guard-breathe { to { transform: scaleY(1.018); } }
+@keyframes liu-guard-ready { to { transform: translateY(-.16rem) scale(1.03); } }
+
+.sv-stamina-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .32rem;
+}
+.sv-stamina-head small { font-size: .78rem; font-weight: 700; color: var(--ui-muted); }
+.sv-stamina-head strong { font-size: 1rem; font-variant-numeric: tabular-nums; color: var(--ui-text); }
+.sv-stamina-bar {
+  display: block;
+  width: 100%;
+  height: .62rem;
+  margin-bottom: .45rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ios-track, rgba(28, 46, 84, .12));
+  overflow: hidden;
+}
+.sv-stamina-bar::-webkit-progress-bar { background: transparent; }
+.sv-stamina-bar::-webkit-progress-value { background: linear-gradient(90deg, #f6c44f, #e59328); border-radius: 999px; }
+.sv-guard-card { display: grid; gap: .52rem; margin-bottom: .55rem; }
+.sv-guard-head { display: flex; align-items: center; gap: .6rem; }
+.sv-guard-avatar {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: .9rem;
+  object-fit: contain;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  background: var(--ios-glass-card, rgba(255, 255, 255, .72));
+}
+.sv-guard-head > div { min-width: 0; display: grid; gap: .12rem; }
+.sv-guard-head small { font-size: .74rem; color: var(--ui-muted); }
+
 /* 场景中真实呈现的房子、防御塔、猛兽 */
 .yard-shasha-house {
-  left: 82.5%;
-  bottom: 66%;
-  width: min(9cqw, 14vh, 7.25rem);
+  left: 84%;
+  bottom: 64.5%;
+  width: min(8.5cqw, 13vh, 6.8rem);
   translate: -50% 0;
   padding: 0;
   border: 0;
@@ -778,52 +874,115 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .yard-beast .beast-tag { padding: .1rem .44rem; font-size: .68rem; }
 }
 
-/* 围栏和木牌已经画在底图上。按钮跟随整幅画缩放，透明处让出河岸和秋千。 */
-.scene-depth { --field-back: 57%; }
+/* 左侧六垄菜圃、右侧牧场草圈按设计图 4:3 俯瞰全景构图，两层围栏之间渲染动态作物和牛羊。 */
+.scene-depth {
+  --field-width: min(31cqw, 33rem);
+  --field-inset: .6%;
+  --field-bottom: 2%;
+  --field-back: calc(var(--field-bottom) + var(--field-width) * .48);
+}
+@media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
+  .scene-depth {
+    --field-width: min(31cqw, 26rem);
+    --field-bottom: max(4%, calc(var(--scene-bottom-inset) + 3.8rem));
+  }
+}
+
 .yard-farm-plot, .yard-ranch-pen {
-  top: 30.44%;
-  overflow: visible;
+  --field-turf: #adca7b;
+  --field-leaf: #698f4b;
+  --field-tip: #b2d87c;
+  --field-flower: #ff98b1;
+  bottom: var(--field-bottom);
+  width: var(--field-width);
   padding: 0;
   border: 0;
+  border-radius: 16%;
   background: transparent;
-  color: inherit;
+  line-height: 1;
   cursor: pointer;
 }
-.yard-farm-plot { left: 0; }
-.yard-ranch-pen { right: 0; }
+.yard-farm-plot { left: var(--field-inset); }
+.yard-ranch-pen { right: var(--field-inset); }
+/* 透明区域让出点击，保留栏后小屋、垂柳和工坊摆件的交互。 */
 .yard-farm-plot::after, .yard-ranch-pen::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   pointer-events: auto;
 }
-.yard-farm-plot::after { clip-path: polygon(0 18%, 16% 16%, 23% 8%, 35% 12%, 93% 15%, 100% 32%, 96% 90%, 77% 100%, 0 100%); }
-.yard-ranch-pen::after { clip-path: polygon(0 32%, 15% 19%, 55% 16%, 62% 1%, 100% 1%, 100% 100%, 25% 100%, 0 83%); }
+.yard-farm-plot::after { clip-path: polygon(4% 40%, 10% 18%, 24% 8%, 34% 20%, 88% 20%, 96% 42%, 94% 96%, 6% 96%); }
+.yard-ranch-pen::after { clip-path: polygon(4% 42%, 14% 22%, 58% 22%, 66% 8%, 90% 8%, 96% 36%, 94% 96%, 6% 96%); }
 .scene.is-digging :is(.yard-farm-plot, .yard-ranch-pen)::after { pointer-events: none; }
-.yard-plot-crops, .yard-ranch-herd { position: absolute; inset: 0; }
-.farm-sprite {
-  display: block;
-  aspect-ratio: 1;
-  background: url('./yard-art/farm.webp?v=1') no-repeat 0 0 / 400% 300%;
-  pointer-events: none;
+
+.scene[data-season="summer"] :is(.yard-farm-plot, .yard-ranch-pen) {
+  --field-turf: #92bb63;
+  --field-leaf: #427c44;
+  --field-tip: #94c65c;
+  --field-flower: #ffe06d;
 }
+.scene[data-season="autumn"] :is(.yard-farm-plot, .yard-ranch-pen) {
+  --field-turf: #d8ad62;
+  --field-leaf: #947331;
+  --field-tip: #e1ad48;
+  --field-flower: #db7544;
+}
+.scene[data-season="winter"] :is(.yard-farm-plot, .yard-ranch-pen) {
+  --field-turf: #e3eff6;
+  --field-leaf: #759186;
+  --field-tip: #c1d9d6;
+}
+.fm-autumn, .fm-summer, .fm-snow, .scene[data-season="winter"] .fm-blooms { display: none; }
+.scene[data-season="autumn"] .fm-autumn { display: inline; }
+.scene[data-season="summer"] .fm-summer {
+  display: inline;
+  opacity: var(--night, 0);
+  filter: drop-shadow(0 0 3px #f6ff65);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-season="summer"][data-period="night"] .fm-summer ellipse {
+    animation: fm-firefly 3s ease-in-out var(--fly-delay, 0s) infinite alternate;
+  }
+  .fm-summer ellipse:nth-child(even) { --fly-delay: -2s; }
+}
+@keyframes fm-firefly { from { opacity: .24; } to { transform: translate(3px, -6px); } }
+.scene[data-season="winter"] .fm-snow { display: inline; }
+.fm-light { opacity: var(--night, 0); filter: brightness(1.65); }
+.farm-bed-svg, .ranch-pen-svg, .field-front, .yard-plot-crops, .yard-ranch-herd {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  filter: brightness(calc(1 - var(--night, 0) * .36)) saturate(calc(1 - var(--night, 0) * .18));
+}
+.field-front, .yard-plot-crops, .yard-ranch-herd { position: absolute; inset: 0; }
+.field-front { transition: filter .2s ease; }
+:is(.yard-farm-plot, .yard-ranch-pen):is(:hover, :focus-visible) .field-front {
+  filter: brightness(calc(1.08 - var(--night, 0) * .24)) drop-shadow(0 2px 2px #57362038);
+}
+
 .plot-crop, .ranch-critter {
   position: absolute;
-  translate: -50% calc(-1 * var(--foot));
-  transform-origin: center var(--foot);
-  filter: var(--yard-light) drop-shadow(.08rem .15rem .1rem #44320447);
+  translate: -50% -86%;
 }
-.plot-crop { width: 27.5%; }
-.plot-crop.is-sprout { width: 21%; }
-.plot-crop.is-growing { width: 24%; }
-.ranch-critter { width: 27%; }
-.ranch-critter.is-sheep { width: 25%; }
-.yard-ranch-herd[data-size="1"] .ranch-critter { width: 31%; }
-.yard-ranch-herd[data-size="2"] .ranch-critter { width: 29%; }
+.plot-crop { width: 22.5%; }
+.plot-crop svg, .ranch-critter svg { display: block; width: 100%; height: auto; transform-origin: center 88%; }
+.plot-crop.is-ready svg {
+  animation: fm-crop-pulse 1.6s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 4px #ffe77f88);
+}
+.ranch-critter { width: 24%; translate: -50% -90%; }
+.yard-ranch-herd[data-size="1"] .ranch-critter { width: 32%; }
+.yard-ranch-herd[data-size="2"] .ranch-critter { width: 28%; }
+.ranch-critter.is-sheep:nth-child(odd), .ranch-critter.is-cow:nth-child(even) { scale: -1 1; }
+.ranch-critter.is-sheep:nth-child(odd) .ranch-bubble, .ranch-critter.is-cow:nth-child(even) .ranch-bubble { scale: -1 1; }
+.ranch-critter.is-cow svg { animation: fm-cow-sway 2.8s ease-in-out infinite alternate; }
+.ranch-critter.is-sheep svg { animation: fm-sheep-hop 2.4s ease-in-out infinite; }
+.ranch-critter:nth-child(even) svg { animation-delay: -.9s; }
 .ranch-bubble {
   position: absolute;
-  left: 50%;
-  top: -4%;
+  left: 45%;
+  top: -8%;
   translate: -50% 0;
   font-style: normal;
   font-size: clamp(.72rem, 1.3cqw, 1rem);
@@ -831,13 +990,14 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   border-radius: 50%;
   background: #fff9e2ea;
   box-shadow: 0 1px 4px #71422945;
+  animation: fm-ready-bob 1.4s ease-in-out infinite alternate;
 }
 .farm-harvest {
   position: absolute;
-  left: 56%;
-  top: 92%;
+  left: 50%;
+  top: 2%;
   translate: -50% 0;
-  padding: .22rem .55rem;
+  padding: .24rem .56rem;
   border-radius: 1rem;
   border: 1px solid #fff4c8;
   color: #643810;
@@ -846,23 +1006,15 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   white-space: nowrap;
   font-size: clamp(.73rem, 1.15cqw, .9rem);
   font-weight: 700;
+  pointer-events: auto;
 }
-.yard-ranch-pen .farm-harvest { left: 49%; }
-:is(.yard-farm-plot, .yard-ranch-pen):is(:hover, :focus-visible)::before {
-  content: "";
-  position: absolute;
-  inset: 75% 22% 5% 32%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, #fff2b35e, transparent 72%);
-}
+.scene.is-digging .farm-harvest { pointer-events: none; }
 @keyframes fm-ready-bob { to { translate: -50% -.18rem; } }
-@keyframes fm-crop-sway { from { rotate: -1deg; } to { rotate: 1.6deg; } }
-@keyframes fm-graze { 50% { scale: 1.01 .97; } }
-@media (prefers-reduced-motion: no-preference) {
-  .plot-crop.is-ready { animation: fm-crop-sway 2.9s ease-in-out infinite alternate; }
-  .ranch-critter { animation: fm-graze 3.8s ease-in-out infinite; }
-  :is(.plot-crop, .ranch-critter):nth-child(even) { animation-delay: -1.35s; }
-  .ranch-bubble { animation: fm-ready-bob 1.4s ease-in-out infinite alternate; }
+@keyframes fm-crop-pulse { to { transform: translateY(-2px); } }
+@keyframes fm-cow-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
+@keyframes fm-sheep-hop { 0%, 80%, 100% { transform: translateY(0); } 90% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .plot-crop.is-ready svg, .ranch-critter svg, .ranch-bubble { animation: none; }
 }
 
 .sv-badge.is-farm { background: linear-gradient(150deg, #6dc45f, #2f8b4e); }
@@ -890,7 +1042,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background: var(--ios-tint-jade, rgba(47, 184, 142, .18));
   box-shadow: 0 2px 8px -3px rgba(24, 134, 103, .45);
 }
-.fm-seed-chip .farm-sprite { width: 2.15rem; }
+.fm-seed-glyph { font-size: 1.25rem; line-height: 1.1; }
 .fm-seed-chip small { font-size: .66rem; color: var(--ui-muted); }
 .fm-plot-grid {
   display: grid;
@@ -908,7 +1060,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background: var(--ios-glass-card, rgba(255, 255, 255, .68));
   text-align: center;
 }
-.fm-plot-card .farm-sprite { width: 2.6rem; margin: auto; }
+.fm-plot-card svg { width: 2.6rem; height: 2.6rem; }
 .fm-plot-card.is-ready {
   border-color: rgba(235, 174, 52, .7);
   background: var(--ios-tint-gold, rgba(255, 224, 128, .22));
@@ -917,5 +1069,5 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .fm-plot-card .growth-pick, .fm-plot-card .growth-action { width: 100%; font-size: .7rem; padding: .24rem .3rem; min-height: 1.9rem; }
 .fm-cd { font-size: .68rem; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
 .fm-animal-thumb { flex: none; width: 3.1rem; display: grid; place-items: center; }
-.fm-animal-thumb .farm-sprite { width: 100%; }
+.fm-animal-thumb svg { width: 100%; height: auto; }
 .fm-row-btns { display: inline-flex; gap: .28rem; flex: none; align-items: center; }
