@@ -46,6 +46,10 @@ export function createSurvival(scene, hooks) {
   const beastAlert = document.getElementById('beast-alert');
   const guardNode = document.getElementById('liu-guard');
   const guardTag = document.getElementById('liu-guard-tag');
+  const liuHpFill = document.getElementById('liu-hp-fill');
+  const liuHpText = document.getElementById('liu-hp-text');
+  const liuMpFill = document.getElementById('liu-mp-fill');
+  const liuMpText = document.getElementById('liu-mp-text');
   const depthLayer = document.getElementById('scene-depth');
 
   let craftFilter = 'station';
@@ -179,12 +183,15 @@ export function createSurvival(scene, hooks) {
           return row;
         };
         miniSummary.replaceChildren(
-          meter('is-sta', '沙沙体', sv.stamina, stats.maxStamina),
-          meter('is-hp', '随风命', sv.hp, stats.maxHp),
-          meter('is-mp', '随风法', sv.mana, stats.maxMana),
+          meter('is-sta', '体力', sv.stamina, stats.maxStamina),
         );
       }
     }
+    const pct = (val, max) => `${Math.max(0, Math.min(100, Math.round(val / Math.max(1, max) * 100)))}%`;
+    if (liuHpFill) liuHpFill.style.width = pct(sv.hp, stats.maxHp);
+    if (liuHpText) liuHpText.textContent = `${sv.hp}/${stats.maxHp}`;
+    if (liuMpFill) liuMpFill.style.width = pct(sv.mana, stats.maxMana);
+    if (liuMpText) liuMpText.textContent = `${sv.mana}/${stats.maxMana}`;
     if (menuBeastDot) menuBeastDot.hidden = !sv.activeBeast;
     if (menuHouseLabel) menuHouseLabel.textContent = sv.houseLevel ? (sv.sleeping ? '进入小房子（熟睡）' : '进入小房子') : '建造小房子';
     onAlertChange?.(Boolean(sv.activeBeast));
@@ -240,7 +247,6 @@ export function createSurvival(scene, hooks) {
     bar.value = sv.stamina;
     bar.setAttribute('aria-label', `沙沙体力 ${staminaPct}%`);
     card.append(head, bar);
-    card.append(el('p', 'growth-hint', '战斗、装备与魔法已交由常驻护卫柳随风承担，沙沙只负责伐木、挖矿与生活休整。'));
     if (sv.stamina <= 0) card.append(el('p', 'sv-warn', '⚠ 沙沙体力耗尽！无法伐木挖矿，快喂点东西或进屋睡觉。'));
     else if (sv.houseLevel && (sv.sleeping || isBeijingNight(now()))) {
       card.append(el('p', 'growth-hint', `🌙 沙沙正在屋里休息，每小时回复 ${stats.sleepRate} 点体力（夜晚不扣体力）。`));

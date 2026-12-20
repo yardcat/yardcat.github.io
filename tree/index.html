@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.47.1">
-  <link rel="stylesheet" href="./growth.css?v=1.10.1">
-  <script type="module" src="./garden.js?v=3.50.1"></script>
+  <link rel="stylesheet" href="./style.css?v=3.47.3">
+  <link rel="stylesheet" href="./growth.css?v=1.10.3">
+  <script type="module" src="./garden.js?v=3.50.3"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.50.1" hidden>v3.50.1</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.50.3" hidden>v3.50.3</span>
     </header>
 
     <div class="garden-layout">
@@ -608,6 +608,10 @@
             <span class="shasha-walk-sway"><span class="shasha-walk-sprite"></span></span>
           </button>
           <button type="button" class="garden-prop yard-liu-guard" id="liu-guard" data-ground=".94" aria-label="护卫柳随风，查看战备与防卫" aria-haspopup="dialog" aria-controls="growth-book" title="护卫 · 柳随风">
+            <span class="liu-guard-bars" id="liu-guard-bars" aria-hidden="true">
+              <span class="liu-bar is-hp"><span class="liu-bar-track"><i id="liu-hp-fill"></i></span><b id="liu-hp-text">—</b></span>
+              <span class="liu-bar is-mp"><span class="liu-bar-track"><i id="liu-mp-fill"></i></span><b id="liu-mp-text">—</b></span>
+            </span>
             <img src="./visitors/liu-suifeng.webp" alt="" decoding="async" data-foot>
             <span class="liu-guard-tag" id="liu-guard-tag">护卫 · 柳随风</span>
           </button>
