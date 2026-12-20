@@ -1139,6 +1139,13 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   --field-tip: #94c65c;
   --field-flower: #ffe06d;
 }
+.yard-plot-crops, .yard-ranch-herd { position: absolute; inset: 0; }
+.farm-sprite {
+  display: block;
+  aspect-ratio: 1;
+  background: url('./yard-art/farm-redrawn.webp?v=1') no-repeat 0 0 / 400% 300%;
+  pointer-events: none;
+}
 .scene[data-season="autumn"] :is(.yard-farm-plot, .yard-ranch-pen) {
   --field-turf: #d8ad62;
   --field-leaf: #947331;
@@ -1345,3 +1352,61 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .fm-animal-thumb { flex: none; width: 3.1rem; display: grid; place-items: center; }
 .fm-animal-thumb svg { width: 100%; height: auto; }
 .fm-row-btns { display: inline-flex; gap: .28rem; flex: none; align-items: center; }
+
+/* 农田里的每块地和每只动物独立响应，空白处仍可打开管理面板。 */
+.yard-farm-plot, .yard-ranch-pen { pointer-events: none; }
+.yard-farm-plot::after, .yard-ranch-pen::after { pointer-events: none; }
+.farm-field-entry {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.yard-farm-plot .farm-field-entry { clip-path: polygon(0 18%, 16% 16%, 23% 8%, 35% 12%, 93% 15%, 100% 32%, 96% 90%, 77% 100%, 0 100%); }
+.yard-ranch-pen .farm-field-entry { clip-path: polygon(0 32%, 15% 19%, 55% 16%, 62% 1%, 100% 1%, 100% 100%, 25% 100%, 0 83%); }
+.yard-plot-crops, .yard-ranch-herd { pointer-events: none; }
+.plot-slot {
+  position: absolute;
+  width: 27%;
+  aspect-ratio: 1.5;
+  translate: -50% -50%;
+  padding: 0;
+  border: 1px solid #8c603e99;
+  border-radius: 42%;
+  background: repeating-linear-gradient(172deg, #70492b 0 6%, #8a6038 7% 13%, #a67849 14% 16%);
+  box-shadow: inset 0 2px 5px #4b301d80, 0 2px 3px #4b301d55;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.plot-slot:is(:hover, :focus-visible) { outline: 2px solid #ffe395; outline-offset: 2px; }
+.plot-slot .plot-crop { left: 50%; top: 53%; width: 100%; }
+.plot-slot .plot-crop.is-sprout { width: 76%; }
+.plot-slot .plot-crop.is-growing { width: 87%; }
+.ranch-critter {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  translate: -50% -78%;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.ranch-critter .farm-sprite { width: 100%; }
+.scene.is-digging :is(.farm-field-entry, .plot-slot, .ranch-critter) { pointer-events: none; }
+.garden-page body > #farm-dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.farm-scarecrow {
+  position: absolute;
+  left: 14%;
+  top: 0;
+  width: 23%;
+  height: 31%;
+  background: url('./yard-art/scarecrow-redrawn.webp?v=1') center / contain no-repeat;
+  filter: var(--yard-light);
+  pointer-events: none;
+}
+
+.fm-seed-chip .farm-sprite { width: 3rem; }

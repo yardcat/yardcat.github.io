@@ -3,8 +3,19 @@ import {
   RANCH_ANIMALS, RANCH_CAPACITY, animalReady, cropStage,
 } from './farm-rules.mjs?v=1.0.0';
 import {
-  FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldCropSvg, fieldFrontSvg, ranchAnimalSvg, ranchPenSvg,
-} from './farm-art.js?v=1.3.4';
+  FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchPenSvg,
+} from './farm-art.js?v=1.3.5';
+
+const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
+function sprite(cell) {
+  const node = document.createElement('span');
+  node.className = 'farm-sprite';
+  node.setAttribute('aria-hidden', 'true');
+  node.style.backgroundPosition = (cell % 4) * 100 / 3 + '% ' + Math.floor(cell / 4) * 50 + '%';
+  return node;
+}
+function cropArt(id, stage) { return sprite(stage === 'sprout' ? 6 : stage === 'growing' ? 7 : SPRITE_CROPS[id]); }
+function animalArt(kind, alternate) { return sprite((kind === 'cow' ? 8 : 10) + Number(alternate)); }
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -52,6 +63,8 @@ export function createFarm(scene, hooks) {
   let clockOffset = 0;
   let tab = 'farm';
   let selectedCrop = 'wheat';
+  let selectedPlot = null;
+  let selectedAnimal = null;
   let busy = false;
   let timer;
   let cropKey = '';
@@ -78,20 +91,22 @@ export function createFarm(scene, hooks) {
   }
 
   function mountField(kind, id, label, landscape, layerClass) {
-    const node = btn('', () => open(kind), 'garden-prop ' + id);
+    const node = el('div', 'garden-prop ' + id);
     node.id = id;
     node.dataset.ground = '.95';
-    node.setAttribute('aria-haspopup', 'dialog');
-    node.setAttribute('aria-controls', 'farm-dialog');
+    const entry = btn('', () => open(kind), 'farm-field-entry');
+    entry.setAttribute('aria-haspopup', 'dialog');
+    entry.setAttribute('aria-controls', 'farm-dialog');
     const contents = el('span', layerClass);
     const count = el('span', 'farm-harvest');
     count.hidden = true;
-    node.append(landscape, contents, fieldFrontSvg(kind, label), count);
+    node.append(landscape, entry, contents, fieldFrontSvg(kind, label), count);
+    if (kind === 'farm') node.append(el('span', 'farm-scarecrow'));
     depthLayer.append(node);
     function updateCount(total, details = '') {
       count.hidden = !total;
       count.textContent = total ? '可收 ' + total : '';
-      node.setAttribute('aria-label', '打开' + label + details + (total ? '，可收获 ' + total + ' 份' : ''));
+      entry.setAttribute('aria-label', '打开' + label + details + (total ? '，可收获 ' + total + ' 份' : ''));
     }
     updateCount(0);
     return { node, contents, updateCount };
@@ -108,31 +123,38 @@ export function createFarm(scene, hooks) {
     const stages = f.plots.map(plot => plot && cropStage(plot, t));
     const ready = f.animals.map(animal => animalReady(animal, t));
     const nextCrops = f.plots.map((plot, i) => plot && plot.crop + '-' + stages[i]).join('|');
-    const nextHerd = f.animals.map((animal, i) => animal.kind + '-' + ready[i]).join('|');
+    const nextHerd = f.animals.map((animal, i) => animal.id + '-' + animal.kind + '-' + ready[i]).join('|');
     if (nextCrops === cropKey && nextHerd === herdKey) return;
     const readyCrops = stages.filter(stage => stage === 'ready').length;
     const readyGoods = ready.filter(Boolean).length;
     if (nextCrops !== cropKey) {
       cropKey = nextCrops;
-      const plants = [];
-      f.plots.forEach((plot, i) => {
-        if (!plot) return;
-        const slot = el('span', 'plot-crop is-' + stages[i]);
+      const plants = f.plots.map((plot, i) => {
+        const stage = stages[i];
+        const slot = btn('', () => open('farm', i), 'plot-slot');
         placeAt(slot, PLOT_SLOTS[i]);
-        slot.append(fieldCropSvg(plot.crop, stages[i]));
-        plants.push(slot);
+        slot.setAttribute('aria-haspopup', 'dialog');
+        slot.setAttribute('aria-label', `第 ${i + 1} 块地，${plot ? CROPS[plot.crop].name + (stage === 'ready' ? '，可以收获' : '，生长中') : '空地，选择种子'}`);
+        if (plot) {
+          const plant = cropArt(plot.crop, stage);
+          plant.classList.add('plot-crop', 'is-' + stage);
+          slot.append(plant);
+        }
+        return slot;
       });
       beds.contents.replaceChildren(...plants);
-      beds.updateCount(readyCrops, `，已种 ${plants.length} 块，共 ${FARM_PLOTS} 块`);
+      beds.updateCount(readyCrops, `，已种 ${f.plots.filter(Boolean).length} 块，共 ${FARM_PLOTS} 块`);
     }
     if (nextHerd !== herdKey) {
       herdKey = nextHerd;
       const slots = HERD_SPOTS[f.animals.length - 1];
       pen.contents.dataset.size = String(f.animals.length);
       const animals = f.animals.map((animal, i) => {
-        const wrap = el('span', 'ranch-critter is-' + animal.kind);
+        const wrap = btn('', () => open('ranch', null, animal.id), 'ranch-critter is-' + animal.kind);
+        wrap.setAttribute('aria-haspopup', 'dialog');
+        wrap.setAttribute('aria-label', RANCH_ANIMALS[animal.kind].name + (ready[i] ? '，可以收取' : '，查看状态'));
+        wrap.append(animalArt(animal.kind, i % 2 === 1));
         placeAt(wrap, slots[i]);
-        wrap.append(ranchAnimalSvg(animal.kind));
         if (ready[i]) wrap.append(el('i', 'ranch-bubble', RANCH_ANIMALS[animal.kind].productGlyph));
         return wrap;
       });
@@ -185,6 +207,18 @@ export function createFarm(scene, hooks) {
     const t = now();
     body.append(el('p', 'growth-hint', `沙币余额：${snapshot.coins ?? 0} · 选好种子点空地即可播种，成熟收获入库；银杏树苗收获 5 根木材。`));
 
+    if (selectedPlot !== null && !f.plots[selectedPlot]) {
+      body.append(el('h3', '', `第 ${selectedPlot + 1} 块地 · 选择种子`));
+      const choices = el('div', 'fm-seed-grid');
+      for (const crop of CROP_LIST) {
+        const choice = btn('', () => run({ op: 'plant', slot: selectedPlot, crop: crop.id }), 'fm-seed-chip');
+        choice.append(cropArt(crop.id, 'ready'), el('strong', '', crop.name), el('small', '', `${crop.seedCost}币 · ${Math.round(crop.growMs / 60000)}分`));
+        choices.append(choice);
+      }
+      body.append(choices);
+      return;
+    }
+
     // 种子选择器
     const picker = el('div', 'fm-seed-grid');
     for (const crop of CROP_LIST) {
@@ -197,12 +231,12 @@ export function createFarm(scene, hooks) {
       );
       picker.append(b);
     }
-    body.append(picker);
+    if (selectedPlot === null) body.append(picker);
 
     // 快捷操作
     const hasWaterable = f.plots.some(p => p && !p.watered && t < p.readyAt);
     const hasReady = f.plots.some(p => p && t >= p.readyAt);
-    if (hasWaterable || hasReady) {
+    if (selectedPlot === null && (hasWaterable || hasReady)) {
       const quick = el('div', 'yard-actions');
       if (hasReady) quick.append(btn('一键收获成熟', () => run({ op: 'harvest-all' }), 'growth-action'));
       if (hasWaterable) quick.append(btn('一键浇水加速', () => run({ op: 'water-all' }), 'growth-pick'));
@@ -212,6 +246,7 @@ export function createFarm(scene, hooks) {
     // 6 格农田
     const grid = el('div', 'fm-plot-grid');
     for (let i = 0; i < FARM_PLOTS; i += 1) {
+      if (selectedPlot !== null && selectedPlot !== i) continue;
       const plot = f.plots[i];
       const card = el('div', 'fm-plot-card');
       if (!plot) {
@@ -241,7 +276,7 @@ export function createFarm(scene, hooks) {
       grid.append(card);
     }
     body.append(grid);
-    renderWarehouse(body);
+    if (selectedPlot === null) renderWarehouse(body);
   }
 
   function renderRanchPane() {
@@ -265,10 +300,10 @@ export function createFarm(scene, hooks) {
       card.append(iconWrap, info, buy);
       shop.append(card);
     }
-    body.append(shop);
+    if (selectedAnimal === null) body.append(shop);
 
     const anyReady = f.animals.some(a => animalReady(a, t));
-    if (anyReady) {
+    if (selectedAnimal === null && anyReady) {
       const quick = el('div', 'yard-actions');
       quick.append(btn('一键收取鲜奶与羊毛', () => run({ op: 'collect-all' }), 'growth-action'));
       body.append(quick);
@@ -278,6 +313,7 @@ export function createFarm(scene, hooks) {
     if (f.animals.length) {
       body.append(el('h3', '', '牧场里的伙伴'));
       for (const animal of f.animals) {
+        if (selectedAnimal !== null && animal.id !== selectedAnimal) continue;
         const spec = RANCH_ANIMALS[animal.kind];
         const ready = animalReady(animal, t);
         const row = el('div', 'growth-row');
@@ -300,7 +336,7 @@ export function createFarm(scene, hooks) {
         body.append(row);
       }
     }
-    renderWarehouse(body);
+    if (selectedAnimal === null) renderWarehouse(body);
   }
 
   function render() {
@@ -330,7 +366,9 @@ export function createFarm(scene, hooks) {
     }, 1000);
   }
 
-  function open(nextTab = 'farm') {
+  function open(nextTab = 'farm', plot = null, animal = null) {
+    selectedPlot = plot;
+    selectedAnimal = animal;
     tab = nextTab === 'ranch' ? 'ranch' : 'farm';
     treasure()?.putAwayTools?.();
     if (status) status.textContent = '';
@@ -342,6 +380,8 @@ export function createFarm(scene, hooks) {
   dialog?.querySelectorAll('[data-farm-tab]').forEach(t => {
     t.addEventListener('click', () => {
       tab = t.dataset.farmTab;
+      selectedPlot = null;
+      selectedAnimal = null;
       if (status) status.textContent = '';
       render();
     });

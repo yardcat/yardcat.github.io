@@ -21,7 +21,7 @@ import { createRiver } from './river.js?v=1.0.4';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.8';
 import { createSurvival } from './garden-survival.js?v=1.3.7';
-import { createFarm } from './garden-farm.js?v=1.3.5';
+import { createFarm } from './garden-farm.js?v=1.3.6';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
