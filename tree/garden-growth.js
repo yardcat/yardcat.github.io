@@ -96,18 +96,10 @@ export function createGardenGrowth(scene, book, hooks) {
   const body = get('growth-body');
   const status = get('growth-status');
   const syncButton = get('growth-sync');
-  const heading = get('growth-heading');
   const tabs = [...book.querySelectorAll('[data-page]')];
-  const PAGE_TITLES = {
-    pets: '伙伴',
-    build: '建设',
-    craft: '工坊与合成',
-    guests: '来客与记录',
-    memories: '回忆与养护',
-  };
   const notice = get('growth-notice');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let page = 'wishes';
+  let page = 'pets';
   let shashaSub = 'skills';
   let craftSub = 'workshop';
   let exploreSub = 'memories';
@@ -169,7 +161,7 @@ export function createGardenGrowth(scene, book, hooks) {
     if (badgeNum) badgeNum.textContent = String(level);
     const head = book.querySelector('.growth-head');
     if (head) head.dataset.tier = level >= 10 ? 'legend' : level >= 7 ? 'warm' : level >= 4 ? 'sky' : 'jade';
-    entry.setAttribute('aria-label', `后院 ${level} 级，${copy.levels[level - 1]}，查看沙沙体力与技能`);
+    entry.setAttribute('aria-label', `后院 ${level} 级，${copy.levels[level - 1]}，打开后院手记`);
     const { plank, rope, built } = growth.swing;
     const shown = built && !growth.hidden.includes('swing');
     get('willow-entry').hidden = growth.daily.season !== 1;
@@ -229,10 +221,10 @@ export function createGardenGrowth(scene, book, hooks) {
       return 'guests';
     }
     if (kind && next === 'pets') selected = kind;
-    return PAGE_TITLES[next] ? next : 'guests';
+    return tabs.some(tab => tab.dataset.page === next) ? next : 'pets';
   }
 
-  function open(next = 'guests', kind) {
+  function open(next = 'pets', kind) {
     if (next === 'wishes') {
       survival?.()?.openShasha?.();
       return;
@@ -243,6 +235,7 @@ export function createGardenGrowth(scene, book, hooks) {
     if (!book.open) book.showModal();
     render();
     body.scrollTop = 0;
+    tabs.find(tab => tab.dataset.page === page)?.focus({ preventScroll: true });
     // 建设可以分头准备，主动进屋时直接核对另一人的贡献。
     refresh(page === 'build' || page === 'guests');
   }
@@ -478,10 +471,9 @@ export function createGardenGrowth(scene, book, hooks) {
   function render() {
     const focus = body.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     body.replaceChildren();
-    if (heading) heading.textContent = PAGE_TITLES[page] ?? '后院';
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.page === page));
     if (!growth || stale()) {
-      body.append(el('p', 'growth-hint', growth ? '点同步，翻开新的一天。' : '正在读取最新进度…'));
+      body.append(el('p', 'growth-hint', growth ? '点同步，翻开新的一天。' : '正在读取大家的后院手记…'));
       return;
     }
     const level = levelOf(growth.xp);
@@ -506,7 +498,7 @@ export function createGardenGrowth(scene, book, hooks) {
     for (const [i, node] of buttons.entries()) node.dataset.key = String(i);
     if (focus != null) {
       const nextButton = buttons[Number(focus)];
-      if (nextButton && !nextButton.disabled) nextButton.focus({ preventScroll: true });
+      (nextButton && !nextButton.disabled ? nextButton : tabs.find(tab => tab.dataset.page === page))?.focus({ preventScroll: true });
     }
   }
 
@@ -524,6 +516,7 @@ export function createGardenGrowth(scene, book, hooks) {
     get('treasure').close();
     open('craft');
   });
+  entry.addEventListener('click', () => open());
   get('cabin-entry').addEventListener('click', () => open('build'));
   seat.addEventListener('click', () => growth?.swing.built ? ride() : open('build'));
   syncButton.addEventListener('click', () => refresh(true));

@@ -356,7 +356,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .growth-row > .yard-actions { max-width: 44%; }
 }
 @media (max-height: 480px) {
-  #growth-book nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #growth-book nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   #growth-book nav button { padding: .16rem .08rem; }
   #growth-book nav button svg { width: .98rem; height: .98rem; }
   .river-play { max-height: 48vh; margin-inline: auto; }
@@ -753,7 +753,59 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   padding: .8rem 1.1rem 1.15rem;
   line-height: 1.55;
 }
-.sv-body h3 { margin: .9rem 0 .4rem; font-size: .98em; color: var(--ui-text); }
+/* 游戏风语义色板：日间清透、夜间高辨识微发光，彻底告别整页单一白字。 */
+.garden-page {
+  --rpg-hp: #c8334b;
+  --rpg-hp-bg: rgba(232, 82, 102, .13);
+  --rpg-mp: #2659d8;
+  --rpg-mp-bg: rgba(68, 122, 245, .13);
+  --rpg-sta: #b86c12;
+  --rpg-sta-bg: rgba(242, 174, 56, .16);
+  --rpg-atk: #c44f1d;
+  --rpg-atk-bg: rgba(242, 114, 58, .13);
+  --rpg-def: #167a62;
+  --rpg-def-bg: rgba(34, 178, 138, .13);
+  --rpg-mag: #6c3fd1;
+  --rpg-mag-bg: rgba(136, 94, 242, .13);
+  --rpg-gold: #8c5c0e;
+  --rpg-gold-bg: rgba(238, 186, 62, .17);
+}
+.garden-page[data-period="night"] {
+  --rpg-hp: #ff8a9b;
+  --rpg-hp-bg: rgba(255, 108, 130, .2);
+  --rpg-mp: #88baff;
+  --rpg-mp-bg: rgba(96, 158, 255, .2);
+  --rpg-sta: #ffd573;
+  --rpg-sta-bg: rgba(255, 198, 78, .19);
+  --rpg-atk: #ffac76;
+  --rpg-atk-bg: rgba(255, 136, 78, .2);
+  --rpg-def: #78ecc8;
+  --rpg-def-bg: rgba(62, 214, 168, .18);
+  --rpg-mag: #d2b6ff;
+  --rpg-mag-bg: rgba(170, 128, 255, .2);
+  --rpg-gold: #ffe08a;
+  --rpg-gold-bg: rgba(255, 210, 96, .18);
+}
+.sv-body h3 {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  margin: .95rem 0 .48rem;
+  padding-bottom: .26rem;
+  border-bottom: 1px dashed var(--ios-glass-edge-soft, var(--ui-line));
+  font-size: .92em;
+  font-weight: 750;
+  letter-spacing: .04em;
+  color: var(--rpg-gold);
+}
+.sv-body h3::before {
+  content: '';
+  flex: none;
+  width: .24rem;
+  height: .95em;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--rpg-gold), var(--rpg-atk));
+}
 .sv-body h3:first-child { margin-top: 0; }
 .sv-status {
   padding: .58rem 1.1rem;
@@ -781,27 +833,104 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.sv-stat-box small, .sv-skill-pill small { display: block; font-size: .72em; color: var(--ui-muted); }
-.sv-stat-box strong, .sv-skill-pill strong { font-size: .96em; color: var(--ui-text); }
-.sv-stat-box.is-sta strong { color: #c7761a; }
-.sv-stat-box.is-hp strong { color: #c8334b; }
-.sv-stat-box.is-mp strong { color: #2b5bd4; }
-.sv-warn { margin-top: .55rem; color: var(--ios-tint-coral-ink, #992e3d); font-weight: 650; font-size: .85em; }
+.sv-stat-box small, .sv-skill-pill small { display: block; font-size: .72em; color: var(--ui-muted); font-weight: 600; }
+.sv-stat-box strong, .sv-skill-pill strong { font-size: .98em; font-weight: 800; color: var(--ui-text); }
+.sv-skill-pill strong { color: var(--rpg-def); }
+.sv-stat-box.is-sta { background: var(--rpg-sta-bg); border-color: color-mix(in srgb, var(--rpg-sta) 32%, transparent); }
+.sv-stat-box.is-sta strong { color: var(--rpg-sta); }
+.sv-stat-box.is-hp { background: var(--rpg-hp-bg); border-color: color-mix(in srgb, var(--rpg-hp) 32%, transparent); }
+.sv-stat-box.is-hp strong { color: var(--rpg-hp); }
+.sv-stat-box.is-mp { background: var(--rpg-mp-bg); border-color: color-mix(in srgb, var(--rpg-mp) 32%, transparent); }
+.sv-stat-box.is-mp strong { color: var(--rpg-mp); }
+.sv-stat-box.is-atk { background: var(--rpg-atk-bg); border-color: color-mix(in srgb, var(--rpg-atk) 30%, transparent); }
+.sv-stat-box.is-atk strong { color: var(--rpg-atk); }
+.sv-stat-box.is-def { background: var(--rpg-def-bg); border-color: color-mix(in srgb, var(--rpg-def) 30%, transparent); }
+.sv-stat-box.is-def strong { color: var(--rpg-def); }
+.sv-stat-box.is-mag { background: var(--rpg-mag-bg); border-color: color-mix(in srgb, var(--rpg-mag) 30%, transparent); }
+.sv-stat-box.is-mag strong { color: var(--rpg-mag); }
+.sv-stat-box.is-tower { background: var(--rpg-gold-bg); border-color: color-mix(in srgb, var(--rpg-gold) 32%, transparent); }
+.sv-stat-box.is-tower strong { color: var(--rpg-gold); }
+.sv-equip-slot.is-empty { border-style: dashed; opacity: .72; }
+.sv-equip-slot.is-empty strong { font-weight: 600; font-style: italic; color: var(--ui-muted); }
+.sv-warn {
+  margin-top: .55rem;
+  padding: .34rem .58rem;
+  border-radius: .75rem;
+  background: var(--rpg-hp-bg);
+  color: var(--rpg-hp);
+  font-weight: 650;
+  font-size: .84em;
+}
 
-.sv-food-grid { display: grid; gap: .42rem; }
+.sv-rich-row {
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
+  align-items: center;
+  gap: .62rem !important;
+}
+.sv-rich-row.is-active-row {
+  border-color: color-mix(in srgb, var(--rpg-def) 42%, transparent);
+  background: linear-gradient(145deg, var(--rpg-def-bg), var(--ios-glass-card, var(--ui-raised)));
+}
+.sv-item-copy { min-width: 0; display: grid; gap: .22rem; }
+.sv-item-title { display: flex; flex-wrap: wrap; align-items: center; gap: .28rem; }
+.sv-item-title strong { font-size: .95em; font-weight: 750; color: var(--ui-text); }
+.sv-item-desc { display: block; font-size: .78em; color: var(--ui-muted); line-height: 1.4; }
+.sv-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: .24rem; }
+.sv-qty-badge {
+  padding: .08rem .36rem;
+  border-radius: 999px;
+  background: var(--rpg-gold-bg);
+  color: var(--rpg-gold);
+  font-size: .72em;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.sv-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: .1rem .42rem;
+  border-radius: 999px;
+  font-size: .7em;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: var(--ios-glass-subtle, rgba(128, 128, 128, .12));
+  color: var(--ui-muted);
+}
+.sv-chip.is-hp { background: var(--rpg-hp-bg); color: var(--rpg-hp); }
+.sv-chip.is-mp { background: var(--rpg-mp-bg); color: var(--rpg-mp); }
+.sv-chip.is-sta { background: var(--rpg-sta-bg); color: var(--rpg-sta); }
+.sv-chip.is-atk { background: var(--rpg-atk-bg); color: var(--rpg-atk); }
+.sv-chip.is-def, .sv-chip.is-loot { background: var(--rpg-def-bg); color: var(--rpg-def); }
+.sv-chip.is-mag { background: var(--rpg-mag-bg); color: var(--rpg-mag); }
+.sv-chip.is-gold { background: var(--rpg-gold-bg); color: var(--rpg-gold); }
+.sv-chip.is-short { background: var(--rpg-hp-bg); color: var(--rpg-hp); }
+.sv-chip.is-time { background: var(--rpg-mp-bg); color: var(--rpg-mp); }
+
+.sv-food-grid { display: grid; gap: .44rem; }
 .sv-food-item {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: .6rem;
-  padding: .55rem .68rem;
+  gap: .62rem;
+  padding: .56rem .68rem;
   border: 1px solid var(--ios-glass-edge, var(--ui-line));
   border-radius: 1rem;
   background: var(--ios-glass-card, var(--ui-raised));
 }
-.sv-food-item small { display: block; color: var(--ios-tint-jade-ink, var(--ui-jade-ink)); font-size: .76em; }
-.sv-glyph, .sv-craft-glyph { font-size: 1.5rem; line-height: 1; }
-.sv-craft-glyph { font-size: 1.95rem; }
+.sv-glyph {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: .82rem;
+  border: 1px solid var(--ios-glass-edge-soft, var(--ui-line));
+  background: var(--ios-glass-card-strong, var(--ui-paper-raised));
+  font-size: 1.32rem;
+  line-height: 1;
+}
+.sv-craft-glyph { font-size: 1.95rem; line-height: 1; }
 
 .sv-stations { display: flex; flex-wrap: wrap; gap: .32rem; margin-bottom: .5rem; }
 .sv-station-chip {
@@ -839,15 +968,31 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .sv-tower-card {
   display: grid;
   justify-items: center;
-  gap: .15rem;
-  padding: .5rem;
-  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  gap: .28rem;
+  padding: .58rem .5rem;
+  border: 1px solid color-mix(in srgb, var(--rpg-gold) 32%, var(--ios-glass-edge, var(--ui-line)));
   border-radius: 1rem;
-  background: var(--ios-glass-card, var(--ui-raised));
+  background: linear-gradient(155deg, var(--rpg-gold-bg), var(--ios-glass-card, var(--ui-raised)));
   text-align: center;
 }
+.sv-tower-card strong { font-size: .86em; color: var(--ui-text); }
 .sv-tower-card svg { width: 3.6rem; height: auto; }
-.sv-log { margin: .35rem 0 0; padding-left: 1.1rem; font-size: .82em; color: var(--ui-muted); }
+.sv-log {
+  display: grid;
+  gap: .3rem;
+  margin: .35rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: .82em;
+}
+.sv-log li {
+  padding: .34rem .58rem;
+  border-left: 3px solid var(--rpg-gold);
+  border-radius: .45rem .8rem .8rem .45rem;
+  background: var(--ios-glass-card, var(--ui-raised));
+  color: var(--ui-text);
+  line-height: 1.45;
+}
 
 /* 房屋分层互动房间 */
 .house-room {
@@ -1147,30 +1292,6 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 #liu-close:hover, #shasha-close:hover { color: var(--ui-text); }
 .shasha-dialog-top { justify-content: space-between; }
 .shasha-dialog-label { font-size: .96rem; font-weight: 700; color: var(--ui-text); }
-.book-simple-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  padding: var(--book-pad, 1rem) var(--book-pad, 1rem) .6rem;
-  border-bottom: 1px solid var(--ios-glass-edge-soft, var(--ui-line));
-}
-.book-simple-head h2 { margin: 0; font-size: 1.05rem; font-weight: 750; color: var(--ui-text); }
-.book-simple-actions { display: flex; align-items: center; gap: .4rem; }
-.book-simple-actions button {
-  min-width: 2.25rem;
-  height: 2.25rem;
-  padding: 0 .68rem;
-  border: 1px solid var(--ios-glass-edge, var(--ui-line));
-  border-radius: 999px;
-  background: var(--ios-glass-card-strong, var(--ui-paper-raised));
-  color: var(--ui-muted);
-  font-size: .84rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-#growth-close { padding: 0; font-size: 1.25rem; line-height: 1; }
-.book-simple-actions button:hover { color: var(--ui-text); }
 .fm-dialog-tabs { margin: .55rem var(--book-pad, 1rem) 0; }
 .fm-seed-grid {
   display: grid;

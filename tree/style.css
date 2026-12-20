@@ -6765,10 +6765,10 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
 #growth-book progress::-webkit-progress-bar { background: transparent; border-radius: 999px; }
 #growth-book progress::-webkit-progress-value { background: linear-gradient(90deg, var(--tier-a), var(--tier-b)); border-radius: 999px; }
 #growth-book progress::-moz-progress-bar { background: linear-gradient(90deg, var(--tier-a), var(--tier-b)); border-radius: 999px; }
-/* 6 枚图标分组导航：单排 iOS 分段胶囊托盘 */
+/* 5 枚图标分组导航：单排 iOS 分段胶囊托盘（沙沙与柳随风已各自独立弹窗） */
 #growth-book nav {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: .2rem;
   margin: .56rem var(--book-pad) .15rem;
   padding: .24rem;
@@ -6870,8 +6870,27 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
   line-height: 1.6;
 }
 #growth-body[aria-busy="true"] .growth-action { opacity: .65; pointer-events: none; }
-#growth-body h3 { font-size: 1.02em; margin: 1rem 0 .38rem; color: var(--ui-text); }
-#growth-body h4 { font-size: .88em; margin: .8rem 0 .35rem; color: var(--ui-muted); }
+#growth-body h3 {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .95em;
+  font-weight: 750;
+  letter-spacing: .04em;
+  margin: 1rem 0 .45rem;
+  padding-bottom: .24rem;
+  border-bottom: 1px dashed var(--ios-glass-edge-soft);
+  color: var(--ios-tint-gold-ink);
+}
+#growth-body h3::before {
+  content: '';
+  flex: none;
+  width: .24rem;
+  height: .95em;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffca5b, #2fb88e);
+}
+#growth-body h4 { font-size: .86em; margin: .8rem 0 .35rem; color: var(--ios-tint-blue-ink); font-weight: 700; }
 #growth-body :is(h3:first-child, .growth-hint:first-child) { margin-top: 0; }
 #growth-status {
   padding: .62rem var(--book-pad);
@@ -6883,7 +6902,14 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
 }
 #growth-status:empty { display: none; }
 #growth-book small, .growth-hint { color: var(--ui-muted); font-size: .84em; }
-.growth-hint { margin: .68rem 0 0; }
+.growth-hint {
+  margin: .62rem 0 0;
+  padding: .46rem .68rem;
+  border-left: 3px solid var(--ios-tint-blue-ink);
+  border-radius: .45rem .9rem .9rem .45rem;
+  background: var(--ios-glass-subtle);
+  line-height: 1.5;
+}
 .growth-project {
   display: grid;
   align-items: center;

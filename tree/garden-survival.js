@@ -231,13 +231,19 @@ export function createSurvival(scene, hooks) {
     const list = el('div', 'sv-food-grid');
     for (const id of foods) {
       const meta = SURVIVAL_ITEMS[id]?.category === 'food' ? SURVIVAL_ITEMS[id] : EDIBLE_EXTRAS[id];
-      const parts = [];
-      if (meta.stamina) parts.push(`沙沙体+${meta.stamina + stats.foodBonus}`);
-      if (meta.hp) parts.push(`随风命+${meta.hp}`);
-      if (meta.mana) parts.push(`随风法+${meta.mana}`);
+      const badges = el('div', 'sv-meta-row');
+      if (meta.stamina) badges.append(el('span', 'sv-chip is-sta', `体力 +${meta.stamina + stats.foodBonus}`));
+      if (meta.hp) badges.append(el('span', 'sv-chip is-hp', `随风命 +${meta.hp}`));
+      if (meta.mana) badges.append(el('span', 'sv-chip is-mp', `随风法 +${meta.mana}`));
       const row = el('div', 'sv-food-item');
       row.append(el('span', 'sv-glyph', itemGlyph(id)),
-        (() => { const d = el('div'); d.append(el('strong', '', `${itemName(id)} ×${stock(id)}`), el('small', '', parts.join(' '))); return d; })(),
+        (() => {
+          const d = el('div', 'sv-item-copy');
+          const title = el('div', 'sv-item-title');
+          title.append(el('strong', '', itemName(id)), el('span', 'sv-qty-badge', `×${stock(id)}`));
+          d.append(title, badges);
+          return d;
+        })(),
         btn(meta.stamina && !meta.hp && !meta.mana ? '喂沙沙' : '使用', () => run('eat-food', id), 'growth-action yard-recipe-btn'));
       list.append(row);
     }
@@ -321,17 +327,29 @@ export function createSurvival(scene, hooks) {
       svBody.append(card);
     }
 
-    for (const group of [['logging', '伐木任务（获取木材、金叶、树果）'], ['mining', '挖矿任务（煤、石头、沙子、金银铜铁）']]) {
-      svBody.append(el('h3', '', group[1]));
-      for (const task of SKILL_TASKS.filter(t => t.skill === group[0])) {
-        const card = el('div', 'growth-row');
-        const info = el('div');
-        const lootText = task.loot.map(([k, a, b]) => `${itemName(k)} ${a}-${b}`).join('、');
-        info.append(el('strong', '', `${task.name} · ${fmtSec(task.durationMs)} · 体力 -${task.staminaCost}`),
-          el('small', '', `${task.desc}（${lootText}）`));
+    for (const [groupKey, groupTitle, groupGlyph] of [
+      ['logging', '伐木任务 · 木材 / 金叶 / 树果', '🪓'],
+      ['mining', '挖矿任务 · 煤炭 / 石材 / 金属', '⛏'],
+    ]) {
+      svBody.append(el('h3', '', groupTitle));
+      for (const task of SKILL_TASKS.filter(t => t.skill === groupKey)) {
+        const card = el('div', 'growth-row sv-rich-row');
+        const icon = el('span', 'sv-glyph', groupGlyph);
+        const info = el('div', 'sv-item-copy');
+        const title = el('div', 'sv-item-title');
+        title.append(
+          el('strong', '', task.name),
+          el('span', 'sv-chip is-time', fmtSec(task.durationMs)),
+          el('span', 'sv-chip is-sta', `体力 -${task.staminaCost}`),
+        );
+        const lootRow = el('div', 'sv-meta-row');
+        for (const [k, a, b] of task.loot) {
+          lootRow.append(el('span', 'sv-chip is-loot', `${itemName(k)} ${a}-${b}`));
+        }
+        info.append(title, el('small', 'sv-item-desc', task.desc), lootRow);
         const start = btn('出发', () => run('start-task', task.id), 'growth-action yard-recipe-btn');
         start.disabled = Boolean(sv.activeTask) || sv.stamina < task.staminaCost;
-        card.append(info, start);
+        card.append(icon, info, start);
         svBody.append(card);
       }
     }
@@ -408,10 +426,10 @@ export function createSurvival(scene, hooks) {
     for (const [label, val, cls] of [
       ['生命', `${sv.hp} / ${stats.maxHp}`, 'is-hp'],
       ['法力', `${sv.mana} / ${stats.maxMana}`, 'is-mp'],
-      ['攻击', String(stats.atk), ''],
-      ['防御', String(stats.def), ''],
-      ['法伤+', String(stats.magicBonus), ''],
-      ['塔火力', String(stats.towerAtk), ''],
+      ['攻击', String(stats.atk), 'is-atk'],
+      ['防御', String(stats.def), 'is-def'],
+      ['法伤+', String(stats.magicBonus), 'is-mag'],
+      ['塔火力', String(stats.towerAtk), 'is-tower'],
     ]) {
       const box = el('div', 'sv-stat-box ' + cls);
       box.append(el('small', '', label), el('strong', '', val));
@@ -426,10 +444,10 @@ export function createSurvival(scene, hooks) {
     renderGuardCard(svBody);
     svBody.append(el('h3', '', '柳随风装备穿戴'));
     const eqCard = el('div', 'sv-equip-row');
-    for (const [slot, label] of [['weapon', '武器'], ['armor', '防具']]) {
+    for (const [slot, label, emptyHint] of [['weapon', '武器', '未穿戴'], ['armor', '防具', '未穿戴']]) {
       const id = sv.equipped[slot];
-      const box = el('div', 'sv-stat-box');
-      box.append(el('small', '', label), el('strong', '', id ? `${itemGlyph(id)} ${itemName(id)}` : '未装备'));
+      const box = el('div', 'sv-stat-box sv-equip-slot ' + (id ? (slot === 'weapon' ? 'is-atk is-equipped' : 'is-def is-equipped') : 'is-empty'));
+      box.append(el('small', '', label), el('strong', '', id ? `${itemGlyph(id)} ${itemName(id)}` : emptyHint));
       eqCard.append(box);
     }
     svBody.append(eqCard);
@@ -441,10 +459,17 @@ export function createSurvival(scene, hooks) {
       for (const id of ownedGear) {
         const m = SURVIVAL_ITEMS[id];
         const wearing = sv.equipped[m.slot] === id;
-        const r = el('div', 'growth-row');
-        const info = el('div');
-        info.append(el('strong', '', `${m.glyph} ${m.name}`), el('small', '', `${m.atk ? `攻击 +${m.atk} ` : ''}${m.def ? `防御 +${m.def} ` : ''}${m.maxMana ? `法力 +${m.maxMana}` : ''}`));
-        r.append(info, btn(wearing ? '卸下' : '装备', () => run('equip-gear', id), wearing ? 'growth-pick' : 'growth-action yard-recipe-btn'));
+        const r = el('div', 'growth-row sv-rich-row' + (wearing ? ' is-active-row' : ''));
+        const info = el('div', 'sv-item-copy');
+        const title = el('div', 'sv-item-title');
+        title.append(el('strong', '', m.name));
+        if (wearing) title.append(el('span', 'sv-chip is-def', '已穿戴'));
+        const statsRow = el('div', 'sv-meta-row');
+        if (m.atk) statsRow.append(el('span', 'sv-chip is-atk', `攻击 +${m.atk}`));
+        if (m.def) statsRow.append(el('span', 'sv-chip is-def', `防御 +${m.def}`));
+        if (m.maxMana) statsRow.append(el('span', 'sv-chip is-mp', `法力 +${m.maxMana}`));
+        info.append(title, statsRow);
+        r.append(el('span', 'sv-glyph', m.glyph), info, btn(wearing ? '卸下' : '装备', () => run('equip-gear', id), wearing ? 'growth-pick' : 'growth-action yard-recipe-btn'));
         svBody.append(r);
       }
     }
@@ -452,14 +477,24 @@ export function createSurvival(scene, hooks) {
     svBody.append(el('h3', '', '柳随风魔法书'));
     for (const [id, sp] of Object.entries(SPELLS)) {
       const learned = sv.spells.includes(id);
-      const r = el('div', 'growth-row');
-      const info = el('div');
-      const costText = Object.entries(sp.cost).map(([k, n]) => `${itemName(k)} ${stock(k)}/${n}`).join('、');
-      info.append(el('strong', '', `${sp.name} · 法力 ${sp.manaCost}`), el('small', '', learned ? sp.desc : `${sp.desc}（${costText}）`));
+      const r = el('div', 'growth-row sv-rich-row' + (learned ? ' is-active-row' : ''));
+      const info = el('div', 'sv-item-copy');
+      const title = el('div', 'sv-item-title');
+      title.append(el('strong', '', sp.name), el('span', 'sv-chip is-mp', `法力 ${sp.manaCost}`));
+      if (learned) title.append(el('span', 'sv-chip is-def', '已掌握'));
+      info.append(title, el('small', 'sv-item-desc', sp.desc));
+      if (!learned) {
+        const costRow = el('div', 'sv-meta-row');
+        for (const [k, n] of Object.entries(sp.cost)) {
+          const have = stock(k);
+          costRow.append(el('span', 'sv-chip ' + (have < n ? 'is-short' : 'is-loot'), `${itemName(k)} ${have}/${n}`));
+        }
+        info.append(costRow);
+      }
       const can = Object.entries(sp.cost).every(([k, n]) => stock(k) >= n);
       const b = btn(learned ? '已学会' : '学习', () => run('learn-spell', id), learned ? 'growth-pick' : 'growth-action yard-recipe-btn');
       b.disabled = learned || !can;
-      r.append(info, b);
+      r.append(el('span', 'sv-glyph', '✨'), info, b);
       svBody.append(r);
     }
 
@@ -479,9 +514,15 @@ export function createSurvival(scene, hooks) {
       const b = sv.activeBeast;
       const arena = el('section', 'sv-beast-arena');
       arena.append(beastSvg(b.id));
-      const info = el('div');
-      info.append(el('h3', '', `第 ${b.wave} 波 · ${b.name}`),
-        el('p', '', `血量 ${b.hp} / ${b.maxHp} · 攻击 ${b.atk}${b.slowed ? '（已冰霜减速）' : ''}${b.shielded ? '（护盾激活）' : ''}`));
+      const info = el('div', 'sv-item-copy');
+      const statusRow = el('div', 'sv-meta-row');
+      statusRow.append(
+        el('span', 'sv-chip is-hp', `血量 ${b.hp}/${b.maxHp}`),
+        el('span', 'sv-chip is-atk', `攻击 ${b.atk}`),
+      );
+      if (b.slowed) statusRow.append(el('span', 'sv-chip is-mp', '冰霜减速'));
+      if (b.shielded) statusRow.append(el('span', 'sv-chip is-gold', '护盾激活'));
+      info.append(el('h3', '', `第 ${b.wave} 波 · ${b.name}`), statusRow);
       const hpBar = document.createElement('progress');
       hpBar.className = 'sv-beast-hp';
       hpBar.max = b.maxHp;
@@ -500,14 +541,19 @@ export function createSurvival(scene, hooks) {
       svBody.append(arena);
     }
 
-    svBody.append(el('h3', '', `已部署防御塔 · 总火力 ${stats.towerAtk} / 护院防御 ${stats.towerDef}`));
+    svBody.append(el('h3', '', `已部署防御塔 · 火力 ${stats.towerAtk} / 防御 ${stats.towerDef}`));
     if (!sv.towers.length) {
       svBody.append(el('p', 'growth-hint', '尚未建造防御塔。去「工坊 → 生存合成 → 防御塔」造一座木箭塔护院吧！'));
     } else {
       const grid = el('div', 'sv-tower-grid');
       for (const id of sv.towers) {
         const card = el('div', 'sv-tower-card');
-        card.append(towerSvg(id), el('strong', '', SURVIVAL_ITEMS[id].name), el('small', '', `攻+${SURVIVAL_ITEMS[id].towerAtk} 防+${SURVIVAL_ITEMS[id].towerDef}`));
+        const statsRow = el('div', 'sv-meta-row');
+        statsRow.append(
+          el('span', 'sv-chip is-atk', `攻+${SURVIVAL_ITEMS[id].towerAtk}`),
+          el('span', 'sv-chip is-def', `防+${SURVIVAL_ITEMS[id].towerDef}`),
+        );
+        card.append(towerSvg(id), el('strong', '', SURVIVAL_ITEMS[id].name), statsRow);
         grid.append(card);
       }
       svBody.append(grid);
@@ -749,7 +795,7 @@ export function createSurvival(scene, hooks) {
   });
   bindBackdropClose(liuDialog);
   bindBackdropClose(shashaDialog);
-  for (const node of document.querySelectorAll('#shasha-walker, .stage-wishes, #growth-entry')) {
+  for (const node of document.querySelectorAll('#shasha-walker, .stage-wishes')) {
     node.addEventListener('click', () => openShasha());
   }
   for (const b of liuTabButtons) {
