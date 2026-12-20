@@ -1,5 +1,5 @@
 import { MAHJONG_SHASHA_COPY as lines } from './garden-copy.mjs?v=1.5.0';
-import { shashaImage } from './shasha-art.js?v=1.0.2';
+import { shashaImage } from './shasha-art.js?v=1.1.0';
 
 const STORAGE_KEY = 'garden-mahjong-shasha:v1';
 // 图集每行四格。待机动作占相邻两格，站立和出牌表情各占一格。

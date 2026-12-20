@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.39.0">
-  <link rel="stylesheet" href="./growth.css?v=1.1.0">
-  <script type="module" src="./garden.js?v=3.39.0"></script>
+  <link rel="stylesheet" href="./style.css?v=3.44.2">
+  <link rel="stylesheet" href="./growth.css?v=1.4.1">
+  <script type="module" src="./garden.js?v=3.44.2"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.39.0" hidden>v3.39.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.44.2" hidden>v3.44.2</span>
     </header>
 
     <div class="garden-layout">
@@ -36,6 +36,11 @@
         <div class="cloud c1" aria-hidden="true"></div>
         <div class="cloud c2" aria-hidden="true"></div>
         <div class="cloud c3" aria-hidden="true"></div>
+        <svg class="sky-birds" viewBox="0 0 180 56" aria-hidden="true">
+          <path d="M16 26q8-9 18-1 8-8 18 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+          <path d="M72 15q6-7 14-1 6-6 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M126 32q7-8 15-1 7-7 15 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
         <div class="sky-flyby" aria-hidden="true"><span class="sky-flyby-track"><i></i></span></div>
         <div class="spring-kite" aria-hidden="true">
           <span class="spring-kite-sail"></span>
@@ -203,6 +208,10 @@
               <use href="#scenery-fir" transform="translate(1130 307) scale(.9 1.04)"/>
               <use href="#scenery-fir" transform="translate(1160 308) scale(.86 .82)"/>
               <use href="#scenery-broadleaf" transform="translate(1190 311) scale(1.11 .92)"/>
+              <use href="#scenery-fir" transform="translate(128 308) scale(.78 .96)"/>
+              <use href="#scenery-broadleaf" transform="translate(362 313) scale(.86 .68)"/>
+              <use href="#scenery-fir" transform="translate(838 307) scale(.84 .92)"/>
+              <use href="#scenery-broadleaf" transform="translate(1062 308) scale(.92 .72)"/>
             </g>
             <g class="wood-near">
               <use href="#scenery-fir" transform="translate(8 318) scale(.82 .88)"/>
@@ -218,7 +227,14 @@
               <use href="#scenery-broadleaf" transform="translate(1111 320) scale(.95 .8)"/>
               <use href="#scenery-fir" transform="translate(1150 320) scale(.87 .88)"/>
               <use href="#scenery-broadleaf" transform="translate(1184 322) scale(1 .78)"/>
+              <use href="#scenery-fir" transform="translate(464 324) scale(.66 .62)"/>
+              <use href="#scenery-broadleaf" transform="translate(768 322) scale(.78 .64)"/>
             </g>
+          </g>
+          <!-- 远景山坡连绵木栅栏，衬托山林小屋 -->
+          <g class="scenery-fence" stroke="#8e7356" stroke-width="2.6" stroke-linecap="round" opacity=".78">
+            <path d="M904 307h78m98-2h86M904 316h78m98-2h86" fill="none" stroke-width="2"/>
+            <path d="M908 302v21m20-21v21m20-21v21m20-21v21m118-23v21m22-21v21m22-21v21m22-21v21"/>
           </g>
 
           <g class="yard-cabin" id="yard-cabin" transform="translate(982 237)">
@@ -405,10 +421,9 @@
                 <rect x="-30" y="57" width="60" height="6" rx="2" fill="#ca7d40" stroke="#754331" stroke-width="1.8"/>
                 <path d="M-24 59h10m20 1h15" stroke="#fbc27a" stroke-width="1.5"/>
                 <g id="swing-rider" style="display:none">
-                  <path d="M-6 53l-2 14M6 53l3 14" stroke="#353d50" stroke-width="7"/>
-                  <path d="M-9 67h-4m22 0h4" stroke="#fff2cf" stroke-width="5"/>
-                  <image id="swing-shasha" x="-20" y="10" width="40" height="45" preserveAspectRatio="xMidYMax meet"/>
-                  <path d="M-16 48l-8-5m40 5 8-5" stroke="#ffe0bb" stroke-width="5"/>
+                  <svg x="-26" y="7" width="52" height="62.4" viewBox="0 0 200 240" overflow="hidden">
+                    <image id="swing-shasha" class="swing-shasha-strip" x="0" y="0" width="800" height="240" preserveAspectRatio="none"/>
+                  </svg>
                 </g>
                 <path d="M-25 51v5m50-5v5" stroke="#fff0bf" stroke-width="4"/>
               </g>
@@ -505,10 +520,60 @@
           </g>
         </svg>
         <canvas class="river-motion" id="river-motion" aria-hidden="true"></canvas>
+        <svg class="river-lotus" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+          <g transform="translate(212 72)"><ellipse rx="19" ry="6" fill="#4f8b63"/><path d="M0 0 18-3 14 4Z" fill="#77b6bd"/><ellipse cx="-3" cy="-3" rx="6" ry="4" fill="#ffc4d6"/><ellipse cx="4" cy="-3" rx="5" ry="3.5" fill="#fff0f5"/><circle cx="0" cy="-3" r="2" fill="#ffe17c"/></g>
+          <g transform="translate(246 84) scale(.75)"><ellipse rx="19" ry="6" fill="#47805a"/><path d="M0 0 17-3 13 4Z" fill="#6aaab3"/></g>
+          <g transform="translate(982 68)"><ellipse rx="20" ry="6" fill="#4f8b63"/><path d="M0 0-18-2-14 4Z" fill="#77b6bd"/><ellipse cx="2" cy="-3" rx="6" ry="4" fill="#ffccd9"/><circle cx="1" cy="-3" r="2" fill="#ffe484"/></g>
+          <g transform="translate(1018 82) scale(.8)"><ellipse rx="18" ry="5.5" fill="#457d59"/></g>
+        </svg>
         <div class="meadow" id="dig-meadow" aria-hidden="true"></div>
-        <img class="riverbank" src="./riverbank.svg" alt="" aria-hidden="true">
+        <svg class="yard-stone-path" viewBox="0 0 1200 180" preserveAspectRatio="none" aria-hidden="true">
+          <g fill="#e4e0cd" stroke="#9ea492" stroke-width="1.4" opacity=".78">
+            <ellipse cx="520" cy="36" rx="22" ry="7"/>
+            <ellipse cx="556" cy="52" rx="26" ry="8"/>
+            <ellipse cx="585" cy="72" rx="28" ry="9"/>
+            <ellipse cx="608" cy="96" rx="30" ry="10"/>
+            <ellipse cx="576" cy="118" rx="32" ry="10"/>
+            <ellipse cx="528" cy="138" rx="36" ry="11"/>
+            <ellipse cx="472" cy="156" rx="38" ry="11"/>
+            <ellipse cx="642" cy="126" rx="28" ry="9"/>
+            <ellipse cx="702" cy="136" rx="31" ry="9.5"/>
+            <ellipse cx="764" cy="144" rx="32" ry="10"/>
+            <ellipse cx="834" cy="150" rx="34" ry="10"/>
+          </g>
+          <g fill="#fffdf2" opacity=".48">
+            <ellipse cx="552" cy="49" rx="11" ry="3"/>
+            <ellipse cx="604" cy="93" rx="12" ry="3.4"/>
+            <ellipse cx="522" cy="134" rx="14" ry="3.8"/>
+            <ellipse cx="758" cy="141" rx="12" ry="3.2"/>
+          </g>
+        </svg>
+        <div class="yard-flora" aria-hidden="true">
+          <i class="yf-cluster" style="--x:7%;--y:11%"></i>
+          <i class="yf-cluster is-alt" style="--x:16%;--y:6%"></i>
+          <i class="yf-mushroom" style="--x:21%;--y:14%"></i>
+          <i class="yf-cluster" style="--x:35%;--y:9%"></i>
+          <i class="yf-cluster is-alt" style="--x:63%;--y:6%"></i>
+          <i class="yf-mushroom" style="--x:77%;--y:13%"></i>
+          <i class="yf-cluster" style="--x:89%;--y:9%"></i>
+          <i class="yf-cluster is-alt" style="--x:94%;--y:15%"></i>
+        </div>
+        <img class="riverbank" src="./riverbank.svg?v=2" alt="" aria-hidden="true">
 
         <div class="scene-depth" id="scene-depth">
+          <div class="garden-prop yard-lantern-post" data-ground=".96" aria-hidden="true">
+            <svg viewBox="0 0 64 148">
+              <defs>
+                <radialGradient id="ylp-glow"><stop offset="0" stop-color="#fff4b0" stop-opacity=".95"/><stop offset=".42" stop-color="#ffd56b" stop-opacity=".42"/><stop offset="1" stop-color="#ffd56b" stop-opacity="0"/></radialGradient>
+              </defs>
+              <ellipse cx="32" cy="142" rx="16" ry="3.5" fill="#1e302b38"/>
+              <path d="M32 34v106M22 142h20m-16-6h12" stroke="#3c4c48" stroke-width="4.5" stroke-linecap="round"/>
+              <path d="M21 34h22l-3 18H24Z" fill="#ffe89c" stroke="#2c3a36" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M16 34 32 18l16 16Z" fill="#354b47" stroke="#243330" stroke-width="1.6" stroke-linejoin="round"/>
+              <circle class="ylp-halo" cx="32" cy="42" r="28" fill="url(#ylp-glow)"/>
+              <circle cx="32" cy="16" r="2.6" fill="#ecc468"/>
+            </svg>
+          </div>
           <button type="button" class="garden-prop yard-hit" id="cabin-entry" aria-label="小屋，查看建设和回忆" aria-haspopup="dialog" aria-controls="growth-book" title="小屋 · 建设和回忆"></button>
           <button type="button" class="garden-prop yard-hit" id="swing-entry" aria-label="陪沙沙荡秋千" title="陪沙沙荡秋千" hidden></button>
           <button type="button" class="garden-prop yard-hit" id="willow-entry" aria-label="轻触垂柳接柳絮" title="接柳絮" hidden><span aria-hidden="true">✽</span></button>
@@ -655,24 +720,42 @@
         <span><strong id="season-name"></strong><small id="season-weather"></small></span>
       </button>
       <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
+      <button type="button" id="beast-alert" class="beast-alert" hidden></button>
       <div id="growth-notice" role="status" aria-atomic="true"></div>
       <div class="item-pouch" id="item-pouch">
-        <button class="pouch-toggle" id="pouch-toggle" type="button" aria-expanded="false" aria-controls="pouch-panel">
-          <span aria-hidden="true">✦</span> 道具 <span id="pouch-count" hidden></span><span class="pouch-arrow" aria-hidden="true">⌄</span>
+        <button class="pouch-toggle menu-toggle" id="pouch-toggle" type="button" aria-expanded="false" aria-controls="pouch-panel" aria-label="快捷菜单">
+          <svg class="menu-toggle-icon" viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 5h12M3 9h12M3 13h12"/>
+          </svg>
+          <span>菜单</span>
+          <span class="menu-pending-dot" id="menu-pending-dot" aria-hidden="true" hidden></span>
+          <span class="pouch-arrow" aria-hidden="true">⌄</span>
         </button>
-        <div class="pouch-panel" id="pouch-panel" hidden>
-          <ul id="pouch-items" aria-label="持有的道具"></ul>
-          <button class="pouch-shop button" id="pouch-shop" type="button" hidden>去商店看看</button>
-          <p class="pouch-status" id="pouch-status" role="status"></p>
-        </div>
-        <button class="pouch-toggle visit-log-toggle" id="visit-log-toggle" type="button" aria-expanded="false" aria-controls="visit-log-panel">
-          访客记录 <span class="pouch-arrow" aria-hidden="true">⌄</span>
-        </button>
-        <div class="pouch-panel visit-log-panel" id="visit-log-panel" hidden>
-          <p class="pouch-status" id="visit-log-status" role="status">正在查看来访记录…</p>
-          <ul id="visit-log-list" aria-label="后院访客记录"></ul>
-          <button class="pouch-shop button" id="visit-log-more" type="button" hidden>加载更早的来访</button>
-        </div>
+        <nav class="pouch-panel quick-menu" id="pouch-panel" aria-label="快捷菜单" hidden>
+          <button class="quick-menu-item" id="menu-open-pouch" type="button">
+            <span class="quick-menu-icon" aria-hidden="true">✦</span>
+            <span>宝箱与道具</span>
+            <span id="pouch-count" hidden></span>
+          </button>
+          <button class="quick-menu-item" id="menu-open-guests" type="button">
+            <span class="quick-menu-icon" aria-hidden="true">💌</span>
+            <span>来客与记录</span>
+            <span class="visit-log-dot" id="visit-log-dot" aria-hidden="true" hidden></span>
+          </button>
+          <button class="quick-menu-item" id="menu-open-survival" type="button">
+            <span class="quick-menu-icon" aria-hidden="true">⚔</span>
+            <span>沙沙与防卫</span>
+            <span class="visit-log-dot" id="menu-beast-dot" aria-hidden="true" hidden>迎战</span>
+          </button>
+          <button class="quick-menu-item" id="menu-open-craft" type="button">
+            <span class="quick-menu-icon" aria-hidden="true">🔨</span>
+            <span>工坊与合成</span>
+          </button>
+          <button class="quick-menu-item" id="menu-open-house" type="button">
+            <span class="quick-menu-icon" aria-hidden="true">🏠</span>
+            <span id="menu-house-label">沙沙的小房子</span>
+          </button>
+        </nav>
       </div>
       <div class="time-switch" id="time-switch" role="group" aria-label="切换时间" hidden>
         <button type="button" data-period="auto" aria-pressed="true">实时</button>
@@ -793,6 +876,7 @@
                     <strong id="yard-level">后院</strong>
                     <span id="yard-title"></span>
                   </span>
+                  <span class="sv-inline-stats" id="sv-mini-summary" aria-hidden="true"></span>
                   <span class="growth-entry-cta" aria-hidden="true">手记 ›</span>
                 </button>
                 <p class="mobile-tree-summary" id="mobile-tree-summary">正在连接小院…</p>
@@ -879,14 +963,12 @@
       </div>
     </header>
     <nav aria-label="后院手记">
-      <button type="button" data-page="wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.4L20 9.2l-4.2 4 1.1 5.8-4.9-2.8-4.9 2.8 1.1-5.8L4 9.2l5.8-.8Z"/></svg><span>心愿</span></button>
+      <button type="button" data-page="wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.4L20 9.2l-4.2 4 1.1 5.8-4.9-2.8-4.9 2.8 1.1-5.8L4 9.2l5.8-.8Z"/></svg><span>沙沙</span></button>
       <button type="button" data-page="pets"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="1.8"/><circle cx="12" cy="6.8" r="1.8"/><circle cx="16" cy="9" r="1.8"/><path d="M12 12c-3.2 0-5.4 2.5-4.8 4.8.5 1.8 2.6 2.2 4.8 1.4 2.2.8 4.3.4 4.8-1.4.6-2.3-1.6-4.8-4.8-4.8Z"/></svg><span>伙伴</span></button>
       <button type="button" data-page="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Zm5 9v-5a3 3 0 0 1 6 0v5"/></svg><span>建设</span></button>
       <button type="button" data-page="craft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5 5l-5.5 5.5 3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3Z"/></svg><span>工坊</span></button>
-      <button type="button" data-page="tree"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-7m0 0c-5 0-8-4-7-8 4-1 7 2 7 8Zm0 0c5 0 8-4 7-8-4-1-7 2-7 8ZM8 20h8"/></svg><span>银杏</span></button>
-      <button type="button" data-page="river"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10q4.5-4 9 0t9 0M3 15q4.5-4 9 0t9 0M7 6a5 5 0 0 1 10 0"/></svg><span>四季</span></button>
-      <button type="button" data-page="guests"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5c.8-3.4 3.4-5.2 6.5-5.2s5.7 1.8 6.5 5.2"/></svg><span>来客</span></button>
-      <button type="button" data-page="memories"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h11a2 2 0 0 1 2 2v13H8a2 2 0 0 1-2-2Zm0 13a2 2 0 0 1 2-2h11M10 9h5"/></svg><span>回忆</span></button>
+      <button type="button" data-page="river"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10q4.5-4 9 0t9 0M3 15q4.5-4 9 0t9 0M7 6a5 5 0 0 1 10 0"/></svg><span>探索</span></button>
+      <button type="button" data-page="guests"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5c.8-3.4 3.4-5.2 6.5-5.2s5.7 1.8 6.5 5.2"/></svg><span>来客</span><i class="nav-tab-dot" id="guests-tab-dot" aria-hidden="true" hidden></i></button>
     </nav>
     <div id="growth-body"></div>
     <p id="growth-status" role="status" aria-atomic="true"></p>
@@ -936,16 +1018,22 @@
       <h2 id="treasure-title">沙沙的宝箱</h2>
       <p class="treasure-balance"><span id="treasure-balance">—</span> 沙币</p>
     </div>
-    <div class="treasure-tabs" role="tablist" aria-label="宝箱与商店">
+    <div class="treasure-tabs" role="tablist" aria-label="宝箱、道具与商店">
       <button type="button" role="tab" id="treasure-tab-items" aria-controls="treasure-panel-items" aria-selected="true">我的宝物</button>
+      <button type="button" role="tab" id="treasure-tab-pouch" aria-controls="treasure-panel-pouch" aria-selected="false" tabindex="-1">道具</button>
       <button type="button" role="tab" id="treasure-tab-shop" aria-controls="treasure-panel-shop" aria-selected="false" tabindex="-1">商店</button>
     </div>
     <div class="treasure-body">
       <div id="treasure-panel-items" role="tabpanel" aria-labelledby="treasure-tab-items">
         <p class="treasure-dig-quota" id="treasure-dig-quota"></p>
-        <button type="button" class="growth-pick" id="treasure-craft" aria-controls="growth-book" aria-haspopup="dialog">去工坊看配方和用料 ›</button>
+        <button type="button" class="growth-pick" id="treasure-craft" aria-controls="growth-book" aria-haspopup="dialog">去工坊看配方和合成 ›</button>
         <p class="treasure-empty" id="treasure-empty" hidden data-garden-copy="emptyTreasure"></p>
         <div id="treasure-items" class="treasure-groups"></div>
+      </div>
+      <div id="treasure-panel-pouch" class="treasure-pouch-pane" role="tabpanel" aria-labelledby="treasure-tab-pouch" hidden>
+        <ul id="pouch-items" class="pouch-items-list" aria-label="持有的道具"></ul>
+        <button class="pouch-shop button" id="pouch-shop" type="button" hidden>去商店看看</button>
+        <p class="pouch-status" id="pouch-status" role="status"></p>
       </div>
       <div id="treasure-panel-shop" role="tabpanel" aria-labelledby="treasure-tab-shop" hidden>
         <div class="shop-categories" role="tablist" aria-label="商店分类">
@@ -1058,6 +1146,21 @@
         <button class="button primary" id="send-barrage" type="submit">发送</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="shasha-house-dialog" class="sv-dialog" aria-labelledby="house-heading">
+    <header class="growth-head sv-head">
+      <div class="growth-head-main">
+        <div class="growth-level-badge sv-badge is-house" aria-hidden="true">🏠</div>
+        <div class="growth-head-copy">
+          <h2 id="house-heading">沙沙的小房子</h2>
+          <p class="sv-sub">布置家具 · 夜晚睡觉回体力</p>
+        </div>
+      </div>
+      <button type="button" id="house-close" aria-label="关闭小房子">×</button>
+    </header>
+    <div id="house-body" class="sv-body"></div>
+    <p id="house-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 </body>
 </html>

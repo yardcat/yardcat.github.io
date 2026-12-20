@@ -2,6 +2,7 @@ const ORIGINAL_ART = {
   dance: './shasha-frames/dance.webp?v=3',
   sing: './shasha-frames/sing.webp?v=3',
   walk: './shasha-frames/walk.webp?v=3',
+  swing: './shasha-frames/swing.webp?v=1',
   pet: './shasha-frames/pet.webp?v=1',
   reach: './shasha-frames/reach.webp?v=1',
   snack: './shasha-frames/snack.webp?v=1',

@@ -2,6 +2,7 @@ import { seasonIndex } from '../../tree/season-schedule.mjs';
 import { PET_IDS, BOND_GAIN, BOND_MARKS, XP, gardenDay, levelOf } from '../../tree/growth-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 import { applyActivity, readActivities } from './garden-activities.js';
+import { readSurvival } from './survival-state.js';
 
 const gifts = { dog: 'bone', cat: 'shell', panda: 'pebble', capybara: 'old-coin', otter: 'glass' };
 const count = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
@@ -36,7 +37,8 @@ export function readGrowth(state, now) {
     : dailyWishes(state, swing, now, day);
   daily.activities = [...(daily.activities ?? [])];
   return { xp: count(saved.xp), bonds, swing, daily, memories: [...(saved.memories ?? [])],
-    ...readActivities(saved, state.visitorLog) };
+    ...readActivities(saved, state.visitorLog),
+    survival: readSurvival(saved.survival, now) };
 }
 
 // 只操作待提交的快照。扣料、奖励和纪念跟随同一个 revision 保存，冲突时整份丢弃。

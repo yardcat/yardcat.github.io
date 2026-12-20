@@ -3,8 +3,8 @@ import { BOND_GAIN, BOND_MARKS, LEVEL_XP, PET_IDS, XP, bondStage, gardenDay, lev
 import { addControls, describe } from './growth-ui.js?v=1.0.0';
 import { createWorkshop } from './garden-workshop.js?v=1.1.0';
 import { createJourney } from './garden-journey.js?v=1.0.1';
-import { createMemories } from './garden-memories.js?v=1.0.1';
-import { shashaImage } from './shasha-art.js?v=1.0.2';
+import { createMemories } from './garden-memories.js?v=1.0.2';
+import { shashaImage } from './shasha-art.js?v=1.1.0';
 
 const date = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -87,7 +87,7 @@ function bindHold(scene, isTreeAt, critters, open) {
 }
 
 export function createGardenGrowth(scene, book, hooks) {
-  const { treasure, shasha, critters, fx, isTreeAt, plantedAt, isPreview } = hooks;
+  const { treasure, shasha, critters, fx, isTreeAt, plantedAt, isPreview, survival, visitors } = hooks;
   const get = id => document.getElementById(id);
   const entry = get('growth-entry');
   const seat = get('swing-entry');
@@ -100,6 +100,10 @@ export function createGardenGrowth(scene, book, hooks) {
   const notice = get('growth-notice');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let page = 'wishes';
+  let shashaSub = 'wish';
+  let craftSub = 'workshop';
+  let exploreSub = 'river';
+  let guestSub = 'records';
   let selected = 'dog';
   let growth, wallet;
   let pending = false;
@@ -141,7 +145,7 @@ export function createGardenGrowth(scene, book, hooks) {
   }
 
   function dress() {
-    if (seatArt.classList.contains('is-riding')) get('swing-shasha').setAttribute('href', shashaImage('happy', shasha.outfit()));
+    if (seatArt.classList.contains('is-riding')) get('swing-shasha').setAttribute('href', shashaImage('swing', shasha.outfit()));
   }
 
   function accept(snapshot, serverTime, inventory) {
@@ -195,18 +199,48 @@ export function createGardenGrowth(scene, book, hooks) {
     }
   }
 
-  function open(next = 'wishes', kind) {
+  function resolveRoute(next = 'wishes', kind) {
+    if (next === 'tree' || next === 'memories') {
+      exploreSub = next;
+      return 'river';
+    }
+    if (next === 'river') {
+      if (kind === 'tree' || kind === 'memories' || kind === 'river') exploreSub = kind;
+      return 'river';
+    }
+    if (next === 'wishes') {
+      if (kind && ['wish', 'skills', 'magic', 'defense'].includes(kind)) shashaSub = kind;
+      else if (kind === 'status') shashaSub = 'skills';
+      else if (!kind) shashaSub = survival?.()?.hasBeast?.() ? 'defense' : 'wish';
+      return 'wishes';
+    }
+    if (next === 'craft') {
+      if (kind === 'workshop' || kind === 'survival') craftSub = kind;
+      return 'craft';
+    }
+    if (next === 'guests') {
+      if (kind) {
+        journey.select(kind);
+        guestSub = 'stories';
+      } else {
+        guestSub = 'records';
+      }
+      return 'guests';
+    }
     if (kind && next === 'pets') selected = kind;
-    if (kind && next === 'guests') journey.select(kind);
-    page = next;
+    return tabs.some(tab => tab.dataset.page === next) ? next : 'wishes';
+  }
+
+  function open(next = 'wishes', kind) {
+    page = resolveRoute(next, kind);
     status.textContent = '';
     treasure().putAwayTools();
     if (!book.open) book.showModal();
     render();
     body.scrollTop = 0;
-    tabs.find(tab => tab.dataset.page === page).focus({ preventScroll: true });
+    tabs.find(tab => tab.dataset.page === page)?.focus({ preventScroll: true });
     // 建设可以分头准备，主动进屋时直接核对另一人的贡献。
-    refresh(next === 'build' || next === 'guests');
+    refresh(page === 'build' || page === 'guests');
   }
 
   function showScene(target) {
@@ -292,22 +326,54 @@ export function createGardenGrowth(scene, book, hooks) {
   function wishAction(id) {
     if (PET_IDS.includes(id)) return button('陪它玩', () => care(id, 'play'));
     if (id === 'swing') return button(growth.hidden.includes(id) ? '去摆放' : '荡秋千', ride);
-    if (id === 'tree') return button('去养护', () => switchPage('tree'));
-    if (id === 'explore') return button('去河边', () => switchPage('river'));
+    if (id === 'tree') return button('去养护', () => open('tree'));
+    if (id === 'explore') return button('去河边', () => open('river', 'river'));
     if (id === 'plot') return button('去花圃', () => switchPage('build'));
     if (id === 'visit') return button('去叙旧', () => open('guests', 'liu-suifeng'));
     if (id === 'dig') return button('拿铲子', () => {
       book.close();
       get('shovel').click();
     });
-    return button('去道具栏', () => {
+    return button('去宝箱道具', () => {
       book.close();
-      // 先结束这次点击的冒泡，否则道具栏的外部点击监听会立刻收起它。
       requestAnimationFrame(() => treasure().findGood(id));
     });
   }
 
+  function subTabs(items, current, onPick) {
+    const bar = el('div', 'growth-subtabs');
+    bar.setAttribute('role', 'tablist');
+    for (const [key, label] of items) {
+      const b = button(label, () => {
+        onPick(key);
+        render();
+        body.scrollTop = 0;
+      }, 'growth-subtab');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(key === current));
+      bar.append(b);
+    }
+    return bar;
+  }
+
   function drawWishes() {
+    body.append(subTabs([
+      ['wish', '心愿'],
+      ['skills', '状态·技能'],
+      ['magic', '魔法·装备'],
+      ['defense', survival?.()?.hasBeast?.() ? '⚠ 防卫' : '防卫'],
+    ], shashaSub, key => { shashaSub = key; }));
+    if (shashaSub !== 'wish') {
+      survival?.()?.renderSub?.(body, shashaSub);
+      return;
+    }
+    if (survival?.()?.hasBeast?.()) {
+      const alert = el('section', 'growth-project sv-inline-banner');
+      const d = el('div');
+      d.append(el('strong', '', '⚠ 有猛兽闯进后院了！'), el('p', '', '快去防卫页迎战，守护院里的小动物。'));
+      alert.append(d, button('去迎战', () => { shashaSub = 'defense'; render(); }, 'growth-action sv-danger-btn'));
+      body.append(alert);
+    }
     const { daily, swing } = growth;
     album.reminders();
     if (!swing.ride) {
@@ -372,6 +438,7 @@ export function createGardenGrowth(scene, book, hooks) {
 
   function drawBuild() {
     const { swing } = growth;
+    survival?.()?.renderHouseCard?.(body);
     workshop.drawBuild();
     const project = el('section', 'growth-project');
     const words = el('div');
@@ -409,6 +476,40 @@ export function createGardenGrowth(scene, book, hooks) {
     }
   }
 
+  function drawCraft() {
+    body.append(subTabs([
+      ['workshop', '庭院工坊'],
+      ['survival', '生存合成'],
+    ], craftSub, key => { craftSub = key; }));
+    if (craftSub === 'survival') survival?.()?.renderSub?.(body, 'craft');
+    else workshop.drawCraft();
+  }
+
+  function drawExplore() {
+    body.append(subTabs([
+      ['river', '四季探索'],
+      ['tree', '银杏养护'],
+      ['memories', '共同回忆'],
+    ], exploreSub, key => { exploreSub = key; }));
+    if (exploreSub === 'tree') journey.drawTree();
+    else if (exploreSub === 'memories') album.draw();
+    else journey.drawRiver();
+  }
+
+  function drawGuests() {
+    body.append(subTabs([
+      ['records', '来访记录'],
+      ['stories', '访客故事'],
+    ], guestSub, key => { guestSub = key; }));
+    if (guestSub === 'records') {
+      const box = el('div', 'growth-visit-log');
+      body.append(box);
+      visitors?.()?.mountLog?.(box);
+    } else {
+      journey.drawGuests();
+    }
+  }
+
   function render() {
     const focus = body.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     body.replaceChildren();
@@ -430,8 +531,8 @@ export function createGardenGrowth(scene, book, hooks) {
     get('growth-rank').textContent = `${level} 级 · ${copy.levels[level - 1]}`;
     const xpText = get('growth-xp-text');
     if (xpText) xpText.textContent = next ? `经验 ${total}` : total;
-    ({ wishes: drawWishes, pets: drawPets, build: drawBuild, craft: workshop.drawCraft,
-      tree: journey.drawTree, river: journey.drawRiver, guests: journey.drawGuests, memories: album.draw })[page]();
+    ({ wishes: drawWishes, pets: drawPets, build: drawBuild, craft: drawCraft,
+      river: drawExplore, guests: drawGuests })[page]();
     const buttons = [...body.querySelectorAll('button')];
     for (const [i, node] of buttons.entries()) node.dataset.key = String(i);
     if (focus != null) {
@@ -441,11 +542,11 @@ export function createGardenGrowth(scene, book, hooks) {
   }
 
   function switchPage(next, fresh = false) {
-    page = next;
+    page = resolveRoute(next, next === 'river' ? exploreSub : undefined);
     status.textContent = '';
     render();
     body.scrollTop = 0;
-    if (stale() || (!fresh && (next === 'build' || next === 'guests'))) refresh(next === 'build' || next === 'guests');
+    if (stale() || (!fresh && (page === 'build' || page === 'guests'))) refresh(page === 'build' || page === 'guests');
   }
 
   get('season-badge').addEventListener('click', () => open('river'));
@@ -470,7 +571,10 @@ export function createGardenGrowth(scene, book, hooks) {
   function gardenChanged() {
     if (!growth) return;
     workshop.update();
-    if (book.open && (page === 'memories' || page === 'tree')) render();
+    if (book.open && page === 'river') render();
   }
-  return { accept, reward, announce, dress, pat, gardenChanged, openGuest: id => open('guests', id), openPet: id => open('pets', id) };
+  function refreshSurvivalView() {
+    if (book.open && (page === 'wishes' || page === 'craft' || page === 'build')) render();
+  }
+  return { accept, reward, announce, dress, pat, gardenChanged, refreshSurvivalView, open, openGuest: id => open('guests', id), openPet: id => open('pets', id) };
 }

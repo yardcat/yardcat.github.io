@@ -1,8 +1,8 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.5.0';
-﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.1.6';
-import { createLeafLayer } from './leaves.js?v=3.1.10';
+﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.2.0';
+import { createLeafLayer } from './leaves.js?v=3.1.11';
 import { createGroundDepth } from './ground-depth.js?v=1.0.0';
-import { createCritters } from './animals.js?v=3.4.0';
+import { createCritters } from './animals.js?v=3.5.0';
 import { createSky } from './sky.js?v=3.1.4';
 import { createFx } from './fx.js?v=3.1.3';
 import { createFireworks } from './fireworks.js?v=3.6.0';
@@ -11,15 +11,16 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.8';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.24.0';
+import { mountTreasure } from './treasure.js?v=3.27.0';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.9';
-import { createShashaPerformance } from './shasha-performance.js?v=1.4.1';
-import { createVisitors } from './visitors.js?v=1.8.0';
+import { createShashaPerformance } from './shasha-performance.js?v=1.5.0';
+import { createVisitors } from './visitors.js?v=1.8.2';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.12';
 import { createRiver } from './river.js?v=1.0.3';
 import { createRailway } from './railway.js?v=1.0.0';
-import { createGardenGrowth } from './garden-growth.js?v=1.2.0';
+import { createGardenGrowth } from './garden-growth.js?v=1.3.1';
+import { createSurvival } from './garden-survival.js?v=1.1.2';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -637,8 +638,23 @@ const useItem = createItemEffects(scene, {
   shasha: shashaPerformance,
   summonLiu: () => visitors?.summonLiu(),
 });
+let pendingGiftsCount = 0;
+let beastIncoming = false;
+function syncMenuDot() {
+  const dot = document.querySelector('#menu-pending-dot');
+  const toggle = document.querySelector('#pouch-toggle');
+  const active = pendingGiftsCount > 0 || beastIncoming;
+  if (dot) dot.hidden = !active;
+  if (toggle) {
+    const hints = [];
+    if (beastIncoming) hints.push('有猛兽来袭');
+    if (pendingGiftsCount > 0) hints.push(`有 ${pendingGiftsCount} 份访客礼物待领取`);
+    toggle.setAttribute('aria-label', hints.length ? `快捷菜单，${hints.join('，')}` : '快捷菜单');
+  }
+}
 visitors = createVisitors(scene, {
   onStory: id => growthBook.openGuest(id),
+  onPendingChange: count => { pendingGiftsCount = count; syncMenuDot(); },
   fx,
   refresh: () => treasure.syncThrottled(),
   fetchVisits: before => requestTreasure({ action: 'visits', before }),
@@ -692,15 +708,32 @@ function previewOutfit(group, value) {
   applyOutfits();
 }
 const growthBook = createGardenGrowth(scene, document.querySelector('#growth-book'), {
-  treasure: () => treasure, shasha: shashaPerformance, critters, fx, isTreeAt,
+  treasure: () => treasure, survival: () => survival, visitors: () => visitors,
+  shasha: shashaPerformance, critters, fx, isTreeAt,
   garden: () => state, sky, fireworks, playChime, ripple, playRustle, summon: () => visitors.summonLiu(true),
   plantedAt: () => state?.plantedAt,
   isPreview: () => !document.querySelector('#debug-panel').hidden || !document.querySelector('#debug-reopen').hidden,
+});
+const survival = createSurvival(scene, {
+  treasure: () => treasure, shasha: shashaPerformance, critters, groundDepth, announce: growthBook.announce,
+  openBook: (target, sub) => growthBook.open(target, sub),
+  onRerender: () => growthBook.refreshSurvivalView(),
+  onAlertChange: active => { beastIncoming = active; syncMenuDot(); },
+});
+document.querySelector('#menu-open-pouch')?.addEventListener('click', () => treasure.openPouch());
+document.querySelector('#menu-open-guests')?.addEventListener('click', () => growthBook.open('guests', null));
+document.querySelector('#menu-open-survival')?.addEventListener('click', () => growthBook.open('wishes', survival.hasBeast() ? 'defense' : 'skills'));
+document.querySelector('#menu-open-craft')?.addEventListener('click', () => growthBook.open('craft'));
+document.querySelector('#menu-open-house')?.addEventListener('click', () => {
+  treasure.putAwayTools();
+  if (survival.isHouseBuilt()) survival.openHouse();
+  else growthBook.open('build');
 });
 const treasure = mountTreasure(scene, isTreeAt, {
   onGrowth: growthBook.accept,
   onGrowthEvent: growthBook.reward,
   onGrowthError: growthBook.announce,
+  onSurvival: survival.accept,
   onServerTime: seasons.syncClock,
   onStocking: rect => {
     const box = scene.getBoundingClientRect();
@@ -1024,4 +1057,12 @@ scene.addEventListener('pointermove', event => {
   scene.style.setProperty('--glow-o', '1');
 });
 scene.addEventListener('pointerleave', () => scene.style.setProperty('--glow-o', '0'));
+
+// 禁用页面文本选择与复制，保留输入框编辑与选字能力。
+for (const type of ['selectstart', 'copy', 'cut']) {
+  document.addEventListener(type, event => {
+    if (event.target.closest?.('input, textarea, [contenteditable="true"]')) return;
+    event.preventDefault();
+  });
+}
 

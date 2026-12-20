@@ -1,0 +1,629 @@
+import {
+  CRAFT_RECIPES, EDIBLE_EXTRAS, HOUSE_LEVELS, REVIVE_COST_COINS, SKILL_TASKS,
+  SKILL_XP_TABLE, SPELLS, STATION_NAMES, SURVIVAL_ITEMS, TASK_BY_ID,
+  computeStats, isBeijingNight, skillLevel,
+} from './survival-rules.mjs?v=1.0.0';
+import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.5.0';
+import { beastSvg, houseSvg, towerSvg } from './survival-art.js?v=1.1.0';
+import { shashaImage } from './shasha-art.js?v=1.1.0';
+
+const PET_NAMES = { dog: '旺财', cat: '小猫', panda: '熊猫', capybara: '卡皮巴拉', otter: '水獭' };
+const TOWER_SPOTS = [[8, 12], [29, 17], [73, 18], [91, 14]];
+
+const itemName = id => SURVIVAL_ITEMS[id]?.name ?? MATERIALS[id] ?? TREASURE_COPY[id]?.name ?? SHOP_COPY[id]?.name ?? GIFT_NAMES[id] ?? id;
+const itemGlyph = id => SURVIVAL_ITEMS[id]?.glyph ?? ({ wood: '🪵', gold: '🍂', crystal: '❄️', fruit: '🍑', flower: '🌸', bookmark: '🔖' })[id] ?? '📦';
+
+function fmtSec(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  if (s >= 3600) return `${Math.floor(s / 3600)}时${Math.floor((s % 3600) / 60)}分`;
+  if (s >= 60) return `${Math.floor(s / 60)}分${String(s % 60).padStart(2, '0')}秒`;
+  return `${s}秒`;
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function btn(text, onClick, cls = 'growth-action') {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+export function createSurvival(scene, hooks) {
+  const { treasure, shasha, critters, groundDepth, announce, onAlertChange, onRerender, openBook } = hooks;
+  const houseDialog = document.getElementById('shasha-house-dialog');
+  const houseBody = document.getElementById('house-body');
+  const houseStatus = document.getElementById('house-status');
+  const miniSummary = document.getElementById('sv-mini-summary');
+  const menuBeastDot = document.getElementById('menu-beast-dot');
+  const menuHouseLabel = document.getElementById('menu-house-label');
+  const beastAlert = document.getElementById('beast-alert');
+  const depthLayer = document.getElementById('scene-depth');
+
+  let craftFilter = 'station';
+  let snapshot;
+  let serverTime = Date.now();
+  let clockOffset = 0;
+  let pending = false;
+  let timer;
+  let activeHost = null;
+
+  const now = () => Date.now() + clockOffset;
+
+  function stock(id) {
+    if (!snapshot) return 0;
+    const sv = snapshot.growth?.survival;
+    if (SURVIVAL_ITEMS[id]) return sv?.inventory?.[id] ?? 0;
+    if (MATERIALS[id]) return snapshot.growth?.materials?.[id] ?? 0;
+    if (snapshot.goods?.[id]) return snapshot.goods[id];
+    return snapshot.items?.[id] ?? 0;
+  }
+
+  function showMsg(msg, isHouse = false) {
+    if (isHouse && houseStatus) houseStatus.textContent = msg ?? '';
+    announce?.(msg);
+  }
+
+  async function run(op, id, isHouse = false) {
+    if (pending || !snapshot) return;
+    pending = true;
+    try {
+      const res = await treasure().survive({ op, id });
+      const msg = res?.growthEvent?.message;
+      if (msg) showMsg(msg, isHouse);
+      return res;
+    } finally {
+      pending = false;
+    }
+  }
+
+  function syncSceneProps() {
+    const sv = snapshot?.growth?.survival;
+    if (!sv) return;
+    // 沙沙的小房子
+    let houseNode = depthLayer.querySelector('#yard-shasha-house');
+    if (sv.houseLevel > 0) {
+      if (!houseNode || houseNode.dataset.level !== String(sv.houseLevel)) {
+        houseNode?.remove();
+        houseNode = el('button', 'garden-prop yard-shasha-house');
+        houseNode.id = 'yard-shasha-house';
+        houseNode.type = 'button';
+        houseNode.dataset.ground = '.92';
+        houseNode.dataset.level = String(sv.houseLevel);
+        houseNode.setAttribute('aria-label', '进入沙沙的小房子');
+        houseNode.append(houseSvg(sv.houseLevel));
+        const zzz = el('span', 'house-zzz', 'Zzz');
+        zzz.setAttribute('aria-hidden', 'true');
+        houseNode.append(zzz);
+        houseNode.addEventListener('click', () => openHouse());
+        depthLayer.append(houseNode);
+      }
+      houseNode.classList.toggle('is-sleeping', Boolean(sv.sleeping));
+    } else {
+      houseNode?.remove();
+    }
+
+    // 防御塔
+    depthLayer.querySelectorAll('.yard-tower').forEach(n => n.remove());
+    (sv.towers ?? []).slice(0, TOWER_SPOTS.length).forEach((id, i) => {
+      const [x, bottom] = TOWER_SPOTS[i];
+      const node = el('button', 'garden-prop yard-tower');
+      node.type = 'button';
+      node.dataset.ground = '.92';
+      node.style.left = x + '%';
+      node.style.bottom = bottom + '%';
+      node.title = SURVIVAL_ITEMS[id]?.name ?? '防御塔';
+      node.setAttribute('aria-label', `查看${node.title}`);
+      node.append(towerSvg(id));
+      node.addEventListener('click', () => open('defense'));
+      depthLayer.append(node);
+    });
+
+    // 来袭猛兽
+    let beastNode = depthLayer.querySelector('#yard-active-beast');
+    if (sv.activeBeast) {
+      if (!beastNode || beastNode.dataset.beast !== sv.activeBeast.id) {
+        beastNode?.remove();
+        beastNode = el('button', 'garden-prop yard-beast');
+        beastNode.id = 'yard-active-beast';
+        beastNode.type = 'button';
+        beastNode.dataset.ground = '1';
+        beastNode.dataset.beast = sv.activeBeast.id;
+        beastNode.setAttribute('aria-label', `迎战${sv.activeBeast.name}`);
+        beastNode.append(beastSvg(sv.activeBeast.id), el('span', 'beast-tag', `${sv.activeBeast.name} · 迎战`));
+        beastNode.addEventListener('click', () => open('defense'));
+        depthLayer.append(beastNode);
+      }
+    } else {
+      beastNode?.remove();
+    }
+    groundDepth?.refresh?.();
+
+    // 宠物消失与沙沙进屋睡觉联动
+    critters?.setEatenPets?.(sv.eatenPets ?? []);
+    shasha?.setSleeping?.(Boolean(sv.houseLevel > 0 && (sv.sleeping || isBeijingNight(now()))));
+  }
+
+  function renderEntry() {
+    const sv = snapshot?.growth?.survival;
+    if (!sv) return;
+    const stats = computeStats(sv);
+    if (miniSummary) {
+      if (sv.activeBeast) {
+        miniSummary.replaceChildren(el('span', 'sv-inline-alert', `⚠ ${sv.activeBeast.name}来袭`));
+      } else {
+        const chip = (cls, label, val, max) => {
+          const s = el('span', 'sv-inline-chip ' + cls, `${label} ${val}/${max}`);
+          return s;
+        };
+        miniSummary.replaceChildren(
+          chip('is-sta', '体', sv.stamina, stats.maxStamina),
+          chip('is-hp', '命', sv.hp, stats.maxHp),
+          chip('is-mp', '法', sv.mana, stats.maxMana),
+        );
+      }
+    }
+    if (menuBeastDot) menuBeastDot.hidden = !sv.activeBeast;
+    if (menuHouseLabel) menuHouseLabel.textContent = sv.houseLevel ? (sv.sleeping ? '进入小房子（熟睡）' : '进入小房子') : '建造小房子';
+    onAlertChange?.(Boolean(sv.activeBeast));
+
+    if (beastAlert) {
+      if (sv.activeBeast) {
+        beastAlert.hidden = false;
+        beastAlert.textContent = `⚠ 猛兽「${sv.activeBeast.name}」闯进后院了！生命 ${sv.activeBeast.hp}/${sv.activeBeast.maxHp} · 点此迎战`;
+      } else {
+        beastAlert.hidden = true;
+      }
+    }
+  }
+
+  function renderStatus(svBody) {
+    const sv = snapshot.growth.survival;
+    const stats = computeStats(sv);
+    const card = el('section', 'sv-stats-card');
+    const grid = el('div', 'sv-stats-grid');
+    for (const [label, val, cls] of [
+      ['体力', `${sv.stamina} / ${stats.maxStamina}`, 'is-sta'],
+      ['生命', `${sv.hp} / ${stats.maxHp}`, 'is-hp'],
+      ['法力', `${sv.mana} / ${stats.maxMana}`, 'is-mp'],
+      ['攻击', String(stats.atk), ''],
+      ['防御', String(stats.def), ''],
+      ['塔火力', String(stats.towerAtk), ''],
+    ]) {
+      const box = el('div', 'sv-stat-box ' + cls);
+      box.append(el('small', '', label), el('strong', '', val));
+      grid.append(box);
+    }
+    card.append(grid);
+    if (sv.stamina <= 0) card.append(el('p', 'sv-warn', '⚠ 沙沙体力耗尽！无法伐木挖矿，快喂点东西或进屋睡觉。'));
+    else if (sv.houseLevel && (sv.sleeping || isBeijingNight(now()))) {
+      card.append(el('p', 'growth-hint', `🌙 沙沙正在屋里休息，每小时回复 ${stats.sleepRate} 点体力（夜晚不扣体力）。`));
+    }
+    svBody.append(card);
+
+    // 吃东西补体力
+    svBody.append(el('h3', '', '吃东西补充体力'));
+    const foods = Object.keys(SURVIVAL_ITEMS).filter(k => SURVIVAL_ITEMS[k].category === 'food')
+      .concat(Object.keys(EDIBLE_EXTRAS))
+      .filter((id, i, arr) => arr.indexOf(id) === i && stock(id) > 0);
+    if (!foods.length) {
+      svBody.append(el('p', 'growth-hint', '暂时没有食物，去「工坊 → 生存合成」烤果子/面包，或在宝箱商店买零食吧。'));
+    } else {
+      const list = el('div', 'sv-food-grid');
+      for (const id of foods) {
+        const meta = SURVIVAL_ITEMS[id]?.category === 'food' ? SURVIVAL_ITEMS[id] : EDIBLE_EXTRAS[id];
+        const parts = [];
+        if (meta.stamina) parts.push(`体力+${meta.stamina + stats.foodBonus}`);
+        if (meta.hp) parts.push(`生命+${meta.hp}`);
+        if (meta.mana) parts.push(`法力+${meta.mana}`);
+        const row = el('div', 'sv-food-item');
+        row.append(el('span', 'sv-glyph', itemGlyph(id)),
+          (() => { const d = el('div'); d.append(el('strong', '', `${itemName(id)} ×${stock(id)}`), el('small', '', parts.join(' '))); return d; })(),
+          btn('吃一份', () => run('eat-food', id), 'growth-action yard-recipe-btn'));
+        list.append(row);
+      }
+      svBody.append(list);
+    }
+
+    // 被吃掉的伙伴
+    if (sv.eatenPets?.length) {
+      svBody.append(el('h3', '', '被猛兽叼走的伙伴'));
+      for (const petId of sv.eatenPets) {
+        const r = el('div', 'growth-row');
+        const info = el('div');
+        info.append(el('strong', '', PET_NAMES[petId] ?? petId), el('small', '', `被猛兽吃掉啦 · 消耗 ${REVIVE_COST_COINS} 沙币唤回`));
+        r.append(info, btn('唤回', () => run('revive-pet', petId), 'growth-action yard-recipe-btn'));
+        svBody.append(r);
+      }
+    }
+  }
+
+  function renderSkills(svBody) {
+    const sv = snapshot.growth.survival;
+    const skGrid = el('div', 'sv-skills-bar');
+    for (const [key, label] of [['logging', '伐木'], ['mining', '挖矿'], ['building', '建筑']]) {
+      const xp = sv.skills[key] ?? 0;
+      const lv = skillLevel(xp);
+      const next = SKILL_XP_TABLE[lv] ?? xp;
+      const box = el('div', 'sv-skill-pill');
+      box.append(el('small', '', `${label} Lv.${lv}`), el('strong', '', next > xp ? `${xp}/${next}` : '满级'));
+      skGrid.append(box);
+    }
+    svBody.append(skGrid);
+
+    if (sv.activeTask) {
+      const task = TASK_BY_ID[sv.activeTask.taskId];
+      const left = sv.activeTask.endsAt - now();
+      const card = el('section', 'growth-project sv-task-active');
+      const info = el('div');
+      info.append(el('strong', '', `正在进行：${task?.name ?? ''}`));
+      const cd = el('p', 'sv-task-countdown', left > 0 ? `预计还需 ${fmtSec(left)}` : '任务已完成，快领取回报吧！');
+      info.append(cd);
+      const act = el('div', 'yard-actions');
+      if (left <= 0) act.append(btn('领取回报', () => run('claim-task', sv.activeTask.taskId)));
+      else act.append(btn('取消（退半体）', () => run('cancel-task', sv.activeTask.taskId), 'growth-pick'));
+      info.append(act);
+      card.append(info);
+      svBody.append(card);
+    }
+
+    for (const group of [['logging', '伐木任务（获取木材、金叶、树果）'], ['mining', '挖矿任务（煤、石头、沙子、金银铜铁）']]) {
+      svBody.append(el('h3', '', group[1]));
+      for (const task of SKILL_TASKS.filter(t => t.skill === group[0])) {
+        const card = el('div', 'growth-row');
+        const info = el('div');
+        const lootText = task.loot.map(([k, a, b]) => `${itemName(k)} ${a}-${b}`).join('、');
+        info.append(el('strong', '', `${task.name} · ${fmtSec(task.durationMs)} · 体力 -${task.staminaCost}`),
+          el('small', '', `${task.desc}（${lootText}）`));
+        const start = btn('出发', () => run('start-task', task.id), 'growth-action yard-recipe-btn');
+        start.disabled = Boolean(sv.activeTask) || sv.stamina < task.staminaCost;
+        card.append(info, start);
+        svBody.append(card);
+      }
+    }
+  }
+
+  function renderCraft(targetBody, isHouse = false) {
+    const sv = snapshot.growth.survival;
+    // 工作站进度
+    const stBar = el('div', 'sv-stations');
+    for (const [id, name] of Object.entries(STATION_NAMES)) {
+      const has = id === 'hand' || sv.stations.includes(id);
+      stBar.append(el('span', 'sv-station-chip' + (has ? ' is-owned' : ''), has ? `✓ ${name}` : name));
+    }
+    targetBody.append(stBar);
+
+    const chips = el('div', 'yard-chips');
+    for (const [key, label] of [
+      ['station', '工作站'], ['smelt', '熔炼加工'], ['gear', '武器防具'], ['tower', '防御塔'], ['food', '食物药剂'], ['furniture', '房屋家具'],
+    ]) {
+      const b = btn(label, () => { craftFilter = key; renderCurrent(); }, 'growth-pick');
+      b.setAttribute('aria-pressed', String(craftFilter === key));
+      chips.append(b);
+    }
+    targetBody.append(chips);
+
+    const list = CRAFT_RECIPES.filter(r => {
+      const m = SURVIVAL_ITEMS[r.id];
+      if (craftFilter === 'smelt') return m.category === 'bar';
+      return m.category === craftFilter;
+    });
+    for (const r of list) {
+      const m = SURVIVAL_ITEMS[r.id];
+      const hasStation = r.station === 'hand' || sv.stations.includes(r.station);
+      const canPay = Object.entries(r.cost).every(([k, n]) => stock(k) >= n);
+      const card = el('section', 'yard-recipe' + (hasStation && canPay ? ' is-ready' : ''));
+      const iconBox = el('div', 'yard-art-frame');
+      if (m.tower) iconBox.append(towerSvg(r.id));
+      else iconBox.append(el('span', 'sv-craft-glyph', m.glyph));
+      const body = el('div', 'yard-recipe-body');
+      const head = el('div', 'yard-recipe-head');
+      head.append(el('strong', '', r.count > 1 ? `${m.name} ×${r.count}` : m.name),
+        el('span', 'yard-badge', `需${STATION_NAMES[r.station]}`));
+      const metaDesc = m.desc ?? (m.atk ? `攻击 +${m.atk}` : m.def ? `防御 +${m.def}` : m.stamina ? `体力 +${m.stamina}` : `可售 ${m.price} 沙币`);
+      const costRow = el('div', 'yard-cost');
+      for (const [k, n] of Object.entries(r.cost)) {
+        const have = stock(k);
+        costRow.append(el('small', 'yard-cost-pill ' + (have < n ? 'yard-short' : 'is-ready'), `${itemName(k)} ${have}/${n}`));
+      }
+      body.append(head, el('small', 'yard-recipe-use', metaDesc), costRow);
+      const ownedTag = m.station && sv.stations.includes(r.id) ? '已拥有'
+        : !hasStation ? `缺${STATION_NAMES[r.station]}` : '合成';
+      const action = btn(ownedTag, () => run('craft-item', r.id, isHouse), 'growth-action yard-recipe-btn');
+      action.disabled = (m.station && sv.stations.includes(r.id)) || !hasStation || !canPay;
+      card.append(iconBox, body, action);
+      targetBody.append(card);
+    }
+  }
+
+  function renderMagic(svBody) {
+    const sv = snapshot.growth.survival;
+    svBody.append(el('h3', '', '装备穿戴'));
+    const eqCard = el('div', 'sv-equip-row');
+    for (const [slot, label] of [['weapon', '武器'], ['armor', '防具']]) {
+      const id = sv.equipped[slot];
+      const box = el('div', 'sv-stat-box');
+      box.append(el('small', '', label), el('strong', '', id ? `${itemGlyph(id)} ${itemName(id)}` : '未装备'));
+      eqCard.append(box);
+    }
+    svBody.append(eqCard);
+
+    const ownedGear = Object.keys(SURVIVAL_ITEMS).filter(k => SURVIVAL_ITEMS[k].slot && stock(k) > 0);
+    if (!ownedGear.length) {
+      svBody.append(el('p', 'growth-hint', '还没合成武器或防具，去「工坊 → 生存合成 → 武器防具」锻造吧！'));
+    } else {
+      for (const id of ownedGear) {
+        const m = SURVIVAL_ITEMS[id];
+        const wearing = sv.equipped[m.slot] === id;
+        const r = el('div', 'growth-row');
+        const info = el('div');
+        info.append(el('strong', '', `${m.glyph} ${m.name}`), el('small', '', `${m.atk ? `攻击 +${m.atk} ` : ''}${m.def ? `防御 +${m.def} ` : ''}${m.maxMana ? `法力 +${m.maxMana}` : ''}`));
+        r.append(info, btn(wearing ? '卸下' : '装备', () => run('equip-gear', id), wearing ? 'growth-pick' : 'growth-action yard-recipe-btn'));
+        svBody.append(r);
+      }
+    }
+
+    svBody.append(el('h3', '', '魔法书'));
+    for (const [id, sp] of Object.entries(SPELLS)) {
+      const learned = sv.spells.includes(id);
+      const r = el('div', 'growth-row');
+      const info = el('div');
+      const costText = Object.entries(sp.cost).map(([k, n]) => `${itemName(k)} ${stock(k)}/${n}`).join('、');
+      info.append(el('strong', '', `${sp.name} · 法力 ${sp.manaCost}`), el('small', '', learned ? sp.desc : `${sp.desc}（${costText}）`));
+      const can = Object.entries(sp.cost).every(([k, n]) => stock(k) >= n);
+      const b = btn(learned ? '已学会' : '学习', () => run('learn-spell', id), learned ? 'growth-pick' : 'growth-action yard-recipe-btn');
+      b.disabled = learned || !can;
+      r.append(info, b);
+      svBody.append(r);
+    }
+  }
+
+  function renderDefense(svBody) {
+    const sv = snapshot.growth.survival;
+    const stats = computeStats(sv);
+    if (sv.activeBeast) {
+      const b = sv.activeBeast;
+      const arena = el('section', 'sv-beast-arena');
+      arena.append(beastSvg(b.id));
+      const info = el('div');
+      info.append(el('h3', '', `第 ${b.wave} 波 · ${b.name}`),
+        el('p', '', `血量 ${b.hp} / ${b.maxHp} · 攻击 ${b.atk}${b.slowed ? '（已冰霜减速）' : ''}${b.shielded ? '（护盾激活）' : ''}`));
+      const hpBar = document.createElement('progress');
+      hpBar.className = 'sv-beast-hp';
+      hpBar.max = b.maxHp;
+      hpBar.value = Math.max(0, b.hp);
+      info.append(hpBar);
+      const acts = el('div', 'yard-actions');
+      acts.append(btn('⚔ 普攻（体力-4）', () => run('beast-attack', b.id), 'growth-action sv-danger-btn'));
+      for (const spId of sv.spells) {
+        const sp = SPELLS[spId];
+        const sb = btn(`✨ ${sp.name}`, () => run('beast-cast', spId), 'growth-pick');
+        sb.disabled = sv.mana < sp.manaCost;
+        acts.append(sb);
+      }
+      info.append(acts);
+      arena.append(info);
+      svBody.append(arena);
+    } else {
+      const left = Math.max(0, sv.nextBeastAt - now());
+      const quiet = el('section', 'growth-project');
+      const d = el('div');
+      d.append(el('strong', '', '当前院子很安全'),
+        el('p', '', `预计约 ${fmtSec(left)} 后可能有野兽来袭（老虎、棕熊、猎豹、狮子、巨鲨）。`),
+        btn('现在模拟一次来袭', () => run('beast-spawn', 'test'), 'growth-pick'));
+      quiet.append(d);
+      svBody.append(quiet);
+    }
+
+    svBody.append(el('h3', '', `已部署防御塔 · 总火力 ${stats.towerAtk} / 护院防御 ${stats.towerDef}`));
+    if (!sv.towers.length) {
+      svBody.append(el('p', 'growth-hint', '尚未建造防御塔。去「工坊 → 生存合成 → 防御塔」造一座木箭塔护院吧！'));
+    } else {
+      const grid = el('div', 'sv-tower-grid');
+      for (const id of sv.towers) {
+        const card = el('div', 'sv-tower-card');
+        card.append(towerSvg(id), el('strong', '', SURVIVAL_ITEMS[id].name), el('small', '', `攻+${SURVIVAL_ITEMS[id].towerAtk} 防+${SURVIVAL_ITEMS[id].towerDef}`));
+        grid.append(card);
+      }
+      svBody.append(grid);
+    }
+    if (sv.battleLog?.length) {
+      svBody.append(el('h3', '', '防卫日志'));
+      const ul = el('ul', 'sv-log');
+      for (const line of sv.battleLog) ul.append(el('li', '', line));
+      svBody.append(ul);
+    }
+  }
+
+  function renderHouse() {
+    const sv = snapshot?.growth?.survival;
+    if (!sv || !houseBody) return;
+    houseBody.replaceChildren();
+    const stats = computeStats(sv);
+    const night = isBeijingNight(now());
+    const nextLv = HOUSE_LEVELS[sv.houseLevel];
+
+    if (!sv.houseLevel) {
+      const hero = el('section', 'growth-project');
+      hero.append(houseSvg(1));
+      const info = el('div');
+      const costRow = el('div', 'yard-cost');
+      for (const [k, n] of Object.entries(HOUSE_LEVELS[0].cost)) {
+        const have = stock(k);
+        costRow.append(el('small', 'yard-cost-pill ' + (have < n ? 'yard-short' : 'is-ready'), `${itemName(k)} ${have}/${n}`));
+      }
+      info.append(el('h3', '', '给沙沙造一间小房子'), el('p', '', HOUSE_LEVELS[0].desc), costRow);
+      hero.append(info);
+      const b = btn('建造暖木小屋', () => run('house-build', '1', true), 'growth-action growth-wide');
+      b.disabled = !Object.entries(HOUSE_LEVELS[0].cost).every(([k, n]) => stock(k) >= n);
+      houseBody.append(hero, b);
+      return;
+    }
+
+    // 分层互动房间场景
+    const room = el('div', 'house-room' + (night || sv.sleeping ? ' is-night' : ''));
+    const win = el('div', 'house-room-window');
+    win.textContent = night ? '🌙 ✦' : '☀ ☁';
+    room.append(win);
+    const placed = new Set(sv.placedFurniture ?? []);
+    const slots = [
+      ['furn-painting', 'h-painting'], ['furn-shelf', 'h-shelf'], ['furn-hearth', 'h-hearth'],
+      ['furn-window', 'h-window'], ['furn-rug', 'h-rug'], ['furn-bed', 'h-bed'],
+      ['furn-sofa', 'h-sofa'], ['furn-table', 'h-table'], ['furn-lamp', 'h-lamp'],
+    ];
+    for (const [id, cls] of slots) {
+      if (!placed.has(id)) continue;
+      const item = el('span', 'house-prop ' + cls, SURVIVAL_ITEMS[id].glyph);
+      item.title = SURVIVAL_ITEMS[id].name;
+      room.append(item);
+    }
+    const avatar = el('img', 'house-shasha' + (sv.sleeping ? ' is-sleeping' : ''));
+    avatar.src = shashaImage(sv.sleeping ? 'idle' : 'happy', shasha.outfit());
+    avatar.alt = '沙沙';
+    room.append(avatar);
+    if (sv.sleeping) room.append(el('span', 'house-sleep-badge', `💤 熟睡中 · 体力 +${stats.sleepRate}/小时`));
+    houseBody.append(room);
+
+    const actions = el('div', 'yard-actions');
+    actions.append(
+      btn(sv.sleeping ? '轻唤沙沙起床' : '哄沙沙睡觉', () => run('house-sleep', 'toggle', true)),
+      btn('打开合成台', () => { houseDialog.close(); craftFilter = 'furniture'; open('craft'); }, 'growth-pick'),
+    );
+    if (nextLv) {
+      const canUp = Object.entries(nextLv.cost).every(([k, n]) => stock(k) >= n);
+      const upBtn = btn(`升级为${nextLv.name}`, () => run('house-build', String(nextLv.level), true), 'growth-pick');
+      upBtn.disabled = !canUp;
+      actions.append(upBtn);
+    }
+    houseBody.append(actions);
+    if (nextLv) {
+      const costLine = el('div', 'yard-cost');
+      for (const [k, n] of Object.entries(nextLv.cost)) {
+        const have = stock(k);
+        costLine.append(el('small', 'yard-cost-pill ' + (have < n ? 'yard-short' : 'is-ready'), `${itemName(k)} ${have}/${n}`));
+      }
+      houseBody.append(el('small', '', `升级需求（${nextLv.name}）：`), costLine);
+    }
+
+    houseBody.append(el('h3', '', '屋内家具与装扮'));
+    for (const [id, m] of Object.entries(SURVIVAL_ITEMS).filter(([, v]) => v.furniture)) {
+      const has = stock(id) > 0;
+      const isPlaced = placed.has(id);
+      const recipe = CRAFT_RECIPES.find(r => r.id === id);
+      const canCraft = recipe && (recipe.station === 'hand' || sv.stations.includes(recipe.station))
+        && Object.entries(recipe.cost).every(([k, n]) => stock(k) >= n);
+      const r = el('div', 'growth-row');
+      const info = el('div');
+      info.append(el('strong', '', `${m.glyph} ${m.name}`), el('small', '', m.desc));
+      const b = isPlaced
+        ? btn('收起', () => run('house-furniture', id, true), 'growth-pick')
+        : has
+          ? btn('摆出来', () => run('house-furniture', id, true), 'growth-action yard-recipe-btn')
+          : btn('合成', () => run('craft-item', id, true), 'growth-action yard-recipe-btn');
+      if (!isPlaced && !has) b.disabled = !canCraft;
+      r.append(info, b);
+      houseBody.append(r);
+    }
+  }
+
+  function renderHouseCard(target) {
+    const sv = snapshot?.growth?.survival;
+    if (!sv) return;
+    const card = el('section', 'growth-project sv-house-card');
+    card.append(houseSvg(sv.houseLevel || 1));
+    const info = el('div');
+    if (!sv.houseLevel) {
+      const costRow = el('div', 'yard-cost');
+      for (const [k, n] of Object.entries(HOUSE_LEVELS[0].cost)) {
+        const have = stock(k);
+        costRow.append(el('small', 'yard-cost-pill ' + (have < n ? 'yard-short' : 'is-ready'), `${itemName(k)} ${have}/${n}`));
+      }
+      const b = btn('建造暖木小屋', () => run('house-build', '1'), 'growth-action yard-recipe-btn');
+      b.disabled = !Object.entries(HOUSE_LEVELS[0].cost).every(([k, n]) => stock(k) >= n);
+      info.append(el('h3', '', '沙沙的小房子'), el('p', '', HOUSE_LEVELS[0].desc), costRow, b);
+    } else {
+      const lv = HOUSE_LEVELS[sv.houseLevel - 1];
+      info.append(
+        el('h3', '', `沙沙的小房子 · ${lv?.name ?? `${sv.houseLevel}级`}`),
+        el('p', '', sv.sleeping ? '沙沙正在屋里熟睡，夜晚不扣体力并逐步回复。' : '点院内小房子或下方按钮进入屋内布置、休息。'),
+        btn(sv.sleeping ? '进屋看看（熟睡中）' : '进入小房子', () => openHouse(), 'growth-action yard-recipe-btn'),
+      );
+    }
+    card.append(info);
+    target.append(card);
+  }
+
+  function renderSub(target, sub) {
+    if (!snapshot?.growth?.survival) {
+      target.append(el('p', 'growth-hint', '正在读取沙沙的状态…'));
+      return;
+    }
+    activeHost = target;
+    if (sub === 'skills' || sub === 'status') {
+      renderStatus(target);
+      renderSkills(target);
+      startTicker();
+    } else if (sub === 'magic') {
+      renderMagic(target);
+    } else if (sub === 'defense') {
+      renderDefense(target);
+    } else if (sub === 'craft') {
+      renderCraft(target, false);
+    }
+  }
+
+  function renderCurrent() {
+    if (!snapshot) return;
+    if (houseDialog?.open) renderHouse();
+    onRerender?.();
+  }
+
+  function startTicker() {
+    clearInterval(timer);
+    timer = setInterval(() => {
+      const sv = snapshot?.growth?.survival;
+      if (!sv?.activeTask || !activeHost?.isConnected) return;
+      const node = activeHost.querySelector('.sv-task-countdown');
+      if (!node) return;
+      const left = sv.activeTask.endsAt - now();
+      node.textContent = left > 0 ? `预计还需 ${fmtSec(left)}` : '任务已完成，快领取回报吧！';
+      if (left <= 0) renderCurrent();
+    }, 1000);
+  }
+
+  function open(nextTab = 'skills') {
+    if (nextTab === 'craft') {
+      openBook?.('craft', 'survival');
+      return;
+    }
+    openBook?.('wishes', nextTab === 'status' ? 'skills' : nextTab);
+  }
+
+  function openHouse() {
+    houseStatus.textContent = '';
+    if (!houseDialog.open) houseDialog.showModal();
+    renderHouse();
+  }
+
+  document.getElementById('house-close')?.addEventListener('click', () => houseDialog.close());
+  beastAlert?.addEventListener('click', () => open('defense'));
+
+  function accept(treasureState, time) {
+    snapshot = treasureState;
+    serverTime = time ?? Date.now();
+    clockOffset = serverTime - Date.now();
+    renderEntry();
+    syncSceneProps();
+    renderCurrent();
+  }
+
+  const hasBeast = () => Boolean(snapshot?.growth?.survival?.activeBeast);
+  const isHouseBuilt = () => Boolean(snapshot?.growth?.survival?.houseLevel > 0);
+  return { accept, open, openHouse, renderSub, renderHouseCard, hasBeast, isHouseBuilt };
+}

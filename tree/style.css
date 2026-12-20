@@ -18,6 +18,9 @@
 /* 微信内置浏览器双击会放大页面，touch-action 关掉这个手势，单指平移和双指缩放照旧。 */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
 body { margin: 0; touch-action: manipulation; }
+/* 禁用页面文本选择与长按拷贝菜单，仅保留输入框可编辑与选中。 */
+.garden-page, .garden-page body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.garden-page :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 button, input, label, a, [role="button"], .critter { touch-action: manipulation; }
 [hidden] { display: none !important; }
 button, input { font: inherit; }
@@ -26,7 +29,7 @@ button:focus-visible, input:focus-visible, .critter:focus-visible { outline: 2px
 button:disabled { opacity: .5; cursor: default; }
 h1, h2, p { margin: 0; }
 
-.garden { width: min(100% - 3rem, 80rem); margin: 0 auto; padding: 3rem 0 max(2.5rem, env(safe-area-inset-bottom)); }
+.garden { width: min(100% - 2rem, 96rem); margin: 0 auto; padding: 2.2rem 0 max(2.5rem, env(safe-area-inset-bottom)); }
 /* 备案号：后院首页底部与麻将入口页共用，夜间主题下用 --ui-muted 保持可读。 */
 .garden-beian { margin-top: 1.5rem; text-align: center; font-size: .78rem; line-height: 1.6; letter-spacing: .04em; color: var(--muted); }
 .garden-beian a { color: var(--ui-muted, var(--muted)); text-decoration: none; }
@@ -40,16 +43,16 @@ h1, h2, p { margin: 0; }
 h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); letter-spacing: .06em; }
 .lede { margin-top: .6rem; color: var(--muted); }
 
-.garden-layout { display: grid; grid-template-columns: minmax(0, 1fr) 19.5rem; align-items: start; gap: 1.25rem; }
+.garden-layout { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; gap: 1.25rem; }
 
 /* ---------- 场景 ---------- */
 .scene {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  min-height: 26rem;
-  height: min(70vh, 46rem);
-  border-radius: 1.75rem;
+  min-height: 28rem;
+  height: min(76vh, 50rem);
+  border-radius: 1.9rem;
   background: #eaf0ee;
   box-shadow: 0 1px 0 #fff inset, 0 24px 60px -24px #2f4a3a40;
 }
@@ -332,8 +335,122 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   animation: none;
 }
 .river-motion { pointer-events: none; }
-.meadow { left: -5%; bottom: 0; width: 110%; height: 22.5%; border-radius: 52% 46% 0 0 / 1.75rem 1.5rem 0 0; background: linear-gradient(var(--meadow-a), var(--meadow-b)); }
-.meadow::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(ellipse at 52% 0, #f6f2cb54, transparent 68%), radial-gradient(ellipse at 9% 80%, #49664727, transparent 29%), radial-gradient(ellipse at 88% 78%, #49664736, transparent 28%); }
+.meadow {
+  left: -5%;
+  bottom: 0;
+  width: 110%;
+  height: 24.5%;
+  border-radius: 52% 46% 0 0 / 2rem 1.8rem 0 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--meadow-a) 88%, #eef4c9), var(--meadow-a) 38%, var(--meadow-b));
+}
+.meadow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 56% 52% at 54% 0, #fff8cc6e, transparent 68%),
+    radial-gradient(ellipse 30% 42% at 14% 26%, #d9ebb044, transparent 70%),
+    radial-gradient(ellipse 28% 40% at 88% 22%, #fff0c030, transparent 70%),
+    radial-gradient(ellipse at 9% 84%, #3c593c30, transparent 32%),
+    radial-gradient(ellipse at 89% 82%, #3a543938, transparent 32%);
+}
+/* 天空鸟群、河面睡莲、草地石径、野花蘑菇与复古灯柱 */
+.sky-birds {
+  top: clamp(3.4rem, 13%, 7.5rem);
+  left: 16%;
+  width: clamp(5rem, 12vw, 9rem);
+  color: color-mix(in srgb, #536978, #c8d8f0 calc(var(--night, 0) * 65%));
+  opacity: calc(.68 - var(--night, 0) * .4);
+  pointer-events: none;
+  animation: birds-glide 38s ease-in-out infinite alternate;
+}
+@keyframes birds-glide { from { translate: -1.5rem 0; } to { translate: 5rem -.8rem; } }
+.scenery-fence { filter: brightness(calc(1 - var(--night, 0) * .44)); }
+.river-lotus {
+  left: 0;
+  bottom: 19%;
+  width: 100%;
+  height: 15%;
+  pointer-events: none;
+  filter: brightness(calc(1 - var(--night, 0) * .38));
+}
+.scene[data-season="winter"] .river-lotus { display: none; }
+.yard-stone-path {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 22.5%;
+  pointer-events: none;
+  filter: brightness(calc(1 - var(--night, 0) * .32));
+}
+.scene[data-season="winter"] .yard-stone-path { opacity: .48; }
+.yard-flora {
+  position: absolute;
+  inset: auto 0 0;
+  height: 23%;
+  pointer-events: none;
+  --yf-a: #ffadc0;
+  --yf-b: #fff3b8;
+}
+.scene[data-season="summer"] .yard-flora { --yf-a: #ffe070; --yf-b: #ffffff; }
+.scene[data-season="autumn"] .yard-flora { --yf-a: #f29d5e; --yf-b: #ffe18d; }
+.scene[data-season="winter"] .yard-flora { opacity: .18; }
+.yf-cluster {
+  position: absolute;
+  left: var(--x);
+  bottom: var(--y);
+  width: 1.4rem;
+  height: .75rem;
+  filter: brightness(calc(1 - var(--night, 0) * .3));
+}
+.yf-cluster::before, .yf-cluster::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: var(--yf-a);
+  box-shadow: .48rem .14rem 0 0 var(--yf-b), -.34rem .2rem 0 -.04rem var(--yf-b);
+}
+.yf-cluster::before { width: .44rem; height: .44rem; left: .4rem; top: 0; }
+.yf-cluster::after { width: .32rem; height: .32rem; left: .82rem; top: .22rem; background: #6b9e56; box-shadow: -.65rem .1rem 0 .02rem #5b8c48; }
+.yf-cluster.is-alt::before { background: var(--yf-b); box-shadow: .42rem .18rem 0 0 var(--yf-a); }
+.yf-mushroom {
+  position: absolute;
+  left: var(--x);
+  bottom: var(--y);
+  width: .9rem;
+  height: 1rem;
+  filter: brightness(calc(1 - var(--night, 0) * .32));
+}
+.yf-mushroom::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: .3rem;
+  width: .3rem;
+  height: .5rem;
+  border-radius: 2px;
+  background: #f6ebd4;
+}
+.yf-mushroom::after {
+  content: "";
+  position: absolute;
+  bottom: .36rem;
+  left: .04rem;
+  width: .82rem;
+  height: .46rem;
+  border-radius: .5rem .5rem .18rem .18rem;
+  background: radial-gradient(circle at 30% 42%, #fff 1.2px, transparent 1.6px), radial-gradient(circle at 68% 55%, #fff 1.1px, transparent 1.5px), #d85a4a;
+}
+.yard-lantern-post {
+  left: 33%;
+  bottom: 13.5%;
+  width: clamp(2.1rem, 4.4vw, 3.1rem);
+  translate: -50% 0;
+  pointer-events: none;
+}
+.yard-lantern-post svg { display: block; width: 100%; height: auto; overflow: visible; filter: brightness(calc(1 - var(--night, 0) * .22)); }
+.ylp-halo { opacity: calc(.12 + var(--night, 0) * .88); }
 .riverbank { width: 100%; height: 11.7%; bottom: 20%; object-fit: fill; opacity: calc(.94 - var(--night, 0) * .33); pointer-events: none; }
 
 .season-badge { top: calc(.85rem + env(safe-area-inset-top)); left: var(--scene-left-inset, .85rem); z-index: 11; display: flex; align-items: center; gap: .48rem; padding: .32rem .64rem; border: 1px solid #ded5b9; border-radius: .85rem; background: #fffbeced; color: var(--ink); box-shadow: 0 .25rem .75rem #243c2e29; pointer-events: none; }
@@ -685,7 +802,17 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   background: radial-gradient(circle at 32% 36%, #e5dfc4 0 9%, transparent 10%), radial-gradient(circle at 64% 60%, #e5dfc4 0 12%, transparent 13%), radial-gradient(circle at 55% 24%, #e5dfc4 0 6%, transparent 7%), #f8f4de;
   box-shadow: 0 0 var(--halo) .7rem #cdd8ff73;
 }
-.cloud { top: 12%; left: 0; width: 7rem; height: 1.7rem; border-radius: 2rem; background: #fff; opacity: calc(var(--cloud-o) * .85); animation: drift 90s linear infinite; }
+.cloud {
+  top: 12%;
+  left: 0;
+  width: 7.4rem;
+  height: 1.85rem;
+  border-radius: 2rem;
+  background: linear-gradient(180deg, #ffffff, #e6eff7);
+  box-shadow: 0 6px 14px -8px rgba(72, 102, 132, .25);
+  opacity: calc(var(--cloud-o) * .88);
+  animation: drift 90s linear infinite;
+}
 .cloud::before, .cloud::after { content: ""; position: absolute; bottom: .5rem; border-radius: 50%; background: inherit; }
 .cloud::before { left: 1.2rem; width: 3rem; height: 3rem; }
 .cloud::after { left: 3.6rem; width: 2.2rem; height: 2.2rem; }
@@ -967,7 +1094,7 @@ dialog input { display: block; width: 100%; border: 1px solid #cfc8b4; border-ra
     scrollbar-width: none;
   }
   .scene-scroll::-webkit-scrollbar { display: none; }
-  .scene { width: clamp(46rem, 200vw, 66rem); min-height: 0; height: 100%; border-radius: 0; }
+  .scene { width: clamp(58rem, 235vw, 78rem); min-height: 0; height: 100%; border-radius: 0; }
   /* 桌面端柳树与圣诞树错开，手机端向右让出银杏树冠，倒影随岸景一起移动。 */
   .bank-willow-right { translate: 119px -2px; }
   .welcome-banner {
@@ -5176,7 +5303,7 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 }
 
 /* 宝箱 / 小卖部分区 */
-.treasure-tabs { display: grid; flex: 0 0 auto; grid-template-columns: 1fr 1fr; gap: .3rem; margin-top: .7rem; padding: .22rem; border-radius: 999px; background: #efe9da; }
+.treasure-tabs { display: grid; flex: 0 0 auto; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; margin-top: .7rem; padding: .22rem; border-radius: 999px; background: #efe9da; }
 .treasure-tabs button { padding: .34rem .5rem; border: 0; border-radius: 999px; background: transparent; color: #6a6552; font-size: .82rem; letter-spacing: .04em; transition: background .2s, color .2s; }
 .treasure-tabs button[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 2px 6px #2f4a3a1f; font-weight: 600; }
 .shop-note { margin-top: .7rem; color: var(--muted); font-size: .8rem; }
@@ -5244,38 +5371,82 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.pouch-arrow { line-height: 1; }
+.pouch-arrow { line-height: 1; transition: transform .18s ease; }
 .pouch-toggle[aria-expanded="true"] .pouch-arrow { transform: rotate(180deg); }
-.visit-log-toggle { font-size: .76rem; }
+.menu-toggle-icon { flex: none; }
+.menu-pending-dot {
+  width: .48rem;
+  height: .48rem;
+  border-radius: 999px;
+  background: #e5624f;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .85);
+}
 .pouch-panel {
   position: absolute;
-  top: calc(100% + .35rem);
+  top: calc(100% + .38rem);
   right: 0;
-  width: min(14rem, calc(100vw - 3rem));
-  max-height: min(23rem, 55dvh);
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: .45rem .6rem;
+  width: min(17.5rem, calc(100vw - 2rem));
+  max-height: min(26rem, 62dvh);
+  overflow: hidden;
+  padding: .48rem;
   border: 1px solid #ded5b9;
   border-radius: .9rem;
   background: #fffcf2;
   box-shadow: 0 .65rem 1.35rem #243c2e38;
   color: var(--ink);
 }
-.pouch-panel ul { margin: 0; padding: 0; list-style: none; }
-.pouch-panel li { display: grid; grid-template-columns: 1.55rem minmax(0, 1fr) auto; align-items: center; gap: .45rem; padding: .25rem 0; }
-.pouch-panel li + li { border-top: 1px solid var(--line); }
-.pouch-panel strong { display: block; font-size: .86rem; }
-.pouch-panel small, .pouch-status { color: #4e6256; font-size: .75rem; line-height: 1.35; }
-.pouch-panel li button, .pouch-shop { min-height: 44px; padding: .25rem .6rem; font-size: .83rem; }
-.pouch-panel button { white-space: nowrap; }
+.pouch-panel:not([hidden]) { display: flex; flex-direction: column; gap: .18rem; }
+.quick-menu {
+  width: min(14.5rem, calc(100vw - 2rem));
+  padding: .34rem;
+}
+.quick-menu-item {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .45rem;
+  width: 100%;
+  min-height: 2.55rem;
+  padding: .38rem .58rem;
+  border: 0;
+  border-radius: .85rem;
+  background: transparent;
+  color: inherit;
+  font-size: .84rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.quick-menu-item:hover { background: var(--ios-tint-blue, rgba(64, 120, 240, .12)); }
+.quick-menu-icon { font-size: 1rem; text-align: center; }
+.treasure-pouch-pane ul { margin: 0; padding: 0; list-style: none; }
+.treasure-pouch-pane li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .48rem 0; }
+.treasure-pouch-pane li + li { border-top: 1px solid var(--ios-glass-edge-soft, var(--line)); }
+.treasure-pouch-pane strong { display: block; font-size: .9rem; }
+.treasure-pouch-pane small, .pouch-status { color: var(--ui-muted, #4e6256); font-size: .76rem; line-height: 1.38; }
+.treasure-pouch-pane li button, .treasure-pouch-pane .pouch-shop { min-height: 2.4rem; padding: .28rem .68rem; font-size: .82rem; }
+.growth-visit-log ul { margin: 0; padding: 0; list-style: none; }
+.growth-visit-log li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .55rem; padding: .52rem .1rem; }
+.growth-visit-log li + li { border-top: 1px solid var(--ios-glass-edge-soft, var(--line)); }
+.growth-visit-log time { display: block; margin-top: .14rem; color: var(--ui-muted, var(--muted)); font-size: .73rem; font-variant-numeric: tabular-nums; }
+.growth-visit-log small { display: block; margin-top: .1rem; color: var(--ui-muted, #4e6256); font-size: .75rem; }
+.visit-log-dot {
+  min-width: 1.15rem;
+  padding: .08rem .32rem;
+  border-radius: 999px;
+  background: #e5624f;
+  color: #fff;
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .pouch-glyph { font-size: 1.15rem; text-align: center; }
-.pouch-status { margin: .3rem 0; }
+.pouch-status { margin: .35rem 0; }
 .pouch-status:empty { display: none; }
 .pouch-shop { width: 100%; }
-.visit-log-panel li { grid-template-columns: minmax(0, 1fr) auto; }
-.visit-log-panel time { display: block; margin-top: .12rem; color: var(--muted); font-size: .73rem; font-variant-numeric: tabular-nums; }
-.visit-log-panel small { display: block; margin-top: .1rem; }
 .yard-toys { z-index: 11; top: 57%; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 2rem); display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; pointer-events: none; }
 .yard-toys button { pointer-events: auto; white-space: nowrap; background: #fff3ed; border-color: #e6baa9; }
 .yard-toys button > :first-child { font-size: 1.2rem; }
@@ -5921,6 +6092,7 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 .garden-page .pouch-toggle[aria-expanded="true"] { background: var(--ios-tint-blue); color: var(--ios-tint-blue-ink); }
 .garden-page .pouch-toggle > :first-child { color: var(--ui-accent); }
 .garden-page .pouch-panel { border-radius: 1.25rem; }
+.garden-page .quick-menu-item:hover { background: var(--ios-tint-blue); color: var(--ios-tint-blue-ink); }
 .garden-page .time-switch button:hover { background: var(--ios-tint-blue); }
 .garden-page :is(.time-switch, .debug-panel) button[aria-pressed="true"] {
   background: linear-gradient(160deg, #4b7cf5, #2b54d8);
@@ -5956,7 +6128,14 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   }
   .garden-page .actions-toggle:hover { background: var(--ios-tint-blue); color: var(--ios-tint-blue-ink); }
   .garden-page .garden-actions .actions { border-radius: 1.6rem; padding: .3rem; }
-  .garden-page .garden-status, .garden-page .garden-status:has(.feedback:empty) { border-radius: 999px; }
+  .garden-page .garden-status, .garden-page .garden-status:has(.feedback:empty) { border-radius: 1.15rem; padding: .24rem .36rem; }
+  /* backdrop-filter 会创建新的包含块，困住内部绝对定位的 .garden-actions；
+     手机端关闭 .panel.care 自身模糊，让底部菜单栏正确相对于 .garden-layout 悬浮在画面区域底部。 */
+  .garden-page .panel.care {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--ios-sheen), var(--ios-glass-strong);
+  }
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .garden-page { --garden-float: var(--ios-glass-strong); }
@@ -5975,6 +6154,10 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 }
 @media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .garden-page .panel.care {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
     .garden-page :is(.garden-actions .actions, .actions-toggle, .garden-status, .garden-status:has(.feedback:empty)) {
       -webkit-backdrop-filter: var(--ios-blur);
       backdrop-filter: var(--ios-blur);
@@ -6052,16 +6235,26 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
 }
 @media (prefers-reduced-motion: no-preference) {
   .swing-seat.is-riding { animation: garden-swing 8.4s ease-in-out; }
+  .swing-seat.is-riding .swing-shasha-strip { animation: swing-shasha-frames 1.68s steps(1, end) infinite; }
+}
+@keyframes swing-shasha-frames {
+  0%, 100% { transform: translateX(0); }
+  16.6% { transform: translateX(-200px); }
+  33.3% { transform: translateX(-400px); }
+  50% { transform: translateX(-600px); }
+  66.6% { transform: translateX(-400px); }
+  83.3% { transform: translateX(-200px); }
 }
 
 .garden-page .garden-status, .garden-page .garden-status:has(.feedback:empty) { display: grid; gap: .32rem; }
 #growth-entry {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "icon info cta" "stats stats stats";
   align-items: center;
-  gap: .58rem;
+  gap: .36rem .55rem;
   width: 100%;
-  padding: .5rem .62rem .5rem .5rem;
+  padding: .46rem .58rem .46rem .48rem;
   border: 1px solid var(--ios-glass-edge);
   border-radius: 1.15rem;
   background: var(--ios-sheen), var(--ios-glass-card-strong);
@@ -6072,6 +6265,40 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
   pointer-events: auto;
   transition: transform .15s ease, border-color .18s ease, background .18s ease;
 }
+#growth-entry .growth-entry-icon { grid-area: icon; }
+#growth-entry .growth-entry-info { grid-area: info; }
+#growth-entry .growth-entry-cta { grid-area: cta; }
+.sv-inline-stats {
+  grid-area: stats;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .28rem;
+  align-items: center;
+}
+.sv-inline-stats:empty { display: none; }
+.sv-inline-chip {
+  padding: .08rem .4rem;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  background: var(--ios-glass-subtle, rgba(120, 128, 150, .14));
+  color: var(--ui-muted);
+}
+.sv-inline-chip.is-sta { color: #946109; background: rgba(242, 190, 82, .22); }
+.sv-inline-chip.is-hp { color: #a83344; background: rgba(235, 96, 114, .18); }
+.sv-inline-chip.is-mp { color: #2b54c9; background: rgba(82, 126, 240, .18); }
+.sv-inline-alert {
+  padding: .08rem .48rem;
+  border-radius: 999px;
+  background: #d94646;
+  color: #fff;
+  font-size: .69rem;
+  font-weight: 700;
+}
+.garden-page[data-period="night"] .sv-inline-chip.is-sta { color: #ffd988; background: rgba(242, 190, 82, .22); }
+.garden-page[data-period="night"] .sv-inline-chip.is-hp { color: #ffacb7; background: rgba(235, 96, 114, .22); }
+.garden-page[data-period="night"] .sv-inline-chip.is-mp { color: #b4c8ff; background: rgba(110, 150, 255, .24); }
 #growth-entry:hover {
   border-color: var(--ios-tint-jade-ink);
   transform: translateY(-1px);
@@ -6120,28 +6347,36 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
 #growth-notice:empty { display: none; }
 @media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
   .garden-page .garden-status, .garden-page .garden-status:has(.feedback:empty) {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    padding: .16rem .65rem .16rem .18rem;
+    padding: .18rem .22rem;
+    border-radius: 1.15rem;
     text-align: left;
-    gap: .45rem;
+    gap: .22rem;
   }
+  .garden-page .garden-status .mobile-tree-summary { display: none; }
   #growth-entry {
-    display: inline-flex;
-    width: auto;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
     gap: .32rem;
-    padding: .18rem .46rem .18rem .18rem;
+    padding: .18rem .4rem .18rem .18rem;
     border-radius: 999px;
     font-size: .72rem;
-    min-height: 1.95rem;
+    min-height: 2rem;
     box-shadow: inset 0 1px 0 var(--ios-specular-soft);
   }
-  .growth-entry-icon { width: 1.55rem; height: 1.55rem; border-radius: 999px; }
+  #growth-entry .growth-entry-info { flex: none; }
+  .sv-inline-stats { flex: 1 1 auto; justify-content: center; flex-wrap: nowrap; gap: .2rem; min-width: 0; overflow: hidden; }
+  .sv-inline-chip { padding: .06rem .26rem; font-size: .62rem; white-space: nowrap; }
+  .sv-inline-alert { white-space: nowrap; font-size: .64rem; }
+  .growth-entry-icon { flex: none; width: 1.55rem; height: 1.55rem; border-radius: 999px; }
   .growth-entry-icon svg { width: .92rem; height: .92rem; }
-  #yard-level { font-size: .74rem; }
+  #yard-level { font-size: .73rem; }
   #yard-title { display: none; }
-  .growth-entry-cta { padding: .12rem .4rem; font-size: .68rem; }
-  .garden-page .garden-status > p { min-width: 0; }
+  .growth-entry-cta { flex: none; padding: .12rem .36rem; font-size: .66rem; }
+  .garden-page .garden-status > p { min-width: 0; padding-inline: .35rem; }
 }
 
 #growth-book {
@@ -6271,28 +6506,83 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
 #growth-book progress::-webkit-progress-bar { background: transparent; border-radius: 999px; }
 #growth-book progress::-webkit-progress-value { background: linear-gradient(90deg, var(--tier-a), var(--tier-b)); border-radius: 999px; }
 #growth-book progress::-moz-progress-bar { background: linear-gradient(90deg, var(--tier-a), var(--tier-b)); border-radius: 999px; }
-/* 8 枚图标分组导航：iOS 分段胶囊托盘 */
+/* 6 枚图标分组导航：单排 iOS 分段胶囊托盘 */
 #growth-book nav {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: .26rem;
-  margin: .62rem var(--book-pad) .15rem;
-  padding: .28rem;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .2rem;
+  margin: .56rem var(--book-pad) .15rem;
+  padding: .24rem;
   border: 1px solid var(--ios-glass-edge-soft);
   border-radius: 1.15rem;
   background: var(--ios-glass-subtle);
   box-shadow: inset 0 1px 2px var(--ios-glass-edge-soft);
 }
 #growth-book nav button {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: .14rem;
-  min-height: 2.85rem;
-  padding: .34rem .18rem;
-  border-radius: .88rem;
-  font-size: .75em;
+  min-height: 2.8rem;
+  padding: .3rem .1rem;
+  border-radius: .85rem;
+  font-size: .72em;
   font-weight: 600;
   line-height: 1.1;
+}
+.nav-tab-dot {
+  position: absolute;
+  top: .2rem;
+  right: .22rem;
+  min-width: .96rem;
+  padding: .02rem .22rem;
+  border-radius: 999px;
+  background: #e5624f;
+  color: #fff;
+  font-size: .6rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.growth-subtabs {
+  display: flex;
+  gap: .22rem;
+  margin-bottom: .62rem;
+  padding: .2rem;
+  border: 1px solid var(--ios-glass-edge-soft);
+  border-radius: 999px;
+  background: var(--ios-track, rgba(120, 128, 150, .14));
+}
+.growth-subtab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 2.05rem;
+  padding: .2rem .35rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: .78em;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.growth-subtab[aria-selected="true"] {
+  background: var(--ios-glass-card-strong, rgba(255, 255, 255, .92));
+  color: var(--ui-text);
+  font-weight: 700;
+  box-shadow: var(--ios-shadow-sm, 0 1px 4px rgba(0, 0, 0, .12));
+}
+.sv-inline-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  border-color: rgba(220, 72, 72, .45);
+  background: rgba(235, 86, 86, .12);
 }
 #growth-book nav button svg {
   width: 1.12rem;

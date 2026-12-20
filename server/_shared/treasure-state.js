@@ -5,6 +5,8 @@ import { isSupportedRulesVersion } from '../../tree/mahjong-rules.mjs';
 import { TREASURE_COIN_LIMIT as MAX } from './store.js';
 import { applyGrowth, readGrowth } from './growth-state.js';
 import { publicGrowth } from './garden-activities.js';
+import { applySurvival, sellSurvivalMaterial, tickSurvival } from './survival-state.js';
+import { buildSellPrices } from '../../tree/survival-rules.mjs';
 import { gardenDay } from '../../tree/growth-rules.mjs';
 import { GIFT_GOODS, HOUR, LIU_GIFTS, MINUTE, SLOTS_PER_HOUR, VISIT_WINDOW, visitForSlot, visitSlotAt } from '../../tree/visitor-schedule.mjs';
 
@@ -151,12 +153,18 @@ function snapshot(row, now) {
     digs: digs + hours, digRefilledAt: digRefilledAt + hours * HOUR, revision: row.revision };
 }
 
-async function recordVisits(store, row, slot, now) {
+async function recordVisits(store, row, slot, now, allowSurvivalTick = false) {
   // 礼物和领取状态放在同一行，版本检查能让跨设备领取只成功一次。
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const log = row.state.visitorLog ?? [];
     const latest = log.reduce((max, entry) => Math.max(max, entry.slot), -1);
-    if (latest >= slot && Number.isSafeInteger(row.state.stockingDue) && row.state.growth?.daily?.day >= gardenDay(now)) return row;
+    const needVisit = latest < slot || !Number.isSafeInteger(row.state.stockingDue) || !(row.state.growth?.daily?.day >= gardenDay(now));
+    const sv = row.state.growth?.survival;
+    const needTick = allowSurvivalTick && (!sv || now >= (sv.nextBeastAt ?? Infinity)
+      || (sv.activeBeast && now - (sv.beastArrivedAt ?? now) >= 1800000)
+      || sv.lastDay !== gardenDay(now)
+      || now - (sv.lastTickAt ?? now) >= 900000);
+    if (!needVisit && !needTick) return row;
     // 无人在线也按整点排期，下一次同步时补回近期漏记的来访。
     const earliest = latest < 0 ? slot : Math.max(latest + SLOTS_PER_HOUR, slot - (VISIT_HISTORY_LIMIT - 1) * SLOTS_PER_HOUR);
     const missed = [];
@@ -167,8 +175,12 @@ async function recordVisits(store, row, slot, now) {
     let completed = 0;
     const visitorLog = [...missed, ...log].filter(entry => (entry.gift && !entry.claimed) || ++completed <= VISIT_HISTORY_LIMIT);
     // 和首屏补记共用一次写入。只保存最早未领取的一双，离线期间无需定时写库。
+    const nextGrowth = readGrowth({ ...row.state, visitorLog }, now);
+    const temp = { ...row.state, visitorLog, growth: nextGrowth };
+    const ticked = allowSurvivalTick ? tickSurvival(temp, now) : false;
     const state = { ...row.state, visitorLog, stockingDue: row.state.stockingDue ?? winterTime(now),
-      growth: readGrowth({ ...row.state, visitorLog }, now) };
+      growth: temp.growth };
+    if (!ticked && !needVisit) return row;
     if (await store.save(SHARED_OWNER, row.revision, state)) return { revision: row.revision + 1, state };
     row = await store.read(SHARED_OWNER);
     if (!row) break;
@@ -190,11 +202,14 @@ function visitPage(row, before) {
 async function operateTreasure(store, input) {
   const { action, revision, item, before, visitorHistory } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin', 'growth'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin', 'growth', 'survival'].includes(action)) return fail(400, '不支持这项宝箱操作。');
   if (action !== 'sync' && action !== 'visits' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'visits' && before !== undefined && (!Number.isSafeInteger(before) || before < 0)) return fail(400, '无效的访客记录页码。');
   if (action === 'sell' && (typeof item !== 'string' || !Object.hasOwn(prices, item))) return fail(400, '没有这种宝物。');
   if (action === 'sell-set' && !setsById.has(item)) return fail(400, '没有这套宝物。');
+  if (action === 'sell-good' && (typeof item !== 'string' || item === 'hotpot' || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具或礼物。');
+  if (action === 'sell-skin' && (typeof item !== 'string' || !Object.hasOwn(skinShop, item))) return fail(400, '没有这套装扮。');
+  if (action === 'sell-material' && typeof item !== 'string') return fail(400, '缺少材料编号。');
   if (action === 'buy' && (typeof item !== 'string' || !Object.hasOwn(shop, item))) return fail(400, '小卖部里没有这件东西。');
   if (action === 'use' && (typeof item !== 'string' || ['hotpot', 'mahjong-ticket', MATCH_TICKET].includes(item) || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
   if (action === 'claim-visitor' && (!Number.isSafeInteger(item) || item < 0)) return fail(400, '找不到这次拜访。');
@@ -225,10 +240,11 @@ async function operateTreasure(store, input) {
   const slot = visitSlotAt(now);
   const hourStart = slot * MINUTE;
   const visitInProgress = now < hourStart + VISIT_WINDOW;
-  row = await recordVisits(store, row, slot, now);
+  row = await recordVisits(store, row, slot, now, action === 'sync' || action === 'visits');
   if (!row) return fail(503, '暂时没能记下来访，请稍后再试。');
   if (action === 'visits') return { status: 200, body: visitPage(row, before) };
   const state = snapshot(row, now);
+  const sellPrices = buildSellPrices({ itemPrices: prices, shop, skinShop });
   const reply = (status, current, extra) => {
     // 普通宝箱快照和错误响应都不会带出牌堆、续局凭证或结算账本。
     const { visitorLog = [], mahjong, shashaMatch, ...treasure } = current;
@@ -244,7 +260,7 @@ async function operateTreasure(store, input) {
     }
     // 老页面仍能显示最近一页，新页面只用摘要，完整记录走分页。
     if (visitorHistory !== 'paged') treasure.visitorLog = visitorLog.slice(0, VISIT_PAGE_SIZE);
-    return { status, body: { treasure, prices, treasureSets, shop, skinShop, serverTime: now, visitor,
+    return { status, body: { treasure, prices, sellPrices, treasureSets, shop, skinShop, serverTime: now, visitor,
       mahjongActive: Boolean(mahjong?.localTickets?.some(ticket => isSupportedRulesVersion(ticket.rulesVersion))),
       shashaMatchActive: Boolean(shashaMatch?.active?.length),
       visitSummary: { latestSlot: visitorLog[0]?.slot ?? slot, pending, pendingCount }, nextVisitAt: hourStart + HOUR, ...extra } };
@@ -275,6 +291,34 @@ async function operateTreasure(store, input) {
       if (--state.items[id] === 0) delete state.items[id];
     }
     state.coins += soldFor;
+  } else if (action === 'sell-good') {
+    if (!state.goods[item]) return reply(409, state, { error: '这件道具已经用完或卖出了。' });
+    soldFor = sellPrices.goods[item];
+    if (state.coins + soldFor > MAX) return reply(409, state, { error: '沙币已经放不下了。' });
+    if (--state.goods[item] === 0) delete state.goods[item];
+    state.coins += soldFor;
+  } else if (action === 'sell-skin') {
+    const outfit = skinShop[item];
+    const wardrobe = state.wardrobe;
+    if (!wardrobe.owned.includes(item)) return reply(409, state, { error: '还没拥有这套装扮。' });
+    soldFor = sellPrices.skins[item];
+    if (state.coins + soldFor > MAX) return reply(409, state, { error: '沙币已经放不下了。' });
+    const equipped = { ...wardrobe.equipped };
+    if (equipped[outfit.pet] === item) delete equipped[outfit.pet];
+    state.wardrobe = { owned: wardrobe.owned.filter(k => k !== item), equipped };
+    state.coins += soldFor;
+  } else if (action === 'sell-material') {
+    const res = sellSurvivalMaterial(state, item);
+    if (res.error) return reply(409, state, { error: res.error });
+    soldFor = res.soldFor;
+  } else if (action === 'survival') {
+    const { event: svEvent, error: svErr } = applySurvival(state, item, now);
+    if (svErr) return reply(409, snapshot(row, now), { error: svErr });
+    const { revision: previous, ...values } = state;
+    if (!await store.save(SHARED_OWNER, previous, values)) {
+      return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
+    }
+    return reply(200, { ...values, revision: previous + 1 }, { growthEvent: svEvent });
   } else if (action === 'buy') {
     if (item === 'hotpot' && !state.campfireUntil) return reply(409, state, { error: '要先点燃火堆，才能买火锅。' });
     if (item === 'hotpot' && state.hotpotUntil) return reply(409, state, { error: '火堆上已经有一锅啦，点它就能开饭。' });

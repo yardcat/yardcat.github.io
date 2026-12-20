@@ -1,5 +1,5 @@
 import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.5.0';
-import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.2';
+import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.0';
 
 const STROLL_POINTS = [
   { x: 29, bottom: 13 },
@@ -26,6 +26,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   let next = 1;
   let ready = false;
   let performing = false;
+  let sleeping = false;
   let timer;
   let leg;
   let activity = 0;
@@ -212,7 +213,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   }
 
   function update() {
-    const visible = ready && !performing && !document.hidden
+    const visible = ready && !performing && !sleeping && !document.hidden
       && document.documentElement.dataset.scenePaused !== '1'
       && document.documentElement.dataset.sceneOffscreen !== '1';
     if (!visible || motion.matches) stopWalking();
@@ -234,6 +235,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   document.addEventListener('garden:pause', update);
   return {
     perform: active => { performing = active; update(); },
+    setSleeping: active => { sleeping = Boolean(active); update(); },
     dress: () => {
       if (pose !== 'walk') loadSheet('walk', getOutfit());
       setPose(pose);
@@ -362,6 +364,7 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
       leaveSwing = dismount;
       endTimer = setTimeout(stop, 8500);
     },
+    setSleeping: active => stroll.setSleeping(active),
     dance: (caption, food = 'peach') => play('dance', caption, PERFORMANCE_COPY.dance[food]),
     sing: caption => play('sing', caption),
     outfit: () => outfit,

@@ -1,8 +1,10 @@
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.5.0';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
-import { shashaImage } from './shasha-art.js?v=1.0.2';
+import { shashaImage } from './shasha-art.js?v=1.1.0';
 import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.0.0';
+import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.0.0';
+import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -93,8 +95,10 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const feedback = document.querySelector('#treasure-feedback');
   const storageWarning = document.querySelector('#treasure-storage');
   const tabItems = document.querySelector('#treasure-tab-items');
+  const tabPouch = document.querySelector('#treasure-tab-pouch');
   const tabShop = document.querySelector('#treasure-tab-shop');
   const panelItems = document.querySelector('#treasure-panel-items');
+  const panelPouch = document.querySelector('#treasure-panel-pouch');
   const panelShop = document.querySelector('#treasure-panel-shop');
   const treasureBody = chest.querySelector('.treasure-body');
   const shopTabGoods = document.querySelector('#shop-tab-goods');
@@ -115,6 +119,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   let ownerKey;
   let saved;
   let prices;
+  let sellPrices;
   let treasureSets = [];
   let shopPrices;
   let skinShop;
@@ -149,6 +154,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (!force && saved && result.treasure.revision < saved.revision) return;
     saved = result.treasure;
     prices = result.prices;
+    sellPrices = result.sellPrices ?? sellPrices;
     treasureSets = result.treasureSets ?? treasureSets;
     shopPrices = result.shop ?? shopPrices;
     skinShop = result.skinShop ?? skinShop;
@@ -166,6 +172,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       revision: saved.revision, items: saved.items, outfits: saved.wardrobe?.equipped ?? {}, treasureSets,
     });
     hooks.onCampfire?.(saved.campfireUntil ?? 0, serverTime, saved.hotpotUntil ?? 0);
+    hooks.onSurvival?.(saved, serverTime);
     // 首屏的庭院快照跟着宝箱同步一起回来，省掉一次独立的云函数调用（见 load() 的 withFeed）。
     if (result.feed) hooks.onFeed?.(result.feed);
   }
@@ -246,7 +253,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       return result;
     } catch (error) {
       reportError(error);
-      if (action === 'growth') hooks.onGrowthError?.(error.message);
+      if (action === 'growth' || action === 'survival') hooks.onGrowthError?.(error.message);
       else if (action === 'dig' || action === 'claim-visitor' || action === 'claim-stocking') showCaption(error.message);
       else if (message === feedback) setFeedback(error.message);
       else message.textContent = error.message;
@@ -258,6 +265,11 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   function grow(item) {
     if (changing || !saved) return hooks.onGrowthError?.(changing ? '宝箱正在更新，请稍后再试。' : '请先同步后院。');
     return change('growth', item);
+  }
+
+  function survive(item) {
+    if (changing || !saved) return hooks.onGrowthError?.(changing ? '宝箱正在更新，请稍后再试。' : '请先同步后院。');
+    return change('survival', item);
   }
 
   function quotaNow() {
@@ -389,8 +401,94 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     }
     const ungrouped = owned.filter(item => !grouped.has(item.id));
     if (ungrouped.length) groups.push(lootList(ungrouped));
+
+    // 我的道具与访客礼物（购买道具半价回收，访客礼物 10–100 沙币）
+    const ownedGoods = POUCH_GOODS.filter(item => (saved.goods?.[item.id] ?? 0) > 0);
+    if (ownedGoods.length) {
+      const group = document.createElement('section');
+      group.className = 'treasure-set';
+      const head = document.createElement('div');
+      head.className = 'treasure-set-head';
+      const info = document.createElement('div');
+      const h3 = document.createElement('h3');
+      h3.textContent = '道具与访客礼物';
+      const small = document.createElement('small');
+      small.textContent = '购买道具半价卖出 · 访客礼物均已定价';
+      info.append(h3, small);
+      head.append(info);
+      const ul = document.createElement('ul');
+      ul.className = 'treasure-items';
+      for (const item of ownedGoods) {
+        const qty = saved.goods[item.id];
+        const unit = sellPrices?.goods?.[item.id] ?? 1;
+        const li = document.createElement('li');
+        const txt = document.createElement('span');
+        const nm = document.createElement('strong');
+        nm.textContent = item.name;
+        const amt = document.createElement('small');
+        amt.className = 'treasure-amount';
+        amt.textContent = `持有 × ${qty} · 单价 ${unit} 沙币`;
+        txt.append(nm, amt);
+        const sell = document.createElement('button');
+        sell.type = 'button';
+        sell.className = 'button hang treasure-sell';
+        sell.textContent = `卖 +${unit}`;
+        sell.addEventListener('click', () => sellLoot('sell-good', item, sell));
+        li.append(goodsIcon(item, 'pouch-glyph'), txt, sell);
+        ul.append(li);
+      }
+      group.append(head, ul);
+      groups.push(group);
+    }
+
+    // 材料、矿石、锭、装备、家具等全部可卖出
+    const matEntries = [
+      ...Object.entries(saved.growth?.materials ?? {}),
+      ...Object.entries(saved.growth?.survival?.inventory ?? {}),
+    ].filter(([, qty]) => qty > 0);
+    if (matEntries.length) {
+      const group = document.createElement('section');
+      group.className = 'treasure-set';
+      const head = document.createElement('div');
+      head.className = 'treasure-set-head';
+      const info = document.createElement('div');
+      const h3 = document.createElement('h3');
+      h3.textContent = '材料、矿石与合成产物';
+      const small = document.createElement('small');
+      small.textContent = '全部资源与装备都可单件卖出';
+      info.append(h3, small);
+      head.append(info);
+      const ul = document.createElement('ul');
+      ul.className = 'treasure-items';
+      for (const [id, qty] of matEntries) {
+        const name = SURVIVAL_ITEMS[id]?.name ?? MATERIALS[id] ?? id;
+        const unit = sellPrices?.materials?.[id] ?? SURVIVAL_ITEMS[id]?.price ?? BASE_MATERIAL_PRICES[id] ?? 2;
+        const glyph = SURVIVAL_ITEMS[id]?.glyph ?? '📦';
+        const li = document.createElement('li');
+        const iconEl = document.createElement('span');
+        iconEl.className = 'pouch-glyph';
+        iconEl.textContent = glyph;
+        const txt = document.createElement('span');
+        const nm = document.createElement('strong');
+        nm.textContent = name;
+        const amt = document.createElement('small');
+        amt.className = 'treasure-amount';
+        amt.textContent = `持有 × ${qty} · 单价 ${unit} 沙币`;
+        txt.append(nm, amt);
+        const sell = document.createElement('button');
+        sell.type = 'button';
+        sell.className = 'button hang treasure-sell';
+        sell.textContent = `卖 +${unit}`;
+        sell.addEventListener('click', () => sellLoot('sell-material', { id, name }, sell));
+        li.append(iconEl, txt, sell);
+        ul.append(li);
+      }
+      group.append(head, ul);
+      groups.push(group);
+    }
+
     list.replaceChildren(...groups);
-    empty.hidden = owned.length !== 0;
+    empty.hidden = owned.length !== 0 || ownedGoods.length !== 0 || matEntries.length !== 0;
   }
 
   function renderWardrobe() {
@@ -431,6 +529,12 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
         const message = purchased ? `${pet.name}已换上${style.name}。` : `${purchaseMessage(`${pet.name}的${style.name}`, price)}已自动穿上。`;
         button.addEventListener('click', () => changeOutfit(button, purchased ? 'equip-skin' : 'buy-skin', message));
         card.append(image, name, button);
+        if (purchased && sellPrices?.skins?.[id]) {
+          const sellBtn = createWardrobeButton(id, `卖出 +${sellPrices.skins[id]}`, `半价卖出${pet.name}的${style.name}`, false);
+          sellBtn.classList.add('wardrobe-sell');
+          sellBtn.addEventListener('click', () => sellLoot('sell-skin', { id, name: `${pet.name}的${style.name}` }, sellBtn));
+          card.append(sellBtn);
+        }
         cards.append(card);
       }
       group.append(header, cards);
@@ -479,6 +583,12 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       button.classList.add(purchased ? 'shop-use' : 'shop-buy');
       button.addEventListener('click', () => changeOutfit(button, purchased ? 'equip-skin' : 'buy-skin', purchased ? `已换上${treeName}。` : purchaseMessage(`${treeName}装扮`, price) + '已自动换上。'));
       card.append(icon, name, button);
+      if (purchased && sellPrices?.skins?.[id]) {
+        const sellBtn = createWardrobeButton(id, `卖出 +${sellPrices.skins[id]}`, `半价卖出${treeName}装扮`, false);
+        sellBtn.classList.add('wardrobe-sell');
+        sellBtn.addEventListener('click', () => sellLoot('sell-skin', { id, name: `${treeName}装扮` }, sellBtn));
+        card.append(sellBtn);
+      }
       treeCards.append(card);
     }
     treeGroup.append(treeHeader, treeCards);
@@ -612,11 +722,23 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
         ? (count ? `持有 × ${count} · 牌局进行中` : '牌局进行中')
         : `持有 × ${count}`;
       details.append(name, quantity);
-      row.append(icon, details, useButton(item, count, pouchStatus));
+      const actWrap = document.createElement('span');
+      actWrap.className = 'pouch-actions';
+      actWrap.append(useButton(item, count, pouchStatus));
+      if (count > 0 && sellPrices?.goods?.[item.id]) {
+        const sellBtn = document.createElement('button');
+        sellBtn.type = 'button';
+        sellBtn.className = 'button hang pouch-sell';
+        sellBtn.textContent = `卖+${sellPrices.goods[item.id]}`;
+        sellBtn.setAttribute('aria-label', `卖出1份${item.name}获得${sellPrices.goods[item.id]}沙币`);
+        sellBtn.addEventListener('click', () => sellLoot('sell-good', item, sellBtn));
+        actWrap.append(sellBtn);
+      }
+      row.append(icon, details, actWrap);
       return row;
     }));
-    if (focusedItem && !pouchPanel.hidden) {
-      (pouchItems.querySelector(`[data-shop="${focusedItem}"] button`) ?? pouchToggle).focus({ preventScroll: true });
+    if (focusedItem && chest.open && !panelPouch.hidden) {
+      (pouchItems.querySelector(`[data-shop="${focusedItem}"] button`) ?? tabPouch).focus({ preventScroll: true });
     }
   }
 
@@ -651,16 +773,16 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const fromPouch = message === pouchStatus;
     if (item.opensMatch) {
       message.textContent = '';
-      const opened = await hooks.openShashaMatch?.(fromPouch ? pouchToggle : shopTabGoods, () => {
-        if (fromPouch) setPouchOpen(false);
+      const opened = await hooks.openShashaMatch?.(fromPouch ? open : shopTabGoods, () => {
+        if (chest.open) chest.close();
       });
       if (opened === false) message.textContent = '暂时打不开沙沙消消乐，请重试。';
       return;
     }
     if (item.opensMahjong) {
-      if (fromPouch) setPouchOpen(false);
+      setPouchOpen(false);
       if (chest.open) chest.close();
-      hooks.openMahjong?.({ useTicket: (saved?.goods?.[item.id] ?? 0) > 0, returnFocus: returnFocus ? (fromPouch ? pouchToggle : open) : null });
+      hooks.openMahjong?.({ useTicket: (saved?.goods?.[item.id] ?? 0) > 0, returnFocus: returnFocus ? open : null });
       return;
     }
     if (fromPouch) message.textContent = `正在使用${item.name}…`;
@@ -669,15 +791,15 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const result = await change('use', item.id, message);
     if (!result) {
       button.disabled = false;
-      if (returnFocus && fromPouch && !pouchPanel.hidden) {
-        (pouchItems.querySelector(`[data-shop="${item.id}"] button`) ?? pouchToggle).focus({ preventScroll: true });
+      if (returnFocus && fromPouch && chest.open && !panelPouch.hidden) {
+        (pouchItems.querySelector(`[data-shop="${item.id}"] button`) ?? tabPouch).focus({ preventScroll: true });
       }
       return;
     }
-    const surfaceOpen = fromPouch ? !pouchPanel.hidden : chest.open;
-    if (fromPouch) setPouchOpen(false);
+    const surfaceOpen = chest.open;
+    setPouchOpen(false);
     if (chest.open) chest.close();
-    if (returnFocus && surfaceOpen) (fromPouch ? pouchToggle : open).focus({ preventScroll: true });
+    if (returnFocus && surfaceOpen) open.focus({ preventScroll: true });
     hooks.useItem?.(result.used ?? item.id, showCaption);
   }
 
@@ -688,7 +810,11 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     button.disabled = true;
     const sold = await change(action, item.id);
     if (button.isConnected) button.disabled = false;
-    if (sold) setFeedback(`已出售${action === 'sell-set' ? '一套' : '一件'}${item.name}，获得 ${sold.soldFor ?? prices[item.id]} 沙币。`);
+    if (sold) {
+      const msg = `已出售${action === 'sell-set' ? '一套' : '一件'}${item.name}，获得 ${sold.soldFor ?? prices[item.id] ?? 0} 沙币。`;
+      setFeedback(msg);
+      if (chest.open && !panelPouch.hidden) pouchStatus.textContent = msg;
+    }
     if (returnFocus && chest.open && !panelItems.hidden) {
       (list.querySelector(`[data-sell="${item.id}"]:not(:disabled)`) ?? list.querySelector('button:not(:disabled)') ?? close).focus();
     }
@@ -852,13 +978,19 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     setActive(false);
     shovel.focus({ preventScroll: true });
   });
-  function selectTab(shopOpen) {
-    tabItems.setAttribute('aria-selected', String(!shopOpen));
-    tabShop.setAttribute('aria-selected', String(shopOpen));
-    tabItems.tabIndex = shopOpen ? -1 : 0;
-    tabShop.tabIndex = shopOpen ? 0 : -1;
-    panelItems.hidden = shopOpen;
-    panelShop.hidden = !shopOpen;
+  const chestTabs = [
+    ['items', tabItems, panelItems],
+    ['pouch', tabPouch, panelPouch],
+    ['shop', tabShop, panelShop],
+  ];
+  function selectTab(target) {
+    const key = target === true ? 'shop' : target === false ? 'items' : (chestTabs.some(([k]) => k === target) ? target : 'items');
+    for (const [k, tab, panel] of chestTabs) {
+      const selected = k === key;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      panel.hidden = !selected;
+    }
     treasureBody.scrollTop = 0;
     setFeedback();
   }
@@ -884,15 +1016,19 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       next.focus();
     });
   }
-  tabItems.addEventListener('click', () => selectTab(false));
-  tabShop.addEventListener('click', () => selectTab(true));
-  [tabItems, tabShop].forEach(tab => tab.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const next = tab === tabItems;
-    selectTab(next);
-    (next ? tabShop : tabItems).focus();
-  }));
+  chestTabs.forEach(([key, tab], idx) => {
+    tab.addEventListener('click', () => selectTab(key));
+    tab.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const nextIdx = event.key === 'Home' ? 0
+        : event.key === 'End' ? chestTabs.length - 1
+          : (idx + (event.key === 'ArrowRight' ? 1 : -1) + chestTabs.length) % chestTabs.length;
+      const [nextKey, nextTab] = chestTabs[nextIdx];
+      selectTab(nextKey);
+      nextTab.focus();
+    });
+  });
 
   open.addEventListener('click', () => {
     setActive(false);
@@ -902,17 +1038,13 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     sync();
   });
   close.addEventListener('click', () => chest.close());
-  pouchToggle.addEventListener('click', async () => {
+  pouchToggle.addEventListener('click', () => {
     const expanded = pouchPanel.hidden;
     setPouchOpen(expanded);
-    if (!expanded) return;
-    if (active) setActive(false);
-    if (!saved) pouchStatus.textContent = '正在查看道具…';
-    if (!await sync() && !pouchPanel.hidden) pouchStatus.textContent = storageWarning.textContent;
+    if (expanded && active) setActive(false);
   });
   pouchShop.addEventListener('click', () => {
-    open.click();
-    selectTab(true);
+    selectTab('shop');
     tabShop.focus();
   });
   pouch.addEventListener('keydown', event => {
@@ -985,17 +1117,26 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     setPouchOpen(false);
   }
 
+  async function openPouch() {
+    setActive(false);
+    setPouchOpen(false);
+    setFeedback();
+    if (!chest.open) chest.showModal();
+    selectTab('pouch');
+    tabPouch.focus({ preventScroll: true });
+    if (!saved) pouchStatus.textContent = '正在查看道具…';
+    if (!await sync() && chest.open && !panelPouch.hidden) pouchStatus.textContent = storageWarning.textContent;
+  }
+
   // 心愿只定位到道具，仍由玩家在原来的使用按钮上确认消耗。
   async function findGood(id) {
-    putAwayTools();
-    setPouchOpen(true);
-    await sync();
-    if (pouchPanel.hidden) return;
+    await openPouch();
+    if (!chest.open || panelPouch.hidden) return;
     const target = pouchItems.querySelector(`[data-shop="${id}"] button`);
     if (!target) pouchStatus.textContent = '这份道具已经用完了，回去看看今天的心愿吧。';
-    (target ?? pouchToggle).focus();
+    (target ?? tabPouch).focus();
   }
 
   syncThrottled();
-  return { sync, syncThrottled, grow, putAwayTools, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
+  return { sync, syncThrottled, grow, survive, putAwayTools, openPouch, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
 }

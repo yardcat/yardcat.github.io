@@ -697,6 +697,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     }
 
     for (const a of agents) {
+      if (a.eaten) continue;
       a.timer -= dt;
       if (toy?.dog === a && a.mode !== 'fetch') finishFetch();
       if (a.mode === 'busy') {
@@ -837,7 +838,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     if (!walkerRect?.width || !walkerRect.height) return null;
     const walkerX = walkerRect.left + walkerRect.width / 2;
     // 用渲染框直接判断接触，避免移动端 .critters 抬高后与沙沙坐标系不一致。
-    const candidates = agents.filter(agent => agent.kind !== 'otter' && agent.mode !== 'busy')
+    const candidates = agents.filter(agent => !agent.eaten && agent.kind !== 'otter' && agent.mode !== 'busy')
       .map(agent => {
         const rect = agent.el.getBoundingClientRect();
         return { agent, rect, dx: (rect.left + rect.width / 2) - walkerX };
@@ -854,7 +855,15 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       offerPaw: (walker, sprite) => offerPaw(nearby.agent, direction, walker, sprite) };
   }
 
-  return { scare, greet, cheer, praise, dress, petNear, preparePaws, setGrowth, gather, companion, visitDen, fetchToy, leadToTreasure,
+  function setEatenPets(list = []) {
+    const eaten = new Set(list);
+    for (const a of agents) {
+      a.eaten = eaten.has(a.kind);
+      a.el.hidden = a.eaten;
+    }
+  }
+
+  return { scare, greet, cheer, praise, dress, petNear, preparePaws, setGrowth, setEatenPets, gather, companion, visitDen, fetchToy, leadToTreasure,
     followWalker: x => { walkerX = x; },
     scaleAt: sceneY => depthScale(depthPercentAt(sceneY)), isBehindTree: pet => Number(pet.style.zIndex) < Number(stage.style.zIndex) };
 }

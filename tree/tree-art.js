@@ -6,20 +6,20 @@ export const branchPositions = [
   [184, 248], [443, 248], [262, 333], [377, 328], [315, 193], [497, 197],
 ];
 
-// 银杏叶色板：由浅到深依次为高光 → 阴影（下标 0 最深）
+// 银杏叶色板：由深到浅依次为阴影 → 高光（下标 0 最深）
 export const leafPalettes = {
-  growing: ['#3f6f3f', '#55874a', '#6c9d57', '#86b268', '#a1c47f'],
-  flowering: ['#5f8a3d', '#8aa63f', '#b9b83f', '#dcbf3e', '#efd467'],
-  fruiting: ['#c98716', '#e0a420', '#efbd30', '#f6d252', '#fbe686'],
+  growing: ['#2f5e39', '#497f45', '#68a252', '#8bc067', '#b4da8a'],
+  flowering: ['#4e7834', '#7ca13c', '#b4b93c', '#e0c642', '#f7e078'],
+  fruiting: ['#b87412', '#d99618', '#f0b828', '#fad452', '#fff098'],
 };
 export const maplePalettes = {
-  green: ['#315b3a', '#46784b', '#609458', '#7fae69', '#a4c982'],
-  autumn: ['#782d2a', '#a03c31', '#bd4e38', '#d56846', '#eb8961'],
+  green: ['#264f33', '#3b7044', '#589452', '#7bb764', '#a8d585'],
+  autumn: ['#6d1f23', '#9d3028', '#c8482f', '#e56d3d', '#f7a25c'],
 };
-export const cherryPalette = ['#b9687b', '#d28798', '#e5a5b3', '#f0c0ca', '#fbe0e5'];
-export const moneyPalette = ['#5f7852', '#77966a', '#9bb88a', '#b9cda3', '#d2dfb9'];
-export const goldPalette = ['#bb8a08', '#daa90d', '#edc32a', '#f8d951', '#ffe98a'];
-export const ginsengPalette = ['#d6a964', '#eac27d', '#f2d396', '#fae1ad', '#ffedc9'];
+export const cherryPalette = ['#ad556f', '#cf7891', '#e89eb3', '#f5c2d1', '#fff0f5'];
+export const moneyPalette = ['#476846', '#648e5e', '#88b57d', '#aed09c', '#d8ebc3'];
+export const goldPalette = ['#a87404', '#ce9808', '#ebb91e', '#fad94e', '#fff4a4'];
+export const ginsengPalette = ['#cc9852', '#e4b76e', '#f2cf8c', '#fbe1ab', '#fff2d0'];
 
 const ornamentImages = new Map();
 function drawOrnament(context, id, x, y, size, angle) {
@@ -46,6 +46,15 @@ export function paintGinsengFruit(context, x, y, size, angle, color) {
   context.translate(x, y);
   context.rotate(angle);
   context.scale(size, size);
+  // 仙果柔光背晕
+  const glow = context.createRadialGradient(0, -.1, .1, 0, -.1, .95);
+  glow.addColorStop(0, '#fff2b055');
+  glow.addColorStop(1, '#fff2b000');
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(0, -.1, .95, 0, Math.PI * 2);
+  context.fill();
+
   context.fillStyle = color;
   context.strokeStyle = '#b98550';
   context.lineWidth = .055;
@@ -72,12 +81,12 @@ export function paintGinsengFruit(context, x, y, size, angle, color) {
   context.moveTo(-.38, -.02); context.quadraticCurveTo(-.6, .04, -.47, .24);
   context.moveTo(.38, -.02); context.quadraticCurveTo(.6, .04, .47, .24);
   context.stroke();
-  context.fillStyle = '#638e55';
+  context.fillStyle = '#5c914d';
   context.beginPath();
   context.ellipse(-.13, -.88, .25, .1, .4, 0, Math.PI * 2);
   context.ellipse(.13, -.88, .25, .1, -.4, 0, Math.PI * 2);
   context.fill();
-  context.fillStyle = '#754f3f';
+  context.fillStyle = '#6f4838';
   context.beginPath();
   context.arc(-.12, -.53, .035, 0, Math.PI * 2);
   context.arc(.12, -.53, .035, 0, Math.PI * 2);
@@ -87,10 +96,10 @@ export function paintGinsengFruit(context, x, y, size, angle, color) {
   context.beginPath();
   context.arc(0, -.46, .08, .15, Math.PI - .15);
   context.stroke();
-  context.fillStyle = '#e4a28b';
+  context.fillStyle = '#ee9c86';
   context.beginPath();
-  context.arc(-.22, -.43, .045, 0, Math.PI * 2);
-  context.arc(.22, -.43, .045, 0, Math.PI * 2);
+  context.arc(-.22, -.43, .05, 0, Math.PI * 2);
+  context.arc(.22, -.43, .05, 0, Math.PI * 2);
   context.fill();
   context.restore();
 }
@@ -118,11 +127,11 @@ export function paintGoldTreasure(context, x, y, size, angle, color) {
   context.translate(x, y);
   context.rotate(angle);
   const shine = context.createLinearGradient(-size, -size, size, size);
-  shine.addColorStop(0, '#fff2a4');
+  shine.addColorStop(0, '#fff7bd');
   shine.addColorStop(.4, color);
-  shine.addColorStop(1, '#c8950a');
+  shine.addColorStop(1, '#c48d06');
   context.fillStyle = shine;
-  context.strokeStyle = '#a87805';
+  context.strokeStyle = '#a06e04';
   context.lineWidth = Math.max(.6, size * .09);
   context.beginPath();
   if (ingot) {
@@ -139,14 +148,12 @@ export function paintGoldTreasure(context, x, y, size, angle, color) {
   context.fill();
   context.stroke();
   if (!ingot) {
-    context.strokeStyle = '#ffec8d';
+    context.strokeStyle = '#fff3ab';
     context.beginPath();
     context.arc(0, 0, size * .5, 0, Math.PI * 2);
     context.stroke();
-    context.fillStyle = '#a87805';
-    context.beginPath();
-    context.arc(0, 0, size * .11, 0, Math.PI * 2);
-    context.fill();
+    context.fillStyle = '#a06e04';
+    context.fillRect(-size * .14, -size * .14, size * .28, size * .28);
   }
   context.restore();
 }
@@ -159,13 +166,21 @@ export function paintCherryBlossom(context, x, y, size, angle, color) {
   for (let i = 0; i < 5; i += 1) {
     const a = i * Math.PI * 2 / 5;
     context.beginPath();
-    context.ellipse(Math.cos(a) * size * .38, Math.sin(a) * size * .38, size * .48, size * .34, a, 0, Math.PI * 2);
+    context.ellipse(Math.cos(a) * size * .39, Math.sin(a) * size * .39, size * .49, size * .35, a, 0, Math.PI * 2);
     context.fill();
   }
-  context.fillStyle = '#f7d890';
+  // 温柔粉芯与金色花蕊
+  context.fillStyle = '#f28fa888';
   context.beginPath();
-  context.arc(0, 0, size * .16, 0, Math.PI * 2);
+  context.arc(0, 0, size * .24, 0, Math.PI * 2);
   context.fill();
+  context.fillStyle = '#ffe59c';
+  for (let i = 0; i < 5; i += 1) {
+    const a = i * Math.PI * 2 / 5 + .3;
+    context.beginPath();
+    context.arc(Math.cos(a) * size * .18, Math.sin(a) * size * .18, Math.max(.6, size * .07), 0, Math.PI * 2);
+    context.fill();
+  }
   context.restore();
 }
 
@@ -193,32 +208,47 @@ export function paintMapleLeaf(context, x, y, size, angle, color, vein = true) {
   for (const [px, py] of [[.21,-.65],[.52,-.91],[.48,-.48],[.95,-.57],[.67,-.19],[1,-.03],[.42,.16],[.32,.46],[.08,.38],[0,.8],[-.08,.38],[-.32,.46],[-.42,.16],[-1,-.03],[-.67,-.19],[-.95,-.57],[-.48,-.48],[-.52,-.91],[-.21,-.65]]) context.lineTo(px, py);
   context.closePath();
   context.fill();
-  if (vein) { context.strokeStyle = '#ffffff40'; context.lineWidth = .05; context.beginPath(); context.moveTo(0, .45); context.lineTo(0, -.7); context.stroke(); }
+  if (vein) {
+    context.strokeStyle = '#fff5e04f';
+    context.lineWidth = .05;
+    context.beginPath();
+    context.moveTo(0, .55); context.lineTo(0, -.75);
+    context.moveTo(0, .1); context.lineTo(-.52, -.28);
+    context.moveTo(0, .1); context.lineTo(.52, -.28);
+    context.stroke();
+  }
   context.restore();
 }
 
 const clusters = [
-  [150, 205, 46, 32], [192, 166, 52, 40], [235, 128, 53, 35],
-  [293, 96, 47, 38], [347, 115, 58, 40], [405, 138, 47, 41],
-  [464, 169, 49, 36], [514, 210, 43, 33], [460, 225, 54, 39],
-  [394, 199, 42, 43], [330, 177, 53, 39], [267, 185, 45, 41],
-  [207, 222, 45, 34], [240, 285, 52, 35], [405, 278, 52, 36],
+  [145, 206, 52, 36], [190, 162, 58, 44], [236, 124, 58, 39],
+  [295, 92, 54, 42], [350, 112, 62, 43], [408, 136, 52, 44],
+  [468, 168, 55, 40], [518, 212, 49, 36], [462, 228, 58, 42],
+  [394, 200, 48, 46], [330, 176, 58, 42], [264, 184, 50, 44],
+  [204, 224, 50, 38], [238, 286, 56, 38], [406, 279, 56, 39],
 ];
 
 const branches = [
-  [17, 'M319 409 Q302 329 257 280 Q221 240 154 202'],
-  [15, 'M325 361 Q358 298 404 269 Q451 238 505 199'],
-  [12, 'M316 324 Q333 236 313 193 Q295 149 301 91'],
-  [8, 'M261 285 Q247 218 233 171 Q219 145 223 125'],
-  [7, 'M226 248 Q192 247 157 230 Q142 223 133 203'],
-  [7, 'M408 266 Q423 222 421 182 Q417 151 405 132'],
-  [6, 'M445 244 Q466 248 493 235 Q515 224 530 208'],
-  [6, 'M323 244 Q345 206 353 160 Q356 119 345 106'],
-  [5, 'M287 323 Q251 326 221 293'],
-  [5, 'M373 307 Q405 309 429 279'],
+  [18, 'M319 412 Q302 329 257 280 Q221 240 154 202'],
+  [16, 'M325 364 Q358 298 404 269 Q451 238 505 199'],
+  [13, 'M316 326 Q333 236 313 193 Q295 149 301 91'],
+  [9, 'M261 285 Q247 218 233 171 Q219 145 223 125'],
+  [7.5, 'M226 248 Q192 247 157 230 Q142 223 133 203'],
+  [7.5, 'M408 266 Q423 222 421 182 Q417 151 405 132'],
+  [6.5, 'M445 244 Q466 248 493 235 Q515 224 530 208'],
+  [6.5, 'M323 244 Q345 206 353 160 Q356 119 345 106'],
+  [5.5, 'M287 323 Q251 326 221 293'],
+  [5.5, 'M373 307 Q405 309 429 279'],
+  // 细梢枝增强轮廓细腻度
+  [3.5, 'M198 212 Q178 186 172 158'],
+  [3.5, 'M284 218 Q265 168 272 128'],
+  [3.5, 'M372 222 Q382 182 396 154'],
+  [3.5, 'M468 215 Q488 188 498 164'],
+  [3, 'M242 288 Q210 278 190 264'],
+  [3, 'M424 268 Q452 272 478 262'],
 ];
 
-const TRUNK = 'M274 510 Q302 496 307 450 Q311 400 312 340 Q316 304 316 270 Q331 306 329 342 Q324 384 333 430 Q336 482 368 509 Q330 502 310 510Z';
+const TRUNK = 'M258 511 Q296 496 305 448 Q311 398 312 340 Q316 304 316 266 Q332 304 329 342 Q324 384 334 430 Q340 482 382 510 Q334 500 306 511Z';
 
 function randomSource(seed) {
   return () => {
@@ -234,7 +264,22 @@ function ellipse(context, x, y, rx, ry, color, rotation = 0) {
   context.fill();
 }
 
-// 银杏叶：扇形，顶部中央有缺口。(x, y) 为叶片中心，angle 为旋转。
+function paintSparkle(context, x, y, r, color = '#fff9c4') {
+  context.save();
+  context.translate(x, y);
+  context.fillStyle = color;
+  context.beginPath();
+  context.moveTo(0, -r);
+  context.quadraticCurveTo(r * .18, -r * .18, r, 0);
+  context.quadraticCurveTo(r * .18, r * .18, 0, r);
+  context.quadraticCurveTo(-r * .18, r * .18, -r, 0);
+  context.quadraticCurveTo(-r * .18, -r * .18, 0, -r);
+  context.closePath();
+  context.fill();
+  context.restore();
+}
+
+// 银杏叶：扇形，顶部中央有缺口，增加柔和边缘与精细叶脉。
 export function paintGinkgoLeaf(context, x, y, size, angle, color, vein = true) {
   context.save();
   context.translate(x, y);
@@ -251,12 +296,12 @@ export function paintGinkgoLeaf(context, x, y, size, angle, color, vein = true) 
   context.bezierCurveTo(size, -size * .52, size * .2, -size * .3, 0, 0);
   context.fill();
   if (vein) {
-    context.strokeStyle = '#ffffff40';
+    context.strokeStyle = '#ffffff4d';
     context.lineWidth = Math.max(.5, size * .05);
     context.beginPath();
-    for (const spread of [-.55, -.2, .2, .55]) {
+    for (const spread of [-.58, -.24, .24, .58]) {
       context.moveTo(0, 0);
-      context.lineTo(size * spread, -size * .9);
+      context.lineTo(size * spread, -size * .92);
     }
     context.stroke();
   }
@@ -264,104 +309,114 @@ export function paintGinkgoLeaf(context, x, y, size, angle, color, vein = true) 
 }
 
 function paintGround(context) {
+  // 宽阔柔美的多层树荫 + 漏光斑驳阳光
   context.save();
-  context.translate(323, TREE_BASE_Y);
-  context.scale(1, .16);
-  const shade = context.createRadialGradient(0, 0, 7, 0, 0, 104);
-  shade.addColorStop(0, '#263e365e');
-  shade.addColorStop(.43, '#263e363f');
-  shade.addColorStop(1, '#263e3600');
-  ellipse(context, 0, 0, 104, 104, shade);
+  context.translate(324, TREE_BASE_Y + 2);
+  context.scale(1, .165);
+  const wideShade = context.createRadialGradient(0, 0, 20, 0, 0, 178);
+  wideShade.addColorStop(0, '#1e392f54');
+  wideShade.addColorStop(.52, '#22403430');
+  wideShade.addColorStop(1, '#22403400');
+  ellipse(context, 0, 0, 178, 178, wideShade);
+  const coreShade = context.createRadialGradient(0, 0, 8, 0, 0, 92);
+  coreShade.addColorStop(0, '#1b2e2668');
+  coreShade.addColorStop(1, '#1b2e2600');
+  ellipse(context, 0, 0, 92, 92, coreShade);
   context.restore();
+
+  // 斑驳树下日光圆斑
+  for (const [dx, dy, rx, ry] of [[248, 508, 14, 4], [282, 513, 10, 3], [362, 511, 16, 4.2], [405, 506, 11, 3.2]]) {
+    ellipse(context, dx, dy, rx, ry, '#fff8c738');
+  }
 }
 
 function paintTrunk(context) {
-  const bark = context.createLinearGradient(280, 0, 368, 0);
-  bark.addColorStop(0, '#46392f');
-  bark.addColorStop(.28, '#6a5846');
-  bark.addColorStop(.52, '#917d65');
-  bark.addColorStop(.74, '#ab957c');
-  bark.addColorStop(1, '#43372d');
+  const bark = context.createLinearGradient(264, 0, 380, 0);
+  bark.addColorStop(0, '#3e3127');
+  bark.addColorStop(.26, '#655140');
+  bark.addColorStop(.52, '#8d765d');
+  bark.addColorStop(.76, '#b0977b');
+  bark.addColorStop(1, '#41342a');
   const trunk = new Path2D(TRUNK);
   context.fillStyle = bark;
   context.fill(trunk);
   context.save();
   context.clip(trunk);
 
-  // 树冠下方阴影与根部接地暗部，让树干更有纵深感。
-  const verticalShade = context.createLinearGradient(0, 270, 0, 510);
-  verticalShade.addColorStop(0, '#2a20185c');
-  verticalShade.addColorStop(.24, '#2a201800');
-  verticalShade.addColorStop(.82, '#2a201800');
-  verticalShade.addColorStop(1, '#2620184a');
+  // 树冠下方投影与根部接地暗部
+  const verticalShade = context.createLinearGradient(0, 265, 0, 512);
+  verticalShade.addColorStop(0, '#231a136b');
+  verticalShade.addColorStop(.25, '#231a1300');
+  verticalShade.addColorStop(.82, '#231a1300');
+  verticalShade.addColorStop(1, '#1f181154');
   context.fillStyle = verticalShade;
-  context.fillRect(270, 270, 110, 245);
+  context.fillRect(250, 265, 140, 250);
 
-  // 右侧受光面柔和高光带。
-  const sunStrip = context.createLinearGradient(316, 310, 336, 480);
-  sunStrip.addColorStop(0, '#f5e6cf20');
-  sunStrip.addColorStop(.55, '#f5e6cf2a');
-  sunStrip.addColorStop(1, '#f5e6cf08');
+  // 右侧暖阳受光面
+  const sunStrip = context.createLinearGradient(316, 300, 348, 490);
+  sunStrip.addColorStop(0, '#ffeec828');
+  sunStrip.addColorStop(.55, '#ffeec836');
+  sunStrip.addColorStop(1, '#ffeec80c');
   context.fillStyle = sunStrip;
   context.beginPath();
-  context.moveTo(319, 285);
-  context.quadraticCurveTo(327, 365, 332, 445);
-  context.quadraticCurveTo(337, 482, 353, 505);
-  context.lineTo(336, 505);
+  context.moveTo(319, 280);
+  context.quadraticCurveTo(327, 365, 333, 445);
+  context.quadraticCurveTo(340, 482, 362, 507);
+  context.lineTo(340, 507);
   context.quadraticCurveTo(322, 440, 317, 340);
   context.closePath();
   context.fill();
 
-  // 顺着树干走势的曲线树皮沟壑与亮棱。
+  // 顺着树干走势的曲线树皮沟壑与亮棱
   const random = randomSource(77);
   context.lineCap = 'round';
-  for (let line = 0; line < 32; line += 1) {
+  for (let line = 0; line < 38; line += 1) {
     const t = random();
-    const y = 285 + t * 212;
-    const sway = (y - 380) * .04;
-    const x = 304 + sway + (random() - .5) * 32;
-    const length = 16 + random() * 34;
-    const bend = (random() - .5) * 6;
-    const width = .75 + random() * 1.15;
-    context.strokeStyle = '#362a2146';
+    const y = 278 + t * 222;
+    const sway = (y - 380) * .045;
+    const x = 306 + sway + (random() - .5) * 40;
+    const length = 18 + random() * 36;
+    const bend = (random() - .5) * 7;
+    const width = .75 + random() * 1.25;
+    context.strokeStyle = '#33261d4c';
     context.lineWidth = width;
     context.beginPath();
     context.moveTo(x, y);
     context.quadraticCurveTo(x + bend, y + length * .5, x + bend * .5, y + length);
     context.stroke();
-    context.strokeStyle = '#f2e4cf22';
+    context.strokeStyle = '#f8e9d228';
     context.lineWidth = Math.max(.5, width * .65);
     context.beginPath();
-    context.moveTo(x + 1.1, y + 1);
-    context.quadraticCurveTo(x + bend + 1.1, y + length * .5, x + bend * .5 + 1.1, y + length - 1);
+    context.moveTo(x + 1.2, y + 1);
+    context.quadraticCurveTo(x + bend + 1.2, y + length * .5, x + bend * .5 + 1.2, y + length - 1);
     context.stroke();
   }
 
-  // 树节与周边年轮纹理。
-  context.strokeStyle = '#3b2e2452';
-  context.lineWidth = 1.1;
+  // 树节与周围年轮纹理
+  context.strokeStyle = '#3a2b205a';
+  context.lineWidth = 1.2;
   context.beginPath();
-  context.ellipse(319, 396, 3.2, 5.4, .12, 0, Math.PI * 2);
+  context.ellipse(319, 396, 3.6, 6, .12, 0, Math.PI * 2);
   context.stroke();
-  context.fillStyle = '#42332854';
+  context.fillStyle = '#3a2a2060';
   context.beginPath();
-  context.ellipse(319, 396, 1.5, 2.8, .12, 0, Math.PI * 2);
+  context.ellipse(319, 396, 1.8, 3.2, .12, 0, Math.PI * 2);
   context.fill();
-  context.strokeStyle = '#f0dec626';
-  context.lineWidth = .8;
+  context.strokeStyle = '#f4e0c22d';
+  context.lineWidth = .9;
   context.beginPath();
-  context.arc(319.5, 396, 6.8, -.8, 1.1);
+  context.arc(319.5, 396, 7.6, -.8, 1.15);
   context.stroke();
 
-  // 根部几缕苔藓点缀与根叉阴影。
-  for (const [mx, my, rx, ry] of [[292, 503, 7, 2.6], [305, 506, 6, 2.2], [344, 504, 5.5, 2]]) {
-    ellipse(context, mx, my, rx, ry, '#5f764c4a', -.1);
+  // 盘根苔藓与根叉阴影
+  for (const [mx, my, rx, ry] of [[276, 505, 11, 3.5], [296, 507, 9, 3], [344, 505, 9, 2.8], [362, 507, 8, 2.6]]) {
+    ellipse(context, mx, my, rx, ry, '#5b824a62', -.1);
   }
-  context.strokeStyle = '#352a2148';
-  context.lineWidth = 1.4;
+  context.strokeStyle = '#33261d52';
+  context.lineWidth = 1.6;
   for (const [x1, y1, cx, cy, x2, y2] of [
-    [304, 480, 298, 496, 286, 508],
-    [329, 476, 336, 494, 351, 507],
+    [304, 476, 294, 496, 274, 509],
+    [329, 474, 340, 494, 363, 508],
   ]) {
     context.beginPath();
     context.moveTo(x1, y1);
@@ -375,22 +430,42 @@ function paintBranches(context) {
   context.lineCap = 'round';
   for (const [width, path] of branches) {
     const branch = new Path2D(path);
-    if (width > 9) {
+    if (width > 8) {
       context.save();
-      context.translate(width * .08, width * .12);
-      context.strokeStyle = '#3a2e2544';
+      context.translate(width * .08, width * .13);
+      context.strokeStyle = '#35281f48';
       context.lineWidth = width * .92;
       context.stroke(branch);
       context.restore();
     }
-    context.strokeStyle = width > 9 ? '#6b5946' : '#7c6850';
+    context.strokeStyle = width > 9 ? '#675340' : width > 5 ? '#79634b' : '#897258';
     context.lineWidth = width;
     context.stroke(branch);
-    context.strokeStyle = '#f3e5ce28';
-    context.lineWidth = Math.max(1, width * .22);
+    context.strokeStyle = '#f8e9d22c';
+    context.lineWidth = Math.max(.9, width * .24);
     context.save();
     context.translate(-width * .12, -width * .16);
     context.stroke(branch);
+    context.restore();
+  }
+}
+
+// 柔和树冠体积晕底：消除叶片间零散漏空，营造蓬松水彩绘本光感
+function paintCanopyVolume(context, palette) {
+  for (const [x, y, rx, ry] of clusters) {
+    const r = Math.max(rx, ry) * 1.12;
+    const g = context.createRadialGradient(x - rx * .18, y - ry * .28, r * .12, x, y + ry * .08, r);
+    g.addColorStop(0, palette[3] + 'd8');
+    g.addColorStop(.56, palette[2] + 'b8');
+    g.addColorStop(.86, palette[0] + '88');
+    g.addColorStop(1, palette[0] + '00');
+    context.save();
+    context.translate(x, y);
+    context.scale(rx / r * 1.1, ry / r * 1.1);
+    context.beginPath();
+    context.arc(0, 0, r, 0, Math.PI * 2);
+    context.fillStyle = g;
+    context.fill();
     context.restore();
   }
 }
@@ -402,45 +477,73 @@ function paintFoliage(context, phase, treeStyle, season) {
   const gold = treeStyle === 'tree-gold';
   const ginseng = treeStyle === 'tree-ginseng';
   const treasure = season === 'autumn' && (cash || gold || ginseng);
-  const palette = treasure ? (cash ? moneyPalette : gold ? goldPalette : ginsengPalette) : cherry ? cherryPalette : maple ? maplePalettes[season === 'autumn' ? 'autumn' : 'green'] : cash || gold || ginseng ? maplePalettes.green : (leafPalettes[phase] ?? leafPalettes.growing);
-  const paintLeaf = treasure ? (cash ? paintBanknote : gold ? paintGoldTreasure : paintGinsengFruit) : cherry ? paintCherryBlossom : maple ? paintMapleLeaf : paintGinkgoLeaf;
+  const palette = treasure ? (cash ? moneyPalette : gold ? goldPalette : ginsengPalette)
+    : cherry ? cherryPalette
+      : maple ? maplePalettes[season === 'autumn' ? 'autumn' : 'green']
+        : cash || gold || ginseng ? maplePalettes.green
+          : (leafPalettes[phase] ?? leafPalettes.growing);
+  const paintLeaf = treasure ? (cash ? paintBanknote : gold ? paintGoldTreasure : paintGinsengFruit)
+    : cherry ? paintCherryBlossom
+      : maple ? paintMapleLeaf
+        : paintGinkgoLeaf;
   const random = randomSource(2026);
 
   if (ginseng && season === 'autumn') {
-    // 先用绿叶托住仙果，再放大并错开人形果实，远看也能分辨。
+    // 茂密翠绿仙叶托底，再点缀柔和金光与可爱人形仙果
     paintFoliage(context, phase, 'tree-ginseng', 'summer');
     for (const [x, y, rx, ry] of clusters) {
       for (let fruit = 0; fruit < 4; fruit += 1) {
         const angle = random() * Math.PI * 2;
-        const distance = Math.sqrt(random()) * .8;
+        const distance = Math.sqrt(random()) * .78;
         paintGinsengFruit(context, x + Math.cos(angle) * rx * distance,
-          y + Math.sin(angle) * ry * distance, 11 + random() * 4,
-          (random() - .5) * .3, ginsengPalette[1 + Math.floor(random() * 4)]);
+          y + Math.sin(angle) * ry * distance, 12 + random() * 4,
+          (random() - .5) * .28, ginsengPalette[1 + Math.floor(random() * 4)]);
       }
+      if (random() > .4) paintSparkle(context, x + (random() - .5) * rx, y + (random() - .5) * ry, 5 + random() * 4, '#fff7c4');
     }
     return;
   }
 
-  // 底层：较暗的叶片，给树冠体积
+  // 第 1 层：柔和体积底晕，使树冠饱满立体
+  paintCanopyVolume(context, cherry ? cherryPalette : palette);
+
+  // 第 2 层：暗部背光叶片，奠定厚重层次
   for (const [x, y, rx, ry] of clusters) {
-    for (let leaf = 0; leaf < 22; leaf += 1) {
+    for (let leaf = 0; leaf < 26; leaf += 1) {
       const angle = random() * Math.PI * 2;
       const distance = Math.sqrt(random());
       paintLeaf(context, x + Math.cos(angle) * rx * distance,
-        y + ry * .2 + Math.sin(angle) * ry * distance,
-        9 + random() * 5, random() * Math.PI * 2, palette[0], false);
+        y + ry * .22 + Math.sin(angle) * ry * distance,
+        9.5 + random() * 5.2, random() * Math.PI * 2, palette[0], false);
     }
   }
-  // 上层：由下到上逐渐变亮
+  // 第 3 层：中调过渡叶片
   for (const [x, y, rx, ry] of clusters) {
-    for (let leaf = 0; leaf < 34; leaf += 1) {
+    for (let leaf = 0; leaf < 24; leaf += 1) {
       const angle = random() * Math.PI * 2;
       const distance = Math.sqrt(random());
       const px = x + Math.cos(angle) * rx * distance;
       const py = y + Math.sin(angle) * ry * distance;
-      const light = (y - py) / ry * .5 + .5 + (random() - .5) * .55;
-      const shade = Math.max(1, Math.min(4, Math.round(light * 4)));
-      paintLeaf(context, px, py, 7 + random() * 5, random() * Math.PI * 2, palette[shade]);
+      const shade = Math.max(1, Math.min(3, Math.round(1.5 + (y - py) / ry * 1.1 + (random() - .5) * 1.2)));
+      paintLeaf(context, px, py, 8 + random() * 5, random() * Math.PI * 2, palette[shade], true);
+    }
+  }
+  // 第 4 层：受光顶层亮叶
+  for (const [x, y, rx, ry] of clusters) {
+    for (let leaf = 0; leaf < 22; leaf += 1) {
+      const angle = random() * Math.PI * 2;
+      const distance = Math.sqrt(random()) * .92;
+      const px = x + Math.cos(angle) * rx * distance;
+      const py = y - ry * .12 + Math.sin(angle) * ry * distance * .85;
+      const light = (y - py) / ry * .55 + .55 + (random() - .5) * .45;
+      const shade = Math.max(2, Math.min(4, Math.round(light * 4)));
+      paintLeaf(context, px, py, 6.8 + random() * 4.8, random() * Math.PI * 2, palette[shade], true);
+    }
+    // 樱花与金黄树种增加柔美光斑与微光星芒
+    if (cherry) {
+      paintSparkle(context, x + (random() - .5) * rx * 1.1, y - ry * .25 + (random() - .5) * ry * .6, 4.5 + random() * 3, '#fff9fcdd');
+    } else if (treasure || phase === 'fruiting') {
+      paintSparkle(context, x + (random() - .5) * rx * 1.1, y - ry * .2 + (random() - .5) * ry * .7, 5.5 + random() * 4.5, '#fff9c7ee');
     }
   }
 }

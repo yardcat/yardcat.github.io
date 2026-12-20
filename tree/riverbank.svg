@@ -1,21 +1,55 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 108" preserveAspectRatio="none">
-  <path d="M0 88Q74 80 143 85T289 82Q370 71 466 83T630 81Q701 76 780 86T931 80Q1010 73 1082 82T1200 83" fill="none" stroke="#e7e4c1" stroke-width="12" opacity=".38"/>
-  <path d="M0 94Q74 86 143 91T289 88Q370 77 466 89T630 87Q701 82 780 92T931 86Q1010 79 1082 88T1200 89" fill="none" stroke="#6f8668" stroke-width="5" opacity=".39"/>
-  <g fill="#cdd3b3" stroke="#788b78" stroke-width="1.6">
-    <path d="M39 88q8-14 30-12 12 2 17 9-3 7-18 7z"/>
-    <path d="M91 94q8-10 18-8 9 1 12 5-3 6-15 7z"/>
-    <path d="M200 93q8-13 27-10 9 2 12 7-6 7-16 6z"/>
-    <path d="M959 87q11-16 34-12 13 3 19 9-9 7-23 8z"/>
-    <path d="M1029 92q7-8 16-8 10 1 15 7-9 6-21 5z"/>
-    <path d="M1144 91q9-11 25-10 10 2 14 8-4 6-19 6z"/>
+  <defs>
+    <linearGradient id="rb-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2eed2" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#b4c890" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rb-stone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ecead6"/>
+      <stop offset="1" stop-color="#a8b49f"/>
+    </linearGradient>
+  </defs>
+  <!-- 柔和波浪岸沿与湿润水线 -->
+  <path d="M0 84Q74 75 143 81T289 78Q370 67 466 79T630 77Q701 72 780 82T931 76Q1010 69 1082 78T1200 79V108H0Z" fill="url(#rb-edge)"/>
+  <path d="M0 88Q74 80 143 85T289 82Q370 71 466 83T630 81Q701 76 780 86T931 80Q1010 73 1082 82T1200 83" fill="none" stroke="#e9e6c7" stroke-width="11" opacity=".46"/>
+  <path d="M0 95Q74 86 143 92T289 89Q370 78 466 90T630 88Q701 83 780 93T931 87Q1010 80 1082 89T1200 90" fill="none" stroke="#648365" stroke-width="4.5" opacity=".42"/>
+
+  <!-- 岸边圆润卵石组 -->
+  <g fill="url(#rb-stone)" stroke="#6d8271" stroke-width="1.35">
+    <path d="M32 88q9-16 32-13 13 2 18 10-4 8-20 8z"/>
+    <path d="M88 94q8-11 20-9 9 2 13 6-4 7-17 7z"/>
+    <path d="M196 93q8-14 29-11 10 2 13 8-7 7-18 6z"/>
+    <path d="M412 91q7-10 22-8 8 1 11 6-4 6-16 6z"/>
+    <path d="M716 90q8-11 25-9 10 2 12 7-5 6-19 6z"/>
+    <path d="M956 87q11-17 36-13 14 3 20 10-9 8-24 9z"/>
+    <path d="M1028 92q8-9 17-9 11 1 16 8-9 6-22 5z"/>
+    <path d="M1142 91q10-12 27-11 11 2 15 9-5 6-21 6z"/>
   </g>
-  <g fill="none" stroke="#57755d" stroke-width="3.2" stroke-linecap="round" opacity=".8">
-    <path d="M118 93q-3-22-15-35m15 35q1-34 9-49m-9 49q7-19 22-25m-4 23q3-13 12-18"/>
-    <path d="M249 95q-2-18-10-24m10 24q4-18 13-23m-9 21q7-7 13-7"/>
-    <path d="M943 88q1-23-9-39m9 39q4-28 14-39m-14 39q11-16 21-18"/>
-    <path d="M1090 96q-4-20-19-30m19 30q0-32 8-43m-8 43q8-17 18-20"/>
+  <!-- 卵石顶部柔亮高光 -->
+  <g fill="#fffdf0" opacity=".48">
+    <ellipse cx="52" cy="81" rx="11" ry="3.2"/>
+    <ellipse cx="215" cy="85" rx="9" ry="2.6"/>
+    <ellipse cx="978" cy="80" rx="12" ry="3.3"/>
+    <ellipse cx="1161" cy="84" rx="9" ry="2.6"/>
   </g>
-  <g fill="none" stroke="#eef4de" stroke-width="2" stroke-linecap="round" opacity=".46">
-    <path d="M30 71q23-4 49-2m81 7q30-6 69-4m675 0q20-3 41 0m54-7q31-5 59-1m11 10q29-4 54-1"/>
+
+  <!-- 芦苇丛与柔和棕穗 -->
+  <g fill="none" stroke="#4f7254" stroke-width="2.9" stroke-linecap="round" opacity=".84">
+    <path d="M118 93q-4-26-17-42m17 42q0-38 9-54m-9 54q8-22 24-29m-5 27q4-15 14-20"/>
+    <path d="M249 95q-2-20-11-28m11 28q4-21 15-27m-10 25q8-9 15-8"/>
+    <path d="M518 90q-3-16-10-24m10 24q3-20 10-26m-5 24q6-10 12-10"/>
+    <path d="M943 88q1-26-10-44m10 44q4-32 16-44m-16 44q12-18 24-21"/>
+    <path d="M1090 96q-5-24-21-35m21 35q0-36 9-49m-9 49q9-20 20-23"/>
+  </g>
+  <g fill="#a47c4f" opacity=".85">
+    <ellipse cx="127" cy="39" rx="2.6" ry="7" transform="rotate(8 127 39)"/>
+    <ellipse cx="101" cy="52" rx="2.3" ry="6" transform="rotate(-18 101 52)"/>
+    <ellipse cx="959" cy="44" rx="2.7" ry="7.2" transform="rotate(14 959 44)"/>
+    <ellipse cx="1099" cy="47" rx="2.5" ry="6.8" transform="rotate(6 1099 47)"/>
+  </g>
+
+  <!-- 沿岸花草细点与水波反光 -->
+  <g fill="none" stroke="#f2f7e4" stroke-width="2" stroke-linecap="round" opacity=".52">
+    <path d="M28 71q24-4 52-2m80 7q32-6 72-4m228 3q24-3 46 0m390 0q22-3 44 0m54-7q32-5 62-1m12 10q31-4 58-1"/>
   </g>
 </svg>

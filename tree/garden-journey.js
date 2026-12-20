@@ -2,7 +2,7 @@ import { GROWTH_COPY as copy, VISITOR_COPY, STORY_COPY, SEASON_COPY } from './ga
 import { CARE, CHAPTERS, EXPLORATIONS, GUESTS, HELP, PET_GIFTS, SEASONS, SOCIAL, SOUVENIRS, visible } from './growth-rules.mjs?v=1.1.0';
 import { artwork } from './garden-art.js?v=1.1.0';
 import { describe, nameOf } from './growth-ui.js?v=1.0.0';
-import { shashaImage } from './shasha-art.js?v=1.0.2';
+import { shashaImage } from './shasha-art.js?v=1.1.0';
 
 export function createJourney(ui, album) {
   const { body, el, button, row, submit, done, pay, critters, get, showScene, burst, announce } = ui;

@@ -1,6 +1,6 @@
 import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.5.0';
 import { HOUR, LIU_GIFTS, MINUTE, VISIT_WINDOW, visitForSlot, visitSlotAt } from './visitor-schedule.mjs?v=1.0.1';
-import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.0.2';
+import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.0';
 
 const GUESTS = {
   wukong: { fallback: '🐵', arrival: 2100, color: '#ffdc7a' },
@@ -25,13 +25,24 @@ const EXIT_DURATION = 1500;
 const KISS_DURATION = 1250;
 const visitTime = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
-export function createVisitors(scene, { fx, refresh, fetchVisits, claim, previewItem, onStory }) {
+export function createVisitors(scene, { fx, refresh, fetchVisits, claim, previewItem, onStory, onPendingChange }) {
   const layer = scene.querySelector('#visitor-layer');
-  const logToggle = document.querySelector('#visit-log-toggle');
-  const logPanel = document.querySelector('#visit-log-panel');
-  const logList = document.querySelector('#visit-log-list');
-  const logStatus = document.querySelector('#visit-log-status');
-  const logMore = document.querySelector('#visit-log-more');
+  const menuToggle = document.querySelector('#pouch-toggle');
+  const logDot = document.querySelector('#visit-log-dot');
+  const guestsTabDot = document.querySelector('#guests-tab-dot');
+  const logStatus = document.createElement('p');
+  logStatus.className = 'pouch-status';
+  logStatus.setAttribute('role', 'status');
+  logStatus.textContent = '正在查看来访记录…';
+  const logList = document.createElement('ul');
+  logList.className = 'visit-log-pane';
+  logList.setAttribute('aria-label', '后院访客记录');
+  const logMore = document.createElement('button');
+  logMore.type = 'button';
+  logMore.className = 'pouch-shop button';
+  logMore.textContent = '加载更早的来访';
+  logMore.hidden = true;
+  let logContainer = null;
   let current;
   let pending = [];
   let latestSlot;
@@ -79,7 +90,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     clearTimeout(departureTimer);
     readingObserver?.disconnect();
     readingObserver = null;
-    if (actor?.contains(document.activeElement)) scene.querySelector('#pouch-toggle').focus({ preventScroll: true });
+    if (actor?.contains(document.activeElement)) menuToggle?.focus({ preventScroll: true });
     actor?.remove();
     actor = null;
     nextLine = null;
@@ -87,20 +98,32 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
   }
 
   function clearGift() {
-    if (giftButton === document.activeElement) scene.querySelector('#pouch-toggle').focus({ preventScroll: true });
+    if (giftButton === document.activeElement) menuToggle?.focus({ preventScroll: true });
     giftButton?.remove();
     giftButton = null;
     groundSlot = null;
   }
 
-  function showLog(open) {
-    logPanel.hidden = !open;
-    logToggle.setAttribute('aria-expanded', String(open));
+  function renderPendingBadge() {
+    const count = pending.length;
+    const text = count > 99 ? '99+' : String(count);
+    for (const dot of [logDot, guestsTabDot]) {
+      if (!dot) continue;
+      dot.textContent = text;
+      dot.hidden = count === 0;
+    }
+    onPendingChange?.(count);
+  }
+
+  function mountLog(container) {
+    logContainer = container;
+    container.replaceChildren(logStatus, logList, logMore);
+    renderHistory();
+    loadHistory();
   }
 
   function renderHistory() {
     logStatus.textContent = history.length ? '' : '还没有访客来过。';
-    if (nextBefore === null && document.activeElement === logMore) logToggle.focus({ preventScroll: true });
     logMore.hidden = nextBefore === null;
     const focusedSlot = logList.contains(document.activeElement) ? document.activeElement.dataset.visitSlot : null;
     const rows = history.map(record => {
@@ -109,10 +132,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
       const name = document.createElement('button');
       name.type = 'button';
       name.className = 'visit-story';
-      name.addEventListener('click', () => {
-        showLog(false);
-        onStory(record.id);
-      });
+      name.addEventListener('click', () => onStory(record.id));
       name.textContent = VISITOR_COPY.guests[record.id]?.name ?? '访客';
       const timestamp = document.createElement('time');
       const date = new Date(record.at);
@@ -139,6 +159,8 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
           button.disabled = true;
           if (await claim(record.slot)) {
             history = history.map(entry => entry.slot === record.slot ? { ...entry, claimed: true } : entry);
+            pending = pending.filter(entry => entry.slot !== record.slot);
+            renderPendingBadge();
             renderHistory();
           }
           if (button.isConnected) button.disabled = false;
@@ -148,8 +170,8 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
       return row;
     });
     logList.replaceChildren(...rows);
-    if (focusedSlot && !logPanel.hidden) {
-      (logList.querySelector(`button[data-visit-slot="${focusedSlot}"]`) ?? logToggle).focus({ preventScroll: true });
+    if (focusedSlot && logContainer?.isConnected) {
+      logList.querySelector(`button[data-visit-slot="${focusedSlot}"]`)?.focus({ preventScroll: true });
     }
   }
 
@@ -178,21 +200,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     }
   }
 
-  logToggle.addEventListener('click', () => {
-    const open = logPanel.hidden;
-    showLog(open);
-    if (open) loadHistory();
-  });
   logMore.addEventListener('click', () => loadHistory(true));
-  logToggle.parentElement.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || logPanel.hidden) return;
-    event.stopPropagation();
-    showLog(false);
-    logToggle.focus();
-  });
-  document.addEventListener('click', event => {
-    if (!logToggle.contains(event.target) && !logPanel.contains(event.target)) showLog(false);
-  });
   function sparkle(node, color, kind = 'star') {
     const box = node.getBoundingClientRect();
     const yard = scene.getBoundingClientRect();
@@ -505,6 +513,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     legacyLog = treasure.visitorLog ?? [];
     pending = visitSummary?.pending ?? legacyLog.filter(entry => entry.gift && !entry.claimed);
     if (projectedGift && projectedGift.slot <= latestSlot) projectedGift = null;
+    renderPendingBadge();
     scheduleVisit();
     showGroundGift();
   }
@@ -533,5 +542,5 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     }
   }
 
-  return { update, preview, summonLiu, stopPreview, guests, dress };
+  return { update, loadHistory, mountLog, preview, summonLiu, stopPreview, guests, dress };
 }
