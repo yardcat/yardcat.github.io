@@ -26,24 +26,43 @@ export function createSeasons(scene) {
   let current;
 
   function makeWeather(season) {
-    const count = season === 'winter' ? 46 : season === 'spring' ? 18 : 0;
+    const mobile = matchMedia('(max-width: 950px) and (pointer: coarse)').matches;
+    const count = season === 'winter' ? (mobile ? 28 : 44) : season === 'spring' ? (mobile ? 12 : 18) : 0;
     return Array.from({ length: count }, (_, index) => {
       const speck = document.createElement('i');
       // 给雪花错开的初始高度和速度，切到冬天时不用等第一场雪慢慢落下来。
       speck.style.setProperty('--x', `${(index * 37 + 5) % 101}%`);
       if (season === 'winter') {
-        speck.className = 'season-flake';
-        const duration = 8 + (index * 13 % 14);
-        speck.style.setProperty('--fall-time', `${duration}s`);
-        speck.style.setProperty('--fall-delay', `${-duration * ((index * 21 % 47) / 47)}s`);
-        const crystal = index % 3 === 0;
+        // 分远、中、近三层景深：圆点用羽化径向渐变模拟光学虚化，避免满屏 blur 滤镜导致手机发烫。
+        const roll = index % 10;
+        const depth = roll < 2 ? 'near' : roll < 6 ? 'mid' : 'far';
+        speck.className = `season-flake is-${depth}`;
+        const duration = depth === 'near'
+          ? 7.5 + (index * 7 % 30) / 10
+          : depth === 'mid'
+            ? 12 + (index * 11 % 50) / 10
+            : 19 + (index * 13 % 80) / 10;
+        speck.style.setProperty('--fall-time', `${duration.toFixed(1)}s`);
+        speck.style.setProperty('--fall-delay', `${(-duration * ((index * 21 % 47) / 47)).toFixed(2)}s`);
+        const crystal = depth === 'mid' && index % 4 === 0;
         if (crystal) {
           speck.append(snowCrystal(index));
-          speck.style.setProperty('--spin', index % 2 ? '-240deg' : '300deg');
+          speck.style.setProperty('--spin', index % 2 ? '-220deg' : '260deg');
         }
-        speck.style.setProperty('--flake-size', `${crystal ? 12 + index % 10 : 2 + (index * 3 % 5)}px`);
+        const size = depth === 'near'
+          ? 12 + index % 11
+          : depth === 'mid'
+            ? (crystal ? 10 + index % 5 : 4 + index % 5)
+            : 3 + index % 3;
+        speck.style.setProperty('--flake-size', `${size}px`);
+        speck.style.setProperty('--flake-alpha', depth === 'near'
+          ? (0.34 + (index % 3) * .08).toFixed(2)
+          : depth === 'mid'
+            ? (0.74 + (index % 3) * .07).toFixed(2)
+            : (0.36 + (index % 3) * .08).toFixed(2));
         speck.style.setProperty('--rest-y', `${(index * 23 + 8) % 95}%`);
-        speck.style.setProperty('--drift', `${(index % 2 ? -1 : 1) * (12 + index % 23)}px`);
+        const driftSpan = depth === 'near' ? 28 + index % 26 : depth === 'mid' ? 14 + index % 18 : 6 + index % 12;
+        speck.style.setProperty('--drift', `${(index % 2 ? -1 : 1) * driftSpan}px`);
       } else {
         speck.className = 'season-blossom';
         speck.textContent = index % 3 ? '✿' : '❀';

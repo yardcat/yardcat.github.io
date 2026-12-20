@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.47.3">
-  <link rel="stylesheet" href="./growth.css?v=1.10.3">
-  <script type="module" src="./garden.js?v=3.50.3"></script>
+  <link rel="stylesheet" href="./style.css?v=3.47.5">
+  <link rel="stylesheet" href="./growth.css?v=1.10.4">
+  <script type="module" src="./garden.js?v=3.50.5"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.50.3" hidden>v3.50.3</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.50.5" hidden>v3.50.5</span>
     </header>
 
     <div class="garden-layout">
@@ -92,20 +92,29 @@
         <div class="mist m3" aria-hidden="true"></div>
         <svg class="yard-scenery" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
           <defs>
+            <!-- 重绘远岸树种：层次柔弧针叶、有机分团阔叶与通透花枝，避免折线三角纸片感 -->
             <g id="scenery-fir">
-              <path d="M-2 0v-9h4V0Z" class="wood-trunk"/>
-              <path d="M0-58 11-37 7-37 16-23 11-24 20-9 4-5-18-10-9-24-14-23-5-38-9-36Z"/>
-              <path d="M0-58 3-34 0-27 7-15 4-5-18-10-9-24-14-23-5-38-9-36Z" class="wood-light"/>
+              <ellipse class="scenery-shadow" cx="0" cy="0" rx="14" ry="2.4" opacity=".6"/>
+              <path d="M-2.2 0-1.6-14h3.2L2.2 0Z" class="wood-trunk"/>
+              <path d="M0-58Q5-45 12-38Q7-37 4-38Q10-28 17-22Q11-21 6-22Q13-13 21-8Q9-6 0-7Q-10-6-20-8Q-12-13-6-22Q-11-21-16-22Q-9-28-4-38Q-8-37-12-38Q-5-45 0-58Z"/>
+              <path d="M0-58Q-4-45-12-38Q-6-37-2-37Q-8-28-16-22Q-9-21-3-21Q-11-13-20-8Q-9-6-1-7L1-21-2-37Z" class="wood-light"/>
+              <path class="winter-snowcap" d="M-9-40Q0-48 9-40Q2-39-9-40ZM-13-24Q-4-31 4-25Q-4-23-13-24ZM-16-10Q-5-17 5-10Q-6-8-16-10Z" opacity=".88"/>
             </g>
             <g id="scenery-broadleaf">
-              <path d="M-2 0-3-17h5l2 17Z" class="wood-trunk"/>
-              <path d="m-22-16 4-15 14-11 13 2 11 7 5 13-8 10-18 1-16-3Z"/>
-              <path d="m-22-16 4-15 14-11 13 2 2 13-13 10-15 5Z" class="wood-light"/>
+              <ellipse class="scenery-shadow" cx="0" cy="0" rx="16" ry="2.6" opacity=".58"/>
+              <path d="M-2.8 0-2-18Q-5-24-9-27l2-1.8Q-2-25 0-20Q3-25 8-28l1.6 1.8Q4-23 2.2-18L2.8 0Z" class="wood-trunk"/>
+              <path d="M-22-18Q-27-26-19-33Q-17-43-6-43Q2-50 12-44Q23-43 24-32Q30-24 22-16Q15-10 2-12Q-13-9-22-18Z"/>
+              <path d="M-19-24Q-22-33-14-36Q-11-44-1-42Q5-46 11-40Q3-34-4-29Q-11-26-19-24Z" class="wood-light"/>
+              <path d="M-6-14Q4-12 15-14Q24-18 22-27Q15-20 4-21Q-2-18-6-14Z" fill="#1b2b27" opacity=".16"/>
+              <path class="winter-snowcap" d="M-16-35Q-8-45 3-41Q12-46 19-37Q10-37 2-38Q-8-36-16-35Z" opacity=".82"/>
             </g>
             <g id="scenery-blossom">
-              <path d="M-2.5 0-3.5-18h7l2 18Z" class="wood-trunk"/>
-              <path d="M-26-18q-2-18 14-23 11-12 24-2 17 2 17 19-4 13-22 13-24 4-33-7Z" class="wood-blossom"/>
-              <path d="M-21-22q0-14 13-18 10-9 19-1-12 3-17 14-10 3-15 5Z" class="wood-blossom-light"/>
+              <ellipse class="scenery-shadow" cx="0" cy="0" rx="15" ry="2.5" opacity=".5"/>
+              <path d="M-2.6 0-1.8-18Q-7-25-13-30l2-1.6Q-5-27-1-22Q2-28 9-33l1.6 1.8Q4-26 2-18L2.6 0Z" class="wood-trunk"/>
+              <path d="M-24-22Q-28-31-19-36Q-16-44-7-43Q0-50 10-44Q19-45 23-36Q29-29 22-21Q14-16 6-20Q0-15-9-19Q-18-16-24-22Z" class="wood-blossom"/>
+              <path d="M-21-26Q-23-34-15-37Q-11-44-2-42Q5-45 11-39Q4-36-2-31Q-11-30-21-26Z" class="wood-blossom-light"/>
+              <circle cx="-13" cy="-24" r="5" class="wood-blossom-light" opacity=".55"/>
+              <circle cx="14" cy="-28" r="4.5" class="wood-blossom-light" opacity=".45"/>
             </g>
           </defs>
           <!-- 远岸林带错开留白，左侧衬小木屋与花树，右侧衬石拱桥与小农舍 -->
@@ -136,14 +145,17 @@
               <use href="#scenery-blossom" transform="translate(1078 207) scale(.86 .8)"/>
               <use href="#scenery-broadleaf" transform="translate(1176 208) scale(.98 .76)"/>
             </g>
-            <!-- 右远角奶油墙红瓦小农舍（呼应设计图远景农舍） -->
+            <!-- 右远角奶油墙红瓦小农舍：基线与檐口平行，右侧沿同一透视斜率向右上收拢 -->
             <g class="far-cottage" transform="translate(1090 162) scale(.82)">
-              <path fill="#f5ead4" d="M8 28 24 14 48 28V52H8Z"/>
-              <path fill="#d6c2a5" d="M48 28 70 22V47L48 52Z"/>
-              <path fill="#d97f5c" d="M2 30 24 10 52 10 74 24 48 31 24 16 6 32Z"/>
-              <path class="winter-snowcap" d="M2 29 24 9 52 9 74 23 48 30 24 15 6 31Z"/>
-              <rect x="20" y="34" width="10" height="11" rx="1" class="cottage-window"/>
-              <rect x="55" y="31" width="8" height="9" rx="1" class="cottage-window"/>
+              <ellipse class="scenery-shadow" cx="38" cy="52" rx="36" ry="4.5" opacity=".75"/>
+              <path fill="#f3e9d6" d="M10 29 29 14 48 29V51H10Z"/>
+              <path fill="#d2bfa6" d="M48 29 70 25V47L48 51Z"/>
+              <path fill="#b86c57" d="M5 30 29 11 53 11 73 25 48 30 29 15 8 31Z"/>
+              <path fill="#d4846c" d="M29 11 53 11 73 25 48 30Z"/>
+              <path fill="#a39382" d="M42 9h8v9l-8 1Z"/>
+              <path class="winter-snowcap" d="M5 29 29 10 53 10 73 24 48 29 29 14 8 30Z"/>
+              <rect x="23" y="34" width="10" height="10" rx="1" class="cottage-window"/>
+              <path d="M55 32 63 30.5V39L55 40.5Z" class="cottage-window"/>
             </g>
           </g>
           <!-- 远岸细木栅栏 -->
@@ -152,17 +164,17 @@
             <path d="M136 194v16m16-16v16m16-16v16m16-16v16m112-15v16m18-16v16m18-16v16m712-16v16m18-16v16m18-16v16m18-16v16"/>
           </g>
         </svg>
-        <!-- 左岸木屋：独立等比 SVG，窗灯与炊烟随昼夜/四季切换 -->
+        <!-- 左岸木屋：统一柔和两点透视（正面水平平行地平线，右侧沿统一斜率向右上收拢） -->
         <svg class="yard-cabin-svg" id="yard-cabin" viewBox="0 0 140 112" aria-hidden="true">
           <defs>
             <linearGradient id="yc-wall-l" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#fff4df"/><stop offset="1" stop-color="#e3cba6"/>
+              <stop offset="0" stop-color="#f7efe0"/><stop offset="1" stop-color="#e0ccb0"/>
             </linearGradient>
             <linearGradient id="yc-wall-r" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#e2cbb0"/><stop offset="1" stop-color="#bfa483"/>
+              <stop offset="0" stop-color="#d7c2aa"/><stop offset="1" stop-color="#b99f83"/>
             </linearGradient>
             <linearGradient id="yc-roof" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#dc8865"/><stop offset="1" stop-color="#a85643"/>
+              <stop offset="0" stop-color="#c98068"/><stop offset="1" stop-color="#9a5343"/>
             </linearGradient>
             <radialGradient id="scenery-lamplight">
               <stop offset="0" stop-color="#ffe2a2" stop-opacity=".95"/>
@@ -170,69 +182,82 @@
               <stop offset="1" stop-color="#ffd58c" stop-opacity="0"/>
             </radialGradient>
           </defs>
-          <ellipse class="scenery-shadow" cx="70" cy="100" rx="56" ry="7"/>
-          <path class="cabin-smoke" d="M92 31c-5-8 4-11 2-18s-5-8 1-12"/>
+          <ellipse class="scenery-shadow" cx="70" cy="97" rx="54" ry="7.5" opacity=".88"/>
+          <path class="cabin-smoke" d="M92 26c-5-8 4-11 2-18s-5-8 1-12"/>
           <g class="scenery-building">
-            <path fill="#6d9968" d="M18 93Q20 82 29 85Q35 79 42 87V97H18Z"/>
-            <path fill="#86b078" d="M22 92Q25 85 31 88Q36 84 38 93Z"/>
-            <path fill="#638e5f" d="M106 92Q109 82 117 85Q124 81 126 94Z"/>
-            <path fill="#cfc2b0" d="M84 31 98 30V54L84 56Z"/>
-            <path fill="#a39382" d="M91 30.5 98 30V54L91 55Z"/>
-            <path fill="#8e604c" d="M82 28 100 27 101 33 82 34Z"/>
-            <path fill="url(#yc-wall-l)" d="M26 61 52 40 88 61V95L56 102 26 94Z"/>
-            <path fill="url(#yc-wall-r)" d="M88 61 114 52V88L88 95Z"/>
-            <path fill="#8f624633" d="M26 61 88 61V67L26 65Z"/>
-            <path fill="none" stroke="#996d4d" stroke-width="1.5" opacity=".68" d="M29 63V93M86 62V94M26 78H88M52 41V61M111 54V88"/>
-            <path fill="#9d9d8e" d="M25 90 56 98 88 90 115 85V91L88 97 56 104 25 95Z"/>
-            <path fill="#805337" d="M36 96V76a9 9 0 0 1 18 0v23Z"/>
-            <path fill="#5d3a26" d="M38.5 96V77a6.5 6.5 0 0 1 13 0v20Z"/>
-            <circle cx="48.5" cy="86" r="1.4" fill="#ffe188"/>
-            <path fill="#b8694e" d="M32 74Q45 66 58 72L57 75Q45 71 33 77Z"/>
-            <path fill="#7c5238" d="M62 71 79 69V86L62 89Z"/>
-            <path class="cottage-window" d="M64 73 77 71V84L64 87Z"/>
-            <path fill="#7c5238" d="M69.5 72h2v14h-2Zm-5.5 7 13-2v2l-13 2Z"/>
-            <path fill="#915f40" d="M61 87 80 84v4l-19 3Z"/>
-            <path fill="#6d9c5f" d="M63 86q4-4 7 0 6-4 9-1v1l-16 2Z"/>
-            <ellipse cx="101" cy="72" rx="5" ry="6" fill="#7c5238"/>
-            <ellipse cx="101" cy="72" rx="3.4" ry="4.2" class="cottage-window"/>
-            <path fill="#7d3b2d" d="M18 64 49 35 101 33 120 54 88 66 52 45 24 66Z"/>
-            <path fill="url(#yc-roof)" d="M20 61 49 33 101 32 118 51 88 63 52 42 26 63Z"/>
-            <path fill="#984d3b" d="M49 33 101 32 118 51 88 63Z"/>
-            <path fill="none" stroke="#ffd8b4" stroke-width="1.4" stroke-linecap="round" opacity=".55" d="M56 38h38m-32 7h40m-31 7h34"/>
-            <path fill="#f0d9b8" d="M69 44 79 37 88 44V52L69 54Z"/>
-            <path fill="#a3523f" d="M66 45 79 35 91 44 79 40Z"/>
-            <path class="cottage-window" d="M74.5 45h8v6.5h-8Z"/>
-            <path class="winter-snowcap" d="M19 60 49 32 101 31 118 50 88 62 52 41 25 62ZM66 44 79 34 91 43 79 39ZM82 28l19-1v4l-19 1Z"/>
+            <!-- 接地灌木 -->
+            <path fill="#678d63" d="M16 92Q19 82 28 85Q33 80 39 87V96H16Z"/>
+            <path fill="#7fa574" d="M19 91Q23 85 29 88Q33 84 35 92Z"/>
+            <path fill="#5d835b" d="M104 89Q108 80 116 83Q122 79 125 91V92L104 92Z"/>
+            <!-- 烟囱：底端按右侧屋面坡度贴合 -->
+            <path fill="#c8bcae" d="M85 27 97 25V47L85 49Z"/>
+            <path fill="#9f9284" d="M91.5 26 97 25V47L91.5 48Z"/>
+            <path fill="#7f5747" d="M83 24 99 22 100 27 83 29Z"/>
+            <!-- 正墙（水平基准）与侧墙（右收斜率 -8/26） -->
+            <path fill="url(#yc-wall-l)" d="M28 60 57 38 86 60V94H28Z"/>
+            <path fill="url(#yc-wall-r)" d="M86 60 112 52V86L86 94Z"/>
+            <path fill="#78583e2e" d="M28 60 86 60V65L28 65Z"/>
+            <path fill="none" stroke="#8d6b50" stroke-width="1.35" opacity=".56" d="M30 61V92M84 61V92M28 76H86M110 53V86"/>
+            <!-- 石基：严格平行墙脚线 -->
+            <path fill="#96968a" d="M27 89H86L113 81V86L86 95H27Z"/>
+            <!-- 拱门（正墙左侧，底边水平） -->
+            <path fill="#76513a" d="M36 94V76a8.5 8.5 0 0 1 17 0v18Z"/>
+            <path fill="#563928" d="M38.5 94V77a6 6 0 0 1 12 0v17Z"/>
+            <circle cx="48" cy="84" r="1.3" fill="#ffe188"/>
+            <path fill="#a4614b" d="M33 74Q44.5 67 56 74L55 76.5Q44.5 71 34 76.5Z"/>
+            <!-- 正窗：严格水平对齐 -->
+            <rect x="61" y="70" width="17" height="15" rx="1" fill="#73513a"/>
+            <rect x="63" y="72" width="13" height="11" class="cottage-window"/>
+            <path fill="#73513a" d="M68.8 72h1.4v11h-1.4Zm-5.8 4.8h13v1.4H63Z"/>
+            <rect x="60" y="84" width="19" height="3.2" rx=".8" fill="#855e43"/>
+            <path fill="#678f5c" d="M62 84q3.5-3.5 7 0 5-3.5 8-.6V84Z"/>
+            <!-- 侧墙圆窗：按侧墙斜率轻微透视压扁 -->
+            <ellipse cx="99" cy="69.5" rx="4.4" ry="5.6" fill="#73513a"/>
+            <ellipse cx="99" cy="69.5" rx="3" ry="4" class="cottage-window"/>
+            <!-- 屋顶：左山墙前檐与右坡屋脊平行侧墙斜率（向右上收敛） -->
+            <path fill="#6e3a2e" d="M21 63 57 34 90 28 119 52 86 63 57 41 26 64Z"/>
+            <path fill="url(#yc-roof)" d="M22 60 57 32 90 26 118 49 86 60 57 38 28 60Z"/>
+            <path fill="#8e4c3d" d="M57 32 90 26 118 49 86 60Z"/>
+            <path fill="none" stroke="#f0d1b8" stroke-width="1.2" stroke-linecap="round" opacity=".46" d="M62 36l28-5.5m-24 11 32-6.5m-26 12 34-7"/>
+            <!-- 老虎窗 -->
+            <path fill="#ebd9be" d="M71 42 80 35 88 42V50L71 53Z"/>
+            <path fill="#954e3f" d="M68 43 80 33 91 41 80 37Z"/>
+            <rect x="76" y="42.5" width="7" height="6" class="cottage-window"/>
+            <path class="winter-snowcap" d="M21 59 57 31 90 25 118 48 86 59 57 37 27 59ZM68 42 80 32 91 40 80 36ZM83 24l16-2v4l-16 2Z"/>
           </g>
-          <ellipse class="scenery-lamplight" cx="71" cy="79" rx="22" ry="16"/>
-          <ellipse class="scenery-lamplight" cx="101" cy="72" rx="14" ry="11"/>
+          <ellipse class="scenery-lamplight" cx="69.5" cy="77.5" rx="21" ry="15"/>
+          <ellipse class="scenery-lamplight" cx="99" cy="69.5" rx="13" ry="10"/>
         </svg>
-        <!-- 右岸石拱桥：独立等比 SVG，永远保持圆弧石拱不变形 -->
+        <!-- 右岸石拱桥：补充拱洞内壁纵深弧面与左右桥台接地石块 -->
         <svg class="yard-bridge-svg" viewBox="0 0 240 104" aria-hidden="true">
           <defs>
             <linearGradient id="br-stone" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#ebe5d5"/><stop offset="1" stop-color="#b9b5a6"/>
+              <stop offset="0" stop-color="#e9e2d2"/><stop offset="1" stop-color="#b4b0a0"/>
             </linearGradient>
             <linearGradient id="br-shade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#8b8e84"/><stop offset="1" stop-color="#646d68"/>
+              <stop offset="0" stop-color="#5d6460"/><stop offset="1" stop-color="#404b4b"/>
             </linearGradient>
           </defs>
+          <ellipse class="scenery-shadow" cx="120" cy="94" rx="112" ry="6" opacity=".65"/>
           <g class="scenery-building">
-            <!-- 桥身与拱洞 -->
-            <path fill="url(#br-stone)" stroke="#7c7d71" stroke-width="1.6" stroke-linejoin="round"
+            <!-- 左右岸土坡衔接桥台 -->
+            <path fill="#7c8f73" d="M0 94Q18 76 42 78L46 95H0ZM194 95L198 78Q222 76 240 94V95Z"/>
+            <path fill="url(#br-stone)" stroke="#737468" stroke-width="1.4" stroke-linejoin="round"
               d="M6 84Q60 46 120 44T234 84V94H172A52 42 0 0 0 68 94H6Z"/>
-            <path fill="url(#br-shade)" d="M68 94A52 42 0 0 1 172 94H162A44 35 0 0 0 78 94Z"/>
+            <!-- 拱洞暗部内壁：增加桥身前后厚度纵深感 -->
+            <path fill="url(#br-shade)" d="M68 94A52 42 0 0 1 172 94H158A40 32 0 0 0 82 94Z"/>
+            <path fill="#2d3b42" opacity=".32" d="M82 94A40 32 0 0 1 158 94Z"/>
             <!-- 拱圈石块勾线 -->
-            <path fill="none" stroke="#858376" stroke-width="1.3" opacity=".7"
+            <path fill="none" stroke="#858376" stroke-width="1.2" opacity=".66"
               d="M61 94A59 48 0 0 1 179 94M78 65l-6-8M95 54l-4-9M120 49v-9M145 54l4-9M162 65l6-8"/>
-            <path fill="none" stroke="#f8f4e8" stroke-width="1.6" opacity=".6"
+            <path fill="none" stroke="#f5f0e2" stroke-width="1.4" opacity=".52"
               d="M22 81h20m154 0h20M44 72h16m120 0h16"/>
             <!-- 拱顶桥面与石栏杆 -->
             <path fill="none" stroke="#d5cfc0" stroke-width="5.5" stroke-linecap="round"
               d="M6 74Q60 36 120 34T234 74"/>
-            <path fill="none" stroke="#7d7c70" stroke-width="1.5" stroke-linecap="round"
+            <path fill="none" stroke="#757468" stroke-width="1.4" stroke-linecap="round"
               d="M6 71Q60 33 120 31T234 71M6 77Q60 39 120 37T234 77"/>
-            <g fill="#dfd9c9" stroke="#7d7c70" stroke-width="1.2">
+            <g fill="#ded7c7" stroke="#757468" stroke-width="1.1">
               <rect x="10" y="68" width="9" height="12" rx="1.5"/>
               <rect x="48" y="48" width="8" height="12" rx="1.5"/>
               <rect x="86" y="34" width="8" height="12" rx="1.5"/>
@@ -301,9 +326,9 @@
                 M8-62Q-13-100-44-75Q-21-100 5-74L11-67ZM11-54Q17-91 49-77Q23-93 9-68Z"/>
               <path fill="none" stroke="#78634b" stroke-width="2" stroke-linecap="round" d="M-42-69Q-34-84-14-83L-17-70M5-74L5-88Q13-94 21-80L27-69M35-79Q50-83 52-69L58-58"/>
               <g class="willow-leaves">
-                <path fill="var(--willow-shade)" d="M-75-36Q-78-73-46-79Q-31-98-9-92Q15-112 37-87Q61-86 71-60Q84-53 81-32L65-47 57-38Q44-63 28-51L23-64 7-54Q-5-69-17-61L-25-49-30-61Q-53-68-62-43L-64-53Z"/>
-                <path fill="var(--willow-leaf)" d="M-70-55Q-63-78-43-76Q-27-99-6-90Q15-112 37-85Q53-86 63-64Q49-76 36-62Q26-77 12-70L3-60Q-14-83-35-65Q-56-75-70-55Z"/>
-                <path fill="var(--willow-tip)" d="M-49-72Q-37-99-6-90Q15-112 37-85Q13-98 4-78Q-15-93-28-79L-27-84Z"/>
+                <path fill="var(--willow-shade)" d="M-70-42Q-74-68-48-76Q-32-96-10-90Q12-104 34-88Q58-82 66-58Q74-42 62-36Q46-46 28-44Q4-40-18-45Q-44-40-70-42Z" opacity=".92"/>
+                <path fill="var(--willow-leaf)" d="M-64-54Q-60-76-38-78Q-22-96-2-88Q18-100 38-82Q54-78 60-58Q44-68 28-60Q12-74-6-66Q-28-78-46-64Q-56-62-64-54Z"/>
+                <path fill="var(--willow-tip)" d="M-42-74Q-28-94-4-88Q16-100 36-82Q16-90-2-79Q-22-88-42-74Z" opacity=".88"/>
               </g>
               <g class="willow-fronds">
                 <use href="#willow-bough" transform="translate(-53 -70) scale(1.22 1.03)"/>
@@ -415,15 +440,17 @@
                 <use href="#scenery-forest"/>
               </g>
               <!-- 石拱桥圆拱倒影：锚定桥底中心至右岸水线 x=858 -->
-              <g transform="translate(858 18) scale(.76 -.62) translate(-120 -90)" opacity=".68">
-                <path fill="#b9b5a6" d="M6 84Q60 46 120 44T234 84V94H172A52 42 0 0 0 68 94H6Z"/>
-                <path fill="#5d787d" opacity=".4" d="M68 94A52 42 0 0 1 172 94Z"/>
+              <g transform="translate(858 18) scale(.76 -.62) translate(-120 -94)" opacity=".68">
+                <path fill="#b4b0a0" d="M6 84Q60 46 120 44T234 84V94H172A52 42 0 0 0 68 94H6Z"/>
+                <path fill="#455659" opacity=".52" d="M68 94A52 42 0 0 1 172 94Z"/>
               </g>
-              <!-- 左岸木屋暖光倒影：锚定屋底中心至左岸水线 x=228 -->
-              <g transform="translate(228 18) scale(.78 -.54) translate(-70 -96)" opacity=".62">
-                <rect x="26" y="45" width="88" height="46" fill="#d8c09c"/>
-                <polygon points="18,60 52,32 104,32 118,52 88,62" fill="#b4604a"/>
-                <rect x="64" y="68" width="14" height="16" class="cottage-window"/>
+              <!-- 左岸木屋暖光倒影：匹配新透视轮廓，锚定屋底中心至左岸水线 x=228 -->
+              <g transform="translate(228 18) scale(.78 -.54) translate(-70 -94)" opacity=".62">
+                <path fill="#dfd0b8" d="M28 60 57 38 86 60V94H28Z"/>
+                <path fill="#bca388" d="M86 60 112 52V86L86 94Z"/>
+                <path fill="#a35d4b" d="M22 60 57 32 90 26 118 49 86 60 57 38 28 60Z"/>
+                <rect x="63" y="72" width="13" height="11" class="cottage-window"/>
+                <ellipse cx="99" cy="69.5" rx="3" ry="4" class="cottage-window"/>
               </g>
               <use href="#bank-ends" transform="translate(0 18) scale(1 -.72) translate(0 -18)"/>
               <use href="#bank-east" transform="translate(0 16) scale(1 -.72) translate(0 -16)"/>

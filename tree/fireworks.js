@@ -263,10 +263,23 @@ export function createFireworks(canvas, scene) {
     }
   }
 
+  const isPaused = () => document.hidden
+    || document.documentElement.dataset.scenePaused === '1'
+    || document.documentElement.dataset.sceneOffscreen === '1';
+
   function start() {
-    if (frameId || motion.matches) return;
+    if (frameId || motion.matches || isPaused()) return;
     last = performance.now();
     frameId = requestAnimationFrame(draw);
+  }
+
+  function syncPause() {
+    if (isPaused()) {
+      cancelAnimationFrame(frameId);
+      frameId = 0;
+    } else if (rockets.length || sparks.length || flashes.length) {
+      start();
+    }
   }
 
   function launch(count = 5) {
@@ -281,6 +294,8 @@ export function createFireworks(canvas, scene) {
 
   const observer = new ResizeObserver(resize);
   observer.observe(scene);
+  document.addEventListener('visibilitychange', syncPause);
+  document.addEventListener('garden:pause', syncPause);
   resize();
   window.addEventListener('pagehide', () => {
     timers.forEach(clearTimeout);

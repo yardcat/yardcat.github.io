@@ -475,17 +475,29 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   text-align: center;
   cursor: pointer;
   touch-action: manipulation;
-  filter: brightness(calc(1 - var(--night, 0) * .24));
+  filter: var(--actor-filter, brightness(calc(1 - var(--night, 0) * .3)));
   transition: filter .2s ease;
 }
-.yard-liu-guard:is(:hover, :focus-visible) { filter: brightness(1.06) drop-shadow(0 0 .35rem rgba(255, 224, 130, .75)); }
+.yard-liu-guard::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 14%;
+  right: 14%;
+  bottom: 2%;
+  height: 14%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 52%, var(--actor-shadow-core, rgba(24, 38, 28, .54)) 0%, var(--actor-shadow-soft, rgba(32, 50, 38, .28)) 50%, transparent 75%);
+  pointer-events: none;
+}
+.yard-liu-guard:is(:hover, :focus-visible) { filter: var(--actor-filter, none) brightness(1.08) drop-shadow(0 0 .35rem rgba(255, 224, 130, .75)); }
 .scene.is-digging .yard-liu-guard { pointer-events: none; }
 .scene:has(.visitor[data-guest="liu-suifeng"]) .yard-liu-guard { visibility: hidden; }
 .yard-liu-guard img {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 .22rem .3rem rgba(42, 54, 46, .34));
+  filter: drop-shadow(0 .16rem .22rem rgba(24, 34, 28, .24));
   transform-origin: center bottom;
 }
 .yard-liu-guard.is-alert img { filter: drop-shadow(0 0 .36rem rgba(238, 92, 108, .55)) drop-shadow(0 .22rem .3rem rgba(42, 22, 22, .38)); }
@@ -1014,7 +1026,13 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   width: 100%;
   height: auto;
   pointer-events: none;
-  filter: brightness(calc(1 - var(--night, 0) * .36)) saturate(calc(1 - var(--night, 0) * .18));
+  filter: brightness(calc(1 - var(--night, 0) * .38)) saturate(calc(.86 - var(--night, 0) * .22));
+}
+.scene[data-season="winter"] :is(.farm-bed-svg, .ranch-pen-svg, .field-front) {
+  filter: brightness(calc(.96 - var(--night, 0) * .36)) saturate(calc(.64 - var(--night, 0) * .16)) contrast(.96);
+}
+.scene[data-period="dusk"] :is(.farm-bed-svg, .ranch-pen-svg, .field-front) {
+  filter: brightness(.92) sepia(.14) saturate(.92);
 }
 .field-front, .yard-plot-crops, .yard-ranch-herd { position: absolute; inset: 0; }
 .field-front { transition: filter .2s ease; }

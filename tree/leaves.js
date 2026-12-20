@@ -1,6 +1,7 @@
 import { paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintBanknote, paintGoldTreasure, paintGinsengFruit, leafPalettes, maplePalettes, cherryPalette, moneyPalette, goldPalette, ginsengPalette } from './tree-art.js?v=3.2.0';
 
-const FRAME_MS = 1000 / 30;
+const COARSE_MOBILE = matchMedia('(max-width: 950px) and (pointer: coarse)');
+const FRAME_MS = COARSE_MOBILE.matches ? 1000 / 20 : 1000 / 30;
 // 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
 const isPaused = () => document.hidden
   || document.documentElement.dataset.scenePaused === '1'

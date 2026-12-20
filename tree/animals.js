@@ -2,7 +2,8 @@ import { ANIMAL_COPY, GROWTH_COPY } from './garden-copy.mjs?v=1.5.0';
 import { bondStage } from './growth-rules.mjs?v=1.1.0';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
-const FRAME_MS = 1000 / 30;
+const COARSE_MOBILE = matchMedia('(max-width: 950px) and (pointer: coarse)');
+const FRAME_MS = COARSE_MOBILE.matches ? 1000 / 20 : 1000 / 30;
 // 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
 const isPaused = () => document.hidden
   || document.documentElement.dataset.scenePaused === '1'
@@ -692,8 +693,8 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     }
     for (const agent of agents) {
       const gap = agent.el.offsetWidth / 2 + 4;
-      // 握手动画保存的是旧布局下的像素偏移，围栏重排时回到当前安全落点。
-      agent.pawMove?.cancel();
+      // 握手动画保存的是旧布局下的像素偏移，围栏重排时统一清理并回到当前安全落点。
+      agent.clearPaw?.();
       agent.left = Math.max(agent.area[0], (left + gap) / hostWidth * 100);
       agent.right = Math.min(agent.area[1], (right - gap) / hostWidth * 100);
       agent.groundInset = agent.el.offsetHeight * ATLAS_BASE_INSET / ground.height * 100;
@@ -851,40 +852,69 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
 
   function offerPaw(agent, direction, walker, sprite) {
     const { el } = agent;
-    pauseAI(agent, 3200);
+    // 结束握手后多留一点站定缓冲，避免 AI 立即起步行走产生滑步漂移。
+    pauseAI(agent, 5200);
     agent.facing = -direction;
     renderPet(agent);
     const pet = el.getBoundingClientRect();
     const girl = sprite.getBoundingClientRect();
-    // 两张图都按右朝向制作。用缩放后的手心、爪尖对位，不依赖手机抬高后的地面坐标。
+    // 两张图都按右朝向制作。仅在水平方向凑近到手心位置并直接落定真实坐标，
+    // 不再用垂直位移悬空或结束回弹，彻底消除握手后的漂移感。
     const palmX = girl.left + girl.width * (.5 + direction * .31);
-    const palmY = girl.top + girl.height * .675;
     const pawX = pet.left + pet.width * (.5 - direction * .30);
-    const pawY = pet.top + pet.height * .60;
     const scale = pet.width / el.offsetWidth;
-    const targetX = lawnX(agent, agent.x + (palmX - pawX) / hostWidth * 100);
-    const contact = `translate(${(targetX - agent.x) * hostWidth / 100 / scale}px, ${(palmY - pawY) / scale}px)`;
+    const startX = agent.x;
+    const targetX = lawnX(agent, startX + (palmX - pawX) / hostWidth * 100);
+    const offsetX = (targetX - startX) * hostWidth / 100 / scale;
     const move = el.animate([
-      { transform: 'none', easing: 'ease-out' }, { transform: contact, offset: .17 },
-      { transform: contact, offset: .84, easing: 'ease-in-out' }, { transform: 'none' },
-    ], { duration: 3200 });
-    agent.pawMove = move;
-    el.style.setProperty('--paw-depth', Number(walker.style.zIndex) + 1);
-    el.classList.add('is-greeting');
+      { transform: 'translateX(0)', easing: 'ease-out' },
+      { transform: `translateX(${offsetX}px)` },
+    ], { duration: 260, fill: 'forwards' });
+    let done = false;
     const lift = setTimeout(() => {
+      if (done) return;
       el.classList.add('is-giving-paw');
       hooks.fx?.burst(...center(el, true), 'heart', 4);
-    }, 560);
-    const lower = setTimeout(() => el.classList.remove('is-giving-paw'), 2650);
-    return () => {
+    }, 320);
+    const lower = setTimeout(() => {
+      if (done) return;
+      el.classList.remove('is-giving-paw');
+    }, 2700);
+    const commitSpot = () => {
+      if (done) return;
+      // 凑近完成瞬间把水平落点写入真实坐标，之后不再挂着 transform 偏移。
+      agent.x = targetX;
+      agent.tx = targetX;
+      agent.ty = agent.y;
+      move.cancel();
+      renderPet(agent);
+    };
+    move.onfinish = commitSpot;
+    const clear = () => {
+      if (done) return;
+      done = true;
       clearTimeout(lift);
       clearTimeout(lower);
+      move.onfinish = null;
       move.cancel();
       agent.pawMove = null;
+      agent.clearPaw = null;
       el.classList.remove('is-greeting', 'is-giving-paw');
       el.style.removeProperty('--paw-depth');
-      if (agent.mode === 'busy') agent.timer = 0;
+      agent.x = targetX;
+      agent.tx = targetX;
+      agent.ty = agent.y;
+      renderPet(agent);
+      if (agent.mode === 'busy') {
+        agent.mode = 'idle';
+        agent.timer = rand(1.6, 2.8);
+      }
     };
+    agent.pawMove = move;
+    agent.clearPaw = clear;
+    el.style.setProperty('--paw-depth', Number(walker.style.zIndex) + 1);
+    el.classList.add('is-greeting');
+    return clear;
   }
 
   function petNear(walkerRect) {

@@ -214,13 +214,29 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   }
 
   function update() {
-    const visible = ready && !performing && !sleeping && !document.hidden
-      && document.documentElement.dataset.scenePaused !== '1'
-      && document.documentElement.dataset.sceneOffscreen !== '1';
-    if (!visible || motion.matches) stopWalking();
-    walker.hidden = !visible;
-    if (visible) syncDepth();
-    if (visible && !motion.matches && !leg && pose === 'walk') {
+    const shown = ready && !performing && !sleeping;
+    const paused = document.hidden
+      || document.documentElement.dataset.scenePaused === '1'
+      || document.documentElement.dataset.sceneOffscreen === '1';
+    walker.hidden = !shown;
+    if (!shown || motion.matches) {
+      stopWalking();
+      return;
+    }
+    if (paused) {
+      // 弹出菜单/弹窗时保留沙沙定格在当前画面，只暂停动画与定时任务，关闭后无缝续走。
+      clearTimeout(timer);
+      cancelAnimationFrame(depthFrame);
+      leg?.animation.pause();
+      return;
+    }
+    if (leg) {
+      leg.animation.play();
+      trackDepth();
+      return;
+    }
+    syncDepth();
+    if (pose === 'walk') {
       clearTimeout(timer);
       timer = setTimeout(() => {
         const target = findTouchTarget();

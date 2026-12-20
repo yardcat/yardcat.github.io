@@ -1,11 +1,11 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.5.0';
 ﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.2.0';
-import { createLeafLayer } from './leaves.js?v=3.1.13';
+import { createLeafLayer } from './leaves.js?v=3.1.14';
 import { createGroundDepth } from './ground-depth.js?v=1.0.0';
-import { createCritters } from './animals.js?v=3.8.1';
+import { createCritters } from './animals.js?v=3.8.3';
 import { createSky } from './sky.js?v=3.1.6';
 import { createFx } from './fx.js?v=3.1.3';
-import { createFireworks } from './fireworks.js?v=3.6.0';
+import { createFireworks } from './fireworks.js?v=3.6.1';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
 import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.8';
@@ -13,15 +13,15 @@ import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import { mountTreasure } from './treasure.js?v=3.29.2';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.11';
-import { createShashaPerformance } from './shasha-performance.js?v=1.7.0';
+import { createShashaPerformance } from './shasha-performance.js?v=1.7.1';
 import { createVisitors } from './visitors.js?v=1.8.2';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.0.13';
-import { createRiver } from './river.js?v=1.0.3';
-import { createRailway } from './railway.js?v=1.0.0';
+import { createSeasons } from './seasons.js?v=1.0.15';
+import { createRiver } from './river.js?v=1.0.4';
+import { createRailway } from './railway.js?v=1.0.1';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.4';
 import { createSurvival } from './garden-survival.js?v=1.3.2';
-import { createFarm } from './garden-farm.js?v=1.3.1';
+import { createFarm } from './garden-farm.js?v=1.3.2';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -778,19 +778,43 @@ const treasure = mountTreasure(scene, isTreeAt, {
   },
   onFeedFailed: () => ensureFeed(),
 });
-// 场景滚出视口时也要停：面板很长，玩家往下翻看风铃/宝物时，树和河还在后台全速跑，
-// 实测滚出视口后 30 秒仍吃掉 6.6 秒 CPU。三个信号（页面隐藏 / 弹窗打开 / 滚出视口）任一成立即暂停。
+// 场景滚出视口 / 页面隐藏 / 任意菜单或弹窗打开，任一成立即暂停院子动画与 canvas 渲染。
 let sceneOffscreen = false;
+let externalPaused = false;
+let lastPaused = false;
+const pouchPanelEl = document.querySelector('#pouch-panel');
+const hasBlockingOverlay = () => Boolean(
+  document.querySelector('dialog[open]')
+  || (pouchPanelEl && !pouchPanelEl.hidden),
+);
 const isScenePaused = () => sceneOffscreen
-  || document.hidden || document.documentElement.dataset.scenePaused === '1';
-function syncScenePause() {
-  scene.classList.toggle('is-hidden', isScenePaused());
+  || document.hidden
+  || externalPaused
+  || hasBlockingOverlay();
+function syncScenePause(forceDispatch = false) {
+  const paused = isScenePaused();
+  const overlayPaused = externalPaused || hasBlockingOverlay();
+  document.documentElement.dataset.scenePaused = overlayPaused ? '1' : '';
+  scene.classList.toggle('is-hidden', paused);
+  if (forceDispatch || paused !== lastPaused) {
+    lastPaused = paused;
+    document.dispatchEvent(new Event('garden:pause'));
+  }
 }
 function setScenePaused(paused) {
-  document.documentElement.dataset.scenePaused = paused ? '1' : '';
-  syncScenePause();
-  document.dispatchEvent(new Event('garden:pause'));
+  externalPaused = Boolean(paused);
+  syncScenePause(true);
 }
+// 统一监听原生 <dialog open> 与右上角快捷菜单 #pouch-panel hidden 变化，
+// 覆盖宝箱、手记、房子、农场、挂/读风铃、发弹幕、菜单等全部弹出层。
+const overlayObserver = new MutationObserver(() => syncScenePause());
+overlayObserver.observe(document.body, {
+  subtree: true,
+  attributes: true,
+  attributeFilter: ['open', 'hidden'],
+});
+document.addEventListener('visibilitychange', () => syncScenePause());
+syncScenePause();
 // 用 rootMargin 提前一点恢复，滑回场景时不会先看到一帧静止画面。
 if ('IntersectionObserver' in window) {
   const visibility = new IntersectionObserver(entries => {
@@ -799,8 +823,7 @@ if ('IntersectionObserver' in window) {
     sceneOffscreen = next;
     // 各模块的 isPaused() 都读这两个 dataset，写入后才能一起停/一起起。
     document.documentElement.dataset.sceneOffscreen = next ? '1' : '';
-    syncScenePause();
-    document.dispatchEvent(new Event('garden:pause'));
+    syncScenePause(true);
   }, { rootMargin: '120px 0px' });
   visibility.observe(scene);
 }

@@ -1,4 +1,7 @@
-const FRAME_MS = 1000 / 30;
+// 手机端降低帧率并精简流线，显著降低 GPU 功耗与发热；桌面保持丝滑 30fps。
+const COARSE_MOBILE = matchMedia('(max-width: 950px) and (pointer: coarse)');
+const FRAME_MS = () => (COARSE_MOBILE.matches ? 1000 / 18 : 1000 / 30);
+const WINTER_FRAME_MS = 1000 / 10;
 // 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
 const isPaused = () => document.hidden
   || document.documentElement.dataset.scenePaused === '1'
@@ -185,8 +188,12 @@ export function createRiver(canvas, scene, sky, bank) {
     ctx.scale(xScale, yScale);
     ctx.clip(water);
     ctx.scale(1 / xScale, 1 / yScale);
-    drawFish(ctx, width, height, time, sky.night);
-    drawCurrents(ctx, width, height, time, sky.night, scene.dataset.season === 'summer');
+    const winter = scene.dataset.season === 'winter';
+    // 冬天河面结冰时不再全量绘制 7 条鱼和 70 条急流，省下无效绘制开销。
+    if (!winter) {
+      drawFish(ctx, width, height, time, sky.night);
+      drawCurrents(ctx, width, height, time, sky.night, scene.dataset.season === 'summer');
+    }
     drawBoats(ctx, width, height, time, sky.period === 'night');
     ctx.restore();
   }
@@ -194,7 +201,8 @@ export function createRiver(canvas, scene, sky, bank) {
   function frame(now) {
     frameId = requestAnimationFrame(frame);
     const elapsed = now - lastFrame;
-    if (lastFrame && elapsed < FRAME_MS - 1) return;
+    const budget = scene.dataset.season === 'winter' ? WINTER_FRAME_MS : FRAME_MS();
+    if (lastFrame && elapsed < budget - 1) return;
     time += lastFrame ? Math.min(elapsed, 100) / 1000 : 0;
     lastFrame = now;
     draw();
