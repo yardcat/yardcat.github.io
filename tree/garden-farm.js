@@ -2,7 +2,9 @@ import {
   CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS,
   RANCH_ANIMALS, RANCH_CAPACITY, animalReady, cropStage,
 } from './farm-rules.mjs?v=1.0.0';
-import { cropStageSvg, farmBedSvg, ranchAnimalSvg, ranchPenSvg } from './farm-art.js?v=1.0.0';
+import {
+  FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldCropSvg, fieldFrontSvg, ranchAnimalSvg, ranchPenSvg,
+} from './farm-art.js?v=1.1.0';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -25,31 +27,35 @@ function fmtLeft(ms) {
   return `${s}秒`;
 }
 
-const PLOT_SLOTS = [
-  [27, 45], [49, 45], [71, 45],
-  [25, 65], [49, 65], [73, 65],
-];
-const RANCH_SLOTS = [
-  [28, 56], [56, 62], [44, 44], [69, 51],
+// 按实际头数错开前后排，四只满栏时仍能看到每一只。
+const HERD_SPOTS = [
+  [[176, 146]],
+  [[114, 130], [231, 150]],
+  [[165, 108], [82, 155], [250, 158]],
+  [[116, 106], [224, 111], [73, 158], [194, 162]],
 ];
 
+function placeAt(node, [x, y]) {
+  node.style.left = x / FIELD_SIZE.width * 100 + '%';
+  node.style.top = y / FIELD_SIZE.height * 100 + '%';
+}
+
 export function createFarm(scene, hooks) {
-  const { treasure, groundDepth, announce } = hooks;
+  const { treasure, announce } = hooks;
   const dialog = document.getElementById('farm-dialog');
   const body = document.getElementById('farm-body');
   const status = document.getElementById('farm-status');
-  const depthLayer = document.getElementById('scene-depth');
+  const depthLayer = scene.querySelector('#scene-depth');
   const menuFarmDot = document.getElementById('menu-farm-dot');
 
   let snapshot = null;
-  let serverTime = Date.now();
   let clockOffset = 0;
   let tab = 'farm';
   let selectedCrop = 'wheat';
   let busy = false;
   let timer;
-  let farmNode = null;
-  let ranchNode = null;
+  let cropKey = '';
+  let herdKey = null;
 
   const now = () => Date.now() + clockOffset;
   const farmState = () => snapshot?.growth?.farm;
@@ -71,82 +77,71 @@ export function createFarm(scene, hooks) {
     }
   }
 
-  function ensureSceneNodes() {
-    if (!depthLayer) return;
-    if (!farmNode) {
-      farmNode = el('button', 'garden-prop yard-farm-plot');
-      farmNode.id = 'yard-farm-plot';
-      farmNode.type = 'button';
-      farmNode.dataset.ground = '.95';
-      farmNode.setAttribute('aria-label', '打开田园菜圃种植作物');
-      farmNode.append(farmBedSvg(), el('span', 'yard-plot-crops'), el('span', 'farm-float-tag', '菜圃种植'));
-      farmNode.addEventListener('click', () => open('farm'));
-      depthLayer.append(farmNode);
+  function mountField(kind, id, label, landscape, layerClass) {
+    const node = btn('', () => open(kind), 'garden-prop ' + id);
+    node.id = id;
+    node.dataset.ground = '.94';
+    node.setAttribute('aria-haspopup', 'dialog');
+    node.setAttribute('aria-controls', 'farm-dialog');
+    const contents = el('span', layerClass);
+    const count = el('span', 'farm-harvest');
+    count.hidden = true;
+    node.append(landscape, contents, fieldFrontSvg(kind, label), count);
+    depthLayer.append(node);
+    function updateCount(total, details = '') {
+      count.hidden = !total;
+      count.textContent = total ? '可收 ' + total : '';
+      node.setAttribute('aria-label', '打开' + label + details + (total ? '，可收获 ' + total + ' 份' : ''));
     }
-    if (!ranchNode) {
-      ranchNode = el('button', 'garden-prop yard-ranch-pen');
-      ranchNode.id = 'yard-ranch-pen';
-      ranchNode.type = 'button';
-      ranchNode.dataset.ground = '.95';
-      ranchNode.setAttribute('aria-label', '打开牧场照顾牛羊');
-      ranchNode.append(ranchPenSvg(), el('span', 'yard-ranch-herd'), el('span', 'farm-float-tag', '牧场牛羊'));
-      ranchNode.addEventListener('click', () => open('ranch'));
-      depthLayer.append(ranchNode);
-    }
-    groundDepth?.refresh?.();
+    updateCount(0);
+    return { node, contents, updateCount };
   }
 
+  const beds = mountField('farm', 'yard-farm-plot', '菜圃', farmBedSvg(), 'yard-plot-crops');
+  const pen = mountField('ranch', 'yard-ranch-pen', '牧场', ranchPenSvg(), 'yard-ranch-herd');
+
   function syncSceneProps() {
-    ensureSceneNodes();
     const f = farmState();
     if (!f) return;
     const t = now();
-
-    // 渲染菜地里的 6 格实时作物
-    const cropLayer = farmNode.querySelector('.yard-plot-crops');
-    let readyCrops = 0;
-    const nodes = [];
-    for (let i = 0; i < FARM_PLOTS; i += 1) {
-      const plot = f.plots[i];
-      if (!plot) continue;
-      const stage = cropStage(plot, t);
-      if (stage === 'ready') readyCrops += 1;
-      const slot = el('span', `plot-crop is-${stage}`);
-      slot.style.left = PLOT_SLOTS[i][0] + '%';
-      slot.style.top = PLOT_SLOTS[i][1] + '%';
-      slot.append(cropStageSvg(plot.crop, stage));
-      nodes.push(slot);
+    // 倒计时每秒更新，只有品种、生长阶段或可收状态变化时才替换立绘，避免牛羊动画每秒从头开始。
+    const stages = f.plots.map(plot => plot && cropStage(plot, t));
+    const ready = f.animals.map(animal => animalReady(animal, t));
+    const nextCrops = f.plots.map((plot, i) => plot && plot.crop + '-' + stages[i]).join('|');
+    const nextHerd = f.animals.map((animal, i) => animal.kind + '-' + ready[i]).join('|');
+    if (nextCrops === cropKey && nextHerd === herdKey) return;
+    const readyCrops = stages.filter(stage => stage === 'ready').length;
+    const readyGoods = ready.filter(Boolean).length;
+    if (nextCrops !== cropKey) {
+      cropKey = nextCrops;
+      const plants = [];
+      f.plots.forEach((plot, i) => {
+        if (!plot) return;
+        const slot = el('span', 'plot-crop is-' + stages[i]);
+        placeAt(slot, PLOT_SLOTS[i]);
+        slot.append(fieldCropSvg(plot.crop, stages[i]));
+        plants.push(slot);
+      });
+      beds.contents.replaceChildren(...plants);
+      beds.updateCount(readyCrops, `，已种 ${plants.length} 块，共 ${FARM_PLOTS} 块`);
     }
-    cropLayer.replaceChildren(...nodes);
-    const fTag = farmNode.querySelector('.farm-float-tag');
-    fTag.textContent = readyCrops ? `✨ 可收 ${readyCrops}` : '菜圃种植';
-    fTag.classList.toggle('is-ready', readyCrops > 0);
-
-    // 渲染牧场里的牛羊
-    const herdLayer = ranchNode.querySelector('.yard-ranch-herd');
-    let readyGoods = 0;
-    const animals = [];
-    (f.animals ?? []).forEach((animal, i) => {
-      const ready = animalReady(animal, t);
-      if (ready) readyGoods += 1;
-      const wrap = el('span', `ranch-critter is-${animal.kind}${ready ? ' is-ready' : ''}`);
-      wrap.style.left = RANCH_SLOTS[i % RANCH_SLOTS.length][0] + '%';
-      wrap.style.top = RANCH_SLOTS[i % RANCH_SLOTS.length][1] + '%';
-      wrap.append(ranchAnimalSvg(animal.kind));
-      if (ready) {
-        const bubble = el('i', 'ranch-bubble', RANCH_ANIMALS[animal.kind].productGlyph);
-        wrap.append(bubble);
-      }
-      animals.push(wrap);
-    });
-    herdLayer.replaceChildren(...animals);
-    const rTag = ranchNode.querySelector('.farm-float-tag');
-    rTag.textContent = readyGoods ? `🥛 可收 ${readyGoods}` : f.animals.length ? `牧场 ${f.animals.length}/${RANCH_CAPACITY}` : '养牛养羊';
-    rTag.classList.toggle('is-ready', readyGoods > 0);
-
+    if (nextHerd !== herdKey) {
+      herdKey = nextHerd;
+      const slots = HERD_SPOTS[f.animals.length - 1];
+      pen.contents.dataset.size = String(f.animals.length);
+      const animals = f.animals.map((animal, i) => {
+        const wrap = el('span', 'ranch-critter is-' + animal.kind);
+        placeAt(wrap, slots[i]);
+        wrap.append(ranchAnimalSvg(animal.kind));
+        if (ready[i]) wrap.append(el('i', 'ranch-bubble', RANCH_ANIMALS[animal.kind].productGlyph));
+        return wrap;
+      });
+      pen.contents.replaceChildren(...animals);
+      pen.updateCount(readyGoods, `，已有 ${animals.length} 只，共可养 ${RANCH_CAPACITY} 只`);
+    }
     if (menuFarmDot) {
       const total = readyCrops + readyGoods;
-      menuFarmDot.textContent = total > 99 ? '99+' : String(total);
+      menuFarmDot.textContent = String(total);
       menuFarmDot.hidden = total === 0;
     }
   }
@@ -356,13 +351,11 @@ export function createFarm(scene, hooks) {
 
   function accept(treasureState, time) {
     snapshot = treasureState;
-    serverTime = time ?? Date.now();
-    clockOffset = serverTime - Date.now();
+    clockOffset = time == null ? 0 : time - Date.now();
     syncSceneProps();
     if (dialog?.open) render();
     startTicker();
   }
 
-  ensureSceneNodes();
-  return { accept, open };
+  return { accept, open, fields: [beds.node, pen.node] };
 }

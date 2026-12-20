@@ -5,12 +5,12 @@ import { shashaImage } from './shasha-art.js?v=1.1.0';
 
 // 树上的小物用树冠坐标，随树干缩放。地上物件用院子坐标，由 groundDepth 接管遮挡。
 const spots = {
-  path: [35, 5, 15], chime: [73, 45, 10, true], toy: [13, 9, 6], ice: [78, 16, 6],
-  plot: [22, 13, 13], nest: [31, 51, 12, true], den: [9, 20, 10], dock: [67, 20, 13],
-  bench: [25, 23, 11], lamp: [59, 13, 11], grill: [82, 8, 9], burrow: [92, 18, 11],
+  path: [38, 5, 15], chime: [73, 45, 10, true], toy: [40, 8, 6], ice: [74, 22, 6],
+  plot: [19, 16, 11], nest: [31, 51, 12, true], den: [36, 21, 10], dock: [67, 20, 13],
+  bench: [27, 23, 10], lamp: [59, 13, 11], grill: [58, 5, 8], burrow: [9, 22, 8],
   sky: [89, 60, 8], house: [58, 51, 19, true], twig: [35, 35, 14, true],
   light: [49, 44, 72, true], wrap: [50, 13, 13, true], ring: [50, 9, 7, true],
-  wukong: [36, 17, 8], daiyu: [43, 10, 5], guanyu: [64, 5, 5], 'liu-suifeng': [90, 5, 9],
+  wukong: [36, 17, 8], daiyu: [43, 10, 5], guanyu: [64, 5, 5], 'liu-suifeng': [68, 3, 7],
   snowman: [31, 11, 8], wreath: [42, 32, 12, true], firefly: [65, 27, 9, true], leaves: [42, 32, 12, true],
 };
 const actions = {
@@ -49,7 +49,8 @@ export function createWorkshop(ui, journey, album) {
       node.setAttribute('aria-label', label);
     } else node.setAttribute('aria-hidden', 'true');
     node.style.left = x + '%';
-    node.style.bottom = bottom + '%';
+    node.style.bottom = ['plot', 'bench', 'ice', 'burrow'].includes(id)
+      ? `max(${bottom}%, var(--field-back))` : bottom + '%';
     node.style.width = width + '%';
     if (!inTree) node.dataset.ground = '.86';
     if (id === 'ring') node.dataset.years = years;
@@ -188,15 +189,17 @@ export function createWorkshop(ui, journey, album) {
   function throwToy() {
     const dialog = sheet('把骨头扔到哪里？');
     const field = el('div', 'yard-throw');
-    const toss = x => {
+    const toss = target => {
       dialog.close();
       const toy = figures.get('toy');
       if (!toy) return;
       showScene(toy);
-      critters.fetchToy(x, artwork('toy'));
+      critters.fetchToy(target, artwork('toy'));
       if (!ui.growth.daily.care.includes('dog:play')) submit({ kind: 'care', pet: 'dog', activity: 'play' });
     };
-    for (const [name, x] of [['柳树下', 14], ['树旁', 40], ['石头边', 71]]) field.append(button(name, () => toss(x)));
+    for (const [name, target] of [['草坪左边', 'leaves'], ['树旁', 'tree'], ['石头边', 'stone']]) {
+      field.append(button(name, () => toss(target)));
+    }
     dialog.append(el('p', 'growth-hint', '选一个落点，旺财会把骨头叼回去。'), field);
   }
 

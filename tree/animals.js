@@ -11,11 +11,11 @@ const CHATTER_MIN = 8;
 const CHATTER_MAX = 20;
 
 const PETS = [
-  { kind: 'dog', x: 14, y: 6, facing: 1, width: 'clamp(5.2rem, 12vw, 8.0rem)', area: [6, 92, 2, 16] },
-  { kind: 'panda', x: 27, y: 3, facing: 1, width: 'clamp(5.2rem, 12vw, 7.8rem)', area: [10, 88, 2, 13] },
-  { kind: 'cat', x: 82, y: 6, facing: -1, width: 'clamp(4.8rem, 11vw, 7.4rem)', area: [8, 94, 2, 16] },
-  { kind: 'capybara', x: 68, y: 14, facing: -1, width: 'clamp(5.4rem, 12.5vw, 8.4rem)', area: [14, 88, 7, 17] },
-  { kind: 'otter', x: 18, y: 21, facing: 1, width: 'clamp(4.6rem, 10.5vw, 7.0rem)', area: [10, 88, 19.5, 22.5] },
+  { kind: 'dog', x: 36, y: 11, facing: 1, width: 'clamp(5.2rem, 12vw, 8.0rem)', area: [6, 92, 2, 16] },
+  { kind: 'panda', x: 45, y: 3, facing: 1, width: 'clamp(5.2rem, 12vw, 7.8rem)', area: [10, 88, 2, 13] },
+  { kind: 'cat', x: 64, y: 5, facing: -1, width: 'clamp(4.8rem, 11vw, 7.4rem)', area: [8, 94, 2, 16] },
+  { kind: 'capybara', x: 55, y: 14, facing: -1, width: 'clamp(5.4rem, 12.5vw, 8.4rem)', area: [14, 88, 7, 17] },
+  { kind: 'otter', x: 43, y: 21, facing: 1, width: 'clamp(4.6rem, 10.5vw, 7.0rem)', area: [10, 88, 19.5, 22.5] },
 ];
 
 function makeFlyingCritter(className) {
@@ -41,6 +41,20 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   let hostBottom = 0;
   const { groundDepth } = hooks;
   const stone = host.querySelector('.basking-stone');
+  const leafPile = host.querySelector('.leaf-pile');
+  let fields = [];
+  let riverY = Infinity;
+  let leafX = 24;
+  let stoneX = 71;
+
+  // 两块地贴着院子左右边缘，草坪是连续的开放区。水獭游到整片田地后方才能向两边游。
+  function lawnX(agent, x) {
+    return Math.max(agent.left, Math.min(agent.right, x));
+  }
+
+  function behindFields(agent, y) {
+    return agent.kind === 'otter' && y >= riverY;
+  }
 
   function center(el, top = false) {
     const s = sceneBox();
@@ -155,7 +169,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     flee() {
       for (const a of agents) {
         setPose(a, null);
-        a.tx = a.x < 50 ? a.area[1] : a.area[0];
+        a.tx = a.x < 50 ? a.right : a.left;
         a.ty = rand(a.area[2], a.area[3]);
         a.mode = 'run';
         a.timer = 2.5;
@@ -332,7 +346,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
 
     const agent = {
       ...config, index, el, inner, bond: 0,
-      tx: config.x, ty: config.y,
+      tx: config.x, ty: config.y, left: config.area[0], right: config.area[1],
       mode: 'idle', pose: null,
       timer: rand(1.2, 3.8),
       target: null,
@@ -478,8 +492,9 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   function visitDen() {
     if (!den) return;
     const a = agents.find(a => a.kind === 'otter');
-    a.tx = 10;
-    a.ty = depthPercentAt(den.getBoundingClientRect().bottom) - a.groundInset;
+    const house = den.getBoundingClientRect();
+    a.tx = (house.left + house.width / 2 - host.getBoundingClientRect().left) / hostWidth * 100;
+    a.ty = depthPercentAt(house.bottom) - a.groundInset;
     a.mode = 'shade';
     a.timer = 10;
     a.home = true;
@@ -514,28 +529,35 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     return dog.el;
   }
 
-  function fetchToy(x, bone) {
+  function placeToy() {
+    if (!toy || toy.returning) return;
+    const { dog, target, node } = toy;
+    const x = target === 'stone' ? stoneX : target === 'leaves' ? leafX : 50;
+    dog.tx = lawnX(dog, x);
+    dog.ty = 10 - dog.groundInset;
+    node.style.left = dog.tx + '%';
+  }
+
+  function fetchToy(target, bone) {
     finishFetch();
     const dog = agents.find(a => a.kind === 'dog');
     if (motion.matches) return cheer('dog');
     const node = document.createElement('span');
     node.className = 'garden-prop yard-bone';
-    node.style.left = x + '%';
     node.style.bottom = '10%';
     node.append(bone);
     host.append(node);
-    toy = { node, dog, x: dog.x, y: dog.y, returning: false };
+    toy = { node, dog, target, x: dog.x, y: dog.y, returning: false };
     dog.mode = 'fetch';
-    dog.tx = x;
-    dog.ty = 10 - dog.groundInset;
+    placeToy();
     setPose(dog, 'run');
   }
 
   // ---- 动物自主行为决策 ----
   function pickWalk(agent) {
     const [x0, x1, y0, y1] = agent.area;
-    agent.tx = rand(x0, x1);
     agent.ty = rand(y0, y1);
+    agent.tx = behindFields(agent, agent.ty) ? rand(x0, x1) : rand(agent.left, agent.right);
     agent.mode = 'walk';
     agent.timer = rand(2.5, 5.5);
     setPose(agent, agent.kind === 'panda' ? 'waddle' : agent.kind === 'otter' ? 'swim' : 'walk');
@@ -607,10 +629,29 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   }
 
   function moveToward(agent, tx, ty, speed, dt) {
+    // 上岸先横向游回空地，下水先游过栏后。分两段走，避免起终点都合法却斜穿菜地。
+    const fromRiver = behindFields(agent, agent.y);
+    const toRiver = behindFields(agent, ty);
+    let turning = false;
+    if (fromRiver && !toRiver && agent.x !== lawnX(agent, agent.x)) {
+      tx = lawnX(agent, agent.x);
+      ty = agent.y;
+      turning = true;
+    } else if (!fromRiver && toRiver && tx !== lawnX(agent, tx)) {
+      tx = lawnX(agent, tx);
+      ty = riverY;
+      turning = true;
+    } else if (!toRiver) {
+      tx = lawnX(agent, tx);
+    }
     const dx = tx - agent.x;
     const dy = ty - agent.y;
     const dist = Math.hypot(dx, dy);
-    if (dist < .8) return true;
+    if (dist < .8) {
+      agent.x = tx;
+      agent.y = ty;
+      return !turning;
+    }
     const stepDist = Math.min(dist, speed * dt);
     agent.x += (dx / dist) * stepDist;
     agent.y += (dy / dist) * stepDist;
@@ -621,6 +662,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   }
 
   function renderPet(agent) {
+    if (!behindFields(agent, agent.y)) agent.x = lawnX(agent, agent.x);
     const footDepth = agent.y + agent.groundInset;
     const scale = depthScale(footDepth);
     const ls = scale.toFixed(3);
@@ -642,6 +684,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     if (ls !== agent.lastScale) { agent.el.style.setProperty('--depth-scale', ls); agent.lastScale = ls; }
     if (lf !== agent.lastF) { agent.el.style.setProperty('--facing', lf); agent.lastF = lf; }
   }
+
   function depthPercentAt(sceneY) {
     const ground = host.getBoundingClientRect();
     if (!ground.height) return 0;
@@ -649,20 +692,40 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   }
   function measureDepth() {
     const ground = host.getBoundingClientRect();
-    if (!ground.height) return;
+    if (!ground.height || !ground.width) return;
     hostWidth = ground.width;
     hostHeight = ground.height;
     hostBottom = ground.bottom - stage.parentElement.getBoundingClientRect().top;
+    // 用同一次布局读数换算成宠物层的百分比。横向滑动会一起平移，不需要监听滚动或逐帧测量。
+    const [farm, ranch] = fields.map(node => node.getBoundingClientRect());
+    const left = farm?.width ? farm.right - ground.left : 0;
+    const right = ranch?.width ? ranch.left - ground.left : hostWidth;
+    riverY = farm && ranch ? (ground.bottom - Math.min(farm.top, ranch.top) + 4) / hostHeight * 100 : Infinity;
+    leafX = leafPile?.offsetLeft ? leafPile.offsetLeft / hostWidth * 100 : 24;
+    stoneX = stone?.offsetLeft ? stone.offsetLeft / hostWidth * 100 : 71;
     for (const agent of agents) {
+      const gap = agent.el.offsetWidth / 2 + 4;
+      // 握手动画保存的是旧布局下的像素偏移，围栏重排时回到当前安全落点。
+      agent.pawMove?.cancel();
+      agent.left = Math.max(agent.area[0], (left + gap) / hostWidth * 100);
+      agent.right = Math.min(agent.area[1], (right - gap) / hostWidth * 100);
       agent.groundInset = agent.el.offsetHeight * ATLAS_BASE_INSET / ground.height * 100;
-      renderPet(agent);
     }
+    placeToy();
+    for (const agent of agents) renderPet(agent);
   }
   measureDepth();
   const depthObserver = new ResizeObserver(measureDepth);
   depthObserver.observe(host);
   depthObserver.observe(stage.parentElement);
   agents.forEach(agent => depthObserver.observe(agent.el));
+
+  function setFields(nodes) {
+    fields.forEach(node => depthObserver.unobserve(node));
+    fields = nodes;
+    fields.forEach(node => depthObserver.observe(node));
+    measureDepth();
+  }
 
   let last = performance.now();
   let lastDraw = 0;
@@ -727,7 +790,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       } else if (a.mode === 'shade') {
         if (moveToward(a, a.tx, a.ty, 15, dt) || a.timer <= 0) restInShade(a);
       } else if (a.mode === 'follow-shasha') {
-        const near = Math.abs(walkerX - a.x) < 6;
+        const near = Math.abs(lawnX(a, walkerX) - a.x) < 6;
         if (!walkerX || a.timer <= 0) { a.mode = 'idle'; a.timer = 2; setPose(a, null); }
         else if (!near) moveToward(a, walkerX, a.kind === 'otter' ? 21 : 10, 9, dt);
       } else if (a.mode === 'walk' || a.mode === 'run') {
@@ -737,7 +800,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
         }
       } else if (a.mode === 'follow-prop') {
         const stone = a.target === 'stone';
-        if (moveToward(a, stone ? 71 : 24, (stone ? 10.8 : 3) - a.groundInset, stone ? 8 : 14, dt)) {
+        if (moveToward(a, stone ? stoneX : leafX, (stone ? 10.8 : 3) - a.groundInset, stone ? 8 : 14, dt)) {
           a.mode = 'pose';
           a.timer = stone ? 7 : 2.5;
           setPose(a, stone ? 'nap' : 'roll');
@@ -812,11 +875,13 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     const pawX = pet.left + pet.width * (.5 - direction * .30);
     const pawY = pet.top + pet.height * .60;
     const scale = pet.width / el.offsetWidth;
-    const contact = `translate(${(palmX - pawX) / scale}px, ${(palmY - pawY) / scale}px)`;
+    const targetX = lawnX(agent, agent.x + (palmX - pawX) / hostWidth * 100);
+    const contact = `translate(${(targetX - agent.x) * hostWidth / 100 / scale}px, ${(palmY - pawY) / scale}px)`;
     const move = el.animate([
       { transform: 'none', easing: 'ease-out' }, { transform: contact, offset: .17 },
       { transform: contact, offset: .84, easing: 'ease-in-out' }, { transform: 'none' },
     ], { duration: 3200 });
+    agent.pawMove = move;
     el.style.setProperty('--paw-depth', Number(walker.style.zIndex) + 1);
     el.classList.add('is-greeting');
     const lift = setTimeout(() => {
@@ -828,6 +893,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       clearTimeout(lift);
       clearTimeout(lower);
       move.cancel();
+      agent.pawMove = null;
       el.classList.remove('is-greeting', 'is-giving-paw');
       el.style.removeProperty('--paw-depth');
       if (agent.mode === 'busy') agent.timer = 0;
@@ -863,7 +929,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     }
   }
 
-  return { scare, greet, cheer, praise, dress, petNear, preparePaws, setGrowth, setEatenPets, gather, companion, visitDen, fetchToy, leadToTreasure,
+  return { scare, greet, cheer, praise, dress, petNear, preparePaws, setGrowth, setFields, setEatenPets, gather, companion, visitDen, fetchToy, leadToTreasure,
     followWalker: x => { walkerX = x; },
     scaleAt: sceneY => depthScale(depthPercentAt(sceneY)), isBehindTree: pet => Number(pet.style.zIndex) < Number(stage.style.zIndex) };
 }

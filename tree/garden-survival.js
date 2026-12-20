@@ -9,7 +9,7 @@ import { beastSvg, houseSvg, towerSvg } from './survival-art.js?v=1.2.0';
 import { shashaImage } from './shasha-art.js?v=1.1.0';
 
 const PET_NAMES = { dog: '旺财', cat: '小猫', panda: '熊猫', capybara: '卡皮巴拉', otter: '水獭' };
-const TOWER_SPOTS = [[8, 12], [29, 17], [73, 18], [91, 14]];
+const TOWER_SPOTS = [[3, 12], [30, 17], [70, 18], [97, 14]];
 
 const itemName = id => SURVIVAL_ITEMS[id]?.name ?? MATERIALS[id] ?? TREASURE_COPY[id]?.name ?? SHOP_COPY[id]?.name ?? GIFT_NAMES[id] ?? id;
 const itemGlyph = id => SURVIVAL_ITEMS[id]?.glyph ?? ({ wood: '🪵', gold: '🍂', crystal: '❄️', fruit: '🍑', flower: '🌸', bookmark: '🔖' })[id] ?? '📦';
@@ -117,7 +117,7 @@ export function createSurvival(scene, hooks) {
       node.type = 'button';
       node.dataset.ground = '.92';
       node.style.left = x + '%';
-      node.style.bottom = bottom + '%';
+      node.style.bottom = `max(${bottom}%, var(--field-back))`;
       node.title = SURVIVAL_ITEMS[id]?.name ?? '防御塔';
       node.setAttribute('aria-label', `查看${node.title}`);
       node.append(towerSvg(id));

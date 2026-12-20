@@ -2,7 +2,7 @@ import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.5.0';
 ﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.2.0';
 import { createLeafLayer } from './leaves.js?v=3.1.11';
 import { createGroundDepth } from './ground-depth.js?v=1.0.0';
-import { createCritters } from './animals.js?v=3.5.0';
+import { createCritters } from './animals.js?v=3.6.0';
 import { createSky } from './sky.js?v=3.1.4';
 import { createFx } from './fx.js?v=3.1.3';
 import { createFireworks } from './fireworks.js?v=3.6.0';
@@ -19,9 +19,9 @@ import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.13';
 import { createRiver } from './river.js?v=1.0.3';
 import { createRailway } from './railway.js?v=1.0.0';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.0';
-import { createSurvival } from './garden-survival.js?v=1.2.0';
-import { createFarm } from './garden-farm.js?v=1.0.0';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.1';
+import { createSurvival } from './garden-survival.js?v=1.2.1';
+import { createFarm } from './garden-farm.js?v=1.1.0';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -722,8 +722,9 @@ const survival = createSurvival(scene, {
   onAlertChange: active => { beastIncoming = active; syncMenuDot(); },
 });
 const farm = createFarm(scene, {
-  treasure: () => treasure, groundDepth, announce: growthBook.announce,
+  treasure: () => treasure, announce: growthBook.announce,
 });
+critters.setFields(farm.fields);
 document.querySelector('#menu-open-pouch')?.addEventListener('click', () => treasure.openPouch());
 document.querySelector('#menu-open-guests')?.addEventListener('click', () => growthBook.open('guests', null));
 document.querySelector('#menu-open-survival')?.addEventListener('click', () => growthBook.open('wishes', survival.hasBeast() ? 'defense' : 'skills'));
