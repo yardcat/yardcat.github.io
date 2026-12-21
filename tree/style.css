@@ -364,7 +364,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 @media (prefers-reduced-motion: reduce) {
   .railway-train, .railway-train-ref { left: 50%; translate: -50%; }
 }
-.river, .river-motion { left: 0; bottom: 54%; width: 100%; height: 12%; }
+.river, .river-motion { left: 0; bottom: 54%; width: 100%; height: 15%; }
 .river {
   overflow: visible;
   pointer-events: none;
@@ -461,7 +461,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   left: 0;
   bottom: 54%;
   width: 100%;
-  height: 12%;
+  height: 15%;
   pointer-events: none;
   filter: brightness(calc(1 - var(--night, 0) * .38));
 }
@@ -6474,7 +6474,17 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
 .scene.is-digging :is(.stage-wishes, .shasha-walker, .yard-hit) { pointer-events: none; }
 .yard-hit { width: max(7%, 44px); translate: -50%; min-height: 42px; }
 #cabin-entry { left: 19%; bottom: 63.8%; width: max(9cqw, 44px); height: max(6.8cqw, 44px); }
-#swing-entry { left: 13.5%; bottom: 62.2%; width: max(5.8cqw, 44px); height: max(7.2cqw, 44px); }
+.yard-swing-svg {
+  left: 59%;
+  bottom: 44%;
+  width: clamp(4.8rem, 8.8cqw, 7.6rem);
+  height: auto;
+  translate: -50% 0;
+  overflow: visible;
+  pointer-events: none;
+  filter: brightness(calc(1 - var(--night, 0) * .28));
+}
+#swing-entry { left: 59%; bottom: 44%; width: clamp(4.2rem, 7.6cqw, 6.4rem); height: clamp(4.4rem, 8cqw, 6.8rem); }
 .yard-hit:is(:hover, :focus-visible) { background: radial-gradient(ellipse, #ffe89344, transparent 70%); }
 #cabin-entry::after {
   content: "";

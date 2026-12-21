@@ -752,7 +752,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 /* 场景中真实呈现的房子、防御塔、猛兽 —— 房子放在沙沙左侧草坪边，与场景绘本画风和昼夜/四季融合 */
 .yard-shasha-house {
   left: 33%;
-  bottom: 52.5%;
+  bottom: 54.5%;
   width: clamp(5.2rem, 10cqw, 8.6rem);
   translate: -50% 0;
   padding: 0;

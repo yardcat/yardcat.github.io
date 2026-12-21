@@ -517,7 +517,7 @@ export function createGardenGrowth(scene, book, hooks) {
     open('craft');
   });
   entry.addEventListener('click', () => open());
-  get('cabin-entry').addEventListener('click', () => open('build'));
+  get('cabin-entry')?.addEventListener('click', () => open('build'));
   seat.addEventListener('click', () => growth?.swing.built ? ride() : open('build'));
   syncButton.addEventListener('click', () => refresh(true));
   get('growth-close').addEventListener('click', () => book.close());

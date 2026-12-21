@@ -3,7 +3,7 @@ import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.6.0';
 import { createSceneView } from './scene-motion.js?v=1.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.16';
 import { createGroundDepth } from './ground-depth.js?v=1.0.0';
-import { createLiuGuard } from './liu-guard.js?v=1.0.0';
+import { createLiuGuard } from './liu-guard.js?v=1.0.1';
 import { createCritters, depthScale } from './animals.js?v=3.8.7';
 import { createSky } from './sky.js?v=3.1.6';
 import { createFx } from './fx.js?v=3.1.4';
@@ -21,7 +21,7 @@ import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.17';
 import { createRiver } from './river.js?v=1.0.5';
 import { createRailway } from './railway.js?v=1.0.2';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.9';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.10';
 import { createSurvival } from './garden-survival.js?v=1.5.0';
 import { createFarm } from './garden-farm.js?v=1.4.0';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。

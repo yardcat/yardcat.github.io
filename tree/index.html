@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.47.16">
-  <link rel="stylesheet" href="./growth.css?v=1.13.1">
-  <script type="module" src="./garden.js?v=3.51.4"></script>
+  <link rel="stylesheet" href="./style.css?v=3.47.18">
+  <link rel="stylesheet" href="./growth.css?v=1.13.2">
+  <script type="module" src="./garden.js?v=3.51.6"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.51.4" hidden>v3.51.4</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.51.6" hidden>v3.51.6</span>
     </header>
 
     <div class="garden-layout">
@@ -117,7 +117,7 @@
               <circle cx="14" cy="-28" r="4.5" class="wood-blossom-light" opacity=".45"/>
             </g>
           </defs>
-          <!-- 远岸林带错开留白，左侧衬小木屋与花树，右侧衬石拱桥与小农舍 -->
+          <!-- 远岸林带错开留白，左侧衬小木屋与花树，右侧衬石拱桥 -->
           <g class="scenery-forest" id="scenery-forest">
             <g class="wood-distant">
               <use href="#scenery-broadleaf" transform="translate(18 196) scale(1.18 .92)"/>
@@ -143,97 +143,12 @@
               <use href="#scenery-fir" transform="translate(936 209) scale(.8 .84)"/>
               <use href="#scenery-broadleaf" transform="translate(1176 208) scale(.98 .76)"/>
             </g>
-            <!-- 右远角奶油墙红瓦小农舍：基线与檐口平行，右侧沿同一透视斜率向右上收拢 -->
-            <g class="far-cottage" transform="translate(1090 162) scale(.82)">
-              <ellipse class="scenery-shadow" cx="38" cy="52" rx="36" ry="4.5" opacity=".75"/>
-              <path fill="#f3e9d6" d="M10 29 29 14 48 29V51H10Z"/>
-              <path fill="#d2bfa6" d="M48 29 70 25V47L48 51Z"/>
-              <path fill="#b86c57" d="M5 30 29 11 53 11 73 25 48 30 29 15 8 31Z"/>
-              <path fill="#d4846c" d="M29 11 53 11 73 25 48 30Z"/>
-              <path fill="#a39382" d="M42 9h8v9l-8 1Z"/>
-              <path class="winter-snowcap" d="M4 30Q16 18 29 9H54Q65 16 74 25Q61 29 48 31L29 16Q17 25 6 32Z"/>
-              <path class="winter-snowcap" fill="#c7daec" d="M5 31 29 15 48 30 73 25 73 27 48 32 29 17 6 33Z"/>
-              <rect x="23" y="34" width="10" height="10" rx="1" class="cottage-window"/>
-              <path d="M55 32 63 30.5V39L55 40.5Z" class="cottage-window"/>
-            </g>
           </g>
           <!-- 远岸细木栅栏 -->
           <g class="scenery-fence" stroke="#8e7356" stroke-width="2.2" stroke-linecap="round" opacity=".72">
             <path d="M132 199h68m92 1h54m704-1h66" fill="none" stroke-width="1.8"/>
             <path d="M136 194v16m16-16v16m16-16v16m16-16v16m112-15v16m18-16v16m18-16v16m712-16v16m18-16v16m18-16v16m18-16v16"/>
           </g>
-        </svg>
-        <!-- 左岸木屋：统一柔和两点透视（正面水平平行地平线，右侧沿统一斜率向右上收拢） -->
-        <svg class="yard-cabin-svg" id="yard-cabin" viewBox="0 0 140 112" aria-hidden="true">
-          <defs>
-            <linearGradient id="yc-wall-l" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#f7efe0"/><stop offset="1" stop-color="#e0ccb0"/>
-            </linearGradient>
-            <linearGradient id="yc-wall-r" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#d7c2aa"/><stop offset="1" stop-color="#b99f83"/>
-            </linearGradient>
-            <linearGradient id="yc-roof" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#c98068"/><stop offset="1" stop-color="#9a5343"/>
-            </linearGradient>
-            <radialGradient id="scenery-lamplight">
-              <stop offset="0" stop-color="#ffe2a2" stop-opacity=".95"/>
-              <stop offset=".45" stop-color="#ffd58c" stop-opacity=".42"/>
-              <stop offset="1" stop-color="#ffd58c" stop-opacity="0"/>
-            </radialGradient>
-          </defs>
-          <ellipse class="scenery-shadow" cx="70" cy="97" rx="54" ry="7.5" opacity=".88"/>
-          <path class="cabin-smoke" d="M92 26c-5-8 4-11 2-18s-5-8 1-12"/>
-          <g class="scenery-building">
-            <!-- 接地灌木 -->
-            <path fill="#678d63" d="M16 92Q19 82 28 85Q33 80 39 87V96H16Z"/>
-            <path fill="#7fa574" d="M19 91Q23 85 29 88Q33 84 35 92Z"/>
-            <path fill="#5d835b" d="M104 89Q108 80 116 83Q122 79 125 91V92L104 92Z"/>
-            <!-- 烟囱：底端按右侧屋面坡度贴合 -->
-            <path fill="#c8bcae" d="M85 27 97 25V47L85 49Z"/>
-            <path fill="#9f9284" d="M91.5 26 97 25V47L91.5 48Z"/>
-            <path fill="#7f5747" d="M83 24 99 22 100 27 83 29Z"/>
-            <!-- 正墙（水平基准）与侧墙（右收斜率 -8/26） -->
-            <path fill="url(#yc-wall-l)" d="M28 60 57 38 86 60V94H28Z"/>
-            <path fill="url(#yc-wall-r)" d="M86 60 112 52V86L86 94Z"/>
-            <path fill="#78583e2e" d="M28 60 86 60V65L28 65Z"/>
-            <path fill="none" stroke="#8d6b50" stroke-width="1.35" opacity=".56" d="M30 61V92M84 61V92M28 76H86M110 53V86"/>
-            <!-- 石基：严格平行墙脚线 -->
-            <path fill="#96968a" d="M27 89H86L113 81V86L86 95H27Z"/>
-            <!-- 拱门（正墙左侧，底边水平） -->
-            <path fill="#76513a" d="M36 94V76a8.5 8.5 0 0 1 17 0v18Z"/>
-            <path fill="#563928" d="M38.5 94V77a6 6 0 0 1 12 0v17Z"/>
-            <circle cx="48" cy="84" r="1.3" fill="#ffe188"/>
-            <path fill="#a4614b" d="M33 74Q44.5 67 56 74L55 76.5Q44.5 71 34 76.5Z"/>
-            <!-- 正窗：严格水平对齐 -->
-            <rect x="61" y="70" width="17" height="15" rx="1" fill="#73513a"/>
-            <rect x="63" y="72" width="13" height="11" class="cottage-window"/>
-            <path fill="#73513a" d="M68.8 72h1.4v11h-1.4Zm-5.8 4.8h13v1.4H63Z"/>
-            <rect x="60" y="84" width="19" height="3.2" rx=".8" fill="#855e43"/>
-            <path fill="#678f5c" d="M62 84q3.5-3.5 7 0 5-3.5 8-.6V84Z"/>
-            <!-- 侧墙圆窗：按侧墙斜率轻微透视压扁 -->
-            <ellipse cx="99" cy="69.5" rx="4.4" ry="5.6" fill="#73513a"/>
-            <ellipse cx="99" cy="69.5" rx="3" ry="4" class="cottage-window"/>
-            <!-- 屋顶：左山墙前檐与右坡屋脊平行侧墙斜率（向右上收敛） -->
-            <path fill="#6e3a2e" d="M21 63 57 34 90 28 119 52 86 63 57 41 26 64Z"/>
-            <path fill="url(#yc-roof)" d="M22 60 57 32 90 26 118 49 86 60 57 38 28 60Z"/>
-            <path fill="#8e4c3d" d="M57 32 90 26 118 49 86 60Z"/>
-            <path fill="none" stroke="#f0d1b8" stroke-width="1.2" stroke-linecap="round" opacity=".46" d="M62 36l28-5.5m-24 11 32-6.5m-26 12 34-7"/>
-            <!-- 老虎窗 -->
-            <path fill="#ebd9be" d="M71 42 80 35 88 42V50L71 53Z"/>
-            <path fill="#954e3f" d="M68 43 80 33 91 41 80 37Z"/>
-            <rect x="76" y="42.5" width="7" height="6" class="cottage-window"/>
-            <!-- 屋顶、老虎窗、门楣雨棚与烟囱顶的蓬松厚雪（带淡蓝背阴底边） -->
-            <g class="winter-snowcap">
-              <path fill="#c8dceb" d="M19 61 57 31 90 25 120 49Q104 59 86 63Q72 52 57 42Q41 53 23 64Z"/>
-              <path d="M19 59Q36 42 57 29L90 23Q106 34 119 47Q103 55 86 59Q72 48 57 37Q41 48 24 61Z"/>
-              <path fill="#c8dceb" d="M67 43 80 32 92 41 80 38Z"/>
-              <path d="M67 41 80 30 92 39 80 36Z"/>
-              <path d="M32 74Q44.5 65 57 73Q44.5 72 32 75Z"/>
-              <path d="M82 24Q91 20 100 22V26L82 28Z"/>
-            </g>
-          </g>
-          <ellipse class="scenery-lamplight" cx="69.5" cy="77.5" rx="21" ry="15"/>
-          <ellipse class="scenery-lamplight" cx="99" cy="69.5" rx="13" ry="10"/>
         </svg>
         <!-- 右岸石拱桥：补充拱洞内壁纵深弧面与左右桥台接地石块 -->
         <svg class="yard-bridge-svg" viewBox="0 0 240 104" aria-hidden="true">
@@ -449,16 +364,6 @@
           <!-- 按水线高度分组，倒影围绕各组的落脚点翻转。 -->
           <g id="bank-ends">
             <use href="#bank-willow" transform="translate(120 18) scale(.94 1.03)"/>
-            <g id="swing-plank" transform="translate(158 10) rotate(-6)" style="display:none">
-              <rect width="45" height="8" rx="2" fill="#d59658" stroke="#795235" stroke-width="2"/>
-              <path d="M5 3h14M32 4h7" stroke="#f9d48c" stroke-width="2"/>
-            </g>
-            <g id="swing-rope" transform="translate(171 5)" fill="none" stroke="#925920" stroke-width="5" style="display:none">
-              <ellipse rx="12" ry="8"/>
-              <path d="M5 5q10 6 15-3"/>
-              <ellipse rx="12" ry="8" stroke="#ffe69a" stroke-width="2"/>
-            </g>
-            <use id="swing-on-bank" href="#willow-swing-art" transform="translate(175 -56)" style="display:none"/>
             <g class="far-bank-stones">
               <use href="#far-bank-stone" transform="translate(52 17) scale(.9 .56)"/>
               <use href="#far-bank-stone" transform="translate(212 18) scale(1.12 .7)"/>
@@ -500,14 +405,6 @@
                 <g transform="translate(858 18) scale(.76 -.62) translate(-120 -94)" opacity=".68">
                   <path fill="#b4b0a0" d="M6 84Q60 46 120 44T234 84V94H172A52 42 0 0 0 68 94H6Z"/>
                   <path fill="#455659" opacity=".52" d="M68 94A52 42 0 0 1 172 94Z"/>
-                </g>
-                <!-- 左岸木屋暖光倒影：匹配新透视轮廓，锚定屋底中心至左岸水线 x=228 -->
-                <g transform="translate(228 18) scale(.78 -.54) translate(-70 -94)" opacity=".62">
-                  <path fill="#dfd0b8" d="M28 60 57 38 86 60V94H28Z"/>
-                  <path fill="#bca388" d="M86 60 112 52V86L86 94Z"/>
-                  <path fill="#a35d4b" d="M22 60 57 32 90 26 118 49 86 60 57 38 28 60Z"/>
-                  <rect x="63" y="72" width="13" height="11" class="cottage-window"/>
-                  <ellipse cx="99" cy="69.5" rx="3" ry="4" class="cottage-window"/>
                 </g>
               </g>
               <g mask="url(#reflection-mask)">
@@ -592,7 +489,18 @@
         </svg>
 
         <div class="scene-depth" id="scene-depth">
-          <button type="button" class="garden-prop yard-hit" id="cabin-entry" aria-label="小屋，查看建设和回忆" aria-haspopup="dialog" aria-controls="growth-book" title="小屋 · 建设和回忆"></button>
+          <svg class="garden-prop yard-swing-svg" id="yard-swing" data-ground=".96" viewBox="-60 -28 120 110" aria-hidden="true">
+            <g id="swing-plank" transform="translate(-22 64) rotate(-6)" style="display:none">
+              <rect width="45" height="8" rx="2" fill="#d59658" stroke="#795235" stroke-width="2"/>
+              <path d="M5 3h14M32 4h7" stroke="#f9d48c" stroke-width="2"/>
+            </g>
+            <g id="swing-rope" transform="translate(0 60)" fill="none" stroke="#925920" stroke-width="5" style="display:none">
+              <ellipse rx="12" ry="8"/>
+              <path d="M5 5q10 6 15-3"/>
+              <ellipse rx="12" ry="8" stroke="#ffe69a" stroke-width="2"/>
+            </g>
+            <use id="swing-on-bank" href="#willow-swing-art" transform="translate(0 0)" style="display:none"/>
+          </svg>
           <button type="button" class="garden-prop yard-hit" id="swing-entry" aria-label="陪沙沙荡秋千" title="陪沙沙荡秋千" hidden></button>
           <button type="button" class="garden-prop yard-hit" id="willow-entry" aria-label="轻触垂柳接柳絮" title="接柳絮" hidden><span aria-hidden="true">✽</span></button>
           <div class="tree-stage" id="tree-stage" data-phase="growing">
