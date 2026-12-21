@@ -1,6 +1,6 @@
-import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.5.0';
+import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.6.0';
 import { HOUR, LIU_GIFTS, MINUTE, VISIT_WINDOW, visitForSlot, visitSlotAt } from './visitor-schedule.mjs?v=1.0.1';
-import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.0';
+import { shashaImage, shashaOutfit, visitorImage } from './shasha-art.js?v=1.1.1';
 
 const GUESTS = {
   wukong: { fallback: '🐵', arrival: 2100, color: '#ffdc7a' },
@@ -8,7 +8,7 @@ const GUESTS = {
   guanyu: { fallback: '🐎', arrival: 1900, color: '#f6ce9e' },
   gojo: { fallback: '🕶️', arrival: 1000, color: '#a9d3ff' },
   naruto: { fallback: '🍥', arrival: 1000, color: '#ffb375' },
-  'liu-suifeng': { fallback: '👓', arrival: 1600, color: '#f19ab9', previewGifts: LIU_GIFTS },
+  'liu-suifeng': { fallback: '🛡️', arrival: 1600, color: '#f19ab9', previewGifts: LIU_GIFTS },
 };
 
 const GIFTS = {
@@ -279,7 +279,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     });
   }
 
-  function createLiuSendoff(figure, portrait, bubble) {
+  function createLiuSendoff(figure, bubble) {
     const kiss = document.createElement('img');
     kiss.className = 'visitor-kiss';
     kiss.alt = '';
@@ -289,9 +289,6 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
       kiss.src = shashaImage('kiss');
     };
     kiss.src = shashaImage('kiss', outfit);
-    const runner = new Image();
-    runner.alt = '';
-    runner.src = './visitors/liu-suifeng-run.webp';
     const hearts = document.createElement('span');
     hearts.className = 'visitor-hearts';
     hearts.setAttribute('aria-hidden', 'true');
@@ -310,7 +307,6 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
       cues.push(setTimeout(() => {
         figure.classList.remove('is-kissing');
         kiss.hidden = true;
-        if (runner.naturalWidth) portrait.replaceWith(runner);
         depart();
       }, KISS_DURATION));
     };
@@ -344,7 +340,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
       fallback.textContent = guest.fallback;
       image.replaceWith(fallback);
     }, { once: true });
-    image.src = `./visitors/${id}.webp`;
+    image.src = visitorImage(id);
     button.append(image);
     const name = document.createElement(previewing && !invited ? 'span' : 'button');
     name.className = 'visitor-name';
@@ -358,7 +354,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     bubble.className = 'visitor-speech';
     bubble.setAttribute('role', 'status');
     figure.append(button, name, bubble);
-    const sendoff = id === 'liu-suifeng' ? createLiuSendoff(figure, image, bubble) : null;
+    const sendoff = id === 'liu-suifeng' ? createLiuSendoff(figure, bubble) : null;
     layer.append(figure);
     actor = figure;
     let line = 0;

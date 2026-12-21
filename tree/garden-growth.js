@@ -1,10 +1,10 @@
-import { GROWTH_COPY as copy, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.5.0';
+import { GROWTH_COPY as copy, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.6.0';
 import { BOND_GAIN, BOND_MARKS, LEVEL_XP, PET_IDS, XP, bondStage, gardenDay, levelOf } from './growth-rules.mjs?v=1.1.0';
-import { addControls, describe } from './growth-ui.js?v=1.0.0';
-import { createWorkshop } from './garden-workshop.js?v=1.4.0';
-import { createJourney } from './garden-journey.js?v=1.0.1';
-import { createMemories } from './garden-memories.js?v=1.0.3';
-import { shashaImage } from './shasha-art.js?v=1.1.0';
+import { addControls, describe } from './growth-ui.js?v=1.0.1';
+import { createWorkshop } from './garden-workshop.js?v=1.4.1';
+import { createJourney } from './garden-journey.js?v=1.0.2';
+import { createMemories } from './garden-memories.js?v=1.0.4';
+import { shashaImage } from './shasha-art.js?v=1.1.1';
 
 const date = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',

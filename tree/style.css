@@ -5682,7 +5682,7 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   filter: brightness(calc(var(--actor-bright) + var(--tree-glow, 0) * var(--tree-glow-boost))) sepia(var(--actor-sepia)) saturate(var(--actor-sat)) contrast(var(--actor-contrast)) drop-shadow(0 .2rem .26rem rgba(24, 34, 28, .26));
 }
 .visitor.is-kissing :is(.visitor-portrait, .visitor-name),
-.scene:has(.visitor.is-kissing) :is(.shasha-walker, .shasha-stage) { visibility: hidden; }
+.scene:not(.guard-called):has(.visitor.is-kissing) :is(.shasha-walker, .shasha-stage) { visibility: hidden; }
 .visitor-hearts { display: none; position: absolute; inset: 0; pointer-events: none; color: #ee4f91; }
 .visitor.is-leaving .visitor-hearts { display: block; }
 .visitor-hearts i { position: absolute; left: var(--heart-x, 46%); top: var(--heart-y, 3%); font: 700 var(--heart-size, 1.2rem)/1 var(--serif); text-shadow: 0 .08rem .25rem #fff1d9; animation: guest-heart-rise .8s var(--heart-delay, 0s) ease-out both; }

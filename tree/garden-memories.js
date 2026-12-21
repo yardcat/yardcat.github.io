@@ -2,10 +2,10 @@ import {
   ALBUM_LIMITS, CARE, CHAPTERS, EXPLORATIONS, HELP, RECIPES, SEASONS, SOUVENIRS, TEXT_LIMITS,
   entriesThisMonth, gardenDay, photoScene, validDay,
 } from './growth-rules.mjs?v=1.1.0';
-import { GROWTH_COPY as copy, SEASON_COPY, STORY_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.5.0';
+import { GROWTH_COPY as copy, SEASON_COPY, STORY_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.6.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import { requestId } from './shared-garden.js?v=3.5.5';
-import { shashaImage } from './shasha-art.js?v=1.1.0';
+import { shashaImage, visitorImage } from './shasha-art.js?v=1.1.1';
 import { drawTree } from './tree-art.js?v=3.2.1';
 import { artwork } from './garden-art.js?v=1.1.0';
 
@@ -155,7 +155,7 @@ export function createMemories(ui) {
     frame.append(shasha);
     if (entry.liu) {
       const liu = el('img', 'album-liu');
-      liu.src = './visitors/liu-suifeng.webp';
+      liu.src = visitorImage('liu-suifeng');
       liu.alt = '柳随风';
       frame.append(liu);
     }
@@ -207,7 +207,7 @@ export function createMemories(ui) {
           if (!liu.checked) return preview.querySelector('.album-liu')?.remove();
           const guest = el('img', 'album-liu');
           guest.alt = '柳随风';
-          guest.src = './visitors/liu-suifeng.webp';
+          guest.src = visitorImage('liu-suifeng');
           preview.append(guest);
         });
         dialog.append(invite);

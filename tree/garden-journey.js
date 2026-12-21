@@ -1,8 +1,8 @@
-import { GROWTH_COPY as copy, VISITOR_COPY, STORY_COPY, SEASON_COPY } from './garden-copy.mjs?v=1.5.0';
+import { GROWTH_COPY as copy, VISITOR_COPY, STORY_COPY, SEASON_COPY } from './garden-copy.mjs?v=1.6.0';
 import { CARE, CHAPTERS, EXPLORATIONS, GUESTS, HELP, PET_GIFTS, SEASONS, SOCIAL, SOUVENIRS, visible } from './growth-rules.mjs?v=1.1.0';
 import { artwork } from './garden-art.js?v=1.1.0';
-import { describe, nameOf } from './growth-ui.js?v=1.0.0';
-import { shashaImage } from './shasha-art.js?v=1.1.0';
+import { describe, nameOf } from './growth-ui.js?v=1.0.1';
+import { shashaImage, visitorImage } from './shasha-art.js?v=1.1.1';
 
 export function createJourney(ui, album) {
   const { body, el, button, row, submit, done, pay, critters, get, showScene, burst, announce } = ui;
@@ -42,7 +42,7 @@ export function createJourney(ui, album) {
 
   async function play(id) {
     try {
-      const { playRiver } = await import('./river-play.js?v=1.0.0');
+      const { playRiver } = await import('./river-play.js?v=1.0.1');
       playRiver(ui, id);
     } catch {
       announce('河岸暂时打不开，请稍后再试。');
@@ -103,7 +103,7 @@ export function createJourney(ui, album) {
     const card = el('div', 'visit-scene');
     const guest = el('img');
     guest.alt = VISITOR_COPY.guests[id].name;
-    guest.src = './visitors/' + id + '.webp';
+    guest.src = visitorImage(id);
     const portrait = el('img');
     portrait.alt = '沙沙';
     portrait.src = shashaImage(id === 'liu-suifeng' && index === 4 ? 'eating' : 'happy', ui.shasha.outfit());
@@ -140,7 +140,7 @@ export function createJourney(ui, album) {
     }));
     const hero = el('section', 'growth-project');
     const portrait = el('img', 'yard-guest');
-    portrait.src = './visitors/' + id + '.webp';
+    portrait.src = visitorImage(id);
     portrait.alt = '';
     const words = el('div');
     const last = f.chapter ? STORY_COPY[id][f.chapter - 1] : info.lines[f.affinity % info.lines.length];

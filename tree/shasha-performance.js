@@ -1,7 +1,7 @@
-import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.5.0';
-import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.0';
+import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.6.0';
+import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.1';
 
-// 起点留给沙沙和小狗相遇，石径右侧的停步点避开常驻护卫。
+// 起点留给沙沙和小狗相遇，沿石径绕行。
 const STROLL_POINTS = [
   { x: 41, bottom: 24 },
   { x: 50, bottom: 34 },
@@ -28,6 +28,8 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   let ready = false;
   let performing = false;
   let sleeping = false;
+  let waiting = false;
+  let facing = 1;
   let timer;
   let leg;
   let activity = 0;
@@ -125,6 +127,16 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     walker.classList.remove('is-petting', 'is-mirroring', 'is-reaching', 'is-snacking');
   }
 
+  // 沿途坐标直接来自当前路段的动画进度，护卫跟随时不用每帧测量沙沙的 DOM。
+  function currentSpot() {
+    if (!leg) return spot;
+    const progress = Math.min(1, Math.max(0, (leg.animation.currentTime ?? 0) / leg.duration));
+    return {
+      x: spot.x + (leg.destination.x - spot.x) * progress,
+      bottom: spot.bottom + (leg.destination.bottom - spot.bottom) * progress,
+    };
+  }
+
   function stopWalking() {
     critters?.followWalker(0);
     clearTimeout(timer);
@@ -134,11 +146,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     setPose('walk');
     if (!leg) return;
     // 表演或切后台时停在当前脚下，恢复以后继续走完这一段。
-    const progress = Math.min(1, Math.max(0, (leg.animation.currentTime ?? 0) / leg.duration));
-    spot = {
-      x: spot.x + (leg.destination.x - spot.x) * progress,
-      bottom: spot.bottom + (leg.destination.bottom - spot.bottom) * progress,
-    };
+    spot = currentSpot();
     const animation = leg.animation;
     leg = null;
     animation.cancel();
@@ -152,7 +160,8 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     const dx = (destination.x - spot.x) * scene.clientWidth / 100;
     const dy = (spot.bottom - destination.bottom) * scene.clientHeight / 100;
     const duration = Math.max(420, Math.hypot(dx, dy) / (walker.offsetWidth * .43) * 1000);
-    walker.style.setProperty('--shasha-facing', destination.x < spot.x ? '-1' : '1');
+    facing = destination.x < spot.x ? -1 : 1;
+    walker.style.setProperty('--shasha-facing', String(facing));
     walker.classList.add('is-strolling');
     // 路段内只平移角色，停步时才把百分比坐标写回布局。
     const animation = walker.animate([
@@ -227,12 +236,12 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   }
 
   function update() {
-    const shown = ready && !performing && !sleeping;
+    const shown = ready && !performing && (!sleeping || waiting);
     const paused = document.hidden
       || document.documentElement.dataset.scenePaused === '1'
       || document.documentElement.dataset.sceneOffscreen === '1';
     walker.hidden = !shown;
-    if (!shown || motion.matches) {
+    if (!shown || waiting || motion.matches) {
       stopWalking();
       return;
     }
@@ -268,7 +277,9 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   document.addEventListener('visibilitychange', update);
   document.addEventListener('garden:pause', update);
   return {
-    perform: active => { performing = active; update(); },
+    position: () => ({ ...currentSpot(), facing, walking: Boolean(leg), visible: !walker.hidden }),
+    wait: () => { waiting = true; update(); },
+    perform: active => { waiting = false; performing = active; update(); },
     setSleeping: active => { sleeping = Boolean(active); update(); },
     dress: () => {
       if (pose !== 'walk') loadSheet('walk', getOutfit());
@@ -287,7 +298,7 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
   let portraitExpression = 'idle';
   let sequence = 0;
   let endTimer;
-  let leaveSwing;
+  let leavePartner;
 
   function loadSheet(id, selected = outfit) {
     const key = `${selected}:${id}`;
@@ -331,8 +342,8 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
   function stop() {
     sequence += 1;
     clearTimeout(endTimer);
-    leaveSwing?.();
-    leaveSwing = null;
+    leavePartner?.();
+    leavePartner = null;
     stroll.perform(false);
     stage.hidden = true;
     delete stage.dataset.performance;
@@ -392,10 +403,19 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
   }
 
   return {
+    position: stroll.position,
+    waitForGuard(onLeave) {
+      stop();
+      const run = sequence;
+      stroll.wait();
+      // 被唱歌、跳舞、秋千或下一次呼唤打断时，旧动作不能再结束新表演。
+      leavePartner = onLeave;
+      return () => { if (run === sequence) stop(); };
+    },
     ride(dismount) {
       stop();
       stroll.perform(true);
-      leaveSwing = dismount;
+      leavePartner = dismount;
       endTimer = setTimeout(stop, 8500);
     },
     setSleeping: active => stroll.setSleeping(active),

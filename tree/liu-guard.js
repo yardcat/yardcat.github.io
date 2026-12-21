@@ -1,0 +1,307 @@
+import { GUARD_COPY } from './garden-copy.mjs?v=1.6.0';
+import { shashaImage } from './shasha-art.js?v=1.1.1';
+import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
+
+// 坐标是脚底离左边、底边的百分比，沿菜圃和牧场之间的石径绕一圈。
+const ROUTE = [[36, 26], [39, 39], [55, 41], [64, 34], [62, 20], [52, 15], [41, 17]];
+// 每个动作都从屈膝开始。前四项使用双人图集，剑舞单独使用护卫动作图集。
+const ACTS = {
+  hand:  { poses: [[0, 0], [.5, 1], [1.15, 2], [2.8, 1], [3.5, 0]], peak: 2 },
+  shoe:  { poses: [[0, 0], [.5, 3], [1.2, 4], [2.9, 3], [3.5, 0]], peak: 4 },
+  carry: { poses: [[0, 0], [.48, 6], [.93, 7], [1.36, 8], [3, 7], [3.45, 6]], peak: 8 },
+  oath:  { poses: [[0, 0], [.5, 5], [1.6, 3], [2.65, 5], [3.65, 0]], peak: 5 },
+  sword: { poses: [[0, 8], [.55, 9], [1, 10], [1.33, 11], [1.82, 9],
+    [2.1, 10], [2.36, 11], [2.92, 9], [3.4, 2], [3.7, 3]], peak: 10 },
+};
+
+function shuffledPick(values) {
+  let bag = [];
+  let last;
+  return () => {
+    if (!bag.length) bag = values.slice();
+    let index = Math.floor(Math.random() * bag.length);
+    if (bag.length > 1 && bag[index] === last) index = (index + 1) % bag.length;
+    [last] = bag.splice(index, 1);
+    return last;
+  };
+}
+
+export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, reducedMotion, depthScale }) {
+  const guard = scene.querySelector('#liu-guard');
+  const yard = guard.parentElement;
+  const speech = guard.querySelector('.liu-greeting');
+  const duet = scene.querySelector('#liu-duet');
+  const actor = duet.querySelector('.liu-duet-actor');
+  const lady = duet.querySelector('.liu-duet-shasha');
+  const words = duet.querySelector('.liu-duet-words');
+  const frames = createFrameClock(60);
+  const greeting = shuffledPick(GUARD_COPY.lines);
+  const pickAct = shuffledPick(Object.keys(ACTS));
+  let width = 0;
+  let height = 0;
+  let gap = 0;
+  let x = 0;
+  let y = 0;
+  let frameId;
+  let mode = '';
+  let route = [];
+  let patrolIn = 24 + Math.random() * 14;
+  let greetIn = 2.5;
+  let speaking = 0;
+  let greetedPeriod = '';
+  let action = null;
+
+  function pose(next) {
+    if (mode === next) return;
+    mode = next;
+    guard.dataset.pose = next;
+  }
+
+  function face(direction) {
+    const sign = String(direction);
+    if (guard.dataset.facing !== sign) guard.dataset.facing = sign;
+  }
+
+  function place() {
+    // 单独用 translate 落脚，远近缩放只影响立绘，避免把位移也一起缩小。
+    guard.style.translate = `calc(-50% + ${x.toFixed(1)}px) ${(-y).toFixed(1)}px`;
+    const scale = depthScale(y * 100 / height).toFixed(3);
+    if (guard.style.scale !== scale) guard.style.scale = scale;
+    groundDepth.place(guard, height - y, 6);
+  }
+
+  function measure() {
+    const w = yard.clientWidth;
+    const h = yard.clientHeight;
+    if (!w || !h) return;
+    const pos = shasha.position();
+    gap = Math.max(1, guard.offsetWidth);
+    x = width ? x * w / width : pos.x * w / 100 - gap;
+    y = height ? y * h / height : pos.bottom * h / 100 + gap * .23;
+    width = w;
+    height = h;
+    place();
+  }
+
+  function moveTo(tx, ty, speed, dt) {
+    const dx = tx - x;
+    const dy = ty - y;
+    const distance = Math.hypot(dx, dy);
+    if (distance < 1) return true;
+    const fraction = reducedMotion.matches ? 1 : Math.min(1, speed * dt / distance);
+    x += dx * fraction;
+    y += dy * fraction;
+    if (Math.abs(dx) > 2) face(Math.sign(dx));
+    place();
+    return fraction === 1;
+  }
+
+  function silence() {
+    speaking = 0;
+    speech.textContent = '';
+  }
+
+  // 只在开口和视口滑动时量气泡。气泡靠边时往里移，尾尖仍对准护卫。
+  function fitSpeech() {
+    if (!speaking || !scroller?.clientWidth) return;
+    const screenX = x - scroller.scrollLeft;
+    const half = speech.offsetWidth / 2;
+    const scale = depthScale(y * 100 / height);
+    const left = (8 - screenX) / scale + half;
+    const right = (scroller.clientWidth - screenX - 8) / scale - half;
+    const shift = Math.max(10 - half, Math.min(half - 10, Math.max(left, Math.min(0, right))));
+    speech.style.setProperty('--speech-shift', `${shift}px`);
+  }
+
+  function salute(period) {
+    speech.textContent = period === greetedPeriod ? greeting() : GUARD_COPY[period];
+    greetedPeriod = period;
+    speaking = 3.6;
+    greetIn = 20 + Math.random() * 16;
+    pose('salute');
+    fitSpeech();
+  }
+
+  function patrol() {
+    // 从最近的路口出发，不穿过整个院子去找固定起点。
+    const path = Math.random() < .5 ? ROUTE.slice() : ROUTE.slice().reverse();
+    const distance = ([px, py]) => Math.hypot(px * width / 100 - x, py * height / 100 - y);
+    const start = path.reduce((best, point, i) => distance(point) < distance(path[best]) ? i : best, 0);
+    route = path.slice(start).concat(path.slice(0, start));
+    patrolIn = 42 + Math.random() * 28;
+  }
+
+  function finishCall() {
+    action = null;
+    duet.hidden = true;
+    duet.classList.remove('is-cutting');
+    words.textContent = '';
+    actor.style.backgroundImage = '';
+    lady.style.backgroundImage = '';
+    scene.classList.remove('guard-called', 'guard-playing');
+    greetIn = 16;
+    patrolIn = 24 + Math.random() * 20;
+    pose('idle');
+    refresh();
+  }
+
+  function call(say) {
+    action?.release();
+    silence();
+    route = [];
+    const kind = pickAct();
+    const request = { kind, say, ready: false, elapsed: 0, index: -1 };
+    request.release = shasha.waitForGuard(finishCall);
+    action = request;
+    scene.classList.add('guard-called');
+    const pos = shasha.position();
+    const focus = pos.x * width / 100 - gap * .45;
+    const visible = scroller?.clientWidth;
+    if (visible && (Math.abs(focus - scroller.scrollLeft - visible / 2) + gap * 1.3 > visible / 2)) {
+      scroller.scrollTo({ left: focus - visible / 2, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+    }
+    dress();
+    refresh();
+  }
+
+  function dress() {
+    const request = action;
+    if (!request) return;
+    const sword = request.kind === 'sword';
+    const src = shashaImage(sword ? 'walk' : 'guardCall', shasha.outfit());
+    if (request.image?.src === src) return;
+    // 换装、连续使用和改唱歌都可能让旧图片过期，不能用过期的回调结束新互动。
+    const image = new Image();
+    request.ready = false;
+    request.image = image;
+    image.src = src;
+    image.decode().then(() => {
+      if (action?.image !== image) return;
+      const target = sword ? lady : actor;
+      target.style.backgroundImage = `url("${src}")`;
+      request.ready = true;
+    }, () => {
+      if (action?.image !== image) return;
+      request.release();
+      request.say(...GUARD_COPY.unavailable);
+    });
+  }
+
+  function perform(dt, sx, sy) {
+    const { kind } = action;
+    const { poses, peak } = ACTS[kind];
+    const sword = kind === 'sword';
+    if (action.index >= 0 && !action.ready) return;
+    if (action.index < 0) {
+      const behind = Math.max(0, gap - Math.abs(sx - x)) * .45;
+      if (!moveTo(sx - gap, sy + behind, Math.max(width * .29, gap * 2.4), dt)) {
+        pose('walk');
+        return;
+      }
+      face(1);
+      pose('idle');
+      if (!action.ready) return;
+      const center = sx - gap * .45;
+      const base = Math.max(sy, height * .18);
+      duet.style.left = `${center / width * 100}%`;
+      duet.style.bottom = `${base / height * 100}%`;
+      groundDepth.place(duet, height - base, 7);
+      duet.dataset.act = kind;
+      words.textContent = GUARD_COPY.acts[kind];
+      duet.hidden = false;
+      scene.classList.add('guard-playing');
+    }
+    action.elapsed += dt;
+    if (action.elapsed >= 4.25) {
+      action.release();
+      return;
+    }
+    // 减弱动态时只展示该动作的代表帧，并保留完整对白。
+    let index = 0;
+    while (index + 1 < poses.length && poses[index + 1][0] <= action.elapsed) index++;
+    if (reducedMotion.matches) index = poses.findIndex(([, frame]) => frame === peak);
+    if (action.index === index) return;
+    action.index = index;
+    const frame = poses[index][1];
+    const cols = sword ? 4 : 3;
+    actor.style.backgroundPosition = `${frame % cols * 100 / (cols - 1)}% ${Math.floor(frame / cols) * 50}%`;
+    duet.classList.toggle('is-cutting', sword && frame === 11);
+    if (reducedMotion.matches) return;
+    if (sword && frame === 11) fx.burst(sx - 1.48 * gap, height - sy - .55 * gap, 'star', 9, '#ffe9ad');
+    if (!sword && frame === peak) fx.burst(sx - gap * .45, height - sy - gap * 1.18, kind === 'oath' ? 'star' : 'heart', 9);
+  }
+
+  function step(now) {
+    frameId = requestAnimationFrame(step);
+    const elapsed = frames.tick(now, reducedMotion.matches ? 8 : mode === 'walk' ? 60 : 20);
+    if (elapsed === null || !width || !height) return;
+    const dt = Math.min(.16, elapsed);
+    const pos = shasha.position();
+    const sx = pos.x * width / 100;
+    // 沙沙图集的鞋底在 91% 高度处，跟随和演出都以鞋底为准。
+    const sy = pos.bottom * height / 100 + gap * .145;
+    if (action) {
+      perform(dt, sx, sy);
+      return;
+    }
+    const alert = guard.classList.contains('is-alert');
+    const resting = guard.classList.contains('is-resting');
+    const period = sky.state.period;
+    if (route.length && (alert || reducedMotion.matches)) route = [];
+    if (alert && speaking) silence();
+    if (speaking > 0) {
+      speaking -= dt;
+      if (speaking <= 0) { silence(); pose('idle'); }
+      return;
+    }
+    if (route.length) {
+      const [px, py] = route[0];
+      pose('walk');
+      if (moveTo(px * width / 100, py * height / 100, gap * .97, dt)) route.shift();
+      return;
+    }
+
+    // 转向时从沙沙身后绕过，缩小两人水平距离时相应抬高护卫的落脚点。
+    const waiting = !pos.visible || resting;
+    const side = alert ? 1 : -pos.facing;
+    const inset = width * .316 + gap * .38;
+    const tx = waiting ? width * .57 : Math.max(inset, Math.min(width - inset, sx + side * gap));
+    const crossing = Math.max(0, 1 - Math.abs(x - sx) / gap);
+    const ty = waiting ? height * .28 : sy + gap * (.08 + crossing * .42);
+    const arrived = moveTo(tx, ty, gap * 1.45, dt);
+    const walking = !reducedMotion.matches && (!arrived || (!waiting && pos.walking));
+    pose(walking ? 'walk' : 'idle');
+    if (arrived) face(alert ? 1 : x > sx ? -1 : 1);
+    if (alert || (!pos.visible && !resting)) return;
+    greetIn -= dt;
+    patrolIn -= dt;
+    if (greetedPeriod && period !== greetedPeriod) greetIn = Math.min(greetIn, 1);
+    if (greetIn <= 0 && arrived && (!resting || period !== greetedPeriod)) {
+      face(x > sx ? -1 : 1);
+      salute(period);
+    } else if (patrolIn <= 0 && !reducedMotion.matches) patrol();
+  }
+
+  function refresh() {
+    cancelAnimationFrame(frameId);
+    frames.reset();
+    // 整点来访和手记邀请暂时借用同一角色，只让可见的那一位活动。
+    if (!action && scene.querySelector('.visitor[data-guest="liu-suifeng"]')) {
+      silence();
+      pose('idle');
+      return;
+    }
+    if (!isPaused()) frameId = requestAnimationFrame(step);
+  }
+  new MutationObserver(refresh).observe(scene.querySelector('#visitor-layer'), { childList: true });
+  const resize = new ResizeObserver(measure);
+  resize.observe(yard);
+  resize.observe(guard);
+  scroller?.addEventListener('scroll', fitSpeech, { passive: true });
+  measure();
+  document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('garden:pause', refresh);
+  reducedMotion.addEventListener('change', refresh);
+  refresh();
+  return { call, dress };
+}

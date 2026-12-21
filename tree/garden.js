@@ -1,27 +1,28 @@
-import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.5.0';
+import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.6.0';
 ﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.2.1';
 import { createSceneView } from './scene-motion.js?v=1.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.16';
 import { createGroundDepth } from './ground-depth.js?v=1.0.0';
-import { createCritters } from './animals.js?v=3.8.6';
+import { createLiuGuard } from './liu-guard.js?v=1.0.0';
+import { createCritters, depthScale } from './animals.js?v=3.8.7';
 import { createSky } from './sky.js?v=3.1.6';
 import { createFx } from './fx.js?v=3.1.4';
 import { createFireworks } from './fireworks.js?v=3.6.1';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
 import { createBarrage } from './barrage.js?v=3.4.12';
-import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.8';
+import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.9';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.29.2';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.11';
-import { createShashaPerformance } from './shasha-performance.js?v=1.7.4';
-import { createVisitors } from './visitors.js?v=1.8.2';
+import { mountTreasure } from './treasure.js?v=3.29.3';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.12';
+import { createShashaPerformance } from './shasha-performance.js?v=1.7.5';
+import { createVisitors } from './visitors.js?v=1.8.3';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.0.16';
+import { createSeasons } from './seasons.js?v=1.0.17';
 import { createRiver } from './river.js?v=1.0.5';
 import { createRailway } from './railway.js?v=1.0.2';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.8';
-import { createSurvival } from './garden-survival.js?v=1.3.9';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.9';
+import { createSurvival } from './garden-survival.js?v=1.3.10';
 import { createFarm } from './garden-farm.js?v=1.3.6';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
@@ -50,7 +51,8 @@ const actionsBar = document.querySelector('#garden-actions');
 const actionsToggle = document.querySelector('#actions-toggle');
 const scene = document.querySelector('#scene');
 const MOBILE_LAYOUT = matchMedia('(max-width: 800px), (max-width: 950px) and (pointer: coarse)');
-const sceneView = createSceneView(scene, document.querySelector('#scene-scroll'), MOBILE_LAYOUT);
+const sceneScroll = document.querySelector('#scene-scroll');
+const sceneView = createSceneView(scene, sceneScroll, MOBILE_LAYOUT);
 const themeColor = document.querySelector('meta[name="theme-color"]');
 let mahjong;
 for (const description of document.querySelectorAll('[data-garden-copy]')) {
@@ -630,11 +632,13 @@ barrage = createBarrage(notify, { poll: false, onMessages: () => debug?.renderBa
 const hotpotMeal = createHotpotMeal(document.querySelector('#hotpot-meal'));
 const campfire = createCampfire(scene, (title, line) => treasure.showCaption(title, line), hotpotMeal.open);
 const shashaPerformance = createShashaPerformance(scene, { fx, critters, groundDepth });
-let visitors;
+const guard = createLiuGuard(scene, {
+  scroller: sceneScroll, shasha: shashaPerformance, sky, groundDepth, fx, reducedMotion, depthScale,
+});
 const useItem = createItemEffects(scene, {
   fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire,
   shasha: shashaPerformance,
-  summonLiu: () => visitors?.summonLiu(),
+  callGuard: guard.call,
 });
 let pendingGiftsCount = 0;
 let beastIncoming = false;
@@ -650,7 +654,7 @@ function syncMenuDot() {
     toggle.setAttribute('aria-label', hints.length ? `快捷菜单，${hints.join('，')}` : '快捷菜单');
   }
 }
-visitors = createVisitors(scene, {
+const visitors = createVisitors(scene, {
   onStory: id => growthBook.openGuest(id),
   onPendingChange: count => { pendingGiftsCount = count; syncMenuDot(); },
   fx,
@@ -664,7 +668,7 @@ let loadingShashaMatch;
 async function openShashaMatch(returnFocus, beforeOpen) {
   if (loadingShashaMatch) return;
   if (!shashaMatch) {
-    loadingShashaMatch = import('./shasha-match.js?v=1.0.5');
+    loadingShashaMatch = import('./shasha-match.js?v=1.0.6');
     try {
       const { mountShashaMatch } = await loadingShashaMatch;
       shashaMatch = mountShashaMatch(document.querySelector('#shasha-match'), {
@@ -688,6 +692,7 @@ function applyOutfits() {
   const outfits = { ...sharedOutfits, ...previewOutfits };
   critters.dress(outfits);
   shashaPerformance.dress(outfits.shasha);
+  guard.dress();
   growthBook.dress();
   hotpotMeal.dress(outfits.shasha);
   visitors.dress(outfits.shasha);
@@ -825,7 +830,7 @@ function ensureMahjong() {
   loadingMahjong = Promise.all([
     import('./mahjong-view.js?v=1.0.47'),
     import('./mahjong.js?v=3.7.231'),
-    import('./mahjong-shasha.js?v=1.0.3'),
+    import('./mahjong-shasha.js?v=1.0.4'),
   ]).then(([{ createMahjongDialog }, { mountMahjong }, { createMahjongShasha }]) => {
     const dialog = createMahjongDialog({ followGarden: true, gardenScene: scene });
     const shasha = createMahjongShasha(dialog);

@@ -460,13 +460,16 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 @keyframes beast-pulse { from { scale: 1; } to { scale: 1.04; } }
 
-/* 常驻护卫柳随风：平时守护小院，猛兽来袭切至警备迎战；访客本尊来送礼/叙旧时自动让位避免重影。 */
+/* 与沙沙共用石径和景深，脚底是移动与缩放的锚点。 */
 .yard-liu-guard {
-  left: 61.5%;
-  bottom: 20%;
-  /* 去掉透明边距，护卫高 445/288 个图宽，沙沙高 313/240 个图宽，身高差约一成。 */
+  position: absolute;
+  isolation: isolate;
+  left: 0;
+  bottom: 0;
   width: calc(var(--shasha-walk-width) * .93);
+  height: calc(var(--shasha-walk-width) * 1.44);
   translate: -50% 0;
+  transform-origin: center bottom;
   padding: 0;
   border: 0;
   background: transparent;
@@ -492,17 +495,115 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 .yard-liu-guard:is(:hover, :focus-visible) { filter: brightness(calc(var(--actor-bright, 1) + .12)) drop-shadow(0 0 .35rem rgba(255, 224, 130, .75)); }
 .scene.is-digging .yard-liu-guard { pointer-events: none; }
-.scene:has(.visitor[data-guest="liu-suifeng"]) .yard-liu-guard { visibility: hidden; }
-.yard-liu-guard img {
-  display: block;
-  width: 100%;
-  height: auto;
-  /* 护卫站在石径右侧，面朝沙沙。翻转立绘时保持头顶数值和脚下名牌正向。 */
-  scale: -1 1;
-  filter: drop-shadow(0 .16rem .22rem rgba(24, 34, 28, .24));
-  transform-origin: center 96.5%;
+/* 走路只平移按钮，朝向和动作只影响立绘，血条、名牌和对白始终正向。 */
+.scene:not(.guard-called):has(.visitor[data-guest="liu-suifeng"]) .yard-liu-guard,
+.scene.guard-called .visitor[data-guest="liu-suifeng"],
+.scene.guard-playing :is(.shasha-walker, .yard-liu-guard) { visibility: hidden; }
+.liu-guard-sprite, .visitor[data-guest="liu-suifeng"].is-leaving .visitor-portrait::after,
+.liu-duet[data-act="sword"] .liu-duet-actor {
+  background: url('./visitors/guard-motion.webp?v=1') no-repeat 0 0 / 400% 300%;
 }
-.yard-liu-guard.is-alert img { filter: drop-shadow(0 0 .36rem rgba(238, 92, 108, .55)) drop-shadow(0 .22rem .3rem rgba(42, 22, 22, .38)); }
+.liu-guard-sprite {
+  position: absolute;
+  height: 117%;
+  aspect-ratio: 222 / 290;
+  bottom: -3%;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  filter: drop-shadow(0 .16rem .22rem rgba(24, 34, 28, .24));
+  transform-origin: center 97%;
+}
+.yard-liu-guard[data-facing="-1"] .liu-guard-sprite { scale: -1 1; }
+.yard-liu-guard[data-pose="salute"] .liu-guard-sprite { background-position: 66.6667% 0; }
+.yard-liu-guard.is-alert .liu-guard-sprite {
+  filter: drop-shadow(0 0 .36rem rgba(238, 92, 108, .55)) drop-shadow(0 .22rem .3rem rgba(42, 22, 22, .38));
+}
+.yard-liu-guard.is-alert[data-pose="idle"] .liu-guard-sprite { background-position: 33.3333% 100%; }
+.liu-greeting, .liu-duet-words {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2.4rem);
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(12.5rem, 52vw);
+  padding: .38rem .76rem;
+  border: 1px solid #dec482;
+  border-radius: .9rem;
+  color: #294633;
+  background: #fffbed;
+  box-shadow: inset 0 0 0 2px #fffef8, 0 .22rem .55rem #18331d29;
+  text-align: center;
+  font: 650 clamp(.78rem, 1.4cqw, .95rem)/1.5 var(--serif);
+  text-wrap: balance;
+  pointer-events: none;
+}
+.liu-greeting { left: calc(50% + var(--speech-shift, 0px)); }
+.liu-greeting:empty { display: none; }
+.liu-greeting::after, .liu-duet-words::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - .38rem - var(--speech-shift, 0px));
+  border: .38rem solid transparent;
+  border-top-color: #fffbed;
+}
+.liu-duet {
+  position: absolute;
+  width: min(calc(var(--shasha-walk-width) * 2.35), 68vw, 46cqw);
+  aspect-ratio: 1;
+  translate: -50% 3%;
+  isolation: isolate;
+  transform-origin: 50% 97%;
+  pointer-events: none;
+}
+.liu-duet::before {
+  content: '';
+  position: absolute;
+  inset: -8% -10% -6%;
+  background:
+    radial-gradient(ellipse 47% 7% at 50% 92%, #26352357, transparent),
+    radial-gradient(ellipse at 50% 56%, #ffeaba99, #fff2c54d 43%, transparent 70%);
+}
+.liu-duet-words { bottom: 100%; }
+.liu-duet-actor, .liu-duet-shasha {
+  position: absolute;
+  inset: 0;
+  background: no-repeat 0 0 / 300% 300%;
+  filter: brightness(var(--actor-bright, 1)) drop-shadow(0 .18rem .2rem #24221742);
+}
+.liu-duet-shasha { display: none; }
+/* 出剑朝外，沙沙在持盾的一边看剑舞。 */
+.liu-duet[data-act="sword"] .liu-duet-actor {
+  inset: 0 auto 0 -14%;
+  width: 76.55%;
+  scale: -1 1;
+}
+.liu-duet[data-act="sword"] .liu-duet-shasha {
+  display: block;
+  inset: auto -3% -5% auto;
+  width: 58%;
+  aspect-ratio: 2 / 3;
+  background-size: 600% 100%;
+  scale: -1 1;
+}
+.liu-duet[data-act="sword"].is-cutting .liu-duet-actor::after {
+  content: '';
+  position: absolute;
+  inset: 5% -6% 12% 2%;
+  border-radius: 50%;
+  border-right: .19rem solid #fff6c5;
+  box-shadow: .22rem 0 .3rem -.16rem #ffe493;
+  transform-origin: 45% 55%;
+  animation: liu-sword-arc .36s ease-out both;
+}
+.visitor[data-guest="liu-suifeng"].is-leaving .visitor-portrait img { visibility: hidden; }
+.visitor[data-guest="liu-suifeng"].is-leaving .visitor-portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0 11.72%;
+  background-position: 0 50%;
+}
 /* 随风命与法悬浮显示在护卫头顶，日夜间保持磨玻璃高可读性。 */
 .liu-guard-bars {
   position: absolute;
@@ -573,11 +674,44 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 .yard-liu-guard.is-resting .liu-guard-tag { opacity: .88; }
 @media (prefers-reduced-motion: no-preference) {
-  .yard-liu-guard img { animation: liu-guard-breathe 3.8s ease-in-out infinite alternate; }
-  .yard-liu-guard.is-alert img { animation: liu-guard-ready .9s ease-in-out infinite alternate; }
+  .yard-liu-guard[data-pose="idle"] .liu-guard-sprite {
+    animation: liu-breathe 2.5s ease-in-out infinite alternate, liu-blink 5.6s step-end infinite;
+  }
+  .yard-liu-guard.is-alert[data-pose="idle"] .liu-guard-sprite { animation: liu-breathe .7s ease-in-out infinite alternate; }
+  .yard-liu-guard[data-pose="walk"] .liu-guard-sprite { animation: liu-march .78s step-end infinite; }
+  .visitor[data-guest="liu-suifeng"].is-leaving .visitor-portrait::after { animation: liu-march .48s step-end infinite; }
+  .yard-liu-guard[data-pose="salute"] .liu-guard-sprite { animation: liu-salute 3.6s step-end both; }
+  .liu-greeting:not(:empty) { animation: liu-speak 3.6s ease both; }
+  .liu-duet:not([hidden]) { animation: liu-scene 4.25s ease-in-out both; }
 }
-@keyframes liu-guard-breathe { to { transform: scaleY(1.018); } }
-@keyframes liu-guard-ready { to { transform: translateY(-.16rem) scale(1.03); } }
+@keyframes liu-breathe { to { transform: translateY(-.04rem) scaleY(1.015); } }
+@keyframes liu-blink {
+  0%, 40%, 93% { background-position: 0 0; }
+  37%, 90% { background-position: 33.3333% 0; }
+}
+@keyframes liu-march {
+  0%, 100% { background-position: 0 50%; }
+  25% { background-position: 33.3333% 50%; }
+  50% { background-position: 66.6667% 50%; }
+  75% { background-position: 100% 50%; }
+}
+@keyframes liu-salute {
+  0%, 90% { background-position: 0 0; }
+  9%, 62% { background-position: 66.6667% 0; }
+  28% { background-position: 100% 0; }
+}
+@keyframes liu-speak {
+  0%, 100% { opacity: 0; transform: translateY(.28rem); }
+  9%, 92% { opacity: 1; transform: translateY(0); }
+}
+@keyframes liu-scene {
+  0%, 100% { transform: scale(.79); }
+  15%, 85% { transform: scale(1); }
+}
+@keyframes liu-sword-arc {
+  from { opacity: .95; transform: rotate(-50deg); }
+  to { opacity: 0; transform: rotate(56deg); }
+}
 
 .sv-stamina-head {
   display: flex;
@@ -1080,7 +1214,6 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .yard-beast { left: 63%; bottom: clamp(6.7rem, 15.6vh, 8.4rem); width: clamp(5.8rem, 23vw, 7.4rem); }
   .yard-beast .beast-tag { padding: .1rem .44rem; font-size: .68rem; }
   /* 窄屏内收护卫与头顶血蓝条，避免贴右缘或压住右侧动物。 */
-  .yard-liu-guard { left: max(58%, calc(53% + var(--shasha-walk-width) * .72)); }
   .liu-guard-bars { min-width: 4.2rem; padding: .18rem .3rem; gap: .12rem; }
   .liu-bar { grid-template-columns: minmax(1.9rem, 1fr) auto; font-size: .54rem; }
   .liu-guard-tag { padding: .1rem .4rem; font-size: .64rem; }

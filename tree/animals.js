@@ -1,4 +1,4 @@
-import { ANIMAL_COPY, GROWTH_COPY } from './garden-copy.mjs?v=1.5.0';
+import { ANIMAL_COPY, GROWTH_COPY } from './garden-copy.mjs?v=1.6.0';
 import { bondStage } from './growth-rules.mjs?v=1.1.0';
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 
@@ -25,7 +25,7 @@ function makeFlyingCritter(className) {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
 const ATLAS_BASE_INSET = .08;
-const depthScale = bottom => 1 - Math.min(1, Math.max(0, (bottom - 14) / 42)) * .26;
+export const depthScale = bottom => 1 - Math.min(1, Math.max(0, (bottom - 14) / 42)) * .26;
 
 export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   const sceneBox = () => scene.getBoundingClientRect();

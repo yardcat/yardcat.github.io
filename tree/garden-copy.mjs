@@ -48,8 +48,33 @@ export const VISITOR_COPY = {
     },
   },
   farewell: '沙沙再见！',
-  liuSendoff: '柳随风亲了亲沙沙的脚，冒着爱心跑开了。',
+  liuSendoff: '柳随风俯身轻吻沙沙的鞋尖，起身去巡逻了。',
   noGift: '来院里坐了坐',
+};
+
+// 见面先按院内时段问安，再轮换随行时的短句。
+export const GUARD_COPY = {
+  morning: '沙沙小姐，早安！',
+  noon: '沙沙小姐，树荫下凉快些。',
+  dusk: '沙沙小姐，晚霞正好，一起走走吧。',
+  night: '沙沙小姐，晚安。今夜我来守。',
+  lines: [
+    '保护您是我的荣耀。',
+    '光明终将战胜黑暗。',
+    '您慢慢走，我就在身后。',
+    '石阶上有露水，当心脚下。',
+    '听，风铃也在向您问好。',
+    '披风借您挡风，剑留给我。',
+    '您只管赏花，身后有我。',
+  ],
+  acts: {
+    hand: '能牵着您的手走一段吗？',
+    shoe: '沙沙小姐，请受我一礼。',
+    carry: '走累了吧？这段路我抱您。',
+    sword: '这一式，叫「银杏随风」。',
+    oath: '我以此剑起誓，永远忠于您。',
+  },
+  unavailable: ['随风已在您身边', '动作画面暂时没能加载'],
 };
 
 // 动物的气泡台词。act 对应这句台词配合的动作。
@@ -174,7 +199,7 @@ export const SHOP_COPY = {
   hotpot: { name: '火锅', caption: '咕嘟咕嘟，等沙沙来开饭' },
   'mahjong-ticket': { name: '花开半夏入场券', caption: '花开半夏麻将馆的入场凭证', note: '使用后进入麻将模式' },
   'shasha-match-ticket': { name: '沙沙消消乐入场券', caption: '陪沙沙沿着后院找回风铃挂件', note: '在大厅确认后消耗一张开局' },
-  'shasha-call': { name: '沙沙的呼唤', caption: '这谁能抵挡得住啊', note: '我来啦, mua' },
+  'shasha-call': { name: '沙沙的呼唤', caption: '轻唤随风，看他屈膝行礼、吻手、轻吻鞋尖、公主抱或舞剑。', note: '护卫随风，听候差遣。' },
 };
 
 export const GIFT_NAMES = {
@@ -256,7 +281,7 @@ export const ITEM_EFFECT_COPY = {
   campfireLit: ['火堆点亮啦', '一小时的暖光，留在沙沙的后院'],
   hotpotPreview: ['火锅预览', '点火堆上的锅，请沙沙吃火锅'],
   fortuneTitle: '锦鲤给沙沙送好运',
-  shashaCall: ['沙沙发出了一条消息', '「我想你了」——柳随风马上赶来'],
+  shashaCall: ['沙沙轻声唤道「随风」', '「我在，沙沙小姐。」'],
 };
 
 // 四季、银杏与风铃

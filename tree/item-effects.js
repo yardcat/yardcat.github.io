@@ -1,6 +1,6 @@
-import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.5.0';
+import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.6.0';
 import { createCampfireFlame } from './campfire-flame.js?v=1.0.2';
-import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.0';
+import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.1';
 
 export function createHotpotMeal(dialog) {
   const portrait = dialog.querySelector('#hotpot-shasha');
@@ -118,7 +118,7 @@ export function createCampfire(scene, say, openMeal) {
   return { sync, preview };
 }
 
-export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire, shasha, summonLiu }) {
+export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire, shasha, callGuard }) {
   const toys = scene.querySelector('.yard-toys');
   const cup = scene.querySelector('#milk-tea');
   const cupLabel = scene.querySelector('#milk-tea-sips');
@@ -255,8 +255,8 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
       say(...ITEM_EFFECT_COPY.hotpotPreview);
     },
     'shasha-call'(say) {
-      summonLiu?.();
       say(...ITEM_EFFECT_COPY.shashaCall);
+      callGuard(say);
     },
   };
   return (id, say, options) => effects[id]?.(say, options);

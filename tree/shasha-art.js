@@ -10,8 +10,11 @@ const ORIGINAL_ART = {
   idle: '../feed/assets/shasha-idle.webp',
   eating: '../feed/assets/shasha-eating.webp',
   happy: '../feed/assets/shasha-happy.webp',
-  kiss: './visitors/liu-suifeng-kiss.webp',
 };
+
+export function visitorImage(id) {
+  return id === 'liu-suifeng' ? './visitors/liu-suifeng-guard.webp?v=2' : `./visitors/${id}.webp`;
+}
 
 export function shashaOutfit(id) {
   return id === 'shasha-hanfu' ? id : '';
@@ -19,6 +22,11 @@ export function shashaOutfit(id) {
 
 export function shashaImage(action, outfit = '') {
   const current = shashaOutfit(outfit);
+  // 整点告别只取一张小图，双人动作图集留到使用呼唤道具时再加载。
+  if (action === 'kiss' || action === 'guardCall') {
+    const id = action === 'kiss' ? 'kiss' : 'call';
+    return new URL(`./visitors/guard-${id}${current ? '-hanfu' : ''}.webp?v=1`, import.meta.url).href;
+  }
   const path = current
     ? `./shasha-outfits/${current.slice('shasha-'.length)}/${action}.webp?v=1`
     : ORIGINAL_ART[action];

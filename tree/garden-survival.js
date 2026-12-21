@@ -4,9 +4,9 @@ import {
   computeStats, isBeijingNight, skillLevel,
 } from './survival-rules.mjs?v=1.2.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.5.0';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.6.0';
 import { beastSvg, houseSvg, towerSvg } from './survival-art.js?v=1.2.0';
-import { shashaImage } from './shasha-art.js?v=1.1.0';
+import { shashaImage, visitorImage } from './shasha-art.js?v=1.1.1';
 
 const PET_NAMES = { dog: '旺财', cat: '小猫', panda: '熊猫', capybara: '卡皮巴拉', otter: '水獭' };
 const TOWER_SPOTS = [[3, 12], [30, 17], [70, 18], [97, 14]];
@@ -414,7 +414,7 @@ export function createSurvival(scene, hooks) {
     const card = el('section', 'sv-stats-card sv-guard-card');
     const head = el('div', 'sv-guard-head');
     const avatar = el('img', 'sv-guard-avatar');
-    avatar.src = './visitors/liu-suifeng-guard.webp?v=2';
+    avatar.src = visitorImage('liu-suifeng');
     avatar.alt = '护卫柳随风';
     const meta = el('div');
     meta.append(
