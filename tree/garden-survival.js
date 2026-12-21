@@ -1,11 +1,11 @@
 import {
-  CRAFT_RECIPES, EDIBLE_EXTRAS, HOUSE_LEVELS, REVIVE_COST_COINS, SKILL_TASKS,
-  SKILL_XP_TABLE, SPELLS, STATION_NAMES, SURVIVAL_ITEMS, TASK_BY_ID,
-  computeStats, isBeijingNight, skillLevel,
-} from './survival-rules.mjs?v=1.2.0';
+  CRAFT_RECIPES, EDIBLE_EXTRAS, HOUSE_LEVELS, ITEM_SOURCES, REVIVE_COST_COINS,
+  ROOM_FLOORS, ROOM_WALLS, SKILL_TASKS, SKILL_XP_TABLE, SPELLS, STATION_NAMES,
+  SURVIVAL_ITEMS, TASK_BY_ID, computeHouseRating, computeStats, isBeijingNight, skillLevel,
+} from './survival-rules.mjs?v=1.3.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.6.0';
-import { beastSvg, houseSvg, towerSvg } from './survival-art.js?v=1.2.0';
+import { ROOM_SLOTS, beastSvg, furnitureSvg, houseSvg, roomBackdropSvg, towerSvg } from './survival-art.js?v=1.4.0';
 import { shashaImage, visitorImage } from './shasha-art.js?v=1.1.1';
 
 const PET_NAMES = { dog: '旺财', cat: '小猫', panda: '熊猫', capybara: '卡皮巴拉', otter: '水獭' };
@@ -60,7 +60,13 @@ export function createSurvival(scene, hooks) {
   const depthLayer = document.getElementById('scene-depth');
 
   let craftFilter = 'station';
+  let craftMode = 'all'; // all | ready | unlocked
+  let sourceTipId = null;
   let liuTab = 'magic';
+  let selectedFurniture = 'furn-bed';
+  let houseTrayTab = 'furniture'; // furniture | wall | floor
+  let previewWall = null;
+  let previewFloor = null;
   let snapshot;
   let serverTime = Date.now();
   let clockOffset = 0;
@@ -86,11 +92,12 @@ export function createSurvival(scene, hooks) {
     announce?.(msg);
   }
 
-  async function run(op, id, isHouse = false) {
+  async function run(op, id, isHouse = false, extra = null) {
     if (pending || !snapshot) return;
     pending = true;
     try {
-      const res = await treasure().survive({ op, id });
+      const payload = extra ? { op, id, ...extra } : { op, id };
+      const res = await treasure().survive(payload);
       const msg = res?.growthEvent?.message;
       if (msg) showMsg(msg, isHouse);
       return res;
@@ -357,6 +364,7 @@ export function createSurvival(scene, hooks) {
 
   function renderCraft(targetBody, isHouse = false) {
     const sv = snapshot.growth.survival;
+    const unlockedSet = new Set(sv.unlockedRecipes ?? []);
     // 工作站进度
     const stBar = el('div', 'sv-stations');
     for (const [id, name] of Object.entries(STATION_NAMES)) {
@@ -365,45 +373,111 @@ export function createSurvival(scene, hooks) {
     }
     targetBody.append(stBar);
 
+    // 分类 + 状态筛选（可制作 / 已解锁 / 全部）
     const chips = el('div', 'yard-chips');
     for (const [key, label] of [
       ['station', '工作站'], ['smelt', '熔炼加工'], ['gear', '武器防具'], ['tower', '防御塔'], ['food', '食物药剂'], ['furniture', '房屋家具'],
     ]) {
-      const b = btn(label, () => { craftFilter = key; renderCurrent(); }, 'growth-pick');
+      const b = btn(label, () => { craftFilter = key; sourceTipId = null; renderCurrent(); }, 'growth-pick');
       b.setAttribute('aria-pressed', String(craftFilter === key));
       chips.append(b);
     }
     targetBody.append(chips);
 
+    const modeBar = el('div', 'sv-craft-modes');
+    for (const [m, label] of [['all', '全部配方'], ['ready', '现在可做'], ['unlocked', '工作站已解']]) {
+      const mb = btn(label, () => { craftMode = m; renderCurrent(); }, 'sv-mode-chip');
+      mb.setAttribute('aria-pressed', String(craftMode === m));
+      modeBar.append(mb);
+    }
+    modeBar.append(el('span', 'sv-craft-progress', `图鉴 ${unlockedSet.size}/${CRAFT_RECIPES.length}`));
+    targetBody.append(modeBar);
+
+    // 材料溯源卡片（点击任意材料胶囊触发）
+    if (sourceTipId) {
+      const src = ITEM_SOURCES[sourceTipId];
+      const box = el('div', 'sv-source-tip');
+      const copy = el('div', 'sv-source-copy');
+      copy.append(
+        el('strong', '', `${itemGlyph(sourceTipId)} ${itemName(sourceTipId)} 怎么获取？`),
+        el('small', '', src?.tip ?? '可通过采集、挖宝或商店购买获得。'),
+      );
+      const acts = el('div', 'sv-source-acts');
+      if (src?.go === 'shasha') {
+        acts.append(btn(src.label, () => openShasha('logging'), 'growth-pick sv-mini-btn'));
+      } else if (src?.go === 'defense') {
+        acts.append(btn(src.label, () => openLiu('defense'), 'growth-pick sv-mini-btn'));
+      } else if (src?.go === 'filter:smelt') {
+        acts.append(btn(src.label, () => { craftFilter = 'smelt'; sourceTipId = null; renderCurrent(); }, 'growth-pick sv-mini-btn'));
+      }
+      acts.append(btn('收起', () => { sourceTipId = null; renderCurrent(); }, 'sv-mode-chip'));
+      box.append(copy, acts);
+      targetBody.append(box);
+    }
+
     const list = CRAFT_RECIPES.filter(r => {
       const m = SURVIVAL_ITEMS[r.id];
-      if (craftFilter === 'smelt') return m.category === 'bar';
-      return m.category === craftFilter;
+      const matchCat = craftFilter === 'smelt' ? m.category === 'bar' : m.category === craftFilter;
+      if (!matchCat) return false;
+      const hasStation = r.station === 'hand' || sv.stations.includes(r.station);
+      const canPay = Object.entries(r.cost).every(([k, n]) => stock(k) >= n);
+      if (craftMode === 'ready') return hasStation && canPay && !(m.station && sv.stations.includes(r.id));
+      if (craftMode === 'unlocked') return hasStation;
+      return true;
     });
+
+    if (!list.length) {
+      targetBody.append(el('p', 'growth-hint', '当前筛选下暂无配方，可切回「全部配方」或点击缺料胶囊查看获取途径。'));
+      return;
+    }
+
     for (const r of list) {
       const m = SURVIVAL_ITEMS[r.id];
       const hasStation = r.station === 'hand' || sv.stations.includes(r.station);
-      const canPay = Object.entries(r.cost).every(([k, n]) => stock(k) >= n);
-      const card = el('section', 'yard-recipe' + (hasStation && canPay ? ' is-ready' : ''));
+      const maxTimes = Math.min(50, ...Object.entries(r.cost).map(([k, n]) => Math.floor(stock(k) / n)));
+      const canPay = maxTimes >= 1;
+      const isOwnedStation = m.station && sv.stations.includes(r.id);
+      const isFirst = !unlockedSet.has(r.id);
+      const stackable = !m.station && !m.tower && !m.furniture;
+
+      const card = el('section', 'yard-recipe' + (hasStation && canPay ? ' is-ready' : '') + (!hasStation ? ' is-locked-station' : ''));
       const iconBox = el('div', 'yard-art-frame');
       if (m.tower) iconBox.append(towerSvg(r.id));
+      else if (m.furniture) iconBox.append(furnitureSvg(r.id));
       else iconBox.append(el('span', 'sv-craft-glyph', m.glyph));
+
       const body = el('div', 'yard-recipe-body');
       const head = el('div', 'yard-recipe-head');
-      head.append(el('strong', '', r.count > 1 ? `${m.name} ×${r.count}` : m.name),
-        el('span', 'yard-badge', `需${STATION_NAMES[r.station]}`));
+      head.append(el('strong', '', r.count > 1 ? `${m.name} ×${r.count}` : m.name));
+      if (isFirst && !isOwnedStation) head.append(el('span', 'sv-new-badge', '新配方'));
+      head.append(el('span', 'yard-badge', `需${STATION_NAMES[r.station]}`));
+      const ownQty = stock(r.id);
+      if (ownQty > 0 && !m.station) head.append(el('span', 'sv-own-badge', `已拥×${ownQty}`));
+
       const metaDesc = m.desc ?? (m.atk ? `攻击 +${m.atk}` : m.def ? `防御 +${m.def}` : m.stamina ? `体力 +${m.stamina}` : `可售 ${m.price} 沙币`);
       const costRow = el('div', 'yard-cost');
       for (const [k, n] of Object.entries(r.cost)) {
         const have = stock(k);
-        costRow.append(el('small', 'yard-cost-pill ' + (have < n ? 'yard-short' : 'is-ready'), `${itemName(k)} ${have}/${n}`));
+        const pill = el('button', 'yard-cost-pill sv-cost-btn ' + (have < n ? 'yard-short' : 'is-ready'), `${itemName(k)} ${have}/${n}`);
+        pill.type = 'button';
+        pill.title = '点击查看获取方式';
+        pill.addEventListener('click', () => { sourceTipId = k; renderCurrent(); });
+        costRow.append(pill);
       }
       body.append(head, el('small', 'yard-recipe-use', metaDesc), costRow);
-      const ownedTag = m.station && sv.stations.includes(r.id) ? '已拥有'
-        : !hasStation ? `缺${STATION_NAMES[r.station]}` : '合成';
+
+      const actWrap = el('div', 'sv-recipe-acts');
+      const ownedTag = isOwnedStation ? '已拥有' : !hasStation ? `缺${STATION_NAMES[r.station]}` : '合成';
       const action = btn(ownedTag, () => run('craft-item', r.id, isHouse), 'growth-action yard-recipe-btn');
-      action.disabled = (m.station && sv.stations.includes(r.id)) || !hasStation || !canPay;
-      card.append(iconBox, body, action);
+      action.disabled = isOwnedStation || !hasStation || !canPay;
+      actWrap.append(action);
+      if (stackable && hasStation && maxTimes >= 2) {
+        const batchRow = el('div', 'sv-batch-row');
+        if (maxTimes >= 5) batchRow.append(btn('×5', () => run('craft-item', r.id, isHouse, { count: 5 }), 'sv-batch-btn'));
+        batchRow.append(btn(`最大×${maxTimes}`, () => run('craft-item', r.id, isHouse, { count: maxTimes }), 'sv-batch-btn'));
+        actWrap.append(batchRow);
+      }
+      card.append(iconBox, body, actWrap);
       targetBody.append(card);
     }
   }
@@ -566,6 +640,11 @@ export function createSurvival(scene, hooks) {
     }
   }
 
+  async function craftAndPlace(id) {
+    const res = await run('craft-item', id, true);
+    if (res && !res.error) await run('house-furniture', id, true);
+  }
+
   function renderHouse() {
     const sv = snapshot?.growth?.survival;
     if (!sv || !houseBody) return;
@@ -573,6 +652,7 @@ export function createSurvival(scene, hooks) {
     const stats = computeStats(sv);
     const night = isBeijingNight(now());
     const nextLv = HOUSE_LEVELS[sv.houseLevel];
+    const currentLv = HOUSE_LEVELS[sv.houseLevel - 1];
 
     if (!sv.houseLevel) {
       const hero = el('section', 'growth-project');
@@ -591,70 +671,227 @@ export function createSurvival(scene, hooks) {
       return;
     }
 
-    // 分层互动房间场景
-    const room = el('div', 'house-room' + (night || sv.sleeping ? ' is-night' : ''));
-    const win = el('div', 'house-room-window');
-    win.textContent = night ? '🌙 ✦' : '☀ ☁';
-    room.append(win);
     const placed = new Set(sv.placedFurniture ?? []);
-    const slots = [
-      ['furn-painting', 'h-painting'], ['furn-shelf', 'h-shelf'], ['furn-hearth', 'h-hearth'],
-      ['furn-window', 'h-window'], ['furn-rug', 'h-rug'], ['furn-bed', 'h-bed'],
-      ['furn-sofa', 'h-sofa'], ['furn-table', 'h-table'], ['furn-lamp', 'h-lamp'],
-    ];
-    for (const [id, cls] of slots) {
-      if (!placed.has(id)) continue;
-      const item = el('span', 'house-prop ' + cls, SURVIVAL_ITEMS[id].glyph);
-      item.title = SURVIVAL_ITEMS[id].name;
-      room.append(item);
-    }
-    const avatar = el('img', 'house-shasha' + (sv.sleeping ? ' is-sleeping' : ''));
-    avatar.src = shashaImage(sv.sleeping ? 'idle' : 'happy', shasha.outfit());
-    avatar.alt = '沙沙';
-    room.append(avatar);
-    if (sv.sleeping) room.append(el('span', 'house-sleep-badge', `💤 熟睡中 · 体力 +${stats.sleepRate}/小时`));
-    houseBody.append(room);
+    const allFurniture = ROOM_SLOTS.map(s => s.id).filter(id => SURVIVAL_ITEMS[id]?.furniture);
+    if (!allFurniture.includes(selectedFurniture)) selectedFurniture = allFurniture[0];
+    const unlockedWalls = new Set(sv.unlockedWalls ?? ['wall-cream']);
+    const unlockedFloors = new Set(sv.unlockedFloors ?? ['floor-oak']);
+    const activeWallId = previewWall && ROOM_WALLS[previewWall] ? previewWall : (sv.roomWall || 'wall-cream');
+    const activeFloorId = previewFloor && ROOM_FLOORS[previewFloor] ? previewFloor : (sv.roomFloor || 'floor-oak');
+    const rating = stats.houseRating ?? computeHouseRating(sv);
 
-    const actions = el('div', 'yard-actions');
-    actions.append(
-      btn(sv.sleeping ? '轻唤沙沙起床' : '哄沙沙睡觉', () => run('house-sleep', 'toggle', true)),
-      btn('打开合成台', () => { houseDialog.close(); craftFilter = 'furniture'; open('craft'); }, 'growth-pick'),
+    // 顶部快捷操作栏（等级、温馨度评级、睡眠、升级、合成台）
+    const topBar = el('div', 'house-toolbar');
+    const meta = el('div', 'house-meta');
+    const rateChip = el('span', `house-chip is-grade is-grade-${rating.grade}`, `${rating.grade}级 · ${rating.score}分`);
+    rateChip.title = `${rating.title}（睡眠回体 ×${rating.sleepMult.toFixed(2)}）${rating.nextGrade ? `，距${rating.nextGrade}级还差 ${rating.nextMin - rating.score} 分` : '（已达最高评级！）'}`;
+    meta.append(
+      el('span', 'house-chip is-level', `${currentLv?.name ?? `Lv.${sv.houseLevel}`}`),
+      rateChip,
+      el('span', 'house-chip' + (night ? ' is-night' : ''), night ? '🌙 夜' : '☀ 昼'),
+    );
+    const topActs = el('div', 'house-toolbar-acts');
+    topActs.append(
+      btn(sv.sleeping ? '轻唤起床' : '哄沙沙睡', () => run('house-sleep', 'toggle', true), 'growth-action house-mini-btn'),
+      btn('合成台', () => { houseDialog.close(); craftFilter = 'furniture'; open('craft'); }, 'growth-pick house-mini-btn'),
     );
     if (nextLv) {
       const canUp = Object.entries(nextLv.cost).every(([k, n]) => stock(k) >= n);
-      const upBtn = btn(`升级为${nextLv.name}`, () => run('house-build', String(nextLv.level), true), 'growth-pick');
+      const upBtn = btn(`升${nextLv.name}`, () => run('house-build', String(nextLv.level), true), 'growth-pick house-mini-btn');
       upBtn.disabled = !canUp;
-      actions.append(upBtn);
+      const missingText = Object.entries(nextLv.cost).map(([k, n]) => `${itemName(k)} ${stock(k)}/${n}`).join(' · ');
+      upBtn.title = `升级需求：${missingText}`;
+      topActs.append(upBtn);
     }
-    houseBody.append(actions);
-    if (nextLv) {
-      const costLine = el('div', 'yard-cost');
-      for (const [k, n] of Object.entries(nextLv.cost)) {
-        const have = stock(k);
-        costLine.append(el('small', 'yard-cost-pill ' + (have < n ? 'yard-short' : 'is-ready'), `${itemName(k)} ${have}/${n}`));
-      }
-      houseBody.append(el('small', '', `升级需求（${nextLv.name}）：`), costLine);
+    topBar.append(meta, topActs);
+    houseBody.append(topBar);
+
+    // 全空间可见娃娃屋舞台（16:9 横剖面，支持墙纸/地板实时预览）
+    const stage = el('div', 'house-stage' + (night ? ' is-night' : '') + (sv.sleeping ? ' is-sleeping' : ''));
+    stage.append(roomBackdropSvg(sv.houseLevel, night, {
+      wall: ROOM_WALLS[activeWallId],
+      floor: ROOM_FLOORS[activeFloorId],
+    }));
+    if (previewWall || previewFloor) {
+      stage.append(el('span', 'house-preview-pill', '预览中 · 点击下方确认更换'));
     }
 
-    houseBody.append(el('h3', '', '屋内家具与装扮'));
-    for (const [id, m] of Object.entries(SURVIVAL_ITEMS).filter(([, v]) => v.furniture)) {
+    // 夜间暖灯/壁炉环境光晕层
+    if (night || sv.sleeping) {
+      if (placed.has('furn-lamp')) stage.append(el('span', 'house-env-glow is-lamp'));
+      if (placed.has('furn-hearth')) stage.append(el('span', 'house-env-glow is-hearth'));
+    }
+
+    // 9 件可交互家具槽位
+    for (const slot of ROOM_SLOTS) {
+      const spec = SURVIVAL_ITEMS[slot.id];
+      if (!spec) continue;
+      const isPlaced = placed.has(slot.id);
+      const isSelected = houseTrayTab === 'furniture' && selectedFurniture === slot.id;
+      const cell = el('button', 'house-slot' + (isPlaced ? ' is-placed' : ' is-empty') + (isSelected ? ' is-selected' : ''));
+      cell.type = 'button';
+      cell.style.left = `${slot.x}%`;
+      cell.style.top = `${slot.y}%`;
+      cell.style.width = `${slot.w}%`;
+      cell.style.zIndex = String(slot.z + (isSelected ? 10 : 0));
+      cell.setAttribute('aria-label', `${spec.name}${isPlaced ? '（已摆放）' : '（空位）'}`);
+      cell.setAttribute('aria-pressed', String(isSelected));
+      if (isPlaced) {
+        cell.append(furnitureSvg(slot.id, 'house-furn-svg'));
+      } else {
+        cell.append(el('span', 'house-slot-hint', `+ ${spec.name}`));
+      }
+      cell.addEventListener('click', () => {
+        houseTrayTab = 'furniture';
+        previewWall = null;
+        previewFloor = null;
+        selectedFurniture = slot.id;
+        renderHouse();
+      });
+      stage.append(cell);
+    }
+
+    // 沙沙本尊：睡觉时靠到床边（有床的话）并飘起 Zzz
+    const hasBed = placed.has('furn-bed');
+    const avatar = el('img', 'house-shasha' + (sv.sleeping ? ' is-sleeping' : '') + (sv.sleeping && hasBed ? ' on-bed' : ''));
+    avatar.src = shashaImage(sv.sleeping ? 'idle' : 'happy', shasha.outfit());
+    avatar.alt = '沙沙';
+    stage.append(avatar);
+    if (sv.sleeping) {
+      stage.append(el('span', 'house-sleep-badge', `💤 熟睡中 · 体力 +${stats.sleepRate}/时`));
+    }
+    houseBody.append(stage);
+
+    // 底部装扮切换小标签（家具 / 墙纸 / 地板）
+    const trayTabs = el('div', 'house-tray-tabs');
+    for (const [k, label] of [
+      ['furniture', `家具 ${placed.size}/${allFurniture.length}`],
+      ['wall', `墙纸 ${unlockedWalls.size}/${Object.keys(ROOM_WALLS).length}`],
+      ['floor', `地板 ${unlockedFloors.size}/${Object.keys(ROOM_FLOORS).length}`],
+    ]) {
+      const tb = btn(label, () => {
+        houseTrayTab = k;
+        previewWall = null;
+        previewFloor = null;
+        renderHouse();
+      }, 'house-tray-tab');
+      tb.setAttribute('aria-pressed', String(houseTrayTab === k));
+      trayTabs.append(tb);
+    }
+    trayTabs.append(el('span', 'house-coins-tag', `沙币 ${snapshot.coins ?? 0}`));
+    houseBody.append(trayTabs);
+
+    // 选中项单行检查条
+    const inspector = el('div', 'house-inspector');
+    if (houseTrayTab === 'wall' || houseTrayTab === 'floor') {
+      const isWall = houseTrayTab === 'wall';
+      const table = isWall ? ROOM_WALLS : ROOM_FLOORS;
+      const unlocked = isWall ? unlockedWalls : unlockedFloors;
+      const equippedId = isWall ? (sv.roomWall || 'wall-cream') : (sv.roomFloor || 'floor-oak');
+      const targetId = (isWall ? previewWall : previewFloor) || equippedId;
+      const spec = table[targetId];
+      const isOwned = unlocked.has(targetId);
+      const isUsing = targetId === equippedId;
+      const swatch = el('span', 'house-decor-swatch');
+      swatch.style.background = spec.swatch;
+      const info = el('div', 'house-insp-info');
+      info.append(
+        el('strong', '', `${isWall ? '墙纸' : '地板'} · ${spec.name}`),
+        el('small', '', isUsing ? '当前使用中（非默认款式温馨度 +18）' : isOwned ? '已解锁，点击直接换上' : `解锁需 ${spec.price} 沙币，当前已实时预览`),
+      );
+      const act = isUsing
+        ? btn('使用中', () => {}, 'growth-pick house-insp-btn')
+        : btn(isOwned ? '立即换上' : `解锁 ${spec.price}币`, async () => {
+          const res = await run('house-decor', targetId, true);
+          if (res && !res.error) { previewWall = null; previewFloor = null; renderHouse(); }
+        }, 'growth-action house-insp-btn');
+      if (isUsing || (!isOwned && (snapshot.coins ?? 0) < spec.price)) act.disabled = true;
+      inspector.append(swatch, info, act);
+      houseBody.append(inspector);
+
+      const tray = el('div', 'house-tray is-decor');
+      for (const [id, d] of Object.entries(table)) {
+        const own = unlocked.has(id);
+        const cur = id === equippedId;
+        const sel = id === targetId;
+        const card = el('button', 'house-tray-card ' + (cur ? 'is-placed' : own ? 'is-owned' : 'is-craftable') + (sel ? ' is-selected' : ''));
+        card.type = 'button';
+        const sw = el('span', 'house-decor-chip');
+        sw.style.background = d.swatch;
+        card.append(sw, el('span', 'house-tray-name', d.name), el('i', 'house-tray-badge', cur ? '使用中' : own ? '已拥' : `${d.price}币`));
+        card.addEventListener('click', () => {
+          if (isWall) previewWall = id;
+          else previewFloor = id;
+          renderHouse();
+        });
+        tray.append(card);
+      }
+      houseBody.append(tray);
+      return;
+    }
+
+    // 家具模式：选中家具检查条
+    const selSpec = SURVIVAL_ITEMS[selectedFurniture];
+    const selHas = stock(selectedFurniture) > 0;
+    const selPlaced = placed.has(selectedFurniture);
+    const selRecipe = CRAFT_RECIPES.find(r => r.id === selectedFurniture);
+    const selCanCraft = Boolean(selRecipe && (selRecipe.station === 'hand' || sv.stations.includes(selRecipe.station))
+      && Object.entries(selRecipe.cost).every(([k, n]) => stock(k) >= n));
+
+    const inspThumb = el('span', 'house-insp-thumb');
+    inspThumb.append(furnitureSvg(selectedFurniture));
+    const inspInfo = el('div', 'house-insp-info');
+    inspInfo.append(el('strong', '', selSpec.name));
+    if (!selPlaced && !selHas && selRecipe) {
+      const needLine = el('div', 'house-insp-costs');
+      if (selRecipe.station !== 'hand' && !sv.stations.includes(selRecipe.station)) {
+        needLine.append(el('small', 'yard-cost-pill yard-short', `需${STATION_NAMES[selRecipe.station]}`));
+      }
+      for (const [k, n] of Object.entries(selRecipe.cost)) {
+        const have = stock(k);
+        needLine.append(el('small', 'yard-cost-pill ' + (have < n ? 'yard-short' : 'is-ready'), `${itemName(k)} ${have}/${n}`));
+      }
+      inspInfo.append(needLine);
+    } else {
+      inspInfo.append(el('small', '', selSpec.desc));
+    }
+
+    const inspAct = selPlaced
+      ? btn('收起家具', () => run('house-furniture', selectedFurniture, true), 'growth-pick house-insp-btn')
+      : selHas
+        ? btn('摆进房间', () => run('house-furniture', selectedFurniture, true), 'growth-action house-insp-btn')
+        : btn(selCanCraft ? '合成并摆放' : '材料不足', () => craftAndPlace(selectedFurniture), 'growth-action house-insp-btn');
+    if (!selPlaced && !selHas && !selCanCraft) inspAct.disabled = true;
+    inspector.append(inspThumb, inspInfo, inspAct);
+    houseBody.append(inspector);
+
+    // 底部 9 件家具装扮托盘
+    const tray = el('div', 'house-tray');
+    tray.setAttribute('role', 'list');
+    for (const id of allFurniture) {
+      const m = SURVIVAL_ITEMS[id];
       const has = stock(id) > 0;
       const isPlaced = placed.has(id);
       const recipe = CRAFT_RECIPES.find(r => r.id === id);
-      const canCraft = recipe && (recipe.station === 'hand' || sv.stations.includes(recipe.station))
-        && Object.entries(recipe.cost).every(([k, n]) => stock(k) >= n);
-      const r = el('div', 'growth-row');
-      const info = el('div');
-      info.append(el('strong', '', `${m.glyph} ${m.name}`), el('small', '', m.desc));
-      const b = isPlaced
-        ? btn('收起', () => run('house-furniture', id, true), 'growth-pick')
-        : has
-          ? btn('摆出来', () => run('house-furniture', id, true), 'growth-action yard-recipe-btn')
-          : btn('合成', () => run('craft-item', id, true), 'growth-action yard-recipe-btn');
-      if (!isPlaced && !has) b.disabled = !canCraft;
-      r.append(info, b);
-      houseBody.append(r);
+      const canCraft = Boolean(recipe && (recipe.station === 'hand' || sv.stations.includes(recipe.station))
+        && Object.entries(recipe.cost).every(([k, n]) => stock(k) >= n));
+      const stateCls = isPlaced ? 'is-placed' : has ? 'is-owned' : canCraft ? 'is-craftable' : 'is-locked';
+      const stateText = isPlaced ? '已摆' : has ? '可摆' : canCraft ? '可做' : '缺料';
+
+      const card = el('button', `house-tray-card ${stateCls}` + (selectedFurniture === id ? ' is-selected' : ''));
+      card.type = 'button';
+      card.setAttribute('role', 'listitem');
+      card.setAttribute('aria-pressed', String(selectedFurniture === id));
+      const art = el('span', 'house-tray-art');
+      art.append(furnitureSvg(id));
+      card.append(art, el('span', 'house-tray-name', m.name), el('i', 'house-tray-badge', stateText));
+      card.addEventListener('click', () => {
+        selectedFurniture = id;
+        renderHouse();
+      });
+      tray.append(card);
     }
+    houseBody.append(tray);
   }
 
   function renderHouseCard(target) {

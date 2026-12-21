@@ -1,7 +1,7 @@
 import {
   BASE_MATERIAL_PRICES, BEAST_INTERVAL_MS, BEAST_FIRST_DELAY_MS, BEAST_WINDOW_MS,
   CRAFT_BY_ID, DAY_MS, EDIBLE_EXTRAS, HOUR_MS, HOUSE_LEVELS, REVIVE_COST_COINS,
-  SPELLS, SURVIVAL_ITEMS, TASK_BY_ID, allAlivePets, computeStats, isBeijingNight,
+  ROOM_FLOORS, ROOM_WALLS, SPELLS, SURVIVAL_ITEMS, TASK_BY_ID, allAlivePets, computeStats, isBeijingNight,
   pickBeast, skillLevel,
 } from '../../tree/survival-rules.mjs';
 import { MATERIALS, PET_IDS, gardenDay } from '../../tree/growth-rules.mjs';
@@ -29,6 +29,14 @@ export function readSurvival(saved, now) {
   const spells = Array.isArray(s.spells) ? s.spells.filter(k => has(SPELLS, k)) : [];
   const placedFurniture = Array.isArray(s.placedFurniture)
     ? s.placedFurniture.filter(k => has(SURVIVAL_ITEMS, k) && SURVIVAL_ITEMS[k].furniture) : [];
+  const unlockedWalls = Array.isArray(s.unlockedWalls)
+    ? [...new Set(['wall-cream', ...s.unlockedWalls.filter(k => has(ROOM_WALLS, k))])] : ['wall-cream'];
+  const unlockedFloors = Array.isArray(s.unlockedFloors)
+    ? [...new Set(['floor-oak', ...s.unlockedFloors.filter(k => has(ROOM_FLOORS, k))])] : ['floor-oak'];
+  const roomWall = has(ROOM_WALLS, s.roomWall) && unlockedWalls.includes(s.roomWall) ? s.roomWall : 'wall-cream';
+  const roomFloor = has(ROOM_FLOORS, s.roomFloor) && unlockedFloors.includes(s.roomFloor) ? s.roomFloor : 'floor-oak';
+  const unlockedRecipes = Array.isArray(s.unlockedRecipes)
+    ? [...new Set(s.unlockedRecipes.filter(k => has(CRAFT_BY_ID, k)))] : [];
   const eatenPets = Array.isArray(s.eatenPets) ? s.eatenPets.filter(id => PET_IDS.includes(id)) : [];
   const equipped = {
     weapon: has(SURVIVAL_ITEMS, s.equipped?.weapon) && SURVIVAL_ITEMS[s.equipped.weapon].slot === 'weapon' ? s.equipped.weapon : null,
@@ -49,6 +57,11 @@ export function readSurvival(saved, now) {
     equipped,
     houseLevel,
     placedFurniture,
+    roomWall,
+    roomFloor,
+    unlockedWalls,
+    unlockedFloors,
+    unlockedRecipes,
     sleeping: Boolean(s.sleeping),
     eatenPets,
     activeTask,
@@ -277,33 +290,43 @@ export function applySurvival(state, item, now) {
     if (recipe.station !== 'hand' && !s.stations.includes(recipe.station)) {
       return fail(`需要先制作并安置「${SURVIVAL_ITEMS[recipe.station].name}」才能合成。`);
     }
-    const err = spendCost(state, recipe.cost);
-    if (err) return fail(err);
     const meta = SURVIVAL_ITEMS[id];
+    const stackable = !meta.station && !meta.tower && !meta.furniture;
+    const times = stackable && Number.isSafeInteger(item.count) ? clamp(item.count, 1, 50) : 1;
+    const totalCost = Object.fromEntries(Object.entries(recipe.cost).map(([k, n]) => [k, n * times]));
+    const err = spendCost(state, totalCost);
+    if (err) return fail(err);
+    const isFirst = !s.unlockedRecipes.includes(id);
+    if (isFirst) {
+      s.unlockedRecipes.push(id);
+      state.growth.xp += 5;
+    }
+    const firstTag = isFirst ? ' ✨ 首次解锁配方（经验+5）！' : '';
     if (meta.station) {
       if (!s.stations.includes(id)) s.stations.push(id);
       s.skills.building += 18;
       state.growth.xp += 8;
-      return ok(`已搭建工作站「${meta.name}」，解锁更多合成配方！`);
+      return ok(`已搭建工作站「${meta.name}」，解锁更多合成配方！${firstTag}`);
     }
     if (meta.tower) {
       if (!s.towers.includes(id)) s.towers.push(id);
       else addCount(state, id, 1);
       s.skills.building += 24;
       state.growth.xp += 12;
-      return ok(`防御塔「${meta.name}」已立在院中！攻击 +${meta.towerAtk}、防御 +${meta.towerDef}。`);
+      return ok(`防御塔「${meta.name}」已立在院中！攻击 +${meta.towerAtk}、防御 +${meta.towerDef}。${firstTag}`);
     }
     if (meta.furniture) {
       addCount(state, id, recipe.count);
       if (!s.placedFurniture.includes(id)) s.placedFurniture.push(id);
       s.skills.building += 15;
       state.growth.xp += 6;
-      return ok(`做好了「${meta.name}」，已摆进沙沙的小房子！`);
+      return ok(`做好了「${meta.name}」，已摆进沙沙的小房子！${firstTag}`);
     }
-    addCount(state, id, recipe.count);
-    s.skills.building += meta.slot ? 14 : 6;
-    state.growth.xp += meta.slot ? 6 : 2;
-    return ok(`合成成功：${meta.name} ×${recipe.count}。`);
+    const made = recipe.count * times;
+    addCount(state, id, made);
+    s.skills.building += (meta.slot ? 14 : 6) * times;
+    state.growth.xp += (meta.slot ? 6 : 2) * times;
+    return ok(`合成成功：${meta.name} ×${made}。${firstTag}`);
   }
 
   if (op === 'equip-gear') {
@@ -371,6 +394,27 @@ export function applySurvival(state, item, now) {
     if (!getCount(state, id)) return fail('先合成这件家具再摆放吧。');
     s.placedFurniture.push(id);
     return ok(`已将「${SURVIVAL_ITEMS[id].name}」摆进屋里！`);
+  }
+
+  if (op === 'house-decor') {
+    if (!s.houseLevel) return fail('先建造沙沙的小房子再换装潢吧。');
+    const isWall = has(ROOM_WALLS, id);
+    const isFloor = has(ROOM_FLOORS, id);
+    if (!isWall && !isFloor) return fail('没有这款墙纸或地板。');
+    const spec = isWall ? ROOM_WALLS[id] : ROOM_FLOORS[id];
+    const unlocked = isWall ? s.unlockedWalls : s.unlockedFloors;
+    if (!unlocked.includes(id)) {
+      if (state.coins < spec.price) return fail(`沙币不足，解锁「${spec.name}」需要 ${spec.price} 沙币。`);
+      state.coins -= spec.price;
+      unlocked.push(id);
+      if (isWall) s.roomWall = id;
+      else s.roomFloor = id;
+      state.growth.xp += 4;
+      return ok(`已解锁并换上${isWall ? '墙纸' : '地板'}「${spec.name}」（-${spec.price} 沙币）！`);
+    }
+    if (isWall) s.roomWall = id;
+    else s.roomFloor = id;
+    return ok(`已换上${isWall ? '墙纸' : '地板'}「${spec.name}」。`);
   }
 
   if (op === 'house-sleep') {

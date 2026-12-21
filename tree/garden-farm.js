@@ -1,12 +1,15 @@
 import {
   CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS,
-  RANCH_ANIMALS, RANCH_CAPACITY, animalReady, cropStage,
-} from './farm-rules.mjs?v=1.0.0';
+  RANCH_ANIMALS, RANCH_CAPACITY, animalReady, cropStage, isAnimalUnlocked, isCropUnlocked,
+} from './farm-rules.mjs?v=1.1.0';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchPenSvg,
-} from './farm-art.js?v=1.3.5';
+} from './farm-art.js?v=1.4.0';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
+// 高级品种没有画进水彩图集，直接用 farm-art.js 的矢量插画保持新增品种清晰。
+const SVG_CROPS = new Set(['grape', 'watermelon', 'lingzhi']);
+const SVG_ANIMALS = new Set(['yak', 'alpaca']);
 function sprite(cell) {
   const node = document.createElement('span');
   node.className = 'farm-sprite';
@@ -14,8 +17,21 @@ function sprite(cell) {
   node.style.backgroundPosition = (cell % 4) * 100 / 3 + '% ' + Math.floor(cell / 4) * 50 + '%';
   return node;
 }
-function cropArt(id, stage) { return sprite(stage === 'sprout' ? 6 : stage === 'growing' ? 7 : SPRITE_CROPS[id]); }
-function animalArt(kind, alternate) { return sprite((kind === 'cow' ? 8 : 10) + Number(alternate)); }
+function svgArt(svg) {
+  const node = document.createElement('span');
+  node.className = 'farm-svg-art';
+  node.setAttribute('aria-hidden', 'true');
+  node.append(svg);
+  return node;
+}
+function cropArt(id, stage) {
+  if (SVG_CROPS.has(id)) return svgArt(cropStageSvg(id, stage));
+  return sprite(stage === 'sprout' ? 6 : stage === 'growing' ? 7 : SPRITE_CROPS[id]);
+}
+function animalArt(kind, alternate) {
+  if (SVG_ANIMALS.has(kind)) return svgArt(ranchAnimalSvg(kind));
+  return sprite((kind === 'cow' ? 8 : 10) + Number(alternate));
+}
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -53,15 +69,18 @@ function placeAt(node, [x, y]) {
 
 export function createFarm(scene, hooks) {
   const { treasure, announce } = hooks;
-  const dialog = document.getElementById('farm-dialog');
-  const body = document.getElementById('farm-body');
-  const status = document.getElementById('farm-status');
+  const farmDialog = document.getElementById('farm-dialog');
+  const farmBody = document.getElementById('farm-body');
+  const farmStatus = document.getElementById('farm-status');
+  const ranchDialog = document.getElementById('ranch-dialog');
+  const ranchBody = document.getElementById('ranch-body');
+  const ranchStatus = document.getElementById('ranch-status');
   const depthLayer = scene.querySelector('#scene-depth');
   const menuFarmDot = document.getElementById('menu-farm-dot');
+  const menuRanchDot = document.getElementById('menu-ranch-dot');
 
   let snapshot = null;
   let clockOffset = 0;
-  let tab = 'farm';
   let selectedCrop = 'wheat';
   let selectedPlot = null;
   let selectedAnimal = null;
@@ -73,8 +92,15 @@ export function createFarm(scene, hooks) {
   const now = () => Date.now() + clockOffset;
   const farmState = () => snapshot?.growth?.farm;
 
+  function activeStatus() {
+    if (ranchDialog?.open) return ranchStatus;
+    if (farmDialog?.open) return farmStatus;
+    return null;
+  }
+
   function showMsg(msg) {
-    if (dialog?.open && status) status.textContent = msg ?? '';
+    const target = activeStatus();
+    if (target) target.textContent = msg ?? '';
     announce?.(msg);
   }
 
@@ -96,16 +122,18 @@ export function createFarm(scene, hooks) {
     node.dataset.ground = '.95';
     const entry = btn('', () => open(kind), 'farm-field-entry');
     entry.setAttribute('aria-haspopup', 'dialog');
-    entry.setAttribute('aria-controls', 'farm-dialog');
+    entry.setAttribute('aria-controls', kind === 'ranch' ? 'ranch-dialog' : 'farm-dialog');
     const contents = el('span', layerClass);
-    const count = el('span', 'farm-harvest');
+    // 场景上的「可收 N」直接一键收获，不必先打开弹窗。
+    const count = btn('', () => run({ op: kind === 'ranch' ? 'collect-all' : 'harvest-all' }), 'farm-harvest');
     count.hidden = true;
     node.append(landscape, entry, contents, fieldFrontSvg(kind, label), count);
     if (kind === 'farm') node.append(el('span', 'farm-scarecrow'));
     depthLayer.append(node);
     function updateCount(total, details = '') {
       count.hidden = !total;
-      count.textContent = total ? '可收 ' + total : '';
+      count.textContent = total ? '一键收获 ' + total : '';
+      count.setAttribute('aria-label', total ? `一键收获 ${total} 份成熟${kind === 'ranch' ? '产物' : '作物'}` : '暂无可收获');
       entry.setAttribute('aria-label', '打开' + label + details + (total ? '，可收获 ' + total + ' 份' : ''));
     }
     updateCount(0);
@@ -162,9 +190,12 @@ export function createFarm(scene, hooks) {
       pen.updateCount(readyGoods, `，已有 ${animals.length} 只，共可养 ${RANCH_CAPACITY} 只`);
     }
     if (menuFarmDot) {
-      const total = readyCrops + readyGoods;
-      menuFarmDot.textContent = String(total);
-      menuFarmDot.hidden = total === 0;
+      menuFarmDot.textContent = String(readyCrops);
+      menuFarmDot.hidden = readyCrops === 0;
+    }
+    if (menuRanchDot) {
+      menuRanchDot.textContent = String(readyGoods);
+      menuRanchDot.hidden = readyGoods === 0;
     }
   }
 
@@ -173,7 +204,7 @@ export function createFarm(scene, hooks) {
     const entries = Object.entries(f?.products ?? {}).filter(([k, n]) => Object.hasOwn(FARM_PRODUCTS, k) && n > 0);
     target.append(el('h3', '', `农牧仓库${entries.length ? '' : '（空）'}`));
     if (!entries.length) {
-      target.append(el('p', 'growth-hint', '收获的小麦、蔬果、鲜牛奶和绵羊毛都会先存在这里。'));
+      target.append(el('p', 'growth-hint', '收获的作物、鲜奶和毛绒都会先存在这里，一键收获后记得来卖。'));
       return;
     }
     const bar = el('div', 'yard-actions');
@@ -202,45 +233,69 @@ export function createFarm(scene, hooks) {
     }
   }
 
-  function renderFarmPane() {
+  function seedBox(pick, withSelected) {
+    const f = farmState();
+    const box = el('div', 'fm-seed-groups');
+    const groups = [
+      ['普通作物', CROP_LIST.filter(crop => !((crop.unlockCost ?? 0) > 0))],
+      ['高级作物 · 沙币解锁', CROP_LIST.filter(crop => (crop.unlockCost ?? 0) > 0)],
+    ];
+    for (const [title, crops] of groups) {
+      box.append(el('h4', 'fm-seed-title', title));
+      const choices = el('div', 'fm-seed-grid');
+      for (const crop of crops) {
+        const locked = !isCropUnlocked(f, crop.id);
+        const choice = btn('', () => {
+          if (locked) run({ op: 'unlock-crop', crop: crop.id });
+          else pick(crop);
+        }, 'fm-seed-chip');
+        if (locked) {
+          choice.classList.add('is-locked');
+          choice.setAttribute('aria-label', `解锁高级作物${crop.name}，需要 ${crop.unlockCost} 沙币`);
+          choice.append(
+            el('span', 'fm-seed-glyph', crop.glyph),
+            el('strong', '', crop.name),
+            el('small', '', `🔒 ${crop.unlockCost} 币解锁`),
+          );
+        } else {
+          if (withSelected) choice.setAttribute('aria-pressed', String(selectedCrop === crop.id));
+          choice.append(
+            el('span', 'fm-seed-glyph', crop.glyph),
+            el('strong', '', crop.name),
+            el('small', '', `${crop.seedCost}币 · ${Math.round(crop.growMs / 60000)}分`),
+          );
+        }
+        choices.append(choice);
+      }
+      box.append(choices);
+    }
+    return box;
+  }
+
+  function renderFarmPane(body) {
     const f = farmState();
     const t = now();
-    body.append(el('p', 'growth-hint', `沙币余额：${snapshot.coins ?? 0} · 选好种子点空地即可播种，成熟收获入库；银杏树苗收获 5 根木材。`));
+    const readyCount = f.plots.filter(p => p && t >= p.readyAt).length;
+    const hasWaterable = f.plots.some(p => p && !p.watered && t < p.readyAt);
+    body.append(el('p', 'growth-hint', `沙币余额：${snapshot.coins ?? 0} · 成熟后点「一键收获」统一入库 · 高级作物需沙币解锁。`));
+
+    if (selectedPlot === null) {
+      const quick = el('div', 'yard-actions fm-quick');
+      const harvestAll = btn(readyCount ? `一键收获（${readyCount} 块成熟）` : '一键收获', () => run({ op: 'harvest-all' }), 'growth-action fm-harvest-all');
+      harvestAll.disabled = !readyCount;
+      quick.append(harvestAll);
+      if (hasWaterable) quick.append(btn('一键浇水加速', () => run({ op: 'water-all' }), 'growth-pick'));
+      body.append(quick);
+    }
 
     if (selectedPlot !== null && !f.plots[selectedPlot]) {
       body.append(el('h3', '', `第 ${selectedPlot + 1} 块地 · 选择种子`));
-      const choices = el('div', 'fm-seed-grid');
-      for (const crop of CROP_LIST) {
-        const choice = btn('', () => run({ op: 'plant', slot: selectedPlot, crop: crop.id }), 'fm-seed-chip');
-        choice.append(cropArt(crop.id, 'ready'), el('strong', '', crop.name), el('small', '', `${crop.seedCost}币 · ${Math.round(crop.growMs / 60000)}分`));
-        choices.append(choice);
-      }
-      body.append(choices);
+      body.append(seedBox(crop => run({ op: 'plant', slot: selectedPlot, crop: crop.id }), false));
       return;
     }
 
-    // 种子选择器
-    const picker = el('div', 'fm-seed-grid');
-    for (const crop of CROP_LIST) {
-      const b = btn('', () => { selectedCrop = crop.id; render(); }, 'fm-seed-chip');
-      b.setAttribute('aria-pressed', String(selectedCrop === crop.id));
-      b.append(
-        el('span', 'fm-seed-glyph', crop.glyph),
-        el('strong', '', crop.name),
-        el('small', '', `${crop.seedCost}币 · ${Math.round(crop.growMs / 60000)}分`),
-      );
-      picker.append(b);
-    }
-    if (selectedPlot === null) body.append(picker);
-
-    // 快捷操作
-    const hasWaterable = f.plots.some(p => p && !p.watered && t < p.readyAt);
-    const hasReady = f.plots.some(p => p && t >= p.readyAt);
-    if (selectedPlot === null && (hasWaterable || hasReady)) {
-      const quick = el('div', 'yard-actions');
-      if (hasReady) quick.append(btn('一键收获成熟', () => run({ op: 'harvest-all' }), 'growth-action'));
-      if (hasWaterable) quick.append(btn('一键浇水加速', () => run({ op: 'water-all' }), 'growth-pick'));
-      body.append(quick);
+    if (selectedPlot === null) {
+      body.append(seedBox(crop => { selectedCrop = crop.id; render(); }, true));
     }
 
     // 6 格农田
@@ -279,34 +334,45 @@ export function createFarm(scene, hooks) {
     if (selectedPlot === null) renderWarehouse(body);
   }
 
-  function renderRanchPane() {
+  function renderRanchPane(body) {
     const f = farmState();
     const t = now();
-    body.append(el('p', 'growth-hint', `沙币余额：${snapshot.coins ?? 0} · 牧场容量 ${f.animals.length} / ${RANCH_CAPACITY} · 用自家小麦或 ${FEED_COST_COINS} 沙币草料加速产出。`));
+    const readyCount = f.animals.filter(a => animalReady(a, t)).length;
+    body.append(el('p', 'growth-hint', `沙币余额：${snapshot.coins ?? 0} · 牧场容量 ${f.animals.length} / ${RANCH_CAPACITY} · 高级动物需沙币解锁，用自家小麦或 ${FEED_COST_COINS} 沙币草料加速产出。`));
 
-    // 购买牛羊
-    const shop = el('div', 'fm-animal-shop');
-    for (const spec of Object.values(RANCH_ANIMALS)) {
-      const card = el('div', 'growth-row');
-      const iconWrap = el('span', 'fm-animal-thumb');
-      iconWrap.append(ranchAnimalSvg(spec.id));
-      const info = el('div');
-      info.append(
-        el('strong', '', `${spec.name} · ${spec.cost} 沙币`),
-        el('small', '', `每 ${Math.round(spec.produceMs / 60000)} 分产${spec.productName}（售 ${spec.productPrice}）`),
-      );
-      const buy = btn('领养', () => run({ op: 'buy-animal', id: spec.id }), 'growth-action yard-recipe-btn');
-      buy.disabled = f.animals.length >= RANCH_CAPACITY || (snapshot.coins ?? 0) < spec.cost;
-      card.append(iconWrap, info, buy);
-      shop.append(card);
-    }
-    if (selectedAnimal === null) body.append(shop);
-
-    const anyReady = f.animals.some(a => animalReady(a, t));
-    if (selectedAnimal === null && anyReady) {
-      const quick = el('div', 'yard-actions');
-      quick.append(btn('一键收取鲜奶与羊毛', () => run({ op: 'collect-all' }), 'growth-action'));
+    if (selectedAnimal === null) {
+      const quick = el('div', 'yard-actions fm-quick');
+      const collectAll = btn(readyCount ? `一键收取（${readyCount} 份待收）` : '一键收取', () => run({ op: 'collect-all' }), 'growth-action fm-harvest-all');
+      collectAll.disabled = !readyCount;
+      quick.append(collectAll);
       body.append(quick);
+
+      // 购买与解锁动物
+      const shop = el('div', 'fm-animal-shop');
+      for (const spec of Object.values(RANCH_ANIMALS)) {
+        const advanced = (spec.unlockCost ?? 0) > 0;
+        const unlocked = isAnimalUnlocked(f, spec.id);
+        const card = el('div', 'growth-row');
+        const iconWrap = el('span', 'fm-animal-thumb');
+        iconWrap.append(ranchAnimalSvg(spec.id));
+        const info = el('div');
+        info.append(el('strong', '', advanced ? `${spec.name} · 高级动物` : spec.name));
+        if (advanced && !unlocked) {
+          card.classList.add('is-locked');
+          info.append(
+            el('small', '', `🔒 解锁 ${spec.unlockCost} 沙币 · 领养 ${spec.cost} 沙币`),
+            el('small', '', `每 ${Math.round(spec.produceMs / 60000)} 分产${spec.productName}（售 ${spec.productPrice}）`),
+          );
+          card.append(iconWrap, info, btn(`解锁 ${spec.unlockCost}`, () => run({ op: 'unlock-animal', id: spec.id }), 'growth-pick'));
+        } else {
+          info.append(el('small', '', `${advanced ? '已解锁 · ' : ''}每 ${Math.round(spec.produceMs / 60000)} 分产${spec.productName}（售 ${spec.productPrice}）`));
+          const buy = btn('领养', () => run({ op: 'buy-animal', id: spec.id }), 'growth-action yard-recipe-btn');
+          buy.disabled = f.animals.length >= RANCH_CAPACITY || (snapshot.coins ?? 0) < spec.cost;
+          card.append(iconWrap, info, buy);
+        }
+        shop.append(card);
+      }
+      body.append(shop);
     }
 
     // 牧场动物列表
@@ -340,13 +406,15 @@ export function createFarm(scene, hooks) {
   }
 
   function render() {
-    if (!dialog?.open || !snapshot) return;
-    body.replaceChildren();
-    dialog.querySelectorAll('[data-farm-tab]').forEach(t => {
-      t.setAttribute('aria-selected', String(t.dataset.farmTab === tab));
-    });
-    if (tab === 'ranch') renderRanchPane();
-    else renderFarmPane();
+    if (!snapshot) return;
+    if (farmDialog?.open && farmBody) {
+      farmBody.replaceChildren();
+      renderFarmPane(farmBody);
+    }
+    if (ranchDialog?.open && ranchBody) {
+      ranchBody.replaceChildren();
+      renderRanchPane(ranchBody);
+    }
   }
 
   function startTicker() {
@@ -354,50 +422,54 @@ export function createFarm(scene, hooks) {
     timer = setInterval(() => {
       if (document.hidden) return;
       if (farmState()) syncSceneProps();
-      if (!dialog?.open) return;
+      const openList = [];
+      if (farmDialog?.open) openList.push([farmDialog, '']);
+      if (ranchDialog?.open) openList.push([ranchDialog, '还需 ']);
+      if (!openList.length) return;
       let becameReady = false;
-      dialog.querySelectorAll('.fm-cd').forEach(node => {
-        const target = Number(node.dataset.readyAt);
-        const left = target - now();
-        if (left <= 0) becameReady = true;
-        else node.textContent = (tab === 'ranch' ? '还需 ' : '') + fmtLeft(left);
-      });
+      for (const [dlg, prefix] of openList) {
+        dlg.querySelectorAll('.fm-cd').forEach(node => {
+          const target = Number(node.dataset.readyAt);
+          const left = target - now();
+          if (left <= 0) becameReady = true;
+          else node.textContent = prefix + fmtLeft(left);
+        });
+      }
       if (becameReady) render();
     }, 1000);
   }
 
   function open(nextTab = 'farm', plot = null, animal = null) {
-    selectedPlot = plot;
-    selectedAnimal = animal;
-    tab = nextTab === 'ranch' ? 'ranch' : 'farm';
+    const isRanch = nextTab === 'ranch';
+    selectedPlot = isRanch ? null : plot;
+    selectedAnimal = isRanch ? animal : null;
     treasure()?.putAwayTools?.();
-    if (status) status.textContent = '';
-    if (!dialog.open) dialog.showModal();
+    const target = isRanch ? ranchDialog : farmDialog;
+    const other = isRanch ? farmDialog : ranchDialog;
+    const targetStatus = isRanch ? ranchStatus : farmStatus;
+    if (other?.open) other.close();
+    if (targetStatus) targetStatus.textContent = '';
+    if (target && !target.open) target.showModal();
     render();
     startTicker();
   }
 
-  dialog?.querySelectorAll('[data-farm-tab]').forEach(t => {
-    t.addEventListener('click', () => {
-      tab = t.dataset.farmTab;
-      selectedPlot = null;
-      selectedAnimal = null;
-      if (status) status.textContent = '';
-      render();
+  function bindDialog(dlg, closeId) {
+    document.getElementById(closeId)?.addEventListener('click', () => dlg?.close());
+    dlg?.addEventListener('click', e => {
+      if (e.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
     });
-  });
-  document.getElementById('farm-close')?.addEventListener('click', () => dialog.close());
-  dialog?.addEventListener('click', e => {
-    if (e.target !== dialog) return;
-    const r = dialog.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
-  });
+  }
+  bindDialog(farmDialog, 'farm-close');
+  bindDialog(ranchDialog, 'ranch-close');
 
   function accept(treasureState, time) {
     snapshot = treasureState;
     clockOffset = time == null ? 0 : time - Date.now();
     syncSceneProps();
-    if (dialog?.open) render();
+    if (farmDialog?.open || ranchDialog?.open) render();
     startTicker();
   }
 

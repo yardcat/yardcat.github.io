@@ -749,20 +749,28 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .sv-guard-head > div { min-width: 0; display: grid; gap: .12rem; }
 .sv-guard-head small { font-size: .74rem; color: var(--ui-muted); }
 
-/* 场景中真实呈现的房子、防御塔、猛兽 */
+/* 场景中真实呈现的房子、防御塔、猛兽 —— 房子放在沙沙左侧草坪边，与场景绘本画风和昼夜/四季融合 */
 .yard-shasha-house {
-  left: 84%;
-  bottom: 64.5%;
-  width: min(8.5cqw, 13vh, 6.8rem);
+  left: 33%;
+  bottom: 52.5%;
+  width: clamp(5.2rem, 10cqw, 8.6rem);
   translate: -50% 0;
   padding: 0;
   border: 0;
   background: transparent;
   pointer-events: auto;
+  cursor: pointer;
 }
 .yard-shasha-house .house-art,
-.yard-shasha-house svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 .3rem .42rem rgba(24, 38, 32, .3)); }
-.yard-shasha-house .house-glow { opacity: calc(.22 + var(--night, 0) * .78); }
+.yard-shasha-house svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: brightness(calc(1 - var(--night, 0) * .28)) drop-shadow(0 .22rem .3rem rgba(28, 42, 34, .22));
+  transition: transform .22s ease, filter .22s ease;
+}
+.yard-shasha-house:is(:hover, :focus-visible) svg { transform: translateY(-2px); filter: brightness(calc(1.06 - var(--night, 0) * .22)) drop-shadow(0 .3rem .4rem rgba(28, 42, 34, .28)); }
+.yard-shasha-house .house-glow { opacity: calc(var(--night, 0) * .95); transition: opacity .35s ease; }
 .house-zzz {
   display: none;
   position: absolute;
@@ -1131,67 +1139,414 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   line-height: 1.45;
 }
 
-/* 房屋分层互动房间 */
-.house-room {
-  position: relative;
-  height: 12.5rem;
-  border: 1px solid var(--ios-glass-edge, var(--ui-line));
-  border-radius: 1.35rem;
-  background: linear-gradient(#f9efe0 0 68%, #d7b286 68% 100%);
-  overflow: hidden;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .75), inset 0 -10px 22px rgba(108, 72, 38, .18);
+/* 房屋装扮小游戏：加宽弹窗，全空间可见 + 底部家具托盘 */
+#shasha-house-dialog.house-dialog {
+  width: min(46rem, 100% - 1rem);
+  max-height: min(92dvh, 49rem);
 }
-.house-room.is-night { background: linear-gradient(#263052 0 68%, #6d4f38 68% 100%); }
-.house-room-window {
-  position: absolute;
-  top: 16%;
-  left: 50%;
-  translate: -50%;
-  width: 5.5rem;
-  height: 3.8rem;
+#shasha-house-dialog .house-dialog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .5rem .9rem .35rem 1.05rem;
+}
+.house-dialog-label {
+  font-size: .92rem;
+  font-weight: 700;
+  color: var(--ui-text);
+}
+#house-close {
+  flex: none;
   display: grid;
   place-items: center;
-  border: 4px solid #8a5a38;
-  border-radius: .65rem;
-  background: linear-gradient(#9ad0f2, #def2ff);
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 999px;
+  background: var(--ios-glass-card-strong, var(--ui-paper-raised));
+  color: var(--ui-muted);
   font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
 }
-.house-room.is-night .house-room-window { background: linear-gradient(#131f42, #2b3f74); color: #ffe7a0; }
-.house-prop { position: absolute; font-size: 2rem; line-height: 1; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .2)); }
-.h-painting { top: 18%; left: 16%; }
-.h-window { top: 18%; right: 16%; }
-.h-shelf { bottom: 32%; left: 8%; font-size: 2.25rem; }
-.h-hearth { bottom: 32%; right: 10%; font-size: 2.3rem; }
-.h-rug { bottom: 6%; left: 50%; translate: -50%; font-size: 2.4rem; opacity: .9; }
-.h-bed { bottom: 18%; left: 14%; font-size: 2.6rem; }
-.h-sofa { bottom: 16%; right: 20%; font-size: 2.4rem; }
-.h-table { bottom: 10%; left: 32%; font-size: 2.1rem; }
-.h-lamp { bottom: 26%; right: 8%; font-size: 2rem; }
+#house-close:hover { color: var(--ui-text); }
+.house-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: .52rem;
+  padding: .15rem .85rem .85rem;
+}
+.house-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+}
+.house-meta, .house-toolbar-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .32rem;
+}
+.house-chip {
+  padding: .18rem .52rem;
+  border-radius: 999px;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  background: var(--ios-glass-card, rgba(255, 255, 255, .68));
+  color: var(--ui-muted);
+  font-size: .72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.house-chip.is-level { color: #7a4b1f; background: rgba(255, 232, 180, .72); border-color: rgba(206, 152, 74, .45); }
+.house-chip.is-night { color: #dde6ff; background: rgba(34, 48, 88, .82); border-color: rgba(132, 158, 224, .42); }
+.house-mini-btn { min-height: 1.95rem; padding: .2rem .66rem; font-size: .74rem; }
+
+/* 16:9 全空间横剖面小屋舞台 */
+.house-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 1.15rem;
+  overflow: hidden;
+  background: #f5ebd8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65), 0 8px 22px -12px rgba(42, 28, 16, .36);
+}
+.house-stage.is-night { background: #1e2642; }
+.house-bg-svg { display: block; width: 100%; height: 100%; }
+
+.house-env-glow {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  z-index: 1;
+}
+.house-env-glow.is-lamp {
+  right: 2%;
+  top: 28%;
+  width: 28%;
+  height: 52%;
+  background: radial-gradient(circle, rgba(255, 224, 138, .48), rgba(255, 198, 96, 0) 70%);
+}
+.house-env-glow.is-hearth {
+  right: 6%;
+  top: 38%;
+  width: 30%;
+  height: 46%;
+  background: radial-gradient(circle, rgba(255, 162, 82, .45), rgba(255, 120, 48, 0) 72%);
+}
+
+/* 可点击家具槽位 */
+.house-slot {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  border-radius: .65rem;
+  background: transparent;
+  cursor: pointer;
+  transition: transform .18s ease, filter .18s ease, opacity .18s ease;
+}
+.house-slot .house-furn-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 3px 5px rgba(40, 26, 14, .22));
+}
+.house-slot.is-placed:is(:hover, :focus-visible) { transform: translateY(-2px) scale(1.03); }
+.house-slot.is-selected {
+  outline: 2.5px solid #f0b13b;
+  outline-offset: 2px;
+  filter: drop-shadow(0 0 8px rgba(245, 186, 68, .55));
+}
+.house-slot.is-empty {
+  display: grid;
+  place-items: center;
+  min-height: 11%;
+  border: 1.5px dashed rgba(130, 96, 64, .32);
+  background: rgba(255, 250, 240, .2);
+  opacity: .5;
+}
+.house-stage.is-night .house-slot.is-empty {
+  border-color: rgba(215, 226, 255, .32);
+  background: rgba(255, 255, 255, .07);
+}
+.house-slot.is-empty:is(:hover, .is-selected) {
+  opacity: 1;
+  border-color: #e69d28;
+  background: rgba(255, 238, 188, .48);
+}
+.house-slot-hint {
+  font-size: clamp(.56rem, 1.5vw, .7rem);
+  font-weight: 650;
+  color: #6b4c32;
+  white-space: nowrap;
+  padding: .1rem .32rem;
+}
+.house-stage.is-night .house-slot-hint { color: #eef2ff; }
+.house-furn-svg .hearth-flame { transform-origin: center bottom; animation: sv-hearth 1.3s ease-in-out infinite alternate; }
+@keyframes sv-hearth { from { scale: 1 .95; } to { scale: 1.03 1.08; } }
+
+/* 沙沙角色（站立在房间中央或睡在大床上） */
 .house-shasha {
   position: absolute;
   left: 50%;
-  bottom: 10%;
-  translate: -50%;
-  height: 6.4rem;
+  bottom: 14%;
+  translate: -50% 0;
+  height: 36%;
   width: auto;
   object-fit: contain;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .25));
+  z-index: 6;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .24));
+  transition: left .4s ease, bottom .4s ease, rotate .4s ease;
 }
-.house-shasha.is-sleeping { opacity: .92; rotate: -8deg; }
+.house-shasha.is-sleeping { rotate: -10deg; opacity: .94; }
+.house-shasha.is-sleeping.on-bed { left: 25%; bottom: 26%; rotate: -14deg; height: 28%; }
 .house-sleep-badge {
   position: absolute;
   left: 50%;
-  bottom: .45rem;
+  bottom: 3%;
   translate: -50%;
-  padding: .2rem .68rem;
+  z-index: 9;
+  padding: .18rem .68rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, .45);
-  background: rgba(20, 28, 56, .74);
+  background: rgba(20, 28, 56, .78);
   color: #ffe8ad;
-  font-size: .74rem;
+  font-size: .72rem;
   font-weight: 650;
   white-space: nowrap;
 }
+
+/* 选中家具单行检查与操作栏 */
+.house-inspector {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .55rem;
+  padding: .42rem .58rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: .95rem;
+  background: var(--ios-glass-card, rgba(255, 255, 255, .72));
+}
+.house-insp-thumb {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: .65rem;
+  background: rgba(238, 222, 198, .48);
+  padding: .22rem;
+}
+.house-insp-thumb svg { width: 100%; height: 100%; object-fit: contain; }
+.house-insp-info { min-width: 0; display: grid; gap: .12rem; }
+.house-insp-info strong { font-size: .82rem; color: var(--ui-text); }
+.house-insp-info small { font-size: .71rem; color: var(--ui-muted); line-height: 1.3; }
+.house-insp-costs { display: flex; flex-wrap: wrap; gap: .25rem; }
+.house-insp-btn { min-height: 2.1rem; padding: .28rem .78rem; font-size: .75rem; white-space: nowrap; }
+
+/* 底部 9 件家具装扮托盘 */
+.house-tray {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: .3rem;
+}
+.house-tray-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: .12rem;
+  padding: .34rem .18rem .28rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: .78rem;
+  background: var(--ios-glass-card, rgba(255, 255, 255, .66));
+  color: var(--ui-text);
+  cursor: pointer;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+}
+.house-tray-card:hover { transform: translateY(-1px); }
+.house-tray-card.is-selected {
+  border-color: #e49f26;
+  background: rgba(255, 236, 182, .72);
+  box-shadow: 0 2px 8px -3px rgba(196, 128, 22, .45);
+}
+.house-tray-card.is-locked { opacity: .68; }
+.house-tray-art {
+  width: 2.2rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+}
+.house-tray-art svg { width: 100%; height: 100%; }
+.house-tray-name {
+  font-size: .62rem;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.house-tray-badge {
+  font-style: normal;
+  font-size: .56rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: .1rem .28rem;
+  border-radius: 999px;
+}
+.house-tray-card.is-placed .house-tray-badge { background: rgba(68, 168, 108, .22); color: #1f6b41; }
+.house-tray-card.is-owned .house-tray-badge { background: rgba(235, 174, 52, .25); color: #8c5a0d; }
+.house-tray-card.is-craftable .house-tray-badge { background: rgba(74, 138, 224, .22); color: #22549c; }
+.house-tray-card.is-locked .house-tray-badge { background: rgba(128, 128, 128, .15); color: var(--ui-muted); }
+
+@media (max-width: 620px) {
+  .house-tray { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .house-slot-hint { font-size: .52rem; }
+}
+
+/* 温馨度评级徽章 + 墙纸/地板装扮切换 + 实时预览提示 */
+.house-chip.is-grade { font-weight: 750; cursor: help; }
+.house-chip.is-grade-B { background: rgba(130, 198, 152, .26); color: #1e6238; border-color: rgba(68, 158, 102, .4); }
+.house-chip.is-grade-A { background: rgba(114, 174, 240, .24); color: #1e4f8f; border-color: rgba(66, 128, 206, .42); }
+.house-chip.is-grade-S { background: rgba(250, 208, 92, .34); color: #82520b; border-color: rgba(220, 154, 42, .52); }
+.house-chip.is-grade-SS { background: linear-gradient(120deg, #ffe79e, #f7c0db); color: #5c2a61; border-color: rgba(196, 118, 186, .52); }
+.house-preview-pill {
+  position: absolute;
+  top: .45rem;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 12;
+  padding: .16rem .65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .65);
+  background: rgba(34, 44, 72, .78);
+  color: #fff2be;
+  font-size: .68rem;
+  font-weight: 650;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.house-tray-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem;
+}
+.house-tray-tab {
+  padding: .2rem .58rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 999px;
+  background: var(--ios-glass-card, rgba(255, 255, 255, .62));
+  color: var(--ui-muted);
+  font-size: .72rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.house-tray-tab[aria-pressed="true"] {
+  border-color: #d6962a;
+  background: rgba(255, 232, 172, .78);
+  color: #6b430e;
+}
+.house-coins-tag {
+  margin-left: auto;
+  font-size: .72rem;
+  font-weight: 700;
+  color: #8f5c14;
+}
+.house-decor-swatch {
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: .6rem;
+  border: 1.5px solid rgba(110, 82, 54, .32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+.house-decor-chip {
+  width: 2.2rem;
+  height: 1.65rem;
+  border-radius: .48rem;
+  border: 1px solid rgba(100, 76, 52, .3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+.house-tray.is-decor { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+/* 合成台：状态筛选、批量按钮、材料溯源提示条、新配方微标 */
+.sv-craft-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem;
+  margin: .38rem 0 .48rem;
+}
+.sv-mode-chip {
+  padding: .18rem .56rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 999px;
+  background: var(--ios-glass-card, rgba(255, 255, 255, .64));
+  color: var(--ui-muted);
+  font-size: .7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sv-mode-chip[aria-pressed="true"] {
+  border-color: #2f9e66;
+  background: var(--ios-tint-jade, rgba(47, 184, 142, .18));
+  color: #165c3e;
+}
+.sv-craft-progress {
+  margin-left: auto;
+  font-size: .7rem;
+  font-weight: 650;
+  color: var(--ui-muted);
+}
+.sv-source-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem;
+  padding: .5rem .65rem;
+  margin-bottom: .5rem;
+  border: 1px solid rgba(82, 148, 224, .42);
+  border-radius: .9rem;
+  background: rgba(214, 232, 255, .42);
+}
+.sv-source-copy { display: grid; gap: .12rem; min-width: 0; }
+.sv-source-copy strong { font-size: .78rem; color: var(--ui-text); }
+.sv-source-copy small { font-size: .71rem; color: var(--ui-muted); }
+.sv-source-acts { display: flex; align-items: center; gap: .28rem; }
+.sv-mini-btn { min-height: 1.8rem; padding: .16rem .52rem; font-size: .7rem; }
+.sv-cost-btn { cursor: pointer; font: inherit; transition: transform .12s ease; }
+.sv-cost-btn:hover { transform: translateY(-1px); text-decoration: underline; }
+.sv-new-badge, .sv-own-badge {
+  padding: .06rem .34rem;
+  border-radius: 999px;
+  font-size: .62rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.sv-new-badge { background: rgba(244, 178, 52, .25); color: #8c5a0d; }
+.sv-own-badge { background: rgba(74, 160, 110, .18); color: #1f6b41; }
+.yard-recipe.is-locked-station { opacity: .72; }
+.yard-art-frame svg { width: 100%; height: 100%; object-fit: contain; }
+.sv-recipe-acts { display: grid; gap: .22rem; justify-items: stretch; }
+.sv-batch-row { display: flex; gap: .2rem; justify-content: center; }
+.sv-batch-btn {
+  padding: .12rem .34rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: .45rem;
+  background: var(--ios-glass-card, rgba(255, 255, 255, .7));
+  color: var(--ui-text);
+  font-size: .64rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.sv-batch-btn:hover { border-color: #2f9e66; }
 
 @media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
   .survival-entry {
@@ -1274,6 +1629,8 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background: url('./yard-art/farm-redrawn.webp?v=1') no-repeat 0 0 / 400% 300%;
   pointer-events: none;
 }
+.farm-svg-art { display: block; width: 100%; pointer-events: none; }
+.farm-svg-art svg { display: block; width: 100%; height: auto; }
 .scene[data-season="autumn"] :is(.yard-farm-plot, .yard-ranch-pen) {
   --field-turf: #d8ad62;
   --field-leaf: #947331;
@@ -1353,10 +1710,14 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .ranch-critter { width: 24%; translate: -50% -90%; }
 .yard-ranch-herd[data-size="1"] .ranch-critter { width: 32%; }
 .yard-ranch-herd[data-size="2"] .ranch-critter { width: 28%; }
-.ranch-critter.is-sheep:nth-child(odd), .ranch-critter.is-cow:nth-child(even) { scale: -1 1; }
-.ranch-critter.is-sheep:nth-child(odd) .ranch-bubble, .ranch-critter.is-cow:nth-child(even) .ranch-bubble { scale: -1 1; }
+.ranch-critter.is-sheep:nth-child(odd), .ranch-critter.is-cow:nth-child(even),
+.ranch-critter.is-alpaca:nth-child(odd), .ranch-critter.is-yak:nth-child(even) { scale: -1 1; }
+.ranch-critter.is-sheep:nth-child(odd) .ranch-bubble, .ranch-critter.is-cow:nth-child(even) .ranch-bubble,
+.ranch-critter.is-alpaca:nth-child(odd) .ranch-bubble, .ranch-critter.is-yak:nth-child(even) .ranch-bubble { scale: -1 1; }
 .ranch-critter.is-cow svg { animation: fm-cow-sway 2.8s ease-in-out infinite alternate; }
+.ranch-critter.is-yak svg { animation: fm-cow-sway 3.2s ease-in-out infinite alternate; }
 .ranch-critter.is-sheep svg { animation: fm-sheep-hop 2.4s ease-in-out infinite; }
+.ranch-critter.is-alpaca svg { animation: fm-sheep-hop 2.6s ease-in-out infinite; }
 .ranch-critter:nth-child(even) svg { animation-delay: -.9s; }
 .ranch-bubble {
   position: absolute;
@@ -1375,6 +1736,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   position: absolute;
   left: 50%;
   top: 2%;
+  z-index: 3;
   translate: -50% 0;
   padding: .24rem .56rem;
   border-radius: 1rem;
@@ -1383,10 +1745,14 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background: linear-gradient(#fff3b8, #ffca5b);
   box-shadow: 0 3px 8px #62421344;
   white-space: nowrap;
+  font-family: inherit;
   font-size: clamp(.73rem, 1.15cqw, .9rem);
   font-weight: 700;
+  line-height: 1.35;
   pointer-events: auto;
+  cursor: pointer;
 }
+.farm-harvest:is(:hover, :focus-visible) { filter: brightness(1.06); }
 .scene.is-digging .farm-harvest { pointer-events: none; }
 @keyframes fm-ready-bob { to { translate: -50% -.18rem; } }
 @keyframes fm-crop-pulse { to { transform: translateY(-2px); } }
@@ -1409,7 +1775,13 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   min-width: 0;
   margin: 0;
 }
-#liu-close, #shasha-close {
+.fm-dialog-top {
+  display: flex;
+  justify-content: flex-end;
+  padding: .55rem 1.1rem 0;
+}
+.fm-dialog-body { padding-top: .3rem; }
+#liu-close, #shasha-close, #farm-close, #ranch-close {
   flex: none;
   display: grid;
   place-items: center;
@@ -1424,16 +1796,27 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   line-height: 1;
   cursor: pointer;
 }
-#liu-close:hover, #shasha-close:hover { color: var(--ui-text); }
+#liu-close:hover, #shasha-close:hover, #farm-close:hover, #ranch-close:hover { color: var(--ui-text); }
 .shasha-dialog-top { justify-content: space-between; }
 .shasha-dialog-label { font-size: .96rem; font-weight: 700; color: var(--ui-text); }
-.fm-dialog-tabs { margin: .55rem var(--book-pad, 1rem) 0; }
 .fm-seed-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .4rem;
   margin: .5rem 0 .65rem;
 }
+.fm-seed-groups { display: grid; gap: .1rem; }
+.fm-seed-title {
+  margin: .5rem 0 0;
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--ui-muted);
+}
+.fm-quick { margin: .18rem 0 .5rem; }
+.fm-harvest-all { flex: 1 1 100%; font-weight: 700; }
+.fm-harvest-all:disabled { opacity: .55; cursor: default; }
+.growth-row.is-locked > div > small:first-of-type { color: #94651f; font-weight: 600; }
 .fm-seed-chip {
   display: grid;
   justify-items: center;
@@ -1451,6 +1834,13 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background: var(--ios-tint-jade, rgba(47, 184, 142, .18));
   box-shadow: 0 2px 8px -3px rgba(24, 134, 103, .45);
 }
+.fm-seed-chip.is-locked {
+  border-style: dashed;
+  background: rgba(255, 252, 244, .42);
+  color: var(--ui-muted);
+}
+.fm-seed-chip.is-locked small { color: #94651f; font-weight: 600; }
+.fm-seed-chip.is-locked:is(:hover, :focus-visible) { border-color: #e0a53b; }
 .fm-seed-glyph { font-size: 1.25rem; line-height: 1.1; }
 .fm-seed-chip small { font-size: .66rem; color: var(--ui-muted); }
 .fm-plot-grid {
@@ -1525,7 +1915,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 .ranch-critter .farm-sprite { width: 100%; }
 .scene.is-digging :is(.farm-field-entry, .plot-slot, .ranch-critter) { pointer-events: none; }
-.garden-page body > #farm-dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.garden-page body > :is(#farm-dialog, #ranch-dialog)::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .farm-scarecrow {
   position: absolute;
   left: 14%;
@@ -1537,4 +1927,5 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   pointer-events: none;
 }
 
-.fm-seed-chip .farm-sprite { width: 3rem; }
+.fm-seed-chip .farm-sprite,
+.fm-seed-chip .farm-svg-art { width: 3rem; }

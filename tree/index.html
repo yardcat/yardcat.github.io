@@ -15,13 +15,13 @@
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.47.16">
-  <link rel="stylesheet" href="./growth.css?v=1.11.0">
-  <script type="module" src="./garden.js?v=3.51.0"></script>
+  <link rel="stylesheet" href="./growth.css?v=1.13.0">
+  <script type="module" src="./garden.js?v=3.51.3"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.51.0" hidden>v3.51.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.51.3" hidden>v3.51.3</span>
     </header>
 
     <div class="garden-layout">
@@ -795,8 +795,13 @@
           </button>
           <button class="quick-menu-item" id="menu-open-farm" type="button">
             <span class="quick-menu-icon" aria-hidden="true">🌾</span>
-            <span>菜圃与牧场</span>
+            <span>菜圃种植</span>
             <span class="visit-log-dot" id="menu-farm-dot" aria-hidden="true" hidden></span>
+          </button>
+          <button class="quick-menu-item" id="menu-open-ranch" type="button">
+            <span class="quick-menu-icon" aria-hidden="true">🐄</span>
+            <span>牧场牛羊</span>
+            <span class="visit-log-dot" id="menu-ranch-dot" aria-hidden="true" hidden></span>
           </button>
           <button class="quick-menu-item" id="menu-open-house" type="button">
             <span class="quick-menu-icon" aria-hidden="true">🏠</span>
@@ -1204,37 +1209,28 @@
     </form>
   </dialog>
 
-  <dialog id="farm-dialog" class="sv-dialog" aria-labelledby="farm-heading">
-    <header class="growth-head sv-head">
-      <div class="growth-head-main">
-        <div class="growth-level-badge sv-badge is-farm" aria-hidden="true">🌾</div>
-        <div class="growth-head-copy">
-          <h2 id="farm-heading">田园与牧场</h2>
-          <p class="sv-sub">左院种菜伐木 · 右院养牛养羊</p>
-        </div>
-      </div>
-      <button type="button" id="farm-close" aria-label="关闭田园与牧场">×</button>
-    </header>
-    <div class="growth-subtabs fm-dialog-tabs" role="tablist" aria-label="田园与牧场切换">
-      <button type="button" class="growth-subtab" role="tab" data-farm-tab="farm" aria-selected="true">菜地种植</button>
-      <button type="button" class="growth-subtab" role="tab" data-farm-tab="ranch" aria-selected="false">牧场牛羊</button>
+  <dialog id="farm-dialog" class="sv-dialog" aria-label="菜地种植">
+    <div class="fm-dialog-top">
+      <button type="button" id="farm-close" class="fm-dialog-close" aria-label="关闭菜地菜单">×</button>
     </div>
-    <div id="farm-body" class="sv-body"></div>
+    <div id="farm-body" class="sv-body fm-dialog-body"></div>
     <p id="farm-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 
-  <dialog id="shasha-house-dialog" class="sv-dialog" aria-labelledby="house-heading">
-    <header class="growth-head sv-head">
-      <div class="growth-head-main">
-        <div class="growth-level-badge sv-badge is-house" aria-hidden="true">🏠</div>
-        <div class="growth-head-copy">
-          <h2 id="house-heading">沙沙的小房子</h2>
-          <p class="sv-sub">布置家具 · 夜晚睡觉回体力</p>
-        </div>
-      </div>
+  <dialog id="ranch-dialog" class="sv-dialog" aria-label="牧场牛羊">
+    <div class="fm-dialog-top">
+      <button type="button" id="ranch-close" class="fm-dialog-close" aria-label="关闭牧场菜单">×</button>
+    </div>
+    <div id="ranch-body" class="sv-body fm-dialog-body"></div>
+    <p id="ranch-status" class="sv-status" role="status" aria-atomic="true"></p>
+  </dialog>
+
+  <dialog id="shasha-house-dialog" class="sv-dialog house-dialog" aria-label="沙沙的小房子">
+    <div class="house-dialog-top">
+      <strong class="house-dialog-label">沙沙的小房子</strong>
       <button type="button" id="house-close" aria-label="关闭小房子">×</button>
-    </header>
-    <div id="house-body" class="sv-body"></div>
+    </div>
+    <div id="house-body" class="sv-body house-dialog-body"></div>
     <p id="house-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 

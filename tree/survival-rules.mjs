@@ -346,9 +346,88 @@ export function computeStats(survival) {
     towerManaRegen += t.manaRegen ?? 0;
   }
   const houseInfo = survival.houseLevel ? HOUSE_LEVELS[Math.min(HOUSE_LEVELS.length, survival.houseLevel) - 1] : null;
-  const sleepRate = (houseInfo?.sleepBase ?? 0) + sleepBonus;
-  return { maxStamina, maxHp, maxMana, atk, def: def + towerDef, magicBonus, towerAtk, towerDef, towerSlow, towerManaRegen, sleepRate, foodBonus };
+  const rating = computeHouseRating(survival);
+  const sleepRate = Math.round(((houseInfo?.sleepBase ?? 0) + sleepBonus) * rating.sleepMult);
+  return { maxStamina, maxHp, maxMana, atk, def: def + towerDef, magicBonus, towerAtk, towerDef, towerSlow, towerManaRegen, sleepRate, foodBonus, houseRating: rating };
 }
+
+// ---------- 4. 墙纸、地板、温馨度评级与材料溯源 ----------
+export const ROOM_WALLS = {
+  'wall-cream': { name: '暖木奶油', price: 0, wallA: '#fbf3e4', wallB: '#efdfc5', dado: '#dfc4a1', trim: '#c7a47b', beam: '#9e6f49', swatch: '#f5e6cc' },
+  'wall-sage':  { name: '鼠尾草绿', price: 35, wallA: '#f0f5ea', wallB: '#d6e3cd', dado: '#c0d2b6', trim: '#8fa885', beam: '#7a5e47', swatch: '#cfe0c4' },
+  'wall-sky':   { name: '晴空云纹', price: 45, wallA: '#eef6fc', wallB: '#cfe3f5', dado: '#bcd4ea', trim: '#89a9c9', beam: '#8a6b52', swatch: '#c6dff2' },
+  'wall-berry': { name: '暖桃粉墙', price: 50, wallA: '#fcf1ef', wallB: '#f2d8d2', dado: '#e6c2ba', trim: '#c99389', beam: '#8e624d', swatch: '#f0cdc6' },
+  'wall-star':  { name: '星夜靛蓝', price: 80, wallA: '#f1eef8', wallB: '#ddd6ed', dado: '#cbc0e3', trim: '#9a8bb8', beam: '#6a587a', swatch: '#5f6796' },
+};
+
+export const ROOM_FLOORS = {
+  'floor-oak':    { name: '原木拼花', price: 0, floorA: '#d9b184', floorB: '#b98b5b', plank: '#a87c4f', style: 'plank', swatch: '#cca06e' },
+  'floor-honey':  { name: '蜂蜜棋盘', price: 40, floorA: '#e8cfa4', floorB: '#c8a572', plank: '#b38c55', style: 'checker', swatch: '#dfbe89' },
+  'floor-stone':  { name: '暖灰石板', price: 45, floorA: '#d2cfc6', floorB: '#a9a499', plank: '#8e887d', style: 'stone', swatch: '#beb9af' },
+  'floor-velvet': { name: '暖白羊绒', price: 65, floorA: '#f4ebe0', floorB: '#dccdb8', plank: '#c7b59c', style: 'soft', swatch: '#ede1d2' },
+  'floor-walnut': { name: '深胡桃木', price: 60, floorA: '#9e7452', floorB: '#6e4c35', plank: '#543927', style: 'plank', swatch: '#855f43' },
+};
+
+export const HOUSE_GRADES = [
+  { grade: 'C', min: 0,   title: '简朴小屋', sleepMult: 1.0 },
+  { grade: 'B', min: 80,  title: '温馨小窝', sleepMult: 1.1 },
+  { grade: 'A', min: 160, title: '惬意别院', sleepMult: 1.2 },
+  { grade: 'S', min: 260, title: '童话之家', sleepMult: 1.35 },
+  { grade: 'SS', min: 360, title: '梦中家园', sleepMult: 1.5 },
+];
+
+const FURN_SCORES = {
+  'furn-bed': 32, 'furn-hearth': 35, 'furn-shelf': 28, 'furn-painting': 26,
+  'furn-window': 24, 'furn-sofa': 28, 'furn-table': 22, 'furn-rug': 20, 'furn-lamp': 20,
+};
+
+export function computeHouseRating(survival = {}) {
+  const placed = new Set(survival.placedFurniture ?? []);
+  let score = 0;
+  for (const id of placed) score += FURN_SCORES[id] ?? 18;
+  // 功能齐全奖励：床 + 灯 + 餐桌 + 壁炉
+  if (['furn-bed', 'furn-lamp', 'furn-table', 'furn-hearth'].every(id => placed.has(id))) {
+    score += 40;
+  }
+  if (survival.roomWall && survival.roomWall !== 'wall-cream') score += 18;
+  if (survival.roomFloor && survival.roomFloor !== 'floor-oak') score += 18;
+  const lv = Number(survival.houseLevel) || 0;
+  const lvMult = lv >= 3 ? 1.4 : lv === 2 ? 1.2 : 1.0;
+  score = Math.round(score * lvMult);
+
+  let tierIdx = 0;
+  for (let i = HOUSE_GRADES.length - 1; i >= 0; i -= 1) {
+    if (score >= HOUSE_GRADES[i].min) { tierIdx = i; break; }
+  }
+  const cur = HOUSE_GRADES[tierIdx];
+  const next = HOUSE_GRADES[tierIdx + 1] ?? null;
+  return { score, grade: cur.grade, title: cur.title, sleepMult: cur.sleepMult, nextGrade: next?.grade ?? null, nextMin: next?.min ?? null };
+}
+
+export const ITEM_SOURCES = {
+  wood:          { tip: '沙沙「林边拾伐 / 深林伐木」或收获银杏树苗', go: 'shasha', label: '去伐木' },
+  stone:         { tip: '沙沙「河滩掘石 / 浅层矿洞」采集获得', go: 'shasha', label: '去挖矿' },
+  sand:          { tip: '沙沙「河滩掘石」大量挖取', go: 'shasha', label: '去河滩' },
+  coal:          { tip: '沙沙「河滩掘石 / 浅层矿洞」采集获得', go: 'shasha', label: '去挖矿' },
+  'copper-ore':  { tip: '沙沙「浅层矿洞」开采获得', go: 'shasha', label: '去挖矿' },
+  'iron-ore':    { tip: '沙沙「浅层矿洞 / 深层矿脉」开采获得', go: 'shasha', label: '去挖矿' },
+  'silver-ore':  { tip: '沙沙「深层矿脉」开采获得', go: 'shasha', label: '去挖矿' },
+  'gold-ore':    { tip: '沙沙「深层矿脉」开采获得', go: 'shasha', label: '去挖矿' },
+  'beast-pelt':  { tip: '护卫柳随风击退来袭猛兽掉落', go: 'defense', label: '去防卫' },
+  'beast-meat':  { tip: '护卫柳随风击退来袭猛兽掉落', go: 'defense', label: '去防卫' },
+  fruit:         { tip: '沙沙伐木或摇一摇银杏树掉落', go: 'shasha', label: '去伐木' },
+  gold:          { tip: '拾叶施肥或沙沙伐木收获', go: 'shasha', label: '去伐木' },
+  flower:        { tip: '小花圃或照顾动物/伐木获得', go: 'farm', label: '去菜圃' },
+  crystal:       { tip: '冬季探索或挖掘宝箱获得', go: 'craft', label: '留在此处' },
+  amethyst:      { tip: '挖掘后院宝箱或水獭亲密寻宝获得', go: 'craft', label: '留在此处' },
+  plank:         { tip: '徒手合成：木材 ×2 → 木板 ×2', go: 'filter:smelt', label: '看熔炼' },
+  torch:         { tip: '徒手合成：木材 ×1 + 煤 ×1 → 火把 ×3', go: 'filter:smelt', label: '看熔炼' },
+  glass:         { tip: '熔炉烧制：沙子 ×3 + 煤 ×1 → 玻璃块 ×2', go: 'filter:smelt', label: '看熔炼' },
+  'copper-bar':  { tip: '熔炉烧制：铜矿 ×3 + 煤 ×1 → 铜锭 ×1', go: 'filter:smelt', label: '看熔炼' },
+  'iron-bar':    { tip: '熔炉烧制：铁矿 ×3 + 煤 ×1 → 铁锭 ×1', go: 'filter:smelt', label: '看熔炼' },
+  'silver-bar':  { tip: '熔炉烧制：银矿 ×3 + 煤 ×2 → 银锭 ×1', go: 'filter:smelt', label: '看熔炼' },
+  'gold-bar':    { tip: '熔炉烧制：金矿 ×3 + 煤 ×2 → 金锭 ×1', go: 'filter:smelt', label: '看熔炼' },
+};
 
 export function allAlivePets(survival) {
   const eaten = new Set(survival.eatenPets ?? []);
