@@ -287,6 +287,35 @@ export function cropStageSvg(cropId, stage) {
       + [[19, 24], [24, 22], [29, 24], [21, 30], [27, 30], [24, 35]]
         .map(([x, y]) => oval(x, y, 1.1, 1.6, '#ffe596')).join(''));
   }
+  if (cropId === 'grape') {
+    const bead = (x, y) => oval(x, y, 4.4, 4.4, '#8a56c4', 'stroke="#4b2a72" stroke-width="1.1"')
+      + oval(x - 1.4, y - 1.5, 1.4, 1.1, '#cba8f0', 'opacity=".85"');
+    return makeSvg(48, 48, '', shadow
+      + path('M24 9Q28 4 34 6Q31 12 24 12Z', '#5fa54b', 1.1, '#356b2c')
+      + path('M24 11Q17 6 11 9Q15 15 24 14Z', '#79bf5c', 1.1, '#356b2c')
+      + path('M24 19V7M24 12Q30 14 31 19', 'none', 2, '#6b4a2c')
+      + bead(19, 20) + bead(29, 20)
+      + bead(15, 27) + bead(24, 26) + bead(33, 27)
+      + bead(19, 33) + bead(29, 33)
+      + bead(24, 38));
+  }
+  if (cropId === 'watermelon') {
+    return makeSvg(48, 48, '', shadow
+      + oval(24, 31, 17, 12.5, '#4f9e46', 'stroke="#255c2c" stroke-width="1.5"')
+      + path('M15 21Q9 30 13 40M22 19Q17 30 20 43M29 19Q31 30 28 43M36 22Q41 30 38 39', 'none', 2.4, '#2c6a32', 'opacity=".8"')
+      + path('M14 24Q18 20 24 19.5', 'none', 2, '#9fd58e', 'opacity=".7"')
+      + path('M24 19Q25 13 31 13', 'none', 2.6, '#5e7d34')
+      + path('M28 14Q36 9 42 13Q37 19 29 17Z', '#62a84e', 1.1, '#2f6629'));
+  }
+  if (cropId === 'lingzhi') {
+    return makeSvg(48, 48, '', shadow
+      + path('M21 42Q19 33 23 27H26Q30 33 28 42Z', '#d6b27a', 1.2, '#7d5a35')
+      + path('M7 34Q6 27 13 28Q19 29 18 35Q13 37 7 34Z', '#b65730', 1.1, '#6f2c16')
+      + path('M9 32Q11 29 15 31', 'none', 1.1, '#e9a765')
+      + path('M10 27Q11 13 24 12Q37 13 39 27Q33 31 24 31Q15 31 10 27Z', '#9c4123', 1.5, '#5f2412')
+      + path('M14 24Q19 17 27 18M17 26Q23 21 31 24', 'none', 1.6, '#e6a15f', 'opacity=".7"')
+      + oval(18, 18.5, 3.2, 1.6, '#f1c48f', 'opacity=".7"'));
+  }
   // sapling 银杏树苗
   return makeSvg(48, 48, '', shadow
     + path('M24 41V22', 'none', 4, '#8b5c34')
@@ -348,6 +377,54 @@ export function ranchAnimalSvg(kind) {
       + oval(48.5, 25.5, 1.1, 1.4, '#703d3f') + oval(53.5, 25.5, 1.1, 1.4, '#703d3f')
       + oval(47.5, 19.5, 1.5, 1.8, '#2b2019') + oval(54.5, 19.5, 1.5, 1.8, '#2b2019');
     return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-cow');
+  }
+  if (kind === 'yak') {
+    const defs = grad(p + 'fur', [[0, '#7a5238'], [1, '#553726']]);
+    const inner = oval(35, 52, 23, 4.6, '#2b3d2438')
+      + rect(20, 37, 7.5, 14, 3, '#4a3223', 'stroke="#2c1d13" stroke-width="1.2"')
+      + rect(39, 37, 7.5, 14, 3, '#4a3223', 'stroke="#2c1d13" stroke-width="1.2"')
+      + rect(20, 47.5, 7.5, 4.5, 1.6, '#241811') + rect(39, 47.5, 7.5, 4.5, 1.6, '#241811')
+      + path('M13 27Q6 30 8 39Q11 35 14 34Z', '#4a3223', 1.1, '#2c1d13')
+      + path('M11 33Q9 24 17 18Q25 12 37 14Q48 13 51 24Q54 35 46 41Q39 46 28 45Q16 45 11 33Z', `url(#${p}fur)`, 1.6, '#33221a')
+      + path('M13 38Q16 44 22 44M26 45Q30 47 34 45M40 43Q45 42 47 38', 'none', 1.6, '#3a281b', 'opacity=".7"')
+      // 弯角与头顶长毛
+      + path('M45 19Q38 14 41 7M55 15Q60 9 64 13', 'none', 4, '#e7d1ac')
+      + path('M45 19Q38 14 41 7M55 15Q60 9 64 13', 'none', 2, '#f9edd4', 'opacity=".75"')
+      + oval(44, 22, 3.6, 2.2, '#4a3223', 'transform="rotate(-24 44 22)"')
+      + oval(62, 22, 3.6, 2.2, '#4a3223', 'transform="rotate(24 62 22)"')
+      + oval(53, 24, 11, 9.6, '#6b4830', 'stroke="#33221a" stroke-width="1.5"')
+      + path('M44 19Q52 12 61 19Q56 23 52 22Q48 22 44 19Z', '#3f2a1c', 1.2, '#2a1b12')
+      + oval(58, 30, 6.6, 4.8, '#d9c1a1', 'stroke="#4d3626" stroke-width="1.1"')
+      + oval(55.5, 30, 1.1, 1.4, '#5a4130') + oval(60.5, 30, 1.1, 1.4, '#5a4130')
+      + oval(51.5, 25, 1.6, 1.9, '#1c130e') + oval(51.1, 24.4, .5, .6, '#fff9ed')
+      + path('M45 34Q48 38 53 36', 'none', 2.2, '#a13f33')
+      + oval(49, 39.5, 2.8, 2.8, '#f6c94d', 'stroke="#8e6514" stroke-width=".9"');
+    return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-yak');
+  }
+  if (kind === 'alpaca') {
+    const defs = grad(p + 'fl', [[0, '#fdf6e8'], [1, '#e6d2b0']]);
+    const puff = (x, y, r) => oval(x, y, r, r * .92, `url(#${p}fl)`, 'stroke="#bfa480" stroke-width="1.1"');
+    const inner = oval(34, 52, 20, 4.2, '#2b3d2438')
+      + rect(29, 38, 5.4, 13, 2.2, '#c9ad86', 'stroke="#8a6c4a" stroke-width="1"')
+      + rect(47, 38, 5.4, 13, 2.2, '#c9ad86', 'stroke="#8a6c4a" stroke-width="1"')
+      + rect(22, 37, 5.6, 14, 2.4, '#e2cba8', 'stroke="#8a6c4a" stroke-width="1.1"')
+      + rect(40, 37, 5.6, 14, 2.4, '#e2cba8', 'stroke="#8a6c4a" stroke-width="1.1"')
+      // 蓬松身体与长脖子
+      + puff(26, 32, 10) + puff(36, 26, 11.5) + puff(46, 31, 10.5)
+      + puff(34, 36, 11) + puff(44, 37, 10) + puff(50, 33, 8)
+      + puff(23, 23, 8) + puff(24, 30, 8.4)
+      + puff(18, 14, 7.6)
+      // 尖耳朵
+      + path('M14 10L12 3L19 8Z', '#e9d3b0', 1.1, '#8a6c4a')
+      + path('M22 10L25 3L28 9Z', '#e9d3b0', 1.1, '#8a6c4a')
+      // 刘海、眼睛与长嘴
+      + puff(17, 9, 4.6) + puff(23, 9, 4)
+      + oval(13.5, 18, 5, 4, '#f3e0c4', 'stroke="#8a6c4a" stroke-width="1.1"')
+      + oval(12.5, 18, .9, 1.1, '#6b5136')
+      + path('M13 21q3 1.6 5.6 0', 'none', 1.1, '#7a5c3e')
+      + oval(17, 14, 1.5, 1.7, '#2a1c13') + oval(22.5, 14, 1.5, 1.7, '#2a1c13')
+      + oval(16.6, 13.4, .5, .6, '#fff9ed') + oval(22.1, 13.4, .5, .6, '#fff9ed');
+    return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-alpaca');
   }
   // 绵羊 sheep
   const defs = grad(p + 'wl', [[0, '#fffef9'], [1, '#e8dfd0']]);

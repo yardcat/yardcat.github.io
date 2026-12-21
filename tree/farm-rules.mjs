@@ -46,6 +46,26 @@ export const CROPS = {
     bonusMaterial: 'wood', bonusCount: 5,
     desc: '田园伐木好帮手，成熟收获 5 根木材。',
   },
+  // 高级作物：先用沙币永久解锁，之后才能播种，收益和回复都高于普通作物。
+  grape: {
+    id: 'grape', name: '葡萄', glyph: '🍇',
+    unlockCost: 120, seedCost: 45, growMs: 60 * MIN, sellCoins: 150,
+    stamina: 34, hp: 18, mana: 24,
+    bonusMaterial: 'fruit', bonusCount: 2,
+    desc: '高级作物。香甜多汁的葡萄，成熟附赠 2 份树果材料。',
+  },
+  watermelon: {
+    id: 'watermelon', name: '西瓜', glyph: '🍉',
+    unlockCost: 240, seedCost: 72, growMs: 90 * MIN, sellCoins: 260,
+    stamina: 58, hp: 26, mana: 0,
+    desc: '高级作物。沙瓤大西瓜，解暑又饱腹，卖价可观。',
+  },
+  lingzhi: {
+    id: 'lingzhi', name: '灵芝', glyph: '🍄',
+    unlockCost: 360, seedCost: 96, growMs: 120 * MIN, sellCoins: 380,
+    stamina: 20, hp: 40, mana: 48,
+    desc: '高级作物。珍贵的林间灵芝，大补生命与法力。',
+  },
 };
 
 export const CROP_LIST = Object.values(CROPS);
@@ -65,6 +85,21 @@ export const RANCH_ANIMALS = {
     productPrice: 42, stamina: 0, hp: 0, mana: 0,
     desc: '毛茸茸的小羊，定期产绵羊毛换沙币。',
   },
+  // 高级动物：先用沙币永久解锁，之后才能领养，产物价格与回复更高。
+  yak: {
+    id: 'yak', name: '牦牛', glyph: '🐂',
+    unlockCost: 220, cost: 320, produceMs: 50 * MIN,
+    productId: 'yakMilk', productName: '牦牛奶', productGlyph: '🥛',
+    productPrice: 88, stamina: 46, hp: 24, mana: 26,
+    desc: '高级动物。高原牦牛产的浓醇奶，补体力也养法力。',
+  },
+  alpaca: {
+    id: 'alpaca', name: '羊驼', glyph: '🦙',
+    unlockCost: 300, cost: 420, produceMs: 70 * MIN,
+    productId: 'alpacaWool', productName: '羊驼绒', productGlyph: '🧣',
+    productPrice: 140, stamina: 0, hp: 0, mana: 0,
+    desc: '高级动物。软乎乎的羊驼，定期产高价羊驼绒换沙币。',
+  },
 };
 
 export const FARM_PRODUCTS = {
@@ -73,9 +108,24 @@ export const FARM_PRODUCTS = {
   sunflower: { id: 'sunflower', name: '向日葵', glyph: '🌻', price: 52, stamina: 10, hp: 6, mana: 16 },
   pumpkin: { id: 'pumpkin', name: '南瓜', glyph: '🎃', price: 78, stamina: 40, hp: 18, mana: 0 },
   strawberry: { id: 'strawberry', name: '草莓', glyph: '🍓', price: 108, stamina: 32, hp: 20, mana: 18 },
+  grape: { id: 'grape', name: '葡萄', glyph: '🍇', price: 150, stamina: 34, hp: 18, mana: 24 },
+  watermelon: { id: 'watermelon', name: '西瓜', glyph: '🍉', price: 260, stamina: 58, hp: 26, mana: 0 },
+  lingzhi: { id: 'lingzhi', name: '灵芝', glyph: '🍄', price: 380, stamina: 20, hp: 40, mana: 48 },
   milk: { id: 'milk', name: '鲜牛奶', glyph: '🥛', price: 48, stamina: 36, hp: 16, mana: 20 },
   wool: { id: 'wool', name: '绵羊毛', glyph: '🧶', price: 42, stamina: 0, hp: 0, mana: 0 },
+  yakMilk: { id: 'yakMilk', name: '牦牛奶', glyph: '🥛', price: 88, stamina: 46, hp: 24, mana: 26 },
+  alpacaWool: { id: 'alpacaWool', name: '羊驼绒', glyph: '🧣', price: 140, stamina: 0, hp: 0, mana: 0 },
 };
+
+export function isCropUnlocked(farm, cropId) {
+  const cost = CROPS[cropId]?.unlockCost ?? 0;
+  return cost <= 0 || Boolean(farm?.unlocked?.crops?.includes(cropId));
+}
+
+export function isAnimalUnlocked(farm, animalId) {
+  const cost = RANCH_ANIMALS[animalId]?.unlockCost ?? 0;
+  return cost <= 0 || Boolean(farm?.unlocked?.animals?.includes(animalId));
+}
 
 export function cropStage(plot, now) {
   if (!plot || !plot.crop || !Object.hasOwn(CROPS, plot.crop)) return 'empty';
@@ -115,5 +165,22 @@ export function readFarm(saved, now) {
       if (Object.hasOwn(FARM_PRODUCTS, k) && Number.isSafeInteger(v) && v > 0) products[k] = v;
     }
   }
-  return { plots, animals, products };
+  // 老存档没有 unlocked 字段，按未解锁任何高级品种处理。
+  const unlockedCrops = [];
+  const unlockedAnimals = [];
+  if (Array.isArray(s.unlocked?.crops)) {
+    for (const id of s.unlocked.crops) {
+      if (typeof id !== 'string') continue;
+      if (!Object.hasOwn(CROPS, id) || !((CROPS[id].unlockCost ?? 0) > 0)) continue;
+      if (!unlockedCrops.includes(id)) unlockedCrops.push(id);
+    }
+  }
+  if (Array.isArray(s.unlocked?.animals)) {
+    for (const id of s.unlocked.animals) {
+      if (typeof id !== 'string') continue;
+      if (!Object.hasOwn(RANCH_ANIMALS, id) || !((RANCH_ANIMALS[id].unlockCost ?? 0) > 0)) continue;
+      if (!unlockedAnimals.includes(id)) unlockedAnimals.push(id);
+    }
+  }
+  return { plots, animals, products, unlocked: { crops: unlockedCrops, animals: unlockedAnimals } };
 }

@@ -1,11 +1,13 @@
 import {
   CROPS, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEED_SPEED_RATIO,
-  RANCH_ANIMALS, RANCH_CAPACITY, WATER_SPEED_RATIO, readFarm,
+  RANCH_ANIMALS, RANCH_CAPACITY, WATER_SPEED_RATIO, isAnimalUnlocked, isCropUnlocked, readFarm,
 } from '../../tree/farm-rules.mjs';
 import { computeStats } from '../../tree/survival-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
 const has = (obj, key) => typeof key === 'string' && Object.hasOwn(obj, key);
+const MATERIAL_NAMES = { wood: '木材', flower: '花朵', fruit: '树果' };
+const materialName = id => MATERIAL_NAMES[id] ?? id;
 
 export function applyFarm(state, payload, now) {
   const { op, slot, crop, id } = payload ?? {};
@@ -15,11 +17,36 @@ export function applyFarm(state, payload, now) {
   state.growth.farm = farm;
   const msg = message => ({ event: { message } });
 
+  if (op === 'unlock-crop') {
+    if (!has(CROPS, crop)) return fail('没有这种作物种子。');
+    const spec = CROPS[crop];
+    const cost = spec.unlockCost ?? 0;
+    if (cost <= 0) return fail(`${spec.name}不需要解锁。`);
+    if (isCropUnlocked(farm, crop)) return fail(`${spec.name}已经解锁过啦。`);
+    if (state.coins < cost) return fail(`沙币不够解锁${spec.name}（需要 ${cost} 沙币）。`);
+    state.coins -= cost;
+    farm.unlocked.crops.push(crop);
+    return msg(`解锁了高级作物${spec.name}！以后花 ${spec.seedCost} 沙币就能播种。`);
+  }
+
+  if (op === 'unlock-animal') {
+    if (!has(RANCH_ANIMALS, id)) return fail('牧场没有这种动物。');
+    const spec = RANCH_ANIMALS[id];
+    const cost = spec.unlockCost ?? 0;
+    if (cost <= 0) return fail(`${spec.name}不需要解锁。`);
+    if (isAnimalUnlocked(farm, id)) return fail(`${spec.name}已经解锁过啦。`);
+    if (state.coins < cost) return fail(`沙币不够解锁${spec.name}（需要 ${cost} 沙币）。`);
+    state.coins -= cost;
+    farm.unlocked.animals.push(id);
+    return msg(`解锁了高级动物${spec.name}！以后花 ${spec.cost} 沙币就能领养。`);
+  }
+
   if (op === 'plant') {
     if (!Number.isSafeInteger(slot) || slot < 0 || slot >= FARM_PLOTS) return fail('找不到这块菜地。');
     if (!has(CROPS, crop)) return fail('没有这种作物种子。');
-    if (farm.plots[slot]) return fail('这块地已经种着作物啦。');
     const spec = CROPS[crop];
+    if (!isCropUnlocked(farm, crop)) return fail(`${spec.name}还没解锁，先花 ${spec.unlockCost} 沙币解锁高级作物。`);
+    if (farm.plots[slot]) return fail('这块地已经种着作物啦。');
     if (state.coins < spec.seedCost) return fail(`沙币不够买${spec.name}种子（需要 ${spec.seedCost} 沙币）。`);
     state.coins -= spec.seedCost;
     farm.plots[slot] = { crop, plantedAt: now, readyAt: now + spec.growMs, watered: false };
@@ -69,27 +96,34 @@ export function applyFarm(state, payload, now) {
     if (!Number.isSafeInteger(slot) || slot < 0 || slot >= FARM_PLOTS) return fail('找不到这块菜地。');
     const spec = collectPlot(slot);
     if (!spec) return fail('作物还没成熟呢。');
-    const extra = spec.bonusMaterial ? `并得到 ${spec.bonusCount ?? 1} 份${spec.bonusMaterial === 'wood' ? '木材' : spec.bonusMaterial === 'flower' ? '花朵' : '树果'}` : '';
+    const extra = spec.bonusMaterial ? `并得到 ${spec.bonusCount ?? 1} 份${materialName(spec.bonusMaterial)}` : '';
     return msg(`收获了${spec.name}${extra ? '，' + extra : ''}！`);
   }
 
   if (op === 'harvest-all') {
     let count = 0;
-    let wood = 0;
+    const crops = {};
+    const mats = {};
     for (let i = 0; i < FARM_PLOTS; i += 1) {
+      const plot = farm.plots[i];
+      if (!plot || now < plot.readyAt) continue;
       const spec = collectPlot(i);
       if (!spec) continue;
       count += 1;
-      if (spec.bonusMaterial === 'wood') wood += spec.bonusCount ?? 1;
+      if (spec.sellCoins > 0) crops[spec.id] = (crops[spec.id] ?? 0) + 1;
+      if (spec.bonusMaterial) mats[spec.bonusMaterial] = (mats[spec.bonusMaterial] ?? 0) + (spec.bonusCount ?? 1);
     }
     if (!count) return fail('现在还没有成熟的作物。');
-    return msg(`共收获了 ${count} 块菜地${wood ? `，获得木材 ×${wood}` : ''}！`);
+    const parts = Object.entries(crops).map(([k, n]) => `${CROPS[k].name} ×${n}`);
+    for (const [k, n] of Object.entries(mats)) parts.push(`${materialName(k)} ×${n}`);
+    return msg(`一键收获 ${count} 块菜地：${parts.join('、')}！`);
   }
 
   if (op === 'buy-animal') {
     if (!has(RANCH_ANIMALS, id)) return fail('牧场没有这种动物。');
-    if (farm.animals.length >= RANCH_CAPACITY) return fail(`牧场最多养 ${RANCH_CAPACITY} 只牛羊。`);
     const spec = RANCH_ANIMALS[id];
+    if (!isAnimalUnlocked(farm, id)) return fail(`${spec.name}还没解锁，先花 ${spec.unlockCost} 沙币解锁高级动物。`);
+    if (farm.animals.length >= RANCH_CAPACITY) return fail(`牧场最多养 ${RANCH_CAPACITY} 只动物。`);
     if (state.coins < spec.cost) return fail(`沙币不够买${spec.name}（需要 ${spec.cost} 沙币）。`);
     state.coins -= spec.cost;
     const uid = `${id}-${now.toString(36).slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
@@ -114,8 +148,8 @@ export function applyFarm(state, payload, now) {
     }
     animal.readyAt = now + Math.max(1000, Math.round((animal.readyAt - now) * (1 - FEED_SPEED_RATIO)));
     animal.fed = true;
-    const name = RANCH_ANIMALS[animal.kind].name;
-    return msg(`给${name}喂了${usedWheat ? '自家小麦' : '新鲜草料'}，产奶/产毛加速 35%！`);
+    const spec = RANCH_ANIMALS[animal.kind];
+    return msg(`给${spec.name}喂了${usedWheat ? '自家小麦' : '新鲜草料'}，${spec.productName}加速产出 35%！`);
   }
 
   const collectAnimal = animal => {
@@ -135,19 +169,16 @@ export function applyFarm(state, payload, now) {
   }
 
   if (op === 'collect-all') {
-    let milk = 0;
-    let wool = 0;
+    const gained = {};
     for (const animal of farm.animals) {
       const spec = collectAnimal(animal);
       if (!spec) continue;
-      if (spec.productId === 'milk') milk += 1;
-      if (spec.productId === 'wool') wool += 1;
+      gained[spec.productId] = (gained[spec.productId] ?? 0) + 1;
     }
-    if (!milk && !wool) return fail('现在还没有可收取的鲜奶或羊毛。');
-    const parts = [];
-    if (milk) parts.push(`鲜牛奶 ×${milk}`);
-    if (wool) parts.push(`绵羊毛 ×${wool}`);
-    return msg(`收取完成：${parts.join('、')}！`);
+    const entries = Object.entries(gained);
+    if (!entries.length) return fail('现在还没有可收取的产物。');
+    const parts = entries.map(([pid, n]) => `${FARM_PRODUCTS[pid]?.name ?? pid} ×${n}`);
+    return msg(`一键收取完成：${parts.join('、')}！`);
   }
 
   if (op === 'sell-product') {
