@@ -210,131 +210,221 @@ export function houseSvg(level = 1) {
   return svgEl('0 0 140 112', `<defs>${defs}</defs>${inner}`, 'house-art');
 }
 
-// ---------- 2. 房屋装扮小游戏：全空间横剖面房间背景（800×450，支持墙纸/地板切换） ----------
+// ---------- 2. 房屋装扮小游戏：斜角等距微缩立体屋背景（1200×720，支持墙纸/地板切换） ----------
+// 统一 2:1 斜角坐标系：F_left(210,488) -> F_back(708,356) -> F_right(1004,472) -> F_front(506,604)
+const ISO = {
+  lx: 210, ly: 488,
+  ux: 498, uy: -132, // 左后主长墙方向向量（斜率 -0.265）
+  vx: 296, vy: 116,  // 右侧短侧墙方向向量（斜率 +0.392）
+};
+const isoPt = (s, t, h = 0) => [
+  ISO.lx + s * ISO.ux + t * ISO.vx,
+  ISO.ly + s * ISO.uy + t * ISO.vy - h,
+];
+const ptStr = (s, t, h = 0) => {
+  const [x, y] = isoPt(s, t, h);
+  return `${x.toFixed(1)},${y.toFixed(1)}`;
+};
+const isoPoly = (pts, fill, extra = '') =>
+  `<polygon points="${pts.map(([s, t, h]) => ptStr(s, t, h)).join(' ')}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
+
+// 小盆栽微缩矢量（点缀墙头、窗台与地面角落，还原治愈微缩屋质感）
+const miniPot = (x, y, s = 1, leaf = '#6d9b58', flower = '') =>
+  `<g transform="translate(${x} ${y}) scale(${s})">`
+  + oval(0, 3, 13, 4.5, '#3b261628')
+  + path('M-9 2 -11-11H11L9 2Z', '#c9825b', 1.1, '#8c5338')
+  + rect(-12, -14, 24, 5, 2.2, '#da966e', 'stroke="#8c5338" stroke-width="1"')
+  + path('M0-13Q-14-20-12-30Q-3-26 0-16Q4-30 13-28Q15-18 2-13Z', leaf)
+  + path('M-1-13Q-8-24-2-32Q5-24 2-13Z', '#8ec06c')
+  + (flower ? oval(-5, -24, 2.4, 2.4, flower) + oval(6, -22, 2.1, 2.1, flower) : '')
+  + '</g>';
+
 export function roomBackdropSvg(level = 1, night = false, decor = {}) {
   const lv = Math.max(1, Math.min(3, level));
   const p = `rm${++svSeq}_`;
   const palettes = {
-    1: { wallA: '#fbf3e4', wallB: '#efdfc5', dado: '#dfc4a1', trim: '#c7a47b', floorA: '#d9b184', floorB: '#b98b5b', plank: '#a87c4f', beam: '#9e6f49' },
-    2: { wallA: '#f2f5eb', wallB: '#dce6d4', dado: '#c9d6be', trim: '#94aa8b', floorA: '#cfa97e', floorB: '#ae8356', plank: '#9c7146', beam: '#7a5c44' },
-    3: { wallA: '#f7f1fa', wallB: '#e6dcf0', dado: '#d8cae6', trim: '#a997c2', floorA: '#c9a684', floorB: '#a47d5b', plank: '#926d4d', beam: '#6e587e' },
+    1: { wallA: '#edd2bd', wallB: '#dcb89e', dado: '#cbb0a0', trim: '#b8947d', floorA: '#dfbe9f', floorB: '#c59d7a', plank: '#a67f5e', beam: '#a6774d' },
+    2: { wallA: '#e4ecdf', wallB: '#cbd9c2', dado: '#b4c5aa', trim: '#8aa07e', floorA: '#d9be9d', floorB: '#ba9972', plank: '#997a57', beam: '#8a684a' },
+    3: { wallA: '#ebe4f3', wallB: '#d4c9e3', dado: '#bfb2d4', trim: '#9888b2', floorA: '#d5b99b', floorB: '#b29172', plank: '#8e6f56', beam: '#735c7c' },
   };
   const pal = { ...palettes[lv], ...(decor.wall ?? {}), ...(decor.floor ?? {}) };
   const floorStyle = decor.floor?.style ?? 'plank';
-  const skyA = night ? '#1b284d' : '#96cdf2';
-  const skyB = night ? '#32487d' : '#d8f0ff';
 
-  const defs = grad(p + 'wall', [[0, night ? '#2e385c' : pal.wallA], [1, night ? '#242c49' : pal.wallB]])
-    + grad(p + 'side', [[0, night ? '#232c4a' : pal.dado], [1, night ? '#1c233c' : pal.wallB]], 0, 0, 1, 0)
-    + grad(p + 'fl', [[0, night ? '#664a38' : pal.floorA], [1, night ? '#483428' : pal.floorB]])
-    + grad(p + 'sky', [[0, skyA], [1, skyB]])
-    + grad(p + 'ceil', [[0, night ? '#1d2440' : '#f4e6cf'], [1, night ? '#2b3556' : pal.wallA]])
-    + rGrad(p + 'moon', [[0, '#fff9d6'], [.5, '#ffe79e', .45], [1, '#ffe79e', 0]]);
+  const defs = grad(p + 'wl', [[0, night ? '#3c4566' : pal.wallA], [1, night ? '#2b324e' : pal.wallB]])
+    + grad(p + 'wr', [[0, night ? '#2a304a' : pal.dado], [1, night ? '#1f243b' : '#9c92a4']])
+    + grad(p + 'fl', [[0, night ? '#695248' : pal.floorA], [1, night ? '#4e3b35' : pal.floorB]])
+    + grad(p + 'sky', [[0, night ? '#182447' : '#a8dcf8'], [1, night ? '#30477c' : '#e6f5ff']])
+    + rGrad(p + 'sun', [[0, '#fff7cf', .55], [.55, '#ffe4a8', .22], [1, '#ffe4a8', 0]])
+    + rGrad(p + 'glow', [[0, '#ffe89c', .9], [.5, '#ffca6b', .35], [1, '#ffca6b', 0]])
+    + `<filter id="${p}blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="12"/></filter>`;
 
-  // 透视地板纹样（木地板 / 蜂蜜棋盘 / 暖灰石板 / 柔绒）
-  const planks = [];
-  if (floorStyle !== 'soft') {
-    for (let i = 0; i <= 10; i += 1) {
-      const xTop = 100 + i * 60;
-      const xBot = -60 + i * 92;
-      planks.push(`<line x1="${xTop}" y1="286" x2="${xBot}" y2="450" stroke="${night ? '#35261e' : pal.plank}" stroke-width="${floorStyle === 'stone' ? 1.8 : 1.4}" opacity="${floorStyle === 'checker' ? .26 : .32}"/>`);
-    }
-  }
-  const hLines = floorStyle === 'soft'
-    ? ''
-    : [312, 342, 376, 414].map(y =>
-      `<line x1="0" y1="${y}" x2="800" y2="${y}" stroke="${night ? '#35261e' : pal.plank}" stroke-width="${floorStyle === 'stone' ? 1.6 : 1.1}" opacity="${floorStyle === 'checker' ? .25 : .2}"/>`
-    ).join('');
-  let checkerTiles = '';
-  if (floorStyle === 'checker' && !night) {
-    const rows = [286, 312, 342, 376, 414, 450];
-    for (let r = 0; r < rows.length - 1; r += 1) {
-      for (let c = 0; c < 10; c += 1) {
-        if ((r + c) % 2 !== 0) continue;
-        const t1 = (rows[r] - 286) / 164;
-        const t2 = (rows[r + 1] - 286) / 164;
-        const lerp = (a, b, t) => a + (b - a) * t;
-        const xl1 = lerp(100 + c * 60, -60 + c * 92, t1);
-        const xr1 = lerp(100 + (c + 1) * 60, -60 + (c + 1) * 92, t1);
-        const xl2 = lerp(100 + c * 60, -60 + c * 92, t2);
-        const xr2 = lerp(100 + (c + 1) * 60, -60 + (c + 1) * 92, t2);
-        checkerTiles += `<polygon points="${xl1.toFixed(1)},${rows[r]} ${xr1.toFixed(1)},${rows[r]} ${xr2.toFixed(1)},${rows[r + 1]} ${xl2.toFixed(1)},${rows[r + 1]}" fill="#fff7e6" opacity=".32"/>`;
+  // 左后墙斜率矩阵（贴左墙绘制门窗与梁架）
+  const wallMat = (s, h = 0) => {
+    const [x, y] = isoPt(s, 0, h);
+    return `matrix(1 -0.265 0 1 ${x.toFixed(1)} ${y.toFixed(1)})`;
+  };
+  // 右侧墙斜率矩阵（贴右墙绘制花窗/壁炉背板）
+  const sideMat = (t, h = 0) => {
+    const [x, y] = isoPt(1, t, h);
+    return `matrix(1 0.392 0 1 ${x.toFixed(1)} ${y.toFixed(1)})`;
+  };
+
+  // 地板材质纹样（沿平行四边形精确插值）
+  let floorPattern = '';
+  if (floorStyle === 'checker') {
+    for (let i = 0; i < 8; i += 1) {
+      for (let j = 0; j < 6; j += 1) {
+        if ((i + j) % 2 !== 0) continue;
+        floorPattern += isoPoly([
+          [i / 8, j / 6], [(i + 1) / 8, j / 6], [(i + 1) / 8, (j + 1) / 6], [i / 8, (j + 1) / 6],
+        ], night ? '#ffffff' : '#fff8ea', `opacity="${night ? .08 : .34}"`);
       }
     }
+  } else if (floorStyle === 'stone') {
+    for (let j = 0; j <= 6; j += 1) {
+      floorPattern += `<line x1="${isoPt(0, j / 6)[0].toFixed(1)}" y1="${isoPt(0, j / 6)[1].toFixed(1)}" x2="${isoPt(1, j / 6)[0].toFixed(1)}" y2="${isoPt(1, j / 6)[1].toFixed(1)}" stroke="${night ? '#332d2b' : pal.plank}" stroke-width="1.6" opacity=".32"/>`;
+    }
+    for (let i = 1; i < 7; i += 1) {
+      floorPattern += `<line x1="${isoPt(i / 7, 0)[0].toFixed(1)}" y1="${isoPt(i / 7, 0)[1].toFixed(1)}" x2="${isoPt(i / 7, 1)[0].toFixed(1)}" y2="${isoPt(i / 7, 1)[1].toFixed(1)}" stroke="${night ? '#332d2b' : pal.plank}" stroke-width="1.4" opacity=".26"/>`;
+    }
+  } else if (floorStyle === 'plank') {
+    for (let j = 1; j < 10; j += 1) {
+      const [x1, y1] = isoPt(0, j / 10);
+      const [x2, y2] = isoPt(1, j / 10);
+      floorPattern += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${night ? '#33241c' : pal.plank}" stroke-width="1.25" opacity=".26"/>`;
+    }
   }
 
-  // 后墙中央大窗（实时反映昼夜）
-  const skyContent = night
-    ? oval(424, 128, 22, 22, `url(#${p}moon)`)
-      + path('M421 116a11 11 0 1 0 10 18 9 9 0 1 1-10-18Z', '#fff4bd')
-      + star(364, 118, .65) + star(384, 146, .45) + star(446, 152, .5) + star(402, 112, .4)
-    : oval(432, 122, 16, 16, '#ffe588')
-      + oval(370, 148, 26, 10, '#fff', 'opacity=".85"') + oval(392, 146, 18, 9, '#fff', 'opacity=".9"')
-      + oval(436, 162, 18, 7, '#fff', 'opacity=".7"');
-  const hillColor = night ? '#274452' : '#96c57a';
-  const mainWin = `<g class="rm-center-win">`
-    + rect(336, 92, 128, 106, 10, night ? '#594132' : '#9c6e49')
-    + `<clipPath id="${p}wc">${rect(344, 100, 112, 90, 5, '#000')}</clipPath>`
-    + `<g clip-path="url(#${p}wc)">`
-    + rect(344, 100, 112, 90, 0, `url(#${p}sky)`)
-    + skyContent
-    + path(`M340 188Q378 156 410 174T462 172V194H340Z`, hillColor)
-    + '</g>'
-    // 窗格与窗帘
-    + line('M400 100V190M344 146H456', night ? '#594132' : '#9c6e49', 4)
-    + path('M332 90Q356 122 346 196H328V90Z', night ? '#5c6e8f' : '#fff6e7', 1.2, night ? '#3f4f6d' : '#decbb0', 'opacity=".92"')
-    + path('M468 90Q444 122 454 196H472V90Z', night ? '#5c6e8f' : '#fff6e7', 1.2, night ? '#3f4f6d' : '#decbb0', 'opacity=".92"')
-    + rect(326, 86, 148, 8, 4, night ? '#594132' : '#8d613e')
-    + rect(332, 192, 136, 9, 3, night ? '#664a38' : '#b2825a')
+  // 左后墙的门窗建筑细节（拱形木门 + 成对白色格子窗 + 门口小地垫）
+  const buildWin = (s, w = 68, h = 92) =>
+    `<g transform="${wallMat(s, 62)}">`
+    + rect(-4, -h - 4, w + 8, h + 10, 6, night ? '#5f524a' : '#fff7eb', 'stroke="#9c826e" stroke-width="1.3"')
+    + rect(0, -h, w, h, 4, `url(#${p}sky)`)
+    + (night
+      ? oval(w * .68, -h * .68, 8, 8, '#fff2ad') + star(w * .3, -h * .72, .4) + star(w * .45, -h * .4, .35)
+      : path(`M0 ${-h * .3}Q${w * .4} ${-h * .55} ${w} ${-h * .35}V0H0Z`, '#a9d08e', 0, '', 'opacity=".55"')
+        + oval(w * .7, -h * .72, 9, 9, '#fff5b8', 'opacity=".85"'))
+    // 格子窗框
+    + line(`M${w / 2} ${-h}V0M0 ${-h * .5}H${w}`, night ? '#6b5e54' : '#f7ede0', 4)
+    + line(`M${w / 2} ${-h}V0M0 ${-h * .5}H${w}`, '#b09680', 1.1, 'opacity=".55"')
+    + rect(-6, 0, w + 12, 9, 3, night ? '#5f524a' : '#e6d0b8', 'stroke="#9c826e" stroke-width="1"')
     + '</g>';
 
-  // 墙面细节点缀：Lv3 加顶梁星辉彩灯串
-  const fairyLights = lv === 3
-    ? path('M80 48Q400 92 720 48', 'none', 1.8, '#8a7a68', 'opacity=".55"')
-      + [150, 220, 290, 360, 440, 510, 580, 650].map((x, i) => {
-        const y = 55 + Math.sin((i + 1) / 9 * Math.PI) * 20;
-        return oval(x, y, 10, 10, '#ffe899', 'opacity=".22"') + oval(x, y, 3.8, 3.8, '#fff2ad');
-      }).join('')
-    : '';
+  const doorGroup = `<g transform="${wallMat(0.56, 0)}">`
+    + path('M-4 0V-114Q34 -144 72 -114V0Z', night ? '#594a42' : '#f8f0e4', 1.5, '#9d826c')
+    + path('M3 -2V-108Q34 -132 65 -108V-2Z', night ? '#483a36' : '#fff8ec', 1.2, '#b0947d')
+    // 门板格子窗
+    + rect(12, -104, 44, 44, 4, `url(#${p}sky)`)
+    + line('M34 -104V-60M12 -82H56', night ? '#5a4a42' : '#f8f0e4', 3.5)
+    // 下门板与黄铜把手
+    + rect(12, -48, 44, 36, 4, night ? '#3c312e' : '#eadbc8', 'stroke="#bca189" stroke-width="1.2"')
+    + oval(50, -54, 3.6, 3.6, '#e8be66', 'stroke="#9a7229" stroke-width="1"')
+    // 门前微光灯与光晕
+    + oval(-14, -96, 22, 22, `url(#${p}glow)`, `opacity="${night ? .95 : .2}"`)
+    + oval(-14, -96, 4.5, 5.5, '#ffe59c', `opacity="${night ? 1 : .5}"`)
+    + '</g>';
 
-  const inner = ''
-    // 顶部天花板与斜梁
-    + path('M0 0H800V48L700 84H100L0 48Z', `url(#${p}ceil)`)
-    + path('M0 44L100 78H700L800 44V54L700 88H100L0 54Z', night ? '#3a2d28' : pal.beam, 0, '', 'opacity=".9"')
-    // 左右侧墙（轻微内收形成娃娃屋全空间立体感）
-    + path('M0 48 100 84V286L0 356Z', `url(#${p}side)`)
-    + path('M800 48 700 84V286L800 356Z', `url(#${p}side)`)
-    // 后墙
-    + rect(100, 84, 600, 202, 0, `url(#${p}wall)`)
-    // 护墙板与腰线
-    + rect(100, 226, 600, 60, 0, night ? '#202741' : pal.dado, 'opacity=".78"')
-    + path('M0 248 100 226H700L800 248V254L700 232H100L0 254Z', night ? '#3b4363' : pal.trim)
-    // 地板与踢脚线
-    + path('M0 356 100 286H700L800 356V450H0Z', `url(#${p}fl)`)
-    + checkerTiles
-    + planks.join('') + hLines
-    + path('M0 356 100 286H700L800 356V364L700 294H100L0 364Z', night ? '#3b2e28' : '#b28860', 0, '', 'opacity=".55"')
-    // 墙角微阴影增强纵深
-    + path('M100 84H116V286H100Z', '#000', 0, '', 'opacity=".05"')
-    + path('M684 84H700V286H684Z', '#000', 0, '', 'opacity=".05"')
-    + mainWin
-    + fairyLights;
+  // 门前小地垫
+  const doorMat = isoPoly([[0.555, 0.02], [0.69, 0.02], [0.69, 0.14], [0.555, 0.14]], night ? '#5d6b7d' : '#f5ece0', `stroke="${night ? '#3d4a5d' : '#c8b39e'}" stroke-width="1.6"`)
+    + isoPoly([[0.57, 0.04], [0.675, 0.04], [0.675, 0.12], [0.57, 0.12]], night ? '#7f91a8' : '#b7ccd4', 'opacity=".65"');
 
-  return svgEl('0 0 800 450', `<defs>${defs}</defs>${inner}`, 'house-bg-svg');
+  // 左后墙顶：标志性原木花架凉棚（Pergola）+ 垂落绿植与小黄花！
+  let pergola = '';
+  const rafters = [];
+  for (let i = 0; i <= 10; i += 1) {
+    const s = 0.28 + i * 0.066;
+    const [x1, y1] = isoPt(s, 0, 178);
+    const [x2, y2] = isoPt(s, 0.22, 166);
+    rafters.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${night ? '#4d392d' : '#c28d59'}" stroke-width="6.5" stroke-linecap="round"/>`);
+    rafters.push(`<line x1="${x1.toFixed(1)}" y1="${(y1 - 2).toFixed(1)}" x2="${x2.toFixed(1)}" y2="${(y2 - 2).toFixed(1)}" stroke="${night ? '#6e5240' : '#ebd0a2'}" stroke-width="2" stroke-linecap="round" opacity=".7"/>`);
+  }
+  const [px1, py1] = isoPt(0.27, 0.21, 166);
+  const [px2, py2] = isoPt(0.95, 0.21, 166);
+  pergola += rafters.join('')
+    + `<line x1="${px1.toFixed(1)}" y1="${py1.toFixed(1)}" x2="${px2.toFixed(1)}" y2="${py2.toFixed(1)}" stroke="${night ? '#423026' : '#a87544'}" stroke-width="7.5" stroke-linecap="round"/>`;
+  // 爬藤绿叶与奶油黄花点缀凉棚
+  const foliagePts = [0.30, 0.37, 0.44, 0.52, 0.60, 0.68, 0.76, 0.84, 0.91];
+  pergola += foliagePts.map((s, i) => {
+    const [fx, fy] = isoPt(s, i % 2 ? 0.14 : 0.2, 171 + (i % 3) * 4);
+    const leafCol = night ? (i % 2 ? '#2f4d3b' : '#3d634a') : (i % 2 ? '#7ea654' : '#a0be64');
+    return oval(fx, fy, 18 + (i % 3) * 6, 9 + (i % 2) * 3, leafCol, 'opacity=".92"')
+      + (i % 2 === 0 ? oval(fx - 4, fy + 10, 6, 13, leafCol, 'opacity=".82"') : '')
+      + (i % 3 === 1 ? oval(fx + 5, fy - 2, 3.2, 3.2, '#ffe894') : '');
+  }).join('');
+  // Lv3 星光别院：凉棚前梁挂星辉彩灯串
+  if (lv === 3) {
+    pergola += [0.32, 0.42, 0.52, 0.62, 0.72, 0.82, 0.92].map(s => {
+      const [lx, ly] = isoPt(s, 0.22, 160);
+      return oval(lx, ly + 4, 12, 12, '#ffe899', `opacity="${night ? .45 : .22}"`) + oval(lx, ly + 4, 3.6, 3.6, '#fff6c4');
+    }).join('');
+  }
+
+  // 右前角地板上的阳光斜斑（白天）
+  const sunPatches = night ? '' :
+    isoPoly([[0.32, 0.18], [0.46, 0.18], [0.64, 0.62], [0.48, 0.62]], `url(#${p}sun)`, 'opacity=".6"')
+    + isoPoly([[0.72, 0.16], [0.85, 0.16], [0.96, 0.56], [0.82, 0.56]], `url(#${p}sun)`, 'opacity=".5"');
+
+  // 墙角/墙顶常驻小绿植，形成精致的微缩造景
+  const cornerGreens = ''
+    + miniPot(...isoPt(0.06, 0, 164), .9, night ? '#3c5e42' : '#7ea858')
+    + miniPot(...isoPt(0.18, 0, 164), 1.05, night ? '#34523b' : '#6f9c52', '#f7b2c4')
+    + miniPot(...isoPt(1.0, 0.86, 164), .88, night ? '#3c5e42' : '#79a45c', '#ffe284')
+    + miniPot(...isoPt(1.0, 0.66, 164), .74, night ? '#34523b' : '#6b9450')
+    + miniPot(...isoPt(0.08, 0.84, 0), 1.15, night ? '#35543e' : '#6f9f56')
+    + miniPot(...isoPt(0.15, 0.90, 0), .85, night ? '#44684c' : '#8cb564');
+
+  // 左后墙轮廓（左侧矮阶梯切面 + 高主墙）
+  const backWall = ''
+    // 外厚度侧面
+    + isoPoly([[0, 0, 0], [0, -0.05, 0], [0, -0.05, 158], [0, 0, 158]], night ? '#23283d' : '#c9a68e')
+    + isoPoly([[0, 0, 158], [0.24, 0, 158], [0.24, -0.05, 158], [0, -0.05, 158]], night ? '#4b5678' : '#f4dfd0')
+    + isoPoly([[0.24, 0, 158], [0.24, 0, 232], [0.24, -0.05, 232], [0.24, -0.05, 158]], night ? '#313854' : '#d2b098')
+    + isoPoly([[0.24, 0, 232], [1, 0, 232], [1, -0.05, 232], [0.24, -0.05, 232]], night ? '#4b5678' : '#f4dfd0')
+    // 左后墙内正面
+    + `<path d="M${ptStr(0, 0, 0)} L${ptStr(0, 0, 158)} L${ptStr(0.24, 0, 158)} L${ptStr(0.24, 0, 232)} L${ptStr(1, 0, 232)} L${ptStr(1, 0, 0)} Z" fill="url(#${p}wl)"/>`
+    // 墙脚踢脚线
+    + isoPoly([[0, 0, 0], [1, 0, 0], [1, 0, 14], [0, 0, 14]], night ? '#262b42' : pal.trim, 'opacity=".55"');
+
+  // 右侧短侧墙（稍矮，带厚度切面）
+  const sideWall = ''
+    + isoPoly([[1, 0, 0], [1, 0, 160], [1, 1, 160], [1, 1, 0]], `url(#${p}wr)`)
+    + isoPoly([[1, 0, 160], [1.04, 0, 160], [1.04, 1, 160], [1, 1, 160]], night ? '#404a6b' : '#b7a9a8')
+    + isoPoly([[1, 1, 0], [1.04, 1, 0], [1.04, 1, 160], [1, 1, 160]], night ? '#1b2033' : '#7b6c6a')
+    + isoPoly([[1, 0, 0], [1, 1, 0], [1, 1, 14], [1, 0, 14]], night ? '#1e2238' : '#7d727e', 'opacity=".45"');
+
+  // 地板平台投影 + 厚度基座 + 地板顶面
+  const platform = ''
+    + `<polygon points="184,522 508,668 1044,512 1004,474 506,612 210,492" fill="${night ? '#0a0e1d' : '#63422b'}" opacity="${night ? .52 : .24}" filter="url(#${p}blur)"/>`
+    // 左前与右前厚度立面
+    + `<path d="M${ptStr(0, 0, 0)} L${ptStr(0, 1, 0)} L${isoPt(0, 1, -30).join(',')} L${isoPt(0, 0, -30).join(',')} Z" fill="${night ? '#2c2530' : '#a88164'}"/>`
+    + `<path d="M${ptStr(0, 1, 0)} L${ptStr(1, 1, 0)} L${isoPt(1, 1, -30).join(',')} L${isoPt(0, 1, -30).join(',')} Z" fill="${night ? '#1f1a24' : '#805d47'}"/>`
+    // 地板顶面
+    + isoPoly([[0, 0], [1, 0], [1, 1], [0, 1]], `url(#${p}fl)`)
+    + floorPattern;
+
+  // 背景桌面淡淡斜树影（高度还原参考图桌景氛围）
+  const deskShadows = night ? '' :
+    '<g opacity=".09" fill="#5b3b24">'
+    + '<path d="M260 270 302 180 340 270 326 270 344 330 256 330 274 270Z"/>'
+    + '<path d="M1110 210 1168 95 1210 210 1190 210 1220 390 1070 390 1126 210Z"/>'
+    + '</g>';
+
+  const inner = deskShadows + platform + backWall + sideWall + doorMat + buildWin(0.32) + buildWin(0.74) + doorGroup + pergola + sunPatches + cornerGreens;
+  return svgEl('0 0 1200 720', `<defs>${defs}</defs>${inner}`, 'house-bg-svg');
 }
 
-// ---------- 3. 室内家具槽位与高清矢量绘制（房间大图 + 底部托盘共用） ----------
-// x, y 是槽位中心百分比，w 是宽度百分比，z 是前后层叠顺序
+// ---------- 3. 室内斜角槽位与微缩立体家具矢量 ----------
+// 坐标百分比基于 1200×720 viewBox，贴合上述 2:1 斜角立体屋几何。
 export const ROOM_SLOTS = [
-  { id: 'furn-painting', x: 24.5, y: 29.5, w: 12.5, z: 2, label: '挂画墙' },
-  { id: 'furn-window',   x: 75.5, y: 31.0, w: 13.5, z: 2, label: '花窗墙' },
-  { id: 'furn-shelf',    x: 13.5, y: 54.0, w: 14.5, z: 3, label: '左墙角' },
-  { id: 'furn-hearth',   x: 84.5, y: 56.5, w: 16.0, z: 3, label: '右墙角' },
-  { id: 'furn-rug',      x: 50.0, y: 78.5, w: 36.0, z: 4, label: '中央地面' },
-  { id: 'furn-bed',      x: 24.5, y: 73.5, w: 23.0, z: 5, label: '休息区' },
-  { id: 'furn-sofa',     x: 71.0, y: 71.5, w: 20.5, z: 5, label: '沙发区' },
-  { id: 'furn-lamp',     x: 89.0, y: 69.0, w: 10.5, z: 6, label: '灯角' },
-  { id: 'furn-table',    x: 49.0, y: 80.5, w: 17.5, z: 7, label: '餐桌区' },
+  { id: 'furn-painting', x: 29.8, y: 46.8, w: 9.0,  z: 2, label: '左墙挂画' },
+  { id: 'furn-window',   x: 80.5, y: 44.5, w: 10.5, z: 2, label: '右墙花窗' },
+  { id: 'furn-shelf',    x: 71.2, y: 55.2, w: 10.8, z: 3, label: '右墙书架' },
+  { id: 'furn-hearth',   x: 64.5, y: 63.0, w: 12.2, z: 4, label: '砖砌壁炉' },
+  { id: 'furn-lamp',     x: 56.5, y: 52.8, w: 6.2,  z: 5, label: '暖光灯角' },
+  { id: 'furn-rug',      x: 47.0, y: 70.0, w: 26.0, z: 4, label: '中央地毯' },
+  { id: 'furn-bed',      x: 33.8, y: 59.5, w: 16.5, z: 5, label: '软木大床' },
+  { id: 'furn-table',    x: 46.8, y: 68.5, w: 14.5, z: 7, label: '圆木餐桌' },
+  { id: 'furn-sofa',     x: 59.5, y: 72.2, w: 15.0, z: 6, label: '云朵沙发' },
 ];
 
 export function furnitureSvg(id, cls = '') {
@@ -346,124 +436,123 @@ export function furnitureSvg(id, cls = '') {
   if (id === 'furn-painting') {
     vb = '0 0 120 96';
     defs = grad(p + 'sk', [[0, '#222f5d'], [.65, '#47568e'], [1, '#847ca8']]);
-    body = rect(8, 10, 104, 78, 6, '#3d281a24')
-      + rect(6, 6, 108, 80, 6, '#b07e4e', 'stroke="#785130" stroke-width="2.5"')
-      + rect(14, 14, 92, 64, 3, `url(#${p}sk)`)
-      + oval(82, 32, 10, 10, '#fff2b0')
-      + path('M14 64Q38 42 64 58T106 54V78H14Z', '#2d3f61')
-      + path('M14 70Q46 56 76 68T106 66V78H14Z', '#4d658a')
-      + star(36, 30, .85) + star(54, 42, .55) + star(66, 24, .5);
+    body = `<g transform="skewY(-14.8) translate(0 18)">`
+      + rect(10, 12, 100, 74, 5, '#3d281a24')
+      + rect(6, 6, 104, 76, 5, '#b88454', 'stroke="#785130" stroke-width="2.4"')
+      + rect(14, 14, 88, 60, 3, `url(#${p}sk)`)
+      + oval(78, 31, 9, 9, '#fff2b0')
+      + path('M14 60Q38 40 62 55T102 52V74H14Z', '#2d3f61')
+      + path('M14 66Q46 53 74 64T102 62V74H14Z', '#4d658a')
+      + star(36, 28, .8) + star(52, 40, .5) + star(64, 24, .45)
+      + '</g>';
   } else if (id === 'furn-window') {
     vb = '0 0 120 128';
     defs = grad(p + 'sky', [[0, '#9bd4f7'], [1, '#e1f4ff']]);
-    body = rect(16, 14, 88, 98, 42, '#7d5638')
-      + rect(24, 22, 72, 82, 34, `url(#${p}sky)`)
-      + path('M24 62A34 34 0 0 1 96 62Z', '#f4b5c5', 0, '', 'opacity=".55"')
-      + path('M60 22V104M24 62H96', 'none', 4, '#7d5638')
-      + rect(14, 104, 92, 11, 4, '#9c6c46', 'stroke="#6c492e" stroke-width="1.5"')
-      // 窗台盆栽
-      + path('M34 104 38 92H50L54 104Z', '#c9724f')
-      + path('M44 92Q32 82 36 74Q44 80 44 92ZM44 92Q56 80 54 72Q44 78 44 92Z', '#6fa55d')
-      + oval(44, 78, 3.2, 3.2, '#f598aa');
+    body = `<g transform="skewY(21.4) translate(0 -20)">`
+      + rect(16, 14, 88, 96, 42, '#f5ece0', 'stroke="#9c826e" stroke-width="2.4"')
+      + rect(24, 22, 72, 80, 34, `url(#${p}sky)`)
+      + path('M24 62A34 34 0 0 1 96 62Z', '#f4b5c5', 0, '', 'opacity=".58"')
+      + path('M60 22V102M24 62H96', 'none', 4, '#f5ece0')
+      + rect(12, 102, 96, 11, 4, '#d9b594', 'stroke="#8c6748" stroke-width="1.5"')
+      + path('M34 102 38 90H50L54 102Z', '#c9724f')
+      + oval(44, 80, 9, 7, '#6fa55d') + oval(44, 76, 3.2, 3.2, '#f598aa')
+      + '</g>';
   } else if (id === 'furn-shelf') {
-    vb = '0 0 120 150';
-    body = oval(60, 142, 48, 7, '#3f281430')
-      + rect(14, 10, 92, 132, 6, '#9d6c45', 'stroke="#6b462a" stroke-width="2"')
-      + rect(22, 20, 76, 30, 3, '#6e492e')
-      + rect(22, 58, 76, 30, 3, '#6e492e')
-      + rect(22, 96, 76, 30, 3, '#6e492e')
-      // 上排彩色绘本
-      + rect(28, 26, 9, 24, 1.5, '#e8786e') + rect(39, 24, 10, 26, 1.5, '#f2c155')
-      + rect(51, 28, 8, 22, 1.5, '#7eb890') + rect(61, 25, 11, 25, 1.5, '#739cd4')
-      // 小绿植
-      + path('M80 50 82 42H91L93 50Z', '#d48560')
-      + oval(86.5, 38, 7, 5.5, '#72ab62')
-      // 中排书籍
-      + rect(28, 63, 10, 25, 1.5, '#c48fd1') + rect(40, 66, 9, 22, 1.5, '#f0945d')
-      + rect(51, 62, 12, 26, 1.5, '#86bed9') + rect(70, 74, 24, 14, 2, '#f4e4c1')
-      // 下排收纳筐
-      + rect(28, 102, 28, 24, 4, '#d9b584', 'stroke="#a17c4c" stroke-width="1.2"')
-      + rect(64, 102, 28, 24, 4, '#d9b584', 'stroke="#a17c4c" stroke-width="1.2"');
+    vb = '0 0 130 156';
+    body = oval(65, 144, 52, 10, '#3f281432')
+      + `<g transform="skewY(18) translate(0 -18)">`
+      + path('M18 14H98V136H18Z', '#f6efe4', 1.8, '#b09a86')
+      + path('M98 14L114 8V130L98 136Z', '#dfd2c0', 1.4, '#b09a86')
+      + rect(26, 24, 64, 28, 3, '#cfc0ad')
+      + rect(26, 60, 64, 28, 3, '#cfc0ad')
+      + rect(26, 96, 64, 28, 3, '#cfc0ad')
+      + rect(32, 30, 8, 22, 1.4, '#e8786e') + rect(42, 28, 9, 24, 1.4, '#f2c155')
+      + rect(53, 32, 8, 20, 1.4, '#7eb890') + rect(64, 29, 10, 23, 1.4, '#739cd4')
+      + rect(32, 66, 9, 22, 1.4, '#c48fd1') + rect(44, 68, 8, 20, 1.4, '#f0945d')
+      + rect(56, 65, 11, 23, 1.4, '#86bed9')
+      + rect(30, 102, 26, 20, 3, '#d9b584') + rect(62, 102, 24, 20, 3, '#d9b584')
+      + '</g>';
   } else if (id === 'furn-hearth') {
-    vb = '0 0 130 144';
-    defs = grad(p + 'br', [[0, '#c8735b'], [1, '#9e5140']])
+    vb = '0 0 140 150';
+    defs = grad(p + 'br', [[0, '#c87c64'], [1, '#985442']])
       + rGrad(p + 'fr', [[0, '#fff7bd'], [.45, '#ffaa44'], [1, '#d94d26', 0]]);
-    body = oval(65, 136, 54, 8, '#3a221238')
-      + rect(18, 26, 94, 110, 4, `url(#${p}br)`, 'stroke="#783b2d" stroke-width="2"')
-      + rect(10, 18, 110, 13, 4, '#9a6842', 'stroke="#664228" stroke-width="1.8"')
-      // 砖块肌理
-      + line('M24 44h18m18 0h20m14 0h12M24 66h12m64 0h12M24 94h12m64 0h12', '#823f30', 2, 'opacity=".45"')
-      // 拱形炉膛与跳动火焰
-      + path('M36 134V84a29 29 0 0 1 58 0v50Z', '#3a2622')
-      + oval(65, 114, 24, 20, `url(#${p}fr)`, 'class="hearth-flame"')
-      + path('M50 130Q54 104 64 114Q68 92 78 112Q84 120 78 130Z', '#ff9933', 0, '', 'class="hearth-flame"')
-      + path('M56 130Q60 112 65 118Q70 108 74 130Z', '#ffe87c', 0, '', 'class="hearth-flame"')
-      + rect(12, 130, 106, 9, 3, '#a69d91', 'stroke="#756d63" stroke-width="1.5"')
-      // 壁炉架上的小花瓶与蜡烛
-      + rect(28, 6, 8, 12, 2, '#fff7dc') + oval(32, 3, 2.2, 3.6, '#ffcc55')
-      + oval(94, 12, 7, 7, '#8ab09d') + oval(94, 5, 4, 4, '#f7b2c4');
+    body = oval(68, 136, 56, 12, '#3a221238')
+      + `<g transform="skewY(18) translate(0 -20)">`
+      + path('M18 30H102V132H18Z', `url(#${p}br)`, 1.8, '#783f30')
+      + path('M102 30L122 22V124L102 132Z', '#7f4435', 1.4, '#633326')
+      + path('M10 22H108L128 14H30Z', '#e9d8c4', 1.6, '#9c7d64')
+      + rect(10, 22, 98, 10, 3, '#b88b68', 'stroke="#78543a" stroke-width="1.4"')
+      + path('M34 130V84a26 26 0 0 1 52 0v46Z', '#3a2622')
+      + oval(60, 110, 22, 18, `url(#${p}fr)`, 'class="hearth-flame"')
+      + path('M46 126Q50 100 60 112Q64 90 73 110Q78 118 72 126Z', '#ff9933', 0, '', 'class="hearth-flame"')
+      + path('M52 126Q56 110 60 116Q65 106 68 126Z', '#ffe87c', 0, '', 'class="hearth-flame"')
+      + rect(28, 6, 8, 16, 2, '#fff7dc') + oval(32, 3, 2.2, 3.6, '#ffcc55')
+      + '</g>';
   } else if (id === 'furn-rug') {
-    vb = '0 0 260 90';
-    body = oval(130, 46, 118, 34, '#e6b8a2', 'stroke="#c98b74" stroke-width="3"')
-      + oval(130, 46, 96, 26, '#f9e6d2', 'stroke="#dda38b" stroke-width="2" stroke-dasharray="8 5"')
-      + oval(130, 46, 62, 16, '#eec9b6')
-      + oval(130, 46, 28, 8, '#fff4e6');
+    vb = '0 0 280 120';
+    body = `<g transform="rotate(-14 140 60)">`
+      + oval(140, 62, 124, 42, '#b2c8d8', 'stroke="#8da7ba" stroke-width="3"')
+      + oval(140, 62, 98, 32, '#f5eee4', 'stroke="#9fb7c9" stroke-width="2" stroke-dasharray="9 6"')
+      + oval(140, 62, 64, 20, '#d2e0ea')
+      + oval(140, 62, 28, 9, '#fff9f2')
+      + '</g>';
   } else if (id === 'furn-bed') {
-    vb = '0 0 180 126';
-    defs = grad(p + 'qt', [[0, '#f7b2a6'], [1, '#df8073']]);
-    body = oval(90, 116, 78, 9, '#3d241236')
-      // 床头板
-      + rect(14, 16, 152, 54, 14, '#a6744c', 'stroke="#704a2e" stroke-width="2"')
-      + rect(24, 24, 132, 34, 8, '#bc8a60')
-      // 白色大枕头
-      + rect(26, 36, 56, 28, 12, '#fffaf0', 'stroke="#e0d3be" stroke-width="1.5"')
-      + rect(98, 36, 56, 28, 12, '#fffaf0', 'stroke="#e0d3be" stroke-width="1.5"')
-      // 蓬松拼布被子与床尾板
-      + rect(18, 54, 144, 54, 12, `url(#${p}qt)`, 'stroke="#b86358" stroke-width="1.8"')
-      + path('M18 68Q54 58 90 68T162 68', 'none', 3, '#fff0e6', 'opacity=".8"')
-      + rect(14, 96, 152, 14, 6, '#966540', 'stroke="#664227" stroke-width="1.8"')
-      + rect(22, 108, 12, 10, 3, '#704a2e') + rect(146, 108, 12, 10, 3, '#704a2e');
+    vb = '0 0 190 132';
+    defs = grad(p + 'qt', [[0, '#f7beb2'], [1, '#e0897c']]);
+    body = oval(95, 112, 82, 18, '#3d241232')
+      + `<g transform="skewY(-14) translate(0 18)">`
+      + rect(18, 22, 146, 48, 10, '#a6744c', 'stroke="#704a2e" stroke-width="1.8"')
+      + rect(28, 32, 52, 24, 10, '#fffaf0', 'stroke="#e0d3be" stroke-width="1.4"')
+      + rect(96, 32, 52, 24, 10, '#fffaf0', 'stroke="#e0d3be" stroke-width="1.4"')
+      + rect(20, 48, 142, 48, 10, `url(#${p}qt)`, 'stroke="#b86358" stroke-width="1.6"')
+      + path('M20 62Q56 54 92 62T162 62', 'none', 3, '#fff0e6', 'opacity=".82"')
+      + rect(18, 86, 146, 14, 5, '#966540', 'stroke="#664227" stroke-width="1.6"')
+      + '</g>';
   } else if (id === 'furn-sofa') {
-    vb = '0 0 176 112';
+    vb = '0 0 182 118';
     defs = grad(p + 'sf', [[0, '#fffbf4'], [1, '#efe2cc']]);
-    body = oval(88, 103, 74, 8, '#3d241230')
-      // 云朵靠背
-      + path('M22 68Q14 26 48 26Q64 10 88 20Q112 10 128 26Q162 26 154 68Z', `url(#${p}sf)`, 2, '#cbb89c')
-      // 坐垫与扶手
-      + rect(14, 54, 24, 42, 12, '#f5ead6', 'stroke="#cbb89c" stroke-width="1.8"')
-      + rect(138, 54, 24, 42, 12, '#f5ead6', 'stroke="#cbb89c" stroke-width="1.8"')
-      + rect(30, 56, 116, 36, 12, '#fff7ea', 'stroke="#cbb89c" stroke-width="1.8"')
-      // 抱枕
-      + rect(40, 42, 26, 22, 8, '#f5b5a8', 'transform="rotate(-10 53 53)" stroke="#d48c7e" stroke-width="1.2"')
-      + rect(110, 42, 26, 22, 8, '#a8c8b6', 'transform="rotate(10 123 53)" stroke="#7b9e8b" stroke-width="1.2"')
-      + rect(30, 92, 10, 10, 3, '#8a6140') + rect(136, 92, 10, 10, 3, '#8a6140');
+    body = oval(90, 102, 76, 14, '#3d241230')
+      + `<g transform="skewY(-10) translate(0 12)">`
+      + path('M22 66Q16 26 48 26Q64 10 88 20Q112 10 128 26Q160 26 154 66Z', `url(#${p}sf)`, 1.8, '#c9b498')
+      + rect(14, 52, 24, 40, 11, '#f5ead6', 'stroke="#c9b498" stroke-width="1.6"')
+      + rect(138, 52, 24, 40, 11, '#f5ead6', 'stroke="#c9b498" stroke-width="1.6"')
+      + rect(30, 54, 116, 34, 11, '#fff7ea', 'stroke="#c9b498" stroke-width="1.6"')
+      + rect(40, 40, 26, 22, 8, '#f5b5a8', 'transform="rotate(-8 53 51)" stroke="#d48c7e" stroke-width="1.2"')
+      + rect(110, 40, 26, 22, 8, '#a8c8b6', 'transform="rotate(8 123 51)" stroke="#7b9e8b" stroke-width="1.2"')
+      + '</g>';
   } else if (id === 'furn-lamp') {
     vb = '0 0 88 156';
     defs = rGrad(p + 'gl', [[0, '#fff7c4', .95], [.55, '#ffd773', .4], [1, '#ffd773', 0]]);
-    body = oval(44, 148, 22, 5.5, '#3b241232')
+    body = oval(44, 148, 22, 6, '#3b241232')
       + oval(44, 48, 42, 42, `url(#${p}gl)`, 'class="lamp-glow"')
       + rect(41, 56, 6, 88, 3, '#b88c4a')
-      + oval(44, 144, 20, 6, '#9c7238')
+      + oval(44, 144, 20, 6.5, '#9c7238')
       + path('M16 56 26 24H62L72 56Z', '#ffe7a6', 1.8, '#c79c52')
       + line('M34 24 30 56M44 24V56M54 24 58 56', '#e0b86c', 1.3);
   } else {
-    // furn-table 圆木餐桌
-    vb = '0 0 156 108';
-    defs = grad(p + 'tb', [[0, '#d8a773'], [1, '#b57f4b']]);
-    body = oval(78, 98, 64, 8.5, '#3a221230')
-      // 两张小圆凳
-      + rect(12, 62, 26, 10, 5, '#c9935f', 'stroke="#7d5230" stroke-width="1.4"')
-      + rect(18, 72, 5, 22, 2, '#8c5e38') + rect(28, 72, 5, 22, 2, '#8c5e38')
-      + rect(118, 62, 26, 10, 5, '#c9935f', 'stroke="#7d5230" stroke-width="1.4"')
-      + rect(124, 72, 5, 22, 2, '#8c5e38') + rect(134, 72, 5, 22, 2, '#8c5e38')
-      // 桌腿与桌面
-      + rect(48, 56, 8, 40, 3, '#8c5e38') + rect(100, 56, 8, 40, 3, '#8c5e38')
-      + oval(78, 50, 52, 16, `url(#${p}tb)`, 'stroke="#7d5230" stroke-width="1.8"')
-      // 茶壶与小杯
-      + oval(72, 42, 10, 8, '#fff7e8', 'stroke="#c9b498" stroke-width="1.2"')
-      + oval(72, 34, 3, 2, '#d48560')
-      + rect(88, 41, 9, 8, 2.5, '#f5c2b6', 'stroke="#cc8d7f" stroke-width="1"')
-      + rect(52, 43, 8, 7, 2.5, '#b6d4be', 'stroke="#7fa389" stroke-width="1"');
+    // furn-table 斜角微缩白木小圆桌 + 双椅 + 茶具（高度还原参考图中心视觉焦点！）
+    vb = '0 0 176 128';
+    body = oval(88, 108, 72, 16, '#3a221232')
+      // 后侧小椅
+      + rect(60, 26, 30, 24, 5, '#fffaf2', 'stroke="#c9b8a4" stroke-width="1.6"')
+      + rect(58, 48, 34, 8, 3, '#f2e8da', 'stroke="#c9b8a4" stroke-width="1.4"')
+      // 左侧小椅
+      + rect(20, 48, 24, 34, 5, '#fffaf2', 'stroke="#c9b8a4" stroke-width="1.6"')
+      + rect(24, 72, 28, 10, 4, '#f2e8da', 'stroke="#c9b8a4" stroke-width="1.4"')
+      + rect(24, 82, 6, 22, 2, '#d8c9b5') + rect(44, 82, 6, 22, 2, '#d8c9b5')
+      // 右侧小椅
+      + rect(130, 52, 24, 34, 5, '#fffaf2', 'stroke="#c9b8a4" stroke-width="1.6"')
+      + rect(122, 74, 28, 10, 4, '#f2e8da', 'stroke="#c9b8a4" stroke-width="1.4"')
+      + rect(126, 84, 6, 22, 2, '#d8c9b5') + rect(144, 84, 6, 22, 2, '#d8c9b5')
+      // 中心圆木桌（暖白桌面 + 立体桌柱）
+      + rect(78, 66, 20, 38, 4, '#e5d6c2', 'stroke="#bfa98e" stroke-width="1.4"')
+      + oval(88, 104, 28, 8, '#d4c1aa')
+      + path('M46 60Q88 38 130 60Q88 84 46 60Z', '#fffcf7', 2, '#cbb8a1')
+      + path('M46 60Q88 84 130 60V68Q88 92 46 68Z', '#e9dccc', 1.4, '#cbb8a1')
+      // 桌面小点心与花茶
+      + oval(82, 54, 9, 7, '#f7d89a', 'stroke="#c99c52" stroke-width="1.1"')
+      + oval(98, 58, 6, 5, '#fff6eb', 'stroke="#c9b498" stroke-width="1"')
+      + oval(70, 62, 5, 4, '#b8d4be', 'stroke="#7fa389" stroke-width="1"');
   }
 
   return svgEl(vb, `<defs>${defs}</defs>${body}`, cls);

@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.47.18">
-  <link rel="stylesheet" href="./growth.css?v=1.13.2">
-  <script type="module" src="./garden.js?v=3.51.6"></script>
+  <link rel="stylesheet" href="./style.css?v=3.47.19">
+  <link rel="stylesheet" href="./growth.css?v=2.0.0">
+  <script type="module" src="./garden.js?v=3.52.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.51.6" hidden>v3.51.6</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.52.0" hidden>v3.52.0</span>
     </header>
 
     <div class="garden-layout">
@@ -1134,11 +1134,8 @@
   </dialog>
 
   <dialog id="shasha-house-dialog" class="sv-dialog house-dialog" aria-label="沙沙的小房子">
-    <div class="house-dialog-top">
-      <strong class="house-dialog-label">沙沙的小房子</strong>
-      <button type="button" id="house-close" aria-label="关闭小房子">×</button>
-    </div>
-    <div id="house-body" class="sv-body house-dialog-body"></div>
+    <button type="button" id="house-close" aria-label="关闭小房子">×</button>
+    <div id="house-body" class="house-dialog-body"></div>
     <p id="house-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 

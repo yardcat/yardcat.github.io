@@ -7033,3 +7033,20 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
   #growth-book nav { padding: .16rem; margin-block: .3rem 0; }
   #growth-book nav button { min-height: 2.3rem; }
 }
+
+/* 任意弹窗或快捷菜单打开时锁定背景（页面与横向全景场景）滚动，避免滚动穿透。 */
+html[data-scene-paused="1"],
+html[data-scene-paused="1"] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html[data-scene-paused="1"] .scene-scroll {
+  overflow: hidden;
+  touch-action: none;
+}
+html[data-scene-paused="1"] dialog[open] {
+  overscroll-behavior: contain;
+}
+html[data-scene-paused="1"] dialog[open]::backdrop {
+  touch-action: none;
+}
