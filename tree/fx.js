@@ -1,12 +1,7 @@
 ﻿// 氛围粒子：萤火虫、日间光尘、点击迸发的爱心/星星/水滴、流星
-// 这一层是纯氛围：站在那不动的访客看 5 秒也未必分得出 20fps 与 30fps。
-// 只有点击迸发时要满帧，其余时候按 20fps 跑，省下的都是电池。
-const IDLE_FRAME_MS = 1000 / 20;
+import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
+
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-// 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
-const isPaused = () => document.hidden
-  || document.documentElement.dataset.scenePaused === '1'
-  || document.documentElement.dataset.sceneOffscreen === '1';
 
 function makeGlowSprite(rgb) {
   const size = 64;
@@ -41,15 +36,16 @@ function star(context, x, y, s, rotation) {
   context.fill();
 }
 
-export function createFx(canvas, scene, sky) {
+export function createFx(canvas, scene, sky, view) {
   const context = canvas.getContext('2d');
+  const frames = createFrameClock(30);
   const flyGlow = makeGlowSprite('190,255,120');
   const sparkGlow = makeGlowSprite('255,240,170');
   let width = 1;
   let height = 1;
   let dpr = 1;
-  let last = performance.now();
-  let lastDraw = 0;
+  let sliceWidth = 0;
+  let offset = 0;
   let frameId = 0;
   let clock = 0;
   const particles = [];
@@ -64,13 +60,28 @@ export function createFx(canvas, scene, sky) {
 
   function resize() {
     const box = scene.getBoundingClientRect();
-    // 这一层只有柔和光点和几像素的小火花，1.5x 已看不出差别；
-    // 按 2x 铺满整屏等于每帧多填 4 倍像素，实测占手机端总耗电的三成以上。
     dpr = Math.min(1.5, devicePixelRatio || 1);
     width = box.width;
     height = box.height;
-    canvas.width = Math.round(width * dpr);
+    sliceWidth = 0;
     canvas.height = Math.round(height * dpr);
+  }
+
+  function prepareCanvas() {
+    // 粒子始终在全景坐标里运动。平移画布并反向平移画笔，滑动时光点仍跟着原来的景物。
+    const span = Math.min(width, view.right - view.left);
+    const left = Math.min(view.left, width - span);
+    if (sliceWidth !== span) {
+      sliceWidth = span;
+      canvas.width = Math.round(span * dpr);
+      canvas.style.width = span < width ? `${span}px` : '';
+    }
+    if (offset !== left) {
+      offset = left;
+      canvas.style.transform = left ? `translate3d(${left}px, 0, 0)` : '';
+    }
+    context.setTransform(dpr, 0, 0, dpr, -offset * dpr, 0);
+    context.clearRect(offset, 0, sliceWidth, height);
   }
 
   // kind: heart | star | drop | note | spark | zzz
@@ -120,27 +131,27 @@ export function createFx(canvas, scene, sky) {
 
   function frame(now) {
     frameId = requestAnimationFrame(frame);
-    // 只有环境萤火虫/光尘时降到 20fps 省电；有交互粒子迸发时恢复满帧。
-    const budget = particles.length ? 0 : IDLE_FRAME_MS;
-    if (lastDraw && now - lastDraw < budget - 1) return;
-    lastDraw = now;
-    const dt = Math.min(.05, (now - last) / 1000);
-    last = now;
+    const elapsed = frames.tick(now, particles.length ? 60 : 30);
+    if (elapsed === null) return;
+    const dt = Math.min(.05, elapsed);
     clock += dt;
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    context.clearRect(0, 0, width, height);
+    prepareCanvas();
     context.globalCompositeOperation = 'lighter';
 
     const night = sky.state.night;
     if (night > .25) {
+      // 随机游走和阻尼按经过的时间换算，切换帧率时保持萤火虫原来的活动范围。
+      const noise = Math.sqrt(dt / 20);
+      const drag = Math.pow(.985, dt * 20);
       for (const fly of flies) {
-        fly.vx += (Math.random() - .5) * .5 * dt * fly.speed;
-        fly.vy += (Math.random() - .5) * .35 * dt * fly.speed;
-        fly.vx *= .985; fly.vy *= .985;
+        fly.vx += (Math.random() - .5) * .5 * noise * fly.speed;
+        fly.vy += (Math.random() - .5) * .35 * noise * fly.speed;
+        fly.vx *= drag; fly.vy *= drag;
         fly.x += fly.vx * dt * 3;
         fly.y += fly.vy * dt * 3;
         if (fly.x < -.02) fly.x = 1.02; if (fly.x > 1.02) fly.x = -.02;
         if (fly.y < .4) fly.vy += dt * .3; if (fly.y > .95) fly.vy -= dt * .3;
+        if (fly.x * width < offset - 14 || fly.x * width > offset + sliceWidth + 14) continue;
         const blink = Math.max(0, Math.sin(clock * fly.speed * 2 + fly.phase));
         const alpha = Math.min(1, (night - .2) * 1.4) * (.15 + blink * .85);
         drawGlow(fly.x * width, fly.y * height, 14, flyGlow, alpha * .55);
@@ -157,6 +168,7 @@ export function createFx(canvas, scene, sky) {
         mote.x += Math.sin(clock * .5 + mote.phase) * .006 * dt + .004 * dt;
         if (mote.y < .2) { mote.y = 1; mote.x = Math.random(); }
         if (mote.x > 1) mote.x = 0;
+        if (mote.x * width < offset - 3 || mote.x * width > offset + sliceWidth + 3) continue;
         const twinkle = .35 + .65 * Math.abs(Math.sin(clock * .9 + mote.phase));
         context.fillStyle = `rgba(255,243,200,${day * twinkle * .55})`;
         context.beginPath();
@@ -173,6 +185,7 @@ export function createFx(canvas, scene, sky) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.rotation += p.spin * dt;
+      if (p.x < offset - 26 || p.x > offset + sliceWidth + 26) continue;
       const fade = 1 - p.life / p.ttl;
       context.globalAlpha = Math.min(1, fade * 1.6);
       context.fillStyle = p.color;
@@ -196,15 +209,14 @@ export function createFx(canvas, scene, sky) {
   function refresh() {
     cancelAnimationFrame(frameId);
     frameId = 0;
-    lastDraw = 0;
+    frames.reset();
     if (motion.matches) {
       particles.length = 0;
-      context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      context.clearRect(0, 0, width, height);
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
     if (isPaused() || !width || !height) return;
-    last = performance.now();
     frameId = requestAnimationFrame(frame);
   }
 

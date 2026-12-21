@@ -1,23 +1,23 @@
-// 手机端降低帧率并精简流线，显著降低 GPU 功耗与发热；桌面保持丝滑 30fps。
-const COARSE_MOBILE = matchMedia('(max-width: 950px) and (pointer: coarse)');
-const FRAME_MS = () => (COARSE_MOBILE.matches ? 1000 / 18 : 1000 / 30);
-const WINTER_FRAME_MS = 1000 / 10;
-// 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
-const isPaused = () => document.hidden
-  || document.documentElement.dataset.scenePaused === '1'
-  || document.documentElement.dataset.sceneOffscreen === '1';
+import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
+
 const TAU = Math.PI * 2;
 const FISH_COLORS = ['#d58153', '#547d72', '#dcb076', '#487986', '#cf785e', '#668d8b', '#e1ac72'];
 const WOODEN_BOATS = [[.17, .48, 1, 5.3], [.75, .36, .72, 4.2]];
 const PAPER_BOATS = [[.19, .50, 1, 6.8], [.59, .34, .72, 4.8], [.82, .58, .88, 6.1]];
 
-const streams = Array.from({ length: 70 }, (_, index) => ({
-  phase: (index * .618034) % 1,
-  depth: .18 + (index * 37 % 71) / 100,
-  length: 9 + index * 17 % 41,
-  bend: .6 + index * 11 % 16 / 8,
-  gleam: index % 4 !== 0,
-}));
+const streams = Array.from({ length: 70 }, (_, index) => {
+  const depth = .18 + (index * 37 % 71) / 100;
+  const length = 9 + index * 17 % 41;
+  const gleam = index % 4 !== 0;
+  return {
+    phase: (index * .618034) % 1,
+    depth,
+    gleam,
+    bend: .6 + index * 11 % 16 / 8,
+    span: length * (.55 + depth * .65) * (gleam ? 1 : 1.9),
+    speed: 9 + 13 * (1 - depth) + 5 * Math.sin(depth * 9),
+  };
+});
 
 function waterStroke(ctx, x, y, length, bend) {
   ctx.beginPath();
@@ -26,14 +26,12 @@ function waterStroke(ctx, x, y, length, bend) {
   ctx.stroke();
 }
 
-function drawCurrents(ctx, width, height, time, night, summer) {
+function drawCurrents(ctx, width, height, time, night, summer, view) {
   ctx.lineCap = 'round';
   for (const stream of streams) {
-    const { phase, depth, length, bend, gleam } = stream;
-    // 近岸纹理更宽、更慢。亮片只在波峰转向时闪一下。
-    const span = length * (.55 + depth * .65) * (gleam ? 1 : 1.9);
-    const speed = 9 + 13 * (1 - depth) + 5 * Math.sin(depth * 9);
+    const { phase, depth, span, speed, bend, gleam } = stream;
     const x = (phase * (width + span) + time * speed) % (width + span) - span;
+    if (x + span < view.left || x > view.right) continue;
     const wave = time * (1.5 + depth) + phase * TAU;
     const y = height * depth + Math.sin(wave + x * .022) * (1.15 + depth);
     const glint = .42 + .58 * Math.sin(wave) ** 2;
@@ -54,10 +52,11 @@ function drawCurrents(ctx, width, height, time, night, summer) {
   }
 }
 
-function drawFish(ctx, width, height, time, night) {
+function drawFish(ctx, width, height, time, night, view) {
   for (const [index, color] of FISH_COLORS.entries()) {
     const phase = time * (.18 + index * .014) + index * 2.4;
     const x = width * (.5 + .445 * Math.sin(phase));
+    if (x + 18 < view.left || x - 18 > view.right) continue;
     const y = height * (.51 + (index % 3) * .069) + Math.sin(phase * 1.7) * height * .047;
     const stroke = Math.sin(time * (6 + index * .14) + index);
     const size = (.78 + index % 3 * .18) * Math.min(1.2, Math.max(.78, width / 545));
@@ -141,10 +140,11 @@ function drawPaperBoat(ctx, time) {
   ctx.stroke();
 }
 
-function drawBoats(ctx, width, height, time, nighttime) {
+function drawBoats(ctx, width, height, time, nighttime, view) {
   const boats = nighttime ? PAPER_BOATS : WOODEN_BOATS;
   for (const [start, depth, scale, speed] of boats) {
     const x = (start * width + 48 + time * speed) % (width + 96) - 48;
+    if (x + 36 < view.left || x - 36 > view.right) continue;
     const phase = time * 1.45 + start * 17;
     const y = height * depth + Math.sin(phase) * 1.15;
     const size = scale * Math.min(1.2, Math.max(.81, width / 480));
@@ -167,7 +167,7 @@ function drawBoats(ctx, width, height, time, nighttime) {
   }
 }
 
-export function createRiver(canvas, scene, sky, bank) {
+export function createRiver(canvas, scene, sky, bank, sceneView) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const water = new Path2D(bank.getAttribute('d'));
@@ -176,7 +176,7 @@ export function createRiver(canvas, scene, sky, bank) {
   let width = 0;
   let height = 0;
   let frameId = 0;
-  let lastFrame = 0;
+  const frames = createFrameClock(30);
   let time = 0;
 
   function draw() {
@@ -189,29 +189,29 @@ export function createRiver(canvas, scene, sky, bank) {
     ctx.clip(water);
     ctx.scale(1 / xScale, 1 / yScale);
     const winter = scene.dataset.season === 'winter';
+    // 减弱动态时只画静帧，左右滑动仍要能看到整条河。
+    const view = motion.matches ? { left: 0, right: width } : sceneView;
     // 冬天河面结冰时不再全量绘制 7 条鱼和 70 条急流，省下无效绘制开销。
     if (!winter) {
-      drawFish(ctx, width, height, time, sky.night);
-      drawCurrents(ctx, width, height, time, sky.night, scene.dataset.season === 'summer');
+      drawFish(ctx, width, height, time, sky.night, view);
+      drawCurrents(ctx, width, height, time, sky.night, scene.dataset.season === 'summer', view);
     }
-    drawBoats(ctx, width, height, time, sky.period === 'night');
+    drawBoats(ctx, width, height, time, sky.period === 'night', view);
     ctx.restore();
   }
 
   function frame(now) {
     frameId = requestAnimationFrame(frame);
-    const elapsed = now - lastFrame;
-    const budget = scene.dataset.season === 'winter' ? WINTER_FRAME_MS : FRAME_MS();
-    if (lastFrame && elapsed < budget - 1) return;
-    time += lastFrame ? Math.min(elapsed, 100) / 1000 : 0;
-    lastFrame = now;
+    const elapsed = frames.tick(now);
+    if (elapsed === null) return;
+    time += Math.min(elapsed, .1);
     draw();
   }
 
   function refresh() {
     cancelAnimationFrame(frameId);
     frameId = 0;
-    lastFrame = 0;
+    frames.reset();
     if (!width || !height || isPaused()) return;
     draw();
     if (!motion.matches) frameId = requestAnimationFrame(frame);

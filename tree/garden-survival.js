@@ -414,8 +414,8 @@ export function createSurvival(scene, hooks) {
     const card = el('section', 'sv-stats-card sv-guard-card');
     const head = el('div', 'sv-guard-head');
     const avatar = el('img', 'sv-guard-avatar');
-    avatar.src = './visitors/liu-suifeng.webp';
-    avatar.alt = '柳随风';
+    avatar.src = './visitors/liu-suifeng-guard.webp?v=2';
+    avatar.alt = '护卫柳随风';
     const meta = el('div');
     meta.append(
       el('strong', '', '护卫 · 柳随风'),

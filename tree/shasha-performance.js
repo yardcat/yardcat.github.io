@@ -1,11 +1,11 @@
 import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.5.0';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.0';
 
-// 起点留给沙沙和小狗相遇，沿石径穿过草坪，两端都留出半个人身宽。
+// 起点留给沙沙和小狗相遇，石径右侧的停步点避开常驻护卫。
 const STROLL_POINTS = [
   { x: 41, bottom: 24 },
-  { x: 52, bottom: 34 },
-  { x: 59, bottom: 22 },
+  { x: 50, bottom: 34 },
+  { x: 53, bottom: 22 },
   { x: 47, bottom: 16 },
 ];
 
@@ -52,8 +52,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     });
   }
 
-  function findTouchTarget() {
-    const walkerRect = walker.getBoundingClientRect();
+  function findTouchTarget(walkerRect = walker.getBoundingClientRect()) {
     if (!walkerRect.width || !walkerRect.height) return null;
     const pet = critters?.petNear(walkerRect);
     if (pet) return { ...pet, key: `pet:${pet.id}`, kind: 'reach' };
@@ -65,12 +64,12 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   }
 
   let lastGlow = -1;
-  function syncDepth() {
-    const rect = walker.getBoundingClientRect();
+  function syncDepth(rect = walker.getBoundingClientRect()) {
     if (!rect.height) return;
     // 行走图的鞋底在画面高度约 91% 处，下面是透明留白。
     const foot = rect.top + rect.height * .91;
     const yard = walker.parentElement.getBoundingClientRect();
+    const scale = (critters?.scaleAt(foot) ?? 1).toFixed(3);
     groundDepth.place(walker, foot - yard.top, 7);
     if (yard.width && yard.height) {
       const xPct = (rect.left + rect.width / 2 - yard.left) / yard.width * 100;
@@ -83,7 +82,6 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
         walker.style.setProperty('--tree-glow', glow.toFixed(2));
       }
     }
-    const scale = (critters?.scaleAt(foot) ?? 1).toFixed(3);
     if (walker.style.getPropertyValue('--depth-scale') !== scale) walker.style.setProperty('--depth-scale', scale);
   }
 
@@ -94,8 +92,10 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
       if (!leg) return;
       if (now - lastCheck >= 80) {
         lastCheck = now;
-        syncDepth();
-        const target = findTouchTarget();
+        // 相遇和遮挡共用同一帧的位置，先读完周围的布局，再改角色样式。
+        const rect = walker.getBoundingClientRect();
+        const target = findTouchTarget(rect);
+        syncDepth(rect);
         if (!target) {
           touchedKey = null;
         } else if (target.key !== touchedKey && performance.now() >= petCooldownUntil) {
@@ -141,21 +141,23 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     };
     const animation = leg.animation;
     leg = null;
-    place();
     animation.cancel();
-    syncDepth();
     walker.classList.remove('is-strolling');
+    place();
   }
 
   function walk() {
     const destination = STROLL_POINTS[next];
-    const distance = Math.abs(destination.x - spot.x) * scene.clientWidth / 100;
-    const duration = Math.max(420, distance / (walker.offsetWidth * .43) * 1000);
+    // 沿石径往前走时横向位移很小，按完整路程计时，避免突然冲到前景。
+    const dx = (destination.x - spot.x) * scene.clientWidth / 100;
+    const dy = (spot.bottom - destination.bottom) * scene.clientHeight / 100;
+    const duration = Math.max(420, Math.hypot(dx, dy) / (walker.offsetWidth * .43) * 1000);
     walker.style.setProperty('--shasha-facing', destination.x < spot.x ? '-1' : '1');
     walker.classList.add('is-strolling');
+    // 路段内只平移角色，停步时才把百分比坐标写回布局。
     const animation = walker.animate([
-      { left: `${spot.x}%`, bottom: `${spot.bottom}%` },
-      { left: `${destination.x}%`, bottom: `${destination.bottom}%` },
+      { transform: 'translate3d(0, 0, 0)' },
+      { transform: `translate3d(${dx}px, ${dy}px, 0)` },
     ], { duration, fill: 'forwards' });
     leg = { animation, destination, duration };
     // 只在长路段中途偶尔停下来吃一口，续走同一段时不重复抽中。
@@ -171,12 +173,12 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     animation.onfinish = () => {
       if (leg?.animation !== animation) return;
       spot = destination;
-      place();
       leg = null;
       critters?.followWalker(0);
       cancelAnimationFrame(depthFrame);
       animation.cancel();
       walker.classList.remove('is-strolling');
+      place();
       next = (next + 1) % STROLL_POINTS.length;
       timer = setTimeout(rest, 1100 + next * 210);
     };
@@ -257,7 +259,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     }
   }
 
-  const resize = new ResizeObserver(syncDepth);
+  const resize = new ResizeObserver(() => syncDepth());
   resize.observe(walker.parentElement);
   resize.observe(walker);
   place();

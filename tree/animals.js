@@ -1,13 +1,8 @@
 import { ANIMAL_COPY, GROWTH_COPY } from './garden-copy.mjs?v=1.5.0';
 import { bondStage } from './growth-rules.mjs?v=1.1.0';
+import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
-const COARSE_MOBILE = matchMedia('(max-width: 950px) and (pointer: coarse)');
-const FRAME_MS = COARSE_MOBILE.matches ? 1000 / 20 : 1000 / 30;
-// 场景滚出视口 / 弹窗打开 / 页面隐藏，任一成立就停帧。
-const isPaused = () => document.hidden
-  || document.documentElement.dataset.scenePaused === '1'
-  || document.documentElement.dataset.sceneOffscreen === '1';
 const CHATTER_MIN = 8;
 const CHATTER_MAX = 20;
 
@@ -38,6 +33,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   let swing, den, toy;
   let walkerX = 0;
   // 动物定位换算成像素偏移，需要知道 .critters 的实际尺寸；尺寸变化时在 measureDepth 里更新。
+  const pixelRatio = Math.min(3, window.devicePixelRatio || 1);
   let hostWidth = 1;
   let hostHeight = 1;
   let hostBottom = 0;
@@ -407,20 +403,18 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   };
   setTimeout(visitBird, 2500);
   setInterval(visitBird, 16000);
+  const initialBox = sceneBox();
   const butterflies = [0, 1, 2].map(index => {
     const el = makeFlyingCritter('butterfly');
     el.style.setProperty('--flap', `${.28 + index * .06}s`);
     host.append(el);
-    const box = sceneBox();
-    return { el, x: box.width * (.25 + index * .22), y: box.height * (.55 + index * .05), tx: 0, ty: 0, wait: 0, phase: index * 2 };
+    return { el, x: initialBox.width * (.25 + index * .22), y: initialBox.height * (.55 + index * .05), tx: 0, ty: 0, wait: 0, phase: index * 2 };
   });
   function retarget(b) {
-    const box = sceneBox();
-    b.tx = box.width * (.1 + Math.random() * .8);
-    b.ty = box.height * (.42 + Math.random() * .42);
+    b.tx = hostWidth * (.1 + Math.random() * .8);
+    b.ty = hostHeight * (.42 + Math.random() * .42);
     b.wait = 2 + Math.random() * 3;
   }
-  butterflies.forEach(retarget);
 
   function chaseButterfly(agent) {
     agent.mode = 'chase-butterfly';
@@ -648,11 +642,9 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     const scale = depthScale(footDepth);
     const ls = scale.toFixed(3);
     const lf = String(agent.facing);
-    // 位置写成 translate，而不是 left/bottom：一只动物每帧改一次布局属性，
-    // 五只加起来就是每秒上百次重排。整数像素比较能挡掉亚像素抖动。
-    // translate 是不继承的表现属性，只影响这一个元素，不进样式继承链。
-    const px = Math.round(agent.x * hostWidth / 100);
-    const py = Math.round(agent.y * hostHeight / 100);
+    // 按设备像素取整，慢走时也能在高密度屏上平滑移动。
+    const px = Math.round(agent.x * hostWidth * pixelRatio / 100) / pixelRatio;
+    const py = Math.round(agent.y * hostHeight * pixelRatio / 100) / pixelRatio;
     const lx = `${px},${py}`;
     if (lx !== agent.lastXY) {
       agent.el.style.translate = `calc(-50% + ${px}px) ${-py}px`;
@@ -721,24 +713,22 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     measureDepth();
   }
 
-  let last = performance.now();
-  let lastDraw = 0;
+  const frames = createFrameClock(60);
   let motionFrame = 0;
-  let butterfliesHidden = false;
+  let lastOpacity = -1;
   function step(now) {
     motionFrame = requestAnimationFrame(step);
-    if (lastDraw && now - lastDraw < FRAME_MS - 1) return;
-    lastDraw = now;
-    const dt = Math.min(.08, (now - last) / 1000);
-    last = now;
-    // 尺寸用 measureDepth 缓存的 host 宽高，不再每帧 getBoundingClientRect：
-    // 每帧读一次渲染框会强制同步布局，而这里只需要宽高、且只有追蝴蝶的分支真的用到。
+    const elapsed = frames.tick(now);
+    if (elapsed === null) return;
+    const dt = Math.min(.08, elapsed);
     const night = Number.parseFloat(scene.style.getPropertyValue('--night')) || 0;
     const butterflyOpacity = Math.max(0, 1 - night * 1.3);
 
+    if (butterflyOpacity !== lastOpacity) {
+      lastOpacity = butterflyOpacity;
+      for (const b of butterflies) b.el.style.opacity = String(butterflyOpacity);
+    }
     if (butterflyOpacity > 0) {
-      butterfliesHidden = false;
-      const opacityText = String(butterflyOpacity);
       for (const b of butterflies) {
         b.wait -= dt;
         if (b.wait <= 0) retarget(b);
@@ -746,17 +736,15 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
         b.x += (b.tx - b.x) * dt * .5 + Math.cos(b.phase * 1.3) * 18 * dt;
         b.y += (b.ty - b.y) * dt * .5 + Math.sin(b.phase) * 22 * dt;
         b.el.style.transform = `translate(${b.x}px, ${b.y}px) rotate(${Math.sin(b.phase) * 12}deg)`;
-        b.el.style.opacity = opacityText;
       }
-    } else if (!butterfliesHidden) {
-      butterfliesHidden = true;
-      for (const b of butterflies) b.el.style.opacity = '0';
     }
 
     for (const a of agents) {
       if (a.eaten) continue;
       a.timer -= dt;
       if (toy?.dog === a && a.mode !== 'fetch') finishFetch();
+      // 原地动作由精灵动画播放。场地尺寸变化会由 measureDepth 单独重排。
+      if (a.timer > 0 && (a.mode === 'idle' || a.mode === 'pose')) continue;
       if (a.mode === 'busy') {
         if (a.timer <= 0) { a.mode = 'idle'; a.timer = rand(.8, 2); }
         continue;
@@ -827,12 +815,11 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   function updateMotion() {
     cancelAnimationFrame(motionFrame);
     motionFrame = 0;
-    lastDraw = 0;
+    frames.reset();
     if (isPaused()) return;
     if (motion.matches) {
       butterflies.forEach(b => { b.el.style.transform = `translate(${b.x}px, ${b.y}px)`; });
     } else {
-      last = performance.now();
       motionFrame = requestAnimationFrame(step);
     }
   }
@@ -933,7 +920,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   function petNear(walkerRect) {
     if (!walkerRect?.width || !walkerRect.height) return null;
     const walkerX = walkerRect.left + walkerRect.width / 2;
-    // 用渲染后的尺寸判断接触，透视缩放和横屏切换后仍以脚下的位置为准。
+    // 用渲染后的尺寸判断接触，透视缩放后仍以脚下的位置为准。
     const candidates = agents.filter(agent => !agent.eaten && agent.kind !== 'otter' && agent.mode !== 'busy')
       .map(agent => {
         const rect = agent.el.getBoundingClientRect();

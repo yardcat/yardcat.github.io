@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.47.12">
-  <link rel="stylesheet" href="./growth.css?v=1.10.13">
-  <script type="module" src="./garden.js?v=3.50.16"></script>
+  <link rel="stylesheet" href="./style.css?v=3.47.15">
+  <link rel="stylesheet" href="./growth.css?v=1.10.16">
+  <script type="module" src="./garden.js?v=3.50.20"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.50.16" hidden>v3.50.16</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.50.20" hidden>v3.50.20</span>
     </header>
 
     <div class="garden-layout">
@@ -131,7 +131,6 @@
               <use href="#scenery-fir" transform="translate(812 203) scale(.88 .96)"/>
               <use href="#scenery-broadleaf" transform="translate(918 202) scale(.98 .86)"/>
               <use href="#scenery-fir" transform="translate(966 202) scale(.78 .84)"/>
-              <use href="#scenery-blossom" transform="translate(1152 198) scale(1.22 1.1)"/>
               <use href="#scenery-fir" transform="translate(1188 200) scale(.95 1.06)"/>
             </g>
             <g class="wood-near">
@@ -142,7 +141,6 @@
               <use href="#scenery-broadleaf" transform="translate(356 211) scale(.76 .58)"/>
               <use href="#scenery-broadleaf" transform="translate(794 210) scale(.84 .64)"/>
               <use href="#scenery-fir" transform="translate(936 209) scale(.8 .84)"/>
-              <use href="#scenery-blossom" transform="translate(1078 207) scale(.86 .8)"/>
               <use href="#scenery-broadleaf" transform="translate(1176 208) scale(.98 .76)"/>
             </g>
             <!-- 右远角奶油墙红瓦小农舍：基线与檐口平行，右侧沿同一透视斜率向右上收拢 -->
@@ -302,13 +300,16 @@
             <clipPath id="river-shape">
               <path d="M0 18C180 8 380 22 600 14S1000 8 1200 20V106C1020 116 800 100 600 110S200 118 0 104Z"/>
             </clipPath>
+            <!-- 蒙版包在翻转组外，按各自影长渐隐，短桥影和长树影都能在末端融入水色。 -->
             <linearGradient id="reflection-fade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset=".1" stop-color="white"/>
-              <stop offset=".55" stop-color="white" stop-opacity=".72"/>
+              <stop offset="0" stop-color="white"/>
+              <stop offset=".22" stop-color="white" stop-opacity=".76"/>
+              <stop offset=".55" stop-color="white" stop-opacity=".32"/>
+              <stop offset=".82" stop-color="white" stop-opacity=".08"/>
               <stop offset="1" stop-color="white" stop-opacity="0"/>
             </linearGradient>
-            <mask id="reflection-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="120">
-              <rect width="1200" height="120" fill="url(#reflection-fade)"/>
+            <mask id="reflection-mask" maskContentUnits="objectBoundingBox">
+              <rect width="1" height="1" fill="url(#reflection-fade)"/>
             </mask>
             <!-- 横向折射比纵向明显，保留树根与岸线的接点。流动的亮纹仍由河面画布绘制。 -->
             <filter id="river-ripples" color-interpolation-filters="sRGB">
@@ -316,50 +317,83 @@
               <feColorMatrix values="1 0 0 0 0  0 .12 0 0 .44  0 0 0 0 0  0 0 0 0 1" result="waves"/>
               <feDisplacementMap in="SourceGraphic" in2="waves" scale="16" xChannelSelector="R" yChannelSelector="G"/>
             </filter>
-            <!-- 柳条共用一根弧线，枝组长短错开，冬天落叶后仍保留细枝。 -->
-            <g id="willow-sprig">
-              <path fill="none" stroke="currentColor" stroke-width="1.25" d="M0 0C-20 9-9 37-17 65"/>
-              <path class="willow-leaves" fill="currentColor" d="M-6 4Q-16 6-19 17Q-9 11-6 4
-                M-10 10Q-3 12-5 23Q-11 17-10 10M-12 16Q-20 20-20 31Q-12 25-12 16
-                M-12 23Q-5 28-7 37Q-13 32-12 23M-12 30Q-18 34-19 44Q-12 39-12 30
-                M-13 37Q-7 41-9 50Q-14 45-13 37M-14 44Q-19 48-21 57Q-14 53-14 44
-                M-15 51Q-10 55-13 63Q-17 59-15 51M-16 58Q-22 64-21 72Q-15 66-16 58"/>
+            <!-- 细枝从侧面弯出，叶尖沿水平方向错开。冬天只落叶，细枝留在母枝上。 -->
+            <g id="willow-strand" fill="currentColor">
+              <path d="M0 0C-13 10-8 26-11 40S-17 60-12 72" fill="none" stroke="currentColor" stroke-width="1.15"/>
+              <path class="willow-leaves" d="M-5 6Q-15 9-16 22Q-9 16-5 6M-9 14Q-3 18-5 30Q-10 24-9 14
+                M-9 21Q-17 25-17 37Q-10 31-9 21M-10 29Q-4 35-7 46Q-11 38-10 29
+                M-11 38Q-19 42-20 53Q-14 48-11 38M-13 45Q-8 51-11 61Q-15 54-13 45
+                M-14 53Q-20 60-18 69Q-14 62-14 53M-14 62Q-8 68-10 78Q-14 72-14 62"/>
             </g>
-            <g id="willow-bough">
-              <use href="#willow-sprig" transform="scale(1.55 .82)"/>
-              <use href="#willow-sprig" transform="scale(.51 .69)"/>
-              <use href="#willow-sprig" class="willow-tip"/>
-            </g>
-            <g id="bank-willow">
-              <ellipse class="scenery-shadow" cy="0" rx="23" ry="3"/>
-              <g class="willow-shade">
-                <use href="#willow-bough" transform="translate(-39 -69) scale(1.3 .96)"/>
-                <use href="#willow-bough" transform="translate(-17 -70) scale(1 .78)"/>
-                <use href="#willow-bough" transform="translate(27 -69) scale(-1 .79)"/>
-                <use href="#willow-bough" transform="translate(53 -57) scale(-1.08 .84)"/>
+            <linearGradient id="willow-bark" x1="0" y1=".4" x2="1" y2=".54">
+              <stop stop-color="#bc9761"/>
+              <stop offset=".42" stop-color="#886443"/>
+              <stop offset="1" stop-color="#543f39"/>
+            </linearGradient>
+            <linearGradient id="willow-crown" x1=".3" y1="0" x2=".57" y2="1">
+              <stop stop-color="var(--willow-tip)"/>
+              <stop offset=".42" stop-color="var(--willow-leaf)"/>
+              <stop offset="1" stop-color="var(--willow-shade)"/>
+            </linearGradient>
+            <g id="bank-willow" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse class="scenery-shadow" cy="0" rx="21" ry="3.2"/>
+              <g class="willow-leaves" fill="var(--willow-shade)">
+                <path d="M-61-33C-63-61-56-80-36-87Q-28-104-6-103C21-115 57-90 57-53
+                  Q53-63 48-66Q51-50 43-36Q43-51 37-55Q35-38 26-32Q31-52 19-58
+                  Q9-51 9-38Q5-54-10-56Q-20-51-24-38Q-25-51-20-63
+                  Q-34-57-36-31Q-41-43-38-53Q-48-45-49-19Q-55-33-51-52Z"/>
               </g>
-              <path fill="#675342" d="M-18 1Q-6-3-5-15C-3-30 12-36 5-54Q0-70 10-88Q5-69 14-55C21-38 6-25 6-13Q6-4 18 0L5-1 0 1-6-1Z"/>
-              <path fill="#a1845b" d="M-10-2Q-3-6-2-16C0-25 13-37 8-53C18-35 1-27 1-12L2-4-2-7Z"/>
-              <path fill="#675342" d="M10-37Q-13-45-28-63Q-48-81-68-57Q-52-85-28-68Q-8-52 9-49Z
-                M5-26Q27-38 36-54Q51-68 70-48Q55-73 35-59L16-43Z
-                M8-62Q-13-100-44-75Q-21-100 5-74L11-67ZM11-54Q17-91 49-77Q23-93 9-68Z"/>
-              <path fill="none" stroke="#78634b" stroke-width="2" stroke-linecap="round" d="M-42-69Q-34-84-14-83L-17-70M5-74L5-88Q13-94 21-80L27-69M35-79Q50-83 52-69L58-58"/>
+              <g class="willow-shade">
+                <use href="#willow-strand" transform="translate(-35 -76) scale(1.2 .91)"/>
+                <use href="#willow-strand" transform="translate(-21 -69) scale(.84 .74)"/>
+                <use href="#willow-strand" transform="translate(26 -65) scale(-.77 .6)"/>
+                <use href="#willow-strand" transform="translate(44 -73) scale(-1.1 .79)"/>
+              </g>
+              <!-- 老干向水面探出后回弯，右侧分叉与秋千横枝在同一高度衔接。 -->
+              <path fill="#694d39" d="M6-36C-8-47-18-71-35-73Q-56-77-65-51Q-60-83-34-77C-13-74-6-55 7-49Z
+                M-5-64Q-22-108-49-80Q-25-111-6-78Q-12-108 17-109Q-10-103 0-73Z
+                M5-59C4-78 20-105 44-83C23-95 9-78 10-54Z
+                M7-30C19-44 23-69 43-71Q57-73 65-56Q60-79 42-75C24-73 17-54 9-50Z"/>
+              <path fill="url(#willow-bark)" d="M-19 1C-4-4-10-15-2-28S4-47-4-64Q-14-86-6-99
+                Q-9-78 4-63C19-44 11-32 6-20Q0-5 17 0L6-1 1 1-5-1Z"/>
+              <path fill="#d4ae70" opacity=".8" d="M-13-1C-3-6-9-15 2-30Q-3-20-2-12L-5-5Z
+                M1-32Q8-45-2-61Q12-45 1-32ZM-55-70Q-37-86-17-64Q-37-82-55-70Z"/>
+              <path fill="none" stroke="#594337" stroke-width="1.3" d="M-2-4Q4-9 2-16Q1-22 7-30M6-40Q11-46 6-53"/>
+              <path fill="none" stroke="#816342" stroke-width="1.8" d="M-53-71Q-64-88-72-61M-29-91Q-29-109-47-97
+                M-6-96Q-2-114 18-107Q32-105 34-92M27-89Q50-96 54-72M45-73Q55-84 63-69"/>
+              <g class="winter-snowcap">
+                <path d="M-62-64Q-49-90-26-76L-37-75Q-47-78-52-71ZM-48-81Q-30-105-14-89Q-22-89-28-87L-36-88Z
+                  M-9-96Q-4-118 20-108L9-106Q4-108-9-96ZM11-78Q22-101 43-84L31-87Q22-84 19-86Z
+                  M26-63Q47-91 62-63Q51-74 47-71L42-73Z"/>
+              </g>
               <g class="willow-leaves">
-                <path fill="var(--willow-shade)" d="M-70-42Q-74-68-48-76Q-32-96-10-90Q12-104 34-88Q58-82 66-58Q74-42 62-36Q46-46 28-44Q4-40-18-45Q-44-40-70-42Z" opacity=".92"/>
-                <path fill="var(--willow-leaf)" d="M-64-54Q-60-76-38-78Q-22-96-2-88Q18-100 38-82Q54-78 60-58Q44-68 28-60Q12-74-6-66Q-28-78-46-64Q-56-62-64-54Z"/>
-                <path fill="var(--willow-tip)" d="M-42-74Q-28-94-4-88Q16-100 36-82Q16-90-2-79Q-22-88-42-74Z" opacity=".88"/>
+                <path fill="url(#willow-crown)" d="M-72-36C-71-57-78-80-51-87C-43-105-29-109-14-107
+                  C2-125 31-114 38-98C57-97 65-76 62-56Q57-74 49-77Q55-65 49-48
+                  Q46-76 32-79Q39-66 34-57Q27-83 14-88Q19-76 12-62Q12-75 4-81
+                  C-9-74-6-58-16-48Q-12-68-18-77Q-31-69-33-55Q-36-74-31-82
+                  C-46-75-41-54-51-38Q-48-57-54-67Q-62-61-62-45L-66-57Z"/>
+                <path fill="var(--willow-leaf)" d="M-67-61Q-62-90-35-89C-51-81-47-68-56-53L-56-72Q-64-68-67-61Z
+                  M-21-67Q-24-98 5-104Q-9-94-8-72L-13-83ZM21-99Q51-101 56-71Q50-85 38-85L40-76Q32-94 21-99Z"/>
+                <path fill="var(--willow-tip)" opacity=".85" d="M-54-84Q-42-107-19-103Q-35-100-42-88L-42-94Z
+                  M-28-90Q-8-126 21-110Q6-112-2-102L0-108Q-15-104-28-90Z
+                  M14-105Q30-110 40-91Q30-100 23-99ZM-71-61Q-69-82-51-84Q-63-78-71-61Z"/>
               </g>
               <g class="willow-fronds">
-                <use href="#willow-bough" transform="translate(-53 -70) scale(1.22 1.03)"/>
-                <use href="#willow-bough" transform="translate(-32 -78) scale(1.16 1.05)"/>
-                <use href="#willow-bough" transform="translate(-14 -83) scale(.95 .86)"/>
-                <use href="#willow-bough" transform="translate(5 -88) scale(.84 .69)"/>
-                <use href="#willow-bough" transform="translate(13 -90) scale(-.8 .74)"/>
-                <use href="#willow-bough" transform="translate(35 -79) scale(-.85 .97)"/>
-                <use href="#willow-bough" transform="translate(52 -69) scale(-1.15 1.02)"/>
-                <use href="#willow-bough" transform="translate(67 -52) scale(-.95 .76)"/>
+                <use href="#willow-strand" transform="translate(-58 -76) scale(1.1 .94)"/>
+                <use href="#willow-strand" transform="translate(-52 -72) scale(.77 .77)"/>
+                <use href="#willow-strand" transform="translate(-31 -92) scale(1.07 .97)"/>
+                <use href="#willow-strand" transform="translate(-16 -86) scale(.72 .57)"/>
+                <use href="#willow-strand" transform="translate(12 -84) scale(-.62 .54)"/>
+                <use href="#willow-strand" transform="translate(34 -87) scale(-.89 .82)"/>
+                <use href="#willow-strand" transform="translate(54 -72) scale(-.9 .77)"/>
               </g>
-              <path class="winter-snowcap" d="M-66-61Q-50-84-28-68L-43-71-53-68ZM-44-75Q-21-100 5-74L-12-80-23-79-30-81ZM12-72Q30-93 49-77L33-79 28-76 23-77ZM33-57Q54-76 70-48L55-58 45-57 42-60Z"/>
+              <g class="willow-tip">
+                <use href="#willow-strand" transform="translate(-48 -82) scale(.83 .98)"/>
+                <use href="#willow-strand" transform="translate(-29 -91) scale(.63 .64)"/>
+                <use href="#willow-strand" transform="translate(-5 -98) scale(.88 .78)"/>
+                <use href="#willow-strand" transform="translate(25 -88) scale(-.69 .68)"/>
+                <use href="#willow-strand" transform="translate(47 -86) scale(-.71 .92)"/>
+              </g>
             </g>
             <g id="far-bank-stone">
               <path class="bank-stone-base" d="m-15 0 3-7 10-5 10 1 7 5 3 6-13 2Z"/>
@@ -376,7 +410,7 @@
               <path d="M-49 31Q-30 4-14 1T31-1" fill="none" stroke="#654531" stroke-width="8"/>
               <path d="M-46 25Q-30 3-14 0T30-2" fill="none" stroke="#b98550" stroke-width="3"/>
               <path d="M-24 3q8-20 22-18M12-1q8-10 16-9" fill="none" stroke="#786342" stroke-width="2.5"/>
-              <path d="M-16-8q3-13 19-9Q-1-8-16-8M16-5Q26-23 40-14Q33-5 16-5M26 0Q40-4 45 7Q35 8 26 0" fill="var(--willow-leaf,#669348)"/>
+              <path class="willow-leaves" d="M-16-8q3-13 19-9Q-1-8-16-8M16-5Q26-23 40-14Q33-5 16-5M26 0Q40-4 45 7Q35 8 26 0" fill="var(--willow-leaf,#669348)"/>
               <path d="M-24-5v11m4-12V5M20-7v11m4-11V4" stroke="#ffe3a0" stroke-width="2.5"/>
               <g class="swing-seat">
                 <path d="M-22 3l-3 53h50L22 3" fill="none" stroke="#713e24" stroke-width="4.5"/>
@@ -414,7 +448,7 @@
           </defs>
           <!-- 按水线高度分组，倒影围绕各组的落脚点翻转。 -->
           <g id="bank-ends">
-            <use href="#bank-willow" transform="translate(120 18) scale(.92)"/>
+            <use href="#bank-willow" transform="translate(120 18) scale(.94 1.03)"/>
             <g id="swing-plank" transform="translate(158 10) rotate(-6)" style="display:none">
               <rect width="45" height="8" rx="2" fill="#d59658" stroke="#795235" stroke-width="2"/>
               <path d="M5 3h14M32 4h7" stroke="#f9d48c" stroke-width="2"/>
@@ -434,8 +468,9 @@
             </g>
           </g>
           <g id="bank-east">
-            <use class="bank-willow-right" href="#bank-willow" transform="translate(996 15) scale(-.86 .84)"/>
-            <use href="#bank-willow" transform="translate(1078 17) scale(.68 .7)"/>
+            <!-- 两株高低错开，给右岸中央可升级的小屋留出屋顶和门前的位置。 -->
+            <use href="#bank-willow" transform="translate(946 15) scale(.53 .62)"/>
+            <use href="#bank-willow" transform="translate(1065 17) scale(-.75 .86)"/>
             <g class="far-bank-stones">
               <use href="#far-bank-stone" transform="translate(838 17) scale(.9 .55)"/>
               <use href="#far-bank-stone" transform="translate(1024 19) scale(1.05 .65)"/>
@@ -447,32 +482,38 @@
             <g class="river-ice">
               <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
             </g>
-            <g class="river-reflection" mask="url(#reflection-mask)">
-              <g transform="translate(0 18) scale(1 -.42) translate(0 -260)" opacity=".52">
-                <use href="#mountain-far"/>
-                <use href="#far-snowcap"/>
-                <use href="#mountain-mid"/>
-                <use href="#mid-snowcap"/>
-                <use href="#mountain-near"/>
+            <g class="river-reflection">
+              <g mask="url(#reflection-mask)">
+                <g transform="translate(0 18) scale(1 -.42) translate(0 -260)" opacity=".52">
+                  <use href="#mountain-far"/>
+                  <use href="#far-snowcap"/>
+                  <use href="#mountain-mid"/>
+                  <use href="#mid-snowcap"/>
+                  <use href="#mountain-near"/>
+                </g>
               </g>
-              <g transform="translate(0 18) scale(1 -.58) translate(0 -210)">
-                <use href="#scenery-forest"/>
+              <g mask="url(#reflection-mask)">
+                <g transform="translate(0 18) scale(1 -.58) translate(0 -210)">
+                  <use href="#scenery-forest"/>
+                </g>
+                <!-- 石拱桥圆拱倒影：锚定桥底中心至右岸水线 x=858 -->
+                <g transform="translate(858 18) scale(.76 -.62) translate(-120 -94)" opacity=".68">
+                  <path fill="#b4b0a0" d="M6 84Q60 46 120 44T234 84V94H172A52 42 0 0 0 68 94H6Z"/>
+                  <path fill="#455659" opacity=".52" d="M68 94A52 42 0 0 1 172 94Z"/>
+                </g>
+                <!-- 左岸木屋暖光倒影：匹配新透视轮廓，锚定屋底中心至左岸水线 x=228 -->
+                <g transform="translate(228 18) scale(.78 -.54) translate(-70 -94)" opacity=".62">
+                  <path fill="#dfd0b8" d="M28 60 57 38 86 60V94H28Z"/>
+                  <path fill="#bca388" d="M86 60 112 52V86L86 94Z"/>
+                  <path fill="#a35d4b" d="M22 60 57 32 90 26 118 49 86 60 57 38 28 60Z"/>
+                  <rect x="63" y="72" width="13" height="11" class="cottage-window"/>
+                  <ellipse cx="99" cy="69.5" rx="3" ry="4" class="cottage-window"/>
+                </g>
               </g>
-              <!-- 石拱桥圆拱倒影：锚定桥底中心至右岸水线 x=858 -->
-              <g transform="translate(858 18) scale(.76 -.62) translate(-120 -94)" opacity=".68">
-                <path fill="#b4b0a0" d="M6 84Q60 46 120 44T234 84V94H172A52 42 0 0 0 68 94H6Z"/>
-                <path fill="#455659" opacity=".52" d="M68 94A52 42 0 0 1 172 94Z"/>
+              <g mask="url(#reflection-mask)">
+                <use href="#bank-ends" transform="translate(0 18) scale(1 -.72) translate(0 -18)"/>
+                <use href="#bank-east" transform="translate(0 16) scale(1 -.72) translate(0 -16)"/>
               </g>
-              <!-- 左岸木屋暖光倒影：匹配新透视轮廓，锚定屋底中心至左岸水线 x=228 -->
-              <g transform="translate(228 18) scale(.78 -.54) translate(-70 -94)" opacity=".62">
-                <path fill="#dfd0b8" d="M28 60 57 38 86 60V94H28Z"/>
-                <path fill="#bca388" d="M86 60 112 52V86L86 94Z"/>
-                <path fill="#a35d4b" d="M22 60 57 32 90 26 118 49 86 60 57 38 28 60Z"/>
-                <rect x="63" y="72" width="13" height="11" class="cottage-window"/>
-                <ellipse cx="99" cy="69.5" rx="3" ry="4" class="cottage-window"/>
-              </g>
-              <use href="#bank-ends" transform="translate(0 18) scale(1 -.72) translate(0 -18)"/>
-              <use href="#bank-east" transform="translate(0 16) scale(1 -.72) translate(0 -16)"/>
             </g>
             <g class="river-ice">
               <path class="ice-edge" d="M0 18C180 8 380 22 600 14S1000 8 1200 20M1200 106C1020 116 800 100 600 110S200 118 0 104"/>
@@ -488,7 +529,7 @@
         <svg class="river-lotus" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
           <g transform="translate(178 72)"><ellipse rx="19" ry="6" fill="#4f8b63"/><path d="M0 0 18-3 14 4Z" fill="#77b6bd"/><ellipse cx="-3" cy="-3" rx="6" ry="4" fill="#ffc4d6"/><ellipse cx="4" cy="-3" rx="5" ry="3.5" fill="#fff0f5"/><circle cx="0" cy="-3" r="2" fill="#ffe17c"/></g>
           <g transform="translate(216 84) scale(.75)"><ellipse rx="19" ry="6" fill="#47805a"/><path d="M0 0 17-3 13 4Z" fill="#6aaab3"/></g>
-          <g transform="translate(998 68)"><ellipse rx="20" ry="6" fill="#4f8b63"/><path d="M0 0-18-2-14 4Z" fill="#77b6bd"/><ellipse cx="2" cy="-3" rx="6" ry="4" fill="#ffccd9"/><circle cx="1" cy="-3" r="2" fill="#ffe484"/></g>
+          <g transform="translate(998 68)"><ellipse rx="20" ry="6" fill="#4f8b63"/><path d="M0 0-18-2-14 4Z" fill="#77b6bd"/></g>
           <g transform="translate(1036 82) scale(.8)"><ellipse rx="18" ry="5.5" fill="#457d59"/></g>
         </svg>
         <div class="meadow" id="dig-meadow" aria-hidden="true"></div>
@@ -652,16 +693,17 @@
             <path d="M39 96l12 6m-8-13 12 6m-6-22-3 11m12-9-2 11" stroke="#ffdc92" stroke-width="3"/>
             <path d="M13 127q11-12 27-1t30 1q29-12 41 0-49 12-98 0" fill="#edf8ff"/>
           </svg>
+          <canvas class="leaf-layer" id="ground-leaves" aria-hidden="true"></canvas>
           <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
           <button type="button" class="shasha-walker" id="shasha-walker" aria-label="和沙沙说话，查看体力与技能" aria-haspopup="dialog" aria-controls="shasha-dialog" hidden>
             <span class="shasha-walk-sway"><span class="shasha-walk-sprite"></span></span>
           </button>
-          <button type="button" class="garden-prop yard-liu-guard" id="liu-guard" data-ground=".94" aria-label="护卫柳随风，查看战备与防卫" aria-haspopup="dialog" aria-controls="liu-dialog" title="护卫 · 柳随风">
+          <button type="button" class="garden-prop yard-liu-guard" id="liu-guard" data-ground=".965" aria-label="护卫柳随风，查看战备与防卫" aria-haspopup="dialog" aria-controls="liu-dialog" title="护卫 · 柳随风">
             <span class="liu-guard-bars" id="liu-guard-bars" aria-hidden="true">
               <span class="liu-bar is-hp"><span class="liu-bar-track"><i id="liu-hp-fill"></i></span><b id="liu-hp-text">—</b></span>
               <span class="liu-bar is-mp"><span class="liu-bar-track"><i id="liu-mp-fill"></i></span><b id="liu-mp-text">—</b></span>
             </span>
-            <img src="./visitors/liu-suifeng.webp" alt="" decoding="async" data-foot>
+            <img src="./visitors/liu-suifeng-guard.webp?v=2" width="288" height="480" alt="" decoding="async" data-foot>
             <span class="liu-guard-tag" id="liu-guard-tag">护卫 · 柳随风</span>
           </button>
           <div class="garden-prop hearth" data-ground=".86">
@@ -938,9 +980,11 @@
       <path d="M50-2Q180 10 374-6V17H50" fill="#c3ca81"/>
       <path d="M50 13Q130 8 235 14T374 11V52H50Z" fill="#84b7a3"/>
       <path d="M286 20h31m-54 6h43m-11 7h26m-78 8h42M62 31h45m-19 8h44" stroke="#ffeecc" stroke-width="2.5" stroke-linecap="round"/>
-      <g transform="translate(0 24) scale(1 -.6)" opacity=".28">
-        <use href="#bank-willow" transform="translate(156 12)"/>
-        <use href="#willow-swing-art" transform="translate(210 -61)"/>
+      <g mask="url(#reflection-mask)" opacity=".4">
+        <g transform="translate(0 12) scale(1 -.33) translate(0 -12)">
+          <use href="#bank-willow" transform="translate(156 12)"/>
+          <use href="#willow-swing-art" transform="translate(210 -61)"/>
+        </g>
       </g>
       <use href="#bank-willow" transform="translate(156 12)"/>
       <use href="#willow-swing-art" transform="translate(210 -61)"/>

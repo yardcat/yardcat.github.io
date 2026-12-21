@@ -1,10 +1,11 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.5.0';
 ﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.2.1';
-import { createLeafLayer } from './leaves.js?v=3.1.15';
+import { createSceneView } from './scene-motion.js?v=1.0.0';
+import { createLeafLayer } from './leaves.js?v=3.1.16';
 import { createGroundDepth } from './ground-depth.js?v=1.0.0';
-import { createCritters } from './animals.js?v=3.8.5';
+import { createCritters } from './animals.js?v=3.8.6';
 import { createSky } from './sky.js?v=3.1.6';
-import { createFx } from './fx.js?v=3.1.3';
+import { createFx } from './fx.js?v=3.1.4';
 import { createFireworks } from './fireworks.js?v=3.6.1';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
 import { createBarrage } from './barrage.js?v=3.4.12';
@@ -13,14 +14,14 @@ import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import { mountTreasure } from './treasure.js?v=3.29.2';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.11';
-import { createShashaPerformance } from './shasha-performance.js?v=1.7.2';
+import { createShashaPerformance } from './shasha-performance.js?v=1.7.4';
 import { createVisitors } from './visitors.js?v=1.8.2';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.16';
-import { createRiver } from './river.js?v=1.0.4';
+import { createRiver } from './river.js?v=1.0.5';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.8';
-import { createSurvival } from './garden-survival.js?v=1.3.7';
+import { createSurvival } from './garden-survival.js?v=1.3.9';
 import { createFarm } from './garden-farm.js?v=1.3.6';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
@@ -48,13 +49,15 @@ const feedback = document.querySelector('#feedback');
 const actionsBar = document.querySelector('#garden-actions');
 const actionsToggle = document.querySelector('#actions-toggle');
 const scene = document.querySelector('#scene');
+const MOBILE_LAYOUT = matchMedia('(max-width: 800px), (max-width: 950px) and (pointer: coarse)');
+const sceneView = createSceneView(scene, document.querySelector('#scene-scroll'), MOBILE_LAYOUT);
 const themeColor = document.querySelector('meta[name="theme-color"]');
 let mahjong;
 for (const description of document.querySelectorAll('[data-garden-copy]')) {
   description.textContent = PAGE_DESCRIPTIONS[description.dataset.gardenCopy];
 }
 const seasons = createSeasons(scene);
-const leaves = createLeafLayer(document.querySelector('#leaf-layer'), scene, artwork);
+const leaves = createLeafLayer(document.querySelector('#leaf-layer'), document.querySelector('#ground-leaves'), scene, artwork);
 const sky = createSky(scene, {
   onPeriodChange(period) {
     document.documentElement.dataset.period = period;
@@ -65,9 +68,9 @@ const sky = createSky(scene, {
   },
 });
 const waterline = document.querySelector('#river-shape path');
-createRiver(document.querySelector('#river-motion'), scene, sky.state, waterline);
+createRiver(document.querySelector('#river-motion'), scene, sky.state, waterline, sceneView);
 createRailway(document.querySelector('#railway'));
-const fx = createFx(document.querySelector('#fx-layer'), scene, sky);
+const fx = createFx(document.querySelector('#fx-layer'), scene, sky, sceneView);
 const fireworks = createFireworks(document.querySelector('#firework-layer'), scene);
 const identity = createChimeIdentity();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -84,21 +87,6 @@ function notify(text, tone = 'success') {
 }
 
 // 手机底栏可以向左收成一枚把手，点一下再弹出来；桌面端菜单在面板里，始终展开。
-const MOBILE_LAYOUT = matchMedia('(max-width: 800px), (max-width: 950px) and (pointer: coarse)');
-const sceneScroll = document.querySelector('#scene-scroll');
-if (sceneScroll) {
-  // 转屏时仍对准原来的位置，初次打开从石径和银杏开始看。
-  let previous;
-  const resize = new ResizeObserver(() => {
-    const width = sceneScroll.clientWidth;
-    const span = sceneScroll.scrollWidth;
-    const focus = previous ? (sceneScroll.scrollLeft + previous.view / 2) / previous.span : .5;
-    if (MOBILE_LAYOUT.matches && span > width) sceneScroll.scrollLeft = span * focus - width / 2;
-    previous = span > width ? { view: width, span } : null;
-  });
-  resize.observe(sceneScroll);
-  resize.observe(scene);
-}
 const ACTIONS_COLLAPSED_KEY = 'garden-actions-collapsed:v1';
 
 function readActionsCollapsed() {
@@ -811,8 +799,9 @@ const overlayObserver = new MutationObserver(() => syncScenePause());
 overlayObserver.observe(document.body, {
   subtree: true,
   attributes: true,
-  attributeFilter: ['open', 'hidden'],
+  attributeFilter: ['open'],
 });
+if (pouchPanelEl) overlayObserver.observe(pouchPanelEl, { attributes: true, attributeFilter: ['hidden'] });
 document.addEventListener('visibilitychange', () => syncScenePause());
 syncScenePause();
 // 用 rootMargin 提前一点恢复，滑回场景时不会先看到一帧静止画面。
@@ -1092,13 +1081,16 @@ scene.addEventListener('click', event => {
   }
 });
 
+// 横向触摸滑动交给浏览器。鼠标光晕的局部变量也不用让整个场景继承。
+const pointerGlow = scene.querySelector('.pointer-glow');
 scene.addEventListener('pointermove', event => {
+  if (event.pointerType === 'touch') return;
   const box = scene.getBoundingClientRect();
-  scene.style.setProperty('--mx', `${event.clientX - box.left}px`);
-  scene.style.setProperty('--my', `${event.clientY - box.top}px`);
-  scene.style.setProperty('--glow-o', '1');
-});
-scene.addEventListener('pointerleave', () => scene.style.setProperty('--glow-o', '0'));
+  pointerGlow.style.setProperty('--mx', `${event.clientX - box.left}px`);
+  pointerGlow.style.setProperty('--my', `${event.clientY - box.top}px`);
+  pointerGlow.style.setProperty('--glow-o', '1');
+}, { passive: true });
+scene.addEventListener('pointerleave', () => pointerGlow.style.setProperty('--glow-o', '0'));
 
 // 禁用页面文本选择与复制，保留输入框编辑与选字能力。
 for (const type of ['selectstart', 'copy', 'cut']) {

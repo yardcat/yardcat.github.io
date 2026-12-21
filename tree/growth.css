@@ -462,16 +462,16 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 
 /* 常驻护卫柳随风：平时守护小院，猛兽来袭切至警备迎战；访客本尊来送礼/叙旧时自动让位避免重影。 */
 .yard-liu-guard {
-  left: 59%;
+  left: 61.5%;
   bottom: 20%;
-  width: clamp(4.6rem, 9.8cqw, 7.6rem);
+  /* 去掉透明边距，护卫高 445/288 个图宽，沙沙高 313/240 个图宽，身高差约一成。 */
+  width: calc(var(--shasha-walk-width) * .93);
   translate: -50% 0;
   padding: 0;
   border: 0;
   background: transparent;
   pointer-events: auto;
-  display: grid;
-  justify-items: center;
+  display: block;
   text-align: center;
   cursor: pointer;
   touch-action: manipulation;
@@ -484,8 +484,8 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   z-index: -1;
   left: 14%;
   right: 14%;
-  bottom: 2%;
-  height: 14%;
+  bottom: -2.5%;
+  height: 12%;
   border-radius: 50%;
   background: radial-gradient(ellipse at 50% 52%, var(--actor-shadow-core, rgba(24, 38, 28, .54)) 0%, var(--actor-shadow-soft, rgba(32, 50, 38, .28)) 50%, transparent 75%);
   pointer-events: none;
@@ -497,8 +497,10 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   display: block;
   width: 100%;
   height: auto;
+  /* 护卫站在石径右侧，面朝沙沙。翻转立绘时保持头顶数值和脚下名牌正向。 */
+  scale: -1 1;
   filter: drop-shadow(0 .16rem .22rem rgba(24, 34, 28, .24));
-  transform-origin: center bottom;
+  transform-origin: center 96.5%;
 }
 .yard-liu-guard.is-alert img { filter: drop-shadow(0 0 .36rem rgba(238, 92, 108, .55)) drop-shadow(0 .22rem .3rem rgba(42, 22, 22, .38)); }
 /* 随风命与法悬浮显示在护卫头顶，日夜间保持磨玻璃高可读性。 */
@@ -551,7 +553,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .liu-guard-tag {
   position: absolute;
   left: 50%;
-  top: calc(100% - .35rem);
+  top: 100%;
   translate: -50% 0;
   padding: .12rem .48rem;
   border: 1px solid rgba(255, 255, 255, .65);
@@ -605,7 +607,8 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   width: 3rem;
   height: 3rem;
   border-radius: .9rem;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: center 6%;
   border: 1px solid var(--ios-glass-edge, var(--ui-line));
   background: var(--ios-glass-card, rgba(255, 255, 255, .72));
 }
@@ -1076,8 +1079,8 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .beast-alert { top: calc(6.95rem + env(safe-area-inset-top)); max-width: calc(100% - 2rem); font-size: .76rem; }
   .yard-beast { left: 63%; bottom: clamp(6.7rem, 15.6vh, 8.4rem); width: clamp(5.8rem, 23vw, 7.4rem); }
   .yard-beast .beast-tag { padding: .1rem .44rem; font-size: .68rem; }
-  /* 窄屏横向只显示场景约四分之一宽，适当内收护卫与头顶血蓝条，避免贴右缘或压住右侧动物。 */
-  .yard-liu-guard { left: 56%; width: clamp(3.9rem, 8cqw, 5.4rem); }
+  /* 窄屏内收护卫与头顶血蓝条，避免贴右缘或压住右侧动物。 */
+  .yard-liu-guard { left: max(58%, calc(53% + var(--shasha-walk-width) * .72)); }
   .liu-guard-bars { min-width: 4.2rem; padding: .18rem .3rem; gap: .12rem; }
   .liu-bar { grid-template-columns: minmax(1.9rem, 1fr) auto; font-size: .54rem; }
   .liu-guard-tag { padding: .1rem .4rem; font-size: .64rem; }
@@ -1095,14 +1098,6 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
     /* 宽度上限不超过当前视口，底边距抬高至操作栏上方，确保「菜圃 / 牧场」木牌完整露出。 */
     --field-width: min(31cqw, 26rem, calc(100vw - 1.5rem));
     --field-bottom: max(4%, calc(var(--scene-bottom-inset) + 4.5rem));
-  }
-}
-@media (max-width: 950px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
-  .beast-alert { top: calc(4.1rem + env(safe-area-inset-top)); }
-  .yard-liu-guard { bottom: max(22%, calc(var(--scene-bottom-inset, 1rem) + 5rem)); }
-  .scene-depth {
-    --field-width: min(31cqw, 46dvh, calc(100vw - 1.5rem));
-    --field-bottom: max(4%, calc(var(--scene-bottom-inset, 1rem) + 4.1rem));
   }
 }
 
