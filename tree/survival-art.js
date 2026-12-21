@@ -210,223 +210,122 @@ export function houseSvg(level = 1) {
   return svgEl('0 0 140 112', `<defs>${defs}</defs>${inner}`, 'house-art');
 }
 
-// ---------- 2. 房屋装扮小游戏：斜角等距微缩立体屋背景（1200×720，支持墙纸/地板切换） ----------
-// 统一 2:1 斜角坐标系：F_left(210,488) -> F_back(708,356) -> F_right(1004,472) -> F_front(506,604)
-const ISO = {
-  lx: 210, ly: 488,
-  ux: 498, uy: -132, // 左后主长墙方向向量（斜率 -0.265）
-  vx: 296, vy: 116,  // 右侧短侧墙方向向量（斜率 +0.392）
-};
-const isoPt = (s, t, h = 0) => [
-  ISO.lx + s * ISO.ux + t * ISO.vx,
-  ISO.ly + s * ISO.uy + t * ISO.vy - h,
+// 对应插画的 1120 × 760 画布。只给家具可见的部分留触点，地毯的触点避开茶几。
+const slots = [
+  ['furn-bed', 310, 390, 192, 123],
+  ['furn-shelf', 138, 392, 113, 177],
+  ['furn-lamp', 543, 239, 65, 137],
+  ['furn-window', 663, 198, 142, 92],
+  ['furn-painting', 827, 247, 84, 74],
+  ['furn-hearth', 792, 388, 119, 106],
+  ['furn-rug', 553, 548, 72, 54],
+  ['furn-table', 468, 494, 117, 96],
+  ['furn-sofa', 360, 565, 173, 84],
 ];
-const ptStr = (s, t, h = 0) => {
-  const [x, y] = isoPt(s, t, h);
-  return `${x.toFixed(1)},${y.toFixed(1)}`;
-};
-const isoPoly = (pts, fill, extra = '') =>
-  `<polygon points="${pts.map(([s, t, h]) => ptStr(s, t, h)).join(' ')}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
+export const ROOM_FURNITURE = slots.map(([id]) => id);
 
-// 小盆栽微缩矢量（点缀墙头、窗台与地面角落，还原治愈微缩屋质感）
-const miniPot = (x, y, s = 1, leaf = '#6d9b58', flower = '') =>
-  `<g transform="translate(${x} ${y}) scale(${s})">`
-  + oval(0, 3, 13, 4.5, '#3b261628')
-  + path('M-9 2 -11-11H11L9 2Z', '#c9825b', 1.1, '#8c5338')
-  + rect(-12, -14, 24, 5, 2.2, '#da966e', 'stroke="#8c5338" stroke-width="1"')
-  + path('M0-13Q-14-20-12-30Q-3-26 0-16Q4-30 13-28Q15-18 2-13Z', leaf)
-  + path('M-1-13Q-8-24-2-32Q5-24 2-13Z', '#8ec06c')
-  + (flower ? oval(-5, -24, 2.4, 2.4, flower) + oval(6, -22, 2.1, 2.1, flower) : '')
-  + '</g>';
+export function createHouseRoom(items, select) {
+  const element = document.createElement('div');
+  element.className = 'house-iso-viewport';
+  const stage = document.createElement('div');
+  stage.className = 'house-iso-stage';
+  element.append(stage);
+  const buttons = new Map();
+  let drawing;
+  let current;
 
-export function roomBackdropSvg(level = 1, night = false, decor = {}) {
-  const lv = Math.max(1, Math.min(3, level));
-  const p = `rm${++svSeq}_`;
-  const palettes = {
-    1: { wallA: '#edd2bd', wallB: '#dcb89e', dado: '#cbb0a0', trim: '#b8947d', floorA: '#dfbe9f', floorB: '#c59d7a', plank: '#a67f5e', beam: '#a6774d' },
-    2: { wallA: '#e4ecdf', wallB: '#cbd9c2', dado: '#b4c5aa', trim: '#8aa07e', floorA: '#d9be9d', floorB: '#ba9972', plank: '#997a57', beam: '#8a684a' },
-    3: { wallA: '#ebe4f3', wallB: '#d4c9e3', dado: '#bfb2d4', trim: '#9888b2', floorA: '#d5b99b', floorB: '#b29172', plank: '#8e6f56', beam: '#735c7c' },
-  };
-  const pal = { ...palettes[lv], ...(decor.wall ?? {}), ...(decor.floor ?? {}) };
-  const floorStyle = decor.floor?.style ?? 'plank';
+  for (const [id, x, y, w, h] of slots) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.hidden = true;
+    button.className = 'house-slot';
+    button.style.left = x / 1120 * 100 + '%';
+    button.style.top = y / 760 * 100 + '%';
+    button.style.width = w / 1120 * 100 + '%';
+    button.style.height = h / 760 * 100 + '%';
+    button.addEventListener('click', () => select(id));
+    buttons.set(id, button);
+    stage.append(button);
+  }
 
-  const defs = grad(p + 'wl', [[0, night ? '#3c4566' : pal.wallA], [1, night ? '#2b324e' : pal.wallB]])
-    + grad(p + 'wr', [[0, night ? '#2a304a' : pal.dado], [1, night ? '#1f243b' : '#9c92a4']])
-    + grad(p + 'fl', [[0, night ? '#695248' : pal.floorA], [1, night ? '#4e3b35' : pal.floorB]])
-    + grad(p + 'sky', [[0, night ? '#182447' : '#a8dcf8'], [1, night ? '#30477c' : '#e6f5ff']])
-    + rGrad(p + 'sun', [[0, '#fff7cf', .55], [.55, '#ffe4a8', .22], [1, '#ffe4a8', 0]])
-    + rGrad(p + 'glow', [[0, '#ffe89c', .9], [.5, '#ffca6b', .35], [1, '#ffca6b', 0]])
-    + `<filter id="${p}blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="12"/></filter>`;
-
-  // 左后墙斜率矩阵（贴左墙绘制门窗与梁架）
-  const wallMat = (s, h = 0) => {
-    const [x, y] = isoPt(s, 0, h);
-    return `matrix(1 -0.265 0 1 ${x.toFixed(1)} ${y.toFixed(1)})`;
-  };
-  // 右侧墙斜率矩阵（贴右墙绘制花窗/壁炉背板）
-  const sideMat = (t, h = 0) => {
-    const [x, y] = isoPt(1, t, h);
-    return `matrix(1 0.392 0 1 ${x.toFixed(1)} ${y.toFixed(1)})`;
-  };
-
-  // 地板材质纹样（沿平行四边形精确插值）
-  let floorPattern = '';
-  if (floorStyle === 'checker') {
-    for (let i = 0; i < 8; i += 1) {
-      for (let j = 0; j < 6; j += 1) {
-        if ((i + j) % 2 !== 0) continue;
-        floorPattern += isoPoly([
-          [i / 8, j / 6], [(i + 1) / 8, j / 6], [(i + 1) / 8, (j + 1) / 6], [i / 8, (j + 1) / 6],
-        ], night ? '#ffffff' : '#fff8ea', `opacity="${night ? .08 : .34}"`);
-      }
+  function update(state) {
+    current = state;
+    const { wall, floor, level, season, period, placed, selected, sleeping, walker } = state;
+    element.dataset.period = period;
+    element.dataset.season = season;
+    element.dataset.level = level;
+    element.classList.toggle('is-sleeping', sleeping);
+    for (const key of ['wallA', 'wallB', 'trim', 'dado', 'beam']) {
+      element.style.setProperty('--' + key, wall[key]);
     }
-  } else if (floorStyle === 'stone') {
-    for (let j = 0; j <= 6; j += 1) {
-      floorPattern += `<line x1="${isoPt(0, j / 6)[0].toFixed(1)}" y1="${isoPt(0, j / 6)[1].toFixed(1)}" x2="${isoPt(1, j / 6)[0].toFixed(1)}" y2="${isoPt(1, j / 6)[1].toFixed(1)}" stroke="${night ? '#332d2b' : pal.plank}" stroke-width="1.6" opacity=".32"/>`;
+    for (const key of ['floorA', 'floorB', 'plank']) {
+      element.style.setProperty('--' + key, floor[key]);
     }
-    for (let i = 1; i < 7; i += 1) {
-      floorPattern += `<line x1="${isoPt(i / 7, 0)[0].toFixed(1)}" y1="${isoPt(i / 7, 0)[1].toFixed(1)}" x2="${isoPt(i / 7, 1)[0].toFixed(1)}" y2="${isoPt(i / 7, 1)[1].toFixed(1)}" stroke="${night ? '#332d2b' : pal.plank}" stroke-width="1.4" opacity=".26"/>`;
+    if (!drawing) return;
+
+    const floorPattern = floor.style === 'soft' ? 'soft-floor' : floor.style;
+    drawing.querySelector('#hr-floor-print').setAttribute('fill', 'url(#hr-' + floorPattern + ')');
+    drawing.setAttribute('aria-label', '窗外有小桥，纸船顺着河水漂过。' + (sleeping ? '沙沙正在睡觉。' : '沙沙在屋里。'));
+    const shasha = drawing.querySelector('#hr-shasha');
+    if (!sleeping && shasha.getAttribute('href') !== walker) shasha.setAttribute('href', walker);
+    const bedVisible = placed.has('furn-bed') || selected === 'furn-bed';
+    drawing.querySelector('#hr-sleeper').style.display = sleeping ? 'inline' : 'none';
+    drawing.querySelector('#hr-sleeper').setAttribute('transform', bedVisible ? 'translate(277 341)' : 'translate(276 378)');
+    drawing.querySelector('#hr-futon').style.display = bedVisible ? 'none' : 'inline';
+
+    for (const prop of drawing.querySelectorAll('[data-instead]')) {
+      const id = prop.dataset.instead;
+      prop.style.display = placed.has(id) || id === selected ? 'none' : 'inline';
     }
-  } else if (floorStyle === 'plank') {
-    for (let j = 1; j < 10; j += 1) {
-      const [x1, y1] = isoPt(0, j / 10);
-      const [x2, y2] = isoPt(1, j / 10);
-      floorPattern += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${night ? '#33241c' : pal.plank}" stroke-width="1.25" opacity=".26"/>`;
+    for (const part of drawing.querySelectorAll('[data-furniture]')) {
+      const id = part.dataset.furniture;
+      const button = buttons.get(id);
+      const active = selected === id;
+      const visible = placed.has(id);
+      part.style.display = active || visible ? 'inline' : 'none';
+      part.classList.toggle('is-preview', active && !visible);
+      part.classList.toggle('is-selected', active);
+      button.hidden = !visible && !selected;
+      button.classList.toggle('is-empty', !visible);
+      button.classList.toggle('is-selected', active);
+      button.title = items[id].name + (visible ? '（已摆放）' : '（预览）');
+      button.setAttribute('aria-label', button.title);
+      button.setAttribute('aria-pressed', String(active));
     }
   }
 
-  // 左后墙的门窗建筑细节（拱形木门 + 成对白色格子窗 + 门口小地垫）
-  const buildWin = (s, w = 68, h = 92) =>
-    `<g transform="${wallMat(s, 62)}">`
-    + rect(-4, -h - 4, w + 8, h + 10, 6, night ? '#5f524a' : '#fff7eb', 'stroke="#9c826e" stroke-width="1.3"')
-    + rect(0, -h, w, h, 4, `url(#${p}sky)`)
-    + (night
-      ? oval(w * .68, -h * .68, 8, 8, '#fff2ad') + star(w * .3, -h * .72, .4) + star(w * .45, -h * .4, .35)
-      : path(`M0 ${-h * .3}Q${w * .4} ${-h * .55} ${w} ${-h * .35}V0H0Z`, '#a9d08e', 0, '', 'opacity=".55"')
-        + oval(w * .7, -h * .72, 9, 9, '#fff5b8', 'opacity=".85"'))
-    // 格子窗框
-    + line(`M${w / 2} ${-h}V0M0 ${-h * .5}H${w}`, night ? '#6b5e54' : '#f7ede0', 4)
-    + line(`M${w / 2} ${-h}V0M0 ${-h * .5}H${w}`, '#b09680', 1.1, 'opacity=".55"')
-    + rect(-6, 0, w + 12, 9, 3, night ? '#5f524a' : '#e6d0b8', 'stroke="#9c826e" stroke-width="1"')
-    + '</g>';
-
-  const doorGroup = `<g transform="${wallMat(0.56, 0)}">`
-    + path('M-4 0V-114Q34 -144 72 -114V0Z', night ? '#594a42' : '#f8f0e4', 1.5, '#9d826c')
-    + path('M3 -2V-108Q34 -132 65 -108V-2Z', night ? '#483a36' : '#fff8ec', 1.2, '#b0947d')
-    // 门板格子窗
-    + rect(12, -104, 44, 44, 4, `url(#${p}sky)`)
-    + line('M34 -104V-60M12 -82H56', night ? '#5a4a42' : '#f8f0e4', 3.5)
-    // 下门板与黄铜把手
-    + rect(12, -48, 44, 36, 4, night ? '#3c312e' : '#eadbc8', 'stroke="#bca189" stroke-width="1.2"')
-    + oval(50, -54, 3.6, 3.6, '#e8be66', 'stroke="#9a7229" stroke-width="1"')
-    // 门前微光灯与光晕
-    + oval(-14, -96, 22, 22, `url(#${p}glow)`, `opacity="${night ? .95 : .2}"`)
-    + oval(-14, -96, 4.5, 5.5, '#ffe59c', `opacity="${night ? 1 : .5}"`)
-    + '</g>';
-
-  // 门前小地垫
-  const doorMat = isoPoly([[0.555, 0.02], [0.69, 0.02], [0.69, 0.14], [0.555, 0.14]], night ? '#5d6b7d' : '#f5ece0', `stroke="${night ? '#3d4a5d' : '#c8b39e'}" stroke-width="1.6"`)
-    + isoPoly([[0.57, 0.04], [0.675, 0.04], [0.675, 0.12], [0.57, 0.12]], night ? '#7f91a8' : '#b7ccd4', 'opacity=".65"');
-
-  // 左后墙顶：标志性原木花架凉棚（Pergola）+ 垂落绿植与小黄花！
-  let pergola = '';
-  const rafters = [];
-  for (let i = 0; i <= 10; i += 1) {
-    const s = 0.28 + i * 0.066;
-    const [x1, y1] = isoPt(s, 0, 178);
-    const [x2, y2] = isoPt(s, 0.22, 166);
-    rafters.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${night ? '#4d392d' : '#c28d59'}" stroke-width="6.5" stroke-linecap="round"/>`);
-    rafters.push(`<line x1="${x1.toFixed(1)}" y1="${(y1 - 2).toFixed(1)}" x2="${x2.toFixed(1)}" y2="${(y2 - 2).toFixed(1)}" stroke="${night ? '#6e5240' : '#ebd0a2'}" stroke-width="2" stroke-linecap="round" opacity=".7"/>`);
+  // 只读同源静态插画。换装时复用同一个 SVG，让船和水纹保持原来的位置。
+  const notice = document.createElement('div');
+  notice.className = 'house-art-notice';
+  notice.setAttribute('role', 'status');
+  stage.append(notice);
+  async function load() {
+    notice.textContent = '正在打开小屋…';
+    try {
+      const response = await fetch(new URL('./house-room.svg?v=1.0.0', import.meta.url));
+      if (!response.ok) throw new Error('house-room.svg');
+      const doc = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
+      if (doc.documentElement.localName !== 'svg') throw new Error('house-room.svg');
+      drawing = document.importNode(doc.documentElement, true);
+      drawing.setAttribute('role', 'img');
+      update(current);
+      stage.prepend(drawing);
+      notice.remove();
+    } catch {
+      drawing = null;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'house-icon-pill';
+      retry.textContent = '重新打开小屋';
+      retry.addEventListener('click', load);
+      notice.replaceChildren('河景暂时加载失败。', retry);
+    }
   }
-  const [px1, py1] = isoPt(0.27, 0.21, 166);
-  const [px2, py2] = isoPt(0.95, 0.21, 166);
-  pergola += rafters.join('')
-    + `<line x1="${px1.toFixed(1)}" y1="${py1.toFixed(1)}" x2="${px2.toFixed(1)}" y2="${py2.toFixed(1)}" stroke="${night ? '#423026' : '#a87544'}" stroke-width="7.5" stroke-linecap="round"/>`;
-  // 爬藤绿叶与奶油黄花点缀凉棚
-  const foliagePts = [0.30, 0.37, 0.44, 0.52, 0.60, 0.68, 0.76, 0.84, 0.91];
-  pergola += foliagePts.map((s, i) => {
-    const [fx, fy] = isoPt(s, i % 2 ? 0.14 : 0.2, 171 + (i % 3) * 4);
-    const leafCol = night ? (i % 2 ? '#2f4d3b' : '#3d634a') : (i % 2 ? '#7ea654' : '#a0be64');
-    return oval(fx, fy, 18 + (i % 3) * 6, 9 + (i % 2) * 3, leafCol, 'opacity=".92"')
-      + (i % 2 === 0 ? oval(fx - 4, fy + 10, 6, 13, leafCol, 'opacity=".82"') : '')
-      + (i % 3 === 1 ? oval(fx + 5, fy - 2, 3.2, 3.2, '#ffe894') : '');
-  }).join('');
-  // Lv3 星光别院：凉棚前梁挂星辉彩灯串
-  if (lv === 3) {
-    pergola += [0.32, 0.42, 0.52, 0.62, 0.72, 0.82, 0.92].map(s => {
-      const [lx, ly] = isoPt(s, 0.22, 160);
-      return oval(lx, ly + 4, 12, 12, '#ffe899', `opacity="${night ? .45 : .22}"`) + oval(lx, ly + 4, 3.6, 3.6, '#fff6c4');
-    }).join('');
-  }
-
-  // 右前角地板上的阳光斜斑（白天）
-  const sunPatches = night ? '' :
-    isoPoly([[0.32, 0.18], [0.46, 0.18], [0.64, 0.62], [0.48, 0.62]], `url(#${p}sun)`, 'opacity=".6"')
-    + isoPoly([[0.72, 0.16], [0.85, 0.16], [0.96, 0.56], [0.82, 0.56]], `url(#${p}sun)`, 'opacity=".5"');
-
-  // 墙角/墙顶常驻小绿植，形成精致的微缩造景
-  const cornerGreens = ''
-    + miniPot(...isoPt(0.06, 0, 164), .9, night ? '#3c5e42' : '#7ea858')
-    + miniPot(...isoPt(0.18, 0, 164), 1.05, night ? '#34523b' : '#6f9c52', '#f7b2c4')
-    + miniPot(...isoPt(1.0, 0.86, 164), .88, night ? '#3c5e42' : '#79a45c', '#ffe284')
-    + miniPot(...isoPt(1.0, 0.66, 164), .74, night ? '#34523b' : '#6b9450')
-    + miniPot(...isoPt(0.08, 0.84, 0), 1.15, night ? '#35543e' : '#6f9f56')
-    + miniPot(...isoPt(0.15, 0.90, 0), .85, night ? '#44684c' : '#8cb564');
-
-  // 左后墙轮廓（左侧矮阶梯切面 + 高主墙）
-  const backWall = ''
-    // 外厚度侧面
-    + isoPoly([[0, 0, 0], [0, -0.05, 0], [0, -0.05, 158], [0, 0, 158]], night ? '#23283d' : '#c9a68e')
-    + isoPoly([[0, 0, 158], [0.24, 0, 158], [0.24, -0.05, 158], [0, -0.05, 158]], night ? '#4b5678' : '#f4dfd0')
-    + isoPoly([[0.24, 0, 158], [0.24, 0, 232], [0.24, -0.05, 232], [0.24, -0.05, 158]], night ? '#313854' : '#d2b098')
-    + isoPoly([[0.24, 0, 232], [1, 0, 232], [1, -0.05, 232], [0.24, -0.05, 232]], night ? '#4b5678' : '#f4dfd0')
-    // 左后墙内正面
-    + `<path d="M${ptStr(0, 0, 0)} L${ptStr(0, 0, 158)} L${ptStr(0.24, 0, 158)} L${ptStr(0.24, 0, 232)} L${ptStr(1, 0, 232)} L${ptStr(1, 0, 0)} Z" fill="url(#${p}wl)"/>`
-    // 墙脚踢脚线
-    + isoPoly([[0, 0, 0], [1, 0, 0], [1, 0, 14], [0, 0, 14]], night ? '#262b42' : pal.trim, 'opacity=".55"');
-
-  // 右侧短侧墙（稍矮，带厚度切面）
-  const sideWall = ''
-    + isoPoly([[1, 0, 0], [1, 0, 160], [1, 1, 160], [1, 1, 0]], `url(#${p}wr)`)
-    + isoPoly([[1, 0, 160], [1.04, 0, 160], [1.04, 1, 160], [1, 1, 160]], night ? '#404a6b' : '#b7a9a8')
-    + isoPoly([[1, 1, 0], [1.04, 1, 0], [1.04, 1, 160], [1, 1, 160]], night ? '#1b2033' : '#7b6c6a')
-    + isoPoly([[1, 0, 0], [1, 1, 0], [1, 1, 14], [1, 0, 14]], night ? '#1e2238' : '#7d727e', 'opacity=".45"');
-
-  // 地板平台投影 + 厚度基座 + 地板顶面
-  const platform = ''
-    + `<polygon points="184,522 508,668 1044,512 1004,474 506,612 210,492" fill="${night ? '#0a0e1d' : '#63422b'}" opacity="${night ? .52 : .24}" filter="url(#${p}blur)"/>`
-    // 左前与右前厚度立面
-    + `<path d="M${ptStr(0, 0, 0)} L${ptStr(0, 1, 0)} L${isoPt(0, 1, -30).join(',')} L${isoPt(0, 0, -30).join(',')} Z" fill="${night ? '#2c2530' : '#a88164'}"/>`
-    + `<path d="M${ptStr(0, 1, 0)} L${ptStr(1, 1, 0)} L${isoPt(1, 1, -30).join(',')} L${isoPt(0, 1, -30).join(',')} Z" fill="${night ? '#1f1a24' : '#805d47'}"/>`
-    // 地板顶面
-    + isoPoly([[0, 0], [1, 0], [1, 1], [0, 1]], `url(#${p}fl)`)
-    + floorPattern;
-
-  // 背景桌面淡淡斜树影（高度还原参考图桌景氛围）
-  const deskShadows = night ? '' :
-    '<g opacity=".09" fill="#5b3b24">'
-    + '<path d="M260 270 302 180 340 270 326 270 344 330 256 330 274 270Z"/>'
-    + '<path d="M1110 210 1168 95 1210 210 1190 210 1220 390 1070 390 1126 210Z"/>'
-    + '</g>';
-
-  const inner = deskShadows + platform + backWall + sideWall + doorMat + buildWin(0.32) + buildWin(0.74) + doorGroup + pergola + sunPatches + cornerGreens;
-  return svgEl('0 0 1200 720', `<defs>${defs}</defs>${inner}`, 'house-bg-svg');
+  load();
+  return { element, update };
 }
 
-// ---------- 3. 室内斜角槽位与微缩立体家具矢量 ----------
-// 坐标百分比基于 1200×720 viewBox，贴合上述 2:1 斜角立体屋几何。
-export const ROOM_SLOTS = [
-  { id: 'furn-painting', x: 29.8, y: 46.8, w: 9.0,  z: 2, label: '左墙挂画' },
-  { id: 'furn-window',   x: 80.5, y: 44.5, w: 10.5, z: 2, label: '右墙花窗' },
-  { id: 'furn-shelf',    x: 71.2, y: 55.2, w: 10.8, z: 3, label: '右墙书架' },
-  { id: 'furn-hearth',   x: 64.5, y: 63.0, w: 12.2, z: 4, label: '砖砌壁炉' },
-  { id: 'furn-lamp',     x: 56.5, y: 52.8, w: 6.2,  z: 5, label: '暖光灯角' },
-  { id: 'furn-rug',      x: 47.0, y: 70.0, w: 26.0, z: 4, label: '中央地毯' },
-  { id: 'furn-bed',      x: 33.8, y: 59.5, w: 16.5, z: 5, label: '软木大床' },
-  { id: 'furn-table',    x: 46.8, y: 68.5, w: 14.5, z: 7, label: '圆木餐桌' },
-  { id: 'furn-sofa',     x: 59.5, y: 72.2, w: 15.0, z: 6, label: '云朵沙发' },
-];
-
+// 装扮栏和合成台用小图，只有进屋时才加载整张河景。
 export function furnitureSvg(id, cls = '') {
   const p = `fn${++svSeq}_`;
   let vb = '0 0 120 120';
