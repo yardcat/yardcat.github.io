@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.49.0">
+  <link rel="stylesheet" href="./style.css?v=3.50.0">
   <link rel="stylesheet" href="./growth.css?v=2.5.0">
-  <script type="module" src="./garden.js?v=3.57.0"></script>
+  <script type="module" src="./garden.js?v=3.57.1"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.57.0" hidden>v3.57.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.57.1" hidden>v3.57.1</span>
     </header>
 
     <div class="garden-layout">
@@ -326,30 +326,7 @@
                 <path d="M-27 53Q0 50 27 53l3 5H-30Z" fill="#ffe0a1" stroke="#824e34" stroke-width="1.8"/>
                 <rect x="-30" y="57" width="60" height="6" rx="2" fill="#ca7d40" stroke="#754331" stroke-width="1.8"/>
                 <path d="M-24 59h10m20 1h15" stroke="#fbc27a" stroke-width="1.5"/>
-                <g id="swing-rider" style="display:none">
-                  <svg x="-26" y="7" width="52" height="62.4" viewBox="0 0 200 240" overflow="hidden">
-                    <image id="swing-shasha" class="swing-shasha-strip" x="0" y="0" width="800" height="240" preserveAspectRatio="none"/>
-                  </svg>
-                </g>
                 <path d="M-25 51v5m50-5v5" stroke="#fff0bf" stroke-width="4"/>
-              </g>
-              <g id="swing-vine" style="display:none">
-                <path d="M-30-3Q0 10 33-6" fill="none" stroke="#527441" stroke-width="3"/>
-                <use href="#swing-bloom" transform="translate(-25 -1) scale(.9)"/>
-                <use href="#swing-bloom" transform="translate(-13 1) scale(.54)"/>
-                <use href="#swing-bloom" transform="translate(16 0) scale(.64)"/>
-                <use href="#swing-bloom" transform="translate(31 -5)"/>
-              </g>
-              <g id="swing-bird" style="display:none">
-                <path d="m-1-6-14-5 6-1Q-7-22 4-20Q13-18 10-8L8-5Z" fill="#387391"/>
-                <path d="M1-6Q-1-14 11-13Q12-5 1-6" fill="#fff2ca"/>
-                <circle cx="7" cy="-16" r="1.7" fill="#222d3b"/>
-                <path d="m11-16 6 3-6 2Z" fill="#ffac41"/>
-              </g>
-              <g id="swing-lamp" transform="translate(35 16)" style="display:none">
-                <circle r="18" fill="#ffdf74" style="opacity:calc(var(--night,0) * .36)"/>
-                <path d="M0-18V9" stroke="#92401a" stroke-width="2"/>
-                <rect x="-5" y="-6" width="10" height="12" rx="4" fill="#ffe180" stroke="#e67938" stroke-width="2"/>
               </g>
             </g>
           </defs>
@@ -376,6 +353,7 @@
           </g>
           <g clip-path="url(#river-shape)">
             <rect width="1200" height="120" fill="url(#river-gradient)"/>
+            <image class="river-water" href="./yard-art/river-water.webp?v=1" width="1200" height="120" preserveAspectRatio="none"/>
             <g class="river-ice">
               <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
             </g>
@@ -486,14 +464,53 @@
               <path d="M5 5q10 6 15-3"/>
               <ellipse rx="12" ry="8" stroke="#ffe69a" stroke-width="2"/>
             </g>
-            <use id="swing-on-bank" href="#willow-swing-art" transform="translate(0 0)" style="display:none"/>
           </svg>
-          <button type="button" class="garden-prop yard-hit" id="swing-entry" aria-label="陪沙沙荡秋千" title="陪沙沙荡秋千" hidden></button>
           <button type="button" class="garden-prop yard-hit" id="willow-entry" aria-label="轻触垂柳接柳絮" title="接柳絮" hidden><span aria-hidden="true">✽</span></button>
           <div class="tree-stage" id="tree-stage" data-phase="growing">
             <div class="tree-art" id="tree-art">
               <canvas id="ginkgo-tree" width="1280" height="1080" aria-hidden="true"></canvas>
+              <svg class="tree-swing-svg" id="tree-swing" viewBox="0 0 640 540" aria-hidden="true">
+                <g id="swing-on-bank" style="display:none">
+                  <ellipse cx="447" cy="482" rx="36" ry="4.5" fill="#46321c" opacity=".18"/>
+                  <g class="swing-seat">
+                    <path d="M423 264Q418 308 411 350M468 234Q478 288 483 350" fill="none" stroke="#713e24" stroke-width="5"/>
+                    <path d="M423 264Q418 320 411 377M468 234Q478 300 483 377" fill="none" stroke="#ffdc85" stroke-width="2.8"/>
+                    <path d="M419 256q8 9 17 3M463 227q8 9 17 4" fill="none" stroke="#ffe9ac" stroke-width="3.2"/>
+                    <path d="M408 242l-9 14 6-1 2 6 2-18 9 14-6-1-2 5ZM473 222l-7 11 5-1 2 5 1-16 8 15 1-6 4 1Z" fill="#d76951"/>
+                    <path d="M400 350Q447 345 494 350l4 7q-51 6-102 0Z" fill="#ffe0a1" stroke="#824e34" stroke-width="1.8"/>
+                    <rect x="397" y="354" width="100" height="10" rx="2.5" fill="#ca7d40" stroke="#754331" stroke-width="1.8"/>
+                    <path d="M407 357h18m42 1h22" stroke="#fbc27a" stroke-width="1.8"/>
+                    <g id="swing-rider" style="display:none">
+                      <svg x="406" y="276" width="82" height="98.4" viewBox="0 0 200 240" overflow="hidden">
+                        <image id="swing-shasha" class="swing-shasha-strip" x="0" y="0" width="800" height="240" preserveAspectRatio="none"/>
+                      </svg>
+                    </g>
+                    <path d="M406 351v6m82-6v6" stroke="#fff0bf" stroke-width="4"/>
+                  </g>
+                  <g id="swing-vine" style="display:none">
+                    <path d="M423 258Q447 274 468 228" fill="none" stroke="#527441" stroke-width="3.4"/>
+                    <use href="#swing-bloom" transform="translate(423 258) scale(1.35)"/>
+                    <use href="#swing-bloom" transform="translate(440 264) scale(.8)"/>
+                    <use href="#swing-bloom" transform="translate(456 246) scale(.9)"/>
+                    <use href="#swing-bloom" transform="translate(468 228) scale(1.35)"/>
+                  </g>
+                  <g id="swing-bird" style="display:none">
+                    <g transform="translate(430 266) scale(1.9)">
+                      <path d="m-1-6-14-5 6-1Q-7-22 4-20Q13-18 10-8L8-5Z" fill="#387391"/>
+                      <path d="M1-6Q-1-14 11-13Q12-5 1-6" fill="#fff2ca"/>
+                      <circle cx="7" cy="-16" r="1.7" fill="#222d3b"/>
+                      <path d="m11-16 6 3-6 2Z" fill="#ffac41"/>
+                    </g>
+                  </g>
+                  <g id="swing-lamp" transform="translate(462 312)" style="display:none">
+                    <circle r="26" fill="#ffdf74" style="opacity:calc(var(--night,0) * .36)"/>
+                    <path d="M0-24V12" stroke="#92401a" stroke-width="2.4"/>
+                    <rect x="-6" y="-7" width="12" height="14" rx="4.5" fill="#ffe180" stroke="#e67938" stroke-width="2.2"/>
+                  </g>
+                </g>
+              </svg>
               <div class="perched" id="perched-bird" aria-hidden="true"></div>
+              <button type="button" class="tree-swing-hit" id="swing-entry" aria-label="陪沙沙荡秋千" title="陪沙沙荡秋千" hidden></button>
             </div>
           </div>
           <div class="tree-stage chime-stage">

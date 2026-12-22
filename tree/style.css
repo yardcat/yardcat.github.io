@@ -365,6 +365,11 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   .railway-train, .railway-train-ref { left: 50%; translate: -50%; }
 }
 .river, .river-motion { left: 0; bottom: 54%; width: 100%; height: 15%; }
+/* 水面取室内河景的波光纹理，随季节与夜色一起调色。 */
+.river-water {
+  filter: var(--season-tone, none) brightness(calc(1 - var(--night, 0) * .58)) saturate(calc(1 - var(--night, 0) * .35));
+}
+.scene[data-season="winter"] .river-water { opacity: .62; }
 .river {
   overflow: visible;
   pointer-events: none;
@@ -434,18 +439,17 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   overflow: hidden;
   background: linear-gradient(180deg, color-mix(in srgb, var(--meadow-a) 90%, #eef4c9), var(--meadow-a) 38%, var(--meadow-b));
 }
-/* 取河畔草图的明暗，颜色跟随当季院落和实时天光。竖屏裁两侧，避免把草叶拉长。 */
+/* 直接用河畔草地的鲜绿纹理，和室内草坪共用同一套季节滤镜。竖屏裁两侧，避免把草叶拉长。 */
 .meadow::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: url('./yard-art/river-meadow.webp?v=1') center / cover no-repeat;
-  mix-blend-mode: luminosity;
-  filter: brightness(calc(1 - var(--night, 0) * .57));
-  opacity: .49;
+  filter: var(--season-tone, none) brightness(calc(1 - var(--night, 0) * .57));
+  opacity: 1;
 }
-.scene[data-season="winter"] .meadow::before { opacity: .19; }
+.scene[data-season="winter"] .meadow::before { opacity: .46; }
 .meadow::after {
   content: "";
   position: absolute;
@@ -568,7 +572,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .season-badge strong, .season-badge small { display: block; line-height: 1.3; }
 .season-badge strong { font: 650 .9rem/1.3 var(--serif); }
 .season-badge small { color: #4e6256; font-size: .68rem; }
-.scene[data-season="spring"] { --season-accent: #b36582; }
+.scene[data-season="spring"] { --season-accent: #b36582; --season-tone: hue-rotate(9deg) saturate(.92); }
 .scene[data-season="spring"] .meadow { background: linear-gradient(color-mix(in srgb, var(--meadow-a) 70%, #bfd999), color-mix(in srgb, var(--meadow-b) 76%, #abd093)); }
 .spring-kite { display: none; }
 .scene[data-season="spring"] .spring-kite {
@@ -623,12 +627,13 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   from { transform: rotate(-15deg); }
   to { transform: rotate(16deg); }
 }
-.scene[data-season="summer"] { --season-accent: #ad761f; }
+.scene[data-season="summer"] { --season-accent: #ad761f; --season-tone: hue-rotate(16deg) saturate(1.02); }
 .scene[data-season="summer"] .meadow { background: linear-gradient(color-mix(in srgb, var(--meadow-a) 60%, #a1cf6e), color-mix(in srgb, var(--meadow-b) 60%, #72ae68)); }
 .scene[data-season="summer"] .wa { stop-color: color-mix(in srgb, var(--water-a) 68%, #81dee0); }
 .scene[data-season="summer"] .wb { stop-color: color-mix(in srgb, var(--water-b) 65%, #4aa2ae); }
 .scene[data-season="autumn"] {
   --season-accent: #a46731;
+  --season-tone: sepia(.15) saturate(1.04);
   --wood-distant: color-mix(in srgb, var(--near) 62%, #bf935d);
   --wood-near: color-mix(in srgb, var(--near) 50%, #a67642);
 }
@@ -642,6 +647,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 
 .scene[data-season="winter"] {
   --season-accent: #456989;
+  --season-tone: grayscale(.66) brightness(1.15);
   --snowcap: inline;
   --wood-distant: color-mix(in srgb, var(--near) 60%, #beceda);
   --wood-near: color-mix(in srgb, var(--near) 54%, #91a9bc);
@@ -781,8 +787,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 
 .scene-depth { inset: 0; z-index: 7; pointer-events: none; }
 .tree-stage { position: absolute; left: 49%; bottom: 45%; width: min(29%, 29rem); transform: translateX(-50%); }
-/* 风铃是悬挂交互层，始终在地面物件上方、飞鸟与气泡下方。 */
-.chime-stage { z-index: 80008; }
+/* 风铃层直接跟随树体深度，和树同层绘制，不再盖过所有地面物件。 */
+.chime-stage { z-index: var(--tree-depth, 42264); }
 .chime-stage .tree-art { aspect-ratio: 640 / 540; }
 .tree-art { position: relative; transform: scale(var(--tree-scale, .62)); transform-origin: center var(--tree-base, 94%); transition: transform .8s ease-out; }
 #ginkgo-tree { display: block; width: 100%; height: auto; }
@@ -928,6 +934,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   --mist-o: .3; --cloud-o: 1; --tint: #fff; --mist: #fff; --sun: #fffbe6;
   --sky-top: #86c3ec; --sky-mid: #cde8f2; --sky-bot: #f1f6ee; --far: #c3d8e2; --mid: #a9c6d0; --near: #98bba0;
   --meadow-a: #bfd89a; --meadow-b: #9fc07d; --water-a: #8ed0d8; --water-b: #54a3b3;
+  --season-tone: none;
 }
 .stars { inset: 0 0 64% 0; opacity: var(--night); }
 .star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px #fff; animation: twinkle 3s ease-in-out infinite alternate; }
@@ -6502,7 +6509,13 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
   pointer-events: none;
   filter: brightness(calc(1 - var(--night, 0) * .28));
 }
-#swing-entry { left: 59%; bottom: 44%; width: clamp(4.2rem, 7.6cqw, 6.4rem); height: clamp(4.4rem, 8cqw, 6.8rem); }
+.tree-swing-svg { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tree-swing-svg .swing-seat { transform-origin: 447px 268px; }
+.tree-swing-hit {
+  position: absolute; z-index: 2; left: 70%; top: 61%; width: 19%; height: 34%;
+  translate: -50% -50%; padding: 0; border: 0; border-radius: 42%; background: transparent;
+}
+.tree-swing-hit:is(:hover, :focus-visible) { background: radial-gradient(ellipse, #ffe89344, transparent 70%); }
 .yard-hit:is(:hover, :focus-visible) { background: radial-gradient(ellipse, #ffe89344, transparent 70%); }
 #cabin-entry::after {
   content: "";

@@ -253,26 +253,40 @@ function makeSvg(id, plot = {}, years = 0) {
       break;
     }
     case 'dock': {
-      addDefs(grad(p + 'wt', [[0, '#8ccfd9', .35], [1, '#4c93a8', .7]]) + grad(p + 'wd', [[0, '#e3ad6d'], [1, '#b8793d']]));
-      inner = path('M0 54Q30 48 60 54T120 54V92H0Z', `url(#${p}wt)`)
-        + line('M8 70H26M92 72H112M14 82H38M80 84H106', '#ffffff77', 2)
-        // 远近透视木栈板
-        + row(6, i => {
-          const t = i / 5;
-          const y = 26 + t * 44;
-          const hw = 25 + t * 25;
-          const h = 6.2 + t * 3.8;
-          return path(`M${60 - hw} ${y}H${60 + hw}L${60 + hw + 2.5} ${y + h}H${60 - hw - 2.5}Z`,
-            i % 2 ? '#c98b4e' : `url(#${p}wd)`, 1.3, '#6e4225')
-            + line(`M${60 - hw + 4} ${y + 1.8}H${60 + hw - 4}`, '#ffdfb066', 1.2)
-            + oval(60 - hw + 6, y + h / 2, 1.1, 1.1, '#633a1e')
-            + oval(60 + hw - 6, y + h / 2, 1.1, 1.1, '#633a1e');
-        })
-        // 麻绳与桩柱
-        + path('M32 23Q23 39 14 55M88 23Q97 39 106 55', 'none', 2.4, '#f0d8a8')
-        + [[32, 14, 7, 26], [88, 14, 7, 26], [14, 46, 9.5, 36], [106, 46, 9.5, 36]].map(([x, y, w, h]) =>
-          rect(x - w / 2, y, w, h, 3, '#7b4c2e', 'stroke="#4f2e19" stroke-width="1.3"')
-          + oval(x, y + 1.5, w / 2 - .5, 2.3, '#d7a168')).join('');
+      addDefs(
+        grad(p + 'dw', [[0, '#ecc38c'], [.55, '#d9a86d'], [1, '#c18a52']])
+        + grad(p + 'dw2', [[0, '#e2b075'], [1, '#bd834c']])
+        + grad(p + 'dp', [[0, '#bd8b59'], [1, '#7d5031']])
+        + grad(p + 'sh', [[0, '#1a5268', 0], [.16, '#1d5c72', .22], [1, '#123f54', .32]])
+        + grad(p + 'foam', [[0, '#e5ffff', 0], [.28, '#f2ffff', .58], [.5, '#d8fbfb', .18], [.72, '#f2ffff', .5], [1, '#e5ffff', 0]], 0, 0, 1, 0)
+      );
+      const beams = path('M44 7L13 86H24L54 7ZM76 7L107 86H96L66 7Z', `url(#${p}dp)`, 1, '#6a4428aa');
+      const posts = [[44.5, 4, 3.8, 21], [75.5, 4, 3.8, 21], [14.5, 54, 5.4, 33], [105.5, 54, 5.4, 33]]
+        .map(([x, y, w, h]) => path(`M${x - w / 2} ${y}H${x + w / 2}L${x + w / 2 + .6} ${y + h}H${x - w / 2 - .6}Z`, `url(#${p}dp)`, 1, '#58361fcc')
+          + oval(x, y + 1.5, w / 2 - .3, 1.7, '#d9aa76')
+          + oval(x, y + h - 1.4, w / 2 + .4, 1.2, '#6d4528')).join('');
+      const rails = path('M44.5 6Q34 27 14.5 55M75.5 6Q86 27 105.5 55', 'none', 1.6, '#f3dfb6')
+        + path('M44.5 9Q34 30 14.5 58M75.5 9Q86 30 105.5 58', 'none', 1.2, '#9b744b99');
+      // 桥面由远到近逐块放宽，两端接入对岸与近岸草线，边缘用浅色水光羽化。
+      const planks = row(10, i => {
+        const t = i / 9;
+        const y = 7 + t * 67;
+        const hw = 16 + t * 31;
+        const h = 4.2 + t * 4.6;
+        const dx = 1 + t * 2;
+        return path(`M${60 - hw} ${y}Q60 ${y - 1.1} ${60 + hw} ${y}L${60 + hw + dx} ${y + h}Q60 ${y + h + 1.1} ${60 - hw - dx} ${y + h}Z`,
+          i % 2 ? `url(#${p}dw2)` : `url(#${p}dw)`, 1, '#805734aa')
+          + line(`M${60 - hw + 3} ${y + 1.5}Q60 ${y + .6} ${60 + hw - 3} ${y + 1.5}`, '#ffe6b980', 1.15)
+          + oval(60 - hw + 4.5, y + h * .55, .9 + t * .35, .9 + t * .35, '#6b4528')
+          + oval(60 + hw - 4.5, y + h * .55, .9 + t * .35, .9 + t * .35, '#6b4528');
+      });
+      inner = path('M42 8L11 90H109L78 8Z', `url(#${p}sh)`)
+        + path('M43 9Q33 32 13 67M77 9Q87 32 107 67', 'none', 2.4, '#bceef2')
+        + beams + posts + rails + planks
+        + path('M45 7Q60 5.4 75 7M48 11Q60 9.8 72 11', 'none', 2.2, `url(#${p}foam)`)
+        + path('M18 86Q60 80 102 86', 'none', 2.4, `url(#${p}foam)`)
+        + path('M7 24h9M104 32h8M10 64h7M103 69h9', 'none', 1.2, '#ffffff99')
+        + path('M88 20l1.6 3.2M54 78l1.3 2.6', 'none', 1.2, '#fff6cdbb');
       break;
     }
     case 'bench': {

@@ -1,12 +1,12 @@
 import { MATERIALS, RECIPES, CHAPTERS, SOUVENIRS, levelOf, stock, visible } from './growth-rules.mjs?v=1.1.0';
-import { artwork } from './garden-art.js?v=1.1.0';
+import { artwork } from './garden-art.js?v=1.1.1';
 import { nameOf } from './growth-ui.js?v=1.0.1';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 
 // 树上的小物用树冠坐标，随树干缩放。地上物件用院子坐标，由 groundDepth 接管遮挡。
 const spots = {
   path: [46, 2, 12], chime: [73, 45, 10, true], toy: [41, 14, 5], ice: [62, 47, 5],
-  plot: [36, 46, 7], nest: [31, 51, 12, true], den: [38, 53, 7], dock: [62, 52, 10],
+  plot: [36, 46, 7], nest: [31, 51, 12, true], den: [38, 53, 7], dock: [64.3, 52.5, 13],
   bench: [35, 42, 7], lamp: [63, 21, 7], grill: [55, 8, 6], burrow: [35, 22, 6],
   sky: [89, 60, 8], house: [58, 51, 19, true], twig: [35, 35, 14, true],
   light: [49, 44, 72, true], wrap: [50, 13, 13, true], ring: [50, 9, 7, true],
