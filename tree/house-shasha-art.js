@@ -1,8 +1,6 @@
-import { shashaImage } from './shasha-art.js?v=1.1.1';
-import { CLOTH_COLORS, HAIR_COLORS } from './house-outfit.mjs?v=1.0.1';
+import { CLOTH_COLORS, HAIR_COLORS } from './house-outfit.mjs?v=1.1.0';
 
-// 在小屋原画 (462, 354) 起的局部坐标里标骨点。汉服沿用原来 104 × 156 的第一帧。
-// 每条骨头记录原画上的起点和终点，IK 只旋转裁出的部件，不拉伸五官或衣料。
+// 坐标沿用小屋原画 (462, 354) 起的骨点。两侧依次为肩、肘、腕或髋、膝、踝。
 const legs = [
   [[35, 97], [35.5, 120], [33.3, 139.2]],
   [[47, 97], [47.5, 119], [45.3, 137.6]],
@@ -11,12 +9,17 @@ const teaArms = [
   [[28.6, 61], [28.3, 76.4], [39.9, 70.7]],
   [[48, 57.3], [52.5, 76.4], [59.8, 68.2]],
 ];
-const robeArms = [
-  [[31.3, 56.7], [28.3, 73], [23.5, 90]],
-  [[51.2, 56.3], [54.1, 73], [59.7, 89]],
+const freeArms = [
+  [[29, 58], [26, 74], [22, 90]],
+  [[51, 58], [54, 74], [59, 90]],
 ];
 
-// 亮度曲线把布料中间色映到选色，原画的高光、褶皱和边线按原来的明暗次序保留。
+function image(id, x, y, width, height) {
+  const url = new URL(`./yard-art/shasha-room/layers/${id}.webp?v=1`, import.meta.url);
+  return `<image href="${url.href}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="none"/>`;
+}
+
+// 染色只作用于底料。按原图中间调映射色卡，保留暗缝、高光与绣纹。
 function colorFilter(id, hex, middle) {
   const curves = ['R', 'G', 'B'].map((channel, i) => {
     const value = parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
@@ -28,165 +31,186 @@ function colorFilter(id, hex, middle) {
     });
     return `<feFunc${channel} type="table" tableValues="${table.join(' ')}"/>`;
   }).join('');
-  return `<filter id="${id}" filterUnits="userSpaceOnUse" x="-8" y="-5" width="90" height="164" color-interpolation-filters="sRGB">
+  return `<filter id="${id}" color-interpolation-filters="sRGB">
     <feColorMatrix type="saturate" values="0"/><feComponentTransfer>${curves}</feComponentTransfer>
   </filter>`;
 }
 
-function pin(style, color) {
-  if (style === 'none') return '';
-  const jewel = '<circle r="1.35" fill="#f9d27e" stroke="#ab682e" stroke-width=".36"/><circle cx="-.36" cy="-.36" r=".52" fill="#fffbd6"/>';
-  const shape = style === 'bow'
-    ? '<path d="M0 0Q-7-6-6-1L-5 3Q-3 4 0 1Q5 6 6 1L6-3Q5-5 0 0M-1 1L-5 8L-2 7L0 3L2 7L5 8L1 1Z"/>'
-    : style === 'leaf'
-      ? '<path d="M0 1C-2-2-8-1-6-5L-4-6L-2-5L-2-7Q2-9 5-5L2-3ZM0 0Q4-3 7 0L7 3L4 3L4 5Q1 4 0 0"/><path d="M0 0Q-2-5-4-5M0 0L5 2" stroke="#fff5ae" fill="none"/>'
-      : Array.from({ length: 5 }, (_, i) => `<ellipse cy="-2.5" rx="1.9" ry="3.1" transform="rotate(${72 * i})"/>`).join('');
-  return `<g transform="translate(21 27) rotate(-21)" fill="${color}" stroke="#814629" stroke-width=".4">
-    ${shape}${jewel}<path d="M0 1L-2 8" stroke="#d9a968"/><circle cx="-2" cy="8" r=".9" fill="#fff5d1"/>
+// 同一纹章在发饰、胸针、裙边和靴扣上分别使用，不从整套预设读取颜色。
+const motifs = {
+  magic: Array.from({ length: 5 }, (_, i) => `<path transform="rotate(${i * 72})" d="M0 0C-5-4-3-9 0-6C3-9 5-4 0 0Z"/>`).join(''),
+  moon: '<path d="M3-7A7.5 7.5 0 1 0 7 4A6.6 6.6 0 0 1 3-7Z"/>',
+  lotus: '<path d="M0 5Q-8 4-8-3Q-2-2 0 5Q2-2 8-3Q8 4 0 5Z"/><path d="M0 5Q-6-2 0-9Q6-2 0 5Z"/>',
+  fox: '<path d="M0 7C-8 4-6-1-4-4L-3 0Q1-3 0-9Q6-5 4 1L6-2Q8 4 0 7Z"/>',
+  archer: '<path d="M0-9L2-2L7 0L2 2L0 9L-2 2L-7 0L-2-2Z"/>',
+};
+function emblem(kind, x, y, scale, color = '#ffe1a0') {
+  return `<g transform="translate(${x} ${y}) scale(${scale})" fill="${color}" stroke="#8e542e" stroke-width=".65">
+    ${motifs[kind]}<circle r="1.65" fill="#ffc66b"/><circle cx="-.5" cy="-.5" r=".7" stroke="none" fill="#fffbe6"/>
   </g>`;
 }
 
+function pin(style, color, tint) {
+  if (style === 'none') return '';
+  if (style === 'fox') return [0, 1].map(i => `<g transform="translate(${i ? 55 : 21} 15) scale(${i ? -1 : 1} 1)">
+    <path d="M-5 5Q-9-5-8-15Q2-12 7-3L2 1Z" fill="${color}" stroke="#703041" stroke-width=".7"/>
+    <path d="M-4 1L-6-11Q0-7 3-3L0-4L1-2L-3-3Z" fill="#ffeee1"/>${emblem('fox', -3, 2, .38)}
+  </g>`).join('');
+  if (style === 'crescent') return `<path d="M19 21Q36 27 45 24L57 18" stroke="${color}" stroke-width="1.3"/>
+    ${emblem('moon', 44, 24, .63, color)}<path d="M44 25l1.2 2-1.2 2-1.2-2Z" fill="#9ae9ed"/>`;
+  if (style === 'star') return `<path d="M22 17L18 6L27 11L34 1L39 10L49 5L46 14Z" fill="${color}" stroke="#c98a42" stroke-width=".9"/>
+    <path d="M22 15L46 12" stroke="#fff1aa" stroke-width="1.2"/>${emblem('archer', 34, 11, .85)}`;
+  if (style === 'lotus') return `<path d="M12 14L29 24M19 20L17 33M22 21L21 30" stroke="#edc377" stroke-width=".85"/>
+    <circle cx="17" cy="33" r="1.5" fill="${color}"/>${emblem('lotus', 21, 19, 1, color)}`;
+  const [natural, mid] = { bow: ['rose', .35], leaf: ['gold', .74], bloom: ['milk', .86] }[style];
+  return tint('pin', natural, mid)(image('pin-' + style, 12, 15, 15, style === 'bow' ? 12 : 14));
+}
+
+// 袖子和腿各取同一张原画的相邻两段。裁口稍有重叠，屈肘时用圆形关节覆盖内角。
+function segment(a, b, content) {
+  const angle = Math.atan2(a[0] - b[0], b[1] - a[1]) * 180 / Math.PI;
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return `<g transform="translate(${a.join(' ')}) rotate(${angle})">${content(length)}</g>`;
+}
+function slice(id, x, y, w, h, start, range) {
+  return `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 ${start} 100 ${range}" preserveAspectRatio="none" overflow="hidden">
+    ${image(id, 0, 0, 100, 100)}
+  </svg>`;
+}
+
 export function shashaLayers(outfit, hanfu) {
-  const robe = outfit.top === 'robe';
-  const petals = outfit.skirt === 'petals';
-  const silk = outfit.shoes === 'silk';
-  let defs = '<svg id="ss-tea" width="72" height="156" viewBox="462 354 72 156" overflow="hidden"><use href="#hr-furniture"/></svg>';
-  if (hanfu || robe || petals || silk) {
-    defs += `<svg id="ss-silk" x="-13" y="2" width="104" height="156" viewBox="0 0 240 360" overflow="hidden">
-      <image href="${shashaImage('walk', 'shasha-hanfu')}" width="1440" height="360"/>
-    </svg>`;
-  }
-
-  function piece(id, path, source = 'tea') {
-    defs += `<clipPath id="ss-cut-${id}"><path d="${path}"/></clipPath>`;
-    return `<g clip-path="url(#ss-cut-${id})"><use href="#ss-${source}"/></g>`;
-  }
-
-  function dye(part, original, grey) {
-    const color = outfit[part + 'Color'];
-    if (color === original) return art => art;
-    const palette = part === 'hair' ? HAIR_COLORS : CLOTH_COLORS;
+  const { hair, pin: ornament, top, skirt, shoes } = outfit;
+  const color = part => CLOTH_COLORS[outfit[part + 'Color']][1];
+  let defs = '';
+  function tint(part, natural, middle) {
+    const choice = outfit[part + 'Color'];
+    if (choice === natural) return art => art;
     const id = 'ss-tint-' + part;
-    defs += colorFilter(id, palette[color][1], grey);
+    const palette = part === 'hair' ? HAIR_COLORS : CLOTH_COLORS;
+    defs += colorFilter(id, palette[choice][1], middle);
     return art => `<g filter="url(#${id})">${art}</g>`;
   }
-  const hair = dye('hair', 'ink', .2);
-  const top = dye('top', robe ? 'milk' : 'gold', robe ? .87 : .64);
-  const skirt = dye('skirt', petals ? 'rose' : 'cocoa', petals ? .64 : .29);
-  const shoe = dye('shoe', silk ? 'rose' : 'cocoa', silk ? .69 : .21);
-
-  // 脸、耳朵和脖子保持原色。染发只作用于发丝，闭眼遮片对齐原图的眼睛。
-  const portrait = hanfu ? 'silk' : 'tea';
-  const hairline = hanfu
-    ? 'M12 35V5H64V41L59 46L48 53L40 51L30 57L22 51L13 52Z'
-    : 'M14.3 36C13.9 26 12.7 18.2 22 11C30 4 42 5.7 50 11C59 16 59 28 59.6 36.8L56.7 33L58.6 41Q56 48 44 50L33.7 48.5L14 50Q9 46 14.3 36Z';
-  const skin = hanfu
-    ? 'M32 37Q33 29 34 27L35 30Q36 16 46 19Q56 18 57 34Q62 30 59 38L57 40Q57 46 46 49.5Q34 49 32 43Z'
-    : 'M28.7 34Q29.5 32 35 28Q40.5 24 43 16C50 18 55 27 55 34Q57 45 43 49Q35 49 29 43L27 41Q26 46 21 41Q18 37.4 23 36L27 40Z';
-  const back = hanfu
-    ? 'M16 30H26L34 48L30 56L26 70L19 81L8 82V50ZM48 47L59 37L67 62V77L59 76L52 56Z'
-    : 'M14.6 33L30 41L36 48L34 53L27 58L26 81L22 84L19 82L17 84L14 78L11 80Q5 78 9 72L11 69C1 62 9 60 13 51Q10 46 14.6 33ZM41 49L55 42L58 41Q55 47 61.2 56L62 62L65 63L63 68L60.7 82L56 83L53 58L42 52Z';
-  const backHair = outfit.hair === 'buns' ? '' : hair(piece('waves', back, portrait));
-  if (outfit.hair === 'bob') {
-    defs += '<clipPath id="ss-bob"><path d="M4 21H66V56Q58 62 40 56Q22 63 4 58Z"/></clipPath>';
+  function clip(id, path, art) {
+    defs += `<clipPath id="ss-${id}"><path d="${path}"/></clipPath>`;
+    return `<g clip-path="url(#ss-${id})">${art}</g>`;
   }
-  const buns = outfit.hair === 'buns' ? [16, 55].map((x, i) =>
-    `<g transform="translate(${x} ${i ? 14 : 16}) rotate(${i ? 18 : -23})">
-      <circle r="9.6" fill="${HAIR_COLORS[outfit.hairColor][1]}" stroke="#402c28"/>
-      <path d="M-8 1Q-1-11 8-3M-6 5Q0-5 8-4" stroke="#fff0d9" opacity=".23" stroke-width="1.4"/>
-    </g>`).join('') : '';
-  const eyes = hanfu ? [[38, 35.6], [52.5, 34.5]] : [[36, 35.5], [50.6, 33.1]];
-  const blink = eyes.map(([x, y]) => `<g transform="translate(${x} ${y}) rotate(-7)">
-    <ellipse rx="5.7" ry="4.35" fill="${hanfu ? '#ffe1cf' : '#ffe5bf'}"/>
-    <path d="M-3.4 0Q-.5 2.7 3.3-.25" stroke="#503125" stroke-width="1.05"/>
+
+  // 脸型跟随原来的院服，不随染色切换。按两张高清原图的像素坐标保护皮肤和五官。
+  const dyeHair = tint('hair', 'ink', hanfu ? .19 : .22);
+  const portrait = image(hanfu ? 'head-ink' : 'head-brown', 0, 0, 595, 602);
+  const skin = hanfu
+    ? 'M236 316Q225 257 248 207Q290 113 372 139Q452 114 501 259L510 314Q548 282 546 343Q542 382 510 397L501 422Q484 480 382 510Q246 512 202 441Q178 320 222 222L220 321L224 347Z'
+    : 'M232 340Q368 247 384 125Q491 145 524 301L530 399Q533 479 392 513Q294 515 232 461ZM209 450Q203 354 145 379Q99 407 151 454Q185 474 209 450Z';
+  const face = outfit.hairColor === 'ink' ? portrait : dyeHair(portrait) + clip('skin', skin, portrait);
+  const cut = hair === 'buns' || hair === 'twintail'
+    ? 'M0 0H595V375Q565 497 385 520Q93 526 0 369Z'
+    : 'M0 0H595V456Q577 565 515 590L525 454Q380 581 216 473L258 591Q44 578 0 437Z';
+  const buns = hair === 'buns' ? dyeHair(image('bun-left', 9, 3, 18, 18) + image('bun-right', 46, 2, 18, 18)) : '';
+  const eyes = hanfu ? [[268, 343], [457, 331]] : [[300, 360], [483, 333]];
+  const blink = eyes.map(([x, y], i) => `<g transform="translate(${x} ${y}) rotate(-7)">
+    <ellipse rx="${i ? 45 : 58}" ry="46" fill="#ffdbc4"/><path d="M-34-1Q0 24 32-4" stroke="#503125" stroke-width="10"/>
   </g>`).join('');
-  const frontLock = hanfu && outfit.hair !== 'buns'
-    ? piece('lock', 'M29 39Q35 49 37 60L33 66L34 61L28 52Z', portrait) : '';
-  const head = `<g id="ss-head">${buns}${hair(piece('head', hairline, portrait) + frontLock)}
-    ${outfit.hairColor === 'ink' ? '' : piece('face', skin, portrait)}
-    <g id="ss-blink" display="none">${blink}</g>${pin(outfit.pin, CLOTH_COLORS[outfit.pinColor][1])}
-  </g>`;
+  const head = `<g id="ss-head">${buns}<g transform="translate(11.5 6) scale(.085)">
+    ${clip('portrait', cut, face)}<g id="ss-blink" display="none">${blink}</g></g>
+    ${pin(ornament, color('pin'), tint)}</g>`;
+  const tails = hair === 'twintail';
+  const backHair = hair === 'long' || tails ? [-1, 1].map(side => `<g transform="translate(37 0) scale(${side} 1)">
+    <path fill="${HAIR_COLORS[outfit.hairColor][1]}" stroke="#422c31" stroke-width=".6" d="${tails
+      ? 'M18 23C40 17 33 52 40 66Q44 82 31 88Q36 82 33 75Q28 84 23 82C32 71 11 44 18 23Z'
+      : 'M4 27L22 29C25 60 37 62 29 82Q24 89 19 84L21 81Q10 88-2 78Z'}"/>
+    <path d="${tails ? 'M24 30C33 42 25 49 36 70M22 36Q22 49 27 59' : 'M18 41C19 65 32 68 25 80M14 48Q16 71 21 76'}" stroke="#fff1ce" opacity=".2" stroke-width="1.3"/>
+  </g>`).join('') : '';
 
-  // 衣服和手臂之间原先被茶杯挡住的地方只补里衬，肘腕活动时不会露出地板。
-  const collar = piece('neck', 'M35 46.5L41 48L44 55L41 58L35 56L33 53Z');
-  const jacket = robe
-    ? `<path d="M32 55L39 50L47 51L52 58L51 70L32 70Z" fill="#fde7d8"/>
-       ${piece('robe', 'M34 53L39 49H47L52 54L53 61L51 70.5H32L31 59Z', 'silk')}`
-    : `<path d="M25 63L29 57L34 53L44 53L51 56L55 84Q44 90 28 85Z" fill="#c98947" stroke="#724621" stroke-width=".9"/>
-       <path d="M28 70Q39 67 49 63L54 83L30 84Z" fill="#d8a15e"/>
-       ${piece('coat', 'M29 57L34 53L43 53Q49 54 52 60L45 63L39 68L32 72ZM27 82Q37 81 46 74L54 77L55 85Q40 90 28 85Z')}
-       <path d="M37 65L40 85" stroke="#845725" stroke-width=".6" opacity=".65"/>`;
-  const sailor = outfit.top === 'sailor' ? `
-    <path d="M28 58L33 53L41 60L45 53L51 56L41 66Z" fill="#35415c" stroke="#3e3036" stroke-width=".65"/>
-    <path d="M31 58L41 64L48 56" stroke="#fff1cb" stroke-width=".9"/>
-    <path d="M41 64L36 67L39 70L41 67L44 70L46 66Z" fill="#903841" stroke="#713135" stroke-width=".55"/>` : '';
-  const waist = robe && !petals ? `
-    <path d="M31 70H51L53 87H29Z" fill="#f3daca" stroke="#815140" stroke-width=".7"/>
-    <path d="M31 70Q41 73 51 70V74Q41 77 31 74Z" fill="#bc7a6c"/>` : '';
-  const shorts = outfit.skirt === 'shorts';
-  const hem = petals
-    ? `<path d="M34 71L51 71L59 112L22 112Z" fill="#c28282" stroke="#965e5c"/>
-       <path d="M35 74L24 103L18 123L59 124L50 73Z" fill="#ecadab"/>
-       ${piece('petals', 'M35.1 69.6Q42 71.3 51.2 69.5L55.5 96L57.4 98L61 98L66 133H12L18 98L25 99L31.3 94Z', 'silk')}`
-    : shorts
-      ? `<path d="M28 85H55L57 105Q50 108 42 106L41 99L39 106Q32 108 24 105Z" fill="#503832" stroke="#38241e"/>
-         ${piece('shorts', 'M28 85Q41 89 55 85L57 104L42 105L41 98L39 105L25 104Z')}
-         <path d="M25 103L39 104M42 104L57 103M41 89V99" stroke="#b9a18e" stroke-width=".65"/>`
-      : piece('pleats', 'M28 84Q40 87.4 55 84L59.5 108Q56 114 39 113.8Q30 113.8 22.2 109Z');
-  const body = `<g id="ss-body">
-    <g id="ss-hem">${skirt(hem)}</g>
-    ${collar}${top(jacket + waist)}${sailor}
-  </g>`;
+  const tea = top === 'coat' || top === 'sailor';
+  const arms = tea ? teaArms : freeArms;
+  const wrap = ['robe', 'lotus', 'fox', 'magic'].includes(top);
+  const sailor = top === 'sailor' || top === 'moon';
+  const dyeTop = tint('top', wrap ? 'milk' : 'gold', wrap ? .85 : .65);
+  const jacket = wrap ? image('robe-body', 25, 50, 31, 31)
+    : image(sailor ? 'sailor-body' : 'coat-body', 25, 50, 31, 41);
+  const trim = {
+    magic: () => `<path d="M28 57Q34 55 41 65Q48 55 54 57L50 65Q47 69 41 66Q36 69 31 65Z" fill="#fff9ec" stroke="#cf8695" stroke-width=".6"/>
+      ${image('pin-bow', 33, 62, 17, 14)}${emblem(top, 41.5, 67, .55, '#ffd4df')}`,
+    moon: () => `<path d="M28 58L46 66L54 58L52 64L46 70L30 64Z" fill="#304979" stroke="#ffedc1" stroke-width=".8"/>
+      ${image('pin-bow', 38, 64, 16, 13)}${emblem(top, 46, 69, .5)}`,
+    lotus: () => `<path d="M33 55L41 66M50 54L33 80" stroke="#226460" stroke-width="3"/>
+      <path d="M33 54L41 65M51 54L34 80" stroke="#f7d784" stroke-width=".8"/>${emblem(top, 46, 71, .57)}`,
+    fox: () => `<path d="M28 54L41 64L54 54L49 65L41 72L33 65Z" fill="#702a4b" stroke="#ffdcaa" stroke-width=".8"/>
+      <path d="M32 60L41 68L50 60" stroke="#fff3de"/>${emblem(top, 41, 67, .64)}`,
+    archer: () => `<path d="M29 55L54 77M51 55L30 80" stroke="#3c2940" stroke-width="3.6"/>
+      <path d="M29 55L54 77M51 55L30 80" stroke="#f3ce75" stroke-width=".8"/>${emblem(top, 41, 66, .77, '#a6f3ff')}`,
+  };
+  const belt = wrap ? `<path d="M27 76Q41 80 54 76L55 86Q41 90 26 86Z" fill="${color('top')}" stroke="#76443b" stroke-width=".6"/>
+    <path d="M28 79Q41 83 53 79M27 84Q41 88 54 84" stroke="#ffda97" stroke-width=".7"/>` : '';
+  const petals = ['petals', 'lotus', 'magic'].includes(skirt);
+  const dyeSkirt = tint('skirt', petals ? 'rose' : 'cocoa', petals ? .67 : .29);
+  const long = skirt === 'lotus' || skirt === 'petals';
+  const fabric = petals
+    ? clip('petals', long ? 'M27 79H55L71 134H9Z' : 'M27 79H55L71 115H9Z', image('skirt-petals', 10, 78, 61, long ? 57 : 37))
+    : skirt === 'shorts' ? image('shorts', 22, 82, 37, 31)
+      : image('skirt-pleats', 17, 81, 47, skirt === 'archer' ? 31 : 36);
+  const panels = {
+    magic: () => `<path d="M26 85Q40 90 55 85L66 103Q61 110 55 105Q48 114 41 107Q34 114 27 105Q21 110 15 103Z" fill="#ffb3cd" fill-opacity=".46" stroke="#fff6da" stroke-width="1.2"/>
+      ${[25, 36, 47, 58].map((x, i) => emblem(skirt, x, i === 0 || i === 3 ? 101 : 105, .35, '#fff6ee')).join('')}`,
+    moon: () => `<path d="M21 106Q41 116 60 106M22 103Q41 113 59 103" stroke="#fff2ca" stroke-width=".95"/>${emblem(skirt, 42, 99, .67)}`,
+    lotus: () => `<path d="M28 86Q32 112 16 127Q34 123 41 92Q46 118 65 127Q51 108 54 86Z" fill="#58bcae" fill-opacity=".55" stroke="#e5b857" stroke-width=".75"/>
+      ${emblem(skirt, 41, 119, .9, '#8ad0bc')}<path d="M36 92L30 115M45 92L52 115" stroke="#fff1c6"/>`,
+    fox: () => `<path d="M27 85L54 85L64 112L53 106L48 119L41 104L34 119L28 106L17 112Z" fill="#641e42" fill-opacity=".6" stroke="#ffd79e" stroke-width=".85"/>
+      ${emblem(skirt, 41, 97, .72, '#ffbe93')}`,
+    archer: () => `<path d="M27 86L55 86L63 117L53 110L47 96L21 106Z" fill="#254067" fill-opacity=".67" stroke="#f7d880" stroke-width=".9"/>
+      <path d="M26 101L54 90L58 109" stroke="#9edce5"/>${emblem(skirt, 52, 94, .54)}`,
+  };
+  const body = `<g id="ss-body"><g id="ss-hem">${dyeSkirt(fabric)}${panels[skirt]?.() ?? ''}</g>
+    <path d="M35 45H45V56L41 60L35 55Z" fill="#f1bb99"/>${dyeTop(jacket)}${belt}${trim[top]?.() ?? ''}</g>`;
 
+  const silk = shoes === 'silk' || shoes === 'lotus';
+  const boots = !silk && shoes !== 'strap';
+  const dyeShoe = tint('shoe', silk ? 'rose' : 'cocoa', silk ? .68 : .26);
   function leg(i) {
-    const x = i ? 46 : 34;
-    const thigh = piece('thigh' + i, i
-      ? 'M42 112L50.7 112L50 125H41.5Z' : 'M31 112L39.6 113L38 126H29Z');
-    const calf = piece('calf' + i, i
-      ? 'M41.8 121L49.9 121L48.7 139L42 140Z' : 'M29.6 122L38 122L37 140L30 142Z');
-    const sock = `<path d="M${x - 4} 119h8l-1 20h-6Z" fill="#fff1d6"/>`;
-    const slipper = silk
-      ? `<g transform="translate(${i ? '-1.3 1.5' : '-2.4 2.5'})">${piece('silk' + i, i
-        ? 'M41.5 134Q48 141 51 135L56 146H42Z' : 'M31 134.4Q36 141 41.5 136L42 146H29Z', 'silk')}</g>`
-      : piece('shoe' + i, i
-        ? 'M41.4 136.5L44 138L48 136.7Q55 136 57.7 144Q55 150 44.3 146L41 143Z'
-        : 'M29.7 137.3L32.4 140.4L37 138L40.6 139.7L44.4 145.2Q45 152 34 148.5L28 145Q26.8 141 29.7 137.3Z');
-    const boot = outfit.shoes === 'boots'
-      ? `<path d="M${x - 5} 129q4 1.5 10 0l-1 13h-8Z" fill="#372620" stroke="#26191b"/>
-         <path d="M${x - 5} 131h10" stroke="#cfab77" stroke-width="1.3"/>` : '';
-    return `<g class="ss-leg">
-      <g class="ss-upper"><path d="M${x - 4} 98h9v23h-9Z" fill="#f6c897"/>${thigh}</g>
-      <g class="ss-lower">${sock}${calf}${boot ? shoe(boot) : ''}</g>
-      <g class="ss-end">${shoe(slipper)}</g>
-    </g>`;
+    const side = i ? 'right' : 'left';
+    const [hip, knee, ankle] = legs[i];
+    const upper = segment(hip, knee, len => `<path d="M-4 0H4V${len}H-4Z" fill="#f5c39f"/>
+      ${slice('leg-' + side, -5.5, len - 12, 10.8, 14, 0, 45)}`);
+    const lower = segment(knee, ankle, len => `<circle r="3.8" fill="#fff0d7"/>
+      ${slice('leg-' + side, -4.6, -2, 10.3, len + 4, 32, 68)}`);
+    // 绣花鞋的切片边缘带有邻鞋，沿两鞋之间的空白裁掉；靴子只绑定踝骨，不再叠一双搭扣鞋。
+    const shoe = silk ? clip('silk-' + i, i ? 'M-6-5H11V10H-1L-6 1Z' : 'M-6-5H6.5V2L8 5V11H-6Z',
+      image('shoe-silk-' + side, -7, -4, 18, 15))
+      : boots ? image('boots-' + side, i ? -6.6 : -6, -6, 16, 16)
+        : image('shoe-' + side, -6, -2.5, 16, 12.5);
+    const cuff = shoes === 'moon' ? '<path d="M-4.5-14L0-11L4.5-14V-3H-4.5Z"/>'
+      : shoes === 'fox' ? '<path d="M-5-7L0-12L5-7L4-3H-4Z"/>'
+        : shoes === 'archer' ? '<path d="M-4-10L5-13L4-4H-4Z"/>' : '';
+    return `<g class="ss-leg"><g class="ss-upper">${upper}</g><g class="ss-lower">${lower}</g>
+      <g class="ss-end"><g transform="translate(${ankle.join(' ')})">
+        <g fill="${color('shoe')}" stroke="#f1cc8c" stroke-width=".75">${cuff}</g>${dyeShoe(shoe)}
+        ${motifs[shoes] ? emblem(shoes, 1.5, silk ? 4 : -1, .36) : ''}
+      </g></g></g>`;
   }
 
   function sleeve(i) {
-    const source = robe ? 'silk' : 'tea';
-    const upper = robe
-      ? ['M26 71Q28 60 31 55L35.5 59L35 76L24 76Z', 'M49 54Q54 55 55 62L60 77L52 78L51 69Z']
-      : ['M23 76Q23 62 27.6 58L31 61L33 72L31 77Z', 'M46 58Q50 55 53 60L47 62Z'];
-    const lower = robe
-      ? ['M26 70L35 71Q34.5 83 31 93.5L17.5 87L24 75Z', 'M52 70L58 70L65 85L56 92Z']
-      : ['M23 75Q28 72 32 71L39 68L41 74Q31 84 25.5 80Q23 79 23 75Z', 'M58 72L62 70L63 72Q64 78 56 78Z'];
-    const hand = robe
-      ? ['M21 88L28 92Q26 100 21 97Q17 95 21 88Z', 'M56 92L63 87Q66 94 61 97Q57 98 56 92Z']
-      : ['M38.6 69L43.5 65Q47 64 47 69Q47 73 40.4 74Z', 'M58 64Q63 65 62.4 72L59 73Z'];
-    const [[ax, ay], [bx, by], [cx, cy]] = (robe ? robeArms : teaArms)[i];
-    const cloth = (x1, y1, x2, y2) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${robe ? '#f1d3c5' : '#bb7e44'}" stroke-width="7.5"/>`;
-    return `<g class="ss-arm">
-      <g class="ss-upper">${top(cloth(ax, ay, bx, by) + piece('upper' + i, upper[i], source))}</g>
-      <g class="ss-lower">${top(cloth(bx, by, cx, cy) + piece('lower' + i, lower[i], source))}</g>
-      <g class="ss-end">${piece('hand' + i, hand[i], source)}</g>
-    </g>`;
+    const side = i ? 'right' : 'left';
+    const [shoulder, elbow, wrist] = arms[i];
+    const id = (wrap ? 'robe' : 'coat') + '-sleeve-' + side;
+    const width = wrap ? 18 : 12;
+    const x = -width / 2 + (i ? 1 : -1);
+    const upper = segment(shoulder, elbow, len => dyeTop(slice(id, x, -4, width, len + 6, 0, 56)));
+    const lower = segment(elbow, wrist, len => `<circle r="3.7" fill="${color('top')}"/>
+      ${dyeTop(slice(id, x + (i ? -2 : 2), -2.5, width, len + 4, 43, 57))}
+      ${motifs[top] ? emblem(top, 0, len - 3.4, .32) : ''}`);
+    const hand = tea ? slice('hand-fist-' + side, i ? -6 : -3, -6, 10, 10, i ? 20 : 0, i ? 80 : 100)
+      : image('hand-robe-' + side, -4.3, -2, 8.6, 10.5);
+    const palm = i ? hand : `<g class="ss-rest">${hand}</g><g class="ss-wave">${image('hand-open', -3, -9, 11, 11)}</g>`;
+    return `<g class="ss-arm"><g class="ss-upper">${upper}</g><g class="ss-lower">${lower}</g>
+      <g class="ss-end"><g transform="translate(${wrist.join(' ')})">${palm}</g></g></g>`;
   }
-  const cup = robe ? '' : `<g id="ss-cup">
-    <path d="M44 63Q47 60 56 61L57 74Q50 78 44 73Z" fill="#ffeac1"/>
-    ${piece('mug', 'M43 64Q50 58 58.7 62L58 74Q54 78 46 75L46.8 69L44 67Z')}
+  const cup = tea ? `<g id="ss-cup" stroke="#814c35" stroke-width=".65">
+    <path d="M45 65Q37 61 40 70L46 72" stroke-width="1.6"/>
+    <path d="M44 63Q50 59 57 63L56 74Q50 78 45 74Z" fill="#ffeac1"/>
+    <ellipse cx="50.5" cy="63" rx="6.5" ry="1.8" fill="#994f2a" stroke="#fff1d8"/>
     <path d="M53 59q-1.4-2 0-4t0-3" stroke="#fff7db" stroke-width=".85" opacity=".62"/>
-  </g>`;
-  const image = `<ellipse id="ss-shadow" cx="40" cy="148" rx="27" ry="6.3" fill="url(#hr-shadow)"/>
-    <g id="ss-hair"${outfit.hair === 'bob' ? ' clip-path="url(#ss-bob)"' : ''}>${backHair}</g>
-    ${leg(1)}${leg(0)}${body}${sleeve(1)}${cup}${sleeve(0)}${head}`;
-  return { defs, image, legs, arms: robe ? robeArms : teaArms };
+  </g>` : '';
+  const actor = `<ellipse id="ss-shadow" cx="40" cy="148" rx="27" ry="6.3" fill="url(#hr-shadow)"/>
+    <g id="ss-hair">${backHair}</g>${leg(1)}${leg(0)}${body}${sleeve(1)}${cup}${sleeve(0)}${head}`;
+  return { defs, image: actor, legs, arms };
 }

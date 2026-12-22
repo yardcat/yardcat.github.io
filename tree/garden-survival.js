@@ -6,8 +6,8 @@ import {
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.6.0';
 import { beastSvg, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.4.0';
-import { ROOM_FURNITURE, createHouseRoom } from './house-room.js?v=1.1.0';
-import { CLOTH_COLORS, HAIR_COLORS, ROOM_PARTS, readRoomOutfit, roomDefault } from './house-outfit.mjs?v=1.0.1';
+import { ROOM_FURNITURE, createHouseRoom } from './house-room.js?v=1.2.0';
+import { CLOTH_COLORS, HAIR_COLORS, ROOM_PARTS, ROOM_PRESETS, readRoomOutfit, roomDefault } from './house-outfit.mjs?v=1.1.0';
 import { visitorImage } from './shasha-art.js?v=1.1.1';
 
 const PET_NAMES = { dog: '旺财', cat: '小猫', panda: '熊猫', capybara: '卡皮巴拉', otter: '水獭' };
@@ -669,7 +669,7 @@ export function createSurvival(scene, hooks) {
     if (!sv || !houseBody || !houseDialog?.open) return;
     // 切换装扮只重建工具栏。保留画布和焦点，避免水纹跳回起点。
     const focused = houseBody.contains(document.activeElement) ? document.activeElement.dataset.control : '';
-    const dockGrid = houseBody.querySelector('.house-dock-grid');
+    const dockGrid = houseBody.querySelector('.house-dock-grid, .house-closet');
     const previousScroll = [dockGrid?.scrollLeft ?? 0, dockGrid?.scrollTop ?? 0];
     for (const child of Array.from(houseBody.children)) {
       if (!sv.houseLevel || child !== room?.element) child.remove();
@@ -752,6 +752,7 @@ export function createSurvival(scene, hooks) {
     const bottomBar = el('div', 'house-bottom-bar');
     if (fitting) {
       renderFitting(bottomBar);
+      houseBody.querySelector('.house-closet').scrollTop = previousScroll[1];
       houseBody.append(bottomBar);
       updateRoom();
       if (focused) houseBody.querySelector(`[data-control="${focused}"]`)?.focus({ preventScroll: true });
@@ -773,9 +774,9 @@ export function createSurvival(scene, hooks) {
     quickActs.append(toggle);
     if (!outside && !decorating) {
       const dress = btn('沙沙换装', () => {
-        fitting = { part: 'top', outfit: readRoomOutfit(sv.roomOutfit), saving: false };
+        fitting = { part: 'presets', outfit: readRoomOutfit(sv.roomOutfit), saving: false };
         renderHouse();
-        houseBody.querySelector('[data-control="top"]')?.focus({ preventScroll: true });
+        houseBody.querySelector('[data-control="presets"]')?.focus({ preventScroll: true });
       }, 'house-icon-pill house-fit');
       dress.dataset.control = 'dress';
       quickActs.append(dress);
@@ -810,9 +811,10 @@ export function createSurvival(scene, hooks) {
     const dock = el('aside', 'house-dock house-closet');
     dock.setAttribute('aria-label', '室内换装');
     const tabs = el('div', 'house-parts');
-    const styles = el('div', 'house-cuts');
+    const showPresets = draft.part === 'presets';
+    const styles = el('div', showPresets ? 'house-presets' : 'house-cuts');
     const colors = el('div', 'house-dyes');
-    const { name, styles: choices, tint } = ROOM_PARTS[draft.part];
+    const { name, styles: choices, tint } = ROOM_PARTS[draft.part] ?? {};
     const palette = draft.part === 'hair' ? HAIR_COLORS : CLOTH_COLORS;
     const canDye = tint && outfit[draft.part] !== 'none';
     function option(label, control, checked, action) {
@@ -822,18 +824,35 @@ export function createSurvival(scene, hooks) {
       button.disabled = draft.saving;
       return button;
     }
-    for (const [id, part] of Object.entries(ROOM_PARTS)) {
+    for (const [id, part] of Object.entries({ presets: { name: '套装' }, ...ROOM_PARTS })) {
       tabs.append(option(part.name, id, draft.part === id, () => {
         draft.part = id;
         renderHouse();
       }));
     }
+    let description = '自由混搭';
+    if (showPresets) {
+      for (const [id, preset] of Object.entries(ROOM_PRESETS)) {
+        const selected = Object.entries(preset.outfit).every(([key, value]) => outfit[key] === value);
+        if (selected) description = preset.name;
+        const choice = option(preset.name, 'preset-' + id, selected, () => {
+          draft.outfit = { ...preset.outfit };
+          renderHouse();
+        });
+        for (const key of ['topColor', 'skirtColor', 'pinColor']) {
+          choice.style.setProperty('--' + key, CLOTH_COLORS[preset.outfit[key]][1]);
+        }
+        styles.append(choice);
+      }
+    } else {
+      description = choices[outfit[draft.part]] + (canDye ? ' · ' + palette[outfit[tint]][0] : '');
+      for (const [id, label] of Object.entries(choices)) {
+        styles.append(option(label, 'cut-' + id, outfit[draft.part] === id, () => customize(draft.part, id)));
+      }
+    }
     function customize(key, value) {
       draft.outfit = { ...outfit, [key]: value };
       renderHouse();
-    }
-    for (const [id, label] of Object.entries(choices)) {
-      styles.append(option(label, 'cut-' + id, outfit[draft.part] === id, () => customize(draft.part, id)));
     }
     dock.append(tabs, styles);
     if (canDye) {
@@ -846,9 +865,8 @@ export function createSurvival(scene, hooks) {
       }
       dock.append(colors);
     }
-    const detail = canDye ? ' · ' + palette[outfit[tint]][0] : '';
     dock.append(
-      el('div', 'house-fitting-note', draft.outfit ? choices[outfit[draft.part]] + detail + ' · 仅在屋内穿' : '跟随院里的衣柜'),
+      el('div', 'house-fitting-note', draft.outfit ? description + ' · 仅在屋内穿' : '跟随院里的衣柜'),
       el('div', 'house-fitting-hint', '拖动手腕试动作，轻点沙沙挥手'),
     );
     houseBody.append(dock);

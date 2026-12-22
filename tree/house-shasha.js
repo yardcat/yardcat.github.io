@@ -1,4 +1,4 @@
-import { shashaLayers } from './house-shasha-art.js?v=1.0.0';
+import { shashaLayers } from './house-shasha-art.js?v=1.2.0';
 
 const sides = [-1, 1];
 const home = { x: 501, y: 503 };
@@ -39,14 +39,26 @@ function bindLimb(group, joints) {
   const upperAngle = angle(root, joint);
   const lowerAngle = angle(joint, end);
 
-  function reach(start, goal, side = bend, handTurn = null) {
+  const wrist = point(end.x, end.y);
+  let upperTurn = upperAngle;
+  let lowerTurn = lowerAngle;
+  let tipTurn = 0;
+  function reach(start, goal, side = bend, handTurn = null, ease = 1) {
     const k = solveLimb(start, goal, first, second, side);
-    place(upper, root, start, k.upper - upperAngle);
-    place(lower, joint, k.joint, k.lower - lowerAngle);
-    place(tip, end, k.end, handTurn ?? k.lower - lowerAngle);
-    return k.end;
+    // 在关节角度上缓动，跨过肩线时沿短弧转动，肘、腕仍严格接在骨段末端。
+    const approach = (from, to) => ease === 1 ? to : from + (((to - from) % 360 + 540) % 360 - 180) * ease;
+    upperTurn = approach(upperTurn, k.upper);
+    lowerTurn = approach(lowerTurn, k.lower);
+    tipTurn = approach(tipTurn, handTurn ?? k.lower - lowerAngle);
+    const elbow = ease === 1 ? k.joint : point(start.x - first * Math.sin(upperTurn / radians), start.y + first * Math.cos(upperTurn / radians));
+    wrist.x = ease === 1 ? k.end.x : elbow.x - second * Math.sin(lowerTurn / radians);
+    wrist.y = ease === 1 ? k.end.y : elbow.y + second * Math.cos(lowerTurn / radians);
+    place(upper, root, start, upperTurn - upperAngle);
+    place(lower, joint, elbow, lowerTurn - lowerAngle);
+    place(tip, end, wrist, tipTurn);
+    return wrist;
   }
-  return { group, root, end, bend, length: first + second, reach };
+  return { group, root, end, wrist, bend, length: first + second, reach };
 }
 
 export function createRoomShasha(svg, hit, plan) {
@@ -72,6 +84,7 @@ export function createRoomShasha(svg, hit, plan) {
   function dress(outfit, hanfu) {
     const key = JSON.stringify([hanfu, outfit]);
     if (key === clothes) return;
+    grip = null;
     const layers = shashaLayers(outfit, hanfu);
     pillow.replaceChildren();
     defs.innerHTML = layers.defs;
@@ -172,6 +185,15 @@ export function createRoomShasha(svg, hit, plan) {
     blink.style.display = sleeping || (time + 1.47) % 3.95 < .14 ? 'inline' : 'none';
 
     const [near, far] = arms;
+    if (grip?.released && (t - grip.released >= 300 || reduced.matches)) grip = null;
+    let ease = 1;
+    if (grip?.target && !reduced.matches) {
+      ease = 1 - Math.exp(-Math.max(0, t - grip.last) / (grip.released ? 60 : 45));
+      grip.last = t;
+    }
+    const dragging = grip?.target && !grip.released;
+    const waving = lift > .65 && !dragging;
+    near.group.classList.toggle('is-waving', waving);
     const front = grip?.target ? grip.arm : lift > .01 ? near : null;
     const topLayer = front === far && cup ? cup : front?.group ?? head;
     if (!sleeping && head.parentNode === actor && actor.lastElementChild !== topLayer) {
@@ -189,20 +211,20 @@ export function createRoomShasha(svg, hit, plan) {
       rightGoal.x -= stride * 5;
       leftGoal.x += stride * 5;
     }
-    const farGoal = grip?.arm === far && grip.target ? grip.target : rightGoal;
-    const rightHand = far.reach(right, farGoal, far.bend, cup ? 0 : null);
+    const farGoal = dragging && grip.arm === far ? grip.target : rightGoal;
+    const rightHand = far.reach(right, farGoal, far.bend, cup ? 0 : null, grip?.arm === far ? ease : 1);
     if (cup) {
       place(cup, far.end, rightHand);
       leftGoal.x = rightHand.x + near.end.x - far.end.x;
       leftGoal.y = rightHand.y + near.end.y - far.end.y;
     }
-    if (grip?.arm === near && grip.target) {
-      near.reach(left, grip.target, grip.target.x < left.x ? -1 : 1);
+    if (dragging && grip.arm === near) {
+      near.reach(left, grip.target, cup && grip.target.x >= left.x ? 1 : -1, null, ease);
     } else if (lift > .001) {
       const { target, bend } = greeting(near, left, leftGoal, lift, swing);
-      near.reach(left, target, bend);
+      near.reach(left, target, bend, waving ? -53 + swing * 16 : null);
     } else {
-      near.reach(left, leftGoal, near.bend, cup ? 0 : null);
+      near.reach(left, leftGoal, near.bend, cup ? 0 : null, grip?.arm === near ? ease : 1);
     }
   }
 
@@ -292,10 +314,10 @@ export function createRoomShasha(svg, hit, plan) {
     posed = false;
     if (!fitting || !running) return;
     const start = localPoint(event);
-    const distance = arm => Math.hypot(arm.end.x - start.x, arm.end.y - start.y);
+    const distance = arm => Math.hypot(arm.wrist.x - start.x, arm.wrist.y - start.y);
     const arm = distance(arms[0]) <= distance(arms[1]) ? arms[0] : arms[1];
     if (distance(arm) > 14) return;
-    grip = { pointer: event.pointerId, arm, start };
+    grip = { pointer: event.pointerId, arm, start, offset: point(arm.wrist.x - start.x, arm.wrist.y - start.y) };
     hit.setPointerCapture(event.pointerId);
   });
   hit.addEventListener('pointermove', event => {
@@ -305,12 +327,18 @@ export function createRoomShasha(svg, hit, plan) {
     posed = true;
     waveStart = -Infinity;
     const right = grip.arm === arms[1];
-    grip.target = point(clamp(p.x, right ? 44 : -5, right ? 83 : 47), clamp(p.y, 28, 99));
+    if (!grip.target) grip.last = performance.now();
+    grip.target = point(clamp(p.x + grip.offset.x, right ? 44 : -5, right ? 83 : 47), clamp(p.y + grip.offset.y, 28, 99));
     if (reduced.matches) refresh();
   });
   function releaseHand(event) {
     if (grip?.pointer !== event.pointerId) return;
-    grip = null;
+    if (grip.target && !reduced.matches) {
+      grip.pointer = null;
+      grip.released = performance.now();
+    } else {
+      grip = null;
+    }
     refresh();
   }
   hit.addEventListener('pointerup', releaseHand);
