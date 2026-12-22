@@ -6,8 +6,8 @@ import {
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.6.0';
 import { beastSvg, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.4.0';
-import { ROOM_FURNITURE, createHouseRoom } from './house-room.js?v=1.2.2';
-import { CLOTH_COLORS, HAIR_COLORS, ROOM_PARTS, ROOM_PRESETS, readRoomOutfit, roomDefault } from './house-outfit.mjs?v=1.1.0';
+import { ROOM_FURNITURE, createHouseRoom } from './house-room.js?v=1.2.3';
+import { CLOTH_COLORS, ROOM_PARTS, ROOM_PRESETS, readRoomOutfit, roomDefault } from './house-outfit.mjs?v=1.1.1';
 import { visitorImage } from './shasha-art.js?v=1.1.1';
 
 const PET_NAMES = { dog: '旺财', cat: '小猫', panda: '熊猫', capybara: '卡皮巴拉', otter: '水獭' };
@@ -815,7 +815,6 @@ export function createSurvival(scene, hooks) {
     const styles = el('div', showPresets ? 'house-presets' : 'house-cuts');
     const colors = el('div', 'house-dyes');
     const { name, styles: choices, tint } = ROOM_PARTS[draft.part] ?? {};
-    const palette = draft.part === 'hair' ? HAIR_COLORS : CLOTH_COLORS;
     const canDye = tint && outfit[draft.part] !== 'none';
     function option(label, control, checked, action) {
       const button = btn(label, action, 'house-choice');
@@ -845,7 +844,7 @@ export function createSurvival(scene, hooks) {
         styles.append(choice);
       }
     } else {
-      description = choices[outfit[draft.part]] + (canDye ? ' · ' + palette[outfit[tint]][0] : '');
+      description = choices[outfit[draft.part]] + (canDye ? ' · ' + CLOTH_COLORS[outfit[tint]][0] : '');
       for (const [id, label] of Object.entries(choices)) {
         styles.append(option(label, 'cut-' + id, outfit[draft.part] === id, () => customize(draft.part, id)));
       }
@@ -856,7 +855,7 @@ export function createSurvival(scene, hooks) {
     }
     dock.append(tabs, styles);
     if (canDye) {
-      for (const [id, [label, color]] of Object.entries(palette)) {
+      for (const [id, [label, color]] of Object.entries(CLOTH_COLORS)) {
         const b = option('', 'dye-' + id, outfit[tint] === id, () => customize(tint, id));
         b.style.setProperty('--dye', color);
         b.title = name + ' · ' + label;

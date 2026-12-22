@@ -5,7 +5,7 @@ import { createLeafLayer } from './leaves.js?v=3.1.16';
 import { createGroundDepth } from './ground-depth.js?v=1.0.0';
 import { createLiuGuard } from './liu-guard.js?v=1.0.2';
 import { createCritters, depthScale } from './animals.js?v=3.8.7';
-import { createSky } from './sky.js?v=3.1.6';
+import { createSky } from './sky.js?v=3.1.7';
 import { createFx } from './fx.js?v=3.1.4';
 import { createFireworks } from './fireworks.js?v=3.6.1';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
@@ -19,10 +19,11 @@ import { createShashaPerformance } from './shasha-performance.js?v=1.7.5';
 import { createVisitors } from './visitors.js?v=1.8.3';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.17';
-import { createRiver } from './river.js?v=1.0.5';
+import { createRiver } from './river.js?v=1.1.0';
+import { createMeadowTexture } from './meadow.js?v=1.0.0';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.11';
-import { createSurvival } from './garden-survival.js?v=2.5.2';
+import { createSurvival } from './garden-survival.js?v=2.5.3';
 import { createFarm } from './garden-farm.js?v=1.4.0';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
@@ -71,6 +72,7 @@ const sky = createSky(scene, {
 });
 const waterline = document.querySelector('#river-shape path');
 createRiver(document.querySelector('#river-motion'), scene, sky.state, waterline, sceneView);
+createMeadowTexture(document.querySelector('#meadow-texture'), scene);
 createRailway(document.querySelector('#railway'));
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky, sceneView);
 const fireworks = createFireworks(document.querySelector('#firework-layer'), scene);

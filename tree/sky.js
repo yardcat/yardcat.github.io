@@ -113,20 +113,27 @@ export function createSky(scene, { onPeriodChange } = {}) {
     // 太阳：5:30 - 19:00；月亮：17:30 - 06:30（跨午夜）
     const sunT = (hour - 5.5) / 13.5;
     const sunUp = sunT >= 0 && sunT <= 1;
-    style.setProperty('--sun-x', `${(8 + sunT * 84).toFixed(2)}%`);
+    const sunX = .08 + sunT * .84;
+    const sunOpacity = sunUp ? Math.min(1, Math.sin(Math.PI * sunT) * 5) : 0;
+    style.setProperty('--sun-x', `${(sunX * 100).toFixed(2)}%`);
     style.setProperty('--sun-y', `${(64 - Math.sin(Math.PI * Math.min(1, Math.max(0, sunT))) * 52).toFixed(2)}%`);
-    style.setProperty('--sun-o', sunUp ? Math.min(1, Math.sin(Math.PI * sunT) * 5).toFixed(3) : '0');
+    style.setProperty('--sun-o', sunOpacity.toFixed(3));
     const shifted = hour < 12 ? hour + 24 : hour;
     const moonT = (shifted - 17.5) / 13;
     const moonUp = moonT >= 0 && moonT <= 1;
-    style.setProperty('--moon-x', `${(8 + moonT * 84).toFixed(2)}%`);
+    const moonX = .08 + moonT * .84;
+    const moonOpacity = moonUp ? Math.min(1, Math.sin(Math.PI * moonT) * 5) * Math.min(1, p.night * 1.4) : 0;
+    style.setProperty('--moon-x', `${(moonX * 100).toFixed(2)}%`);
     style.setProperty('--moon-y', `${(64 - Math.sin(Math.PI * Math.min(1, Math.max(0, moonT))) * 52).toFixed(2)}%`);
-    style.setProperty('--moon-o', moonUp ? (Math.min(1, Math.sin(Math.PI * moonT) * 5) * Math.min(1, p.night * 1.4)).toFixed(3) : '0');
+    style.setProperty('--moon-o', moonOpacity.toFixed(3));
 
     const period = periodOf(hour);
     state.hour = hour;
     state.night = p.night;
     state.period = period;
+    // 河面反光与天空使用同一位置和色温，黄昏时暖光随太阳向西移动。
+    state.sunlight = { x: sunX, strength: sunOpacity * (1 - p.night * .65), color: p.sun };
+    state.moonlight = { x: moonX, strength: moonOpacity * .48, color: '#d5e7ff' };
     if (period !== scene.dataset.period) {
       scene.dataset.period = period;
       onPeriodChange?.(period);

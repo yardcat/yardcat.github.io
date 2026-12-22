@@ -365,11 +365,10 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   .railway-train, .railway-train-ref { left: 50%; translate: -50%; }
 }
 .river, .river-motion { left: 0; bottom: 54%; width: 100%; height: 15%; }
-/* 水面取室内河景的波光纹理，随季节与夜色一起调色。 */
-.river-water {
-  filter: var(--season-tone, none) brightness(calc(1 - var(--night, 0) * .58)) saturate(calc(1 - var(--night, 0) * .35));
-}
-.scene[data-season="winter"] .river-water { opacity: .62; }
+/* 浅岸和深水保持干净的矢量色阶，避免把一张河水位图拉伸到整个画面。 */
+.river-liquid { opacity: calc(.86 - var(--night, 0) * .55); }
+.river-shoreline { fill: none; stroke: #e9ffed; stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .48; }
+.scene[data-season="winter"] .river-liquid { display: none; }
 .river {
   overflow: visible;
   pointer-events: none;
@@ -413,7 +412,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 /* 只摆动倒影，炊烟留在岸上，避免它持续触发整片倒影的滤镜重绘。 */
 .river-reflection {
   --cabin-smoke: none;
-  opacity: .56;
+  opacity: calc(.54 + var(--night, 0) * .07);
   filter: url(#river-ripples);
   transform-origin: 0 12px;
   animation: river-sway 3.8s ease-in-out infinite alternate;
@@ -439,17 +438,17 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   overflow: hidden;
   background: linear-gradient(180deg, color-mix(in srgb, var(--meadow-a) 90%, #eef4c9), var(--meadow-a) 38%, var(--meadow-b));
 }
-/* 直接用河畔草地的鲜绿纹理，和室内草坪共用同一套季节滤镜。竖屏裁两侧，避免把草叶拉长。 */
-.meadow::before {
-  content: "";
+/* 以 CSS 渐变提供地色，程序纹理只提供细节；四季换色不必重新生成纹理。 */
+.meadow-texture {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  background: url('./yard-art/river-meadow.webp?v=1') center / cover no-repeat;
-  filter: var(--season-tone, none) brightness(calc(1 - var(--night, 0) * .57));
-  opacity: 1;
+  mix-blend-mode: soft-light;
+  opacity: calc(.98 - var(--night, 0) * .28);
 }
-.scene[data-season="winter"] .meadow::before { opacity: .46; }
+.scene[data-season="winter"] .meadow-texture { opacity: .74; }
 .meadow::after {
   content: "";
   position: absolute;
@@ -993,8 +992,10 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .m2 { bottom: 67%; height: 8%; animation-duration: 56s; animation-direction: alternate-reverse; }
 .m3 { bottom: 58%; height: 8%; opacity: calc(var(--mist-o) * .75); animation-duration: 48s; }
 @keyframes mist-drift { from { translate: -7% 0; } to { translate: 7% 0; } }
-.wa { stop-color: var(--water-a); }
-.wb { stop-color: var(--water-b); }
+.wa { stop-color: color-mix(in srgb, var(--water-a), #b3eee3 calc(var(--day, 1) * 28%)); }
+.wm { stop-color: color-mix(in srgb, var(--water-a) 38%, var(--water-b)); }
+.wb { stop-color: color-mix(in srgb, var(--water-b), #61c4bd calc(var(--day, 1) * 27%)); }
+.scene[data-season="winter"] .wm { stop-color: color-mix(in srgb, #b9d9eb, #4b648d calc(var(--night) * 72%)); }
 
 /* 统一人物/动物的环境光影与接地阴影变量：日间自然、黄昏微暖、冬季冷清、夜间压暗降饱和不伤肤色。
    将 --tree-glow 的提亮计算下放到各角色自身选择器上，避免在 .scene 上提前求值失效。 */

@@ -1,4 +1,4 @@
-import { CLOTH_COLORS, HAIR_COLORS } from './house-outfit.mjs?v=1.1.0';
+import { CLOTH_COLORS } from './house-outfit.mjs?v=1.1.1';
 
 // 坐标沿用小屋原画 (462, 354) 起的骨点。两侧依次为肩、肘、腕或髋、膝、踝。
 const legs = [
@@ -86,8 +86,7 @@ export function shashaLayers(outfit, hanfu) {
     const choice = outfit[part + 'Color'];
     if (choice === natural) return art => art;
     const id = 'ss-tint-' + part;
-    const palette = part === 'hair' ? HAIR_COLORS : CLOTH_COLORS;
-    defs += colorFilter(id, palette[choice][1], middle);
+    defs += colorFilter(id, CLOTH_COLORS[choice][1], middle);
     return art => `<g filter="url(#${id})">${art}</g>`;
   }
   function clip(id, path, art) {
@@ -95,27 +94,22 @@ export function shashaLayers(outfit, hanfu) {
     return `<g clip-path="url(#ss-${id})">${art}</g>`;
   }
 
-  // 脸型跟随原来的院服，不随染色切换。按两张高清原图的像素坐标保护皮肤和五官。
-  const dyeHair = tint('hair', 'ink', hanfu ? .19 : .22);
+  // 脸型沿用对应的院服原画，室内换装只裁切发型。
   const portrait = image(hanfu ? 'head-ink' : 'head-brown', 0, 0, 595, 602);
-  const skin = hanfu
-    ? 'M236 316Q225 257 248 207Q290 113 372 139Q452 114 501 259L510 314Q548 282 546 343Q542 382 510 397L501 422Q484 480 382 510Q246 512 202 441Q178 320 222 222L220 321L224 347Z'
-    : 'M232 340Q368 247 384 125Q491 145 524 301L530 399Q533 479 392 513Q294 515 232 461ZM209 450Q203 354 145 379Q99 407 151 454Q185 474 209 450Z';
-  const face = outfit.hairColor === 'ink' ? portrait : dyeHair(portrait) + clip('skin', skin, portrait);
   const cut = hair === 'buns' || hair === 'twintail'
     ? 'M0 0H595V375Q565 497 385 520Q93 526 0 369Z'
     : 'M0 0H595V456Q577 565 515 590L525 454Q380 581 216 473L258 591Q44 578 0 437Z';
-  const buns = hair === 'buns' ? dyeHair(image('bun-left', 9, 3, 18, 18) + image('bun-right', 46, 2, 18, 18)) : '';
+  const buns = hair === 'buns' ? image('bun-left', 9, 3, 18, 18) + image('bun-right', 46, 2, 18, 18) : '';
   const eyes = hanfu ? [[268, 343], [457, 331]] : [[300, 360], [483, 333]];
   const blink = eyes.map(([x, y], i) => `<g transform="translate(${x} ${y}) rotate(-7)">
     <ellipse rx="${i ? 45 : 58}" ry="46" fill="#ffdbc4"/><path d="M-34-1Q0 24 32-4" stroke="#503125" stroke-width="10"/>
   </g>`).join('');
   const head = `<g id="ss-head">${buns}<g transform="translate(11.5 6) scale(.085)">
-    ${clip('portrait', cut, face)}<g id="ss-blink" display="none">${blink}</g></g>
+    ${clip('portrait', cut, portrait)}<g id="ss-blink" display="none">${blink}</g></g>
     ${pin(ornament, color('pin'), tint)}</g>`;
   const tails = hair === 'twintail';
   const backHair = hair === 'long' || tails ? [-1, 1].map(side => `<g transform="translate(37 0) scale(${side} 1)">
-    <path fill="${HAIR_COLORS[outfit.hairColor][1]}" stroke="#422c31" stroke-width=".6" d="${tails
+    <path fill="#39303b" stroke="#422c31" stroke-width=".6" d="${tails
       ? 'M18 23C40 17 33 52 40 66Q44 82 31 88Q36 82 33 75Q28 84 23 82C32 71 11 44 18 23Z'
       : 'M4 27L22 29C25 60 37 62 29 82Q24 89 19 84L21 81Q10 88-2 78Z'}"/>
     <path d="${tails ? 'M24 30C33 42 25 49 36 70M22 36Q22 49 27 59' : 'M18 41C19 65 32 68 25 80M14 48Q16 71 21 76'}" stroke="#fff1ce" opacity=".2" stroke-width="1.3"/>

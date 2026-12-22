@@ -1,4 +1,4 @@
-import { shashaLayers } from './house-shasha-art.js?v=1.2.2';
+import { shashaLayers } from './house-shasha-art.js?v=1.2.3';
 
 const sides = [-1, 1];
 const home = { x: 501, y: 503 };
@@ -182,7 +182,8 @@ export function createRoomShasha(svg, hit, plan) {
       hip.y + dy + (p.x - hip.x) * Math.sin(turn) + (p.y - hip.y) * Math.cos(turn));
     place(body, hip, follow(hip), lean);
     hem.setAttribute('transform', `rotate(${stride * 3 - lean * .6} 41 87)`);
-    const neck = point(39, 48);
+    // 头部绕下巴内侧的颈根转动，衣领和颈部下端随躯干一起动。
+    const neck = point(42, 48);
     const tilt = lean * .84 + Math.sin(time * 1.45) * .82 + lift * 3;
     place(head, neck, follow(neck), tilt);
     place(hair, neck, follow(neck), tilt + stride * 2.5);

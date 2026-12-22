@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.50.0">
+  <link rel="stylesheet" href="./style.css?v=3.50.1">
   <link rel="stylesheet" href="./growth.css?v=2.5.0">
-  <script type="module" src="./garden.js?v=3.57.3"></script>
+  <script type="module" src="./garden.js?v=3.58.1"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.57.3" hidden>v3.57.3</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.58.1" hidden>v3.58.1</span>
     </header>
 
     <div class="garden-layout">
@@ -202,7 +202,14 @@
           <defs>
             <linearGradient id="river-gradient" x1="0" x2="0" y1="0" y2="1">
               <stop class="wa" offset="0"/>
+              <stop class="wm" offset=".48"/>
               <stop class="wb" offset="1"/>
+            </linearGradient>
+            <linearGradient id="river-shallows" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#d6fbdc" stop-opacity=".7"/>
+              <stop offset=".3" stop-color="#c6f5df" stop-opacity=".03"/>
+              <stop offset=".58" stop-color="#b5eee1" stop-opacity="0"/>
+              <stop offset="1" stop-color="#d9f1c7" stop-opacity=".55"/>
             </linearGradient>
             <clipPath id="river-shape">
               <path d="M0 18C180 8 380 22 600 14S1000 8 1200 20V106C1020 116 800 100 600 110S200 118 0 104Z"/>
@@ -219,10 +226,10 @@
               <rect width="1" height="1" fill="url(#reflection-fade)"/>
             </mask>
             <!-- 横向折射比纵向明显，保留树根与岸线的接点。流动的亮纹仍由河面画布绘制。 -->
-            <filter id="river-ripples" color-interpolation-filters="sRGB">
-              <feTurbulence type="fractalNoise" baseFrequency=".014 .28" numOctaves="1" seed="7"/>
+            <filter id="river-ripples" color-interpolation-filters="sRGB" x="-8%" y="-18%" width="116%" height="136%">
+              <feTurbulence type="fractalNoise" baseFrequency=".018 .32" numOctaves="1" seed="7"/>
               <feColorMatrix values="1 0 0 0 0  0 .12 0 0 .44  0 0 0 0 0  0 0 0 0 1" result="waves"/>
-              <feDisplacementMap in="SourceGraphic" in2="waves" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+              <feDisplacementMap in="SourceGraphic" in2="waves" scale="10" xChannelSelector="R" yChannelSelector="G"/>
             </filter>
             <!-- 细枝从侧面弯出，叶尖沿水平方向错开。冬天只落叶，细枝留在母枝上。 -->
             <g id="willow-strand" fill="currentColor">
@@ -353,7 +360,10 @@
           </g>
           <g clip-path="url(#river-shape)">
             <rect width="1200" height="120" fill="url(#river-gradient)"/>
-            <image class="river-water" href="./yard-art/river-water.webp?v=1" width="1200" height="120" preserveAspectRatio="none"/>
+            <g class="river-liquid">
+              <rect width="1200" height="120" fill="url(#river-shallows)"/>
+              <path class="river-shoreline" d="M0 22C180 12 380 26 600 18S1000 12 1200 24M0 101C200 115 400 112 600 107S1020 113 1200 103"/>
+            </g>
             <g class="river-ice">
               <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
             </g>
@@ -399,7 +409,7 @@
           <g transform="translate(998 68)"><ellipse rx="20" ry="6" fill="#4f8b63"/><path d="M0 0-18-2-14 4Z" fill="#77b6bd"/></g>
           <g transform="translate(1036 82) scale(.8)"><ellipse rx="18" ry="5.5" fill="#457d59"/></g>
         </svg>
-        <div class="meadow" id="dig-meadow" aria-hidden="true"></div>
+        <div class="meadow" id="dig-meadow" aria-hidden="true"><canvas class="meadow-texture" id="meadow-texture"></canvas></div>
         <!-- 门槛到银杏树根的支路随建屋出现，近景也复用同一块踏步石。 -->
         <svg class="yard-stone-path" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">
           <defs>
