@@ -431,6 +431,24 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   border-radius: 50% 50% 0 0 / 1.4rem 1.4rem 0 0;
   background: linear-gradient(180deg, color-mix(in srgb, var(--meadow-a) 90%, #eef4c9), var(--meadow-a) 38%, var(--meadow-b));
 }
+/* 同一张草地从河岸过渡到前景，透出天空模块给出的实时底色。 */
+:is(.scene, .house-iso-viewport) { --grass-tone: saturate(.86); }
+:is(.scene, .house-iso-viewport)[data-season="spring"] { --grass-tone: hue-rotate(8deg) saturate(.82); }
+:is(.scene, .house-iso-viewport)[data-season="autumn"] { --grass-tone: hue-rotate(-28deg) saturate(.89); }
+:is(.scene, .house-iso-viewport)[data-season="winter"] { --grass-tone: grayscale(1) brightness(1.45); }
+.meadow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: url('./yard-art/river-meadow.webp?v=1') center / 100% 100% no-repeat;
+  filter: var(--grass-tone) brightness(calc(1 - var(--night, 0) * .56));
+  opacity: calc(.83 - var(--night, 0) * .2);
+  -webkit-mask-image: linear-gradient(transparent, black 11%);
+  mask-image: linear-gradient(transparent, black 11%);
+}
+.scene[data-season="winter"] .meadow::before { opacity: .32; }
 .meadow::after {
   content: "";
   position: absolute;
@@ -475,8 +493,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   pointer-events: none;
   filter: brightness(calc(1 - var(--night, 0) * .32));
 }
-.scene[data-season="winter"] .yard-stone-path .stone-path-body { fill: #d7dfe5; stroke: #8c9dad; }
-.scene[data-season="winter"] .yard-stone-path .stone-path-top { opacity: .72; }
+.scene[data-season="winter"] .yard-stone-path,
+.house-iso-viewport[data-season="winter"] .hr-stones { --stone-face: #edf4f9; --stone-edge: #abb9c8; }
 .yard-flora {
   position: absolute;
   inset: auto 0 0;

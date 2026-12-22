@@ -1,388 +1,186 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 60 987 610" class="house-bg-svg" fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <title>银杏树下的河畔小屋</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 1024" class="house-bg-svg" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title>沙沙的河畔茶室</title>
   <defs>
-    <!-- 两幅画上下排版。房间只取独立的家具轮廓，窗洞、墙纸和地面由场景实时绘制。 -->
-    <use id="hr-furniture" href="#hr-atlas" y="-797"/>
-    <clipPath id="hr-footprint"><use href="#hr-plan"/></clipPath>
-    <linearGradient id="hr-paper" x2="0" y2="1">
-      <stop stop-color="var(--beam,#995c36)"/><stop offset=".22" stop-color="var(--wallA,#fff7d6)"/>
-      <stop offset=".72" stop-color="var(--wallB,#ffe3b1)"/><stop offset="1" stop-color="var(--dado,#edb578)"/>
-    </linearGradient>
-    <linearGradient id="hr-floor" x2=".2" y2="1">
-      <stop stop-color="var(--floorB,#b47545)"/><stop offset=".56" stop-color="var(--floorA,#eab877)"/>
-      <stop offset="1" stop-color="var(--floorB,#ba7848)"/>
-    </linearGradient>
-    <linearGradient id="hr-glass" x2=".34" y2="1">
-      <stop stop-color="#fffee6" stop-opacity=".46"/><stop offset=".54" stop-color="#ffecd4" stop-opacity=".05"/>
-      <stop offset="1" stop-color="#ffd586" stop-opacity=".22"/>
-    </linearGradient>
-    <linearGradient id="hr-sun" x2=".91" y2=".35">
-      <stop stop-color="#fff7c3" stop-opacity=".8"/><stop offset="1" stop-color="#ffde70" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="hr-pool">
+    <!-- 图集只定义一次。各陈设用独立的取景框，留出透明边缘和真实的落点。 -->
+    <image id="hr-pieces" width="1254" height="1254" preserveAspectRatio="none"/>
+    <radialGradient id="hr-shadow">
+      <stop stop-color="#381524" stop-opacity=".64"/><stop offset=".68" stop-color="#572c12" stop-opacity=".29"/>
+      <stop offset="1" stop-color="#421b13" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="hr-light">
       <stop stop-color="#fff8b2"/><stop offset=".42" stop-color="#ffce63" stop-opacity=".52"/>
       <stop offset="1" stop-color="#ff9b35" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="hr-shadow">
-      <stop stop-color="#341825" stop-opacity=".65"/><stop offset=".6" stop-color="#4f2d21" stop-opacity=".32"/>
-      <stop offset="1" stop-color="#533322" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="hr-linen" x2="0" y2="1">
-      <stop stop-color="#fff8d8"/><stop offset="1" stop-color="#edb880"/>
+    <linearGradient id="hr-paper" x2="0" y2="1">
+      <stop stop-color="var(--wallA)"/><stop offset=".76" stop-color="var(--wallB)"/><stop offset="1" stop-color="var(--dado)"/>
     </linearGradient>
-    <linearGradient id="hr-wood" x2=".2" y2="1">
-      <stop stop-color="#efb670"/><stop offset="1" stop-color="#904921"/>
+    <pattern id="hr-paper-print" width="48" height="42" patternUnits="userSpaceOnUse" stroke="var(--trim)" stroke-width="1.4">
+      <path d="M0 14Q12 28 24 14T48 14M0 20Q12 34 24 20T48 20M12 9l3 5-3 4-3-4Z"/>
+    </pattern>
+    <linearGradient id="hr-floor" x2=".12" y2="1">
+      <stop stop-color="var(--floorB)"/><stop offset=".61" stop-color="var(--floorA)"/><stop offset="1" stop-color="var(--floorB)"/>
     </linearGradient>
-    <pattern id="hr-plank" width="164" height="34" patternUnits="userSpaceOnUse">
-      <path d="M0 0H164M0 17H164M37 0V17M121 17V34" stroke="var(--plank,#8a583d)" stroke-width="1.7"/>
-      <path d="M0 2H164M0 19H164M23 11h9m15-3h58M90 28h17m26-5h19" stroke="#fff3bc" stroke-width="1.2" opacity=".6"/>
-      <path d="M37 0h127v17H37Z" fill="#ffda90" opacity=".18"/>
+    <pattern id="hr-stone" width="208" height="164" patternUnits="userSpaceOnUse">
+      <path d="M0 0H208M0 82H208M60 0V82M164 82V164" stroke="var(--plank)" stroke-width="5"/>
+      <path d="M0 5H208M0 87H208" stroke="#fff" stroke-width="2.5" opacity=".65"/>
+      <path d="M61 4H208V81H61Z" fill="#ffefdb" opacity=".22"/>
     </pattern>
-    <pattern id="hr-stone" width="104" height="82" patternUnits="userSpaceOnUse">
-      <path d="M0 0H104M0 41H104M30 0V41M82 41V82" stroke="var(--plank,#8e887d)" stroke-width="2.8"/>
-      <path d="M0 3H104M0 44H104" stroke="#fff" stroke-width="1.5" opacity=".7"/>
-      <path d="M30 1H103V40H30Z" fill="#ffefdb" opacity=".18"/>
+    <pattern id="hr-checker" width="172" height="172" patternUnits="userSpaceOnUse">
+      <path d="M0 0H86V86H0ZM86 86H172V172H86Z" fill="var(--plank)"/>
+      <path d="M0 0H172M0 86H172M0 0V172M86 0V172" stroke="#fff2bc" opacity=".6" stroke-width="3"/>
     </pattern>
-    <pattern id="hr-checker" width="80" height="80" patternUnits="userSpaceOnUse">
-      <path d="M0 0H40V40H0ZM40 40H80V80H40Z" fill="var(--plank,#ae8051)" opacity=".62"/>
-      <path d="M0 0H80M0 40H80M0 0V80M40 0V80" stroke="#fff2bc" opacity=".5" stroke-width="1.7"/>
+    <pattern id="hr-soft" width="18" height="16" patternUnits="userSpaceOnUse">
+      <path d="M1 2l6 6m3 0 6-6" stroke="var(--plank)" opacity=".62" stroke-width="3"/>
+      <path d="M6 13l3-3" stroke="#fff" opacity=".82" stroke-width="3"/>
     </pattern>
-    <pattern id="hr-soft" width="14" height="12" patternUnits="userSpaceOnUse">
-      <path d="M1 2l4 4m2 1 4-4" stroke="var(--plank,#b99671)" opacity=".48" stroke-width="2"/>
-      <path d="M4 10l2-2" stroke="#fff" opacity=".56" stroke-width="2"/>
-    </pattern>
-    <pattern id="hr-dado" width="32" height="60" patternUnits="userSpaceOnUse">
-      <path d="M1 0V60" stroke="var(--trim,#b78152)" stroke-width="2"/>
-      <path d="M3 0V60" stroke="#fff4c2" opacity=".8"/>
-    </pattern>
-    <pattern id="hr-paper-print" width="36" height="38" patternUnits="userSpaceOnUse">
-      <path d="M5 20l3-5 3 5-3 5ZM23 2l3-4 3 4-3 5Z" fill="var(--beam,#a37552)" opacity=".13"/>
-    </pattern>
-    <g id="hr-bulb">
-      <circle r="15" fill="url(#hr-pool)"/>
-      <path d="M0-4V0" stroke="#8b5b2e" stroke-width="4"/>
-      <ellipse cy="2" rx="3.4" ry="4.5" fill="#ffffd7" stroke="#ffbf53"/>
-    </g>
-    <g id="hr-fairy">
-      <path d="M0 0Q47 13 94 0" stroke="#875332" stroke-width="2"/>
-      <use href="#hr-bulb" x="8" y="6"/><use href="#hr-bulb" x="54" y="11"/>
-    </g>
-    <g id="hr-pot">
-      <ellipse rx="16" ry="4" fill="url(#hr-shadow)"/>
-      <path d="M-11-13H11L8-2Q0 2-8-2Z" fill="url(#hr-linen)" stroke="#b47540"/>
-      <ellipse cy="-13" rx="11" ry="3" fill="#794322" stroke="#edb46c" stroke-width="2"/>
-      <path d="M0-11Q-17-10-18-26Q-5-25 0-11M0-11Q-1-30 15-31Q15-16 0-11" fill="#71912a"/>
-      <path d="M0-11Q-11-23-3-34Q5-24 0-11M1-11Q9-24 21-20Q13-10 1-11" fill="#aec240"/>
-    </g>
-    <g id="hr-paver">
-      <ellipse cy="5" rx="33" ry="12" fill="#354b2b" opacity=".28"/>
-      <path d="M-31-2Q-27-9-4-11L14-10Q27-9 31-4V2Q27 10 11 11L-6 12Q-25 12-31 5Z" fill="#bd915f" stroke="#947145" stroke-width="1.4"/>
-      <path d="M-31-3Q-29-9-9-11L12-10Q24-10 30-5L31-1 25 4 13 7-7 8Q-24 7-29 3Z" fill="#eed3a4" stroke="#f8e2ac" stroke-width="1.4"/>
-      <path d="M-28 0Q-20-11 11-10L25-6 6-5-2 0-18-1Z" fill="#fff3c8"/>
-      <path d="M17-3 26-2 20 2 11 4 7 2Z" fill="#dfbe90"/>
-      <path d="M-29 4-23 6M-15 8l1 3M20 6l-1 3" stroke="#98754f" stroke-width="1.4" opacity=".76"/>
-    </g>
-    <linearGradient id="hr-air" x2="0" y2="1" gradientUnits="userSpaceOnUse" y1="-120" gradientTransform="translate(0 -6)">
-      <stop stop-color="#7bcafa"/><stop offset="1" stop-color="#7bcafa" stop-opacity="0"/>
+    <!-- 避开茶台、池沿和前景花枝，换地板时保留原画的窗影。 -->
+    <clipPath id="hr-floor-area">
+      <path d="M0 494L81 482 207 536 212 547 254 532 699 415 699 396 731 385 983 431
+        Q986 472 1037 490L1040 504 1090 524 1188 551 1286 572 1369 595 1479 627 1536 643
+        V732L1475 704 1444 729 1450 780 1412 763 1438 831 1420 859 1425 873 1377 880
+        1366 902 1328 901 1330 924 1262 914 1289 941 1248 955 1310 956 1283 979 1264 1024
+        H209L179 985 195 958 152 942 174 916 126 916 134 899 92 876 145 854 125 825 84 808
+        93 760 54 780 36 742 0 706 0 637 36 657 17 615 0 607 0 579 53 548 17 547 0 523Z"/>
+    </clipPath>
+    <path id="hr-paper-area" fill-rule="evenodd" d="M743 36L902 8 1011 30V335L742 297Z
+      M748 178a128 139 0 1 0 256 0a128 139 0 1 0-256 0Z"/>
+    <linearGradient id="hr-sky" x2="0" y2="1">
+      <stop stop-color="#252c50"/><stop offset="1" stop-color="#69999c"/>
     </linearGradient>
-    <linearGradient id="hr-field" x2="0" y2="1" gradientUnits="userSpaceOnUse" y1="-110" gradientTransform="translate(0 823)">
-      <stop stop-color="#81ad42" stop-opacity="0"/><stop offset="1" stop-color="#81ad42"/>
+    <linearGradient id="hr-rug-fade" x2="0" y2="1">
+      <stop stop-color="#214c44"/><stop offset=".5" stop-color="#508574"/><stop offset="1" stop-color="#286057"/>
     </linearGradient>
-    <pattern id="hr-grass" patternUnits="userSpaceOnUse" width="256" height="182">
-      <path d="M14 64l8 7m2-1 5-11M124 131l8 7m2-1 5-11M193 38l11-5m-75 4 7 5M19 147l5 8" stroke="#dfe67b" opacity=".6" stroke-width="4"/>
-      <path d="M75 110l7-10m-5 9-9-12M219 124l14-6m-15 6-4-13M25 25l14-5" stroke="#486d37" opacity=".42" stroke-width="5"/>
-      <path d="M43 79h1m156 8h1m-44 72h1M120 31h1" stroke="#fff8b6" stroke-width="6"/>
+    <pattern id="hr-woven" width="13" height="11" patternUnits="userSpaceOnUse">
+      <path d="M0 5L6 2 13 5M0 11L6 8 13 11" stroke="#ffe8ae" stroke-width="1.6" opacity=".24"/>
     </pattern>
-    <g id="hr-panorama">
-      <image id="hr-river-image" x="-166" y="-126" width="1368" height="947" preserveAspectRatio="none"/>
-      <rect x="-166" y="-127" width="1368" height="123" fill="url(#hr-air)"/>
-      <rect x="-166" y="710" width="1368" height="115" fill="url(#hr-field)"/>
+    <g id="hr-seat">
+      <ellipse cy="8" rx="76" ry="37" fill="url(#hr-shadow)"/>
+      <path d="M-59-11C-58-48 59-48 59-11V2C57 37-57 37-59 2Z" fill="#a16d39" stroke="#814429" stroke-width="2"/>
+      <ellipse cy="-11" rx="59" ry="28" fill="#edc382" stroke="#fff0bc" stroke-width="3"/>
+      <ellipse cy="-11" rx="58" ry="27" fill="url(#hr-woven)"/>
+      <ellipse cy="-11" rx="47" ry="22" stroke="#a16d39" stroke-width="2"/>
+      <ellipse cy="-11" rx="39" ry="18" fill="#69895e" stroke="#fff5d5" stroke-width="2"/>
+      <path d="M1 0Q-2-11-25-12Q-19-22-5-23L0-18 4-23Q18-22 24-13Q5-12 1 0Z" fill="#ffdf91"/>
     </g>
-    <g id="hr-spark"><path d="M-7 0Q-1-1 0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0" fill="#fff9bd"/></g>
+    <clipPath id="hr-glass">
+      <path d="M105 184L160 30 205 23 210 232 126 223ZM227 85L367 100 371 297 243 315 243 241 228 237Z
+        M391 114L510 126 511 280 393 297ZM529 181L548 228 542 274 527 281Z
+        M1096 243L1129 127 1154 129 1152 276 1097 270ZM1180 119L1328 108 1328 309 1273 302 1273 288 1179 277Z
+        M1352 44L1443 36 1488 216 1486 328 1351 313Z"/>
+    </clipPath>
   </defs>
-
-  <!-- 在宽屏向两端延伸河岸，竖屏留出天空和门前的石径。水纹和纸船穿过同一对窗洞。 -->
-  <g class="hr-landscape">
-    <path d="M-3600-2500H4400V334H-3600Z" fill="#7bcafa"/>
-    <path d="M-3600 334H4400V2900H-3600Z" fill="#81ad42"/>
-    <g fill="#fffce7" opacity=".56">
-      <path d="M49-324q93-41 122-10c22-96 180-96 197-24q46-18 88 21q130 3 127 23H49Z"/>
-      <path d="M675-562q16-54 78-39c41-71 176-62 190 12q103-4 130 28Z"/>
-    </g>
-    <use href="#hr-panorama"/>
-    <use href="#hr-panorama" transform="translate(-332 0) scale(-1 1)"/>
-    <use href="#hr-panorama" transform="translate(2404 0) scale(-1 1)"/>
-    <path d="M-2250 790H2780V2450H-2250Z" fill="url(#hr-grass)"/>
-    <g class="hr-ripples">
-      <use href="#hr-spark" x="44" y="310"/><use href="#hr-spark" x="347" y="341"/>
-      <use href="#hr-spark" x="245" y="358"/><use href="#hr-spark" x="513" y="297"/>
-      <use href="#hr-spark" x="834" y="294"/><use href="#hr-spark" x="143" y="383"/>
-    </g>
-    <g transform="translate(-25 -38)">
-      <g class="hr-boat">
-        <ellipse cx="77" cy="362" rx="25" ry="3" fill="#376c74" opacity=".54"/>
-        <path d="M48 342 68 345 84 331 98 345 105 345 90 359 65 359Z" fill="#ffefb0"/>
-        <path d="M54 347 84 331 89 350Z" fill="#fffde0"/>
-        <path d="M48 342 77 352 105 345 90 359 65 359Z" fill="#eaa455"/>
-        <path d="M48 342 77 352 65 359Z" fill="#ffdd8b"/>
-        <path d="M34 366h24m7 2h34m5-5h14" stroke="#e6fff3" stroke-width="2"/>
-      </g>
-    </g>
-    <use href="#hr-paver" transform="translate(574 572) scale(.95)"/>
-    <use href="#hr-paver" transform="translate(606 598) rotate(6)"/>
-    <use href="#hr-paver" transform="translate(636 625) rotate(-5) scale(1.06)"/>
-    <use href="#hr-paver" transform="translate(650 656) scale(1.12)"/>
-    <use href="#hr-paver" transform="translate(733 664) rotate(-6)"/>
-    <use href="#hr-paver" transform="translate(795 645) scale(.93)"/>
-    <use href="#hr-paver" transform="translate(854 623) scale(.84)"/>
-    <use href="#hr-paver" transform="translate(678 688) scale(1.16)"/>
-    <use href="#hr-paver" transform="translate(644 723) scale(1.26)"/>
-    <use href="#hr-paver" transform="translate(598 765) rotate(-8) scale(1.32)"/>
-    <use href="#hr-paver" transform="translate(548 818) scale(1.43)"/>
-    <use href="#hr-paver" transform="translate(471 886) rotate(-8) scale(1.65)"/>
-    <use href="#hr-paver" transform="translate(420 961) scale(1.92)"/>
-    <use href="#hr-paver" transform="translate(394 1053) rotate(7) scale(2.19)"/>
-    <use href="#hr-paver" transform="translate(429 1162) scale(2.46)"/>
-    <use href="#hr-paver" transform="translate(517 1298) rotate(10) scale(2.74)"/>
-    <use href="#hr-paver" transform="translate(583 1450) scale(3.04)"/>
-    <path class="hr-tint" d="M-3600-2500H4400V2900H-3600Z"/>
+  <image id="hr-interior" width="1536" height="1024"/>
+  <use href="#hr-interior" clip-path="url(#hr-glass)" class="hr-windows"/>
+  <g id="hr-wall-finish">
+    <use href="#hr-paper-area" fill="url(#hr-paper)" opacity=".84"/>
+    <use href="#hr-paper-area" fill="url(#hr-paper-print)" opacity=".65"/>
+    <path d="M742 313L812 321V379L742 366ZM827 323L907 333V395L827 382ZM924 336L1000 346V386L978 403 924 394Z"
+      fill="var(--dado)" stroke="var(--trim)" stroke-width="4" opacity=".82"/>
+    <path d="M741 302L1011 341M744 377L978 419" stroke="var(--beam)" stroke-width="7"/>
+    <path d="M44 263Q79 187 28 0H172L130 181 78 302 90 483 19 490Z
+      M510 0H583L579 351 543 341 556 226Q510 174 510 0ZM1044 0H1144Q1134 134 1075 237L1098 331 1049 372Z
+      M1443 0H1536V433L1501 415 1510 278Q1442 195 1443 0Z" fill="var(--trim)" style="mix-blend-mode:color" opacity=".84"/>
   </g>
-
-  <defs>
-    <!-- 单独裁出陈设，收起其中一件时，露出的是当前的墙纸与地板。 -->
-    <clipPath id="hr-books">
-      <path d="M79 528V386L106 377 104 371 99 363 109 365 110 353 115 360 121 352 121 365 129 361 123 371 122 374 131 372 157 379 158 512 105 535Z"/>
-    </clipPath>
-    <clipPath id="hr-desk">
-      <path d="M339 370 427 338 468 349 468 355 378 387 339 376Z"/>
-      <path d="M359 364Q360 362 367 362V335Q370 321 385 320L390 323Q400 325 400 334L375 342 380 329Q371 327 371 340V362Q383 365 368 370Q356 369 359 364Z"/>
-      <path d="M405 391 433 381 436 365 466 355 462 389 434 401Z"/>
-    </clipPath>
-    <clipPath id="hr-bed">
-      <path d="M216 478V422Q216 416 221 414L293 388Q299 388 300 394V409L315 414 343 421 416 438Q425 440 425 448V478L418 481V475L336 506 227 479 222 482Z"/>
-    </clipPath>
-    <clipPath id="hr-painting">
-      <path d="M644 291 716 309 716 362 644 345Z"/>
-    </clipPath>
-    <clipPath id="hr-lamp">
-      <path d="M438 301 447 272Q460 265 474 272L483 301Q471 314 438 301Z"/>
-    </clipPath>
-    <clipPath id="hr-hearth">
-      <path d="M619 370 644 360 689 371 687 364 694 365 695 357 701 363 708 359 708 365 715 364 709 374 729 380 728 386 706 395 706 471 620 452Z"/>
-    </clipPath>
-    <clipPath id="hr-kitchen">
-      <path d="M701 419 727 410 720 398 724 396 729 400Q740 379 751 400L754 400 754 405 752 412 789 422 784 411 793 413 796 403 801 410 807 405 808 414 815 412 808 424 829 430 829 489 796 501 701 477Z"/>
-      <path d="M742 345 826 366 826 371 742 349Z"/>
-      <path d="M754 349H757V361Q769 371 757 378Q743 376 753 361ZM771 353H774V367Q784 375 774 382Q763 378 771 367ZM790 357H793V370Q804 382 790 385Q779 381 790 370ZM806 361H809V375L813 378V391L803 389V376L806 374Z"/>
-    </clipPath>
-    <clipPath id="hr-couch">
-      <path d="M125 529V491Q127 483 147 483L162 486 163 473Q165 469 172 472L191 477Q197 478 195 494L216 499 217 487Q219 484 224 486L247 492Q252 493 248 504L276 510 296 507Q302 508 302 512L302 549 296 553 296 548 263 562 262 569 252 569 251 564 135 535 133 540 126 537Z"/>
-    </clipPath>
-    <clipPath id="hr-tea">
-      <path d="M303 515Q304 504 331 501L333 490 321 481 327 477 326 469 335 476 340 462 345 476 354 470 351 481 357 482 345 489 347 502 352 502 353 496 361 498 361 504Q377 506 376 516C376 534 305 535 303 515Z"/>
-    </clipPath>
-    <clipPath id="hr-girl">
-      <path d="M474 393Q475 356 502 360Q523 363 522 396L525 408 522 415 527 429 522 437 518 439 522 461 514 465 513 489Q525 498 516 502L506 501Q501 507 489 499L492 486 493 466 484 463 489 442 484 438Q470 437 468 423L474 411 471 408Z"/>
-    </clipPath>
-    <g id="hr-chain">
-      <use href="#hr-fairy" x="4"/><use href="#hr-fairy" x="98"/>
-      <use href="#hr-fairy" x="192"/><use href="#hr-fairy" x="286"/>
-    </g>
-    <path id="hr-left" fill-rule="evenodd" d="M0 0H383V197H0Z M77 27H357V118H77Z"/>
-    <path id="hr-right" fill-rule="evenodd" d="M0 0H386V170L0 197Z M35 24H167V114H35Z"/>
-    <g id="hr-cushion">
-      <ellipse cy="7" rx="31" ry="12" fill="url(#hr-shadow)"/>
-      <path d="M-25-2C-26-14 25-14 25-2V5Q24 12 0 12T-25 5Z" fill="#6a793f" stroke="#735737" stroke-width="2"/>
-      <ellipse cy="-3" rx="25" ry="9" fill="#a8b657" stroke="#d8d57d" stroke-width="2"/>
-      <ellipse cy="-3" rx="4" ry="1.8" fill="#6f8b40"/>
-    </g>
-  </defs>
-
-  <g id="hr-inside">
-    <!-- 两组板缝各自平行于一组墙脚，门口内凹与外立面共用平面轮廓。 -->
-    <use href="#hr-plan" fill="url(#hr-floor)" stroke="#864620" stroke-width="3"/>
-    <g clip-path="url(#hr-footprint)">
-      <path id="hr-floor-print" transform="matrix(1 .225 -1 .352 452 399)" d="M-4-4H390V390H-4Z" fill="url(#hr-plank)"/>
-      <path d="M56 530 449 389 850 479" stroke="#5e2b16" opacity=".15" stroke-width="72"/>
-      <path d="M56 530 449 389 850 479" stroke="#5e2b16" opacity=".25" stroke-width="43"/>
-      <g opacity="var(--sunlight,.7)" fill="url(#hr-sun)">
-        <path d="M182 496 257 467 483 527 405 555ZM261 466 321 446 544 504 489 525ZM329 445 378 428 592 484 547 501ZM385 426 426 412 647 468 603 483Z"/>
-        <path d="M487 418 526 427 345 542 302 531ZM533 429 571 437 393 555 353 545ZM578 439 619 450 434 565 399 557Z"/>
-        <path d="M550 478 634 449 742 476 665 505Z"/>
-      </g>
-      <path d="M69 533 296 583 566 488 724 524 838 485" stroke="#ffe8a9" stroke-width="5"/>
-      <path d="M69 535 296 585 566 490 724 526 838 487" stroke="#d38645" stroke-width="3"/>
-    </g>
-
-    <g transform="matrix(1 -.354 0 1 69 337)">
-      <use href="#hr-left" fill="url(#hr-paper)" stroke="var(--beam,#93522f)" stroke-width="3"/>
-      <use href="#hr-left" fill="url(#hr-paper-print)"/>
-      <path d="M0 135H383V197H0Z" fill="var(--dado,#e4b476)"/>
-      <path d="M0 135H383V197H0Z" fill="url(#hr-dado)"/>
-      <path d="M0 134H383M0 192H383" stroke="var(--beam,#784122)" stroke-width="10"/>
-      <path d="M0 130H383M0 188H383" stroke="#f9c882" stroke-width="2"/>
-      <path d="M77 27H357V118H77Z" fill="url(#hr-glass)" stroke="#794520" stroke-width="9"/>
-      <path d="M77 27H357V118H77Z" stroke="#d48944" stroke-width="3"/>
-      <path d="M122 27V118M168 27V118M214 27V118M260 27V118M306 27V118M77 49H357" stroke="#83451d" stroke-width="5"/>
-      <path d="M124 28V117M170 28V117M216 28V117M262 28V117M308 28V117M77 50H357" stroke="#ffc471" stroke-width="2"/>
-      <path d="M70 116H364V125H70Z" fill="url(#hr-wood)" stroke="#814621" stroke-width="2"/>
-      <path d="M69 116H364" stroke="#fff3ac" stroke-width="3"/>
-      <path d="M-7 0H385V9H-7Z" fill="url(#hr-wood)" stroke="#744122" stroke-width="2"/>
-      <path d="M-6 0H384" stroke="#ffe4a2" stroke-width="2"/>
-      <path d="M0 8H11V196H0Z" fill="url(#hr-wood)" stroke="#70401d" stroke-width="2"/>
-      <use href="#hr-chain" y="10"/>
-    </g>
-    <g transform="matrix(1 .295 0 1 452 202)">
-      <use href="#hr-right" fill="url(#hr-paper)" stroke="var(--beam,#93522f)" stroke-width="3"/>
-      <use href="#hr-right" fill="url(#hr-paper-print)"/>
-      <path d="M0 129H386V170L0 197Z" fill="var(--dado,#e4b476)"/>
-      <path d="M0 129H386V170L0 197Z" fill="url(#hr-dado)"/>
-      <path d="M0 128H386M0 192 386 165" stroke="var(--beam,#784122)" stroke-width="10"/>
-      <path d="M0 124H386M0 188 386 161" stroke="#f9c882" stroke-width="2"/>
-      <path d="M35 24H167V114H35Z" fill="url(#hr-glass)" stroke="#794520" stroke-width="9"/>
-      <path d="M35 24H167V114H35Z" stroke="#d48944" stroke-width="3"/>
-      <path d="M79 24V114M122 24V114M35 44H167" stroke="#80441e" stroke-width="5"/>
-      <path d="M81 24V114M124 24V114M35 45H167" stroke="#ffc471" stroke-width="2"/>
-      <g data-furniture="furn-window">
-        <path d="M39 28H75L58 41ZM83 28H118L101 41ZM126 28H163L144 41Z" fill="#ffce51" stroke="#ae6027"/>
-        <path d="M38 111V76L75 111ZM126 111 163 76V111Z" fill="#7ace91" fill-opacity=".65" stroke="#fff2a6" stroke-width="2"/>
-        <path d="M101 49 116 73 101 97 86 73Z" fill="#fff6ac" fill-opacity=".34" stroke="#ffd56c" stroke-width="2"/>
-        <path d="M101 58 106 68 116 73 106 77 101 88 96 77 86 73 96 68Z" fill="#ffdb67" stroke="#b46b22"/>
-      </g>
-      <path d="M29 113H172V121H29Z" fill="url(#hr-wood)" stroke="#814621" stroke-width="2"/>
-      <path d="M29 113H172" stroke="#fff3ac" stroke-width="3"/>
-      <path d="M0 0H387V9H0Z" fill="url(#hr-wood)" stroke="#744122" stroke-width="2"/>
-      <path d="M0 0H386" stroke="#ffe4a2" stroke-width="2"/>
-      <path d="M374 9H386V170L374 174Z" fill="url(#hr-wood)" stroke="#70401d" stroke-width="2"/>
-      <use href="#hr-chain" y="10"/>
-    </g>
-    <path d="M445 212 452 207 459 212V400L452 403 445 400Z" fill="url(#hr-wood)" stroke="#864621" stroke-width="2"/>
-    <path d="M452 209V401" stroke="#965124" stroke-width="2"/>
-    <use href="#hr-pot" x="178" y="413"/>
-    <use href="#hr-pot" x="589" y="354"/>
-
-    <g data-furniture="furn-painting">
-      <use href="#hr-furniture" clip-path="url(#hr-painting)"/>
-    </g>
-    <g data-instead="furn-painting" transform="matrix(1 .26 0 1 679 326)">
-      <circle r="22" fill="#ffedb4" stroke="#885123" stroke-width="5"/>
-      <circle r="19" stroke="#dc9a49" stroke-width="1.5"/>
-      <path d="M0-16v3M16 0h-3M0 16v-3M-16 0h3M0-10V0L9 4" stroke="#6b4027" stroke-width="2.4"/>
-    </g>
-    <g data-furniture="furn-lamp">
-      <ellipse cx="461" cy="411" rx="37" ry="10" fill="url(#hr-shadow)"/>
-      <ellipse cx="461" cy="407" rx="18" ry="6" fill="url(#hr-wood)" stroke="#673413" stroke-width="2"/>
-      <path d="M461 406V300" stroke="#78380f" stroke-width="6"/>
-      <path d="M462 405V300" stroke="#edb15b" stroke-width="2"/>
-      <circle cx="461" cy="292" r="114" fill="url(#hr-pool)" opacity=".68"/>
-      <use href="#hr-furniture" clip-path="url(#hr-lamp)"/>
-      <circle cx="461" cy="293" r="57" fill="url(#hr-pool)" opacity="var(--warmth,.38)"/>
-    </g>
-    <g>
-      <ellipse cx="396" cy="430" rx="103" ry="29" fill="url(#hr-shadow)"/>
-      <path d="M347 374V423M380 383V433M456 354V397M414 392V428M436 399V434M459 390V423" stroke="#713c20" stroke-width="7"/>
-      <path d="M347 374V422M380 383V431M456 354V396M414 392V427M436 399V432M459 390V421" stroke="#b97538" stroke-width="3"/>
-      <path d="M380 388 458 361M413 393 436 401 460 391" stroke="#86431d" stroke-width="5"/>
-      <use href="#hr-furniture" clip-path="url(#hr-desk)"/>
-    </g>
-    <g data-instead="furn-hearth">
-      <use href="#hr-pot" transform="translate(660 447) scale(1.95)"/>
-    </g>
-    <g data-furniture="furn-hearth">
-      <ellipse cx="669" cy="461" rx="87" ry="18" fill="url(#hr-shadow)"/>
-      <ellipse cx="642" cy="468" rx="128" ry="36" fill="url(#hr-pool)"/>
-      <path d="M703 394 724 386V414L703 423Z" fill="#955026" stroke="#733e21" stroke-width="2"/>
-      <path d="M706 401 722 395M706 413 722 407M713 400V409" stroke="#dc924d" stroke-width="1.5"/>
-      <use href="#hr-furniture" clip-path="url(#hr-hearth)"/>
-      <path class="hr-flame" d="M647 446Q641 439 651 429Q647 437 656 438Q662 424 657 419Q673 430 666 439Q671 437 672 432Q681 448 664 451Q652 451 647 446Z" fill="#fff19b" opacity=".8"/>
-      <circle cx="660" cy="434" r="77" fill="url(#hr-pool)" opacity="var(--warmth,.35)"/>
-    </g>
-    <ellipse cx="755" cy="477" rx="94" ry="22" fill="url(#hr-shadow)"/>
-    <path d="M742 334 827 356V430L742 411Z" fill="var(--dado,#daba7b)" stroke="#ffeeac" stroke-width="2"/>
-    <path d="M742 334 827 356V430L742 411Z" fill="url(#hr-dado)"/>
-    <use href="#hr-furniture" clip-path="url(#hr-kitchen)"/>
-    <path class="hr-steam" d="M721 397q-7-6-2-10t0-10M728 390q-5-4-1-9" stroke="#fffbd4" stroke-width="3"/>
-
-    <g data-furniture="furn-rug">
-      <path d="M151 539 252 503 410 538 307 577Z" fill="#614320" opacity=".75"/>
-      <path d="M151 536 252 500 410 536 307 574Z" fill="#4c753b" stroke="#8c6f32" stroke-width="2"/>
-      <path d="M165 535 252 504 397 536 307 569Z" stroke="#e7c964" stroke-width="3"/>
-      <path d="M179 535 252 508 382 537 307 565Z" stroke="#ecdf96" stroke-dasharray="4 4"/>
-      <path d="M273 540 301 531 332 536 302 547Z" stroke="#d4ca72" stroke-width="2"/>
-    </g>
-    <g data-instead="furn-shelf">
-      <g transform="translate(109 511)">
-        <ellipse rx="34" ry="9" fill="url(#hr-shadow)"/>
-        <path d="M-27-28H27L21-2Q0 6-21-2Z" fill="#bc773b" stroke="#8c4c22" stroke-width="2"/>
-        <path d="M-25-21Q0-15 25-21M-23-11Q0-4 23-11" stroke="#efb760" stroke-width="4"/>
-        <ellipse cy="-27" rx="27" ry="7" stroke="#efb760" stroke-width="4" fill="#8c4c22"/>
-        <path d="M-21-25Q-17-42-6-36Q4-52 12-34Q26-37 21-23Q0-18-21-25" fill="#fff1cb"/>
-        <path d="M-20-28Q-14-37-4-30L0-13-17-14Z" fill="#92a55c"/>
+  <g clip-path="url(#hr-floor-area)" id="hr-floor-finish">
+    <rect y="380" width="1536" height="644" fill="url(#hr-floor)" opacity=".91" style="mix-blend-mode:color"/>
+    <rect id="hr-floor-base" y="380" width="1536" height="644" fill="url(#hr-floor)"/>
+    <path id="hr-floor-print" transform="matrix(1 .38 -1 .38 768 370)" d="M-500-500H1400V1400H-500Z"/>
+  </g>
+  <g class="hr-ripples" stroke="#fffee0" stroke-width="2.8">
+    <path d="M1145 474q41 23 81-1m77 6q22 5 38-4M250 275l26-1m12 2h8m146-38h28M1185 261h39m10-3h12"/>
+    <path d="M1273 518h20m-10-6v13m-172-90h20m-10-6v13M458 282h23m-12-9v17"/>
+  </g>
+  <ellipse class="hr-spring" cx="1300" cy="444" rx="39" ry="14" stroke="#e4ffff" stroke-width="3"/>
+  <path class="hr-tint" d="M0 0H1536V1024H0Z"/>
+  <g opacity="var(--warmth,.08)" fill="url(#hr-light)">
+    <circle cx="597" cy="72" r="240"/><circle cx="1067" cy="92" r="222"/>
+    <ellipse cx="675" cy="538" rx="485" ry="216"/>
+  </g>
+  <g data-furniture="furn-window" transform="matrix(1 -.105 0 1 391 123)" stroke="#72482a" stroke-width="4">
+    <rect width="116" height="174" rx="55" fill="#ffffd6" fill-opacity=".18"/>
+    <path d="M58 5L107 83 58 169 9 83Z" fill="#3da9a8" fill-opacity=".54" stroke="#f0cc7c"/>
+    <path d="M58 20Q46 70 16 83Q50 89 58 150Q66 89 100 83Q69 70 58 20Z" fill="#fdd784" stroke="#9c6338"/>
+    <circle cx="58" cy="83" r="16" fill="#fff9df" stroke="#bd8539"/>
+  </g>
+  <g data-furniture="furn-painting" transform="matrix(1 .09 0 1 1179 128)">
+    <path d="M12 13L70-51 128 13" stroke="#704129" stroke-width="3"/>
+    <rect width="143" height="115" fill="#563019" rx="3"/>
+    <rect x="6" y="6" width="131" height="103" fill="url(#hr-sky)" stroke="#e3b074" stroke-width="5"/>
+    <circle cx="87" cy="46" r="22" fill="#ffedb0"/>
+    <path d="M9 82L39 61 87 92 119 65 134 76V106H9Z" fill="#263856"/>
+    <path d="M9 97L36 80 70 100 104 84 134 92V106H9Z" fill="#547566"/>
+    <path d="M36 26v19m-9-10h18m10 16v7m-3-3h7m57-23h3" stroke="#fff6ae" stroke-width="3"/>
+  </g>
+  <g id="hr-furnishings">
+    <g data-furniture="furn-rug" transform="matrix(.91 .36 -1 .37 1089 632)">
+      <rect width="355" height="335" rx="6" fill="url(#hr-rug-fade)" stroke="#6a401c" stroke-width="7"/>
+      <rect width="355" height="335" rx="6" fill="url(#hr-woven)"/>
+      <g stroke="#efca83">
+        <rect x="13" y="13" width="329" height="309" rx="8" stroke-width="5"/>
+        <rect x="27" y="27" width="301" height="281" stroke-dasharray="6 6" stroke-width="4"/>
+        <path d="M178 78L259 168 178 257 94 168Z" stroke-width="5"/>
+        <circle cx="178" cy="168" r="59" stroke-width="3"/>
+        <path d="M0 0V335M355 0V335" stroke-width="24" stroke-dasharray="3 7"/>
       </g>
     </g>
     <g data-furniture="furn-shelf">
-      <ellipse cx="127" cy="522" rx="67" ry="18" fill="url(#hr-shadow)"/>
-      <use href="#hr-furniture" clip-path="url(#hr-books)"/>
-      <g data-instead="furn-sofa">
-        <path d="M107 492 156 475V515L107 533Z" fill="#72401a" stroke="#bc7633" stroke-width="3"/>
-        <path d="M112 494V515M119 491V512M126 493V510M136 488V506M149 483V502" stroke="#78934b" stroke-width="5"/>
-        <path d="M119 492V511M136 489V505" stroke="#dcac53" stroke-width="5"/>
-        <path d="M126 494V510M143 483V503" stroke="#e3d1a4" stroke-width="5"/>
-        <path d="M107 521 156 504" stroke="#d49249" stroke-width="4"/>
-      </g>
+      <ellipse cx="126" cy="530" rx="130" ry="36" fill="url(#hr-shadow)"/>
+      <svg x="26" y="263" width="203" height="291" viewBox="477 0 295 418" overflow="hidden"><use href="#hr-pieces"/></svg>
+    </g>
+    <!-- 让花架靠近茶台边缘，给左侧竹屏与室内行走通道留出空间。 -->
+    <ellipse cx="578" cy="539" rx="90" ry="22" fill="url(#hr-shadow)"/>
+    <svg x="510" y="302" width="136" height="251" viewBox="94 840 236 414" overflow="hidden"><use href="#hr-pieces"/></svg>
+    <g data-furniture="furn-lamp">
+      <ellipse cx="471" cy="574" rx="85" ry="24" fill="url(#hr-shadow)"/>
+      <circle cx="471" cy="375" r="176" fill="url(#hr-light)" opacity=".5"/>
+      <svg x="413" y="267" width="116" height="320" viewBox="972 426 148 405" overflow="hidden"><use href="#hr-pieces"/></svg>
+      <circle cx="471" cy="357" r="103" fill="url(#hr-light)" opacity="var(--warmth,.2)"/>
+    </g>
+    <g data-furniture="furn-hearth">
+      <ellipse cx="1373" cy="648" rx="191" ry="56" fill="url(#hr-shadow)"/>
+      <ellipse cx="1336" cy="657" rx="230" ry="105" fill="url(#hr-light)" opacity=".7"/>
+      <svg x="1250" y="374" width="260" height="315" viewBox="868 0 352 422" overflow="hidden"><use href="#hr-pieces"/></svg>
+      <path class="hr-flame" d="M1340 610Q1320 591 1348 566Q1341 580 1352 583Q1364 568 1361 554Q1386 573 1380 585L1390 572Q1399 616 1340 610Z" fill="#fff7ac" opacity=".77"/>
+    </g>
+    <g data-instead="furn-hearth">
+      <ellipse cx="1360" cy="690" rx="186" ry="51" fill="url(#hr-shadow)"/>
+      <svg x="1234" y="441" width="280" height="282" viewBox="840 843 414 411" overflow="hidden"><use href="#hr-pieces"/></svg>
     </g>
     <g data-instead="furn-bed">
-      <path d="M215 462 301 432 399 454 313 486Z" fill="#96552d" opacity=".52"/>
-      <path d="M215 457 301 427 399 449 313 481Z" fill="url(#hr-linen)" stroke="#ae733a" stroke-width="3"/>
-      <path d="M254 464 339 435 398 449 313 478Z" fill="#94a952"/>
-      <path d="M265 467 348 438M281 471 365 442" stroke="#faf1b6" stroke-width="3"/>
-      <path d="M232 450Q235 440 281 430Q293 428 306 438Q294 449 254 456Q243 457 232 450Z" fill="url(#hr-linen)" stroke="#d78d4c" stroke-width="2"/>
+      <g transform="matrix(.94 .37 -.83 .46 269 552)" stroke="#84572b">
+        <rect width="282" height="220" rx="11" fill="#ad784a" stroke-width="6"/>
+        <rect x="6" y="5" width="270" height="207" rx="8" fill="#e8c98e" stroke="#315b4f" stroke-width="10"/>
+        <rect x="12" y="11" width="258" height="195" fill="url(#hr-woven)"/>
+      </g>
+      <use href="#hr-seat" x="247" y="659"/><use href="#hr-seat" x="362" y="707"/>
     </g>
     <g data-furniture="furn-bed">
-      <ellipse cx="319" cy="481" rx="131" ry="33" fill="url(#hr-shadow)"/>
-      <use href="#hr-furniture" clip-path="url(#hr-bed)"/>
-      <!-- 茶几撤走后床沿仍然完整。 -->
-      <g data-instead="furn-table">
-        <path d="M321 474 342 466 356 475 339 483Z" fill="#a1b446"/>
-        <path d="M321 475 340 479 357 472V497L337 504 321 500Z" fill="url(#hr-wood)"/>
-        <path d="M321 475 340 479 357 472M339 479V500" stroke="#81461c" stroke-width="2"/>
-        <path d="M330 470h1m7 3h1m8-5h1" stroke="#fff6ba" stroke-width="2.5"/>
-      </g>
+      <ellipse cx="308" cy="732" rx="249" ry="102" fill="url(#hr-shadow)" transform="rotate(12 308 732)"/>
+      <svg x="114" y="493" width="412" height="355" viewBox="0 58 422 359" overflow="hidden"><use href="#hr-pieces"/></svg>
     </g>
     <g id="hr-sleeper">
-      <ellipse rx="24" ry="11" fill="#57311d" opacity=".31"/>
-      <path d="M-21 2C-28-13-15-25 1-22C18-24 26-6 15 4C19 11-18 13-21 2Z" fill="#382624" stroke="#583127" stroke-width="2"/>
-      <path d="M-16-4Q-3-5 2-16Q6-8 15-6Q15 7 2 8Q-12 9-16-4Z" fill="#ffd9ae"/>
-      <path d="M-9-2q3 3 6 0M4-2q3 3 6 0" stroke="#4c301d" stroke-width="1.7"/>
-      <path d="M-12 3Q0 14 19-1L42 3 7 19-14 10Z" fill="#abba56" stroke="#708038" stroke-width="1.4"/>
-      <path d="M-12 5Q-2 13 19 1" stroke="#fff5bb" stroke-width="3"/>
-      <path class="hr-snooze" d="M19-21h8l-8 9h8M31-37h11L31-24h11" stroke="#fffbe2" stroke-width="3"/>
-    </g>
-
-    <g data-instead="furn-sofa">
-      <use href="#hr-cushion" x="193" y="518"/><use href="#hr-cushion" x="259" y="535"/>
+      <ellipse rx="67" ry="33" fill="url(#hr-shadow)"/>
+      <g id="hr-pillow"/>
+      <path d="M-34 20Q20 29 47-31L109-11Q92 47 35 55Z" fill="#718458" stroke="#56613e" stroke-width="3"/>
+      <path d="M-34 18Q20 29 47-31" stroke="#ffedc8" stroke-width="10"/>
+      <path class="hr-snooze" d="M46-58h17L46-36h17m13-60h24L76-65h24" stroke="#fffada" stroke-width="6"/>
     </g>
     <g data-furniture="furn-sofa">
-      <ellipse cx="211" cy="543" rx="113" ry="26" fill="url(#hr-shadow)"/>
-      <use href="#hr-furniture" clip-path="url(#hr-couch)"/>
+      <ellipse cx="1070" cy="743" rx="190" ry="58" fill="url(#hr-shadow)" transform="rotate(-12 1070 743)"/>
+      <svg x="903" y="536" width="324" height="258" viewBox="0 472 424 335" overflow="hidden"><use href="#hr-pieces"/></svg>
     </g>
-    <g data-instead="furn-table" transform="translate(338 522) rotate(-12)">
-      <path d="M-21-4 1-9 20-2V3L-3 10-21 3Z" fill="#8c5229"/>
-      <path d="M-21-5Q-9-10 0-6Q9-11 21-6V4Q11 0 0 6Q-11 1-21 5Z" fill="#fff3ca" stroke="#c7905f" stroke-width="1.4"/>
-      <path d="M0-6V5M-17-3h12M5-3h11" stroke="#cd9961" stroke-width="1.5"/>
+    <g data-instead="furn-sofa">
+      <use href="#hr-seat" x="1032" y="777"/>
     </g>
     <g data-furniture="furn-table">
-      <ellipse cx="340" cy="537" rx="52" ry="16" fill="url(#hr-shadow)"/>
-      <path d="M315 522V544M362 522V541M339 517V533" stroke="#6f3418" stroke-width="7"/>
-      <path d="M314 522V542M361 522V539M338 517V531" stroke="#c58439" stroke-width="3"/>
-      <use href="#hr-furniture" clip-path="url(#hr-tea)"/>
+      <ellipse cx="1199" cy="877" rx="142" ry="46" fill="url(#hr-shadow)"/>
+      <svg x="1088" y="674" width="224" height="243" viewBox="446 431 358 385" overflow="hidden"><use href="#hr-pieces"/></svg>
+      <path class="hr-steam" d="M1167 735q-9-8 0-17t0-18m13 30q-7-5 0-13" stroke="#fffade" stroke-width="4"/>
     </g>
-    <g id="hr-resident">
-      <ellipse cx="501" cy="500" rx="45" ry="12" fill="url(#hr-shadow)"/>
-      <use id="hr-mug-girl" href="#hr-furniture" clip-path="url(#hr-girl)"/>
-      <svg id="hr-outfit" x="449" y="356" width="104" height="156" viewBox="0 0 240 360" overflow="hidden">
-        <image id="hr-shasha" width="1440" height="360"/>
-      </svg>
+    <g data-instead="furn-table">
+      <ellipse cx="1227" cy="865" rx="122" ry="31" fill="url(#hr-shadow)"/>
+      <svg x="1131" y="643" width="196" height="236" viewBox="426 851 330 403" overflow="hidden"><use href="#hr-pieces"/></svg>
     </g>
   </g>
+  <g id="hr-resident"/>
 </svg>

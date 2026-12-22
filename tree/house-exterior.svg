@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 60 987 610" class="house-bg-svg" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title>银杏树下的河畔小屋</title>
+  <defs>
+    <linearGradient id="hr-fade" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".22" stop-color="white"/>
+    </linearGradient>
+    <mask id="hr-air"><rect x="-166" y="-126" width="1368" height="947" fill="url(#hr-fade)"/></mask>
+    <mask id="hr-field"><rect x="-166" y="518" width="1368" height="512" fill="url(#hr-fade)"/></mask>
+    <!-- 长屏下石径延伸到前景。草坪从树根下方渐入，接缝留在草丛中。 -->
+    <g id="hr-panorama">
+      <image id="hr-river-image" x="-166" y="-126" width="1368" height="947" preserveAspectRatio="none" mask="url(#hr-air)"/>
+      <image id="hr-meadow" x="-166" y="518" width="1368" height="512" preserveAspectRatio="none" mask="url(#hr-field)"/>
+      <use href="#hr-meadow" transform="translate(0 2060) scale(1 -1)"/>
+    </g>
+    <path id="hr-spark" d="M-7 0Q-1-1 0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Z" fill="#fff9bd"/>
+  </defs>
+  <path d="M-3600-2500H4400V334H-3600Z" fill="#7bcafa"/>
+  <path d="M-3600 334H4400V2900H-3600Z" fill="#81ad42"/>
+  <g fill="#fffce7" opacity=".56">
+    <path d="M49-324q93-41 122-10c22-96 180-96 197-24q46-18 88 21q130 3 127 23H49Z"/>
+    <path d="M675-562q16-54 78-39c41-71 176-62 190 12q103-4 130 28Z"/>
+  </g>
+  <use href="#hr-panorama"/>
+  <use href="#hr-panorama" transform="translate(-332 0) scale(-1 1)"/>
+  <use href="#hr-panorama" transform="translate(2404 0) scale(-1 1)"/>
+  <g class="hr-ripples">
+    <use href="#hr-spark" x="44" y="310"/><use href="#hr-spark" x="347" y="341"/>
+    <use href="#hr-spark" x="245" y="358"/><use href="#hr-spark" x="513" y="297"/>
+    <use href="#hr-spark" x="834" y="294"/><use href="#hr-spark" x="143" y="383"/>
+  </g>
+  <g transform="translate(-25 -38)">
+    <g class="hr-boat">
+      <ellipse cx="77" cy="362" rx="25" ry="3" fill="#376c74" opacity=".54"/>
+      <path d="M48 342 68 345 84 331 98 345 105 345 90 359 65 359Z" fill="#ffefb0"/>
+      <path d="M54 347 84 331 89 350Z" fill="#fffde0"/>
+      <path d="M48 342 77 352 105 345 90 359 65 359Z" fill="#eaa455"/>
+      <path d="M48 342 77 352 65 359Z" fill="#ffdd8b"/>
+      <path d="M34 366h24m7 2h34m5-5h14" stroke="#e6fff3" stroke-width="2"/>
+    </g>
+  </g>
+  <g class="hr-stones">
+    <use href="#yard-paver" transform="translate(574 572) scale(.95)"/>
+    <use href="#yard-paver" transform="translate(606 598) rotate(6)"/>
+    <use href="#yard-paver" transform="translate(636 625) rotate(-5) scale(1.06)"/>
+    <use href="#yard-paver" transform="translate(650 656) scale(1.12)"/>
+    <use href="#yard-paver" transform="translate(733 664) rotate(-6)"/>
+    <use href="#yard-paver" transform="translate(795 645) scale(.93)"/>
+    <use href="#yard-paver" transform="translate(854 623) scale(.84)"/>
+    <use href="#yard-paver" transform="translate(678 688) scale(1.16)"/>
+    <use href="#yard-paver" transform="translate(644 723) scale(1.26)"/>
+    <use href="#yard-paver" transform="translate(598 765) rotate(-8) scale(1.32)"/>
+    <use href="#yard-paver" transform="translate(548 818) scale(1.43)"/>
+    <use href="#yard-paver" transform="translate(471 886) rotate(-8) scale(1.65)"/>
+    <use href="#yard-paver" transform="translate(420 961) scale(1.92)"/>
+    <use href="#yard-paver" transform="translate(394 1053) rotate(7) scale(2.19)"/>
+    <use href="#yard-paver" transform="translate(429 1162) scale(2.46)"/>
+    <use href="#yard-paver" transform="translate(517 1298) rotate(10) scale(2.74)"/>
+  </g>
+  <path class="hr-tint" d="M-3600-2500H4400V2900H-3600Z"/>
+</svg>

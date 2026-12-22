@@ -5,6 +5,7 @@ import {
   pickBeast, skillLevel,
 } from '../../tree/survival-rules.mjs';
 import { MATERIALS, PET_IDS, gardenDay } from '../../tree/growth-rules.mjs';
+import { readRoomOutfit } from '../../tree/house-outfit.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
 const has = (table, key) => typeof key === 'string' && Object.hasOwn(table, key);
@@ -59,6 +60,7 @@ export function readSurvival(saved, now) {
     placedFurniture,
     roomWall,
     roomFloor,
+    roomOutfit: readRoomOutfit(s.roomOutfit),
     unlockedWalls,
     unlockedFloors,
     unlockedRecipes,
@@ -394,6 +396,14 @@ export function applySurvival(state, item, now) {
     if (!getCount(state, id)) return fail('先合成这件家具再摆放吧。');
     s.placedFurniture.push(id);
     return ok(`已将「${SURVIVAL_ITEMS[id].name}」摆进屋里！`);
+  }
+
+  if (op === 'house-outfit') {
+    if (!s.houseLevel) return fail('先建造沙沙的小房子再换装吧。');
+    const outfit = readRoomOutfit(item.outfit);
+    if (!outfit && item.outfit !== null) return fail('这套搭配里有不认识的款式或颜色。');
+    s.roomOutfit = outfit;
+    return ok(outfit ? '已保存沙沙的室内搭配。' : '沙沙的室内穿搭将跟随院里的衣柜。');
   }
 
   if (op === 'house-decor') {

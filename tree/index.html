@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.47.21">
-  <link rel="stylesheet" href="./growth.css?v=2.2.0">
-  <script type="module" src="./garden.js?v=3.54.0"></script>
+  <link rel="stylesheet" href="./style.css?v=3.48.0">
+  <link rel="stylesheet" href="./growth.css?v=2.3.0">
+  <script type="module" src="./garden.js?v=3.55.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.54.0" hidden>v3.54.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.55.0" hidden>v3.55.0</span>
     </header>
 
     <div class="garden-layout">
@@ -422,41 +422,35 @@
           <g transform="translate(1036 82) scale(.8)"><ellipse rx="18" ry="5.5" fill="#457d59"/></g>
         </svg>
         <div class="meadow" id="dig-meadow" aria-hidden="true"></div>
-        <!-- 弧形踏脚石小径：从前景底部中央柔和蜿蜒至银杏树根 -->
+        <!-- 门槛到银杏树根的支路随建屋出现，近景也复用同一块踏步石。 -->
         <svg class="yard-stone-path" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true">
-          <g class="stone-path-shadow" fill="#3a4c2d" opacity=".16">
-            <ellipse cx="596" cy="40" rx="18" ry="5.5"/>
-            <ellipse cx="614" cy="64" rx="22" ry="6.5"/>
-            <ellipse cx="604" cy="94" rx="26" ry="7.5"/>
-            <ellipse cx="584" cy="128" rx="30" ry="8.5"/>
-            <ellipse cx="598" cy="166" rx="33" ry="9.5"/>
-            <ellipse cx="622" cy="206" rx="37" ry="11"/>
-            <ellipse cx="598" cy="248" rx="42" ry="12.5"/>
-            <ellipse cx="556" cy="292" rx="47" ry="14"/>
-            <ellipse cx="578" cy="336" rx="53" ry="15.5"/>
+          <defs>
+            <g id="yard-paver" stroke-linejoin="round">
+              <ellipse cy="5" rx="34" ry="12" fill="#354b2b" opacity=".32"/>
+              <path d="M-31-2Q-27-9-4-11L14-10Q27-9 31-4V2Q27 10 11 11L-6 12Q-25 12-31 5Z" fill="var(--stone-edge,#bd915f)" stroke="#826843" stroke-width="1.4"/>
+              <path d="M-31-3Q-29-9-9-11L12-10Q24-10 30-5L31-1 25 4 13 7-7 8Q-24 7-29 3Z" fill="var(--stone-face,#eed3a4)" stroke="#ffebbf" stroke-width="1.4"/>
+              <path d="M-28 0Q-20-11 11-10L25-6 6-5-2 0-18-1Z" fill="#fff9e0" opacity=".68"/>
+              <path d="M17-3 26-2 20 2 11 4 7 2Z" fill="#a8885c" opacity=".36"/>
+              <path d="M-29 4-23 6M-15 8l1 3M20 6l-1 3" stroke="#98754f" stroke-width="1.4" opacity=".76"/>
+            </g>
+          </defs>
+          <g id="yard-house-path" style="display:none">
+            <use href="#yard-paver" transform="translate(398 16) scale(.46)"/>
+            <use href="#yard-paver" transform="translate(412 32) rotate(7) scale(.51)"/>
+            <use href="#yard-paver" transform="translate(438 49) rotate(-6) scale(.55)"/>
+            <use href="#yard-paver" transform="translate(477 64) scale(.62)"/>
+            <use href="#yard-paver" transform="translate(519 78) rotate(5) scale(.68)"/>
+            <use href="#yard-paver" transform="translate(565 83) rotate(-5) scale(.7)"/>
           </g>
-          <g class="stone-path-body" fill="#ece6d4" stroke="#a6a492" stroke-width="1.6">
-            <ellipse cx="594" cy="37" rx="18" ry="5.5"/>
-            <ellipse cx="612" cy="61" rx="22" ry="6.5"/>
-            <ellipse cx="602" cy="91" rx="26" ry="7.5"/>
-            <ellipse cx="582" cy="125" rx="30" ry="8.5"/>
-            <ellipse cx="596" cy="163" rx="33" ry="9.5"/>
-            <ellipse cx="620" cy="203" rx="37" ry="11"/>
-            <ellipse cx="596" cy="245" rx="42" ry="12.5"/>
-            <ellipse cx="554" cy="289" rx="47" ry="14"/>
-            <ellipse cx="576" cy="333" rx="53" ry="15.5"/>
-          </g>
-          <g class="stone-path-top" fill="#fffdf4" opacity=".55">
-            <ellipse cx="590" cy="35" rx="9" ry="2.2"/>
-            <ellipse cx="607" cy="59" rx="11" ry="2.6"/>
-            <ellipse cx="596" cy="88" rx="13" ry="3"/>
-            <ellipse cx="576" cy="122" rx="15" ry="3.4"/>
-            <ellipse cx="590" cy="160" rx="17" ry="3.8"/>
-            <ellipse cx="613" cy="200" rx="19" ry="4.2"/>
-            <ellipse cx="588" cy="241" rx="22" ry="4.8"/>
-            <ellipse cx="545" cy="285" rx="25" ry="5.4"/>
-            <ellipse cx="566" cy="328" rx="28" ry="6"/>
-          </g>
+          <use href="#yard-paver" transform="translate(594 37) scale(.56)"/>
+          <use href="#yard-paver" transform="translate(612 61) rotate(6) scale(.64)"/>
+          <use href="#yard-paver" transform="translate(612 94) rotate(-4) scale(.8)"/>
+          <use href="#yard-paver" transform="translate(582 125) rotate(-7) scale(.92)"/>
+          <use href="#yard-paver" transform="translate(596 163) rotate(4) scale(1.03)"/>
+          <use href="#yard-paver" transform="translate(620 203) scale(1.14)"/>
+          <use href="#yard-paver" transform="translate(596 245) rotate(-4) scale(1.32)"/>
+          <use href="#yard-paver" transform="translate(554 289) rotate(7) scale(1.46)"/>
+          <use href="#yard-paver" transform="translate(576 333) scale(1.64)"/>
         </svg>
         <div class="yard-flora" aria-hidden="true">
           <i class="yf-cluster" style="--x:33%;--y:40%"></i>

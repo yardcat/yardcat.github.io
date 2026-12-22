@@ -28,13 +28,12 @@ const svgEl = (viewBox, content, cls = '') => {
   return svg;
 };
 
-// 屋前、进门凹角和厨房的墙脚用同一套投影。换视角时只替换墙体，地基和踏步不动。
+// 院中缩略图和外观近景用同一份轮廓，分级屋顶和积雪也共用坐标。
 const sill = 'M69 534 296 585 566 490 724 526 838 486';
 const plan = sill + ' 452 399Z';
 const facade = 'M69 535V373L37 377Q28 376 31 368L160 258 582 128 657 227 662 228V179L657 177V154L685 145 720 151V176L711 180V246L794 261 860 339 856 345 837 340V488L724 528 566 492 296 587Z';
 const foundation = sill + 'V512L724 552 607 527 522 558 485 547 296 612 69 560Z';
 const frontArt = new URL('./yard-art/house-small.webp?v=1', import.meta.url).href;
-const roomArt = new URL('./yard-art/house-atlas.webp?v=1', import.meta.url).href;
 
 function cottage(p, art) {
   // 卡片、院子和全屏小屋可能同时存在，每一份都有自己的 SVG 引用。
@@ -83,147 +82,10 @@ export function houseSvg(level = 1) {
   return svg;
 }
 
-// 触点与房间插画共享坐标。点地毯的区域避开桌椅，窄屏还可从布置栏选择。
-const view = { width: 987, top: 60, height: 610 };
-const slots = [
-  ['furn-bed', 310, 451, 163, 78],
-  ['furn-shelf', 111, 451, 78, 142],
-  ['furn-lamp', 462, 339, 57, 130],
-  ['furn-window', 552, 294, 128, 78],
-  ['furn-painting', 680, 325, 76, 61],
-  ['furn-hearth', 662, 418, 82, 79],
-  ['furn-rug', 383, 550, 61, 40],
-  ['furn-table', 340, 511, 72, 47],
-  ['furn-sofa', 218, 528, 164, 65],
-];
-export const ROOM_FURNITURE = slots.map(([id]) => id);
-
-export function createHouseRoom(items, select) {
-  const element = document.createElement('div');
-  element.className = 'house-iso-viewport';
-  const stage = document.createElement('div');
-  stage.className = 'house-iso-stage';
-  element.append(stage);
-  const buttons = new Map();
-  let drawing;
-  let current;
-
-  for (const [id, x, y, w, h] of slots) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.hidden = true;
-    button.className = 'house-slot';
-    button.style.left = x / view.width * 100 + '%';
-    button.style.top = (y - view.top) / view.height * 100 + '%';
-    button.style.width = w / view.width * 100 + '%';
-    button.style.height = h / view.height * 100 + '%';
-    button.addEventListener('click', () => select(id));
-    buttons.set(id, button);
-    stage.append(button);
-  }
-
-  function update(state) {
-    current = state;
-    const { level, season, period, placed, selected, sleeping, walker, outside, wall, floor } = state;
-    element.dataset.period = period;
-    element.dataset.season = season;
-    element.dataset.level = level;
-    element.classList.toggle('is-sleeping', sleeping);
-    element.classList.toggle('is-outside', outside);
-    element.classList.toggle('is-dressed', Boolean(walker));
-    if (wall && floor) {
-      for (const key of ['wallA', 'wallB', 'trim', 'dado', 'beam']) {
-        element.style.setProperty('--' + key, wall[key]);
-      }
-      for (const key of ['floorA', 'floorB', 'plank']) {
-        element.style.setProperty('--' + key, floor[key]);
-      }
-    }
-    if (!drawing) return;
-
-    const pattern = floor?.style ?? 'plank';
-    drawing.querySelector('#hr-floor-print').setAttribute('fill', 'url(#hr-' + pattern + ')');
-    drawing.setAttribute('aria-label', outside ? '银杏树下的河畔小屋，石径通向门廊。'
-      : '从窗户可以看见河流和石桥。' + (sleeping ? '沙沙正在睡觉。' : '沙沙在屋里。'));
-    const shasha = drawing.querySelector('#hr-shasha');
-    if (walker && !sleeping && shasha.getAttribute('href') !== walker) shasha.setAttribute('href', walker);
-    const bed = placed.has('furn-bed') || selected === 'furn-bed';
-    drawing.querySelector('#hr-sleeper').setAttribute('transform', bed ? 'translate(266 423)' : 'translate(266 446)');
-    for (const prop of drawing.querySelectorAll('[data-instead]')) {
-      const id = prop.dataset.instead;
-      prop.style.display = placed.has(id) || id === selected ? 'none' : 'inline';
-    }
-    for (const part of drawing.querySelectorAll('[data-furniture]')) {
-      const id = part.dataset.furniture;
-      const active = selected === id;
-      const visible = placed.has(id);
-      part.style.display = active || visible ? 'inline' : 'none';
-      part.classList.toggle('is-preview', active && !visible);
-      part.classList.toggle('is-selected', active);
-    }
-    for (const [id, button] of buttons) {
-      const active = selected === id;
-      const visible = placed.has(id);
-      button.hidden = outside || (!visible && !selected);
-      button.classList.toggle('is-empty', !visible);
-      button.classList.toggle('is-selected', active);
-      button.title = items[id].name + (visible ? '（已摆放）' : '（预览）');
-      button.setAttribute('aria-label', button.title);
-      button.setAttribute('aria-pressed', String(active));
-    }
-  }
-
-  // 同一份画面切换内外，保留河面动画、相机和所有家具位置。
-  const notice = document.createElement('div');
-  notice.className = 'house-art-notice';
-  notice.setAttribute('role', 'status');
-  stage.append(notice);
-  // 进屋后再并行取图，弱网下避免先显示空墙或缺了一半的家具。
-  function loadImage(src) {
-    return new Promise((resolve, reject) => {
-      const image = new Image();
-      image.onload = resolve;
-      image.onerror = reject;
-      image.src = src;
-    });
-  }
-
-  async function load() {
-    notice.textContent = '正在打开小屋…';
-    try {
-      const riverArt = new URL('./yard-art/house-river.webp?v=1', import.meta.url).href;
-      const [response] = await Promise.all([
-        fetch(new URL('./house-room.svg?v=2.0.0', import.meta.url)),
-        loadImage(roomArt),
-        loadImage(riverArt),
-      ]);
-      if (!response.ok) throw new Error('house-room.svg');
-      const doc = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
-      if (doc.documentElement.localName !== 'svg') throw new Error('house-room.svg');
-      drawing = document.importNode(doc.documentElement, true);
-      drawing.setAttribute('role', 'img');
-      drawing.setAttribute('viewBox', `0 ${view.top} ${view.width} ${view.height}`);
-      drawing.querySelector('#hr-river-image').setAttribute('href', riverArt);
-      const shell = svgEl(drawing.getAttribute('viewBox'), cottage('hr-', roomArt));
-      shell.querySelector('.hr-facade').before(drawing.querySelector('#hr-inside'));
-      drawing.append(...shell.childNodes);
-      update(current);
-      stage.prepend(drawing);
-      notice.remove();
-    } catch {
-      drawing = null;
-      const retry = document.createElement('button');
-      retry.type = 'button';
-      retry.className = 'house-icon-pill';
-      retry.textContent = '重新打开小屋';
-      retry.addEventListener('click', load);
-      notice.replaceChildren('河景暂时加载失败。', retry);
-    }
-  }
-  load();
-  return { element, update };
+export function addHouseFacade(drawing, atlas) {
+  const shell = svgEl(drawing.getAttribute('viewBox'), cottage('hr-', atlas));
+  drawing.append(...shell.childNodes);
 }
-
 // 装扮栏和合成台用小图，只有进屋时才加载整张河景。
 export function furnitureSvg(id, cls = '') {
   const p = `fn${++svSeq}_`;

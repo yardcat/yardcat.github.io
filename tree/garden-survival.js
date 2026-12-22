@@ -5,8 +5,10 @@ import {
 } from './survival-rules.mjs?v=1.3.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.6.0';
-import { ROOM_FURNITURE, beastSvg, createHouseRoom, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.2.0';
-import { shashaImage, visitorImage } from './shasha-art.js?v=1.1.1';
+import { beastSvg, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.3.0';
+import { ROOM_FURNITURE, createHouseRoom } from './house-room.js?v=1.0.0';
+import { CLOTH_COLORS, HAIR_COLORS, ROOM_PARTS, readRoomOutfit, roomDefault } from './house-outfit.mjs?v=1.0.0';
+import { visitorImage } from './shasha-art.js?v=1.1.1';
 
 const PET_NAMES = { dog: '旺财', cat: '小猫', panda: '熊猫', capybara: '卡皮巴拉', otter: '水獭' };
 const TOWER_SPOTS = [[3, 12], [30, 17], [70, 18], [97, 14]];
@@ -64,6 +66,8 @@ export function createSurvival(scene, hooks) {
   let sourceTipId = null;
   let liuTab = 'magic';
   let room;
+  let fitting = null;
+  let overview = false;
   let decorating = false;
   let outside = false;
   let houseNoticeTimer;
@@ -119,6 +123,8 @@ export function createSurvival(scene, hooks) {
     if (!sv) return;
     // 沙沙的小房子
     let houseNode = depthLayer.querySelector('#yard-shasha-house');
+    const path = scene.querySelector('#yard-house-path');
+    if (path) path.style.display = sv.houseLevel > 0 ? '' : 'none';
     if (sv.houseLevel > 0) {
       if (!houseNode || houseNode.dataset.level !== String(sv.houseLevel)) {
         houseNode?.remove();
@@ -660,7 +666,7 @@ export function createSurvival(scene, hooks) {
 
   function renderHouse() {
     const sv = snapshot?.growth?.survival;
-    if (!sv || !houseBody) return;
+    if (!sv || !houseBody || !houseDialog?.open) return;
     // 切换装扮只重建工具栏。保留画布和焦点，避免水纹跳回起点。
     const focused = houseBody.contains(document.activeElement) ? document.activeElement.dataset.control : '';
     const dockGrid = houseBody.querySelector('.house-dock-grid');
@@ -677,6 +683,7 @@ export function createSurvival(scene, hooks) {
     houseBody.classList.toggle('is-decorating', decorating);
 
     if (!sv.houseLevel) {
+      room?.pause();
       const wrap = el('div', 'house-unbuilt-card');
       const hero = el('section', 'growth-project');
       hero.append(houseSvg(1));
@@ -701,17 +708,18 @@ export function createSurvival(scene, hooks) {
     const rating = stats.houseRating ?? computeHouseRating(sv);
 
     room ??= createHouseRoom(SURVIVAL_ITEMS, chooseFurniture);
-    const outfit = shasha.outfit();
-    room.update({
-      outside,
+    if (!room.element.parentNode) houseBody.append(room.element);
+    const outfit = fitting ? fitting.outfit : readRoomOutfit(sv.roomOutfit);
+    // 左侧工具栏和底栏都会改变可见范围，等控件归位后再计算镜头。
+    const updateRoom = () => room.update({
+      outside, fitting: Boolean(fitting), overview: overview && !decorating && !fitting,
       wall: ROOM_WALLS[activeWallId] ?? ROOM_WALLS['wall-cream'],
       floor: ROOM_FLOORS[activeFloorId] ?? ROOM_FLOORS['floor-oak'],
+      defaultWall: activeWallId === 'wall-cream', defaultFloor: activeFloorId === 'floor-oak',
       period, season: scene.dataset.season, level: sv.houseLevel, placed,
       selected: decorating && houseTrayTab === 'furniture' ? selectedFurniture : null,
-      sleeping: sv.sleeping, walker: outfit ? shashaImage('walk', outfit) : '',
+      sleeping: sv.sleeping, outfit: outfit ?? roomDefault(shasha.outfit()),
     });
-    if (!room.element.parentNode) houseBody.append(room.element);
-
     const hudTL = el('div', 'house-hud-tl');
     const rateChip = el('span', `house-chip is-grade is-grade-${rating.grade}`, `${rating.grade} · ${rating.score}`);
     rateChip.title = `${rating.title}（睡眠回体 ×${rating.sleepMult.toFixed(2)}）${rating.nextGrade ? `，距${rating.nextGrade}级还差 ${rating.nextMin - rating.score} 分` : '（已达最高评级！）'}`;
@@ -721,17 +729,33 @@ export function createSurvival(scene, hooks) {
       el('span', 'house-chip is-coins', `${snapshot.coins ?? 0} 沙币`),
     );
     if (sv.sleeping) hudTL.append(el('span', 'house-chip is-night', `熟睡中 · 体力 +${stats.sleepRate}/时`));
-    if (!decorating) {
+    if (!decorating && !fitting) {
       const viewButton = btn(outside ? '进屋' : '看外观', () => {
         outside = !outside;
         renderHouse();
       }, 'house-view-switch');
       viewButton.dataset.control = 'view';
       hudTL.append(viewButton);
+      if (!outside) {
+        const zoom = btn(overview ? '近看' : '全景', () => {
+          overview = !overview;
+          renderHouse();
+        }, 'house-view-switch');
+        zoom.dataset.control = 'zoom';
+        zoom.setAttribute('aria-pressed', String(overview));
+        hudTL.append(zoom);
+      }
     }
     houseBody.append(hudTL);
 
     const bottomBar = el('div', 'house-bottom-bar');
+    if (fitting) {
+      renderFitting(bottomBar);
+      houseBody.append(bottomBar);
+      updateRoom();
+      if (focused) houseBody.querySelector(`[data-control="${focused}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (decorating) renderDecorTools(bottomBar, sv, placed);
     const quickActs = el('div', 'house-quick-acts');
     const toggle = btn(decorating ? '完成布置' : '布置小屋', () => {
@@ -745,9 +769,17 @@ export function createSurvival(scene, hooks) {
     toggle.setAttribute('aria-pressed', String(decorating));
     const sleep = btn(sv.sleeping ? '轻唤起床' : '哄沙沙睡', () => run('house-sleep', 'toggle', true), 'house-icon-pill');
     sleep.dataset.control = 'sleep';
-    quickActs.append(toggle, sleep,
-      btn('合成台', () => { houseDialog.close(); craftFilter = 'furniture'; open('craft'); }, 'house-icon-pill'),
-    );
+    quickActs.append(toggle);
+    if (!outside && !decorating) {
+      const dress = btn('沙沙换装', () => {
+        fitting = { part: 'top', outfit: readRoomOutfit(sv.roomOutfit), saving: false };
+        renderHouse();
+        houseBody.querySelector('[data-control="top"]')?.focus({ preventScroll: true });
+      }, 'house-icon-pill house-fit');
+      dress.dataset.control = 'dress';
+      quickActs.append(dress);
+    }
+    quickActs.append(sleep, btn('合成台', () => { houseDialog.close(); craftFilter = 'furniture'; open('craft'); }, 'house-icon-pill'));
     if (nextLv) {
       const canUp = Object.entries(nextLv.cost).every(([k, n]) => stock(k) >= n);
       const cost = Object.entries(nextLv.cost).map(([k, n]) => `${itemName(k)} ${stock(k)}/${n}`).join(' · ');
@@ -762,12 +794,91 @@ export function createSurvival(scene, hooks) {
     }
     bottomBar.append(quickActs);
     houseBody.append(bottomBar);
+    updateRoom();
     if (decorating) {
       const grid = houseBody.querySelector('.house-dock-grid');
       [grid.scrollLeft, grid.scrollTop] = previousScroll;
       grid.querySelector('.is-selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     if (focused) houseBody.querySelector(`[data-control="${focused}"]`)?.focus({ preventScroll: true });
+  }
+
+  function renderFitting(bottomBar) {
+    const draft = fitting;
+    const outfit = draft.outfit ?? roomDefault(shasha.outfit());
+    const dock = el('aside', 'house-dock house-closet');
+    dock.setAttribute('aria-label', '室内换装');
+    const tabs = el('div', 'house-parts');
+    const styles = el('div', 'house-cuts');
+    const colors = el('div', 'house-dyes');
+    const { name, styles: choices, tint } = ROOM_PARTS[draft.part];
+    const palette = draft.part === 'hair' ? HAIR_COLORS : CLOTH_COLORS;
+    const canDye = tint && outfit[draft.part] !== 'none';
+    function option(label, control, checked, action) {
+      const button = btn(label, action, 'house-choice');
+      button.dataset.control = control;
+      button.setAttribute('aria-pressed', String(checked));
+      button.disabled = draft.saving;
+      return button;
+    }
+    for (const [id, part] of Object.entries(ROOM_PARTS)) {
+      tabs.append(option(part.name, id, draft.part === id, () => {
+        draft.part = id;
+        renderHouse();
+      }));
+    }
+    function customize(key, value) {
+      draft.outfit = { ...outfit, [key]: value };
+      renderHouse();
+    }
+    for (const [id, label] of Object.entries(choices)) {
+      styles.append(option(label, 'cut-' + id, outfit[draft.part] === id, () => customize(draft.part, id)));
+    }
+    dock.append(tabs, styles);
+    if (canDye) {
+      for (const [id, [label, color]] of Object.entries(palette)) {
+        const b = option('', 'dye-' + id, outfit[tint] === id, () => customize(tint, id));
+        b.style.setProperty('--dye', color);
+        b.title = name + ' · ' + label;
+        b.setAttribute('aria-label', b.title);
+        colors.append(b);
+      }
+      dock.append(colors);
+    }
+    const detail = canDye ? ' · ' + palette[outfit[tint]][0] : '';
+    dock.append(
+      el('div', 'house-fitting-note', draft.outfit ? choices[outfit[draft.part]] + detail + ' · 仅在屋内穿' : '跟随院里的衣柜'),
+      el('div', 'house-fitting-hint', '拖动手腕试动作，轻点沙沙挥手'),
+    );
+    houseBody.append(dock);
+    const actions = el('div', 'house-quick-acts');
+    function finish() {
+      fitting = null;
+      renderHouse();
+      houseBody.querySelector('[data-control="dress"]')?.focus({ preventScroll: true });
+    }
+    const cancel = btn('取消', finish, 'house-icon-pill');
+    cancel.dataset.control = 'cancel-fit';
+    const reset = btn('跟随衣柜', () => {
+      draft.outfit = null;
+      renderHouse();
+    }, 'house-icon-pill');
+    reset.dataset.control = 'follow';
+    const save = btn(draft.saving ? '保存中…' : '保存搭配', async () => {
+      if (pending || draft.saving) return;
+      draft.saving = true;
+      renderHouse();
+      const result = await run('house-outfit', 'room', true, { outfit: draft.outfit });
+      if (fitting !== draft || !houseDialog.open) return;
+      draft.saving = false;
+      if (result?.growthEvent) return finish();
+      showMsg('搭配没能保存，试穿已保留，请再试一次。', true);
+      renderHouse();
+    }, 'house-icon-pill house-edit');
+    save.dataset.control = 'save-fit';
+    cancel.disabled = reset.disabled = save.disabled = draft.saving;
+    actions.append(cancel, reset, save);
+    bottomBar.append(actions);
   }
 
   function renderDecorTools(bottomBar, sv, placed) {
@@ -1020,6 +1131,8 @@ export function createSurvival(scene, hooks) {
 
   function openHouse() {
     outside = false;
+    fitting = null;
+    overview = false;
     decorating = false;
     houseTrayTab = 'furniture';
     previewWall = null;
@@ -1029,6 +1142,11 @@ export function createSurvival(scene, hooks) {
     renderHouse();
   }
 
+  houseDialog?.addEventListener('close', () => {
+    room?.pause();
+    fitting = null;
+    clearTimeout(houseNoticeTimer);
+  });
   document.getElementById('house-close')?.addEventListener('click', () => houseDialog.close());
   document.getElementById('liu-close')?.addEventListener('click', () => liuDialog.close());
   document.getElementById('shasha-close')?.addEventListener('click', () => shashaDialog.close());

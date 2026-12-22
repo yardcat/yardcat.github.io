@@ -1430,33 +1430,139 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .house-icon-pill, .house-mini-btn { padding-inline: .27rem; }
 }
 
-/* 河景伸出画框铺满屏幕。只有小屋本身按剩余空间等比缩放，按钮和场景共用坐标。 */
+/* 插画、家具触点和沙沙共享镜头，剩余空间由同一幅室内画延伸。 */
 .house-iso-viewport {
   grid-area: view;
   position: relative;
-  display: grid;
-  place-items: center;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  container-type: size;
+  min-height: 0;
+  min-width: 0;
+  isolation: isolate;
   pointer-events: none;
-  --sunlight: .68;
+  --warmth: .08;
+}
+.house-iso-viewport:not(.is-outside)::before {
+  content: '';
+  position: absolute;
+  inset: -8rem -2rem -16rem -21rem;
+  background: #65452d var(--room-backdrop) center / cover no-repeat;
+  filter: blur(12px) brightness(.72);
 }
 .house-iso-stage {
-  position: relative;
-  width: min(100%, calc((100vh - 8rem) * 1.61803));
-  aspect-ratio: 987 / 610;
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
-@supports (width: 1cqh) {
-  .house-iso-stage { width: min(100cqw, 161.803cqh); }
-}
+.house-iso-viewport:not(.is-outside, .is-fitting) .house-iso-stage { cursor: grab; }
+.house-iso-viewport:not(.is-outside, .is-fitting) .house-iso-stage:active { cursor: grabbing; }
 .house-bg-svg {
   position: absolute;
   inset: 0;
   display: block;
   height: 100%;
   width: 100%;
-  overflow: visible;
+  overflow: hidden;
   pointer-events: none;
+}
+.house-iso-viewport.is-outside .house-bg-svg { overflow: visible; }
+.house-iso-viewport.is-fitting #hr-furnishings { opacity: .75; }
+.house-iso-viewport.is-fitting .house-shasha { cursor: grab; }
+.house-iso-viewport.is-fitting .house-shasha:active { cursor: grabbing; }
+.house-iso-viewport .house-shasha:hover { background: transparent; }
+.house-iso-viewport .house-shasha:focus-visible { border-radius: 45%; }
+.house-fit { background: #ebf7d3; color: #215244; }
+.house-fit:hover:not(:disabled) { background: #fff6da; }
+.house-closet {
+  width: clamp(12.8rem, 24vw, 17rem);
+  grid-template: none;
+  grid-auto-flow: row;
+  grid-auto-rows: max-content;
+  align-items: center;
+  gap: .58rem;
+  padding: .64rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.25rem;
+}
+.house-parts, .house-cuts, .house-dyes {
+  display: grid;
+  gap: .28rem;
+}
+.house-parts { grid-template-columns: repeat(3, 1fr); }
+.house-cuts { grid-template-columns: repeat(2, 1fr); border-block: 1px solid #ffe6bb40; padding-block: .58rem; }
+.house-dyes { grid-template-columns: repeat(5, 1fr); }
+.house-choice {
+  display: grid;
+  place-items: center;
+  min-height: clamp(2rem, 4.5vmin, 2.6rem);
+  min-width: 0;
+  padding: .12rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: clamp(.74rem, 1.55vmin, .88rem);
+  white-space: nowrap;
+  border: 1px solid #ffebd333;
+  border-radius: .65rem;
+  background: #fff1;
+  color: inherit;
+}
+.house-choice[aria-pressed="true"] { background: #ffe3a9; color: #4b341b; }
+.house-choice:focus-visible { outline-offset: -2px; }
+.house-dyes .house-choice {
+  background: none;
+  border: 0;
+  position: relative;
+}
+.house-dyes .house-choice::before {
+  content: '';
+  width: min(88%, 1.7rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--dye);
+  box-shadow: inset 0 1px 3px #fff5, 0 0 0 1px #fffc, 0 1px 4px #1113;
+}
+.house-dyes .house-choice[aria-pressed="true"]::before { box-shadow: 0 0 0 2px #193d34, 0 0 0 4px #ffe3a9; }
+.house-fitting-note { font-size: clamp(.7rem, 1.48vmin, .8rem); color: #ffedc6; text-align: center; }
+.house-fitting-hint { font-size: clamp(.68rem, 1.36vmin, .78rem); text-align: center; color: #f9ffef; }
+.house-quick-acts { flex-wrap: wrap; justify-content: center; }
+.house-slot { cursor: pointer; touch-action: none; }
+.house-room-hint {
+  position: absolute;
+  bottom: .65rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .28rem .84rem;
+  border-radius: 1rem;
+  white-space: nowrap;
+  background: var(--room-glass);
+  color: #fff9e9;
+  font-size: clamp(.68rem, 1.5vmin, .83rem);
+  pointer-events: none;
+}
+@media (max-width: 800px) and (orientation: portrait) {
+  .house-closet {
+    width: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .3rem;
+    padding: .45rem .6rem;
+  }
+  .house-parts { grid-template-columns: repeat(5, 1fr); }
+  .house-dyes { display: flex; justify-content: center; }
+  .house-dyes .house-choice { flex: 0 1 2.2rem; width: 0; }
+  .house-dyes .house-choice::before { width: min(78%, 1.58rem); }
+  .house-cuts { display: flex; padding: .26rem 0 0; border-bottom: none; }
+  .house-cuts .house-choice { flex: 1; }
+  .house-quick-acts .house-icon-pill { padding-inline: clamp(.24rem, 1.45vw, .68rem); }
+  .house-chip { padding-inline: .32rem; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .house-closet { max-width: min(38vw, 14rem); padding: .38rem; gap: .28rem; }
+  .house-cuts { padding-block: .24rem; grid-template-columns: repeat(3, 1fr); }
+  .house-choice { min-height: 1.84rem; }
+  .house-dyes .house-choice::before { max-width: 1.38rem; }
 }
 .house-view-switch {
   min-width: 4.4em;
@@ -1471,24 +1577,21 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   white-space: nowrap;
 }
 .house-view-switch:is(:hover, :focus-visible) { background: #fff2cc; }
-.house-iso-viewport[data-period="morning"] { --sunlight: .86; --sky-tint: #ffbe5b1a; }
-.house-iso-viewport[data-period="dusk"] { --sunlight: .36; --warmth: .59; --sky-tint: #aa422e52; }
-.house-iso-viewport[data-period="night"] { --sunlight: 0; --warmth: .88; --sky-tint: #101b4fb8; }
+.house-iso-viewport[data-period="morning"] { --sky-tint: #ffbe5b1a; }
+.house-iso-viewport[data-period="dusk"] { --warmth: .59; --sky-tint: #aa422e52; }
+.house-iso-viewport[data-period="night"] { --warmth: .88; --sky-tint: #101b4fb8; }
 .house-iso-viewport[data-season="spring"] { --season-tone: hue-rotate(9deg) saturate(.92); }
 .house-iso-viewport[data-season="summer"] { --season-tone: hue-rotate(16deg) saturate(1.05); }
 .house-iso-viewport[data-season="autumn"] { --season-tone: sepia(.15) saturate(1.14); }
 .house-iso-viewport[data-season="winter"] { --season-tone: grayscale(.66) brightness(1.15); }
-.house-iso-viewport #hr-river-image { filter: var(--season-tone, none); }
+.house-iso-viewport :is(#hr-river-image, .hr-windows) { filter: var(--season-tone, none); }
+.house-iso-viewport #hr-meadow { filter: var(--grass-tone); }
 .house-iso-viewport .hr-tint { fill: var(--sky-tint, transparent); }
-.house-iso-viewport .house-glow { opacity: var(--warmth, 0); }
-.house-iso-viewport[data-period="night"] :is(.hr-facade, .hr-foundation) { filter: brightness(.78); }
-.house-iso-viewport[data-period="night"] #hr-inside { filter: sepia(.12) saturate(1.2) brightness(.91); }
-.house-iso-viewport.is-outside #hr-inside,
-.house-iso-viewport:not(.is-outside) .hr-facade,
-.house-iso-viewport:not(.is-sleeping) #hr-sleeper,
-.house-iso-viewport.is-sleeping #hr-resident,
-.house-iso-viewport:not(.is-dressed) #hr-outfit,
-.house-iso-viewport.is-dressed #hr-mug-girl { display: none; }
+.house-iso-viewport:not(.is-outside) .hr-tint { opacity: .72; }
+.house-iso-viewport .house-glow { opacity: var(--warmth); }
+.house-iso-viewport[data-period="night"] :is(.hr-facade, .hr-foundation, #hr-furnishings) { filter: brightness(.78); }
+.house-iso-viewport[data-period="night"]:not(.is-outside)::before { filter: blur(12px) brightness(.42); }
+.house-iso-viewport[data-season="winter"] #hr-meadow { opacity: .81; }
 .house-bg-svg [data-furniture].is-preview { opacity: .65; }
 .house-bg-svg [data-furniture].is-selected { filter: drop-shadow(0 0 6px #fff5a2); }
 .house-art-notice {
@@ -1538,8 +1641,13 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 @media (prefers-reduced-motion: no-preference) {
   .house-dialog[open] .hr-ripples { animation: hr-glint 3s ease-in-out infinite alternate; }
   .house-dialog[open] .hr-boat { animation: hr-drift 32s -2s ease-in-out infinite alternate; }
+  .house-dialog[open] .hr-spring { transform-box: fill-box; transform-origin: center; animation: hr-spring 2.5s ease-out infinite; }
   .house-dialog[open] .hr-steam, .house-dialog[open] .hr-snooze { animation: hr-rise 3.4s ease-out infinite; }
   .house-dialog[open] .hr-flame { transform-box: fill-box; transform-origin: center bottom; animation: hr-fire 1.4s ease-in-out infinite alternate; }
+}
+@keyframes hr-spring {
+  from { transform: scale(.25); opacity: .95; }
+  to { transform: scale(1.8); opacity: 0; }
 }
 @keyframes hr-glint {
   from { transform: translateX(-12px); opacity: .1; }
