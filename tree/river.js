@@ -16,19 +16,34 @@ const riverbed = Array.from({ length: 68 }, (_, i) => ({
   phase: scatter(i + 400) * TAU,
 }));
 
-const streams = Array.from({ length: 70 }, (_, index) => {
-  const depth = .18 + (index * 37 % 71) / 100;
-  const length = 9 + index * 17 % 41;
-  const gleam = index % 4 !== 0;
-  return {
-    phase: (index * .618034) % 1,
-    depth,
-    gleam,
-    bend: .6 + index * 11 % 16 / 8,
-    span: length * (.55 + depth * .65) * (gleam ? 1 : 1.9),
-    speed: 9 + 13 * (1 - depth) + 5 * Math.sin(depth * 9),
-  };
-});
+const currents = Array.from({ length: 19 }, (_, i) => ({
+  start: scatter(i + 810),
+  depth: .23 + scatter(i + 840) * .62,
+  span: .034 + scatter(i + 870) * .065,
+  speed: 3 + scatter(i + 900) * 7,
+  phase: scatter(i + 930) * TAU,
+}));
+
+const reflections = Array.from({ length: 20 }, (_, i) => ({
+  offset: scatter(i + 1100) + scatter(i + 1200) - 1,
+  depth: .18 + scatter(i + 1300) * .64,
+  length: .45 + scatter(i + 1400) * .55,
+  phase: scatter(i + 1500) * TAU,
+}));
+
+function softPatch(ctx, x, y, radiusX, radiusY, color, opacity) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(radiusX, radiusY);
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  glow.addColorStop(0, color);
+  glow.addColorStop(.42, color + 'a0');
+  glow.addColorStop(1, color + '00');
+  ctx.fillStyle = glow;
+  ctx.globalAlpha = opacity;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+}
 
 function waterStroke(ctx, x, y, length, bend) {
   ctx.beginPath();
@@ -61,111 +76,38 @@ function drawRiverbed(ctx, width, height, time, night, view) {
   ctx.restore();
 }
 
-// 光经过起伏水面聚焦到河床，形成随水流缓慢弯折的焦散纹。
-function drawCaustics(ctx, width, height, time, sky, view) {
-  const step = Math.max(30, Math.min(66, height * .58));
-  const rows = [.24, .40, .58, .77, .89];
-  const first = Math.max(-1, Math.floor(view.left / step) - 1);
-  const last = Math.min(Math.ceil(width / step) + 1, Math.ceil(view.right / step) + 1);
-  const energy = (1 - sky.night) * (.42 + (sky.sunlight?.strength ?? 0) * .58);
-  if (energy < .02) return;
-  const node = (column, row) => {
-    const phase = column * 1.83 + row * 2.72;
-    const depth = rows[row];
-    return [column * step + (row % 2) * step * .38 + Math.sin(phase + time * .92) * step * .23,
-      height * depth + Math.cos(phase * 1.28 - time * 1.16) * height * .044];
-  };
-  ctx.save();
-  ctx.beginPath();
-  for (let row = 0; row < rows.length - 1; row += 1) {
-    for (let column = first; column <= last; column += 1) {
-      const [x, y] = node(column, row);
-      const [nextX, nextY] = node(column + 1, row);
-      const [downX, downY] = node(column + (row % 2), row + 1);
-      const bend = Math.sin(column + row * 2 + time * 1.23) * height * .028;
-      if (scatter(column * 13 + row * 53) > .23) {
-        ctx.moveTo(x, y);
-        ctx.quadraticCurveTo((x + nextX) * .5, (y + nextY) * .5 + bend, nextX, nextY);
-      }
-      ctx.moveTo(x, y);
-      ctx.quadraticCurveTo((x + downX) * .5 + bend * 2, (y + downY) * .5, downX, downY);
-    }
-  }
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 2.6;
-  ctx.strokeStyle = `rgba(166,255,221,${energy * .12})`;
-  ctx.stroke();
-  ctx.lineWidth = .75;
-  ctx.strokeStyle = `rgba(226,255,224,${energy * .32})`;
-  ctx.stroke();
-  ctx.restore();
-}
-
-// 镜面光斑集中在光源投影附近，远处窄、近处宽，亮线被波峰打散而非整块发白。
+// 光斑沿日月投影聚散，近岸散得更开，保留其余水面的颜色和倒影。
 function drawLightPath(ctx, width, height, time, light, view) {
   if (!light || light.strength < .025) return;
   const center = Math.max(0, Math.min(width, light.x * width));
   const reach = Math.max(32, height * .58 + width * .022);
   if (center + reach * 1.8 < view.left || center - reach * 1.8 > view.right) return;
-  ctx.save();
-  ctx.translate(center, height * .52);
-  ctx.scale(reach * 1.38, height * .48);
-  const sheen = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-  sheen.addColorStop(0, light.color);
-  sheen.addColorStop(1, `${light.color}00`);
-  ctx.globalAlpha = light.strength * .18;
-  ctx.fillStyle = sheen;
-  ctx.fillRect(-1, -1, 2, 2);
-  ctx.restore();
-
-  ctx.save();
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 30; i += 1) {
-    const depth = .15 + (i + scatter(i + 20)) / 30 * .71;
+  softPatch(ctx, center, height * .51, reach * 1.6, height * .46, light.color, light.strength * .24);
+  for (const { offset, depth, length, phase } of reflections) {
     const spread = reach * (.18 + depth * .96);
-    const y = height * depth;
-    for (let j = 0; j < 3; j += 1) {
-      const seed = i * 3 + j + 700;
-      const phase = scatter(seed) * TAU;
-      const offset = (scatter(seed + 100) * 2 - 1) * spread;
-      const flicker = (.5 + .5 * Math.sin(time * (1.9 + depth * 1.9) + phase)) ** 2;
-      const x = center + offset + Math.sin(time * .94 + phase) * spread * .16;
-      const length = (2.5 + depth * 14) * (.35 + .65 * scatter(seed + 200)) * (.6 + flicker * .6);
-      if (x + length < view.left || x - length > view.right) continue;
-      const focus = 1 - Math.min(1, Math.abs(offset) / spread) * .65;
-      ctx.globalAlpha = light.strength * focus * (.16 + flicker * .78);
-      ctx.strokeStyle = j === 0 ? '#fffef4' : light.color;
-      ctx.lineWidth = .65 + depth * (1.1 + flicker * .65);
-      waterStroke(ctx, x - length / 2, y + Math.sin(phase + time) * 1.25, length, .4 + depth * .85);
-    }
+    const x = center + (offset + Math.sin(time * .85 + phase) * .15) * spread;
+    const radius = (5 + depth * 10) * length;
+    if (x + radius < view.left || x - radius > view.right) continue;
+    const shimmer = (.5 + .5 * Math.sin(time * (1.45 + depth) + phase)) ** 3;
+    const y = depth * height + Math.sin(time + phase) * height * .022;
+    const opacity = light.strength * shimmer * (.52 - Math.abs(offset) * .22);
+    softPatch(ctx, x, y, radius, .8 + depth * 2.3, light.color, opacity);
   }
-  ctx.restore();
 }
 
-function drawCurrents(ctx, width, height, time, night, summer, view) {
-  ctx.lineCap = 'round';
-  for (const stream of streams) {
-    const { phase, depth, span, speed, bend, gleam } = stream;
-    const x = (phase * (width + span) + time * speed) % (width + span) - span;
-    if (x + span < view.left || x > view.right) continue;
-    const wave = time * (1.5 + depth) + phase * TAU;
-    const y = height * depth + Math.sin(wave + x * .022) * (1.15 + depth);
-    const glint = .42 + .58 * Math.sin(wave) ** 2;
-    const crest = bend * Math.cos(wave + .4);
-    if (gleam) {
-      ctx.lineWidth = .45 + depth * .85;
-      ctx.strokeStyle = `rgba(231,255,247,${glint * (summer ? .51 : .44) * (1 - night * .42)})`;
-      waterStroke(ctx, x, y, span, crest);
-    } else {
-      const thickness = (.75 + depth * 2.2) * glint;
-      ctx.fillStyle = `rgba(34,85,98,${glint * (.11 + night * .09)})`;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x + span * .48, y + crest, x + span, y - crest * .4);
-      ctx.quadraticCurveTo(x + span * .57, y + crest + thickness, x, y);
-      ctx.fill();
-    }
+// 用缓慢移动的明暗面表现水流的起伏，暗部也让浅滩有深度。
+function drawCurrents(ctx, width, height, time, night, view) {
+  for (const [index, { start, depth, span, speed, phase }] of currents.entries()) {
+    const radiusX = Math.max(20, width * span) * (.6 + depth * .58);
+    const radiusY = height * (.029 + depth * .072);
+    const range = width + radiusX * 2;
+    const x = (start * range + time * speed) % range - radiusX;
+    if (x + radiusX < view.left || x - radiusX > view.right) continue;
+    const wave = Math.sin(time * .52 + phase);
+    const y = height * depth + wave * radiusY * .65;
+    const bright = index % 3 !== 0;
+    const opacity = (.58 + wave * .2) * (bright ? .22 - night * .1 : .23);
+    softPatch(ctx, x, y, radiusX, radiusY, bright ? '#d7f7ea' : '#21576b', opacity);
   }
 }
 
@@ -269,15 +211,9 @@ function drawBoats(ctx, width, height, time, nighttime, view) {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(size, size);
-    ctx.strokeStyle = nighttime ? '#efb96a70' : '#e1f2e075';
-    ctx.lineWidth = 1.1;
-    waterStroke(ctx, -29, 4.5, 40, Math.sin(phase + .8) * 1.5);
-    for (let i = 0; i < 4; i += 1) {
-      const flicker = .58 + Math.sin(phase * 1.3 + i) * .32;
-      const spread = 19 - i * 3.1;
-      ctx.strokeStyle = nighttime ? `rgba(255,188,92,${flicker * (.65 - i * .12)})` : `rgba(93,72,49,${.20 - i * .035})`;
-      waterStroke(ctx, Math.sin(phase + i) * 2.6 - spread / 2, 6 + i * 2.9, spread, 1);
-    }
+    softPatch(ctx, -15, 5, 24, 3.3, '#e3f8eb', .3);
+    softPatch(ctx, 0, 9, 13, 7, nighttime ? '#ffc069' : '#49696b',
+      nighttime ? .26 + Math.sin(phase * 1.3) * .09 : .18);
     ctx.rotate(Math.sin(phase) * .047);
     if (nighttime) drawPaperBoat(ctx, time + start * 9);
     else drawSkiff(ctx);
@@ -309,12 +245,11 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
     const winter = scene.dataset.season === 'winter';
     // 减弱动态时只画静帧，左右滑动仍要能看到整条河。
     const view = motion.matches ? { left: 0, right: width } : sceneView;
-    // 先画水下折射，再画水面波纹和镜面反光，最后才是浮在水面的小船。
+    // 鱼和浅滩石头在反光下方，小船在水面上方。
     if (!winter) {
       drawRiverbed(ctx, width, height, time, sky.night, view);
-      drawCaustics(ctx, width, height, time, sky, view);
       drawFish(ctx, width, height, time, sky.night, view);
-      drawCurrents(ctx, width, height, time, sky.night, scene.dataset.season === 'summer', view);
+      drawCurrents(ctx, width, height, time, sky.night, view);
       drawLightPath(ctx, width, height, time, sky.sunlight, view);
       drawLightPath(ctx, width, height, time, sky.moonlight, view);
     }

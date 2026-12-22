@@ -367,7 +367,6 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .river, .river-motion { left: 0; bottom: 54%; width: 100%; height: 15%; }
 /* 浅岸和深水保持干净的矢量色阶，避免把一张河水位图拉伸到整个画面。 */
 .river-liquid { opacity: calc(.86 - var(--night, 0) * .55); }
-.river-shoreline { fill: none; stroke: #e9ffed; stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .48; }
 .scene[data-season="winter"] .river-liquid { display: none; }
 .river {
   overflow: visible;
@@ -446,7 +445,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   height: 100%;
   pointer-events: none;
   mix-blend-mode: soft-light;
-  opacity: calc(.98 - var(--night, 0) * .28);
+  opacity: calc(.86 - var(--night, 0) * .23);
 }
 .scene[data-season="winter"] .meadow-texture { opacity: .74; }
 .meadow::after {
@@ -720,8 +719,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .scene[data-season="winter"] .river-ice { display: inline; }
 .ice-facets { fill: #e9f6ff; opacity: calc(.48 - var(--night) * .15); }
 .ice-edge { fill: none; stroke: #f0f7ff; stroke-width: 7; opacity: calc(.86 - var(--night) * .35); }
-.ice-cracks { fill: none; stroke: #5d91ad; opacity: calc(.58 - var(--night) * .24); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.ice-glints { fill: none; stroke: #f9fdff; opacity: .85; stroke-width: 1.45; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ice-cracks { fill: none; stroke: #5d91ad; opacity: calc(.26 - var(--night) * .1); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ice-frost { opacity: calc(.8 - var(--night) * .35); }
 .scene[data-season="winter"] #ginkgo-tree { filter: saturate(.68) brightness(calc(1.02 - var(--night) * .26)); }
 .scene[data-season="winter"] :is(.grass-tufts, .leaf-layer) { opacity: .35; }
 

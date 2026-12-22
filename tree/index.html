@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.50.1">
+  <link rel="stylesheet" href="./style.css?v=3.50.2">
   <link rel="stylesheet" href="./growth.css?v=2.5.0">
-  <script type="module" src="./garden.js?v=3.58.1"></script>
+  <script type="module" src="./garden.js?v=3.58.3"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.58.1" hidden>v3.58.1</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.58.3" hidden>v3.58.3</span>
     </header>
 
     <div class="garden-layout">
@@ -211,6 +211,10 @@
               <stop offset=".58" stop-color="#b5eee1" stop-opacity="0"/>
               <stop offset="1" stop-color="#d9f1c7" stop-opacity=".55"/>
             </linearGradient>
+            <radialGradient id="river-frost">
+              <stop offset="0" stop-color="#f9fdff" stop-opacity=".76"/>
+              <stop offset="1" stop-color="#f9fdff" stop-opacity="0"/>
+            </radialGradient>
             <clipPath id="river-shape">
               <path d="M0 18C180 8 380 22 600 14S1000 8 1200 20V106C1020 116 800 100 600 110S200 118 0 104Z"/>
             </clipPath>
@@ -360,10 +364,7 @@
           </g>
           <g clip-path="url(#river-shape)">
             <rect width="1200" height="120" fill="url(#river-gradient)"/>
-            <g class="river-liquid">
-              <rect width="1200" height="120" fill="url(#river-shallows)"/>
-              <path class="river-shoreline" d="M0 22C180 12 380 26 600 18S1000 12 1200 24M0 101C200 115 400 112 600 107S1020 113 1200 103"/>
-            </g>
+            <rect class="river-liquid" width="1200" height="120" fill="url(#river-shallows)"/>
             <g class="river-ice">
               <path class="ice-facets" d="M0 12 190 39 268 21 449 58 622 35 816 11 965 52 1200 23V70L1058 85 876 69 738 100 588 78 402 108 242 77 103 97 0 78Z"/>
             </g>
@@ -395,7 +396,12 @@
             <g class="river-ice">
               <path class="ice-edge" d="M0 18C180 8 380 22 600 14S1000 8 1200 20M1200 106C1020 116 800 100 600 110S200 118 0 104"/>
               <path class="ice-cracks" d="m78 38 92 8 53 21 70-9 39 15m-109-6-10 11 33 9m165-53 42 17 47 3 62 24 61-12 39 17m-209-32 20-13 41 6m235-21 21 16 65 11 36 19 69-10m-105-9-8 14 27 16m158-46 57 17 70-9 51 14"/>
-              <path class="ice-glints" d="M28 57h58m43 24h42m105-48h47m68 52h64m78-28h52m116 49h61m52-56h39m105 44h83m48-33h54"/>
+              <g class="ice-frost" fill="url(#river-frost)">
+                <ellipse cx="120" cy="69" rx="134" ry="25"/>
+                <ellipse cx="403" cy="42" rx="115" ry="18"/>
+                <ellipse cx="709" cy="89" rx="173" ry="27"/>
+                <ellipse cx="1006" cy="52" rx="136" ry="22"/>
+              </g>
             </g>
           </g>
         </svg>
