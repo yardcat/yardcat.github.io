@@ -1430,7 +1430,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .house-icon-pill, .house-mini-btn { padding-inline: .27rem; }
 }
 
-/* 插画、家具触点和沙沙共享镜头，剩余空间由同一幅室内画延伸。 */
+/* 地基、窗外河景和人物使用同一组坐标，露出的部分一直画到屏幕边缘。 */
 .house-iso-viewport {
   grid-area: view;
   position: relative;
@@ -1439,13 +1439,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   isolation: isolate;
   pointer-events: none;
   --warmth: .08;
-}
-.house-iso-viewport:not(.is-outside)::before {
-  content: '';
-  position: absolute;
-  inset: -8rem -2rem -16rem -21rem;
-  background: #65452d var(--room-backdrop) center / cover no-repeat;
-  filter: blur(12px) brightness(.72);
+  --sunlight: .68;
 }
 .house-iso-stage {
   position: absolute;
@@ -1456,19 +1450,19 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   user-select: none;
   -webkit-user-select: none;
 }
-.house-iso-viewport:not(.is-outside, .is-fitting) .house-iso-stage { cursor: grab; }
-.house-iso-viewport:not(.is-outside, .is-fitting) .house-iso-stage:active { cursor: grabbing; }
+.house-iso-viewport.can-pan .house-iso-stage { cursor: grab; }
+.house-iso-viewport.can-pan .house-iso-stage:active { cursor: grabbing; }
 .house-bg-svg {
   position: absolute;
   inset: 0;
   display: block;
   height: 100%;
   width: 100%;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
 }
-.house-iso-viewport.is-outside .house-bg-svg { overflow: visible; }
-.house-iso-viewport.is-fitting #hr-furnishings { opacity: .75; }
+.house-iso-viewport:not(.is-outside) .hr-facade,
+.house-iso-viewport.is-outside #hr-inside { display: none; }
 .house-iso-viewport.is-fitting .house-shasha { cursor: grab; }
 .house-iso-viewport.is-fitting .house-shasha:active { cursor: grabbing; }
 .house-iso-viewport .house-shasha:hover { background: transparent; }
@@ -1578,20 +1572,16 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 .house-view-switch:is(:hover, :focus-visible) { background: #fff2cc; }
 .house-iso-viewport[data-period="morning"] { --sky-tint: #ffbe5b1a; }
-.house-iso-viewport[data-period="dusk"] { --warmth: .59; --sky-tint: #aa422e52; }
-.house-iso-viewport[data-period="night"] { --warmth: .88; --sky-tint: #101b4fb8; }
+.house-iso-viewport[data-period="dusk"] { --warmth: .59; --sunlight: .34; --sky-tint: #aa422e52; }
+.house-iso-viewport[data-period="night"] { --warmth: .88; --sunlight: .04; --sky-tint: #101b4fb8; }
 .house-iso-viewport[data-season="spring"] { --season-tone: hue-rotate(9deg) saturate(.92); }
-.house-iso-viewport[data-season="summer"] { --season-tone: hue-rotate(16deg) saturate(1.05); }
-.house-iso-viewport[data-season="autumn"] { --season-tone: sepia(.15) saturate(1.14); }
+.house-iso-viewport[data-season="summer"] { --season-tone: hue-rotate(16deg) saturate(1.02); }
+.house-iso-viewport[data-season="autumn"] { --season-tone: sepia(.15) saturate(1.04); }
 .house-iso-viewport[data-season="winter"] { --season-tone: grayscale(.66) brightness(1.15); }
-.house-iso-viewport :is(#hr-river-image, .hr-windows) { filter: var(--season-tone, none); }
-.house-iso-viewport #hr-meadow { filter: var(--grass-tone); }
+.house-iso-viewport :is(#hr-river-image, #hr-meadow) { filter: var(--season-tone, none); }
 .house-iso-viewport .hr-tint { fill: var(--sky-tint, transparent); }
-.house-iso-viewport:not(.is-outside) .hr-tint { opacity: .72; }
 .house-iso-viewport .house-glow { opacity: var(--warmth); }
-.house-iso-viewport[data-period="night"] :is(.hr-facade, .hr-foundation, #hr-furnishings) { filter: brightness(.78); }
-.house-iso-viewport[data-period="night"]:not(.is-outside)::before { filter: blur(12px) brightness(.42); }
-.house-iso-viewport[data-season="winter"] #hr-meadow { opacity: .81; }
+.house-iso-viewport[data-period="night"] :is(.hr-facade, .hr-foundation) { filter: brightness(.78); }
 .house-bg-svg [data-furniture].is-preview { opacity: .65; }
 .house-bg-svg [data-furniture].is-selected { filter: drop-shadow(0 0 6px #fff5a2); }
 .house-art-notice {
@@ -1641,13 +1631,8 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 @media (prefers-reduced-motion: no-preference) {
   .house-dialog[open] .hr-ripples { animation: hr-glint 3s ease-in-out infinite alternate; }
   .house-dialog[open] .hr-boat { animation: hr-drift 32s -2s ease-in-out infinite alternate; }
-  .house-dialog[open] .hr-spring { transform-box: fill-box; transform-origin: center; animation: hr-spring 2.5s ease-out infinite; }
   .house-dialog[open] .hr-steam, .house-dialog[open] .hr-snooze { animation: hr-rise 3.4s ease-out infinite; }
   .house-dialog[open] .hr-flame { transform-box: fill-box; transform-origin: center bottom; animation: hr-fire 1.4s ease-in-out infinite alternate; }
-}
-@keyframes hr-spring {
-  from { transform: scale(.25); opacity: .95; }
-  to { transform: scale(1.8); opacity: 0; }
 }
 @keyframes hr-glint {
   from { transform: translateX(-12px); opacity: .1; }
@@ -1779,7 +1764,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 
 .yard-farm-plot, .yard-ranch-pen {
-  --field-turf: #adca7b;
+  --field-turf: #adca7b26;
   --field-leaf: #698f4b;
   --field-tip: #b2d87c;
   --field-flower: #ff98b1;
@@ -1806,7 +1791,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .scene.is-digging :is(.yard-farm-plot, .yard-ranch-pen)::after { pointer-events: none; }
 
 .scene[data-season="summer"] :is(.yard-farm-plot, .yard-ranch-pen) {
-  --field-turf: #92bb63;
+  --field-turf: #92bb6326;
   --field-leaf: #427c44;
   --field-tip: #94c65c;
   --field-flower: #ffe06d;
@@ -1821,13 +1806,13 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .farm-svg-art { display: block; width: 100%; pointer-events: none; }
 .farm-svg-art svg { display: block; width: 100%; height: auto; }
 .scene[data-season="autumn"] :is(.yard-farm-plot, .yard-ranch-pen) {
-  --field-turf: #d8ad62;
+  --field-turf: #d8ad6226;
   --field-leaf: #947331;
   --field-tip: #e1ad48;
   --field-flower: #db7544;
 }
 .scene[data-season="winter"] :is(.yard-farm-plot, .yard-ranch-pen) {
-  --field-turf: #e3eff6;
+  --field-turf: #e3eff62e;
   --field-leaf: #759186;
   --field-tip: #c1d9d6;
 }

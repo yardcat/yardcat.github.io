@@ -84,8 +84,10 @@ export function houseSvg(level = 1) {
 
 export function addHouseFacade(drawing, atlas) {
   const shell = svgEl(drawing.getAttribute('viewBox'), cottage('hr-', atlas));
+  shell.querySelector('.hr-facade').before(drawing.querySelector('#hr-inside'));
   drawing.append(...shell.childNodes);
 }
+
 // 装扮栏和合成台用小图，只有进屋时才加载整张河景。
 export function furnitureSvg(id, cls = '') {
   const p = `fn${++svSeq}_`;

@@ -20,7 +20,7 @@ export const CLOTH_COLORS = {
 export function roomDefault(outfit) {
   const hanfu = outfit === 'shasha-hanfu';
   return {
-    hair: 'long', hairColor: 'ink', pin: hanfu ? 'bloom' : 'leaf', pinColor: hanfu ? 'milk' : 'gold',
+    hair: 'long', hairColor: 'ink', pin: 'none', pinColor: hanfu ? 'milk' : 'gold',
     top: hanfu ? 'robe' : 'coat', topColor: hanfu ? 'milk' : 'gold',
     skirt: hanfu ? 'petals' : 'pleats', skirtColor: hanfu ? 'rose' : 'cocoa',
     shoes: hanfu ? 'silk' : 'strap', shoeColor: hanfu ? 'rose' : 'cocoa',

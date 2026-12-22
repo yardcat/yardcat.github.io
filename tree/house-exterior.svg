@@ -5,12 +5,14 @@
       <stop stop-color="white" stop-opacity="0"/><stop offset=".22" stop-color="white"/>
     </linearGradient>
     <mask id="hr-air"><rect x="-166" y="-126" width="1368" height="947" fill="url(#hr-fade)"/></mask>
-    <mask id="hr-field"><rect x="-166" y="518" width="1368" height="512" fill="url(#hr-fade)"/></mask>
+    <mask id="hr-field"><rect x="-166" y="647" width="1368" height="484" fill="url(#hr-fade)"/></mask>
     <!-- 长屏下石径延伸到前景。草坪从树根下方渐入，接缝留在草丛中。 -->
+    <image id="hr-meadow" x="-166" y="647" width="1368" height="484" preserveAspectRatio="none"/>
     <g id="hr-panorama">
       <image id="hr-river-image" x="-166" y="-126" width="1368" height="947" preserveAspectRatio="none" mask="url(#hr-air)"/>
-      <image id="hr-meadow" x="-166" y="518" width="1368" height="512" preserveAspectRatio="none" mask="url(#hr-field)"/>
-      <use href="#hr-meadow" transform="translate(0 2060) scale(1 -1)"/>
+      <use href="#hr-meadow" mask="url(#hr-field)"/>
+      <use href="#hr-meadow" transform="translate(0 2261) scale(1 -1)"/>
+      <use href="#hr-meadow" transform="translate(0 967)"/>
     </g>
     <path id="hr-spark" d="M-7 0Q-1-1 0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Z" fill="#fff9bd"/>
   </defs>
@@ -55,6 +57,7 @@
     <use href="#yard-paver" transform="translate(394 1053) rotate(7) scale(2.19)"/>
     <use href="#yard-paver" transform="translate(429 1162) scale(2.46)"/>
     <use href="#yard-paver" transform="translate(517 1298) rotate(10) scale(2.74)"/>
+    <use href="#yard-paver" transform="translate(583 1450) scale(3.04)"/>
   </g>
   <path class="hr-tint" d="M-3600-2500H4400V2900H-3600Z"/>
 </svg>

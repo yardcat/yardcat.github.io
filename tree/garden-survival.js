@@ -5,9 +5,9 @@ import {
 } from './survival-rules.mjs?v=1.3.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.6.0';
-import { beastSvg, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.3.0';
-import { ROOM_FURNITURE, createHouseRoom } from './house-room.js?v=1.0.0';
-import { CLOTH_COLORS, HAIR_COLORS, ROOM_PARTS, readRoomOutfit, roomDefault } from './house-outfit.mjs?v=1.0.0';
+import { beastSvg, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.4.0';
+import { ROOM_FURNITURE, createHouseRoom } from './house-room.js?v=1.1.0';
+import { CLOTH_COLORS, HAIR_COLORS, ROOM_PARTS, readRoomOutfit, roomDefault } from './house-outfit.mjs?v=1.0.1';
 import { visitorImage } from './shasha-art.js?v=1.1.1';
 
 const PET_NAMES = { dog: '旺财', cat: '小猫', panda: '熊猫', capybara: '卡皮巴拉', otter: '水獭' };
@@ -67,7 +67,7 @@ export function createSurvival(scene, hooks) {
   let liuTab = 'magic';
   let room;
   let fitting = null;
-  let overview = false;
+  let overview = true;
   let decorating = false;
   let outside = false;
   let houseNoticeTimer;
@@ -712,13 +712,13 @@ export function createSurvival(scene, hooks) {
     const outfit = fitting ? fitting.outfit : readRoomOutfit(sv.roomOutfit);
     // 左侧工具栏和底栏都会改变可见范围，等控件归位后再计算镜头。
     const updateRoom = () => room.update({
-      outside, fitting: Boolean(fitting), overview: overview && !decorating && !fitting,
+      outside, fitting: Boolean(fitting), overview: overview && !fitting,
       wall: ROOM_WALLS[activeWallId] ?? ROOM_WALLS['wall-cream'],
       floor: ROOM_FLOORS[activeFloorId] ?? ROOM_FLOORS['floor-oak'],
-      defaultWall: activeWallId === 'wall-cream', defaultFloor: activeFloorId === 'floor-oak',
       period, season: scene.dataset.season, level: sv.houseLevel, placed,
       selected: decorating && houseTrayTab === 'furniture' ? selectedFurniture : null,
-      sleeping: sv.sleeping, outfit: outfit ?? roomDefault(shasha.outfit()),
+      sleeping: sv.sleeping, hanfu: shasha.outfit() === 'shasha-hanfu',
+      outfit: outfit ?? roomDefault(shasha.outfit()),
     });
     const hudTL = el('div', 'house-hud-tl');
     const rateChip = el('span', `house-chip is-grade is-grade-${rating.grade}`, `${rating.grade} · ${rating.score}`);
@@ -732,6 +732,7 @@ export function createSurvival(scene, hooks) {
     if (!decorating && !fitting) {
       const viewButton = btn(outside ? '进屋' : '看外观', () => {
         outside = !outside;
+        overview = true;
         renderHouse();
       }, 'house-view-switch');
       viewButton.dataset.control = 'view';
@@ -742,7 +743,7 @@ export function createSurvival(scene, hooks) {
           renderHouse();
         }, 'house-view-switch');
         zoom.dataset.control = 'zoom';
-        zoom.setAttribute('aria-pressed', String(overview));
+        zoom.setAttribute('aria-label', overview ? '近看小屋' : '恢复全景');
         hudTL.append(zoom);
       }
     }
@@ -1132,7 +1133,7 @@ export function createSurvival(scene, hooks) {
   function openHouse() {
     outside = false;
     fitting = null;
-    overview = false;
+    overview = true;
     decorating = false;
     houseTrayTab = 'furniture';
     previewWall = null;
