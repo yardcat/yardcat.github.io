@@ -223,7 +223,7 @@ export function createHouseRoom(items, select) {
       const [scene, interior, { createRoomShasha }] = await Promise.all([
         loadScene('./house-exterior.svg?v=1.1.0', { 'hr-river-image': river, 'hr-meadow': meadow }),
         loadScene('./house-room.svg?v=3.1.0', { 'hr-pieces': furnishings }),
-        import('./house-shasha.js?v=1.2.3'),
+        import('./house-shasha.js?v=1.2.4'),
         loadImage(facade),
       ]);
       scene.append(interior.querySelector('defs'), interior.querySelector('#hr-inside'));

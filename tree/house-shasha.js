@@ -1,4 +1,4 @@
-import { shashaLayers } from './house-shasha-art.js?v=1.2.3';
+import { shashaLayers } from './house-shasha-art.js?v=1.2.4';
 
 const sides = [-1, 1];
 const home = { x: 501, y: 503 };
@@ -83,11 +83,11 @@ export function createRoomShasha(svg, hit, plan) {
   let lastTick = -Infinity;
   let layeredFront;
 
-  function dress(outfit, hanfu) {
-    const key = JSON.stringify([hanfu, outfit]);
+  function dress(outfit) {
+    const key = JSON.stringify(outfit);
     if (key === clothes) return;
     grip = null;
-    const layers = shashaLayers(outfit, hanfu);
+    const layers = shashaLayers(outfit);
     pillow.replaceChildren();
     defs.innerHTML = layers.defs;
     actor.innerHTML = layers.image;
@@ -183,10 +183,11 @@ export function createRoomShasha(svg, hit, plan) {
     place(body, hip, follow(hip), lean);
     hem.setAttribute('transform', `rotate(${stride * 3 - lean * .6} 41 87)`);
     // 头部绕下巴内侧的颈根转动，衣领和颈部下端随躯干一起动。
-    const neck = point(42, 48);
+    const neck = point(40.5, 48);
     const tilt = lean * .84 + Math.sin(time * 1.45) * .82 + lift * 3;
-    place(head, neck, follow(neck), tilt);
-    place(hair, neck, follow(neck), tilt + stride * 2.5);
+    const pivot = follow(neck);
+    place(head, neck, pivot, tilt);
+    place(hair, neck, pivot, tilt + stride * 2.5);
     shadow.setAttribute('rx', 27 - Math.abs(stride) * 1.8);
     blink.style.display = sleeping || (time + 1.47) % 3.95 < .14 ? 'inline' : 'none';
 
@@ -304,7 +305,7 @@ export function createRoomShasha(svg, hit, plan) {
     sleeping = nextSleep;
     fitting = state.fitting;
     running = state.active && !state.outside;
-    dress(state.outfit, state.hanfu);
+    dress(state.outfit);
     actor.style.display = sleeping ? 'none' : '';
     hit.hidden = !running || sleeping;
     if (running) refresh();
