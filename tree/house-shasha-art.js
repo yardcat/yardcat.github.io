@@ -160,8 +160,9 @@ export function shashaLayers(outfit, hanfu) {
     archer: () => `<path d="M27 86L55 86L63 117L53 110L47 96L21 106Z" fill="#254067" fill-opacity=".67" stroke="#f7d880" stroke-width=".9"/>
       <path d="M26 101L54 90L58 109" stroke="#9edce5"/>${emblem(skirt, 52, 94, .54)}`,
   };
+  // 颈部盖住上衣原图的领口底色，领饰仍在颈部前面，头部则盖住颈部上端。
   const body = `<g id="ss-body"><g id="ss-hem">${dyeSkirt(fabric)}${panels[skirt]?.() ?? ''}</g>
-    <path d="M35 45H45V56L41 60L35 55Z" fill="#f1bb99"/>${dyeTop(jacket)}${belt}${trim[top]?.() ?? ''}</g>`;
+    ${dyeTop(jacket)}<path d="M35 45H45V56L41 60L35 55Z" fill="#f1bb99"/>${belt}${trim[top]?.() ?? ''}</g>`;
 
   const silk = shoes === 'silk' || shoes === 'lotus';
   const boots = !silk && shoes !== 'strap';
@@ -181,11 +182,15 @@ export function shashaLayers(outfit, hanfu) {
     const cuff = shoes === 'moon' ? '<path d="M-4.5-14L0-11L4.5-14V-3H-4.5Z"/>'
       : shoes === 'fox' ? '<path d="M-5-7L0-12L5-7L4-3H-4Z"/>'
         : shoes === 'archer' ? '<path d="M-4-10L5-13L4-4H-4Z"/>' : '';
-    return `<g class="ss-leg"><g class="ss-upper">${upper}</g><g class="ss-lower">${lower}</g>
-      <g class="ss-end"><g transform="translate(${ankle.join(' ')})">
-        <g fill="${color('shoe')}" stroke="#f1cc8c" stroke-width=".75">${cuff}</g>${dyeShoe(shoe)}
-        ${motifs[shoes] ? emblem(shoes, 1.5, silk ? 4 : -1, .36) : ''}
-      </g></g></g>`;
+    const shoeArt = `<g fill="${color('shoe')}" stroke="#f1cc8c" stroke-width=".75">${cuff}</g>${dyeShoe(shoe)}
+      ${motifs[shoes] ? emblem(shoes, 1.5, silk ? 4 : -1, .36) : ''}`;
+    const ankleLayer = (name, art) => `<g id="ss-${name}-${side}"><g transform="translate(${ankle.join(' ')})">${art}</g></g>`;
+    // 长裙可以盖住鞋帮、靴筒，但不能盖住朝前的鞋尖；两层共用同一个踝关节。
+    return {
+      bones: `<g class="ss-leg"><g class="ss-upper">${upper}</g><g class="ss-lower">${lower}</g></g>`,
+      shaft: long ? ankleLayer('shaft', clip('shoe-upper-' + i, 'M-20-20H20V0H-20Z', shoeArt)) : '',
+      foot: ankleLayer('foot', long ? clip('shoe-toe-' + i, 'M-20 0H20V20H-20Z', shoeArt) : shoeArt),
+    };
   }
 
   function sleeve(i) {
@@ -201,8 +206,12 @@ export function shashaLayers(outfit, hanfu) {
     const hand = tea ? slice('hand-fist-' + side, i ? -6 : -3, -6, 10, 10, i ? 20 : 0, i ? 80 : 100)
       : image('hand-robe-' + side, -4.3, -2, 8.6, 10.5);
     const palm = i ? hand : `<g class="ss-rest">${hand}</g><g class="ss-wave">${image('hand-open', -3, -9, 11, 11)}</g>`;
-    return `<g class="ss-arm"><g class="ss-upper">${upper}</g><g class="ss-lower">${lower}</g>
-      <g class="ss-end"><g transform="translate(${wrist.join(' ')})">${palm}</g></g></g>`;
+    // 远肩藏在躯干后方，捧杯或抬手时只把前臂、手腕移到前景，避免整条袖子盖住领口。
+    return {
+      shoulder: i ? `<g id="ss-far-shoulder">${upper}</g>` : '',
+      arm: `<g class="ss-arm">${i ? '' : `<g class="ss-upper">${upper}</g>`}<g class="ss-lower">${lower}</g>
+        <g class="ss-end"><g transform="translate(${wrist.join(' ')})">${palm}</g></g></g>`,
+    };
   }
   const cup = tea ? `<g id="ss-cup" stroke="#814c35" stroke-width=".65">
     <path d="M45 65Q37 61 40 70L46 72" stroke-width="1.6"/>
@@ -210,7 +219,13 @@ export function shashaLayers(outfit, hanfu) {
     <ellipse cx="50.5" cy="63" rx="6.5" ry="1.8" fill="#994f2a" stroke="#fff1d8"/>
     <path d="M53 59q-1.4-2 0-4t0-3" stroke="#fff7db" stroke-width=".85" opacity=".62"/>
   </g>` : '';
+  const farLeg = leg(1);
+  const nearLeg = leg(0);
+  const farArm = sleeve(1);
+  const nearArm = sleeve(0);
+  // SVG 依文档顺序绘制。骨骼绑定独立于遮挡层次，同一关节可以驱动多个绘制层。
   const actor = `<ellipse id="ss-shadow" cx="40" cy="148" rx="27" ry="6.3" fill="url(#hr-shadow)"/>
-    <g id="ss-hair">${backHair}</g>${leg(1)}${leg(0)}${body}${sleeve(1)}${cup}${sleeve(0)}${head}`;
+    <g id="ss-hair">${backHair}</g>${farArm.shoulder}${farLeg.bones}${nearLeg.bones}${farLeg.shaft}${nearLeg.shaft}
+    ${tea ? '' : farArm.arm}${body}${farLeg.foot}${nearLeg.foot}${tea ? farArm.arm : ''}${cup}${nearArm.arm}${head}`;
   return { defs, image: actor, legs, arms };
 }

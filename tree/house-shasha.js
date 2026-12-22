@@ -1,4 +1,4 @@
-import { shashaLayers } from './house-shasha-art.js?v=1.2.0';
+import { shashaLayers } from './house-shasha-art.js?v=1.2.2';
 
 const sides = [-1, 1];
 const home = { x: 501, y: 503 };
@@ -28,14 +28,15 @@ function solveLimb(root, target, first, second, bend) {
   return { joint, end, upper: angle(root, joint), lower: angle(joint, end) };
 }
 
-function bindLimb(group, joints) {
+function bindLimb(group, joints, {
+  upper = group.querySelector('.ss-upper'),
+  tips = [group.querySelector('.ss-end')],
+} = {}) {
   const [root, joint, end] = joints.map(([x, y]) => point(x, y));
   const first = Math.hypot(joint.x - root.x, joint.y - root.y);
   const second = Math.hypot(end.x - joint.x, end.y - joint.y);
   const bend = Math.sign((end.x - root.x) * (joint.y - root.y) - (end.y - root.y) * (joint.x - root.x)) || 1;
-  const upper = group.querySelector('.ss-upper');
   const lower = group.querySelector('.ss-lower');
-  const tip = group.querySelector('.ss-end');
   const upperAngle = angle(root, joint);
   const lowerAngle = angle(joint, end);
 
@@ -55,7 +56,7 @@ function bindLimb(group, joints) {
     wrist.y = ease === 1 ? k.end.y : elbow.y + second * Math.cos(lowerTurn / radians);
     place(upper, root, start, upperTurn - upperAngle);
     place(lower, joint, elbow, lowerTurn - lowerAngle);
-    place(tip, end, wrist, tipTurn);
+    for (const tip of tips) place(tip, end, wrist, tipTurn);
     return wrist;
   }
   return { group, root, end, wrist, bend, length: first + second, reach };
@@ -80,6 +81,7 @@ export function createRoomShasha(svg, hit, plan) {
   let walk;
   let location = home;
   let lastTick = -Infinity;
+  let layeredFront;
 
   function dress(outfit, hanfu) {
     const key = JSON.stringify([hanfu, outfit]);
@@ -91,10 +93,12 @@ export function createRoomShasha(svg, hit, plan) {
     actor.innerHTML = layers.image;
     const get = id => actor.querySelector('#ss-' + id);
     // 远侧肢体先画，计算落点时统一按画面从左到右排列。
-    const bind = (name, parts) => [...actor.querySelectorAll('.ss-' + name)].reverse()
-      .map((node, i) => bindLimb(node, parts[i]));
-    legs = bind('leg', layers.legs);
-    arms = bind('arm', layers.arms);
+    const bind = (name, parts, options) => [...actor.querySelectorAll('.ss-' + name)].reverse()
+      .map((node, i) => bindLimb(node, parts[i], options?.[i]));
+    legs = bind('leg', layers.legs, ['left', 'right'].map(side => ({
+      tips: [get('shaft-' + side), get('foot-' + side)].filter(Boolean),
+    })));
+    arms = bind('arm', layers.arms, [{}, { upper: get('far-shoulder') }]);
     body = get('body');
     hem = get('hem');
     head = get('head');
@@ -102,6 +106,7 @@ export function createRoomShasha(svg, hit, plan) {
     blink = get('blink');
     shadow = get('shadow');
     cup = get('cup');
+    layeredFront = undefined;
     clothes = key;
   }
 
@@ -195,13 +200,15 @@ export function createRoomShasha(svg, hit, plan) {
     const waving = lift > .65 && !dragging;
     near.group.classList.toggle('is-waving', waving);
     const front = grip?.target ? grip.arm : lift > .01 ? near : null;
-    const topLayer = front === far && cup ? cup : front?.group ?? head;
-    if (!sleeping && head.parentNode === actor && actor.lastElementChild !== topLayer) {
-      actor.append(far.group);
+    // 仅在动作层变化时调整绘制顺序，不能只看最后一个节点（睡醒后头部会重新挂回）。
+    if (!sleeping && head.parentNode === actor && layeredFront !== front) {
+      if (cup) actor.append(far.group);
+      else actor.insertBefore(far.group, body);
       if (cup) actor.append(cup);
       actor.append(near.group, head);
       if (front) actor.append(front.group);
       if (front === far && cup) actor.append(cup);
+      layeredFront = front;
     }
     const right = follow(far.root);
     const left = follow(near.root);
@@ -248,6 +255,7 @@ export function createRoomShasha(svg, hit, plan) {
     if (sleeping) {
       pillow.append(head);
       head.setAttribute('transform', 'translate(-38 -33)');
+      layeredFront = undefined;
     } else if (!reduced.matches) {
       frame = requestAnimationFrame(tick);
     }
