@@ -751,9 +751,9 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 
 /* 场景中真实呈现的房子、防御塔、猛兽 —— 房子放在沙沙左侧草坪边，与场景绘本画风和昼夜/四季融合 */
 .yard-shasha-house {
-  left: 33%;
-  bottom: 54.5%;
-  width: clamp(5.2rem, 10cqw, 8.6rem);
+  left: 32%;
+  bottom: 49.5%;
+  width: clamp(7.4rem, 14cqw, 12rem);
   translate: -50% 0;
   padding: 0;
   border: 0;
@@ -761,16 +761,24 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   pointer-events: auto;
   cursor: pointer;
 }
-.yard-shasha-house .house-art,
-.yard-shasha-house svg {
+.yard-shasha-house .house-art {
   display: block;
   width: 100%;
   height: auto;
-  filter: brightness(calc(1 - var(--night, 0) * .28)) drop-shadow(0 .22rem .3rem rgba(28, 42, 34, .22));
+  filter: brightness(calc(1 - var(--night, 0) * .28)) drop-shadow(0 .22rem .3rem #1c2a2238);
   transition: transform .22s ease, filter .22s ease;
 }
-.yard-shasha-house:is(:hover, :focus-visible) svg { transform: translateY(-2px); filter: brightness(calc(1.06 - var(--night, 0) * .22)) drop-shadow(0 .3rem .4rem rgba(28, 42, 34, .28)); }
-.yard-shasha-house .house-glow { opacity: calc(var(--night, 0) * .95); transition: opacity .35s ease; }
+.yard-shasha-house:is(:hover, :focus-visible) .house-art {
+  transform: translateY(-2px);
+  filter: brightness(calc(1.06 - var(--night, 0) * .22)) drop-shadow(0 .3rem .4rem #1c2a2247);
+}
+.house-art .house-glow { opacity: var(--night, 0); transition: opacity .35s ease; }
+.hr-snow, .hr-star { display: none; }
+.scene[data-season="winter"] .hr-snow,
+.house-iso-viewport[data-season="winter"] .hr-snow,
+:is(.house-art, .house-iso-viewport)[data-level="3"] .hr-star { display: inline; }
+:is(.house-art, .house-iso-viewport)[data-level="2"] .hr-roof { filter: saturate(1.25) hue-rotate(-16deg); }
+:is(.house-art, .house-iso-viewport)[data-level="3"] .hr-roof { filter: saturate(1.3) hue-rotate(36deg); }
 .house-zzz {
   display: none;
   position: absolute;
@@ -1153,9 +1161,9 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  background: linear-gradient(#e8cbaf, #aaba8a);
+  background: linear-gradient(#7bcafa, #81ad42);
   color: #402e29;
-  --room-glass: rgba(69, 42, 52, .76);
+  --room-glass: rgba(25, 61, 52, .82);
   --room-edge: 1px solid rgba(255, 239, 219, .46);
   --room-shadow: 0 .4rem 1.5rem #43224030, inset 0 1px #fff3;
   --room-pad: clamp(.52rem, 1.7vmin, 1.15rem);
@@ -1164,7 +1172,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 #shasha-house-dialog.house-dialog.is-night {
   background: linear-gradient(#403b6e, #252441);
-  --room-glass: rgba(45, 36, 68, .82);
+  --room-glass: rgba(23, 42, 57, .86);
 }
 #shasha-house-dialog.house-dialog::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .house-dialog-body {
@@ -1199,7 +1207,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   line-height: 1;
   font-size: 1.42rem;
 }
-#house-close:hover { background: #4d3045; }
+#house-close:hover { background: #204038; }
 #house-status {
   position: absolute;
   top: calc(var(--room-top) + 2.8rem);
@@ -1251,7 +1259,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .house-chip + .house-chip { border-left: 1px solid #fff4; }
 .house-chip.is-grade { cursor: help; color: #ffdf98; }
 .house-chip.is-level { font-weight: 700; }
-.house-chip.is-night { color: #f7deff; }
+.house-chip.is-night { color: #ffe7a2; }
 .house-dock {
   grid-area: dock;
   width: 9rem;
@@ -1279,7 +1287,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   font-size: .72rem;
   font-weight: 650;
 }
-.house-dock-tab[aria-pressed="true"] { background: #ffe4ad; color: #603748; }
+.house-dock-tab[aria-pressed="true"] { background: #ffe4ad; color: #503920; }
 .house-dock-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   overflow: auto;
@@ -1375,7 +1383,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   white-space: nowrap;
 }
 .house-icon-pill:hover:not(:disabled), .house-mini-btn:hover:not(:disabled) { background: #fff3; }
-.house-edit, .house-mini-btn.growth-action { background: #ffdfaa; color: #603648; }
+.house-edit, .house-mini-btn.growth-action { background: #ffdfaa; color: #4c3a22; }
 .house-edit:hover:not(:disabled), .house-mini-btn.growth-action:hover:not(:disabled) { background: #ffedc9; }
 .house-icon-pill:disabled { opacity: .56; }
 
@@ -1431,15 +1439,15 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   container-type: size;
   pointer-events: none;
-  --sunlight: .58;
+  --sunlight: .68;
 }
 .house-iso-stage {
   position: relative;
-  width: min(100%, calc((100vh - 8rem) * 1.47368));
-  aspect-ratio: 1120 / 760;
+  width: min(100%, calc((100vh - 8rem) * 1.61803));
+  aspect-ratio: 987 / 610;
 }
 @supports (width: 1cqh) {
-  .house-iso-stage { width: min(100cqw, 147.368cqh); }
+  .house-iso-stage { width: min(100cqw, 161.803cqh); }
 }
 .house-bg-svg {
   position: absolute;
@@ -1450,73 +1458,38 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   overflow: visible;
   pointer-events: none;
 }
-.house-iso-viewport[data-season="spring"] {
-  --leaf: #ffc1c1;
-  --shrub: #799d78;
-  --grass-light: #c9dea2;
+.house-view-switch {
+  min-width: 4.4em;
+  min-height: 2.2em;
+  border: 1px solid #fff2b9;
+  border-radius: 1rem;
+  padding: .22em .58em;
+  margin: -.12rem .06rem -.12rem .18rem;
+  color: #364128;
+  background: #ffe3a0;
+  font: inherit;
+  white-space: nowrap;
 }
-.house-iso-viewport[data-season="summer"] {
-  --leaf: #97c773;
-  --shrub: #397c6a;
-  --grass-light: #acd88e;
-  --grass-dark: #458679;
-}
-.house-iso-viewport[data-season="autumn"] {
-  --leaf: #ffca68;
-  --shrub: #b4755c;
-  --grass-light: #eabd78;
-  --grass-dark: #aa765d;
-}
-.house-iso-viewport[data-season="winter"] {
-  --leaf: #fffcfa;
-  --shrub: #93afbb;
-  --grass-light: #fff9ee;
-  --grass-dark: #b6c6de;
-  --water-far: #b9dae2;
-  --water-mid: #75acc8;
-}
-.house-iso-viewport[data-period="morning"] {
-  --water-far: #ffdfc5;
-  --water-mid: #85b6c0;
-  --indoor-tint: #ffaf8e24;
-}
-.house-iso-viewport[data-period="dusk"] {
-  --water-far: #ffb193;
-  --water-mid: #aa90ad;
-  --water-deep: #686b9a;
-  --indoor-tint: #d1577942;
-  --sunlight: .75;
-  --warmth: .52;
-}
-.house-iso-viewport[data-period="night"] {
-  --water-far: #8073ab;
-  --water-mid: #416192;
-  --water-deep: #263d68;
-  --grass-light: #494972;
-  --grass-dark: #232845;
-  --leaf: #65759c;
-  --shrub: #354568;
-  --indoor-tint: #5a305e8f;
-  --sunlight: .12;
-  --path-tint: #87577d;
-  --rim: #5a4761;
-  --pad: #5b8192;
-  --warmth: 1;
-}
-.house-iso-viewport[data-period="night"][data-season="winter"] {
-  --grass-light: #9898bb;
-  --grass-dark: #48517d;
-  --leaf: #bfc7dd;
-}
-.house-iso-viewport[data-period="night"][data-season="autumn"] { --leaf: #ba7878; }
-.house-iso-viewport[data-period="night"][data-season="spring"] { --leaf: #a981a5; }
-.house-iso-viewport[data-level="1"] .hr-garden,
-.house-iso-viewport:not([data-level="3"]) .hr-starlit,
-.house-iso-viewport.is-sleeping #hr-resident { display: none; }
-.house-bg-svg .hr-fairy { opacity: .72; }
-.house-iso-viewport:is([data-period="night"], [data-period="dusk"]) .hr-fairy { opacity: 1; }
-.house-iso-viewport[data-period="night"] .hr-ripple { opacity: .37; }
-.house-bg-svg [data-furniture].is-preview { opacity: .62; }
+.house-view-switch:is(:hover, :focus-visible) { background: #fff2cc; }
+.house-iso-viewport[data-period="morning"] { --sunlight: .86; --sky-tint: #ffbe5b1a; }
+.house-iso-viewport[data-period="dusk"] { --sunlight: .36; --warmth: .59; --sky-tint: #aa422e52; }
+.house-iso-viewport[data-period="night"] { --sunlight: 0; --warmth: .88; --sky-tint: #101b4fb8; }
+.house-iso-viewport[data-season="spring"] { --season-tone: hue-rotate(9deg) saturate(.92); }
+.house-iso-viewport[data-season="summer"] { --season-tone: hue-rotate(16deg) saturate(1.05); }
+.house-iso-viewport[data-season="autumn"] { --season-tone: sepia(.15) saturate(1.14); }
+.house-iso-viewport[data-season="winter"] { --season-tone: grayscale(.66) brightness(1.15); }
+.house-iso-viewport #hr-river-image { filter: var(--season-tone, none); }
+.house-iso-viewport .hr-tint { fill: var(--sky-tint, transparent); }
+.house-iso-viewport .house-glow { opacity: var(--warmth, 0); }
+.house-iso-viewport[data-period="night"] :is(.hr-facade, .hr-foundation) { filter: brightness(.78); }
+.house-iso-viewport[data-period="night"] #hr-inside { filter: sepia(.12) saturate(1.2) brightness(.91); }
+.house-iso-viewport.is-outside #hr-inside,
+.house-iso-viewport:not(.is-outside) .hr-facade,
+.house-iso-viewport:not(.is-sleeping) #hr-sleeper,
+.house-iso-viewport.is-sleeping #hr-resident,
+.house-iso-viewport:not(.is-dressed) #hr-outfit,
+.house-iso-viewport.is-dressed #hr-mug-girl { display: none; }
+.house-bg-svg [data-furniture].is-preview { opacity: .65; }
 .house-bg-svg [data-furniture].is-selected { filter: drop-shadow(0 0 6px #fff5a2); }
 .house-art-notice {
   position: absolute;
@@ -1526,7 +1499,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   width: max-content;
   padding: .62rem .95rem;
   border-radius: 1rem;
-  background: #382a42c9;
+  background: #243f3cd9;
   color: #fff6e7;
   font-size: .82rem;
   pointer-events: auto;
@@ -1554,30 +1527,27 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background:
     linear-gradient(#ffefc5 0 0) center / 52% 2px no-repeat,
     linear-gradient(#ffefc5 0 0) center / 2px 52% no-repeat,
-    #69404cca;
+    #2c5845d6;
   box-shadow: 0 2px 5px #3c213556;
 }
-.house-slot:focus-visible { outline: 2px solid #fff4a1; box-shadow: 0 0 0 4px #5a394b; }
+.house-slot:focus-visible { outline: 2px solid #fff4a1; box-shadow: 0 0 0 4px #315547; }
 @media (hover: hover) {
   .house-slot:hover { background: #fff7b321; }
   .house-slot.is-empty:hover::before { transform: scale(1.12); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .house-dialog[open] .hr-flow { animation: hr-flow 11s ease-in-out infinite alternate; }
-  .house-dialog[open] .hr-ripple { animation: hr-flow 7s -3s ease-in-out infinite alternate-reverse; }
-  .house-dialog[open] .hr-boats { animation: hr-drift 15s -6s ease-in-out infinite alternate; }
-  .house-dialog[open] .hr-boats-right { animation: hr-drift-right 18s -7s ease-in-out infinite alternate; }
+  .house-dialog[open] .hr-ripples { animation: hr-glint 3s ease-in-out infinite alternate; }
+  .house-dialog[open] .hr-boat { animation: hr-drift 32s -2s ease-in-out infinite alternate; }
   .house-dialog[open] .hr-steam, .house-dialog[open] .hr-snooze { animation: hr-rise 3.4s ease-out infinite; }
   .house-dialog[open] .hr-flame { transform-box: fill-box; transform-origin: center bottom; animation: hr-fire 1.4s ease-in-out infinite alternate; }
 }
-@keyframes hr-flow { from { transform: translateX(-27px); } to { transform: translateX(33px); } }
-@keyframes hr-drift {
-  from { transform: translate(-54px, 27px); }
-  to { transform: translate(39px, -19.5px); }
+@keyframes hr-glint {
+  from { transform: translateX(-12px); opacity: .1; }
+  to { transform: translateX(10px); opacity: .94; }
 }
-@keyframes hr-drift-right {
-  from { transform: translate(-77px, -38.5px); }
-  to { transform: translate(56px, 28px); }
+@keyframes hr-drift {
+  from { transform: translate(-4px, 0); }
+  to { transform: translate(316px, -9px); }
 }
 @keyframes hr-rise {
   from { transform: translateY(4px); opacity: 0; }

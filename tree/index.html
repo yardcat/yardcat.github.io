@@ -14,20 +14,20 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.47.20">
-  <link rel="stylesheet" href="./growth.css?v=2.1.0">
-  <script type="module" src="./garden.js?v=3.53.0"></script>
+  <link rel="stylesheet" href="./style.css?v=3.47.21">
+  <link rel="stylesheet" href="./growth.css?v=2.2.0">
+  <script type="module" src="./garden.js?v=3.54.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.53.0" hidden>v3.53.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.54.0" hidden>v3.54.0</span>
     </header>
 
     <div class="garden-layout">
       <div class="scene-frame">
       <div class="scene-scroll" id="scene-scroll">
-      <section class="scene" id="scene" aria-label="远山下的小河穿过石拱桥，左岸有木屋和垂柳，中央银杏垂着风铃，弧形石径通向树下。左侧是六垄菜圃，右侧是木栏牧场，沙沙和护卫柳随风、小动物在草坪散步">
+      <section class="scene" id="scene" aria-label="远山下的小河穿过石拱桥，近岸有垂柳和木屋，中央银杏垂着风铃，弧形石径通向树下。左侧是六垄菜圃，右侧是木栏牧场，沙沙和护卫柳随风、小动物在草坪散步">
         <div class="sky"></div>
         <div class="stars" id="stars" aria-hidden="true"></div>
         <div class="rays" aria-hidden="true"></div>
@@ -92,7 +92,7 @@
         <div class="mist m3" aria-hidden="true"></div>
         <svg class="yard-scenery" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
           <defs>
-            <!-- 重绘远岸树种：层次柔弧针叶、有机分团阔叶与通透花枝，避免折线三角纸片感 -->
+            <!-- 远岸松树与阔叶树交错，树冠沿用小院的季节色。 -->
             <g id="scenery-fir">
               <ellipse class="scenery-shadow" cx="0" cy="0" rx="14" ry="2.4" opacity=".6"/>
               <path d="M-2.2 0-1.6-14h3.2L2.2 0Z" class="wood-trunk"/>
@@ -108,22 +108,14 @@
               <path d="M-6-14Q4-12 15-14Q24-18 22-27Q15-20 4-21Q-2-18-6-14Z" fill="#1b2b27" opacity=".16"/>
               <path class="winter-snowcap" d="M-16-35Q-8-45 3-41Q12-46 19-37Q10-37 2-38Q-8-36-16-35Z" opacity=".82"/>
             </g>
-            <g id="scenery-blossom">
-              <ellipse class="scenery-shadow" cx="0" cy="0" rx="15" ry="2.5" opacity=".5"/>
-              <path d="M-2.6 0-1.8-18Q-7-25-13-30l2-1.6Q-5-27-1-22Q2-28 9-33l1.6 1.8Q4-26 2-18L2.6 0Z" class="wood-trunk"/>
-              <path d="M-24-22Q-28-31-19-36Q-16-44-7-43Q0-50 10-44Q19-45 23-36Q29-29 22-21Q14-16 6-20Q0-15-9-19Q-18-16-24-22Z" class="wood-blossom"/>
-              <path d="M-21-26Q-23-34-15-37Q-11-44-2-42Q5-45 11-39Q4-36-2-31Q-11-30-21-26Z" class="wood-blossom-light"/>
-              <circle cx="-13" cy="-24" r="5" class="wood-blossom-light" opacity=".55"/>
-              <circle cx="14" cy="-28" r="4.5" class="wood-blossom-light" opacity=".45"/>
-            </g>
           </defs>
-          <!-- 远岸林带错开留白，左侧衬小木屋与花树，右侧衬石拱桥 -->
+          <!-- 远岸林带错开留白，右侧衬石拱桥。 -->
           <g class="scenery-forest" id="scenery-forest">
             <g class="wood-distant">
               <use href="#scenery-broadleaf" transform="translate(18 196) scale(1.18 .92)"/>
               <use href="#scenery-fir" transform="translate(52 198) scale(.92 .88)"/>
               <use href="#scenery-broadleaf" transform="translate(88 200) scale(.96 .82)"/>
-              <use href="#scenery-blossom" transform="translate(178 202) scale(1.15 1.05)"/>
+              <use href="#scenery-broadleaf" transform="translate(178 202) scale(1.15 1.05)"/>
               <use href="#scenery-fir" transform="translate(292 203) scale(.84 .95)"/>
               <use href="#scenery-broadleaf" transform="translate(332 204) scale(1.06 .82)"/>
               <use href="#scenery-broadleaf" transform="translate(382 205) scale(.8 .65)"/>
@@ -136,7 +128,7 @@
             <g class="wood-near">
               <use href="#scenery-fir" transform="translate(6 208) scale(.82 .86)"/>
               <use href="#scenery-broadleaf" transform="translate(42 209) scale(1.02 .74)"/>
-              <use href="#scenery-blossom" transform="translate(198 209) scale(.82 .78)"/>
+              <use href="#scenery-broadleaf" transform="translate(198 209) scale(.82 .78)"/>
               <use href="#scenery-broadleaf" transform="translate(310 210) scale(.94 .74)"/>
               <use href="#scenery-broadleaf" transform="translate(356 211) scale(.76 .58)"/>
               <use href="#scenery-broadleaf" transform="translate(794 210) scale(.84 .64)"/>
@@ -373,7 +365,7 @@
             </g>
           </g>
           <g id="bank-east">
-            <!-- 两株高低错开，给右岸中央可升级的小屋留出屋顶和门前的位置。 -->
+            <!-- 岸边树丛高低错开，留出河面和石拱桥。 -->
             <use href="#bank-willow" transform="translate(946 15) scale(.53 .62)"/>
             <use href="#bank-willow" transform="translate(1065 17) scale(-.75 .86)"/>
             <g class="far-bank-stones">
@@ -424,7 +416,7 @@
           <div class="railway-train-ref" hidden></div>
         </div>
         <svg class="river-lotus" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
-          <g transform="translate(178 72)"><ellipse rx="19" ry="6" fill="#4f8b63"/><path d="M0 0 18-3 14 4Z" fill="#77b6bd"/><ellipse cx="-3" cy="-3" rx="6" ry="4" fill="#ffc4d6"/><ellipse cx="4" cy="-3" rx="5" ry="3.5" fill="#fff0f5"/><circle cx="0" cy="-3" r="2" fill="#ffe17c"/></g>
+          <g transform="translate(178 72)"><ellipse rx="19" ry="6" fill="#4f8b63"/><path d="M0 0 18-3 14 4Z" fill="#77b6bd"/></g>
           <g transform="translate(216 84) scale(.75)"><ellipse rx="19" ry="6" fill="#47805a"/><path d="M0 0 17-3 13 4Z" fill="#6aaab3"/></g>
           <g transform="translate(998 68)"><ellipse rx="20" ry="6" fill="#4f8b63"/><path d="M0 0-18-2-14 4Z" fill="#77b6bd"/></g>
           <g transform="translate(1036 82) scale(.8)"><ellipse rx="18" ry="5.5" fill="#457d59"/></g>

@@ -1,4 +1,4 @@
-// 沙沙的小房子（3 级绘本风矢量外观）、全空间室内背景、9 件矢量家具、防御塔（4 种）与来袭猛兽（5 种）。
+// 河畔小屋的内外景和家具、院里的防御塔与猛兽。
 let svSeq = 0;
 
 const path = (d, fill, w = 0, s = '#6c4d39', extra = '') =>
@@ -28,199 +28,73 @@ const svgEl = (viewBox, content, cls = '') => {
   return svg;
 };
 
-// ---------- 1. 院内小房子（3 级，对齐 #yard-cabin 柔和绘本风两点透视） ----------
-export function houseSvg(level = 1) {
-  const lv = Math.max(1, Math.min(3, level));
-  const p = `sh${++svSeq}_`;
-  const lampGrad = rGrad(p + 'lamp', [[0, '#ffe8a8', .9], [.48, '#ffd47e', .34], [1, '#ffd47e', 0]]);
-  const bush = (x, y, s = 1) =>
-    `<g transform="translate(${x} ${y}) scale(${s})">`
-    + path('M-13 4Q-10-6-2-3Q4-9 11-2Q16-3 14 5Z', '#678d63')
-    + path('M-9 4Q-6-2-1-1Q3-4 8 4Z', '#88ad76')
-    + oval(-4, -1, 1.4, 1.4, '#f7d5dc')
-    + oval(5, 0, 1.3, 1.3, '#fff0b2')
-    + '</g>';
+// 屋前、进门凹角和厨房的墙脚用同一套投影。换视角时只替换墙体，地基和踏步不动。
+const sill = 'M69 534 296 585 566 490 724 526 838 486';
+const plan = sill + ' 452 399Z';
+const facade = 'M69 535V373L37 377Q28 376 31 368L160 258 582 128 657 227 662 228V179L657 177V154L685 145 720 151V176L711 180V246L794 261 860 339 856 345 837 340V488L724 528 566 492 296 587Z';
+const foundation = sill + 'V512L724 552 607 527 522 558 485 547 296 612 69 560Z';
+const frontArt = new URL('./yard-art/house-small.webp?v=1', import.meta.url).href;
+const roomArt = new URL('./yard-art/house-atlas.webp?v=1', import.meta.url).href;
 
-  if (lv === 1) {
-    const defs = grad(p + 'wl', [[0, '#f9f1e2'], [1, '#e2ceb2']])
-      + grad(p + 'wr', [[0, '#d8c3aa'], [1, '#ba9f82']])
-      + grad(p + 'rf', [[0, '#d28a70'], [1, '#a05a46']])
-      + lampGrad;
-    const inner = oval(70, 102, 54, 7.5, '#2b3d3038', 'class="scenery-shadow"')
-      + path('M94 31c-4-7 4-10 2-16s-5-7 0-11', 'none', 3.4, '#f8f5ec', 'class="cabin-smoke" opacity=".62"')
-      + bush(24, 96, 1) + bush(114, 92, .85)
-      // 烟囱
-      + path('M86 30 98 28V49L86 51Z', '#cbbfb1')
-      + path('M92 29 98 28V49L92 50Z', '#a39586')
-      + path('M84 27 100 25 101 30 84 32Z', '#825949')
-      // 墙面与木梁
-      + path('M26 62 56 38 86 62V97H26Z', `url(#${p}wl)`)
-      + path('M86 62 114 54V89L86 97Z', `url(#${p}wr)`)
-      + path('M26 62 86 62V67L26 67Z', '#78583e28')
-      + line('M29 63V95M84 63V95M26 78H86M112 55V89', '#977255', 1.35, 'opacity=".52"')
-      // 石基
-      + path('M25 92H86L115 84V89L86 98H25Z', '#9d9c8e')
-      // 圆拱木门与台阶
-      + path('M35 97V77a9 9 0 0 1 18 0v20Z', '#7b553d')
-      + path('M38 97V78a6 6 0 0 1 12 0v19Z', '#9e6d4b')
-      + oval(47, 86, 1.4, 1.4, '#ffe188')
-      + path('M32 75Q44 68 56 75L55 77.5Q44 72 33 77.5Z', '#ae6950')
-      + path('M34 97H55L57 101H32Z', '#c9c2b2')
-      // 门前暖灯与光晕
-      + oval(57, 79, 13, 13, `url(#${p}lamp)`, 'class="house-glow"')
-      + rect(55.5, 76, 3.2, 4.5, 1.2, '#ffe394', 'class="house-glow"')
-      // 正面花箱窗
-      + rect(61, 71, 18, 16, 1.8, '#77533b')
-      + rect(63, 73, 14, 12, 1, '', 'class="cottage-window"')
-      + line('M70 73V85M63 79H77', '#77533b', 1.2)
-      + rect(60, 86, 20, 3.6, 1, '#8b6346')
-      + path('M61 86q3.5-4.2 7 0 4-4.5 7-.4 2.5-2.8 4 0V86Z', '#6d945f')
-      + oval(64, 84.5, 1.4, 1.4, '#f59aa8') + oval(71, 84, 1.4, 1.4, '#ffe17a') + oval(76, 84.8, 1.3, 1.3, '#f7b2c4')
-      // 侧窗
-      + oval(100, 72, 4.8, 6.2, '#77533b')
-      + oval(100, 72, 3.4, 4.6, '', 'class="cottage-window"')
-      + line('M100 67.5V76.5M96.8 72H103.2', '#77533b', 1)
-      // 屋顶
-      + path('M19 65 56 34 91 28 121 53 86 65 56 41 24 66Z', '#743e31')
-      + path('M20 62 56 32 91 26 120 50 86 62 56 38 26 62Z', `url(#${p}rf)`)
-      + path('M56 32 91 26 120 50 86 62Z', '#965444')
-      + line('M62 36l28-5.5m-24 11 33-6.5m-27 12 35-7', '#f0d1b8', 1.2, 'opacity=".45"')
-      // 冬季厚雪
-      + '<g class="winter-snowcap">'
-      + path('M18 63 56 31 91 25 121 50Q105 60 86 65Q72 54 56 43Q40 54 22 65Z', '#c8dceb')
-      + path('M18 61Q36 42 56 29L91 23Q107 35 120 48Q103 57 86 61Q72 50 56 38Q40 49 23 62Z', '')
-      + path('M82 26 101 23 102 27 82 30Z', '')
-      + '</g>';
-    return svgEl('0 0 140 112', `<defs>${defs}</defs>${inner}`, 'house-art');
-  }
-
-  if (lv === 2) {
-    const defs = grad(p + 'wl', [[0, '#f7f1e3'], [1, '#e6d8c0']])
-      + grad(p + 'st', [[0, '#dfd8c8'], [1, '#bfb5a1']])
-      + grad(p + 'sr', [[0, '#c6bda9'], [1, '#a39986']])
-      + grad(p + 'rf', [[0, '#789da6'], [1, '#4f717c']])
-      + lampGrad;
-    const inner = oval(70, 104, 58, 8, '#2b3d3038', 'class="scenery-shadow"')
-      + path('M98 25c-4-7 4-10 2-16s-5-7 0-11', 'none', 3.4, '#f8f5ec', 'class="cabin-smoke" opacity=".6"')
-      + bush(21, 97, 1.05) + bush(118, 91, .9)
-      // 烟囱
-      + path('M90 25 101 23V44L90 46Z', '#d0c6b8')
-      + path('M96 24 101 23V44L96 45Z', '#a79c8e')
-      + path('M88 22 103 20 104 25 88 27Z', '#786e63')
-      // 一层石墙与二层半木墙
-      + path('M22 69H88V98H22Z', `url(#${p}st)`)
-      + path('M88 69 118 60V89L88 98Z', `url(#${p}sr)`)
-      + path('M22 50 55 26 88 50V70H22Z', `url(#${p}wl)`)
-      + path('M88 50 118 42V61L88 70Z', '#d3c5ae')
-      // 木梁与石缝肌理
-      + line('M22 70H88L118 61M25 51V69M85 51V69M55 29V49M35 42L45 50M75 42L65 50', '#8d6b50', 1.7, 'opacity=".7"')
-      + line('M29 78h14m22 4h16m14-12h15m-76 18h12', '#8f8675', 1.1, 'opacity=".45"')
-      // 攀墙藤蔓
-      + path('M25 95Q23 79 34 72Q28 65 36 58', 'none', 1.6, '#5f8b55')
-      + oval(28, 82, 2.5, 1.5, '#7eab6c') + oval(31, 72, 2.4, 1.5, '#f2a2b4')
-      // 拱门
-      + path('M46 98V79a9 9 0 0 1 18 0v19Z', '#72533c')
-      + path('M49 98V80a6 6 0 0 1 12 0v18Z', '#9a6b49')
-      + oval(58, 88, 1.3, 1.3, '#ffe188')
-      + path('M45 98H65L67 102H43Z', '#cfc8b8')
-      // 门前壁灯
-      + oval(41, 80, 12, 12, `url(#${p}lamp)`, 'class="house-glow"')
-      + rect(39.5, 77.5, 3, 4.5, 1.2, '#ffe394', 'class="house-glow"')
-      // 一二层窗
-      + rect(26, 75, 13, 12, 1.5, '#72533c')
-      + rect(27.8, 76.6, 9.4, 8.8, .8, '', 'class="cottage-window"')
-      + rect(69, 75, 14, 12, 1.5, '#72533c')
-      + rect(70.8, 76.6, 10.4, 8.8, .8, '', 'class="cottage-window"')
-      + rect(47, 52, 16, 12, 1.5, '#72533c')
-      + rect(49, 54, 12, 8.2, .8, '', 'class="cottage-window"')
-      + oval(103, 76, 5.2, 6.2, '#72533c')
-      + oval(103, 76, 3.6, 4.6, '', 'class="cottage-window"')
-      // 青灰瓦屋顶
-      + path('M15 54 55 21 92 17 125 41 88 53 55 29 21 55Z', '#3b5862')
-      + path('M16 51 55 19 92 15 124 38 88 50 55 26 22 52Z', `url(#${p}rf)`)
-      + path('M55 19 92 15 124 38 88 50Z', '#4d6f7a')
-      + line('M62 24l30-3.5m-25 9.5 34-4.5m-27 10.5 35-5', '#c8e0e6', 1.2, 'opacity=".4"')
-      // 老虎窗
-      + path('M72 32 82 23 91 31V41L72 44Z', '#f2e8d4')
-      + path('M69 33 82 21 94 30 82 26Z', '#5a7f8a')
-      + rect(77.5, 33, 7.5, 7, .8, '', 'class="cottage-window"')
-      // 冬季厚雪
-      + '<g class="winter-snowcap">'
-      + path('M14 52 55 18 92 14 125 38Q108 48 88 52Q72 41 55 31Q39 42 19 54Z', '#c8dceb')
-      + path('M14 50Q34 32 55 16L92 12Q109 23 124 36Q107 45 88 49Q72 38 55 27Q38 38 20 51Z', '')
-      + '</g>';
-    return svgEl('0 0 140 112', `<defs>${defs}</defs>${inner}`, 'house-art');
-  }
-
-  // Lv3 星光别院
-  const defs = grad(p + 'wl', [[0, '#fbf4e8'], [1, '#e8dac4']])
-    + grad(p + 'wr', [[0, '#dcd0c4'], [1, '#bdb0a4']])
-    + grad(p + 'rf', [[0, '#727ca8'], [1, '#4c547b']])
-    + grad(p + 'gold', [[0, '#fff2b2'], [1, '#dba13b']])
-    + lampGrad;
-  const inner = oval(70, 105, 62, 8.5, '#2b3d303c', 'class="scenery-shadow"')
-    + bush(17, 98, 1.05) + bush(123, 93, .95)
-    // 后侧小星塔
-    + path('M98 28H116V60H98Z', '#ede2d2')
-    + path('M93 29 107 7 121 29Z', '#5a6390')
-    + star(107, 6, .95, '#ffe88a')
-    // 两侧建筑主体
-    + path('M18 52 50 28 82 52V99H18Z', `url(#${p}wl)`)
-    + path('M82 52 122 44V91L82 99Z', `url(#${p}wr)`)
-    + path('M17 94H82L123 86V92L82 100H17Z', '#a79e93')
-    + line('M21 53V96M79 53V96M18 74H82M120 45V89', '#a58465', 1.4, 'opacity=".55"')
-    // 彩绘拱门与小台阶
-    + path('M39 99V77a11 11 0 0 1 22 0v22Z', '#74533c')
-    + path('M42.5 99V78a7.5 7.5 0 0 1 15 0v21Z', '#a0704e')
-    + path('M45 78a5 5 0 0 1 10 0v3H45Z', '#f7cf7d', 0, '', 'opacity=".9" class="house-glow"')
-    + path('M37 99H63L65 103H35Z', '#d6cfc2')
-    // 双盏暖黄壁灯
-    + oval(33, 80, 12, 12, `url(#${p}lamp)`, 'class="house-glow"')
-    + oval(67, 80, 12, 12, `url(#${p}lamp)`, 'class="house-glow"')
-    + rect(31.5, 77.5, 3, 4.5, 1.2, '#ffe59c', 'class="house-glow"')
-    + rect(65.5, 77.5, 3, 4.5, 1.2, '#ffe59c', 'class="house-glow"')
-    // 拱形窗与二层阳台
-    + rect(41, 51, 18, 13, 2, '#74533c')
-    + rect(43, 53, 14, 9, 1, '', 'class="cottage-window"')
-    + path('M37 64H63V69H37Z', '#8a6448')
-    + line('M40 64v5m6-5v5m6-5v5m6-5v5', '#d9bf9f', 1.2)
-    + rect(23, 76, 11, 12, 5.5, '#74533c')
-    + rect(25, 78, 7, 8.5, 3.5, '', 'class="cottage-window"')
-    + rect(66, 76, 11, 12, 5.5, '#74533c')
-    + rect(68, 78, 7, 8.5, 3.5, '', 'class="cottage-window"')
-    + oval(97, 72, 5.5, 7, '#74533c')
-    + oval(97, 72, 3.8, 5.2, '', 'class="cottage-window"')
-    + oval(112, 68, 4.5, 6, '#74533c')
-    + oval(112, 68, 3, 4.4, '', 'class="cottage-window"')
-    // 紫藤垂花
-    + path('M22 57q4 11 1 17m6-16q3 9 1 14m46-13q4 10 1 15m32-16q3 9 1 14', 'none', 3.4, '#b59ae0', 'opacity=".85"')
-    + path('M22 57q4 8 1 12m52-10q3 7 1 11', 'none', 2, '#d8c5f5', 'opacity=".9"')
-    // 靛蓝金边屋顶
-    + path('M11 56 50 23 86 19 128 42 82 55 50 31 17 57Z', '#373f61')
-    + path('M12 53 50 21 86 17 127 39 82 52 50 28 18 54Z', `url(#${p}rf)`)
-    + path('M50 21 86 17 127 39 82 52Z', '#4d5785')
-    + line('M50 21 86 17', `url(#${p}gold)`, 2.8)
-    + star(50, 17, .9, '#ffe896')
-    + star(26, 32, .55, '#fff3b8') + star(118, 22, .6, '#fff3b8')
-    // 冬季厚雪
-    + '<g class="winter-snowcap">'
-    + path('M10 54 50 20 86 16 128 39Q109 49 82 54Q66 43 50 32Q34 44 15 56Z', '#c8dceb')
-    + path('M10 52Q30 34 50 18L86 14Q107 25 127 37Q108 46 82 50Q66 39 50 28Q34 39 16 53Z', '')
-    + '</g>';
-  return svgEl('0 0 140 112', `<defs>${defs}</defs>${inner}`, 'house-art');
+function cottage(p, art) {
+  // 卡片、院子和全屏小屋可能同时存在，每一份都有自己的 SVG 引用。
+  return `
+    <defs>
+      <image id="${p}atlas" href="${art}" width="987" height="1593" preserveAspectRatio="none"/>
+      <path id="${p}plan" d="${plan}"/>
+      <clipPath id="${p}face"><path d="${facade}"/></clipPath>
+      <clipPath id="${p}base"><path d="${foundation}"/></clipPath>
+      <clipPath id="${p}roof">
+        <path d="M158 260 582 129 658 227 662 228V256L691 263 710 249 791 262 725 370 561 329 293 416Z"/>
+      </clipPath>
+      <radialGradient id="${p}gold">
+        <stop stop-color="#fff4a8"/><stop offset=".35" stop-color="#ffbe57" stop-opacity=".68"/>
+        <stop offset="1" stop-color="#ff9a35" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <g fill="#392a2a" stroke="#392a2a" stroke-linejoin="round">
+      <use href="#${p}plan" transform="translate(6 32)" opacity=".23" stroke-width="14"/>
+      <use href="#${p}plan" transform="translate(16 37)" opacity=".12" stroke-width="26"/>
+    </g>
+    <g class="hr-facade">
+      <g clip-path="url(#${p}face)">
+        <use href="#${p}atlas" class="hr-siding"/>
+        <use href="#${p}atlas" clip-path="url(#${p}roof)" class="hr-roof"/>
+      </g>
+      <g class="hr-snow" fill="#f3f8ff" stroke="#c4d9e4" stroke-width="4">
+        <path d="M31 368Q109 284 160 253L580 123Q610 149 657 209L656 225 559 327Q521 345 460 354T296 418Q230 359 162 265Z"/>
+        <path d="M558 326 633 223 660 226V259L691 272 715 246 792 257 859 336 790 271 725 370Q687 372 643 349Z"/>
+        <path d="M654 155 686 140 722 149 696 163Z"/>
+      </g>
+      <g class="house-glow" fill="url(#${p}gold)">
+        <ellipse cx="182" cy="454" rx="101" ry="88"/><ellipse cx="391" cy="437" rx="98" ry="82"/>
+        <ellipse cx="650" cy="423" rx="94" ry="89"/><ellipse cx="782" cy="411" rx="62" ry="76"/>
+        <circle cx="479" cy="410" r="54"/><circle cx="529" cy="388" r="40"/>
+      </g>
+      <path class="hr-star" fill="#ffe688" stroke="#b47128" stroke-width="3" d="M172 289 178 309 197 316 178 322 172 344 166 323 146 316 166 309Z"/>
+    </g>
+    <use href="#${p}atlas" clip-path="url(#${p}base)" class="hr-foundation"/>
+  `;
 }
 
-// 对应插画的 1120 × 760 画布。只给家具可见的部分留触点，地毯的触点避开茶几。
+export function houseSvg(level = 1) {
+  const svg = svgEl('16 108 862 530', cottage('sh' + ++svSeq + '-', frontArt), 'house-art');
+  svg.dataset.level = level;
+  return svg;
+}
+
+// 触点与房间插画共享坐标。点地毯的区域避开桌椅，窄屏还可从布置栏选择。
+const view = { width: 987, top: 60, height: 610 };
 const slots = [
-  ['furn-bed', 310, 390, 192, 123],
-  ['furn-shelf', 138, 392, 113, 177],
-  ['furn-lamp', 543, 239, 65, 137],
-  ['furn-window', 663, 198, 142, 92],
-  ['furn-painting', 827, 247, 84, 74],
-  ['furn-hearth', 792, 388, 119, 106],
-  ['furn-rug', 553, 548, 72, 54],
-  ['furn-table', 468, 494, 117, 96],
-  ['furn-sofa', 360, 565, 173, 84],
+  ['furn-bed', 310, 451, 163, 78],
+  ['furn-shelf', 111, 451, 78, 142],
+  ['furn-lamp', 462, 339, 57, 130],
+  ['furn-window', 552, 294, 128, 78],
+  ['furn-painting', 680, 325, 76, 61],
+  ['furn-hearth', 662, 418, 82, 79],
+  ['furn-rug', 383, 550, 61, 40],
+  ['furn-table', 340, 511, 72, 47],
+  ['furn-sofa', 218, 528, 164, 65],
 ];
 export const ROOM_FURNITURE = slots.map(([id]) => id);
 
@@ -239,10 +113,10 @@ export function createHouseRoom(items, select) {
     button.type = 'button';
     button.hidden = true;
     button.className = 'house-slot';
-    button.style.left = x / 1120 * 100 + '%';
-    button.style.top = y / 760 * 100 + '%';
-    button.style.width = w / 1120 * 100 + '%';
-    button.style.height = h / 760 * 100 + '%';
+    button.style.left = x / view.width * 100 + '%';
+    button.style.top = (y - view.top) / view.height * 100 + '%';
+    button.style.width = w / view.width * 100 + '%';
+    button.style.height = h / view.height * 100 + '%';
     button.addEventListener('click', () => select(id));
     buttons.set(id, button);
     stage.append(button);
@@ -250,42 +124,47 @@ export function createHouseRoom(items, select) {
 
   function update(state) {
     current = state;
-    const { wall, floor, level, season, period, placed, selected, sleeping, walker } = state;
+    const { level, season, period, placed, selected, sleeping, walker, outside, wall, floor } = state;
     element.dataset.period = period;
     element.dataset.season = season;
     element.dataset.level = level;
     element.classList.toggle('is-sleeping', sleeping);
-    for (const key of ['wallA', 'wallB', 'trim', 'dado', 'beam']) {
-      element.style.setProperty('--' + key, wall[key]);
-    }
-    for (const key of ['floorA', 'floorB', 'plank']) {
-      element.style.setProperty('--' + key, floor[key]);
+    element.classList.toggle('is-outside', outside);
+    element.classList.toggle('is-dressed', Boolean(walker));
+    if (wall && floor) {
+      for (const key of ['wallA', 'wallB', 'trim', 'dado', 'beam']) {
+        element.style.setProperty('--' + key, wall[key]);
+      }
+      for (const key of ['floorA', 'floorB', 'plank']) {
+        element.style.setProperty('--' + key, floor[key]);
+      }
     }
     if (!drawing) return;
 
-    const floorPattern = floor.style === 'soft' ? 'soft-floor' : floor.style;
-    drawing.querySelector('#hr-floor-print').setAttribute('fill', 'url(#hr-' + floorPattern + ')');
-    drawing.setAttribute('aria-label', '窗外有小桥，纸船顺着河水漂过。' + (sleeping ? '沙沙正在睡觉。' : '沙沙在屋里。'));
+    const pattern = floor?.style ?? 'plank';
+    drawing.querySelector('#hr-floor-print').setAttribute('fill', 'url(#hr-' + pattern + ')');
+    drawing.setAttribute('aria-label', outside ? '银杏树下的河畔小屋，石径通向门廊。'
+      : '从窗户可以看见河流和石桥。' + (sleeping ? '沙沙正在睡觉。' : '沙沙在屋里。'));
     const shasha = drawing.querySelector('#hr-shasha');
-    if (!sleeping && shasha.getAttribute('href') !== walker) shasha.setAttribute('href', walker);
-    const bedVisible = placed.has('furn-bed') || selected === 'furn-bed';
-    drawing.querySelector('#hr-sleeper').style.display = sleeping ? 'inline' : 'none';
-    drawing.querySelector('#hr-sleeper').setAttribute('transform', bedVisible ? 'translate(277 341)' : 'translate(276 378)');
-    drawing.querySelector('#hr-futon').style.display = bedVisible ? 'none' : 'inline';
-
+    if (walker && !sleeping && shasha.getAttribute('href') !== walker) shasha.setAttribute('href', walker);
+    const bed = placed.has('furn-bed') || selected === 'furn-bed';
+    drawing.querySelector('#hr-sleeper').setAttribute('transform', bed ? 'translate(266 423)' : 'translate(266 446)');
     for (const prop of drawing.querySelectorAll('[data-instead]')) {
       const id = prop.dataset.instead;
       prop.style.display = placed.has(id) || id === selected ? 'none' : 'inline';
     }
     for (const part of drawing.querySelectorAll('[data-furniture]')) {
       const id = part.dataset.furniture;
-      const button = buttons.get(id);
       const active = selected === id;
       const visible = placed.has(id);
       part.style.display = active || visible ? 'inline' : 'none';
       part.classList.toggle('is-preview', active && !visible);
       part.classList.toggle('is-selected', active);
-      button.hidden = !visible && !selected;
+    }
+    for (const [id, button] of buttons) {
+      const active = selected === id;
+      const visible = placed.has(id);
+      button.hidden = outside || (!visible && !selected);
       button.classList.toggle('is-empty', !visible);
       button.classList.toggle('is-selected', active);
       button.title = items[id].name + (visible ? '（已摆放）' : '（预览）');
@@ -294,20 +173,40 @@ export function createHouseRoom(items, select) {
     }
   }
 
-  // 只读同源静态插画。换装时复用同一个 SVG，让船和水纹保持原来的位置。
+  // 同一份画面切换内外，保留河面动画、相机和所有家具位置。
   const notice = document.createElement('div');
   notice.className = 'house-art-notice';
   notice.setAttribute('role', 'status');
   stage.append(notice);
+  // 进屋后再并行取图，弱网下避免先显示空墙或缺了一半的家具。
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = src;
+    });
+  }
+
   async function load() {
     notice.textContent = '正在打开小屋…';
     try {
-      const response = await fetch(new URL('./house-room.svg?v=1.0.0', import.meta.url));
+      const riverArt = new URL('./yard-art/house-river.webp?v=1', import.meta.url).href;
+      const [response] = await Promise.all([
+        fetch(new URL('./house-room.svg?v=2.0.0', import.meta.url)),
+        loadImage(roomArt),
+        loadImage(riverArt),
+      ]);
       if (!response.ok) throw new Error('house-room.svg');
       const doc = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
       if (doc.documentElement.localName !== 'svg') throw new Error('house-room.svg');
       drawing = document.importNode(doc.documentElement, true);
       drawing.setAttribute('role', 'img');
+      drawing.setAttribute('viewBox', `0 ${view.top} ${view.width} ${view.height}`);
+      drawing.querySelector('#hr-river-image').setAttribute('href', riverArt);
+      const shell = svgEl(drawing.getAttribute('viewBox'), cottage('hr-', roomArt));
+      shell.querySelector('.hr-facade').before(drawing.querySelector('#hr-inside'));
+      drawing.append(...shell.childNodes);
       update(current);
       stage.prepend(drawing);
       notice.remove();
@@ -350,11 +249,11 @@ export function furnitureSvg(id, cls = '') {
     body = `<g transform="skewY(21.4) translate(0 -20)">`
       + rect(16, 14, 88, 96, 42, '#f5ece0', 'stroke="#9c826e" stroke-width="2.4"')
       + rect(24, 22, 72, 80, 34, `url(#${p}sky)`)
-      + path('M24 62A34 34 0 0 1 96 62Z', '#f4b5c5', 0, '', 'opacity=".58"')
+      + path('M24 62A34 34 0 0 1 96 62Z', '#ffd679', 0, '', 'opacity=".58"')
       + path('M60 22V102M24 62H96', 'none', 4, '#f5ece0')
       + rect(12, 102, 96, 11, 4, '#d9b594', 'stroke="#8c6748" stroke-width="1.5"')
       + path('M34 102 38 90H50L54 102Z', '#c9724f')
-      + oval(44, 80, 9, 7, '#6fa55d') + oval(44, 76, 3.2, 3.2, '#f598aa')
+      + oval(44, 80, 9, 7, '#6fa55d') + oval(44, 76, 3.2, 3.2, '#ffe88c')
       + '</g>';
   } else if (id === 'furn-shelf') {
     vb = '0 0 130 156';
@@ -390,20 +289,20 @@ export function furnitureSvg(id, cls = '') {
   } else if (id === 'furn-rug') {
     vb = '0 0 280 120';
     body = `<g transform="rotate(-14 140 60)">`
-      + oval(140, 62, 124, 42, '#b2c8d8', 'stroke="#8da7ba" stroke-width="3"')
-      + oval(140, 62, 98, 32, '#f5eee4', 'stroke="#9fb7c9" stroke-width="2" stroke-dasharray="9 6"')
-      + oval(140, 62, 64, 20, '#d2e0ea')
+      + oval(140, 62, 124, 42, '#4c753b', 'stroke="#8c6f32" stroke-width="3"')
+      + oval(140, 62, 98, 32, '#f5eee4', 'stroke="#e7c964" stroke-width="2" stroke-dasharray="9 6"')
+      + oval(140, 62, 64, 20, '#93a554')
       + oval(140, 62, 28, 9, '#fff9f2')
       + '</g>';
   } else if (id === 'furn-bed') {
     vb = '0 0 190 132';
-    defs = grad(p + 'qt', [[0, '#f7beb2'], [1, '#e0897c']]);
+    defs = grad(p + 'qt', [[0, '#c0cb71'], [1, '#90a04b']]);
     body = oval(95, 112, 82, 18, '#3d241232')
       + `<g transform="skewY(-14) translate(0 18)">`
       + rect(18, 22, 146, 48, 10, '#a6744c', 'stroke="#704a2e" stroke-width="1.8"')
       + rect(28, 32, 52, 24, 10, '#fffaf0', 'stroke="#e0d3be" stroke-width="1.4"')
       + rect(96, 32, 52, 24, 10, '#fffaf0', 'stroke="#e0d3be" stroke-width="1.4"')
-      + rect(20, 48, 142, 48, 10, `url(#${p}qt)`, 'stroke="#b86358" stroke-width="1.6"')
+      + rect(20, 48, 142, 48, 10, `url(#${p}qt)`, 'stroke="#728346" stroke-width="1.6"')
       + path('M20 62Q56 54 92 62T162 62', 'none', 3, '#fff0e6', 'opacity=".82"')
       + rect(18, 86, 146, 14, 5, '#966540', 'stroke="#664227" stroke-width="1.6"')
       + '</g>';
@@ -416,7 +315,7 @@ export function furnitureSvg(id, cls = '') {
       + rect(14, 52, 24, 40, 11, '#f5ead6', 'stroke="#c9b498" stroke-width="1.6"')
       + rect(138, 52, 24, 40, 11, '#f5ead6', 'stroke="#c9b498" stroke-width="1.6"')
       + rect(30, 54, 116, 34, 11, '#fff7ea', 'stroke="#c9b498" stroke-width="1.6"')
-      + rect(40, 40, 26, 22, 8, '#f5b5a8', 'transform="rotate(-8 53 51)" stroke="#d48c7e" stroke-width="1.2"')
+      + rect(40, 40, 26, 22, 8, '#afb95f', 'transform="rotate(-8 53 51)" stroke="#778e46" stroke-width="1.2"')
       + rect(110, 40, 26, 22, 8, '#a8c8b6', 'transform="rotate(8 123 51)" stroke="#7b9e8b" stroke-width="1.2"')
       + '</g>';
   } else if (id === 'furn-lamp') {
@@ -429,7 +328,7 @@ export function furnitureSvg(id, cls = '') {
       + path('M16 56 26 24H62L72 56Z', '#ffe7a6', 1.8, '#c79c52')
       + line('M34 24 30 56M44 24V56M54 24 58 56', '#e0b86c', 1.3);
   } else {
-    // furn-table 斜角微缩白木小圆桌 + 双椅 + 茶具（高度还原参考图中心视觉焦点！）
+    // 合成台和布置栏共用圆桌缩略图。
     vb = '0 0 176 128';
     body = oval(88, 108, 72, 16, '#3a221232')
       // 后侧小椅

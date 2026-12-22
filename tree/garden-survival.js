@@ -5,7 +5,7 @@ import {
 } from './survival-rules.mjs?v=1.3.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.6.0';
-import { ROOM_FURNITURE, beastSvg, createHouseRoom, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.1.0';
+import { ROOM_FURNITURE, beastSvg, createHouseRoom, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.2.0';
 import { shashaImage, visitorImage } from './shasha-art.js?v=1.1.1';
 
 const PET_NAMES = { dog: '旺财', cat: '小猫', panda: '熊猫', capybara: '卡皮巴拉', otter: '水獭' };
@@ -65,6 +65,7 @@ export function createSurvival(scene, hooks) {
   let liuTab = 'magic';
   let room;
   let decorating = false;
+  let outside = false;
   let houseNoticeTimer;
   let selectedFurniture = 'furn-bed';
   let houseTrayTab = 'furniture'; // furniture | wall | floor
@@ -124,7 +125,7 @@ export function createSurvival(scene, hooks) {
         houseNode = el('button', 'garden-prop yard-shasha-house');
         houseNode.id = 'yard-shasha-house';
         houseNode.type = 'button';
-        houseNode.dataset.ground = '.92';
+        houseNode.dataset.ground = '.95';
         houseNode.dataset.level = String(sv.houseLevel);
         houseNode.setAttribute('aria-label', '进入沙沙的小房子');
         houseNode.append(houseSvg(sv.houseLevel));
@@ -648,6 +649,7 @@ export function createSurvival(scene, hooks) {
   }
 
   function chooseFurniture(id) {
+    outside = false;
     decorating = true;
     houseTrayTab = 'furniture';
     previewWall = null;
@@ -699,12 +701,14 @@ export function createSurvival(scene, hooks) {
     const rating = stats.houseRating ?? computeHouseRating(sv);
 
     room ??= createHouseRoom(SURVIVAL_ITEMS, chooseFurniture);
+    const outfit = shasha.outfit();
     room.update({
+      outside,
       wall: ROOM_WALLS[activeWallId] ?? ROOM_WALLS['wall-cream'],
       floor: ROOM_FLOORS[activeFloorId] ?? ROOM_FLOORS['floor-oak'],
       period, season: scene.dataset.season, level: sv.houseLevel, placed,
       selected: decorating && houseTrayTab === 'furniture' ? selectedFurniture : null,
-      sleeping: sv.sleeping, walker: shashaImage('walk', shasha.outfit()),
+      sleeping: sv.sleeping, walker: outfit ? shashaImage('walk', outfit) : '',
     });
     if (!room.element.parentNode) houseBody.append(room.element);
 
@@ -717,12 +721,21 @@ export function createSurvival(scene, hooks) {
       el('span', 'house-chip is-coins', `${snapshot.coins ?? 0} 沙币`),
     );
     if (sv.sleeping) hudTL.append(el('span', 'house-chip is-night', `熟睡中 · 体力 +${stats.sleepRate}/时`));
+    if (!decorating) {
+      const viewButton = btn(outside ? '进屋' : '看外观', () => {
+        outside = !outside;
+        renderHouse();
+      }, 'house-view-switch');
+      viewButton.dataset.control = 'view';
+      hudTL.append(viewButton);
+    }
     houseBody.append(hudTL);
 
     const bottomBar = el('div', 'house-bottom-bar');
     if (decorating) renderDecorTools(bottomBar, sv, placed);
     const quickActs = el('div', 'house-quick-acts');
     const toggle = btn(decorating ? '完成布置' : '布置小屋', () => {
+      outside = false;
       decorating = !decorating;
       previewWall = null;
       previewFloor = null;
@@ -1006,6 +1019,7 @@ export function createSurvival(scene, hooks) {
   }
 
   function openHouse() {
+    outside = false;
     decorating = false;
     houseTrayTab = 'furniture';
     previewWall = null;
