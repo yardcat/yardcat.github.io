@@ -65,7 +65,7 @@ export function createSurvival(scene, hooks) {
 
   let craftFilter = 'station';
   let craftMode = 'all'; // all | ready | unlocked
-  let sourceTipId = null;
+  let sourceTip = null;
   let liuTab = 'magic';
   let room;
   let fitting = null;
@@ -503,7 +503,87 @@ export function createSurvival(scene, hooks) {
     refreshPlan();
   }
 
+  function closeSourceTip(restoreFocus = false) {
+    if (!sourceTip) return;
+    const { box, trigger } = sourceTip;
+    sourceTip = null;
+    box.remove();
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.removeAttribute('aria-controls');
+    if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
+  }
+
+  function showSourceTip(host, trigger, id) {
+    if (sourceTip?.trigger === trigger) {
+      closeSourceTip(true);
+      return;
+    }
+    closeSourceTip();
+    const source = ITEM_SOURCES[id];
+    const box = el('div', 'sv-source-tip');
+    box.id = 'sv-source-tip';
+    box.tabIndex = -1;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-labelledby', 'sv-source-title');
+    box.setAttribute('aria-describedby', 'sv-source-description');
+    const copy = el('div', 'sv-source-copy');
+    const title = el('strong', '', `${itemGlyph(id)} ${itemName(id)} 怎么获取？`);
+    title.id = 'sv-source-title';
+    const description = el('small', '', source?.tip ?? '可通过采集、挖宝或商店购买获得。');
+    description.id = 'sv-source-description';
+    copy.append(title, description);
+    const actions = el('div', 'sv-source-acts');
+    const destinations = {
+      shasha: () => openShasha('logging'),
+      defense: () => openLiu('defense'),
+      'filter:smelt': () => { craftFilter = 'smelt'; renderCurrent(); },
+    };
+    const go = destinations[source?.go];
+    if (go) actions.append(btn(source.label, () => {
+      closeSourceTip();
+      go();
+    }, 'growth-pick sv-mini-btn'));
+    actions.append(btn('收起', () => closeSourceTip(true), 'sv-mode-chip'));
+    box.append(copy, actions);
+    host.append(box);
+
+    // 用列表的可视范围定位，空间不足就翻到材料按钮上方。
+    const bounds = host.getBoundingClientRect();
+    const anchor = trigger.getBoundingClientRect();
+    const left = bounds.left + host.clientLeft;
+    const top = bounds.top + host.clientTop;
+    const gap = 8;
+    const spaceBelow = top + host.clientHeight - anchor.bottom - gap * 2;
+    const spaceAbove = anchor.top - top - gap * 2;
+    const below = box.offsetHeight <= spaceBelow || spaceBelow >= spaceAbove;
+    box.style.maxHeight = Math.max(0, below ? spaceBelow : spaceAbove) + 'px';
+    const x = Math.max(gap, Math.min(anchor.left - left, host.clientWidth - box.offsetWidth - gap));
+    const y = below ? anchor.bottom + gap : anchor.top - gap - box.offsetHeight;
+    box.style.left = host.scrollLeft + x + 'px';
+    box.style.top = host.scrollTop + y - top + 'px';
+    sourceTip = { box, trigger, host };
+    trigger.setAttribute('aria-controls', box.id);
+    trigger.setAttribute('aria-expanded', 'true');
+    box.focus({ preventScroll: true });
+  }
+
+  document.addEventListener('pointerdown', event => {
+    if (sourceTip && !sourceTip.box.contains(event.target) && !sourceTip.trigger.contains(event.target)) closeSourceTip();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !sourceTip?.box.isConnected || !sourceTip.box.closest('dialog[open]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeSourceTip(true);
+  }, true);
+  document.addEventListener('scroll', event => {
+    if (event.target === sourceTip?.host) closeSourceTip();
+  }, true);
+  window.addEventListener('resize', () => closeSourceTip());
+
   function renderCraft(targetBody, isHouse = false) {
+    closeSourceTip();
+    targetBody.classList.add('sv-craft-host');
     const sv = snapshot.growth.survival;
     const unlockedSet = new Set(sv.unlockedRecipes ?? []);
     // 工作站进度
@@ -519,7 +599,7 @@ export function createSurvival(scene, hooks) {
     for (const [key, label] of [
       ['station', '工作站'], ['smelt', '熔炼加工'], ['gear', '武器防具'], ['tower', '防御塔'], ['food', '食物药剂'], ['furniture', '房屋家具'],
     ]) {
-      const b = btn(label, () => { craftFilter = key; sourceTipId = null; renderCurrent(); }, 'growth-pick');
+      const b = btn(label, () => { craftFilter = key; renderCurrent(); }, 'growth-pick');
       b.setAttribute('aria-pressed', String(craftFilter === key));
       chips.append(b);
     }
@@ -533,28 +613,6 @@ export function createSurvival(scene, hooks) {
     }
     modeBar.append(el('span', 'sv-craft-progress', `图鉴 ${unlockedSet.size}/${CRAFT_RECIPES.length}`));
     targetBody.append(modeBar);
-
-    // 材料溯源卡片（点击任意材料胶囊触发）
-    if (sourceTipId) {
-      const src = ITEM_SOURCES[sourceTipId];
-      const box = el('div', 'sv-source-tip');
-      const copy = el('div', 'sv-source-copy');
-      copy.append(
-        el('strong', '', `${itemGlyph(sourceTipId)} ${itemName(sourceTipId)} 怎么获取？`),
-        el('small', '', src?.tip ?? '可通过采集、挖宝或商店购买获得。'),
-      );
-      const acts = el('div', 'sv-source-acts');
-      if (src?.go === 'shasha') {
-        acts.append(btn(src.label, () => openShasha('logging'), 'growth-pick sv-mini-btn'));
-      } else if (src?.go === 'defense') {
-        acts.append(btn(src.label, () => openLiu('defense'), 'growth-pick sv-mini-btn'));
-      } else if (src?.go === 'filter:smelt') {
-        acts.append(btn(src.label, () => { craftFilter = 'smelt'; sourceTipId = null; renderCurrent(); }, 'growth-pick sv-mini-btn'));
-      }
-      acts.append(btn('收起', () => { sourceTipId = null; renderCurrent(); }, 'sv-mode-chip'));
-      box.append(copy, acts);
-      targetBody.append(box);
-    }
 
     const list = CRAFT_RECIPES.filter(r => {
       const m = SURVIVAL_ITEMS[r.id];
@@ -602,7 +660,9 @@ export function createSurvival(scene, hooks) {
         const pill = el('button', 'yard-cost-pill sv-cost-btn ' + (have < n ? 'yard-short' : 'is-ready'), `${itemName(k)} ${have}/${n}`);
         pill.type = 'button';
         pill.title = '点击查看获取方式';
-        pill.addEventListener('click', () => { sourceTipId = k; renderCurrent(); });
+        pill.setAttribute('aria-haspopup', 'dialog');
+        pill.setAttribute('aria-expanded', 'false');
+        pill.addEventListener('click', () => showSourceTip(targetBody, pill, k));
         costRow.append(pill);
       }
       body.append(head, el('small', 'yard-recipe-use', metaDesc), costRow);

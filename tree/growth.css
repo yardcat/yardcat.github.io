@@ -1676,7 +1676,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 @keyframes hr-fire { from { transform: scale(1, .9); } to { transform: scale(.94, 1.05); } }
 
-/* 合成台：状态筛选、批量按钮、材料溯源提示条、新配方微标 */
+/* 合成台：状态筛选、批量按钮、材料溯源浮层、新配方微标 */
 .sv-craft-modes {
   display: flex;
   flex-wrap: wrap;
@@ -1705,22 +1705,28 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   font-weight: 650;
   color: var(--ui-muted);
 }
+.sv-craft-host { position: relative; }
 .sv-source-tip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .45rem;
-  padding: .5rem .65rem;
-  margin-bottom: .5rem;
-  border: 1px solid rgba(82, 148, 224, .42);
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: min(19rem, calc(100% - 1rem));
+  display: grid;
+  gap: .5rem;
+  padding: .65rem .75rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
   border-radius: .9rem;
-  background: rgba(214, 232, 255, .42);
+  background: var(--ui-paper-raised, #fff9ee);
+  box-shadow: 0 .5rem 1.35rem #20283940;
 }
 .sv-source-copy { display: grid; gap: .12rem; min-width: 0; }
 .sv-source-copy strong { font-size: .78rem; color: var(--ui-text); }
 .sv-source-copy small { font-size: .71rem; color: var(--ui-muted); }
-.sv-source-acts { display: flex; align-items: center; gap: .28rem; }
+.sv-source-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .28rem; }
 .sv-mini-btn { min-height: 1.8rem; padding: .16rem .52rem; font-size: .7rem; }
 .sv-cost-btn { cursor: pointer; font: inherit; transition: transform .12s ease; }
 .sv-cost-btn:hover { transform: translateY(-1px); text-decoration: underline; }
