@@ -4,8 +4,8 @@ import {
 } from './farm-rules.mjs?v=1.4.0';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchFeederSvg, ranchPenSvg,
-} from './farm-art.js?v=1.9.0';
-import { createKitchen } from './garden-kitchen.js?v=1.5.0';
+} from './farm-art.js?v=1.9.1';
+import { createKitchen } from './garden-kitchen.js?v=1.5.1';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
@@ -230,7 +230,7 @@ export function createFarm(scene, hooks) {
     const entries = Object.entries(f?.products ?? {}).filter(([k, n]) => Object.hasOwn(FARM_PRODUCTS, k) && n > 0);
     target.append(el('h3', '', `农牧仓库${entries.length ? '' : '（空）'}`));
     if (!entries.length) {
-      target.append(el('p', 'growth-hint', '农场和牧场的收获都存在这里，可以卖出或留给小铺做菜。'));
+      target.append(el('p', 'growth-hint', '农场和牧场的收获都存在这里，可以卖出或留给饭店做菜。'));
       return;
     }
     const bar = el('div', 'yard-actions');
@@ -286,7 +286,7 @@ export function createFarm(scene, hooks) {
     orchard.addEventListener('toggle', () => { if (orchard.isConnected) orchardOpen = orchard.open; });
     const unlocked = FRUIT_LIST.filter(crop => isCropUnlocked(f, crop.id)).length;
     orchard.append(el('summary', '', `果种图鉴 · 已解锁 ${unlocked}/${FRUIT_LIST.length}`),
-      el('p', 'growth-hint', '每种水果用沙币单独解锁。食用可恢复沙沙体力、柳随风生命或法力，也能给小铺供货。'), choicesFor(FRUIT_LIST));
+      el('p', 'growth-hint', '每种水果用沙币单独解锁。食用可恢复沙沙体力、柳随风生命或法力，也能给饭店供货。'), choicesFor(FRUIT_LIST));
     box.append(orchard, el('h4', 'fm-seed-title', '高级作物 · 沙币解锁'), choicesFor(CROP_LIST.filter(crop => crop.unlockCost && !crop.fruit)));
     return box;
   }
@@ -304,7 +304,7 @@ export function createFarm(scene, hooks) {
       harvestAll.disabled = !readyCount;
       quick.append(harvestAll);
       if (hasWaterable) quick.append(btn('一键浇水加速', () => run({ op: 'water-all' }), 'growth-pick'));
-      quick.append(btn('去田边小铺', () => open('kitchen'), 'growth-pick'));
+      quick.append(btn('去沙沙饭店', () => open('kitchen'), 'growth-pick'));
       body.append(quick);
     }
 

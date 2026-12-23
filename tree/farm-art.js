@@ -326,7 +326,7 @@ export function kitchenStallSvg() {
     + rect(27, 109, 126, 6, 2, '#9d6f49', `stroke="${outline}" stroke-width="1.4"`)
     + rect(43, 95, 94, 17, 4, '#744d39', `stroke="${outline}" stroke-width="1.6"`)
     + rect(46, 97.5, 88, 12, 2, 'none', 'stroke="#e2bd86" stroke-width="1"')
-    + '<text x="90" y="107.3" font-size="12.4" font-weight="700" font-family="serif" letter-spacing="1.4" fill="#fff2d4" text-anchor="middle">田边小铺</text>'
+    + '<text x="90" y="107.3" font-size="12.4" font-weight="700" font-family="serif" letter-spacing="1.4" fill="#fff2d4" text-anchor="middle">沙沙饭店</text>'
     + path('M14 109Q7 95 15 91Q22 98 19 110Z', '#82a966', 1.4, '#47653c')
     + path('M19 109Q27 96 33 101Q29 109 21 110Z', '#9dc07c', 1.3, '#47653c')
     + path('M13 108H27L24 117Q20 119 16 117Z', '#b88358', 1.5, outline)

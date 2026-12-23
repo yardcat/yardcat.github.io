@@ -15,13 +15,13 @@
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.51.1">
-  <link rel="stylesheet" href="./growth.css?v=2.13.0">
-  <script type="module" src="./garden.js?v=3.66.1"></script>
+  <link rel="stylesheet" href="./growth.css?v=2.13.1">
+  <script type="module" src="./garden.js?v=3.66.2"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.66.1" hidden>v3.66.1</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.66.2" hidden>v3.66.2</span>
     </header>
 
     <div class="garden-layout">
@@ -736,7 +736,7 @@
           </button>
           <button class="quick-menu-item" id="menu-open-kitchen" type="button">
             <span class="quick-menu-icon" aria-hidden="true">🍲</span>
-            <span>田边小铺</span>
+            <span>沙沙饭店</span>
           </button>
           <button class="quick-menu-item" id="menu-open-ranch" type="button">
             <span class="quick-menu-icon" aria-hidden="true">🐄</span>
@@ -1164,13 +1164,13 @@
   <dialog id="kitchen-dialog" class="sv-dialog" aria-labelledby="kitchen-title">
     <div class="fm-dialog-top kitchen-dialog-top">
       <div class="kitchen-brand">
-        <h2 id="kitchen-title">田边小铺</h2>
+        <h2 id="kitchen-title">沙沙饭店</h2>
       </div>
       <button id="kitchen-to-farm" class="growth-pick" type="button">去菜圃</button>
-      <button id="kitchen-close" class="fm-dialog-close" type="button" aria-label="关闭田边小铺">×</button>
+      <button id="kitchen-close" class="fm-dialog-close" type="button" aria-label="关闭沙沙饭店">×</button>
     </div>
-    <div id="kitchen-reviews" aria-label="小铺评分" role="group"></div>
-    <div class="growth-subtabs" role="group" aria-label="小铺菜单">
+    <div id="kitchen-reviews" aria-label="饭店评分" role="group"></div>
+    <div class="growth-subtabs" role="group" aria-label="饭店菜单">
       <button class="growth-subtab" type="button" data-pane="orders" aria-pressed="true">候餐队伍</button>
       <button class="growth-subtab" type="button" data-pane="cook" aria-pressed="false">灶台菜谱</button>
     </div>

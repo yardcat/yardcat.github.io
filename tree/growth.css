@@ -2189,16 +2189,21 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .fm-orchard summary { cursor: pointer; color: var(--ui-text); font-size: .82rem; font-weight: 700; }
 .fm-fruit-effects { text-wrap: balance; }
 
-/* 队首在铺子右侧檐下，队尾沿同一条地面线向左延伸，由小院边界裁切。 */
+/* 店脚随河道下沿定位，队首留在店面左侧，让出招牌下方的入口。 */
+.scene-depth {
+  --restaurant-left: 11%;
+  --restaurant-width: clamp(4.75rem, 10cqw, 8rem);
+  --restaurant-bottom: calc(100% - var(--far-bank-y) - var(--river-height) * .85 - 2.6%);
+}
 .yard-kitchen-stall {
-  left: calc(var(--field-inset) + var(--field-width) * .05);
-  bottom: calc(var(--field-bottom) + var(--field-width) * .90);
-  width: calc(var(--field-width) * .46);
+  left: var(--restaurant-left);
+  bottom: var(--restaurant-bottom);
+  width: var(--restaurant-width);
 }
 .yard-kitchen-queue {
-  left: calc(var(--field-inset) + var(--field-width) * .105);
-  bottom: calc(var(--field-bottom) + var(--field-width) * .75);
-  width: calc(var(--field-width) * .40);
+  left: 0;
+  bottom: calc(var(--restaurant-bottom) - clamp(.5rem, 1.4cqw, 1.15rem));
+  width: calc(var(--restaurant-left) - .5rem);
   height: calc(var(--field-width) * .15);
   pointer-events: none;
 }
@@ -2213,7 +2218,12 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   pointer-events: auto;
   cursor: pointer;
 }
-.kitchen-stall-entry svg { display: block; width: 100%; height: auto; }
+.kitchen-stall-entry svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: brightness(calc(1 - var(--night, 0) * .42)) saturate(calc(1 - var(--night, 0) * .14));
+}
 .scene.is-digging .kitchen-stall-entry, .scene.is-digging .kitchen-guest { pointer-events: none; }
 .kitchen-queue-badge {
   position: absolute;

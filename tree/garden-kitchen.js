@@ -1,5 +1,5 @@
 import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.4.0';
-import { kitchenStallSvg } from './farm-art.js?v=1.9.0';
+import { kitchenStallSvg } from './farm-art.js?v=1.9.1';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_FINE, KITCHEN_RECIPES, kitchenIngredients, kitchenMood, kitchenQueue,
   kitchenRating, kitchenStock, nextKitchenArrival, readKitchen,
@@ -19,7 +19,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
   const node = el('div', 'garden-prop yard-kitchen-stall');
   node.dataset.ground = '.92';
   const entry = btn('', () => open(null), 'kitchen-stall-entry');
-  entry.setAttribute('aria-label', '打开田边小铺');
+  entry.setAttribute('aria-label', '打开沙沙饭店');
   entry.setAttribute('aria-controls', 'kitchen-dialog');
   entry.setAttribute('aria-haspopup', 'dialog');
   const badge = el('span', 'kitchen-queue-badge');
@@ -266,7 +266,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
       badge.hidden = !first;
       badge.textContent = first ? `${first.name} · ${queue.length} 桌` : '';
       badge.classList.toggle('is-urging', Boolean(queue.some(order => order.mood[0] === 'urge')));
-      entry.setAttribute('aria-label', first ? `打开田边小铺，${first.name}等 ${queue.length} 桌客人` : '打开田边小铺');
+      entry.setAttribute('aria-label', first ? `打开沙沙饭店，${first.name}等 ${queue.length} 桌客人` : '打开沙沙饭店');
       queueLayer.hidden = !queue.length;
       visibility.disconnect();
       queueLayer.replaceChildren(...queue.map((order, index) => {

@@ -24,7 +24,7 @@ import { createMeadowTexture } from './meadow.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.11';
 import { createSurvival } from './garden-survival.js?v=2.5.4';
-import { createFarm } from './garden-farm.js?v=1.12.0';
+import { createFarm } from './garden-farm.js?v=1.12.1';
 import { createEstate } from './garden-estate.js?v=1.0.3';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
