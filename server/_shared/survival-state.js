@@ -1,8 +1,9 @@
 import {
-  BASE_MATERIAL_PRICES, BEAST_INTERVAL_MS, BEAST_FIRST_DELAY_MS, BEAST_WINDOW_MS,
+  BASE_MATERIAL_PRICES, BEAST_INTERVAL_MS, BEAST_FIRST_DELAY_MS, BEAST_SHASHA_XP, BEAST_WINDOW_MS,
   CRAFT_BY_ID, DAY_MS, EDIBLE_EXTRAS, HOUR_MS, HOUSE_LEVELS, REVIVE_COST_COINS,
-  ROOM_FLOORS, ROOM_WALLS, SPELLS, SURVIVAL_ITEMS, TASK_BY_ID, allAlivePets, computeStats, isBeijingNight,
-  pickBeast, skillLevel,
+  ROOM_FLOORS, ROOM_WALLS, SHASHA_LEVEL_XP, SPELLS, SURVIVAL_ITEMS, TASK_BY_ID, WORK_QUEUE_LIMIT,
+  allAlivePets, computeStats, isBeijingNight,
+  pickBeast, skillLevel, workDuration,
 } from '../../tree/survival-rules.mjs';
 import { MATERIALS, PET_IDS, gardenDay } from '../../tree/growth-rules.mjs';
 import { readRoomOutfit } from '../../tree/house-outfit.mjs';
@@ -44,7 +45,13 @@ export function readSurvival(saved, now) {
     armor: has(SURVIVAL_ITEMS, s.equipped?.armor) && SURVIVAL_ITEMS[s.equipped.armor].slot === 'armor' ? s.equipped.armor : null,
   };
   const houseLevel = Number.isSafeInteger(s.houseLevel) ? clamp(s.houseLevel, 0, HOUSE_LEVELS.length) : 0;
-  const activeTask = s.activeTask && has(TASK_BY_ID, s.activeTask.taskId) ? { ...s.activeTask } : null;
+  const activeTask = has(TASK_BY_ID, s.activeTask?.taskId) && Number.isSafeInteger(s.activeTask.endsAt)
+    ? { ...s.activeTask } : null;
+  const taskQueue = activeTask && Array.isArray(s.taskQueue)
+    ? s.taskQueue.slice(0, WORK_QUEUE_LIMIT - 1).filter(id => has(TASK_BY_ID, id)) : [];
+  const workReport = s.workReport ?? {};
+  const gain = Object.fromEntries(Object.entries(workReport.gain ?? {}).filter(([id, count]) =>
+    (has(MATERIALS, id) || has(SURVIVAL_ITEMS, id)) && Number.isSafeInteger(count) && count > 0));
   const activeBeast = s.activeBeast && typeof s.activeBeast.id === 'string' && s.activeBeast.hp > 0 ? { ...s.activeBeast } : null;
   const base = {
     stamina: Number.isFinite(s.stamina) ? s.stamina : 100,
@@ -66,7 +73,14 @@ export function readSurvival(saved, now) {
     unlockedRecipes,
     sleeping: Boolean(s.sleeping),
     eatenPets,
+    shashaXp: Number.isSafeInteger(s.shashaXp) ? clamp(s.shashaXp, 0, SHASHA_LEVEL_XP.at(-1)) : 0,
     activeTask,
+    taskQueue,
+    workReport: {
+      completed: Number.isSafeInteger(workReport.completed) ? clamp(workReport.completed, 0, WORK_QUEUE_LIMIT) : 0,
+      xp: Number.isSafeInteger(workReport.xp) ? clamp(workReport.xp, 0, SHASHA_LEVEL_XP.at(-1)) : 0,
+      gain,
+    },
     activeBeast,
     beastWave: Number.isSafeInteger(s.beastWave) && s.beastWave > 0 ? s.beastWave : 0,
     nextBeastAt: Number.isSafeInteger(s.nextBeastAt) && s.nextBeastAt > 0 ? s.nextBeastAt : now + BEAST_FIRST_DELAY_MS,
@@ -102,13 +116,13 @@ export function tickSurvival(state, now) {
 
   // 有房子且在夜间（或处于睡眠模式）时：沙沙睡觉回体力，柳随风守夜休整回生命
   if (s.houseLevel > 0 && (night || s.sleeping)) {
-    if (!s.sleeping && night) {
+    if (!s.activeTask && !s.sleeping && night) {
       s.sleeping = true;
       changed = true;
     }
-    if (dtHours >= 0.08 && (s.stamina < stats.maxStamina || s.hp < stats.maxHp)) {
+    if (dtHours >= 0.08 && ((!s.activeTask && s.stamina < stats.maxStamina) || s.hp < stats.maxHp)) {
       const rate = stats.sleepRate || 12;
-      const staminaGain = Math.floor(dtHours * rate);
+      const staminaGain = s.activeTask ? 0 : Math.floor(dtHours * rate);
       const hpGain = Math.floor(dtHours * Math.max(8, rate * 0.7));
       if (staminaGain > 0 || hpGain > 0) {
         s.stamina = Math.min(stats.maxStamina, s.stamina + staminaGain);
@@ -154,7 +168,7 @@ export function tickSurvival(state, now) {
     const towerDmg = Math.round(stats.towerAtk * 2.2);
     if (towerDmg > 0) beast.hp -= towerDmg;
     if (beast.hp <= 0) {
-      grantBeastLoot(state, beast, now, s.battleLog, '防御塔齐射自动击退');
+      grantBeastLoot(state, beast, s.battleLog, '防御塔齐射自动击退');
       s.activeBeast = null;
       s.beastArrivedAt = 0;
     } else {
@@ -186,14 +200,23 @@ function eatOnePet(s, beast, prefix) {
   s.battleLog = s.battleLog.slice(0, 12);
 }
 
-function grantBeastLoot(state, beast, now, log, how) {
+function grantShashaXp(survival, xp) {
+  const gained = Math.min(xp, SHASHA_LEVEL_XP.at(-1) - survival.shashaXp);
+  survival.shashaXp += gained;
+  return gained;
+}
+
+function grantBeastLoot(state, beast, log, how, byLiu = false) {
   const s = state.growth.survival;
   state.coins = Math.min(TREASURE_COIN_LIMIT, state.coins + beast.rewardCoins);
   s.inventory['beast-pelt'] = Math.min(TREASURE_COIN_LIMIT, (s.inventory['beast-pelt'] ?? 0) + beast.pelt);
   s.inventory['beast-meat'] = Math.min(TREASURE_COIN_LIMIT, (s.inventory['beast-meat'] ?? 0) + beast.meat);
   state.growth.xp += 18;
-  log.unshift(`${how}「${beast.name}」：+${beast.rewardCoins} 沙币、皮毛×${beast.pelt}、兽肉×${beast.meat}。`);
+  const xp = byLiu && !beast.practice ? grantShashaXp(s, BEAST_SHASHA_XP[beast.id] ?? 0) : 0;
+  const xpText = xp ? `、沙沙经验 +${xp}` : '';
+  log.unshift(`${how}「${beast.name}」：+${beast.rewardCoins} 沙币、皮毛×${beast.pelt}、兽肉×${beast.meat}${xpText}。`);
   s.battleLog = log.slice(0, 12);
+  return xp;
 }
 
 function sourceOf(state, id) {
@@ -236,6 +259,40 @@ export function sellSurvivalMaterial(state, id) {
   return { soldFor: price };
 }
 
+function startWorkTask(survival, taskId, startedAt) {
+  const task = TASK_BY_ID[taskId];
+  const duration = workDuration(task, survival.skills[task.skill]);
+  survival.activeTask = { taskId, skill: task.skill, startedAt, endsAt: startedAt + duration };
+}
+
+export function settleWork(state, now) {
+  const s = state.growth.survival;
+  let changed = false;
+  // 按原计划时间继续排队，让离线期间完成的工作也能一次补齐。
+  while (s.activeTask && s.activeTask.endsAt <= now) {
+    const { taskId, endsAt } = s.activeTask;
+    const task = TASK_BY_ID[taskId];
+    const bonus = Math.floor((skillLevel(s.skills[task.skill]) - 1) / 3);
+    for (const [id, min, max] of task.loot) {
+      const count = randInt(min, max) + (id === 'wood' || id === 'stone' ? bonus : 0);
+      if (!count) continue;
+      const before = getCount(state, id);
+      addCount(state, id, count);
+      const gained = getCount(state, id) - before;
+      if (gained > 0) s.workReport.gain[id] = (s.workReport.gain[id] ?? 0) + gained;
+    }
+    s.skills[task.skill] += task.xp;
+    state.growth.xp += 6;
+    s.workReport.xp += grantShashaXp(s, task.shashaXp);
+    s.workReport.completed += 1;
+    s.activeTask = null;
+    const next = s.taskQueue.shift();
+    if (next) startWorkTask(s, next, endsAt);
+    changed = true;
+  }
+  return changed;
+}
+
 export function applySurvival(state, item, now) {
   const s = state.growth.survival;
   const stats = computeStats(s);
@@ -243,47 +300,39 @@ export function applySurvival(state, item, now) {
   const fail = error => ({ error });
   const ok = (message, extra = {}) => ({ event: { message, ...extra } });
 
-  if (op === 'start-task') {
-    if (!has(TASK_BY_ID, id)) return fail('没有这项技能任务。');
-    if (s.activeTask) return fail('沙沙正在忙碌中，先完成或取消当前任务吧。');
-    const task = TASK_BY_ID[id];
-    if (s.stamina < task.staminaCost) return fail(`体力不足（需要 ${task.staminaCost}，当前 ${s.stamina}），快吃点东西或进屋睡觉吧！`);
+  if (op === 'start-work' || op === 'start-task') {
+    const tasks = op === 'start-task' ? [id] : item.tasks;
+    if (!Array.isArray(tasks) || !tasks.length || tasks.length > WORK_QUEUE_LIMIT
+      || !tasks.every(taskId => has(TASK_BY_ID, taskId))) return fail('请安排有效的工作。');
+    if (s.activeTask) return fail('沙沙正在忙，等这批工作完成后再出发吧。');
+    const cost = tasks.reduce((sum, taskId) => sum + TASK_BY_ID[taskId].staminaCost, 0);
+    if (s.stamina < cost) return fail(`体力不足（需要 ${cost}，当前 ${s.stamina}）。`);
     s.sleeping = false;
-    s.stamina = Math.max(0, s.stamina - task.staminaCost);
-    const lv = skillLevel(s.skills[task.skill] ?? 0);
-    // 技能等级越高耗时越短（最高缩短 40%）
-    const duration = Math.round(task.durationMs * Math.max(0.6, 1 - (lv - 1) * 0.045));
-    s.activeTask = { taskId: id, skill: task.skill, startedAt: now, endsAt: now + duration };
-    return ok(`沙沙开始「${task.name}」，预计 ${Math.max(1, Math.round(duration / 1000))} 秒后完成。`);
+    s.stamina -= cost;
+    s.taskQueue = tasks.slice(1);
+    s.workReport = { completed: 0, xp: 0, gain: {} };
+    startWorkTask(s, tasks[0], now);
+    return ok(`沙沙出发了，共 ${tasks.length} 项工作，完成后自动入库。`);
   }
 
+  // 旧页面点领取时，到期的工作已在读取存档时结算。
   if (op === 'claim-task') {
-    if (!s.activeTask) return fail('当前没有进行中的任务。');
-    if (now < s.activeTask.endsAt) return fail('任务还没完成，再耐心等一小会儿。');
-    const task = TASK_BY_ID[s.activeTask.taskId];
-    const lv = skillLevel(s.skills[task.skill] ?? 0);
-    const bonus = Math.floor((lv - 1) / 3);
-    const gain = {};
-    for (const [mat, min, max] of task.loot) {
-      const qty = randInt(min, max) + (mat === 'wood' || mat === 'stone' ? bonus : 0);
-      if (qty > 0) {
-        addCount(state, mat, qty);
-        gain[mat] = qty;
-      }
-    }
-    s.skills[task.skill] = (s.skills[task.skill] ?? 0) + task.xp;
-    state.growth.xp += 6;
-    s.activeTask = null;
-    const text = Object.entries(gain).map(([k, v]) => `${SURVIVAL_ITEMS[k]?.name ?? MATERIALS[k] ?? k}×${v}`).join('、');
-    return ok(`「${task.name}」完成！获得 ${text || '一些经验'}，${task.skill === 'logging' ? '伐木' : '挖矿'}经验 +${task.xp}。`, { gain });
+    if (s.workReport.completed) return ok('已完成的工作收获已自动入库。');
+    return fail(s.activeTask ? '工作尚未结束，收获会自动入库。' : '当前没有工作可结算。');
   }
 
   if (op === 'cancel-task') {
-    if (!s.activeTask) return fail('当前没有任务可取消。');
-    const task = TASK_BY_ID[s.activeTask.taskId];
-    s.stamina = Math.min(stats.maxStamina, s.stamina + Math.floor(task.staminaCost / 2));
+    if (!s.activeTask) return fail('当前没有工作可取消。');
+    if (id !== s.activeTask.taskId || (item.endsAt != null && item.endsAt !== s.activeTask.endsAt)) {
+      return fail('工作进度已更新，请确认后再取消。');
+    }
+    const queuedCost = s.taskQueue.reduce((sum, taskId) => sum + TASK_BY_ID[taskId].staminaCost, 0);
+    const refund = queuedCost + Math.floor(TASK_BY_ID[s.activeTask.taskId].staminaCost / 2);
+    const before = s.stamina;
+    s.stamina = Math.min(stats.maxStamina, s.stamina + refund);
     s.activeTask = null;
-    return ok('已取消任务，退回一半体力。');
+    s.taskQueue = [];
+    return ok(`已取消剩余工作，退回 ${s.stamina - before} 点体力。`);
   }
 
   if (op === 'craft-item') {
@@ -429,15 +478,15 @@ export function applySurvival(state, item, now) {
 
   if (op === 'house-sleep') {
     if (!s.houseLevel) return fail('先建造一间房子，沙沙才能进屋睡觉哦。');
+    if (s.activeTask) return fail('沙沙正在工作，完成或取消后才能睡觉。');
     s.sleeping = !s.sleeping;
-    if (s.sleeping) s.activeTask = null;
     return ok(s.sleeping ? '沙沙钻进被窝睡着了，正在慢慢恢复体力…' : '沙沙伸了个懒腰醒来了！');
   }
 
   if (op === 'beast-spawn') {
     if (s.activeBeast) return fail('院子里已经有猛兽啦，快迎战吧！');
     s.beastWave += 1;
-    s.activeBeast = pickBeast(s.beastWave);
+    s.activeBeast = { ...pickBeast(s.beastWave), practice: true };
     s.beastArrivedAt = now;
     s.nextBeastAt = now + BEAST_INTERVAL_MS;
     s.battleLog.unshift(`警报！第 ${s.beastWave} 波猛兽「${s.activeBeast.name}」闯进了后院！`);
@@ -480,10 +529,10 @@ export function applySurvival(state, item, now) {
     beast.hp -= totalDmg;
     if (towerDmg > 0) note += `，防御塔补射 ${towerDmg}`;
     if (beast.hp <= 0) {
-      grantBeastLoot(state, beast, now, s.battleLog, '柳随风成功击退');
+      const xp = grantBeastLoot(state, beast, s.battleLog, '柳随风成功击退', true);
       s.activeBeast = null;
       s.beastArrivedAt = 0;
-      return ok(`胜利！柳随风击退了「${beast.name}」，获得 ${beast.rewardCoins} 沙币、皮毛×${beast.pelt}、兽肉×${beast.meat}！`);
+      return ok(`胜利！柳随风击退了「${beast.name}」，获得 ${beast.rewardCoins} 沙币、皮毛×${beast.pelt}、兽肉×${beast.meat}${xp ? `，沙沙经验 +${xp}` : ''}！`);
     }
     // 猛兽反击伤害护卫柳随风
     const slowFactor = Math.max(0.4, 1 - stats.towerSlow - (beast.slowed ? 0.35 : 0));
@@ -494,10 +543,10 @@ export function applySurvival(state, item, now) {
     s.battleLog.unshift(`${note}；${beast.name}反击柳随风，造成 ${beastDmg} 伤害。`);
     s.battleLog = s.battleLog.slice(0, 12);
     if (beast.hp <= 0) {
-      grantBeastLoot(state, beast, now, s.battleLog, '柳随风护盾反杀');
+      const xp = grantBeastLoot(state, beast, s.battleLog, '柳随风护盾反杀', true);
       s.activeBeast = null;
       s.beastArrivedAt = 0;
-      return ok(`柳随风护盾反弹击退了「${beast.name}」！`);
+      return ok(`柳随风护盾反弹击退了「${beast.name}」${xp ? `，沙沙经验 +${xp}` : ''}！`);
     }
     if (s.hp <= 0) {
       s.hp = 15;

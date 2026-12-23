@@ -227,38 +227,47 @@ export const skillLevel = xp => Math.max(1, SKILL_XP_TABLE.filter(n => (xp ?? 0)
 
 export const SKILL_TASKS = [
   {
-    id: 'log-short', skill: 'logging', name: '林边拾伐', durationMs: 30 * 1000, staminaCost: 8, xp: 10,
+    id: 'log-short', skill: 'logging', name: '林边拾伐', durationMs: 30 * 1000, staminaCost: 8, xp: 10, shashaXp: 6,
     desc: '在银杏外林捡拾并砍取少量木材',
     loot: [['wood', 3, 5], ['fruit', 0, 1], ['gold', 0, 1]],
   },
   {
-    id: 'log-mid', skill: 'logging', name: '深林伐木', durationMs: 2 * MINUTE_MS, staminaCost: 16, xp: 24,
+    id: 'log-mid', skill: 'logging', name: '深林伐木', durationMs: 2 * MINUTE_MS, staminaCost: 16, xp: 24, shashaXp: 13,
     desc: '深入山林伐木，收获大量木材与金叶',
     loot: [['wood', 7, 11], ['gold', 1, 3], ['fruit', 1, 2]],
   },
   {
-    id: 'log-deep', skill: 'logging', name: '古木采集', durationMs: 5 * MINUTE_MS, staminaCost: 26, xp: 48,
+    id: 'log-deep', skill: 'logging', name: '古木采集', durationMs: 5 * MINUTE_MS, staminaCost: 26, xp: 48, shashaXp: 21,
     desc: '高强度伐木作业，满载而归',
     loot: [['wood', 14, 20], ['gold', 3, 5], ['fruit', 2, 4]],
   },
   {
-    id: 'mine-beach', skill: 'mining', name: '河滩掘石', durationMs: 30 * 1000, staminaCost: 8, xp: 10,
+    id: 'mine-beach', skill: 'mining', name: '河滩掘石', durationMs: 30 * 1000, staminaCost: 8, xp: 10, shashaXp: 6,
     desc: '挖取石头、沙子与零星煤矿',
     loot: [['stone', 3, 5], ['sand', 3, 5], ['coal', 1, 2]],
   },
   {
-    id: 'mine-shallow', skill: 'mining', name: '浅层矿洞', durationMs: 2 * MINUTE_MS, staminaCost: 18, xp: 26,
+    id: 'mine-shallow', skill: 'mining', name: '浅层矿洞', durationMs: 2 * MINUTE_MS, staminaCost: 18, xp: 26, shashaXp: 13,
     desc: '挖掘煤、铜矿、铁矿与石头沙子',
     loot: [['stone', 3, 6], ['sand', 2, 4], ['coal', 2, 4], ['copper-ore', 2, 4], ['iron-ore', 1, 3]],
   },
   {
-    id: 'mine-deep', skill: 'mining', name: '深层金脉', durationMs: 5 * MINUTE_MS, staminaCost: 28, xp: 52,
+    id: 'mine-deep', skill: 'mining', name: '深层金脉', durationMs: 5 * MINUTE_MS, staminaCost: 28, xp: 52, shashaXp: 21,
     desc: '深入矿脉，采集银矿、金矿与大量金属',
     loot: [['coal', 3, 5], ['copper-ore', 2, 4], ['iron-ore', 2, 4], ['silver-ore', 2, 4], ['gold-ore', 1, 3]],
   },
 ];
 
 export const TASK_BY_ID = Object.fromEntries(SKILL_TASKS.map(t => [t.id, t]));
+
+export const SHASHA_LEVEL_XP = [0, 40, 100, 170, 250, 345, 455, 580, 725, 900];
+export const shashaLevel = (xp = 0) => Math.max(1, SHASHA_LEVEL_XP.filter(n => xp >= n).length);
+export const WORK_QUEUE_LIMIT = 64;
+export const BEAST_SHASHA_XP = { cheetah: 20, tiger: 25, bear: 30, lion: 35, shark: 40 };
+
+export function workDuration(task, skillXp) {
+  return Math.round(task.durationMs * Math.max(0.6, 1 - (skillLevel(skillXp) - 1) * 0.045));
+}
 
 // ---------- 4. 沙沙的房子（3 级外观与建筑） ----------
 export const HOUSE_LEVELS = [
@@ -313,13 +322,14 @@ export function pickBeast(wave = 1) {
 // 计算属性：stamina/sleepRate/foodBonus 归沙沙，hp/mana/atk/def/magicBonus/塔属性归护卫柳随风。
 export function computeStats(survival) {
   const bLv = skillLevel(survival.skills?.building ?? 0);
+  const upgrades = shashaLevel(survival.shashaXp) - 1;
   const wItem = SURVIVAL_ITEMS[survival.equipped?.weapon];
   const aItem = SURVIVAL_ITEMS[survival.equipped?.armor];
-  let maxStamina = 100 + (bLv - 1) * 4;
-  let maxHp = 100 + (bLv - 1) * 6;
-  let maxMana = 60 + (wItem?.maxMana ?? 0);
-  let atk = 10 + (wItem?.atk ?? 0) + (bLv - 1) * 2;
-  let def = 4 + (aItem?.def ?? 0) + Math.floor((bLv - 1) * 1.2);
+  let maxStamina = 100 + (bLv - 1) * 4 + upgrades * 10;
+  let maxHp = 100 + (bLv - 1) * 6 + upgrades * 10;
+  let maxMana = 60 + (wItem?.maxMana ?? 0) + upgrades * 5;
+  let atk = 10 + (wItem?.atk ?? 0) + (bLv - 1) * 2 + upgrades;
+  let def = 4 + (aItem?.def ?? 0) + Math.floor((bLv - 1) * 1.2) + Math.floor(upgrades / 2);
   let magicBonus = wItem?.magicBonus ?? 0;
   let sleepBonus = 0;
   let foodBonus = 0;
