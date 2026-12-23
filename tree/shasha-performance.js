@@ -404,9 +404,9 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
     frames.hidden = true;
     stage.hidden = false;
     const bounds = stage.getBoundingClientRect();
-    const yard = stage.parentElement.getBoundingClientRect();
+    const stageGround = stage.parentElement.getBoundingClientRect();
     const foot = bounds.top + bounds.height * WALK_SOLE;
-    const depth = yard.height ? (yard.bottom - foot) / yard.height * 100 : 0;
+    const depth = stageGround.height ? (stageGround.bottom - foot) / stageGround.height * 100 : 0;
     stage.style.setProperty('--depth-scale', groundScale(depth).toFixed(3));
     let selected = outfit;
     let ready = loadSheet(id, selected);
