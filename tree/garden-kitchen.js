@@ -1,8 +1,8 @@
 import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.2.0';
-import { kitchenStallSvg } from './farm-art.js?v=1.6.0';
+import { kitchenStallSvg } from './farm-art.js?v=1.7.0';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_INTERVAL, KITCHEN_RECIPES, kitchenIngredients, kitchenMood, kitchenQueue,
-} from './kitchen-rules.mjs?v=1.1.0';
+} from './kitchen-rules.mjs?v=1.2.0';
 
 const DISH_IDS = Object.keys(KITCHEN_RECIPES);
 const MOOD_MARK = { new: '…', waiting: '…', urge: '!', ready: '✓' };

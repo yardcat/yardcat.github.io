@@ -4,6 +4,7 @@ import {
 } from '../../tree/farm-rules.mjs';
 import { KITCHEN_DISH_LIMIT, KITCHEN_RECIPES, kitchenIngredients, kitchenQueue, readKitchen } from '../../tree/kitchen-rules.mjs';
 import { computeStats } from '../../tree/survival-rules.mjs';
+import { readEstate, upgradeSpeed } from '../../tree/estate-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
 const has = (obj, key) => typeof key === 'string' && Object.hasOwn(obj, key);
@@ -17,6 +18,12 @@ export function applyFarm(state, payload, now) {
   const farm = readFarm(state.growth.farm, now);
   state.growth.farm = farm;
   const msg = message => ({ event: { message } });
+  // 小院营造升级后，新种下的作物和新养的动物直接按缩短后的时间计算。
+  const estate = readEstate(state.growth.estate);
+  const farmSpeed = upgradeSpeed(estate.upgrades.farm);
+  const ranchSpeed = upgradeSpeed(estate.upgrades.ranch);
+  const cropMs = spec => Math.max(1000, Math.round(spec.growMs * (1 - farmSpeed)));
+  const produceMs = spec => Math.max(1000, Math.round(spec.produceMs * (1 - ranchSpeed)));
 
   if (op === 'cook' || op === 'serve') {
     const kitchen = readKitchen(state.growth.kitchen, now);
@@ -80,8 +87,9 @@ export function applyFarm(state, payload, now) {
     if (farm.plots[slot]) return fail('这块地已经种着作物啦。');
     if (state.coins < spec.seedCost) return fail(`沙币不够买${spec.name}种子（需要 ${spec.seedCost} 沙币）。`);
     state.coins -= spec.seedCost;
-    farm.plots[slot] = { crop, plantedAt: now, readyAt: now + spec.growMs, watered: false };
-    return msg(`种下了${spec.name}，约 ${Math.round(spec.growMs / 60000)} 分钟后成熟。`);
+    const growMs = cropMs(spec);
+    farm.plots[slot] = { crop, plantedAt: now, readyAt: now + growMs, watered: false };
+    return msg(`种下了${spec.name}，约 ${Math.round(growMs / 60000)} 分钟后成熟。`);
   }
 
   if (op === 'water') {
@@ -158,8 +166,9 @@ export function applyFarm(state, payload, now) {
     if (state.coins < spec.cost) return fail(`沙币不够买${spec.name}（需要 ${spec.cost} 沙币）。`);
     state.coins -= spec.cost;
     const uid = `${id}-${now.toString(36).slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
-    farm.animals.push({ id: uid, kind: id, readyAt: now + spec.produceMs, fed: false });
-    return msg(`牧场新来了一只${spec.name}！约 ${Math.round(spec.produceMs / 60000)} 分钟后可收取${spec.productName}。`);
+    const ms = produceMs(spec);
+    farm.animals.push({ id: uid, kind: id, readyAt: now + ms, fed: false });
+    return msg(`牧场新来了一只${spec.name}！约 ${Math.round(ms / 60000)} 分钟后可收取${spec.productName}。`);
   }
 
   if (op === 'feed-animal') {
@@ -186,7 +195,7 @@ export function applyFarm(state, payload, now) {
   const collectAnimal = animal => {
     if (!animal || now < animal.readyAt) return null;
     const spec = RANCH_ANIMALS[animal.kind];
-    animal.readyAt = now + spec.produceMs;
+    animal.readyAt = now + produceMs(spec);
     animal.fed = false;
     farm.products[spec.productId] = (farm.products[spec.productId] ?? 0) + 1;
     return spec;

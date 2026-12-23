@@ -4,14 +4,14 @@ export const KITCHEN_PATIENCE = 45 * MIN;
 export const KITCHEN_DISH_LIMIT = 99;
 
 export const KITCHEN_RECIPES = {
-  scallopedCake: { name: '炉烤麦饼', icon: '🫓', needs: { wheat: 1 }, price: 40 },
-  carrotBun: { name: '金丝萝卜包', icon: '🥟', needs: { wheat: 1, carrot: 1 }, price: 90 },
-  pumpkinPorridge: { name: '南瓜麦香粥', icon: '🥣', needs: { wheat: 1, pumpkin: 1 }, price: 145 },
-  harvestStew: { name: '田畦双蔬煨', icon: '🍲', needs: { carrot: 1, pumpkin: 1 }, price: 160 },
-  fruitPlate: { name: '小院时果盏', icon: '🍧', needs: {}, fruit: true, price: 95 },
-  fruitPie: { name: '蜜果酥', icon: '🥧', needs: { wheat: 1 }, fruit: true, price: 135 },
-  fruitCustard: { name: '鲜奶果羹', icon: '🍮', needs: { milk: 1 }, fruit: true, price: 165 },
-  fruitSalad: { name: '蜜果拌萝卜丝', icon: '🥗', needs: { carrot: 1 }, fruit: true, price: 145 },
+  scallopedCake: { name: '炉烤麦饼', icon: '🫓', needs: { wheat: 1 }, price: 20 },
+  carrotBun: { name: '金丝萝卜包', icon: '🥟', needs: { wheat: 1, carrot: 1 }, price: 40 },
+  pumpkinPorridge: { name: '南瓜麦香粥', icon: '🥣', needs: { wheat: 1, pumpkin: 1 }, price: 64 },
+  harvestStew: { name: '田畦双蔬煨', icon: '🍲', needs: { carrot: 1, pumpkin: 1 }, price: 72 },
+  fruitPlate: { name: '小院时果盏', icon: '🍧', needs: {}, fruit: true, price: 52 },
+  fruitPie: { name: '蜜果酥', icon: '🥧', needs: { wheat: 1 }, fruit: true, price: 68 },
+  fruitCustard: { name: '鲜奶果羹', icon: '🍮', needs: { milk: 1 }, fruit: true, price: 76 },
+  fruitSalad: { name: '蜜果拌萝卜丝', icon: '🥗', needs: { carrot: 1 }, fruit: true, price: 68 },
 };
 
 // 小铺是虚构的跨时代茶棚，台词不是引文。常客各有招牌偏好，其余菜色轮换。

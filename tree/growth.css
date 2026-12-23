@@ -1977,7 +1977,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   padding: .55rem 1.1rem 0;
 }
 .fm-dialog-body { padding-top: .3rem; }
-#liu-close, #shasha-close, #farm-close, #ranch-close, #kitchen-close {
+#liu-close, #shasha-close, #farm-close, #ranch-close, #kitchen-close, #estate-close {
   flex: none;
   display: grid;
   place-items: center;
@@ -1992,7 +1992,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   line-height: 1;
   cursor: pointer;
 }
-#liu-close:hover, #shasha-close:hover, #farm-close:hover, #ranch-close:hover, #kitchen-close:hover { color: var(--ui-text); }
+#liu-close:hover, #shasha-close:hover, #farm-close:hover, #ranch-close:hover, #kitchen-close:hover, #estate-close:hover { color: var(--ui-text); }
 .shasha-dialog-top { justify-content: space-between; }
 .shasha-dialog-label { font-size: .96rem; font-weight: 700; color: var(--ui-text); }
 .fm-seed-grid {
@@ -2137,15 +2137,15 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 
 /* 落点在菜圃后缘，留出右侧候餐队列，用场景深度排序且不盖住前排菜地。 */
 .yard-kitchen-stall {
-  left: calc(var(--field-inset) + var(--field-width) * .04);
+  left: calc(var(--field-inset) + var(--field-width) * .05);
   bottom: calc(var(--field-bottom) + var(--field-width) * .68);
-  width: calc(var(--field-width) * .72);
+  width: calc(var(--field-width) * .62);
 }
 .yard-kitchen-queue {
-  left: calc(var(--field-inset) + var(--field-width) * .765);
+  left: calc(var(--field-inset) + var(--field-width) * .685);
   bottom: calc(var(--field-bottom) + var(--field-width) * .70);
-  width: calc(var(--field-width) * .13);
-  height: calc(var(--field-width) * .30);
+  width: calc(var(--field-width) * .19);
+  height: calc(var(--field-width) * .34);
   pointer-events: none;
 }
 .kitchen-stall-entry {
@@ -2159,19 +2159,19 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   pointer-events: auto;
   cursor: pointer;
 }
-.kitchen-stall-entry svg { display: block; width: 100%; height: auto; filter: var(--yard-light); }
+.kitchen-stall-entry svg { display: block; width: 100%; height: auto; }
 .scene.is-digging .kitchen-stall-entry, .scene.is-digging .kitchen-guest { pointer-events: none; }
 .kitchen-queue-badge {
   position: absolute;
   bottom: 92%;
   left: 50%;
   translate: -50%;
-  padding: .16rem .48rem;
+  padding: .12rem .4rem;
   border: 1px solid #c69b65;
   border-radius: 999px;
   background: #fff0cc;
   color: #624630;
-  font: 700 clamp(.7rem, 1.35cqw, .84rem) / 1.4 var(--serif);
+  font: 700 clamp(.64rem, 1.18cqw, .76rem) / 1.4 var(--serif);
   white-space: nowrap;
   pointer-events: none;
   box-shadow: 0 .12rem .32rem #47332326;
@@ -2181,7 +2181,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   position: absolute;
   left: calc(var(--q) * var(--field-width) * .018);
   bottom: calc(var(--q) * var(--field-width) * .085);
-  width: calc(var(--field-width) * .105);
+  width: calc(var(--field-width) * .115);
   aspect-ratio: 4 / 5;
   padding: 0;
   border: 0;
@@ -2196,12 +2196,12 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .kitchen-guest-sprite, .kitchen-guest-avatar {
   display: block;
   aspect-ratio: 4 / 5;
-  background-image: url('./kitchen-guests.webp?v=1.0.0');
+  background-image: url('./kitchen-guests.webp?v=2.0.0');
   background-repeat: no-repeat;
   background-size: 700% 400%;
 }
 .kitchen-guest-sprite { width: 100%; filter: drop-shadow(0 .12rem .2rem #2e3d2b38); }
-.kitchen-guest-avatar { width: 3.1rem; flex: none; filter: drop-shadow(0 .1rem .18rem #3a2d1f2e); }
+.kitchen-guest-avatar { width: 3.35rem; flex: none; filter: drop-shadow(0 .1rem .18rem #3a2d1f2e); }
 .kitchen-guest-mark {
   position: absolute;
   top: -8%;
@@ -2276,3 +2276,59 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .kitchen-recipe.is-requested { border-color: #d1aa75; }
 .kitchen-recipe button { flex: none; }
 .kitchen-recipe button:disabled { opacity: .52; cursor: default; }
+
+/* 小院营造：摆在场景里的装饰。位置和宽度由 estate-rules.mjs 的 DECOR 表写入行内样式。 */
+.yard-decor {
+  min-width: 1.5rem;
+  filter: brightness(calc(1 - var(--night, 0) * .26));
+}
+.yard-decor svg { display: block; width: 100%; height: auto; overflow: visible; }
+.yard-decor .estate-glow { opacity: calc(.28 + var(--night, 0) * .72); }
+@media (prefers-reduced-motion: no-preference) {
+  .yard-decor .estate-water { animation: estate-water 2.4s ease-in-out infinite; }
+  .yard-decor .estate-pinwheel { animation: estate-pinwheel 3.2s linear infinite; }
+}
+@keyframes estate-water { 0%, 100% { opacity: .6; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
+@keyframes estate-pinwheel { to { transform: rotate(360deg); } }
+
+/* 小院营造与许愿池弹窗内部。 */
+#estate-body h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin: 1rem 0 .45rem;
+  font-size: .95em;
+  font-weight: 750;
+  letter-spacing: .04em;
+  color: var(--ui-text, var(--ink));
+}
+#estate-body h3:first-of-type { margin-top: .2rem; }
+.estate-cd { font-size: .72rem; font-weight: 500; letter-spacing: 0; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.estate-tabs { margin-bottom: .5rem; }
+.estate-decor-list { display: grid; gap: .4rem; }
+.estate-wheel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .42rem;
+}
+.estate-wheel-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .18rem;
+  padding: .5rem .3rem .4rem;
+  border: 1px solid var(--ui-line);
+  border-radius: .95rem;
+  background: var(--ios-glass-card, #fff9ef);
+  color: var(--ui-text);
+  font-size: .74rem;
+  transition: box-shadow .12s ease, transform .12s ease, border-color .12s ease;
+}
+.estate-wheel-cell .treasure-icon { --treasure-icon-size: 3.4rem; }
+.estate-wheel-cell.is-active { border-color: #d2a45c; box-shadow: 0 0 0 2px #d2a45c44; transform: translateY(-2px); }
+.estate-wheel-cell.is-winner { border-color: #c88a3d; background: #fff2d6; box-shadow: 0 0 0 3px #e7b35a55; }
+.estate-wheel-actions { display: flex; gap: .45rem; margin-top: .55rem; }
+.estate-wheel-actions .growth-action, .estate-wheel-actions .estate-refresh { flex: 1 1 0; }
+.estate-merchant-info { display: flex; align-items: center; gap: .45rem; }
+.estate-merchant-info .treasure-icon { --treasure-icon-size: 2.4rem; }

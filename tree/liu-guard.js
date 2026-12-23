@@ -1,4 +1,4 @@
-import { GUARD_COPY } from './garden-copy.mjs?v=1.6.0';
+import { GUARD_COPY } from './garden-copy.mjs?v=1.7.0';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 

@@ -5,6 +5,7 @@ import { applyActivity, readActivities } from './garden-activities.js';
 import { readSurvival } from './survival-state.js';
 import { readFarm } from '../../tree/farm-rules.mjs';
 import { readKitchen } from '../../tree/kitchen-rules.mjs';
+import { readEstate } from '../../tree/estate-rules.mjs';
 
 const gifts = { dog: 'bone', cat: 'shell', panda: 'pebble', capybara: 'old-coin', otter: 'glass' };
 const count = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
@@ -41,7 +42,8 @@ export function readGrowth(state, now) {
   return { xp: count(saved.xp), bonds, swing, daily, memories: [...(saved.memories ?? [])],
     ...readActivities(saved, state.visitorLog),
     survival: readSurvival(saved.survival, now),
-    farm: readFarm(saved.farm, now), kitchen: readKitchen(saved.kitchen, now) };
+    farm: readFarm(saved.farm, now), kitchen: readKitchen(saved.kitchen, now),
+    estate: readEstate(saved.estate) };
 }
 
 // 只操作待提交的快照。扣料、奖励和纪念跟随同一个 revision 保存，冲突时整份丢弃。

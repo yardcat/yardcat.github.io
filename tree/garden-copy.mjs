@@ -431,6 +431,28 @@ export const STORY_COPY = {
     '木屋最后一颗钉子敲下去，屋檐下刚好能坐两个人。以后下雨也有地方等你啦。',
   ],
 };
+// 小院营造：设施名称、装饰名称与说明。服务端结算提示也读这里的名字。
+export const ESTATE_COPY = {
+  upgrades: {
+    farm: { name: '菜圃梯田', effect: '作物成熟时间' },
+    ranch: { name: '牧场围栏', effect: '产物产出时间' },
+  },
+  decor: {
+    'street-lamp': { name: '暖光路灯', caption: '入夜自动亮起，把石径照得暖暖的。' },
+    'stone-lantern': { name: '石灯笼', caption: '从河边捡来的青石凿成，灯芯是一小截蜡烛。' },
+    'flowerbed': { name: '木框花坛', caption: '四季换着开，冬天会覆上一层薄雪。' },
+    'bench': { name: '柳木长椅', caption: '坐在树下听风铃，抬头就是金黄的树冠。' },
+    'mailbox': { name: '绿色邮筒', caption: '偶尔会有远方寄来的明信片。' },
+    'pinwheel': { name: '彩色风车', caption: '河风一吹就转个不停。' },
+    'birdbath': { name: '鸟浴盆', caption: '院里的麻雀有了自己的小池子。' },
+    'telescope': { name: '观星望远镜', caption: '天气好的夜里，能看见河对岸的灯火。' },
+    'bonsai': { name: '金色盆景', caption: '一株袖珍银杏，秋来比大树先黄。' },
+    'koi-pond': { name: '锦鲤池', caption: '几尾小锦鲤在睡莲下慢慢游。' },
+    'fountain': { name: '喷水雕塑', caption: '水花一刻不停地落在石盆里，入夜会亮起水灯。' },
+    'gazebo': { name: '竹影凉亭', caption: '遮风挡雨的小亭子，柳随风喜欢在这里喝茶。' },
+    'pool': { name: '小游泳池', caption: '夏天沙沙和动物们泡在里头，水花四溅。' },
+  },
+};
 export const RIVER_COPY = {
   iceDraw: '用指尖写字或画画，也可以点一下印上雪花。',
   snow: '拂去雪堆，找到埋在下面的小宝物。',

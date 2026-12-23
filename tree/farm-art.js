@@ -291,48 +291,47 @@ function orchardFruit([shape, color, edge], shadow) {
 }
 
 export function kitchenStallSvg() {
-  const defs = grad('ksWall', [[0, '#d9b58a'], [.55, '#c69a6d'], [1, '#a9794f']], 0, 0, 0, 1)
-    + grad('ksRoof', [[0, '#bd7565'], [.6, '#a4574b'], [1, '#82423b']])
-    + grad('ksGlow', [[0, '#ffe6ad'], [.6, '#efc382'], [1, '#c9975d']])
-    + `<clipPath id="ksCut"><path d="M7 51Q17 32 27 20Q90 3 153 20Q163 32 173 51Z"/></clipPath>`;
-  const stripes = [37, 57, 79, 101, 123, 143].map(x =>
-    `<path d="M${x} 51Q${x - 2} 29 ${x + 5} 16L${x + 13} 15Q${x + 5} 31 ${x + 8} 51Z" fill="#ecd1a8" opacity=".8"/>`).join('');
-  const scallops = 'M7 50Q90 58 173 50V55Q165 63 157 56Q149 63 141 56Q133 63 125 56Q117 63 109 56Q101 63 93 56Q85 63 77 56Q69 63 61 56Q53 63 45 56Q37 63 29 56Q21 63 13 56Q9 60 7 55Z';
-  return makeSvg(180, 132, defs, oval(90, 122, 83, 7.5, '#30412b3d')
-    + rect(24, 58, 7, 53, 2, '#a77850', 'stroke="#72513b" stroke-width="1.4"')
-    + rect(149, 58, 7, 53, 2, '#a77850', 'stroke="#72513b" stroke-width="1.4"')
-    + rect(25, 53, 130, 58, 5, 'url(#ksWall)', 'stroke="#70503b" stroke-width="1.8"')
-    + path('M43 54V109M62 54V109M104 54V109M122 54V109', 'none', 1.1, '#79563e', 'opacity=".28"')
-    + rect(37, 60, 81, 40, 4, '#5d4436', 'stroke="#765744" stroke-width="1.6"')
-    + rect(41, 64, 73, 32, 2, 'url(#ksGlow)')
-    + oval(60, 86, 19, 3.8, '#a97b50')
-    + rect(48, 78, 27, 9, 3, '#d7b17b', 'stroke="#86633f" stroke-width="1.2"')
-    + oval(61.5, 78, 14, 4, '#ecd3a4', 'stroke="#86633f" stroke-width="1.2"')
-    + line('M49 82H74', '#b18b59', 1.1) + line('M61.5 74V83', '#a37e50', 1)
-    + line('M53 73Q49 69 53 65M64 72Q60 68 64 64', '#fff4d9', 2, 'stroke-linecap="round"')
-    + oval(99, 86, 12, 3.4, '#a97b50') + oval(99, 84, 9.5, 2.6, '#f1e4c8', 'stroke="#8a6a48" stroke-width="1"')
-    + oval(96, 83, 2.6, 1.9, '#e28d59') + oval(101.5, 82.5, 2.6, 1.9, '#f0bf67')
-    + rect(124, 64, 24, 30, 3, '#f1dfbb', 'stroke="#7f5c40" stroke-width="1.3"')
-    + line('M129 71H143M129 76H141M129 81H143M129 86H139', '#b28b62', 1.5)
-    + line('M151 63V75', '#76503b', 1.1)
-    + oval(157, 81, 6.5, 8, '#c85a48', 'stroke="#7d342b" stroke-width="1.4"') + line('M157 73V89', '#d4a054', 1.2)
-    + rect(155, 71, 4, 2.5, 1, '#c99d55') + rect(155, 88.5, 4, 2.5, 1, '#c99d55')
-    + path('M7 51Q17 32 27 20Q90 3 153 20Q163 32 173 51Q90 59 7 51Z', 'url(#ksRoof)', 2, '#7a433b')
-    + `<g clip-path="url(#ksCut)">${stripes}</g>`
-    + path('M27 21Q90 5 153 21', 'none', 2.2, '#d99a86', 'opacity=".55"')
-    + path('M11 48Q90 56 169 48', 'none', 2, '#7a433b', 'opacity=".35"')
-    + path(scallops, '#f0dab6', 1.4, '#8f5b48')
-    + rect(20, 94, 140, 16, 3, '#c09164', 'stroke="#6f5039" stroke-width="1.7"')
-    + path('M22 95Q90 100 158 95', 'none', 1.7, '#f0d5b0', 'opacity=".7"')
-    + rect(27, 108, 126, 7, 2, '#a97b51', 'stroke="#6f5039" stroke-width="1.3"')
-    + rect(43, 95, 94, 17, 5, '#714a36', 'stroke="#e6c38b" stroke-width="1.4"')
-    + rect(46, 97.5, 88, 12, 3, 'none', 'stroke="#c89c63" stroke-width=".8"')
-    + '<text x="90" y="107.4" font-size="12.6" font-weight="700" font-family="serif" letter-spacing="1.2" fill="#fff0ce" text-anchor="middle">田边小铺</text>'
-    + path('M14 109Q6 95 15 91Q22 98 19 110Z', '#7fa964', 1.3, '#47653c')
-    + path('M19 109Q27 96 34 101Q29 109 21 110Z', '#98bd78', 1.2, '#47653c')
-    + path('M13 108H28L25 117Q20 119 16 117Z', '#b77f55', 1.4, '#6f5039')
-    + snow('M29 20Q90 5 151 20', 5.5)
-    + snow('M65 57Q90 54 116 57', 4));
+  // 平涂矢量：统一 2px 深棕描边与低饱和色块，去掉渐变和贴图噪点，缩小后仍清晰。
+  const outline = '#6b4937';
+  const edge = `stroke="${outline}" stroke-width="2" stroke-linejoin="round"`;
+  const stripes = [44, 66, 90, 114, 136].map(x =>
+    `<path d="M${x} 50Q${x - 1} 32 ${x + 6} 18L${x + 17} 18Q${x + 9} 34 ${x + 10} 51Z" fill="#edd4ac"/>`).join('');
+  const scallops = 'M8 50Q90 58 172 50V55Q164 63 156 56Q148 63 140 56Q132 63 124 56Q116 63 108 56Q100 63 92 56Q84 63 76 56Q68 63 60 56Q52 63 44 56Q36 63 28 56Q20 63 12 56Q9 59 8 55Z';
+  return makeSvg(180, 132, '', oval(90, 122, 82, 7, '#31472f2e')
+    + rect(24, 59, 7, 52, 2, '#9d6f49', `stroke="${outline}" stroke-width="1.8"`)
+    + rect(149, 59, 7, 52, 2, '#9d6f49', `stroke="${outline}" stroke-width="1.8"`)
+    + rect(25, 54, 130, 57, 4, '#e3c79e', edge)
+    + path('M34 55V108M146 55V108', 'none', 1.2, '#b89364')
+    + rect(37, 60, 81, 39, 3, '#644a3c', `stroke="${outline}" stroke-width="1.7"`)
+    + rect(41, 64, 73, 31, 2, '#f7dfb2', `stroke="${outline}" stroke-width="1.2"`)
+    + rect(44, 88, 67, 5, 1, '#c08d5b', `stroke="${outline}" stroke-width="1"`)
+    + oval(59, 87, 17, 3.4, '#b38355')
+    + rect(47, 78, 26, 9, 2, '#e8cc9e', `stroke="${outline}" stroke-width="1.2"`)
+    + oval(60, 78, 13, 4, '#f4e4c5', `stroke="${outline}" stroke-width="1.2"`)
+    + line('M48 82H72', '#b89563', 1.2) + line('M60 74V83', '#a98457', 1)
+    + path('M52 73Q49 69 53 66M63 72Q60 68 64 65', 'none', 2.1, '#fff8e6')
+    + oval(98, 87, 11, 3.2, '#b38355') + oval(98, 85, 9, 2.5, '#f6ecd5', `stroke="${outline}" stroke-width="1"`)
+    + oval(95, 84, 2.5, 1.8, '#dc8a5a') + oval(101, 83.5, 2.5, 1.8, '#e9b85f')
+    + rect(124, 64, 24, 30, 3, '#f5e6c8', `stroke="${outline}" stroke-width="1.4"`)
+    + line('M129 71H143M129 76H141M129 81H143M129 86H139', '#b58f65', 1.6)
+    + line('M151 62V74', outline, 1.2)
+    + oval(157, 81, 6, 8, '#c85d4b', `stroke="${outline}" stroke-width="1.5"`)
+    + line('M157 73V89', '#e0b15d', 1.2) + rect(155, 71, 4, 3, 1, '#e0b15d') + rect(155, 88, 4, 3, 1, '#e0b15d')
+    + path('M8 51Q18 30 28 19Q90 4 152 19Q162 30 172 51Z', '#b56555', 2, outline)
+    + stripes
+    + path('M8 51Q90 58 172 51Q90 54 8 51Z', 'none', 1.8, outline, 'opacity=".45"')
+    + path(scallops, '#f2dab6', 1.6, outline)
+    + rect(20, 94, 140, 16, 3, '#b8885b', edge)
+    + path('M22 96Q90 101 158 96', 'none', 1.7, '#e8c99d')
+    + rect(27, 109, 126, 6, 2, '#9d6f49', `stroke="${outline}" stroke-width="1.4"`)
+    + rect(43, 95, 94, 17, 4, '#744d39', `stroke="${outline}" stroke-width="1.6"`)
+    + rect(46, 97.5, 88, 12, 2, 'none', 'stroke="#e2bd86" stroke-width="1"')
+    + '<text x="90" y="107.3" font-size="12.4" font-weight="700" font-family="serif" letter-spacing="1.4" fill="#fff2d4" text-anchor="middle">田边小铺</text>'
+    + path('M14 109Q7 95 15 91Q22 98 19 110Z', '#82a966', 1.4, '#47653c')
+    + path('M19 109Q27 96 33 101Q29 109 21 110Z', '#9dc07c', 1.3, '#47653c')
+    + path('M13 108H27L24 117Q20 119 16 117Z', '#b88358', 1.5, outline)
+    + snow('M30 19Q90 6 150 19', 5.2)
+    + snow('M64 57Q90 54 117 57', 3.6));
 }
 
 // 作物各生长阶段绘本图标

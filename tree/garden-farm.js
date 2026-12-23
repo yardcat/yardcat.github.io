@@ -4,8 +4,9 @@ import {
 } from './farm-rules.mjs?v=1.2.0';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchPenSvg,
-} from './farm-art.js?v=1.6.0';
-import { createKitchen } from './garden-kitchen.js?v=1.1.0';
+} from './farm-art.js?v=1.7.0';
+import { createKitchen } from './garden-kitchen.js?v=1.2.0';
+import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.1';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
 // 旧作物沿用图集，新品种走矢量插画。
@@ -94,6 +95,11 @@ export function createFarm(scene, hooks) {
 
   const now = () => Date.now() + clockOffset;
   const farmState = () => snapshot?.growth?.farm;
+  // 小院营造的设施等级会缩短收获时间，这里只改展示，结算仍由服务端按同一规则计算。
+  const speed = () => {
+    const upgrades = readEstate(snapshot?.growth?.estate).upgrades;
+    return { farm: upgradeSpeed(upgrades.farm), ranch: upgradeSpeed(upgrades.ranch) };
+  };
 
   function activeStatus() {
     if (kitchenDialog?.open) return kitchenStatus;
@@ -251,7 +257,7 @@ export function createFarm(scene, hooks) {
         if (withSelected && !locked) choice.setAttribute('aria-pressed', String(selectedCrop === crop.id));
         if (locked) choice.classList.add('is-locked');
         choice.append(cropArt(crop.id, 'ready'), el('strong', '', crop.name), el('small', '', locked
-          ? `🔒 ${crop.unlockCost} 币解锁` : `${crop.seedCost}币 · ${Math.round(crop.growMs / 60000)}分`));
+          ? `🔒 ${crop.unlockCost} 币解锁` : `${crop.seedCost}币 · ${Math.round(crop.growMs * (1 - speed().farm) / 60000)}分`));
         const effects = [crop.stamina && `体+${crop.stamina}`, crop.hp && `命+${crop.hp}`, crop.mana && `法+${crop.mana}`].filter(Boolean).join(' ');
         if (crop.fruit) choice.append(el('small', 'fm-fruit-effects', effects));
         if (locked) choice.setAttribute('aria-label', `解锁${crop.name}，需要 ${crop.unlockCost} 沙币${crop.fruit ? `，食用效果：${effects}` : ''}`);
@@ -360,11 +366,11 @@ export function createFarm(scene, hooks) {
           card.classList.add('is-locked');
           info.append(
             el('small', '', `🔒 解锁 ${spec.unlockCost} 沙币 · 领养 ${spec.cost} 沙币`),
-            el('small', '', `每 ${Math.round(spec.produceMs / 60000)} 分产${spec.productName}（售 ${spec.productPrice}）`),
+            el('small', '', `每 ${Math.round(spec.produceMs * (1 - speed().ranch) / 60000)} 分产${spec.productName}（售 ${spec.productPrice}）`),
           );
           card.append(iconWrap, info, btn(`解锁 ${spec.unlockCost}`, () => run({ op: 'unlock-animal', id: spec.id }), 'growth-pick'));
         } else {
-          info.append(el('small', '', `${advanced ? '已解锁 · ' : ''}每 ${Math.round(spec.produceMs / 60000)} 分产${spec.productName}（售 ${spec.productPrice}）`));
+          info.append(el('small', '', `${advanced ? '已解锁 · ' : ''}每 ${Math.round(spec.produceMs * (1 - speed().ranch) / 60000)} 分产${spec.productName}（售 ${spec.productPrice}）`));
           const buy = btn('领养', () => run({ op: 'buy-animal', id: spec.id }), 'growth-action yard-recipe-btn');
           buy.disabled = f.animals.length >= RANCH_CAPACITY || (snapshot.coins ?? 0) < spec.cost;
           card.append(iconWrap, info, buy);

@@ -1,4 +1,4 @@
-import { GROWTH_COPY as copy, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.6.0';
+import { GROWTH_COPY as copy, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.7.0';
 import { BOND_GAIN, BOND_MARKS, LEVEL_XP, PET_IDS, XP, bondStage, gardenDay, levelOf } from './growth-rules.mjs?v=1.1.0';
 import { addControls, describe } from './growth-ui.js?v=1.0.1';
 import { createWorkshop } from './garden-workshop.js?v=1.4.2';

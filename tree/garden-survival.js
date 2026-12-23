@@ -4,7 +4,7 @@ import {
   SURVIVAL_ITEMS, TASK_BY_ID, computeHouseRating, computeStats, isBeijingNight, skillLevel,
 } from './survival-rules.mjs?v=1.3.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.6.0';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.7.0';
 import { beastSvg, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.4.0';
 import { ROOM_FURNITURE, createHouseRoom } from './house-room.js?v=1.2.4';
 import { CLOTH_COLORS, ROOM_PARTS, ROOM_PRESETS, readRoomOutfit, roomDefault } from './house-outfit.mjs?v=1.1.1';

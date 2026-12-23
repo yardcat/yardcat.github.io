@@ -1,4 +1,4 @@
-import { ANIMAL_COPY, GROWTH_COPY } from './garden-copy.mjs?v=1.6.0';
+import { ANIMAL_COPY, GROWTH_COPY } from './garden-copy.mjs?v=1.7.0';
 import { bondStage } from './growth-rules.mjs?v=1.1.0';
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 

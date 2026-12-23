@@ -1,4 +1,4 @@
-import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.6.0';
+import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.7.0';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.1';
 
 // 起点留给沙沙和小狗相遇，沿石径绕行。
