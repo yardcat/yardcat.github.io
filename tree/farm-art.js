@@ -315,13 +315,20 @@ function orchardFruit([shape, color, edge], shadow) {
 }
 
 export function kitchenStallSvg() {
-  // 平涂矢量：统一 2px 深棕描边与低饱和色块，去掉渐变和贴图噪点，缩小后仍清晰。
+  // 店身随天色变暗，灯光单独绘制，窗口、灯笼和招牌仍能在夜里发亮。
+  const id = `kl${++fmSeq}_`;
+  const glow = (name, stops) => `<radialGradient id="${id + name}">${stops
+    .map(([offset, color, opacity]) => `<stop offset="${offset}" stop-color="${color}" stop-opacity="${opacity}"/>`)
+    .join('')}</radialGradient>`;
+  const defs = glow('ground', [[0, '#ffd786', '.56'], [.50, '#f6ad58', '.34'], [1, '#e79948', '0']])
+    + glow('halo', [[0, '#fff3aa', '.69'], [.28, '#ffd078', '.40'], [1, '#ff9b48', '0']])
+    + grad(id + 'window', [[0, '#fff4c5'], [.54, '#ffce74', .61], [1, '#e69741', .22]]);
   const outline = '#6b4937';
   const edge = `stroke="${outline}" stroke-width="2" stroke-linejoin="round"`;
   const stripes = [44, 66, 90, 114, 136].map(x =>
     `<path d="M${x} 50Q${x - 1} 32 ${x + 6} 18L${x + 17} 18Q${x + 9} 34 ${x + 10} 51Z" fill="#edd4ac"/>`).join('');
   const scallops = 'M8 50Q90 58 172 50V55Q164 63 156 56Q148 63 140 56Q132 63 124 56Q116 63 108 56Q100 63 92 56Q84 63 76 56Q68 63 60 56Q52 63 44 56Q36 63 28 56Q20 63 12 56Q9 59 8 55Z';
-  return makeSvg(180, 132, '', oval(90, 122, 82, 7, '#31472f2e')
+  const structure = oval(90, 122, 82, 7, '#31472f2e')
     + rect(24, 59, 7, 52, 2, '#9d6f49', `stroke="${outline}" stroke-width="1.8"`)
     + rect(149, 59, 7, 52, 2, '#9d6f49', `stroke="${outline}" stroke-width="1.8"`)
     + rect(25, 54, 130, 57, 4, '#e3c79e', edge)
@@ -355,7 +362,24 @@ export function kitchenStallSvg() {
     + path('M19 109Q27 96 33 101Q29 109 21 110Z', '#9dc07c', 1.3, '#47653c')
     + path('M13 108H27L24 117Q20 119 16 117Z', '#b88358', 1.5, outline)
     + snow('M30 19Q90 6 150 19', 5.2)
-    + snow('M64 57Q90 54 117 57', 3.6));
+    + snow('M64 57Q90 54 117 57', 3.6);
+
+  const groundLight = oval(86, 122, 75, 14, `url(#${id}ground)`)
+    + oval(155, 120, 26, 8, `url(#${id}ground)`);
+  const lamps = rect(42, 65, 71, 29, 2, `url(#${id}window)`, 'opacity=".52"')
+    + oval(78, 82, 50, 27, `url(#${id}halo)`, 'opacity=".56"')
+    + line('M42 65H112', '#fff0a8', 1.4)
+    + line('M26 95Q90 99 154 95', '#ffc873', 1.65)
+    + oval(90, 106, 54, 13, `url(#${id}halo)`, 'opacity=".35"')
+    + oval(157, 81, 24, 27, `url(#${id}halo)`)
+    + oval(157, 81, 4.8, 6.6, '#ffd178')
+    + line('M157 76V86', '#fff1aa', 1.6)
+    + '<text x="90" y="107.3" font-size="12.4" font-weight="700" font-family="serif" letter-spacing="1.4" fill="#fff4c5" text-anchor="middle">沙沙饭店</text>';
+  return makeSvg(180, 132, defs,
+    `<g class="kitchen-stall-light">${groundLight}</g>
+     <g class="kitchen-stall-body">${structure}</g>
+     <g class="kitchen-stall-light">${lamps}</g>`,
+  );
 }
 
 // 作物各生长阶段绘本图标

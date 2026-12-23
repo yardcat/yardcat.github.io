@@ -2292,7 +2292,19 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+.kitchen-stall-body {
   filter: brightness(calc(1 - var(--night, 0) * .42)) saturate(calc(1 - var(--night, 0) * .14));
+}
+.yard-kitchen-stall { --kitchen-lamp-glow: min(1, calc(.06 + var(--night, 0) * 1.48)); }
+.scene[data-period="dusk"] .yard-kitchen-stall {
+  --kitchen-lamp-glow: clamp(.32, calc(.12 + var(--night, 0) * 1.48), 1);
+}
+.kitchen-stall-light {
+  opacity: var(--kitchen-lamp-glow);
+  pointer-events: none;
 }
 .scene.is-digging .kitchen-stall-entry, .scene.is-digging .kitchen-guest { pointer-events: none; }
 .kitchen-queue-badge {

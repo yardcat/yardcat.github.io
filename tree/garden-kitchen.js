@@ -1,5 +1,5 @@
 import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.5.0';
-import { kitchenStallSvg } from './farm-art.js?v=1.10.0';
+import { kitchenStallSvg } from './farm-art.js?v=1.11.0';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_FINE, KITCHEN_RECIPES, kitchenIngredients, kitchenMood, kitchenQueue,
   kitchenRating, kitchenStock, nextKitchenArrival, planKitchenOrder, readKitchen,

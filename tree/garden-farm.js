@@ -4,8 +4,8 @@ import {
 } from './farm-rules.mjs?v=1.5.0';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchFeederSvg, ranchPenSvg,
-} from './farm-art.js?v=1.10.0';
-import { createKitchen } from './garden-kitchen.js?v=1.7.2';
+} from './farm-art.js?v=1.11.0';
+import { createKitchen } from './garden-kitchen.js?v=1.7.3';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
