@@ -273,9 +273,13 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     return change('survival', item);
   }
 
-  function farm(item) {
-    if (changing || !saved) return hooks.onGrowthError?.(changing ? '宝箱正在更新，请稍后再试。' : '请先同步后院。');
-    return change('farm', item);
+  function farm(item, status) {
+    if (changing || !saved) {
+      const message = changing ? '宝箱正在更新，请稍后再试。' : '请先同步后院。';
+      if (status) status.textContent = message;
+      return hooks.onGrowthError?.(message);
+    }
+    return change('farm', item, status ?? feedback);
   }
 
   function quotaNow() {

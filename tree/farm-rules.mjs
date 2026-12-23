@@ -6,6 +6,34 @@ export const WATER_SPEED_RATIO = 0.25;
 export const FEED_SPEED_RATIO = 0.35;
 const MIN = 60 * 1000;
 
+// 果实既能直接食用，也能当作小铺的鲜果食材；价目与恢复值在这里统一维护。
+const ORCHARD = Object.fromEntries([
+  // ID、名称、图标、解锁费、种子费、成熟分钟、售价、体力、生命、法力
+  ['tangerine', '蜜橘', '🍊', 65, 22, 24, 64, 24, 10, 12],
+  ['pear', '秋月梨', '🍐', 70, 24, 26, 70, 30, 16, 0],
+  ['redApple', '红苹果', '🍎', 85, 26, 30, 79, 34, 18, 0],
+  ['greenApple', '青苹果', '🍏', 90, 27, 32, 84, 25, 10, 20],
+  ['lemon', '香柠檬', '🍋', 90, 27, 30, 82, 12, 6, 30],
+  ['lime', '青柠', '🍋‍🟩', 95, 28, 34, 88, 16, 10, 28],
+  ['apricot', '金杏', '🍑', 100, 29, 36, 92, 22, 27, 8],
+  ['plum', '乌李', '🟣', 105, 30, 38, 96, 20, 20, 22],
+  ['peach', '水蜜桃', '🍑', 115, 32, 42, 104, 38, 24, 6],
+  ['persimmon', '甜柿', '🟠', 125, 34, 44, 110, 34, 30, 0],
+  ['banana', '蜜蕉', '🍌', 130, 36, 46, 118, 46, 10, 8],
+  ['blueberry', '蓝莓', '🫐', 140, 37, 48, 124, 18, 12, 36],
+  ['raspberry', '覆盆子', '🔴', 150, 39, 50, 132, 26, 26, 24],
+  ['mulberry', '桑葚', '🟣', 155, 40, 52, 138, 24, 25, 28],
+  ['hawthorn', '山楂', '🔴', 160, 42, 54, 144, 22, 34, 18],
+  ['kiwi', '猕猴桃', '🥝', 175, 45, 58, 156, 30, 28, 28],
+  ['cherry', '红樱桃', '🍒', 185, 47, 62, 165, 28, 38, 22],
+  ['grapefruit', '红心柚', '🍊', 195, 50, 66, 180, 37, 20, 35],
+  ['mango', '蜜芒', '🥭', 205, 54, 70, 195, 50, 18, 26],
+  ['pineapple', '菠萝', '🍍', 220, 58, 76, 216, 44, 24, 36],
+  ['pomegranate', '红石榴', '🔴', 235, 64, 84, 242, 26, 48, 32],
+].map(([id, name, glyph, unlockCost, seedCost, minutes, sellCoins, stamina, hp, mana]) => [id, {
+  id, name, glyph, unlockCost, seedCost, growMs: minutes * MIN, sellCoins, stamina, hp, mana, fruit: true,
+}]));
+
 export const CROPS = {
   wheat: {
     id: 'wheat', name: '小麦', glyph: '🌾',
@@ -34,7 +62,7 @@ export const CROPS = {
   },
   strawberry: {
     id: 'strawberry', name: '草莓', glyph: '🍓',
-    seedCost: 35, growMs: 55 * MIN, sellCoins: 108,
+    fruit: true, unlockCost: 110, seedCost: 35, growMs: 55 * MIN, sellCoins: 108,
     stamina: 32, hp: 20, mana: 18,
     bonusMaterial: 'fruit', bonusCount: 1,
     desc: '香甜多汁，附赠树果材料并回体力法力。',
@@ -49,14 +77,14 @@ export const CROPS = {
   // 高级作物：先用沙币永久解锁，之后才能播种，收益和回复都高于普通作物。
   grape: {
     id: 'grape', name: '葡萄', glyph: '🍇',
-    unlockCost: 120, seedCost: 45, growMs: 60 * MIN, sellCoins: 150,
+    fruit: true, unlockCost: 120, seedCost: 45, growMs: 60 * MIN, sellCoins: 150,
     stamina: 34, hp: 18, mana: 24,
     bonusMaterial: 'fruit', bonusCount: 2,
     desc: '高级作物。香甜多汁的葡萄，成熟附赠 2 份树果材料。',
   },
   watermelon: {
     id: 'watermelon', name: '西瓜', glyph: '🍉',
-    unlockCost: 240, seedCost: 72, growMs: 90 * MIN, sellCoins: 260,
+    fruit: true, unlockCost: 240, seedCost: 72, growMs: 90 * MIN, sellCoins: 260,
     stamina: 58, hp: 26, mana: 0,
     desc: '高级作物。沙瓤大西瓜，解暑又饱腹，卖价可观。',
   },
@@ -66,9 +94,11 @@ export const CROPS = {
     stamina: 20, hp: 40, mana: 48,
     desc: '高级作物。珍贵的林间灵芝，大补生命与法力。',
   },
+  ...ORCHARD,
 };
 
 export const CROP_LIST = Object.values(CROPS);
+export const FRUIT_LIST = CROP_LIST.filter(crop => crop.fruit).sort((a, b) => a.unlockCost - b.unlockCost);
 
 export const RANCH_ANIMALS = {
   cow: {
@@ -103,14 +133,8 @@ export const RANCH_ANIMALS = {
 };
 
 export const FARM_PRODUCTS = {
-  wheat: { id: 'wheat', name: '小麦', glyph: '🌾', price: 24, stamina: 18, hp: 5, mana: 0 },
-  carrot: { id: 'carrot', name: '胡萝卜', glyph: '🥕', price: 36, stamina: 26, hp: 10, mana: 0 },
-  sunflower: { id: 'sunflower', name: '向日葵', glyph: '🌻', price: 52, stamina: 10, hp: 6, mana: 16 },
-  pumpkin: { id: 'pumpkin', name: '南瓜', glyph: '🎃', price: 78, stamina: 40, hp: 18, mana: 0 },
-  strawberry: { id: 'strawberry', name: '草莓', glyph: '🍓', price: 108, stamina: 32, hp: 20, mana: 18 },
-  grape: { id: 'grape', name: '葡萄', glyph: '🍇', price: 150, stamina: 34, hp: 18, mana: 24 },
-  watermelon: { id: 'watermelon', name: '西瓜', glyph: '🍉', price: 260, stamina: 58, hp: 26, mana: 0 },
-  lingzhi: { id: 'lingzhi', name: '灵芝', glyph: '🍄', price: 380, stamina: 20, hp: 40, mana: 48 },
+  ...Object.fromEntries(CROP_LIST.filter(crop => crop.sellCoins > 0)
+    .map(({ id, name, glyph, sellCoins, stamina, hp, mana }) => [id, { id, name, glyph, price: sellCoins, stamina, hp, mana }])),
   milk: { id: 'milk', name: '鲜牛奶', glyph: '🥛', price: 48, stamina: 36, hp: 16, mana: 20 },
   wool: { id: 'wool', name: '绵羊毛', glyph: '🧶', price: 42, stamina: 0, hp: 0, mana: 0 },
   yakMilk: { id: 'yakMilk', name: '牦牛奶', glyph: '🥛', price: 88, stamina: 46, hp: 24, mana: 26 },

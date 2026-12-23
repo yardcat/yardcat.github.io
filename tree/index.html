@@ -15,13 +15,13 @@
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.50.3">
-  <link rel="stylesheet" href="./growth.css?v=2.5.0">
-  <script type="module" src="./garden.js?v=3.58.4"></script>
+  <link rel="stylesheet" href="./growth.css?v=2.7.0">
+  <script type="module" src="./garden.js?v=3.60.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.58.4" hidden>v3.58.4</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.60.0" hidden>v3.60.0</span>
     </header>
 
     <div class="garden-layout">
@@ -726,6 +726,10 @@
             <span>菜圃种植</span>
             <span class="visit-log-dot" id="menu-farm-dot" aria-hidden="true" hidden></span>
           </button>
+          <button class="quick-menu-item" id="menu-open-kitchen" type="button">
+            <span class="quick-menu-icon" aria-hidden="true">🍲</span>
+            <span>田边小铺</span>
+          </button>
           <button class="quick-menu-item" id="menu-open-ranch" type="button">
             <span class="quick-menu-icon" aria-hidden="true">🐄</span>
             <span>牧场牛羊</span>
@@ -1143,6 +1147,16 @@
     </div>
     <div id="farm-body" class="sv-body fm-dialog-body"></div>
     <p id="farm-status" class="sv-status" role="status" aria-atomic="true"></p>
+  </dialog>
+
+  <dialog id="kitchen-dialog" class="sv-dialog" aria-labelledby="kitchen-title">
+    <div class="fm-dialog-top kitchen-dialog-top">
+      <h2 id="kitchen-title">田边小铺</h2>
+      <button id="kitchen-to-farm" class="growth-pick" type="button">去菜圃</button>
+      <button id="kitchen-close" class="fm-dialog-close" type="button" aria-label="关闭田边小铺">×</button>
+    </div>
+    <div id="kitchen-body" class="sv-body fm-dialog-body"></div>
+    <p id="kitchen-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 
   <dialog id="ranch-dialog" class="sv-dialog" aria-label="牧场牛羊">

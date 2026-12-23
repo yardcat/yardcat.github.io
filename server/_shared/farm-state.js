@@ -2,6 +2,7 @@ import {
   CROPS, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEED_SPEED_RATIO,
   RANCH_ANIMALS, RANCH_CAPACITY, WATER_SPEED_RATIO, isAnimalUnlocked, isCropUnlocked, readFarm,
 } from '../../tree/farm-rules.mjs';
+import { KITCHEN_DISH_LIMIT, KITCHEN_RECIPES, kitchenIngredients, kitchenQueue, readKitchen } from '../../tree/kitchen-rules.mjs';
 import { computeStats } from '../../tree/survival-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
@@ -17,6 +18,36 @@ export function applyFarm(state, payload, now) {
   state.growth.farm = farm;
   const msg = message => ({ event: { message } });
 
+  if (op === 'cook' || op === 'serve') {
+    const kitchen = readKitchen(state.growth.kitchen, now);
+    state.growth.kitchen = kitchen;
+    if (op === 'cook') {
+      if (!has(KITCHEN_RECIPES, id)) return fail('菜牌上没有这道菜。');
+      const recipe = KITCHEN_RECIPES[id];
+      if (recipe.fruit && (!has(CROPS, payload.fruit) || !CROPS[payload.fruit].fruit)) return fail('请选一种仓库里的水果。');
+      if ((kitchen.dishes[id] ?? 0) >= KITCHEN_DISH_LIMIT) return fail('备餐架放不下了，先上几桌菜吧。');
+      const ingredients = Object.entries(kitchenIngredients(recipe, payload.fruit));
+      const missing = ingredients.filter(([key, qty]) => (farm.products[key] ?? 0) < qty);
+      if (missing.length) return fail(`还缺${missing.map(([key]) => FARM_PRODUCTS[key].name).join('、')}，去菜圃或牧场补货吧。`);
+      for (const [key, qty] of ingredients) {
+        farm.products[key] -= qty;
+        if (!farm.products[key]) delete farm.products[key];
+      }
+      kitchen.dishes[id] = (kitchen.dishes[id] ?? 0) + 1;
+      return msg(`做成了${recipe.name}，已放上备餐架。`);
+    }
+
+    const order = kitchenQueue(kitchen, now).find(entry => entry.slot === slot);
+    if (!order) return fail('这桌已经结账或客人已离店。');
+    if (order.ids.some(key => !kitchen.dishes[key])) return fail('这桌的菜还没齐，先到灶台做菜吧。');
+    if (state.coins + order.price > TREASURE_COIN_LIMIT) return fail('沙币已经放不下了。');
+    for (const key of order.ids) if (--kitchen.dishes[key] === 0) delete kitchen.dishes[key];
+    kitchen.served.push(order.slot);
+    kitchen.total = Math.min(Number.MAX_SAFE_INTEGER, kitchen.total + 1);
+    state.coins += order.price;
+    return msg(`给${order.name}上齐了菜，收到 ${order.price} 沙币！`);
+  }
+
   if (op === 'unlock-crop') {
     if (!has(CROPS, crop)) return fail('没有这种作物种子。');
     const spec = CROPS[crop];
@@ -26,7 +57,7 @@ export function applyFarm(state, payload, now) {
     if (state.coins < cost) return fail(`沙币不够解锁${spec.name}（需要 ${cost} 沙币）。`);
     state.coins -= cost;
     farm.unlocked.crops.push(crop);
-    return msg(`解锁了高级作物${spec.name}！以后花 ${spec.seedCost} 沙币就能播种。`);
+    return msg(`解锁了${spec.name}！以后花 ${spec.seedCost} 沙币就能播种。`);
   }
 
   if (op === 'unlock-animal') {
@@ -45,7 +76,7 @@ export function applyFarm(state, payload, now) {
     if (!Number.isSafeInteger(slot) || slot < 0 || slot >= FARM_PLOTS) return fail('找不到这块菜地。');
     if (!has(CROPS, crop)) return fail('没有这种作物种子。');
     const spec = CROPS[crop];
-    if (!isCropUnlocked(farm, crop)) return fail(`${spec.name}还没解锁，先花 ${spec.unlockCost} 沙币解锁高级作物。`);
+    if (!isCropUnlocked(farm, crop)) return fail(`${spec.name}还没解锁，先到种子菜单花 ${spec.unlockCost} 沙币解锁。`);
     if (farm.plots[slot]) return fail('这块地已经种着作物啦。');
     if (state.coins < spec.seedCost) return fail(`沙币不够买${spec.name}种子（需要 ${spec.seedCost} 沙币）。`);
     state.coins -= spec.seedCost;

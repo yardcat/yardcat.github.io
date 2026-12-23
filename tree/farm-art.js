@@ -233,6 +233,108 @@ export function fieldFrontSvg(kind, _label) {
   return fieldSvg(fieldDefs(p), inner, 'field-front');
 }
 
+// 果皮用暖色描边和浅高光，不把参考照片直接贴到绘本菜地上。
+const FRUIT_ART = {
+  tangerine: ['round', '#f2ac4e', '#ac5f31'], pear: ['pear', '#e6c66b', '#9b773c'],
+  redApple: ['apple', '#d76753', '#974437'], greenApple: ['apple', '#a9bb68', '#697a3d'],
+  lemon: ['citrus', '#f4d36a', '#b18631'], lime: ['citrus', '#9cbe63', '#5d803c'],
+  apricot: ['seam', '#efab66', '#ae643e'], plum: ['seam', '#986489', '#603c60'],
+  peach: ['seam', '#ee9b90', '#bb6457'], persimmon: ['calyx', '#e9934f', '#a35b33'],
+  banana: ['banana', '#f2d16e', '#ac8432'], blueberry: ['berries', '#7789b9', '#485880'],
+  raspberry: ['cluster', '#db7187', '#98455d'], mulberry: ['cluster', '#89547d', '#563252'],
+  hawthorn: ['berries', '#d97560', '#984533'], kiwi: ['kiwi', '#aec45f', '#8b6540'],
+  cherry: ['cherry', '#c95160', '#863848'], grapefruit: ['slice', '#e78379', '#c37849'],
+  mango: ['pear', '#efad59', '#b96b44'], pineapple: ['pineapple', '#ecc072', '#a57e42'],
+  pomegranate: ['crown', '#ce6769', '#883e4f'],
+};
+
+function orchardFruit([shape, color, edge], shadow) {
+  const skin = (d) => path(d, color, 1.3, edge);
+  const light = (d) => path(d, 'none', 1.7, '#fff2cc', 'opacity=".65"');
+  const leaf = (d) => path(d, '#8fb466', 1.1, '#537746');
+  let drawing;
+  if (shape === 'banana') {
+    drawing = skin('M10 16L14 14Q26 34 41 22Q40 35 27 37Q14 37 10 16Z')
+      + skin('M8 22L12 20Q22 38 37 29Q33 42 21 40Q10 37 8 22Z') + light('M12 25Q19 38 31 34');
+  } else if (shape === 'cherry' || shape === 'berries' || shape === 'cluster') {
+    const spots = shape === 'cherry' ? [[16, 32, 7], [32, 35, 7]] : shape === 'berries'
+      ? [[17, 24, 7], [30, 27, 8], [21, 35, 7]] : [[20, 20, 5], [28, 21, 5], [16, 27, 5], [24, 28, 5], [32, 29, 5], [20, 35, 5], [28, 35, 5], [24, 39, 4]];
+    drawing = line('M16 26Q19 14 27 9Q28 22 32 30', '#68894c', 1.8)
+      + leaf('M26 12Q33 5 41 9Q36 16 26 12Z')
+      + spots.map(([x, y, r]) => oval(x, y, r, r, color, `stroke="${edge}" stroke-width="1.1"`)
+        + oval(x - 1.4, y - 1.8, 1.35, .95, '#fff2cc', 'opacity=".64"')).join('');
+  } else if (shape === 'pineapple') {
+    drawing = leaf('M21 19Q18 12 14 9L21 11L24 4L27 11L34 8Q30 13 28 19Z')
+      + skin('M13 27Q14 17 24 17Q35 17 36 27Q38 40 24 41Q11 40 13 27Z')
+      + path('M16 23l15 15M21 19l14 14M13 29l10 10M32 22L17 36M27 18L14 31M35 27L23 39', 'none', .9, edge, 'opacity=".75"');
+  } else if (shape === 'kiwi' || shape === 'slice') {
+    drawing = oval(19, 27, 13, 12, shape === 'kiwi' ? '#aa8659' : '#edbb70', `stroke="${edge}" stroke-width="1.2"`)
+      + oval(29, 30, 12, 11, '#fff0cc', `stroke="${edge}" stroke-width="1.3"`)
+      + oval(29, 30, 10, 9, color) + oval(29, 30, 2.7, 2.2, '#fff2c7')
+      + (shape === 'slice' ? line('M20 28L37 34M21 34L36 25M29 22V38', '#ffe6b6', .9)
+        : [[24, 26], [29, 24], [34, 27], [34, 33], [28, 35], [24, 32]].map(([x, y]) => oval(x, y, .9, .7, '#69513a')).join(''));
+  } else {
+    const outlines = {
+      pear: 'M17 22Q18 12 25 13Q31 13 32 20Q41 28 37 36Q34 42 24 42Q13 42 11 34Q9 28 17 22Z',
+      apple: 'M24 17Q40 11 39 26Q38 42 28 41L24 39L20 41Q9 42 9 26Q8 11 24 17Z',
+      citrus: 'M9 31Q7 27 12 25Q16 14 27 15Q34 14 40 22L43 24L40 28Q37 39 24 40Q15 42 9 31Z',
+      crown: 'M18 18L16 11L22 14L25 9L28 14L34 12L31 19Q40 23 38 33Q36 41 24 42Q12 42 10 32Q9 22 18 18Z',
+    };
+    drawing = line('M24 19Q23 11 28 8', '#74563a', 2)
+      + leaf('M26 12Q31 6 39 9Q36 16 26 12Z')
+      + skin(outlines[shape] ?? 'M10 27Q11 15 24 15Q38 15 39 27Q40 41 24 42Q9 41 10 27Z')
+      + light('M15 28Q16 23 20 22');
+    if (shape === 'seam') drawing += path('M25 17Q31 27 25 39', 'none', 1.3, edge, 'opacity=".65"');
+    if (shape === 'calyx') drawing += leaf('M24 15L32 15L29 18L33 21L26 20L24 23L21 20L16 20L19 17L16 15Z');
+  }
+  return makeSvg(48, 48, '', shadow + drawing);
+}
+
+export function kitchenStallSvg() {
+  const defs = grad('ksWall', [[0, '#d9b58a'], [.55, '#c69a6d'], [1, '#a9794f']], 0, 0, 0, 1)
+    + grad('ksRoof', [[0, '#bd7565'], [.6, '#a4574b'], [1, '#82423b']])
+    + grad('ksGlow', [[0, '#ffe6ad'], [.6, '#efc382'], [1, '#c9975d']])
+    + `<clipPath id="ksCut"><path d="M7 51Q17 32 27 20Q90 3 153 20Q163 32 173 51Z"/></clipPath>`;
+  const stripes = [37, 57, 79, 101, 123, 143].map(x =>
+    `<path d="M${x} 51Q${x - 2} 29 ${x + 5} 16L${x + 13} 15Q${x + 5} 31 ${x + 8} 51Z" fill="#ecd1a8" opacity=".8"/>`).join('');
+  const scallops = 'M7 50Q90 58 173 50V55Q165 63 157 56Q149 63 141 56Q133 63 125 56Q117 63 109 56Q101 63 93 56Q85 63 77 56Q69 63 61 56Q53 63 45 56Q37 63 29 56Q21 63 13 56Q9 60 7 55Z';
+  return makeSvg(180, 132, defs, oval(90, 122, 83, 7.5, '#30412b3d')
+    + rect(24, 58, 7, 53, 2, '#a77850', 'stroke="#72513b" stroke-width="1.4"')
+    + rect(149, 58, 7, 53, 2, '#a77850', 'stroke="#72513b" stroke-width="1.4"')
+    + rect(25, 53, 130, 58, 5, 'url(#ksWall)', 'stroke="#70503b" stroke-width="1.8"')
+    + path('M43 54V109M62 54V109M104 54V109M122 54V109', 'none', 1.1, '#79563e', 'opacity=".28"')
+    + rect(37, 60, 81, 40, 4, '#5d4436', 'stroke="#765744" stroke-width="1.6"')
+    + rect(41, 64, 73, 32, 2, 'url(#ksGlow)')
+    + oval(60, 86, 19, 3.8, '#a97b50')
+    + rect(48, 78, 27, 9, 3, '#d7b17b', 'stroke="#86633f" stroke-width="1.2"')
+    + oval(61.5, 78, 14, 4, '#ecd3a4', 'stroke="#86633f" stroke-width="1.2"')
+    + line('M49 82H74', '#b18b59', 1.1) + line('M61.5 74V83', '#a37e50', 1)
+    + line('M53 73Q49 69 53 65M64 72Q60 68 64 64', '#fff4d9', 2, 'stroke-linecap="round"')
+    + oval(99, 86, 12, 3.4, '#a97b50') + oval(99, 84, 9.5, 2.6, '#f1e4c8', 'stroke="#8a6a48" stroke-width="1"')
+    + oval(96, 83, 2.6, 1.9, '#e28d59') + oval(101.5, 82.5, 2.6, 1.9, '#f0bf67')
+    + rect(124, 64, 24, 30, 3, '#f1dfbb', 'stroke="#7f5c40" stroke-width="1.3"')
+    + line('M129 71H143M129 76H141M129 81H143M129 86H139', '#b28b62', 1.5)
+    + line('M151 63V75', '#76503b', 1.1)
+    + oval(157, 81, 6.5, 8, '#c85a48', 'stroke="#7d342b" stroke-width="1.4"') + line('M157 73V89', '#d4a054', 1.2)
+    + rect(155, 71, 4, 2.5, 1, '#c99d55') + rect(155, 88.5, 4, 2.5, 1, '#c99d55')
+    + path('M7 51Q17 32 27 20Q90 3 153 20Q163 32 173 51Q90 59 7 51Z', 'url(#ksRoof)', 2, '#7a433b')
+    + `<g clip-path="url(#ksCut)">${stripes}</g>`
+    + path('M27 21Q90 5 153 21', 'none', 2.2, '#d99a86', 'opacity=".55"')
+    + path('M11 48Q90 56 169 48', 'none', 2, '#7a433b', 'opacity=".35"')
+    + path(scallops, '#f0dab6', 1.4, '#8f5b48')
+    + rect(20, 94, 140, 16, 3, '#c09164', 'stroke="#6f5039" stroke-width="1.7"')
+    + path('M22 95Q90 100 158 95', 'none', 1.7, '#f0d5b0', 'opacity=".7"')
+    + rect(27, 108, 126, 7, 2, '#a97b51', 'stroke="#6f5039" stroke-width="1.3"')
+    + rect(43, 95, 94, 17, 5, '#714a36', 'stroke="#e6c38b" stroke-width="1.4"')
+    + rect(46, 97.5, 88, 12, 3, 'none', 'stroke="#c89c63" stroke-width=".8"')
+    + '<text x="90" y="107.4" font-size="12.6" font-weight="700" font-family="serif" letter-spacing="1.2" fill="#fff0ce" text-anchor="middle">田边小铺</text>'
+    + path('M14 109Q6 95 15 91Q22 98 19 110Z', '#7fa964', 1.3, '#47653c')
+    + path('M19 109Q27 96 34 101Q29 109 21 110Z', '#98bd78', 1.2, '#47653c')
+    + path('M13 108H28L25 117Q20 119 16 117Z', '#b77f55', 1.4, '#6f5039')
+    + snow('M29 20Q90 5 151 20', 5.5)
+    + snow('M65 57Q90 54 116 57', 4));
+}
+
 // 作物各生长阶段绘本图标
 export function cropStageSvg(cropId, stage) {
   if (stage === 'sprout') {
@@ -246,6 +348,7 @@ export function cropStageSvg(cropId, stage) {
       + path('M24 31Q11 28 11 19Q21 18 24 31ZM24 29Q37 26 37 17Q27 16 24 29ZM24 21Q17 11 24 6Q31 11 24 21Z', '#78c259', 1.3, '#3c6b2a'));
   }
   const shadow = oval(24, 41, 14, 4, '#3a241440');
+  if (Object.hasOwn(FRUIT_ART, cropId)) return orchardFruit(FRUIT_ART[cropId], shadow);
   if (cropId === 'wheat') {
     return makeSvg(48, 48, '', shadow
       + path('M17 40Q15 24 22 10M24 40V8M31 40Q33 24 26 10', 'none', 2.4, '#c78c28')

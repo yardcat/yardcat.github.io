@@ -13,7 +13,7 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.9';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.29.4';
+import { mountTreasure } from './treasure.js?v=3.29.5';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.12';
 import { createShashaPerformance } from './shasha-performance.js?v=1.7.5';
 import { createVisitors } from './visitors.js?v=1.8.3';
@@ -24,7 +24,7 @@ import { createMeadowTexture } from './meadow.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.11';
 import { createSurvival } from './garden-survival.js?v=2.5.4';
-import { createFarm } from './garden-farm.js?v=1.4.0';
+import { createFarm } from './garden-farm.js?v=1.6.0';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -734,6 +734,7 @@ document.querySelector('#menu-open-guests')?.addEventListener('click', () => gro
 document.querySelector('#menu-open-survival')?.addEventListener('click', () => survival.openLiu(survival.hasBeast() ? 'defense' : 'magic'));
 document.querySelector('#menu-open-craft')?.addEventListener('click', () => growthBook.open('craft'));
 document.querySelector('#menu-open-farm')?.addEventListener('click', () => farm.open('farm'));
+document.querySelector('#menu-open-kitchen')?.addEventListener('click', () => farm.open('kitchen'));
 document.querySelector('#menu-open-ranch')?.addEventListener('click', () => farm.open('ranch'));
 document.querySelector('#menu-open-house')?.addEventListener('click', () => {
   treasure.putAwayTools();

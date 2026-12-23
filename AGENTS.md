@@ -137,6 +137,7 @@ garden.js import  tree-art 3.1.0 · leaves 3.1.2 · animals 3.2.9 · sky 3.1.2
 - 麻将馆通过宝箱进入，只在打开牌桌和玩家操作时请求 `/api/garden/mahjong`。牌桌在宝箱存档内与沙币一起原子提交。前后端共用 `tree/mahjong-rules.mjs` 计分；牌堆、凭证和结算账本只存在私有存档。麻将未结算时使用服务器文件备份，走公开接口的导出脚本会提示先结算。
 - 火堆到期时间写入共享宝箱的 `campfireUntil`。消耗一份道具同时点燃一小时，已点燃时不会重复扣库存。火锅只能在火堆燃烧时购买，扣款和架锅同时写入，`hotpotUntil` 与火堆一起到期。
 - 宠物和沙沙衣柜的已购皮肤与当前穿搭保存在共享宝箱的 `wardrobe`，购买扣款与首次穿上在同一次写入中完成。沙沙换装同时用于散步、互动、表演、火锅、消消乐和柳随风告别画面。
+- 菜圃水果按品种永久解锁，旧存档已种下的草莓和已有库存不受影响。`tree/farm-rules.mjs` 统一定义种植、出售与食用数值。田边小铺用农牧仓库原料做菜，成品、已招待桌数与近期结账记录存于 `growth.kitchen`。`tree/kitchen-rules.mjs` 按服务器时间每刻钟推算一桌来客，45 分钟未上齐菜即离店，不轮询、不定时写档。烹饪扣料、整桌结账沿用宝箱 `farm` 操作和版本锁。
 - 四季按北京时间零点轮换，2026-12-05 为冬天，依次进入春、夏、秋。调试切换只影响当前页面。
 - 首帧用 `localStorage` 里的旧快照先画，避免白屏（`garden-feed:v1`，7 天 TTL）。
 
@@ -214,6 +215,8 @@ python3 -m http.server 8123
 | 宠物皮肤 | 500×400 WebP，透明底，沿用宠物图集单格的比例和站位 | `tree/pet-skins/` |
 | 沙沙换装 | 每套按动作分别存 WebP，走路、唱歌和跳舞使用六帧横向图集 | `tree/shasha-outfits/` |
 | 沙沙形象 | WebP，`feed/assets/` 下 9 张表情 | `feed/assets/shasha-*.webp` |
+| 菜品图集 | 512×256 WebP，4×2 格（每格 128px），顺序对应 `KITCHEN_RECIPES` | `tree/kitchen-dishes.webp` |
+| 来客图集 | 672×480 WebP，7×4 格（每格 96×120），顺序对应 `GUESTS` | `tree/kitchen-guests.webp` |
 
 新增沙沙装扮时，同时在 `server/_shared/treasure-state.js` 的 `skinShop` 和 `tree/shasha-art.js` 的装扮 ID 映射中登记；对应目录需提供 `walk`、`dance`、`sing`、`pet`、`mirror`、`idle`、`eating`、`happy`、`kiss` 和 `preview` 这十张 WebP。
 
