@@ -1,6 +1,6 @@
 import { MATERIALS, RECIPES, CHAPTERS, SOUVENIRS, levelOf, stock, visible } from './growth-rules.mjs?v=1.1.0';
 import { artwork } from './garden-art.js?v=1.1.1';
-import { nameOf } from './growth-ui.js?v=1.0.1';
+import { nameOf } from './growth-ui.js?v=1.0.3';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 
 // 树上的小物用树冠坐标，随树干缩放。地上物件用院子坐标，由 groundDepth 接管遮挡。
@@ -51,7 +51,10 @@ export function createWorkshop(ui, journey, album) {
     node.style.left = x + '%';
     node.style.bottom = bottom + '%';
     node.style.width = width + '%';
-    if (!inTree) node.dataset.ground = '.86';
+    if (!inTree) {
+      node.dataset.ground = '.86';
+      node.dataset.perspective = '';
+    }
     if (id === 'ring') node.dataset.years = years;
     node.append(artwork(id, plot, years));
     figures.set(id, node);

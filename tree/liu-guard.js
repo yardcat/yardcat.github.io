@@ -1,15 +1,23 @@
-import { GUARD_COPY } from './garden-copy.mjs?v=1.7.0';
+import { groundDistance, groundScale } from './ground-depth.js?v=1.1.0';
+import { GUARD_COPY } from './garden-copy.mjs?v=1.7.2';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
+import { loadGuardPair } from './guard-pair.js?v=1.0.0';
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 
 // 坐标是脚底离左边、底边的百分比，沿菜圃、沙沙的小房子门前、银杏树与牧场之间的草坪石径绕一圈。
 const ROUTE = [[36, 26], [34, 41], [34, 46], [40, 46], [55, 41], [64, 34], [62, 20], [52, 15], [41, 17]];
-// 每个动作都从屈膝开始。前四项使用双人图集，剑舞单独使用护卫动作图集。
+// 单人或原双人动作按图集编号，新动作按双人姿势编号。
 const ACTS = {
   hand:  { poses: [[0, 0], [.5, 1], [1.15, 2], [2.8, 1], [3.5, 0]], peak: 2 },
-  shoe:  { poses: [[0, 0], [.5, 3], [1.2, 4], [2.9, 3], [3.5, 0]], peak: 4 },
+  shoe:  { together: true, poses: [[0, 16], [.5, 17], [1.2, 18], [2.9, 17], [3.5, 16]], peak: 18 },
   carry: { poses: [[0, 0], [.48, 6], [.93, 7], [1.36, 8], [3, 7], [3.45, 6]], peak: 8 },
   oath:  { poses: [[0, 0], [.5, 5], [1.6, 3], [2.65, 5], [3.65, 0]], peak: 5 },
+  dance: { together: true, poses: [[0, 0], [.48, 1], [.92, 2], [1.48, 3], [1.98, 1], [2.45, 2], [3, 3], [3.62, 0]], peak: 2 },
+  kiss: { together: true, poses: [[0, 4], [.85, 5], [2.5, 6], [3.65, 4]], peak: 5 },
+  pat: { together: true, poses: [[0, 6], [.5, 7], [1.08, 8], [1.75, 7], [2.05, 8], [2.85, 7], [3.45, 6]], peak: 8 },
+  backHug: { together: true, poses: [[0, 9], [.72, 10], [3.05, 11]], peak: 10 },
+  spin: { together: true, poses: [[0, 12], [.6, 13], [1.03, 14], [1.49, 15], [1.97, 12],
+    [2.4, 13], [2.8, 14], [3.27, 15], [3.67, 12]], peak: 12 },
   sword: { poses: [[0, 8], [.55, 9], [1, 10], [1.33, 11], [1.82, 9],
     [2.1, 10], [2.36, 11], [2.92, 9], [3.4, 2], [3.7, 3]], peak: 10 },
 };
@@ -26,7 +34,7 @@ function shuffledPick(values) {
   };
 }
 
-export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, reducedMotion, depthScale }) {
+export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, reducedMotion }) {
   const guard = scene.querySelector('#liu-guard');
   const yard = guard.parentElement;
   const speech = guard.querySelector('.liu-greeting');
@@ -34,6 +42,12 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   const actor = duet.querySelector('.liu-duet-actor');
   const lady = duet.querySelector('.liu-duet-shasha');
   const words = duet.querySelector('.liu-duet-words');
+  const pair = document.createElement('canvas');
+  pair.className = 'liu-duet-pair';
+  pair.width = pair.height = 336;
+  pair.hidden = true;
+  pair.setAttribute('aria-hidden', 'true');
+  words.before(pair);
   const frames = createFrameClock(60);
   const greeting = shuffledPick(GUARD_COPY.lines);
   const pickAct = shuffledPick(Object.keys(ACTS));
@@ -65,7 +79,7 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   function place() {
     // 单独用 translate 落脚，远近缩放只影响立绘，避免把位移也一起缩小。
     guard.style.translate = `calc(-50% + ${x.toFixed(1)}px) ${(-y).toFixed(1)}px`;
-    const scale = depthScale(y * 100 / height).toFixed(3);
+    const scale = groundScale(y * 100 / height).toFixed(3);
     if (guard.style.scale !== scale) guard.style.scale = scale;
     groundDepth.place(guard, height - y, 6);
   }
@@ -86,9 +100,9 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   function moveTo(tx, ty, speed, dt) {
     const dx = tx - x;
     const dy = ty - y;
-    const distance = Math.hypot(dx, dy);
+    const distance = groundDistance(dx, dy);
     if (distance < 1) return true;
-    const fraction = reducedMotion.matches ? 1 : Math.min(1, speed * dt / distance);
+    const fraction = reducedMotion.matches ? 1 : Math.min(1, speed * groundScale(y * 100 / height) * dt / distance);
     x += dx * fraction;
     y += dy * fraction;
     if (Math.abs(dx) > 2) face(Math.sign(dx));
@@ -106,7 +120,7 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     if (!speaking || !scroller?.clientWidth) return;
     const screenX = x - scroller.scrollLeft;
     const half = speech.offsetWidth / 2;
-    const scale = depthScale(y * 100 / height);
+    const scale = groundScale(y * 100 / height);
     const left = (8 - screenX) / scale + half;
     const right = (scroller.clientWidth - screenX - 8) / scale - half;
     const shift = Math.max(10 - half, Math.min(half - 10, Math.max(left, Math.min(0, right))));
@@ -137,6 +151,8 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     duet.classList.remove('is-cutting');
     words.textContent = '';
     actor.style.backgroundImage = '';
+    pair.hidden = true;
+    actor.hidden = false;
     lady.style.backgroundImage = '';
     scene.classList.remove('guard-called', 'guard-playing');
     greetIn = 16;
@@ -155,7 +171,7 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     action = request;
     scene.classList.add('guard-called');
     const pos = shasha.position();
-    const focus = pos.x * width / 100 - gap * .45;
+    const focus = pos.x * width / 100 - gap * pos.scale * .45;
     const visible = scroller?.clientWidth;
     if (visible && (Math.abs(focus - scroller.scrollLeft - visible / 2) + gap * 1.3 > visible / 2)) {
       scroller.scrollTo({ left: focus - visible / 2, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
@@ -168,45 +184,56 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     const request = action;
     if (!request) return;
     const sword = request.kind === 'sword';
-    const src = shashaImage(sword ? 'walk' : 'guardCall', shasha.outfit());
-    if (request.image?.src === src) return;
-    // 换装、连续使用和改唱歌都可能让旧图片过期，不能用过期的回调结束新互动。
-    const image = new Image();
+    const outfit = shasha.outfit();
+    if (request.outfit === outfit) return;
+    request.outfit = outfit;
     request.ready = false;
-    request.image = image;
-    image.src = src;
-    image.decode().then(() => {
-      if (action?.image !== image) return;
-      const target = sword ? lady : actor;
-      target.style.backgroundImage = `url("${src}")`;
+    request.drawn = -1;
+    const load = ACTS[request.kind].together ? loadGuardPair(outfit) : loadDuetImage(sword, outfit);
+    request.load = load;
+    // 换装或重新呼唤时，只接受仍属于当前动作的结果。
+    load.then(draw => {
+      if (action?.load !== load) return;
+      if (ACTS[request.kind].together) request.drawPair = draw;
+      else draw();
       request.ready = true;
     }, () => {
-      if (action?.image !== image) return;
+      if (action?.load !== load) return;
       request.release();
       request.say(...GUARD_COPY.unavailable);
     });
   }
 
-  function perform(dt, sx, sy) {
+  async function loadDuetImage(sword, outfit) {
+    const image = new Image();
+    image.src = shashaImage(sword ? 'walk' : 'guardCall', outfit);
+    await image.decode();
+    const target = sword ? lady : actor;
+    return () => { target.style.backgroundImage = `url("${image.src}")`; };
+  }
+
+  function perform(dt, sx, sy, sceneGap) {
     const { kind } = action;
-    const { poses, peak } = ACTS[kind];
+    const { poses, peak, together } = ACTS[kind];
     const sword = kind === 'sword';
     if (action.index >= 0 && !action.ready) return;
     if (action.index < 0) {
-      const behind = Math.max(0, gap - Math.abs(sx - x)) * .45;
-      if (!moveTo(sx - gap, sy + behind, Math.max(width * .29, gap * 2.4), dt)) {
+      const behind = Math.max(0, sceneGap - Math.abs(sx - x)) * .45;
+      if (!moveTo(sx - sceneGap, sy + behind, Math.max(width * .29, gap * 2.4), dt)) {
         pose('walk');
         return;
       }
       face(1);
       pose('idle');
       if (!action.ready) return;
-      const center = sx - gap * .45;
-      const base = Math.max(sy, height * .18);
+      const center = sx - sceneGap * .45;
       duet.style.left = `${center / width * 100}%`;
-      duet.style.bottom = `${base / height * 100}%`;
-      groundDepth.place(duet, height - base, 7);
+      duet.style.bottom = `${sy / height * 100}%`;
+      duet.style.scale = groundScale(sy * 100 / height).toFixed(3);
+      groundDepth.place(duet, height - sy, 7);
       duet.dataset.act = kind;
+      actor.hidden = together ?? false;
+      pair.hidden = !together;
       words.textContent = GUARD_COPY.acts[kind];
       duet.hidden = false;
       scene.classList.add('guard-playing');
@@ -220,15 +247,19 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     let index = 0;
     while (index + 1 < poses.length && poses[index + 1][0] <= action.elapsed) index++;
     if (reducedMotion.matches) index = poses.findIndex(([, frame]) => frame === peak);
-    if (action.index === index) return;
+    if (action.drawn === index) return;
     action.index = index;
+    action.drawn = index;
     const frame = poses[index][1];
-    const cols = sword ? 4 : 3;
-    actor.style.backgroundPosition = `${frame % cols * 100 / (cols - 1)}% ${Math.floor(frame / cols) * 50}%`;
+    if (together) action.drawPair(pair, frame);
+    else {
+      const cols = sword ? 4 : 3;
+      actor.style.backgroundPosition = `${frame % cols * 100 / (cols - 1)}% ${Math.floor(frame / cols) * 50}%`;
+    }
     duet.classList.toggle('is-cutting', sword && frame === 11);
     if (reducedMotion.matches) return;
-    if (sword && frame === 11) fx.burst(sx - 1.48 * gap, height - sy - .55 * gap, 'star', 9, '#ffe9ad');
-    if (!sword && frame === peak) fx.burst(sx - gap * .45, height - sy - gap * 1.18, kind === 'oath' ? 'star' : 'heart', 9);
+    if (sword && frame === 11) fx.burst(sx - 1.48 * sceneGap, height - sy - .55 * sceneGap, 'star', 9, '#ffe9ad');
+    if (!sword && frame === peak) fx.burst(sx - sceneGap * .45, height - sy - sceneGap * 1.18, kind === 'oath' ? 'star' : 'heart', 9);
   }
 
   function step(now) {
@@ -238,10 +269,11 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     const dt = Math.min(.16, elapsed);
     const pos = shasha.position();
     const sx = pos.x * width / 100;
-    // 沙沙图集的鞋底在 91% 高度处，跟随和演出都以鞋底为准。
-    const sy = pos.bottom * height / 100 + gap * .145;
+    // 使用沙沙报告的鞋底坐标，跟随距离和双人动作随景深缩放。
+    const sy = pos.bottom * height / 100;
+    const sceneGap = gap * pos.scale;
     if (action) {
-      perform(dt, sx, sy);
+      perform(dt, sx, sy, sceneGap);
       return;
     }
     const alert = guard.classList.contains('is-alert');
@@ -264,10 +296,10 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     // 转向时从沙沙身后绕过，缩小两人水平距离时相应抬高护卫的落脚点。
     const waiting = !pos.visible || resting;
     const side = alert ? 1 : -pos.facing;
-    const inset = width * .316 + gap * .38;
-    const tx = waiting ? width * .57 : Math.max(inset, Math.min(width - inset, sx + side * gap));
-    const crossing = Math.max(0, 1 - Math.abs(x - sx) / gap);
-    const ty = waiting ? height * .28 : sy + gap * (.08 + crossing * .42);
+    const inset = width * .316 + sceneGap * .38;
+    const tx = waiting ? width * .57 : Math.max(inset, Math.min(width - inset, sx + side * sceneGap));
+    const crossing = Math.max(0, 1 - Math.abs(x - sx) / Math.max(1, sceneGap));
+    const ty = waiting ? height * .28 : sy + sceneGap * (.08 + crossing * .42);
     const arrived = moveTo(tx, ty, gap * 1.45, dt);
     const walking = !reducedMotion.matches && (!arrived || (!waiting && pos.walking));
     pose(walking ? 'walk' : 'idle');

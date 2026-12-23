@@ -1,9 +1,9 @@
-import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.4.0';
-import { kitchenStallSvg } from './farm-art.js?v=1.9.1';
+import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.5.0';
+import { kitchenStallSvg } from './farm-art.js?v=1.10.0';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_FINE, KITCHEN_RECIPES, kitchenIngredients, kitchenMood, kitchenQueue,
-  kitchenRating, kitchenStock, nextKitchenArrival, readKitchen,
-} from './kitchen-rules.mjs?v=1.5.0';
+  kitchenRating, kitchenStock, nextKitchenArrival, planKitchenOrder, readKitchen,
+} from './kitchen-rules.mjs?v=1.7.0';
 
 const DISH_IDS = Object.keys(KITCHEN_RECIPES);
 const MOOD_MARK = { new: '…', waiting: '…', urge: '!', ready: '✓' };
@@ -18,6 +18,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
   const tabs = dialog.querySelectorAll('[data-pane]');
   const node = el('div', 'garden-prop yard-kitchen-stall');
   node.dataset.ground = '.92';
+  node.dataset.perspective = '';
   const entry = btn('', () => open(null), 'kitchen-stall-entry');
   entry.setAttribute('aria-label', '打开沙沙饭店');
   entry.setAttribute('aria-controls', 'kitchen-dialog');
@@ -40,6 +41,9 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
   let tab = 'orders';
   let fruit = '';
   let focusOrder = null;
+  let prepSlot = null;
+  let prepFruits = {};
+  let submittingPrep = false;
   let sceneKey = '';
   let panelKey = '';
   let cachedMinute;
@@ -93,7 +97,13 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
     return label;
   }
 
+  function resetPrep() {
+    prepSlot = null;
+    prepFruits = {};
+  }
+
   function switchTab(id, slot = null) {
+    resetPrep();
     tab = id;
     focusOrder = slot;
     render();
@@ -125,8 +135,90 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
     }
   }
 
-  function renderOrders({ time, dishes, queue }) {
-    const next = nextKitchenArrival(time);
+  function focusOrderControl(key) {
+    body.querySelector(`[data-kitchen-focus="${key}"]:not(:disabled)`)?.focus({ preventScroll: true });
+  }
+
+  function renderPrep(order, growth, dishes) {
+    const plan = planKitchenOrder(order, dishes, prepFruits);
+    const panel = el('section', 'kitchen-prep');
+    panel.setAttribute('aria-label', `为${order.name}备齐并上菜`);
+    const title = el('div', 'kitchen-prep-title');
+    title.append(el('strong', '', '出餐清单'), el('strong', 'kitchen-price', `可得 ${order.price} 沙币`));
+    panel.append(title, el('p', 'kitchen-prep-summary', `用已备好的菜 ${plan.ready.length} 道 · 现做 ${plan.cook.length} 道`));
+
+    const availableFruits = FRUIT_LIST.filter(item => (growth?.farm?.products?.[item.id] ?? 0) > 0);
+    let needsFruitChoice = false;
+    for (const dish of plan.fruitDishes) {
+      const selected = prepFruits[dish];
+      const label = el('label', 'kitchen-fruit-select', `${KITCHEN_RECIPES[dish].name}用的水果`);
+      const input = el('select');
+      input.dataset.kitchenFocus = `fruit-${dish}-${order.slot}`;
+      const hasFruit = availableFruits.some(item => item.id === selected);
+      needsFruitChoice ||= !hasFruit;
+      const placeholder = el('option', '', availableFruits.length ? '请选择水果' : '仓库没有水果');
+      placeholder.value = '';
+      placeholder.disabled = true;
+      input.append(placeholder);
+      for (const item of availableFruits) {
+        const option = el('option', '', `${item.name} · 库存 ${growth.farm.products[item.id]}`);
+        option.value = item.id;
+        input.append(option);
+      }
+      input.value = hasFruit ? selected : '';
+      input.disabled = !availableFruits.length || submittingPrep;
+      input.addEventListener('change', () => {
+        prepFruits[dish] = input.value;
+        render();
+      });
+      label.append(input);
+      panel.append(label);
+    }
+
+    const ingredients = el('div', 'kitchen-ingredients kitchen-prep-ingredients');
+    let short = false;
+    for (const [id, amount] of Object.entries(plan.needs)) {
+      const have = kitchenStock(growth, id)?.[id] ?? 0;
+      const name = id === 'fruit' ? '树果' : FARM_PRODUCTS[id].name;
+      const missing = have < amount;
+      short ||= missing;
+      ingredients.append(el('span', missing ? 'is-missing' : '', `${name} ×${amount}（${missing ? '缺 ' + (amount - have) : '库存 ' + have}）`));
+    }
+    if (!ingredients.childElementCount && !needsFruitChoice) ingredients.textContent = '无需额外食材';
+    if (ingredients.textContent) panel.append(ingredients);
+
+    const actions = el('div', 'kitchen-prep-actions');
+    const cancel = btn('取消', () => {
+      resetPrep();
+      render();
+      focusOrderControl(`prep-${order.slot}`);
+    }, 'growth-pick');
+    cancel.disabled = submittingPrep;
+    const confirm = btn('确认上菜', async () => {
+      const payload = { op: 'prepare-serve', slot: order.slot, fruits: { ...prepFruits }, quote: plan.quote };
+      submittingPrep = true;
+      render();
+      try {
+        const result = await run(payload);
+        if (result?.growthEvent && prepSlot === order.slot) resetPrep();
+      } finally {
+        submittingPrep = false;
+        render();
+        if (prepSlot === order.slot) focusOrderControl(`confirm-${order.slot}`);
+      }
+    });
+    confirm.dataset.kitchenFocus = `confirm-${order.slot}`;
+    confirm.disabled = needsFruitChoice || short || submittingPrep;
+    if (submittingPrep) confirm.textContent = '正在上菜…';
+    else if (needsFruitChoice) confirm.textContent = '请选择水果';
+    else if (short) confirm.textContent = '食材不足';
+    actions.append(cancel, confirm);
+    panel.append(actions);
+    return panel;
+  }
+
+  function renderOrders({ time, dishes, queue, kitchen, growth }) {
+    const next = nextKitchenArrival(time, kitchen);
     const schedule = el('div', 'kitchen-schedule');
     schedule.append(el('strong', '', `下一位 ${clock.format(next)} 到店`), timer(next, '还有 ', time));
     body.append(schedule, el('p', 'kitchen-hours', `上菜得好评。等满 12 小时未上菜，客人给差评并离店，每条扣 ${KITCHEN_FINE} 沙币，最低扣到 0。`));
@@ -149,16 +241,29 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
         item.append(dishSprite(id), el('span', '', KITCHEN_RECIPES[id].name), el('small', '', dishes[id] ? '已备好' : '待做'));
         requested.append(item);
       }
-      const foot = el('div', 'kitchen-ticket-foot');
-      const missing = order.ids.filter(id => !dishes[id]).length;
-      const action = order.ready ? serveButton(order)
-        : btn(`去做菜 · 缺 ${missing} 道`, () => switchTab('cook', order.slot), 'growth-pick');
-      if (!order.ready) action.dataset.kitchenFocus = `cook-${order.slot}`;
-      foot.append(el('strong', 'kitchen-price', `${order.price} 沙币`), action);
-      card.append(head, el('p', 'kitchen-quote', `「${order.mood[1]}」`), requested, foot);
+      card.append(head, el('p', 'kitchen-quote', `「${order.mood[1]}」`), requested);
+      if (prepSlot === order.slot) {
+        card.append(renderPrep(order, growth, dishes));
+      } else {
+        const foot = el('div', 'kitchen-ticket-foot');
+        const action = order.ready ? serveButton(order) : btn('备齐并上菜', () => {
+          prepSlot = order.slot;
+          prepFruits = {};
+          render();
+          const panel = body.querySelector('.kitchen-prep');
+          panel?.scrollIntoView({ block: 'nearest' });
+          const control = panel?.querySelector('select:not(:disabled)')
+            ?? panel?.querySelector('[data-kitchen-focus^="confirm-"]:not(:disabled)')
+            ?? panel?.querySelector('button:not(:disabled)');
+          control?.focus({ preventScroll: true });
+        });
+        if (!order.ready) action.dataset.kitchenFocus = `prep-${order.slot}`;
+        foot.append(el('strong', 'kitchen-price', `${order.price} 沙币`), action);
+        card.append(foot);
+      }
       body.append(card);
     }
-    body.append(el('p', 'kitchen-hours', '北京时间 00:00–08:00 每 2 小时来一位，其余时段每 30 分钟来一位。'));
+    body.append(el('p', 'kitchen-hours', '北京时间 00:00、03:00、06:00 各来一位，08:00 起每小时整点来一位。'));
   }
 
   function renderRecipes({ growth, dishes, queue, time }) {
@@ -235,6 +340,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
   function render(data = view()) {
     if (!dialog.open) return;
     panelKey = keyFor(data.queue);
+    if (prepSlot !== null && !data.queue.some(order => order.slot === prepSlot)) resetPrep();
     const focus = body.contains(document.activeElement) ? document.activeElement.dataset.kitchenFocus : null;
     for (const pick of tabs) {
       pick.setAttribute('aria-pressed', String(tab === pick.dataset.pane));
@@ -273,6 +379,8 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
         const guest = btn('', () => open(order.slot), `kitchen-guest is-${order.mood[0]}`);
         visibility.observe(guest);
         guest.style.setProperty('--q', String(index));
+        guest.dataset.perspective = '';
+        guest.dataset.ground = '.94';
         guest.title = `${order.name}：${order.mood[1]}`;
         guest.setAttribute('aria-label', `${order.name}，${order.mood[1]}，点击查看点单`);
         guest.append(guestSprite(order.index, 'kitchen-guest-sprite'), el('span', 'kitchen-guest-mark', MOOD_MARK[order.mood[0]] ?? '…'));
@@ -288,6 +396,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
   }
 
   function select(slot = null) {
+    resetPrep();
     tab = 'orders';
     focusOrder = slot;
     tick(true);

@@ -4,7 +4,10 @@ import {
   RANCH_ANIMALS, RANCH_CAPACITY, WATER_SPEED_RATIO,
   animalReady, feedCost, isAnimalUnlocked, isCropUnlocked, readFarm,
 } from '../../tree/farm-rules.mjs';
-import { KITCHEN_DISH_LIMIT, KITCHEN_RECIPES, kitchenIngredients, kitchenQueue, kitchenStock, readKitchen } from '../../tree/kitchen-rules.mjs';
+import {
+  KITCHEN_DISH_LIMIT, KITCHEN_RECIPES, kitchenIngredients, kitchenQueue, kitchenStock,
+  planKitchenOrder, readKitchen,
+} from '../../tree/kitchen-rules.mjs';
 import { computeStats } from '../../tree/survival-rules.mjs';
 import { readEstate, upgradeSpeed } from '../../tree/estate-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
@@ -27,7 +30,7 @@ export function applyFarm(state, payload, now) {
   const cropMs = spec => Math.max(1000, Math.round(spec.growMs * (1 - farmSpeed)));
   const produceMs = spec => Math.max(1000, Math.round(spec.produceMs * (1 - ranchSpeed)));
 
-  if (op === 'cook' || op === 'serve') {
+  if (op === 'cook' || op === 'serve' || op === 'prepare-serve') {
     const kitchen = readKitchen(state.growth.kitchen, now);
     state.growth.kitchen = kitchen;
     if (op === 'cook') {
@@ -49,9 +52,35 @@ export function applyFarm(state, payload, now) {
 
     const order = kitchenQueue(kitchen, now).find(entry => entry.slot === slot);
     if (!order) return fail('这桌已经结账或客人已离店。');
-    if (order.ids.some(key => !kitchen.dishes[key])) return fail('这桌的菜还没齐，先到灶台做菜吧。');
+    let ready = order.ids;
+    let ingredients = [];
+    if (op === 'prepare-serve') {
+      const { fruitDishes } = planKitchenOrder(order, kitchen.dishes);
+      const fruits = {};
+      for (const dish of fruitDishes) {
+        const fruit = payload.fruits?.[dish];
+        if (!has(CROPS, fruit) || !CROPS[fruit].fruit) return fail('请为每道待做的水果菜选择水果。');
+        fruits[dish] = fruit;
+      }
+      const plan = planKitchenOrder(order, kitchen.dishes, fruits);
+      if (plan.quote !== payload.quote) return fail('备餐库存变了，请核对食材清单后再确认。');
+      ready = plan.ready;
+      ingredients = Object.entries(plan.needs);
+      const missing = ingredients.filter(([key, qty]) => (kitchenStock(state.growth, key)?.[key] ?? 0) < qty);
+      if (missing.length) {
+        return fail(`还缺${missing.map(([key]) => MATERIAL_NAMES[key] ?? FARM_PRODUCTS[key].name).join('、')}，补齐后再上菜。`);
+      }
+    } else if (order.ids.some(key => !kitchen.dishes[key])) {
+      return fail('这桌的菜还没齐，先到灶台做菜吧。');
+    }
     if (state.coins + order.price > TREASURE_COIN_LIMIT) return fail('沙币已经放不下了。');
-    for (const key of order.ids) if (--kitchen.dishes[key] === 0) delete kitchen.dishes[key];
+    // 现做的菜直接上桌。在同一份待提交快照中扣成品、扣食材并结账。
+    for (const [key, qty] of ingredients) {
+      const stock = kitchenStock(state.growth, key);
+      stock[key] -= qty;
+      if (!stock[key]) delete stock[key];
+    }
+    for (const key of ready) if (--kitchen.dishes[key] === 0) delete kitchen.dishes[key];
     kitchen.served.push(order.slot);
     kitchen.total = Math.min(Number.MAX_SAFE_INTEGER, kitchen.total + 1);
     state.coins += order.price;

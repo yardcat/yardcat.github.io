@@ -1,6 +1,7 @@
-import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.7.0';
+import { guardShoePortrait } from './guard-pair.js?v=1.0.0';
+import { GIFT_NAMES, TREASURE_COPY, VISITOR_COPY } from './garden-copy.mjs?v=1.7.2';
 import { HOUR, LIU_GIFTS, MINUTE, VISIT_WINDOW, visitForSlot, visitSlotAt } from './visitor-schedule.mjs?v=1.0.1';
-import { shashaImage, shashaOutfit, visitorImage } from './shasha-art.js?v=1.1.1';
+import { shashaOutfit, visitorImage } from './shasha-art.js?v=1.1.1';
 
 const GUESTS = {
   wukong: { fallback: '🐵', arrival: 2100, color: '#ffdc7a' },
@@ -279,16 +280,25 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     });
   }
 
+  function dressSendoff(image) {
+    const selected = outfit;
+    guardShoePortrait(selected).then(src => {
+      if (outfit === selected) image.src = src;
+    }, () => {
+      if (outfit === selected && selected) {
+        guardShoePortrait('').then(src => {
+          if (outfit === selected) image.src = src;
+        }).catch(() => {});
+      }
+    });
+  }
+
   function createLiuSendoff(figure, bubble) {
     const kiss = document.createElement('img');
     kiss.className = 'visitor-kiss';
     kiss.alt = '';
     kiss.hidden = true;
-    kiss.onerror = () => {
-      kiss.onerror = null;
-      kiss.src = shashaImage('kiss');
-    };
-    kiss.src = shashaImage('kiss', outfit);
+    dressSendoff(kiss);
     const hearts = document.createElement('span');
     hearts.className = 'visitor-hearts';
     hearts.setAttribute('aria-hidden', 'true');
@@ -529,13 +539,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
     if (outfit === next) return;
     outfit = next;
     const kiss = actor?.querySelector('.visitor-kiss');
-    if (kiss) {
-      kiss.onerror = () => {
-        kiss.onerror = null;
-        kiss.src = shashaImage('kiss');
-      };
-      kiss.src = shashaImage('kiss', outfit);
-    }
+    if (kiss) dressSendoff(kiss);
   }
 
   return { update, loadHistory, mountLog, preview, summonLiu, stopPreview, guests, dress };

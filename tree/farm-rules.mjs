@@ -1,5 +1,6 @@
 // 前后端共用的农田菜圃（左侧）与牧场（右侧）规则模块。
-export const FARM_PLOTS = 6;
+export const FARM_GRID_SIZE = 3;
+export const FARM_PLOTS = FARM_GRID_SIZE ** 2;
 export const RANCH_CAPACITY = 8;
 export const FEED_COST_COINS = 12;
 export const FEEDER_PRICE = 300;
@@ -199,6 +200,7 @@ const animalKind = id => id === 'yak' ? 'goose' : id === 'alpaca' ? 'pig' : id;
 
 export function readFarm(saved, now) {
   const s = saved && typeof saved === 'object' ? saved : {};
+  // 扩建时旧地块沿用原编号，新增的第三排补空位。
   const plots = Array.from({ length: FARM_PLOTS }, (_, i) => {
     const raw = Array.isArray(s.plots) ? s.plots[i] : null;
     if (!raw || typeof raw.crop !== 'string' || !Object.hasOwn(CROPS, raw.crop)) return null;

@@ -1,4 +1,4 @@
-import { ESTATE_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.7.0';
+import { ESTATE_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.7.2';
 import {
   DECOR, MERCHANT_ROTATE_MS, UPGRADES, WHEEL_COST, WHEEL_REFRESH_COST, WHEEL_ROTATE_MS,
   merchantOffers, merchantSlot, upgradeCost, upgradeSpeed, wheelPrizes, wheelSlot,

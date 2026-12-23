@@ -1,31 +1,31 @@
-import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.7.0';
+import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.7.2';
 ﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.2.1';
 import { createSceneView } from './scene-motion.js?v=1.0.0';
 import { createLeafLayer } from './leaves.js?v=3.1.16';
-import { createGroundDepth } from './ground-depth.js?v=1.0.0';
-import { createLiuGuard } from './liu-guard.js?v=1.0.2';
-import { createCritters, depthScale } from './animals.js?v=3.8.7';
+import { createGroundDepth } from './ground-depth.js?v=1.1.0';
+import { createLiuGuard } from './liu-guard.js?v=1.1.0';
+import { createCritters } from './animals.js?v=3.9.0';
 import { createSky } from './sky.js?v=3.1.7';
 import { createFx } from './fx.js?v=3.1.4';
 import { createFireworks } from './fireworks.js?v=3.6.1';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
 import { createBarrage } from './barrage.js?v=3.4.12';
-import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.9';
+import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.11';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.30.1';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.12';
-import { createShashaPerformance } from './shasha-performance.js?v=1.7.5';
-import { createVisitors } from './visitors.js?v=1.8.3';
+import { mountTreasure } from './treasure.js?v=3.30.3';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.14';
+import { createShashaPerformance } from './shasha-performance.js?v=1.8.0';
+import { createVisitors } from './visitors.js?v=1.8.5';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.0.17';
+import { createSeasons } from './seasons.js?v=1.0.19';
 import { createRiver } from './river.js?v=1.2.1';
 import { createMeadowTexture } from './meadow.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.2';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.11';
-import { createSurvival } from './garden-survival.js?v=2.6.0';
-import { createFarm } from './garden-farm.js?v=1.12.1';
-import { createEstate } from './garden-estate.js?v=1.0.3';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.15';
+import { createSurvival } from './garden-survival.js?v=2.6.4';
+import { createFarm } from './garden-farm.js?v=1.14.1';
+import { createEstate } from './garden-estate.js?v=1.0.5';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -636,7 +636,7 @@ const hotpotMeal = createHotpotMeal(document.querySelector('#hotpot-meal'));
 const campfire = createCampfire(scene, (title, line) => treasure.showCaption(title, line), hotpotMeal.open);
 const shashaPerformance = createShashaPerformance(scene, { fx, critters, groundDepth });
 const guard = createLiuGuard(scene, {
-  scroller: sceneScroll, shasha: shashaPerformance, sky, groundDepth, fx, reducedMotion, depthScale,
+  scroller: sceneScroll, shasha: shashaPerformance, sky, groundDepth, fx, reducedMotion,
 });
 const useItem = createItemEffects(scene, {
   fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire,
@@ -838,7 +838,7 @@ function ensureMahjong() {
   loadingMahjong = Promise.all([
     import('./mahjong-view.js?v=1.0.47'),
     import('./mahjong.js?v=3.7.231'),
-    import('./mahjong-shasha.js?v=1.0.4'),
+    import('./mahjong-shasha.js?v=1.0.6'),
   ]).then(([{ createMahjongDialog }, { mountMahjong }, { createMahjongShasha }]) => {
     const dialog = createMahjongDialog({ followGarden: true, gardenScene: scene });
     const shasha = createMahjongShasha(dialog);

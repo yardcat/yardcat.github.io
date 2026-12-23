@@ -5,7 +5,7 @@ import {
   isBeijingNight, shashaLevel, skillLevel, workDuration,
 } from './survival-rules.mjs?v=1.4.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.7.0';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.7.2';
 import { beastSvg, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.4.0';
 import { ROOM_FURNITURE, createHouseRoom } from './house-room.js?v=1.2.4';
 import { CLOTH_COLORS, ROOM_PARTS, ROOM_PRESETS, readRoomOutfit, roomDefault } from './house-outfit.mjs?v=1.1.1';
@@ -49,6 +49,7 @@ export function createSurvival(scene, hooks) {
   const liuTabButtons = Array.from(liuDialog?.querySelectorAll('[data-liu-tab]') ?? []);
   const shashaDialog = document.getElementById('shasha-dialog');
   const shashaBody = document.getElementById('shasha-body');
+  const shashaWork = document.getElementById('shasha-work');
   const shashaStatus = document.getElementById('shasha-status');
   const miniSummary = document.getElementById('sv-mini-summary');
   const menuBeastDot = document.getElementById('menu-beast-dot');
@@ -83,6 +84,7 @@ export function createSurvival(scene, hooks) {
   let timer;
   let activeHost = null;
   let plannedWork = [];
+  let workReportDismissed = false;
   let workSyncTimer;
   let requestedWorkDeadline = 0;
 
@@ -136,6 +138,7 @@ export function createSurvival(scene, hooks) {
         houseNode.id = 'yard-shasha-house';
         houseNode.type = 'button';
         houseNode.dataset.ground = '.95';
+        houseNode.dataset.perspective = '';
         houseNode.dataset.level = String(sv.houseLevel);
         houseNode.setAttribute('aria-label', '进入沙沙的小房子');
         houseNode.append(houseSvg(sv.houseLevel));
@@ -157,6 +160,7 @@ export function createSurvival(scene, hooks) {
       const node = el('button', 'garden-prop yard-tower');
       node.type = 'button';
       node.dataset.ground = '.92';
+      node.dataset.perspective = '';
       node.style.left = x + '%';
       node.style.bottom = `max(${bottom}%, var(--field-back))`;
       node.title = SURVIVAL_ITEMS[id]?.name ?? '防御塔';
@@ -175,6 +179,7 @@ export function createSurvival(scene, hooks) {
         beastNode.id = 'yard-active-beast';
         beastNode.type = 'button';
         beastNode.dataset.ground = '1';
+        beastNode.dataset.perspective = '';
         beastNode.dataset.beast = sv.activeBeast.id;
         beastNode.setAttribute('aria-label', `迎战${sv.activeBeast.name}`);
         beastNode.append(beastSvg(sv.activeBeast.id), el('span', 'beast-tag', `${sv.activeBeast.name} · 迎战`));
@@ -326,7 +331,32 @@ export function createSurvival(scene, hooks) {
     }
   }
 
-  function renderSkills(svBody) {
+  function workReportText(report) {
+    if (!report?.completed) return '';
+    const gains = Object.entries(report.gain).map(([id, amount]) => `${itemName(id)} ×${amount}`);
+    if (report.xp) gains.push(`沙沙经验 +${report.xp}`);
+    return `已完成 ${report.completed} 项，${gains.length ? '已入库 ' + gains.join(' · ') : '没有新增收获'}`;
+  }
+
+  function workList() {
+    const list = el('ol', 'sv-work-list');
+    list.tabIndex = 0;
+    list.setAttribute('aria-label', '任务顺序');
+    return list;
+  }
+
+  function workRow(id) {
+    const task = TASK_BY_ID[id];
+    const row = el('li');
+    const line = el('div', 'sv-work-row');
+    const details = el('span', 'sv-work-details');
+    details.append(el('span', '', task.name), el('small', '', `${task.staminaCost} 体力`));
+    line.append(details);
+    row.append(line);
+    return row;
+  }
+
+  function renderSkills(svBody, footer) {
     const sv = snapshot.growth.survival;
     const skGrid = el('div', 'sv-skills-bar');
     for (const [key, label] of [['logging', '伐木'], ['mining', '挖矿'], ['building', '建筑']]) {
@@ -339,95 +369,100 @@ export function createSurvival(scene, hooks) {
     }
     svBody.append(skGrid);
 
-    const report = sv.workReport;
-    if (report?.completed) {
-      const gains = Object.entries(report.gain).map(([id, amount]) => `${itemName(id)} ×${amount}`);
-      if (report.xp) gains.push(`沙沙经验 +${report.xp}`);
-      const text = `已完成 ${report.completed} 项，${gains.length ? '已入库 ' + gains.join(' · ') : '没有新增收获'}`;
-      svBody.append(el('p', 'growth-hint', text));
-    }
+    const dock = el('section', 'sv-work-dock');
+    dock.setAttribute('aria-label', '沙沙任务栏');
+    const summary = el('strong', 'sv-work-title');
+    summary.setAttribute('aria-live', 'polite');
+    const status = el('p', 'sv-work-status');
+    const list = workList();
+    const actions = el('div', 'sv-work-actions');
+    const report = workReportText(sv.workReport);
+    const receipt = el('p', 'sv-work-receipt', report);
+    receipt.hidden = !report;
+    dock.append(summary, status, list, receipt, actions);
 
     if (sv.activeTask) {
       const { taskId, endsAt } = sv.activeTask;
-      const left = endsAt - now();
-      const info = el('div');
       const remaining = sv.taskQueue ?? [];
-      info.append(
-        el('strong', '', `正在进行 ${TASK_BY_ID[taskId].name}`),
-        el('p', 'sv-task-countdown', left > 0 ? `预计还需 ${fmtSec(left)}` : '收获将自动入库'),
-        el('p', 'growth-hint', remaining.length ? `后面还有 ${remaining.length} 项工作` : '这批工作还剩最后一项'),
-      );
-      const actions = el('div', 'yard-actions');
+      summary.textContent = `正在进行 · ${TASK_BY_ID[taskId].name}`;
+      const left = endsAt - now();
+      status.classList.add('sv-task-countdown');
+      status.textContent = left > 0 ? `预计还需 ${fmtSec(left)}` : '收获将自动入库';
+      for (const id of remaining) list.append(workRow(id));
+      list.hidden = !remaining.length;
       actions.append(btn('取消剩余工作', () => run('cancel-task', taskId, false, { endsAt }), 'growth-pick'));
-      info.append(actions);
-      const card = el('section', 'growth-project sv-task-active');
-      card.append(info);
-      svBody.append(card);
+      (footer ?? svBody).append(dock);
       return;
     }
 
-    const queue = el('section', 'growth-project sv-task-active');
-    const queueInfo = el('div');
-    const summary = el('strong');
-    const queueItems = el('div', 'yard-chips');
-    const empty = el('p', 'growth-hint', '用「加入」逐项安排，或点「排满」用剩余体力安排同一种工作。');
-    const actions = el('div', 'yard-actions');
+    const taskButtons = new Map();
     const depart = btn('出发', async () => {
-      const result = await run('start-work', undefined, false, { tasks: plannedWork.slice() });
-      if (result?.growthEvent) plannedWork = [];
-    });
-    const clear = btn('清空', () => {
-      plannedWork = [];
-      refreshPlan();
-    }, 'growth-pick');
-    actions.append(depart, clear);
-    queueInfo.append(summary, empty, queueItems, actions);
-    queue.append(queueInfo);
-    svBody.append(queue);
-
-    const taskButtons = [];
-    function refreshPlan() {
-      const remaining = sv.stamina - plannedWork.reduce((sum, id) => sum + TASK_BY_ID[id].staminaCost, 0);
-      const skills = { ...sv.skills };
-      const duration = plannedWork.reduce((sum, id) => {
-        const task = TASK_BY_ID[id];
-        const time = workDuration(task, skills[task.skill]);
-        skills[task.skill] += task.xp;
-        return sum + time;
-      }, 0);
-      summary.textContent = plannedWork.length
-        ? `已安排 ${plannedWork.length} 项 · 体力 ${sv.stamina - remaining} / ${sv.stamina} · 约 ${fmtSec(duration)}`
-        : `安排工作 · 可用体力 ${sv.stamina}`;
-      queueItems.replaceChildren();
-      const groups = [];
-      for (const [index, id] of plannedWork.entries()) {
-        const last = groups.at(-1);
-        if (last?.id === id) {
-          last.count += 1;
-          last.index = index;
-        } else {
-          groups.push({ id, index, count: 1 });
-        }
+      const tasks = plannedWork.slice();
+      refreshPlan(true);
+      try {
+        await run('start-work', undefined, false, { tasks });
+      } finally {
+        refreshPlan();
       }
-      for (const [groupIndex, { id, index, count }] of groups.entries()) {
-        const remove = btn(`${TASK_BY_ID[id].name} ×${count} −`, () => {
+    });
+    const clear = btn('取消安排', () => {
+      const first = taskButtons.get(plannedWork[0]);
+      plannedWork = [];
+      workReportDismissed = true;
+      refreshPlan();
+      first?.focus({ preventScroll: true });
+    }, 'growth-pick');
+    const dismiss = btn('收起', () => {
+      workReportDismissed = true;
+      refreshPlan();
+      taskButtons.values().next().value?.focus({ preventScroll: true });
+    }, 'growth-pick');
+    actions.append(clear, dismiss, depart);
+
+    function refreshPlan(submitting = false) {
+      const count = plannedWork.length;
+      const showReceipt = !count && Boolean(report) && !workReportDismissed;
+      dock.hidden = !(count || showReceipt);
+      clear.hidden = !count;
+      depart.hidden = !count;
+      dismiss.hidden = !showReceipt;
+      receipt.hidden = !showReceipt;
+      list.hidden = !count;
+      status.hidden = !count;
+      summary.textContent = count ? `已安排 ${count} 项` : '本批工作已结束';
+
+      let cost = 0;
+      let duration = 0;
+      const skills = { ...sv.skills };
+      const scroll = list.scrollTop;
+      list.replaceChildren();
+      for (const [index, id] of plannedWork.entries()) {
+        const task = TASK_BY_ID[id];
+        cost += task.staminaCost;
+        duration += workDuration(task, skills[task.skill]);
+        skills[task.skill] += task.xp;
+        const row = workRow(id);
+        const remove = btn('移除', () => {
           plannedWork.splice(index, 1);
           refreshPlan();
-          (queueItems.children[Math.min(groupIndex, queueItems.children.length - 1)]
-            ?? taskButtons.find(entry => entry.task.id === id)?.add)?.focus({ preventScroll: true });
+          const next = list.children[Math.min(index, list.children.length - 1)];
+          (next?.querySelector('button') ?? taskButtons.get(id))?.focus();
         }, 'growth-pick');
-        remove.setAttribute('aria-label', `减少一项${TASK_BY_ID[id].name}`);
-        queueItems.append(remove);
+        remove.disabled = submitting;
+        remove.setAttribute('aria-label', `移除第 ${index + 1} 项${task.name}`);
+        row.firstElementChild.append(remove);
+        list.append(row);
       }
-      empty.hidden = Boolean(plannedWork.length);
-      depart.disabled = !plannedWork.length || remaining < 0;
-      clear.disabled = !plannedWork.length;
-      for (const { task, add, fill } of taskButtons) {
-        const count = Math.max(0, Math.min(Math.floor(remaining / task.staminaCost), WORK_QUEUE_LIMIT - plannedWork.length));
-        add.disabled = count < 1;
-        fill.disabled = count < 1;
+      list.scrollTop = scroll;
+      const remaining = sv.stamina - cost;
+      status.textContent = remaining >= 0
+        ? `约 ${fmtSec(duration)} · 消耗 ${cost} 体力 · 剩余 ${remaining}`
+        : `约 ${fmtSec(duration)} · 需要 ${cost} 体力，还差 ${-remaining}`;
+      depart.disabled = submitting || !count || remaining < 0;
+      clear.disabled = submitting;
+      for (const [id, button] of taskButtons) {
+        button.disabled = submitting || count >= WORK_QUEUE_LIMIT || remaining < TASK_BY_ID[id].staminaCost;
       }
-      return remaining;
     }
 
     for (const [groupKey, groupTitle, groupGlyph] of [
@@ -451,25 +486,20 @@ export function createSurvival(scene, hooks) {
           lootRow.append(el('span', 'sv-chip is-loot', `${itemName(k)} ${a}-${b}`));
         }
         info.append(title, el('small', 'sv-item-desc', task.desc), lootRow);
-        const controls = el('div', 'yard-actions');
-        const add = btn('加入', () => {
+        const arrange = btn('安排', () => {
           plannedWork.push(task.id);
+          workReportDismissed = true;
           refreshPlan();
+          list.scrollTop = list.scrollHeight;
+          if (arrange.disabled) depart.focus({ preventScroll: true });
         }, 'growth-pick');
-        const fill = btn('排满', () => {
-          const remaining = refreshPlan();
-          const count = Math.min(Math.floor(remaining / task.staminaCost), WORK_QUEUE_LIMIT - plannedWork.length);
-          for (let index = 0; index < count; index += 1) plannedWork.push(task.id);
-          refreshPlan();
-        }, 'growth-pick');
-        add.setAttribute('aria-label', `加入一项${task.name}`);
-        fill.setAttribute('aria-label', `用${task.name}排满剩余体力`);
-        taskButtons.push({ task, add, fill });
-        controls.append(add, fill);
-        card.append(icon, info, controls);
+        arrange.setAttribute('aria-label', `安排一项${task.name}`);
+        taskButtons.set(task.id, arrange);
+        card.append(icon, info, arrange);
         svBody.append(card);
       }
     }
+    (footer ?? svBody).append(dock);
     refreshPlan();
   }
 
@@ -1187,13 +1217,14 @@ export function createSurvival(scene, hooks) {
   function renderShashaDialog() {
     if (!shashaDialog || !shashaBody) return;
     shashaBody.replaceChildren();
+    shashaWork?.replaceChildren();
     if (!snapshot?.growth?.survival) {
       shashaBody.append(el('p', 'growth-hint', '正在读取沙沙的状态…'));
       return;
     }
     activeHost = shashaBody;
     renderStatus(shashaBody);
-    renderSkills(shashaBody);
+    renderSkills(shashaBody, shashaWork);
     startTicker();
   }
 
@@ -1210,7 +1241,8 @@ export function createSurvival(scene, hooks) {
     timer = setInterval(() => {
       const sv = snapshot?.growth?.survival;
       if (!sv?.activeTask || !activeHost?.isConnected) return;
-      const node = activeHost.querySelector('.sv-task-countdown');
+      const panel = shashaDialog?.open ? shashaWork : activeHost;
+      const node = panel?.querySelector('.sv-task-countdown');
       if (!node) return;
       const left = sv.activeTask.endsAt - now();
       node.textContent = left > 0 ? `预计还需 ${fmtSec(left)}` : '收获将自动入库';
@@ -1314,7 +1346,10 @@ export function createSurvival(scene, hooks) {
     snapshot = treasureState;
     serverTime = time ?? Date.now();
     clockOffset = serverTime - Date.now();
-    if (snapshot?.growth?.survival?.activeTask) plannedWork = [];
+    if (snapshot?.growth?.survival?.activeTask) {
+      plannedWork = [];
+      workReportDismissed = false;
+    }
     scheduleWorkSync();
     renderEntry();
     syncSceneProps();

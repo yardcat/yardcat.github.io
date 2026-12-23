@@ -1,4 +1,4 @@
-import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.7.0';
+import { ITEM_EFFECT_COPY } from './garden-copy.mjs?v=1.7.2';
 import { createCampfireFlame } from './campfire-flame.js?v=1.0.2';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.1';
 
@@ -254,8 +254,9 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
       campfire.preview(true);
       say(...ITEM_EFFECT_COPY.hotpotPreview);
     },
-    'shasha-call'(say) {
-      say(...ITEM_EFFECT_COPY.shashaCall);
+    'shasha-call'(say, { message } = {}) {
+      const [title, reply] = ITEM_EFFECT_COPY.shashaCall;
+      say(title, message ? `${reply} ${message}` : reply);
       callGuard(say);
     },
   };

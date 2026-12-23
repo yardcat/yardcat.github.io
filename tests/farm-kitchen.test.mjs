@@ -182,29 +182,28 @@ test('牧场新菜按份扣蛋、山羊奶、鲜肉和松露，缺料不扣库�
   assert.deepEqual(state.growth.kitchen.dishes, { goatPudding: 1, meatBun: 1, truffleEgg: 1 });
 });
 
-test('北京时间零点转为每两小时来一桌，八点恢复每半小时一桌', () => {
+test('北京时间凌晨每三小时来一桌，八点起每小时整点来一桌', () => {
   const midnight = at('00:00');
-  const lastNight = midnight - 30 * 60_000;
-  assert.equal(nextKitchenArrival(lastNight), midnight);
-  const kitchen = readKitchen({}, midnight);
-  assert.deepEqual(kitchenQueue(kitchen, midnight).map(order => order.arrival), [lastNight, midnight]);
-  assert.deepEqual(kitchenQueue(kitchen, at('00:15')).map(order => order.arrival), [lastNight, midnight]);
-  for (const [from, to] of [['00:00', '02:00'], ['02:00', '04:00'], ['04:00', '06:00'], ['06:00', '08:00']]) {
+  const previousDayLast = midnight - 60 * 60_000;
+  const kitchen = { reviewedThrough: previousDayLast - 1 };
+  assert.equal(nextKitchenArrival(previousDayLast), midnight);
+  assert.deepEqual(kitchenQueue(kitchen, midnight).map(order => order.arrival), [previousDayLast, midnight]);
+  assert.deepEqual(kitchenQueue(kitchen, at('00:15')).map(order => order.arrival), [previousDayLast, midnight]);
+  for (const [from, to] of [['00:00', '03:00'], ['03:00', '06:00'], ['06:00', '08:00'], ['08:00', '09:00']]) {
     assert.equal(nextKitchenArrival(at(from)), at(to));
     assert.equal(kitchenQueue(kitchen, at(from)).at(-1).arrival, at(from));
     assert.equal(kitchenQueue(kitchen, at(to) - 1).at(-1).arrival, at(from));
     assert.equal(nextKitchenArrival(at(to) - 1), at(to));
   }
-  assert.equal(nextKitchenArrival(at('08:00')), NOW);
-  assert.deepEqual(kitchenQueue(kitchen, at('08:45')).map(order => order.arrival),
-    [lastNight, midnight, at('02:00'), at('04:00'), at('06:00'), at('08:00'), NOW]);
-  assert.equal(kitchenQueue(kitchen, at('20:00')).length, 24);
+  assert.equal(kitchenQueue(kitchen, at('20:00')).length, 12);
 });
 
 test('来客依次点 1–3 道不重复的菜，等候会催菜并最终离店', () => {
-  const recent = kitchenQueue(readKitchen({}, NOW), NOW);
+  const kitchen = readKitchen({}, NOW);
+  const recent = kitchenQueue(kitchen, NOW);
   assert.deepEqual(recent.map(order => order.arrival), [at('08:00'), NOW]);
-  const orders = [...recent, kitchenQueue({}, at('09:00')).at(-1)];
+  const orders = [...recent, kitchenQueue(kitchen, at('09:30')).at(-1)];
+  assert.equal(orders.at(-1).arrival, at('09:00'));
   assert.deepEqual(orders.map(order => order.ids.length), [2, 3, 1]);
   for (const order of orders) assert.equal(new Set(order.ids).size, order.ids.length);
   const order = recent.at(-1);
@@ -212,7 +211,7 @@ test('来客依次点 1–3 道不重复的菜，等候会催菜并最终离店'
   assert.equal(kitchenMood(order, NOW + 5 * 60_000, false)[0], 'waiting');
   assert.equal(kitchenMood(order, NOW + 12 * 60_000, false)[0], 'urge');
   assert.equal(kitchenMood(order, NOW + 13 * 60_000, true)[0], 'ready');
-  assert.ok(!kitchenQueue({}, NOW + KITCHEN_PATIENCE).some(current => current.slot === order.slot));
+  assert.ok(!kitchenQueue(kitchen, NOW + KITCHEN_PATIENCE).some(current => current.slot === order.slot));
 });
 
 test('整桌上菜算好评，满 12 小时未上菜只记一次差评，旧档不追扣', () => {
@@ -228,7 +227,7 @@ test('整桌上菜算好评，满 12 小时未上菜只记一次差评，旧档�
   assert.equal(after.badReviews, 1);
   assert.equal(kitchenRating(after), 2.5);
   assert.deepEqual(readKitchen(after, waiting.expires), after);
-  assert.equal(readKitchen(after, waiting.expires + 86400000).badReviews, 37);
+  assert.equal(readKitchen(after, waiting.expires + 86400000).badReviews, 20);
   assert.equal(after.dishes.fruitPie, 2);
 });
 

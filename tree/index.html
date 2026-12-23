@@ -14,20 +14,20 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.51.2">
-  <link rel="stylesheet" href="./growth.css?v=2.13.1">
-  <script type="module" src="./garden.js?v=3.67.0"></script>
+  <link rel="stylesheet" href="./style.css?v=3.51.3">
+  <link rel="stylesheet" href="./growth.css?v=2.15.1">
+  <script type="module" src="./garden.js?v=3.68.4"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.67.0" hidden>v3.67.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.68.4" hidden>v3.68.4</span>
     </header>
 
     <div class="garden-layout">
       <div class="scene-frame">
       <div class="scene-scroll" id="scene-scroll">
-      <section class="scene" id="scene" aria-label="远山下的小河穿过石拱桥，近岸有垂柳和木屋，中央银杏垂着风铃，弧形石径通向树下。左侧是六垄菜圃，右侧是木栏牧场，沙沙和护卫柳随风、小动物在草坪散步">
+      <section class="scene" id="scene" aria-label="远山下的小河穿过石拱桥，近岸有垂柳和木屋，中央银杏垂着风铃，弧形石径通向树下。左侧是九块菜地，右侧是木栏牧场，沙沙和护卫柳随风、小动物在草坪散步">
         <div class="sky"></div>
         <div class="stars" id="stars" aria-hidden="true"></div>
         <div class="rays" aria-hidden="true"></div>
@@ -548,8 +548,8 @@
               <i style="--x:55%;--y:41%;--s:.6"></i><i style="--x:64%;--y:35%;--s:.82"></i>
               <i style="--x:36%;--y:12%;--s:.92"></i><i style="--x:62%;--y:10%;--s:1.02"></i>
             </div>
-            <div class="garden-prop basking-stone" aria-hidden="true"></div>
-            <img class="garden-prop leaf-pile" data-ground=".754" src="./leaves-pile.svg" alt="" aria-hidden="true">
+            <div class="garden-prop basking-stone" data-perspective aria-hidden="true"></div>
+            <img class="garden-prop leaf-pile" data-perspective data-ground=".754" src="./leaves-pile.svg" alt="" aria-hidden="true">
           </div>
           <div class="garden-prop christmas-tree" data-ground=".94" id="christmas-tree">
             <svg viewBox="0 0 160 218" aria-hidden="true">
@@ -599,7 +599,7 @@
               <span aria-hidden="true"></span>
             </button>
           </div>
-          <svg class="garden-prop winter-snowman" data-ground=".913" viewBox="0 0 124 138" aria-hidden="true">
+          <svg class="garden-prop winter-snowman" data-perspective data-ground=".913" viewBox="0 0 124 138" aria-hidden="true">
             <defs>
               <radialGradient id="snowball" cx=".34" cy=".24" r=".79">
                 <stop stop-color="#fff"/><stop offset=".62" stop-color="#f2fbff"/><stop offset="1" stop-color="#b1cce2"/>
@@ -648,7 +648,7 @@
             <span class="liu-duet-shasha" aria-hidden="true"></span>
             <span class="liu-duet-words" role="status" aria-atomic="true"></span>
           </div>
-          <div class="garden-prop hearth" data-ground=".86">
+          <div class="garden-prop hearth" data-perspective data-ground=".86">
             <button class="campfire" id="campfire" type="button" aria-label="查看火堆剩余时间" hidden>
               <canvas class="campfire-flames" width="68" height="80" aria-hidden="true"></canvas>
               <span class="campfire-logs" aria-hidden="true"></span>
@@ -1221,6 +1221,7 @@
     </div>
     <div id="shasha-body" class="sv-body"></div>
     <p id="shasha-status" class="sv-status" role="status" aria-atomic="true"></p>
+    <div id="shasha-work"></div>
   </dialog>
 </body>
 </html>

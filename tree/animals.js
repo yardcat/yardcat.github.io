@@ -1,4 +1,5 @@
-import { ANIMAL_COPY, GROWTH_COPY } from './garden-copy.mjs?v=1.7.0';
+import { groundDistance, groundScale } from './ground-depth.js?v=1.1.0';
+import { ANIMAL_COPY, GROWTH_COPY } from './garden-copy.mjs?v=1.7.2';
 import { bondStage } from './growth-rules.mjs?v=1.1.0';
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 
@@ -25,7 +26,6 @@ function makeFlyingCritter(className) {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
 const ATLAS_BASE_INSET = .08;
-export const depthScale = bottom => 1 - Math.min(1, Math.max(0, (bottom - 14) / 42)) * .26;
 
 export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   const sceneBox = () => scene.getBoundingClientRect();
@@ -621,13 +621,13 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     tx = lawnX(agent, tx);
     const dx = tx - agent.x;
     const dy = ty - agent.y;
-    const dist = Math.hypot(dx, dy);
+    const dist = groundDistance(dx, dy);
     if (dist < .8) {
       agent.x = tx;
       agent.y = ty;
       return true;
     }
-    const stepDist = Math.min(dist, speed * dt);
+    const stepDist = Math.min(dist, speed * groundScale(agent.y + agent.groundInset) * dt);
     agent.x += (dx / dist) * stepDist;
     agent.y += (dy / dist) * stepDist;
     if (Math.abs(dx) > .35) {
@@ -639,7 +639,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   function renderPet(agent) {
     agent.x = lawnX(agent, agent.x);
     const footDepth = agent.y + agent.groundInset;
-    const scale = depthScale(footDepth);
+    const scale = groundScale(footDepth);
     const ls = scale.toFixed(3);
     const lf = String(agent.facing);
     // 按设备像素取整，慢走时也能在高密度屏上平滑移动。
@@ -948,5 +948,5 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
 
   return { scare, greet, cheer, praise, dress, petNear, preparePaws, setGrowth, setFields, setEatenPets, gather, companion, visitDen, fetchToy, leadToTreasure,
     followWalker: x => { walkerX = x; },
-    scaleAt: sceneY => depthScale(depthPercentAt(sceneY)), isBehindTree: pet => Number(pet.style.zIndex) < Number(stage.style.zIndex) };
+    isBehindTree: pet => Number(pet.style.zIndex) < Number(stage.style.zIndex) };
 }

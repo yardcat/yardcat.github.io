@@ -6,6 +6,7 @@ import { readSurvival } from './survival-state.js';
 import { readFarm } from '../../tree/farm-rules.mjs';
 import { readKitchen } from '../../tree/kitchen-rules.mjs';
 import { readEstate } from '../../tree/estate-rules.mjs';
+import { computeStats } from '../../tree/survival-rules.mjs';
 
 const gifts = { dog: 'bone', cat: 'shell', panda: 'pebble', capybara: 'old-coin', otter: 'glass' };
 const count = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
@@ -116,6 +117,15 @@ export function applyGrowth(state, action, item, now) {
   else if (action === 'use') {
     // 道具只在宝箱实际核销后生效，调试预览和客户端自报都不能完成。
     if (item === 'dogfood') care('dog', 'pat');
+    if (item === 'shasha-call') {
+      const guard = growth.survival;
+      const { maxHp, maxMana } = computeStats(guard);
+      const hp = Math.min(maxHp - guard.hp, Math.ceil(maxHp / 2));
+      const mana = Math.min(maxMana - guard.mana, Math.ceil(maxMana / 2));
+      guard.hp += hp;
+      guard.mana += mana;
+      event.message = hp || mana ? `柳随风回复 ${hp} 点生命、${mana} 点法力。` : '柳随风的生命和法力已满。';
+    }
     fulfill(item);
   } else if (action === 'claim-visitor' && !daily.visited) {
     daily.visited = true;

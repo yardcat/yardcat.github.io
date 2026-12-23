@@ -71,6 +71,11 @@ export const GUARD_COPY = {
     hand: '能牵着您的手走一段吗？',
     shoe: '沙沙小姐，请受我一礼。',
     carry: '走累了吧？这段路我抱您。',
+    dance: '沙沙，愿意和我跳一支舞吗？',
+    kiss: '随风俯身，轻轻吻了吻沙沙。',
+    pat: '今天辛苦啦，摸摸头。',
+    backHug: '别怕，是我。让我抱一会儿。',
+    spin: '抱紧我。看，银杏叶也在转圈。',
     sword: '这一式，叫「银杏随风」。',
     oath: '我以此剑起誓，永远忠于您。',
   },
@@ -199,7 +204,7 @@ export const SHOP_COPY = {
   hotpot: { name: '火锅', caption: '咕嘟咕嘟，等沙沙来开饭' },
   'mahjong-ticket': { name: '花开半夏入场券', caption: '花开半夏麻将馆的入场凭证', note: '使用后进入麻将模式' },
   'shasha-match-ticket': { name: '沙沙消消乐入场券', caption: '陪沙沙沿着后院找回风铃挂件', note: '在大厅确认后消耗一张开局' },
-  'shasha-call': { name: '沙沙的呼唤', caption: '轻唤随风，看他屈膝行礼、吻手、轻吻鞋尖、公主抱或舞剑。', note: '护卫随风，听候差遣。' },
+  'shasha-call': { name: '沙沙的呼唤', caption: '轻唤随风，回复他最大生命和最大法力的各一半，并触发互动。', note: '回复随风一半最大生命和法力。' },
 };
 
 export const GIFT_NAMES = {

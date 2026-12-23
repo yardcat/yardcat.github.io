@@ -1,6 +1,17 @@
 // 所有落地物都以小院顶部为原点。每万分之一院高留 8 层，只在落点相同时区分角色。
 const SELECTOR = '.garden-prop, [data-ground]';
 
+// 落脚点离画面底边越远，角色和道具的投影越小。
+export function groundScale(bottom) {
+  const depth = Math.max(0, Math.min(1, (bottom - 12) / 47));
+  return 1 / (1 + depth * .4);
+}
+
+// 纵深方向在画面里被压短，按地面距离计算行走进度。
+export function groundDistance(dx, dy) {
+  return Math.hypot(dx, dy * 1.35);
+}
+
 export function createGroundDepth(layer) {
   let height = layer.clientHeight || 1;
 
@@ -25,10 +36,16 @@ export function createGroundDepth(layer) {
       if (!box.height) continue;
       const ratio = Number(element.dataset.ground);
       const foot = Number.isFinite(ratio) && ratio > 0 && ratio <= 1 ? ratio : 1;
-      positions.push([element, box.top - yard.top + box.height * foot]);
+      positions.push([element, box.top - yard.top + box.height * foot, foot]);
     }
-    for (const [element, y] of positions) {
+    for (const [element, y, foot] of positions) {
       const depth = place(element, y);
+      if (element.hasAttribute('data-perspective')) {
+        const scale = groundScale((1 - y / height) * 100).toFixed(3);
+        const origin = `${foot * 100}%`;
+        if (element.style.getPropertyValue('--ground-scale') !== scale) element.style.setProperty('--ground-scale', scale);
+        if (element.style.getPropertyValue('--ground-origin') !== origin) element.style.setProperty('--ground-origin', origin);
+      }
       if (element.id === 'tree-stage') layer.style.setProperty('--tree-depth', depth);
     }
   }
@@ -48,7 +65,7 @@ export function createGroundDepth(layer) {
     for (const element of layer.querySelectorAll(SELECTOR)) {
       props.add(element);
       sizes.observe(element);
-      changes.observe(element, { attributes: true, attributeFilter: ['style', 'class', 'hidden', 'data-ground'] });
+      changes.observe(element, { attributes: true, attributeFilter: ['style', 'class', 'hidden', 'data-ground', 'data-perspective'] });
     }
     measure();
   }

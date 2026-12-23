@@ -1,7 +1,9 @@
-import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.7.0';
+import { groundDistance, groundScale } from './ground-depth.js?v=1.1.0';
+import { PERFORMANCE_COPY } from './garden-copy.mjs?v=1.7.2';
 import { shashaImage, shashaOutfit } from './shasha-art.js?v=1.1.1';
 
 // 起点留给沙沙和小狗相遇，沿石径绕行。
+const WALK_SOLE = .91;
 const STROLL_POINTS = [
   { x: 41, bottom: 24 },
   { x: 50, bottom: 34 },
@@ -66,16 +68,18 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   }
 
   let lastGlow = -1;
+  let soleInset = 0;
   function syncDepth(rect = walker.getBoundingClientRect()) {
     if (!rect.height) return;
     // 行走图的鞋底在画面高度约 91% 处，下面是透明留白。
-    const foot = rect.top + rect.height * .91;
+    const foot = rect.top + rect.height * WALK_SOLE;
     const yard = walker.parentElement.getBoundingClientRect();
-    const scale = (critters?.scaleAt(foot) ?? 1).toFixed(3);
+    if (yard.height) soleInset = rect.height * (1 - WALK_SOLE) / yard.height * 100;
+    const bottomPct = yard.height ? (yard.bottom - foot) / yard.height * 100 : 0;
+    const scale = groundScale(bottomPct).toFixed(3);
     groundDepth.place(walker, foot - yard.top, 7);
     if (yard.width && yard.height) {
       const xPct = (rect.left + rect.width / 2 - yard.left) / yard.width * 100;
-      const bottomPct = (yard.bottom - foot) / yard.height * 100;
       if (leg) critters?.followWalker(xPct);
       // 靠近树下暖光区时平滑提亮沙沙。
       const glow = Math.max(0, 1 - Math.hypot((xPct - 49) / 18, (bottomPct - 44) / 16));
@@ -130,7 +134,13 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   // 沿途坐标直接来自当前路段的动画进度，护卫跟随时不用每帧测量沙沙的 DOM。
   function currentSpot() {
     if (!leg) return spot;
-    const progress = Math.min(1, Math.max(0, (leg.animation.currentTime ?? 0) / leg.duration));
+    const time = Math.min(1, Math.max(0, (leg.animation.currentTime ?? 0) / leg.duration));
+    const segment = leg.stops.findIndex(offset => time <= offset);
+    const previous = Math.max(0, segment - 1);
+    const start = leg.stops[previous];
+    const end = leg.stops[segment];
+    const fraction = end > start ? (time - start) / (end - start) : 0;
+    const progress = (previous + fraction) / (leg.stops.length - 1);
     return {
       x: spot.x + (leg.destination.x - spot.x) * progress,
       bottom: spot.bottom + (leg.destination.bottom - spot.bottom) * progress,
@@ -156,19 +166,33 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
 
   function walk() {
     const destination = STROLL_POINTS[next];
-    // 沿石径往前走时横向位移很小，按完整路程计时，避免突然冲到前景。
-    const dx = (destination.x - spot.x) * scene.clientWidth / 100;
-    const dy = (spot.bottom - destination.bottom) * scene.clientHeight / 100;
-    const duration = Math.max(420, Math.hypot(dx, dy) / (walker.offsetWidth * .43) * 1000);
+    // 远处的步幅在屏幕上更短。按各小段的景深分配时间，护卫也读取同样的进度。
+    const width = scene.clientWidth;
+    const height = scene.clientHeight;
+    const dx = (destination.x - spot.x) * width / 100;
+    const dy = (spot.bottom - destination.bottom) * height / 100;
+    const segments = 6;
+    const distance = groundDistance(dx, dy) / segments;
+    const speed = Math.max(1, walker.offsetWidth * .43);
+    const stops = [0];
+    let duration = 0;
+    for (let step = 0; step < segments; step += 1) {
+      const bottom = spot.bottom + soleInset + (destination.bottom - spot.bottom) * (step + .5) / segments;
+      duration += distance / (speed * groundScale(bottom)) * 1000;
+      stops.push(duration);
+    }
+    const offsets = stops.map(elapsed => duration ? elapsed / duration : 0);
+    offsets[segments] = 1;
+    duration = Math.max(420, duration);
     facing = destination.x < spot.x ? -1 : 1;
     walker.style.setProperty('--shasha-facing', String(facing));
     walker.classList.add('is-strolling');
-    // 路段内只平移角色，停步时才把百分比坐标写回布局。
-    const animation = walker.animate([
-      { transform: 'translate3d(0, 0, 0)' },
-      { transform: `translate3d(${dx}px, ${dy}px, 0)` },
-    ], { duration, fill: 'forwards' });
-    leg = { animation, destination, duration };
+    const keyframes = offsets.map((offset, step) => ({
+      offset,
+      transform: `translate3d(${dx * step / segments}px, ${dy * step / segments}px, 0)`,
+    }));
+    const animation = walker.animate(keyframes, { duration, fill: 'forwards' });
+    leg = { animation, destination, duration, stops: offsets, width, height };
     // 只在长路段中途偶尔停下来吃一口，续走同一段时不重复抽中。
     if (duration > 3500 && performance.now() >= snackCooldownUntil && Math.random() < .26) {
       timer = setTimeout(() => {
@@ -268,7 +292,12 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     }
   }
 
-  const resize = new ResizeObserver(() => syncDepth());
+  const resize = new ResizeObserver(() => {
+    if (leg && (leg.width !== scene.clientWidth || leg.height !== scene.clientHeight)) {
+      stopWalking();
+      update();
+    } else syncDepth();
+  });
   resize.observe(walker.parentElement);
   resize.observe(walker);
   place();
@@ -277,7 +306,11 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   document.addEventListener('visibilitychange', update);
   document.addEventListener('garden:pause', update);
   return {
-    position: () => ({ ...currentSpot(), facing, walking: Boolean(leg), visible: !walker.hidden }),
+    position: () => {
+      const { x, bottom } = currentSpot();
+      const foot = bottom + soleInset;
+      return { x, bottom: foot, scale: groundScale(foot), facing, walking: Boolean(leg), visible: !walker.hidden };
+    },
     wait: () => { waiting = true; update(); },
     perform: active => { waiting = false; performing = active; update(); },
     setSleeping: active => { sleeping = Boolean(active); update(); },
@@ -370,8 +403,11 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
     portrait.hidden = false;
     frames.hidden = true;
     stage.hidden = false;
-    const stageBottom = stage.getBoundingClientRect().bottom;
-    stage.style.setProperty('--depth-scale', (critters?.scaleAt(stageBottom) ?? 1).toFixed(3));
+    const bounds = stage.getBoundingClientRect();
+    const yard = stage.parentElement.getBoundingClientRect();
+    const foot = bounds.top + bounds.height * WALK_SOLE;
+    const depth = yard.height ? (yard.bottom - foot) / yard.height * 100 : 0;
+    stage.style.setProperty('--depth-scale', groundScale(depth).toFixed(3));
     let selected = outfit;
     let ready = loadSheet(id, selected);
     if (danceLines) {

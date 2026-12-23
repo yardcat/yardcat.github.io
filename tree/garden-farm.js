@@ -1,11 +1,11 @@
 import {
   CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEEDER_CAPACITY, FEEDER_PRICE, FRUIT_LIST, MEAT_YIELD,
   RANCH_ANIMALS, RANCH_CAPACITY, animalReady, cropStage, feedCost, isAnimalUnlocked, isCropUnlocked,
-} from './farm-rules.mjs?v=1.4.0';
+} from './farm-rules.mjs?v=1.5.0';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchFeederSvg, ranchPenSvg,
-} from './farm-art.js?v=1.9.1';
-import { createKitchen } from './garden-kitchen.js?v=1.5.1';
+} from './farm-art.js?v=1.10.0';
+import { createKitchen } from './garden-kitchen.js?v=1.7.2';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
@@ -176,10 +176,14 @@ export function createFarm(scene, hooks) {
     const readyGoods = ready.filter(Boolean).length;
     if (nextCrops !== cropKey) {
       cropKey = nextCrops;
-      const plants = f.plots.map((plot, i) => {
+      const plants = PLOT_SLOTS.map(({ left, top, width, height, outline }, i) => {
+        const plot = f.plots[i];
         const stage = stages[i];
         const slot = btn('', () => open('farm', i), 'plot-slot');
-        placeAt(slot, PLOT_SLOTS[i]);
+        placeAt(slot, [left, top]);
+        slot.style.width = width / FIELD_SIZE.width * 100 + '%';
+        slot.style.height = height / FIELD_SIZE.height * 100 + '%';
+        slot.style.setProperty('--plot-outline', `polygon(${outline})`);
         slot.setAttribute('aria-haspopup', 'dialog');
         slot.setAttribute('aria-label', `第 ${i + 1} 块地，${plot ? CROPS[plot.crop].name + (stage === 'ready' ? '，可以收获' : '，生长中') : '空地，选择种子'}`);
         if (plot) {

@@ -1,4 +1,6 @@
-// 农村菜圃（左侧六垄耕地）、牧场围栏（右侧草圈）、作物阶段与牛羊高清绘本风矢量插画。
+import { FARM_GRID_SIZE, FARM_PLOTS } from './farm-rules.mjs?v=1.5.0';
+
+// 菜圃、牧场围栏、作物和牛羊的绘本插画。
 let fmSeq = 0;
 
 const path = (d, fill, w = 0, s = '#5a3a28', extra = '') =>
@@ -22,10 +24,30 @@ const makeSvg = (w, h, defs, inner, cls = '') => {
 
 // 按设计图 4:3 俯瞰全景构图：两层围栏之间渲染动态作物和牛羊，共享同一套画布坐标。
 export const FIELD_SIZE = { width: 520, height: 390 };
-export const PLOT_SLOTS = [
-  [142, 180], [262, 178], [378, 180],
-  [118, 272], [254, 276], [386, 272],
-];
+// 菜圃外沿不变。在画布内用同一套投影计算垄土、作物落点和地块按钮。
+function plotPoint(u, v) {
+  const depth = v / (1 + .24 * (1 - v));
+  const left = 94 - 32 * depth;
+  const right = 427 + 26 * depth;
+  return [left + (right - left) * u, 133 + 175 * depth];
+}
+
+export const PLOT_SLOTS = Array.from({ length: FARM_PLOTS }, (_, index) => {
+  const row = Math.floor(index / FARM_GRID_SIZE);
+  const column = index % FARM_GRID_SIZE;
+  const u = (column + .05) / FARM_GRID_SIZE;
+  const v = (row + .07) / FARM_GRID_SIZE;
+  const point = (x, y) => plotPoint(u + x * .90 / FARM_GRID_SIZE, v + y * .86 / FARM_GRID_SIZE);
+  const corners = [point(0, 0), point(1, 0), point(1, 1), point(0, 1)];
+  const left = Math.min(...corners.map(([x]) => x));
+  const right = Math.max(...corners.map(([x]) => x));
+  const top = corners[0][1];
+  const bottom = corners[2][1];
+  return {
+    point, left, top, width: right - left, height: bottom - top,
+    outline: corners.map(([x, y]) => `${(x - left) / (right - left) * 100}% ${(y - top) / (bottom - top) * 100}%`).join(', '),
+  };
+});
 
 const at = (x, y, scale, drawing) => `<g transform="translate(${x} ${y}) scale(${scale})">${drawing}</g>`;
 const line = (d, color, w = 1.6) => path(d, 'none', w, color);
@@ -118,19 +140,21 @@ export function farmBedSvg() {
   const defs = fieldDefs(p)
     + grad(p + 'earth', [[0, '#8e775f'], [.55, '#a38b72'], [1, '#846d56']])
     + grad(p + 'bed', [[0, '#8a6b52'], [.22, '#785a44'], [.75, '#694d39'], [1, '#584131']]);
-  const ridges = PLOT_SLOTS.map(([x, y], i) => at(x, y, i < 3 ? .92 : 1.06,
-    path('M-60 20L-52-24Q-48-34-34-34Q-2-36 38-33Q49-31 53-22L60 20Q58 31 44 33Q-14 36-49 32Q-61 30-60 20Z', '#4d3a2c')
-    + path('M-59 17L-51-25Q-47-36-29-35L38-35Q48-33 52-23L59 16Q58 26 45 27Q-3 31-48 27Q-59 26-59 17Z', `url(#${p}bed)`)
-    + line('M-44-18q18-4 36-2m20 1 24 1M-47-2q16-3 38-2m22 0 28 2M-47 14l22 1m20 0 42-1', '#4b3829', 2.4)
-    + line('M-44-21l18-1M-12-5h18M12 11h18', '#9c7e62', 1.6)
-    + oval(-34, 8, 3.6, 2, '#4b3829') + oval(34, -10, 2.8, 1.8, '#a68b6f') + oval(10, 19, 3, 1.7, '#4a3728')
-    + snow('M-51-25Q-41-35-28-33L20-34M34-34L48-31M-47 26L-28 27M24 27L44 26', 5.2)
-  )).join('');
+  const ridges = PLOT_SLOTS.map(({ point }) => {
+    const coord = (x, y) => point(x, y).map(value => value.toFixed(1)).join(' ');
+    const soil = `M${coord(.07, 0)}L${coord(.93, 0)}Q${coord(1, 0)} ${coord(1, .13)}
+      L${coord(1, .86)}Q${coord(1, 1)} ${coord(.93, 1)}L${coord(.07, 1)}
+      Q${coord(0, 1)} ${coord(0, .86)}L${coord(0, .13)}Q${coord(0, 0)} ${coord(.07, 0)}Z`;
+    const furrows = [.28, .50, .72].map(y =>
+      line(`M${coord(.08, y)}Q${coord(.51, y - .10)} ${coord(.92, y)}`, '#4b3829', 2.2)
+      + line(`M${coord(.10, y - .07)}Q${coord(.29, y - .12)} ${coord(.47, y - .10)}`, '#9c7e62', 1.5)
+    ).join('');
+    return path(soil, `url(#${p}bed)`, 2, '#59412f') + furrows
+      + snow(`M${coord(.10, .09)}L${coord(.36, .06)}M${coord(.63, .09)}L${coord(.89, .11)}`, 3);
+  }).join('');
   const inner = oval(250, 232, 250, 138, `url(#${p}turf)`)
     + rails(p, [[32, 236], [56, 152], [86, 108], [164, 98], [260, 95], [356, 98], [438, 108], [468, 156], [486, 236]], .9)
     + path('M88 122Q262 104 434 122L470 302Q456 334 252 336Q56 334 38 302Z', `url(#${p}earth)`, 0, '', 'opacity=".92"')
-    + path('M60 202Q258 218 452 200L458 220Q260 215 54 220Z', '#b8a287', 0, '', 'opacity=".78"')
-    + path('M186 122L198 122L186 322H170ZM314 122H326L342 322H326Z', '#b59f84', 0, '', 'opacity=".78"')
     // 攀花藤绕过菜圃后栏与右栏，呼应设计图里满篱柔花
     + line('M124 88Q176 58 228 84T336 80T438 98L468 158', 'var(--field-leaf)', 3.2)
     + [[62, 148], [138, 86], [202, 88], [274, 86], [346, 86], [418, 96], [462, 142]]

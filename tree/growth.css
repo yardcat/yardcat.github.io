@@ -566,12 +566,13 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
     radial-gradient(ellipse at 50% 56%, #ffeaba99, #fff2c54d 43%, transparent 70%);
 }
 .liu-duet-words { bottom: 100%; }
-.liu-duet-actor, .liu-duet-shasha {
+.liu-duet-actor, .liu-duet-shasha, .liu-duet-pair {
   position: absolute;
   inset: 0;
   background: no-repeat 0 0 / 300% 300%;
   filter: brightness(var(--actor-bright, 1)) drop-shadow(0 .18rem .2rem #24221742);
 }
+.liu-duet-pair { width: 100%; height: 100%; }
 .liu-duet-shasha { display: none; }
 /* 出剑朝外，沙沙在持盾的一边看剑舞。 */
 .liu-duet[data-act="sword"] .liu-duet-actor {
@@ -749,6 +750,11 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .sv-guard-head > div { min-width: 0; display: grid; gap: .12rem; }
 .sv-guard-head small { font-size: .74rem; color: var(--ui-muted); }
 
+.shasha-stage { transform-origin: center 91%; }
+.scene-depth [data-perspective] {
+  scale: var(--ground-scale, 1);
+  transform-origin: center var(--ground-origin, 100%);
+}
 /* 场景中真实呈现的房子、防御塔、猛兽 —— 房子放在沙沙左侧草坪边，与场景绘本画风和昼夜/四季融合 */
 .yard-shasha-house {
   left: 32%;
@@ -1100,7 +1106,6 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background: var(--ios-tint-jade, var(--ui-jade-tint));
   color: var(--ios-tint-jade-ink, var(--ui-jade-ink));
 }
-.sv-task-active { grid-template-columns: 1fr; margin-top: .65rem; }
 .sv-task-countdown { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ios-tint-jade-ink, var(--ui-jade-ink)); }
 
 .sv-beast-arena {
@@ -1770,7 +1775,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .liu-guard-tag { padding: .1rem .4rem; font-size: .64rem; }
 }
 
-/* 左侧六垄菜圃、右侧牧场草圈按设计图 4:3 俯瞰全景构图，两层围栏之间渲染动态作物和牛羊。 */
+/* 左侧九块菜圃、右侧牧场草圈按设计图 4:3 俯瞰全景构图，两层围栏之间渲染动态作物和牛羊。 */
 .scene-depth {
   --field-width: min(31cqw, 33rem);
   --field-inset: .6%;
@@ -2001,6 +2006,67 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 #liu-close:hover, #shasha-close:hover, #farm-close:hover, #ranch-close:hover, #kitchen-close:hover, #estate-close:hover { color: var(--ui-text); }
 .shasha-dialog-top { justify-content: space-between; }
 .shasha-dialog-label { font-size: .96rem; font-weight: 700; color: var(--ui-text); }
+#shasha-work { flex: 0 0 auto; }
+.sv-work-dock {
+  display: flex;
+  flex-direction: column;
+  gap: .38rem;
+  max-height: min(40dvh, 16rem);
+  min-height: 0;
+  padding: .68rem 1.1rem .8rem;
+  border-top: 1px solid var(--ios-glass-edge-soft, var(--ui-line));
+  background: var(--ios-glass-card-strong, var(--ui-paper-raised));
+  color: var(--ui-text);
+}
+#growth-body .sv-work-dock { position: sticky; bottom: 0; margin-top: .6rem; }
+.sv-work-title { font-size: .93rem; }
+.sv-work-status, .sv-work-receipt {
+  margin: 0;
+  font-size: .79rem;
+  line-height: 1.4;
+  color: var(--ui-muted);
+}
+.sv-work-status.sv-task-countdown { color: var(--ios-tint-jade-ink, var(--ui-jade-ink)); }
+.sv-work-list, .sv-work-receipt {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.sv-work-list {
+  margin: 0;
+  padding: 0 .25rem 0 1.6rem;
+  list-style: decimal;
+}
+.sv-work-list li::marker { color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.sv-work-list li + li { border-top: 1px solid var(--ios-glass-edge-soft, var(--ui-line)); }
+.sv-work-row, .sv-work-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .6rem;
+}
+.sv-work-row {
+  justify-content: space-between;
+  min-height: 2rem;
+  padding: .18rem 0;
+}
+.sv-work-details { font-weight: 650; }
+.sv-work-details small { color: var(--ui-muted); font-weight: 400; white-space: nowrap; }
+.sv-work-row .growth-pick { min-height: 1.9rem; }
+.sv-work-receipt { flex: 0 1 auto; max-height: 3.8em; }
+.sv-work-actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: .55rem;
+}
+.sv-work-actions .growth-action { min-width: 5.5rem; }
+@media (max-height: 30rem) and (orientation: landscape) {
+  .sv-work-dock { max-height: min(53dvh, 14rem); padding: .35rem 1rem; gap: .25rem; }
+  .sv-work-row { min-height: 1.65rem; }
+}
+
 .fm-seed-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2140,21 +2206,25 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .yard-plot-crops, .yard-ranch-herd { pointer-events: none; }
 .plot-slot {
   position: absolute;
-  width: 27%;
-  aspect-ratio: 1.5;
-  translate: -50% -50%;
   padding: 0;
-  border: 1px solid #8c603e99;
-  border-radius: 42%;
-  background: repeating-linear-gradient(172deg, #70492b 0 6%, #8a6038 7% 13%, #a67849 14% 16%);
-  box-shadow: inset 0 2px 5px #4b301d80, 0 2px 3px #4b301d55;
+  border: 0;
+  background: transparent;
   pointer-events: auto;
   cursor: pointer;
 }
-.plot-slot:is(:hover, :focus-visible) { outline: 2px solid #ffe395; outline-offset: 2px; }
-.plot-slot .plot-crop { left: 50%; top: 53%; width: 100%; }
-.plot-slot .plot-crop.is-sprout { width: 76%; }
-.plot-slot .plot-crop.is-growing { width: 87%; }
+.plot-slot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: var(--plot-outline);
+  background: transparent;
+  pointer-events: none;
+}
+.plot-slot:is(:hover, :focus-visible)::before { background: #ffdc8240; }
+.plot-slot:focus-visible { outline: 2px solid #ffe395; outline-offset: 1px; }
+.plot-slot .plot-crop { left: 50%; top: 66%; width: 93%; }
+.plot-slot .plot-crop.is-sprout { width: 68%; }
+.plot-slot .plot-crop.is-growing { width: 79%; }
 .ranch-critter {
   padding: 0;
   border: 0;
@@ -2244,7 +2314,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .kitchen-guest {
   position: absolute;
   right: calc(var(--q) * var(--field-width) * .102);
-  bottom: 0;
+  bottom: calc(min(var(--q), 8) * var(--field-width) * .006);
   width: calc(var(--field-width) * .115);
   aspect-ratio: 4 / 5;
   padding: 0;
@@ -2433,6 +2503,29 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   color: var(--ui-gold-ink);
   background: var(--ui-gold-tint);
   border-color: var(--ui-gold-line);
+}
+.kitchen-prep {
+  display: grid;
+  gap: .5rem;
+  margin-top: .6rem;
+  padding: .65rem;
+  border: 1px solid var(--shop-line);
+  border-radius: .85rem;
+  background: var(--ios-glass-subtle, var(--ui-raised));
+}
+.kitchen-prep-title, .kitchen-prep-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem .65rem;
+}
+.kitchen-prep-title { justify-content: space-between; }
+.kitchen-prep-actions { justify-content: flex-end; }
+.kitchen-prep-summary { margin: 0; color: var(--ui-muted); font-size: var(--shop-small); }
+.kitchen-prep-ingredients span {
+  padding: .1rem .35rem;
+  border-radius: .4rem;
+  background: var(--ios-glass-card-strong, var(--ui-paper-raised));
 }
 .kitchen-summary { margin: 0 0 .55rem; }
 .kitchen-summary > span:last-child { flex-basis: 100%; }

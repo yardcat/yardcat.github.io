@@ -170,7 +170,8 @@ async function recordVisits(store, row, slot, now, allowSurvivalTick = false) {
       || now - (sv.lastTickAt ?? now) >= 900000);
     const savedKitchen = row.state.growth?.kitchen;
     const kitchen = readKitchen(savedKitchen, now);
-    const needReviews = kitchen.reviewedThrough !== savedKitchen?.reviewedThrough;
+    const needReviews = kitchen.reviewedThrough !== savedKitchen?.reviewedThrough
+      || kitchen.hourlyAfter !== savedKitchen?.hourlyAfter;
     // 首次读旧档时即固定未喂食动物的剩余时间，避免再次同步时倒计时仍在走。
     const herd = row.state.growth?.farm?.animals;
     const pauseHerd = Array.isArray(herd) && herd.some(a => !a?.fed && a?.readyAt > 0);

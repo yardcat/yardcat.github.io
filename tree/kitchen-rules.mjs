@@ -4,10 +4,10 @@ const SLOT_MS = 15 * MIN;
 const DAY = 24 * 60 * MIN;
 const BEIJING_OFFSET = 8 * 60 * MIN;
 const MORNING = 8 * 60 * MIN;
-const NIGHT_INTERVAL = 120 * MIN;
-export const KITCHEN_INTERVAL = 30 * MIN;
-const NIGHT_COUNT = MORNING / NIGHT_INTERVAL;
-const DAILY_COUNT = NIGHT_COUNT + (DAY - MORNING) / KITCHEN_INTERVAL;
+const NIGHT_INTERVAL = 180 * MIN;
+const LEGACY_NIGHT_INTERVAL = 120 * MIN;
+const LEGACY_INTERVAL = 30 * MIN;
+export const KITCHEN_INTERVAL = 60 * MIN;
 export const KITCHEN_PATIENCE = 12 * 60 * MIN;
 export const KITCHEN_FINE = 30;
 export const KITCHEN_DISH_LIMIT = 99;
@@ -77,21 +77,40 @@ const GUESTS = [
 ];
 const RECIPE_IDS = Object.keys(KITCHEN_RECIPES);
 
-function schedule(now) {
+function dailySchedule(now, daytimeInterval, nightInterval = NIGHT_INTERVAL) {
   const day = Math.floor((now + BEIJING_OFFSET) / DAY);
   const midnight = day * DAY - BEIJING_OFFSET;
   const night = now < midnight + MORNING;
   const start = night ? midnight : midnight + MORNING;
-  const interval = night ? NIGHT_INTERVAL : KITCHEN_INTERVAL;
+  const interval = night ? nightInterval : daytimeInterval;
   const index = Math.floor((now - start) / interval);
   const arrival = start + index * interval;
-  // 按实际到店顺序轮换，避免半小时一桌时只抽到偶数编号的客人。
-  const sequence = day * DAILY_COUNT + (night ? 0 : NIGHT_COUNT) + index;
-  return { arrival, next: arrival + interval, sequence };
+  const nightCount = Math.ceil(MORNING / nightInterval);
+  const dailyCount = nightCount + (DAY - MORNING) / daytimeInterval;
+  const sequence = day * dailyCount + (night ? 0 : nightCount) + index;
+  // 凌晨最后一位 06:00 到店，下一位按白天排期在 08:00 到店。
+  const next = Math.min(arrival + interval, midnight + (night ? MORNING : DAY));
+  return { arrival, next, sequence };
 }
 
-export function nextKitchenArrival(now) {
-  return schedule(now).next;
+function schedule(now, hourlyAfter = -1) {
+  const hourly = dailySchedule(now, KITCHEN_INTERVAL);
+  if (hourlyAfter < 0) return hourly;
+
+  const lastLegacy = dailySchedule(hourlyAfter, LEGACY_INTERVAL, LEGACY_NIGHT_INTERVAL);
+  const lastHourly = dailySchedule(hourlyAfter, KITCHEN_INTERVAL);
+  if (now <= hourlyAfter) {
+    const legacy = dailySchedule(now, LEGACY_INTERVAL, LEGACY_NIGHT_INTERVAL);
+    return { ...legacy, next: legacy.next <= hourlyAfter ? legacy.next : lastHourly.next };
+  }
+  if (hourly.arrival <= hourlyAfter) return { ...lastLegacy, next: hourly.next };
+
+  // 保留改期前已到店的点单，并从最后一位旧客接着轮换。
+  return { ...hourly, sequence: hourly.sequence + lastLegacy.sequence - lastHourly.sequence };
+}
+
+export function nextKitchenArrival(now, kitchen) {
+  return schedule(now, kitchen?.hourlyAfter).next;
 }
 
 const count = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
@@ -108,26 +127,28 @@ export function readKitchen(saved, now) {
     const qty = saved?.dishes?.[id];
     if (Number.isSafeInteger(qty) && qty > 0) dishes[id] = Math.min(qty, KITCHEN_DISH_LIMIT);
   }
+  // 保存切换点，已到店客人的订单和差评等待时间按原排期计算。
+  const hourlyAfter = Number.isSafeInteger(saved?.hourlyAfter) ? saved.hourlyAfter : saved ? now : -1;
   // 第一次启用评分只接续旧版 45 分钟内的订单，不给早已离店的客人补差评。
   const previous = Number.isSafeInteger(saved?.reviewedThrough) ? saved.reviewedThrough : Math.max(-1, now - 45 * MIN);
-  const reviewedThrough = Math.max(previous, schedule(now - KITCHEN_PATIENCE).arrival);
+  const reviewedThrough = Math.max(previous, schedule(now - KITCHEN_PATIENCE, hourlyAfter).arrival);
   // 用排期序号之差一次算完离线期间的到期桌数，再减掉已招待的桌数。
-  let missed = schedule(reviewedThrough).sequence - schedule(previous).sequence;
+  let missed = schedule(reviewedThrough, hourlyAfter).sequence - schedule(previous, hourlyAfter).sequence;
   const served = [];
   for (const slot of new Set(Array.isArray(saved?.served) ? saved.served : [])) {
     if (!Number.isSafeInteger(slot)) continue;
     const time = slot * SLOT_MS;
-    if (time <= previous || time > now || schedule(time).arrival !== time) continue;
+    if (time <= previous || time > now || schedule(time, hourlyAfter).arrival !== time) continue;
     if (time <= reviewedThrough) missed -= 1;
     else served.push(slot);
   }
   const badReviews = count(saved?.badReviews) + missed;
-  return { dishes, served, total: count(saved?.total), badReviews, reviewedThrough };
+  return { dishes, served, total: count(saved?.total), badReviews, reviewedThrough, hourlyAfter };
 }
 
-export function kitchenOrder(slot) {
+export function kitchenOrder(slot, kitchen) {
   if (!Number.isSafeInteger(slot) || slot < 0) return null;
-  const { arrival, sequence } = schedule(slot * SLOT_MS);
+  const { arrival, sequence } = schedule(slot * SLOT_MS, kitchen?.hourlyAfter);
   if (arrival !== slot * SLOT_MS) return null;
   const index = sequence % GUESTS.length;
   const [name, group, favorite, complaint] = GUESTS[index];
@@ -141,14 +162,14 @@ export function kitchenOrder(slot) {
   return { slot, index, arrival, expires: arrival + KITCHEN_PATIENCE, name, group, complaint, ids, price };
 }
 
-// 从等待窗口内的第一桌往后推，跨午夜时仍保留 23:30 尚未离店的客人。
+// 从等待窗口内的第一桌往后推，跨午夜也保留上一时段的订单。
 export function kitchenQueue(kitchen, now) {
   const result = [];
   const after = Math.max(now - KITCHEN_PATIENCE, kitchen?.reviewedThrough ?? -1);
-  for (let time = nextKitchenArrival(after); time <= now; time = nextKitchenArrival(time)) {
+  for (let time = nextKitchenArrival(after, kitchen); time <= now; time = nextKitchenArrival(time, kitchen)) {
     if (time < 0) continue;
     const slot = time / SLOT_MS;
-    if (!kitchen?.served?.includes(slot)) result.push(kitchenOrder(slot));
+    if (!kitchen?.served?.includes(slot)) result.push(kitchenOrder(slot, kitchen));
   }
   return result;
 }
@@ -163,4 +184,26 @@ export function kitchenMood(order, now, ready) {
 
 export function kitchenIngredients(recipe, fruitId) {
   return recipe.fruit && fruitId ? { ...recipe.needs, [fruitId]: 1 } : recipe.needs;
+}
+
+// 已备好的菜直接上桌。把尚需现做的菜合并成一份食材清单，供预览和结账共同使用。
+export function planKitchenOrder(order, dishes, fruits = {}) {
+  const ready = [];
+  const cook = [];
+  const fruitDishes = [];
+  const needs = {};
+  for (const id of order.ids) {
+    if (dishes[id] > 0) {
+      ready.push(id);
+      continue;
+    }
+    const recipe = KITCHEN_RECIPES[id];
+    cook.push(id);
+    if (recipe.fruit) fruitDishes.push(id);
+    for (const [ingredient, amount] of Object.entries(kitchenIngredients(recipe, fruits[id]))) {
+      needs[ingredient] = (needs[ingredient] ?? 0) + amount;
+    }
+  }
+  const quote = JSON.stringify([order.price, ready, cook, needs]);
+  return { ready, cook, fruitDishes, needs, quote };
 }
