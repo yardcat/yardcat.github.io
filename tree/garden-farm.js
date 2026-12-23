@@ -1,16 +1,15 @@
 import {
-  CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FRUIT_LIST,
-  RANCH_ANIMALS, RANCH_CAPACITY, animalReady, cropStage, isAnimalUnlocked, isCropUnlocked,
-} from './farm-rules.mjs?v=1.2.0';
+  CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEEDER_CAPACITY, FEEDER_PRICE, FRUIT_LIST, MEAT_YIELD,
+  RANCH_ANIMALS, RANCH_CAPACITY, animalReady, cropStage, feedCost, isAnimalUnlocked, isCropUnlocked,
+} from './farm-rules.mjs?v=1.4.0';
 import {
-  FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchPenSvg,
-} from './farm-art.js?v=1.7.0';
-import { createKitchen } from './garden-kitchen.js?v=1.2.1';
+  FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchFeederSvg, ranchPenSvg,
+} from './farm-art.js?v=1.9.0';
+import { createKitchen } from './garden-kitchen.js?v=1.5.0';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
 // 旧作物沿用图集，新品种走矢量插画。
-const SVG_ANIMALS = new Set(['yak', 'alpaca']);
 function sprite(cell) {
   const node = document.createElement('span');
   node.className = 'farm-sprite';
@@ -30,7 +29,7 @@ function cropArt(id, stage) {
   return sprite(stage === 'sprout' ? 6 : stage === 'growing' ? 7 : SPRITE_CROPS[id]);
 }
 function animalArt(kind, alternate) {
-  if (SVG_ANIMALS.has(kind)) return svgArt(ranchAnimalSvg(kind));
+  if (kind !== 'cow' && kind !== 'sheep') return svgArt(ranchAnimalSvg(kind));
   return sprite((kind === 'cow' ? 8 : 10) + Number(alternate));
 }
 
@@ -55,12 +54,16 @@ function fmtLeft(ms) {
   return `${s}秒`;
 }
 
-// 按实际头数错开前后排，四只满栏时避开右后角畜棚与饮水槽。
+// 满栏时后排留出干草堆和水槽的位置，按落脚点从后往前绘制。
 const HERD_SPOTS = [
   [[230, 252]],
   [[176, 212], [312, 268]],
   [[192, 200], [142, 274], [326, 260]],
-  [[192, 196], [146, 268], [326, 240], [306, 296]],
+  [[177, 192], [301, 205], [128, 278], [308, 295]],
+  [[187, 184], [304, 199], [111, 268], [243, 287], [385, 290]],
+  [[177, 172], [288, 184], [102, 249], [224, 255], [345, 262], [270, 313]],
+  [[176, 169], [281, 175], [101, 230], [225, 236], [346, 244], [165, 304], [301, 311]],
+  [[174, 166], [276, 172], [98, 230], [224, 234], [347, 239], [157, 303], [273, 309], [395, 298]],
 ];
 
 function placeAt(node, [x, y]) {
@@ -152,6 +155,11 @@ export function createFarm(scene, hooks) {
 
   const beds = mountField('farm', 'yard-farm-plot', '菜圃', farmBedSvg(), 'yard-plot-crops');
   const pen = mountField('ranch', 'yard-ranch-pen', '牧场', ranchPenSvg(), 'yard-ranch-herd');
+  const feeder = btn('', () => open('ranch'), 'ranch-machine');
+  feeder.hidden = true;
+  feeder.append(ranchFeederSvg());
+  feeder.setAttribute('aria-haspopup', 'dialog');
+  pen.node.append(feeder);
   const kitchen = createKitchen(depthLayer, { now, getSnapshot: () => snapshot, open: slot => open('kitchen', null, null, slot), run, el, btn, fmtLeft });
 
   function syncSceneProps() {
@@ -162,7 +170,7 @@ export function createFarm(scene, hooks) {
     const stages = f.plots.map(plot => plot && cropStage(plot, t));
     const ready = f.animals.map(animal => animalReady(animal, t));
     const nextCrops = f.plots.map((plot, i) => plot && plot.crop + '-' + stages[i]).join('|');
-    const nextHerd = f.animals.map((animal, i) => animal.id + '-' + animal.kind + '-' + ready[i]).join('|');
+    const nextHerd = (f.feeder?.wheat ?? '-') + ':' + f.animals.map((animal, i) => `${animal.id}-${animal.kind}-${animal.fed}-${ready[i]}`).join('|');
     if (nextCrops === cropKey && nextHerd === herdKey) return;
     const readyCrops = stages.filter(stage => stage === 'ready').length;
     const readyGoods = ready.filter(Boolean).length;
@@ -186,15 +194,22 @@ export function createFarm(scene, hooks) {
     }
     if (nextHerd !== herdKey) {
       herdKey = nextHerd;
+      feeder.hidden = !f.feeder;
+      feeder.classList.toggle('is-empty', f.feeder?.wheat === 0);
+      feeder.setAttribute('aria-label', `投喂机剩余小麦 ${f.feeder?.wheat ?? 0} 份，打开牧场补粮`);
       const slots = HERD_SPOTS[f.animals.length - 1];
       pen.contents.dataset.size = String(f.animals.length);
       const animals = f.animals.map((animal, i) => {
         const wrap = btn('', () => open('ranch', null, animal.id), 'ranch-critter is-' + animal.kind);
         wrap.setAttribute('aria-haspopup', 'dialog');
-        wrap.setAttribute('aria-label', RANCH_ANIMALS[animal.kind].name + (ready[i] ? '，可以收取' : '，查看状态'));
+        wrap.setAttribute('aria-label', RANCH_ANIMALS[animal.kind].name + (ready[i] ? '，可以收取' : animal.fed ? '，生产中' : '，等你喂食'));
         wrap.append(animalArt(animal.kind, i % 2 === 1));
         placeAt(wrap, slots[i]);
-        if (ready[i]) wrap.append(el('i', 'ranch-bubble', RANCH_ANIMALS[animal.kind].productGlyph));
+        if (ready[i] || !animal.fed) {
+          const bubble = el('i', 'ranch-bubble' + (ready[i] ? '' : ' is-hungry'), ready[i] ? RANCH_ANIMALS[animal.kind].productGlyph : '🌾');
+          bubble.setAttribute('aria-hidden', 'true');
+          wrap.append(bubble);
+        }
         return wrap;
       });
       pen.contents.replaceChildren(...animals);
@@ -215,7 +230,7 @@ export function createFarm(scene, hooks) {
     const entries = Object.entries(f?.products ?? {}).filter(([k, n]) => Object.hasOwn(FARM_PRODUCTS, k) && n > 0);
     target.append(el('h3', '', `农牧仓库${entries.length ? '' : '（空）'}`));
     if (!entries.length) {
-      target.append(el('p', 'growth-hint', '收获的作物、鲜奶和毛绒都会先存在这里，一键收获后记得来卖。'));
+      target.append(el('p', 'growth-hint', '农场和牧场的收获都存在这里，可以卖出或留给小铺做菜。'));
       return;
     }
     const bar = el('div', 'yard-actions');
@@ -339,75 +354,129 @@ export function createFarm(scene, hooks) {
     if (selectedPlot === null) renderWarehouse(body);
   }
 
+  function renderFeeder(body, farm) {
+    const panel = el('div', 'ranch-dispenser');
+    const info = el('div');
+    const controls = el('div', 'yard-actions');
+    panel.append(ranchFeederSvg(), info);
+    if (!farm.feeder) {
+      info.append(el('strong', '', '自动投喂机'), el('small', '', '一次购买，永久使用。装入小麦后，领养和收取时自动喂食。'));
+      const buy = btn(`购买 · ${FEEDER_PRICE} 沙币`, () => run({ op: 'buy-feeder' }));
+      buy.disabled = snapshot.coins < FEEDER_PRICE;
+      controls.append(buy);
+    } else {
+      const stored = farm.feeder.wheat;
+      const max = Math.min(FEEDER_CAPACITY - stored, farm.products.wheat ?? 0);
+      const gauge = el('progress');
+      gauge.max = FEEDER_CAPACITY;
+      gauge.value = stored;
+      gauge.setAttribute('aria-label', '投喂机小麦余量');
+      info.append(el('strong', '', `投喂机 · ${stored} / ${FEEDER_CAPACITY} 份`), gauge,
+        el('small', '', '装粮后先喂待喂的动物，领养或收取后自动续喂。粮尽停喂，不扣沙币。'));
+      for (const amount of new Set([1, 8, max])) {
+        if (amount <= 0 || amount > max) continue;
+        controls.append(btn(`装入 ${amount} 份`, () => run({ op: 'load-feeder', amount }), 'growth-pick'));
+      }
+      if (!max) controls.append(el('small', '', stored === FEEDER_CAPACITY ? '粮仓已满' : '仓库没有小麦，去菜圃种一些吧。'));
+    }
+    info.append(controls);
+    body.append(panel);
+  }
+
+  async function slaughter(animal) {
+    const spec = RANCH_ANIMALS[animal.kind];
+    const extra = animalReady(animal, now()) ? `会同时收取${spec.productName}。` : animal.fed ? '未完成的生产将终止。' : '';
+    if (!window.confirm(`确认让这只${spec.name}出栏？将获得 ${MEAT_YIELD[animal.kind]} 份鲜肉，动物将永久离开牧场。${extra}`)) return;
+    await run({ op: 'slaughter', id: animal.id });
+    if (ranchDialog.open && selectedAnimal === animal.id && !farmState().animals.some(a => a.id === animal.id)) {
+      selectedAnimal = null;
+      render();
+    }
+  }
+
   function renderRanchPane(body) {
     const f = farmState();
     const t = now();
+    const coins = snapshot.coins ?? 0;
+    const speedRatio = 1 - speed().ranch;
     const readyCount = f.animals.filter(a => animalReady(a, t)).length;
-    body.append(el('p', 'growth-hint', `沙币余额：${snapshot.coins ?? 0} · 牧场容量 ${f.animals.length} / ${RANCH_CAPACITY} · 高级动物需沙币解锁，用自家小麦或 ${FEED_COST_COINS} 沙币草料加速产出。`));
+    const hungryCount = f.animals.filter(a => !a.fed).length;
+    const overview = selectedAnimal === null;
 
-    if (selectedAnimal === null) {
-      const quick = el('div', 'yard-actions fm-quick');
-      const collectAll = btn(readyCount ? `一键收取（${readyCount} 份待收）` : '一键收取', () => run({ op: 'collect-all' }), 'growth-action fm-harvest-all');
-      collectAll.disabled = !readyCount;
-      quick.append(collectAll);
-      body.append(quick);
-
-      // 购买与解锁动物
-      const shop = el('div', 'fm-animal-shop');
-      for (const spec of Object.values(RANCH_ANIMALS)) {
-        const advanced = (spec.unlockCost ?? 0) > 0;
-        const unlocked = isAnimalUnlocked(f, spec.id);
-        const card = el('div', 'growth-row');
-        const iconWrap = el('span', 'fm-animal-thumb');
-        iconWrap.append(ranchAnimalSvg(spec.id));
-        const info = el('div');
-        info.append(el('strong', '', advanced ? `${spec.name} · 高级动物` : spec.name));
-        if (advanced && !unlocked) {
-          card.classList.add('is-locked');
-          info.append(
-            el('small', '', `🔒 解锁 ${spec.unlockCost} 沙币 · 领养 ${spec.cost} 沙币`),
-            el('small', '', `每 ${Math.round(spec.produceMs * (1 - speed().ranch) / 60000)} 分产${spec.productName}（售 ${spec.productPrice}）`),
-          );
-          card.append(iconWrap, info, btn(`解锁 ${spec.unlockCost}`, () => run({ op: 'unlock-animal', id: spec.id }), 'growth-pick'));
-        } else {
-          info.append(el('small', '', `${advanced ? '已解锁 · ' : ''}每 ${Math.round(spec.produceMs * (1 - speed().ranch) / 60000)} 分产${spec.productName}（售 ${spec.productPrice}）`));
-          const buy = btn('领养', () => run({ op: 'buy-animal', id: spec.id }), 'growth-action yard-recipe-btn');
-          buy.disabled = f.animals.length >= RANCH_CAPACITY || (snapshot.coins ?? 0) < spec.cost;
-          card.append(iconWrap, info, buy);
-        }
-        shop.append(card);
-      }
-      body.append(shop);
+    function feedButton(animal) {
+      const cost = feedCost(f, animal ? 1 : hungryCount);
+      const price = [cost.wheat && `小麦 ×${cost.wheat}`, cost.coins && `${cost.coins} 沙币`].filter(Boolean).join(' + ');
+      const payload = animal ? { op: 'feed-animal', id: animal.id } : { op: 'feed-all' };
+      const button = btn(animal ? '喂食' : `一键喂食 · ${hungryCount} 只`, () => run({ ...payload, ...cost }), 'growth-action ranch-feed');
+      button.append(el('small', '', price));
+      button.disabled = coins < cost.coins;
+      return button;
     }
 
-    // 牧场动物列表
+    body.append(el('p', 'growth-hint', `牧场 ${f.animals.length}/${RANCH_CAPACITY} · 小麦 ${f.products.wheat ?? 0} 份 · 沙币 ${coins}`),
+      el('p', 'ranch-guide', `喂一餐产一份。手动喂食优先用 1 份小麦，不足时每只花 ${FEED_COST_COINS} 沙币买饲料。`));
+    if (overview) renderFeeder(body, f);
+    if (overview && f.animals.length) {
+      const quick = el('div', 'yard-actions ranch-quick');
+      const collect = btn(readyCount ? `一键收取 · ${readyCount} 份` : '暂无可收取', () => run({ op: 'collect-all' }));
+      collect.disabled = !readyCount;
+      quick.append(collect);
+      if (hungryCount) quick.append(feedButton(null));
+      body.append(quick);
+    } else if (!overview) {
+      body.append(btn('查看全部动物', () => open('ranch'), 'growth-pick ranch-back'));
+    }
+
     if (f.animals.length) {
-      body.append(el('h3', '', '牧场里的伙伴'));
+      body.append(el('h3', '', overview ? `牧场伙伴 · ${hungryCount} 只待喂` : '牧场伙伴'));
       for (const animal of f.animals) {
-        if (selectedAnimal !== null && animal.id !== selectedAnimal) continue;
+        if (!overview && animal.id !== selectedAnimal) continue;
         const spec = RANCH_ANIMALS[animal.kind];
-        const ready = animalReady(animal, t);
         const row = el('div', 'growth-row');
         const thumb = el('span', 'fm-animal-thumb');
         thumb.append(ranchAnimalSvg(animal.kind));
         const info = el('div');
         info.append(el('strong', '', spec.name));
-        if (ready) {
-          info.append(el('small', '', `${spec.productGlyph} ${spec.productName}已备好！`));
+        row.append(thumb, info);
+        if (animalReady(animal, t)) {
+          info.append(el('small', '', `${spec.productGlyph} ${spec.productName}可收取`));
+          row.append(btn('收取', () => run({ op: 'collect', id: animal.id }), 'growth-action yard-recipe-btn'));
+        } else if (!animal.fed) {
+          row.classList.add('ranch-hungry');
+          const duration = Math.min(animal.remainingMs ?? Infinity, Math.round(spec.produceMs * speedRatio));
+          info.append(el('small', '', '待喂食 · 已停产'), el('small', '', `喂后 ${fmtLeft(duration)} 产${spec.productName}`));
+          row.append(feedButton(animal));
         } else {
-          const cd = el('small', 'fm-cd', `还需 ${fmtLeft(animal.readyAt - t)}${animal.fed ? '（已喂饱）' : ''}`);
+          const cd = el('small', 'fm-cd', `还需 ${fmtLeft(animal.readyAt - t)}`);
           cd.dataset.readyAt = String(animal.readyAt);
-          info.append(cd);
+          info.append(el('small', '', animal.kind === 'pig' ? '正在找松露' : `正在产${spec.productName}`), cd);
+          row.append(el('span', 'growth-done', '已喂饱'));
         }
-        const action = ready
-          ? btn('收取', () => run({ op: 'collect', id: animal.id }), 'growth-action yard-recipe-btn')
-          : btn(animal.fed ? '已喂饱' : '喂草料', () => run({ op: 'feed-animal', id: animal.id }), 'growth-pick');
-        if (!ready && animal.fed) action.disabled = true;
-        row.append(thumb, info, action);
+        const release = btn(`出栏 · 鲜肉 ×${MEAT_YIELD[animal.kind]}`, () => slaughter(animal), 'ranch-release');
+        release.setAttribute('aria-label', `${spec.name}出栏，获得鲜肉 ${MEAT_YIELD[animal.kind]} 份`);
+        info.append(release);
         body.append(row);
       }
     }
-    if (selectedAnimal === null) renderWarehouse(body);
+    if (!overview) return;
+    body.append(el('h3', '', '领养动物'));
+    for (const spec of Object.values(RANCH_ANIMALS)) {
+      const unlocked = isAnimalUnlocked(f, spec.id);
+      const row = el('div', 'growth-row');
+      const thumb = el('span', 'fm-animal-thumb');
+      thumb.append(ranchAnimalSvg(spec.id));
+      const info = el('div');
+      info.append(el('strong', '', `${spec.name} · ${spec.cost} 沙币`),
+        el('small', '', `约 ${Math.round(spec.produceMs * speedRatio / 60000)} 分钟收取${spec.productName}，售价 ${spec.productPrice} 沙币`),
+        el('small', '', `出栏可得鲜肉 ×${MEAT_YIELD[spec.id]}`));
+      const action = unlocked
+        ? btn('领养', () => run({ op: 'buy-animal', id: spec.id }), 'growth-action yard-recipe-btn')
+        : btn(`解锁 ${spec.unlockCost}`, () => run({ op: 'unlock-animal', id: spec.id }), 'growth-pick');
+      action.disabled = unlocked ? f.animals.length >= RANCH_CAPACITY || coins < spec.cost : coins < spec.unlockCost;
+      row.append(thumb, info, action);
+      body.append(row);
+    }
+    renderWarehouse(body);
   }
 
   function render() {
@@ -455,8 +524,7 @@ export function createFarm(scene, hooks) {
     if (targetStatus) targetStatus.textContent = '';
     if (target && !target.open) target.showModal();
     if (target === kitchenDialog) {
-      kitchen.select(nextTab === 'kitchen' ? orderSlot : null);
-      kitchen.tick(true);
+      kitchen.select(orderSlot);
     } else render();
     startTicker();
   }

@@ -177,16 +177,24 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   3.76%, 100% { opacity: 0; transform: translate3d(calc(100% + 4rem), -.5rem, 0); }
 }
 /* 远山、远岸林带、左岸木屋和右岸石拱桥按设计图 2:1 空间构造排布。木屋与石桥独立 SVG 保持等比不变形。 */
+/* 水面 SVG 的第 18/120 处为远岸，山林、桥脚、车轮和倒影都以它为基准。 */
+.scene {
+  --far-bank-y: 36.5%;
+  --river-height: 10.5%;
+  --track-gap: .55%;
+  --reflection-scale: .62;
+  --train-width: clamp(6.5rem, 19cqw, 14rem);
+}
 .mountains {
   left: 0;
-  bottom: 63.5%;
+  bottom: calc(100% - var(--far-bank-y));
   width: 100%;
   height: 27%;
   pointer-events: none;
 }
 .yard-scenery {
   left: 0;
-  bottom: 63.5%;
+  bottom: calc(100% - var(--far-bank-y));
   width: 100%;
   height: 18%;
   pointer-events: none;
@@ -216,11 +224,34 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 .yard-bridge-svg {
   left: 71.5%;
-  bottom: 61.2%;
+  bottom: calc(100% - var(--far-bank-y));
   width: clamp(6.6rem, 13.5cqw, 12rem);
   height: auto;
-  translate: -50% 0;
+  /* 桥脚在 viewBox 的 y=94，留白 10/104。 */
+  translate: -50% 9.6154%;
+  transform-origin: 50% 90.3846%;
   pointer-events: none;
+}
+/* 先让桥身遮住后方的车厢，再一起淡出，避免车窗透过石桥倒影。 */
+.bank-mirror {
+  inset: 0;
+  pointer-events: none;
+  opacity: calc(.48 - var(--night, 0) * .07);
+  --wheels-y: calc(var(--far-bank-y) + var(--track-gap) * var(--reflection-scale));
+  --train-depth: calc(var(--train-width) * 148 / 912 * var(--reflection-scale));
+  --mirror-fade: linear-gradient(to bottom, transparent var(--far-bank-y), #000 var(--far-bank-y),
+    #000f calc(var(--wheels-y) + var(--train-depth) * .22),
+    #000a calc(var(--wheels-y) + var(--train-depth) * .55),
+    #0003 calc(var(--wheels-y) + var(--train-depth) * .92),
+    transparent calc(var(--wheels-y) + var(--train-depth) * 1.28));
+  -webkit-mask-image: var(--mirror-fade);
+  mask-image: var(--mirror-fade);
+}
+.scene[data-season="winter"] .bank-mirror { opacity: calc(.32 - var(--night, 0) * .06); }
+.bridge-reflection {
+  position: absolute;
+  scale: 1 calc(-1 * var(--reflection-scale));
+  filter: saturate(.75);
 }
 .far-cottage { filter: brightness(calc(1 - var(--night, 0) * .42)) saturate(.9); }
 .corner-bough {
@@ -318,15 +349,14 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   animation: smoke-rise 5s ease-in-out infinite;
 }
 @keyframes smoke-rise { 0%, 100% { opacity: .22; translate: 0 0; } 50% { opacity: .58; translate: 2px -3px; } }
-/* 轨道落回远岸地面与水线 (64.3%)，车轮紧贴铁轨消除悬空；倒影独立渲染在河面层避免被水体遮挡。 */
-.railway { left: 0; bottom: 64.3%; width: 100%; height: 4px; pointer-events: none; }
+.railway { left: 0; bottom: calc(100% - var(--far-bank-y) + var(--track-gap)); width: 100%; height: 4px; pointer-events: none; }
 .railway::before {
-  content: ""; position: absolute; inset: 0; opacity: calc(.48 - var(--night, 0) * .18);
+  content: ""; position: absolute; inset: 0; opacity: calc(.65 - var(--night, 0) * .26);
   background: linear-gradient(#7e786633 0 18%, #b9b29a 18% 42%, #3f3b3266 42% 78%, #6a635499 78% 100%),
     repeating-linear-gradient(90deg, #4f493d88 0 2px, transparent 2px 6px);
 }
 .railway-train {
-  position: absolute; z-index: 1; bottom: 0; left: 0; width: clamp(6.5rem, 19cqw, 14rem); aspect-ratio: 912 / 148;
+  position: absolute; bottom: 0; left: 0; width: var(--train-width); aspect-ratio: 912 / 148;
   background: url('./train.webp') center bottom / contain no-repeat;
   opacity: 1;
   filter: brightness(calc(1 - var(--night, 0) * .28)) saturate(calc(1 - var(--night, 0) * .16));
@@ -339,8 +369,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   position: absolute;
   left: 0;
   right: 0;
-  top: 35.7%;
-  height: 8%;
+  top: var(--wheels-y);
+  height: calc(var(--river-height) * .65);
   overflow: hidden;
   pointer-events: none;
 }
@@ -348,23 +378,22 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   position: absolute;
   bottom: 100%;
   left: 0;
-  width: clamp(6.5rem, 19cqw, 14rem);
+  width: var(--train-width);
   aspect-ratio: 912 / 148;
   background: url('./train.webp') center bottom / contain no-repeat;
   transform-origin: center bottom;
-  scale: 1 -.62;
-  opacity: calc(.34 - var(--night, 0) * .08);
-  filter: brightness(calc(.88 - var(--night, 0) * .24)) saturate(.72);
-  /* 火车先蒙版再翻转，贴着车轮的底边最清晰。 */
-  --train-fade: linear-gradient(to top, #000, #000c 22%, #0005 55%, #0001 82%, transparent);
-  -webkit-mask-image: var(--train-fade);
-  mask-image: var(--train-fade);
+  scale: 1 calc(-1 * var(--reflection-scale));
+  filter: brightness(calc(.92 - var(--night, 0) * .17)) saturate(.84);
 }
-.scene[data-season="winter"] .railway-train-ref { opacity: calc(.24 - var(--night, 0) * .06); }
 @media (prefers-reduced-motion: reduce) {
   .railway-train, .railway-train-ref { left: 50%; translate: -50%; }
 }
-.river, .river-motion { left: 0; bottom: 54%; width: 100%; height: 15%; }
+.river, .river-motion, .river-lotus {
+  left: 0;
+  top: calc(var(--far-bank-y) - var(--river-height) * .15);
+  width: 100%;
+  height: var(--river-height);
+}
 /* 浅岸和深水保持干净的矢量色阶，避免把一张河水位图拉伸到整个画面。 */
 .river-liquid { opacity: calc(.86 - var(--night, 0) * .55); }
 .scene[data-season="winter"] .river-liquid { display: none; }
@@ -413,7 +442,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   --cabin-smoke: none;
   opacity: calc(.54 + var(--night, 0) * .07);
   filter: url(#river-ripples);
-  transform-origin: 0 12px;
+  transform-origin: 0 18px;
   animation: river-sway 3.8s ease-in-out infinite alternate;
 }
 @keyframes river-sway {
@@ -475,10 +504,6 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 @keyframes birds-glide { from { translate: -1.5rem 0; } to { translate: 5rem -.8rem; } }
 .scenery-fence { filter: brightness(calc(1 - var(--night, 0) * .44)); }
 .river-lotus {
-  left: 0;
-  bottom: 54%;
-  width: 100%;
-  height: 15%;
   pointer-events: none;
   filter: brightness(calc(1 - var(--night, 0) * .38));
 }
@@ -563,7 +588,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 .yard-lantern-post svg { display: block; width: 100%; height: auto; overflow: visible; filter: brightness(calc(1 - var(--night, 0) * .22)); }
 .ylp-halo { opacity: calc(.12 + var(--night, 0) * .88); }
-.riverbank { width: 100%; height: 6.5%; bottom: 53%; object-fit: fill; opacity: calc(.92 - var(--night, 0) * .32); pointer-events: none; }
+.riverbank { width: 100%; height: 6.5%; bottom: 54.1%; object-fit: fill; opacity: calc(.92 - var(--night, 0) * .32); pointer-events: none; }
 
 .season-badge { top: calc(.85rem + env(safe-area-inset-top)); left: var(--scene-left-inset, .85rem); z-index: 11; display: flex; align-items: center; gap: .48rem; padding: .32rem .64rem; border: 1px solid #ded5b9; border-radius: .85rem; background: #fffbeced; color: var(--ink); box-shadow: 0 .25rem .75rem #243c2e29; pointer-events: none; }
 .season-icon { color: var(--season-accent, #557651); font-size: 1.34rem; line-height: 1; }

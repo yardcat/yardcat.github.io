@@ -1903,22 +1903,27 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   animation: fm-crop-pulse 1.6s ease-in-out infinite alternate;
   filter: drop-shadow(0 0 4px #ffe77f88);
 }
-.ranch-critter { width: 24%; translate: -50% -90%; }
-.yard-ranch-herd[data-size="1"] .ranch-critter { width: 32%; }
-.yard-ranch-herd[data-size="2"] .ranch-critter { width: 28%; }
+.ranch-critter { width: 20%; }
+.yard-ranch-herd[data-size="1"] .ranch-critter { width: 26%; }
+.yard-ranch-herd[data-size="2"] .ranch-critter { width: 23%; }
+.yard-ranch-herd[data-size="5"] .ranch-critter { width: 18%; }
+.yard-ranch-herd:is([data-size="6"], [data-size="7"], [data-size="8"]) .ranch-critter { width: 16%; }
+.ranch-critter:is(.is-hen, .is-duck, .is-rabbit) .farm-svg-art { width: 82%; margin-inline: auto; }
 .ranch-critter.is-sheep:nth-child(odd), .ranch-critter.is-cow:nth-child(even),
-.ranch-critter.is-alpaca:nth-child(odd), .ranch-critter.is-yak:nth-child(even) { scale: -1 1; }
+.ranch-critter:is(.is-pig, .is-goose):nth-child(even) { scale: -1 1; }
 .ranch-critter.is-sheep:nth-child(odd) .ranch-bubble, .ranch-critter.is-cow:nth-child(even) .ranch-bubble,
-.ranch-critter.is-alpaca:nth-child(odd) .ranch-bubble, .ranch-critter.is-yak:nth-child(even) .ranch-bubble { scale: -1 1; }
+.ranch-critter:is(.is-pig, .is-goose):nth-child(even) .ranch-bubble { scale: -1 1; }
 .ranch-critter.is-cow svg { animation: fm-cow-sway 2.8s ease-in-out infinite alternate; }
-.ranch-critter.is-yak svg { animation: fm-cow-sway 3.2s ease-in-out infinite alternate; }
+.ranch-critter:is(.is-goose, .is-goat, .is-duck, .is-pig) svg { animation: fm-cow-sway 3.2s ease-in-out infinite alternate; }
 .ranch-critter.is-sheep svg { animation: fm-sheep-hop 2.4s ease-in-out infinite; }
-.ranch-critter.is-alpaca svg { animation: fm-sheep-hop 2.6s ease-in-out infinite; }
+.ranch-critter:is(.is-rabbit, .is-hen) svg { animation: fm-sheep-hop 2.6s ease-in-out infinite; }
 .ranch-critter:nth-child(even) svg { animation-delay: -.9s; }
 .ranch-bubble {
   position: absolute;
-  left: 45%;
-  top: -8%;
+  left: 24%;
+  top: -12%;
+  line-height: 1;
+  pointer-events: none;
   translate: -50% 0;
   font-style: normal;
   font-size: clamp(.72rem, 1.3cqw, 1rem);
@@ -1928,6 +1933,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   box-shadow: 0 1px 4px #71422945;
   animation: fm-ready-bob 1.4s ease-in-out infinite alternate;
 }
+.ranch-bubble.is-hungry { background: #ffedbf; border: 1px solid #ce924f; animation: none; }
 .farm-harvest {
   position: absolute;
   left: 50%;
@@ -1955,7 +1961,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 @keyframes fm-cow-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
 @keyframes fm-sheep-hop { 0%, 80%, 100% { transform: translateY(0); } 90% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) {
-  .plot-crop.is-ready svg, .ranch-critter svg, .ranch-bubble { animation: none; }
+  .plot-crop.is-ready svg, .yard-ranch-herd .ranch-critter svg, .ranch-bubble { animation: none; }
 }
 
 .sv-badge.is-farm { background: linear-gradient(150deg, #6dc45f, #2f8b4e); }
@@ -2065,6 +2071,54 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .fm-cd { font-size: .68rem; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
 .fm-animal-thumb { flex: none; width: 3.1rem; display: grid; place-items: center; }
 .fm-animal-thumb svg { width: 100%; height: auto; }
+.ranch-guide { margin: .25rem 0 .6rem; color: var(--ui-muted); font-size: .88em; }
+.ranch-quick { align-items: stretch; }
+.ranch-quick button { flex: 1 1 8rem; }
+.ranch-feed { background: var(--ui-gold-tint); color: var(--ui-gold-ink); border-color: var(--ui-gold-line); box-shadow: none; }
+.ranch-feed small { display: block; font-size: .88em; font-weight: 500; }
+.ranch-hungry { border-color: var(--ui-gold-line); }
+.ranch-hungry small:first-of-type { font-weight: 700; }
+.ranch-back { padding: .48rem .85rem; }
+.ranch-machine {
+  position: absolute;
+  left: 10%;
+  top: 29%;
+  width: 14%;
+  background: none;
+  border: 0;
+  padding: 0;
+  pointer-events: auto;
+}
+.scene.is-digging .ranch-machine { pointer-events: none; }
+.ranch-machine.is-empty { filter: saturate(.45); }
+.ranch-feeder-art { display: block; width: 100%; }
+.ranch-dispenser {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: .65rem;
+  padding: .7rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: 1rem;
+  background: var(--ios-tint-jade, var(--ui-jade-tint));
+}
+.ranch-dispenser small { display: block; color: var(--ui-muted); }
+.ranch-dispenser progress { display: block; width: 100%; height: .55rem; margin-block: .28rem; accent-color: #278f70; }
+.ranch-dispenser .yard-actions { margin-top: .4rem; }
+.ranch-release {
+  display: block;
+  margin-top: .35rem;
+  padding: .36rem .56rem;
+  font-size: .8em;
+  color: var(--ui-coral-ink);
+  background: var(--ui-coral-tint);
+  border: 1px solid var(--ui-line);
+  border-radius: .65rem;
+}
+#ranch-dialog .growth-row small { color: var(--ui-muted); font-size: .84em; }
+#ranch-dialog .ranch-feed small, #ranch-dialog .ranch-hungry > div small:first-of-type { color: var(--ui-gold-ink); }
+#ranch-status { margin: 0; }
 .fm-row-btns { display: inline-flex; gap: .28rem; flex: none; align-items: center; }
 
 /* 农田里的每块地和每只动物独立响应，空白处仍可打开管理面板。 */
@@ -2135,7 +2189,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .fm-orchard summary { cursor: pointer; color: var(--ui-text); font-size: .82rem; font-weight: 700; }
 .fm-fruit-effects { text-wrap: balance; }
 
-/* 小铺缩在菜圃后缘上方，候餐队列横排在小铺正下方，用场景深度排序且不盖住菜地。 */
+/* 队首在铺子右侧檐下，队尾沿同一条地面线向左延伸，由小院边界裁切。 */
 .yard-kitchen-stall {
   left: calc(var(--field-inset) + var(--field-width) * .05);
   bottom: calc(var(--field-bottom) + var(--field-width) * .90);
@@ -2179,7 +2233,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .kitchen-queue-badge.is-urging { border-color: #c57e60; background: #fae0cc; color: #8a4131; }
 .kitchen-guest {
   position: absolute;
-  left: calc(var(--q) * var(--field-width) * .135);
+  right: calc(var(--q) * var(--field-width) * .102);
   bottom: 0;
   width: calc(var(--field-width) * .115);
   aspect-ratio: 4 / 5;
@@ -2201,7 +2255,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background-size: 700% 400%;
 }
 .kitchen-guest-sprite { width: 100%; filter: drop-shadow(0 .12rem .2rem #2e3d2b38); }
-.kitchen-guest-avatar { width: 3.35rem; flex: none; filter: drop-shadow(0 .1rem .18rem #3a2d1f2e); }
+.kitchen-guest-avatar { width: clamp(2.45rem, 10vw, 3rem); flex: none; filter: drop-shadow(0 .1rem .18rem #3a2d1f2e); }
 .kitchen-guest-mark {
   position: absolute;
   top: -8%;
@@ -2243,39 +2297,166 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background-size: 400% 200%;
   filter: drop-shadow(0 .08rem .12rem #3b2a1d22);
 }
-.kitchen-recipe-title { display: flex; align-items: center; gap: .12rem; flex-wrap: wrap; }
-.kitchen-ticket-person { display: flex; align-items: center; gap: .5rem; min-width: 0; }
-.kitchen-ticket-who { display: flex; flex-direction: column; gap: .04rem; min-width: 0; }
-.kitchen-ticket-who strong { font: 700 1rem var(--serif); color: var(--ui-text); }
 .kitchen-dialog-top { gap: .5rem; align-items: center; }
 .kitchen-dialog-top h2 { margin: 0 auto 0 0; font: 700 1.05rem var(--serif); }
-#kitchen-body .growth-subtab[aria-pressed="true"] {
+#kitchen-dialog {
+  --shop-pad: clamp(.7rem, 3.5vw, 1.1rem);
+  --shop-small: clamp(.73rem, 3.2vw, .8rem);
+  --shop-line: var(--ios-glass-edge-soft, var(--ui-line));
+}
+#kitchen-dialog .kitchen-dialog-top { padding: .8rem var(--shop-pad) .6rem; }
+.kitchen-brand { margin-right: auto; }
+#kitchen-title { font: 750 clamp(1.12rem, 5vw, 1.25rem) var(--serif); letter-spacing: .08em; }
+#kitchen-reviews {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .12rem .45rem;
+  margin: 0 var(--shop-pad) .55rem;
+  font-size: var(--shop-small);
+  color: var(--ui-muted);
+}
+#kitchen-reviews:empty { display: none; }
+#kitchen-reviews strong { color: var(--ios-tint-gold-ink, var(--ui-gold-ink)); margin-right: auto; }
+#kitchen-reviews small { flex-basis: 100%; color: var(--ui-coral-ink); font-size: inherit; }
+.kitchen-stars {
+  position: relative;
+  font: 700 clamp(.93rem, 4vw, 1.1rem)/1.2 sans-serif;
+  letter-spacing: .05em;
+  color: var(--ui-line);
+}
+.kitchen-stars::after {
+  content: '★★★★★';
+  position: absolute;
+  inset: 0;
+  width: var(--filled);
+  overflow: hidden;
+  white-space: nowrap;
+  color: #e89b17;
+}
+.kitchen-dish-sprite.is-extra { background-image: url('./kitchen-extra.svg?v=1.0.0'); }
+.kitchen-dish-sprite.is-ranch { background-image: url('./kitchen-ranch.svg?v=1.0.0'); }
+#kitchen-dialog .growth-pick {
+  min-height: 2.4rem;
+  padding: .42rem .85rem;
+  border-radius: 999px;
+  background: var(--ios-glass-card-strong, var(--ui-paper-raised));
+  color: var(--ui-text);
+  font-weight: 650;
+}
+#kitchen-dialog .growth-subtabs { margin: 0 var(--shop-pad) .38rem; }
+#kitchen-dialog .growth-subtab { min-height: 2.35rem; font-size: clamp(.82rem, 3.6vw, .9rem); }
+#kitchen-dialog .growth-subtab[aria-pressed="true"] {
   color: var(--ui-text);
   background: var(--ios-glass-card-strong, var(--ui-paper-raised));
   box-shadow: 0 1px 4px #653f2822;
 }
-.kitchen-ticket {
-  margin-block: .5rem;
-  padding: .56rem .68rem;
-  border: 1px solid var(--ui-line);
-  border-radius: .85rem;
-  background: var(--ios-glass-card, #fff9ef);
+#kitchen-body { padding-inline: var(--shop-pad); }
+#kitchen-status { margin: 0; }
+.kitchen-schedule, .kitchen-ticket-head, .kitchen-ticket-foot, .kitchen-summary, .kitchen-fruit-select {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .2rem .55rem;
 }
-.kitchen-ticket.is-urge { border-color: #c88e6f; }
-.kitchen-ticket.is-ready, .kitchen-request .is-plated { border-color: #86ab7c; }
-.kitchen-ticket.is-selected { border-color: #c79b61; box-shadow: 0 0 0 2px #c79b6133; }
-.kitchen-ticket-head, .kitchen-ticket-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .34rem .6rem; justify-content: space-between; }
-.kitchen-ticket-head .kitchen-ticket-tag, .kitchen-ticket-who span, .kitchen-timer { font-size: .72rem; color: var(--ui-muted); }
-.kitchen-timer { font-variant-numeric: tabular-nums; }
-.kitchen-quote { margin: .3rem 0; font-size: .8rem; }
-.kitchen-request { display: flex; flex-wrap: wrap; gap: .24rem; list-style: none; padding: 0; margin: .38rem 0 .5rem; }
-.kitchen-request li { display: inline-flex; align-items: center; gap: .16rem; padding: .12rem .42rem .12rem .2rem; border: 1px solid var(--ui-line); border-radius: 1rem; font-size: .7rem; }
-.kitchen-request .kitchen-dish-sprite { width: 1.6rem; }
-.kitchen-fruit-select { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .8rem; }
-.kitchen-fruit-select select { padding: .32rem; border: 1px solid var(--ui-line); border-radius: .45rem; background: var(--ui-paper-raised); color: var(--ui-text); font: inherit; }
-.kitchen-recipe.is-requested { border-color: #d1aa75; }
-.kitchen-recipe button { flex: none; }
-.kitchen-recipe button:disabled { opacity: .52; cursor: default; }
+.kitchen-schedule, .kitchen-ticket-foot, .kitchen-fruit-select { justify-content: space-between; }
+.kitchen-schedule {
+  padding: .38rem .65rem;
+  border-radius: .8rem;
+  background: var(--ios-tint-gold, var(--ui-gold-tint));
+  color: var(--ios-tint-gold-ink, var(--ui-gold-ink));
+  font-size: clamp(.8rem, 3.5vw, .88rem);
+}
+.kitchen-timer { font-size: var(--shop-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kitchen-hours, .kitchen-guide {
+  margin: .55rem .18rem 0;
+  font-size: var(--shop-small);
+  color: var(--ui-muted);
+  text-wrap: pretty;
+}
+.kitchen-empty { text-align: center; padding: 1.6rem 0; }
+.kitchen-empty .kitchen-dish-sprite { width: 3rem; }
+.kitchen-empty strong { display: block; margin: .5rem 0 .85rem; }
+.kitchen-ticket, .kitchen-summary, .kitchen-recipe {
+  margin-top: .55rem;
+  padding: .62rem clamp(.5rem, 2.7vw, .85rem);
+  border: 1px solid var(--shop-line);
+  border-radius: 1.1rem;
+  background: var(--ios-glass-card, var(--ui-paper-raised));
+}
+.kitchen-ticket.is-selected { box-shadow: 0 0 0 2px var(--ui-gold-line); }
+.kitchen-ticket.is-urge { border-color: var(--ios-tint-coral-ink, var(--ui-coral-ink)); }
+.kitchen-ticket.is-urge .kitchen-timer { color: var(--ios-tint-coral-ink, var(--ui-coral-ink)); font-weight: 700; }
+.kitchen-ticket.is-ready { border-color: var(--ios-tint-jade-ink, var(--ui-jade-ink)); }
+.kitchen-ticket-who, .kitchen-summary > div { display: grid; flex: 1 1 auto; }
+.kitchen-ticket-who strong { font: 700 clamp(1rem, 4.2vw, 1.12rem) var(--serif); }
+.kitchen-ticket-who span, .kitchen-summary > span:last-child, .kitchen-summary .kitchen-timer {
+  color: var(--ui-muted);
+  font-size: var(--shop-small);
+}
+.kitchen-quote { margin: .24rem 0 .45rem; font-size: clamp(.78rem, 3.4vw, .86rem); }
+.kitchen-request {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.85rem), 1fr));
+  gap: .3rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.kitchen-request li {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: .08rem;
+  padding: .3rem .1rem;
+  border-radius: .75rem;
+  font-size: var(--shop-small);
+  font-weight: 600;
+  background: var(--ios-tint-gold, var(--ui-gold-tint));
+}
+.kitchen-request small { color: var(--ios-tint-gold-ink, var(--ui-gold-ink)); font-size: .94em; }
+.kitchen-request .is-plated { background: var(--ios-tint-jade, var(--ui-jade-tint)); }
+.kitchen-request .is-plated small { color: var(--ios-tint-jade-ink, var(--ui-jade-ink)); }
+.kitchen-ticket-foot { margin-top: .55rem; }
+.kitchen-price { color: var(--ios-tint-gold-ink, var(--ui-gold-ink)); font-variant-numeric: tabular-nums; }
+#kitchen-body .kitchen-ticket-foot .growth-pick {
+  color: var(--ui-gold-ink);
+  background: var(--ui-gold-tint);
+  border-color: var(--ui-gold-line);
+}
+.kitchen-summary { margin: 0 0 .55rem; }
+.kitchen-summary > span:last-child { flex-basis: 100%; }
+.kitchen-fruit-select { margin: 0; font-size: .92em; }
+.kitchen-fruit-select select {
+  max-width: 100%;
+  min-height: 2.35rem;
+  padding: .32rem .6rem;
+  border: 1px solid var(--ui-line);
+  border-radius: .7rem;
+  background: var(--ui-paper-raised);
+  color: var(--ui-text);
+  font: inherit;
+}
+.kitchen-recipe {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(.3rem, 1.6vw, .65rem);
+}
+.kitchen-recipe .kitchen-dish-sprite { width: clamp(2rem, 10vw, 3rem); }
+.kitchen-recipe-title, .kitchen-ingredients { display: flex; align-items: center; gap: .12rem .45rem; flex-wrap: wrap; }
+.kitchen-recipe-title small, .kitchen-ingredients { font-size: var(--shop-small); color: var(--ui-muted); }
+.kitchen-ingredients { margin-top: .16rem; font-variant-numeric: tabular-nums; }
+.kitchen-ingredients .is-missing { color: var(--ios-tint-coral-ink, var(--ui-coral-ink)); font-weight: 700; }
+.kitchen-recipe.is-requested { border-color: var(--ui-gold-line); }
+.kitchen-recipe.is-requested small { color: var(--ios-tint-gold-ink, var(--ui-gold-ink)); font-weight: 700; }
+.kitchen-recipe button { padding-inline: clamp(.56rem, 2.4vw, .88rem); }
+.kitchen-recipe button:disabled {
+  opacity: 1;
+  background: var(--ios-track, var(--ui-raised));
+  color: var(--ui-muted);
+  border-color: var(--shop-line);
+}
 
 /* 小院营造：摆在场景里的装饰。位置和宽度由 estate-rules.mjs 的 DECOR 表写入行内样式。 */
 .yard-decor {

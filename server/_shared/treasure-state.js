@@ -7,6 +7,7 @@ import { applyGrowth, readGrowth } from './growth-state.js';
 import { publicGrowth } from './garden-activities.js';
 import { applySurvival, sellSurvivalMaterial, tickSurvival } from './survival-state.js';
 import { applyFarm } from './farm-state.js';
+import { KITCHEN_FINE, readKitchen } from '../../tree/kitchen-rules.mjs';
 import { applyEstate } from './estate-state.js';
 import { buildSellPrices } from '../../tree/survival-rules.mjs';
 import { gardenDay } from '../../tree/growth-rules.mjs';
@@ -166,7 +167,13 @@ async function recordVisits(store, row, slot, now, allowSurvivalTick = false) {
       || (sv.activeBeast && now - (sv.beastArrivedAt ?? now) >= 1800000)
       || sv.lastDay !== gardenDay(now)
       || now - (sv.lastTickAt ?? now) >= 900000);
-    if (!needVisit && !needTick) return row;
+    const savedKitchen = row.state.growth?.kitchen;
+    const kitchen = readKitchen(savedKitchen, now);
+    const needReviews = kitchen.reviewedThrough !== savedKitchen?.reviewedThrough;
+    // 首次读旧档时即固定未喂食动物的剩余时间，避免再次同步时倒计时仍在走。
+    const herd = row.state.growth?.farm?.animals;
+    const pauseHerd = Array.isArray(herd) && herd.some(a => !a?.fed && a?.readyAt > 0);
+    if (!needVisit && !needTick && !needReviews && !pauseHerd) return row;
     // 无人在线也按整点排期，下一次同步时补回近期漏记的来访。
     const earliest = latest < 0 ? slot : Math.max(latest + SLOTS_PER_HOUR, slot - (VISIT_HISTORY_LIMIT - 1) * SLOTS_PER_HOUR);
     const missed = [];
@@ -180,14 +187,17 @@ async function recordVisits(store, row, slot, now, allowSurvivalTick = false) {
     const nextGrowth = readGrowth({ ...row.state, visitorLog }, now);
     const temp = { ...row.state, visitorLog, growth: nextGrowth };
     const ticked = allowSurvivalTick ? tickSurvival(temp, now) : false;
+    if (!ticked && !needVisit && !needReviews && !pauseHerd) return row;
+    // 评分进度和沙币同一次落盘，版本冲突后只按重读存档尚未处理的差评扣款。
+    const previousBad = Number.isSafeInteger(savedKitchen?.badReviews) ? Math.max(0, savedKitchen.badReviews) : 0;
+    const fine = (kitchen.badReviews - previousBad) * KITCHEN_FINE;
     const state = { ...row.state, visitorLog, stockingDue: row.state.stockingDue ?? winterTime(now),
-      growth: temp.growth };
-    if (!ticked && !needVisit) return row;
+      coins: Math.max(0, (row.state.coins ?? 0) - fine), growth: temp.growth };
     if (await store.save(SHARED_OWNER, row.revision, state)) return { revision: row.revision + 1, state };
     row = await store.read(SHARED_OWNER);
     if (!row) break;
   }
-  return row?.state.visitorLog?.some(entry => entry.slot === slot) ? row : null;
+  return null;
 }
 
 function visitPage(row, before) {

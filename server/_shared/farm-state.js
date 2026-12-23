@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import {
-  CROPS, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEED_SPEED_RATIO,
-  RANCH_ANIMALS, RANCH_CAPACITY, WATER_SPEED_RATIO, isAnimalUnlocked, isCropUnlocked, readFarm,
+  CROPS, FARM_PLOTS, FARM_PRODUCTS, FEEDER_CAPACITY, FEEDER_PRICE, MEAT_YIELD,
+  RANCH_ANIMALS, RANCH_CAPACITY, WATER_SPEED_RATIO,
+  animalReady, feedCost, isAnimalUnlocked, isCropUnlocked, readFarm,
 } from '../../tree/farm-rules.mjs';
-import { KITCHEN_DISH_LIMIT, KITCHEN_RECIPES, kitchenIngredients, kitchenQueue, readKitchen } from '../../tree/kitchen-rules.mjs';
+import { KITCHEN_DISH_LIMIT, KITCHEN_RECIPES, kitchenIngredients, kitchenQueue, kitchenStock, readKitchen } from '../../tree/kitchen-rules.mjs';
 import { computeStats } from '../../tree/survival-rules.mjs';
 import { readEstate, upgradeSpeed } from '../../tree/estate-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
@@ -34,11 +36,12 @@ export function applyFarm(state, payload, now) {
       if (recipe.fruit && (!has(CROPS, payload.fruit) || !CROPS[payload.fruit].fruit)) return fail('请选一种仓库里的水果。');
       if ((kitchen.dishes[id] ?? 0) >= KITCHEN_DISH_LIMIT) return fail('备餐架放不下了，先上几桌菜吧。');
       const ingredients = Object.entries(kitchenIngredients(recipe, payload.fruit));
-      const missing = ingredients.filter(([key, qty]) => (farm.products[key] ?? 0) < qty);
-      if (missing.length) return fail(`还缺${missing.map(([key]) => FARM_PRODUCTS[key].name).join('、')}，去菜圃或牧场补货吧。`);
+      const missing = ingredients.filter(([key, qty]) => (kitchenStock(state.growth, key)?.[key] ?? 0) < qty);
+      if (missing.length) return fail(`还缺${missing.map(([key]) => MATERIAL_NAMES[key] ?? FARM_PRODUCTS[key].name).join('、')}，请先备齐食材。`);
       for (const [key, qty] of ingredients) {
-        farm.products[key] -= qty;
-        if (!farm.products[key]) delete farm.products[key];
+        const stock = kitchenStock(state.growth, key);
+        stock[key] -= qty;
+        if (!stock[key]) delete stock[key];
       }
       kitchen.dishes[id] = (kitchen.dishes[id] ?? 0) + 1;
       return msg(`做成了${recipe.name}，已放上备餐架。`);
@@ -52,7 +55,7 @@ export function applyFarm(state, payload, now) {
     kitchen.served.push(order.slot);
     kitchen.total = Math.min(Number.MAX_SAFE_INTEGER, kitchen.total + 1);
     state.coins += order.price;
-    return msg(`给${order.name}上齐了菜，收到 ${order.price} 沙币！`);
+    return msg(`给${order.name}上齐了菜，收到 ${order.price} 沙币和一条好评！`);
   }
 
   if (op === 'unlock-crop') {
@@ -158,6 +161,48 @@ export function applyFarm(state, payload, now) {
     return msg(`一键收获 ${count} 块菜地：${parts.join('、')}！`);
   }
 
+  function feed(animal) {
+    const duration = produceMs(RANCH_ANIMALS[animal.kind]);
+    animal.readyAt = now + Math.min(animal.remainingMs ?? duration, duration);
+    animal.fed = true;
+    delete animal.remainingMs;
+  }
+
+  // 待喂只会在领养、收取和补粮时出现。和原操作一起结算，不自动收取或花费沙币。
+  function autoFeed() {
+    if (!farm.feeder?.wheat) return '';
+    let count = 0;
+    for (const animal of farm.animals) {
+      if (!farm.feeder.wheat) break;
+      if (animal.fed) continue;
+      feed(animal);
+      farm.feeder.wheat -= 1;
+      count += 1;
+    }
+    return count ? `投喂机喂了 ${count} 只，剩余小麦 ${farm.feeder.wheat} 份。` : '';
+  }
+
+  if (op === 'buy-feeder') {
+    if (farm.feeder) return fail('牧场已有投喂机。');
+    if (state.coins < FEEDER_PRICE) return fail('购买投喂机的沙币不够。');
+    state.coins -= FEEDER_PRICE;
+    farm.feeder = { wheat: 0 };
+    return msg('投喂机已安装，装入小麦就能自动喂食。');
+  }
+
+  if (op === 'load-feeder') {
+    if (!farm.feeder) return fail('请先购买投喂机。');
+    const { amount } = payload;
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > FEEDER_CAPACITY - farm.feeder.wheat) {
+      return fail('请检查投粮数量和剩余容量。');
+    }
+    if ((farm.products.wheat ?? 0) < amount) return fail('仓库里的小麦不够。');
+    farm.products.wheat -= amount;
+    if (!farm.products.wheat) delete farm.products.wheat;
+    farm.feeder.wheat += amount;
+    return msg(`已装入 ${amount} 份小麦。${autoFeed()}`);
+  }
+
   if (op === 'buy-animal') {
     if (!has(RANCH_ANIMALS, id)) return fail('牧场没有这种动物。');
     const spec = RANCH_ANIMALS[id];
@@ -165,47 +210,61 @@ export function applyFarm(state, payload, now) {
     if (farm.animals.length >= RANCH_CAPACITY) return fail(`牧场最多养 ${RANCH_CAPACITY} 只动物。`);
     if (state.coins < spec.cost) return fail(`沙币不够买${spec.name}（需要 ${spec.cost} 沙币）。`);
     state.coins -= spec.cost;
-    const uid = `${id}-${now.toString(36).slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
-    const ms = produceMs(spec);
-    farm.animals.push({ id: uid, kind: id, readyAt: now + ms, fed: false });
-    return msg(`牧场新来了一只${spec.name}！约 ${Math.round(ms / 60000)} 分钟后可收取${spec.productName}。`);
+    // 出栏会释放栏位，旧订单重试不能指向同一位置的新动物。
+    const uid = `${id}-${randomBytes(10).toString('hex')}`;
+    farm.animals.push({ id: uid, kind: id, readyAt: null, fed: false });
+    return msg(`牧场新来了一只${spec.name}！${autoFeed() || '先喂食才能开始生产。'}`);
   }
 
-  if (op === 'feed-animal') {
-    const animal = farm.animals.find(a => a.id === id);
-    if (!animal) return fail('找不到这只牛羊。');
-    if (now >= animal.readyAt) return fail('已经可以收取产物啦！');
-    if (animal.fed) return fail('它刚吃饱饱的，不用再喂啦。');
-    let usedWheat = false;
-    if ((farm.products.wheat ?? 0) > 0) {
-      farm.products.wheat -= 1;
-      if (farm.products.wheat === 0) delete farm.products.wheat;
-      usedWheat = true;
-    } else if (state.coins >= FEED_COST_COINS) {
-      state.coins -= FEED_COST_COINS;
-    } else {
-      return fail(`没有小麦，买草料需要 ${FEED_COST_COINS} 沙币。`);
+  if (op === 'feed-animal' || op === 'feed-all') {
+    const all = op === 'feed-all';
+    const targets = all ? farm.animals.filter(a => !a.fed) : farm.animals.filter(a => a.id === id);
+    if (!targets.length) return fail(all ? '现在没有需要喂食的动物。' : '找不到这只动物。');
+    if (targets.some(a => animalReady(a, now))) return fail('先收取产物，再喂下一餐吧。');
+    if (targets.some(a => a.fed)) return fail('它已经吃饱了，正在生产。');
+    const { wheat, coins } = feedCost(farm, targets.length);
+    // 版本冲突自动重试时，不按另一台设备改变后的更高价格扣款。
+    if (payload.coins !== undefined && (payload.coins !== coins || payload.wheat !== wheat)) {
+      return fail('喂食用量有变化，请确认后再喂。');
     }
-    animal.readyAt = now + Math.max(1000, Math.round((animal.readyAt - now) * (1 - FEED_SPEED_RATIO)));
-    animal.fed = true;
-    const spec = RANCH_ANIMALS[animal.kind];
-    return msg(`给${spec.name}喂了${usedWheat ? '自家小麦' : '新鲜草料'}，${spec.productName}加速产出 35%！`);
+    if (state.coins < coins) return fail(`小麦不够，购买饲料还需要 ${coins} 沙币。`);
+    if (wheat) {
+      farm.products.wheat -= wheat;
+      if (!farm.products.wheat) delete farm.products.wheat;
+    }
+    state.coins -= coins;
+    for (const animal of targets) feed(animal);
+    const cost = [wheat && `小麦 ×${wheat}`, coins && `${coins} 沙币`].filter(Boolean).join('、');
+    const who = all ? `${targets.length} 只动物` : RANCH_ANIMALS[targets[0].kind].name;
+    return msg(`喂饱了${who}，用掉${cost}，开始生产啦！`);
   }
 
   const collectAnimal = animal => {
-    if (!animal || now < animal.readyAt) return null;
+    if (!animalReady(animal, now)) return null;
     const spec = RANCH_ANIMALS[animal.kind];
-    animal.readyAt = now + produceMs(spec);
+    animal.readyAt = null;
     animal.fed = false;
     farm.products[spec.productId] = (farm.products[spec.productId] ?? 0) + 1;
     return spec;
   };
 
+  if (op === 'slaughter') {
+    const index = farm.animals.findIndex(a => a.id === id);
+    if (index < 0) return fail('这只动物已经不在牧场了。');
+    const animal = farm.animals[index];
+    const yieldCount = MEAT_YIELD[animal.kind];
+    const product = collectAnimal(animal);
+    farm.animals.splice(index, 1);
+    farm.products.meat = (farm.products.meat ?? 0) + yieldCount;
+    return msg(`${RANCH_ANIMALS[animal.kind].name}已出栏，获得鲜肉 ×${yieldCount}${product ? '、' + product.productName + ' ×1' : ''}。`);
+  }
+
   if (op === 'collect') {
     const animal = farm.animals.find(a => a.id === id);
+    if (animal && !animal.fed) return fail('还没喂食，生产已暂停。');
     const spec = collectAnimal(animal);
     if (!spec) return fail('还没产出好呢，稍等一会儿吧。');
-    return msg(`收取了 1 份${spec.productName}！`);
+    return msg(`收取了 1 份${spec.productName}！${autoFeed() || '再喂一餐就能继续生产。'}`);
   }
 
   if (op === 'collect-all') {
@@ -218,7 +277,7 @@ export function applyFarm(state, payload, now) {
     const entries = Object.entries(gained);
     if (!entries.length) return fail('现在还没有可收取的产物。');
     const parts = entries.map(([pid, n]) => `${FARM_PRODUCTS[pid]?.name ?? pid} ×${n}`);
-    return msg(`一键收取完成：${parts.join('、')}！`);
+    return msg(`已收取${parts.join('、')}。${autoFeed() || '记得喂食再开工！'}`);
   }
 
   if (op === 'sell-product') {

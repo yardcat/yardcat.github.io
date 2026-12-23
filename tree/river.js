@@ -2,15 +2,15 @@ import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 
 const TAU = Math.PI * 2;
 const FISH_COLORS = ['#d58153', '#547d72', '#dcb076', '#487986', '#cf785e', '#668d8b', '#e1ac72'];
-const WOODEN_BOATS = [[.17, .48, 1, 5.3], [.75, .36, .72, 4.2]];
-const PAPER_BOATS = [[.19, .50, 1, 6.8], [.59, .34, .72, 4.8], [.82, .58, .88, 6.1]];
+const WOODEN_BOATS = [[.17, .52, 1, 5.3], [.75, .43, .72, 4.2]];
+const PAPER_BOATS = [[.19, .54, 1, 6.8], [.59, .46, .72, 4.8], [.82, .62, .88, 6.1]];
 const fract = value => value - Math.floor(value);
 const scatter = index => fract(Math.sin(index * 127.1 + 311.7) * 43758.5453);
 const BED_COLORS = ['#668c83', '#94b5a1', '#cec8a5', '#7ba6a3'];
 
 const riverbed = Array.from({ length: 68 }, (_, i) => ({
   x: scatter(i + 100),
-  depth: i % 4 === 0 ? .19 + scatter(i + 200) * .12 : .57 + scatter(i + 200) * .27,
+  depth: i % 4 === 0 ? .2 + scatter(i + 200) * .08 : .69 + scatter(i + 200) * .18,
   size: 1.6 + scatter(i + 300) * 4.6,
   color: BED_COLORS[i % BED_COLORS.length],
   phase: scatter(i + 400) * TAU,
@@ -111,6 +111,43 @@ function drawCurrents(ctx, width, height, time, night, view) {
   }
 }
 
+// 浅滩的折射光带宽而柔，表面镜光窄而亮。两者错相移动，给水面留出透明的暗部。
+function drawShimmer(ctx, width, height, time, night, view) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  const light = 1 - night * .68;
+  const unit = Math.max(32, height * .86);
+  const first = Math.floor(view.left / unit) - 2;
+  const last = Math.ceil(Math.min(view.right, width) / unit) + 1;
+  ctx.globalCompositeOperation = 'screen';
+  for (let i = first; i <= last; i += 1) {
+    const phase = scatter(i + 3800) * TAU + time * .64;
+    const x = i * unit + Math.sin(phase) * unit * .12;
+    const y = height * (.73 + .052 * Math.cos(phase + i));
+    const span = unit * (.62 + scatter(i + 4200) * .74);
+    const bend = height * (.1 + .055 * Math.sin(phase));
+    // 浅滩上聚起的弧光随波伸缩，亮边下方保留水底纹理。
+    softPatch(ctx, x + span * .38, y - height * .07, span * .64, height * .2, '#94fff2', light * (.22 + .11 * Math.sin(phase)));
+    ctx.strokeStyle = '#c3ffee';
+    ctx.globalAlpha = light * (.16 + .06 * Math.sin(phase));
+    ctx.lineWidth = height * .062;
+    waterStroke(ctx, x, y, span, bend);
+    ctx.lineWidth = 1.1;
+    ctx.globalAlpha = light * .4;
+    waterStroke(ctx, x, y - 1, span, bend);
+    const glint = (.5 + .5 * Math.sin(phase * 2.3 + i)) ** 2;
+    const hy = height * (.29 + scatter(i + 4400) * .31) + Math.cos(phase) * 1.4;
+    const hx = i * unit + 12 + Math.sin(phase * .9) * unit * .22;
+    softPatch(ctx, hx, hy, unit * .48, height * .07, '#b3fffc', glint * light * .44);
+    ctx.strokeStyle = '#edfffa';
+    ctx.globalAlpha = light * (.18 + glint * .78);
+    ctx.lineWidth = .8 + glint * 1.15;
+    waterStroke(ctx, hx - span * .14, hy, span * .3, 1.8);
+    waterStroke(ctx, hx + span * .2, hy + 1.4, 3.6, .7);
+  }
+  ctx.restore();
+}
+
 function drawFish(ctx, width, height, time, night, view) {
   for (const [index, color] of FISH_COLORS.entries()) {
     const phase = time * (.18 + index * .014) + index * 2.4;
@@ -207,7 +244,7 @@ function drawBoats(ctx, width, height, time, nighttime, view) {
     if (x + 36 < view.left || x - 36 > view.right) continue;
     const phase = time * 1.45 + start * 17;
     const y = height * depth + Math.sin(phase) * 1.15;
-    const size = scale * Math.min(1.2, Math.max(.81, width / 480));
+    const size = scale * Math.min(1.12, height / 55, Math.max(.76, width / 520));
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(size, size);
@@ -250,6 +287,7 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
       drawRiverbed(ctx, width, height, time, sky.night, view);
       drawFish(ctx, width, height, time, sky.night, view);
       drawCurrents(ctx, width, height, time, sky.night, view);
+      drawShimmer(ctx, width, height, time, sky.night, view);
       drawLightPath(ctx, width, height, time, sky.sunlight, view);
       drawLightPath(ctx, width, height, time, sky.moonlight, view);
     }
@@ -269,7 +307,7 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
     cancelAnimationFrame(frameId);
     frameId = 0;
     frames.reset();
-    if (!width || !height || isPaused()) return;
+    if (!width || !height || isPaused() || scene.dataset.season === 'winter') return;
     draw();
     if (!motion.matches) frameId = requestAnimationFrame(frame);
   }

@@ -458,9 +458,71 @@ export function fieldCropSvg(id, stage) {
   return makeSvg(90, 60, defs, patch + stems + row);
 }
 
-// 奶牛与绵羊绘本风角色插画
+export function ranchFeederSvg() {
+  const frame = 'stroke="#65482e" stroke-width="1.6"';
+  return makeSvg(68, 58, '', oval(34, 52, 26, 4, '#30482033')
+    + rect(15, 11, 38, 39, 4, '#b87c49', frame)
+    + rect(20, 15, 28, 20, 3, '#e5f3dd', frame)
+    + path('M21 24Q31 19 47 25V34H21Z', '#edb145')
+    + line('M26 19V25M30 19V22', '#fff', 2)
+    + path('M9 15L14 6H54L59 15Z', '#438372', 1.6)
+    + line('M17 9H51', '#9cc792', 2)
+    + rect(27, 37, 14, 8, 2, '#533d30')
+    + path('M7 43H61L56 53H12Z', '#d89a54', 1.6)
+    + oval(34, 43, 23, 3, '#ffda79', frame)
+    + line('M17 48H51', '#edc27b', 1.5), 'ranch-feeder-art');
+}
+
+// 场景与领养列表共用造型，脚底沿用牛羊的落点。
 export function ranchAnimalSvg(kind) {
   const p = `ra${++fmSeq}_`;
+  const stroke = 'stroke="#714a36" stroke-width="1.5"';
+  const eye = (x, y) => oval(x, y, 2.2, 2.6, '#36231f') + oval(x + .55, y - .8, .8, .8, '#fff');
+  const shade = oval(34, 52, 22, 4, '#30482033');
+  if (kind === 'hen' || kind === 'duck') {
+    const hen = kind === 'hen';
+    const defs = grad(p + 'coat', hen ? [[0, '#ffda86'], [1, '#c66a36']] : [[0, '#fffef5'], [1, '#e8daba']]);
+    const inner = shade
+      + line('M27 42V51L33 52M40 42V50L46 51', '#b86727', 3.3)
+      + (hen ? path('M22 38Q8 37 5 18Q12 16 16 23Q12 8 23 15L28 27Z', '#466f61', 1.5)
+        : path('M18 39Q6 36 5 23Q11 28 22 27Z', '#fff8d9', 1.5))
+      + oval(32, 34, 21, 13, `url(#${p}coat)`, stroke)
+      + path('M40 35Q34 45 15 33Q23 20 37 28', hen ? '#ed9b4c' : '#ffedbb', 1.4, '#ac7241')
+      + (hen ? path('M40 13Q33 4 43 7Q47-3 51 7Q61 4 55 14Z', '#de4b36', 1.4)
+        + oval(54, 29, 4, 6, '#dc4b33', stroke) : '')
+      + oval(47, 21, 12, 12, hen ? '#fff0ca' : '#387e66', stroke)
+      + (hen ? path('M56 20L65 24L56 27Z', '#ffb536', 1.3)
+        : path('M54 22Q60 23 64 21Q68 27 58 28L53 26Z', '#ffaf36', 1.4)
+        + line('M39 30Q46 35 53 31', '#fffcdf', 3))
+      + eye(50, 18) + oval(45, 24, 3.2, 1.8, hen ? '#f4a483' : '#84b691');
+    return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-' + kind);
+  }
+  if (kind === 'rabbit') {
+    const defs = grad(p + 'coat', [[0, '#fffdf7'], [1, '#d9c3b9']]);
+    const inner = shade + oval(12, 35, 8, 8, '#fffdf6', stroke)
+      + oval(29, 36, 20, 16, `url(#${p}coat)`, stroke)
+      + oval(25, 48, 11, 5, '#fffaf1', stroke) + oval(46, 49, 8, 4, '#fffaf1', stroke)
+      + path('M39 26Q18 4 30 3Q39 2 45 22Q43 1 53 2Q62 4 51 27Z', '#fffaf2', 1.6)
+      + line('M32 9L39 20M52 8L49 20', '#efb1ac', 4)
+      + oval(46, 32, 16, 13, '#fffdf6', stroke)
+      + eye(43, 30) + eye(56, 29) + oval(50, 35, 2.4, 1.7, '#c4726c')
+      + oval(37, 36, 4, 2, '#f7b1b1') + line('M50 36Q48 40 45 38M50 36Q52 40 54 38', '#905045', 1.2);
+    return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-rabbit');
+  }
+  if (kind === 'goat') {
+    const defs = grad(p + 'coat', [[0, '#fffdf0'], [1, '#edd6ae']]);
+    const inner = shade + path('M16 31Q4 30 5 18L18 23Z', '#fff2cf', 1.4)
+      + [17, 25, 38, 45].map(x => rect(x, 35, 5, 17, 2, '#f5dfbc', stroke) + rect(x, 48, 5, 5, 1.5, '#503932')).join('')
+      + oval(31, 31, 20, 12, `url(#${p}coat)`, stroke)
+      + path('M13 29Q21 16 31 21Q34 32 24 34Z', '#bd8052')
+      + path('M43 15Q35 11 37 3L48 12M53 14L56 3Q61 10 56 17', '#b29672', 1.5)
+      + path('M43 16Q26 11 34 22L43 21M54 16Q69 8 64 20L56 22', '#ce9466', 1.4)
+      + path('M46 31L51 42L55 30Z', '#ffefd3', 1.3)
+      + path('M39 18Q45 6 56 14Q63 19 56 31Q52 37 45 32Z', '#fff2cf', 1.6)
+      + eye(45, 21) + eye(55, 20) + oval(51, 28, 5.4, 3, '#df9981')
+      + line('M49 28H49.5M53 28H53.5', '#794436');
+    return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-goat');
+  }
   if (kind === 'cow') {
     const defs = grad(p + 'bd', [[0, '#ffffff'], [1, '#ece3d5']]);
     const inner = oval(36, 52, 22, 4.5, '#2b3d2438')
@@ -480,53 +542,29 @@ export function ranchAnimalSvg(kind) {
       + oval(47.5, 19.5, 1.5, 1.8, '#2b2019') + oval(54.5, 19.5, 1.5, 1.8, '#2b2019');
     return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-cow');
   }
-  if (kind === 'yak') {
-    const defs = grad(p + 'fur', [[0, '#7a5238'], [1, '#553726']]);
-    const inner = oval(35, 52, 23, 4.6, '#2b3d2438')
-      + rect(20, 37, 7.5, 14, 3, '#4a3223', 'stroke="#2c1d13" stroke-width="1.2"')
-      + rect(39, 37, 7.5, 14, 3, '#4a3223', 'stroke="#2c1d13" stroke-width="1.2"')
-      + rect(20, 47.5, 7.5, 4.5, 1.6, '#241811') + rect(39, 47.5, 7.5, 4.5, 1.6, '#241811')
-      + path('M13 27Q6 30 8 39Q11 35 14 34Z', '#4a3223', 1.1, '#2c1d13')
-      + path('M11 33Q9 24 17 18Q25 12 37 14Q48 13 51 24Q54 35 46 41Q39 46 28 45Q16 45 11 33Z', `url(#${p}fur)`, 1.6, '#33221a')
-      + path('M13 38Q16 44 22 44M26 45Q30 47 34 45M40 43Q45 42 47 38', 'none', 1.6, '#3a281b', 'opacity=".7"')
-      // 弯角与头顶长毛
-      + path('M45 19Q38 14 41 7M55 15Q60 9 64 13', 'none', 4, '#e7d1ac')
-      + path('M45 19Q38 14 41 7M55 15Q60 9 64 13', 'none', 2, '#f9edd4', 'opacity=".75"')
-      + oval(44, 22, 3.6, 2.2, '#4a3223', 'transform="rotate(-24 44 22)"')
-      + oval(62, 22, 3.6, 2.2, '#4a3223', 'transform="rotate(24 62 22)"')
-      + oval(53, 24, 11, 9.6, '#6b4830', 'stroke="#33221a" stroke-width="1.5"')
-      + path('M44 19Q52 12 61 19Q56 23 52 22Q48 22 44 19Z', '#3f2a1c', 1.2, '#2a1b12')
-      + oval(58, 30, 6.6, 4.8, '#d9c1a1', 'stroke="#4d3626" stroke-width="1.1"')
-      + oval(55.5, 30, 1.1, 1.4, '#5a4130') + oval(60.5, 30, 1.1, 1.4, '#5a4130')
-      + oval(51.5, 25, 1.6, 1.9, '#1c130e') + oval(51.1, 24.4, .5, .6, '#fff9ed')
-      + path('M45 34Q48 38 53 36', 'none', 2.2, '#a13f33')
-      + oval(49, 39.5, 2.8, 2.8, '#f6c94d', 'stroke="#8e6514" stroke-width=".9"');
-    return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-yak');
+  if (kind === 'goose') {
+    const defs = grad(p + 'down', [[0, '#ffffff'], [1, '#e1e5da']]);
+    const inner = shade
+      + line('M24 42V50L31 51M38 43V51L45 51', '#df8036', 3.5)
+      + path('M7 23Q18 31 27 26Q34 22 42 26Q37 15 41 9Q44 1 54 5Q62 9 56 16L49 19Q57 37 44 44Q13 52 7 23Z', `url(#${p}down)`, 1.6, '#827363')
+      + path('M54 11Q59 10 60 14L66 17Q59 20 53 16Z', '#ffae3a', 1.3, '#a75b27')
+      + path('M16 30Q30 24 39 32Q33 43 14 34L21 34Z', '#fffdf3', 1.4, '#afa695')
+      + line('M25 36L31 35M23 32L29 31', '#d3d7cf', 1.4)
+      + eye(50, 10) + oval(46, 15, 3, 1.6, '#f4b6a5');
+    return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-goose');
   }
-  if (kind === 'alpaca') {
-    const defs = grad(p + 'fl', [[0, '#fdf6e8'], [1, '#e6d2b0']]);
-    const puff = (x, y, r) => oval(x, y, r, r * .92, `url(#${p}fl)`, 'stroke="#bfa480" stroke-width="1.1"');
-    const inner = oval(34, 52, 20, 4.2, '#2b3d2438')
-      + rect(29, 38, 5.4, 13, 2.2, '#c9ad86', 'stroke="#8a6c4a" stroke-width="1"')
-      + rect(47, 38, 5.4, 13, 2.2, '#c9ad86', 'stroke="#8a6c4a" stroke-width="1"')
-      + rect(22, 37, 5.6, 14, 2.4, '#e2cba8', 'stroke="#8a6c4a" stroke-width="1.1"')
-      + rect(40, 37, 5.6, 14, 2.4, '#e2cba8', 'stroke="#8a6c4a" stroke-width="1.1"')
-      // 蓬松身体与长脖子
-      + puff(26, 32, 10) + puff(36, 26, 11.5) + puff(46, 31, 10.5)
-      + puff(34, 36, 11) + puff(44, 37, 10) + puff(50, 33, 8)
-      + puff(23, 23, 8) + puff(24, 30, 8.4)
-      + puff(18, 14, 7.6)
-      // 尖耳朵
-      + path('M14 10L12 3L19 8Z', '#e9d3b0', 1.1, '#8a6c4a')
-      + path('M22 10L25 3L28 9Z', '#e9d3b0', 1.1, '#8a6c4a')
-      // 刘海、眼睛与长嘴
-      + puff(17, 9, 4.6) + puff(23, 9, 4)
-      + oval(13.5, 18, 5, 4, '#f3e0c4', 'stroke="#8a6c4a" stroke-width="1.1"')
-      + oval(12.5, 18, .9, 1.1, '#6b5136')
-      + path('M13 21q3 1.6 5.6 0', 'none', 1.1, '#7a5c3e')
-      + oval(17, 14, 1.5, 1.7, '#2a1c13') + oval(22.5, 14, 1.5, 1.7, '#2a1c13')
-      + oval(16.6, 13.4, .5, .6, '#fff9ed') + oval(22.1, 13.4, .5, .6, '#fff9ed');
-    return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-alpaca');
+  if (kind === 'pig') {
+    const defs = grad(p + 'pink', [[0, '#ffe2c9'], [.68, '#f6afa0'], [1, '#de857f']]);
+    const inner = shade
+      + line('M13 30C3 30 4 18 9 21C14 25 2 26 3 18', '#be7564', 2.2)
+      + [16, 24, 37, 44].map(x => rect(x, 38, 6, 13, 2, '#efa299', stroke) + rect(x, 48, 6, 4, 1.5, '#8e5546')).join('')
+      + oval(30, 31, 21, 15, `url(#${p}pink)`, stroke)
+      + oval(49, 27, 14, 13, `url(#${p}pink)`, stroke)
+      + path('M36 23Q27 8 44 14L42 17ZM53 15Q66 6 62 23L57 20Z', '#ef948c', 1.5, '#8c5746')
+      + eye(44, 25) + eye(56, 24) + oval(52, 32, 8.3, 5.6, '#fb8f93', 'stroke="#a95458" stroke-width="1.4"')
+      + oval(49, 32, 1.3, 2, '#893e41') + oval(55, 32, 1.3, 2, '#893e41')
+      + line('M18 24Q22 20 28 20', '#fff0dc', 2.2);
+    return makeSvg(68, 58, defs, inner, 'ranch-animal-svg is-pig');
   }
   // 绵羊 sheep
   const defs = grad(p + 'wl', [[0, '#fffef9'], [1, '#e8dfd0']]);

@@ -234,7 +234,8 @@ test('圣诞袜每双只给 50 沙币，离线累积，非冬季暂停', async t
   const stock = await sync();
   assert.equal(stockingCount(stock.stockingDue, now), 2);
   const second = await claim(stock);
-  assert.equal(second.body.treasure.coins, start.coins + 100);
+  // 离线期间的小铺差评已在 sync 结算，领袜子只增加本次奖励。
+  assert.equal(second.body.treasure.coins, stock.coins + 50);
   assert.equal((await claim(second.body.treasure, stock.stockingDue)).body.code, 'stocking-unavailable');
   now = Date.parse('2026-12-21T00:00:00+08:00');
   assert.equal((await claim(await sync())).body.code, 'stocking-unavailable');
@@ -443,7 +444,8 @@ test('后院成长：旧箱补录、跨设备分工、秋千并发落成和首�
   const final = await sync();
   assert.equal(final.growth.memories.filter(m => m.type === 'first-wish').length, 1);
   assert.equal(final.growth.memories.filter(m => m.type === 'first-ride').length, 1);
-  assert.equal(final.coins, 123);
+  assert.equal(played.coins, 123);
+  assert.equal(final.coins, next.coins);
   assert.deepEqual(final.items, { pebble: 4 });
   assert.deepEqual(final.wardrobe, wardrobe);
   assert.equal(final.mahjong, undefined);
@@ -505,6 +507,30 @@ async function sharedYard(t, initial = {}) {
     item: { day: state.growth.daily.day, confirm: state.revision, ...item } });
   return { kv, grow, sync, advance: ms => { now += ms; } };
 }
+
+test('小铺跨设备并发补记差评，每条扣 30 沙币，余额不足不欠账', async t => {
+  const { sync, advance, kv } = await sharedYard(t, { coins: 45, growth: { kitchen: { total: 3 } } });
+  const start = await sync();
+  assert.equal(start.growth.kitchen.badReviews, 0);
+  assert.equal(start.growth.kitchen.total, 3);
+  // 12:00 首次同步，沿用原先 11:30 和 12:00 两位客人。
+  advance(11.5 * 3600000 - 1);
+  assert.equal((await sync()).coins, 45);
+  advance(1);
+  for (const state of await Promise.all([sync(), sync()])) {
+    assert.equal(state.coins, 15);
+    assert.equal(state.growth.kitchen.badReviews, 1);
+  }
+  advance(30 * 60000);
+  const after = await sync();
+  assert.equal(after.coins, 0);
+  assert.equal(after.growth.kitchen.badReviews, 2);
+  const result = await read(await call(treasure, kv, { method: 'POST', body: {
+    action: 'claim-stocking', revision: after.revision, item: after.stockingDue,
+  } }));
+  assert.equal(result.body.treasure.coins, 50);
+  assert.equal((await sync()).coins, 50);
+});
 
 test('工坊核对预览版本和材料，两台设备只扣一次，收起不拆除', async t => {
   const { grow, sync } = await sharedYard(t, { items: { pebble: 8, shell: 3, glass: 1 } });

@@ -19,12 +19,12 @@ import { createShashaPerformance } from './shasha-performance.js?v=1.7.5';
 import { createVisitors } from './visitors.js?v=1.8.3';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.17';
-import { createRiver } from './river.js?v=1.1.1';
+import { createRiver } from './river.js?v=1.2.1';
 import { createMeadowTexture } from './meadow.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.11';
 import { createSurvival } from './garden-survival.js?v=2.5.4';
-import { createFarm } from './garden-farm.js?v=1.8.2';
+import { createFarm } from './garden-farm.js?v=1.12.0';
 import { createEstate } from './garden-estate.js?v=1.0.3';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
@@ -71,7 +71,7 @@ const sky = createSky(scene, {
     mahjong?.setGardenPeriod(period);
   },
 });
-const waterline = document.querySelector('#river-shape path');
+const waterline = document.querySelector('#river-outline');
 createRiver(document.querySelector('#river-motion'), scene, sky.state, waterline, sceneView);
 createMeadowTexture(document.querySelector('#meadow-texture'), scene);
 createRailway(document.querySelector('#railway'));
@@ -1075,18 +1075,18 @@ scene.addEventListener('click', event => {
   const box = scene.getBoundingClientRect();
   const x = event.clientX - box.left;
   const y = event.clientY - box.top;
-  // clipPath 内的路径在部分浏览器没有独立变换矩阵，退回到河面纵带判断。
+  // 以河面 SVG 的坐标系判断，defs 下的路径在部分 WebView 没有独立变换矩阵。
   const ratio = y / box.height;
-  const transform = waterline?.getScreenCTM?.();
+  const transform = waterline.ownerSVGElement.getScreenCTM();
   const point = transform && new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
-  const inRiver = point ? waterline.isPointInFill(point) : (ratio > .34 && ratio < .46);
+  const inRiver = point ? waterline.isPointInFill(point) : (ratio > .365 && ratio < .445);
   if (inRiver) {
     ripple(x, y);
     if (seasons.current() !== 'winter') {
       fx.burst(x, y, 'drop', 8);
       if (!reducedMotion.matches && Math.random() > .4) fishJump(x, y);
     }
-  } else if (ratio < .34) {
+  } else if (ratio < .365) {
     fx.burst(x, y, 'star', 14);
     leaves.gust(.8);
   } else {

@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyFarm } from '../server/_shared/farm-state.js';
 import { readGrowth } from '../server/_shared/growth-state.js';
-import { CROPS, FARM_PRODUCTS, FRUIT_LIST, isCropUnlocked } from '../tree/farm-rules.mjs';
-import { KITCHEN_INTERVAL, KITCHEN_PATIENCE, kitchenMood, kitchenOrder, kitchenQueue } from '../tree/kitchen-rules.mjs';
+import {
+  CROPS, FARM_PRODUCTS, FEEDER_CAPACITY, FEEDER_PRICE, FRUIT_LIST, MEAT_YIELD, RANCH_ANIMALS,
+  animalReady, isCropUnlocked, readFarm,
+} from '../tree/farm-rules.mjs';
+import { KITCHEN_PATIENCE, kitchenMood, kitchenQueue, kitchenRating, nextKitchenArrival, readKitchen } from '../tree/kitchen-rules.mjs';
 import { computeStats } from '../tree/survival-rules.mjs';
 
-const NOW = 24_000 * KITCHEN_INTERVAL;
+const at = time => Date.parse(`2026-12-23T${time}:00+08:00`);
+const NOW = at('08:30');
 function makeState() {
   const state = { coins: 1000, digs: 0 };
   state.growth = readGrowth(state, NOW);
@@ -45,17 +49,202 @@ test('水果永久解锁后可播种、收获、食用，回复值来自果种�
   assert.equal(state.growth.farm.products[id], undefined);
 });
 
-test('来客按刻钟排队，点 1–3 道不重复的菜，等候会催菜并最终离店', () => {
-  const recent = kitchenQueue({}, NOW);
-  assert.equal(recent.length, 3);
-  assert.deepEqual(recent.map(order => order.ids.length), [2, 3, 1]);
-  for (const order of recent) assert.equal(new Set(order.ids).size, order.ids.length);
+test('牧场需先喂食，一餐只产一份，收取后离线也不会继续生产', () => {
+  const state = makeState();
+  state.growth.farm.products.wheat = 1;
+  assert.ok(applyFarm(state, { op: 'buy-animal', id: 'hen' }, NOW).event);
+  const [hen] = state.growth.farm.animals;
+  const collect = { op: 'collect', id: hen.id };
+  const feed = { op: 'feed-animal', id: hen.id };
+  const later = NOW + 86400000;
+  assert.equal(animalReady(hen, later), false);
+  assert.match(applyFarm(state, collect, later).error, /喂食/);
+  assert.ok(applyFarm(state, feed, later).event);
+  assert.equal(state.growth.farm.products.wheat, undefined);
+  const balance = 1000 - RANCH_ANIMALS.hen.cost;
+  assert.equal(state.coins, balance);
+  assert.match(applyFarm(state, feed, later).error, /吃饱/);
+  const ready = later + RANCH_ANIMALS.hen.produceMs;
+  assert.ok(applyFarm(state, collect, ready - 1).error);
+  assert.ok(applyFarm(state, collect, ready).event);
+  assert.equal(state.growth.farm.products.egg, 1);
+  assert.ok(applyFarm(state, { op: 'collect-all' }, ready + 86400000).error);
+  assert.ok(applyFarm(state, feed, ready + 86400000).event);
+  assert.equal(state.coins, balance - 12);
+});
+
+test('满栏八种动物可一键喂食，缺钱时不扣小麦，已喂的动物不重复扣费', () => {
+  const state = makeState();
+  const specs = Object.values(RANCH_ANIMALS);
+  state.coins = 5000;
+  state.growth.farm.unlocked.animals = ['goose', 'pig'];
+  for (const { id } of specs) assert.ok(applyFarm(state, { op: 'buy-animal', id }, NOW).event);
+  assert.equal(state.growth.farm.animals.length, 8);
+  assert.match(applyFarm(state, { op: 'buy-animal', id: 'cow' }, NOW).error, /最多养/);
+  state.growth.farm.products.wheat = 3;
+  state.coins = 59;
+  const feed = { op: 'feed-all' };
+  assert.ok(applyFarm(state, feed, NOW).error);
+  assert.equal(state.growth.farm.products.wheat, 3);
+  state.coins = 60;
+  assert.ok(applyFarm(state, { ...feed, wheat: 8, coins: 0 }, NOW).error);
+  assert.ok(applyFarm(state, feed, NOW).event);
+  assert.equal(state.coins, 0);
+  assert.ok(applyFarm(state, feed, NOW).error);
+  assert.ok(applyFarm(state, { op: 'collect-all' }, NOW + 70 * 60000).event);
+  for (const spec of specs) assert.equal(state.growth.farm.products[spec.productId], 1);
+  assert.ok(state.growth.farm.animals.every(a => !a.fed && a.readyAt === null));
+});
+
+test('旧牧场保留待收取产物，暂停未喂食的倒计时，喂食后接续剩余时间', () => {
+  const state = makeState();
+  state.growth.farm = readFarm({ animals: [
+    { kind: 'cow', id: 'a', fed: false, readyAt: NOW },
+    { kind: 'sheep', id: 'b', fed: false, readyAt: NOW + 60000 },
+    { kind: 'yak', id: 'c', fed: true, readyAt: NOW + 60000 },
+  ] }, NOW);
+  assert.ok(applyFarm(state, { op: 'collect-all' }, NOW + 60000).event);
+  assert.deepEqual(state.growth.farm.products, { milk: 1, gooseEgg: 1 });
+  assert.ok(applyFarm(state, { op: 'feed-animal', id: 'b' }, NOW + 60000).event);
+  assert.equal(state.growth.farm.animals[1].readyAt, NOW + 120000);
+});
+
+test('旧牦牛与羊驼的编号、解锁、库存和计时迁到白鹅与小猪，重复读取不重复转换', () => {
+  const farm = readFarm({
+    animals: [
+      { id: 'old-a', kind: 'yak', fed: true, readyAt: NOW + 1000 },
+      { id: 'old-b', kind: 'alpaca', fed: false, readyAt: null },
+    ],
+    unlocked: { animals: ['yak', 'alpaca', 'pig'] },
+    products: { yakMilk: 3, alpacaWool: 2, gooseEgg: 1 },
+  }, NOW);
+  assert.deepEqual(farm.animals.map(a => [a.id, a.kind]), [['old-a', 'goose'], ['old-b', 'pig']]);
+  assert.equal(farm.animals[0].readyAt, NOW + 1000);
+  assert.deepEqual(farm.unlocked.animals, ['goose', 'pig']);
+  assert.deepEqual(farm.products, { gooseEgg: 4, truffle: 2 });
+  assert.deepEqual(readFarm(farm, NOW), farm);
+});
+
+test('投喂机只消费装入的小麦，补粮、领养和收取会自动喂食，粮尽停产', () => {
+  const state = makeState();
+  const act = (op, args = {}, time = NOW) => applyFarm(state, { op, ...args }, time);
+  state.growth.farm.products.wheat = 7;
+  assert.ok(act('load-feeder', { amount: 1 }).error);
+  assert.ok(act('buy-animal', { id: 'hen' }).event);
+  assert.ok(act('buy-feeder').event);
+  assert.ok(act('buy-feeder').error);
+  assert.equal(state.coins, 1000 - RANCH_ANIMALS.hen.cost - FEEDER_PRICE);
+  for (const amount of [-1, 0, 1.5, '3', 8, FEEDER_CAPACITY + 1]) {
+    assert.ok(act('load-feeder', { amount }).error);
+  }
+  assert.equal(state.growth.farm.products.wheat, 7);
+  assert.ok(act('load-feeder', { amount: 4 }).event);
+  assert.equal(state.growth.farm.feeder.wheat, 3);
+  assert.ok(act('buy-animal', { id: 'duck' }).event);
+  const balance = state.coins;
+  const [hen, duck] = state.growth.farm.animals;
+  assert.ok(hen.fed && duck.fed);
+  assert.equal(state.growth.farm.feeder.wheat, 2);
+  assert.ok(act('collect', { id: hen.id }, hen.readyAt).event);
+  assert.equal(state.growth.farm.feeder.wheat, 1);
+  assert.ok(act('collect-all', {}, duck.readyAt).event);
+  assert.equal(state.growth.farm.feeder.wheat, 0);
+  assert.ok(act('collect-all', {}, NOW + 3600000).event);
+  assert.ok(state.growth.farm.animals.every(a => !a.fed));
+  assert.equal(state.growth.farm.products.wheat, 3);
+  assert.equal(state.coins, balance);
+});
+
+test('所有动物都可出栏，结清成品并释放栏位，重试不重复产肉或触发续喂', () => {
+  const state = makeState();
+  state.growth.farm.feeder = { wheat: 6 };
+  state.growth.farm.animals = Object.keys(RANCH_ANIMALS).map(kind => ({
+    kind, id: kind, readyAt: kind === 'hen' ? NOW : NOW + 60000, fed: true,
+  }));
+  for (const id of Object.keys(RANCH_ANIMALS)) {
+    const item = { op: 'slaughter', id };
+    assert.ok(applyFarm(state, item, NOW).event);
+    assert.ok(applyFarm(state, item, NOW).error);
+  }
+  assert.equal(state.growth.farm.animals.length, 0);
+  assert.equal(state.growth.farm.feeder.wheat, 6);
+  const meat = Object.values(MEAT_YIELD).reduce((sum, n) => sum + n, 0);
+  assert.deepEqual(state.growth.farm.products, { egg: 1, meat });
+});
+
+test('牧场新菜按份扣蛋、山羊奶、鲜肉和松露，缺料不扣库存', () => {
+  const state = makeState();
+  state.growth.farm.products = { egg: 1, duckEgg: 1, goatMilk: 1, meat: 1, wheat: 1, truffle: 1 };
+  const cook = id => applyFarm(state, { op: 'cook', id }, NOW);
+  assert.ok(cook('gooseOmelet').error);
+  for (const id of ['goatPudding', 'meatBun', 'truffleEgg']) assert.ok(cook(id).event);
+  assert.deepEqual(state.growth.farm.products, {});
+  assert.deepEqual(state.growth.kitchen.dishes, { goatPudding: 1, meatBun: 1, truffleEgg: 1 });
+});
+
+test('北京时间零点转为每两小时来一桌，八点恢复每半小时一桌', () => {
+  const midnight = at('00:00');
+  const lastNight = midnight - 30 * 60_000;
+  assert.equal(nextKitchenArrival(lastNight), midnight);
+  const kitchen = readKitchen({}, midnight);
+  assert.deepEqual(kitchenQueue(kitchen, midnight).map(order => order.arrival), [lastNight, midnight]);
+  assert.deepEqual(kitchenQueue(kitchen, at('00:15')).map(order => order.arrival), [lastNight, midnight]);
+  for (const [from, to] of [['00:00', '02:00'], ['02:00', '04:00'], ['04:00', '06:00'], ['06:00', '08:00']]) {
+    assert.equal(nextKitchenArrival(at(from)), at(to));
+    assert.equal(kitchenQueue(kitchen, at(from)).at(-1).arrival, at(from));
+    assert.equal(kitchenQueue(kitchen, at(to) - 1).at(-1).arrival, at(from));
+    assert.equal(nextKitchenArrival(at(to) - 1), at(to));
+  }
+  assert.equal(nextKitchenArrival(at('08:00')), NOW);
+  assert.deepEqual(kitchenQueue(kitchen, at('08:45')).map(order => order.arrival),
+    [lastNight, midnight, at('02:00'), at('04:00'), at('06:00'), at('08:00'), NOW]);
+  assert.equal(kitchenQueue(kitchen, at('20:00')).length, 24);
+});
+
+test('来客依次点 1–3 道不重复的菜，等候会催菜并最终离店', () => {
+  const recent = kitchenQueue(readKitchen({}, NOW), NOW);
+  assert.deepEqual(recent.map(order => order.arrival), [at('08:00'), NOW]);
+  const orders = [...recent, kitchenQueue({}, at('09:00')).at(-1)];
+  assert.deepEqual(orders.map(order => order.ids.length), [2, 3, 1]);
+  for (const order of orders) assert.equal(new Set(order.ids).size, order.ids.length);
   const order = recent.at(-1);
   assert.equal(kitchenMood(order, NOW, false)[0], 'new');
   assert.equal(kitchenMood(order, NOW + 5 * 60_000, false)[0], 'waiting');
   assert.equal(kitchenMood(order, NOW + 12 * 60_000, false)[0], 'urge');
   assert.equal(kitchenMood(order, NOW + 13 * 60_000, true)[0], 'ready');
   assert.ok(!kitchenQueue({}, NOW + KITCHEN_PATIENCE).some(current => current.slot === order.slot));
+});
+
+test('整桌上菜算好评，满 12 小时未上菜只记一次差评，旧档不追扣', () => {
+  const start = readKitchen({ dishes: { fruitPie: 2 } }, NOW);
+  assert.equal(kitchenRating(start), 5);
+  const [served, waiting] = kitchenQueue(start, NOW);
+  start.served.push(served.slot);
+  start.total = 1;
+  const before = readKitchen(start, waiting.expires - 1);
+  assert.equal(before.badReviews, 0);
+  assert.equal(kitchenQueue(before, waiting.expires - 1)[0].slot, waiting.slot);
+  const after = readKitchen(before, waiting.expires);
+  assert.equal(after.badReviews, 1);
+  assert.equal(kitchenRating(after), 2.5);
+  assert.deepEqual(readKitchen(after, waiting.expires), after);
+  assert.equal(readKitchen(after, waiting.expires + 86400000).badReviews, 37);
+  assert.equal(after.dishes.fruitPie, 2);
+});
+
+test('树果蛋糕同时核对采集、农场和牧场库存，缺料时不扣任何原料', () => {
+  const state = makeState();
+  state.growth.materials.fruit = 2;
+  state.growth.farm.products = { wheat: 1 };
+  const cook = { op: 'cook', id: 'berryCake' };
+  assert.match(applyFarm(state, cook, NOW).error, /鲜牛奶/);
+  assert.equal(state.growth.materials.fruit, 2);
+  assert.equal(state.growth.farm.products.wheat, 1);
+  state.growth.farm.products.milk = 1;
+  assert.ok(applyFarm(state, cook, NOW).event);
+  assert.equal(state.growth.materials.fruit, undefined);
+  assert.deepEqual(state.growth.farm.products, {});
+  assert.deepEqual(state.growth.kitchen.dishes, { berryCake: 1 });
 });
 
 test('菜谱校验整份用料，整桌结账只扣一次成品并发一次沙币', () => {
@@ -68,7 +257,7 @@ test('菜谱校验整份用料，整桌结账只扣一次成品并发一次沙�
   assert.deepEqual(state.growth.farm.products, {});
   assert.deepEqual(state.growth.kitchen.dishes, { fruitPie: 1 });
 
-  const order = kitchenOrder(24_000 - 1);
+  const [order] = kitchenQueue(state.growth.kitchen, NOW);
   const serve = { op: 'serve', slot: order.slot };
   assert.match(applyFarm(state, serve, NOW).error, /菜还没齐/);
   assert.deepEqual(state.growth.kitchen.dishes, { fruitPie: 1 });

@@ -1,9 +1,11 @@
-// 前后端共用的农田菜圃（左侧）与牧场牛羊（右侧）规则模块。
+// 前后端共用的农田菜圃（左侧）与牧场（右侧）规则模块。
 export const FARM_PLOTS = 6;
-export const RANCH_CAPACITY = 4;
+export const RANCH_CAPACITY = 8;
 export const FEED_COST_COINS = 12;
+export const FEEDER_PRICE = 300;
+export const FEEDER_CAPACITY = 64;
+export const MEAT_YIELD = { cow: 3, sheep: 2, hen: 1, duck: 1, goat: 2, rabbit: 1, goose: 2, pig: 5 };
 export const WATER_SPEED_RATIO = 0.25;
-export const FEED_SPEED_RATIO = 0.35;
 const MIN = 60 * 1000;
 
 // 果实既能直接食用，也能当作小铺的鲜果食材；价目与恢复值在这里统一维护。
@@ -115,30 +117,53 @@ export const RANCH_ANIMALS = {
     productPrice: 42, stamina: 0, hp: 0, mana: 0,
     desc: '毛茸茸的小羊，定期产绵羊毛换沙币。',
   },
-  // 高级动物：先用沙币永久解锁，之后才能领养，产物价格与回复更高。
-  yak: {
-    id: 'yak', name: '牦牛', glyph: '🐂',
-    unlockCost: 220, cost: 320, produceMs: 50 * MIN,
-    productId: 'yakMilk', productName: '牦牛奶', productGlyph: '🥛',
-    productPrice: 88, stamina: 46, hp: 24, mana: 26,
-    desc: '高级动物。高原牦牛产的浓醇奶，补体力也养法力。',
+  hen: {
+    id: 'hen', name: '母鸡', glyph: '🐔',
+    cost: 80, produceMs: 20 * MIN,
+    productId: 'egg', productName: '鸡蛋', productGlyph: '🥚',
+    productPrice: 28, stamina: 18, hp: 6, mana: 0,
   },
-  alpaca: {
-    id: 'alpaca', name: '羊驼', glyph: '🦙',
+  duck: {
+    id: 'duck', name: '鸭子', glyph: '🦆',
+    cost: 110, produceMs: 30 * MIN,
+    productId: 'duckEgg', productName: '鸭蛋', productGlyph: '🥚',
+    productPrice: 36, stamina: 24, hp: 8, mana: 0,
+  },
+  goat: {
+    id: 'goat', name: '奶山羊', glyph: '🐐',
+    cost: 210, produceMs: 45 * MIN,
+    productId: 'goatMilk', productName: '山羊奶', productGlyph: '🥛',
+    productPrice: 56, stamina: 32, hp: 20, mana: 16,
+  },
+  rabbit: {
+    id: 'rabbit', name: '长毛兔', glyph: '🐇',
+    cost: 240, produceMs: 55 * MIN,
+    productId: 'rabbitWool', productName: '兔绒', productGlyph: '🧶',
+    productPrice: 70, stamina: 0, hp: 0, mana: 0,
+  },
+  // 高级动物：先用沙币永久解锁，之后才能领养，产物价格与回复更高。
+  goose: {
+    id: 'goose', name: '白鹅', glyph: '🪿',
+    unlockCost: 220, cost: 320, produceMs: 50 * MIN,
+    productId: 'gooseEgg', productName: '鹅蛋', productGlyph: '🥚',
+    productPrice: 88, stamina: 46, hp: 24, mana: 26,
+  },
+  pig: {
+    id: 'pig', name: '小猪', glyph: '🐖',
     unlockCost: 300, cost: 420, produceMs: 70 * MIN,
-    productId: 'alpacaWool', productName: '羊驼绒', productGlyph: '🧣',
+    productId: 'truffle', productName: '松露', productGlyph: '🍄',
     productPrice: 140, stamina: 0, hp: 0, mana: 0,
-    desc: '高级动物。软乎乎的羊驼，定期产高价羊驼绒换沙币。',
   },
 };
 
 export const FARM_PRODUCTS = {
+  meat: { id: 'meat', name: '鲜肉', glyph: '🥩', price: 50, stamina: 0, hp: 0, mana: 0 },
   ...Object.fromEntries(CROP_LIST.filter(crop => crop.sellCoins > 0)
     .map(({ id, name, glyph, sellCoins, stamina, hp, mana }) => [id, { id, name, glyph, price: sellCoins, stamina, hp, mana }])),
-  milk: { id: 'milk', name: '鲜牛奶', glyph: '🥛', price: 48, stamina: 36, hp: 16, mana: 20 },
-  wool: { id: 'wool', name: '绵羊毛', glyph: '🧶', price: 42, stamina: 0, hp: 0, mana: 0 },
-  yakMilk: { id: 'yakMilk', name: '牦牛奶', glyph: '🥛', price: 88, stamina: 46, hp: 24, mana: 26 },
-  alpacaWool: { id: 'alpacaWool', name: '羊驼绒', glyph: '🧣', price: 140, stamina: 0, hp: 0, mana: 0 },
+  ...Object.fromEntries(Object.values(RANCH_ANIMALS).map(spec => [spec.productId, {
+    id: spec.productId, name: spec.productName, glyph: spec.productGlyph, price: spec.productPrice,
+    stamina: spec.stamina, hp: spec.hp, mana: spec.mana,
+  }])),
 };
 
 export function isCropUnlocked(farm, cropId) {
@@ -160,8 +185,17 @@ export function cropStage(plot, now) {
 }
 
 export function animalReady(animal, now) {
-  return Boolean(animal && Object.hasOwn(RANCH_ANIMALS, animal.kind) && now >= animal.readyAt);
+  return Boolean(animal?.fed && Object.hasOwn(RANCH_ANIMALS, animal.kind)
+    && Number.isSafeInteger(animal.readyAt) && now >= animal.readyAt);
 }
+
+export function feedCost(farm, count) {
+  const wheat = Math.min(count, farm.products.wheat ?? 0);
+  return { wheat, coins: (count - wheat) * FEED_COST_COINS };
+}
+
+// 替换高级品种时沿用个体编号、生产进度和原产物的售价。
+const animalKind = id => id === 'yak' ? 'goose' : id === 'alpaca' ? 'pig' : id;
 
 export function readFarm(saved, now) {
   const s = saved && typeof saved === 'object' ? saved : {};
@@ -176,17 +210,25 @@ export function readFarm(saved, now) {
   if (Array.isArray(s.animals)) {
     for (const raw of s.animals) {
       if (animals.length >= RANCH_CAPACITY) break;
-      if (!raw || !Object.hasOwn(RANCH_ANIMALS, raw.kind)) continue;
-      const spec = RANCH_ANIMALS[raw.kind];
-      const readyAt = Number.isSafeInteger(raw.readyAt) && raw.readyAt > 0 ? raw.readyAt : now + spec.produceMs;
+      const kind = animalKind(raw?.kind);
+      if (typeof kind !== 'string' || !Object.hasOwn(RANCH_ANIMALS, kind)) continue;
+      const readyAt = Number.isSafeInteger(raw.readyAt) && raw.readyAt > 0 ? raw.readyAt : null;
       const id = typeof raw.id === 'string' && raw.id.length <= 32 ? raw.id : `${raw.kind}-${animals.length + 1}`;
-      animals.push({ id, kind: raw.kind, readyAt, fed: Boolean(raw.fed) });
+      // 旧版未投喂也有倒计时。保留已产出的那一份，其余冻结剩余时长，喂食后接着生产。
+      const fed = readyAt !== null && (raw.fed === true || readyAt <= now);
+      const animal = { id, kind, readyAt: fed ? readyAt : null, fed };
+      const remaining = readyAt === null ? raw.remainingMs : readyAt - now;
+      if (!fed && Number.isSafeInteger(remaining) && remaining > 0) animal.remainingMs = remaining;
+      animals.push(animal);
     }
   }
   const products = {};
   if (s.products && typeof s.products === 'object') {
     for (const [k, v] of Object.entries(s.products)) {
-      if (Object.hasOwn(FARM_PRODUCTS, k) && Number.isSafeInteger(v) && v > 0) products[k] = v;
+      const key = k === 'yakMilk' ? 'gooseEgg' : k === 'alpacaWool' ? 'truffle' : k;
+      if (Object.hasOwn(FARM_PRODUCTS, key) && Number.isSafeInteger(v) && v > 0) {
+        products[key] = (products[key] ?? 0) + v;
+      }
     }
   }
   // 老存档没有 unlocked 字段，按未解锁任何高级品种处理。
@@ -200,11 +242,14 @@ export function readFarm(saved, now) {
     }
   }
   if (Array.isArray(s.unlocked?.animals)) {
-    for (const id of s.unlocked.animals) {
+    for (const oldId of s.unlocked.animals) {
+      const id = animalKind(oldId);
       if (typeof id !== 'string') continue;
       if (!Object.hasOwn(RANCH_ANIMALS, id) || !((RANCH_ANIMALS[id].unlockCost ?? 0) > 0)) continue;
       if (!unlockedAnimals.includes(id)) unlockedAnimals.push(id);
     }
   }
-  return { plots, animals, products, unlocked: { crops: unlockedCrops, animals: unlockedAnimals } };
+  const feeder = Number.isSafeInteger(s.feeder?.wheat)
+    ? { wheat: Math.max(0, Math.min(FEEDER_CAPACITY, s.feeder.wheat)) } : null;
+  return { plots, animals, products, feeder, unlocked: { crops: unlockedCrops, animals: unlockedAnimals } };
 }

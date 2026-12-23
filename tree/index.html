@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.50.3">
-  <link rel="stylesheet" href="./growth.css?v=2.9.1">
-  <script type="module" src="./garden.js?v=3.62.4"></script>
+  <link rel="stylesheet" href="./style.css?v=3.51.1">
+  <link rel="stylesheet" href="./growth.css?v=2.13.0">
+  <script type="module" src="./garden.js?v=3.66.1"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.62.4" hidden>v3.62.4</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.66.1" hidden>v3.66.1</span>
     </header>
 
     <div class="garden-layout">
@@ -143,6 +143,9 @@
           </g>
         </svg>
         <!-- 右岸石拱桥：补充拱洞内壁纵深弧面与左右桥台接地石块 -->
+        <div class="railway" id="railway" aria-hidden="true">
+          <div class="railway-train" hidden></div>
+        </div>
         <svg class="yard-bridge-svg" viewBox="0 0 240 104" aria-hidden="true">
           <defs>
             <linearGradient id="br-stone" x1="0" y1="0" x2="0" y2="1">
@@ -153,7 +156,7 @@
             </linearGradient>
           </defs>
           <ellipse class="scenery-shadow" cx="120" cy="94" rx="112" ry="6" opacity=".65"/>
-          <g class="scenery-building">
+          <g id="river-bridge-art" class="scenery-building">
             <!-- 左右岸土坡衔接桥台 -->
             <path fill="#7c8f73" d="M0 94Q18 76 42 78L46 95H0ZM194 95L198 78Q222 76 240 94V95Z"/>
             <path fill="url(#br-stone)" stroke="#737468" stroke-width="1.4" stroke-linejoin="round"
@@ -194,30 +197,29 @@
             </g>
           </g>
         </svg>
-        <div class="railway" id="railway" aria-hidden="true">
-          <div class="railway-train" hidden></div>
-        </div>
         <canvas class="firework-layer" id="firework-layer" aria-hidden="true"></canvas>
         <svg class="river" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
           <defs>
-            <linearGradient id="river-gradient" x1="0" x2="0" y1="0" y2="1">
+            <linearGradient id="river-gradient" x1="0" x2="0" y1=".15" y2="1">
               <stop class="wa" offset="0"/>
-              <stop class="wm" offset=".48"/>
+              <stop class="wm" offset=".36"/>
               <stop class="wb" offset="1"/>
             </linearGradient>
-            <linearGradient id="river-shallows" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stop-color="#d6fbdc" stop-opacity=".7"/>
-              <stop offset=".3" stop-color="#c6f5df" stop-opacity=".03"/>
-              <stop offset=".58" stop-color="#b5eee1" stop-opacity="0"/>
-              <stop offset="1" stop-color="#d9f1c7" stop-opacity=".55"/>
+            <linearGradient id="river-shallows" x1="0" x2="0" y1=".15" y2="1">
+              <stop offset="0" stop-color="#163e4c" stop-opacity=".64"/>
+              <stop offset=".06" stop-color="#166270" stop-opacity=".43"/>
+              <stop offset=".21" stop-color="#4bdfd5" stop-opacity=".4"/>
+              <stop offset=".43" stop-color="#078da8" stop-opacity=".78"/>
+              <stop offset=".65" stop-color="#39e2ce" stop-opacity=".74"/>
+              <stop offset=".84" stop-color="#bbffde" stop-opacity=".84"/>
+              <stop offset="1" stop-color="#489d90" stop-opacity=".5"/>
             </linearGradient>
             <radialGradient id="river-frost">
               <stop offset="0" stop-color="#f9fdff" stop-opacity=".76"/>
               <stop offset="1" stop-color="#f9fdff" stop-opacity="0"/>
             </radialGradient>
-            <clipPath id="river-shape">
-              <path d="M0 18C180 8 380 22 600 14S1000 8 1200 20V106C1020 116 800 100 600 110S200 118 0 104Z"/>
-            </clipPath>
+            <path id="river-outline" d="M0 18H1200V120Q600 99 0 120Z"/>
+            <clipPath id="river-shape"><use href="#river-outline"/></clipPath>
             <!-- 蒙版包在翻转组外，按各自影长渐隐，短桥影和长树影都能在末端融入水色。 -->
             <linearGradient id="reflection-fade" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stop-color="white"/>
@@ -354,8 +356,8 @@
           </g>
           <g id="bank-east">
             <!-- 岸边树丛高低错开，留出河面和石拱桥。 -->
-            <use href="#bank-willow" transform="translate(946 15) scale(.53 .62)"/>
-            <use href="#bank-willow" transform="translate(1065 17) scale(-.75 .86)"/>
+            <use href="#bank-willow" transform="translate(946 18) scale(.53 .62)"/>
+            <use href="#bank-willow" transform="translate(1065 18) scale(-.75 .86)"/>
             <g class="far-bank-stones">
               <use href="#far-bank-stone" transform="translate(838 17) scale(.9 .55)"/>
               <use href="#far-bank-stone" transform="translate(1024 19) scale(1.05 .65)"/>
@@ -379,22 +381,23 @@
                 </g>
               </g>
               <g mask="url(#reflection-mask)">
-                <g transform="translate(0 18) scale(1 -.58) translate(0 -210)">
+                <g transform="translate(0 18) scale(1 -.58) translate(0 -220)">
                   <use href="#scenery-forest"/>
-                </g>
-                <!-- 石拱桥圆拱倒影：锚定桥底中心至右岸水线 x=858 -->
-                <g transform="translate(858 18) scale(.76 -.62) translate(-120 -94)" opacity=".68">
-                  <path fill="#b4b0a0" d="M6 84Q60 46 120 44T234 84V94H172A52 42 0 0 0 68 94H6Z"/>
-                  <path fill="#455659" opacity=".52" d="M68 94A52 42 0 0 1 172 94Z"/>
                 </g>
               </g>
               <g mask="url(#reflection-mask)">
                 <use href="#bank-ends" transform="translate(0 18) scale(1 -.72) translate(0 -18)"/>
-                <use href="#bank-east" transform="translate(0 16) scale(1 -.72) translate(0 -16)"/>
+                <use href="#bank-east" transform="translate(0 18) scale(1 -.72) translate(0 -18)"/>
               </g>
             </g>
+            <g class="river-liquid" fill="none" stroke-linecap="round">
+              <path d="M0 19H1200" stroke="#bff9ed" stroke-width="1.5" opacity=".64"/>
+              <path d="M0 113Q600 90 1200 113" stroke="#208c8d" stroke-width="7" opacity=".26"/>
+              <path d="M0 109Q600 87 1200 109" stroke="#e0ffeb" stroke-width="2" opacity=".7"/>
+              <path d="M0 106Q600 84 1200 106" stroke="white" stroke-width="1.4" stroke-dasharray="35 16 5 9 62 99 14 26" opacity=".55"/>
+            </g>
             <g class="river-ice">
-              <path class="ice-edge" d="M0 18C180 8 380 22 600 14S1000 8 1200 20M1200 106C1020 116 800 100 600 110S200 118 0 104"/>
+              <use class="ice-edge" href="#river-outline"/>
               <path class="ice-cracks" d="m78 38 92 8 53 21 70-9 39 15m-109-6-10 11 33 9m165-53 42 17 47 3 62 24 61-12 39 17m-209-32 20-13 41 6m235-21 21 16 65 11 36 19 69-10m-105-9-8 14 27 16m158-46 57 17 70-9 51 14"/>
               <g class="ice-frost" fill="url(#river-frost)">
                 <ellipse cx="120" cy="69" rx="134" ry="25"/>
@@ -405,10 +408,15 @@
             </g>
           </g>
         </svg>
-        <canvas class="river-motion" id="river-motion" aria-hidden="true"></canvas>
-        <div class="railway-reflections" id="railway-reflections" aria-hidden="true">
-          <div class="railway-train-ref" hidden></div>
+        <div class="bank-mirror" aria-hidden="true">
+          <div class="railway-reflections" id="railway-reflections">
+            <div class="railway-train-ref" hidden></div>
+          </div>
+          <svg class="yard-bridge-svg bridge-reflection" viewBox="0 0 240 104">
+            <use href="#river-bridge-art"/>
+          </svg>
         </div>
+        <canvas class="river-motion" id="river-motion" aria-hidden="true"></canvas>
         <svg class="river-lotus" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
           <g transform="translate(178 72)"><ellipse rx="19" ry="6" fill="#4f8b63"/><path d="M0 0 18-3 14 4Z" fill="#77b6bd"/></g>
           <g transform="translate(216 84) scale(.75)"><ellipse rx="19" ry="6" fill="#47805a"/><path d="M0 0 17-3 13 4Z" fill="#6aaab3"/></g>
@@ -732,7 +740,7 @@
           </button>
           <button class="quick-menu-item" id="menu-open-ranch" type="button">
             <span class="quick-menu-icon" aria-hidden="true">🐄</span>
-            <span>牧场牛羊</span>
+            <span>牧场伙伴</span>
             <span class="visit-log-dot" id="menu-ranch-dot" aria-hidden="true" hidden></span>
           </button>
           <button class="quick-menu-item" id="menu-open-house" type="button">
@@ -1155,16 +1163,24 @@
 
   <dialog id="kitchen-dialog" class="sv-dialog" aria-labelledby="kitchen-title">
     <div class="fm-dialog-top kitchen-dialog-top">
-      <h2 id="kitchen-title">田边小铺</h2>
+      <div class="kitchen-brand">
+        <h2 id="kitchen-title">田边小铺</h2>
+      </div>
       <button id="kitchen-to-farm" class="growth-pick" type="button">去菜圃</button>
       <button id="kitchen-close" class="fm-dialog-close" type="button" aria-label="关闭田边小铺">×</button>
+    </div>
+    <div id="kitchen-reviews" aria-label="小铺评分" role="group"></div>
+    <div class="growth-subtabs" role="group" aria-label="小铺菜单">
+      <button class="growth-subtab" type="button" data-pane="orders" aria-pressed="true">候餐队伍</button>
+      <button class="growth-subtab" type="button" data-pane="cook" aria-pressed="false">灶台菜谱</button>
     </div>
     <div id="kitchen-body" class="sv-body fm-dialog-body"></div>
     <p id="kitchen-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 
-  <dialog id="ranch-dialog" class="sv-dialog" aria-label="牧场牛羊">
-    <div class="fm-dialog-top">
+  <dialog id="ranch-dialog" class="sv-dialog" aria-labelledby="ranch-title">
+    <div class="fm-dialog-top kitchen-dialog-top">
+      <h2 id="ranch-title">牧场伙伴</h2>
       <button type="button" id="ranch-close" class="fm-dialog-close" aria-label="关闭牧场菜单">×</button>
     </div>
     <div id="ranch-body" class="sv-body fm-dialog-body"></div>
