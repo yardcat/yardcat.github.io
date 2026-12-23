@@ -40,7 +40,7 @@ export const DECOR = [
   { id: 'koi-pond', price: 800, x: 19, y: 45, w: 8 },
   { id: 'fountain', price: 2200, x: 8, y: 44, w: 9 },
   { id: 'gazebo', price: 3200, x: 88, y: 44, w: 10 },
-  { id: 'pool', price: 5000, x: 50, y: 9, w: 20 },
+  { id: 'pool', price: 5000, x: 53, y: 4, w: 12 },
 ];
 export const DECOR_BY_ID = new Map(DECOR.map(item => [item.id, item]));
 

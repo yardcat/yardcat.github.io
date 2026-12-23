@@ -2,7 +2,7 @@ import { ESTATE_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.7.0';
 import {
   DECOR, MERCHANT_ROTATE_MS, UPGRADES, WHEEL_COST, WHEEL_REFRESH_COST, WHEEL_ROTATE_MS,
   merchantOffers, merchantSlot, upgradeCost, upgradeSpeed, wheelPrizes, wheelSlot,
-} from './estate-rules.mjs?v=1.0.1';
+} from './estate-rules.mjs?v=1.0.2';
 
 // 小院装饰的内联 SVG（viewBox 底部即落地点，和菜圃、牧场同一套绘本画风）。
 // 路灯、石灯笼和喷泉的暖光层由 CSS 的 --night 控制，入夜才亮。
@@ -309,7 +309,10 @@ export function createEstate(scene, hooks) {
     body.append(title);
 
     const grid = el('div', 'estate-wheel');
-    const winner = wheelResult && wheelResult.slot === wheel.slot && wheelResult.refresh === wheel.refresh ? wheelResult.index : -1;
+    // 只在转盘当前这一批和抽奖结果一致时才标中奖格；抽奖动画进行中先不标。
+    const samePrizes = wheelResult?.prizes?.length === wheel.prizes.length
+      && wheelResult.prizes.every((id, i) => id === wheel.prizes[i]);
+    const winner = !spinning && samePrizes ? wheelResult.index : -1;
     wheel.prizes.forEach((id, i) => {
       const cell = el('div', 'estate-wheel-cell' + (i === winner ? ' is-winner' : ''));
       cell.dataset.index = String(i);
@@ -354,8 +357,9 @@ export function createEstate(scene, hooks) {
     body.append(el('p', 'growth-hint', '神秘商人随柳风每 4 小时带三件稀有宝物来，价格是出售价的 2 倍，每轮每件只卖一次。'));
   }
 
-  function render() {
+  function render(preserveScroll = false) {
     if (!body) return;
+    const scrollTop = body.scrollTop;
     const estate = estateState();
     body.replaceChildren();
     if (!estate) {
@@ -367,6 +371,7 @@ export function createEstate(scene, hooks) {
     if (tab === 'wish') renderWish(estate, t);
     else renderBuild(estate);
     updateCountdowns(t);
+    if (preserveScroll) body.scrollTop = scrollTop;
   }
 
   function updateCountdowns(t) {
@@ -378,17 +383,17 @@ export function createEstate(scene, hooks) {
       if (left <= 0) expired = true;
       else node.textContent = `下一批 ${fmtLeft(left)}`;
     });
-    if (expired && !spinning) render();
+    if (expired && !spinning) render(true);
   }
 
   function animateWheel(index) {
     const cells = [...body.querySelectorAll('.estate-wheel-cell')];
     if (!cells.length || !cells[index]) return Promise.resolve();
+    cells.forEach(cell => cell.classList.remove('is-active', 'is-winner'));
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       cells[index].classList.add('is-winner');
       return Promise.resolve();
     }
-    spinning = true;
     return new Promise(resolve => {
       const total = cells.length * 2 + index;
       let step = 0;
@@ -396,8 +401,8 @@ export function createEstate(scene, hooks) {
         cells.forEach(cell => cell.classList.remove('is-active'));
         cells[step % cells.length].classList.add('is-active');
         if (step >= total) {
+          cells.forEach(cell => cell.classList.remove('is-active'));
           cells[index].classList.add('is-winner');
-          spinning = false;
           resolve();
           return;
         }
@@ -410,12 +415,26 @@ export function createEstate(scene, hooks) {
 
   async function spinWheel() {
     if (busy || spinning || !snapshot) return;
-    const before = wheelState(now());
-    const res = await run({ op: 'wheel' });
+    // 从发请求到动画结束都算「旋转中」：期间同步回来的快照不能把旧的 winner 标上去。
+    spinning = true;
+    render(true);
+    let res;
+    try {
+      res = await run({ op: 'wheel' });
+    } catch (error) {
+      spinning = false;
+      throw error;
+    }
     const info = res?.growthEvent?.estate;
-    if (!info) return;
-    wheelResult = { ...info, slot: before.slot, refresh: before.refresh };
+    if (!info) {
+      spinning = false;
+      if (dialog?.open) render(true);
+      return;
+    }
+    wheelResult = { index: info.index, id: info.id, prizes: info.prizes };
     await animateWheel(info.index);
+    spinning = false;
+    if (dialog?.open) render(true);
   }
 
   function startTicker() {
@@ -446,7 +465,7 @@ export function createEstate(scene, hooks) {
     snapshot = treasureState;
     clockOffset = time == null ? 0 : time - Date.now();
     syncDecor();
-    if (dialog?.open) render();
+    if (dialog?.open) render(true);
   }
 
   return { accept, open };

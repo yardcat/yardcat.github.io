@@ -2135,17 +2135,17 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .fm-orchard summary { cursor: pointer; color: var(--ui-text); font-size: .82rem; font-weight: 700; }
 .fm-fruit-effects { text-wrap: balance; }
 
-/* 落点在菜圃后缘，留出右侧候餐队列，用场景深度排序且不盖住前排菜地。 */
+/* 小铺缩在菜圃后缘上方，候餐队列横排在小铺正下方，用场景深度排序且不盖住菜地。 */
 .yard-kitchen-stall {
   left: calc(var(--field-inset) + var(--field-width) * .05);
-  bottom: calc(var(--field-bottom) + var(--field-width) * .68);
-  width: calc(var(--field-width) * .62);
+  bottom: calc(var(--field-bottom) + var(--field-width) * .90);
+  width: calc(var(--field-width) * .46);
 }
 .yard-kitchen-queue {
-  left: calc(var(--field-inset) + var(--field-width) * .685);
-  bottom: calc(var(--field-bottom) + var(--field-width) * .70);
-  width: calc(var(--field-width) * .19);
-  height: calc(var(--field-width) * .34);
+  left: calc(var(--field-inset) + var(--field-width) * .105);
+  bottom: calc(var(--field-bottom) + var(--field-width) * .75);
+  width: calc(var(--field-width) * .40);
+  height: calc(var(--field-width) * .15);
   pointer-events: none;
 }
 .kitchen-stall-entry {
@@ -2179,8 +2179,8 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .kitchen-queue-badge.is-urging { border-color: #c57e60; background: #fae0cc; color: #8a4131; }
 .kitchen-guest {
   position: absolute;
-  left: calc(var(--q) * var(--field-width) * .018);
-  bottom: calc(var(--q) * var(--field-width) * .085);
+  left: calc(var(--q) * var(--field-width) * .135);
+  bottom: 0;
   width: calc(var(--field-width) * .115);
   aspect-ratio: 4 / 5;
   padding: 0;

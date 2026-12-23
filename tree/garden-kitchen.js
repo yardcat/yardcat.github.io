@@ -23,7 +23,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
   node.append(entry);
   depthLayer.append(node);
   const queueLayer = el('div', 'garden-prop yard-kitchen-queue');
-  queueLayer.dataset.ground = '.93';
+  queueLayer.dataset.ground = '.98';
   queueLayer.hidden = true;
   depthLayer.append(queueLayer);
 

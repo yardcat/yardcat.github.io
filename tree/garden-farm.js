@@ -5,8 +5,8 @@ import {
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchPenSvg,
 } from './farm-art.js?v=1.7.0';
-import { createKitchen } from './garden-kitchen.js?v=1.2.0';
-import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.1';
+import { createKitchen } from './garden-kitchen.js?v=1.2.1';
+import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
 // 旧作物沿用图集，新品种走矢量插画。

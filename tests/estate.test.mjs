@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import {
-  DECOR, MERCHANT_OFFERS, UPGRADES, WHEEL_COST, WHEEL_REFRESH_COST, WHEEL_SIZE,
+  DECOR, ESTATE_PRICES, MERCHANT_OFFERS, UPGRADES, WHEEL_COST, WHEEL_REFRESH_COST, WHEEL_SIZE,
   merchantOffers, merchantPrice, merchantSlot, readEstate, upgradeCost, upgradeSpeed,
   wheelPrizes, wheelSlot,
 } from '../tree/estate-rules.mjs';
@@ -75,6 +75,16 @@ test('estate-rules: 转盘与商人货架按时段确定性生成且不重复', 
   assert.equal(new Set(offers.map(offer => offer.id)).size, MERCHANT_OFFERS);
   for (const offer of offers) assert.equal(offer.price, merchantPrice(offer.id));
   assert.equal(merchantPrice('panties'), 200);
+});
+
+test('estate-rules: 商人与转盘用的单价和宝箱出售价一致，商人是出售价的 2 倍', async () => {
+  const kv = createKV();
+  const synced = await callTreasure(kv, { action: 'sync', legacy: {} });
+  for (const [id, price] of Object.entries(ESTATE_PRICES)) {
+    assert.equal(price, synced.body.prices[id], id);
+  }
+  assert.equal(merchantPrice('panties'), 200);
+  assert.equal(merchantPrice('liu-fried-rice'), 140);
 });
 
 test('estate: 默认没有装饰、设施 1 级；升级扣费并提高速度', async () => {
