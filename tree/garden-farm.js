@@ -10,12 +10,31 @@ import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
 // 旧作物沿用图集，新品种走矢量插画。
+// 四张 3×2 图集按行排版，最后一张的最后一格留空。
+const FRUIT_SPRITES = [
+  'tangerine', 'pear', 'redApple', 'greenApple', 'lemon', 'lime',
+  'apricot', 'plum', 'peach', 'persimmon', 'banana', 'blueberry',
+  'raspberry', 'mulberry', 'hawthorn', 'kiwi', 'cherry', 'grapefruit',
+  'mango', 'pineapple', 'pomegranate', 'grape', 'watermelon',
+];
+
 function sprite(cell) {
   const node = document.createElement('span');
   node.className = 'farm-sprite';
   node.setAttribute('aria-hidden', 'true');
   node.style.backgroundPosition = (cell % 4) * 100 / 3 + '% ' + Math.floor(cell / 4) * 50 + '%';
   return node;
+}
+function fruitArt(id) {
+  const index = FRUIT_SPRITES.indexOf(id);
+  if (index === -1) return null;
+  const file = Math.floor(index / 6) + 1;
+  const cell = index % 6;
+  const art = el('span', 'farm-fruit-sprite');
+  art.setAttribute('aria-hidden', 'true');
+  art.style.backgroundImage = `url("${new URL(`./yard-art/fruit-${file}.webp?v=1`, import.meta.url).href}")`;
+  art.style.backgroundPosition = `${cell % 3 * 50}% ${Math.floor(cell / 3) * 100}%`;
+  return art;
 }
 function svgArt(svg) {
   const node = document.createElement('span');
@@ -25,6 +44,8 @@ function svgArt(svg) {
   return node;
 }
 function cropArt(id, stage) {
+  const fruit = stage === 'ready' ? fruitArt(id) : null;
+  if (fruit) return fruit;
   if (!Object.hasOwn(SPRITE_CROPS, id)) return svgArt(cropStageSvg(id, stage));
   return sprite(stage === 'sprout' ? 6 : stage === 'growing' ? 7 : SPRITE_CROPS[id]);
 }
@@ -250,8 +271,10 @@ export function createFarm(scene, hooks) {
       if (spec.stamina) parts.push(`沙沙体+${spec.stamina}`);
       if (spec.hp) parts.push(`随风命+${spec.hp}`);
       if (spec.mana) parts.push(`随风法+${spec.mana}`);
-      info.append(
-        el('strong', '', `${spec.glyph} ${spec.name} ×${qty}`),
+      const fruit = fruitArt(id);
+      const name = el('strong', '', `${fruit ? '' : spec.glyph + ' '}${spec.name} ×${qty}`);
+      if (fruit) name.prepend(fruit);
+      info.append(name,
         el('small', '', `售价 ${spec.price} 沙币${parts.length ? ` · ${parts.join(' ')}` : ''}`),
       );
       const acts = el('div', 'fm-row-btns');
@@ -340,7 +363,7 @@ export function createFarm(scene, hooks) {
         const left = plot.readyAt - t;
         card.classList.add('is-' + stage);
         card.append(
-          cropStageSvg(plot.crop, stage),
+          (stage === 'ready' ? fruitArt(plot.crop) : null) ?? cropStageSvg(plot.crop, stage),
           el('strong', '', spec.name),
         );
         if (stage === 'ready') {
