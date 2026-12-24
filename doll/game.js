@@ -1,4 +1,4 @@
-import { createRound, SAFE } from './physics.mjs?v=1.1.0';
+import { createRound, SAFE } from './physics.mjs?v=1.2.0';
 import { DOLL_BY_ID, DOLL_ITEMS, PLAY_COST, PRIZES, TIERS, dollId } from '../tree/doll-rules.mjs?v=1.0.0';
 import { requestId, requestTreasure } from '../tree/shared-garden.js?v=3.5.5';
 import { createSound } from './sound.js?v=1.0.0';
@@ -473,7 +473,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 async function openArcade() {
   try {
-    const [{ createScene }, data] = await Promise.all([import('./scene.js?v=1.1.0'), sync()]);
+    const [{ createScene }, data] = await Promise.all([import('./scene.js?v=1.2.0'), sync()]);
     if (!data.machine) throw new Error('娃娃机服务暂未就绪，请稍后重新加载。');
     accept(data);
     showKeepsakes();

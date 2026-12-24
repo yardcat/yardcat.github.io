@@ -4,7 +4,7 @@ export { PRIZES };
 export const BIN = { x: -2.33, z: 1.36 };
 export const SHELF = { edge: -.83, height: .61 };
 export const CLAW_RANGE = { x: 2.39, z: 1.43 };
-export const SAFE = .42;
+export const SAFE = .30;
 export const WINCH = 4.67;
 export const FINGERS = [-1, 3, 7].map((n, index) => {
   const angle = n * Math.PI / 6;

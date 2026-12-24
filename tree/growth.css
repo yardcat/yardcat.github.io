@@ -2982,10 +2982,12 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .ent-scratch-outcome.is-win { color: var(--ios-tint-gold-ink, var(--ui-gold-ink)); font-size: .95em; font-weight: 750; }
 /* 娃娃机嵌入娱乐弹窗：进入分页后展开为宽屏，iframe 内运行完整的 3D 机柜。 */
 .entertainment-dialog.is-doll {
-  width: min(72rem, 100% - 1rem);
-  height: min(92dvh, 54rem);
-  max-height: 92dvh;
+  width: min(96vw, 100rem);
+  height: 96dvh;
+  max-height: 96dvh;
 }
+.entertainment-dialog.is-doll .ent-dialog-top { padding-top: .45rem; padding-bottom: .35rem; }
+.entertainment-dialog.is-doll .ent-tabs { margin-bottom: .35rem; }
 .entertainment-dialog.is-doll #entertainment-body {
   display: flex;
   padding: 0;

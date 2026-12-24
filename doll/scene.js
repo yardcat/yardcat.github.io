@@ -1,9 +1,9 @@
 import * as T from '../pond/vendor/three-r180.js?v=2.0.0';
 import { group, mesh, texture, setDetail } from './model.js?v=1.0.3';
-import { createMachine } from './machine.js?v=1.1.0';
-import { createClaw } from './claw.js?v=1.1.0';
-import { makeDoll, createCompression } from './dolls.js?v=1.1.0';
-import { SHELF } from './physics.mjs?v=1.1.0';
+import { createMachine } from './machine.js?v=1.2.0';
+import { createClaw } from './claw.js?v=1.2.0';
+import { makeDoll, createCompression } from './dolls.js?v=1.2.0';
+import { SHELF } from './physics.mjs?v=1.2.0';
 
 function lightRoom(renderer, scene, lite) {
   const key = new T.DirectionalLight(0xfff0df, 1.83);

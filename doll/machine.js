@@ -1,7 +1,7 @@
 import * as T from '../pond/vendor/three-r180.js?v=2.0.0';
 import { bake, box, cylinder, group, light, mesh, oval, paint, panel, ring, tau, texture } from './model.js?v=1.0.3';
-import { mascot } from './dolls.js?v=1.1.0';
-import { BIN, SHELF } from './physics.mjs?v=1.1.0';
+import { mascot } from './dolls.js?v=1.2.0';
+import { BIN, SHELF } from './physics.mjs?v=1.2.0';
 
 const red = paint(0xe53448, .23, .26);
 const cherry = paint(0xa62139, .27, .25);
