@@ -5,7 +5,7 @@ import {
   isBeijingNight, shashaLevel, skillLevel, workDuration,
 } from './survival-rules.mjs?v=1.4.1';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.7.2';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.7.3';
 import { beastSvg, furnitureSvg, houseSvg, towerSvg } from './survival-art.js?v=2.4.0';
 import { ROOM_FURNITURE, createHouseRoom } from './house-room.js?v=1.2.4';
 import { CLOTH_COLORS, ROOM_PARTS, ROOM_PRESETS, readRoomOutfit, roomDefault } from './house-outfit.mjs?v=1.1.1';
@@ -271,8 +271,8 @@ export function createSurvival(scene, hooks) {
       const meta = SURVIVAL_ITEMS[id]?.category === 'food' ? SURVIVAL_ITEMS[id] : EDIBLE_EXTRAS[id];
       const badges = el('div', 'sv-meta-row');
       if (meta.stamina) badges.append(el('span', 'sv-chip is-sta', `体力 +${meta.stamina + stats.foodBonus}`));
-      if (meta.hp) badges.append(el('span', 'sv-chip is-hp', `随风命 +${meta.hp}`));
-      if (meta.mana) badges.append(el('span', 'sv-chip is-mp', `随风法 +${meta.mana}`));
+      if (meta.hp) badges.append(el('span', 'sv-chip is-hp', `生命 +${meta.hp}`));
+      if (meta.mana) badges.append(el('span', 'sv-chip is-mp', `法力 +${meta.mana}`));
       const row = el('div', 'sv-food-item');
       row.append(el('span', 'sv-glyph', itemGlyph(id)),
         (() => {

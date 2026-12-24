@@ -1,4 +1,4 @@
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.7.2';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.7.3';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { shashaImage } from './shasha-art.js?v=1.1.1';

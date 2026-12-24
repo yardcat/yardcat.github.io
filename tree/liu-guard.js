@@ -1,5 +1,5 @@
 import { groundDistance, groundScale } from './ground-depth.js?v=1.1.0';
-import { GUARD_COPY } from './garden-copy.mjs?v=1.7.2';
+import { GUARD_COPY } from './garden-copy.mjs?v=1.7.3';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 import { loadGuardPair } from './guard-pair.js?v=1.0.0';
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';

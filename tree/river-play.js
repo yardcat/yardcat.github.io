@@ -1,6 +1,6 @@
 import { EXPLORATIONS, SEASONS } from './growth-rules.mjs?v=1.1.0';
-import { RIVER_COPY } from './garden-copy.mjs?v=1.7.2';
-import { describe } from './growth-ui.js?v=1.0.3';
+import { RIVER_COPY } from './garden-copy.mjs?v=1.7.3';
+import { describe } from './growth-ui.js?v=1.0.4';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 
 // 手势只绑定在独立画板上，不截获小院的横向滚动。一次游戏只在完成时结算。

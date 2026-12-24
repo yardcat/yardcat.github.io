@@ -1,5 +1,5 @@
 import { MATERIALS, stock } from './growth-rules.mjs?v=1.1.0';
-import { TREASURE_COPY } from './garden-copy.mjs?v=1.7.2';
+import { TREASURE_COPY } from './garden-copy.mjs?v=1.7.3';
 
 export const nameOf = id => MATERIALS[id] ?? TREASURE_COPY[id]?.name ?? id;
 export const describe = cost => Object.entries(cost).map(([id, n]) => nameOf(id) + ' × ' + n).join('、');

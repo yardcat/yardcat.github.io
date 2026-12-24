@@ -7,7 +7,7 @@ import {
   MERCHANT_ROTATE_MS, WHEEL_COST as ESTATE_WHEEL_COST, WHEEL_REFRESH_COST, WHEEL_ROTATE_MS as ESTATE_WHEEL_ROTATE_MS,
   merchantOffers, merchantSlot, wheelPrizes, wheelSlot as estateWheelSlot,
 } from './estate-rules.mjs?v=1.0.2';
-import { TREASURE_COPY } from './garden-copy.mjs?v=1.7.2';
+import { TREASURE_COPY } from './garden-copy.mjs?v=1.7.3';
 
 const TABS = ['wheel', 'gourmet', 'pocket', 'scratch', 'itembox', 'wish'];
 

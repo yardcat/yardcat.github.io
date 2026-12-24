@@ -288,8 +288,8 @@ export function createFarm(scene, hooks) {
       const edible = spec.stamina > 0 || spec.hp > 0 || spec.mana > 0;
       const parts = [];
       if (spec.stamina) parts.push(`体力+${spec.stamina}`);
-      if (spec.hp) parts.push(`随风命+${spec.hp}`);
-      if (spec.mana) parts.push(`随风法+${spec.mana}`);
+      if (spec.hp) parts.push(`生命+${spec.hp}`);
+      if (spec.mana) parts.push(`法力+${spec.mana}`);
       const fruit = fruitArt(id);
       const name = el('strong', '', `${fruit ? '' : spec.glyph + ' '}${spec.name} ×${qty}`);
       if (fruit) name.prepend(fruit);

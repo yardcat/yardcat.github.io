@@ -1,4 +1,4 @@
-import { MAHJONG_SHASHA_COPY as lines } from './garden-copy.mjs?v=1.7.2';
+import { MAHJONG_SHASHA_COPY as lines } from './garden-copy.mjs?v=1.7.3';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 
 const STORAGE_KEY = 'garden-mahjong-shasha:v1';
