@@ -9,6 +9,8 @@ import { applySurvival, sellSurvivalMaterial, settleWork, tickSurvival } from '.
 import { applyFarm } from './farm-state.js';
 import { KITCHEN_FINE, readKitchen } from '../../tree/kitchen-rules.mjs';
 import { applyEstate } from './estate-state.js';
+import { DOLL_ITEMS } from '../../tree/doll-rules.mjs';
+import { playDoll, stockMachine, validGrab } from './doll-state.js';
 import { buildSellPrices } from '../../tree/survival-rules.mjs';
 import { gardenDay } from '../../tree/growth-rules.mjs';
 import { GIFT_GOODS, HOUR, LIU_GIFTS, MINUTE, SLOTS_PER_HOUR, VISIT_WINDOW, visitForSlot, visitSlotAt } from '../../tree/visitor-schedule.mjs';
@@ -36,7 +38,10 @@ const loot = [
 // 每一星的命中概率（%），同星级的物品平分这份概率。
 const RARITY_SHARE = { 1: 40, 2: 30, 3: 15, 4: 10, 5: 5 };
 // 柳随风的礼物和挖宝各有自己的掉落池，共用宝箱的出售流程。
-const prices = { ...Object.fromEntries(loot.map(([id, price]) => [id, price])), ...liuGiftPrices };
+const prices = {
+  ...Object.fromEntries(loot.map(([id, price]) => [id, price])), ...liuGiftPrices,
+  ...Object.fromEntries(DOLL_ITEMS.map(({ id, price }) => [id, price])),
+};
 const treasureSets = [
   { id: 'night-outfit', items: ['lingerie', 'panties'] },
   { id: 'shasha-snacks', items: ['soup', 'jelly'] },
@@ -135,6 +140,8 @@ async function adopt(store, legacy, now, extra = []) {
   const local = readState(legacy, now);
   // 入场券只从共享小卖部取得，早期浏览器存档不会有这张券。
   delete local.goods[MATCH_TICKET];
+  // 旧浏览器的免费抓取记录只能纪念，不能迁入可出售的共享库存。
+  for (const { id } of DOLL_ITEMS) delete local.items[id];
   const states = [local, ...extra];
   try {
     for (const row of await store.list()) states.push(readState(row.state, now));
@@ -217,7 +224,8 @@ function visitPage(row, before) {
 async function operateTreasure(store, input) {
   const { action, revision, item, before, visitorHistory } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (action === 'doll-grab' && !validGrab(item)) return fail(400, '请重新瞄准玩偶。');
   if (action !== 'sync' && action !== 'visits' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'visits' && before !== undefined && (!Number.isSafeInteger(before) || before < 0)) return fail(400, '无效的访客记录页码。');
   if (action === 'sell' && (typeof item !== 'string' || !Object.hasOwn(prices, item))) return fail(400, '没有这种宝物。');
@@ -259,11 +267,22 @@ async function operateTreasure(store, input) {
   row = await recordVisits(store, row, slot, now, action === 'sync' || action === 'visits');
   if (!row) return fail(503, '暂时没能记下来访，请稍后再试。');
   if (action === 'visits') return { status: 200, body: visitPage(row, before) };
+  const withDoll = input.withDoll === true || action === 'doll-grab';
+  // 首次进机房才备货。普通小院同步无需带回 22 只玩偶的位置，也不会反复洗牌。
+  if (action === 'sync' && withDoll && !row.state.dollMachine) {
+    const values = { ...row.state, dollMachine: stockMachine() };
+    if (await store.save(SHARED_OWNER, row.revision, values)) {
+      row = { revision: row.revision + 1, state: values };
+    } else {
+      row = await store.read(SHARED_OWNER);
+      if (!row?.state.dollMachine) return fail(409, '宝箱刚有变动，请重新打开娃娃机。');
+    }
+  }
   const state = snapshot(row, now);
   const sellPrices = buildSellPrices({ itemPrices: prices, shop, skinShop });
   const reply = (status, current, extra) => {
     // 普通宝箱快照和错误响应都不会带出牌堆、续局凭证或结算账本。
-    const { visitorLog = [], mahjong, shashaMatch, ...treasure } = current;
+    const { visitorLog = [], mahjong, shashaMatch, dollMachine, ...treasure } = current;
     treasure.growth = publicGrowth(current.growth, gardenDay(now));
     const record = visitInProgress && visitorLog.find(entry => entry.slot === slot);
     const visitor = record ? { id: record.id, slot, endsAt: hourStart + VISIT_WINDOW, gift: record.claimed ? null : record.gift } : null;
@@ -277,11 +296,20 @@ async function operateTreasure(store, input) {
     // 老页面仍能显示最近一页，新页面只用摘要，完整记录走分页。
     if (visitorHistory !== 'paged') treasure.visitorLog = visitorLog.slice(0, VISIT_PAGE_SIZE);
     return { status, body: { treasure, prices, sellPrices, treasureSets, shop, skinShop, serverTime: now, visitor,
+      machine: withDoll && dollMachine ? { turn: dollMachine.turn, pile: dollMachine.pile } : undefined,
       mahjongActive: Boolean(mahjong?.localTickets?.some(ticket => isSupportedRulesVersion(ticket.rulesVersion))),
       shashaMatchActive: Boolean(shashaMatch?.active?.length),
       visitSummary: { latestSlot: visitorLog[0]?.slot ?? slot, pending, pendingCount }, nextVisitAt: hourStart + HOUR, ...extra } };
   };
   if (action === 'sync') return reply(200, state);
+  // 网络超时后重发相同一爪，返回原结果。旧轮次即使换一个请求编号也不能重复扣币。
+  if (action === 'doll-grab' && item.requestId === state.dollMachine?.last?.requestId) {
+    const { last, turn, result } = state.dollMachine;
+    if (item.turn !== turn - 1 || item.x !== last.x || item.z !== last.z) {
+      return reply(409, state, { code: 'stock_changed', error: '机柜已更新，请重新瞄准。' });
+    }
+    return reply(200, state, { grab: result });
+  }
   const conflict = '宝箱已更新，请再试一次。';
   // code 让前端认出这是版本冲突，可以自动拉最新版本重试；别的 409 是真做不了。
   if (revision !== row.revision) return reply(409, state, { error: conflict, code: 'conflict' });
@@ -289,7 +317,11 @@ async function operateTreasure(store, input) {
   let used;
   let claimed;
   let soldFor;
-  if (action === 'dig') {
+  let grab;
+  if (action === 'doll-grab') {
+    grab = playDoll(state, item);
+    if (grab.error) return reply(409, state, grab);
+  } else if (action === 'dig') {
     if (!state.digs) return reply(409, state, { error: '挖宝次数用完了。' });
     let roll = Math.random() * totalWeight;
     [found] = loot.find(([, , stars]) => (roll -= weightOf(stars)) < 0);
@@ -399,7 +431,7 @@ async function operateTreasure(store, input) {
   if (!await store.save(SHARED_OWNER, previous, values)) {
     return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
   }
-  return reply(200, { ...values, revision: previous + 1 }, { found, used, claimed, soldFor, growthEvent });
+  return reply(200, { ...values, revision: previous + 1 }, { found, used, claimed, soldFor, growthEvent, grab });
 }
 
 export { operateTreasure };

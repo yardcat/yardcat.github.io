@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <script>
+    if (location.hostname === 'yardcat.github.io') location.replace('http://8.156.79.45:8080/doll/' + location.search + location.hash);
+  </script>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#24152e">
+  <title>沙沙娃娃机</title>
+  <base href="/doll/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23ed4852'/%3E%3Cg fill='%23fff3d9'%3E%3Cellipse cx='32' cy='41' rx='15' ry='11'/%3E%3Ccircle cx='14' cy='29' r='5'/%3E%3Ccircle cx='25' cy='18' r='6'/%3E%3Ccircle cx='40' cy='18' r='6'/%3E%3Ccircle cx='51' cy='29' r='5'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css?v=1.1.0">
+  <link rel="modulepreload" href="./scene.js?v=1.1.0">
+</head>
+<body>
+  <main>
+    <h1 class="sr">沙沙娃娃机</h1>
+    <nav aria-label="游戏工具">
+      <a id="home" href="/tree/" aria-label="回沙沙小院" title="回沙沙小院">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v11h5v-7h4v7h5V9"/></svg>
+      </a>
+      <button id="shelf" aria-haspopup="dialog" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24" class="paw">
+          <ellipse cx="12" cy="16" rx="6.7" ry="5"/><circle cx="3.7" cy="10.5" r="2.4"/>
+          <ellipse cx="8.6" cy="5.6" rx="2.5" ry="3"/><ellipse cx="15.4" cy="5.6" rx="2.5" ry="3"/>
+          <circle cx="20.3" cy="10.5" r="2.4"/>
+        </svg>
+        玩偶柜 <span id="count"></span>
+      </button>
+      <button id="view" title="切换视角 (V)" aria-label="切换视角" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M4 12.5C-1 17 6 20 12 20s13-3 8-7.5M9 17l3 3-3 3"/>
+          <path d="m12 2 6 3v7l-6 3-6-3V5zM6 5l6 3 6-3m-6 3v7"/>
+        </svg>
+      </button>
+      <button id="sound" aria-label="游戏音效" title="游戏音效" aria-pressed="true" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-5v16l-5-5H3Z"/>
+          <path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/>
+          <path class="off" d="m16 10 5 5m0-5-5 5"/>
+        </svg>
+      </button>
+      <button id="help" aria-label="玩法说明" title="玩法说明" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.6 2.5Q12 12.4 12 14m0 3v.1"/>
+        </svg>
+      </button>
+    </nav>
+    <div id="stage">
+      <canvas id="world" tabindex="0" aria-label="三维娃娃机。左右拖动画面查看侧面，方向键或 WASD 移动，空格下爪。"></canvas>
+      <button id="stick" class="target" disabled aria-label="摇杆，拖动或按方向键移动抓爪"></button>
+      <button id="grab" class="target" disabled aria-label="抓取一次，花费 5 沙币，或按空格键"></button>
+      <div id="burst" aria-hidden="true"></div>
+      <div id="loading" role="status">正在摆放玩偶…</div>
+    </div>
+    <div id="wallet">
+      <span class="coin" aria-hidden="true">沙</span><span><strong id="coins">—</strong> 沙币</span>
+      <span id="price">5 沙币 / 爪</span><span id="stock">— 只</span>
+    </div>
+    <div id="message" role="status"></div>
+    <footer><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a></footer>
+  </main>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><button aria-label="关闭">×</button></form>
+    <h2 id="guide-title">怎么玩</h2>
+    <ol>
+      <li><b>每爪 5 沙币。</b>推摇杆开始 30 秒瞄准，时间到自动下爪。抓空、滑落也会扣币。</li>
+      <li><b>左右滑动玻璃</b>查看远近。点上方的视角按钮可以换边观察或回到正面。</li>
+      <li><b>看光圈</b>对准最上面的玩偶。光圈变绿时按「抓取」最稳，蹭到边缘容易滑落。</li>
+    </ol>
+    <p>电脑上用方向键或 WASD 移动，空格下爪，V 切换视角，Home 回到正面。</p>
+    <p>玩偶收入小院的「我的宝物」，也能在玩偶柜出售。普通款卖 20 沙币，水晶稀有款卖 50 沙币，皇冠传说款卖 100 沙币。</p>
+    <p>全院共用一台机器。抓完最后一只，自动随机补满 22 只。</p>
+  </dialog>
+  <dialog id="collection" aria-labelledby="collection-title">
+    <form method="dialog"><button aria-label="关闭">×</button></form>
+    <h2 id="collection-title">我的玩偶柜</h2>
+    <p id="summary"></p>
+    <p id="storage" role="status"></p>
+    <div id="tiers" role="group" aria-label="选择玩偶品质"></div>
+    <ul id="prizes"></ul>
+    <details id="keepsakes" hidden>
+      <summary>本机旧版收藏 · 仅作纪念</summary>
+      <p></p>
+    </details>
+  </dialog>
+  <script type="module" src="./game.js?v=1.1.0"></script>
+</body>
+</html>

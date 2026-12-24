@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFileKv } from '../server/file-kv.js';
+import { DOLL_ITEMS } from '../tree/doll-rules.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 18080;
@@ -127,6 +128,44 @@ describe('静态资源', () => {
     const response = await fetch(`${BASE}/tree`, { redirect: 'manual' });
     assert.equal(response.status, 301);
     assert.equal(response.headers.get('location'), '/tree/');
+  });
+});
+
+describe('沙沙娃娃机', () => {
+  it('短入口、目录入口和游戏资源可访问，未登记的文件不开放', async () => {
+    const response = await fetch(BASE + '/doll', { redirect: 'manual' });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-cache');
+    const html = await response.text();
+    assert.match(html, /<base href="\/doll\/">/);
+    assert.match(html, /沙沙娃娃机/);
+    for (const path of ['/doll/', '/doll/index.html']) {
+      assert.equal(await (await fetch(BASE + path)).text(), html);
+    }
+    for (const path of ['style.css', 'game.js', 'scene.js', 'claw.js', 'dolls.js', 'machine.js',
+      'model.js', 'physics.mjs', 'sound.js', 'arcade.webp', '../pond/vendor/three-r180.js', '../tree/doll-rules.mjs']) {
+      const res = await fetch(BASE + '/doll/' + path, { method: 'HEAD' });
+      assert.equal(res.status, 200, path);
+      if (path.endsWith('.js') || path.endsWith('.mjs')) assert.match(res.headers.get('content-type'), /javascript/);
+    }
+    for (const path of ['/doll/README.md', '/tests/doll.test.mjs', '/server/server.mjs']) {
+      assert.equal((await fetch(BASE + path)).status, 404);
+    }
+  });
+
+  it('小院入口指向机柜，图标和 39 张玩偶图片均可独立加载', async () => {
+    const html = await (await fetch(BASE + '/tree/')).text();
+    assert.match(html, /id="doll-entry"[^>]*href="\/doll\/"/);
+    const pictures = new Set();
+    for (const url of ['/tree/yard-art/doll-machine.webp', ...DOLL_ITEMS.map(item => item.image)]) {
+      const response = await fetch(BASE + url);
+      assert.equal(response.status, 200, url);
+      assert.equal(response.headers.get('content-type'), 'image/webp', url);
+      const bytes = Buffer.from(await response.arrayBuffer());
+      assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', url);
+      pictures.add(bytes.toString('base64'));
+    }
+    assert.equal(pictures.size, 40);
   });
 });
 

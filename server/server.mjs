@@ -79,6 +79,11 @@ const gzipCache = new Map(); // 绝对路径 -> { mtimeMs, size, body }
 // 只暴露站点内容。仓库里还有 server/ tests/ AGENTS.md
 // 这些源码与文档，一律不对外，避免把接口实现和运维细节泄露出去。
 const PUBLIC_PREFIXES = ['/tree/', '/feed/', '/fireworks/', '/assets/'];
+const DOLL_ASSETS = new Set([
+  '/doll', '/doll/', '/doll/index.html', '/doll/style.css', '/doll/game.js',
+  '/doll/scene.js', '/doll/model.js', '/doll/machine.js', '/doll/dolls.js',
+  '/doll/claw.js', '/doll/physics.mjs', '/doll/sound.js', '/doll/arcade.webp',
+]);
 const TD_ASSETS = new Set([
   '/td', '/td/', '/td/index.html', '/td/style.css', '/td/game.js',
   '/td/rules.mjs', '/td/battle.mjs', '/td/score.mjs', '/td/scene.js', '/td/records.js',
@@ -147,6 +152,7 @@ const MAHJONG_ASSETS = new Set([
 
 function isPublic(pathname) {
   if (['/', '/index.html', '/majiang/index.html'].includes(pathname)) return true;
+  if (DOLL_ASSETS.has(pathname)) return true;
   if (TD_ASSETS.has(pathname)) return true;
   if (QUEQUE_ASSETS.has(pathname)) return true;
   if (FARM_ASSETS.has(pathname)) return true;
@@ -210,8 +216,8 @@ async function serveStatic(req, res, pathname, headOnly) {
     res.writeHead(400).end('Bad Request');
     return;
   }
-  // 保留短入口 /td，页面通过 <base> 从 /td/ 加载相对资源。
-  if (relative === '/td') relative = '/td/';
+  // 短入口的页面通过 <base> 从各自的目录加载相对资源。
+  if (relative === '/td' || relative === '/doll') relative += '/';
   if (relative.endsWith('/')) relative += 'index.html';
 
   const full = path.join(ROOT, relative);

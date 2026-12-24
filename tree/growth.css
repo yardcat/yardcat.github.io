@@ -2284,6 +2284,51 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .fm-orchard summary { cursor: pointer; color: var(--ui-text); font-size: .82rem; font-weight: 700; }
 .fm-fruit-effects { text-wrap: balance; }
 
+/* 放在牧场后侧的草坪上，留出营造长椅和凉亭之间的空地。名牌不参与落点测量。 */
+.garden-prop.yard-doll {
+  left: 84%;
+  bottom: 39%;
+  width: clamp(3.1rem, 7.6cqw, 6.5rem);
+  translate: -50% 0;
+  display: block;
+  pointer-events: auto;
+  border-radius: 12%;
+  touch-action: manipulation;
+}
+.yard-doll::before {
+  content: '';
+  position: absolute;
+  inset: 89% -14% -6%;
+  background: radial-gradient(ellipse, #40311c80, transparent 70%);
+}
+.yard-doll img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: brightness(calc(1 - var(--night, 0) * .16)) drop-shadow(0 .16rem .12rem #43251642);
+  transition: filter .18s;
+}
+.yard-doll span {
+  position: absolute;
+  bottom: -.6rem;
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  color: #fff7df;
+  background: linear-gradient(#a8683d, #774127);
+  border: 1px solid #603822;
+  box-shadow: inset 0 0 0 1px #edbb75, 0 2px 3px #49281538;
+  padding: .15em .65em .2em;
+  border-radius: .3em;
+  font: 700 clamp(.62rem, 1.15cqw, .86rem)/1.3 var(--serif);
+}
+.yard-doll:is(:hover, :focus-visible) img { filter: brightness(1.12) drop-shadow(0 0 .3rem #ffde8c); }
+.yard-doll:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.scene.is-digging .yard-doll { pointer-events: none; }
+.treasure-set[data-set="dolls"] .treasure-icon { --treasure-icon-size: 3.25rem; }
+.treasure-set[data-set="dolls"] [data-tier="rare"] strong { color: #62469c; }
+.treasure-set[data-set="dolls"] [data-tier="legendary"] strong { color: #a45609; }
+
 /* 店脚随河道下沿定位，队首留在店面左侧，让出招牌下方的入口。 */
 .scene-depth {
   --restaurant-left: 11%;

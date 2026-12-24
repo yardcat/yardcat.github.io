@@ -7,6 +7,8 @@ import { onRequest as barrage } from '../server/api/garden/barrage.js';
 import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { onRequest as comments } from '../server/api/comments.js';
 import { seasonIndex, stockingCount } from '../tree/season-schedule.mjs';
+import { BIN, SAFE } from '../doll/physics.mjs';
+import { dollId } from '../tree/doll-rules.mjs';
 
 const UUID_A = '11111111-1111-4111-8111-111111111111';
 const UUID_B = '22222222-2222-4222-8222-222222222222';
@@ -168,6 +170,90 @@ test('treasure: 首次 sync 用本地存档建箱', async () => {
   assert.ok(Number.isSafeInteger(body.treasure.revision) && body.treasure.revision >= 0);
   assert.ok(body.prices.pebble > 0);
   assert.ok(Array.isArray(body.treasureSets));
+});
+
+function dollRoom(coins) {
+  const kv = createKV();
+  const post = body => call(treasure, kv, { method: 'POST', body }).then(read);
+  const sync = () => post({ action: 'sync', withDoll: true, legacy: { coins, items: { 'doll-legendary-cat': 99 } } });
+  const grab = (view, fields = {}) => post({
+    action: 'doll-grab', revision: view.treasure.revision,
+    item: { x: 0, z: -.145, turn: view.machine.turn, requestId: UUID_A, ...fields },
+  });
+  return { kv, post, sync, grab };
+}
+
+test('娃娃机：机柜持久化，客户端无法指定奖品，扣币与入库原子提交，重发与并发不重复扣费', async () => {
+  const { post, sync, grab } = dollRoom(10);
+  const { body: start } = await sync();
+  assert.deepEqual(start.treasure.items, {});
+  assert.equal(start.treasure.coins, 10);
+  assert.deepEqual((await sync()).body.machine, start.machine);
+  const expected = dollId(start.machine.pile.at(-1));
+  const shots = await Promise.all([grab(start, { won: 'doll-legendary-cat', tier: 'legendary', price: 999 }), grab(start, { requestId: UUID_B })]);
+  assert.deepEqual(shots.map(s => s.status).sort(), [200, 409]);
+  const success = shots.find(s => s.status === 200).body;
+  assert.equal(success.treasure.coins, 5);
+  assert.equal(success.grab.won, expected);
+  assert.deepEqual(success.treasure.items, { [expected]: 1 });
+  assert.equal(success.machine.pile.length, 21);
+  const requestId = shots[0].status === 200 ? UUID_A : UUID_B;
+  const replay = await grab(start, { requestId });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.treasure.revision, success.treasure.revision);
+  assert.deepEqual(replay.body.grab, success.grab);
+  assert.equal((await grab(start, { requestId, x: 1 })).body.code, 'stock_changed');
+  assert.equal((await grab(success, { requestId })).body.code, 'stock_changed');
+  const stale = await grab(success, { turn: 0, requestId: requestId === UUID_A ? UUID_B : UUID_A });
+  assert.equal(stale.body.code, 'stock_changed');
+  const garden = (await post({ action: 'sync' })).body;
+  assert.equal(garden.machine, undefined);
+  assert.equal(garden.treasure.dollMachine, undefined);
+  assert.deepEqual(garden.treasure.items, success.treasure.items);
+  assert.equal(garden.treasure.coins, 5);
+});
+
+test('娃娃机：非法坐标不扣费、抓空和滑落各扣 5，余额不足不动库存', async () => {
+  const { sync, grab } = dollRoom(14);
+  const { body: start } = await sync();
+  assert.equal((await grab(start, { x: 5 })).status, 400);
+  assert.equal((await grab(start, { z: '0' })).status, 400);
+  const { body: miss } = await grab(start, BIN);
+  assert.equal(miss.treasure.coins, 9);
+  assert.equal(miss.grab.won, null);
+  const { body: slip } = await grab(miss, { requestId: UUID_B, x: SAFE + .1 });
+  assert.equal(slip.treasure.coins, 4);
+  assert.equal(slip.grab.won, null);
+  assert.equal(slip.machine.pile.length, 22);
+  const denied = await grab(slip);
+  assert.equal(denied.status, 409);
+  assert.equal(denied.body.code, 'insufficient');
+  assert.deepEqual(denied.body.machine, slip.machine);
+  assert.deepEqual(denied.body.treasure.items, {});
+  assert.equal(denied.body.treasure.coins, 4);
+});
+
+test('娃娃机：抓完最后一只自动补满，普通、稀有、传说各按 20、50、100 出售且不能重复出售', async () => {
+  for (const [tier, price] of [['normal', 20], ['rare', 50], ['legendary', 100]]) {
+    const { kv, sync, post, grab } = dollRoom(5);
+    const { body: start } = await sync();
+    const row = JSON.parse(kv.map.get('treasure'));
+    row.state.dollMachine.pile = [{ ...start.machine.pile.at(-1), id: 'cat', tier }];
+    kv.map.set('treasure', JSON.stringify(row));
+    const { body: win } = await grab(start);
+    const item = `doll-${tier}-cat`;
+    assert.equal(win.grab.won, item);
+    assert.equal(win.treasure.coins, 0);
+    assert.equal(win.treasure.items[item], 1);
+    assert.ok(win.grab.refilled);
+    assert.equal(win.machine.pile.length, 22);
+    assert.deepEqual((await sync()).body.machine, win.machine);
+    const { body: sold } = await post({ action: 'sell', revision: win.treasure.revision, item });
+    assert.equal(sold.soldFor, price);
+    assert.equal(sold.treasure.coins, price);
+    assert.equal(sold.treasure.items[item], undefined);
+    assert.equal((await post({ action: 'sell', revision: sold.treasure.revision, item })).status, 409);
+  }
 });
 
 test('treasure: 挖宝扣次数并给物品，旧 revision 返回 conflict', async () => {

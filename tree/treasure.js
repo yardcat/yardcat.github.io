@@ -5,6 +5,7 @@ import { shashaImage } from './shasha-art.js?v=1.1.1';
 import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.0.0';
 import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.4.0';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
+import { DOLL_ITEMS, DOLL_BY_ID } from './doll-rules.mjs?v=1.0.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -312,6 +313,11 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const element = document.createElement('span');
     element.className = 'treasure-icon';
     element.dataset.sprite = id;
+    const doll = DOLL_BY_ID.get(id);
+    if (doll) {
+      element.style.setProperty('--sprite', `url('${doll.image}')`);
+      element.style.setProperty('--sprite-size', 'contain');
+    }
     if (stars) element.dataset.rarity = String(stars);
     element.setAttribute('aria-hidden', 'true');
     return element;
@@ -345,6 +351,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const quantity = saved.items[item.id] ?? 0;
     const row = document.createElement('li');
     row.dataset.item = item.id;
+    if (item.tier) row.dataset.tier = item.tier;
     row.classList.toggle('is-missing', !quantity);
     const details = document.createElement('span');
     const name = document.createElement('strong');
@@ -383,6 +390,19 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     const owned = LOOT.filter(item => saved.items[item.id]);
     const grouped = new Set();
     const groups = [];
+    const dolls = DOLL_ITEMS.filter(item => saved.items[item.id]);
+    if (dolls.length) {
+      const group = document.createElement('section');
+      group.className = 'treasure-set';
+      group.dataset.set = 'dolls';
+      const header = document.createElement('div');
+      header.className = 'treasure-set-head';
+      const title = document.createElement('h3');
+      title.textContent = `娃娃机 · ${dolls.length} / ${DOLL_ITEMS.length} 款`;
+      header.append(title);
+      group.append(header, lootList(dolls));
+      groups.push(group);
+    }
     for (const set of treasureSets) {
       const items = set.items.map(id => lootById.get(id));
       if (items.some(item => !item)) continue;
@@ -508,7 +528,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     }
 
     list.replaceChildren(...groups);
-    empty.hidden = owned.length !== 0 || ownedGoods.length !== 0 || matEntries.length !== 0;
+    empty.hidden = groups.length !== 0;
   }
 
   function renderWardrobe() {
