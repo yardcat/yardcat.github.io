@@ -135,10 +135,11 @@ export function createFarm(scene, hooks) {
 
   const now = () => Date.now() + clockOffset;
   const farmState = () => snapshot?.growth?.farm;
-  // 小院营造的设施等级会缩短收获时间，这里只改展示，结算仍由服务端按同一规则计算。
+  // 小院营造的设施等级和神奇口袋的温室大棚会缩短成熟时间，这里只改展示，结算仍由服务端按同一规则计算。
   const speed = () => {
     const upgrades = readEstate(snapshot?.growth?.estate).upgrades;
-    return { farm: upgradeSpeed(upgrades.farm), ranch: upgradeSpeed(upgrades.ranch) };
+    const greenhouse = snapshot?.growth?.entertainment?.pocket?.greenhouse ? 0.2 : 0;
+    return { farm: upgradeSpeed(upgrades.farm), greenhouse, ranch: upgradeSpeed(upgrades.ranch) };
   };
 
   function activeStatus() {
@@ -317,7 +318,7 @@ export function createFarm(scene, hooks) {
         if (withSelected && !locked) choice.setAttribute('aria-pressed', String(selectedCrop === crop.id));
         if (locked) choice.classList.add('is-locked');
         choice.append(cropArt(crop.id, 'ready'), el('strong', '', crop.name), el('small', '', locked
-          ? `🔒 ${crop.unlockCost} 币解锁` : `${crop.seedCost}币 · ${Math.round(crop.growMs * (1 - speed().farm) / 60000)}分`));
+          ? `🔒 ${crop.unlockCost} 币解锁` : `${crop.seedCost}币 · ${Math.max(1, Math.round(crop.growMs * (1 - speed().farm) * (1 - speed().greenhouse) / 60000))}分`));
         const effects = [crop.stamina && `体+${crop.stamina}`, crop.hp && `命+${crop.hp}`, crop.mana && `法+${crop.mana}`].filter(Boolean).join(' ');
         if (crop.fruit) choice.append(el('small', 'fm-fruit-effects', effects));
         if (locked) choice.setAttribute('aria-label', `解锁${crop.name}，需要 ${crop.unlockCost} 沙币${crop.fruit ? `，食用效果：${effects}` : ''}`);
@@ -341,7 +342,7 @@ export function createFarm(scene, hooks) {
     const t = now();
     const readyCount = f.plots.filter(p => p && t >= p.readyAt).length;
     const hasWaterable = f.plots.some(p => p && !p.watered && t < p.readyAt);
-    body.append(el('p', 'growth-hint', `沙币余额：${snapshot.coins ?? 0} · 成熟后点「一键收获」统一入库 · 高级作物与水果需沙币逐种解锁。`));
+    body.append(el('p', 'growth-hint', `沙币余额：${snapshot.coins ?? 0} · 成熟后点「一键收获」统一入库 · 高级作物与水果需沙币逐种解锁。${speed().greenhouse ? ' 温室大棚生效中：作物成熟速度 +20%。' : ''}`));
 
     if (selectedPlot === null) {
       const quick = el('div', 'yard-actions fm-quick');

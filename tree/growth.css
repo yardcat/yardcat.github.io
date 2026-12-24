@@ -2013,7 +2013,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   padding: .55rem 1.1rem 0;
 }
 .fm-dialog-body { padding-top: .3rem; }
-#liu-close, #shasha-close, #farm-close, #ranch-close, #kitchen-close, #estate-close {
+#liu-close, #shasha-close, #farm-close, #ranch-close, #kitchen-close, #estate-close, #entertainment-close {
   flex: none;
   display: grid;
   place-items: center;
@@ -2028,7 +2028,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   line-height: 1;
   cursor: pointer;
 }
-#liu-close:hover, #shasha-close:hover, #farm-close:hover, #ranch-close:hover, #kitchen-close:hover, #estate-close:hover { color: var(--ui-text); }
+#liu-close:hover, #shasha-close:hover, #farm-close:hover, #ranch-close:hover, #kitchen-close:hover, #estate-close:hover, #entertainment-close:hover { color: var(--ui-text); }
 .shasha-dialog-top { justify-content: space-between; }
 .shasha-dialog-label { font-size: .96rem; font-weight: 700; color: var(--ui-text); }
 #shasha-work { flex: 0 0 auto; }
@@ -2698,3 +2698,315 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .estate-wheel-actions .growth-action, .estate-wheel-actions .estate-refresh { flex: 1 1 0; }
 .estate-merchant-info { display: flex; align-items: center; gap: .45rem; }
 .estate-merchant-info .treasure-icon { --treasure-icon-size: 2.4rem; }
+
+/* 小院娱乐：美食大转盘、美食盲盒、神奇口袋、刮刮乐、物品盲盒、许愿池和娃娃机。 */
+.entertainment-dialog { width: min(38rem, 100% - 1.2rem); }
+.ent-dialog-top { justify-content: flex-start; }
+.ent-dialog-top h2 { flex: 1 1 auto; min-width: 0; margin: 0; font: 750 clamp(1.05rem, 4.6vw, 1.2rem) var(--serif); letter-spacing: .06em; }
+.ent-coin-chip {
+  flex: none;
+  padding: .24rem .6rem;
+  border: 1px solid var(--ui-gold-line);
+  border-radius: 999px;
+  background: var(--ios-tint-gold, var(--ui-gold-tint));
+  color: var(--ios-tint-gold-ink, var(--ui-gold-ink));
+  font-size: .78rem;
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ent-coin-chip strong { font-size: 1.05em; }
+.ent-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 1.1rem .5rem; }
+@media (min-width: 600px) { .ent-tabs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.ent-tabs .growth-subtab { min-height: 2.2rem; font-size: clamp(.72rem, 3.1vw, .82rem); }
+#entertainment-body { padding-top: .2rem; }
+#entertainment-body h3 { justify-content: flex-start; color: var(--ui-text, var(--ink)); }
+.ent-title { gap: .5rem; }
+.ent-cd { margin-left: auto; font-size: .72rem; font-weight: 500; letter-spacing: 0; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.ent-actions { margin-top: .55rem; }
+.ent-actions .ent-primary { flex: 1 1 auto; }
+
+.ent-wheel-stage {
+  position: relative;
+  width: min(17.5rem, 78vw);
+  aspect-ratio: 1;
+  margin: .45rem auto .2rem;
+  display: grid;
+  place-items: center;
+}
+.ent-wheel-pointer {
+  position: absolute;
+  top: -.35rem;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  color: #b84a2c;
+  font-size: 1.2rem;
+  line-height: 1;
+  filter: drop-shadow(0 2px 2px #0003);
+  pointer-events: none;
+}
+.ent-wheel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: .42rem;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #fff7e6, #e7c98f 60%, #b8844d);
+  box-shadow: 0 10px 24px -12px rgba(80, 50, 20, .55), inset 0 0 0 2px #fff8;
+}
+.ent-wheel-rotor {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55);
+  will-change: transform;
+}
+.ent-wheel-label {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: .05rem;
+  width: 4.6rem;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  line-height: 1.1;
+  color: #4a3420;
+  font-size: clamp(.58rem, 2.5vw, .7rem);
+  pointer-events: none;
+}
+.ent-wheel-label.dimmed { opacity: .52; }
+.ent-wheel-glyph { font-size: clamp(1.15rem, 5.5vw, 1.6rem); filter: drop-shadow(0 1px 1px #0002); }
+.ent-wheel-label strong { font-weight: 700; white-space: nowrap; }
+.ent-wheel-label.is-winner { color: #8f3214; }
+.ent-wheel-label.is-winner .ent-wheel-glyph { transform: scale(1.28); }
+.ent-wheel-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 19%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #fff7d8, #f2c65e 65%, #c98b2c);
+  color: #6b3d10;
+  font-family: var(--serif);
+  font-size: clamp(.85rem, 3.8vw, 1.05rem);
+  font-weight: 800;
+  box-shadow: 0 3px 8px #6b3d1055, inset 0 1px 0 #fff9;
+  pointer-events: none;
+}
+
+.ent-box-stage, .ent-pocket-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .35rem;
+  margin: .35rem 0 .55rem;
+  color: var(--ui-muted);
+  font-size: .82em;
+}
+.ent-box-stage strong, .ent-pocket-stage strong { color: var(--ui-text); }
+.ent-box-art {
+  width: 4.8rem;
+  height: 4.8rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ui-line);
+  border-radius: 1.4rem;
+  background: linear-gradient(155deg, #fff5dd, #ffdca8);
+  box-shadow: 0 8px 18px -10px #8a5a2a66;
+  font-size: 2.4rem;
+}
+.ent-box-art.is-item { background: linear-gradient(155deg, #eef8e4, #cfe8c1); }
+.ent-box-art span { animation: ent-bob 2.4s ease-in-out infinite; }
+@keyframes ent-bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-.24rem) rotate(2deg); } }
+.ent-dish-row { gap: .55rem; }
+.ent-dish-row.is-new { border-color: var(--ui-gold-line); background: var(--ios-tint-gold, #fff2d0); }
+.ent-dish-glyph {
+  flex: none;
+  width: 2.8rem;
+  height: 2.8rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ui-line);
+  border-radius: 1rem;
+  background: var(--ios-glass-card-strong, #fff8e8);
+  font-size: 1.6rem;
+}
+
+.ent-pocket-art {
+  position: relative;
+  width: 5.6rem;
+  height: 5.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: 46% 46% 40% 40% / 34% 34% 58% 58%;
+  background: radial-gradient(circle at 35% 25%, #7fc3ff, #3f8fe0 62%, #2364b4);
+  box-shadow: 0 9px 20px -11px #1c4f8a88, inset 0 1px 0 #ffffff88;
+  overflow: hidden;
+}
+.ent-pocket-mouth {
+  width: 76%;
+  height: 46%;
+  margin-top: 28%;
+  display: grid;
+  place-items: center;
+  border-radius: 50% 50% 48% 48% / 100% 100% 46% 46%;
+  background: radial-gradient(ellipse at 50% 20%, #fffdf5, #e7eef7);
+  box-shadow: inset 0 3px 7px #1c4f8a55;
+  font-size: 1.5rem;
+}
+.ent-pocket-star { position: absolute; top: 10%; left: 18%; color: #fff; font-size: 1rem; animation: ent-twinkle 2s ease-in-out infinite; }
+@keyframes ent-twinkle { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+.ent-result-banner, .ent-greenhouse-banner {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: .3rem 0 .45rem;
+  padding: .55rem .75rem;
+  border: 1px solid var(--ui-line);
+  border-radius: 1rem;
+  background: var(--ios-glass-card-strong, #fff8ea);
+}
+.ent-result-banner span { font-size: 1.6rem; }
+.ent-result-banner strong { font-size: .94em; color: var(--ios-tint-gold-ink, var(--ui-gold-ink)); }
+.ent-greenhouse-banner {
+  flex-wrap: wrap;
+  border-color: #9ccf85;
+  background: linear-gradient(135deg, #eaf7df, #d5efc6);
+}
+.ent-greenhouse-banner span { font-size: 1.4rem; }
+.ent-greenhouse-banner strong { color: #2f6b2c; }
+.ent-greenhouse-banner small { flex-basis: 100%; padding-left: 2rem; color: #3f6e39; font-size: .78em; }
+.ent-pocket-catalog, .ent-item-pool { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .35rem; }
+.ent-pocket-catalog li {
+  display: grid;
+  gap: .08rem;
+  padding: .45rem .6rem;
+  border: 1px solid var(--ui-line);
+  border-radius: .85rem;
+  background: var(--ios-glass-card, #fffaf0);
+  font-size: .84em;
+}
+.ent-pocket-catalog li strong { display: flex; align-items: center; gap: .35rem; }
+.ent-pocket-catalog li span { color: var(--ui-muted); }
+.ent-tag { padding: .08rem .4rem; border-radius: 999px; background: var(--ios-tint-jade, #dff3e8); color: var(--ios-tint-jade-ink, var(--ui-jade-ink)); font-size: .72em; }
+.ent-item-pool { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ent-item-pool li {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .36rem .5rem;
+  border: 1px solid var(--ui-line);
+  border-radius: .8rem;
+  background: var(--ios-glass-card, #fffaf0);
+  font-size: .82em;
+}
+.ent-item-pool li strong { flex: 1 1 auto; font-weight: 650; }
+.ent-item-pool li small { color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.ent-item-glyph { font-size: 1.1rem; }
+
+.ent-prize-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .3rem 0 .55rem; }
+.ent-prize-chips span {
+  padding: .18rem .5rem;
+  border: 1px solid var(--ui-gold-line);
+  border-radius: 999px;
+  background: var(--ios-tint-gold, var(--ui-gold-tint));
+  color: var(--ios-tint-gold-ink, var(--ui-gold-ink));
+  font-size: .76em;
+  font-weight: 700;
+}
+.ent-scratch-empty {
+  display: grid;
+  justify-items: center;
+  gap: .25rem;
+  width: min(15rem, 90%);
+  margin: .4rem auto .6rem;
+  padding: 1rem;
+  border: 2px dashed var(--ui-gold-line);
+  border-radius: 1.2rem;
+  background: var(--ios-tint-gold, #fff6df);
+}
+.ent-scratch-empty span { font-size: 2.4rem; }
+.ent-scratch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .38rem;
+  width: min(19rem, 94%);
+  margin: .35rem auto .55rem;
+}
+.ent-scratch-cell {
+  position: relative;
+  min-height: 4.5rem;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: .1rem;
+  padding: .35rem .25rem;
+  border: 1px solid var(--ui-line);
+  border-radius: .95rem;
+  background: linear-gradient(155deg, #fff9e8, #ffe7bd);
+  text-align: center;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+.ent-scratch-cell strong { color: #6b4517; font-size: clamp(.76rem, 3.2vw, .9rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.ent-scratch-cell.is-blank { background: linear-gradient(155deg, #f8f8f4, #e9ece5); }
+.ent-scratch-cell.is-blank strong { color: #7a8578; font-size: .72rem; font-weight: 600; }
+.ent-scratch-symbol { font-size: clamp(1.25rem, 6vw, 1.7rem); line-height: 1; }
+.ent-scratch-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+  background: linear-gradient(135deg, #c9d2d8 0%, #f4f8fa 22%, #aebbc4 48%, #e9f0f4 74%, #b6c2c9 100%);
+  color: #60707c;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  box-shadow: inset 0 0 0 1px #ffffffaa;
+  transition: opacity .16s ease, transform .16s ease;
+}
+.ent-scratch-cover.is-open { opacity: 0; pointer-events: none; transform: scale(1.06); }
+.ent-scratch-outcome { min-height: 1.4em; margin: .35rem 0 .15rem; text-align: center; color: var(--ui-muted); font-size: .86em; }
+.ent-scratch-outcome.is-win { color: var(--ios-tint-gold-ink, var(--ui-gold-ink)); font-size: .95em; font-weight: 750; }
+/* 娃娃机嵌入娱乐弹窗：进入分页后展开为宽屏，iframe 内运行完整的 3D 机柜。 */
+.entertainment-dialog.is-doll {
+  width: min(72rem, 100% - 1rem);
+  height: min(92dvh, 54rem);
+  max-height: 92dvh;
+}
+.entertainment-dialog.is-doll #entertainment-body {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.entertainment-dialog.is-doll #entertainment-status { display: none; }
+.ent-doll-wrap { flex: 1 1 auto; display: flex; min-height: 0; background: #24152e; }
+.ent-doll-frame { flex: 1 1 auto; display: block; width: 100%; height: 100%; border: 0; border-radius: 0 0 1.8rem 1.8rem; }
+@media (prefers-reduced-motion: reduce) {
+  .ent-box-art span, .ent-pocket-star { animation: none; }
+}
+@media (max-width: 500px) {
+  .ent-wheel-label { width: 3.8rem; }
+  .ent-tabs { margin-inline: .65rem; }
+}
+@media (max-width: 600px) {
+  .entertainment-dialog.is-doll {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .ent-doll-frame { border-radius: 0; }
+}

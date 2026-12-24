@@ -9,6 +9,7 @@ import { applySurvival, sellSurvivalMaterial, settleWork, tickSurvival } from '.
 import { applyFarm } from './farm-state.js';
 import { KITCHEN_FINE, readKitchen } from '../../tree/kitchen-rules.mjs';
 import { applyEstate } from './estate-state.js';
+import { applyEntertainment } from './entertainment-state.js';
 import { DOLL_ITEMS } from '../../tree/doll-rules.mjs';
 import { playDoll, stockMachine, validGrab } from './doll-state.js';
 import { buildSellPrices } from '../../tree/survival-rules.mjs';
@@ -224,7 +225,7 @@ function visitPage(row, before) {
 async function operateTreasure(store, input) {
   const { action, revision, item, before, visitorHistory } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'entertainment', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
   if (action === 'doll-grab' && !validGrab(item)) return fail(400, '请重新瞄准玩偶。');
   if (action !== 'sync' && action !== 'visits' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'visits' && before !== undefined && (!Number.isSafeInteger(before) || before < 0)) return fail(400, '无效的访客记录页码。');
@@ -238,6 +239,7 @@ async function operateTreasure(store, input) {
   if (action === 'claim-visitor' && (!Number.isSafeInteger(item) || item < 0)) return fail(400, '找不到这次拜访。');
   if (action === 'claim-stocking' && !Number.isSafeInteger(item)) return fail(400, '找不到这双圣诞袜。');
   if (action === 'estate' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少小院操作。');
+  if (action === 'entertainment' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少娱乐操作。');
   if (action === 'buy-skin' || action === 'equip-skin') {
     if (typeof item !== 'string' || !(Object.hasOwn(skinShop, item) || (action === 'equip-skin' && Object.hasOwn(defaultOutfits, item)))) {
       return fail(400, '没有这套穿搭。');
@@ -375,6 +377,14 @@ async function operateTreasure(store, input) {
       return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
     }
     return reply(200, { ...values, revision: previous + 1 }, { growthEvent: estateEvent });
+  } else if (action === 'entertainment') {
+    const { event: funEvent, error: funErr } = applyEntertainment(state, item, now);
+    if (funErr) return reply(409, snapshot(row, now), { error: funErr });
+    const { revision: previous, ...values } = state;
+    if (!await store.save(SHARED_OWNER, previous, values)) {
+      return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
+    }
+    return reply(200, { ...values, revision: previous + 1 }, { growthEvent: funEvent });
   } else if (action === 'buy') {
     if (item === 'hotpot' && !state.campfireUntil) return reply(409, state, { error: '要先点燃火堆，才能买火锅。' });
     if (item === 'hotpot' && state.hotpotUntil) return reply(409, state, { error: '火堆上已经有一锅啦，点它就能开饭。' });

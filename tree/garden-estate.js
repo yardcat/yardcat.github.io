@@ -1,8 +1,5 @@
-import { ESTATE_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.7.2';
-import {
-  DECOR, MERCHANT_ROTATE_MS, UPGRADES, WHEEL_COST, WHEEL_REFRESH_COST, WHEEL_ROTATE_MS,
-  merchantOffers, merchantSlot, upgradeCost, upgradeSpeed, wheelPrizes, wheelSlot,
-} from './estate-rules.mjs?v=1.0.2';
+import { ESTATE_COPY } from './garden-copy.mjs?v=1.7.2';
+import { DECOR, UPGRADES, upgradeCost, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 // 小院装饰的内联 SVG（viewBox 底部即落地点，和菜圃、牧场同一套绘本画风）。
 // 路灯、石灯笼和喷泉的暖光层由 CSS 的 --night 控制，入夜才亮。
@@ -188,21 +185,10 @@ export function createEstate(scene, hooks) {
   const body = document.getElementById('estate-body');
   const status = document.getElementById('estate-status');
   let snapshot = null;
-  let clockOffset = 0;
-  let tab = 'build';
   let busy = false;
-  let spinning = false;
-  let wheelResult = null;
-  let timer;
 
-  const now = () => Date.now() + clockOffset;
   const estateState = () => snapshot?.growth?.estate;
   const coins = () => snapshot?.coins ?? 0;
-  const nameOf = id => TREASURE_COPY[id]?.name ?? id;
-  const icon = id => {
-    const node = treasure()?.catalog?.treasureIcon?.(id);
-    return node ?? el('span', 'treasure-icon');
-  };
 
   const decorNodes = new Map();
   function syncDecor() {
@@ -236,18 +222,6 @@ export function createEstate(scene, hooks) {
     } finally {
       busy = false;
     }
-  }
-
-  function renderTabs() {
-    const tabs = el('div', 'growth-subtabs estate-tabs');
-    tabs.setAttribute('role', 'tablist');
-    for (const [id, label] of [['build', '小院营造'], ['wish', '许愿池']]) {
-      const button = btn(label, () => { tab = id; status.textContent = ''; render(); }, 'growth-subtab');
-      button.setAttribute('role', 'tab');
-      button.setAttribute('aria-selected', String(tab === id));
-      tabs.append(button);
-    }
-    body.append(tabs);
   }
 
   function renderBuild(estate) {
@@ -293,70 +267,6 @@ export function createEstate(scene, hooks) {
     body.append(list);
   }
 
-  function wheelState(t) {
-    const estate = estateState();
-    const slot = wheelSlot(t);
-    const refresh = estate.wheel.slot === slot ? estate.wheel.refresh : 0;
-    return { slot, refresh, prizes: wheelPrizes(slot, refresh), nextAt: (slot + 1) * WHEEL_ROTATE_MS };
-  }
-
-  function renderWish(estate, t) {
-    const wheel = wheelState(t);
-    const title = el('h3', '', '许愿池转盘');
-    const cd = el('small', 'estate-cd', '');
-    cd.dataset.estateCd = String(wheel.nextAt);
-    title.append(cd);
-    body.append(title);
-
-    const grid = el('div', 'estate-wheel');
-    // 只在转盘当前这一批和抽奖结果一致时才标中奖格；抽奖动画进行中先不标。
-    const samePrizes = wheelResult?.prizes?.length === wheel.prizes.length
-      && wheelResult.prizes.every((id, i) => id === wheel.prizes[i]);
-    const winner = !spinning && samePrizes ? wheelResult.index : -1;
-    wheel.prizes.forEach((id, i) => {
-      const cell = el('div', 'estate-wheel-cell' + (i === winner ? ' is-winner' : ''));
-      cell.dataset.index = String(i);
-      cell.append(icon(id), el('span', '', nameOf(id)));
-      grid.append(cell);
-    });
-    body.append(grid);
-
-    const actions = el('div', 'yard-actions estate-wheel-actions');
-    const spin = btn(`转一次 · ${WHEEL_COST} 沙币`, spinWheel);
-    spin.disabled = coins() < WHEEL_COST || spinning;
-    const refresh = btn(`刷新宝物 · ${WHEEL_REFRESH_COST} 沙币`, async () => {
-      wheelResult = null;
-      await run({ op: 'wheel-refresh' });
-    }, 'growth-pick estate-refresh');
-    refresh.disabled = coins() < WHEEL_REFRESH_COST || spinning;
-    actions.append(spin, refresh);
-    body.append(actions);
-    body.append(el('p', 'growth-hint', `转盘每 2 小时自动换一批宝物，转到的宝物直接放进宝箱。当前沙币：${coins()}。`));
-
-    const mSlot = merchantSlot(t);
-    const offers = merchantOffers(mSlot);
-    const bought = estate.merchant.slot === mSlot ? estate.merchant.bought : [];
-    const mTitle = el('h3', '', '神秘商人随柳风');
-    const mCd = el('small', 'estate-cd', '');
-    mCd.dataset.estateCd = String((mSlot + 1) * MERCHANT_ROTATE_MS);
-    mTitle.append(mCd);
-    body.append(mTitle);
-    for (const offer of offers) {
-      const row = el('div', 'growth-row');
-      const info = el('div', 'estate-merchant-info');
-      info.append(icon(offer.id), el('strong', '', nameOf(offer.id)));
-      if (bought.includes(offer.id)) {
-        row.append(info, el('span', 'growth-done', '已售出'));
-      } else {
-        const button = btn(`${offer.price} 沙币`, () => run({ op: 'merchant', id: offer.id }));
-        button.disabled = coins() < offer.price;
-        row.append(info, button);
-      }
-      body.append(row);
-    }
-    body.append(el('p', 'growth-hint', '神秘商人随柳风每 4 小时带三件稀有宝物来，价格是出售价的 2 倍，每轮每件只卖一次。'));
-  }
-
   function render(preserveScroll = false) {
     if (!body) return;
     const scrollTop = body.scrollTop;
@@ -366,92 +276,15 @@ export function createEstate(scene, hooks) {
       body.append(el('p', 'growth-hint', '正在整理小院，请稍候…'));
       return;
     }
-    renderTabs();
-    const t = now();
-    if (tab === 'wish') renderWish(estate, t);
-    else renderBuild(estate);
-    updateCountdowns(t);
+    renderBuild(estate);
     if (preserveScroll) body.scrollTop = scrollTop;
   }
 
-  function updateCountdowns(t) {
-    if (!body) return;
-    let expired = false;
-    body.querySelectorAll('[data-estate-cd]').forEach(node => {
-      const at = Number(node.dataset.estateCd);
-      const left = at - t;
-      if (left <= 0) expired = true;
-      else node.textContent = `下一批 ${fmtLeft(left)}`;
-    });
-    if (expired && !spinning) render(true);
-  }
-
-  function animateWheel(index) {
-    const cells = [...body.querySelectorAll('.estate-wheel-cell')];
-    if (!cells.length || !cells[index]) return Promise.resolve();
-    cells.forEach(cell => cell.classList.remove('is-active', 'is-winner'));
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      cells[index].classList.add('is-winner');
-      return Promise.resolve();
-    }
-    return new Promise(resolve => {
-      const total = cells.length * 2 + index;
-      let step = 0;
-      const tick = () => {
-        cells.forEach(cell => cell.classList.remove('is-active'));
-        cells[step % cells.length].classList.add('is-active');
-        if (step >= total) {
-          cells.forEach(cell => cell.classList.remove('is-active'));
-          cells[index].classList.add('is-winner');
-          resolve();
-          return;
-        }
-        step += 1;
-        setTimeout(tick, step > total - cells.length ? 170 : 75);
-      };
-      tick();
-    });
-  }
-
-  async function spinWheel() {
-    if (busy || spinning || !snapshot) return;
-    // 从发请求到动画结束都算「旋转中」：期间同步回来的快照不能把旧的 winner 标上去。
-    spinning = true;
-    render(true);
-    let res;
-    try {
-      res = await run({ op: 'wheel' });
-    } catch (error) {
-      spinning = false;
-      throw error;
-    }
-    const info = res?.growthEvent?.estate;
-    if (!info) {
-      spinning = false;
-      if (dialog?.open) render(true);
-      return;
-    }
-    wheelResult = { index: info.index, id: info.id, prizes: info.prizes };
-    await animateWheel(info.index);
-    spinning = false;
-    if (dialog?.open) render(true);
-  }
-
-  function startTicker() {
-    clearInterval(timer);
-    timer = setInterval(() => {
-      if (document.hidden || !dialog?.open) return;
-      updateCountdowns(now());
-    }, 1000);
-  }
-
-  function open(nextTab = 'build') {
-    tab = nextTab === 'wish' ? 'wish' : 'build';
+  function open() {
     treasure()?.putAwayTools?.();
     if (status) status.textContent = '';
     if (dialog && !dialog.open) dialog.showModal();
     render();
-    startTicker();
   }
 
   document.getElementById('estate-close')?.addEventListener('click', () => dialog?.close());
@@ -461,9 +294,8 @@ export function createEstate(scene, hooks) {
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
   });
 
-  function accept(treasureState, time) {
+  function accept(treasureState) {
     snapshot = treasureState;
-    clockOffset = time == null ? 0 : time - Date.now();
     syncDecor();
     if (dialog?.open) render(true);
   }

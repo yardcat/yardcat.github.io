@@ -10,6 +10,7 @@
 }
 * { box-sizing: border-box; }
 body, h1, h2, p, ul { margin: 0; }
+html.is-embed #home, html.is-embed footer { display: none; }
 body {
   overflow: hidden;
   overscroll-behavior: none;

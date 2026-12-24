@@ -9,6 +9,11 @@ import { onRequest as comments } from '../server/api/comments.js';
 import { seasonIndex, stockingCount } from '../tree/season-schedule.mjs';
 import { BIN, SAFE } from '../doll/physics.mjs';
 import { dollId } from '../tree/doll-rules.mjs';
+import {
+  GOURMET_COST, GOURMET_TIERS, ITEM_BOX_COST, ITEM_BOX_POOL, POCKET_COST, POCKET_ITEMS,
+  SCRATCH_COST, SCRATCH_LINES, WHEEL_COST, WHEEL_DISH_COPY, WHEEL_MAX_SPINS,
+  makeScratchTicket, wheelItems, wheelSlot,
+} from '../tree/entertainment-rules.mjs';
 
 const UUID_A = '11111111-1111-4111-8111-111111111111';
 const UUID_B = '22222222-2222-4222-8222-222222222222';
@@ -720,3 +725,224 @@ test('共享胶囊在北京零点前连冲突响应都不含正文，合影冻�
   advance(1);
   assert.equal((await sync()).growth.album[1].text, capsule.text);
 });
+
+async function funYard(t, initial = {}) {
+  const kv = createKV();
+  let now = Date.parse('2026-12-19T12:00:00+08:00');
+  t.mock.method(Date, 'now', () => now);
+  await kv.put('treasure', JSON.stringify({ revision: 1, state: {
+    coins: 100, items: {}, goods: {}, adopted: true, digs: 3, digRefilledAt: now, ...initial,
+  } }));
+  const post = async body => read(await call(treasure, kv, { method: 'POST', body }));
+  const sync = async () => (await post({ action: 'sync' })).body.treasure;
+  const act = (state, item) => post({ action: 'entertainment', revision: state.revision, item });
+  const row = () => JSON.parse(kv.map.get('treasure'));
+  const put = value => kv.map.set('treasure', JSON.stringify(value));
+  return { kv, post, sync, act, advance: ms => { now += ms; }, row, put };
+}
+
+test('小院娱乐：美食大转盘每小时一批菜品，5 沙币一次，菜品上备餐架且单轮限 3 次', async t => {
+  const { act, sync, post, advance } = await funYard(t);
+  let state = await sync();
+  assert.equal(state.growth.entertainment.wheel.spins, 0);
+  assert.equal((await post({ action: 'entertainment', revision: state.revision })).status, 400);
+  assert.equal((await act(state, { op: 'unknown' })).status, 409);
+  for (let round = 1; round <= WHEEL_MAX_SPINS; round += 1) {
+    const res = await act(state, { op: 'wheel' });
+    assert.equal(res.status, 200);
+    const info = res.body.growthEvent.entertainment;
+    assert.equal(info.kind, 'wheel');
+    assert.equal(info.items.length, 8);
+    assert.deepEqual(info.items, wheelItems(wheelSlot(Date.now())));
+    assert.equal(info.id, info.items[info.index]);
+    assert.ok(Object.hasOwn(WHEEL_DISH_COPY, info.id));
+    assert.equal(res.body.treasure.coins, 100 - round * WHEEL_COST);
+    const previous = state.growth.kitchen.dishes[info.id] ?? 0;
+    assert.equal(res.body.treasure.growth.kitchen.dishes[info.id], previous + 1);
+    assert.equal(res.body.treasure.growth.entertainment.wheel.spins, round);
+    state = res.body.treasure;
+  }
+  const capped = await act(state, { op: 'wheel' });
+  assert.equal(capped.status, 409);
+  assert.match(capped.body.error, /转满|刷新/);
+  assert.equal(capped.body.treasure ? capped.body.treasure.coins : state.coins, 100 - WHEEL_MAX_SPINS * WHEEL_COST);
+  advance(3600000);
+  state = await sync();
+  const next = await act(state, { op: 'wheel' });
+  assert.equal(next.status, 200);
+  assert.deepEqual(next.body.growthEvent.entertainment.items, wheelItems(wheelSlot(Date.now())));
+});
+
+test('小院娱乐：美食盲盒随机合成菜品，估值出售换沙币', async t => {
+  const { act, sync } = await funYard(t);
+  let state = await sync();
+  const opened = await act(state, { op: 'gourmet' });
+  assert.equal(opened.status, 200);
+  const info = opened.body.growthEvent.entertainment;
+  assert.equal(info.kind, 'gourmet');
+  const dish = info.dish;
+  assert.equal(dish.ingredients.length, 2);
+  assert.ok(Object.hasOwn(GOURMET_TIERS, dish.tier));
+  assert.ok(Number.isSafeInteger(dish.value) && dish.value > 0);
+  assert.equal(opened.body.treasure.coins, 100 - GOURMET_COST);
+  state = opened.body.treasure;
+  assert.equal(state.growth.entertainment.gourmet.dishes[0].id, dish.id);
+  const sold = await act(state, { op: 'gourmet-sell', id: dish.id });
+  assert.equal(sold.status, 200);
+  assert.equal(sold.body.treasure.coins, 100 - GOURMET_COST + dish.value);
+  state = sold.body.treasure;
+  assert.ok(!state.growth.entertainment.gourmet.dishes.some(entry => entry.id === dish.id));
+  assert.equal((await act(state, { op: 'gourmet-sell', id: dish.id })).status, 409);
+  assert.equal(state.growth.entertainment.gourmet.sold, 1);
+});
+
+test('小院娱乐：神奇口袋道具生效，温室大棚唯一且永久加速 20%', async t => {
+  const { act, sync, row, put, post } = await funYard(t, { coins: 200 });
+  let state = await sync();
+  const now = Date.now();
+  const r = row();
+  r.state.growth = {
+    ...r.state.growth,
+    farm: {
+      plots: [
+        { crop: 'wheat', plantedAt: now - 1000, readyAt: now + 100000, watered: false },
+        null, null, null, null, null,
+      ],
+      products: {}, animals: [], unlocked: { crops: [], animals: [] },
+    },
+    kitchen: { ...(r.state.growth?.kitchen ?? {}), badReviews: 2 },
+    entertainment: { pocket: { items: { fertilizer: 1, 'review-cleaner': 1 } } },
+  };
+  put(r);
+  state = await sync();
+  const usedFertilizer = await act(state, { op: 'pocket-use', id: 'fertilizer' });
+  assert.equal(usedFertilizer.status, 200);
+  state = usedFertilizer.body.treasure;
+  assert.ok(state.growth.farm.plots[0].readyAt <= Date.now());
+  assert.equal(state.growth.entertainment.pocket.items.fertilizer, undefined);
+  const usedCleaner = await act(state, { op: 'pocket-use', id: 'review-cleaner' });
+  assert.equal(usedCleaner.status, 200);
+  state = usedCleaner.body.treasure;
+  assert.equal(state.growth.kitchen.badReviews, 1);
+  assert.equal((await act(state, { op: 'pocket-use', id: 'fertilizer' })).status, 409);
+
+  // 留一块正在生长的作物，验证获得温室大棚时已有作物也会缩短剩余时间。
+  const r2 = row();
+  r2.state.growth.farm.plots[0] = { crop: 'wheat', plantedAt: now - 1000, readyAt: now + 100000, watered: false };
+  put(r2);
+  state = await sync();
+  const original = Math.random;
+  Math.random = () => 0.35;
+  let collected;
+  try {
+    collected = await act(state, { op: 'pocket' });
+  } finally {
+    Math.random = original;
+  }
+  assert.equal(collected.status, 200);
+  const info = collected.body.growthEvent.entertainment;
+  assert.equal(info.kind, 'pocket');
+  assert.equal(info.item, 'greenhouse');
+  assert.equal(info.unique, true);
+  state = collected.body.treasure;
+  assert.equal(state.coins, 200 - POCKET_COST);
+  assert.equal(state.growth.entertainment.pocket.greenhouse, true);
+  assert.equal(state.growth.entertainment.pocket.items.greenhouse, undefined);
+  assert.equal(state.growth.farm.plots[0].readyAt, now + 80000);
+
+  // 拥有温室大棚后，口袋奖池不再出现它。
+  Math.random = () => 0.35;
+  let second;
+  try {
+    second = await act(state, { op: 'pocket' });
+  } finally {
+    Math.random = original;
+  }
+  assert.equal(second.status, 200);
+  assert.notEqual(second.body.growthEvent.entertainment.item, 'greenhouse');
+  assert.ok(Object.hasOwn(POCKET_ITEMS, second.body.growthEvent.entertainment.item));
+  state = second.body.treasure;
+
+  // 大棚生效后新种的小麦成熟时间缩短 20%。
+  const clean = row();
+  clean.state.growth.farm.plots = [null, null, null, null, null, null];
+  put(clean);
+  state = await sync();
+  const planted = await post({ action: 'farm', revision: state.revision, item: { op: 'plant', slot: 0, crop: 'wheat' } });
+  assert.equal(planted.status, 200);
+  const plot = planted.body.treasure.growth.farm.plots[0];
+  assert.equal(plot.readyAt - Date.now(), 10 * 60 * 1000 * 0.8);
+});
+
+test('小院娱乐：刮刮乐 10 沙币一张，三连中奖金额与九宫格一致，奖金入账', async t => {
+  const { act, sync } = await funYard(t);
+  let state = await sync();
+  const original = Math.random;
+  try {
+    Math.random = () => 0.9;
+    const won = await act(state, { op: 'scratch' });
+    assert.equal(won.status, 200);
+    const info = won.body.growthEvent.entertainment;
+    assert.equal(info.kind, 'scratch');
+    assert.ok(info.prize > 0);
+    assert.equal(won.body.treasure.coins, 100 - SCRATCH_COST + info.prize);
+    const lines = SCRATCH_LINES.filter(([a, b, c]) => info.grid[a] > 0 && info.grid[a] === info.grid[b] && info.grid[b] === info.grid[c]);
+    assert.equal(lines.length, 1);
+    assert.equal(info.grid[lines[0][0]], info.prize);
+    state = won.body.treasure;
+    Math.random = () => 0;
+    const lost = await act(state, { op: 'scratch' });
+    assert.equal(lost.status, 200);
+    const miss = lost.body.growthEvent.entertainment;
+    assert.equal(miss.prize, 0);
+    assert.equal(lost.body.treasure.coins, state.coins - SCRATCH_COST);
+    assert.ok(!SCRATCH_LINES.some(([a, b, c]) => miss.grid[a] > 0 && miss.grid[a] === miss.grid[b] && miss.grid[b] === miss.grid[c]));
+  } finally {
+    Math.random = original;
+  }
+});
+
+test('小院娱乐：刮刮乐规则不会生成意外多连，所有奖级都落在合法格子', () => {
+  for (let i = 0; i < 300; i += 1) {
+    const ticket = makeScratchTicket();
+    const lines = SCRATCH_LINES.filter(([a, b, c]) => ticket.grid[a] > 0 && ticket.grid[a] === ticket.grid[b] && ticket.grid[b] === ticket.grid[c]);
+    if (ticket.prize === 0) assert.equal(lines.length, 0);
+    else {
+      assert.equal(lines.length, 1);
+      assert.equal(ticket.grid[lines[0][0]], ticket.prize);
+    }
+  }
+});
+
+test('小院娱乐：物品盲盒 20 沙币开出采集物品，材料与工坊背包分别入账', async t => {
+  const { act, sync } = await funYard(t);
+  let state = await sync();
+  const original = Math.random;
+  try {
+    Math.random = () => 0.05;
+    const first = await act(state, { op: 'item-box' });
+    assert.equal(first.status, 200);
+    const info = first.body.growthEvent.entertainment;
+    assert.equal(info.kind, 'item-box');
+    assert.equal(info.id, 'wood');
+    assert.equal(info.qty, 5);
+    assert.equal(first.body.treasure.coins, 100 - ITEM_BOX_COST);
+    assert.equal(first.body.treasure.growth.materials.wood, 5);
+    state = first.body.treasure;
+
+    Math.random = () => 0.75;
+    const second = await act(state, { op: 'item-box' });
+    assert.equal(second.status, 200);
+    const next = second.body.growthEvent.entertainment;
+    assert.ok(ITEM_BOX_POOL.some(entry => entry.id === next.id));
+    assert.ok(next.qty >= 1);
+    assert.equal(second.body.treasure.coins, 100 - ITEM_BOX_COST * 2);
+    const bag = next.bag === 'survival' ? second.body.treasure.growth.survival.inventory : second.body.treasure.growth.materials;
+    assert.equal(bag[next.id], next.qty);
+    state = second.body.treasure;
+    assert.equal(state.growth.entertainment.itemBox.opened, 2);
+  } finally {
+    Math.random = original;
+  }
+});
+

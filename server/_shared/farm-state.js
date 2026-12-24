@@ -10,6 +10,7 @@ import {
 } from '../../tree/kitchen-rules.mjs';
 import { computeStats } from '../../tree/survival-rules.mjs';
 import { readEstate, upgradeSpeed } from '../../tree/estate-rules.mjs';
+import { readEntertainment } from '../../tree/entertainment-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
 const has = (obj, key) => typeof key === 'string' && Object.hasOwn(obj, key);
@@ -27,7 +28,9 @@ export function applyFarm(state, payload, now) {
   const estate = readEstate(state.growth.estate);
   const farmSpeed = upgradeSpeed(estate.upgrades.farm);
   const ranchSpeed = upgradeSpeed(estate.upgrades.ranch);
-  const cropMs = spec => Math.max(1000, Math.round(spec.growMs * (1 - farmSpeed)));
+  // 神奇口袋里的温室大棚永久再缩短 20% 作物成熟时间。
+  const greenhouse = readEntertainment(state.growth.entertainment).pocket.greenhouse;
+  const cropMs = spec => Math.max(1000, Math.round(spec.growMs * (1 - farmSpeed) * (greenhouse ? 0.8 : 1)));
   const produceMs = spec => Math.max(1000, Math.round(spec.produceMs * (1 - ranchSpeed)));
 
   if (op === 'cook' || op === 'serve' || op === 'prepare-serve') {

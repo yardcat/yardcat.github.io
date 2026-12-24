@@ -15,13 +15,13 @@
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.51.4">
-  <link rel="stylesheet" href="./growth.css?v=2.16.0">
-  <script type="module" src="./garden.js?v=3.69.0"></script>
+  <link rel="stylesheet" href="./growth.css?v=2.17.0">
+  <script type="module" src="./garden.js?v=3.70.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.69.0" hidden>v3.69.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.70.0" hidden>v3.70.0</span>
     </header>
 
     <div class="garden-layout">
@@ -478,10 +478,6 @@
         </svg>
 
         <div class="scene-depth" id="scene-depth">
-          <a class="garden-prop yard-doll" id="doll-entry" href="/doll/" data-ground=".965" aria-label="进入沙沙娃娃机，每次抓取 5 沙币">
-            <img data-foot src="./yard-art/doll-machine.webp?v=1" alt="" width="360" height="480" draggable="false">
-            <span aria-hidden="true">娃娃机</span>
-          </a>
           <svg class="garden-prop yard-swing-svg" id="yard-swing" data-ground=".96" viewBox="-60 -28 120 110" aria-hidden="true">
             <g id="swing-plank" transform="translate(-22 64) rotate(-6)" style="display:none">
               <rect width="45" height="8" rx="2" fill="#d59658" stroke="#795235" stroke-width="2"/>
@@ -733,27 +729,13 @@
             <span class="quick-menu-icon" aria-hidden="true">🔨</span>
             <span>工坊与合成</span>
           </button>
-          <button class="quick-menu-item" id="menu-open-farm" type="button">
-            <span class="quick-menu-icon" aria-hidden="true">🌾</span>
-            <span>菜圃种植</span>
-            <span class="visit-log-dot" id="menu-farm-dot" aria-hidden="true" hidden></span>
-          </button>
-          <button class="quick-menu-item" id="menu-open-kitchen" type="button">
-            <span class="quick-menu-icon" aria-hidden="true">🍲</span>
-            <span>沙沙饭店</span>
-          </button>
-          <button class="quick-menu-item" id="menu-open-ranch" type="button">
-            <span class="quick-menu-icon" aria-hidden="true">🐄</span>
-            <span>牧场伙伴</span>
-            <span class="visit-log-dot" id="menu-ranch-dot" aria-hidden="true" hidden></span>
-          </button>
-          <button class="quick-menu-item" id="menu-open-house" type="button">
-            <span class="quick-menu-icon" aria-hidden="true">🏠</span>
-            <span id="menu-house-label">沙沙的小房子</span>
-          </button>
           <button class="quick-menu-item" id="menu-open-estate" type="button">
             <span class="quick-menu-icon" aria-hidden="true">⛲</span>
             <span>小院营造</span>
+          </button>
+          <button class="quick-menu-item" id="menu-open-entertainment" type="button">
+            <span class="quick-menu-icon" aria-hidden="true">🎪</span>
+            <span>娱乐</span>
           </button>
           <a class="quick-menu-item" href="/farm/">
             <svg class="quick-menu-icon" viewBox="0 0 32 24" aria-hidden="true">
@@ -1198,6 +1180,25 @@
     </div>
     <div id="estate-body" class="sv-body fm-dialog-body"></div>
     <p id="estate-status" class="sv-status" role="status" aria-atomic="true"></p>
+  </dialog>
+
+  <dialog id="entertainment-dialog" class="sv-dialog entertainment-dialog" aria-labelledby="entertainment-title">
+    <div class="liu-dialog-top ent-dialog-top">
+      <h2 id="entertainment-title">小院娱乐</h2>
+      <span class="ent-coin-chip" aria-label="当前沙币"><strong id="entertainment-coins">0</strong> 沙币</span>
+      <button type="button" id="entertainment-close" class="fm-dialog-close" aria-label="关闭小院娱乐">×</button>
+    </div>
+    <div class="growth-subtabs ent-tabs" role="tablist" aria-label="娱乐项目">
+      <button type="button" class="growth-subtab" role="tab" data-ent-tab="wheel" aria-selected="true">美食大转盘</button>
+      <button type="button" class="growth-subtab" role="tab" data-ent-tab="gourmet" aria-selected="false">美食盲盒</button>
+      <button type="button" class="growth-subtab" role="tab" data-ent-tab="pocket" aria-selected="false">神奇口袋</button>
+      <button type="button" class="growth-subtab" role="tab" data-ent-tab="scratch" aria-selected="false">刮刮乐</button>
+      <button type="button" class="growth-subtab" role="tab" data-ent-tab="itembox" aria-selected="false">物品盲盒</button>
+      <button type="button" class="growth-subtab" role="tab" data-ent-tab="wish" aria-selected="false">许愿池</button>
+      <button type="button" class="growth-subtab" role="tab" data-ent-tab="doll" aria-selected="false">娃娃机</button>
+    </div>
+    <div id="entertainment-body" class="sv-body fm-dialog-body"></div>
+    <p id="entertainment-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 
   <dialog id="shasha-house-dialog" class="sv-dialog house-dialog" aria-label="沙沙的小房子">

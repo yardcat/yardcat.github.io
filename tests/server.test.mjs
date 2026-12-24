@@ -155,7 +155,8 @@ describe('沙沙娃娃机', () => {
 
   it('小院入口指向机柜，图标和 39 张玩偶图片均可独立加载', async () => {
     const html = await (await fetch(BASE + '/tree/')).text();
-    assert.match(html, /id="doll-entry"[^>]*href="\/doll\/"/);
+    assert.doesNotMatch(html, /id="doll-entry"/);
+    assert.match(html, /data-ent-tab="doll"/);
     const pictures = new Set();
     for (const url of ['/tree/yard-art/doll-machine.webp', ...DOLL_ITEMS.map(item => item.image)]) {
       const response = await fetch(BASE + url);

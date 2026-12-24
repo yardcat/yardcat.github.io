@@ -13,7 +13,7 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.11';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.31.0';
+import { mountTreasure } from './treasure.js?v=3.32.0';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.14';
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.1';
 import { createVisitors } from './visitors.js?v=1.8.5';
@@ -24,8 +24,9 @@ import { createMeadowTexture } from './meadow.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.15';
 import { createSurvival } from './garden-survival.js?v=2.6.5';
-import { createFarm } from './garden-farm.js?v=1.14.4';
-import { createEstate } from './garden-estate.js?v=1.0.5';
+import { createFarm } from './garden-farm.js?v=1.15.0';
+import { createEstate } from './garden-estate.js?v=1.1.0';
+import { createEntertainment } from './garden-entertainment.js?v=1.1.0';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -730,20 +731,14 @@ const farm = createFarm(scene, {
   treasure: () => treasure, announce: growthBook.announce,
 });
 const estate = createEstate(scene, { treasure: () => treasure });
+const entertainment = createEntertainment(scene, { treasure: () => treasure });
 critters.setFields(farm.fields);
 document.querySelector('#menu-open-pouch')?.addEventListener('click', () => treasure.openPouch());
 document.querySelector('#menu-open-guests')?.addEventListener('click', () => growthBook.open('guests', null));
 document.querySelector('#menu-open-survival')?.addEventListener('click', () => survival.openLiu(survival.hasBeast() ? 'defense' : 'magic'));
 document.querySelector('#menu-open-craft')?.addEventListener('click', () => growthBook.open('craft'));
-document.querySelector('#menu-open-farm')?.addEventListener('click', () => farm.open('farm'));
-document.querySelector('#menu-open-kitchen')?.addEventListener('click', () => farm.open('kitchen'));
-document.querySelector('#menu-open-ranch')?.addEventListener('click', () => farm.open('ranch'));
-document.querySelector('#menu-open-estate')?.addEventListener('click', () => estate.open('build'));
-document.querySelector('#menu-open-house')?.addEventListener('click', () => {
-  treasure.putAwayTools();
-  if (survival.isHouseBuilt()) survival.openHouse();
-  else growthBook.open('build');
-});
+document.querySelector('#menu-open-estate')?.addEventListener('click', () => estate.open());
+document.querySelector('#menu-open-entertainment')?.addEventListener('click', () => entertainment.open('wheel'));
 const treasure = mountTreasure(scene, isTreeAt, {
   onGrowth: growthBook.accept,
   onGrowthEvent: growthBook.reward,
@@ -751,6 +746,7 @@ const treasure = mountTreasure(scene, isTreeAt, {
   onSurvival: survival.accept,
   onFarm: farm.accept,
   onEstate: (saved, time) => estate.accept(saved, time),
+  onEntertainment: (saved, time) => entertainment.accept(saved, time),
   onServerTime: seasons.syncClock,
   onStocking: rect => {
     const box = scene.getBoundingClientRect();

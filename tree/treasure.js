@@ -176,6 +176,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     hooks.onSurvival?.(saved, serverTime);
     hooks.onFarm?.(saved, serverTime);
     hooks.onEstate?.(saved, serverTime);
+    hooks.onEntertainment?.(saved, serverTime);
     // 首屏的庭院快照跟着宝箱同步一起回来，省掉一次独立的云函数调用（见 load() 的 withFeed）。
     if (result.feed) hooks.onFeed?.(result.feed);
   }
@@ -291,6 +292,15 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       return hooks.onGrowthError?.(message);
     }
     return change('estate', item, status ?? feedback);
+  }
+
+  function entertainment(item, status) {
+    if (changing || !saved) {
+      const message = changing ? '宝箱正在更新，请稍后再试。' : '请先同步后院。';
+      if (status) status.textContent = message;
+      return hooks.onGrowthError?.(message);
+    }
+    return change('entertainment', item, status ?? feedback);
   }
 
   function quotaNow() {
@@ -1166,5 +1176,5 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   }
 
   syncThrottled();
-  return { sync, syncThrottled, grow, survive, farm, estate, putAwayTools, openPouch, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
+  return { sync, syncThrottled, grow, survive, farm, estate, entertainment, putAwayTools, openPouch, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
 }
