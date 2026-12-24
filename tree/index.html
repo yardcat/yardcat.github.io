@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.51.9">
-  <link rel="stylesheet" href="./growth.css?v=2.19.0">
-  <script type="module" src="./garden.js?v=3.72.0"></script>
+  <link rel="stylesheet" href="./style.css?v=3.51.10">
+  <link rel="stylesheet" href="./growth.css?v=2.20.1">
+  <script type="module" src="./garden.js?v=3.73.1"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.72.0" hidden>v3.72.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.73.1" hidden>v3.73.1</span>
     </header>
 
     <div class="garden-layout">
@@ -1194,11 +1194,18 @@
       <button type="button" id="entertainment-close" class="fm-dialog-close" aria-label="关闭小院娱乐">×</button>
     </div>
     <div class="ent-menu">
-      <button type="button" id="entertainment-open-doll" class="ent-doll-launch" aria-haspopup="dialog" aria-controls="entertainment-doll">
-        <span class="ent-doll-icon" aria-hidden="true">🧸</span>
-        <strong>沙沙娃娃机</strong>
-        <span class="ent-doll-arrow" aria-hidden="true">↗</span>
-      </button>
+      <div class="ent-arcades">
+        <button type="button" id="entertainment-open-doll" class="ent-doll-launch" aria-haspopup="dialog" aria-controls="entertainment-doll">
+          <span class="ent-doll-icon" aria-hidden="true">🧸</span>
+          <strong>沙沙娃娃机</strong>
+          <span class="ent-doll-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button type="button" id="entertainment-open-pusher" class="ent-doll-launch ent-pusher-launch" aria-haspopup="dialog" aria-controls="entertainment-pusher">
+          <span class="ent-doll-icon" aria-hidden="true"><i></i></span>
+          <strong>3D 推筹码</strong>
+          <span class="ent-doll-arrow" aria-hidden="true">↗</span>
+        </button>
+      </div>
       <div class="ent-tabs" role="tablist" aria-label="娱乐项目">
         <button type="button" id="ent-tab-wheel" role="tab" data-ent-tab="wheel" aria-controls="entertainment-body" aria-selected="true"><span aria-hidden="true">🎡</span>美食大转盘</button>
         <button type="button" id="ent-tab-gourmet" role="tab" data-ent-tab="gourmet" aria-controls="entertainment-body" aria-selected="false"><span aria-hidden="true">🍱</span>美食盲盒</button>
@@ -1214,6 +1221,10 @@
 
   <dialog id="entertainment-doll" class="ent-doll-dialog" aria-label="沙沙娃娃机">
     <button type="button" id="entertainment-close-doll" class="ent-doll-close" aria-label="返回小院娱乐" title="返回小院娱乐" autofocus>×</button>
+  </dialog>
+
+  <dialog id="entertainment-pusher" class="ent-doll-dialog ent-pusher-dialog" aria-label="3D 推筹码">
+    <button type="button" id="entertainment-close-pusher" class="ent-doll-close" aria-label="返回小院娱乐" title="返回小院娱乐" autofocus>×</button>
   </dialog>
 
   <dialog id="shasha-house-dialog" class="sv-dialog house-dialog" aria-label="沙沙的小房子">

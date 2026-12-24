@@ -131,6 +131,22 @@ describe('静态资源', () => {
   });
 });
 
+describe('银杏推筹机', () => {
+  it('娱乐菜单只包含启动入口，打开时机柜页面与两套渲染资源均可访问', async () => {
+    const home = await (await fetch(BASE + '/tree/')).text();
+    assert.match(home, /id="entertainment-open-pusher"[^>]+aria-controls="entertainment-pusher"/);
+    assert.doesNotMatch(home, /src="[^"]*pusher\//);
+    const page = await fetch(BASE + '/tree/pusher/?embed=1');
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /<canvas id="table"/);
+    for (const file of ['game.js', 'art.js', 'machine.mjs', 'scene.js', 'flat-view.js', 'style.css', '../../pond/vendor/three-r180.js']) {
+      const response = await fetch(new URL(file, page.url), { method: 'HEAD' });
+      assert.equal(response.status, 200, file);
+      assert.match(response.headers.get('content-type'), file.endsWith('.css') ? /text\/css/ : /javascript/, file);
+    }
+  });
+});
+
 describe('沙沙娃娃机', () => {
   it('短入口、目录入口和游戏资源可访问，未登记的文件不开放', async () => {
     const response = await fetch(BASE + '/doll', { redirect: 'manual' });

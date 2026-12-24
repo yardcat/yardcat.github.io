@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#062628">
+  <title>3D 推筹码 · 沙沙的后院</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css?v=1.0.1">
+</head>
+<body>
+  <main tabindex="-1">
+    <header>
+      <h1>
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <path fill="currentColor" d="M21 33C13 23 0 27 1 17Q3 11 10 9L15 16 13 7Q17 3 21 4L22 18 24 4Q30 4 34 9L30 18 36 11Q43 13 43 20C41 26 31 24 23 33Z"/>
+          <path d="M22 32q0 6 7 8" stroke="currentColor" stroke-width="2.5" fill="none"/>
+        </svg>
+        银杏推筹机
+      </h1>
+      <button id="view" type="button" title="切换视角 (V)" aria-label="俯视视角" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-6 10 6-10 6ZM2 15l10 6 10-6"/></svg>
+        <span>俯视</span>
+      </button>
+      <button id="help" type="button" aria-label="玩法说明" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 1 1 6 3.45Q12 12.5 12 15M12 19v.3"/></svg>
+      </button>
+      <a id="back" href="/tree/" aria-label="返回小院">×</a>
+    </header>
+    <div class="meters">
+      <div>剩余筹码<strong id="stock">—</strong></div>
+      <div>本局得分<strong id="score">0</strong></div>
+      <div>本机最高<strong id="best">0</strong></div>
+    </div>
+    <section id="stage" aria-label="推筹码机">
+      <canvas id="table" tabindex="0" aria-label="点按投筹码，拖动后松手投放。键盘左右方向键瞄准，空格或回车投放。"></canvas>
+      <div id="effects" aria-hidden="true"></div>
+      <div id="loading" role="status">正在摆放筹码…</div>
+    </section>
+    <div class="console">
+      <div class="legend">
+        <span><canvas data-value="10" aria-hidden="true"></canvas>10</span>
+        <span><canvas data-value="30" aria-hidden="true"></canvas>30</span>
+        <span><canvas data-value="50" aria-hidden="true"></canvas>50</span>
+        <span><span id="lane">中槽</span> <b>×2</b></span>
+      </div>
+      <p id="tip" role="status" aria-atomic="true"></p>
+      <div class="keys">
+        <button id="left" type="button" aria-label="向左瞄准" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <button id="drop" type="button" title="按住连续投放" disabled>
+          <svg viewBox="0 0 28 28" aria-hidden="true"><ellipse cx="14" cy="8" rx="11" ry="4.5"/><path d="M3 8v11c0 6 22 6 22 0V8M3 13.5c0 6 22 6 22 0"/></svg>
+          <span>投一枚</span>
+        </button>
+        <button id="right" type="button" aria-label="向右瞄准" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </main>
+  <footer><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a></footer>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">怎么玩</h2>
+    <p>每局 <b id="supply"></b> 枚，免费玩，不消耗沙币。</p>
+    <p>点台面投一枚，或左右拖动瞄准，松手投放。也可以用两侧箭头选位置，按住「投一枚」连续投放。</p>
+    <p>趁推板伸出，把筹码投进后排空位。推板回收时，上层筹码会被挤下，再由下一推送进前方的收集槽。</p>
+    <p>金色 10 分，青色 30 分，红色 50 分。亮灯的槽得<b>双倍分</b>。有筹码入槽后，推板退到底时换槽亮灯。</p>
+    <p>键盘用 ← → 瞄准，空格投放，V 切换视角。</p>
+    <form method="dialog"><button autofocus>继续游戏</button></form>
+  </dialog>
+  <dialog id="result" aria-labelledby="summary">
+    <h2 id="summary">本局得分</h2>
+    <strong id="total"></strong>
+    <p id="receipt"></p>
+    <div id="breakdown"></div>
+    <button id="again" type="button" autofocus>再来一局</button>
+  </dialog>
+  <script type="module" src="./game.js?v=1.1.0"></script>
+</body>
+</html>

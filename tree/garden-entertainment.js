@@ -38,8 +38,6 @@ export function createEntertainment(scene, hooks) {
   const status = document.getElementById('entertainment-status');
   const coinsNode = document.getElementById('entertainment-coins');
   const tabs = [...document.querySelectorAll('[data-ent-tab]')];
-  const dollDialog = document.getElementById('entertainment-doll');
-  const dollLauncher = document.getElementById('entertainment-open-doll');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let snapshot = null;
   let clockOffset = 0;
@@ -665,24 +663,28 @@ export function createEntertainment(scene, hooks) {
       next.focus();
     });
   }
-  let dollFrame;
-  dollLauncher?.addEventListener('click', () => {
-    if (!dollDialog || dollDialog.open) return;
-    // 离开时卸载游戏，让下一次打开重新同步机柜和余额。
-    dollFrame?.remove();
-    dollFrame = el('iframe', 'ent-doll-frame');
-    dollFrame.src = '/doll/?embed=1';
-    dollFrame.title = '沙沙娃娃机';
-    dollDialog.append(dollFrame);
-    dollDialog.showModal();
-  });
-  document.getElementById('entertainment-close-doll')?.addEventListener('click', () => dollDialog?.close());
-  dollDialog?.addEventListener('close', () => {
-    if (dollDialog.open) return;
-    dollFrame?.remove();
-    dollFrame = null;
-    if (dialog?.open) dollLauncher?.focus();
-  });
+  function bindArcade(id, url) {
+    const game = document.getElementById('entertainment-' + id);
+    const launcher = document.getElementById('entertainment-open-' + id);
+    launcher?.addEventListener('click', () => {
+      if (!game || game.open) return;
+      // 只在进入机柜后加载 3D 资源，退出时连同渲染循环一起卸载。
+      game.querySelector('iframe')?.remove();
+      const frame = el('iframe', 'ent-doll-frame');
+      frame.title = game.getAttribute('aria-label');
+      frame.src = url;
+      game.append(frame);
+      game.showModal();
+    });
+    document.getElementById('entertainment-close-' + id)?.addEventListener('click', () => game?.close());
+    game?.addEventListener('close', () => {
+      if (game.open) return;
+      game.querySelector('iframe')?.remove();
+      if (dialog?.open) launcher?.focus();
+    });
+  }
+  bindArcade('doll', '/doll/?embed=1');
+  bindArcade('pusher', '/tree/pusher/?embed=1');
   document.getElementById('entertainment-close')?.addEventListener('click', () => dialog?.close());
   dialog?.addEventListener('click', event => {
     if (event.target !== dialog) return;

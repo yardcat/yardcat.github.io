@@ -3585,7 +3585,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .estate-merchant-info { display: flex; align-items: center; gap: .45rem; }
 .estate-merchant-info .treasure-icon { --treasure-icon-size: 2.4rem; }
 
-/* 小院娱乐：美食大转盘、美食盲盒、神奇口袋、刮刮乐、物品盲盒、许愿池和娃娃机。 */
+/* 小院娱乐 */
 .entertainment-dialog { width: min(38rem, 100% - 1.2rem); }
 .ent-dialog-top { flex: none; justify-content: flex-start; }
 .ent-dialog-top h2 { flex: 1 1 auto; min-width: 0; margin: 0; font: 750 clamp(1.05rem, 4.6vw, 1.2rem) var(--serif); letter-spacing: .06em; }
@@ -3609,17 +3609,24 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   padding: .65rem var(--book-pad, 1rem) .65rem;
   border-bottom: 1px solid var(--ios-glass-edge-soft, var(--ui-line));
 }
+.ent-arcades {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4rem;
+}
 .ent-doll-launch {
   display: flex;
   align-items: center;
-  gap: .65rem;
+  gap: clamp(.25rem, 1.5vw, .65rem);
   width: 100%;
-  padding: .45rem .75rem;
+  padding: .45rem clamp(.35rem, 1.6vw, .75rem);
   border: 1px solid #8f637e;
   border-radius: .95rem;
   background: linear-gradient(112deg, #412739, #63364c 72%, #79474e);
   color: #fff4df;
   font: inherit;
+  font-size: clamp(.8rem, 3.6vw, 1rem);
+  white-space: nowrap;
   text-align: start;
   cursor: pointer;
 }
@@ -3634,6 +3641,33 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   font-size: 1.3rem;
 }
 .ent-doll-arrow { margin-inline-start: auto; color: #ffdf9f; font-size: 1.3rem; }
+.ent-pusher-launch { background: linear-gradient(112deg, #103b3c, #17625c); border-color: #427c6a; }
+.ent-pusher-launch:hover { background: linear-gradient(112deg, #174948, #257269); }
+.ent-pusher-launch i {
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  aspect-ratio: 1;
+  border: 1px solid #ffe5a1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#ffedb3 0deg 18deg, #c47c22 18deg 45deg);
+  box-shadow: 0 2px #89481c, 0 4px 4px #0a1c25a3;
+  transform: rotate(-16deg) scaleY(.85);
+}
+.ent-pusher-launch i::before {
+  content: '★';
+  width: 72%;
+  border-radius: 50%;
+  background: #ffdb7e;
+  color: #ae5b1f;
+  text-align: center;
+  font: .75rem/1rem system-ui;
+}
+@media (max-width: 360px) {
+  .ent-doll-arrow { display: none; }
+  .ent-doll-launch { justify-content: center; }
+  .ent-doll-icon { width: 1.75rem; }
+}
 .ent-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3951,6 +3985,21 @@ dialog.ent-doll-dialog {
   cursor: pointer;
 }
 .ent-doll-close:hover { background: #533249; }
+.garden-page body > #entertainment-pusher {
+  background: #062628;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* 游戏覆盖全屏，避免每帧还要为下面的玻璃菜单采样、模糊整座小院。 */
+.garden-page body > #entertainment-pusher::backdrop {
+  background: #062628;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body:has(> #entertainment-pusher[open]) #entertainment-dialog { visibility: hidden; }
+.ent-pusher-dialog .ent-doll-close { background: #103837; border-color: #edd29275; color: #ffe8b0; }
+.ent-pusher-dialog .ent-doll-close:hover { background: #235650; }
 @media (prefers-reduced-motion: reduce) {
   .ent-box-art span, .ent-pocket-star { animation: none; }
 }
