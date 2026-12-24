@@ -1,7 +1,7 @@
 import {
   GOURMET_COST, GOURMET_LIMIT, GOURMET_TIERS, ITEM_BOX_COST, ITEM_BOX_POOL, POCKET_COST, POCKET_ITEMS,
   SCRATCH_COST, WHEEL_COST, WHEEL_DISH_COPY, WHEEL_MAX_SPINS, WHEEL_ROTATE_MS, wheelItems, wheelSlot,
-} from './entertainment-rules.mjs?v=1.1.0';
+} from './entertainment-rules.mjs?v=1.2.0';
 import {
   MERCHANT_ROTATE_MS, WHEEL_COST as ESTATE_WHEEL_COST, WHEEL_REFRESH_COST, WHEEL_ROTATE_MS as ESTATE_WHEEL_ROTATE_MS,
   merchantOffers, merchantSlot, wheelPrizes, wheelSlot as estateWheelSlot,
@@ -159,7 +159,7 @@ export function createEntertainment(scene, hooks) {
     actions.append(spin);
     body.append(actions);
     body.append(el('p', 'growth-hint',
-      `本轮剩余 ${remaining}/${WHEEL_MAX_SPINS} 次 · 每整点随机换一批饭店菜品 · 转到的菜品直接放上沙沙饭店备餐架。当前沙币：${coins()}。`));
+      `本轮剩余 ${remaining}/${WHEEL_MAX_SPINS} 次 · 每整点随机换一批菜圃田园菜品（只用种植作物与树果） · 转到的菜品直接放上沙沙饭店备餐架。当前沙币：${coins()}。`));
   }
 
   function spinWheel() {

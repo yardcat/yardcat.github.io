@@ -26,7 +26,15 @@ export const WHEEL_DISH_COPY = Object.fromEntries(
     id, name: recipe.name, glyph: KITCHEN_DISH_GLYPHS[id] ?? '🍲', price: recipe.price,
   }]),
 );
-export const WHEEL_POOL = Object.keys(KITCHEN_RECIPES);
+// 转盘只出菜圃/果园种得出的田园菜：食材必须全是可种植作物（苹果、小麦这类）或树果，
+// 牛奶、蛋、肉、松露等牧场与采集产物不上转盘。
+const WHEEL_INGREDIENTS = new Set([
+  ...Object.keys(CROPS).filter(id => (CROPS[id].sellCoins ?? 0) > 0),
+  'fruit',
+]);
+export const WHEEL_POOL = Object.entries(KITCHEN_RECIPES)
+  .filter(([, recipe]) => Object.keys(recipe.needs).every(key => WHEEL_INGREDIENTS.has(key)))
+  .map(([id]) => id);
 
 function mulberry32(seed) {
   let t = seed >>> 0;
@@ -125,7 +133,7 @@ export function makeFusionDish(rng = Math.random, id = '') {
 }
 
 // ---------- 3. 哆啦A梦的神奇口袋 ----------
-export const POCKET_COST = 20;
+export const POCKET_COST = 80;
 export const POCKET_ITEMS = {
   fertilizer: {
     id: 'fertilizer', name: '强力化肥', glyph: '🧪', weight: 20,
@@ -176,9 +184,9 @@ export function drawPocketItem(hasGreenhouse = false, rng = Math.random) {
 }
 
 // ---------- 4. 刮刮乐 ----------
-// 10 沙币一张，3×3 九宫格。横、竖、斜连成三个相同金额即中奖；
-// “谢谢惠顾”用 null 表示。返奖率约 60%，长期是沙币回收口。
-export const SCRATCH_COST = 10;
+// 20 沙币一张，3×3 九宫格。横、竖、斜连成三个相同金额即中奖；
+// “谢谢惠顾”用 null 表示。奖池期望约 5.95 沙币，返奖约三成，长期是沙币回收口。
+export const SCRATCH_COST = 20;
 export const SCRATCH_LINES = [
   [0, 1, 2], [3, 4, 5], [6, 7, 8],
   [0, 3, 6], [1, 4, 7], [2, 5, 8],

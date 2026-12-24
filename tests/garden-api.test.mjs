@@ -874,7 +874,7 @@ test('小院娱乐：神奇口袋道具生效，温室大棚唯一且永久加�
   assert.equal(plot.readyAt - Date.now(), 10 * 60 * 1000 * 0.8);
 });
 
-test('小院娱乐：刮刮乐 10 沙币一张，三连中奖金额与九宫格一致，奖金入账', async t => {
+test('小院娱乐：刮刮乐 20 沙币一张，三连中奖金额与九宫格一致，奖金入账', async t => {
   const { act, sync } = await funYard(t);
   let state = await sync();
   const original = Math.random;
