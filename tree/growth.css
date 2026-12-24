@@ -1923,6 +1923,13 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 .plot-crop { width: 22.5%; }
 .plot-crop svg, .ranch-critter svg { display: block; width: 100%; height: auto; transform-origin: center 88%; }
+.ranch-animal-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  transform-origin: center 78%;
+}
 .plot-crop.is-ready svg, .plot-crop.is-ready.farm-fruit-sprite {
   animation: fm-crop-pulse 1.6s ease-in-out infinite alternate;
   filter: drop-shadow(0 0 4px #ffe77f88);
@@ -1932,16 +1939,15 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .yard-ranch-herd[data-size="2"] .ranch-critter { width: 23%; }
 .yard-ranch-herd[data-size="5"] .ranch-critter { width: 18%; }
 .yard-ranch-herd:is([data-size="6"], [data-size="7"], [data-size="8"]) .ranch-critter { width: 16%; }
-.ranch-critter:is(.is-hen, .is-duck, .is-rabbit) .farm-svg-art { width: 82%; margin-inline: auto; }
 .ranch-critter.is-sheep:nth-child(odd), .ranch-critter.is-cow:nth-child(even),
 .ranch-critter:is(.is-pig, .is-goose):nth-child(even) { scale: -1 1; }
 .ranch-critter.is-sheep:nth-child(odd) .ranch-bubble, .ranch-critter.is-cow:nth-child(even) .ranch-bubble,
 .ranch-critter:is(.is-pig, .is-goose):nth-child(even) .ranch-bubble { scale: -1 1; }
 .ranch-critter.is-cow svg { animation: fm-cow-sway 2.8s ease-in-out infinite alternate; }
-.ranch-critter:is(.is-goose, .is-goat, .is-duck, .is-pig) svg { animation: fm-cow-sway 3.2s ease-in-out infinite alternate; }
 .ranch-critter.is-sheep svg { animation: fm-sheep-hop 2.4s ease-in-out infinite; }
-.ranch-critter:is(.is-rabbit, .is-hen) svg { animation: fm-sheep-hop 2.6s ease-in-out infinite; }
-.ranch-critter:nth-child(even) svg { animation-delay: -.9s; }
+.ranch-critter:is(.is-goose, .is-goat, .is-duck, .is-pig) .ranch-animal-art { animation: fm-cow-sway 3.2s ease-in-out infinite alternate; }
+.ranch-critter:is(.is-rabbit, .is-hen) .ranch-animal-art { animation: fm-sheep-hop 2.6s ease-in-out infinite; }
+.ranch-critter:nth-child(even) .ranch-animal-art { animation-delay: -.9s; }
 .ranch-bubble {
   position: absolute;
   left: 24%;
@@ -1985,7 +1991,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 @keyframes fm-cow-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
 @keyframes fm-sheep-hop { 0%, 80%, 100% { transform: translateY(0); } 90% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) {
-  .plot-crop.is-ready svg, .plot-crop.is-ready.farm-fruit-sprite, .yard-ranch-herd .ranch-critter svg, .ranch-bubble { animation: none; }
+  .plot-crop.is-ready svg, .plot-crop.is-ready.farm-fruit-sprite, .ranch-critter .ranch-animal-art, .ranch-bubble { animation: none; }
 }
 
 .sv-badge.is-farm { background: linear-gradient(150deg, #6dc45f, #2f8b4e); }
@@ -2166,8 +2172,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 .ranch-back { padding: .48rem .85rem; }
 .ranch-machine {
   position: absolute;
-  left: 10%;
-  top: 29%;
+  translate: -50% -92%;
   width: 14%;
   background: none;
   border: 0;

@@ -50,8 +50,16 @@ function cropArt(id, stage) {
   return sprite(stage === 'sprout' ? 6 : stage === 'growing' ? 7 : SPRITE_CROPS[id]);
 }
 function animalArt(kind, alternate) {
-  if (kind !== 'cow' && kind !== 'sheep') return svgArt(ranchAnimalSvg(kind));
-  return sprite((kind === 'cow' ? 8 : 10) + Number(alternate));
+  if (kind === 'cow' || kind === 'sheep') return sprite((kind === 'cow' ? 8 : 10) + Number(alternate));
+  const art = el('img', 'ranch-animal-art');
+  art.alt = '';
+  art.decoding = 'async';
+  art.src = new URL(`./yard-art/ranch/${kind}.webp?v=1`, import.meta.url).href;
+  return art;
+}
+
+function animalThumb(kind) {
+  return kind === 'cow' || kind === 'sheep' ? ranchAnimalSvg(kind) : animalArt(kind, false);
 }
 
 function el(tag, cls, text) {
@@ -87,9 +95,17 @@ const HERD_SPOTS = [
   [[174, 166], [276, 172], [98, 230], [224, 234], [347, 239], [157, 303], [273, 309], [395, 298]],
 ];
 
+const FEEDER_SPOT = [116, 178];
+
 function placeAt(node, [x, y]) {
   node.style.left = x / FIELD_SIZE.width * 100 + '%';
   node.style.top = y / FIELD_SIZE.height * 100 + '%';
+}
+
+function placeInPen(node, spot) {
+  placeAt(node, spot);
+  // 同一牧场层内按落脚点排序，前面的动物可以遮住后面的机器。
+  node.style.zIndex = String(spot[1]);
 }
 
 export function createFarm(scene, hooks) {
@@ -180,7 +196,8 @@ export function createFarm(scene, hooks) {
   feeder.hidden = true;
   feeder.append(ranchFeederSvg());
   feeder.setAttribute('aria-haspopup', 'dialog');
-  pen.node.append(feeder);
+  placeInPen(feeder, FEEDER_SPOT);
+  pen.contents.append(feeder);
   const kitchen = createKitchen(depthLayer, { now, getSnapshot: () => snapshot, open: slot => open('kitchen', null, null, slot), run, el, btn, fmtLeft });
 
   function syncSceneProps() {
@@ -229,7 +246,7 @@ export function createFarm(scene, hooks) {
         wrap.setAttribute('aria-haspopup', 'dialog');
         wrap.setAttribute('aria-label', RANCH_ANIMALS[animal.kind].name + (ready[i] ? '，可以收取' : animal.fed ? '，生产中' : '，等你喂食'));
         wrap.append(animalArt(animal.kind, i % 2 === 1));
-        placeAt(wrap, slots[i]);
+        placeInPen(wrap, slots[i]);
         if (ready[i] || !animal.fed) {
           const bubble = el('i', 'ranch-bubble' + (ready[i] ? '' : ' is-hungry'), ready[i] ? RANCH_ANIMALS[animal.kind].productGlyph : '🌾');
           bubble.setAttribute('aria-hidden', 'true');
@@ -237,7 +254,8 @@ export function createFarm(scene, hooks) {
         }
         return wrap;
       });
-      pen.contents.replaceChildren(...animals);
+      for (const animal of pen.contents.querySelectorAll('.ranch-critter')) animal.remove();
+      feeder.before(...animals);
       pen.updateCount(readyGoods, `，已有 ${animals.length} 只，共可养 ${RANCH_CAPACITY} 只`);
     }
     if (menuFarmDot) {
@@ -461,7 +479,7 @@ export function createFarm(scene, hooks) {
         const spec = RANCH_ANIMALS[animal.kind];
         const row = el('div', 'growth-row');
         const thumb = el('span', 'fm-animal-thumb');
-        thumb.append(ranchAnimalSvg(animal.kind));
+        thumb.append(animalThumb(animal.kind));
         const info = el('div');
         info.append(el('strong', '', spec.name));
         row.append(thumb, info);
@@ -491,7 +509,7 @@ export function createFarm(scene, hooks) {
       const unlocked = isAnimalUnlocked(f, spec.id);
       const row = el('div', 'growth-row');
       const thumb = el('span', 'fm-animal-thumb');
-      thumb.append(ranchAnimalSvg(spec.id));
+      thumb.append(animalThumb(spec.id));
       const info = el('div');
       info.append(el('strong', '', `${spec.name} · ${spec.cost} 沙币`),
         el('small', '', `约 ${Math.round(spec.produceMs * speedRatio / 60000)} 分钟收取${spec.productName}，售价 ${spec.productPrice} 沙币`),
