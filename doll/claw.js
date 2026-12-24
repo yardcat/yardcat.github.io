@@ -1,5 +1,5 @@
 import { bake, box, cord, cylinder, group, light, oval, paint, ring, tau } from './model.js?v=1.0.3';
-import { SAFE, SHELF, FINGERS, TIP, WINCH, fingerAngle } from './physics.mjs?v=1.2.0';
+import { SAFE, SHELF, FINGERS, TIP, WINCH, fingerAngle } from './physics.mjs?v=1.3.0';
 
 const steel = paint(0xd8e3ed, .176, .82);
 const rubber = paint(0x352830, .48, .15);

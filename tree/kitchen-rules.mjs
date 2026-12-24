@@ -12,6 +12,14 @@ export const KITCHEN_PATIENCE = 12 * 60 * MIN;
 export const KITCHEN_FINE = 30;
 export const KITCHEN_DISH_LIMIT = 99;
 
+export const MEAL_PATIENCE = 60 * MIN;
+const MEAL_STARTS = [12 * 60 * MIN, 17 * 60 * MIN];
+const MEAL_DURATION = 10 * MIN;
+const MEAL_STEP = 2 * MIN;
+const MEAL_ARRIVALS = MEAL_STARTS.flatMap(start =>
+  Array.from({ length: MEAL_DURATION / MEAL_STEP }, (_, i) => start + i * MEAL_STEP));
+// 整点订单沿用刻钟 ID。饭点订单用独立编号，旧档的结账记录仍能匹配。
+const MEAL_SLOT_BASE = 1_000_000_000;
 // 菜名可改，旧菜的 ID 和图集位置需保留，避免备餐架上的成品丢失。
 export const KITCHEN_RECIPES = {
   scallopedCake: { name: '烤饼', needs: { wheat: 1 }, price: 20 },
@@ -75,6 +83,7 @@ const GUESTS = [
   ['袁隆平', '农业科学家', 'scallopedCake', '田里我都转了一趟，该轮到这张单了吧？'],
   ['川端康成', '诺贝尔文学奖', 'berryMilk', '窗边的光都挪远了，奶昔可以端来了吗？'],
 ];
+export const KITCHEN_GUEST_COUNT = GUESTS.length;
 const RECIPE_IDS = Object.keys(KITCHEN_RECIPES);
 
 function dailySchedule(now, daytimeInterval, nightInterval = NIGHT_INTERVAL) {
@@ -109,8 +118,45 @@ function schedule(now, hourlyAfter = -1) {
   return { ...hourly, sequence: hourly.sequence + lastLegacy.sequence - lastHourly.sequence };
 }
 
+const midnightAt = now => Math.floor((now + BEIJING_OFFSET) / DAY) * DAY - BEIJING_OFFSET;
+
+export function kitchenMealWindow(now) {
+  const midnight = midnightAt(now);
+  const offset = now - midnight;
+  const active = MEAL_STARTS.find(start => offset >= start && offset < start + MEAL_DURATION);
+  const next = MEAL_STARTS.find(start => start > offset) ?? DAY + MEAL_STARTS[0];
+  return { start: active === undefined ? null : midnight + active,
+    end: active === undefined ? null : midnight + active + MEAL_DURATION, next: midnight + next };
+}
+
+function nextMealArrival(now) {
+  const midnight = midnightAt(now);
+  return midnight + (MEAL_ARRIVALS.find(arrival => arrival > now - midnight) ?? DAY + MEAL_ARRIVALS[0]);
+}
+
+function lastMealArrival(now) {
+  const midnight = midnightAt(now);
+  for (let index = MEAL_ARRIVALS.length - 1; index >= 0; index -= 1) {
+    if (midnight + MEAL_ARRIVALS[index] <= now) return midnight + MEAL_ARRIVALS[index];
+  }
+  return midnight - DAY + MEAL_ARRIVALS.at(-1);
+}
+
+function mealSequence(now, arrivals = MEAL_ARRIVALS) {
+  const midnight = midnightAt(now);
+  const day = (midnight + BEIJING_OFFSET) / DAY;
+  return day * arrivals.length + arrivals.filter(arrival => arrival <= now - midnight).length;
+}
+
+function isMealArrival(time, since, arrivals = MEAL_ARRIVALS) {
+  return time > since && arrivals.includes(time - midnightAt(time));
+}
+
 export function nextKitchenArrival(now, kitchen) {
-  return schedule(now, kitchen?.hourlyAfter).next;
+  const normal = schedule(now, kitchen?.hourlyAfter).next;
+  const mealAfter = kitchen?.mealAfter;
+  if (!Number.isSafeInteger(mealAfter)) return normal;
+  return Math.min(normal, nextMealArrival(Math.max(now, mealAfter)));
 }
 
 const count = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
@@ -132,24 +178,51 @@ export function readKitchen(saved, now) {
   // 第一次启用评分只接续旧版 45 分钟内的订单，不给早已离店的客人补差评。
   const previous = Number.isSafeInteger(saved?.reviewedThrough) ? saved.reviewedThrough : Math.max(-1, now - 45 * MIN);
   const reviewedThrough = Math.max(previous, schedule(now - KITCHEN_PATIENCE, hourlyAfter).arrival);
+  // 启用前已入座的客人继续沿用原等待时限，饭点差评独立结算，避免先到的普通客人挡住短单。
+  const mealAfter = Number.isSafeInteger(saved?.mealAfter) ? saved.mealAfter : now;
+  const previousMeal = Math.max(mealAfter, Number.isSafeInteger(saved?.mealReviewedThrough) ? saved.mealReviewedThrough : mealAfter);
+  const mealReviewedThrough = Math.max(previousMeal, lastMealArrival(now - MEAL_PATIENCE));
   // 用排期序号之差一次算完离线期间的到期桌数，再减掉已招待的桌数。
   let missed = schedule(reviewedThrough, hourlyAfter).sequence - schedule(previous, hourlyAfter).sequence;
+  const replacedAfter = Math.max(previous, mealAfter);
+  if (reviewedThrough > replacedAfter) {
+    missed -= mealSequence(reviewedThrough, MEAL_STARTS) - mealSequence(replacedAfter, MEAL_STARTS);
+  }
+  missed += mealSequence(mealReviewedThrough) - mealSequence(previousMeal);
   const served = [];
   for (const slot of new Set(Array.isArray(saved?.served) ? saved.served : [])) {
     if (!Number.isSafeInteger(slot)) continue;
-    const time = slot * SLOT_MS;
-    if (time <= previous || time > now || schedule(time, hourlyAfter).arrival !== time) continue;
-    if (time <= reviewedThrough) missed -= 1;
-    else served.push(slot);
+    if (slot >= MEAL_SLOT_BASE) {
+      const time = (slot - MEAL_SLOT_BASE) * MIN;
+      if (time <= previousMeal || time > now || !isMealArrival(time, mealAfter)) continue;
+      if (time <= mealReviewedThrough) missed -= 1;
+      else served.push(slot);
+    } else {
+      const time = slot * SLOT_MS;
+      if (time <= previous || time > now || isMealArrival(time, mealAfter, MEAL_STARTS)
+        || schedule(time, hourlyAfter).arrival !== time) continue;
+      if (time <= reviewedThrough) missed -= 1;
+      else served.push(slot);
+    }
   }
-  const badReviews = count(saved?.badReviews) + missed;
-  return { dishes, served, total: count(saved?.total), badReviews, reviewedThrough, hourlyAfter };
+  const badReviews = count(saved?.badReviews) + Math.max(0, missed);
+  return { dishes, served, total: count(saved?.total), badReviews, reviewedThrough, hourlyAfter, mealAfter, mealReviewedThrough };
 }
 
 export function kitchenOrder(slot, kitchen) {
   if (!Number.isSafeInteger(slot) || slot < 0) return null;
-  const { arrival, sequence } = schedule(slot * SLOT_MS, kitchen?.hourlyAfter);
-  if (arrival !== slot * SLOT_MS) return null;
+  const meal = slot >= MEAL_SLOT_BASE;
+  const mealAfter = kitchen?.mealAfter ?? Infinity;
+  const arrival = meal ? (slot - MEAL_SLOT_BASE) * MIN : slot * SLOT_MS;
+  let sequence;
+  if (meal) {
+    if (!isMealArrival(arrival, mealAfter)) return null;
+    sequence = mealSequence(arrival);
+  } else {
+    const normal = schedule(arrival, kitchen?.hourlyAfter);
+    if (normal.arrival !== arrival || isMealArrival(arrival, mealAfter, MEAL_STARTS)) return null;
+    sequence = normal.sequence;
+  }
   const index = sequence % GUESTS.length;
   const [name, group, favorite, complaint] = GUESTS[index];
   const candidates = RECIPE_IDS.filter(id => id !== favorite);
@@ -159,19 +232,29 @@ export function kitchenOrder(slot, kitchen) {
   if (count > 1) ids.push(candidates[second]);
   if (count > 2) ids.push(candidates[(second + 3) % candidates.length]);
   const price = ids.reduce((sum, id) => sum + KITCHEN_RECIPES[id].price, 0);
-  return { slot, index, arrival, expires: arrival + KITCHEN_PATIENCE, name, group, complaint, ids, price };
+  return { slot, index, arrival, expires: arrival + (meal ? MEAL_PATIENCE : KITCHEN_PATIENCE), meal, name, group, complaint, ids, price };
 }
 
 // 从等待窗口内的第一桌往后推，跨午夜也保留上一时段的订单。
 export function kitchenQueue(kitchen, now) {
   const result = [];
+  const served = new Set(kitchen?.served);
+  const hourlyAfter = kitchen?.hourlyAfter;
+  const mealAfter = kitchen?.mealAfter ?? Infinity;
   const after = Math.max(now - KITCHEN_PATIENCE, kitchen?.reviewedThrough ?? -1);
-  for (let time = nextKitchenArrival(after, kitchen); time <= now; time = nextKitchenArrival(time, kitchen)) {
-    if (time < 0) continue;
+  for (let time = schedule(after, hourlyAfter).next; time <= now; time = schedule(time, hourlyAfter).next) {
+    if (time < 0 || isMealArrival(time, mealAfter, MEAL_STARTS)) continue;
     const slot = time / SLOT_MS;
-    if (!kitchen?.served?.includes(slot)) result.push(kitchenOrder(slot, kitchen));
+    if (!served.has(slot)) result.push(kitchenOrder(slot, kitchen));
   }
-  return result;
+  if (mealAfter < now) {
+    const after = Math.max(now - MEAL_PATIENCE, kitchen?.mealReviewedThrough ?? mealAfter, mealAfter);
+    for (let time = nextMealArrival(after); time <= now; time = nextMealArrival(time)) {
+      const slot = MEAL_SLOT_BASE + time / MIN;
+      if (!served.has(slot)) result.push(kitchenOrder(slot, kitchen));
+    }
+  }
+  return result.sort((a, b) => a.expires - b.expires);
 }
 
 export function kitchenMood(order, now, ready) {

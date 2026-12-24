@@ -1,4 +1,4 @@
-import { createRound, SAFE } from './physics.mjs?v=1.2.0';
+import { createRound, GRIP_RULES_VERSION, SAFE } from './physics.mjs?v=1.3.0';
 import { DOLL_BY_ID, DOLL_ITEMS, PLAY_COST, PRIZES, TIERS, dollId } from '../tree/doll-rules.mjs?v=1.0.0';
 import { requestId, requestTreasure } from '../tree/shared-garden.js?v=3.5.5';
 import { createSound } from './sound.js?v=1.0.0';
@@ -154,7 +154,7 @@ function celebrate() {
   }
 }
 
-function onEvent(name) {
+function onEvent(name, detail) {
   sounds.play(name);
   dirty = true;
   if (name === 'lower') {
@@ -180,7 +180,10 @@ function onEvent(name) {
     updateCount();
   } else if (name === 'miss' || name === 'slip') {
     until = clock + 2.8;
-    result = name === 'slip' ? '差一点！等光圈变绿再下爪' : '抓空了，换个角度试试';
+    result = name === 'miss' ? '抓空了，换个角度试试'
+      : detail === 'lift' ? '夹住了，但提起时滑掉了！'
+        : detail === 'carry' ? '差一点，玩偶在搬运途中滑掉了！'
+          : '差一点！下爪时再对准一些';
   }
 }
 
@@ -260,7 +263,7 @@ async function grab() {
   byId('message').textContent = '正在投币…';
   const operation = {
     action: 'doll-grab', revision: wallet.revision, visitorHistory: 'paged',
-    item: { requestId: requestId(), turn: machine.turn, x: round.claw.x, z: round.claw.z },
+    item: { requestId: requestId(), turn: machine.turn, x: round.claw.x, z: round.claw.z, rulesVersion: GRIP_RULES_VERSION },
   };
   try {
     let data;
@@ -275,7 +278,7 @@ async function grab() {
     receipt = data.grab;
     accept(data, true);
     notifyGarden(data);
-    round.grab();
+    round.grab(receipt.slip);
   } catch (error) {
     if (!error.snapshot?.machine) {
       showProblem('暂时无法核对扣币和奖品，请重新加载查看宝箱。');
@@ -473,7 +476,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 async function openArcade() {
   try {
-    const [{ createScene }, data] = await Promise.all([import('./scene.js?v=1.2.0'), sync()]);
+    const [{ createScene }, data] = await Promise.all([import('./scene.js?v=1.3.0'), sync()]);
     if (!data.machine) throw new Error('娃娃机服务暂未就绪，请稍后重新加载。');
     accept(data);
     showKeepsakes();

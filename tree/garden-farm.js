@@ -5,7 +5,7 @@ import {
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchFeederSvg, ranchPenSvg,
 } from './farm-art.js?v=1.11.1';
-import { createKitchen } from './garden-kitchen.js?v=1.7.4';
+import { createKitchen } from './garden-kitchen.js?v=1.8.1';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
@@ -199,7 +199,7 @@ export function createFarm(scene, hooks) {
   feeder.setAttribute('aria-haspopup', 'dialog');
   placeInPen(feeder, FEEDER_SPOT);
   pen.contents.append(feeder);
-  const kitchen = createKitchen(depthLayer, { now, getSnapshot: () => snapshot, open: slot => open('kitchen', null, null, slot), run, el, btn, fmtLeft });
+  const kitchen = createKitchen(depthLayer, { now, getSnapshot: () => snapshot, open: slot => open('kitchen', null, null, slot), run, announce, el, btn, fmtLeft });
 
   function syncSceneProps() {
     const f = farmState();

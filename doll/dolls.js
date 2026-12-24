@@ -1,6 +1,6 @@
 import * as T from '../pond/vendor/three-r180.js?v=2.0.0';
 import { bake, cord, cylinder, group, mesh, oval as ellipsoid, paint, ring, sculpt, tau, texture } from './model.js?v=1.0.3';
-import { FINGERS } from './physics.mjs?v=1.2.0';
+import { FINGERS } from './physics.mjs?v=1.3.0';
 
 const cream = 0xffefd8, milk = 0xfff7e9, cocoa = 0x492531, ink = 0x27151e;
 const pink = 0xff939e, orange = 0xf2913f, mint = 0x3eaf98;

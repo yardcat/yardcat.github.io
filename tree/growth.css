@@ -2661,6 +2661,12 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   box-shadow: 0 .12rem .32rem #47332326;
 }
 .kitchen-queue-badge.is-urging { border-color: #c57e60; background: #fae0cc; color: #8a4131; }
+.kitchen-queue-badge.is-mealtime {
+  border-color: #b95335;
+  background: #ffdfab;
+  color: #7c321c;
+  box-shadow: 0 0 .58rem #ed904f78, 0 .12rem .32rem #47332326;
+}
 .kitchen-guest {
   position: absolute;
   right: calc(var(--q) * var(--field-width) * .102);
@@ -2790,6 +2796,24 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   gap: .2rem .55rem;
 }
 .kitchen-schedule, .kitchen-ticket-foot, .kitchen-fruit-select { justify-content: space-between; }
+.kitchen-meal-alert {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: .08rem .55rem;
+  margin: .25rem 0 .55rem;
+  padding: .53rem .68rem;
+  border: 1px solid var(--ui-gold-line);
+  border-inline-start: .22rem solid #d47a42;
+  border-radius: .75rem;
+  background: var(--ios-tint-gold, var(--ui-gold-tint));
+  color: var(--ios-tint-gold-ink, var(--ui-gold-ink));
+}
+.kitchen-meal-alert > small:last-child { grid-column: 1 / -1; }
+.kitchen-ticket.is-meal .kitchen-timer {
+  color: var(--ios-tint-gold-ink, var(--ui-gold-ink));
+  font-weight: 750;
+}
 .kitchen-schedule {
   padding: .38rem .65rem;
   border-radius: .8rem;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BIN, PRIZES, SAFE, FINGERS, fingerAngle, createRound, fillPile } from '../doll/physics.mjs';
+import { BIN, PRIZES, SAFE, FINGERS, fingerAngle, createRound, fillPile, planGripSlip } from '../doll/physics.mjs';
 import { DOLL_ITEMS, rollTier } from '../tree/doll-rules.mjs';
 
 function machine() {
@@ -100,6 +100,26 @@ test('空洞抓空、边缘滑落，原来的玩偶仍在机内且不计奖', ()
     assert.deepEqual(new Set(game.pile), all);
     assert.equal(game.held, null);
     assert.equal(game.prize, null);
+  }
+});
+
+test('已夹稳的玩偶可在提起或搬运途中脱爪，落回机柜且不给奖', () => {
+  for (const [roll, phase] of [[.05, 'lift'], [.16, 'carry']]) {
+    const { game, events, prizes } = machine();
+    const toy = game.target().toy;
+    const size = game.pile.length;
+    const slip = planGripSlip(game.target(), game.claw, () => roll);
+    assert.equal(slip.phase, phase);
+    game.grab(slip);
+    advanceTo(game, phase);
+    assert.equal(game.held, toy);
+    assert.ok(!game.pile.includes(toy));
+    advanceTo(game, 'aim');
+    assert.equal(events.filter(event => event === 'slip').length, 1);
+    assert.ok(!events.includes('drop'));
+    assert.deepEqual(prizes, []);
+    assert.equal(game.pile.length, size);
+    assert.ok(game.pile.includes(toy));
   }
 });
 

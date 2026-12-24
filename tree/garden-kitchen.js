@@ -2,8 +2,8 @@ import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.5.1';
 import { kitchenStallSvg } from './farm-art.js?v=1.11.1';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_FINE, KITCHEN_RECIPES, kitchenIngredients, kitchenMood, kitchenQueue,
-  kitchenRating, kitchenStock, nextKitchenArrival, planKitchenOrder, readKitchen,
-} from './kitchen-rules.mjs?v=1.7.0';
+  kitchenMealWindow, kitchenRating, kitchenStock, nextKitchenArrival, planKitchenOrder, readKitchen,
+} from './kitchen-rules.mjs?v=1.8.0';
 
 const DISH_IDS = Object.keys(KITCHEN_RECIPES);
 const MOOD_MARK = { new: '…', waiting: '…', urge: '!', ready: '✓' };
@@ -11,7 +11,7 @@ const clock = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 
-export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn, fmtLeft }) {
+export function createKitchen(depthLayer, { now, getSnapshot, open, run, announce, el, btn, fmtLeft }) {
   const body = document.getElementById('kitchen-body');
   const dialog = document.getElementById('kitchen-dialog');
   const reviews = document.getElementById('kitchen-reviews');
@@ -48,6 +48,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
   let panelKey = '';
   let cachedMinute;
   let cachedQueue;
+  let announcedMeal;
 
   for (const pick of tabs) pick.addEventListener('click', () => {
     if (tab !== pick.dataset.pane) switchTab(pick.dataset.pane);
@@ -68,10 +69,11 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
         return { ...order, ready, mood: kitchenMood(order, time, ready) };
       }) : [];
     }
-    return { kitchen, time, dishes, growth, queue: cachedQueue };
+    const meal = kitchen && Number.isSafeInteger(kitchen.mealAfter) ? kitchenMealWindow(time) : null;
+    return { kitchen, time, dishes, growth, queue: cachedQueue, meal };
   }
 
-  const keyFor = queue => queue.map(order => `${order.slot}:${order.index}:${order.mood[0]}`).join('|');
+  const keyFor = ({ meal, queue }) => `${meal?.start ?? ''}|${queue.map(order => `${order.slot}:${order.index}:${order.mood[0]}`).join('|')}`;
 
   function dishSprite(id) {
     const index = DISH_IDS.indexOf(id);
@@ -217,11 +219,17 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
     return panel;
   }
 
-  function renderOrders({ time, dishes, queue, kitchen, growth }) {
+  function renderOrders({ time, dishes, queue, kitchen, growth, meal }) {
     const next = nextKitchenArrival(time, kitchen);
+    if (meal?.start != null) {
+      const alert = el('div', 'kitchen-meal-alert');
+      alert.append(el('strong', '', '饭点到了'), timer(meal.end, '还有 ', time),
+        el('small', '', '十分钟内陆续来五桌，饭点客人只等一小时。'));
+      body.append(alert);
+    }
     const schedule = el('div', 'kitchen-schedule');
     schedule.append(el('strong', '', `下一位 ${clock.format(next)} 到店`), timer(next, '还有 ', time));
-    body.append(schedule, el('p', 'kitchen-hours', `上菜得好评。等满 12 小时未上菜，客人给差评并离店，每条扣 ${KITCHEN_FINE} 沙币，最低扣到 0。`));
+    body.append(schedule, el('p', 'kitchen-hours', `饭点客人等 1 小时，其他客人等 12 小时。超时给差评并离店，每条扣 ${KITCHEN_FINE} 沙币。`));
     if (!queue.length) {
       const empty = el('div', 'kitchen-empty');
       empty.append(dishSprite('carrotBun'), dishSprite('pumpkinPorridge'), dishSprite('fruitPie'),
@@ -229,11 +237,11 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
       body.append(empty);
     }
     for (const order of queue) {
-      const card = el('article', `kitchen-ticket is-${order.mood[0]}`);
+      const card = el('article', `kitchen-ticket is-${order.mood[0]}${order.meal ? ' is-meal' : ''}`);
       if (order.slot === focusOrder) card.classList.add('is-selected');
       const head = el('div', 'kitchen-ticket-head');
       const who = el('div', 'kitchen-ticket-who');
-      who.append(el('strong', '', order.name), el('span', '', order.group));
+      who.append(el('strong', '', order.name), el('span', '', order.meal ? `${order.group} · 饭点` : order.group));
       head.append(guestSprite(order.index, 'kitchen-guest-avatar'), who, timer(order.expires, '距差评 ', time));
       const requested = el('ul', 'kitchen-request');
       for (const id of order.ids) {
@@ -263,7 +271,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
       }
       body.append(card);
     }
-    body.append(el('p', 'kitchen-hours', '北京时间 00:00、03:00、06:00 各来一位，08:00 起每小时整点来一位。'));
+    body.append(el('p', 'kitchen-hours', '饭点为北京时间 12:00–12:10 和 17:00–17:10。'));
   }
 
   function renderRecipes({ growth, dishes, queue, time }) {
@@ -339,7 +347,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
 
   function render(data = view()) {
     if (!dialog.open) return;
-    panelKey = keyFor(data.queue);
+    panelKey = keyFor(data);
     if (prepSlot !== null && !data.queue.some(order => order.slot === prepSlot)) resetPrep();
     const focus = body.contains(document.activeElement) ? document.activeElement.dataset.kitchenFocus : null;
     for (const pick of tabs) {
@@ -364,15 +372,22 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
 
   function tick(refresh = false) {
     const data = view(refresh);
-    const { queue, time } = data;
-    const nextKey = keyFor(queue);
+    const { queue, time, meal } = data;
+    const nextKey = keyFor(data);
+    const mealtime = meal?.start != null;
+    if (mealtime && announcedMeal !== meal.start && !document.hidden) {
+      announcedMeal = meal.start;
+      announce?.('饭点到了！接下来会陆续来客，饭点这批只等一小时。');
+    }
     if (sceneKey !== nextKey) {
       sceneKey = nextKey;
       const first = queue[0];
-      badge.hidden = !first;
-      badge.textContent = first ? `${first.name} · ${queue.length} 桌` : '';
+      badge.hidden = !first && !mealtime;
+      badge.textContent = mealtime ? `饭点 · ${queue.length} 桌候餐` : first ? `${first.name} · ${queue.length} 桌` : '';
+      badge.classList.toggle('is-mealtime', mealtime);
       badge.classList.toggle('is-urging', Boolean(queue.some(order => order.mood[0] === 'urge')));
-      entry.setAttribute('aria-label', first ? `打开沙沙饭店，${first.name}等 ${queue.length} 桌客人` : '打开沙沙饭店');
+      entry.setAttribute('aria-label', mealtime ? `饭点到了，打开沙沙饭店，${queue.length} 桌候餐`
+        : first ? `打开沙沙饭店，${first.name}等 ${queue.length} 桌客人` : '打开沙沙饭店');
       queueLayer.hidden = !queue.length;
       visibility.disconnect();
       queueLayer.replaceChildren(...queue.map((order, index) => {

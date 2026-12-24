@@ -5,6 +5,7 @@ export const BIN = { x: -2.33, z: 1.36 };
 export const SHELF = { edge: -.83, height: .61 };
 export const CLAW_RANGE = { x: 2.39, z: 1.43 };
 export const SAFE = .30;
+export const GRIP_RULES_VERSION = 2;
 export const WINCH = 4.67;
 export const FINGERS = [-1, 3, 7].map((n, index) => {
   const angle = n * Math.PI / 6;
@@ -21,6 +22,19 @@ const STEP = 1 / 90;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
+
+export function planGripSlip(hit, claw, random = Math.random) {
+  // 超出绿圈仍按原接触规则滑落。绿圈内越偏心、搬得越远，越难夹稳。
+  if (!hit || hit.offset > SAFE) return null;
+  const edge = (hit.offset / SAFE) ** 1.4;
+  const travel = Math.min(1, Math.hypot(claw.x - BIN.x, claw.z - BIN.z) / 4.6);
+  const lift = .12 + .14 * edge;
+  const carry = (1 - lift) * travel * (.13 + .12 * edge + .08 * travel);
+  const roll = random();
+  if (roll < lift) return { phase: 'lift', at: mix(.39, .88, roll / lift) };
+  if (roll < lift + carry) return { phase: 'carry', at: mix(.18, .77, (roll - lift) / carry) };
+  return null;
+}
 
 // 夹指和橡胶垫的接触计算共用同一角度，贴近玻璃的一指先停止张开。
 export function fingerAngle(claw, finger) {
@@ -204,7 +218,7 @@ export function createRound(emit, { pile = fillPile(), onTimeout, restock = fill
     pinch: null, held: null, prize: null, flash: 0, target, grab, step,
   };
   let elapsed = 0, duration = 0, remaining = 30, physicsTime = 0, debt = 0;
-  let origin, contact, bottom, grip, slipped, landing;
+  let origin, contact, bottom, grip, plannedSlip, slipped, landing;
 
   // 取竖直射线最先碰到的表面，避免隔着上层抓到下面的玩偶。
   function target() {
@@ -225,13 +239,14 @@ export function createRound(emit, { pile = fillPile(), onTimeout, restock = fill
     origin = { ...claw };
   }
 
-  function grab() {
+  function grab(slip = null) {
     if (state.phase !== 'aim') return;
     state.moving = false;
     state.aiming = false;
     state.prize = null;
     state.flash = 0;
     contact = target();
+    plannedSlip = slip;
     slipped = false;
     const overBin = claw.x < -1.4 && claw.z > .36;
     bottom = Math.max(contact ? contact.toy.y + GRIP : 1.22, overBin ? 1.98 : 0,
@@ -293,6 +308,18 @@ export function createRound(emit, { pile = fillPile(), onTimeout, restock = fill
     p.z = z;
   }
 
+  function releaseHeld(reason) {
+    const toy = state.held;
+    toy.vx += grip.x * 2.1;
+    toy.vy = Math.min(.85, toy.vy);
+    toy.vz += grip.z * 2.1;
+    state.pile.push(toy);
+    state.held = null;
+    physicsTime = reason === 'edge' ? 1.15 : 1.4;
+    slipped = true;
+    emit('slip', reason);
+  }
+
   function drive(dt, dx, dz) {
     const speed = Math.hypot(dx, dz);
     state.moving = speed > .02;
@@ -318,6 +345,7 @@ export function createRound(emit, { pile = fillPile(), onTimeout, restock = fill
 
   function animate(dt) {
     elapsed += dt;
+    const motion = state.phase;
     const t = Math.min(1, elapsed / duration);
     const ease = smooth(t);
     // 用轨道缓动曲线的二阶导数驱动摆动，避免用帧差估算加速度导致低帧时抖动。
@@ -349,15 +377,7 @@ export function createRound(emit, { pile = fillPile(), onTimeout, restock = fill
         claw.open = mix(CLOSED, .78, smooth(clamp((t - start) / .23, 0, 1)));
       }
       if (state.held && contact.offset > SAFE && t > .54) {
-        const toy = state.held;
-        toy.vx += grip.x * 2.1;
-        toy.vy = Math.min(.85, toy.vy);
-        toy.vz += grip.z * 2.1;
-        state.pile.push(toy);
-        state.held = null;
-        physicsTime = 1.15;
-        slipped = true;
-        emit('slip');
+        releaseHeld('edge');
       }
       if (t === 1) {
         if (state.held) {
@@ -412,6 +432,14 @@ export function createRound(emit, { pile = fillPile(), onTimeout, restock = fill
     const support = state.phase === 'lower' || state.phase === 'close' ? contact : null;
     pendulum(claw, dt, ax, az, !!state.held, support, bottom);
     if (state.held) suspend(dt, ax, ay, az);
+    if (state.held && state.phase === motion && plannedSlip?.phase === motion) {
+      const easing = smooth(clamp((t - plannedSlip.at + .12) / .12, 0, 1));
+      claw.open = mix(CLOSED, .83, easing);
+      if (t >= plannedSlip.at) {
+        releaseHeld(motion);
+        if (motion === 'carry') phase('miss', 1.3);
+      }
+    }
     if (state.pinch) {
       pressPads(state.pinch, claw, dt, state.phase === 'close' || !!state.held);
       if (state.pinch.released > .35) state.pinch = null;

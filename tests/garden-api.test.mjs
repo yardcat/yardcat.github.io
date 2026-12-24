@@ -7,7 +7,7 @@ import { onRequest as barrage } from '../server/api/garden/barrage.js';
 import { onRequest as treasure } from '../server/api/garden/treasure.js';
 import { onRequest as comments } from '../server/api/comments.js';
 import { seasonIndex, stockingCount } from '../tree/season-schedule.mjs';
-import { BIN, SAFE } from '../doll/physics.mjs';
+import { BIN, GRIP_RULES_VERSION, SAFE } from '../doll/physics.mjs';
 import { dollId } from '../tree/doll-rules.mjs';
 import { CROPS } from '../tree/farm-rules.mjs';
 import { TREE_INGOT_ID, treeDropWindow } from '../tree/tree-drop-rules.mjs';
@@ -185,17 +185,18 @@ function dollRoom(coins) {
   const sync = () => post({ action: 'sync', withDoll: true, legacy: { coins, items: { 'doll-legendary-cat': 99 } } });
   const grab = (view, fields = {}) => post({
     action: 'doll-grab', revision: view.treasure.revision,
-    item: { x: 0, z: -.145, turn: view.machine.turn, requestId: UUID_A, ...fields },
+    item: { x: 0, z: -.145, turn: view.machine.turn, requestId: UUID_A, rulesVersion: GRIP_RULES_VERSION, ...fields },
   });
   return { kv, post, sync, grab };
 }
 
-test('娃娃机：机柜持久化，客户端无法指定奖品，扣币与入库原子提交，重发与并发不重复扣费', async () => {
+test('娃娃机：机柜持久化，客户端无法指定奖品，扣币与入库原子提交，重发与并发不重复扣费', async t => {
   const { post, sync, grab } = dollRoom(10);
   const { body: start } = await sync();
   assert.deepEqual(start.treasure.items, {});
   assert.equal(start.treasure.coins, 10);
   assert.deepEqual((await sync()).body.machine, start.machine);
+  t.mock.method(Math, 'random', () => .99);
   const expected = dollId(start.machine.pile.at(-1));
   const shots = await Promise.all([grab(start, { won: 'doll-legendary-cat', tier: 'legendary', price: 999 }), grab(start, { requestId: UUID_B })]);
   assert.deepEqual(shots.map(s => s.status).sort(), [200, 409]);
@@ -225,6 +226,7 @@ test('娃娃机：非法坐标不扣费、抓空和滑落各扣 5，余额不足
   const { body: start } = await sync();
   assert.equal((await grab(start, { x: 5 })).status, 400);
   assert.equal((await grab(start, { z: '0' })).status, 400);
+  assert.equal((await grab(start, { rulesVersion: 1 })).body.code, 'doll_version');
   const { body: miss } = await grab(start, BIN);
   assert.equal(miss.treasure.coins, 9);
   assert.equal(miss.grab.won, null);
@@ -240,7 +242,22 @@ test('娃娃机：非法坐标不扣费、抓空和滑落各扣 5，余额不足
   assert.equal(denied.body.treasure.coins, 4);
 });
 
-test('娃娃机：抓完最后一只自动补满，普通、稀有、传说各按 20、50、100 出售且不能重复出售', async () => {
+test('娃娃机：搬运滑落由服务端结算，重发保留脱爪阶段和时机', async t => {
+  const { sync, grab } = dollRoom(10);
+  const { body: start } = await sync();
+  t.mock.method(Math, 'random', () => .16);
+  const { status, body } = await grab(start, { slip: null });
+  assert.equal(status, 200);
+  assert.equal(body.grab.slip.phase, 'carry');
+  assert.equal(body.grab.won, null);
+  assert.equal(body.treasure.coins, 5);
+  assert.equal(body.machine.pile.length, start.machine.pile.length);
+  assert.deepEqual(body.treasure.items, {});
+  assert.deepEqual((await grab(start)).body.grab, body.grab);
+});
+
+test('娃娃机：抓完最后一只自动补满，普通、稀有、传说各按 20、50、100 出售且不能重复出售', async t => {
+  t.mock.method(Math, 'random', () => .99);
   for (const [tier, price] of [['normal', 20], ['rare', 50], ['legendary', 100]]) {
     const { kv, sync, post, grab } = dollRoom(5);
     const { body: start } = await sync();

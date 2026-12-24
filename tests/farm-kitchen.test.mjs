@@ -6,7 +6,9 @@ import {
   CROPS, FARM_PRODUCTS, FEEDER_CAPACITY, FEEDER_PRICE, FRUIT_LIST, MEAT_YIELD, RANCH_ANIMALS,
   animalReady, isCropUnlocked, readFarm,
 } from '../tree/farm-rules.mjs';
-import { KITCHEN_PATIENCE, kitchenMood, kitchenQueue, kitchenRating, nextKitchenArrival, readKitchen } from '../tree/kitchen-rules.mjs';
+import {
+  KITCHEN_PATIENCE, MEAL_PATIENCE, kitchenMealWindow, kitchenMood, kitchenQueue, kitchenRating, nextKitchenArrival, readKitchen,
+} from '../tree/kitchen-rules.mjs';
 import { computeStats } from '../tree/survival-rules.mjs';
 
 const at = time => Date.parse(`2026-12-23T${time}:00+08:00`);
@@ -215,7 +217,7 @@ test('来客依次点 1–3 道不重复的菜，等候会催菜并最终离店'
 });
 
 test('整桌上菜算好评，满 12 小时未上菜只记一次差评，旧档不追扣', () => {
-  const start = readKitchen({ dishes: { fruitPie: 2 } }, NOW);
+  const start = readKitchen({ dishes: { fruitPie: 2 }, mealAfter: NOW + 3 * 86400000 }, NOW);
   assert.equal(kitchenRating(start), 5);
   const [served, waiting] = kitchenQueue(start, NOW);
   start.served.push(served.slot);
@@ -229,6 +231,26 @@ test('整桌上菜算好评，满 12 小时未上菜只记一次差评，旧档�
   assert.deepEqual(readKitchen(after, waiting.expires), after);
   assert.equal(readKitchen(after, waiting.expires + 86400000).badReviews, 20);
   assert.equal(after.dishes.fruitPie, 2);
+});
+
+test('饭点来五桌，已上菜的桌不记差评，普通客人的等待期照旧', () => {
+  const kitchen = readKitchen(undefined, at('11:30'));
+  const queue = kitchenQueue(kitchen, at('12:09'));
+  const meal = queue.filter(order => order.meal);
+  assert.deepEqual(meal.map(order => order.arrival), ['12:00', '12:02', '12:04', '12:06', '12:08'].map(at));
+  assert.equal(new Set(queue.map(order => order.slot)).size, queue.length);
+  assert.ok(meal.every(order => order.expires - order.arrival === MEAL_PATIENCE));
+  assert.ok(queue.some(order => order.arrival === at('11:00') && order.expires === at('23:00')));
+  assert.equal(nextKitchenArrival(at('12:00'), kitchen), at('12:02'));
+  assert.deepEqual(kitchenMealWindow(at('17:00')), { start: at('17:00'), end: at('17:10'), next: at('12:00') + 86400000 });
+  assert.equal(kitchenMealWindow(at('17:10')).start, null);
+
+  kitchen.served.push(meal[1].slot);
+  const firstLate = readKitchen(kitchen, at('13:00'));
+  assert.equal(firstLate.badReviews, kitchen.badReviews + 1);
+  const allLate = readKitchen(firstLate, at('13:08'));
+  assert.equal(allLate.badReviews, kitchen.badReviews + 4);
+  assert.deepEqual(readKitchen(allLate, at('13:08')), allLate);
 });
 
 test('树果蛋糕同时核对采集、农场和牧场库存，缺料时不扣任何原料', () => {
