@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.51.4">
-  <link rel="stylesheet" href="./growth.css?v=2.17.1">
-  <script type="module" src="./garden.js?v=3.70.2"></script>
+  <link rel="stylesheet" href="./style.css?v=3.51.5">
+  <link rel="stylesheet" href="./growth.css?v=2.17.6">
+  <script type="module" src="./garden.js?v=3.70.8"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.70.2" hidden>v3.70.2</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.70.8" hidden>v3.70.8</span>
     </header>
 
     <div class="garden-layout">
@@ -478,6 +478,7 @@
         </svg>
 
         <div class="scene-depth" id="scene-depth">
+          <button type="button" id="tree-drop" class="garden-prop tree-drop" aria-label="捡起落宝" hidden><span aria-hidden="true"></span></button>
           <svg class="garden-prop yard-swing-svg" id="yard-swing" data-ground=".96" viewBox="-60 -28 120 110" aria-hidden="true">
             <g id="swing-plank" transform="translate(-22 64) rotate(-6)" style="display:none">
               <rect width="45" height="8" rx="2" fill="#d59658" stroke="#795235" stroke-width="2"/>
@@ -631,15 +632,18 @@
           </svg>
           <canvas class="leaf-layer" id="ground-leaves" aria-hidden="true"></canvas>
           <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
-          <button type="button" class="shasha-walker" id="shasha-walker" aria-label="和沙沙说话，查看体力与技能" aria-haspopup="dialog" aria-controls="shasha-dialog" hidden>
+          <button type="button" class="shasha-walker" id="shasha-walker" aria-label="点击沙沙，安排采集" aria-haspopup="dialog" aria-controls="shasha-dialog" hidden>
             <span class="shasha-walk-sway"><span class="shasha-walk-sprite"></span></span>
+            <span class="shasha-work-tag" aria-hidden="true">沙沙 · 监工</span>
           </button>
           <button type="button" class="yard-liu-guard" id="liu-guard" data-pose="idle" data-facing="1" aria-label="护卫柳随风，查看战备与防卫" aria-haspopup="dialog" aria-controls="liu-dialog" title="护卫 · 柳随风">
             <span class="liu-guard-bars" id="liu-guard-bars" aria-hidden="true">
               <span class="liu-bar is-hp"><span class="liu-bar-track"><i id="liu-hp-fill"></i></span><b id="liu-hp-text">—</b></span>
               <span class="liu-bar is-mp"><span class="liu-bar-track"><i id="liu-mp-fill"></i></span><b id="liu-mp-text">—</b></span>
+              <span class="liu-bar is-sta"><span class="liu-bar-track"><i id="liu-sta-fill"></i></span><b id="liu-sta-text">—</b></span>
             </span>
             <span class="liu-guard-sprite" aria-hidden="true"></span>
+            <span class="liu-work-tool" aria-hidden="true"></span>
             <span class="liu-greeting" role="status" aria-atomic="true"></span>
             <span class="liu-guard-tag" id="liu-guard-tag">护卫 · 柳随风</span>
           </button>
@@ -790,7 +794,7 @@
           <div class="debug-row"><label for="debug-outfit-shasha">沙沙</label><select id="debug-outfit-shasha" data-debug-outfit="shasha"><option value="follow">跟随实际</option><option value="default">原样</option><option value="shasha-hanfu">汉服</option></select></div>
           <div class="debug-row"><label for="debug-outfit-dog">旺财</label><select id="debug-outfit-dog" data-debug-outfit="dog"><option value="follow">跟随实际</option><option value="default">原样</option><option value="dog-suit">西装</option><option value="dog-hanfu">汉服</option></select></div>
           <div class="debug-row"><label for="debug-outfit-cat">猫咪</label><select id="debug-outfit-cat" data-debug-outfit="cat"><option value="follow">跟随实际</option><option value="default">原样</option><option value="cat-suit">西装</option><option value="cat-hanfu">汉服</option></select></div>
-          <div class="debug-row"><label for="debug-outfit-tree">树木</label><select id="debug-outfit-tree" data-debug-outfit="tree"><option value="follow">跟随实际</option><option value="default">银杏</option><option value="tree-maple">枫树</option><option value="tree-cherry">樱花树</option><option value="tree-money">摇钱树</option><option value="tree-gold">金钱树</option><option value="tree-ginseng">人参果树</option></select></div>
+          <div class="debug-row"><label for="debug-outfit-tree">树木</label><select id="debug-outfit-tree" data-debug-outfit="tree"><option value="follow">跟随实际</option><option value="default">银杏</option><option value="tree-maple">枫树</option><option value="tree-cherry">樱花树</option><option value="tree-money">元宝树</option><option value="tree-gold">金钱树</option><option value="tree-ginseng">人参果树</option></select></div>
         </details>
         <details>
           <summary>全部道具 <b id="debug-goods-total"></b></summary>
@@ -1188,17 +1192,27 @@
       <span class="ent-coin-chip" aria-label="当前沙币"><strong id="entertainment-coins">0</strong> 沙币</span>
       <button type="button" id="entertainment-close" class="fm-dialog-close" aria-label="关闭小院娱乐">×</button>
     </div>
-    <div class="growth-subtabs ent-tabs" role="tablist" aria-label="娱乐项目">
-      <button type="button" class="growth-subtab" role="tab" data-ent-tab="wheel" aria-selected="true">美食大转盘</button>
-      <button type="button" class="growth-subtab" role="tab" data-ent-tab="gourmet" aria-selected="false">美食盲盒</button>
-      <button type="button" class="growth-subtab" role="tab" data-ent-tab="pocket" aria-selected="false">神奇口袋</button>
-      <button type="button" class="growth-subtab" role="tab" data-ent-tab="scratch" aria-selected="false">刮刮乐</button>
-      <button type="button" class="growth-subtab" role="tab" data-ent-tab="itembox" aria-selected="false">物品盲盒</button>
-      <button type="button" class="growth-subtab" role="tab" data-ent-tab="wish" aria-selected="false">许愿池</button>
-      <button type="button" class="growth-subtab" role="tab" data-ent-tab="doll" aria-selected="false">娃娃机</button>
+    <div class="ent-menu">
+      <button type="button" id="entertainment-open-doll" class="ent-doll-launch" aria-haspopup="dialog" aria-controls="entertainment-doll">
+        <span class="ent-doll-icon" aria-hidden="true">🧸</span>
+        <strong>沙沙娃娃机</strong>
+        <span class="ent-doll-arrow" aria-hidden="true">↗</span>
+      </button>
+      <div class="ent-tabs" role="tablist" aria-label="娱乐项目">
+        <button type="button" id="ent-tab-wheel" role="tab" data-ent-tab="wheel" aria-controls="entertainment-body" aria-selected="true"><span aria-hidden="true">🎡</span>美食大转盘</button>
+        <button type="button" id="ent-tab-gourmet" role="tab" data-ent-tab="gourmet" aria-controls="entertainment-body" aria-selected="false"><span aria-hidden="true">🍱</span>美食盲盒</button>
+        <button type="button" id="ent-tab-pocket" role="tab" data-ent-tab="pocket" aria-controls="entertainment-body" aria-selected="false"><span aria-hidden="true">✨</span>神奇口袋</button>
+        <button type="button" id="ent-tab-scratch" role="tab" data-ent-tab="scratch" aria-controls="entertainment-body" aria-selected="false"><span aria-hidden="true">🎟️</span>刮刮乐</button>
+        <button type="button" id="ent-tab-itembox" role="tab" data-ent-tab="itembox" aria-controls="entertainment-body" aria-selected="false"><span aria-hidden="true">🎁</span>物品盲盒</button>
+        <button type="button" id="ent-tab-wish" role="tab" data-ent-tab="wish" aria-controls="entertainment-body" aria-selected="false"><span aria-hidden="true">⛲</span>许愿池</button>
+      </div>
     </div>
-    <div id="entertainment-body" class="sv-body fm-dialog-body"></div>
+    <div id="entertainment-body" class="sv-body fm-dialog-body" role="tabpanel" aria-labelledby="ent-tab-wheel" tabindex="0"></div>
     <p id="entertainment-status" class="sv-status" role="status" aria-atomic="true"></p>
+  </dialog>
+
+  <dialog id="entertainment-doll" class="ent-doll-dialog" aria-label="沙沙娃娃机">
+    <button type="button" id="entertainment-close-doll" class="ent-doll-close" aria-label="返回小院娱乐" title="返回小院娱乐" autofocus>×</button>
   </dialog>
 
   <dialog id="shasha-house-dialog" class="sv-dialog house-dialog" aria-label="沙沙的小房子">
@@ -1221,7 +1235,7 @@
 
   <dialog id="shasha-dialog" class="sv-dialog" aria-label="沙沙状态与技能">
     <div class="liu-dialog-top shasha-dialog-top">
-      <strong class="shasha-dialog-label">沙沙 · 体力与技能</strong>
+      <strong class="shasha-dialog-label">沙沙 · 采集安排</strong>
       <button type="button" id="shasha-close" aria-label="关闭沙沙菜单">×</button>
     </div>
     <div id="shasha-body" class="sv-body"></div>

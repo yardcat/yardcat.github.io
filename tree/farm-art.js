@@ -1,4 +1,4 @@
-import { FARM_GRID_SIZE, FARM_PLOTS } from './farm-rules.mjs?v=1.5.0';
+import { FARM_GRID_SIZE, FARM_PLOTS } from './farm-rules.mjs?v=1.5.1';
 
 // 菜圃、牧场围栏、作物和牛羊的绘本插画。
 let fmSeq = 0;

@@ -342,17 +342,16 @@ export function applyFarm(state, payload, now) {
     if (spec.stamina <= 0 && spec.hp <= 0 && spec.mana <= 0) return fail('这件东西不能吃哦。');
     if (!(farm.products[id] > 0)) return fail('仓库里没有这件食物了。');
     const sv = state.growth.survival;
-    if (!sv) return fail('沙沙状态未就绪，请先同步。');
+    if (!sv) return fail('柳随风状态未就绪，请先同步。');
     const stats = computeStats(sv);
     farm.products[id] -= 1;
     if (farm.products[id] === 0) delete farm.products[id];
-    const parts = [];
+    const liuParts = [];
     if (spec.stamina) {
       const st = spec.stamina + stats.foodBonus;
       sv.stamina = Math.min(stats.maxStamina, sv.stamina + st);
-      parts.push(`沙沙体力+${st}`);
+      liuParts.push(`体力+${st}`);
     }
-    const liuParts = [];
     if (spec.hp) {
       sv.hp = Math.min(stats.maxHp, sv.hp + spec.hp);
       liuParts.push(`生命+${spec.hp}`);
@@ -361,8 +360,7 @@ export function applyFarm(state, payload, now) {
       sv.mana = Math.min(stats.maxMana, sv.mana + spec.mana);
       liuParts.push(`法力+${spec.mana}`);
     }
-    if (liuParts.length) parts.push(`柳随风${liuParts.join('、')}`);
-    return msg(`享用了${spec.name}：${parts.join('，')}！`);
+    return msg(`柳随风享用了${spec.name}：${liuParts.join('、')}！`);
   }
 
   return fail('不支持这项农田牧场操作。');

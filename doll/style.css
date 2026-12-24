@@ -341,8 +341,17 @@ dialog p { margin-top: .6em; color: #865553; font-size: 14px; }
   #shelf { flex-direction: row; gap: 3px; }
   #wallet { top: 36%; }
 }
-/* 嵌入娱乐弹窗时把操作条叠在画面角落，让机柜占满整个舞台。 */
-@media (min-width: 860px) {
+/* 独立游戏弹窗右上角有关闭按钮，给它留出工具栏空间。 */
+html.is-embed main { padding-bottom: var(--bottom); }
+html.is-embed nav { padding-inline-end: 58px; }
+@media (max-aspect-ratio: 1/1) {
+  html.is-embed #stage { flex: 1 1 auto; height: auto; }
+}
+@media (max-width: 900px) and (min-aspect-ratio: 11/10) {
+  html.is-embed #shelf { top: 0; }
+}
+/* 宽屏下将操作条叠在画面边缘，让机柜占满舞台。 */
+@media (min-width: 860px) and (min-aspect-ratio: 11/10) {
   html.is-embed main { padding: 0; justify-content: stretch; }
   html.is-embed #stage { position: absolute; inset: 0; width: 100%; height: 100%; }
   html.is-embed #stage::before { bottom: 0; }
@@ -352,19 +361,22 @@ dialog p { margin-top: .6em; color: #865553; font-size: 14px; }
     top: max(8px, env(safe-area-inset-top));
     left: 0;
     width: 100%;
-    padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    padding-block: 0;
+    padding-inline-start: max(12px, env(safe-area-inset-left));
     margin: 0;
   }
   html.is-embed #wallet {
     position: absolute;
     z-index: 3;
     left: max(12px, env(safe-area-inset-left));
+    top: auto;
     bottom: max(10px, env(safe-area-inset-bottom));
     margin: 0;
   }
   html.is-embed #message {
     position: absolute;
     z-index: 3;
+    left: auto;
     right: max(12px, env(safe-area-inset-right));
     bottom: max(10px, env(safe-area-inset-bottom));
     margin: 0;

@@ -1,4 +1,5 @@
 import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime } from '../../tree/season-schedule.mjs';
+import { TREE_DROP_KINDS, TREE_INGOT_ID, TREE_INGOT_PRICE, treeDropWindow } from '../../tree/tree-drop-rules.mjs';
 import { TREASURE_GROUP_NAMES } from '../../tree/garden-copy.mjs';
 import { ENTRY_FEE as MATCH_ENTRY_FEE, TICKET_ID as MATCH_TICKET } from '../../tree/shasha-match-engine.mjs';
 import { isSupportedRulesVersion } from '../../tree/mahjong-rules.mjs';
@@ -42,6 +43,7 @@ const RARITY_SHARE = { 1: 40, 2: 30, 3: 15, 4: 10, 5: 5 };
 const prices = {
   ...Object.fromEntries(loot.map(([id, price]) => [id, price])), ...liuGiftPrices,
   ...Object.fromEntries(DOLL_ITEMS.map(({ id, price }) => [id, price])),
+  [TREE_INGOT_ID]: TREE_INGOT_PRICE,
 };
 const treasureSets = [
   { id: 'night-outfit', items: ['lingerie', 'panties'] },
@@ -143,6 +145,7 @@ async function adopt(store, legacy, now, extra = []) {
   delete local.goods[MATCH_TICKET];
   // 旧浏览器的免费抓取记录只能纪念，不能迁入可出售的共享库存。
   for (const { id } of DOLL_ITEMS) delete local.items[id];
+  delete local.items[TREE_INGOT_ID];
   const states = [local, ...extra];
   try {
     for (const row of await store.list()) states.push(readState(row.state, now));
@@ -225,7 +228,7 @@ function visitPage(row, before) {
 async function operateTreasure(store, input) {
   const { action, revision, item, before, visitorHistory } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'entertainment', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'claim-tree-drop', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'entertainment', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
   if (action === 'doll-grab' && !validGrab(item)) return fail(400, '请重新瞄准玩偶。');
   if (action !== 'sync' && action !== 'visits' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'visits' && before !== undefined && (!Number.isSafeInteger(before) || before < 0)) return fail(400, '无效的访客记录页码。');
@@ -238,6 +241,7 @@ async function operateTreasure(store, input) {
   if (action === 'use' && (typeof item !== 'string' || ['hotpot', 'mahjong-ticket', MATCH_TICKET].includes(item) || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
   if (action === 'claim-visitor' && (!Number.isSafeInteger(item) || item < 0)) return fail(400, '找不到这次拜访。');
   if (action === 'claim-stocking' && !Number.isSafeInteger(item)) return fail(400, '找不到这双圣诞袜。');
+  if (action === 'claim-tree-drop' && (!Number.isSafeInteger(item?.at) || !Object.values(TREE_DROP_KINDS).includes(item.kind))) return fail(400, '找不到这份落宝。');
   if (action === 'estate' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少小院操作。');
   if (action === 'entertainment' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少娱乐操作。');
   if (action === 'buy-skin' || action === 'equip-skin') {
@@ -320,6 +324,7 @@ async function operateTreasure(store, input) {
   let claimed;
   let soldFor;
   let grab;
+  let treeDrop;
   if (action === 'doll-grab') {
     grab = playDoll(state, item);
     if (grab.error) return reply(409, state, grab);
@@ -406,7 +411,26 @@ async function operateTreasure(store, input) {
     const equipped = { ...wardrobe.equipped };
     if (outfit) equipped[pet] = item;
     else delete equipped[pet];
+    if (pet === 'tree' && equipped.tree !== wardrobe.equipped.tree) state.treeDropFrom = now;
     state.wardrobe = { owned: action === 'buy-skin' ? [...wardrobe.owned, item] : wardrobe.owned, equipped };
+  } else if (action === 'claim-tree-drop') {
+    const kind = TREE_DROP_KINDS[state.wardrobe.equipped.tree];
+    const { at } = treeDropWindow(now);
+    if (at === null || item.at !== at || item.kind !== kind || at < (state.treeDropFrom ?? 0) || at <= (state.treeDropClaimed ?? 0)) {
+      return reply(409, state, { code: 'tree-drop-unavailable', error: '这份落宝已经不在树下了。' });
+    }
+    if (kind === 'coin') {
+      const coins = 2 + Math.floor(Math.random() * 9);
+      if (state.coins + coins > MAX) return reply(409, state, { error: '沙币已经放不下了。' });
+      state.coins += coins;
+      treeDrop = { kind, coins };
+    } else {
+      const count = state.items[TREE_INGOT_ID] ?? 0;
+      if (count >= MAX) return reply(409, state, { error: '宝箱里的元宝已经放不下了。' });
+      state.items[TREE_INGOT_ID] = count + 1;
+      treeDrop = { kind, item: TREE_INGOT_ID };
+    }
+    state.treeDropClaimed = at;
   } else if (action === 'claim-stocking') {
     // 即使积攒了多双，另一台设备重试同一双也不能领走下一双。
     if (item !== state.stockingDue || !stockingCount(state.stockingDue, now)) {
@@ -441,7 +465,7 @@ async function operateTreasure(store, input) {
   if (!await store.save(SHARED_OWNER, previous, values)) {
     return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
   }
-  return reply(200, { ...values, revision: previous + 1 }, { found, used, claimed, soldFor, growthEvent, grab });
+  return reply(200, { ...values, revision: previous + 1 }, { found, used, claimed, soldFor, growthEvent, grab, treeDrop });
 }
 
 export { operateTreasure };

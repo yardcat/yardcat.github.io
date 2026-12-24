@@ -3,9 +3,10 @@ import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.0.0';
-import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.4.0';
+import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.4.1';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { DOLL_ITEMS, DOLL_BY_ID } from './doll-rules.mjs?v=1.0.0';
+import { TREE_DROP_KINDS, TREE_INGOT_ID, TREE_INGOT_PRICE, treeDropWindow } from './tree-drop-rules.mjs?v=1.0.0';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -30,6 +31,7 @@ const LOOT = [
   ['bone', 1],
   ['pebble', 1],
 ].map(([id, stars]) => ({ id, stars, ...TREASURE_COPY[id] }));
+LOOT.push({ id: TREE_INGOT_ID, stars: 4, name: '元宝' });
 const lootById = new Map(LOOT.map(item => [item.id, item]));
 
 // 商店价格和可购买的商品以服务端返回的为准。
@@ -84,6 +86,9 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const stockingLabel = stockings.querySelector('span');
   let stockingClock = 0;
   let stockingTimer;
+  const treeDropButton = scene.querySelector('#tree-drop');
+  let treeDropTimer;
+  let visibleTreeDrop;
   const shovelCount = document.querySelector('#shovel-dig-count');
   const quota = document.querySelector('#treasure-dig-quota');
   const caption = document.querySelector('#dig-caption');
@@ -165,6 +170,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     stockingClock = serverTime - Date.now();
     hooks.onServerTime?.(serverTime);
     renderStockings();
+    renderTreeDrop();
     storageWarning.hidden = true;
     render();
     hooks.onVisitor?.(result);
@@ -257,8 +263,9 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       return result;
     } catch (error) {
       reportError(error);
+      if (action === 'claim-tree-drop' && error.snapshot?.treasure) accept(error.snapshot);
       if (action === 'growth' || action === 'survival') hooks.onGrowthError?.(error.message);
-      else if (action === 'dig' || action === 'claim-visitor' || action === 'claim-stocking') showCaption(error.message);
+      else if (action === 'dig' || action === 'claim-visitor' || action === 'claim-stocking' || action === 'claim-tree-drop') showCaption(error.message);
       else if (message === feedback) setFeedback(error.message);
       else message.textContent = error.message;
     } finally {
@@ -328,6 +335,10 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       element.style.setProperty('--sprite', `url('${doll.image}')`);
       element.style.setProperty('--sprite-size', 'contain');
     }
+    if (id === TREE_INGOT_ID) {
+      element.style.setProperty('--sprite', "url('./tree-ornaments/ingot.webp?v=1')");
+      element.style.setProperty('--sprite-size', 'contain');
+    }
     if (stars) element.dataset.rarity = String(stars);
     element.setAttribute('aria-hidden', 'true');
     return element;
@@ -372,10 +383,13 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     details.append(name);
     row.append(icon(item.id, quantity ? item.stars : null), details);
     if (quantity) {
-      const caption = document.createElement('small');
-      caption.className = 'treasure-caption';
-      caption.textContent = item.caption;
-      details.append(starsNode(item.stars), caption);
+      details.append(starsNode(item.stars));
+      if (item.caption) {
+        const caption = document.createElement('small');
+        caption.className = 'treasure-caption';
+        caption.textContent = item.caption;
+        details.append(caption);
+      }
       const sell = document.createElement('button');
       sell.type = 'button';
       sell.className = 'button hang treasure-sell';
@@ -597,8 +611,8 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     for (const { id, title, name: treeName, icon: glyph } of [
       { id: 'tree-maple', title: '枫树 · 秋日红叶', name: '枫树', icon: '🍁' },
       { id: 'tree-cherry', title: '樱花树 · 粉樱飘落', name: '樱花树', icon: '🌸' },
-      { id: 'tree-money', title: '摇钱树 · 秋日钞票', name: '摇钱树', icon: '💵' },
-      { id: 'tree-gold', title: '金钱树 · 秋日金宝', name: '金钱树', icon: '🪙' },
+      { id: 'tree-money', title: '元宝树', name: '元宝树', icon: '🟡' },
+      { id: 'tree-gold', title: '金钱树', name: '金钱树', icon: '🪙' },
       { id: 'tree-ginseng', title: '人参果树 · 秋日仙果', name: '人参果树', icon: '🍐' },
     ]) {
       const price = skinShop[id]?.price;
@@ -609,7 +623,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const icon = document.createElement('span');
       icon.className = 'wardrobe-tree-icon';
       icon.setAttribute('aria-hidden', 'true');
-      const ornaments = id === 'tree-ginseng' ? ['ginseng'] : id === 'tree-gold' ? ['coin', 'ingot'] : id === 'tree-money' ? ['banknote'] : [];
+      const ornaments = id === 'tree-ginseng' ? ['ginseng'] : id === 'tree-gold' ? ['coin'] : id === 'tree-money' ? ['ingot'] : [];
       if (ornaments.length) {
         for (const ornament of ornaments) {
           const preview = document.createElement('img');
@@ -889,6 +903,54 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     stockingTimer = setTimeout(renderStockings, wait + 20);
   }
 
+  function renderTreeDrop() {
+    clearTimeout(treeDropTimer);
+    const tree = saved?.wardrobe?.equipped?.tree;
+    const kind = TREE_DROP_KINDS[tree];
+    const now = Date.now() + stockingClock;
+    const { at, nextAt } = treeDropWindow(now);
+    const showing = kind && prices?.[TREE_INGOT_ID] === TREE_INGOT_PRICE && !document.hidden;
+    const available = showing && at !== null && at >= (saved.treeDropFrom ?? 0) && at > (saved.treeDropClaimed ?? 0);
+    treeDropButton.hidden = !available;
+    if (available && (visibleTreeDrop?.at !== at || visibleTreeDrop.kind !== kind)) {
+      visibleTreeDrop = { at, kind };
+      treeDropButton.dataset.kind = kind;
+      treeDropButton.dataset.side = Math.floor(at / REFILL_INTERVAL) % 2 ? 'left' : 'right';
+      const name = kind === 'coin' ? '金钱' : '元宝';
+      treeDropButton.setAttribute('aria-label', `捡起${name}`);
+      treeDropButton.title = `捡起${name}`;
+      const falling = now - at < 2400;
+      if (falling) {
+        const art = scene.querySelector('#tree-art').getBoundingClientRect();
+        const ground = treeDropButton.getBoundingClientRect();
+        treeDropButton.style.setProperty('--drop-from-x', `${art.left + art.width / 2 - ground.left - ground.width / 2}px`);
+        treeDropButton.style.setProperty('--drop-from-y', `${art.top + art.height * .55 - ground.top - ground.height / 2}px`);
+      }
+      treeDropButton.classList.toggle('is-falling', falling);
+    }
+    if (!available) visibleTreeDrop = null;
+    if (showing) treeDropTimer = setTimeout(renderTreeDrop, nextAt - now + 20);
+  }
+
+  document.addEventListener('visibilitychange', renderTreeDrop);
+  treeDropButton.addEventListener('click', async () => {
+    if (!visibleTreeDrop || changing) return;
+    const rect = treeDropButton.getBoundingClientRect();
+    treeDropButton.disabled = true;
+    try {
+      const result = await change('claim-tree-drop', visibleTreeDrop);
+      if (!result?.treeDrop) return;
+      hooks.onPickup?.(rect);
+      if (result.treeDrop.kind === 'coin') {
+        showCaption(`捡到 ${result.treeDrop.coins} 沙币！`, `宝箱现有 ${result.treasure.coins} 沙币`);
+      } else {
+        showCaption('捡到一只元宝！', `已放入宝箱，出售可得 ${TREE_INGOT_PRICE} 沙币。`, lootById.get(TREE_INGOT_ID));
+      }
+    } finally {
+      treeDropButton.disabled = false;
+    }
+  });
+
   // 新袜子生成或换季时只更新本地，领奖才请求宝箱。
   new MutationObserver(renderStockings).observe(scene, { attributes: true, attributeFilter: ['data-season'] });
   document.addEventListener('visibilitychange', renderStockings);
@@ -906,7 +968,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     try {
       const result = await change('claim-stocking', saved.stockingDue);
       if (!result) return;
-      hooks.onStocking?.(rect);
+      hooks.onPickup?.(rect);
       showCaption(`圣诞袜里有 ${STOCKING_REWARD} 沙币！`, `宝箱现有 ${result.treasure.coins} 沙币`);
     } finally {
       stockings.disabled = false;

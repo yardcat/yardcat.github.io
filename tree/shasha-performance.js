@@ -31,6 +31,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
   let performing = false;
   let sleeping = false;
   let waiting = false;
+  let supervision = null;
   let facing = 1;
   let timer;
   let leg;
@@ -100,7 +101,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
         lastCheck = now;
         // 相遇和遮挡共用同一帧的位置，先读完周围的布局，再改角色样式。
         const rect = walker.getBoundingClientRect();
-        const target = findTouchTarget(rect);
+        const target = supervision ? null : findTouchTarget(rect);
         syncDepth(rect);
         if (!target) {
           touchedKey = null;
@@ -164,8 +165,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     place();
   }
 
-  function walk() {
-    const destination = STROLL_POINTS[next];
+  function walk(destination = STROLL_POINTS[next]) {
     // 远处的步幅在屏幕上更短。按各小段的景深分配时间，护卫也读取同样的进度。
     const width = scene.clientWidth;
     const height = scene.clientHeight;
@@ -173,7 +173,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     const dy = (spot.bottom - destination.bottom) * height / 100;
     const segments = 6;
     const distance = groundDistance(dx, dy) / segments;
-    const speed = Math.max(1, walker.offsetWidth * .43);
+    const speed = Math.max(1, walker.offsetWidth * (supervision ? 1.15 : .43));
     const stops = [0];
     let duration = 0;
     for (let step = 0; step < segments; step += 1) {
@@ -194,7 +194,7 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     const animation = walker.animate(keyframes, { duration, fill: 'forwards' });
     leg = { animation, destination, duration, stops: offsets, width, height };
     // 只在长路段中途偶尔停下来吃一口，续走同一段时不重复抽中。
-    if (duration > 3500 && performance.now() >= snackCooldownUntil && Math.random() < .26) {
+    if (!supervision && duration > 3500 && performance.now() >= snackCooldownUntil && Math.random() < .26) {
       timer = setTimeout(() => {
         if (leg?.animation !== animation) return;
         snackCooldownUntil = performance.now() + 45000;
@@ -212,6 +212,11 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
       animation.cancel();
       walker.classList.remove('is-strolling');
       place();
+      if (supervision) {
+        facing = supervision.facing;
+        walker.style.setProperty('--shasha-facing', String(facing));
+        return;
+      }
       next = (next + 1) % STROLL_POINTS.length;
       timer = setTimeout(rest, 1100 + next * 210);
     };
@@ -265,8 +270,18 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
       || document.documentElement.dataset.scenePaused === '1'
       || document.documentElement.dataset.sceneOffscreen === '1';
     walker.hidden = !shown;
-    if (!shown || waiting || motion.matches) {
+    if (!shown || waiting) {
       stopWalking();
+      return;
+    }
+    if (motion.matches) {
+      stopWalking();
+      if (supervision) {
+        spot = supervision;
+        facing = supervision.facing;
+        walker.style.setProperty('--shasha-facing', String(facing));
+        place();
+      }
       return;
     }
     if (paused) {
@@ -282,6 +297,10 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
       return;
     }
     syncDepth();
+    if (supervision) {
+      if (spot !== supervision) walk(supervision);
+      return;
+    }
     if (pose === 'walk') {
       clearTimeout(timer);
       timer = setTimeout(() => {
@@ -313,7 +332,18 @@ function createStroll(scene, loadSheet, getOutfit, critters, groundDepth) {
     },
     wait: () => { waiting = true; update(); },
     perform: active => { waiting = false; performing = active; update(); },
-    setSleeping: active => { sleeping = Boolean(active); update(); },
+    setSleeping(active) {
+      if (sleeping === active) return;
+      sleeping = active;
+      update();
+    },
+    supervise(destination) {
+      if (supervision === destination) return;
+      stopWalking();
+      supervision = destination;
+      walker.classList.toggle('is-supervising', Boolean(destination));
+      update();
+    },
     dress: () => {
       if (pose !== 'walk') loadSheet('walk', getOutfit());
       setPose(pose);
@@ -455,6 +485,7 @@ export function createShashaPerformance(scene, { fx, critters, groundDepth }) {
       endTimer = setTimeout(stop, 8500);
     },
     setSleeping: active => stroll.setSleeping(active),
+    supervise: stroll.supervise,
     dance: (caption, food = 'peach') => play('dance', caption, PERFORMANCE_COPY.dance[food]),
     sing: caption => play('sing', caption),
     outfit: () => outfit,

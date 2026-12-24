@@ -1,11 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import {
   GOURMET_COST, GOURMET_LIMIT, GOURMET_TIERS, ITEM_BOX_COST, POCKET_COST, POCKET_ITEMS,
-  SCRATCH_COST, WHEEL_COST, WHEEL_MAX_SPINS,
+  SCRATCH_COST, WHEEL_COST,
   drawPocketItem, makeFusionDish, makeScratchTicket, readEntertainment, rollItemBox, wheelItems, wheelSlot,
 } from '../../tree/entertainment-rules.mjs';
-import { RANCH_ANIMALS, readFarm } from '../../tree/farm-rules.mjs';
-import { KITCHEN_DISH_LIMIT, KITCHEN_RECIPES } from '../../tree/kitchen-rules.mjs';
+import { CROPS, RANCH_ANIMALS, readFarm } from '../../tree/farm-rules.mjs';
 import { computeStats } from '../../tree/survival-rules.mjs';
 import { readEstate, upgradeSpeed } from '../../tree/estate-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
@@ -24,24 +23,17 @@ export function applyEntertainment(state, payload, now) {
   const done = (message, info) => ({ event: { message, ...(info ? { entertainment: info } : {}) } });
 
   if (op === 'wheel') {
-    const slot = wheelSlot(now);
-    if (ent.wheel.slot !== slot) ent.wheel = { slot, spins: 0 };
-    if (ent.wheel.spins >= WHEEL_MAX_SPINS) return fail(`这一轮转盘已经转满 ${WHEEL_MAX_SPINS} 次啦，整点刷新后再来。`);
     if (state.coins < WHEEL_COST) return fail(`沙币不够转一次转盘（需要 ${WHEEL_COST} 沙币）。`);
+    const slot = wheelSlot(now);
     const items = wheelItems(slot);
     if (!items.length) return fail('转盘暂时转不起来，请稍后再试。');
     const index = Math.floor(Math.random() * items.length);
-    const dishId = items[index];
-    const kitchen = state.growth.kitchen;
-    if (!kitchen) return fail('饭店数据还未就绪，请先同步。');
-    if ((kitchen.dishes[dishId] ?? 0) >= KITCHEN_DISH_LIMIT) {
-      return fail(`备餐架上的${KITCHEN_RECIPES[dishId]?.name ?? '菜品'}已经放满啦，先上几桌再转吧。`);
-    }
-    kitchen.dishes[dishId] = (kitchen.dishes[dishId] ?? 0) + 1;
+    const crop = CROPS[items[index]];
+    const farm = readFarm(state.growth.farm, now);
+    farm.products[crop.id] = (farm.products[crop.id] ?? 0) + 1;
+    state.growth.farm = farm;
     state.coins -= WHEEL_COST;
-    ent.wheel.spins += 1;
-    const name = KITCHEN_RECIPES[dishId]?.name ?? dishId;
-    return done(`美食大转盘停在了${name} ×1，已放上沙沙饭店备餐架！`, { kind: 'wheel', index, id: dishId, items, spins: ent.wheel.spins });
+    return done(`抽中${crop.name} ×1，已放入农场库存。`, { kind: 'wheel', index, id: crop.id, items, slot });
   }
 
   if (op === 'gourmet') {
@@ -120,8 +112,8 @@ export function applyEntertainment(state, payload, now) {
       message = `时光沙漏流转，${count} 块菜地的剩余成熟时间缩短了一半！`;
     } else if (id === 'bamboo-copter') {
       const sv = state.growth.survival;
-      if (!sv?.activeTask) return fail('沙沙现在没有进行中的采集任务。');
-      if (now >= sv.activeTask.endsAt) return fail('沙沙的任务已经完成啦，直接去领取奖励吧。');
+      if (!sv?.activeTask) return fail('柳随风现在没有进行中的采集任务。');
+      if (now >= sv.activeTask.endsAt) return fail('柳随风的任务已经完成啦，收获会自动入库。');
       sv.activeTask.endsAt = now;
       message = '竹蜻蜓带着沙沙瞬间完成了任务，可以去领取奖励啦！';
     } else if (id === 'animal-biscuit') {
@@ -161,7 +153,7 @@ export function applyEntertainment(state, payload, now) {
       if (sv.stamina < stats.maxStamina) {
         const before = sv.stamina;
         sv.stamina = Math.min(stats.maxStamina, sv.stamina + 60);
-        gained.push(`沙沙体力 +${sv.stamina - before}`);
+        gained.push(`柳随风体力 +${sv.stamina - before}`);
       }
       if (sv.hp < stats.maxHp) {
         const before = sv.hp;

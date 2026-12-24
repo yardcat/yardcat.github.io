@@ -1,11 +1,11 @@
 import {
   CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEEDER_CAPACITY, FEEDER_PRICE, FRUIT_LIST, MEAT_YIELD,
   RANCH_ANIMALS, RANCH_CAPACITY, animalReady, cropStage, feedCost, isAnimalUnlocked, isCropUnlocked,
-} from './farm-rules.mjs?v=1.5.0';
+} from './farm-rules.mjs?v=1.5.1';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchFeederSvg, ranchPenSvg,
-} from './farm-art.js?v=1.11.0';
-import { createKitchen } from './garden-kitchen.js?v=1.7.3';
+} from './farm-art.js?v=1.11.1';
+import { createKitchen } from './garden-kitchen.js?v=1.7.4';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
@@ -287,7 +287,7 @@ export function createFarm(scene, hooks) {
       const info = el('div');
       const edible = spec.stamina > 0 || spec.hp > 0 || spec.mana > 0;
       const parts = [];
-      if (spec.stamina) parts.push(`沙沙体+${spec.stamina}`);
+      if (spec.stamina) parts.push(`体力+${spec.stamina}`);
       if (spec.hp) parts.push(`随风命+${spec.hp}`);
       if (spec.mana) parts.push(`随风法+${spec.mana}`);
       const fruit = fruitArt(id);
@@ -297,7 +297,7 @@ export function createFarm(scene, hooks) {
         el('small', '', `售价 ${spec.price} 沙币${parts.length ? ` · ${parts.join(' ')}` : ''}`),
       );
       const acts = el('div', 'fm-row-btns');
-      if (edible) acts.append(btn(spec.stamina ? '享用' : '给随风', () => run({ op: 'eat-product', id }), 'growth-pick'));
+      if (edible) acts.append(btn('给随风', () => run({ op: 'eat-product', id }), 'growth-pick'));
       acts.append(btn(`卖 +${spec.price}`, () => run({ op: 'sell-product', id }), 'growth-action yard-recipe-btn'));
       row.append(info, acts);
       target.append(row);
@@ -332,7 +332,7 @@ export function createFarm(scene, hooks) {
     orchard.addEventListener('toggle', () => { if (orchard.isConnected) orchardOpen = orchard.open; });
     const unlocked = FRUIT_LIST.filter(crop => isCropUnlocked(f, crop.id)).length;
     orchard.append(el('summary', '', `果种图鉴 · 已解锁 ${unlocked}/${FRUIT_LIST.length}`),
-      el('p', 'growth-hint', '每种水果用沙币单独解锁。食用可恢复沙沙体力、柳随风生命或法力，也能给饭店供货。'), choicesFor(FRUIT_LIST));
+      el('p', 'growth-hint', '每种水果用沙币单独解锁。食用可恢复柳随风体力、生命或法力，也能给饭店供货。'), choicesFor(FRUIT_LIST));
     box.append(orchard, el('h4', 'fm-seed-title', '高级作物 · 沙币解锁'), choicesFor(CROP_LIST.filter(crop => crop.unlockCost && !crop.fruit)));
     return box;
   }

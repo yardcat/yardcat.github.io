@@ -6,7 +6,7 @@ import { GROWTH_COPY as copy, SEASON_COPY, STORY_COPY, VISITOR_COPY } from './ga
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import { requestId } from './shared-garden.js?v=3.5.5';
 import { shashaImage, visitorImage } from './shasha-art.js?v=1.1.1';
-import { drawTree } from './tree-art.js?v=3.2.1';
+import { drawTree } from './tree-art.js?v=3.3.0';
 import { artwork } from './garden-art.js?v=1.1.1';
 
 const pages = [['timeline', '足迹'], ['rings', '年轮'], ['photo', '合影'], ['capsule', '胶囊'], ['anniversary', '纪念日'], ['collection', '收藏柜']];

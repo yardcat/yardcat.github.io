@@ -114,7 +114,7 @@ export function tickSurvival(state, now) {
     }
   }
 
-  // 有房子且在夜间（或处于睡眠模式）时：沙沙睡觉回体力，柳随风守夜休整回生命
+  // 沙沙在屋里休息时，柳随风可以休整。采集期间暂停他的体力恢复。
   if (s.houseLevel > 0 && (night || s.sleeping)) {
     if (!s.activeTask && !s.sleeping && night) {
       s.sleeping = true;
@@ -162,7 +162,7 @@ export function tickSurvival(state, now) {
     changed = true;
   }
 
-  // 猛兽超时未击退：防御塔先齐射，仍未击倒则伤害护卫柳随风并叼走一只小动物，不伤沙沙体力
+  // 猛兽超时未击退：防御塔先齐射，仍未击倒则伤害柳随风并叼走一只小动物。
   if (s.activeBeast && s.beastArrivedAt && now - s.beastArrivedAt >= BEAST_WINDOW_MS) {
     const beast = s.activeBeast;
     const towerDmg = Math.round(stats.towerAtk * 2.2);
@@ -304,15 +304,15 @@ export function applySurvival(state, item, now) {
     const tasks = op === 'start-task' ? [id] : item.tasks;
     if (!Array.isArray(tasks) || !tasks.length || tasks.length > WORK_QUEUE_LIMIT
       || !tasks.every(taskId => has(TASK_BY_ID, taskId))) return fail('请安排有效的工作。');
-    if (s.activeTask) return fail('沙沙正在忙，等这批工作完成后再出发吧。');
+    if (s.activeTask) return fail('柳随风正在采集，等这批工作完成后再出发吧。');
     const cost = tasks.reduce((sum, taskId) => sum + TASK_BY_ID[taskId].staminaCost, 0);
-    if (s.stamina < cost) return fail(`体力不足（需要 ${cost}，当前 ${s.stamina}）。`);
+    if (s.stamina < cost) return fail(`柳随风体力不足（需要 ${cost}，当前 ${s.stamina}）。`);
     s.sleeping = false;
     s.stamina -= cost;
     s.taskQueue = tasks.slice(1);
     s.workReport = { completed: 0, xp: 0, gain: {} };
     startWorkTask(s, tasks[0], now);
-    return ok(`沙沙出发了，共 ${tasks.length} 项工作，完成后自动入库。`);
+    return ok(`柳随风出发了，沙沙在旁监工。共 ${tasks.length} 项工作，收获自动入库。`);
   }
 
   // 旧页面点领取时，到期的工作已在读取存档时结算。
@@ -417,10 +417,9 @@ export function applySurvival(state, item, now) {
     s.hp = Math.min(stats.maxHp, s.hp + hpAdd);
     s.mana = Math.min(stats.maxMana, s.mana + mnAdd);
     const liuParts = [];
+    if (stAdd) liuParts.push(`体力+${stAdd}`);
     if (hpAdd) liuParts.push(`生命+${hpAdd}`);
     if (mnAdd) liuParts.push(`法力+${mnAdd}`);
-    if (stAdd && liuParts.length) return ok(`沙沙吃了一份（体力+${stAdd}），柳随风也补了${liuParts.join('、')}！`);
-    if (stAdd) return ok(`沙沙美美吃了一份，体力+${stAdd}！`);
     return ok(`柳随风用了一份补给，${liuParts.join('、')}！`);
   }
 
@@ -478,9 +477,9 @@ export function applySurvival(state, item, now) {
 
   if (op === 'house-sleep') {
     if (!s.houseLevel) return fail('先建造一间房子，沙沙才能进屋睡觉哦。');
-    if (s.activeTask) return fail('沙沙正在工作，完成或取消后才能睡觉。');
+    if (s.activeTask) return fail('沙沙正在监工，收工后才能进屋睡觉。');
     s.sleeping = !s.sleeping;
-    return ok(s.sleeping ? '沙沙钻进被窝睡着了，正在慢慢恢复体力…' : '沙沙伸了个懒腰醒来了！');
+    return ok(s.sleeping ? '沙沙睡着了，柳随风也开始休整。' : '沙沙伸了个懒腰醒来了！');
   }
 
   if (op === 'beast-spawn') {
@@ -507,7 +506,7 @@ export function applySurvival(state, item, now) {
       if (id === 'heal') {
         s.hp = Math.min(stats.maxHp, s.hp + 45);
         s.stamina = Math.min(stats.maxStamina, s.stamina + 24);
-        note = '柳随风唤起治愈微风：自身 +45 生命，沙沙 +24 体力';
+        note = '柳随风唤起治愈微风：生命 +45，体力 +24';
       } else if (id === 'shield') {
         beast.shielded = true;
         note = '柳随风展开星光护盾（防御 +16 并反弹）';
@@ -520,7 +519,7 @@ export function applySurvival(state, item, now) {
         note = `柳随风施展火球术，造成 ${playerDmg} 伤害`;
       }
     } else {
-      // 战斗由护卫柳随风全权承担，不消耗沙沙体力。
+      // 普通攻击不消耗采集体力。
       playerDmg = Math.round(stats.atk + randInt(0, 6));
       note = `柳随风挥击造成 ${playerDmg} 伤害`;
     }

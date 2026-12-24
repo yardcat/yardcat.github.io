@@ -1,14 +1,15 @@
 import {
-  GOURMET_COST, GOURMET_LIMIT, GOURMET_TIERS, ITEM_BOX_COST, ITEM_BOX_POOL, POCKET_COST, POCKET_ITEMS,
-  SCRATCH_COST, WHEEL_COST, WHEEL_DISH_COPY, WHEEL_MAX_SPINS, WHEEL_ROTATE_MS, wheelItems, wheelSlot,
-} from './entertainment-rules.mjs?v=1.2.0';
+  GOURMET_COST, GOURMET_LIMIT, GOURMET_TIERS, ITEM_BOX_COST, POCKET_COST, POCKET_ITEMS,
+  SCRATCH_COST, WHEEL_COST, WHEEL_ROTATE_MS, wheelItems, wheelSlot,
+} from './entertainment-rules.mjs?v=1.3.1';
+import { CROPS } from './farm-rules.mjs?v=1.5.1';
 import {
   MERCHANT_ROTATE_MS, WHEEL_COST as ESTATE_WHEEL_COST, WHEEL_REFRESH_COST, WHEEL_ROTATE_MS as ESTATE_WHEEL_ROTATE_MS,
   merchantOffers, merchantSlot, wheelPrizes, wheelSlot as estateWheelSlot,
 } from './estate-rules.mjs?v=1.0.2';
 import { TREASURE_COPY } from './garden-copy.mjs?v=1.7.2';
 
-const TABS = ['wheel', 'gourmet', 'pocket', 'scratch', 'itembox', 'wish', 'doll'];
+const TABS = ['wheel', 'gourmet', 'pocket', 'scratch', 'itembox', 'wish'];
 
 function el(tag, cls, text) {
   const node = document.createElement(tag);
@@ -37,6 +38,8 @@ export function createEntertainment(scene, hooks) {
   const status = document.getElementById('entertainment-status');
   const coinsNode = document.getElementById('entertainment-coins');
   const tabs = [...document.querySelectorAll('[data-ent-tab]')];
+  const dollDialog = document.getElementById('entertainment-doll');
+  const dollLauncher = document.getElementById('entertainment-open-doll');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let snapshot = null;
   let clockOffset = 0;
@@ -63,7 +66,12 @@ export function createEntertainment(scene, hooks) {
     busy = true;
     try {
       const res = await treasure().entertainment(payload, status);
-      if (res?.growthEvent?.message && status) status.textContent = res.growthEvent.message;
+      const event = res?.growthEvent;
+      if (event?.message && status && payload.op !== 'wheel') {
+        status.textContent = event.entertainment?.item === 'greenhouse'
+          ? '开出温室大棚，已生效。'
+          : event.message;
+      }
       return res;
     } finally {
       busy = false;
@@ -75,6 +83,7 @@ export function createEntertainment(scene, hooks) {
       const active = node.dataset.entTab === tab;
       node.setAttribute('aria-selected', String(active));
       node.tabIndex = active ? 0 : -1;
+      if (active) body.setAttribute('aria-labelledby', node.id);
     }
   }
 
@@ -84,20 +93,12 @@ export function createEntertainment(scene, hooks) {
     if (dialog?.open) render();
   }
 
-  function render(preserveScroll = false) {
+  function render(preserveScroll = false, wheelResult = null) {
     if (!body) return;
     updateTabs();
     if (coinsNode) coinsNode.textContent = String(coins());
-    dialog?.classList.toggle('is-doll', tab === 'doll');
-    // 娃娃机在 iframe 里运行，快照同步时不能重建 iframe，否则会打断抓取动画。
-    if (tab === 'doll') {
-      if (!body.querySelector('.ent-doll-frame')) {
-        body.replaceChildren();
-        renderDoll();
-      }
-      return;
-    }
     const scrollTop = body.scrollTop;
+    const restoreWheelFocus = document.activeElement?.classList.contains('ent-wheel-hub');
     const state = funState();
     body.replaceChildren();
     if (!state) {
@@ -105,7 +106,7 @@ export function createEntertainment(scene, hooks) {
       return;
     }
     const t = now();
-    if (tab === 'wheel') renderWheel(state, t);
+    if (tab === 'wheel') renderWheel(t, wheelResult);
     else if (tab === 'gourmet') renderGourmet(state, t);
     else if (tab === 'pocket') renderPocket(state, t);
     else if (tab === 'scratch') renderScratch(state, t);
@@ -113,15 +114,14 @@ export function createEntertainment(scene, hooks) {
     else renderWish(state, t);
     updateCountdowns(t);
     if (preserveScroll) body.scrollTop = scrollTop;
+    if (restoreWheelFocus) body.querySelector('.ent-wheel-hub')?.focus({ preventScroll: true });
   }
 
   // ---------- 大转盘 ----------
-  function renderWheel(state, t) {
-    const slot = wheelSlot(t);
-    const items = wheelItems(slot);
+  function renderWheel(t, result) {
+    const slot = result?.slot ?? wheelSlot(t);
+    const items = result?.items ?? wheelItems(slot);
     const nextAt = (slot + 1) * WHEEL_ROTATE_MS;
-    const used = state.wheel.slot === slot ? state.wheel.spins : 0;
-    const remaining = Math.max(0, WHEEL_MAX_SPINS - used);
 
     const title = el('h3', 'ent-title');
     title.append(el('span', '', '美食大转盘'), el('small', 'ent-cd', ''));
@@ -129,84 +129,78 @@ export function createEntertainment(scene, hooks) {
     body.append(title);
 
     const stage = el('div', 'ent-wheel-stage');
-    const pointer = el('div', 'ent-wheel-pointer', '▼');
+    const pointer = el('div', 'ent-wheel-pointer');
     pointer.setAttribute('aria-hidden', 'true');
     const wheel = el('div', 'ent-wheel');
     const rotor = el('div', 'ent-wheel-rotor');
-    const colors = ['#ffe7b5', '#f7d39a', '#ffd2b3', '#d8efcb', '#f3e0ff', '#ffe9a6', '#cfeaf7', '#ffd6e1'];
+    const colors = ['#fce4a9', '#d8e8ba', '#ffcbb4', '#ede3ab', '#f7cada', '#d3e7cf', '#ffddab', '#e3d7f1'];
     const step = 360 / Math.max(1, items.length);
-    rotor.style.background = `conic-gradient(from ${-step / 2}deg, ${colors.map((color, i) => `${color} ${i * step}deg ${(i + 1) * step}deg`).join(', ')})`;
-    rotor.style.transform = `rotate(${wheelRotation}deg)`;
-    const sameWinner = !spinning && lastWheel?.slot === slot && lastWheel.items.length === items.length
-      && lastWheel.items.every((id, i) => id === items[i]);
+    const slices = items.map((_, i) => `#fff9 ${i * step}deg ${i * step + .5}deg, ${colors[i]} ${i * step + .5}deg ${(i + 1) * step}deg`);
+    rotor.style.background = `radial-gradient(circle, #fff7 5%, transparent 72%), conic-gradient(from ${-step / 2}deg, ${slices.join(', ')})`;
+    rotor.style.setProperty('--wheel-turn', `${wheelRotation}deg`);
+    const sameWinner = !spinning && lastWheel?.slot === slot && items[lastWheel.index] === lastWheel.id;
     items.forEach((id, i) => {
-      const dish = WHEEL_DISH_COPY[id] ?? { name: id, glyph: '🍲' };
+      const crop = CROPS[id] ?? { name: id, glyph: '🌱' };
       const angle = (i * step * Math.PI) / 180;
       const label = el('div', 'ent-wheel-label');
       label.style.left = `${50 + Math.sin(angle) * 34}%`;
       label.style.top = `${50 - Math.cos(angle) * 34}%`;
-      if (sameWinner) label.classList.add(i === lastWheel.index ? 'is-winner' : 'dimmed');
-      label.append(el('span', 'ent-wheel-glyph', dish.glyph), el('strong', '', dish.name));
+      if (sameWinner && i === lastWheel.index) label.classList.add('is-winner');
+      const caption = el('div', 'ent-wheel-caption');
+      const glyph = el('span', 'ent-wheel-glyph', crop.glyph);
+      glyph.setAttribute('aria-hidden', 'true');
+      caption.append(glyph, el('strong', '', crop.name));
+      label.append(caption);
       rotor.append(label);
     });
-    wheel.append(rotor, el('div', 'ent-wheel-hub', '转'));
+    const spin = btn('', spinWheel, 'ent-wheel-hub');
+    spin.append(el('strong', '', '转'), el('small', '', spinning ? '转动中' : `${WHEEL_COST} 沙币`));
+    spin.setAttribute('aria-label', spinning ? '转盘转动中' : `转一次，${WHEEL_COST} 沙币`);
+    spin.setAttribute('aria-disabled', String(coins() < WHEEL_COST || spinning || busy));
+    wheel.append(rotor, spin);
     stage.append(pointer, wheel);
     body.append(stage);
-
-    const actions = el('div', 'yard-actions ent-actions');
-    const spin = btn(remaining ? `转一次 · ${WHEEL_COST} 沙币` : '本轮已转完', spinWheel, 'growth-action ent-primary');
-    spin.disabled = coins() < WHEEL_COST || spinning || remaining <= 0 || busy;
-    actions.append(spin);
-    body.append(actions);
-    body.append(el('p', 'growth-hint',
-      `本轮剩余 ${remaining}/${WHEEL_MAX_SPINS} 次 · 每整点随机换一批菜圃田园菜品（只用种植作物与树果） · 转到的菜品直接放上沙沙饭店备餐架。当前沙币：${coins()}。`));
+    if (coins() < WHEEL_COST && !spinning) body.append(el('p', 'ent-wheel-hint', '沙币不足'));
   }
 
-  function spinWheel() {
-    if (busy || spinning || !snapshot) return;
+  async function spinWheel() {
+    if (busy || spinning || !snapshot || coins() < WHEEL_COST) return;
     spinning = true;
     lastWheel = null;
+    if (status) status.textContent = '';
     render(true);
-    const runPromise = run({ op: 'wheel' }).catch(error => {
-      spinning = false;
-      throw error;
-    });
-    return runPromise.then(async res => {
+    try {
+      const res = await run({ op: 'wheel' });
       const info = res?.growthEvent?.entertainment;
-      if (!info || info.kind !== 'wheel') {
-        spinning = false;
-        if (dialog?.open) render(true);
-        return;
-      }
-      const slot = wheelSlot(now());
-      const count = Math.max(1, info.items.length);
-      const step = 360 / count;
+      if (info?.kind !== 'wheel') return;
+      const result = { ...info, slot: info.slot ?? wheelSlot(now()) };
+      if (dialog?.open && tab === 'wheel') render(true, result);
+      const step = 360 / result.items.length;
       const currentMod = ((wheelRotation % 360) + 360) % 360;
-      const targetMod = ((360 - info.index * step) % 360 + 360) % 360;
-      let delta = targetMod - currentMod;
-      while (delta < 0) delta += 360;
+      const targetMod = (360 - result.index * step) % 360;
+      const delta = (targetMod - currentMod + 360) % 360;
       const finalRotation = wheelRotation + 360 * 4 + delta;
       const duration = reducedMotion.matches ? 0 : 3000;
       const rotor = body?.querySelector('.ent-wheel-rotor');
       if (rotor) {
-        rotor.style.transition = duration ? `transform ${duration}ms cubic-bezier(.16,.84,.28,1)` : 'none';
+        rotor.style.setProperty('--wheel-duration', `${duration}ms`);
         rotor.getBoundingClientRect();
-        rotor.style.transform = `rotate(${finalRotation}deg)`;
+        rotor.style.setProperty('--wheel-turn', `${finalRotation}deg`);
+        if (duration) await new Promise(resolve => setTimeout(resolve, duration + 40));
       }
-      if (duration) await new Promise(resolve => setTimeout(resolve, duration + 40));
-      wheelRotation = finalRotation;
-      lastWheel = { slot, index: info.index, items: info.items };
+      wheelRotation = finalRotation % 360;
+      lastWheel = result;
+      if (status && dialog?.open && tab === 'wheel') status.textContent = res.growthEvent.message;
+    } finally {
       spinning = false;
-      if (dialog?.open) render(true);
-    });
+      if (dialog?.open && tab === 'wheel') render(true, lastWheel);
+    }
   }
 
   // ---------- 美食盲盒 ----------
   function renderGourmet(state) {
     const gourmet = state.gourmet;
     body.append(el('h3', '', '美食盲盒'));
-    body.append(el('p', 'growth-hint',
-      `每次 ${GOURMET_COST} 沙币随机合成一道菜：从时令果蔬与农牧食材中抽两种搭配，再按食材价值和品质估算沙币，可出售换沙币。`));
 
     const box = el('div', 'ent-box-stage');
     const art = el('div', 'ent-box-art');
@@ -264,27 +258,25 @@ export function createEntertainment(scene, hooks) {
   function renderPocket(state) {
     const pocket = state.pocket;
     body.append(el('h3', '', '哆啦A梦的神奇口袋'));
-    body.append(el('p', 'growth-hint',
-      `翻一次口袋花费 ${POCKET_COST} 沙币，随机掏出一件神奇道具。温室大棚是唯一道具，拥有后不再从口袋出现。`));
 
     const stage = el('div', 'ent-pocket-stage');
     const art = el('div', 'ent-pocket-art');
     art.setAttribute('aria-hidden', 'true');
     art.append(el('span', 'ent-pocket-star', '✦'), el('span', 'ent-pocket-mouth', '🪄'));
-    stage.append(art, el('strong', '', `已翻 ${pocket.draws} 次${pocket.greenhouse ? ' · 温室大棚生效中' : ''}`));
+    stage.append(art, el('strong', '', `已翻 ${pocket.draws} 次`));
     body.append(stage);
 
     if (lastPocket?.item) {
       const item = POCKET_ITEMS[lastPocket.item];
       const banner = el('div', 'ent-result-banner');
       banner.setAttribute('role', 'status');
-      banner.append(el('span', '', item.glyph), el('strong', '', `开出「${item.name}」${lastPocket.unique ? '（唯一，已自动生效）' : '×1'}`));
+      banner.append(el('span', '', item.glyph), el('strong', '', `开出「${item.name}」${lastPocket.unique ? '，已生效' : ' ×1'}`));
       body.append(banner);
     }
 
     if (pocket.greenhouse) {
       const active = el('div', 'ent-greenhouse-banner');
-      active.append(el('span', '', '🏡'), el('strong', '', '温室大棚 · 已拥有'), el('small', '', '所有菜地作物成熟速度永久 +20%'));
+      active.append(el('span', '', '🏡'), el('strong', '', '温室大棚已生效'));
       body.append(active);
     }
 
@@ -312,17 +304,6 @@ export function createEntertainment(scene, hooks) {
         body.append(row);
       }
     }
-
-    body.append(el('h3', '', '口袋图鉴'));
-    const catalog = el('ul', 'ent-pocket-catalog');
-    for (const item of Object.values(POCKET_ITEMS)) {
-      const li = el('li');
-      const key = el('strong', '', `${item.glyph} ${item.name}`);
-      if (item.unique && pocket.greenhouse) key.append(el('span', 'ent-tag', '已拥有'));
-      li.append(key, el('span', '', item.desc));
-      catalog.append(li);
-    }
-    body.append(catalog);
   }
 
   async function drawPocket() {
@@ -355,11 +336,6 @@ export function createEntertainment(scene, hooks) {
   function renderScratch(state) {
     const scratch = state.scratch;
     body.append(el('h3', '', '刮刮乐'));
-    body.append(el('p', 'growth-hint',
-      `每张 ${SCRATCH_COST} 沙币。3×3 九宫格中，横、竖、斜连成三个相同金额即中奖，奖金直接存入宝箱。`));
-    const prizes = el('div', 'ent-prize-chips');
-    for (const value of [2, 5, 10, 20, 50, 100]) prizes.append(el('span', '', `${value} 沙币`));
-    body.append(prizes);
 
     if (!scratchTicket) {
       const stage = el('div', 'ent-scratch-empty');
@@ -465,8 +441,6 @@ export function createEntertainment(scene, hooks) {
   function renderItemBox(state) {
     const itemBox = state.itemBox;
     body.append(el('h3', '', '物品盲盒'));
-    body.append(el('p', 'growth-hint',
-      `每次 ${ITEM_BOX_COST} 沙币，随机开出木材、矿石、树果等采集物品，直接放进工坊背包与材料库。`));
 
     const stage = el('div', 'ent-box-stage');
     const art = el('div', 'ent-box-art is-item');
@@ -487,15 +461,6 @@ export function createEntertainment(scene, hooks) {
     open.disabled = coins() < ITEM_BOX_COST || busy;
     actions.append(open);
     body.append(actions);
-
-    body.append(el('h3', '', '可能开出的采集物品'));
-    const pool = el('ul', 'ent-item-pool');
-    for (const entry of ITEM_BOX_POOL) {
-      const li = el('li');
-      li.append(el('span', 'ent-item-glyph', entry.glyph), el('strong', '', entry.name), el('small', '', `×${entry.min}–${entry.max}`));
-      pool.append(li);
-    }
-    body.append(pool);
   }
 
   async function openItemBox() {
@@ -505,16 +470,6 @@ export function createEntertainment(scene, hooks) {
     if (!info || info.kind !== 'item-box') return;
     lastItemBox = info;
     if (dialog?.open) render(true);
-  }
-
-  // ---------- 娃娃机（嵌入娱乐，不再摆在院子里） ----------
-  function renderDoll() {
-    const wrap = el('div', 'ent-doll-wrap');
-    const frame = el('iframe', 'ent-doll-frame');
-    frame.src = '/doll/?embed=1';
-    frame.title = '沙沙娃娃机';
-    wrap.append(frame);
-    body.append(wrap);
   }
 
   // ---------- 许愿池（从「小院营造」移入娱乐） ----------
@@ -566,7 +521,6 @@ export function createEntertainment(scene, hooks) {
     refresh.disabled = coins() < WHEEL_REFRESH_COST || wishSpinning || busy;
     actions.append(spin, refresh);
     body.append(actions);
-    body.append(el('p', 'growth-hint', `转盘每 2 小时自动换一批宝物，转到的宝物直接放进宝箱。当前沙币：${coins()}。`));
 
     const mSlot = merchantSlot(t);
     const offers = merchantOffers(mSlot);
@@ -589,7 +543,6 @@ export function createEntertainment(scene, hooks) {
       }
       body.append(row);
     }
-    body.append(el('p', 'growth-hint', '神秘商人随柳风每 4 小时带三件稀有宝物来，价格是出售价的 2 倍，每轮每件只卖一次。'));
   }
 
   async function runWish(payload) {
@@ -699,16 +652,37 @@ export function createEntertainment(scene, hooks) {
   for (const node of tabs) {
     node.addEventListener('click', () => selectTab(node.dataset.entTab));
     node.addEventListener('keydown', event => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-      event.preventDefault();
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
       const idx = tabs.indexOf(node);
+      const row = tabs.filter(other => other.offsetTop === node.offsetTop);
+      const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -row.length, ArrowDown: row.length }[event.key];
+      if (row.length === tabs.length && ['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
       const next = event.key === 'Home' ? tabs[0]
         : event.key === 'End' ? tabs.at(-1)
-          : tabs[(idx + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+          : tabs[(idx + offset + tabs.length) % tabs.length];
       selectTab(next.dataset.entTab);
       next.focus();
     });
   }
+  let dollFrame;
+  dollLauncher?.addEventListener('click', () => {
+    if (!dollDialog || dollDialog.open) return;
+    // 离开时卸载游戏，让下一次打开重新同步机柜和余额。
+    dollFrame?.remove();
+    dollFrame = el('iframe', 'ent-doll-frame');
+    dollFrame.src = '/doll/?embed=1';
+    dollFrame.title = '沙沙娃娃机';
+    dollDialog.append(dollFrame);
+    dollDialog.showModal();
+  });
+  document.getElementById('entertainment-close-doll')?.addEventListener('click', () => dollDialog?.close());
+  dollDialog?.addEventListener('close', () => {
+    if (dollDialog.open) return;
+    dollFrame?.remove();
+    dollFrame = null;
+    if (dialog?.open) dollLauncher?.focus();
+  });
   document.getElementById('entertainment-close')?.addEventListener('click', () => dialog?.close());
   dialog?.addEventListener('click', event => {
     if (event.target !== dialog) return;
@@ -724,7 +698,11 @@ export function createEntertainment(scene, hooks) {
   function accept(treasureState, time) {
     snapshot = treasureState;
     clockOffset = time == null ? 0 : time - Date.now();
-    if (dialog?.open) render(true);
+    if (dialog?.open && spinning && tab === 'wheel') {
+      if (coinsNode) coinsNode.textContent = String(coins());
+    } else if (dialog?.open) {
+      render(true);
+    }
   }
 
   return { accept, open };

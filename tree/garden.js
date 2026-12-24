@@ -1,9 +1,9 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.7.2';
-﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.2.1';
+﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.3.0';
 import { createSceneView } from './scene-motion.js?v=1.0.0';
-import { createLeafLayer } from './leaves.js?v=3.1.16';
+import { createLeafLayer } from './leaves.js?v=3.2.0';
 import { createGroundDepth } from './ground-depth.js?v=1.1.0';
-import { createLiuGuard } from './liu-guard.js?v=1.1.0';
+import { createLiuGuard } from './liu-guard.js?v=1.1.1';
 import { createCritters } from './animals.js?v=3.9.0';
 import { createSky } from './sky.js?v=3.1.7';
 import { createFx } from './fx.js?v=3.1.4';
@@ -13,20 +13,20 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.11';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.32.0';
+import { mountTreasure } from './treasure.js?v=3.33.1';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.14';
-import { createShashaPerformance } from './shasha-performance.js?v=1.8.1';
+import { createShashaPerformance } from './shasha-performance.js?v=1.8.2';
 import { createVisitors } from './visitors.js?v=1.8.5';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
 import { createSeasons } from './seasons.js?v=1.0.19';
 import { createRiver } from './river.js?v=1.2.1';
 import { createMeadowTexture } from './meadow.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.2';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.15';
-import { createSurvival } from './garden-survival.js?v=2.6.5';
-import { createFarm } from './garden-farm.js?v=1.15.0';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.16';
+import { createSurvival } from './garden-survival.js?v=2.6.6';
+import { createFarm } from './garden-farm.js?v=1.15.1';
 import { createEstate } from './garden-estate.js?v=1.1.0';
-import { createEntertainment } from './garden-entertainment.js?v=1.2.0';
+import { createEntertainment } from './garden-entertainment.js?v=1.3.1';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -722,7 +722,7 @@ const growthBook = createGardenGrowth(scene, document.querySelector('#growth-boo
   isPreview: () => !document.querySelector('#debug-panel').hidden || !document.querySelector('#debug-reopen').hidden,
 });
 const survival = createSurvival(scene, {
-  treasure: () => treasure, shasha: shashaPerformance, critters, groundDepth, announce: growthBook.announce,
+  treasure: () => treasure, shasha: shashaPerformance, guard, critters, groundDepth, announce: growthBook.announce,
   openBook: (target, sub) => growthBook.open(target, sub),
   onRerender: () => growthBook.refreshSurvivalView(),
   onAlertChange: active => { beastIncoming = active; syncMenuDot(); },
@@ -748,7 +748,7 @@ const treasure = mountTreasure(scene, isTreeAt, {
   onEstate: (saved, time) => estate.accept(saved, time),
   onEntertainment: (saved, time) => entertainment.accept(saved, time),
   onServerTime: seasons.syncClock,
-  onStocking: rect => {
+  onPickup: rect => {
     const box = scene.getBoundingClientRect();
     fx.burst(rect.left + rect.width / 2 - box.left, rect.top + rect.height / 2 - box.top, 'star', 14, '#ffdc72');
   },

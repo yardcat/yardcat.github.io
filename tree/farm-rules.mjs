@@ -42,7 +42,7 @@ export const CROPS = {
     id: 'wheat', name: '小麦', glyph: '🌾',
     seedCost: 8, growMs: 10 * MIN, sellCoins: 24,
     stamina: 18, hp: 5, mana: 0,
-    desc: '金黄饱穗，可卖出或喂沙沙补体力。',
+    desc: '金黄饱穗，可卖出或给柳随风补体力。',
   },
   carrot: {
     id: 'carrot', name: '胡萝卜', glyph: '🥕',

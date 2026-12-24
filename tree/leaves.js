@@ -1,4 +1,7 @@
-import { paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintBanknote, paintGoldTreasure, paintGinsengFruit, leafPalettes, maplePalettes, cherryPalette, moneyPalette, goldPalette, ginsengPalette } from './tree-art.js?v=3.2.1';
+import {
+  paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintGoldTreasure, paintGinsengFruit, paintTreasureLeaf,
+  leafPalettes, maplePalettes, cherryPalette, ginsengPalette, treasureTrees, treasureSeasons,
+} from './tree-art.js?v=3.3.0';
 
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 
@@ -23,15 +26,24 @@ export function createLeafLayer(canvas, groundCanvas, scene, tree) {
   const keepsGround = () => !snowy() && !disappearingFruit();
   const disappearingFruit = () => treeStyle === 'tree-ginseng' && season === 'autumn';
   // 原画的叶色由当前季节决定，生长阶段仍控制落叶的数量和频率。
-  const paletteFor = () => !treeStyle
+  const paletteFor = () => treasureTrees[treeStyle]?.palette ?? (!treeStyle
     ? (season === 'autumn' ? leafPalettes.fruiting : leafPalettes.growing)
     : treeStyle === 'tree-ginseng' ? (season === 'autumn' ? ginsengPalette : maplePalettes.green)
-    : treeStyle === 'tree-money' ? (season === 'autumn' ? moneyPalette : maplePalettes.green)
-    : treeStyle === 'tree-gold' ? (season === 'autumn' ? goldPalette : maplePalettes.green)
-      : treeStyle === 'tree-cherry' ? cherryPalette : treeStyle === 'tree-maple' ? maplePalettes[season === 'autumn' ? 'autumn' : 'green'] : leafPalettes[phase];
-  const paintLeaf = (...args) => (disappearingFruit() ? paintGinsengFruit : season === 'autumn' && treeStyle === 'tree-money' ? paintBanknote
-    : season === 'autumn' && treeStyle === 'tree-gold' ? paintGoldTreasure
-      : treeStyle === 'tree-cherry' ? paintCherryPetal : treeStyle === 'tree-maple' ? paintMapleLeaf : paintGinkgoLeaf)(...args);
+    : treeStyle === 'tree-cherry' ? cherryPalette : treeStyle === 'tree-maple' ? maplePalettes[season === 'autumn' ? 'autumn' : 'green'] : leafPalettes[phase]);
+  const pickOrnament = () => Boolean(treasureTrees[treeStyle]) && Math.random() < (treasureSeasons[season]?.fallChance ?? 0);
+
+  function paintLeaf(ctx, x, y, leaf, vein = true) {
+    const treasureTree = treasureTrees[treeStyle];
+    if (treasureTree) {
+      // 在生成时决定落下的是金饰还是叶子，飘动和落地时沿用同一造型。
+      if (leaf.ornament) paintGoldTreasure(ctx, x, y, leaf.size, leaf.rotation, treasureTree.ingot);
+      else paintTreasureLeaf(ctx, x, y, leaf.size, leaf.rotation, leaf.color, treasureTree.ingot);
+      return;
+    }
+    const paint = disappearingFruit() ? paintGinsengFruit : treeStyle === 'tree-cherry' ? paintCherryPetal
+      : treeStyle === 'tree-maple' ? paintMapleLeaf : paintGinkgoLeaf;
+    paint(ctx, x, y, leaf.size, leaf.rotation, leaf.color, vein);
+  }
   let wind = 0;
   let windTarget = 0;
   let nextGust = 4 + Math.random() * 4;
@@ -78,8 +90,8 @@ export function createLeafLayer(canvas, groundCanvas, scene, tree) {
     return [x, y];
   }
 
-  function addGround(x, y, color, size = 7 + Math.random() * 4, rotation = Math.random() * 6.28) {
-    ground.push({ nx: x / width, ny: y / height, size, rotation, color });
+  function addGround(x, y, color, size = 7 + Math.random() * 4, rotation = Math.random() * 6.28, ornament = pickOrnament()) {
+    ground.push({ nx: x / width, ny: y / height, size, rotation, color, ornament });
     if (ground.length > MAX_GROUND) ground.shift();
     groundDirty = true;
   }
@@ -102,6 +114,7 @@ export function createLeafLayer(canvas, groundCanvas, scene, tree) {
         offset: Math.random() * 6.28,
         drift: .5 + Math.random() * .8,
         color: pick(palette),
+        ornament: pickOrnament(),
       });
     }
   }
@@ -159,7 +172,7 @@ export function createLeafLayer(canvas, groundCanvas, scene, tree) {
     if (!groundDirty) return;
     groundContext.clearRect(0, 0, width, height);
     for (const leaf of ground) {
-      paintLeaf(groundContext, leaf.nx * width, leaf.ny * height, leaf.size, leaf.rotation, leaf.color, false);
+      paintLeaf(groundContext, leaf.nx * width, leaf.ny * height, leaf, false);
     }
     groundDirty = false;
   }
@@ -191,7 +204,7 @@ export function createLeafLayer(canvas, groundCanvas, scene, tree) {
       leaf.rotation += (leaf.spin + wind * .01) * dt;
       if (leaf.y >= leaf.landingY) {
         falling.splice(i, 1);
-        if (keepsGround() && leaf.x > 0 && leaf.x < width) addGround(leaf.x, leaf.landingY, leaf.color, leaf.size, leaf.rotation);
+        if (keepsGround() && leaf.x > 0 && leaf.x < width) addGround(leaf.x, leaf.landingY, leaf.color, leaf.size, leaf.rotation, leaf.ornament);
         continue;
       }
       if (leaf.x < -30 || leaf.x > width + 30) { falling.splice(i, 1); }
@@ -205,7 +218,7 @@ export function createLeafLayer(canvas, groundCanvas, scene, tree) {
         context.arc(leaf.x, leaf.y, leaf.size * .23, 0, Math.PI * 2);
         context.fill();
       } else {
-        paintLeaf(context, leaf.x, leaf.y, leaf.size, leaf.rotation, leaf.color);
+        paintLeaf(context, leaf.x, leaf.y, leaf);
       }
     }
   }

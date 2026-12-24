@@ -6,6 +6,10 @@ import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 
 // 坐标是脚底离左边、底边的百分比，沿菜圃、沙沙的小房子门前、银杏树与牧场之间的草坪石径绕一圈。
 const ROUTE = [[36, 26], [34, 41], [34, 46], [40, 46], [55, 41], [64, 34], [62, 20], [52, 15], [41, 17]];
+const WORK_SITES = {
+  logging: { x: 39, bottom: 42, supervisor: { x: 45, bottom: 37, facing: -1 }, tool: '🪓' },
+  mining: { x: 62, bottom: 19, supervisor: { x: 56, bottom: 24, facing: 1 }, tool: '⛏️' },
+};
 // 单人或原双人动作按图集编号，新动作按双人姿势编号。
 const ACTS = {
   hand:  { poses: [[0, 0], [.5, 1], [1.15, 2], [2.8, 1], [3.5, 0]], peak: 2 },
@@ -38,6 +42,7 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   const guard = scene.querySelector('#liu-guard');
   const yard = guard.parentElement;
   const speech = guard.querySelector('.liu-greeting');
+  const tool = guard.querySelector('.liu-work-tool');
   const duet = scene.querySelector('#liu-duet');
   const actor = duet.querySelector('.liu-duet-actor');
   const lady = duet.querySelector('.liu-duet-shasha');
@@ -64,6 +69,7 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   let speaking = 0;
   let greetedPeriod = '';
   let action = null;
+  let work = null;
 
   function pose(next) {
     if (mode === next) return;
@@ -162,6 +168,10 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   }
 
   function call(say) {
+    if (work) {
+      say('柳随风正在忙', '沙沙在一旁监工，等收工了再叫他吧。');
+      return;
+    }
     action?.release();
     silence();
     route = [];
@@ -276,6 +286,12 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
       perform(dt, sx, sy, sceneGap);
       return;
     }
+    if (work) {
+      const arrived = moveTo(width * work.x / 100, height * work.bottom / 100, gap * 1.7, dt);
+      if (arrived) face(work.x < work.supervisor.x ? -1 : 1);
+      pose(arrived ? 'work' : 'walk');
+      return;
+    }
     const alert = guard.classList.contains('is-alert');
     const resting = guard.classList.contains('is-resting');
     const period = sky.state.period;
@@ -318,7 +334,7 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     cancelAnimationFrame(frameId);
     frames.reset();
     // 整点来访和手记邀请暂时借用同一角色，只让可见的那一位活动。
-    if (!action && scene.querySelector('.visitor[data-guest="liu-suifeng"]')) {
+    if (!action && !work && scene.querySelector('.visitor[data-guest="liu-suifeng"]')) {
       silence();
       pose('idle');
       return;
@@ -335,5 +351,30 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   document.addEventListener('garden:pause', refresh);
   reducedMotion.addEventListener('change', refresh);
   refresh();
-  return { call, dress };
+  function setWork(skill) {
+    const site = WORK_SITES[skill] ?? null;
+    if (site === work) return;
+    work = site;
+    action?.release();
+    silence();
+    route = [];
+    guard.classList.toggle('is-working', Boolean(work));
+    tool.textContent = work?.tool ?? '';
+    shasha.supervise(work?.supervisor ?? null);
+    pose('idle');
+    refresh();
+  }
+
+  function focusWork() {
+    if (!work || !scroller?.clientWidth || scroller.scrollWidth <= scroller.clientWidth) return;
+    const left = width * Math.min(work.x, work.supervisor.x) / 100 - gap;
+    const right = width * Math.max(work.x, work.supervisor.x) / 100 + gap;
+    if (left < scroller.scrollLeft || right > scroller.scrollLeft + scroller.clientWidth) {
+      scroller.scrollTo({
+        left: (left + right - scroller.clientWidth) / 2,
+        behavior: reducedMotion.matches ? 'auto' : 'smooth',
+      });
+    }
+  }
+  return { call, dress, setWork, focusWork };
 }

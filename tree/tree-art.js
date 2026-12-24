@@ -17,8 +17,6 @@ export const maplePalettes = {
   autumn: ['#6d1f23', '#9d3028', '#c8482f', '#e56d3d', '#f7a25c'],
 };
 export const cherryPalette = ['#ad556f', '#cf7891', '#e89eb3', '#f5c2d1', '#fff0f5'];
-export const moneyPalette = ['#476846', '#648e5e', '#88b57d', '#aed09c', '#d8ebc3'];
-export const goldPalette = ['#a87404', '#ce9808', '#ebb91e', '#fad94e', '#fff4a4'];
 export const ginsengPalette = ['#cc9852', '#e4b76e', '#f2cf8c', '#fbe1ab', '#fff2d0'];
 
 const ornamentImages = new Map();
@@ -104,31 +102,14 @@ export function paintGinsengFruit(context, x, y, size, angle, color) {
   context.restore();
 }
 
-export function paintBanknote(context, x, y, size, angle, color) {
-  if (drawOrnament(context, 'banknote', x, y, size, angle)) return;
-  context.save();
-  context.translate(x, y);
-  context.rotate(angle);
-  context.fillStyle = color;
-  context.fillRect(-size, -size * .56, size * 2, size * 1.12);
-  context.strokeStyle = '#f3f1cf';
-  context.lineWidth = Math.max(.6, size * .08);
-  context.strokeRect(-size * .82, -size * .4, size * 1.64, size * .8);
-  context.beginPath();
-  context.ellipse(0, 0, size * .28, size * .32, 0, 0, Math.PI * 2);
-  context.stroke();
-  context.restore();
-}
-
-export function paintGoldTreasure(context, x, y, size, angle, color) {
-  const ingot = Math.floor(size * 7) % 3 === 0;
+export function paintGoldTreasure(context, x, y, size, angle, ingot) {
   if (drawOrnament(context, ingot ? 'ingot' : 'coin', x, y, size, angle)) return;
   context.save();
   context.translate(x, y);
   context.rotate(angle);
   const shine = context.createLinearGradient(-size, -size, size, size);
   shine.addColorStop(0, '#fff7bd');
-  shine.addColorStop(.4, color);
+  shine.addColorStop(.4, '#f5ca48');
   shine.addColorStop(1, '#c48d06');
   context.fillStyle = shine;
   context.strokeStyle = '#a06e04';
@@ -249,6 +230,74 @@ const branches = [
 ];
 
 const TRUNK = 'M258 511 Q296 496 305 448 Q311 398 312 340 Q316 304 316 266 Q332 304 329 342 Q324 384 334 430 Q340 482 382 510 Q334 500 306 511Z';
+
+export const treasureTrees = {
+  'tree-money': {
+    ingot: true,
+    palette: ['#31534a', '#447968', '#669982', '#8fba91', '#c3d6a3'],
+    clusters: [
+      [132, 198, 66, 26], [180, 235, 58, 26], [222, 162, 64, 27], [259, 301, 54, 30],
+      [272, 235, 56, 25], [318, 122, 68, 28], [353, 185, 65, 29], [377, 300, 57, 29],
+      [412, 222, 56, 26], [440, 159, 63, 27], [469, 245, 58, 26], [516, 190, 62, 26],
+    ],
+    branches: [
+      [20, 'M319 420 Q297 339 250 301 Q192 250 132 198'],
+      [18, 'M326 387 Q367 336 415 273 Q453 217 518 190'],
+      [13, 'M319 350 Q301 258 318 122'],
+      [8, 'M258 316 Q248 259 222 162'], [8, 'M365 338 Q378 305 412 222'],
+      [7, 'M311 244 Q356 208 440 159'], [6, 'M222 280 Q192 251 177 235'],
+      [6, 'M424 263 Q452 249 484 242'],
+    ],
+  },
+  'tree-gold': {
+    ingot: false,
+    palette: ['#3b582a', '#62833b', '#8ba647', '#b4c866', '#d8df8c'],
+    clusters: [
+      [162, 202, 44, 43], [200, 145, 45, 43], [245, 201, 46, 46], [261, 93, 45, 40],
+      [320, 75, 47, 42], [320, 150, 49, 43], [376, 111, 46, 44], [421, 172, 46, 43],
+      [487, 153, 47, 44], [495, 215, 44, 43], [433, 250, 46, 43],
+      [372, 284, 49, 44], [261, 289, 48, 43], [200, 239, 39, 35],
+    ],
+    branches: [
+      [18, 'M319 418 Q294 339 246 287 Q212 251 162 202'],
+      [17, 'M328 394 Q369 329 419 272 Q455 224 487 153'],
+      [15, 'M320 351 Q327 230 320 75'], [9, 'M319 253 Q288 151 261 93'],
+      [9, 'M323 239 Q355 175 376 111'], [8, 'M238 278 Q202 214 200 145'],
+      [8, 'M398 294 Q414 252 421 172'], [7, 'M454 232 Q477 221 505 200'],
+    ],
+  },
+};
+
+export const treasureSeasons = {
+  spring: { perCluster: 1, spacing: 2, fallChance: .12 },
+  summer: { perCluster: 1, spacing: 1, fallChance: .22 },
+  autumn: { perCluster: 4, spacing: 1, fallChance: .7 },
+  winter: { perCluster: 0, spacing: 1, fallChance: 0 },
+};
+
+export function paintTreasureLeaf(context, x, y, size, angle, color, ingot) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.scale(size, size);
+  context.beginPath();
+  if (ingot) {
+    context.moveTo(0, -.95);
+    context.bezierCurveTo(.82, -.55, .76, .55, 0, .93);
+    context.bezierCurveTo(-.76, .55, -.82, -.55, 0, -.95);
+  } else {
+    context.ellipse(0, 0, .73, .67, 0, 0, Math.PI * 2);
+  }
+  context.fillStyle = color;
+  context.fill();
+  context.strokeStyle = '#fff6ba55';
+  context.lineWidth = .06;
+  context.beginPath();
+  context.moveTo(0, ingot ? .8 : .55);
+  context.quadraticCurveTo(-.22, .04, 0, ingot ? -.78 : -.52);
+  context.stroke();
+  context.restore();
+}
 
 function randomSource(seed) {
   return () => {
@@ -426,9 +475,9 @@ function paintTrunk(context) {
   context.restore();
 }
 
-function paintBranches(context) {
+function paintBranches(context, paths = branches) {
   context.lineCap = 'round';
-  for (const [width, path] of branches) {
+  for (const [width, path] of paths) {
     const branch = new Path2D(path);
     if (width > 8) {
       context.save();
@@ -451,8 +500,8 @@ function paintBranches(context) {
 }
 
 // 柔和树冠体积晕底：消除叶片间零散漏空，营造蓬松水彩绘本光感
-function paintCanopyVolume(context, palette) {
-  for (const [x, y, rx, ry] of clusters) {
+function paintCanopyVolume(context, palette, canopy) {
+  for (const [x, y, rx, ry] of canopy) {
     const r = Math.max(rx, ry) * 1.12;
     const g = context.createRadialGradient(x - rx * .18, y - ry * .28, r * .12, x, y + ry * .08, r);
     g.addColorStop(0, palette[3] + 'd8');
@@ -473,16 +522,17 @@ function paintCanopyVolume(context, palette) {
 function paintFoliage(context, phase, treeStyle, season) {
   const maple = treeStyle === 'tree-maple';
   const cherry = treeStyle === 'tree-cherry';
-  const cash = treeStyle === 'tree-money';
-  const gold = treeStyle === 'tree-gold';
+  const treasureTree = treasureTrees[treeStyle];
+  const canopy = treasureTree?.clusters ?? clusters;
   const ginseng = treeStyle === 'tree-ginseng';
-  const treasure = season === 'autumn' && (cash || gold || ginseng);
-  const palette = treasure ? (cash ? moneyPalette : gold ? goldPalette : ginsengPalette)
+  const palette = treasureTree?.palette ?? (
+    ginseng && season === 'autumn' ? ginsengPalette
     : cherry ? cherryPalette
       : maple ? maplePalettes[season === 'autumn' ? 'autumn' : 'green']
-        : cash || gold || ginseng ? maplePalettes.green
-          : (leafPalettes[phase] ?? leafPalettes.growing);
-  const paintLeaf = treasure ? (cash ? paintBanknote : gold ? paintGoldTreasure : paintGinsengFruit)
+        : ginseng ? maplePalettes.green
+          : (leafPalettes[phase] ?? leafPalettes.growing));
+  const paintLeaf = treasureTree
+    ? (ctx, x, y, size, angle, color) => paintTreasureLeaf(ctx, x, y, size, angle, color, treasureTree.ingot)
     : cherry ? paintCherryBlossom
       : maple ? paintMapleLeaf
         : paintGinkgoLeaf;
@@ -505,10 +555,10 @@ function paintFoliage(context, phase, treeStyle, season) {
   }
 
   // 第 1 层：柔和体积底晕，使树冠饱满立体
-  paintCanopyVolume(context, cherry ? cherryPalette : palette);
+  paintCanopyVolume(context, palette, canopy);
 
   // 第 2 层：暗部背光叶片，奠定厚重层次
-  for (const [x, y, rx, ry] of clusters) {
+  for (const [x, y, rx, ry] of canopy) {
     for (let leaf = 0; leaf < 26; leaf += 1) {
       const angle = random() * Math.PI * 2;
       const distance = Math.sqrt(random());
@@ -518,7 +568,7 @@ function paintFoliage(context, phase, treeStyle, season) {
     }
   }
   // 第 3 层：中调过渡叶片
-  for (const [x, y, rx, ry] of clusters) {
+  for (const [x, y, rx, ry] of canopy) {
     for (let leaf = 0; leaf < 24; leaf += 1) {
       const angle = random() * Math.PI * 2;
       const distance = Math.sqrt(random());
@@ -529,7 +579,7 @@ function paintFoliage(context, phase, treeStyle, season) {
     }
   }
   // 第 4 层：受光顶层亮叶
-  for (const [x, y, rx, ry] of clusters) {
+  for (const [x, y, rx, ry] of canopy) {
     for (let leaf = 0; leaf < 22; leaf += 1) {
       const angle = random() * Math.PI * 2;
       const distance = Math.sqrt(random()) * .92;
@@ -542,21 +592,36 @@ function paintFoliage(context, phase, treeStyle, season) {
     // 樱花与金黄树种增加柔美光斑与微光星芒
     if (cherry) {
       paintSparkle(context, x + (random() - .5) * rx * 1.1, y - ry * .25 + (random() - .5) * ry * .6, 4.5 + random() * 3, '#fff9fcdd');
-    } else if (treasure || phase === 'fruiting') {
+    } else if (phase === 'fruiting') {
       paintSparkle(context, x + (random() - .5) * rx * 1.1, y - ry * .2 + (random() - .5) * ry * .7, 5.5 + random() * 4.5, '#fff9c7ee');
     }
   }
-  if (season === 'winter') paintWinterSnowCaps(context);
+  if (treasureTree) {
+    const { perCluster, spacing } = treasureSeasons[season] ?? treasureSeasons.winter;
+    for (let i = 0; perCluster && i < canopy.length; i += spacing) {
+      const [x, y, rx, ry] = canopy[i];
+      for (let fruit = 0; fruit < perCluster; fruit += 1) {
+        const px = x + (random() - .5) * rx * 1.2;
+        const py = y + (random() - .26) * ry * 1.12;
+        const size = 11 + random() * 4;
+        paintGoldTreasure(context, px, py, size, (random() - .5) * .45, treasureTree.ingot);
+        if (fruit === 0) paintSparkle(context, px + size * .65, py - size * .6, 3.5);
+      }
+    }
+  }
+  if (season === 'winter') {
+    const snow = treasureTree?.clusters.map(([x, y, rx, ry]) => [x, y - ry * .7, rx * .64, ry * .29]);
+    paintWinterSnowCaps(context, snow);
+  }
 }
 
 // 冬季在银杏树冠顶层和两侧外簇铺上蓬松厚实的积雪，保留底面淡蓝背阴与下方透出的叶片层次。
-function paintWinterSnowCaps(context) {
-  const tops = [
+function paintWinterSnowCaps(context, tops = [
     [144, 184, 40, 14], [190, 134, 46, 17], [236, 98, 48, 16],
     [295, 64, 48, 18], [352, 82, 52, 18], [410, 108, 44, 17],
     [468, 142, 46, 15], [516, 190, 38, 13], [462, 202, 34, 11],
     [202, 198, 30, 10],
-  ];
+]) {
   context.save();
   for (const [x, y, rx, ry] of tops) {
     // 背阴浅蓝底边（体现积雪厚度）
@@ -600,6 +665,6 @@ export function drawTree(canvas, phase, treeStyle, season) {
   context.clearRect(0, 0, VIEW.w, VIEW.h);
   paintGround(context);
   paintTrunk(context);
-  paintBranches(context);
+  paintBranches(context, treasureTrees[treeStyle]?.branches);
   paintFoliage(context, phase, treeStyle, season);
 }

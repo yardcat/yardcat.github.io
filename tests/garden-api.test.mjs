@@ -9,9 +9,11 @@ import { onRequest as comments } from '../server/api/comments.js';
 import { seasonIndex, stockingCount } from '../tree/season-schedule.mjs';
 import { BIN, SAFE } from '../doll/physics.mjs';
 import { dollId } from '../tree/doll-rules.mjs';
+import { CROPS } from '../tree/farm-rules.mjs';
+import { TREE_INGOT_ID, treeDropWindow } from '../tree/tree-drop-rules.mjs';
 import {
   GOURMET_COST, GOURMET_TIERS, ITEM_BOX_COST, ITEM_BOX_POOL, POCKET_COST, POCKET_ITEMS,
-  SCRATCH_COST, SCRATCH_LINES, WHEEL_COST, WHEEL_DISH_COPY, WHEEL_MAX_SPINS,
+  SCRATCH_COST, SCRATCH_LINES, WHEEL_COST,
   makeScratchTicket, wheelItems, wheelSlot,
 } from '../tree/entertainment-rules.mjs';
 
@@ -741,31 +743,59 @@ async function funYard(t, initial = {}) {
   return { kv, post, sync, act, advance: ms => { now += ms; }, row, put };
 }
 
-test('小院娱乐：美食大转盘每小时一批菜品，5 沙币一次，菜品上备餐架且单轮限 3 次', async t => {
+test('院中树木：落宝只能拾取一次，金钱直接入账，元宝可卖 50 沙币', async t => {
+  const { sync, post, advance } = await funYard(t, {
+    wardrobe: { owned: ['tree-gold', 'tree-money'], equipped: { tree: 'tree-gold' } },
+  });
+  const hour = 60 * 60 * 1000;
+  advance(48 * hour);
+  advance(treeDropWindow(Date.now()).nextAt - Date.now());
+  const coinAt = treeDropWindow(Date.now()).at;
+  const state = await sync();
+  const claim = (revision, at, kind) => post({ action: 'claim-tree-drop', revision, item: { at, kind } });
+  assert.equal((await claim(state.revision, coinAt, 'ingot')).status, 409);
+  const coin = await claim(state.revision, coinAt, 'coin');
+  assert.equal(coin.status, 200);
+  const coins = coin.body.treeDrop.coins;
+  assert.ok(Number.isInteger(coins) && coins >= 2 && coins <= 10);
+  assert.equal(coin.body.treasure.coins, state.coins + coins);
+  assert.equal((await claim(coin.body.treasure.revision, coinAt, 'coin')).status, 409);
+
+  const equipped = await post({ action: 'equip-skin', revision: coin.body.treasure.revision, item: 'tree-money' });
+  assert.equal(equipped.status, 200);
+  assert.equal((await claim(equipped.body.treasure.revision, coinAt, 'ingot')).status, 409);
+  advance(hour - Date.now() % hour);
+  advance(treeDropWindow(Date.now()).nextAt - Date.now());
+  const revision = (await sync()).revision;
+  const ingot = await claim(revision, treeDropWindow(Date.now()).at, 'ingot');
+  assert.equal(ingot.status, 200);
+  assert.equal(ingot.body.treasure.items[TREE_INGOT_ID], 1);
+  const sold = await post({ action: 'sell', revision: ingot.body.treasure.revision, item: TREE_INGOT_ID });
+  assert.equal(sold.status, 200);
+  assert.equal(sold.body.treasure.items[TREE_INGOT_ID], undefined);
+  assert.equal(sold.body.treasure.coins, ingot.body.treasure.coins + 50);
+});
+
+test('小院娱乐：美食大转盘整点轮换可食用作物，无单轮次数限制', async t => {
   const { act, sync, post, advance } = await funYard(t);
   let state = await sync();
-  assert.equal(state.growth.entertainment.wheel.spins, 0);
   assert.equal((await post({ action: 'entertainment', revision: state.revision })).status, 400);
   assert.equal((await act(state, { op: 'unknown' })).status, 409);
-  for (let round = 1; round <= WHEEL_MAX_SPINS; round += 1) {
+  for (let round = 1; round <= 5; round += 1) {
     const res = await act(state, { op: 'wheel' });
     assert.equal(res.status, 200);
     const info = res.body.growthEvent.entertainment;
     assert.equal(info.kind, 'wheel');
     assert.equal(info.items.length, 8);
+    assert.equal(info.slot, wheelSlot(Date.now()));
     assert.deepEqual(info.items, wheelItems(wheelSlot(Date.now())));
+    assert.ok(info.items.every(id => CROPS[id]?.stamina > 0));
     assert.equal(info.id, info.items[info.index]);
-    assert.ok(Object.hasOwn(WHEEL_DISH_COPY, info.id));
     assert.equal(res.body.treasure.coins, 100 - round * WHEEL_COST);
-    const previous = state.growth.kitchen.dishes[info.id] ?? 0;
-    assert.equal(res.body.treasure.growth.kitchen.dishes[info.id], previous + 1);
-    assert.equal(res.body.treasure.growth.entertainment.wheel.spins, round);
+    const previous = state.growth.farm.products[info.id] ?? 0;
+    assert.equal(res.body.treasure.growth.farm.products[info.id], previous + 1);
     state = res.body.treasure;
   }
-  const capped = await act(state, { op: 'wheel' });
-  assert.equal(capped.status, 409);
-  assert.match(capped.body.error, /转满|刷新/);
-  assert.equal(capped.body.treasure ? capped.body.treasure.coins : state.coins, 100 - WHEEL_MAX_SPINS * WHEEL_COST);
   advance(3600000);
   state = await sync();
   const next = await act(state, { op: 'wheel' });

@@ -1,5 +1,5 @@
-import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.5.0';
-import { kitchenStallSvg } from './farm-art.js?v=1.11.0';
+import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.5.1';
+import { kitchenStallSvg } from './farm-art.js?v=1.11.1';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_FINE, KITCHEN_RECIPES, kitchenIngredients, kitchenMood, kitchenQueue,
   kitchenRating, kitchenStock, nextKitchenArrival, planKitchenOrder, readKitchen,
@@ -301,7 +301,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, el, btn
       render();
     });
     label.append(select);
-    body.append(label, el('p', 'kitchen-guide', '沙沙采集树果，农场供应蔬果和小麦。牧场可收蛋、奶和松露，动物出栏可得鲜肉。数量为库存 / 所需。'));
+    body.append(label, el('p', 'kitchen-guide', '柳随风采集树果，农场供应蔬果和小麦。牧场可收蛋、奶和松露，动物出栏可得鲜肉。数量为库存 / 所需。'));
     // 按点单顺序置顶，做好一道后保留原位，避免连续点击时误做下一道。
     const ids = order ? [...order.ids, ...DISH_IDS.filter(id => !order.ids.includes(id))] : DISH_IDS;
     for (const id of ids) {

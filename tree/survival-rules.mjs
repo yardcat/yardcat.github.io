@@ -89,7 +89,7 @@ export const SURVIVAL_ITEMS = {
   'gold-bar': { name: '金锭', category: 'bar', price: 55, glyph: '🥇' },
   torch: { name: '火把', category: 'bar', price: 4, glyph: '🔥' },
 
-  // 食物与药剂（体力归沙沙，生命与法力归护卫柳随风）
+  // 食物与药剂为柳随风恢复体力、生命或法力。
   'baked-fruit': { name: '烤果子', category: 'food', price: 8, glyph: '🍎', stamina: 28, hp: 18 },
   'roasted-meat': { name: '烤兽排', category: 'food', price: 20, glyph: '🍖', stamina: 55, hp: 35 },
   'berry-bread': { name: '果酱面包', category: 'food', price: 14, glyph: '🍞', stamina: 45, hp: 22 },
@@ -128,7 +128,7 @@ export const SURVIVAL_ITEMS = {
   // 房子室内家具布置（进入房子后合成与摆放）
   'furn-bed': { name: '软木大床', category: 'furniture', price: 26, glyph: '🛏️', furniture: true, slot: 'bed', sleepBonus: 12, desc: '夜晚在屋里睡觉额外回复体力。' },
   'furn-table': { name: '圆木餐桌', category: 'furniture', price: 20, glyph: '🍽️', furniture: true, slot: 'table', foodBonus: 6, desc: '吃饭更香，额外回复体力。' },
-  'furn-sofa': { name: '云朵沙发', category: 'furniture', price: 28, glyph: '🛋️', furniture: true, slot: 'sofa', maxStamina: 15, desc: '沙沙更惬意，体力上限 +15。' },
+  'furn-sofa': { name: '云朵沙发', category: 'furniture', price: 28, glyph: '🛋️', furniture: true, slot: 'sofa', maxStamina: 15, desc: '柳随风的体力上限 +15。' },
   'furn-lamp': { name: '暖光落地灯', category: 'furniture', price: 18, glyph: '🪔', furniture: true, slot: 'lamp', sleepBonus: 4, desc: '夜里屋子亮起柔光，睡眠更香。' },
   'furn-shelf': { name: '绘本书架', category: 'furniture', price: 32, glyph: '📚', furniture: true, slot: 'shelf', maxMana: 25, desc: '护卫柳随风法力上限 +25，施法更顺手。' },
   'furn-rug': { name: '暖绒地毯', category: 'furniture', price: 24, glyph: '🧶', furniture: true, slot: 'rug', sleepBonus: 5, desc: '踩上去软乎乎，睡觉额外回体力。' },
@@ -221,7 +221,7 @@ export const CRAFT_RECIPES = [
 
 export const CRAFT_BY_ID = Object.fromEntries(CRAFT_RECIPES.map(r => [r.id, r]));
 
-// ---------- 3. 沙沙技能任务（消耗时间与体力，获取木材 / 矿物） ----------
+// ---------- 3. 采集任务（柳随风做工，沙沙监工） ----------
 export const SKILL_XP_TABLE = [0, 30, 80, 150, 250, 390, 580, 820, 1120, 1500];
 export const skillLevel = xp => Math.max(1, SKILL_XP_TABLE.filter(n => (xp ?? 0) >= n).length);
 
@@ -271,16 +271,16 @@ export function workDuration(task, skillXp) {
 
 // ---------- 4. 沙沙的房子（3 级外观与建筑） ----------
 export const HOUSE_LEVELS = [
-  { level: 1, name: '暖木小屋', cost: { wood: 10, stone: 6, sand: 4 }, sleepBase: 12, desc: '挡风避雨的小屋，晚上沙沙会进屋睡觉并恢复体力。' },
+  { level: 1, name: '暖木小屋', cost: { wood: 10, stone: 6, sand: 4 }, sleepBase: 12, desc: '晚上沙沙进屋睡觉时，柳随风也会休整恢复体力。' },
   { level: 2, name: '花窗洋房', cost: { plank: 10, stone: 12, glass: 4, 'iron-bar': 3 }, sleepBase: 18, desc: '更宽敞的木石洋房，夜间回复更快，可摆设更多家具。' },
-  { level: 3, name: '星光别墅', cost: { plank: 16, glass: 8, 'silver-bar': 4, 'gold-bar': 2 }, sleepBase: 26, desc: '小院里的梦幻家园，夜晚大幅恢复沙沙体力与柳随风生命。' },
+  { level: 3, name: '星光别墅', cost: { plank: 16, glass: 8, 'silver-bar': 4, 'gold-bar': 2 }, sleepBase: 26, desc: '夜晚柳随风休整时能更快恢复体力和生命。' },
 ];
 
 // ---------- 5. 魔法技能（护卫柳随风专属） ----------
 export const SPELLS = {
   fireball: { name: '火球术', manaCost: 18, cost: { coal: 4, gold: 3 }, desc: '柳随风引爆烈焰重创猛兽，造成高额魔法伤害。' },
   frost: { name: '冰霜新星', manaCost: 22, cost: { crystal: 3, glass: 2 }, desc: '柳随风冰封猛兽并使其本次攻击力降低 35%。' },
-  heal: { name: '治愈微风', manaCost: 20, cost: { flower: 4, fruit: 3 }, desc: '柳随风唤起轻风，恢复自身 45 生命并帮沙沙恢复 24 体力。' },
+  heal: { name: '治愈微风', manaCost: 20, cost: { flower: 4, fruit: 3 }, desc: '柳随风唤起轻风，恢复自身 45 生命和 24 体力。' },
   shield: { name: '星光护盾', manaCost: 24, cost: { amethyst: 1, 'silver-bar': 1 }, desc: '柳随风唤起护盾，本战防御 +16 并反弹伤害。' },
 };
 
@@ -319,7 +319,7 @@ export function pickBeast(wave = 1) {
   };
 }
 
-// 计算属性：stamina/sleepRate/foodBonus 归沙沙，hp/mana/atk/def/magicBonus/塔属性归护卫柳随风。
+// 计算护卫柳随风的属性、小屋休整与防御塔加成。
 export function computeStats(survival) {
   const bLv = skillLevel(survival.skills?.building ?? 0);
   const upgrades = shashaLevel(survival.shashaXp) - 1;
@@ -415,18 +415,18 @@ export function computeHouseRating(survival = {}) {
 }
 
 export const ITEM_SOURCES = {
-  wood:          { tip: '沙沙「林边拾伐 / 深林伐木」或收获银杏树苗', go: 'shasha', label: '去伐木' },
-  stone:         { tip: '沙沙「河滩掘石 / 浅层矿洞」采集获得', go: 'shasha', label: '去挖矿' },
-  sand:          { tip: '沙沙「河滩掘石」大量挖取', go: 'shasha', label: '去河滩' },
-  coal:          { tip: '沙沙「河滩掘石 / 浅层矿洞」采集获得', go: 'shasha', label: '去挖矿' },
+  wood:          { tip: '柳随风「林边拾伐 / 深林伐木」或收获银杏树苗', go: 'shasha', label: '去伐木' },
+  stone:         { tip: '柳随风「河滩掘石 / 浅层矿洞」采集获得', go: 'shasha', label: '去挖矿' },
+  sand:          { tip: '柳随风「河滩掘石」大量挖取', go: 'shasha', label: '去河滩' },
+  coal:          { tip: '柳随风「河滩掘石 / 浅层矿洞」采集获得', go: 'shasha', label: '去挖矿' },
   'copper-ore':  { tip: '沙沙「浅层矿洞」开采获得', go: 'shasha', label: '去挖矿' },
   'iron-ore':    { tip: '沙沙「浅层矿洞 / 深层矿脉」开采获得', go: 'shasha', label: '去挖矿' },
   'silver-ore':  { tip: '沙沙「深层矿脉」开采获得', go: 'shasha', label: '去挖矿' },
   'gold-ore':    { tip: '沙沙「深层矿脉」开采获得', go: 'shasha', label: '去挖矿' },
   'beast-pelt':  { tip: '护卫柳随风击退来袭猛兽掉落', go: 'defense', label: '去防卫' },
   'beast-meat':  { tip: '护卫柳随风击退来袭猛兽掉落', go: 'defense', label: '去防卫' },
-  fruit:         { tip: '沙沙伐木或摇一摇银杏树掉落', go: 'shasha', label: '去伐木' },
-  gold:          { tip: '拾叶施肥或沙沙伐木收获', go: 'shasha', label: '去伐木' },
+  fruit:         { tip: '柳随风伐木或摇一摇银杏树掉落', go: 'shasha', label: '去伐木' },
+  gold:          { tip: '拾叶施肥或柳随风伐木收获', go: 'shasha', label: '去伐木' },
   flower:        { tip: '小花圃或照顾动物/伐木获得', go: 'farm', label: '去菜圃' },
   crystal:       { tip: '冬季探索或挖掘宝箱获得', go: 'craft', label: '留在此处' },
   amethyst:      { tip: '挖掘后院宝箱或水獭亲密寻宝获得', go: 'craft', label: '留在此处' },

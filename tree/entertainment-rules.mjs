@@ -1,40 +1,19 @@
 // 小院娱乐：美食大转盘、美食盲盒、哆啦A梦神奇口袋、刮刮乐和物品盲盒的共用规则。
 // 前端只负责展示和动画，扣费、随机结果与入库都在服务端按这里的同一份表结算。
-import { CROPS, FARM_PRODUCTS } from './farm-rules.mjs?v=1.5.0';
-import { SURVIVAL_ITEMS } from './survival-rules.mjs?v=1.4.0';
-import { KITCHEN_RECIPES } from './kitchen-rules.mjs?v=1.7.0';
+import { CROPS, FARM_PRODUCTS } from './farm-rules.mjs?v=1.5.1';
+import { SURVIVAL_ITEMS } from './survival-rules.mjs?v=1.4.1';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
 // ---------- 1. 美食大转盘 ----------
-// 每小时整点换一批 8 道饭店菜品；同一小时内各端看到的是同一批，转到的菜品放上备餐架。
+// 整点轮换八种可食用的种植作物，前后端使用同一批奖品。
 export const WHEEL_COST = 5;
 export const WHEEL_SIZE = 8;
 export const WHEEL_ROTATE_MS = HOUR;
-export const WHEEL_MAX_SPINS = 3;
-const KITCHEN_DISH_GLYPHS = {
-  scallopedCake: '🫓', carrotBun: '🥟', pumpkinPorridge: '🥣', harvestStew: '🍲',
-  fruitPlate: '🍇', fruitPie: '🥧', fruitCustard: '🍮', fruitSalad: '🥗',
-  berryJuice: '🧃', berryJam: '🍞', berryMilk: '🥤', milkBread: '🥖',
-  pumpkinSoup: '🍜', carrotCake: '🥮', yakYogurt: '🍶', berryCake: '🍰',
-  steamedEgg: '🥚', eggPancake: '🍳', saltedDuckEgg: '🥚', goatPudding: '🍨',
-  gooseOmelet: '🍳', meatBun: '🥠', pumpkinStew: '🍛', truffleEgg: '🍄',
-};
-export const WHEEL_DISH_COPY = Object.fromEntries(
-  Object.entries(KITCHEN_RECIPES).map(([id, recipe]) => [id, {
-    id, name: recipe.name, glyph: KITCHEN_DISH_GLYPHS[id] ?? '🍲', price: recipe.price,
-  }]),
-);
-// 转盘只出菜圃/果园种得出的田园菜：食材必须全是可种植作物（苹果、小麦这类）或树果，
-// 牛奶、蛋、肉、松露等牧场与采集产物不上转盘。
-const WHEEL_INGREDIENTS = new Set([
-  ...Object.keys(CROPS).filter(id => (CROPS[id].sellCoins ?? 0) > 0),
-  'fruit',
-]);
-export const WHEEL_POOL = Object.entries(KITCHEN_RECIPES)
-  .filter(([, recipe]) => Object.keys(recipe.needs).every(key => WHEEL_INGREDIENTS.has(key)))
-  .map(([id]) => id);
+const WHEEL_POOL = Object.values(CROPS)
+  .filter(crop => crop.sellCoins > 0 && crop.stamina > 0)
+  .map(crop => crop.id);
 
 function mulberry32(seed) {
   let t = seed >>> 0;
@@ -153,7 +132,7 @@ export const POCKET_ITEMS = {
   },
   'bamboo-copter': {
     id: 'bamboo-copter', name: '竹蜻蜓', glyph: '🚁', weight: 13,
-    desc: '立刻完成沙沙正在进行中的采集、伐木或挖矿任务。',
+    desc: '立刻完成柳随风正在进行中的采集、伐木或挖矿任务。',
   },
   'animal-biscuit': {
     id: 'animal-biscuit', name: '翻译魔芋', glyph: '🍪', weight: 15,
@@ -169,7 +148,7 @@ export const POCKET_ITEMS = {
   },
   'memory-bread': {
     id: 'memory-bread', name: '记忆面包', glyph: '🍞', weight: 15,
-    desc: '沙沙体力 +60，柳随风生命 +40、法力 +40。',
+    desc: '柳随风体力 +60、生命 +40、法力 +40。',
   },
 };
 
@@ -287,10 +266,6 @@ export function readEntertainment(saved) {
   const dishes = Array.isArray(s.gourmet?.dishes)
     ? s.gourmet.dishes.map(cleanDish).filter(Boolean).slice(0, GOURMET_LIMIT) : [];
   return {
-    wheel: {
-      slot: Number.isSafeInteger(s.wheel?.slot) ? s.wheel.slot : -1,
-      spins: count(s.wheel?.spins, WHEEL_MAX_SPINS),
-    },
     gourmet: {
       opened: count(s.gourmet?.opened), sold: count(s.gourmet?.sold), dishes,
     },
