@@ -7,10 +7,11 @@ import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 // 坐标是脚底离左边、底边的百分比，沿菜圃、沙沙的小房子门前、银杏树与牧场之间的草坪石径绕一圈。
 const ROUTE = [[36, 26], [34, 41], [34, 46], [40, 46], [55, 41], [64, 34], [62, 20], [52, 15], [41, 17]];
 const WORK_SITES = {
-  logging: { x: 39, bottom: 42, supervisor: { x: 45, bottom: 37, facing: -1 }, tool: '🪓' },
-  mining: { x: 62, bottom: 19, supervisor: { x: 56, bottom: 24, facing: 1 }, tool: '⛏️' },
+  logging: { x: 54, bottom: 43, supervisor: { x: 47, bottom: 38, facing: 1 }, tool: '🪓', art: './yard-art/work/liu-woodcutter.webp?v=1' },
+  mining: { x: 62, bottom: 19, supervisor: { x: 56, bottom: 24, facing: 1 }, tool: '⛏️', art: './yard-art/mining/liu-miner.webp?v=1' },
 };
-const MINING_ART = ['./yard-art/mining/liu-miner.webp?v=1', './yard-art/mining/shasha-supervisor.webp?v=1'];
+const SUPERVISOR_ART = './yard-art/work/shasha-whip.webp?v=1';
+const WHIP_POSES = [[.98, '0'], [.56, '3'], [.34, '2'], [0, '1']];
 // 单人或原双人动作按图集编号，新动作按双人姿势编号。
 const ACTS = {
   hand:  { poses: [[0, 0], [.5, 1], [1.15, 2], [2.8, 1], [3.5, 0]], peak: 2 },
@@ -72,7 +73,7 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   let greetedPeriod = '';
   let action = null;
   let work = null;
-  let miningArt;
+  const workArt = new Map();
   let whipIn = 0;
   let whipElapsed = null;
 
@@ -128,13 +129,25 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
 
   function resetWhip() {
     whipElapsed = null;
-    guard.classList.remove('is-mining-recoil');
-    walker.classList.remove('is-cracking-whip');
+    guard.classList.remove('is-work-recoil');
+    delete walker.dataset.whipFrame;
     silence();
   }
 
-  function stepMining(dt, supervisor) {
-    if (!supervisor.visible || supervisor.walking) {
+  function loadWorkArt(path) {
+    if (!workArt.has(path)) {
+      const image = new Image();
+      image.src = new URL(path, import.meta.url).href;
+      workArt.set(path, image.decode().catch(error => {
+        workArt.delete(path);
+        throw error;
+      }));
+    }
+    return workArt.get(path);
+  }
+
+  function stepWhip(dt, supervisor) {
+    if (!scene.classList.contains('supervisor-art-ready') || !supervisor.visible || supervisor.walking) {
       if (whipElapsed !== null) resetWhip();
       return;
     }
@@ -142,19 +155,20 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
       whipIn -= dt;
       if (whipIn > 0) return;
       whipElapsed = 0;
-      walker.classList.add('is-cracking-whip');
     }
     const previous = whipElapsed;
     whipElapsed += dt;
-    if (previous < .28 && whipElapsed >= .28) {
-      guard.classList.add('is-mining-recoil');
+    const [, frame] = WHIP_POSES.find(([at]) => at <= whipElapsed);
+    if (walker.dataset.whipFrame !== frame) walker.dataset.whipFrame = frame;
+    // 先等鞭梢甩出去，再给柳随风震动和对白，两个采集场景共用时序。
+    if (previous < .64 && whipElapsed >= .64) guard.classList.add('is-work-recoil');
+    if (previous < 1.04 && whipElapsed >= 1.04) {
       speech.textContent = '沙沙大小姐别打了！';
       speaking = 3.6;
       fitSpeech();
     }
-    if (whipElapsed >= .54) walker.classList.remove('is-cracking-whip');
-    if (whipElapsed >= 1.16) guard.classList.remove('is-mining-recoil');
-    if (whipElapsed >= 3.9) {
+    if (previous < 1.45 && whipElapsed >= 1.45) guard.classList.remove('is-work-recoil');
+    if (whipElapsed >= 4.65) {
       resetWhip();
       whipIn = 8 + Math.random() * 6;
     }
@@ -313,7 +327,7 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
 
   function step(now) {
     frameId = requestAnimationFrame(step);
-    const elapsed = frames.tick(now, reducedMotion.matches ? 8 : mode === 'walk' ? 60 : 20);
+    const elapsed = frames.tick(now, reducedMotion.matches ? 8 : mode === 'walk' || whipElapsed !== null ? 60 : 20);
     if (elapsed === null || !width || !height) return;
     const dt = Math.min(.16, elapsed);
     const pos = shasha.position();
@@ -329,7 +343,7 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
       const arrived = moveTo(width * work.x / 100, height * work.bottom / 100, gap * 1.7, dt);
       if (arrived) face(work.x < work.supervisor.x ? -1 : 1);
       pose(arrived ? 'work' : 'walk');
-      if (arrived && work === WORK_SITES.mining) stepMining(dt, pos);
+      if (arrived) stepWhip(dt, pos);
       return;
     }
     const alert = guard.classList.contains('is-alert');
@@ -398,15 +412,16 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     action?.release();
     resetWhip();
     route = [];
-    const mining = work === WORK_SITES.mining;
-    scene.classList.toggle('is-mining-job', mining);
+    scene.dataset.yardWork = work ? skill : '';
+    guard.classList.remove('has-work-art');
     whipIn = 3.5 + Math.random() * 2.5;
-    if (mining) {
-      miningArt ??= Promise.all(MINING_ART.map(path => {
-        const image = new Image();
-        image.src = new URL(path, import.meta.url).href;
-        return image.decode();
-      })).then(() => scene.classList.add('mining-art-ready'), () => { miningArt = null; });
+    if (site) {
+      loadWorkArt(site.art).then(() => {
+        if (work !== site) return;
+        guard.style.setProperty('--liu-work-art', `url("${new URL(site.art, import.meta.url).href}")`);
+        guard.classList.add('has-work-art');
+      }, () => {});
+      loadWorkArt(SUPERVISOR_ART).then(() => scene.classList.add('supervisor-art-ready'), () => {});
     }
     guard.classList.toggle('is-working', Boolean(work));
     tool.textContent = work?.tool ?? '';

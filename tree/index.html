@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.51.6">
-  <link rel="stylesheet" href="./growth.css?v=2.17.7">
-  <script type="module" src="./garden.js?v=3.70.9"></script>
+  <link rel="stylesheet" href="./style.css?v=3.51.7">
+  <link rel="stylesheet" href="./growth.css?v=2.17.8">
+  <script type="module" src="./garden.js?v=3.70.10"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.70.9" hidden>v3.70.9</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.70.10" hidden>v3.70.10</span>
     </header>
 
     <div class="garden-layout">
@@ -633,7 +633,7 @@
           <canvas class="leaf-layer" id="ground-leaves" aria-hidden="true"></canvas>
           <canvas class="leaf-layer" id="leaf-layer" aria-hidden="true"></canvas>
           <button type="button" class="shasha-walker" id="shasha-walker" aria-label="点击沙沙，安排采集" aria-haspopup="dialog" aria-controls="shasha-dialog" hidden>
-            <span class="shasha-walk-sway"><span class="shasha-walk-sprite"></span><span class="shasha-mining-sprite" aria-hidden="true"></span></span>
+            <span class="shasha-walk-sway"><span class="shasha-walk-sprite"></span><span class="shasha-whip-sprite" aria-hidden="true"></span></span>
             <span class="shasha-work-tag" aria-hidden="true">沙沙 · 监工</span>
           </button>
           <button type="button" class="yard-liu-guard" id="liu-guard" data-pose="idle" data-facing="1" aria-label="护卫柳随风，查看战备与防卫" aria-haspopup="dialog" aria-controls="liu-dialog" title="护卫 · 柳随风">
@@ -644,7 +644,7 @@
             </span>
             <span class="liu-guard-sprite" aria-hidden="true"></span>
             <span class="liu-work-tool" aria-hidden="true"></span>
-            <span class="liu-mining-sweat" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="liu-work-sweat" aria-hidden="true"><i></i><i></i><i></i></span>
             <span class="liu-greeting" role="status" aria-atomic="true"></span>
             <span class="liu-guard-tag" id="liu-guard-tag">护卫 · 柳随风</span>
           </button>

@@ -544,14 +544,15 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   pointer-events: none;
 }
 .shasha-walker.is-supervising:not(.is-strolling) .shasha-work-tag { display: block; }
-.shasha-mining-sprite, .liu-mining-sweat { display: none; }
-.scene.is-mining-job.mining-art-ready .yard-liu-guard[data-pose="work"] .liu-guard-sprite {
-  aspect-ratio: 270 / 320;
+.shasha-whip-sprite, .liu-work-sweat { display: none; }
+.scene[data-yard-work="logging"] { --work-actor-aspect: 300 / 320; }
+.yard-liu-guard.has-work-art[data-pose="work"] .liu-guard-sprite {
+  aspect-ratio: var(--work-actor-aspect, 270 / 320);
   scale: none;
-  background: url('./yard-art/mining/liu-miner.webp?v=1') no-repeat 50% 0 / 300% 100%;
+  background: var(--liu-work-art) no-repeat 50% 0 / 300% 100%;
 }
-.scene.is-mining-job.mining-art-ready .yard-liu-guard[data-pose="work"] .liu-work-tool { display: none; }
-.scene.is-mining-job .yard-liu-guard[data-pose="work"]::after {
+.yard-liu-guard.has-work-art[data-pose="work"] .liu-work-tool { display: none; }
+.scene[data-yard-work="mining"] .yard-liu-guard[data-pose="work"]::after {
   content: '';
   position: absolute;
   left: -11%;
@@ -562,14 +563,14 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   clip-path: polygon(0 70%, 20% 44%, 39% 8%, 67% 0, 88% 36%, 100% 85%, 73% 100%, 12% 94%);
   pointer-events: none;
 }
-.scene.is-mining-job .yard-liu-guard[data-pose="work"] .liu-mining-sweat {
+.yard-liu-guard[data-pose="work"] .liu-work-sweat {
   display: block;
   position: absolute;
   top: 18%;
   right: 19%;
   pointer-events: none;
 }
-.liu-mining-sweat i {
+.liu-work-sweat i {
   position: absolute;
   width: clamp(3px, .6cqw, 7px);
   height: clamp(3px, .6cqw, 7px);
@@ -578,22 +579,38 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   box-shadow: inset 1px 1px #f9ffffdb, 0 0 2px #276781a3;
   transform: rotate(24deg);
 }
-.liu-mining-sweat i:nth-child(2) { left: .45rem; top: .32rem; scale: .8; }
-.liu-mining-sweat i:nth-child(3) { left: .85rem; top: .08rem; scale: .64; }
-.scene.is-mining-job.mining-art-ready .shasha-walker.is-supervising .shasha-walk-sway { position: relative; }
-.scene.is-mining-job.mining-art-ready .shasha-walker.is-supervising:not(.is-strolling) .shasha-walk-sprite { visibility: hidden; }
-.scene.is-mining-job.mining-art-ready .shasha-walker.is-supervising:not(.is-strolling) .shasha-mining-sprite {
+.liu-work-sweat i:nth-child(2) { left: .45rem; top: .32rem; scale: .8; }
+.liu-work-sweat i:nth-child(3) { left: .85rem; top: .08rem; scale: .64; }
+.scene.supervisor-art-ready .shasha-walker.is-supervising .shasha-walk-sway { position: relative; }
+.scene.supervisor-art-ready .shasha-walker.is-supervising:not(.is-strolling) .shasha-walk-sprite { visibility: hidden; }
+.scene.supervisor-art-ready .shasha-walker.is-supervising:not(.is-strolling) .shasha-whip-sprite {
   position: absolute;
   display: block;
   height: 100%;
-  aspect-ratio: 468 / 330;
+  aspect-ratio: 520 / 330;
   inset: 0 auto auto 50%;
   translate: -50% 0;
-  background: url('./yard-art/mining/shasha-supervisor.webp?v=1') no-repeat 0 0 / 200% 100%;
+  background: url('./yard-art/work/shasha-whip.webp?v=1') no-repeat var(--whip-position, 0%) 0 / 400% 100%;
   filter: brightness(var(--actor-bright, 1)) drop-shadow(0 .12rem .18rem #16291c3d);
   pointer-events: none;
 }
-.scene.is-mining-job.mining-art-ready .shasha-walker.is-cracking-whip .shasha-mining-sprite { background-position: 100% 0; }
+.shasha-walker[data-whip-frame="1"] { --whip-position: 33.3333%; }
+.shasha-walker[data-whip-frame="2"] { --whip-position: 66.6667%; }
+.shasha-walker[data-whip-frame="3"] { --whip-position: 100%; }
+.shasha-walker[data-whip-frame="2"] .shasha-whip-sprite::after {
+  content: '';
+  position: absolute;
+  left: 65%;
+  top: 4%;
+  width: 34%;
+  height: 26%;
+  border-top: 2px solid #fff0af;
+  border-right: 2px solid #ffdc7b;
+  border-radius: 45% 60% 48% 0;
+  box-shadow: .06rem -.07rem .25rem #f3b954b5;
+  transform: rotate(15deg);
+  pointer-events: none;
+}
 .yard-liu-guard.is-alert .liu-guard-sprite {
   filter: drop-shadow(0 0 .36rem rgba(238, 92, 108, .55)) drop-shadow(0 .22rem .3rem rgba(42, 22, 22, .38));
 }
@@ -683,7 +700,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   inset: 0 11.72%;
   background-position: 0 50%;
 }
-/* 随风命与法悬浮显示在护卫头顶，日夜间保持磨玻璃高可读性。 */
+/* 生命与法力悬浮显示在护卫头顶，日夜间保持磨玻璃高可读性。 */
 .liu-guard-bars {
   position: absolute;
   left: 50%;
@@ -775,24 +792,73 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   55% { transform: translateY(1px) rotate(4deg); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .scene.is-mining-job.mining-art-ready .yard-liu-guard[data-pose="work"] .liu-guard-sprite { animation: liu-pickaxe .84s steps(1, end) infinite; }
-  .liu-mining-sweat i { animation: liu-mining-sweat 1.2s linear infinite; }
-  .liu-mining-sweat i:nth-child(2) { animation-delay: -.43s; }
-  .liu-mining-sweat i:nth-child(3) { animation-delay: -.84s; }
+  .scene[data-yard-work="logging"] { --work-strike-duration: 1.04s; }
+  .yard-liu-guard.has-work-art[data-pose="work"] .liu-guard-sprite { animation: liu-tool-strike var(--work-strike-duration, .84s) steps(1, end) infinite; }
+  .scene[data-yard-work="logging"] .yard-liu-guard.has-work-art[data-pose="work"]:not(.is-work-recoil)::after {
+    content: '';
+    position: absolute;
+    left: -14%;
+    bottom: 12%;
+    width: 4px;
+    height: 3px;
+    border-radius: 35%;
+    background: #f2cd8b;
+    box-shadow: -.32rem -.12rem #b98a53, .23rem -.31rem #f6d994, .34rem .09rem #d3a265;
+    pointer-events: none;
+    animation: liu-wood-chips var(--work-strike-duration) ease-out infinite;
+  }
+  .liu-work-sweat i { animation: liu-work-sweat 1.2s linear infinite; }
+  .liu-work-sweat i:nth-child(2) { animation-delay: -.43s; }
+  .liu-work-sweat i:nth-child(3) { animation-delay: -.84s; }
+  .shasha-walker[data-whip-frame="2"] .shasha-whip-sprite::after { animation: shasha-whip-trail .24s ease-out both; }
+  .shasha-walker[data-whip-frame="1"] .shasha-whip-sprite { animation: shasha-whip-windup .34s ease-out both; }
+  .shasha-walker[data-whip-frame="2"] .shasha-whip-sprite { animation: shasha-whip-flick .22s ease-out both; }
+  .shasha-walker[data-whip-frame="3"] .shasha-whip-sprite { animation: shasha-whip-follow .42s ease-out both; }
+  .scene .yard-liu-guard.is-work-recoil[data-pose="work"] .liu-guard-sprite { animation: liu-whip-recoil .56s ease-out both; }
 }
-.scene.is-mining-job.mining-art-ready .yard-liu-guard.is-mining-recoil[data-pose="work"] .liu-guard-sprite {
-  animation: none;
+.yard-liu-guard.has-work-art.is-work-recoil[data-pose="work"] .liu-guard-sprite {
   background-position: 100% 0;
 }
-@keyframes liu-pickaxe {
+@keyframes liu-tool-strike {
   0%, 100% { background-position: 0 0; }
   48% { background-position: 50% 0; }
 }
-@keyframes liu-mining-sweat {
+@keyframes liu-wood-chips {
+  0%, 47% { opacity: 0; transform: translate(0, 0) scale(.6); }
+  49% { opacity: .95; }
+  83%, 100% { opacity: 0; transform: translate(-.48rem, -.85rem) rotate(-45deg) scale(1.25); }
+}
+@keyframes liu-work-sweat {
   0% { opacity: 0; transform: translate(0, 0) rotate(24deg); }
   25% { opacity: 1; }
   75% { opacity: .82; }
   100% { opacity: 0; transform: translate(.3rem, .85rem) rotate(36deg); }
+}
+@keyframes shasha-whip-trail {
+  from { opacity: .95; scale: .9; }
+  to { opacity: 0; scale: 1.16; }
+}
+@keyframes shasha-whip-windup {
+  from { transform: rotate(0); }
+  to { transform: translateX(-2px) rotate(-4deg); }
+}
+@keyframes shasha-whip-flick {
+  from { transform: translateX(-2px) rotate(-4deg); }
+  60% { transform: translateX(5px) rotate(3deg); }
+  to { transform: translateX(2px) rotate(1deg); }
+}
+@keyframes shasha-whip-follow {
+  from { transform: translateX(2px) rotate(1deg); }
+  to { transform: translateX(0) rotate(0); }
+}
+@keyframes liu-whip-recoil {
+  0% { transform: translateX(0); }
+  12% { transform: translateX(8px) rotate(4deg); }
+  26% { transform: translateX(-5px) rotate(-4deg); }
+  43% { transform: translateX(5px) rotate(3deg); }
+  61% { transform: translateX(-3px) rotate(-2deg); }
+  82% { transform: translateX(2px) rotate(1deg); }
+  100% { transform: translateX(0); }
 }
 @keyframes liu-breathe { to { transform: translateY(-.04rem) scaleY(1.015); } }
 @keyframes liu-blink {
