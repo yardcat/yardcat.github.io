@@ -15,13 +15,13 @@
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.51.8">
-  <link rel="stylesheet" href="./growth.css?v=2.17.8">
-  <script type="module" src="./garden.js?v=3.70.11"></script>
+  <link rel="stylesheet" href="./growth.css?v=2.17.9">
+  <script type="module" src="./garden.js?v=3.70.12"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.70.11" hidden>v3.70.11</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.70.12" hidden>v3.70.12</span>
     </header>
 
     <div class="garden-layout">
@@ -640,7 +640,6 @@
             <span class="liu-guard-bars" id="liu-guard-bars" aria-hidden="true">
               <span class="liu-bar is-hp"><span class="liu-bar-track"><i id="liu-hp-fill"></i></span><b id="liu-hp-text">—</b></span>
               <span class="liu-bar is-mp"><span class="liu-bar-track"><i id="liu-mp-fill"></i></span><b id="liu-mp-text">—</b></span>
-              <span class="liu-bar is-sta"><span class="liu-bar-track"><i id="liu-sta-fill"></i></span><b id="liu-sta-text">—</b></span>
             </span>
             <span class="liu-guard-sprite" aria-hidden="true"></span>
             <span class="liu-work-tool" aria-hidden="true"></span>
@@ -1234,9 +1233,9 @@
     <p id="liu-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 
-  <dialog id="shasha-dialog" class="sv-dialog" aria-label="沙沙状态与技能">
+  <dialog id="shasha-dialog" class="sv-dialog" aria-labelledby="shasha-dialog-title">
     <div class="liu-dialog-top shasha-dialog-top">
-      <strong class="shasha-dialog-label">沙沙 · 采集安排</strong>
+      <h2 id="shasha-dialog-title" class="shasha-dialog-label">采集安排</h2>
       <button type="button" id="shasha-close" aria-label="关闭沙沙菜单">×</button>
     </div>
     <div id="shasha-body" class="sv-body"></div>

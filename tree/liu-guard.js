@@ -11,7 +11,12 @@ const WORK_SITES = {
   mining: { x: 62, bottom: 19, supervisor: { x: 56, bottom: 24, facing: 1 }, tool: '⛏️', art: './yard-art/mining/liu-miner.webp?v=1' },
 };
 const SUPERVISOR_ART = './yard-art/work/shasha-whip.webp?v=1';
-const WHIP_POSES = [[.98, '0'], [.56, '3'], [.34, '2'], [0, '1']];
+const CRACK_AT = .34;
+const WHIP_POSES = [[.98, '0'], [.56, '3'], [CRACK_AT, '2'], [0, '1']];
+const WORK_CUES = {
+  crack: './yard-art/work/whip-crack.wav?v=1',
+  reply: './yard-art/work/liu-whip-line.wav?v=1',
+};
 // 单人或原双人动作按图集编号，新动作按双人姿势编号。
 const ACTS = {
   hand:  { poses: [[0, 0], [.5, 1], [1.15, 2], [2.8, 1], [3.5, 0]], peak: 2 },
@@ -40,7 +45,7 @@ function shuffledPick(values) {
   };
 }
 
-export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, reducedMotion }) {
+export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, reducedMotion, getAudioContext }) {
   const guard = scene.querySelector('#liu-guard');
   const walker = scene.querySelector('#shasha-walker');
   const yard = guard.parentElement;
@@ -74,6 +79,9 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   let action = null;
   let work = null;
   const workArt = new Map();
+  const workAudio = new Map();
+  let workAudioContext;
+  let playingCue;
   let whipIn = 0;
   let whipElapsed = null;
 
@@ -131,7 +139,44 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     whipElapsed = null;
     guard.classList.remove('is-work-recoil');
     delete walker.dataset.whipFrame;
+    stopWorkCue();
     silence();
+  }
+
+  function primeWorkAudio() {
+    try {
+      workAudioContext ??= getAudioContext();
+      if (workAudioContext.state !== 'running') workAudioContext.resume().catch(() => {});
+      for (const [key, path] of Object.entries(WORK_CUES)) {
+        if (workAudio.has(key)) continue;
+        workAudio.set(key, null);
+        fetch(new URL(path, import.meta.url)).then(res => {
+          if (!res.ok) throw new Error('无法读取采集音频');
+          return res.arrayBuffer();
+        }).then(bytes => workAudioContext.decodeAudioData(bytes)).then(
+          buffer => workAudio.set(key, buffer),
+          () => workAudio.delete(key),
+        );
+      }
+    } catch { /* 浏览器未开放音频时，仍保留气泡与动作。 */ }
+  }
+
+  function stopWorkCue() {
+    if (!playingCue) return;
+    playingCue.stop();
+    playingCue = null;
+  }
+
+  function playWorkCue(key) {
+    const buffer = workAudio.get(key);
+    if (!buffer || workAudioContext?.state !== 'running' || isPaused()) return;
+    stopWorkCue();
+    const source = workAudioContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(workAudioContext.destination);
+    source.onended = () => { if (playingCue === source) playingCue = null; };
+    playingCue = source;
+    source.start();
   }
 
   function loadWorkArt(path) {
@@ -160,9 +205,11 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     whipElapsed += dt;
     const [, frame] = WHIP_POSES.find(([at]) => at <= whipElapsed);
     if (walker.dataset.whipFrame !== frame) walker.dataset.whipFrame = frame;
+    if (previous < CRACK_AT && whipElapsed >= CRACK_AT) playWorkCue('crack');
     // 先等鞭梢甩出去，再给柳随风震动和对白，两个采集场景共用时序。
     if (previous < .64 && whipElapsed >= .64) guard.classList.add('is-work-recoil');
     if (previous < 1.04 && whipElapsed >= 1.04) {
+      playWorkCue('reply');
       speech.textContent = '沙沙大小姐别打了！';
       speaking = 3.6;
       fitSpeech();
@@ -393,7 +440,8 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
       pose('idle');
       return;
     }
-    if (!isPaused()) frameId = requestAnimationFrame(step);
+    if (isPaused()) stopWorkCue();
+    else frameId = requestAnimationFrame(step);
   }
   new MutationObserver(refresh).observe(scene.querySelector('#visitor-layer'), { childList: true });
   const resize = new ResizeObserver(measure);
@@ -441,5 +489,5 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
       });
     }
   }
-  return { call, dress, setWork, focusWork };
+  return { call, dress, setWork, focusWork, primeWorkAudio };
 }

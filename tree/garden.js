@@ -3,7 +3,7 @@ import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.7.3';
 import { createSceneView } from './scene-motion.js?v=1.0.0';
 import { createLeafLayer } from './leaves.js?v=3.2.0';
 import { createGroundDepth } from './ground-depth.js?v=1.1.0';
-import { createLiuGuard } from './liu-guard.js?v=1.3.1';
+import { createLiuGuard } from './liu-guard.js?v=1.4.0';
 import { createCritters } from './animals.js?v=3.9.1';
 import { createSky } from './sky.js?v=3.1.7';
 import { createFx } from './fx.js?v=3.1.4';
@@ -23,7 +23,7 @@ import { createRiver } from './river.js?v=1.2.1';
 import { createMeadowTexture } from './meadow.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.17';
-import { createSurvival } from './garden-survival.js?v=2.6.7';
+import { createSurvival } from './garden-survival.js?v=2.7.0';
 import { createFarm } from './garden-farm.js?v=1.15.2';
 import { createEstate } from './garden-estate.js?v=1.1.1';
 import { createEntertainment } from './garden-entertainment.js?v=1.3.2';
@@ -637,7 +637,7 @@ const hotpotMeal = createHotpotMeal(document.querySelector('#hotpot-meal'));
 const campfire = createCampfire(scene, (title, line) => treasure.showCaption(title, line), hotpotMeal.open);
 const shashaPerformance = createShashaPerformance(scene, { fx, critters, groundDepth });
 const guard = createLiuGuard(scene, {
-  scroller: sceneScroll, shasha: shashaPerformance, sky, groundDepth, fx, reducedMotion,
+  scroller: sceneScroll, shasha: shashaPerformance, sky, groundDepth, fx, reducedMotion, getAudioContext,
 });
 const useItem = createItemEffects(scene, {
   fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire,
@@ -936,6 +936,10 @@ window.addEventListener('online', () => {
 
 // ---- 点击树：摇晃 + “沙沙”声 ----
 let audioContext;
+function getAudioContext() {
+  audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
+  return audioContext;
+}
 function playChime(slot) {
   try {
     audioContext ??= new (window.AudioContext || window.webkitAudioContext)();

@@ -1,6 +1,6 @@
 import {
   CRAFT_RECIPES, EDIBLE_EXTRAS, HOUSE_LEVELS, ITEM_SOURCES, REVIVE_COST_COINS,
-  ROOM_FLOORS, ROOM_WALLS, SHASHA_LEVEL_XP, SKILL_TASKS, SKILL_XP_TABLE, SPELLS, STATION_NAMES,
+  ROOM_FLOORS, ROOM_WALLS, SHASHA_LEVEL_XP, SKILL_TASKS, SPELLS, STATION_NAMES,
   SURVIVAL_ITEMS, TASK_BY_ID, WORK_QUEUE_LIMIT, computeHouseRating, computeStats,
   isBeijingNight, shashaLevel, skillLevel, workDuration,
 } from './survival-rules.mjs?v=1.4.1';
@@ -61,8 +61,6 @@ export function createSurvival(scene, hooks) {
   const liuHpText = document.getElementById('liu-hp-text');
   const liuMpFill = document.getElementById('liu-mp-fill');
   const liuMpText = document.getElementById('liu-mp-text');
-  const liuStaFill = document.getElementById('liu-sta-fill');
-  const liuStaText = document.getElementById('liu-sta-text');
   const depthLayer = document.getElementById('scene-depth');
 
   let craftFilter = 'station';
@@ -86,6 +84,7 @@ export function createSurvival(scene, hooks) {
   let timer;
   let activeHost = null;
   let plannedWork = [];
+  let workSkill = 'logging';
   let workReportDismissed = false;
   let workSyncTimer;
   let requestedWorkDeadline = 0;
@@ -200,8 +199,7 @@ export function createSurvival(scene, hooks) {
       guardNode.classList.toggle('is-alert', alert);
       guardNode.classList.toggle('is-resting', Boolean(!alert && sv.houseLevel > 0 && (sv.sleeping || isBeijingNight(now()))));
       const detail = skill ? `正在${workLabel}` : alert ? `戒备${sv.activeBeast.name}` : '查看战备与防卫';
-      const stats = computeStats(sv);
-      guardNode.setAttribute('aria-label', `柳随风，${detail}，体力 ${sv.stamina} / ${stats.maxStamina}`);
+      guardNode.setAttribute('aria-label', `柳随风，${detail}`);
       if (guardTag) guardTag.textContent = skill ? `柳随风 · ${workLabel}` : alert ? '柳随风 · 迎战' : '护卫 · 柳随风';
     }
     critters?.setEatenPets?.(sv.eatenPets ?? []);
@@ -214,32 +212,15 @@ export function createSurvival(scene, hooks) {
     if (!sv) return;
     const stats = computeStats(sv);
     if (miniSummary) {
-      if (sv.activeBeast) {
-        miniSummary.replaceChildren(el('span', 'sv-inline-alert', `⚠ ${sv.activeBeast.name}来袭 · 随风迎战`));
-      } else {
-        const meter = (cls, label, val, max) => {
-          const row = el('span', 'hud-meter ' + cls);
-          const lbl = el('small', '', label);
-          const bar = el('span', 'hud-track');
-          const fill = el('i');
-          fill.style.width = `${Math.max(0, Math.min(100, Math.round(val / Math.max(1, max) * 100)))}%`;
-          bar.append(fill);
-          const num = el('b', '', `${val}/${max}`);
-          row.append(lbl, bar, num);
-          return row;
-        };
-        miniSummary.replaceChildren(
-          meter('is-sta', '柳随风体力', sv.stamina, stats.maxStamina),
-        );
-      }
+      miniSummary.replaceChildren(...(sv.activeBeast
+        ? [el('span', 'sv-inline-alert', `⚠ ${sv.activeBeast.name}来袭 · 随风迎战`)]
+        : []));
     }
     const pct = (val, max) => `${Math.max(0, Math.min(100, Math.round(val / Math.max(1, max) * 100)))}%`;
     if (liuHpFill) liuHpFill.style.width = pct(sv.hp, stats.maxHp);
     if (liuHpText) liuHpText.textContent = `${sv.hp}/${stats.maxHp}`;
     if (liuMpFill) liuMpFill.style.width = pct(sv.mana, stats.maxMana);
     if (liuMpText) liuMpText.textContent = `${sv.mana}/${stats.maxMana}`;
-    if (liuStaFill) liuStaFill.style.width = pct(sv.stamina, stats.maxStamina);
-    if (liuStaText) liuStaText.textContent = `${sv.stamina}/${stats.maxStamina}`;
     if (menuBeastDot) menuBeastDot.hidden = !sv.activeBeast;
     if (menuHouseLabel) menuHouseLabel.textContent = sv.houseLevel ? (sv.sleeping ? '进入小房子（熟睡）' : '进入小房子') : '建造小房子';
     onAlertChange?.(Boolean(sv.activeBeast));
@@ -290,13 +271,19 @@ export function createSurvival(scene, hooks) {
 
   function renderStatus(svBody) {
     const sv = snapshot.growth.survival;
-    const card = el('section', 'sv-stats-card');
+    const { maxStamina } = computeStats(sv);
+    const card = el('section', 'sv-collect-overview');
     const head = el('div', 'sv-stamina-head');
     const xp = sv.shashaXp ?? 0;
     const level = shashaLevel(xp);
     const next = SHASHA_LEVEL_XP[level];
-    head.append(el('small', '', `沙沙 Lv.${level}`), el('strong', '', next ? `经验 ${xp} / ${next}` : '已满级'));
-    card.append(head);
+    head.append(el('small', '', '柳随风体力'), el('strong', '', `${sv.stamina} / ${maxStamina}`));
+    const bar = document.createElement('progress');
+    bar.className = 'sv-stamina-bar';
+    bar.max = maxStamina;
+    bar.value = sv.stamina;
+    bar.setAttribute('aria-label', '柳随风体力');
+    card.append(head, bar, el('p', 'sv-collect-supervisor', `沙沙监工 · Lv.${level} · ${next ? `经验 ${xp} / ${next}` : '已满级'}`));
     if (sv.stamina <= 0 && !sv.activeTask) card.append(el('p', 'sv-warn', '柳随风体力不足，补给后可以继续采集。'));
     svBody.append(card);
 
@@ -349,18 +336,6 @@ export function createSurvival(scene, hooks) {
 
   function renderSkills(svBody, footer) {
     const sv = snapshot.growth.survival;
-    svBody.append(el('p', 'growth-hint', '柳随风负责采集，沙沙在旁监工。'));
-    const skGrid = el('div', 'sv-skills-bar');
-    for (const [key, label] of [['logging', '伐木'], ['mining', '挖矿'], ['building', '建筑']]) {
-      const xp = sv.skills[key] ?? 0;
-      const lv = skillLevel(xp);
-      const next = SKILL_XP_TABLE[lv] ?? xp;
-      const box = el('div', 'sv-skill-pill');
-      box.append(el('small', '', `${label} Lv.${lv}`), el('strong', '', next > xp ? `${xp}/${next}` : '满级'));
-      skGrid.append(box);
-    }
-    svBody.append(skGrid);
-
     const dock = el('section', 'sv-work-dock');
     dock.setAttribute('aria-label', '采集任务栏');
     const summary = el('strong', 'sv-work-title');
@@ -390,6 +365,7 @@ export function createSurvival(scene, hooks) {
     const taskButtons = new Map();
     const depart = btn('出发', async () => {
       const tasks = plannedWork.slice();
+      guard?.primeWorkAudio();
       refreshPlan(true);
       try {
         const result = await run('start-work', undefined, false, { tasks });
@@ -461,38 +437,52 @@ export function createSurvival(scene, hooks) {
       }
     }
 
-    for (const [groupKey, groupTitle, groupGlyph] of [
-      ['logging', '伐木任务 · 木材 / 金叶 / 树果', '🪓'],
-      ['mining', '挖矿任务 · 煤炭 / 石材 / 金属', '⛏'],
-    ]) {
-      svBody.append(el('h3', '', groupTitle));
+    const categories = el('div', 'sv-collect-switch');
+    categories.setAttribute('role', 'group');
+    categories.setAttribute('aria-label', '采集类型');
+    svBody.append(categories);
+    const panels = new Map();
+    for (const [groupKey, groupTitle, groupGlyph] of [['logging', '伐木', '🪓'], ['mining', '挖矿', '⛏️']]) {
+      const level = skillLevel(sv.skills[groupKey] ?? 0);
+      const category = btn('', () => {
+        workSkill = groupKey;
+        for (const [key, { category, panel }] of panels) {
+          category.setAttribute('aria-pressed', String(key === workSkill));
+          panel.hidden = key !== workSkill;
+        }
+      }, 'sv-collect-category');
+      const glyph = el('span', '', groupGlyph);
+      glyph.setAttribute('aria-hidden', 'true');
+      category.append(glyph, el('strong', '', groupTitle), el('small', '', `Lv.${level}`));
+      category.setAttribute('aria-pressed', String(groupKey === workSkill));
+      categories.append(category);
+      const panel = el('section', 'sv-collect-tasks');
+      panel.setAttribute('aria-label', `${groupTitle}任务`);
+      panel.hidden = groupKey !== workSkill;
+      panels.set(groupKey, { category, panel });
+      svBody.append(panel);
       for (const task of SKILL_TASKS.filter(t => t.skill === groupKey)) {
-        const card = el('div', 'growth-row sv-rich-row');
-        const icon = el('span', 'sv-glyph', groupGlyph);
+        const card = el('div', 'sv-collect-task');
         const info = el('div', 'sv-item-copy');
         const title = el('div', 'sv-item-title');
         title.append(
           el('strong', '', task.name),
-          el('span', 'sv-chip is-time', fmtSec(task.durationMs)),
-          el('span', 'sv-chip is-sta', `体力 -${task.staminaCost}`),
-          el('span', 'sv-chip', `经验 +${task.shashaXp}`),
         );
-        const lootRow = el('div', 'sv-meta-row');
-        for (const [k, a, b] of task.loot) {
-          lootRow.append(el('span', 'sv-chip is-loot', `${itemName(k)} ${a}-${b}`));
-        }
-        info.append(title, el('small', 'sv-item-desc', task.desc), lootRow);
-        const arrange = btn('安排', () => {
+        const goods = task.loot.map(([id]) => itemName(id)).join('、');
+        info.append(title, el('small', 'sv-item-desc', goods));
+        const arrange = btn(`安排 · ${task.staminaCost} 体力`, () => {
           plannedWork.push(task.id);
           workReportDismissed = true;
           refreshPlan();
           list.scrollTop = list.scrollHeight;
           if (arrange.disabled) depart.focus({ preventScroll: true });
         }, 'growth-pick');
-        arrange.setAttribute('aria-label', `安排一项${task.name}`);
+        arrange.setAttribute('aria-label', `安排一项${task.name}，消耗 ${task.staminaCost} 体力`);
         taskButtons.set(task.id, arrange);
-        card.append(icon, info, arrange);
-        svBody.append(card);
+        const controls = el('div', 'sv-collect-task-action');
+        controls.append(el('small', '', fmtSec(workDuration(task, sv.skills[groupKey]))), arrange);
+        card.append(info, controls);
+        panel.append(card);
       }
     }
     (footer ?? svBody).append(dock);
@@ -706,14 +696,7 @@ export function createSurvival(scene, hooks) {
       box.append(el('small', '', label), el('strong', '', val));
       grid.append(box);
     }
-    const stamina = el('div', 'sv-stamina-head');
-    stamina.append(el('small', '', '体力'), el('strong', '', `${sv.stamina} / ${stats.maxStamina}`));
-    const bar = document.createElement('progress');
-    bar.className = 'sv-stamina-bar';
-    bar.max = stats.maxStamina;
-    bar.value = sv.stamina;
-    bar.setAttribute('aria-label', '柳随风体力');
-    card.append(head, stamina, bar, grid);
+    card.append(head, grid);
     target.append(card);
   }
 
@@ -1344,6 +1327,7 @@ export function createSurvival(scene, hooks) {
 
   function openShasha() {
     if (!shashaDialog) return;
+    if (snapshot?.growth?.survival?.activeTask) guard?.primeWorkAudio();
     if (shashaStatus) shashaStatus.textContent = '';
     if (!shashaDialog.open) shashaDialog.showModal();
     requestedWorkDeadline = 0;
