@@ -619,7 +619,9 @@ async function sharedYard(t, initial = {}) {
 }
 
 test('小铺跨设备并发补记差评，每条扣 30 沙币，余额不足不欠账', async t => {
-  const { sync, advance, kv } = await sharedYard(t, { coins: 45, growth: { kitchen: { total: 3 } } });
+  // 把饭点排期放到三天后，单独核对普通候餐客人的差评扣款。
+  const mealAfter = Date.parse('2026-12-22T12:00:00+08:00');
+  const { sync, advance, kv } = await sharedYard(t, { coins: 45, growth: { kitchen: { total: 3, mealAfter } } });
   const start = await sync();
   assert.equal(start.growth.kitchen.badReviews, 0);
   assert.equal(start.growth.kitchen.total, 3);
@@ -640,6 +642,39 @@ test('小铺跨设备并发补记差评，每条扣 30 沙币，余额不足不�
   } }));
   assert.equal(result.body.treasure.coins, 50);
   assert.equal((await sync()).coins, 50);
+});
+
+test('掌勺大作战：按星级发每日首胜奖励，同一天不重复发奖，异常战绩被拒绝', async t => {
+  const mealAfter = Date.parse('2026-12-22T12:00:00+08:00');
+  const { sync, kv } = await sharedYard(t, { coins: 100, growth: { kitchen: { mealAfter } } });
+  const state = await sync();
+  const post = async body => read(await call(treasure, kv, { method: 'POST', body }));
+  const first = await post({ action: 'farm', revision: state.revision, item: {
+    op: 'rush-result', result: { score: 1200, dishes: 13, maxCombo: 4, missed: 0, burnt: 1 },
+  } });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.growthEvent.rush.stars, 2);
+  assert.equal(first.body.growthEvent.rush.reward, 40);
+  assert.equal(first.body.treasure.coins, 140);
+  assert.equal(first.body.treasure.growth.kitchen.rush.bestScore, 1200);
+  assert.equal(first.body.treasure.growth.kitchen.rush.plays, 1);
+
+  const second = await post({ action: 'farm', revision: first.body.treasure.revision, item: {
+    op: 'rush-result', result: { score: 1800, dishes: 18, maxCombo: 6, missed: 0, burnt: 0 },
+  } });
+  assert.equal(second.status, 200);
+  assert.equal(second.body.growthEvent.rush.stars, 3);
+  assert.equal(second.body.growthEvent.rush.reward, 0);
+  assert.equal(second.body.treasure.coins, 140);
+  assert.equal(second.body.treasure.growth.kitchen.rush.bestScore, 1800);
+  assert.equal(second.body.treasure.growth.kitchen.rush.bestCombo, 6);
+
+  const invalid = await post({ action: 'farm', revision: second.body.treasure.revision, item: {
+    op: 'rush-result', result: { score: 99999, dishes: 1, maxCombo: 1, missed: 0, burnt: 0 },
+  } });
+  assert.equal(invalid.status, 409);
+  assert.match(invalid.body.error, /战绩对不上/);
+  assert.equal((await sync()).coins, 140);
 });
 
 test('工坊核对预览版本和材料，两台设备只扣一次，收起不拆除', async t => {

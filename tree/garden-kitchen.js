@@ -1,9 +1,10 @@
 import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.5.1';
 import { kitchenStallSvg } from './farm-art.js?v=1.11.1';
+import { createKitchenRush } from './kitchen-rush.js?v=1.0.0';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_FINE, KITCHEN_RECIPES, kitchenIngredients, kitchenMood, kitchenQueue,
   kitchenMealWindow, kitchenRating, kitchenStock, nextKitchenArrival, planKitchenOrder, readKitchen,
-} from './kitchen-rules.mjs?v=1.8.0';
+} from './kitchen-rules.mjs?v=1.9.0';
 
 const DISH_IDS = Object.keys(KITCHEN_RECIPES);
 const MOOD_MARK = { new: '…', waiting: '…', urge: '!', ready: '✓' };
@@ -16,6 +17,8 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
   const dialog = document.getElementById('kitchen-dialog');
   const reviews = document.getElementById('kitchen-reviews');
   const tabs = dialog.querySelectorAll('[data-pane]');
+  const rush = createKitchenRush(body, { el, now, getSnapshot, run, onOrders: () => switchTab('orders') });
+  dialog.addEventListener('close', () => { if (!dialog.open) rush.hide(); });
   const node = el('div', 'garden-prop yard-kitchen-stall');
   node.dataset.ground = '.92';
   node.dataset.perspective = '';
@@ -354,6 +357,19 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
       pick.setAttribute('aria-pressed', String(tab === pick.dataset.pane));
       if (pick.dataset.pane === 'orders') pick.textContent = `候餐队伍 · ${data.queue.length}`;
     }
+    const rushTab = tab === 'rush';
+    reviews.hidden = rushTab;
+    dialog.classList.toggle('is-rush', rushTab);
+    if (rushTab) {
+      if (!getSnapshot()) {
+        rush.hide();
+        body.replaceChildren(el('p', 'growth-hint', '等后院同步好，就能开勺啦。'));
+        return;
+      }
+      rush.show();
+      return;
+    }
+    rush.hide();
     body.replaceChildren();
     if (!getSnapshot()) {
       body.append(el('p', 'growth-hint', '等后院同步好，就能开灶啦。'));
@@ -375,7 +391,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
     const { queue, time, meal } = data;
     const nextKey = keyFor(data);
     const mealtime = meal?.start != null;
-    if (mealtime && announcedMeal !== meal.start && !document.hidden) {
+    if (mealtime && announcedMeal !== meal.start && !document.hidden && !(dialog.open && tab === 'rush')) {
       announcedMeal = meal.start;
       announce?.('饭点到了！接下来会陆续来客，饭点这批只等一小时。');
     }
@@ -402,7 +418,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
         return guest;
       }));
     }
-    if (!dialog.open) return;
+    if (!dialog.open || tab === 'rush') return;
     if (refresh || panelKey !== nextKey) render(data);
     else body.querySelectorAll('.kitchen-timer').forEach(label => {
       const text = label.dataset.prefix + fmtLeft(Number(label.dataset.until) - time);

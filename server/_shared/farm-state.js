@@ -8,6 +8,7 @@ import {
   KITCHEN_DISH_LIMIT, KITCHEN_RECIPES, kitchenIngredients, kitchenQueue, kitchenStock,
   planKitchenOrder, readKitchen,
 } from '../../tree/kitchen-rules.mjs';
+import { applyKitchenRushResult } from '../../tree/kitchen-rush-rules.mjs';
 import { computeStats } from '../../tree/survival-rules.mjs';
 import { readEstate, upgradeSpeed } from '../../tree/estate-rules.mjs';
 import { readEntertainment } from '../../tree/entertainment-rules.mjs';
@@ -33,9 +34,16 @@ export function applyFarm(state, payload, now) {
   const cropMs = spec => Math.max(1000, Math.round(spec.growMs * (1 - farmSpeed) * (greenhouse ? 0.8 : 1)));
   const produceMs = spec => Math.max(1000, Math.round(spec.produceMs * (1 - ranchSpeed)));
 
-  if (op === 'cook' || op === 'serve' || op === 'prepare-serve') {
+  if (op === 'cook' || op === 'serve' || op === 'prepare-serve' || op === 'rush-result') {
     const kitchen = readKitchen(state.growth.kitchen, now);
     state.growth.kitchen = kitchen;
+    if (op === 'rush-result') {
+      const outcome = applyKitchenRushResult(kitchen, payload.result, now);
+      if (outcome.error) return fail(outcome.error);
+      const { reward = 0, message, ...rush } = outcome;
+      if (reward > 0) state.coins = Math.min(TREASURE_COIN_LIMIT, state.coins + reward);
+      return { event: { message, rush: { ...rush, reward } } };
+    }
     if (op === 'cook') {
       if (!has(KITCHEN_RECIPES, id)) return fail('菜牌上没有这道菜。');
       const recipe = KITCHEN_RECIPES[id];

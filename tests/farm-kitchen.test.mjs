@@ -10,6 +10,10 @@ import {
   KITCHEN_PATIENCE, MEAL_PATIENCE, kitchenMealWindow, kitchenMood, kitchenQueue, kitchenRating, nextKitchenArrival, readKitchen,
 } from '../tree/kitchen-rules.mjs';
 import { computeStats } from '../tree/survival-rules.mjs';
+import {
+  createRushRound, rushAdvance, rushChop, rushFinishBurner, rushPickup, rushRecipe, rushServeDish,
+  rushStartCook, rushTargetDish,
+} from '../tree/kitchen-rush-engine.mjs';
 
 const at = time => Date.parse(`2026-12-23T${time}:00+08:00`);
 const NOW = at('08:30');
@@ -289,4 +293,42 @@ test('菜谱校验整份用料，整桌结账只扣一次成品并发一次沙�
   assert.equal(readGrowth(state, NOW).kitchen.total, 1);
   for (const id of order.ids) assert.equal(state.growth.kitchen.dishes[id], 1);
   assert.deepEqual(readGrowth(state, NOW + KITCHEN_PATIENCE).kitchen.served, []);
+});
+
+test('掌勺大作战：取料、连点切配、双灶看火、火候正好上菜和糊锅状态机', () => {
+  const rng = () => 0.1;
+  const state = createRushRound(rng);
+  assert.equal(state.tickets.length, 2);
+  assert.equal(state.tickets[0].dishes[0].id, state.signature);
+  assert.equal(rushTargetDish(state).id, state.signature);
+  assert.equal(rushChop(state).ok, false);
+  assert.ok(rushPickup(state).ok);
+  const meta = rushRecipe(state.board.dish);
+  for (let i = 0; i < meta.chops - 1; i += 1) assert.equal(rushChop(state).event, 'chop');
+  assert.equal(rushChop(state).event, 'chopped');
+  assert.ok(rushStartCook(state).ok);
+  const burner = state.burners[0];
+  rushAdvance(state, burner.readyAt - state.elapsed, rng);
+  assert.equal(state.burners[0].burnt, false);
+  const taken = rushFinishBurner(state, 0);
+  assert.equal(taken.ok, true);
+  assert.equal(taken.perfect, true);
+  assert.equal(state.pass.length, 1);
+  const served = rushServeDish(state, 0);
+  assert.equal(served.ok, true);
+  assert.equal(served.completed, true);
+  assert.equal(served.combo, 1);
+  assert.ok(state.score > 0);
+  assert.equal(state.tickets.length, 1);
+
+  // 第二道菜留在灶上不管，过了焦糊时间会糊锅并清空连击。
+  assert.ok(rushPickup(state).ok);
+  const second = rushRecipe(state.board.dish);
+  for (let i = 0; i < second.chops; i += 1) rushChop(state);
+  assert.ok(rushStartCook(state).ok);
+  const cooking = state.burners.find(Boolean);
+  rushAdvance(state, cooking.burnAt - state.elapsed + 1, rng);
+  assert.ok(state.burners.some(entry => entry?.burnt));
+  assert.equal(state.combo, 0);
+  assert.equal(state.burnt, 1);
 });

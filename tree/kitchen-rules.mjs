@@ -206,7 +206,21 @@ export function readKitchen(saved, now) {
     }
   }
   const badReviews = count(saved?.badReviews) + Math.max(0, missed);
-  return { dishes, served, total: count(saved?.total), badReviews, reviewedThrough, hourlyAfter, mealAfter, mealReviewedThrough };
+  return { dishes, served, total: count(saved?.total), badReviews, reviewedThrough, hourlyAfter, mealAfter, mealReviewedThrough, rush: readKitchenRush(saved?.rush) };
+}
+
+// 忙碌厨房的账本：只保留最佳成绩和每日首胜，旧存档没有这组字段时补默认值。
+function readKitchenRush(saved) {
+  const integer = (value, max) => Number.isFinite(Number(value)) ? Math.min(max, Math.max(0, Math.trunc(Number(value)))) : 0;
+  return {
+    bestScore: integer(saved?.bestScore, 99_999),
+    bestDishes: integer(saved?.bestDishes, 60),
+    bestCombo: integer(saved?.bestCombo, 60),
+    bestAt: integer(saved?.bestAt, Number.MAX_SAFE_INTEGER),
+    plays: integer(saved?.plays, 99_999),
+    lastRewardDay: typeof saved?.lastRewardDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved.lastRewardDay) ? saved.lastRewardDay : '',
+    lastReward: integer(saved?.lastReward, 999),
+  };
 }
 
 export function kitchenOrder(slot, kitchen) {
