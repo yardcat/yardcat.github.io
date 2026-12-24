@@ -10,6 +10,7 @@ const WORK_SITES = {
   logging: { x: 39, bottom: 42, supervisor: { x: 45, bottom: 37, facing: -1 }, tool: '🪓' },
   mining: { x: 62, bottom: 19, supervisor: { x: 56, bottom: 24, facing: 1 }, tool: '⛏️' },
 };
+const MINING_ART = ['./yard-art/mining/liu-miner.webp?v=1', './yard-art/mining/shasha-supervisor.webp?v=1'];
 // 单人或原双人动作按图集编号，新动作按双人姿势编号。
 const ACTS = {
   hand:  { poses: [[0, 0], [.5, 1], [1.15, 2], [2.8, 1], [3.5, 0]], peak: 2 },
@@ -40,6 +41,7 @@ function shuffledPick(values) {
 
 export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, reducedMotion }) {
   const guard = scene.querySelector('#liu-guard');
+  const walker = scene.querySelector('#shasha-walker');
   const yard = guard.parentElement;
   const speech = guard.querySelector('.liu-greeting');
   const tool = guard.querySelector('.liu-work-tool');
@@ -70,6 +72,9 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   let greetedPeriod = '';
   let action = null;
   let work = null;
+  let miningArt;
+  let whipIn = 0;
+  let whipElapsed = null;
 
   function pose(next) {
     if (mode === next) return;
@@ -119,6 +124,40 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
   function silence() {
     speaking = 0;
     speech.textContent = '';
+  }
+
+  function resetWhip() {
+    whipElapsed = null;
+    guard.classList.remove('is-mining-recoil');
+    walker.classList.remove('is-cracking-whip');
+    silence();
+  }
+
+  function stepMining(dt, supervisor) {
+    if (!supervisor.visible || supervisor.walking) {
+      if (whipElapsed !== null) resetWhip();
+      return;
+    }
+    if (whipElapsed === null) {
+      whipIn -= dt;
+      if (whipIn > 0) return;
+      whipElapsed = 0;
+      walker.classList.add('is-cracking-whip');
+    }
+    const previous = whipElapsed;
+    whipElapsed += dt;
+    if (previous < .28 && whipElapsed >= .28) {
+      guard.classList.add('is-mining-recoil');
+      speech.textContent = '沙沙大小姐别打了！';
+      speaking = 3.6;
+      fitSpeech();
+    }
+    if (whipElapsed >= .54) walker.classList.remove('is-cracking-whip');
+    if (whipElapsed >= 1.16) guard.classList.remove('is-mining-recoil');
+    if (whipElapsed >= 3.9) {
+      resetWhip();
+      whipIn = 8 + Math.random() * 6;
+    }
   }
 
   // 只在开口和视口滑动时量气泡。气泡靠边时往里移，尾尖仍对准护卫。
@@ -290,6 +329,7 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
       const arrived = moveTo(width * work.x / 100, height * work.bottom / 100, gap * 1.7, dt);
       if (arrived) face(work.x < work.supervisor.x ? -1 : 1);
       pose(arrived ? 'work' : 'walk');
+      if (arrived && work === WORK_SITES.mining) stepMining(dt, pos);
       return;
     }
     const alert = guard.classList.contains('is-alert');
@@ -356,8 +396,18 @@ export function createLiuGuard(scene, { scroller, shasha, sky, groundDepth, fx, 
     if (site === work) return;
     work = site;
     action?.release();
-    silence();
+    resetWhip();
     route = [];
+    const mining = work === WORK_SITES.mining;
+    scene.classList.toggle('is-mining-job', mining);
+    whipIn = 3.5 + Math.random() * 2.5;
+    if (mining) {
+      miningArt ??= Promise.all(MINING_ART.map(path => {
+        const image = new Image();
+        image.src = new URL(path, import.meta.url).href;
+        return image.decode();
+      })).then(() => scene.classList.add('mining-art-ready'), () => { miningArt = null; });
+    }
     guard.classList.toggle('is-working', Boolean(work));
     tool.textContent = work?.tool ?? '';
     shasha.supervise(work?.supervisor ?? null);
