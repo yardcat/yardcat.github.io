@@ -1,7 +1,7 @@
 import {
-  paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintGoldTreasure, paintGinsengFruit, paintTreasureLeaf,
+  paintGinkgoLeaf, paintMapleLeaf, paintCherryPetal, paintGoldTreasure, paintGoldenApple, paintGinsengFruit, paintTreasureLeaf,
   leafPalettes, maplePalettes, cherryPalette, ginsengPalette, treasureTrees, treasureSeasons,
-} from './tree-art.js?v=3.3.0';
+} from './tree-art.js?v=3.4.0';
 
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 
@@ -23,8 +23,9 @@ export function createLeafLayer(canvas, groundCanvas, scene, tree) {
   let treeStyle = '';
   let season = scene.dataset.season;
   const snowy = () => !treeStyle && season === 'winter';
-  const keepsGround = () => !snowy() && !disappearingFruit();
-  const disappearingFruit = () => treeStyle === 'tree-ginseng' && season === 'autumn';
+  const fallingFruit = () => treeStyle === 'tree-golden-apple' ? paintGoldenApple
+    : treeStyle === 'tree-ginseng' && season === 'autumn' ? paintGinsengFruit : null;
+  const keepsGround = () => !snowy() && !fallingFruit();
   // 原画的叶色由当前季节决定，生长阶段仍控制落叶的数量和频率。
   const paletteFor = () => treasureTrees[treeStyle]?.palette ?? (!treeStyle
     ? (season === 'autumn' ? leafPalettes.fruiting : leafPalettes.growing)
@@ -40,8 +41,8 @@ export function createLeafLayer(canvas, groundCanvas, scene, tree) {
       else paintTreasureLeaf(ctx, x, y, leaf.size, leaf.rotation, leaf.color, treasureTree.ingot);
       return;
     }
-    const paint = disappearingFruit() ? paintGinsengFruit : treeStyle === 'tree-cherry' ? paintCherryPetal
-      : treeStyle === 'tree-maple' ? paintMapleLeaf : paintGinkgoLeaf;
+    const paint = fallingFruit() ?? (treeStyle === 'tree-cherry' ? paintCherryPetal
+      : treeStyle === 'tree-maple' ? paintMapleLeaf : paintGinkgoLeaf);
     paint(ctx, x, y, leaf.size, leaf.rotation, leaf.color, vein);
   }
   let wind = 0;

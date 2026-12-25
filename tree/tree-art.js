@@ -18,6 +18,7 @@ export const maplePalettes = {
 };
 export const cherryPalette = ['#ad556f', '#cf7891', '#e89eb3', '#f5c2d1', '#fff0f5'];
 export const ginsengPalette = ['#cc9852', '#e4b76e', '#f2cf8c', '#fbe1ab', '#fff2d0'];
+const applePalette = ['#17483b', '#236449', '#398659', '#64a964', '#9bcf79'];
 
 const ornamentImages = new Map();
 function drawOrnament(context, id, x, y, size, angle) {
@@ -36,6 +37,51 @@ function drawOrnament(context, id, x, y, size, angle) {
   context.drawImage(image, -size * 1.2, -size * 1.2, size * 2.4, size * 2.4);
   context.restore();
   return true;
+}
+
+export function paintGoldenApple(context, x, y, size, angle = 0) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.scale(size, size);
+  const gold = context.createRadialGradient(-.34, -.28, .04, -.14, -.15, 1.1);
+  gold.addColorStop(0, '#fffbc2');
+  gold.addColorStop(.32, '#ffe867');
+  gold.addColorStop(.65, '#ffc21d');
+  gold.addColorStop(.89, '#e58308');
+  gold.addColorStop(1, '#ffcf47');
+  context.beginPath();
+  context.moveTo(0, -.52);
+  context.bezierCurveTo(-.58, -.86, -1.04, -.36, -.79, .36);
+  context.bezierCurveTo(-.51, 1.15, -.23, .78, 0, .82);
+  context.bezierCurveTo(.29, .78, .57, 1.12, .8, .33);
+  context.bezierCurveTo(1.03, -.35, .6, -.86, 0, -.52);
+  context.closePath();
+  context.fillStyle = gold;
+  context.fill();
+  context.lineWidth = .065;
+  context.strokeStyle = '#9d570c';
+  context.stroke();
+  ellipse(context, 0, -.45, .18, .056, '#b06d14');
+  context.beginPath();
+  context.moveTo(0, -.45);
+  context.quadraticCurveTo(.015, -.83, -.18, -1);
+  context.strokeStyle = '#66401f';
+  context.lineCap = 'round';
+  context.lineWidth = .11;
+  context.stroke();
+  context.beginPath();
+  context.moveTo(-.04, -.72);
+  context.quadraticCurveTo(.12, -1.21, .66, -1.02);
+  context.quadraticCurveTo(.46, -.55, -.04, -.72);
+  context.fillStyle = '#96ce44';
+  context.fill();
+  context.strokeStyle = '#346926';
+  context.lineWidth = .06;
+  context.stroke();
+  ellipse(context, -.5, -.23, .09, .18, '#fffef0', .58);
+  paintSparkle(context, .59, -.36, .24, '#ffffed');
+  context.restore();
 }
 
 export function paintGinsengFruit(context, x, y, size, angle, color) {
@@ -275,13 +321,13 @@ export const treasureSeasons = {
   winter: { perCluster: 0, spacing: 1, fallChance: 0 },
 };
 
-export function paintTreasureLeaf(context, x, y, size, angle, color, ingot) {
+export function paintTreasureLeaf(context, x, y, size, angle, color, pointed) {
   context.save();
   context.translate(x, y);
   context.rotate(angle);
   context.scale(size, size);
   context.beginPath();
-  if (ingot) {
+  if (pointed) {
     context.moveTo(0, -.95);
     context.bezierCurveTo(.82, -.55, .76, .55, 0, .93);
     context.bezierCurveTo(-.76, .55, -.82, -.55, 0, -.95);
@@ -293,8 +339,8 @@ export function paintTreasureLeaf(context, x, y, size, angle, color, ingot) {
   context.strokeStyle = '#fff6ba55';
   context.lineWidth = .06;
   context.beginPath();
-  context.moveTo(0, ingot ? .8 : .55);
-  context.quadraticCurveTo(-.22, .04, 0, ingot ? -.78 : -.52);
+  context.moveTo(0, pointed ? .8 : .55);
+  context.quadraticCurveTo(-.22, .04, 0, pointed ? -.78 : -.52);
   context.stroke();
   context.restore();
 }
@@ -519,20 +565,31 @@ function paintCanopyVolume(context, palette, canopy) {
   }
 }
 
+// 果实避开风铃挂点，换季和重绘时保留原来的挂果位置。
+const applePositions = [
+  [295, 98], [224, 127], [353, 122], [419, 144], [167, 171],
+  [258, 178], [373, 191], [479, 176], [131, 220], [212, 212],
+  [287, 211], [424, 215], [526, 222], [488, 248], [253, 269],
+  [216, 302], [384, 274], [430, 298],
+];
+const autumnApples = [[263, 107], [387, 132], [309, 150], [209, 166], [450, 176], [163, 209], [395, 232], [266, 307]];
+
 function paintFoliage(context, phase, treeStyle, season) {
+  const apple = treeStyle === 'tree-golden-apple';
   const maple = treeStyle === 'tree-maple';
   const cherry = treeStyle === 'tree-cherry';
   const treasureTree = treasureTrees[treeStyle];
   const canopy = treasureTree?.clusters ?? clusters;
   const ginseng = treeStyle === 'tree-ginseng';
   const palette = treasureTree?.palette ?? (
-    ginseng && season === 'autumn' ? ginsengPalette
+    apple ? applePalette
+    : ginseng && season === 'autumn' ? ginsengPalette
     : cherry ? cherryPalette
       : maple ? maplePalettes[season === 'autumn' ? 'autumn' : 'green']
         : ginseng ? maplePalettes.green
           : (leafPalettes[phase] ?? leafPalettes.growing));
-  const paintLeaf = treasureTree
-    ? (ctx, x, y, size, angle, color) => paintTreasureLeaf(ctx, x, y, size, angle, color, treasureTree.ingot)
+  const paintLeaf = apple || treasureTree
+    ? (ctx, x, y, size, angle, color) => paintTreasureLeaf(ctx, x, y, size, angle, color, apple || treasureTree.ingot)
     : cherry ? paintCherryBlossom
       : maple ? paintMapleLeaf
         : paintGinkgoLeaf;
@@ -594,6 +651,13 @@ function paintFoliage(context, phase, treeStyle, season) {
       paintSparkle(context, x + (random() - .5) * rx * 1.1, y - ry * .25 + (random() - .5) * ry * .6, 4.5 + random() * 3, '#fff9fcdd');
     } else if (phase === 'fruiting') {
       paintSparkle(context, x + (random() - .5) * rx * 1.1, y - ry * .2 + (random() - .5) * ry * .7, 5.5 + random() * 4.5, '#fff9c7ee');
+    }
+  }
+  if (apple) {
+    const positions = season === 'autumn' ? [...applePositions, ...autumnApples] : applePositions;
+    const fruitRandom = randomSource(128);
+    for (const [x, y] of positions) {
+      paintGoldenApple(context, x, y, 15 + fruitRandom() * 5, (fruitRandom() - .5) * .52);
     }
   }
   if (treasureTree) {

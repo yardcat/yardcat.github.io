@@ -14,9 +14,9 @@ export function createMeadowTexture(canvas, scene) {
   function draw() {
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
-    const winter = scene.dataset.season === 'winter';
+    const snow = scene.hasAttribute('data-snow');
     const ratio = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(1800000 / (width * height)));
-    const key = [width, height, ratio, winter].join('/');
+    const key = [width, height, ratio, snow].join('/');
     if (key === previous) return;
     previous = key;
     canvas.width = Math.ceil(width * ratio);
@@ -26,7 +26,7 @@ export function createMeadowTexture(canvas, scene) {
     const random = randomGenerator(87129);
     // 用有重叠的色块铺出草地和雪面的起伏，底色由四季和天光决定。
     const patches = Math.min(105, Math.max(28, Math.ceil(width * height / 6500)));
-    const tones = winter ? ['#6383a420', '#fffffa57'] : ['#38472b3a', '#eff8b348'];
+    const tones = snow ? ['#6383a420', '#fffffa57'] : ['#38472b3a', '#eff8b348'];
     for (let i = 0; i < patches; i += 1) {
       const y = random() * height;
       const depth = y / height;
@@ -44,7 +44,7 @@ export function createMeadowTexture(canvas, scene) {
 
     // 小颗粒在局部聚成簇，前景略大，留出大片连续底色。
     const clusters = Math.min(470, Math.max(45, Math.round(width * height / 1400)));
-    const grains = winter ? ['#ffffff50', '#718dab26'] : ['#eff4bd55', '#47562d3e'];
+    const grains = snow ? ['#ffffff50', '#718dab26'] : ['#eff4bd55', '#47562d3e'];
     for (const color of grains) {
       ctx.beginPath();
       for (let i = 0; i < clusters; i += 1) {
@@ -67,6 +67,6 @@ export function createMeadowTexture(canvas, scene) {
   }
 
   new ResizeObserver(draw).observe(canvas);
-  new MutationObserver(draw).observe(scene, { attributes: true, attributeFilter: ['data-season'] });
+  new MutationObserver(draw).observe(scene, { attributes: true, attributeFilter: ['data-snow'] });
   draw();
 }

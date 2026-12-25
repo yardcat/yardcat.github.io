@@ -1,6 +1,7 @@
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.7.3';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
+import { paintGoldenApple } from './tree-art.js?v=3.4.0';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.0.0';
 import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.4.1';
@@ -608,12 +609,13 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     treeHeader.append(treeTitle, treeDefault);
     const treeCards = document.createElement('ul');
     treeCards.className = 'wardrobe-grid';
-    for (const { id, title, name: treeName, icon: glyph } of [
+    for (const { id, title, name: treeName, icon: glyph, ornament } of [
+      { id: 'tree-golden-apple', title: '金苹果树 · 四季金果', name: '金苹果树' },
       { id: 'tree-maple', title: '枫树 · 秋日红叶', name: '枫树', icon: '🍁' },
       { id: 'tree-cherry', title: '樱花树 · 粉樱飘落', name: '樱花树', icon: '🌸' },
-      { id: 'tree-money', title: '元宝树', name: '元宝树', icon: '🟡' },
-      { id: 'tree-gold', title: '金钱树', name: '金钱树', icon: '🪙' },
-      { id: 'tree-ginseng', title: '人参果树 · 秋日仙果', name: '人参果树', icon: '🍐' },
+      { id: 'tree-money', title: '元宝树', name: '元宝树', ornament: 'ingot' },
+      { id: 'tree-gold', title: '金钱树', name: '金钱树', ornament: 'coin' },
+      { id: 'tree-ginseng', title: '人参果树 · 秋日仙果', name: '人参果树', ornament: 'ginseng' },
     ]) {
       const price = skinShop[id]?.price;
       if (!Number.isSafeInteger(price)) continue;
@@ -623,21 +625,24 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       const icon = document.createElement('span');
       icon.className = 'wardrobe-tree-icon';
       icon.setAttribute('aria-hidden', 'true');
-      const ornaments = id === 'tree-ginseng' ? ['ginseng'] : id === 'tree-gold' ? ['coin'] : id === 'tree-money' ? ['ingot'] : [];
-      if (ornaments.length) {
-        for (const ornament of ornaments) {
-          const preview = document.createElement('img');
-          preview.src = `./tree-ornaments/${ornament}.webp?v=1`;
-          preview.alt = '';
-          preview.loading = 'lazy';
-          icon.append(preview);
-        }
+      if (id === 'tree-golden-apple') {
+        const preview = document.createElement('canvas');
+        preview.width = preview.height = 240;
+        paintGoldenApple(preview.getContext('2d'), 120, 131, 108, -.1);
+        icon.append(preview);
+      } else if (ornament) {
+        const preview = document.createElement('img');
+        preview.src = `./tree-ornaments/${ornament}.webp?v=1`;
+        preview.alt = '';
+        preview.loading = 'lazy';
+        icon.append(preview);
       } else {
         icon.textContent = glyph;
       }
       const name = document.createElement('strong');
       name.textContent = title;
-      const button = createWardrobeButton(id, wearing ? '使用中' : purchased ? '换上' : `${price} 沙币`, `${treeName}装扮`, wearing || (!purchased && saved.coins < price));
+      const actionName = wearing ? `${treeName}使用中` : purchased ? `换上${treeName}` : `花 ${price} 沙币购买${treeName}`;
+      const button = createWardrobeButton(id, wearing ? '使用中' : purchased ? '换上' : `${price} 沙币`, actionName, wearing || (!purchased && saved.coins < price));
       button.classList.add(purchased ? 'shop-use' : 'shop-buy');
       button.addEventListener('click', () => changeOutfit(button, purchased ? 'equip-skin' : 'buy-skin', purchased ? `已换上${treeName}。` : purchaseMessage(`${treeName}装扮`, price) + '已自动换上。'));
       card.append(icon, name, button);

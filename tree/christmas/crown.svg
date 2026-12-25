@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 540" fill="none">
+  <defs>
+    <radialGradient id="halo">
+      <stop stop-color="#fff9ae" stop-opacity=".95"/>
+      <stop offset=".38" stop-color="#ffc332" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#ff9b24" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glass" cx=".3" cy=".2" r=".8">
+      <stop stop-color="#ffb18d"/><stop offset=".38" stop-color="#f04042"/>
+      <stop offset=".85" stop-color="#a90f30"/><stop offset="1" stop-color="#e65334"/>
+    </radialGradient>
+    <linearGradient id="gold" x2=".35" y2="1">
+      <stop stop-color="#fff8b1"/><stop offset=".55" stop-color="#ffd257"/><stop offset="1" stop-color="#e68113"/>
+    </linearGradient>
+    <g id="ball">
+      <path d="M0 0v19" stroke="#fff1a1" stroke-width="3"/>
+      <rect x="-6" y="11" width="12" height="9" rx="2" fill="url(#gold)" stroke="#a76a20"/>
+      <circle cy="31" r="14" fill="url(#glass)" stroke="#ffd693" stroke-width="1.6"/>
+      <path d="M-13 32q13 8 26 0" stroke="#ffd875" stroke-width="3"/>
+      <path d="M-8 27q1-4 5-5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g id="bow" stroke-linejoin="round">
+      <path d="M-4-3q-2 20-18 33l12-2 5 8L1 8l11 24 3-11 10 2Q7 6 7-4Z" fill="#b41934" stroke="#ffac59" stroke-width="2"/>
+      <path d="M0 1Q-38-31-30 2q-1 22 30 2 31 20 30-2Q35-27 0 1" fill="url(#glass)" stroke="#ffd687" stroke-width="2.5"/>
+      <path d="M-22-1-6 3l-15 2m43-7L7 3l14 3" fill="#8d0f2b"/>
+      <rect x="-7" y="-5" width="14" height="15" rx="5" fill="url(#gold)"/>
+    </g>
+    <path id="cord" d="M185 139Q243 179 311 90Q379 174 449 137M113 185Q205 283 313 173Q417 273 529 180"/>
+    <path id="spark" d="M0-15Q1-1 11 0 1 1 0 15-1 1-11 0-1-1 0-15" fill="#fffde3"/>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <use href="#cord" stroke="#472f20" stroke-opacity=".3" stroke-width="9" y="4"/>
+    <use href="#cord" stroke="#255343" stroke-width="7"/>
+    <use href="#cord" stroke="#dfaa53" stroke-width="3"/>
+    <use href="#cord" stroke="#ffbc2e" stroke-width="20" stroke-dasharray=".1 24" opacity=".42"/>
+    <use href="#cord" stroke="#fff8a1" stroke-width="10" stroke-dasharray=".1 24"/>
+    <use href="#cord" stroke="#fffef0" stroke-width="6" stroke-dasharray=".1 24"/>
+    <use href="#cord" stroke="#ff7455" stroke-width="9" stroke-dasharray=".1 72.2" stroke-dashoffset="24.1"/>
+  </g>
+  <use href="#ball" transform="translate(151 216) rotate(9)"/>
+  <use href="#ball" transform="translate(240 226) rotate(-5) scale(.86)"/>
+  <use href="#ball" transform="translate(330 188) rotate(-8) scale(.86)"/>
+  <use href="#ball" transform="translate(401 224) rotate(6)"/>
+  <use href="#ball" transform="translate(505 198) rotate(-6) scale(.82)"/>
+  <use href="#ball" transform="translate(273 130) scale(.77)"/>
+  <use href="#ball" transform="translate(394 144) scale(.76)"/>
+  <use href="#bow" transform="translate(185 139) rotate(-14) scale(.74)"/>
+  <use href="#bow" transform="translate(449 137) rotate(13) scale(.74)"/>
+  <use href="#bow" transform="translate(313 173) rotate(-7)"/>
+  <g transform="translate(311 57)">
+    <circle r="56" fill="url(#halo)"/>
+    <path d="M0-41 12-14 41-11 20 10 25 39 0 25-26 39-20 10-41-11-12-14Z" fill="url(#gold)" stroke="#fff7c1" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M0 0V-40L12-14ZM0 0 41-11 20 10ZM0 0 25 39 0 25ZM0 0-26 39-20 10ZM0 0-41-11-12-14Z" fill="#fff8aa"/>
+    <use href="#spark" transform="translate(-7 -6) scale(1.25)"/>
+    <use href="#spark" transform="translate(-46 7) scale(.7)"/>
+    <use href="#spark" transform="translate(30 -26) scale(.56)"/>
+  </g>
+</svg>

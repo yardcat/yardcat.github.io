@@ -1,7 +1,7 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.7.3';
-﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.3.0';
+﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.4.0';
 import { createSceneView } from './scene-motion.js?v=1.0.0';
-import { createLeafLayer } from './leaves.js?v=3.2.0';
+import { createLeafLayer } from './leaves.js?v=3.3.0';
 import { createGroundDepth } from './ground-depth.js?v=1.1.0';
 import { createLiuGuard } from './liu-guard.js?v=1.4.0';
 import { createCritters } from './animals.js?v=3.9.1';
@@ -13,16 +13,16 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.12';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.33.2';
+import { mountTreasure } from './treasure.js?v=3.34.0';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.15';
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.3';
 import { createVisitors } from './visitors.js?v=1.8.6';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.0.20';
+import { createSeasons } from './seasons.js?v=1.1.0';
 import { createRiver } from './river.js?v=1.2.1';
-import { createMeadowTexture } from './meadow.js?v=1.0.1';
+import { createMeadowTexture } from './meadow.js?v=1.0.2';
 import { createRailway } from './railway.js?v=1.0.2';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.17';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.18';
 import { createSurvival } from './garden-survival.js?v=2.7.0';
 import { createFarm } from './garden-farm.js?v=1.18.0';
 import { createEstate } from './garden-estate.js?v=1.2.0';
@@ -61,7 +61,7 @@ let mahjong;
 for (const description of document.querySelectorAll('[data-garden-copy]')) {
   description.textContent = PAGE_DESCRIPTIONS[description.dataset.gardenCopy];
 }
-const seasons = createSeasons(scene);
+const seasons = createSeasons(scene, scene.closest('.scene-frame'));
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), document.querySelector('#ground-leaves'), scene, artwork);
 const sky = createSky(scene, {
   onPeriodChange(period) {
@@ -179,7 +179,7 @@ let lastPhase;
 let treeOutfit = '';
 function paintTree(phase) {
   const season = seasons.current();
-  scene.dataset.treeStyle = ({ 'tree-maple': 'maple', 'tree-cherry': 'cherry', 'tree-money': 'money', 'tree-gold': 'gold', 'tree-ginseng': 'ginseng' })[treeOutfit] ?? 'ginkgo';
+  scene.dataset.treeStyle = treeOutfit.startsWith('tree-') ? treeOutfit.slice(5) : 'ginkgo';
   drawTree(canvas, phase, treeOutfit, season);
 }
 
@@ -739,6 +739,21 @@ document.querySelector('#menu-open-survival')?.addEventListener('click', () => s
 document.querySelector('#menu-open-craft')?.addEventListener('click', () => growthBook.open('craft'));
 document.querySelector('#menu-open-estate')?.addEventListener('click', () => estate.open());
 document.querySelector('#menu-open-entertainment')?.addEventListener('click', () => entertainment.open('wheel'));
+const christmasModes = document.querySelectorAll('[data-christmas-mode]');
+function showChristmasMode() {
+  for (const button of christmasModes) {
+    button.setAttribute('aria-pressed', String(button.dataset.christmasMode === seasons.christmasMode()));
+  }
+}
+showChristmasMode();
+for (const button of christmasModes) {
+  button.addEventListener('click', () => {
+    seasons.setChristmasMode(button.dataset.christmasMode);
+    showChristmasMode();
+    treasure.putAwayTools();
+    document.querySelector('#pouch-toggle').focus({ preventScroll: true });
+  });
+}
 const treasure = mountTreasure(scene, isTreeAt, {
   onGrowth: growthBook.accept,
   onGrowthEvent: growthBook.reward,

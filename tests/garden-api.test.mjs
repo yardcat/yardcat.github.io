@@ -301,7 +301,10 @@ test('treasure: 树木装扮按价格购买并可共享切换', async () => {
   const kv = createKV();
   const synced = await read(await call(treasure, kv, { method: 'POST', body: { action: 'sync', legacy: { coins: 20000 } } }));
   let current = synced.body.treasure;
-  for (const [item, price] of [['tree-maple', 500], ['tree-cherry', 1000], ['tree-money', 2000], ['tree-gold', 5000], ['tree-ginseng', 10000]]) {
+  for (const [item, price] of [
+    ['tree-golden-apple', 100], ['tree-maple', 500], ['tree-cherry', 1000],
+    ['tree-money', 2000], ['tree-gold', 5000], ['tree-ginseng', 10000],
+  ]) {
     assert.equal(synced.body.skinShop[item].price, price);
     const result = await read(await call(treasure, kv, { method: 'POST', body: { action: 'buy-skin', revision: current.revision, item } }));
     assert.equal(result.status, 200);
@@ -314,7 +317,7 @@ test('treasure: 树木装扮按价格购买并可共享切换', async () => {
   assert.equal(original.body.treasure.wardrobe.equipped.tree, undefined);
   const worn = await read(await call(treasure, kv, { method: 'POST', body: { action: 'equip-skin', revision: original.body.treasure.revision, item: 'tree-maple' } }));
   assert.equal(worn.status, 200);
-  assert.equal(worn.body.treasure.coins, 1500);
+  assert.equal(worn.body.treasure.coins, 1400);
   assert.equal(worn.body.treasure.wardrobe.equipped.tree, 'tree-maple');
 });
 

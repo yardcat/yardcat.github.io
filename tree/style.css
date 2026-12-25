@@ -211,8 +211,8 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .scene[data-season="summer"] .wood-blossom-light { fill: #9ec97f; }
 .scene[data-season="autumn"] .wood-blossom { fill: #d6763c; }
 .scene[data-season="autumn"] .wood-blossom-light { fill: #f5b95b; }
-.scene[data-season="winter"] .wood-blossom { fill: #adc3d6; }
-.scene[data-season="winter"] .wood-blossom-light { fill: #eff7fd; }
+.scene[data-snow] .wood-blossom { fill: #adc3d6; }
+.scene[data-snow] .wood-blossom-light { fill: #eff7fd; }
 .cottage-window { fill: color-mix(in srgb, #6e5a4e, #ffd87a calc(var(--night, 0) * 95%)); }
 .yard-cabin-svg {
   left: 19%;
@@ -269,7 +269,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .cb-light { fill: var(--cb-light); }
 .scene[data-season="summer"] .corner-bough { --cb-shade: #4c8c50; --cb-light: #8ac463; }
 .scene[data-season="autumn"] .corner-bough { --cb-shade: #d69322; --cb-light: #f8d25a; }
-.scene[data-season="winter"] .corner-bough .cb-leaves { display: none; }
+.scene[data-snow] .corner-bough .cb-leaves { display: none; }
 /* 小屋中心在背景宽度的 86%，路牌和小屋共用场景坐标。 */
 .pond-guide {
   left: 0;
@@ -476,7 +476,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   mix-blend-mode: soft-light;
   opacity: calc(.86 - var(--night, 0) * .23);
 }
-.scene[data-season="winter"] .meadow-texture { opacity: .74; }
+.scene[data-snow] .meadow-texture { opacity: .74; }
 .meadow::after {
   content: "";
   position: absolute;
@@ -507,7 +507,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   pointer-events: none;
   filter: brightness(calc(1 - var(--night, 0) * .38));
 }
-.scene[data-season="winter"] .river-lotus { display: none; }
+.scene[data-snow] .river-lotus { display: none; }
 .scene[data-season="autumn"] .river-lotus { opacity: .62; }
 .yard-stone-path {
   --stone-face: #d4ccaf;
@@ -520,7 +520,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   pointer-events: none;
   filter: brightness(calc(1 - var(--night, 0) * .32));
 }
-.scene[data-season="winter"] .yard-stone-path,
+.scene[data-snow] .yard-stone-path,
 .house-iso-viewport[data-season="winter"] .hr-stones { --stone-face: #edf4f9; --stone-edge: #abb9c8; }
 .yard-flora {
   position: absolute;
@@ -532,7 +532,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 .scene[data-season="summer"] .yard-flora { --yf-a: #ffe070; --yf-b: #ffffff; }
 .scene[data-season="autumn"] .yard-flora { --yf-a: #f29d5e; --yf-b: #ffe18d; }
-.scene[data-season="winter"] .yard-flora { opacity: .18; }
+.scene[data-snow] .yard-flora { opacity: .18; }
 .yf-cluster {
   position: absolute;
   left: var(--x);
@@ -663,21 +663,19 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .scene[data-season="autumn"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 88%, #d4a477), color-mix(in srgb, var(--sky-mid) 73%, #f5cfaa) 55%, var(--sky-bot)); }
 .scene[data-season="autumn"] .meadow { background: linear-gradient(color-mix(in srgb, var(--meadow-a) 51%, #dfb268), color-mix(in srgb, var(--meadow-b) 59%, #bc8657)); }
 .scene[data-season="autumn"] #ginkgo-tree, .scene[data-season="autumn"] .leaf-layer { filter: sepia(1) saturate(2) hue-rotate(16deg) brightness(calc(1 - var(--night) * .22)); }
-.scene[data-season="autumn"][data-tree-style="maple"] #ginkgo-tree, .scene[data-season="autumn"][data-tree-style="maple"] .leaf-layer { filter: brightness(calc(1 - var(--night) * .22)); }
-.scene[data-season="autumn"][data-tree-style="cherry"] #ginkgo-tree, .scene[data-season="autumn"][data-tree-style="cherry"] .leaf-layer { filter: brightness(calc(1 - var(--night) * .22)); }
-.scene[data-season="autumn"]:is([data-tree-style="money"], [data-tree-style="gold"], [data-tree-style="ginseng"]) #ginkgo-tree, .scene[data-season="autumn"]:is([data-tree-style="money"], [data-tree-style="gold"], [data-tree-style="ginseng"]) .leaf-layer { filter: brightness(calc(1 - var(--night) * .22)); }
-.scene:is([data-tree-style="maple"], [data-tree-style="cherry"], [data-tree-style="money"], [data-tree-style="gold"], [data-tree-style="ginseng"]) .leaf-pile { display: none; }
+.scene[data-season="autumn"][data-tree-style]:not([data-tree-style="ginkgo"]) :is(#ginkgo-tree, .leaf-layer) { filter: brightness(calc(1 - var(--night) * .22)); }
+.scene[data-tree-style]:not([data-tree-style="ginkgo"]) .leaf-pile { display: none; }
 
-.scene[data-season="winter"] {
+.scene[data-snow] {
   --season-accent: #456989;
   --season-tone: grayscale(.66) brightness(1.15);
   --snowcap: inline;
   --wood-distant: color-mix(in srgb, var(--near) 60%, #beceda);
   --wood-near: color-mix(in srgb, var(--near) 54%, #91a9bc);
 }
-.scene[data-season="winter"] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 75%, #a8bfda), color-mix(in srgb, var(--sky-mid) 72%, #dbe8f4) 55%, var(--sky-bot)); }
+.scene[data-snow] .sky { background: linear-gradient(color-mix(in srgb, var(--sky-top) 75%, #a8bfda), color-mix(in srgb, var(--sky-mid) 72%, #dbe8f4) 55%, var(--sky-bot)); }
 .winter-snowman, .christmas-tree { display: none; }
-.scene[data-season="winter"] .christmas-tree {
+.scene[data-snow] .christmas-tree {
   display: block;
   left: 65%;
   bottom: 46%;
@@ -685,7 +683,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   translate: -50%;
 }
 .christmas-tree svg { display: block; width: 100%; }
-.scene[data-season="winter"]:has(.campfire:not([hidden])) .christmas-tree {
+.scene[data-snow]:has(.campfire:not([hidden])) .christmas-tree {
   left: max(65%, calc(var(--campfire-x) + 4.4rem));
 }
 .christmas-tree > svg { filter: brightness(calc(1 - var(--night) * .15)) drop-shadow(0 .18rem .18rem #243f523d); }
@@ -705,7 +703,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 /* 通过 use 复用的山峰和柳枝也要继承场景季节。 */
 .winter-snowcap { display: var(--snowcap, none); fill: color-mix(in srgb, #fbfdff, #89a3c3 calc(var(--night) * 78%)); }
 .winter-snowcap .snow-shadow { fill: color-mix(in srgb, var(--far) 50%, #d6e8f7); }
-.scene[data-season="winter"] .winter-snowman {
+.scene[data-snow] .winter-snowman {
   display: block;
   left: 37%;
   bottom: 18%;
@@ -713,9 +711,9 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   translate: -50%;
   filter: brightness(calc(1 - var(--night) * .28));
 }
-.scene[data-season="winter"] .m-near-top { stop-color: color-mix(in srgb, var(--near) 65%, #cfdee6); }
-.scene[data-season="winter"] .m-near-bot { stop-color: color-mix(in srgb, var(--near) 48%, #e4eff5); }
-.scene[data-season="winter"] .meadow {
+.scene[data-snow] .m-near-top { stop-color: color-mix(in srgb, var(--near) 65%, #cfdee6); }
+.scene[data-snow] .m-near-bot { stop-color: color-mix(in srgb, var(--near) 48%, #e4eff5); }
+.scene[data-snow] .meadow {
   background:
     radial-gradient(ellipse 36% 24% at 22% 58%, color-mix(in srgb, #fbfdff, #93a7c4 calc(var(--night) * 66%)) 0%, transparent 72%),
     radial-gradient(ellipse 38% 26% at 78% 54%, color-mix(in srgb, #f8fcff, #8ca1bf calc(var(--night) * 68%)) 0%, transparent 72%),
@@ -726,7 +724,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
       color-mix(in srgb, #c2d5e5, #3b4f6e calc(var(--night) * 74%)) 100%);
 }
 /* 地上积雪的柔和起伏暗影、小径雪埂层次、树下暖池及围栏外雪堆冷影。 */
-.scene[data-season="winter"] .meadow::after {
+.scene[data-snow] .meadow::after {
   background:
     radial-gradient(ellipse 40% 30% at 49% 10%, rgba(255, 240, 200, calc(.3 + var(--night, 0) * .18)), transparent 68%),
     radial-gradient(ellipse 24% 12% at 48% 12%, rgba(86, 114, 146, calc(.2 + var(--night, 0) * .14)), transparent 74%),
@@ -736,7 +734,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
     radial-gradient(ellipse 30% 34% at 6% 90%, rgba(62, 84, 116, calc(.22 + var(--night, 0) * .2)), transparent 70%),
     radial-gradient(ellipse 30% 34% at 94% 90%, rgba(60, 82, 114, calc(.22 + var(--night, 0) * .2)), transparent 70%);
 }
-.scene[data-season="winter"] .riverbank { filter: grayscale(.85) brightness(1.47); opacity: calc(.85 - var(--night) * .48); }
+.scene[data-snow] .riverbank { filter: grayscale(.85) brightness(1.47); opacity: calc(.85 - var(--night) * .48); }
 .scene[data-season="winter"] .wa { stop-color: color-mix(in srgb, #d6eaf4, #60749d calc(var(--night) * 66%)); }
 .scene[data-season="winter"] .wb { stop-color: color-mix(in srgb, #9ec4db, #3a5579 calc(var(--night) * 77%)); }
 .scene[data-season="winter"] .river-motion { display: none; }
@@ -747,12 +745,12 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .ice-cracks { fill: none; stroke: #5d91ad; opacity: calc(.26 - var(--night) * .1); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ice-frost { opacity: calc(.8 - var(--night) * .35); }
 .scene[data-season="winter"] #ginkgo-tree { filter: saturate(.68) brightness(calc(1.02 - var(--night) * .26)); }
-.scene[data-season="winter"] :is(.grass-tufts, .leaf-layer) { opacity: .35; }
+.scene[data-snow] :is(.grass-tufts, .leaf-layer) { opacity: .35; }
 
 .season-weather-layer { inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
-.scene[data-season="spring"] .season-weather-layer { z-index: 6; }
+.scene[data-season="spring"]:not([data-snow]) .season-weather-layer { z-index: 6; }
 .season-weather-layer i { position: absolute; left: var(--x); }
-.scene[data-season="winter"] .season-weather-layer { container-type: size; }
+.scene[data-snow] .season-weather-layer { container-type: size; }
 .season-flake {
   top: -2rem;
   width: var(--flake-size);
@@ -799,6 +797,89 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   }
 }
 @media (prefers-reduced-motion: reduce) { .season-flake { top: var(--rest-y); } }
+
+/* 圣诞布景随全景移动，灯串和礼物只在启用主题时加载。 */
+.christmas-sleigh, .christmas-crown, .christmas-presents { display: none; pointer-events: none; }
+[data-christmas] .scene :is(.spring-kite, .sky-flyby, .sky-birds, .leaf-pile, .m-autumn-tint) { display: none; }
+[data-christmas] .scene::after {
+  content: '';
+  position: absolute;
+  z-index: 6;
+  inset: 0 0 auto;
+  height: 4.4rem;
+  background: url('./christmas/garland.svg?v=1') center top / clamp(13rem, 32cqw, 22rem) auto repeat-x;
+  pointer-events: none;
+}
+[data-christmas] .sky::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 64%;
+  background:
+    radial-gradient(ellipse 48% 75% at 75% 0, #52e8c853, transparent 85%),
+    radial-gradient(ellipse 60% 110% at 12% 3%, #8966c952, transparent 80%);
+  opacity: var(--night);
+  pointer-events: none;
+}
+[data-christmas] .christmas-sleigh {
+  display: block;
+  left: 0;
+  top: 13.5%;
+  width: clamp(7.2rem, 19cqw, 15rem);
+  aspect-ratio: 420 / 120;
+  background: url('./christmas/sleigh.svg?v=1') center / contain no-repeat;
+  transform: translateX(40cqw);
+}
+[data-christmas] .christmas-crown {
+  position: absolute;
+  display: block;
+  inset: 0;
+  background: url('./christmas/crown.svg?v=1') center / contain no-repeat;
+}
+/* 元宝树的树梢较低，星星也要跟着落在枝头。 */
+[data-christmas] [data-tree-style="money"] .christmas-crown { translate: 0 6%; }
+[data-christmas] .christmas-crown::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: .64;
+  background:
+    radial-gradient(circle at 48.6% 10.6%, #fffedc 0, #ffda5669 5%, transparent 12%),
+    radial-gradient(circle at 31% 42%, #fffacdba 0, transparent 5%),
+    radial-gradient(circle at 54% 23%, #fff7b792 0, transparent 5%),
+    radial-gradient(circle at 66% 41%, #fffed6d9 0, transparent 6%);
+}
+[data-christmas] .christmas-presents {
+  display: block;
+  left: 45.6%;
+  bottom: 43.7%;
+  width: clamp(2.85rem, 7.8cqw, 6.6rem);
+  aspect-ratio: 220 / 142;
+  translate: -50%;
+  background: url('./christmas/presents.svg?v=1') center / contain no-repeat;
+  filter: brightness(calc(1 - var(--night) * .18));
+}
+[data-christmas] .tree-drop[data-side="left"]:not([hidden]) ~ .christmas-presents { left: 52.6%; }
+[data-christmas] #christmas-tree { left: 62.5%; }
+[data-christmas] .christmas-tree::before {
+  content: '';
+  position: absolute;
+  inset: -13% -22% -18%;
+  background: radial-gradient(ellipse at 50% 66%, #ffc35894, #ffbd462b 44%, transparent 68%);
+  opacity: var(--night);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-christmas] .christmas-crown::after { animation: christmas-glow 2.8s ease-in-out infinite alternate; }
+  [data-christmas] .christmas-sleigh { animation: christmas-flight 48s -7s linear infinite; }
+}
+@keyframes christmas-glow { from { opacity: .18; } to { opacity: .92; } }
+/* 头一趟从手机可见区左边驶入，飞出画面后留一段安静的天空。 */
+@keyframes christmas-flight {
+  0% { transform: translate3d(-100%, 12%, 0) rotate(-3deg); }
+  10% { transform: translate3d(calc(25cqw - 75%), -18%, 0) rotate(2deg); }
+  20% { transform: translate3d(calc(50cqw - 50%), 7%, 0) rotate(-2deg); }
+  30% { transform: translate3d(calc(75cqw - 25%), -20%, 0) rotate(1deg); }
+  40%, 100% { transform: translate3d(calc(100cqw + 1rem), 4%, 0); }
+}
 .garden-prop { position: absolute; pointer-events: none; isolation: isolate; }
 .basking-stone { left: 63.5%; bottom: 37%; width: clamp(2.8rem, 7cqw, 5.8rem); height: clamp(.85rem, 2cqw, 1.65rem); translate: -50%; border-radius: 48% 55% 41% 46% / 74% 67% 34% 29%; background: linear-gradient(165deg, #dadbc6 11%, #b6bfaa 43%, #929e8c 51%, #778872 100%); box-shadow: 0 .27rem .44rem #344d405e, inset 0 .1rem .12rem #eff1dc9e; }
 .leaf-pile { left: 37.5%; bottom: 37%; width: clamp(3rem, 8.2cqw, 6.8rem); translate: -50%; }
@@ -1041,7 +1122,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   --actor-shadow-core: rgba(48, 34, 28, .5);
   --actor-shadow-soft: rgba(58, 42, 34, .24);
 }
-.scene[data-season="winter"] {
+.scene[data-snow] {
   --actor-bright: calc(.97 - var(--night, 0) * .32);
   --actor-sat: calc(.86 - var(--night, 0) * .24);
   --actor-contrast: calc(1.02 + var(--night, 0) * .03);
@@ -5572,7 +5653,7 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 .wardrobe-grid li { display: grid; justify-items: center; gap: .22rem; min-width: 0; padding: .28rem .2rem; border: 1px solid #e7dec8; border-radius: .65rem; background: #fffaf0; }
 .wardrobe-grid img { display: block; width: 100%; max-width: 7rem; aspect-ratio: 5 / 4; object-fit: contain; }
 .wardrobe-tree-icon { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 7rem; aspect-ratio: 5 / 4; font-size: 3rem; }
-.wardrobe-tree-icon img { flex: 1 1 0; min-width: 0; width: 100%; height: 100%; object-fit: contain; }
+.wardrobe-tree-icon :is(img, canvas) { flex: 1 1 0; min-width: 0; width: 100%; height: 100%; object-fit: contain; }
 .wardrobe-grid strong { font-size: .82rem; }
 .wardrobe-action { min-height: 2.15rem; padding: .2rem .42rem; font-size: .75rem; letter-spacing: 0; white-space: nowrap; }
 .wardrobe-grid .wardrobe-action { min-height: 44px; width: 100%; }
@@ -5658,6 +5739,37 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 }
 .quick-menu-item:hover { background: var(--ios-tint-blue, rgba(64, 120, 240, .12)); }
 .quick-menu-icon { font-size: 1rem; text-align: center; }
+.christmas-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.75rem 2.25rem 2.25rem;
+  align-items: center;
+  gap: .1rem;
+  margin: .08rem .12rem;
+  padding: .2rem .2rem .2rem .55rem;
+  border-radius: .88rem;
+  background: var(--ios-tint-jade);
+  line-height: 1.25;
+}
+.christmas-setting strong, .christmas-setting small { display: block; }
+.christmas-setting strong { font-size: .84rem; }
+.christmas-setting small { margin-top: .12rem; font-size: .64rem; }
+.christmas-setting button {
+  min-height: 2.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: .68rem;
+  color: inherit;
+  background: transparent;
+  font-size: .78rem;
+  font-weight: 650;
+}
+.christmas-setting button:hover { background: var(--ios-glass-card); }
+.christmas-setting button[aria-pressed="true"] {
+  background: #17604c;
+  color: #fff9de;
+  box-shadow: inset 0 1px 0 #ffffff42, 0 2px 5px #0a46332b;
+}
+.christmas-setting button:focus-visible { outline-offset: -2px; }
 .treasure-pouch-pane ul { margin: 0; padding: 0; list-style: none; }
 .treasure-pouch-pane li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .48rem 0; }
 .treasure-pouch-pane li + li { border-top: 1px solid var(--ios-glass-edge-soft, var(--line)); }
@@ -6245,7 +6357,13 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   background: var(--ios-glass-subtle);
   box-shadow: inset 0 1px 2px var(--ios-glass-edge-soft);
 }
-.garden-page .shop-categories { margin-top: .45rem; }
+/* 分类栏悬停在商品上方，实色底挡住滚动经过的价格和按钮。 */
+.garden-page .shop-categories {
+  top: -.15rem;
+  margin-top: .45rem;
+  border-radius: .95rem;
+  background: linear-gradient(var(--ios-tint-blue), var(--ios-tint-blue)), var(--ios-glass-solid);
+}
 .garden-page :is(.treasure-tabs, .shop-categories) button {
   min-height: 44px;
   border: 1px solid transparent;
@@ -7089,6 +7207,49 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
   #growth-book nav { padding: .16rem; margin-block: .3rem 0; }
   #growth-book nav button { min-height: 2.3rem; }
 }
+
+.garden-page .welcome-banner .christmas-greeting,
+.garden-page [data-christmas] .welcome-banner span:first-child { display: none; }
+.scene-frame[data-christmas] .welcome-banner { width: max-content; }
+.garden-page [data-christmas] .welcome-banner .christmas-greeting {
+  display: grid;
+  min-height: 2rem;
+  padding-inline: 1rem;
+  color: #fff7d7;
+  border: 1px solid #ffe6a5;
+  border-radius: .5rem;
+  background:
+    radial-gradient(circle at .45rem 50%, #ffe39d 1.5px, transparent 2px),
+    radial-gradient(circle at calc(100% - .45rem) 50%, #ffe39d 1.5px, transparent 2px),
+    linear-gradient(165deg, #d94242, #aa1833 70%, #8b1833);
+  box-shadow: inset 0 0 0 2px #a41a30, inset 0 0 0 3px #f9c07891, 0 .2rem .55rem #51202738;
+  text-shadow: 0 1px 2px #6e1724;
+}
+.christmas-greeting::before, .christmas-greeting::after {
+  content: '';
+  position: absolute;
+  top: 23%;
+  width: 1.15rem;
+  height: 85%;
+  background: linear-gradient(150deg, #74142b 38%, #b22639 41% 82%, #ffcf85 83% 88%, #941935 90%);
+  clip-path: polygon(0 0, 100% 6%, 100% 100%, 0 100%, 32% 50%);
+}
+.christmas-greeting::before { right: 100%; }
+.christmas-greeting::after { left: 100%; scale: -1 1; }
+@media (min-width: 951px) and (max-width: 1240px) {
+  /* 两栏视图的左上角还有等级和状态条，横幅留在它与菜单之间。 */
+  .scene-frame[data-christmas] .welcome-banner { left: 60%; font-size: .76rem; }
+}
+@media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
+  [data-christmas] .christmas-sleigh { top: max(13.5%, calc(6rem + env(safe-area-inset-top))); }
+}
+.garden-page [data-christmas] .hud-lv-badge,
+.garden-page [data-christmas] .pouch-toggle {
+  color: #fff9e6;
+  background: linear-gradient(160deg, #277760, #114d40);
+  box-shadow: inset 0 0 0 1px #ffdf98bd, 0 .22rem .55rem #16433035;
+}
+.garden-page [data-christmas] .pouch-toggle > :first-child { color: #ffdf96; }
 
 /* 任意弹窗或快捷菜单打开时锁定背景（页面与横向全景场景）滚动，避免滚动穿透。 */
 html[data-scene-paused="1"],

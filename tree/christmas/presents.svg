@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 142" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="red" x2=".22" y2="1">
+      <stop stop-color="#ff7061"/><stop offset=".42" stop-color="#ec3643"/><stop offset="1" stop-color="#b01436"/>
+    </linearGradient>
+    <linearGradient id="pine" x2=".27" y2="1">
+      <stop stop-color="#48b39d"/><stop offset="1" stop-color="#116656"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="1" y2=".1">
+      <stop stop-color="#ed8f17"/><stop offset=".5" stop-color="#fff3a1"/><stop offset="1" stop-color="#ffb932"/>
+    </linearGradient>
+    <g id="parcel" stroke="#643326" stroke-width="2.5">
+      <path d="M-45-71 17-66V0L-45-6Z" fill="currentColor"/>
+      <path d="M-45-71 17-66V0L-45-6Z" fill="#fff" opacity=".09"/>
+      <path d="M17-66 44-76V-9L17 0Z" fill="currentColor"/>
+      <path d="M17-66 44-76V-9L17 0Z" fill="#400324" opacity=".28"/>
+      <path d="M-48-84 16-78V-62L-48-68Z" fill="currentColor"/>
+      <path d="M16-78 47-89V-73L16-62Z" fill="currentColor"/>
+      <path d="M-48-84-16-94 47-89 16-78Z" fill="currentColor"/>
+      <path d="M-48-84-16-94 47-89 16-78Z" fill="#fff" opacity=".26" stroke="none"/>
+      <path d="M-20-4V-81L11-92 25-91-6-80V-3ZM24-3V-81L-38-87-25-91 36-84V-7Z" fill="url(#gold)" stroke="#d48524" stroke-width="1.4"/>
+      <path d="M-2-88C-41-98-26-126-3-93 21-126 39-102-2-88Z" fill="none" stroke="#b26928" stroke-width="10"/>
+      <path d="M-2-88C-41-98-26-126-3-93 21-126 39-102-2-88Z" fill="none" stroke="#ffd24e" stroke-width="7"/>
+      <circle cx="-2" cy="-89" r="7" fill="url(#gold)" stroke="#da7e28"/>
+    </g>
+    <path id="mint" d="M0 0V-64a13 13 0 0 1 26 0"/>
+    <path id="flake" d="M0-9V9M-8-5 8 5M-8 5 8-5" fill="none" stroke="#fff6cf" stroke-linecap="round" stroke-width="2.8"/>
+  </defs>
+  <ellipse cx="107" cy="126" rx="104" ry="13" fill="#39466d" opacity=".29"/>
+  <path d="M6 121q12-12 25-8 29-20 61 0 57-20 87-3 18-3 35 12-22 10-46 4-53 15-112 1-26 6-50-6" fill="#edfaff"/>
+  <g transform="translate(55 100) rotate(-25)" stroke-linecap="round" fill="none">
+    <use href="#mint" stroke="#a14c46" stroke-width="16"/>
+    <use href="#mint" stroke="#fffbe9" stroke-width="12"/>
+    <use href="#mint" stroke="#eb3944" stroke-width="12" stroke-dasharray="1 24"/>
+  </g>
+  <g transform="translate(114 113) rotate(4)">
+    <use href="#parcel" color="#db3042"/>
+    <path d="M-43-65 15-60V-3L-43-7Z" fill="url(#red)"/>
+    <path d="M-20-64-6-62V-4L-20-5Z" fill="url(#gold)"/>
+    <use href="#flake" x="-32" y="-43"/><use href="#flake" x="5" y="-23"/>
+  </g>
+  <g transform="translate(54 129) rotate(-7) scale(.77)">
+    <use href="#parcel" color="#237c69"/>
+    <path d="M-43-65 15-60V-3L-43-7Z" fill="url(#pine)"/>
+    <path d="M-20-64-6-62V-4L-20-5Z" fill="url(#gold)"/>
+    <path d="M-45-37 16-31 44-41" stroke="#ffdf7d" stroke-width="9" fill="none"/>
+  </g>
+  <g transform="translate(165 127) rotate(4) scale(.79 .62)">
+    <use href="#parcel" color="#fff1cd"/>
+    <path d="M-14-80V-3M-45-37 16-31 44-41" stroke="#d63848" stroke-width="12" fill="none"/>
+  </g>
+</svg>

@@ -954,7 +954,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 .house-art .house-glow { opacity: var(--night, 0); transition: opacity .35s ease; }
 .hr-snow, .hr-star { display: none; }
-.scene[data-season="winter"] .hr-snow,
+.scene[data-snow] .hr-snow,
 .house-iso-viewport[data-season="winter"] .hr-snow,
 :is(.house-art, .house-iso-viewport)[data-level="3"] .hr-star { display: inline; }
 :is(.house-art, .house-iso-viewport)[data-level="2"] .hr-roof { filter: saturate(1.25) hue-rotate(-16deg); }
@@ -2031,14 +2031,14 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   --field-tip: #e1ad48;
   --field-flower: #db7544;
 }
-.scene[data-season="winter"] :is(.yard-farm-plot, .yard-ranch-pen) {
+.scene[data-snow] :is(.yard-farm-plot, .yard-ranch-pen) {
   --field-turf: #e3eff62e;
   --field-leaf: #759186;
   --field-tip: #c1d9d6;
 }
-.fm-autumn, .fm-summer, .fm-snow, .scene[data-season="winter"] .fm-blooms { display: none; }
-.scene[data-season="autumn"] .fm-autumn { display: inline; }
-.scene[data-season="summer"] .fm-summer {
+.fm-autumn, .fm-summer, .fm-snow, .scene[data-snow] .fm-blooms { display: none; }
+.scene[data-season="autumn"]:not([data-snow]) .fm-autumn { display: inline; }
+.scene[data-season="summer"]:not([data-snow]) .fm-summer {
   display: inline;
   opacity: var(--night, 0);
   filter: drop-shadow(0 0 3px #f6ff65);
@@ -2050,7 +2050,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .fm-summer ellipse:nth-child(even) { --fly-delay: -2s; }
 }
 @keyframes fm-firefly { from { opacity: .24; } to { transform: translate(3px, -6px); } }
-.scene[data-season="winter"] .fm-snow { display: inline; }
+.scene[data-snow] .fm-snow { display: inline; }
 .fm-light { opacity: calc(.16 + var(--night, 0) * .72); filter: brightness(1.38) saturate(1.12); }
 /* 扩大伪元素画布至四周 -24% 并使用纯透明指数衰减暖光，彻底避免矩形裁切边与混合模式方框伪影。 */
 .yard-ranch-pen::before, .yard-farm-plot::before {
@@ -2079,7 +2079,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   pointer-events: none;
   filter: brightness(calc(1 - var(--night, 0) * .3)) saturate(calc(.9 - var(--night, 0) * .14));
 }
-.scene[data-season="winter"] :is(.farm-bed-svg, .ranch-pen-svg, .field-front) {
+.scene[data-snow] :is(.farm-bed-svg, .ranch-pen-svg, .field-front) {
   filter: brightness(calc(.98 - var(--night, 0) * .28)) saturate(calc(.82 - var(--night, 0) * .1)) contrast(.98);
 }
 .scene[data-period="dusk"] :is(.farm-bed-svg, .ranch-pen-svg, .field-front) {

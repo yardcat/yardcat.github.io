@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.51.10">
-  <link rel="stylesheet" href="./growth.css?v=2.21.0">
-  <script type="module" src="./garden.js?v=3.74.0"></script>
+  <link rel="stylesheet" href="./style.css?v=3.52.1">
+  <link rel="stylesheet" href="./growth.css?v=2.21.1">
+  <script type="module" src="./garden.js?v=3.76.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.74.0" hidden>v3.74.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.76.0" hidden>v3.76.0</span>
     </header>
 
     <div class="garden-layout">
@@ -87,6 +87,7 @@
           <path class="m-autumn-tint" d="M0 226c92-36 170-28 264-10s198 18 320-4 220-26 320-16 200 12 296-14v78H0Z"/>
           <path class="m-ridge m-ridge-near" d="M12 202c120-32 230-20 370-4M648 202c52-4 102-10 150-18 130-22 260-30 390 10"/>
         </svg>
+        <div class="christmas-sleigh" aria-hidden="true"></div>
         <div class="mist m1" aria-hidden="true"></div>
         <div class="mist m2" aria-hidden="true"></div>
         <div class="mist m3" aria-hidden="true"></div>
@@ -494,6 +495,7 @@
           <div class="tree-stage" id="tree-stage" data-phase="growing">
             <div class="tree-art" id="tree-art">
               <canvas id="ginkgo-tree" width="1280" height="1080" aria-hidden="true"></canvas>
+              <div class="christmas-crown" aria-hidden="true"></div>
               <svg class="tree-swing-svg" id="tree-swing" viewBox="0 0 640 540" aria-hidden="true">
                 <g id="swing-on-bank" style="display:none">
                   <ellipse cx="447" cy="482" rx="36" ry="4.5" fill="#46321c" opacity=".18"/>
@@ -552,6 +554,7 @@
             <div class="garden-prop basking-stone" data-perspective aria-hidden="true"></div>
             <img class="garden-prop leaf-pile" data-perspective data-ground=".754" src="./leaves-pile.svg" alt="" aria-hidden="true">
           </div>
+          <div class="garden-prop christmas-presents" data-ground=".91" aria-hidden="true"></div>
           <div class="garden-prop christmas-tree" data-ground=".94" id="christmas-tree">
             <svg viewBox="0 0 160 218" aria-hidden="true">
               <defs>
@@ -686,7 +689,7 @@
         </div>
       </section>
       </div>
-      <p class="welcome-banner"><span>谢谢沙沙宝贝</span></p>
+      <p class="welcome-banner"><span>谢谢沙沙宝贝</span><span class="christmas-greeting">沙沙宝贝，圣诞快乐</span></p>
       <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
       <button type="button" class="game-hud" id="growth-entry" aria-controls="growth-book" aria-haspopup="dialog" aria-label="后院等级与状态，打开后院手记">
         <span class="hud-lv-badge" aria-hidden="true">
@@ -737,6 +740,12 @@
             <span class="quick-menu-icon" aria-hidden="true">⛲</span>
             <span>小院营造</span>
           </button>
+          <div class="christmas-setting" role="group" aria-labelledby="christmas-title" aria-describedby="christmas-dates">
+            <span><strong id="christmas-title">圣诞主题</strong><small id="christmas-dates">12 月 24、25 日</small></span>
+            <button type="button" data-christmas-mode="auto" title="平安夜和圣诞节自动开启">自动</button>
+            <button type="button" data-christmas-mode="on" aria-label="开启圣诞主题">开</button>
+            <button type="button" data-christmas-mode="off" aria-label="关闭圣诞主题">关</button>
+          </div>
           <button class="quick-menu-item" id="menu-open-entertainment" type="button">
             <span class="quick-menu-icon" aria-hidden="true">🎪</span>
             <span>娱乐</span>
@@ -794,7 +803,7 @@
           <div class="debug-row"><label for="debug-outfit-shasha">沙沙</label><select id="debug-outfit-shasha" data-debug-outfit="shasha"><option value="follow">跟随实际</option><option value="default">原样</option><option value="shasha-hanfu">汉服</option></select></div>
           <div class="debug-row"><label for="debug-outfit-dog">旺财</label><select id="debug-outfit-dog" data-debug-outfit="dog"><option value="follow">跟随实际</option><option value="default">原样</option><option value="dog-suit">西装</option><option value="dog-hanfu">汉服</option></select></div>
           <div class="debug-row"><label for="debug-outfit-cat">猫咪</label><select id="debug-outfit-cat" data-debug-outfit="cat"><option value="follow">跟随实际</option><option value="default">原样</option><option value="cat-suit">西装</option><option value="cat-hanfu">汉服</option></select></div>
-          <div class="debug-row"><label for="debug-outfit-tree">树木</label><select id="debug-outfit-tree" data-debug-outfit="tree"><option value="follow">跟随实际</option><option value="default">银杏</option><option value="tree-maple">枫树</option><option value="tree-cherry">樱花树</option><option value="tree-money">元宝树</option><option value="tree-gold">金钱树</option><option value="tree-ginseng">人参果树</option></select></div>
+          <div class="debug-row"><label for="debug-outfit-tree">树木</label><select id="debug-outfit-tree" data-debug-outfit="tree"><option value="follow">跟随实际</option><option value="default">银杏</option><option value="tree-golden-apple">金苹果树</option><option value="tree-maple">枫树</option><option value="tree-cherry">樱花树</option><option value="tree-money">元宝树</option><option value="tree-gold">金钱树</option><option value="tree-ginseng">人参果树</option></select></div>
         </details>
         <details>
           <summary>全部道具 <b id="debug-goods-total"></b></summary>

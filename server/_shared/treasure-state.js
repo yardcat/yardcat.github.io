@@ -82,6 +82,7 @@ const shop = {
 };
 const skinShop = {
   'shasha-hanfu': { pet: 'shasha', price: 1000 },
+  'tree-golden-apple': { pet: 'tree', price: 100 },
   'tree-maple': { pet: 'tree', price: 500 },
   'tree-cherry': { pet: 'tree', price: 1000 },
   'tree-money': { pet: 'tree', price: 2000 },
