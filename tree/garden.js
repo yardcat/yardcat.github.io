@@ -1,32 +1,33 @@
-import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.7.3';
+import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.8.0';
 ﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.4.0';
 import { createSceneView } from './scene-motion.js?v=1.0.0';
 import { createLeafLayer } from './leaves.js?v=3.3.0';
 import { createGroundDepth } from './ground-depth.js?v=1.1.0';
-import { createLiuGuard } from './liu-guard.js?v=1.4.0';
-import { createCritters } from './animals.js?v=3.9.1';
+import { createLiuGuard } from './liu-guard.js?v=1.4.1';
+import { createCritters } from './animals.js?v=3.9.2';
 import { createSky } from './sky.js?v=3.1.7';
 import { createFx } from './fx.js?v=3.1.4';
 import { createFireworks } from './fireworks.js?v=3.6.1';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
 import { createBarrage } from './barrage.js?v=3.4.12';
-import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.12';
+import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.13';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.35.0';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.15';
-import { createShashaPerformance } from './shasha-performance.js?v=1.8.3';
-import { createVisitors } from './visitors.js?v=1.8.6';
+import { mountTreasure } from './treasure.js?v=3.36.0';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.16';
+import { createShashaPerformance } from './shasha-performance.js?v=1.8.4';
+import { createVisitors } from './visitors.js?v=1.8.7';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.2.0';
+import { createSeasons } from './seasons.js?v=1.2.1';
 import { createRiver } from './river.js?v=1.2.1';
 import { createMeadowTexture } from './meadow.js?v=1.0.2';
 import { createRailway } from './railway.js?v=1.0.2';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.18';
-import { createSurvival } from './garden-survival.js?v=2.7.0';
-import { createFarm } from './garden-farm.js?v=1.18.0';
-import { createEstate } from './garden-estate.js?v=1.2.0';
-import { createEntertainment } from './garden-entertainment.js?v=1.4.1';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.19';
+import { createSurvival } from './garden-survival.js?v=2.7.1';
+import { createFarm } from './garden-farm.js?v=1.19.0';
+import { createFlowerPlacement } from './garden-flowers.js?v=1.1.0';
+import { createEstate } from './garden-estate.js?v=1.2.1';
+import { createEntertainment } from './garden-entertainment.js?v=1.4.2';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -727,9 +728,8 @@ const survival = createSurvival(scene, {
   onRerender: () => growthBook.refreshSurvivalView(),
   onAlertChange: active => { beastIncoming = active; syncMenuDot(); },
 });
-const farm = createFarm(scene, {
-  treasure: () => treasure, announce: growthBook.announce,
-});
+const flowers = createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure: () => treasure, announce: growthBook.announce });
+const farm = createFarm(scene, { treasure: () => treasure, announce: growthBook.announce, flowers });
 const estate = createEstate(scene, { treasure: () => treasure });
 const entertainment = createEntertainment(scene, { treasure: () => treasure });
 critters.setFields(farm.fields);
@@ -745,6 +745,7 @@ const treasure = mountTreasure(scene, isTreeAt, {
   onGrowthError: growthBook.announce,
   onSurvival: survival.accept,
   onFarm: farm.accept,
+  openVase: flowers.openVase,
   onEstate: (saved, time) => estate.accept(saved, time),
   onEntertainment: (saved, time) => entertainment.accept(saved, time),
   onServerTime: seasons.syncClock,
@@ -834,7 +835,7 @@ function ensureMahjong() {
   loadingMahjong = Promise.all([
     import('./mahjong-view.js?v=1.0.48'),
     import('./mahjong.js?v=3.7.231'),
-    import('./mahjong-shasha.js?v=1.0.7'),
+    import('./mahjong-shasha.js?v=1.0.8'),
   ]).then(([{ createMahjongDialog }, { mountMahjong }, { createMahjongShasha }]) => {
     const dialog = createMahjongDialog({ followGarden: true, gardenScene: scene });
     const shasha = createMahjongShasha(dialog);

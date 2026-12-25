@@ -1,6 +1,6 @@
 // 小院娱乐：美食大转盘、美食盲盒、哆啦A梦神奇口袋、刮刮乐和物品盲盒的共用规则。
 // 前端只负责展示和动画，扣费、随机结果与入库都在服务端按这里的同一份表结算。
-import { CROPS, FARM_PRODUCTS } from './farm-rules.mjs?v=1.6.0';
+import { CROPS, FARM_PRODUCTS } from './farm-rules.mjs?v=1.8.0';
 import { SURVIVAL_ITEMS } from './survival-rules.mjs?v=1.4.1';
 
 const MINUTE = 60 * 1000;
@@ -72,7 +72,7 @@ const DISH_STYLES = [
   { suffix: '凉拌', glyph: '🥗' },
 ];
 const DISH_INGREDIENT_IDS = [
-  ...Object.values(CROPS).filter(crop => crop.sellCoins > 0).map(crop => crop.id),
+  ...Object.values(CROPS).filter(crop => crop.sellCoins > 0 && !crop.flower).map(crop => crop.id),
   'milk', 'egg', 'duckEgg', 'goatMilk', 'gooseEgg', 'truffle', 'meat',
 ];
 const DISH_INGREDIENTS = [...new Set(DISH_INGREDIENT_IDS)]

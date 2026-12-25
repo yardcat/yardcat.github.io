@@ -62,6 +62,30 @@ const ORCHARD = Object.fromEntries([
   id, name, glyph, unlockCost, seedCost, growMs: minutes * MIN, sellCoins, stamina, hp, mana, fruit: true,
 }]));
 
+// 仓库按品种存花，另给一份通用鲜花材料，合成和送礼沿用原有库存。
+const FLOWERS = Object.fromEntries([
+  // ID、名称、图标、种子费、成熟分钟、售价
+  ['michelia', '含笑', '🌼', 21, 30, 62],
+  ['symplocos', '山矾', '🌼', 16, 22, 46],
+  ['wintersweet', '腊梅', '🌼', 32, 45, 96],
+  ['hydrangea', '绣球', '💠', 30, 42, 90],
+  ['rose', '玫瑰', '🌹', 24, 35, 73],
+  ['chrysanthemum', '菊花', '🌼', 18, 25, 52],
+  ['jasmine', '茉莉', '🌼', 15, 20, 42],
+  ['osmanthus', '桂花', '🌼', 22, 32, 66],
+  ['cherryBlossom', '樱花', '🌸', 26, 38, 79],
+  ['peony', '牡丹', '🌺', 38, 55, 118],
+  ['lily', '百合', '⚜️', 25, 36, 75],
+  ['tulip', '郁金香', '🌷', 20, 28, 58],
+  ['lavender', '薰衣草', '🪻', 19, 26, 54],
+  ['morningGlory', '牵牛花', '💠', 13, 18, 37],
+  ['camellia', '山茶花', '🌺', 28, 40, 84],
+  ['mothOrchid', '蝴蝶兰', '🌸', 36, 50, 108],
+].map(([id, name, glyph, seedCost, minutes, sellCoins]) => [id, {
+  id, name, glyph, seedCost, growMs: minutes * MIN, sellCoins, flower: true,
+  stamina: 0, hp: 0, mana: 0, bonusMaterial: 'flower', bonusCount: 1,
+}]));
+
 export const CROPS = {
   wheat: {
     id: 'wheat', name: '小麦', glyph: '🌾',
@@ -80,7 +104,7 @@ export const CROPS = {
     seedCost: 18, growMs: 25 * MIN, sellCoins: 52,
     stamina: 10, hp: 6, mana: 16,
     bonusMaterial: 'flower', bonusCount: 1,
-    desc: '成熟附赠花朵材料，也可恢复法力。',
+    desc: '成熟附赠鲜花材料，也可恢复法力。',
   },
   pumpkin: {
     id: 'pumpkin', name: '南瓜', glyph: '🎃',
@@ -123,10 +147,58 @@ export const CROPS = {
     desc: '高级作物。珍贵的林间灵芝，大补生命与法力。',
   },
   ...ORCHARD,
+  ...FLOWERS,
 };
 
 export const CROP_LIST = Object.values(CROPS);
+export const FLOWER_LIST = Object.values(FLOWERS);
 export const FRUIT_LIST = CROP_LIST.filter(crop => crop.fruit).sort((a, b) => a.unlockCost - b.unlockCost);
+
+// 向日葵仍在普通作物里，也能和新花种一起摆在草地上。
+export function canPlaceFlower(crop) {
+  return typeof crop === 'string' && Object.hasOwn(CROPS, crop) && (CROPS[crop].flower || crop === 'sunflower');
+}
+
+export const VASE_PRICES = {
+  'vase-clay': 30, 'vase-glass': 42, 'vase-celadon': 66,
+  'vase-peach': 80, 'vase-blue': 108, 'vase-night': 148,
+};
+export const VASE_CAPACITY = 3;
+export const isVase = id => typeof id === 'string' && Object.hasOwn(VASE_PRICES, id);
+export const validStems = stems => Array.isArray(stems) && stems.length <= VASE_CAPACITY
+  && stems.every(canPlaceFlower);
+
+// 宝箱遇到版本冲突会自动重试，只有原瓶的位置和花枝都没变才能继续。
+export function sameVase(placed, previous) {
+  return isVase(placed?.vase) && placed.vase === previous?.vase
+    && placed.x === previous.x && placed.y === previous.y
+    && validStems(previous.stems) && placed.stems.join() === previous.stems.join();
+}
+
+// 换花时先把原瓶里的花枝算回可用量，同品种也能插多枝。
+export function flowerStock(products, stems) {
+  const stock = { ...products };
+  for (const crop of stems) stock[crop] = (stock[crop] ?? 0) + 1;
+  return stock;
+}
+
+// 保存的是花根相对整个小院左上角的百分比，手机横向滑动只改变视野。
+export const FLOWER_GROUND = { left: 2, right: 98, top: 47, bottom: 98 };
+function isFlowerGround(x, y) {
+  const { left, right, top, bottom } = FLOWER_GROUND;
+  return Number.isFinite(x) && Number.isFinite(y) && x >= left && x <= right && y >= top && y <= bottom;
+}
+
+export function flowerSpotError(flowers, x, y, movingId, vase) {
+  if (!isFlowerGround(x, y)) return '请选河岸下方的草地。';
+  // 花冠可以交叠，花根和瓶底按各自的宽度留出椭圆形的空地。
+  for (const f of flowers) {
+    if (f.id === movingId) continue;
+    const gap = (vase ? 1.6 : 1) + (f.vase ? 1.6 : 1);
+    if (Math.hypot(f.x - x, (f.y - y) / .7) < gap) return '这里已经有花或花瓶了，往旁边挪一点吧。';
+  }
+  return '';
+}
 
 export const RANCH_ANIMALS = {
   cow: {
@@ -236,6 +308,19 @@ export function readFarm(saved, now) {
       ? raw.readyAt : plantedAt + CROPS[raw.crop].growMs * SOILS[soils[i]].time;
     return { crop: raw.crop, plantedAt, readyAt, watered: Boolean(raw.watered) };
   });
+  const placedFlowers = [];
+  const flowerIds = new Set();
+  if (Array.isArray(s.placedFlowers)) {
+    for (const raw of s.placedFlowers) {
+      if (!isFlowerGround(raw?.x, raw?.y)) continue;
+      const { id, crop, x, y, vase, stems } = raw;
+      if (typeof id !== 'string' || !id || id.length > 32 || flowerIds.has(id)) continue;
+      if (isVase(vase) && validStems(stems)) placedFlowers.push({ id, vase, stems: [...stems], x, y });
+      else if (canPlaceFlower(crop)) placedFlowers.push({ id, crop, x, y });
+      else continue;
+      flowerIds.add(id);
+    }
+  }
   const animals = [];
   if (Array.isArray(s.animals)) {
     for (const raw of s.animals) {
@@ -281,5 +366,5 @@ export function readFarm(saved, now) {
   }
   const feeder = Number.isSafeInteger(s.feeder?.wheat)
     ? { wheat: Math.max(0, Math.min(FEEDER_CAPACITY, s.feeder.wheat)) } : null;
-  return { plots, soils, animals, products, feeder, unlocked: { crops: unlockedCrops, animals: unlockedAnimals } };
+  return { plots, soils, animals, products, placedFlowers, feeder, unlocked: { crops: unlockedCrops, animals: unlockedAnimals } };
 }

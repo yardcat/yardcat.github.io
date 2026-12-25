@@ -1,6 +1,6 @@
 import { MATERIALS, RECIPES, CHAPTERS, SOUVENIRS, levelOf, stock, visible } from './growth-rules.mjs?v=1.1.0';
 import { artwork } from './garden-art.js?v=1.1.1';
-import { nameOf } from './growth-ui.js?v=1.0.4';
+import { nameOf } from './growth-ui.js?v=1.0.5';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 
 // 树上的小物用树冠坐标，随树干缩放。地上物件用院子坐标，由 groundDepth 接管遮挡。

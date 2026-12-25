@@ -8,6 +8,7 @@ import { applyGrowth, readGrowth } from './growth-state.js';
 import { publicGrowth } from './garden-activities.js';
 import { applySurvival, sellSurvivalMaterial, settleWork, tickSurvival } from './survival-state.js';
 import { applyFarm } from './farm-state.js';
+import { VASE_PRICES, isVase } from '../../tree/farm-rules.mjs';
 import { KITCHEN_FINE, readKitchen } from '../../tree/kitchen-rules.mjs';
 import { applyEstate } from './estate-state.js';
 import { applyEntertainment } from './entertainment-state.js';
@@ -61,7 +62,7 @@ const tierSize = new Map();
 for (const [, , stars] of loot) tierSize.set(stars, (tierSize.get(stars) ?? 0) + 1);
 const weightOf = stars => RARITY_SHARE[stars] / tierSize.get(stars);
 const totalWeight = [...tierSize].reduce((sum, [stars]) => sum + RARITY_SHARE[stars], 0);
-// 小卖部：花沙币买的一次性道具，买下的份数存在 goods 里。
+// 空花瓶和道具都放在 goods，摆进小院时由农场操作连同花枝一起转出。
 const shop = {
   fireworks: 10,
   dogfood: 3,
@@ -79,6 +80,7 @@ const shop = {
   'mahjong-ticket': 20,
   [MATCH_TICKET]: MATCH_ENTRY_FEE,
   'shasha-call': 200,
+  ...VASE_PRICES,
 };
 const skinShop = {
   'shasha-hanfu': { pet: 'shasha', price: 1000 },
@@ -147,6 +149,7 @@ async function adopt(store, legacy, now, extra = []) {
   // 旧浏览器的免费抓取记录只能纪念，不能迁入可出售的共享库存。
   for (const { id } of DOLL_ITEMS) delete local.items[id];
   delete local.items[TREE_INGOT_ID];
+  for (const id of Object.keys(VASE_PRICES)) delete local.goods[id];
   const states = [local, ...extra];
   try {
     for (const row of await store.list()) states.push(readState(row.state, now));
@@ -241,6 +244,7 @@ async function operateTreasure(store, input) {
   if (action === 'sell-skin') return fail(400, '装扮不能卖出。');
   if (action === 'sell-material' && typeof item !== 'string') return fail(400, '缺少材料编号。');
   if (action === 'buy' && (typeof item !== 'string' || !Object.hasOwn(shop, item))) return fail(400, '小卖部里没有这件东西。');
+  if (action === 'use' && isVase(item)) return fail(400, '请从花瓶的插花菜单摆放。');
   if (action === 'use' && (typeof item !== 'string' || ['hotpot', 'mahjong-ticket', MATCH_TICKET].includes(item) || (!Object.hasOwn(shop, item) && !giftGoods.has(item)))) return fail(400, '没有这种道具。');
   if (action === 'claim-visitor' && (!Number.isSafeInteger(item) || item < 0)) return fail(400, '找不到这次拜访。');
   if (action === 'claim-stocking' && !Number.isSafeInteger(item)) return fail(400, '找不到这双圣诞袜。');

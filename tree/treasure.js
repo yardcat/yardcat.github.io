@@ -1,7 +1,9 @@
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.7.3';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.8.0';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { paintGoldenApple } from './tree-art.js?v=3.4.0';
+import { VASE_CAPACITY, VASE_PRICES, isVase } from './farm-rules.mjs?v=1.8.0';
+import { vaseSvg } from './farm-art.js?v=1.13.0';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.1.0';
 import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.4.1';
@@ -54,6 +56,7 @@ const SHOP = [
   { id: 'mahjong-ticket', glyph: '🀄', opensMahjong: true },
   { id: 'shasha-match-ticket', glyph: '🍃', opensMatch: true },
   { id: 'shasha-call', glyph: '💬' },
+  ...Object.keys(VASE_PRICES).map(id => ({ id, vase: true, note: `可插 ${VASE_CAPACITY} 枝` })),
 ].map(item => ({ ...item, ...SHOP_COPY[item.id] }));
 
 const GIFT_GOODS = [
@@ -69,7 +72,9 @@ function goodsIcon(item, className = 'pouch-glyph') {
   const icon = document.createElement('span');
   icon.className = className;
   icon.setAttribute('aria-hidden', 'true');
-  if (item.image) {
+  if (item.vase) {
+    icon.append(vaseSvg(item.id, [], true));
+  } else if (item.image) {
     icon.classList.add('goods-icon-art');
     icon.style.backgroundImage = `url('${item.image}')`;
   } else {
@@ -112,8 +117,11 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const panelShop = document.querySelector('#treasure-panel-shop');
   const treasureBody = chest.querySelector('.treasure-body');
   const shopTabGoods = document.querySelector('#shop-tab-goods');
+  const shopTabVases = document.querySelector('#shop-tab-vases');
   const shopTabClothes = document.querySelector('#shop-tab-clothes');
   const shopPanelGoods = document.querySelector('#shop-panel-goods');
+  const shopPanelVases = document.querySelector('#shop-panel-vases');
+  const vaseList = document.querySelector('#vase-list');
   const shopList = document.querySelector('#shop-list');
   const wardrobePanel = document.querySelector('#pet-wardrobe');
   const wardrobeStatus = document.querySelector('#wardrobe-status');
@@ -697,6 +705,12 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     button.textContent = resuming ? '继续牌局' : '使用';
     button.disabled = owned === 0 && !resuming;
     button.setAttribute('aria-label', resuming ? '继续进行中的花开半夏麻将局' : `使用一份${item.name}`);
+    if (item.vase) {
+      button.textContent = '插花';
+      button.setAttribute('aria-label', `用${item.name}插花`);
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-controls', 'vase-dialog');
+    }
     if (item.opensMatch) {
       // 开局就扣券，余票为零时也要能从入场券回到已有的游戏。
       button.textContent = '进入大厅';
@@ -712,7 +726,10 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   function renderShop() {
     const goods = saved.goods ?? {};
     lastHotpotStatus = hotpotStatus();
-    const rows = SHOP.filter(item => Number.isSafeInteger(priceOf(item))).map(item => {
+    const rows = [];
+    const vases = [];
+    for (const item of SHOP) {
+      if (!Number.isSafeInteger(priceOf(item))) continue;
       const owned = goods[item.id] ?? 0;
       const price = priceOf(item);
       const row = document.createElement('li');
@@ -741,15 +758,16 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       buy.className = 'button hang shop-buy';
       buy.textContent = `${price} 沙币`;
       buy.disabled = saved.coins < price || (item.placeOnFire && lastHotpotStatus !== 'ready');
-      buy.setAttribute('aria-label', `花 ${price} 沙币买一份${item.name}`);
+      buy.setAttribute('aria-label', `花 ${price} 沙币买一${item.vase ? '只' : '份'}${item.name}`);
       buy.addEventListener('click', () => buyOne(item, buy));
       actions.append(buy);
       if (!item.placeOnFire) actions.append(useButton(item, owned, feedback));
 
       row.append(art, details, actions);
-      return row;
-    });
+      (item.vase ? vases : rows).push(row);
+    }
     shopList.replaceChildren(...rows);
+    vaseList.replaceChildren(...vases);
   }
 
   function hotpotStatus() {
@@ -809,7 +827,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   }
 
   function focusShop(id, which) {
-    const target = shopList.querySelector(`[data-shop="${id}"] .shop-${which}`);
+    const target = panelShop.querySelector(`[data-shop="${id}"] .shop-${which}`);
     if (target && !target.disabled) target.focus();
   }
 
@@ -822,7 +840,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (result) {
       const placement = item.placeOnFire ? '已架在火堆上，回院点火锅开饭。' : '';
       setFeedback(purchaseMessage(item.name, priceOf(item)) + placement, 'purchase');
-      if (returnFocus) focusShop(item.id, 'buy');
+      if (returnFocus) focusShop(item.id, item.vase ? 'use' : 'buy');
     } else {
       button.disabled = false;
     }
@@ -832,6 +850,10 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (changing) return;
     const returnFocus = button === document.activeElement;
     const fromPouch = message === pouchStatus;
+    if (item.vase) {
+      hooks.openVase({ vase: item.id, leave: () => chest.close() });
+      return;
+    }
     if (item.opensMatch) {
       message.textContent = '';
       const opened = await hooks.openShashaMatch?.(fromPouch ? (open ?? pouchToggle) : shopTabGoods, () => {
@@ -1034,6 +1056,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (item) showCaption(`预览：${item.name}`, item.caption, item);
     else if (id === 'mahjong-ticket') showCaption('预览：花开半夏入场券', '在小卖部购买后使用，即可进入花开半夏麻将模式');
     else if (id === 'shasha-match-ticket') showCaption('预览：沙沙消消乐入场券', '在大厅确认后，陪沙沙找一轮风铃挂件。');
+    else if (isVase(id)) showCaption(SHOP_COPY[id].name, SHOP_COPY[id].caption);
     else if (CATALOG_GOODS.some(entry => entry.id === id)) hooks.useItem?.(id, showCaption, { preview: true });
   }
 
@@ -1136,7 +1159,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     setFeedback();
   }
 
-  const shopCategories = [[shopTabGoods, shopPanelGoods], [shopTabClothes, wardrobePanel]];
+  const shopCategories = [[shopTabGoods, shopPanelGoods], [shopTabVases, shopPanelVases], [shopTabClothes, wardrobePanel]];
   function selectCategory(selected) {
     for (const [tab, panel] of shopCategories) {
       const active = tab === selected;
@@ -1147,12 +1170,15 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     treasureBody.scrollTop = 0;
     setFeedback();
   }
-  for (const [tab] of shopCategories) {
+  for (const [index, [tab]] of shopCategories.entries()) {
     tab.addEventListener('click', () => selectCategory(tab));
     tab.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
-      const next = event.key === 'Home' ? shopTabGoods : event.key === 'End' ? shopTabClothes : tab === shopTabGoods ? shopTabClothes : shopTabGoods;
+      const count = shopCategories.length;
+      const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1
+        : (index + (event.key === 'ArrowRight' ? 1 : -1) + count) % count;
+      const [next] = shopCategories[nextIndex];
       selectCategory(next);
       next.focus();
     });
@@ -1233,11 +1259,12 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     setFeedback();
     if (!chest.open) chest.showModal();
     selectTab(true);
-    selectCategory(shopTabGoods);
-    shopTabGoods.focus({ preventScroll: true });
+    const category = itemId === 'vases' || isVase(itemId) ? shopTabVases : shopTabGoods;
+    selectCategory(category);
+    category.focus({ preventScroll: true });
     await sync();
-    if (!itemId || !chest.open || document.activeElement !== shopTabGoods) return;
-    const buy = shopList.querySelector(`[data-shop="${itemId}"] .shop-buy`);
+    if (!itemId || itemId === 'vases' || !chest.open || document.activeElement !== category) return;
+    const buy = panelShop.querySelector(`[data-shop="${itemId}"] .shop-buy`);
     if (buy) {
       buy.closest('li').scrollIntoView({ block: 'nearest' });
       focusShop(itemId, 'buy');

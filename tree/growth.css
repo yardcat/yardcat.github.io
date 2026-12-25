@@ -2559,6 +2559,177 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 #ranch-status { margin: 0; }
 .fm-row-btns { display: inline-flex; gap: .28rem; flex: none; align-items: center; }
 
+.fm-flower-product > .fm-row-btns { flex: none; max-width: 60%; flex-wrap: wrap; justify-content: flex-end; }
+.fm-row-btns .fm-arrange {
+  min-height: 2.25rem;
+  padding-inline: .65rem;
+  background: var(--ui-jade-tint);
+  color: var(--ui-jade-ink);
+  font-weight: 650;
+}
+
+.pouch-glyph .vase-art { display: block; width: 1.75rem; height: 1.75rem; }
+#vase-list .shop-icon { width: clamp(3.1rem, 14vw, 4.25rem); height: auto; aspect-ratio: 1; }
+.vase-head, .vase-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .7rem 1.1rem;
+}
+#vase-title { margin: 0; font-size: 1.12em; }
+.vase-foot {
+  border-top: 1px solid var(--ios-glass-edge);
+  background: var(--ios-glass-subtle);
+  padding-bottom: max(.7rem, env(safe-area-inset-bottom));
+}
+#vase-dialog .growth-pick { min-height: 2.4rem; padding-inline: .95rem; }
+#vase-next { min-width: 7em; }
+.vase-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: .85rem;
+  flex: none;
+  margin-inline: 1.1rem;
+}
+#vase-preview {
+  background: radial-gradient(ellipse at 50% 30%, #fffaf0, transparent 75%),
+    linear-gradient(175deg, #c7e2da, #ebeee2 72%, #f4daba 73%, #d1a37c);
+  border: 1px solid var(--ios-glass-edge);
+  border-radius: 1.2rem;
+  box-shadow: inset 0 1px 6px #663c2721;
+  aspect-ratio: 1;
+}
+#vase-preview svg { display: block; width: 100%; height: auto; }
+.vase-selection { display: grid; gap: .55rem; }
+#vase-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.45rem;
+  border: 1px solid var(--ios-glass-edge);
+  border-radius: .85rem;
+  padding: .4rem;
+  background: var(--ios-glass-card);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .92em;
+  font-weight: 650;
+}
+#vase-select:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+#vase-count { color: var(--ui-jade-ink); font-size: .86em; }
+#vase-stems { display: flex; flex-wrap: wrap; gap: .3rem; min-height: 2rem; }
+#vase-stems button {
+  min-height: 2rem;
+  padding: .24rem .52rem;
+  color: var(--ui-coral-ink);
+  background: var(--ui-coral-tint);
+  border: 1px solid var(--ios-glass-edge);
+  border-radius: 999px;
+  font-size: .84em;
+  font-weight: 650;
+}
+#vase-guide { margin: 0; border-color: var(--ui-jade-ink); }
+#vase-choices { grid-template-columns: repeat(auto-fill, minmax(min(5.3rem, 31%), 1fr)); }
+#vase-choices button:enabled:is(:hover, :focus-visible) { border-color: var(--ui-jade-ink); background: var(--ui-jade-tint); }
+#vase-choices button:disabled, #vase-reset:disabled { opacity: .55; cursor: default; }
+#vase-dialog :is(select, button):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+@media (max-height: 31rem) {
+  #vase-dialog { overflow-y: auto; }
+  #vase-dialog .sv-body { flex: none; overflow: visible; }
+  .vase-workspace { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); }
+  .vase-foot { position: sticky; bottom: 0; background: var(--ios-glass-solid); }
+}
+
+/* 和角色共用以脚底为原点的透视。花和影子留在同一个 SVG 内，一起受昼夜光线影响。 */
+.yard-flower {
+  display: block;
+  width: clamp(1.85rem, 4.2cqw, 3.5rem);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 45%;
+  background: transparent;
+}
+button.yard-flower { pointer-events: auto; }
+.yard-flower.has-vase { width: clamp(3.2rem, 7.6cqw, 6.6rem); }
+/* 空瓶仍沿用花束的画布，只让瓶身附近接收点击。 */
+button.yard-flower.has-vase[data-stems=""] { clip-path: inset(43% 12% 0 round 15%); }
+.scene.is-digging .yard-flower { pointer-events: none; }
+.yard-flower svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  filter: brightness(calc(1 - var(--night, 0) * .32)) saturate(calc(1 - var(--night, 0) * .15));
+}
+.yard-flower:is(:hover, :focus-visible, .is-preview)::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: var(--ground-origin);
+  translate: -50% -50%;
+  width: 90%;
+  height: 32%;
+  border: 2px solid #fff5b8;
+  border-radius: 50%;
+  background: #ffe78555;
+  box-shadow: 0 0 0 1px #456449a8, 0 0 .42rem #ffe878;
+}
+.yard-flower.has-vase:is(:hover, :focus-visible, .is-preview)::before { width: 56%; height: 16%; }
+#flower-surface {
+  inset: 0;
+  z-index: 12;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  cursor: crosshair;
+  background: linear-gradient(#102c4040 43%, transparent 47%);
+}
+#flower-surface:focus-visible { outline-offset: -3px; }
+#flower-surface.is-blocked::after {
+  content: '×';
+  position: absolute;
+  left: var(--target-x);
+  top: var(--target-y);
+  translate: -50% -50%;
+  width: 1.6rem;
+  line-height: 1.6rem;
+  border-radius: 50%;
+  color: white;
+  background: #a13548;
+  box-shadow: 0 0 0 2px #fff5df;
+  pointer-events: none;
+}
+#flower-tools {
+  z-index: 16;
+  left: 50%;
+  top: 23%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .45rem .8rem;
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  padding: .6rem .78rem;
+  border: 1px solid var(--ios-glass-edge);
+  border-radius: 1.1rem;
+  background: var(--ios-sheen), var(--ios-glass-solid);
+  box-shadow: var(--ios-shadow);
+  color: var(--ui-text);
+  font-size: clamp(.82rem, 3vw, .94rem);
+}
+.flower-instructions { display: grid; text-align: center; }
+#flower-hint { color: var(--ui-muted); max-width: 18em; }
+#flower-tools .fm-row-btns { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+#flower-tools button { min-height: 2.4rem; padding-inline: .72rem; white-space: nowrap; }
+#flower-arrange { color: var(--ui-coral-ink); background: var(--ui-coral-tint); }
+#flower-return { color: var(--ui-jade-ink); background: var(--ui-jade-tint); }
+
 /* 农田里的每块地和每只动物独立响应，空白处仍可打开管理面板。 */
 .yard-farm-plot, .yard-ranch-pen { pointer-events: none; }
 .yard-farm-plot::after, .yard-ranch-pen::after { pointer-events: none; }
@@ -2621,8 +2792,9 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 
 .fm-seed-chip .farm-sprite,
 .fm-seed-chip .farm-fruit-sprite,
+.fm-seed-chip > svg,
 .fm-seed-chip .farm-svg-art { width: 3rem; height: 3rem; }
-.fm-orchard {
+.fm-seed-catalog {
   min-width: 0;
   margin-block: .38rem;
   padding: .55rem clamp(.25rem, 1.5vw, .65rem);
@@ -2630,7 +2802,16 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   border-radius: .9rem;
   background: var(--ios-tint-gold, #f6ead4);
 }
-.fm-orchard summary { cursor: pointer; color: var(--ui-text); font-size: .82rem; font-weight: 700; }
+.fm-seed-catalog summary { cursor: pointer; color: var(--ui-text); font-size: .82rem; font-weight: 700; }
+.fm-flowers { background: var(--ui-coral-tint); }
+.fm-flowers summary { color: var(--ui-coral-ink); }
+.fm-flowers .growth-hint { border-color: var(--ui-coral-ink); background: transparent; }
+.fm-flowers .fm-seed-chip small:last-child { color: var(--ui-jade-ink); }
+@media (min-width: 480px) {
+  .fm-flowers .fm-seed-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.fm-flowers .fm-seed-chip { grid-template-rows: 3rem auto auto; }
+.fm-flowers .fm-seed-chip small { white-space: normal; overflow-wrap: anywhere; }
 .fm-seed-chip .fm-fruit-effects { min-height: 2.64em; white-space: normal; text-wrap: balance; }
 
 /* 放在牧场后侧的草坪上，留出营造长椅和凉亭之间的空地。名牌不参与落点测量。 */
@@ -2836,7 +3017,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-.16rem); }
 }
-.kitchen-stall-entry:focus-visible, .kitchen-guest:focus-visible, .fm-orchard summary:focus-visible, #kitchen-dialog :is(button, select):focus-visible {
+.kitchen-stall-entry:focus-visible, .kitchen-guest:focus-visible, .fm-seed-catalog summary:focus-visible, #kitchen-dialog :is(button, select):focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }

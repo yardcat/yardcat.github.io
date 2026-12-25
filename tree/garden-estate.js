@@ -1,4 +1,4 @@
-import { ESTATE_COPY } from './garden-copy.mjs?v=1.7.3';
+import { ESTATE_COPY } from './garden-copy.mjs?v=1.8.0';
 import { DECOR, UPGRADES, upgradeCost, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 // 小院装饰的内联 SVG（viewBox 底部即落地点，和菜圃、牧场同一套绘本画风）。

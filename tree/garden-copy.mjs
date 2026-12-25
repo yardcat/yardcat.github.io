@@ -205,6 +205,12 @@ export const SHOP_COPY = {
   'mahjong-ticket': { name: '花开半夏入场券', caption: '花开半夏麻将馆的入场凭证', note: '使用后进入麻将模式' },
   'shasha-match-ticket': { name: '沙沙消消乐入场券', caption: '陪沙沙沿着后院找回风铃挂件', note: '在大厅确认后消耗一张开局' },
   'shasha-call': { name: '沙沙的呼唤', caption: '轻唤随风，回复他最大生命和最大法力的各一半，并触发互动。', note: '回复一半最大生命和法力。' },
+  'vase-clay': { name: '双耳陶瓶', caption: '暖红陶土，瓶肩绕一圈麦穗纹。' },
+  'vase-glass': { name: '水滴玻璃瓶', caption: '透过浅蓝的玻璃，能看见水里的花茎。' },
+  'vase-celadon': { name: '青瓷玉壶春瓶', caption: '细长的瓶颈，托起一抹雨后青。' },
+  'vase-peach': { name: '桃粉花口瓶', caption: '粉釉分成一瓣瓣，瓶口也开了花。' },
+  'vase-blue': { name: '青花梅瓶', caption: '白瓷上青枝舒展，落着几朵小蓝花。' },
+  'vase-night': { name: '星月鎏金瓶', caption: '深蓝釉里藏着一弯金月和点点繁星。' },
 };
 
 export const GIFT_NAMES = {
@@ -335,6 +341,7 @@ export const PAGE_DESCRIPTIONS = {
   chimeEditable: '寄语公开展示。用当前浏览器可以回来编辑。',
   emptyTreasure: '还没挖到东西。拿起小铲子去草地看看吧。',
   shop: '挖到宝物、卖掉换沙币，再来这里买点好玩的。',
+  vases: '用仓库里的花搭配一瓶，也能先摆空瓶。点院里的花瓶可以换花、移动或收回。',
   wardrobe: '买下一次，就能随时切换穿搭。',
   barrageNotice: '弹幕会在共享庭院播放。',
 };

@@ -1,9 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import {
   CROPS, FARM_PLOTS, FARM_PRODUCTS, FEEDER_CAPACITY, FEEDER_PRICE, MEAT_YIELD,
-  RANCH_ANIMALS, RANCH_CAPACITY, SOILS, WATER_SPEED_RATIO,
-  animalReady, cropGrowMs, feedCost, isAnimalUnlocked, isCropUnlocked, plantingPlan, readFarm, soilAt,
+  RANCH_ANIMALS, RANCH_CAPACITY, SOILS, VASE_CAPACITY, WATER_SPEED_RATIO,
+  animalReady, canPlaceFlower, cropGrowMs, feedCost, flowerSpotError, flowerStock, isAnimalUnlocked, isCropUnlocked,
+  isVase, plantingPlan, readFarm, sameVase, soilAt, validStems,
 } from '../../tree/farm-rules.mjs';
+import { SHOP_COPY } from '../../tree/garden-copy.mjs';
+import { MATERIALS as MATERIAL_NAMES } from '../../tree/growth-rules.mjs';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_RECIPES, kitchenIngredients, kitchenQueue, kitchenStock,
   planKitchenOrder, readKitchen,
@@ -15,7 +18,6 @@ import { readEntertainment } from '../../tree/entertainment-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
 const has = (obj, key) => typeof key === 'string' && Object.hasOwn(obj, key);
-const MATERIAL_NAMES = { wood: '木材', flower: '花朵', fruit: '树果' };
 const materialName = id => MATERIAL_NAMES[id] ?? id;
 
 export function applyFarm(state, payload, now) {
@@ -326,6 +328,68 @@ export function applyFarm(state, payload, now) {
     if (!entries.length) return fail('现在还没有可收取的产物。');
     const parts = entries.map(([pid, n]) => `${FARM_PRODUCTS[pid]?.name ?? pid} ×${n}`);
     return msg(`已收取${parts.join('、')}。${autoFeed() || '记得喂食再开工！'}`);
+  }
+
+  if (op === 'place-vase' || op === 'arrange-vase') {
+    const { vase, stems, x, y } = payload;
+    if (!isVase(vase)) return fail('没有这种花瓶。');
+    if (!validStems(stems)) return fail(`每瓶最多插 ${VASE_CAPACITY} 枝收获的花。`);
+    const editing = op === 'arrange-vase';
+    const old = editing ? farm.placedFlowers.find(entry => entry.id === id) : null;
+    if (editing && old?.vase !== vase) return fail('这只花瓶已经不在院里了。');
+    if (!editing && !(state.goods?.[vase] > 0)) return fail('没有空花瓶了，先去商店买一只吧。');
+    if (old && !sameVase(old, payload.previous)) return fail('花瓶的位置或花枝变了，请重新打开花瓶。');
+    const error = flowerSpotError(farm.placedFlowers, x, y, old?.id, vase);
+    if (error) return fail(error);
+    const stock = flowerStock(farm.products, old?.stems ?? []);
+    for (const key of stems) {
+      if (!(stock[key] > 0)) return fail(`仓库里的${CROPS[key].name}不够了。`);
+      if (--stock[key] === 0) delete stock[key];
+    }
+    // 瓶、花枝、坐标在同一份待提交快照中变更，预览和校验失败都不扣库存。
+    farm.products = stock;
+    if (old) Object.assign(old, { stems: [...stems], x, y });
+    else {
+      if (--state.goods[vase] === 0) delete state.goods[vase];
+      farm.placedFlowers.push({ id: randomBytes(10).toString('hex'), vase, stems: [...stems], x, y });
+    }
+    return msg(`${SHOP_COPY[vase].name}已摆好，${stems.length ? '插了 ' + stems.length + ' 枝花' : '随时可以插花'}。`);
+  }
+
+  // 摆放和收回只转移仓库里的那一株，采收时附赠的鲜花材料不再结算。
+  if (op === 'place-flower' || op === 'move-flower') {
+    const moving = op === 'move-flower';
+    const flower = moving ? farm.placedFlowers.find(entry => entry.id === id) : null;
+    if (moving && !flower?.crop) return fail('这株花已经收回仓库了。');
+    if (!moving && !canPlaceFlower(crop)) return fail('只能摆放收获的花。');
+    if (!moving && !(farm.products[crop] > 0)) return fail(`仓库里没有${CROPS[crop].name}了。`);
+    const { x, y } = payload;
+    const error = flowerSpotError(farm.placedFlowers, x, y, flower?.id);
+    if (error) return fail(error);
+    if (flower) {
+      flower.x = x;
+      flower.y = y;
+      return msg(`给${CROPS[flower.crop].name}换了个位置。`);
+    }
+    if (--farm.products[crop] === 0) delete farm.products[crop];
+    farm.placedFlowers.push({ id: randomBytes(10).toString('hex'), crop, x, y });
+    return msg(`${CROPS[crop].name}已经摆在草地上了。`);
+  }
+
+  if (op === 'return-flower') {
+    const index = farm.placedFlowers.findIndex(entry => entry.id === id);
+    if (index < 0) return fail('已经收回了。');
+    const flower = farm.placedFlowers[index];
+    if (flower.vase && !sameVase(flower, payload.previous)) return fail('花瓶的位置或花枝变了，请重新打开花瓶。');
+    farm.placedFlowers.splice(index, 1);
+    if (flower.vase) {
+      state.goods ??= {};
+      state.goods[flower.vase] = (state.goods[flower.vase] ?? 0) + 1;
+      farm.products = flowerStock(farm.products, flower.stems);
+      return msg(`${SHOP_COPY[flower.vase].name}已放回道具栏${flower.stems.length ? '，花枝已收回仓库' : ''}。`);
+    }
+    farm.products[flower.crop] = (farm.products[flower.crop] ?? 0) + 1;
+    return msg(`已将${CROPS[flower.crop].name}收回农牧仓库。`);
   }
 
   if (op === 'sell-product') {

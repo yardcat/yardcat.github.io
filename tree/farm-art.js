@@ -1,4 +1,4 @@
-import { FARM_GRID_SIZE, FARM_PLOTS, soilAt } from './farm-rules.mjs?v=1.6.0';
+import { FARM_GRID_SIZE, FARM_PLOTS, soilAt } from './farm-rules.mjs?v=1.8.0';
 
 // 菜圃、牧场围栏、作物和牛羊的绘本插画。
 let fmSeq = 0;
@@ -319,6 +319,135 @@ function orchardFruit([shape, color, edge], shadow) {
   return makeSvg(48, 48, '', shadow + drawing);
 }
 
+// 小图里用花瓣轮廓和着生方式区分品种，花苞透出同一品种的花色。
+function flowerStem() {
+  return line('M24 42Q21 30 25 18', '#527c45', 2.8)
+    + path('M23 38Q9 39 6 27Q19 25 23 38Z', '#8fc363', 1.1, '#467441')
+    + path('M23 36Q27 23 42 24Q39 36 23 36Z', '#65a65e', 1.1, '#386c43')
+    + line('M12 31L22 37M25 35L36 28', '#cbdf84', 1.2);
+}
+
+function petals(count, d, color, edge, rotation = 0) {
+  return Array.from({ length: count }, (_, i) =>
+    path(d, color, .85, edge, `transform="rotate(${rotation + i * 360 / count})"`)).join('');
+}
+
+function florets(spots, colors, edge, center) {
+  const d = 'M0-2C-6-9-9-2-3 0C-9 4-3 8 0 3C4 9 9 3 3 0C9-4 3-9 0-2Z';
+  return spots.map(([x, y, size], i) => at(x, y, size,
+    path(d, colors[i % colors.length], .95, edge) + oval(0, 0, 1.6, 1.6, center))).join('');
+}
+
+const FLOWER_ART = {
+  michelia: ['#fff1bc', color => flowerStem()
+    + path('M23 28Q11 13 23 4Q36 9 26 28Z', '#ffe69a', 1.3, '#9b6152')
+    + path('M23 29Q10 27 10 10Q24 12 26 28Z', color, 1.5, '#ad5560')
+    + path('M19 27Q27 11 38 10Q36 33 19 27Z', '#fff9dc', 1.5, '#a95063')
+    + line('M25 25Q29 21 32 17', '#efd488', 1.7)],
+  symplocos: ['#fffdf2', color => flowerStem()
+    + line('M23 29L11 14M24 25L38 10', '#6b773e', 1.8)
+    + [[10, 14], [19, 9], [35, 12], [30, 22], [17, 23], [25, 15]].map(([x, y]) =>
+      at(x, y, 1, petals(5, 'M0 1C-7-5-1-10 2-6Q5-3 0 1Z', color, '#9e9d7a')
+        + line('M-4-2L3 2M0-4V4M3-3L-3 3', '#d9ac48', 1.1)
+        + oval(0, 0, 1.7, 1.7, '#b77d2f'))).join('')],
+  wintersweet: ['#ffda53', color =>
+    line('M24 41L22 30L22 23L34 13L38 5M22 29L10 19L9 11M28 18L40 21', '#805235', 3)
+    + line('M23 41L21 30M23 23L33 14', '#bc8854', 1)
+    + [[12, 19, .82], [31, 12, 1], [32, 27, .67]].map(([x, y, s]) => at(x, y, s,
+      petals(8, 'M0 1Q-7-6 0-10Q7-6 0 1Z', color, '#c17c20')
+      + petals(5, 'M0 1Q-4-4 0-5Q4-4 0 1Z', '#f49a27', '#bc602a', 22)
+      + oval(0, 0, 2.3, 2.3, '#983935'))).join('')
+    + oval(9, 10, 2.4, 3, '#ffc233') + oval(40, 21, 3, 2.6, '#ffca45')],
+  hydrangea: ['#9da2f9', color => flowerStem()
+    + oval(24, 18, 17, 14, '#746ab6')
+    + florets([[16, 10, 1.05], [26, 8, 1], [35, 13, 1.1], [11, 19, 1], [34, 22, 1.1],
+      [18, 25, 1.1], [28, 26, 1], [27, 16, 1.1], [19, 17, 1.05]],
+      ['#c4b0ff', '#9ed5ff', color, '#89b3f2'], '#625eaa', '#fff6b9')],
+  rose: ['#ed4760', color => flowerStem()
+    + path('M24 32Q8 31 8 16Q6 9 14 9Q18 1 28 6Q40 5 38 15Q44 26 24 32Z', '#b6274a', 1.4, '#86223e')
+    + path('M11 16Q15 3 27 8Q38 11 30 19Q24 24 17 17Q14 12 23 11Q29 11 26 16Q22 13 21 16Q26 21 31 15', '#ff8290', 1.3, '#a42542')
+    + path('M8 12Q31 19 33 27Q14 37 8 12Z', color, 1.3, '#971b38')
+    + path('M38 13Q39 34 18 30Q18 22 38 13Z', '#fa566b', 1.3, '#971b38')
+    + line('M23 26Q27 22 33 19', '#ffabb0', 1.6)],
+  chrysanthemum: ['#ffb339', color => flowerStem() + at(24, 18, 1,
+    petals(16, 'M0 1C-3-5-5-15 0-16Q5-13 0 1Z', color, '#bd6621')
+    + petals(12, 'M0 1Q-6-9 0-12Q5-9 0 1Z', '#ffe17b', '#d68b24', 12)
+    + petals(8, 'M0 1Q-4-6 0-8Q4-6 0 1Z', '#ffb92c', '#d67820')
+    + oval(0, 0, 4, 4, '#de7616') + oval(-1, -1, 2, 2, '#ffdf51'))],
+  jasmine: ['#fffef7', color => flowerStem()
+    + line('M24 34L10 21M25 28L36 13', '#568744', 2)
+    + path('M10 22Q4 18 8 12Q14 14 10 22ZM35 15Q33 7 39 6Q42 13 35 15Z', color, 1.1, '#91956c')
+    + at(23, 17, 1,
+      petals(8, 'M0 1Q-10-5-4-13Q3-17 5-10Q5-5 0 1Z', '#e4ecd9', '#789278')
+      + petals(7, 'M0 1Q-10-9 0-11Q8-9 0 1Z', color, '#aeb895', 18)
+      + petals(5, 'M0 1Q-6-6 0-7Q6-6 0 1Z', '#fffce0', '#c8c696')
+      + oval(0, 0, 2.4, 2.4, '#e5ca6e'))],
+  osmanthus: ['#ffb637', color => flowerStem()
+    + path('M22 27Q6 23 5 7Q20 9 22 27ZM23 26Q22 9 41 5Q39 21 23 26Z', '#4f9056', 1.2, '#32613a')
+    + line('M10 13L22 26L36 11', '#add375', 1)
+    + florets([[16, 18, .73], [22, 10, .76], [29, 14, .75], [35, 20, .82], [22, 20, .86],
+      [14, 25, .64], [24, 27, .73], [29, 22, .67]], [color, '#ffcf55', '#ff9c23'], '#b6651c', '#fff0a3')],
+  cherryBlossom: ['#ffc1d6', color =>
+    line('M24 41L21 28L17 14M22 29L36 18L38 9M20 24L9 20', '#8f5354', 2.8)
+    + path('M23 38Q30 27 43 27Q41 38 23 38ZM23 33Q12 39 7 30Q16 27 23 33Z', '#98b967', 1, '#637c41')
+    + oval(38, 8, 3.2, 4, '#e36689')
+    + [[31, 20, .79], [16, 15, 1]].map(([x, y, s]) => at(x, y, s,
+      petals(5, 'M0 1Q-11-8-4-13L0-10L4-13Q11-8 0 1Z', color, '#bc5c7b', 16)
+      + petals(5, 'M0 1L-2-4L0-7L2-4Z', '#f57fa1', '#f57fa1', 16)
+      + oval(0, 0, 2.8, 2.8, '#ffe384'))).join('')],
+  peony: ['#f380a2', color => flowerStem() + at(24, 18, 1,
+    petals(8, 'M0 2Q-11-5-8-12Q-7-16-3-14Q1-19 5-14Q13-13 0 2Z', color, '#b7416a', 12)
+    + petals(7, 'M0 2Q-11-7-4-12Q-2-14 1-11Q6-15 7-9Q7-3 0 2Z', '#ffb7c9', '#d55075', 28)
+    + petals(6, 'M0 1Q-8-9-2-8Q6-12 5-5L0 1Z', '#ee618c', '#c73561')
+    + oval(0, 0, 4.4, 3.6, '#f9ac43') + line('M-3 0L-4-3M0 0V-4M2 0L4-3', '#fff2a5', 1.8))],
+  lily: ['#fff6df', color => flowerStem() + at(24, 19, 1,
+    petals(6, 'M0 1Q-8-7-1-15L-2-17Q10-12 0 1Z', color, '#b8805f', 5)
+    + petals(6, 'M0 0Q-4-7 0-13Q3-8 0 0Z', '#ffb299', '#ffa68f', 5)
+    + line('M0 2L-7-4M0 2L1-7M0 2L7-3M0 2L4 6', '#aa7334', 1.2)
+    + [[-7, -4], [1, -7], [7, -3], [4, 6]].map(([x, y]) => oval(x, y, 1.9, 1.3, '#af4f2f')).join('')
+    + oval(0, 1, 2, 2, '#b9be53'))],
+  tulip: ['#ff7755', color =>
+    line('M24 42V21', '#578744', 2.8)
+    + path('M24 42Q10 39 8 19Q20 26 24 42Q26 23 41 17Q40 39 24 42Z', '#83ba59', 1.2, '#447a43')
+    + path('M24 29Q9 22 24 3Q39 23 24 29Z', '#ffbe5a', 1.2, '#c85930')
+    + path('M25 29Q9 27 11 6Q23 10 28 24Z', color, 1.3, '#bd4932')
+    + path('M18 27Q23 12 37 6Q37 34 18 27Z', '#ff9160', 1.3, '#bd4932')
+    + line('M25 24Q27 19 32 15', '#ffdda2', 2)],
+  lavender: ['#9872d4', color =>
+    path('M23 42Q12 39 8 28Q17 29 24 40Q30 28 41 27Q37 39 23 42Z', '#80ae79', 1.1, '#477253')
+    + [-25, 24, 0].map(angle => `<g transform="rotate(${angle} 24 41)">`
+      + line('M24 41V11', '#56845b', 1.9)
+      + at(24, angle ? 24 : 21, 1,
+        [-1, -6, -11].map((y, i) => at(0, y, 1 - i * .12,
+          path('M0 3Q-8 1-5-5Q-1-5 0 0Q1-5 5-5Q8 1 0 3Z', i === 1 ? color : '#b59cec', 1.1, '#674697'))).join('')
+        + oval(0, -15, 2.7, 3.8, '#7955b0')) + '</g>').join('')],
+  morningGlory: ['#7674e1', color => flowerStem()
+    + line('M23 36Q42 34 42 19C42 14 36 16 39 20', '#537e3b', 1.7)
+    + path('M24 3Q32 2 35 11Q44 21 32 26Q26 36 18 29Q4 28 9 15Q8 5 24 3Z', color, 1.3, '#4947a7')
+    + path('M24 4L27 14L37 12L29 19L33 26L25 22L18 29L20 21L9 16L21 15Z', '#c1c7ff')
+    + oval(24, 18, 5.8, 5.8, '#fff6dc') + oval(25, 19, 2.8, 2.8, '#e9b849')],
+  camellia: ['#f35a58', color => flowerStem() + at(24, 18, 1,
+    petals(6, 'M0 1Q-11-2-8-11Q-1-20 8-11Q11-5 0 1Z', '#d73e47', '#9a293c', 23)
+    + petals(5, 'M0 1Q-12-5-6-11Q1-16 7-10Q10-3 0 1Z', color, '#b42d3b')
+    + oval(0, 0, 5.8, 6, '#fdad35')
+    + line('M-4 1L-6-5M-2 2L-3-7M0 2V-7M2 2L3-7M4 1L6-5', '#fff38c', 1.6))],
+  mothOrchid: ['#e69aee', color => flowerStem()
+    + line('M22 40Q26 6 39 11', '#756341', 2.1)
+    + oval(40, 11, 3, 4, '#c368bc')
+    + path('M22 21Q9 4 22 3Q34 4 22 21Q38 30 29 33Q24 34 22 24Q18 36 11 30Q9 25 22 21Z', '#ce70c3', 1.2, '#95418c')
+    + path('M22 20C17 3 1 6 4 18Q6 30 22 20C33 31 43 19 36 11Q29 3 22 20Z', color, 1.2, '#9e488e')
+    + path('M15 17Q22 20 29 17L25 22Q30 30 22 28Q14 30 19 22Z', '#a63178', 1, '#fff4ee')
+    + oval(22, 20, 3.2, 2.3, '#ffce51')],
+};
+
+function farmFlower([color, bloom], stage, shadow) {
+  const plant = stage === 'growing' ? flowerStem()
+    + path('M25 24Q13 17 25 8Q37 17 25 24Z', color, 1.2, '#88634e')
+    + path('M25 25Q18 24 16 16L24 21L32 16Q31 24 25 25Z', '#8eb756', 1, '#476f36')
+    : bloom(color);
+  return makeSvg(48, 48, '', shadow + plant);
+}
+
 export function kitchenStallSvg() {
   // 店身随天色变暗，灯光单独绘制，窗口、灯笼和招牌仍能在夜里发亮。
   const id = `kl${++fmSeq}_`;
@@ -388,18 +517,19 @@ export function kitchenStallSvg() {
 }
 
 // 作物各生长阶段绘本图标
-export function cropStageSvg(cropId, stage) {
+export function cropStageSvg(cropId, stage, withShadow = true) {
   if (stage === 'sprout') {
     return makeSvg(48, 48, '', oval(24, 39, 12, 3.8, '#3f271544')
       + path('M24 39V27', 'none', 3, '#69a24c')
       + path('M24 29Q14 26 14 19Q22 18 24 29ZM24 27Q34 24 34 17Q26 16 24 27Z', '#8fd168', 1.3, '#467432'));
   }
+  const shadow = withShadow ? oval(24, 41, 14, 4, '#3a241440') : '';
+  if (Object.hasOwn(FLOWER_ART, cropId)) return farmFlower(FLOWER_ART[cropId], stage, shadow);
   if (stage === 'growing') {
     return makeSvg(48, 48, '', oval(24, 40, 14, 4, '#3f271544')
       + path('M24 40V19', 'none', 3.4, '#5a9440')
       + path('M24 31Q11 28 11 19Q21 18 24 31ZM24 29Q37 26 37 17Q27 16 24 29ZM24 21Q17 11 24 6Q31 11 24 21Z', '#78c259', 1.3, '#3c6b2a'));
   }
-  const shadow = oval(24, 41, 14, 4, '#3a241440');
   if (Object.hasOwn(FRUIT_ART, cropId)) return orchardFruit(FRUIT_ART[cropId], shadow);
   if (cropId === 'wheat') {
     return makeSvg(48, 48, '', shadow
@@ -476,6 +606,85 @@ export function cropStageSvg(cropId, stage) {
     + path('M24 41V22', 'none', 4, '#8b5c34')
     + oval(24, 17, 13, 11, '#e6be46', 'stroke="#8a6518" stroke-width="1.3"')
     + oval(18, 19, 7, 6.5, '#f6d564') + oval(29, 14, 7.5, 6.5, '#fff09c'));
+}
+
+// 同一瓶口高度让不同花枝都能落进瓶中，瓶底和投影中心固定在第 88 行。
+const VASE_ART = {
+  'vase-clay': {
+    colors: ['#894032', '#f5ad76', '#cd7043', '#974932'],
+    body: 'M39 51L41 57C20 61 28 81 38 88H58C68 81 76 61 55 57L57 51Q48 54 39 51Z',
+    detail: () => line('M30 69Q48 74 66 69M32 77Q48 81 64 77', '#793d2e', 1.8)
+      + line('M30 71L35 76L39 73L43 78L48 74L53 78L57 73L61 76L66 71', '#ffe1a0', 1.8),
+  },
+  'vase-glass': {
+    colors: ['#407d98', '#d4fbff', '#94d6df', '#579cb7'],
+    body: 'M39 51L41 62C41 66 27 70 31 81C35 91 61 91 65 81C69 70 55 66 55 62L57 51Q48 54 39 51Z',
+    detail: stems => path('M33 74Q48 77 63 74Q67 87 48 87Q29 87 33 74Z', '#54accc', 0, '', 'opacity=".56"')
+      + stems.map((_, i) => line(`M${46 + i * 2} 53L${54 - i * 6} 84`, '#558e68', 1.6)).join('')
+      + oval(48, 74, 15, 2, '#c7ffff', 'opacity=".68"')
+      + line('M37 73Q32 78 38 82M44 55V61', '#f3ffff', 2.3) + oval(57, 80, 1.8, 1.8, '#eefeff'),
+  },
+  'vase-celadon': {
+    colors: ['#296766', '#b6ead1', '#5bb3a1', '#318683'],
+    body: 'M38 51Q49 62 35 71Q24 80 40 88H56Q72 80 61 71Q47 62 58 51Q48 54 38 51Z',
+    detail: () => line('M42 62Q48 64 54 62M37 86Q48 84 59 86', '#367b72', 1.2)
+      + path('M48 85Q35 81 35 74Q44 74 48 85Q40 77 48 69Q56 77 48 85Q52 74 61 74Q61 81 48 85Z', '#acf0cc', 1, '#498e80'),
+  },
+  'vase-peach': {
+    colors: ['#ad5261', '#ffede0', '#ffb6ac', '#dc7484'],
+    body: 'M37 51Q47 58 34 62C19 65 22 85 38 88H58C74 85 77 65 62 62Q49 58 59 51Q48 54 37 51Z',
+    detail: () => line('M41 60Q21 74 40 87M55 60Q75 74 56 87M45 61Q36 74 45 87M51 61Q60 74 51 87', '#d67b84', 1.4)
+      + path('M36 51Q39 48 42 52Q48 48 54 52Q57 48 60 51L56 56Q48 59 40 56Z', '#ffe2cf', 1.3, '#c87a66')
+      + line('M40 60Q48 62 56 60', '#ffedb3', 2.3),
+  },
+  'vase-blue': {
+    colors: ['#30578b', '#fffef9', '#e1edf8', '#a1b8d4'],
+    body: 'M40 51L41 56C15 61 38 74 36 87Q48 90 60 87C58 74 81 61 55 56L56 51Q48 54 40 51Z',
+    detail: () => line('M33 61Q48 65 63 61M36 84Q48 87 60 84M40 56Q48 58 56 56', '#2f609d', 2.2)
+      + line('M37 81Q50 77 57 66M47 76L43 68M52 72L59 75', '#224c90', 1.6)
+      + florets([[43, 69, .68], [56, 68, .62], [54, 78, .68]], ['#437ec4', '#3560a2'], '#23538e', '#faf8d7'),
+  },
+  'vase-night': {
+    colors: ['#293863', '#6371ae', '#374b8e', '#172344'],
+    body: 'M40 51V57C18 60 24 84 40 88H56C72 84 78 60 56 57V51Q48 54 40 51Z',
+    detail: () => path('M50 62A10 10 0 1 0 57 76A10 10 0 0 1 50 62Z', '#ffde85')
+      + [[55, 66], [35, 72], [60, 72], [48, 82]].map(([x, y]) => at(x, y, 1,
+        path('M0-3L1-1L3 0L1 1L0 3L-1 1L-3 0L-1-1Z', '#fff2b1'))).join('')
+      + line('M40 56Q48 58 56 56M36 86Q48 88 60 86', '#efc774', 1.7),
+  },
+};
+
+// 先画后排的高枝，再把两侧花枝向外展开。插瓶时去掉每枝原有的地面阴影。
+const BOUQUETS = [
+  [],
+  [[48, 0, 1.08, 3]],
+  [[45, -27, .97, 7], [51, 27, .97, 5]],
+  [[48, 0, .93, 11], [44, -40, .87, 5], [52, 40, .87, 5]],
+];
+
+export function vaseSvg(vase, stems = [], compact = false) {
+  const { colors: [ink, light, mid, dark], body, detail } = VASE_ART[vase];
+  const id = 'vase' + ++fmSeq;
+  const defs = grad(id, [[0, dark], [.29, light], [.7, mid], [1, dark]], 0, 0, 1, 0);
+  const glaze = `url(#${id})`;
+  const rim = vase === 'vase-night' ? '#f2c26b' : ink;
+  const branches = stems.map((crop, i) => {
+    const [x, angle, scale, lift] = BOUQUETS[stems.length][i];
+    const plant = cropStageSvg(crop, 'ready', false).innerHTML;
+    return `<g transform="translate(${x} 52) rotate(${angle})">`
+      + line(`M0 1V-${lift + 2}`, '#527c45', 2.4)
+      + `<g transform="translate(0 -${lift}) scale(${scale}) translate(-24 -41)">${plant}</g></g>`;
+  }).join('');
+  const handles = 'M40 58C19 47 18 69 33 72M56 58C77 47 78 69 63 72';
+  const art = oval(48, 88, 20, 4.2, '#30241744')
+    + (vase === 'vase-clay' ? line(handles, ink, 5.5) + line(handles, mid, 3) : '')
+    + oval(48, 51, 10, 2.8, ink, `stroke="${rim}" stroke-width="1.5"`)
+    + branches + path(body, glaze, 1.6, ink)
+    + line('M38 51Q48 55 58 51', rim, 2.5) + detail(stems)
+    + line('M39 53L43 53.5', '#fff7df', 1.3);
+  const svg = makeSvg(96, 96, defs, art, 'vase-art');
+  if (compact) svg.setAttribute('viewBox', '18 40 60 60');
+  return svg;
 }
 
 // 背包中一件作物代表一份产物，地里按一整垄绘制，叶子与土色包住根部避免悬空。
