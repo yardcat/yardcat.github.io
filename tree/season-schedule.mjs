@@ -1,4 +1,5 @@
 const DAY = 86400000;
+export const BEIJING_OFFSET = 8 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
 const CYCLE = 4 * WEEK;
 // 北京时间 12 月 14 日是周一。切换周制时把前一天并入首个冬季。
@@ -6,6 +7,13 @@ const FIRST_MONDAY = Date.UTC(2026, 11, 13, 16);
 const FIRST_SUNDAY = FIRST_MONDAY - DAY;
 export const STOCKING_INTERVAL = DAY / 2;
 export const STOCKING_REWARD = 50;
+
+// 布景和礼盒都按北京时间切日，平安夜与圣诞节各有一份礼物。
+export function christmasDay(now) {
+  const date = new Date(now + BEIJING_OFFSET);
+  if (date.getUTCMonth() !== 11 || ![24, 25].includes(date.getUTCDate())) return null;
+  return date.toISOString().slice(0, 10);
+}
 
 export function seasonIndex(now) {
   if (now >= FIRST_SUNDAY && now < FIRST_MONDAY) return 0;

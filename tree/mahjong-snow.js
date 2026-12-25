@@ -1,4 +1,4 @@
-import { seasonIndex } from './season-schedule.mjs?v=1.0.0';
+import { seasonIndex } from './season-schedule.mjs?v=1.1.0';
 import { snowCrystal } from './snow-art.js?v=1.0.0';
 
 const DAY = 86400000;

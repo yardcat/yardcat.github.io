@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 142" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 142" stroke-linejoin="round">
   <defs>
     <linearGradient id="red" x2=".22" y2="1">
       <stop stop-color="#ff7061"/><stop offset=".42" stop-color="#ec3643"/><stop offset="1" stop-color="#b01436"/>
@@ -25,13 +25,21 @@
     </g>
     <path id="mint" d="M0 0V-64a13 13 0 0 1 26 0"/>
     <path id="flake" d="M0-9V9M-8-5 8 5M-8 5 8-5" fill="none" stroke="#fff6cf" stroke-linecap="round" stroke-width="2.8"/>
+    <g id="coin" stroke="#b75b14" stroke-width="2.5">
+      <circle r="15" fill="url(#gold)"/>
+      <circle r="11" fill="#ffc335" stroke="#fff29f" stroke-width="2"/>
+      <path d="M0-7 6 0 0 7-6 0Z" fill="#d28114" stroke="none"/>
+    </g>
+    <path id="spark" d="M0-13Q1-2 10 0 1 2 0 13-2 2-10 0-2-2 0-13" fill="#fffacd" stroke="#ffb128" stroke-width="2.5"/>
   </defs>
-  <ellipse cx="107" cy="126" rx="104" ry="13" fill="#39466d" opacity=".29"/>
-  <path d="M6 121q12-12 25-8 29-20 61 0 57-20 87-3 18-3 35 12-22 10-46 4-53 15-112 1-26 6-50-6" fill="#edfaff"/>
-  <g transform="translate(55 100) rotate(-25)" stroke-linecap="round" fill="none">
-    <use href="#mint" stroke="#a14c46" stroke-width="16"/>
-    <use href="#mint" stroke="#fffbe9" stroke-width="12"/>
-    <use href="#mint" stroke="#eb3944" stroke-width="12" stroke-dasharray="1 24"/>
+  <g id="snow">
+    <ellipse cx="107" cy="126" rx="104" ry="13" fill="#39466d" opacity=".29"/>
+    <path d="M6 121q12-12 25-8 29-20 61 0 57-20 87-3 18-3 35 12-22 10-46 4-53 15-112 1-26 6-50-6" fill="#edfaff"/>
+    <g transform="translate(55 100) rotate(-25)" stroke-linecap="round" fill="none">
+      <use href="#mint" stroke="#a14c46" stroke-width="16"/>
+      <use href="#mint" stroke="#fffbe9" stroke-width="12"/>
+      <use href="#mint" stroke="#eb3944" stroke-width="12" stroke-dasharray="1 24"/>
+    </g>
   </g>
   <g transform="translate(114 113) rotate(4)">
     <use href="#parcel" color="#db3042"/>
@@ -39,14 +47,37 @@
     <path d="M-20-64-6-62V-4L-20-5Z" fill="url(#gold)"/>
     <use href="#flake" x="-32" y="-43"/><use href="#flake" x="5" y="-23"/>
   </g>
-  <g transform="translate(54 129) rotate(-7) scale(.77)">
+  <g id="green" transform="translate(54 129) rotate(-7) scale(.77)">
     <use href="#parcel" color="#237c69"/>
     <path d="M-43-65 15-60V-3L-43-7Z" fill="url(#pine)"/>
     <path d="M-20-64-6-62V-4L-20-5Z" fill="url(#gold)"/>
     <path d="M-45-37 16-31 44-41" stroke="#ffdf7d" stroke-width="9" fill="none"/>
   </g>
-  <g transform="translate(165 127) rotate(4) scale(.79 .62)">
+  <g id="white" transform="translate(165 127) rotate(4) scale(.79 .62)">
     <use href="#parcel" color="#fff1cd"/>
     <path d="M-14-80V-3M-45-37 16-31 44-41" stroke="#d63848" stroke-width="12" fill="none"/>
+  </g>
+  <g transform="translate(220 0)">
+    <use href="#snow"/>
+    <g transform="translate(93 39) rotate(-26)" stroke="#802331" stroke-width="2.5">
+      <path d="M-48-7 17-2 45-13 45 3 17 15-48 9Z" fill="url(#red)"/>
+      <path d="M-48-7-19-18 45-13 17-2Z" fill="#ff7762"/>
+      <path d="M-21 11V-5L7-16 22-15-6-4V12Z" fill="url(#gold)" stroke="#cf7617"/>
+      <path d="M-2-11C-41-21-26-49-3-16 21-49 39-25-2-11Z" fill="none" stroke="#ffcc42" stroke-width="7"/>
+      <circle cx="-2" cy="-12" r="7" fill="url(#gold)" stroke="#da7e28"/>
+    </g>
+    <path d="M67 65 100 54 161 60 161 108 130 118 67 111Z" fill="#992038" stroke="#643326" stroke-width="3"/>
+    <path d="M67 65 100 54 161 60 130 72Z" fill="#732034" stroke="#ffbd43" stroke-width="3"/>
+    <use href="#coin" transform="translate(108 60) rotate(-14)"/>
+    <use href="#coin" transform="translate(136 51) rotate(18)"/>
+    <use href="#coin" transform="translate(166 24) rotate(32) scale(.78 .95)"/>
+    <path d="M67 65 130 72V118L67 111Z" fill="url(#red)" stroke="#643326" stroke-width="2.5"/>
+    <path d="M92 69 108 70V115L92 113Z" fill="url(#gold)"/>
+    <use href="#flake" x="119" y="87"/>
+    <use href="#green"/>
+    <use href="#white"/>
+    <use href="#spark" x="115" y="31"/>
+    <use href="#spark" x="190" y="47"/>
+    <use href="#spark" transform="translate(61 15) scale(.7)"/>
   </g>
 </svg>

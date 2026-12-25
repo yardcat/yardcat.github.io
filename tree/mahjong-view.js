@@ -1,4 +1,4 @@
-import { bindMahjongSnow } from './mahjong-snow.js?v=1.0.2';
+import { bindMahjongSnow } from './mahjong-snow.js?v=1.0.3';
 
 export function createMahjongDialog({ followGarden = false, gardenScene } = {}) {
   const template = document.createElement('template');

@@ -13,12 +13,12 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.12';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.34.0';
+import { mountTreasure } from './treasure.js?v=3.35.0';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.15';
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.3';
 import { createVisitors } from './visitors.js?v=1.8.6';
 import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.1.0';
+import { createSeasons } from './seasons.js?v=1.2.0';
 import { createRiver } from './river.js?v=1.2.1';
 import { createMeadowTexture } from './meadow.js?v=1.0.2';
 import { createRailway } from './railway.js?v=1.0.2';
@@ -739,21 +739,6 @@ document.querySelector('#menu-open-survival')?.addEventListener('click', () => s
 document.querySelector('#menu-open-craft')?.addEventListener('click', () => growthBook.open('craft'));
 document.querySelector('#menu-open-estate')?.addEventListener('click', () => estate.open());
 document.querySelector('#menu-open-entertainment')?.addEventListener('click', () => entertainment.open('wheel'));
-const christmasModes = document.querySelectorAll('[data-christmas-mode]');
-function showChristmasMode() {
-  for (const button of christmasModes) {
-    button.setAttribute('aria-pressed', String(button.dataset.christmasMode === seasons.christmasMode()));
-  }
-}
-showChristmasMode();
-for (const button of christmasModes) {
-  button.addEventListener('click', () => {
-    seasons.setChristmasMode(button.dataset.christmasMode);
-    showChristmasMode();
-    treasure.putAwayTools();
-    document.querySelector('#pouch-toggle').focus({ preventScroll: true });
-  });
-}
 const treasure = mountTreasure(scene, isTreeAt, {
   onGrowth: growthBook.accept,
   onGrowthEvent: growthBook.reward,
@@ -847,7 +832,7 @@ function ensureMahjong() {
   if (mahjong) return Promise.resolve(mahjong);
   if (loadingMahjong) return loadingMahjong;
   loadingMahjong = Promise.all([
-    import('./mahjong-view.js?v=1.0.47'),
+    import('./mahjong-view.js?v=1.0.48'),
     import('./mahjong.js?v=3.7.231'),
     import('./mahjong-shasha.js?v=1.0.7'),
   ]).then(([{ createMahjongDialog }, { mountMahjong }, { createMahjongShasha }]) => {

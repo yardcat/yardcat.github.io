@@ -1,9 +1,7 @@
-import { seasonIndex } from './season-schedule.mjs?v=1.0.0';
+import { BEIJING_OFFSET, christmasDay, seasonIndex } from './season-schedule.mjs?v=1.1.0';
 import { SEASON_COPY } from './garden-copy.mjs?v=1.7.3';
 import { snowCrystal } from './snow-art.js?v=1.0.0';
 const DAY = 24 * 60 * 60 * 1000;
-const BEIJING_OFFSET = 8 * 60 * 60 * 1000;
-const CHRISTMAS_KEY = 'garden-christmas:v1';
 const SEASONS = [
   { id: 'winter', icon: '❄' },
   { id: 'spring', icon: '✿' },
@@ -13,14 +11,6 @@ const SEASONS = [
 
 export function seasonAt(now) {
   return SEASONS[seasonIndex(now)];
-}
-
-function readChristmasMode() {
-  try {
-    const value = localStorage.getItem(CHRISTMAS_KEY);
-    if (value === 'on' || value === 'off') return value;
-  } catch { /* 禁用本地存储时，仍可在当前页面切换。 */ }
-  return 'auto';
 }
 
 export function createSeasons(scene, frame) {
@@ -33,7 +23,6 @@ export function createSeasons(scene, frame) {
   let clockOffset = 0;
   let override = null;
   let current;
-  let christmasMode = readChristmasMode();
 
   function makeWeather(season) {
     const mobile = matchMedia('(max-width: 950px) and (pointer: coarse)').matches;
@@ -82,11 +71,14 @@ export function createSeasons(scene, frame) {
     });
   }
 
-  function apply(season, christmas) {
-    if (season === current && frame.hasAttribute('data-christmas') === christmas) return;
+  function apply(season, day) {
+    if (frame.getAttribute('data-christmas') !== day) {
+      if (day) frame.dataset.christmas = day;
+      else frame.removeAttribute('data-christmas');
+    }
     // 圣诞节可能正逢游戏里的春天。积雪是布景，河面结冰、探索和袜子仍看原来的季节。
-    const snow = christmas || season.id === 'winter';
-    frame.toggleAttribute('data-christmas', christmas);
+    const snow = Boolean(day) || season.id === 'winter';
+    if (season === current && scene.hasAttribute('data-snow') === snow) return;
     scene.toggleAttribute('data-snow', snow);
     if (current !== season) scene.dataset.season = season.id;
     current = season;
@@ -99,24 +91,13 @@ export function createSeasons(scene, frame) {
   function update() {
     clearTimeout(timer);
     const now = Date.now() + clockOffset;
-    const date = new Date(now + BEIJING_OFFSET);
-    const holiday = date.getUTCMonth() === 11 && [24, 25].includes(date.getUTCDate());
-    apply(override ?? seasonAt(now), christmasMode === 'auto' ? holiday : christmasMode === 'on');
+    apply(override ?? seasonAt(now), christmasDay(now));
     const toMidnight = DAY - (now + BEIJING_OFFSET) % DAY;
     timer = setTimeout(update, toMidnight + 50);
   }
 
   function setOverride(id) {
     override = SEASONS.find(season => season.id === id) ?? null;
-    update();
-  }
-
-  function setChristmasMode(mode) {
-    christmasMode = mode;
-    try {
-      if (mode === 'auto') localStorage.removeItem(CHRISTMAS_KEY);
-      else localStorage.setItem(CHRISTMAS_KEY, mode);
-    } catch { /* 本次选择只在当前页面生效。 */ }
     update();
   }
 
@@ -127,5 +108,5 @@ export function createSeasons(scene, frame) {
     clockOffset = serverTime - Date.now();
     update();
   }
-  return { current: () => current.id, setOverride, syncClock, christmasMode: () => christmasMode, setChristmasMode };
+  return { current: () => current.id, setOverride, syncClock };
 }

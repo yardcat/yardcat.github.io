@@ -329,6 +329,39 @@ test('四季按北京时间周一轮换，首个冬季延续至 12 月 20 日', 
   assert.deepEqual([0, 1, 2, 3, 4].map(i => seasonIndex(monday + i * week)), [0, 1, 2, 3, 0]);
 });
 
+test('圣诞礼盒按北京时间每天全院共享一份，跨日重试不会拆掉新礼盒', async t => {
+  const kv = createKV();
+  const operate = async body => read(await call(treasure, kv, { method: 'POST', body }));
+  const sync = async () => (await operate({ action: 'sync' })).body.treasure;
+  const claim = (state, item) => operate({ action: 'claim-christmas-gift', revision: state.revision, item });
+  const eve = '2026-12-24';
+  const christmas = '2026-12-25';
+  let now = Date.parse('2026-12-23T23:59:59.999+08:00');
+  t.mock.method(Date, 'now', () => now);
+  assert.equal((await claim(await sync(), eve)).status, 409);
+  now += 1;
+  for (const day of [eve, christmas]) {
+    const start = await sync();
+    if (day === christmas) assert.equal((await claim(start, eve)).status, 409);
+    const results = await Promise.all([claim(start, day), claim(start, day)]);
+    assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+    const opened = results.find(r => r.status === 200).body.treasure;
+    const { coins } = opened.christmasGift;
+    assert.equal(opened.christmasGift.day, day);
+    assert.ok(Number.isInteger(coins) && coins >= 10 && coins <= 100);
+    assert.equal(opened.coins, start.coins + coins);
+    const saved = await sync();
+    assert.deepEqual(saved.christmasGift, opened.christmasGift);
+    const retry = await claim(saved, day);
+    assert.equal(retry.status, 409);
+    assert.equal(retry.body.treasure.coins, opened.coins);
+    now += 86400000;
+  }
+  const after = await sync();
+  assert.equal((await claim(after, '2026-12-26')).status, 409);
+  assert.equal((await claim(after, null)).status, 400);
+});
+
 test('圣诞袜每双只给 50 沙币，离线累积，非冬季暂停', async t => {
   const kv = createKV();
   const operate = async body => read(await call(treasure, kv, { method: 'POST', body }));

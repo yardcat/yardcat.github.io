@@ -3,11 +3,11 @@ import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { paintGoldenApple } from './tree-art.js?v=3.4.0';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
-import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.0.0';
+import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.1.0';
 import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.4.1';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { DOLL_ITEMS, DOLL_BY_ID } from './doll-rules.mjs?v=1.0.0';
-import { TREE_DROP_KINDS, TREE_INGOT_ID, TREE_INGOT_PRICE, treeDropWindow } from './tree-drop-rules.mjs?v=1.0.0';
+import { TREE_DROP_KINDS, TREE_INGOT_ID, TREE_INGOT_PRICE, treeDropWindow } from './tree-drop-rules.mjs?v=1.0.1';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -83,6 +83,9 @@ function goodsIcon(item, className = 'pouch-glyph') {
 export function mountTreasure(scene, isTreeAt, hooks = {}) {
   const meadow = document.querySelector('#dig-meadow');
   const shovel = document.querySelector('#shovel');
+  const frame = scene.closest('.scene-frame');
+  const christmasGift = scene.querySelector('#christmas-gift');
+  const giftLabel = christmasGift.querySelector('span');
   const stockings = scene.querySelector('#christmas-stockings');
   const stockingLabel = stockings.querySelector('span');
   let stockingClock = 0;
@@ -170,6 +173,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     serverTime = result.serverTime;
     stockingClock = serverTime - Date.now();
     hooks.onServerTime?.(serverTime);
+    renderChristmasGift();
     renderStockings();
     renderTreeDrop();
     storageWarning.hidden = true;
@@ -266,7 +270,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       reportError(error);
       if (action === 'claim-tree-drop' && error.snapshot?.treasure) accept(error.snapshot);
       if (action === 'growth' || action === 'survival') hooks.onGrowthError?.(error.message);
-      else if (action === 'dig' || action === 'claim-visitor' || action === 'claim-stocking' || action === 'claim-tree-drop') showCaption(error.message);
+      else if (action === 'dig' || action.startsWith('claim-')) showCaption(error.message);
       else if (message === feedback) setFeedback(error.message);
       else message.textContent = error.message;
     } finally {
@@ -953,6 +957,38 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       }
     } finally {
       treeDropButton.disabled = false;
+    }
+  });
+
+  function renderChristmasGift() {
+    const day = frame.dataset.christmas;
+    const hidden = !day || !saved;
+    if (christmasGift.hidden !== hidden) christmasGift.hidden = hidden;
+    if (hidden) return;
+    const opened = saved.christmasGift?.day === day;
+    christmasGift.disabled = opened;
+    christmasGift.classList.toggle('is-open', opened);
+    giftLabel.textContent = opened ? `+${saved.christmasGift.coins} 沙币` : '拆开';
+    christmasGift.setAttribute('aria-label', opened
+      ? `今日圣诞礼盒已拆开，获得 ${saved.christmasGift.coins} 沙币`
+      : '拆开圣诞礼盒，领取随机沙币');
+  }
+
+  // 平安夜跨到圣诞节时沿用布景的零点计时，等实际拆盒时才请求服务端。
+  new MutationObserver(renderChristmasGift).observe(frame, { attributes: true, attributeFilter: ['data-christmas'] });
+  christmasGift.addEventListener('click', async () => {
+    const day = frame.dataset.christmas;
+    if (!day || saved?.christmasGift?.day === day) return;
+    if (changing || !saved) return showCaption('等一下，宝箱正在更新');
+    const rect = christmasGift.getBoundingClientRect();
+    christmasGift.disabled = true;
+    try {
+      const result = await change('claim-christmas-gift', day);
+      if (!result) return;
+      hooks.onPickup?.(rect);
+      showCaption(`拆开圣诞礼盒，获得 ${result.treasure.christmasGift.coins} 沙币！`, `宝箱现有 ${result.treasure.coins} 沙币`);
+    } finally {
+      renderChristmasGift();
     }
   });
 

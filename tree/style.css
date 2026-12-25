@@ -821,13 +821,30 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   pointer-events: none;
 }
 [data-christmas] .christmas-sleigh {
+  position: absolute;
   display: block;
-  left: 0;
-  top: 13.5%;
-  width: clamp(7.2rem, 19cqw, 15rem);
-  aspect-ratio: 420 / 120;
-  background: url('./christmas/sleigh.svg?v=1') center / contain no-repeat;
-  transform: translateX(40cqw);
+  right: 62.7%;
+  bottom: calc(100% - var(--far-bank-y) + var(--track-gap) + 4px);
+  width: clamp(6rem, 16cqw, 12rem);
+  aspect-ratio: 336 / 120;
+  background: url('./christmas/sleigh.svg?v=2') center / contain no-repeat;
+  filter: brightness(calc(1 - var(--night, 0) * .24));
+  /* 雪橇的滑板和鹿蹄落在画面 90% 处，倒影沿同一条岸线翻转。 */
+  translate: 0 10%;
+  transform-origin: 50% 90%;
+}
+[data-christmas] .bank-mirror .christmas-sleigh {
+  bottom: calc(100% - var(--wheels-y) - 4px * var(--reflection-scale));
+  scale: 1 calc(-1 * var(--reflection-scale));
+}
+@media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
+  /* 窄屏留出左岸空位，按银杏树的实际冠幅给雪橇和驯鹿让出视野。 */
+  [data-christmas] .tree-stage { max-width: 73vw; }
+  [data-christmas] .christmas-sleigh {
+    --crown-radius: min(11.5cqw, 9rem, 30vw);
+    right: calc(51% + var(--crown-radius));
+    width: min(16cqw, 11rem, 48.5vw - 1cqw - var(--crown-radius));
+  }
 }
 [data-christmas] .christmas-crown {
   position: absolute;
@@ -852,12 +869,36 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   display: block;
   left: 45.6%;
   bottom: 43.7%;
-  width: clamp(2.85rem, 7.8cqw, 6.6rem);
+  width: clamp(3.8rem, 7.8cqw, 6.6rem);
   aspect-ratio: 220 / 142;
   translate: -50%;
-  background: url('./christmas/presents.svg?v=1') center / contain no-repeat;
+  appearance: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: .6rem;
+  background: url('./christmas/presents.svg?v=2') left center / 200% 100% no-repeat;
   filter: brightness(calc(1 - var(--night) * .18));
+  pointer-events: auto;
 }
+.christmas-presents span {
+  position: absolute;
+  top: 91%;
+  left: 50%;
+  translate: -50%;
+  padding: .12rem .45rem;
+  border: 1px solid #ffe4a4;
+  border-radius: 1rem;
+  color: #fff8de;
+  background: #a52736;
+  box-shadow: 0 .1rem .25rem #43200d40;
+  font: 700 clamp(.68rem, 1.25cqw, .78rem)/1.25 system-ui;
+  white-space: nowrap;
+}
+.christmas-presents:disabled { opacity: 1; cursor: wait; }
+[data-christmas] .christmas-presents.is-open { background-position: right center; pointer-events: none; }
+.christmas-presents.is-open span { background: #195f50; }
+.christmas-presents:enabled:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .38rem #ffdc73); }
 [data-christmas] .tree-drop[data-side="left"]:not([hidden]) ~ .christmas-presents { left: 52.6%; }
 [data-christmas] #christmas-tree { left: 62.5%; }
 [data-christmas] .christmas-tree::before {
@@ -869,17 +910,10 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-christmas] .christmas-crown::after { animation: christmas-glow 2.8s ease-in-out infinite alternate; }
-  [data-christmas] .christmas-sleigh { animation: christmas-flight 48s -7s linear infinite; }
+  .christmas-presents:disabled:not(.is-open) { animation: christmas-unwrap .32s ease-in-out infinite alternate; }
 }
 @keyframes christmas-glow { from { opacity: .18; } to { opacity: .92; } }
-/* 头一趟从手机可见区左边驶入，飞出画面后留一段安静的天空。 */
-@keyframes christmas-flight {
-  0% { transform: translate3d(-100%, 12%, 0) rotate(-3deg); }
-  10% { transform: translate3d(calc(25cqw - 75%), -18%, 0) rotate(2deg); }
-  20% { transform: translate3d(calc(50cqw - 50%), 7%, 0) rotate(-2deg); }
-  30% { transform: translate3d(calc(75cqw - 25%), -20%, 0) rotate(1deg); }
-  40%, 100% { transform: translate3d(calc(100cqw + 1rem), 4%, 0); }
-}
+@keyframes christmas-unwrap { from { rotate: -4deg; } to { rotate: 4deg; } }
 .garden-prop { position: absolute; pointer-events: none; isolation: isolate; }
 .basking-stone { left: 63.5%; bottom: 37%; width: clamp(2.8rem, 7cqw, 5.8rem); height: clamp(.85rem, 2cqw, 1.65rem); translate: -50%; border-radius: 48% 55% 41% 46% / 74% 67% 34% 29%; background: linear-gradient(165deg, #dadbc6 11%, #b6bfaa 43%, #929e8c 51%, #778872 100%); box-shadow: 0 .27rem .44rem #344d405e, inset 0 .1rem .12rem #eff1dc9e; }
 .leaf-pile { left: 37.5%; bottom: 37%; width: clamp(3rem, 8.2cqw, 6.8rem); translate: -50%; }
@@ -5739,37 +5773,6 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
 }
 .quick-menu-item:hover { background: var(--ios-tint-blue, rgba(64, 120, 240, .12)); }
 .quick-menu-icon { font-size: 1rem; text-align: center; }
-.christmas-setting {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 2.75rem 2.25rem 2.25rem;
-  align-items: center;
-  gap: .1rem;
-  margin: .08rem .12rem;
-  padding: .2rem .2rem .2rem .55rem;
-  border-radius: .88rem;
-  background: var(--ios-tint-jade);
-  line-height: 1.25;
-}
-.christmas-setting strong, .christmas-setting small { display: block; }
-.christmas-setting strong { font-size: .84rem; }
-.christmas-setting small { margin-top: .12rem; font-size: .64rem; }
-.christmas-setting button {
-  min-height: 2.4rem;
-  padding: 0;
-  border: 0;
-  border-radius: .68rem;
-  color: inherit;
-  background: transparent;
-  font-size: .78rem;
-  font-weight: 650;
-}
-.christmas-setting button:hover { background: var(--ios-glass-card); }
-.christmas-setting button[aria-pressed="true"] {
-  background: #17604c;
-  color: #fff9de;
-  box-shadow: inset 0 1px 0 #ffffff42, 0 2px 5px #0a46332b;
-}
-.christmas-setting button:focus-visible { outline-offset: -2px; }
 .treasure-pouch-pane ul { margin: 0; padding: 0; list-style: none; }
 .treasure-pouch-pane li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .48rem 0; }
 .treasure-pouch-pane li + li { border-top: 1px solid var(--ios-glass-edge-soft, var(--line)); }
@@ -7239,9 +7242,6 @@ button.shasha-walker, .stage-wishes, .garden-prop.yard-hit {
 @media (min-width: 951px) and (max-width: 1240px) {
   /* 两栏视图的左上角还有等级和状态条，横幅留在它与菜单之间。 */
   .scene-frame[data-christmas] .welcome-banner { left: 60%; font-size: .76rem; }
-}
-@media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
-  [data-christmas] .christmas-sleigh { top: max(13.5%, calc(6rem + env(safe-area-inset-top))); }
 }
 .garden-page [data-christmas] .hud-lv-badge,
 .garden-page [data-christmas] .pouch-toggle {

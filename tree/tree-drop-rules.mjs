@@ -1,4 +1,4 @@
-import { seasonIndex } from './season-schedule.mjs?v=1.0.0';
+import { seasonIndex } from './season-schedule.mjs?v=1.1.0';
 
 export const TREE_INGOT_ID = 'tree-ingot';
 export const TREE_INGOT_PRICE = 50;
