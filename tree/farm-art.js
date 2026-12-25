@@ -1,4 +1,4 @@
-import { FARM_GRID_SIZE, FARM_PLOTS } from './farm-rules.mjs?v=1.5.1';
+import { FARM_GRID_SIZE, FARM_PLOTS, soilAt } from './farm-rules.mjs?v=1.6.0';
 
 // 菜圃、牧场围栏、作物和牛羊的绘本插画。
 let fmSeq = 0;
@@ -135,21 +135,26 @@ function scarecrow() {
     + snow('M-14 1Q-7-7 4-1M-25 11Q-10 8 17 11', 4.5) + '</g>');
 }
 
-export function farmBedSvg() {
+export function farmBedSvg(farm = {}) {
   const p = `fm${++fmSeq}_`;
   const defs = fieldDefs(p)
     + grad(p + 'earth', [[0, '#8e775f'], [.55, '#a38b72'], [1, '#846d56']])
-    + grad(p + 'bed', [[0, '#8a6b52'], [.22, '#785a44'], [.75, '#694d39'], [1, '#584131']]);
-  const ridges = PLOT_SLOTS.map(({ point }) => {
+    + grad(p + 'normal', [[0, '#8a6b52'], [.22, '#785a44'], [.75, '#694d39'], [1, '#584131']])
+    + grad(p + 'black', [[0, '#564849'], [.4, '#382d30'], [1, '#211d25']])
+    + grad(p + 'silver', [[0, '#edf4fa'], [.37, '#afbec8'], [1, '#728398']])
+    + grad(p + 'gold', [[0, '#fff2a8'], [.37, '#efba4f'], [1, '#ba7924']]);
+  const ridges = PLOT_SLOTS.map(({ point }, i) => {
+    const { id } = soilAt(farm, i);
+    const edge = { normal: '#59412f', black: '#211c1f', silver: '#5b6877', gold: '#95601f' }[id];
     const coord = (x, y) => point(x, y).map(value => value.toFixed(1)).join(' ');
     const soil = `M${coord(.07, 0)}L${coord(.93, 0)}Q${coord(1, 0)} ${coord(1, .13)}
       L${coord(1, .86)}Q${coord(1, 1)} ${coord(.93, 1)}L${coord(.07, 1)}
       Q${coord(0, 1)} ${coord(0, .86)}L${coord(0, .13)}Q${coord(0, 0)} ${coord(.07, 0)}Z`;
     const furrows = [.28, .50, .72].map(y =>
-      line(`M${coord(.08, y)}Q${coord(.51, y - .10)} ${coord(.92, y)}`, '#4b3829', 2.2)
-      + line(`M${coord(.10, y - .07)}Q${coord(.29, y - .12)} ${coord(.47, y - .10)}`, '#9c7e62', 1.5)
+      line(`M${coord(.08, y)}Q${coord(.51, y - .10)} ${coord(.92, y)}`, edge, 2.2)
+      + line(`M${coord(.10, y - .07)}Q${coord(.29, y - .12)} ${coord(.47, y - .10)}`, '#fff4ce55', 1.5)
     ).join('');
-    return path(soil, `url(#${p}bed)`, 2, '#59412f') + furrows
+    return path(soil, `url(#${p}${id})`, 2, edge) + furrows
       + snow(`M${coord(.10, .09)}L${coord(.36, .06)}M${coord(.63, .09)}L${coord(.89, .11)}`, 3);
   }).join('');
   const inner = oval(250, 232, 250, 138, `url(#${p}turf)`)

@@ -2323,13 +2323,91 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   .sv-work-row { min-height: 1.65rem; }
 }
 
+/* 固定操作区和两行回执的位置，只有当前菜单参与滚动。 */
+#farm-dialog {
+  --farm-pad: clamp(.62rem, 3vw, 1.1rem);
+  height: min(90vh, 46rem);
+  height: min(90dvh, 46rem);
+}
+#farm-dialog .fm-dialog-top { padding-inline: var(--farm-pad); }
+#farm-coins { color: var(--rpg-gold); font-size: .9em; font-weight: 700; font-variant-numeric: tabular-nums; }
+#farm-to-kitchen { padding-inline: .68rem; color: var(--ui-text); font-weight: 600; }
+#farm-dialog .growth-subtabs { margin: 0 var(--farm-pad) .2rem; }
+#farm-dialog .growth-subtab { padding-inline: .12rem; font-size: clamp(.74rem, 3.2vw, .84rem); }
+#farm-dialog .growth-subtab[aria-pressed="true"] {
+  color: var(--ui-text);
+  background: var(--ios-glass-card-strong, var(--ui-paper-raised));
+  box-shadow: var(--ios-shadow-sm);
+}
+#farm-body {
+  padding-inline: var(--farm-pad);
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+#farm-status {
+  display: block;
+  flex: none;
+  height: 3.65em;
+  padding: .42em var(--farm-pad);
+  margin: 0;
+  overflow: auto;
+  line-height: 1.4;
+}
+#farm-status:empty { background: transparent; border-color: transparent; }
+#farm-status:empty::before { content: attr(data-hint); color: var(--ui-muted); }
+.fm-quick {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr;
+  gap: .38rem;
+  margin: .55rem var(--farm-pad);
+}
+.fm-quick button {
+  min-width: 0;
+  padding: .45rem .06rem;
+  border-radius: 1rem;
+  font-size: clamp(.78rem, 3.5vw, .9rem);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.fm-quick small {
+  display: block;
+  margin-top: .15rem;
+  font-size: clamp(.63rem, 2.8vw, .74rem);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#farm-water { background: var(--rpg-mp-bg); color: var(--rpg-mp); }
+#farm-harvest { background: var(--rpg-gold-bg); color: var(--rpg-gold); }
+.fm-single {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .32rem .48rem;
+  align-items: center;
+  padding-top: .35rem;
+}
+.fm-target {
+  min-width: 0;
+  min-height: 2.38rem;
+  border-radius: .85rem;
+  border: 1px solid var(--ui-line);
+  padding-inline: .42rem;
+  background: var(--ios-glass-card);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .9em;
+}
+.fm-target option { color: CanvasText; background: Canvas; }
+.fm-target:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.fm-single button { padding-inline: .1rem; }
+.fm-sow-preview { grid-column: 1 / -1; text-align: center; font-variant-numeric: tabular-nums; color: var(--ui-muted); }
 .fm-seed-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .4rem;
   margin: .5rem 0 .65rem;
 }
-.fm-seed-groups { display: grid; gap: .1rem; }
+.fm-seed-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: .1rem; }
 .fm-seed-title {
   margin: .5rem 0 0;
   font-size: .7rem;
@@ -2337,20 +2415,23 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   letter-spacing: .02em;
   color: var(--ui-muted);
 }
-.fm-quick { margin: .18rem 0 .5rem; }
-.fm-harvest-all { flex: 1 1 100%; font-weight: 700; }
-.fm-harvest-all:disabled { opacity: .55; cursor: default; }
 .growth-row.is-locked > div > small:first-of-type { color: #94651f; font-weight: 600; }
 .fm-seed-chip {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 3rem 1.12rem 1rem;
+  align-items: center;
   justify-items: center;
   gap: .1rem;
-  padding: .46rem .3rem;
+  padding: .46rem .08rem;
   border: 1px solid var(--ios-glass-edge, var(--ui-line));
   border-radius: .95rem;
   background: var(--ios-glass-card, rgba(255, 255, 255, .65));
   color: var(--ui-text);
   font-size: .78rem;
+  line-height: 1.32;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 .fm-seed-chip[aria-pressed="true"] {
@@ -2365,9 +2446,8 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 .fm-seed-chip.is-locked small { color: #94651f; font-weight: 600; }
 .fm-seed-chip.is-locked:is(:hover, :focus-visible) { border-color: #e0a53b; }
-.fm-seed-glyph { font-size: 1.25rem; line-height: 1.1; }
-.fm-seed-chip small { font-size: .66rem; color: var(--ui-muted); }
-.fm-plot-grid {
+.fm-seed-chip small { font-size: clamp(.62rem, 2.85vw, .72rem); color: var(--ui-muted); white-space: nowrap; }
+.fm-plot-grid, .fm-soil-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .48rem;
@@ -2375,22 +2455,59 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 .fm-plot-card {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1.25rem 2.6rem 1.25rem 1.1rem 2rem;
+  align-items: center;
   justify-items: center;
   gap: .24rem;
-  padding: .56rem .36rem;
+  padding: .56rem .22rem;
   border: 1px solid var(--ios-glass-edge, var(--ui-line));
   border-radius: 1rem;
   background: var(--ios-glass-card, rgba(255, 255, 255, .68));
   text-align: center;
+  font-size: clamp(.7rem, 3vw, .8rem);
 }
-.fm-plot-card :is(svg, .farm-fruit-sprite) { width: 2.6rem; height: 2.6rem; }
+.fm-plot-card :is(.farm-sprite, .farm-svg-art, .farm-fruit-sprite) { width: 2.6rem; height: 2.6rem; }
+.fm-plot-card.is-current { box-shadow: inset 0 0 0 2px var(--ios-tint-jade-ink); }
 .fm-plot-card.is-ready {
   border-color: rgba(235, 174, 52, .7);
   background: var(--ios-tint-gold, rgba(255, 224, 128, .22));
 }
 .fm-plot-empty { font-size: .75rem; color: var(--ui-muted); padding: .55rem 0; }
 .fm-plot-card .growth-pick, .fm-plot-card .growth-action { width: 100%; font-size: .7rem; padding: .24rem .3rem; min-height: 1.9rem; }
-.fm-cd { font-size: .68rem; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.fm-cd, .fm-cd-info { font-size: .68rem; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.fm-soil-grid button { display: grid; justify-items: center; gap: .1rem; }
+.fm-soil-grid button small, #farm-body .growth-row small { color: var(--ui-muted); font-size: .84em; }
+.fm-soil-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .28em;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ui-text);
+}
+.fm-soil-label::before {
+  content: '';
+  display: inline-block;
+  width: 1.12em;
+  height: .82em;
+  transform: skew(-10deg);
+  border-radius: .2em;
+  background: linear-gradient(165deg, var(--soil-light, #cda07d), var(--soil-dark, #80573b));
+  box-shadow: inset 0 0 0 1px #60442b44, 0 .12em 0 var(--soil-dark, #80573b);
+}
+.fm-soil-label[data-soil="black"] { --soil-light: #655759; --soil-dark: #211d25; }
+.fm-soil-label[data-soil="silver"] { --soil-light: #edf4fa; --soil-dark: #728398; }
+.fm-soil-label[data-soil="gold"] { --soil-light: #fff2a8; --soil-dark: #cd8727; }
+.fm-upgrade { gap: .36rem; padding: .56rem; }
+.fm-upgrade .growth-action { min-width: 7.8em; padding-inline: .42rem; }
+@media (max-height: 30rem) {
+  #farm-dialog .fm-dialog-top { padding-top: .16rem; }
+  #farm-dialog .fm-quick { margin-block: .2rem; }
+  #farm-dialog .fm-quick button { padding-block: .18rem; }
+  #farm-status { height: 2.2em; }
+}
 .fm-animal-thumb { flex: none; width: 3.1rem; display: grid; place-items: center; }
 .fm-animal-thumb svg { width: 100%; height: auto; }
 .ranch-guide { margin: .25rem 0 .6rem; color: var(--ui-muted); font-size: .88em; }
@@ -2504,16 +2621,17 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 
 .fm-seed-chip .farm-sprite,
 .fm-seed-chip .farm-fruit-sprite,
-.fm-seed-chip .farm-svg-art { width: 3rem; }
+.fm-seed-chip .farm-svg-art { width: 3rem; height: 3rem; }
 .fm-orchard {
+  min-width: 0;
   margin-block: .38rem;
-  padding: .55rem .65rem;
+  padding: .55rem clamp(.25rem, 1.5vw, .65rem);
   border: 1px solid var(--ui-line);
   border-radius: .9rem;
   background: var(--ios-tint-gold, #f6ead4);
 }
 .fm-orchard summary { cursor: pointer; color: var(--ui-text); font-size: .82rem; font-weight: 700; }
-.fm-fruit-effects { text-wrap: balance; }
+.fm-seed-chip .fm-fruit-effects { min-height: 2.64em; white-space: normal; text-wrap: balance; }
 
 /* 放在牧场后侧的草坪上，留出营造长椅和凉亭之间的空地。名牌不参与落点测量。 */
 .garden-prop.tree-drop {
@@ -3536,11 +3654,31 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 .yard-decor svg { display: block; width: 100%; height: auto; overflow: visible; }
 .yard-decor .estate-glow { opacity: calc(.28 + var(--night, 0) * .72); }
+/* 旧 WebView 可能不识别 no-preference，减少动态效果由 style.css 的全局规则处理。 */
+.fountain-flow { stroke-dasharray: 10 9 2 9; animation: fountain-flow .56s linear var(--phase) infinite; }
+.fountain-jet { transform-origin: 80px 53px; animation: fountain-jet 1.35s ease-in-out infinite alternate; }
+.fountain-wave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fountain-wave 1.1s ease-out var(--phase) infinite;
+}
+.fountain-drop { animation: fountain-drop 1s ease-in var(--phase) infinite; }
+.fountain-wave + .fountain-wave, .fountain-drop:nth-child(2) { animation-delay: calc(var(--phase) - .35s); }
+.fountain-drop:nth-child(3) { animation-delay: calc(var(--phase) - .7s); }
 @media (prefers-reduced-motion: no-preference) {
-  .yard-decor .estate-water { animation: estate-water 2.4s ease-in-out infinite; }
   .yard-decor .estate-pinwheel { animation: estate-pinwheel 3.2s linear infinite; }
 }
-@keyframes estate-water { 0%, 100% { opacity: .6; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
+@keyframes fountain-flow { to { stroke-dashoffset: -30; } }
+@keyframes fountain-jet { from { transform: scaleY(.67); } to { transform: scaleY(1.08); } }
+@keyframes fountain-wave {
+  from { transform: scale(.36); opacity: 1; }
+  to { transform: scale(1.55); opacity: 0; }
+}
+@keyframes fountain-drop {
+  0% { transform: translate(5px, 3px); opacity: 0; animation-timing-function: ease-out; }
+  36% { transform: translate(0, -11px); opacity: 1; }
+  85%, 100% { transform: translate(-7px, 4px); opacity: 0; }
+}
 @keyframes estate-pinwheel { to { transform: rotate(360deg); } }
 
 /* 小院营造与许愿池弹窗内部。 */

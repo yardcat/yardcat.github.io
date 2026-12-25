@@ -9,6 +9,31 @@ export const MEAT_YIELD = { cow: 3, sheep: 2, hen: 1, duck: 1, goat: 2, rabbit: 
 export const WATER_SPEED_RATIO = 0.25;
 const MIN = 60 * 1000;
 
+// 单块土地的累计价格。直接买高档或分次补差价，总花费相同。
+export const SOILS = {
+  normal: { id: 'normal', name: '普通地', price: 0, time: 1, yield: 1 },
+  black: { id: 'black', name: '黑土地', price: 300, time: 2, yield: 3 },
+  silver: { id: 'silver', name: '银土地', price: 900, time: 3, yield: 5 },
+  gold: { id: 'gold', name: '金土地', price: 2100, time: 4, yield: 8 },
+};
+
+export function soilAt(farm, slot) {
+  const id = farm.soils?.[slot];
+  return typeof id === 'string' && Object.hasOwn(SOILS, id) ? SOILS[id] : SOILS.normal;
+}
+
+export function cropGrowMs(crop, soil, farmSpeed, greenhouse) {
+  return Math.max(1000, Math.round(crop.growMs * soil.time * (1 - farmSpeed) * (greenhouse ? .8 : 1)));
+}
+
+export function plantingPlan(farm, crop) {
+  const slots = farm.plots.flatMap((plot, i) => plot ? [] : [i]);
+  const cost = slots.length * crop.seedCost;
+  // 共用农场遇到版本冲突会重试，连同地号、土地等级一起核对，避免种到别处。
+  const quote = [cost, ...slots.map(i => i + '-' + soilAt(farm, i).id)].join('|');
+  return { slots, cost, quote };
+}
+
 // 果实既能直接食用，也能当作小铺的鲜果食材；价目与恢复值在这里统一维护。
 const ORCHARD = Object.fromEntries([
   // ID、名称、图标、解锁费、种子费、成熟分钟、售价、体力、生命、法力
@@ -180,9 +205,9 @@ export function isAnimalUnlocked(farm, animalId) {
 export function cropStage(plot, now) {
   if (!plot || !plot.crop || !Object.hasOwn(CROPS, plot.crop)) return 'empty';
   if (now >= plot.readyAt) return 'ready';
-  const total = CROPS[plot.crop].growMs;
-  const elapsed = Math.max(0, total - (plot.readyAt - now));
-  return elapsed / total < 0.45 ? 'sprout' : 'growing';
+  // 用这次播种的起止时间，兼顾不同土地、设施加成和后续浇水。
+  const total = plot.readyAt - plot.plantedAt;
+  return now - plot.plantedAt < total * .45 ? 'sprout' : 'growing';
 }
 
 export function animalReady(animal, now) {
@@ -200,12 +225,15 @@ const animalKind = id => id === 'yak' ? 'goose' : id === 'alpaca' ? 'pig' : id;
 
 export function readFarm(saved, now) {
   const s = saved && typeof saved === 'object' ? saved : {};
+  // 土地与作物分开保存，收获清空作物时保留地力。旧档默认全是普通地。
+  const soils = Array.from({ length: FARM_PLOTS }, (_, i) => soilAt(s, i).id);
   // 扩建时旧地块沿用原编号，新增的第三排补空位。
   const plots = Array.from({ length: FARM_PLOTS }, (_, i) => {
     const raw = Array.isArray(s.plots) ? s.plots[i] : null;
     if (!raw || typeof raw.crop !== 'string' || !Object.hasOwn(CROPS, raw.crop)) return null;
     const plantedAt = Number.isSafeInteger(raw.plantedAt) && raw.plantedAt > 0 ? raw.plantedAt : now;
-    const readyAt = Number.isSafeInteger(raw.readyAt) && raw.readyAt > 0 ? raw.readyAt : plantedAt + CROPS[raw.crop].growMs;
+    const readyAt = Number.isSafeInteger(raw.readyAt) && raw.readyAt > 0
+      ? raw.readyAt : plantedAt + CROPS[raw.crop].growMs * SOILS[soils[i]].time;
     return { crop: raw.crop, plantedAt, readyAt, watered: Boolean(raw.watered) };
   });
   const animals = [];
@@ -253,5 +281,5 @@ export function readFarm(saved, now) {
   }
   const feeder = Number.isSafeInteger(s.feeder?.wheat)
     ? { wheat: Math.max(0, Math.min(FEEDER_CAPACITY, s.feeder.wheat)) } : null;
-  return { plots, animals, products, feeder, unlocked: { crops: unlockedCrops, animals: unlockedAnimals } };
+  return { plots, soils, animals, products, feeder, unlocked: { crops: unlockedCrops, animals: unlockedAnimals } };
 }

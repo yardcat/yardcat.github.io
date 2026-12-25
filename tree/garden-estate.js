@@ -115,21 +115,65 @@ const DECOR_SVG = {
     </g>
     <circle cx="100" cy="39" r="2.6" fill="#f7b7c8"/>
   </svg>`,
-  'fountain': `<svg viewBox="0 0 140 112" aria-hidden="true">
-    <ellipse cx="70" cy="106" rx="62" ry="5" fill="#3c4a3f" opacity=".22"/>
-    <path d="M8 78h124l-8 26H16Z" fill="#a8b2a1"/>
-    <ellipse cx="70" cy="78" rx="62" ry="14" fill="#bcc6b4"/>
-    <ellipse cx="70" cy="77" rx="50" ry="10" fill="#7fb9d4"/>
-    <rect x="62" y="44" width="16" height="34" rx="4" fill="#c3ccbb"/>
-    <path d="M46 50h48l-6-10H52Z" fill="#aab4a2"/>
-    <ellipse cx="70" cy="40" rx="26" ry="7" fill="#bcc6b4"/>
-    <ellipse cx="70" cy="39" rx="18" ry="4.4" fill="#8fc6dd"/>
-    <path d="M70 36V20" stroke="#d7edf6" stroke-width="4" stroke-linecap="round" class="estate-water"/>
-    <g fill="#cfe9f4" class="estate-water">
-      <circle cx="56" cy="28" r="3"/><circle cx="84" cy="28" r="3"/>
-      <circle cx="48" cy="40" r="2.4"/><circle cx="92" cy="40" r="2.4"/>
-      <circle cx="70" cy="14" r="3.4"/>
+  'fountain': `<svg viewBox="0 0 160 146" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+    <defs>
+      <linearGradient id="fountain-stone">
+        <stop stop-color="#928675"/><stop offset=".14" stop-color="#ddc9a8"/>
+        <stop offset=".35" stop-color="#fff0cc"/><stop offset=".65" stop-color="#d9c6a7"/>
+        <stop offset=".91" stop-color="#a59681"/><stop offset="1" stop-color="#807969"/>
+      </linearGradient>
+      <linearGradient id="fountain-pool" x2="0" y2="1">
+        <stop stop-color="#237b91"/><stop offset=".55" stop-color="#47bac7"/><stop offset="1" stop-color="#abecda"/>
+      </linearGradient>
+      <radialGradient id="fountain-light">
+        <stop stop-color="#fffce0"/><stop offset=".28" stop-color="#ffe583" stop-opacity=".94"/>
+        <stop offset="1" stop-color="#ffab35" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <ellipse cx="80" cy="130" rx="74" ry="14" fill="#344438" opacity=".26"/>
+    <g stroke="#736959" stroke-width="2" fill="url(#fountain-stone)">
+      <path d="M10 111L15 125C21 147 139 147 145 125L150 111Z"/>
+      <path d="M6 102L9 115C14 138 146 138 151 115L154 102Z"/>
+      <path d="M23 117l3 6m20 0 1 6m33-4v7m33-9-1 6m25-12-3 6" opacity=".5"/>
+      <ellipse cx="80" cy="103" rx="74" ry="21" fill="#fff0cd"/>
+      <ellipse cx="80" cy="103" rx="65" ry="15.5" fill="url(#fountain-pool)" stroke="#af9a76" stroke-width="3"/>
     </g>
+    <path d="M18 108Q75 130 142 108M58 112q16 4 28 1m6 0 7-1" fill="none" stroke="#e0ffff" stroke-width="2"/>
+    <ellipse cx="82" cy="101" rx="28" ry="7" fill="#225d70" opacity=".42"/>
+    <g fill="url(#fountain-stone)" stroke="#8a7558" stroke-width="2">
+      <path d="M70 62Q76 87 60 94L58 100Q78 107 102 100L100 94Q84 87 90 62Z"/>
+      <path d="M63 94Q80 99 97 94M70 75Q80 78 90 75" fill="none" stroke="#bb863e" stroke-width="4"/>
+      <path d="M47 54Q50 69 80 71Q110 69 113 54Z"/>
+      <ellipse cx="80" cy="53" rx="34" ry="9" fill="#fff3d4"/>
+      <ellipse cx="80" cy="53" rx="28" ry="6" fill="url(#fountain-pool)" stroke="none"/>
+    </g>
+    <g class="fountain-jet" fill="#8be2f3" stroke="#eaffff" stroke-width="2">
+      <path d="M75 53Q81 34 75 22Q70 13 80 7Q90 13 85 22Q79 34 85 53Z"/>
+      <path d="M80 51V17" stroke-width="3"/>
+    </g>
+    ${['translate(0 0)', 'translate(160 0) scale(-1 1)'].map((mirror, i) => `
+      <g transform="${mirror}" style="--phase: ${i ? '-.48s' : '0s'}">
+        <g fill="none">
+          <path d="M78 51Q63 -8 32 99" stroke="#328fae" stroke-width="6" opacity=".65"/>
+          <path d="M78 51Q63 -8 32 99M78 49Q65 10 59 53" stroke="#8be8ff" stroke-width="4"/>
+          <path d="M56 57Q44 56 50 107M65 60Q61 69 64 82" stroke="#83dcef" stroke-width="7"/>
+          <path class="fountain-flow" d="M78 51Q63 -8 32 99M78 49Q65 10 59 53M56 57Q44 56 50 107M65 60Q61 69 64 82" stroke="#f4ffff" stroke-width="3"/>
+          <g stroke="#edffff" stroke-width="2">
+            <ellipse class="fountain-wave" cx="32" cy="100" rx="10" ry="3"/>
+            <ellipse class="fountain-wave" cx="50" cy="108" rx="11" ry="3"/>
+          </g>
+        </g>
+        <g fill="#eaffff" stroke="#83dcef" stroke-width="1">
+          <circle class="fountain-drop" cx="26" cy="96" r="2.7"/>
+          <circle class="fountain-drop" cx="42" cy="104" r="2.4"/>
+          <circle class="fountain-drop" cx="66" cy="22" r="3"/>
+          <ellipse cx="49" cy="107" rx="5" ry="2.6"/>
+        </g>
+        <circle cx="45" cy="126" r="4.5" fill="#ffdc7c" stroke="#ac7536" stroke-width="2"/>
+        <circle cx="45" cy="126" r="17" fill="url(#fountain-light)" class="estate-glow"/>
+      </g>`).join('')}
+    <path d="M80 59l4 6-4 6-4-6Z" fill="#ffdd7e" stroke="#aa753a" stroke-width="1.5"/>
+    <circle cx="80" cy="65" r="21" fill="url(#fountain-light)" class="estate-glow"/>
   </svg>`,
   'gazebo': `<svg viewBox="0 0 140 120" aria-hidden="true">
     <ellipse cx="70" cy="112" rx="62" ry="6" fill="#3c4a3f" opacity=".22"/>

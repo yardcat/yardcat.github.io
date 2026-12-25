@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import {
   CROPS, FARM_PLOTS, FARM_PRODUCTS, FEEDER_CAPACITY, FEEDER_PRICE, MEAT_YIELD,
-  RANCH_ANIMALS, RANCH_CAPACITY, WATER_SPEED_RATIO,
-  animalReady, feedCost, isAnimalUnlocked, isCropUnlocked, readFarm,
+  RANCH_ANIMALS, RANCH_CAPACITY, SOILS, WATER_SPEED_RATIO,
+  animalReady, cropGrowMs, feedCost, isAnimalUnlocked, isCropUnlocked, plantingPlan, readFarm, soilAt,
 } from '../../tree/farm-rules.mjs';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_RECIPES, kitchenIngredients, kitchenQueue, kitchenStock,
@@ -31,7 +31,6 @@ export function applyFarm(state, payload, now) {
   const ranchSpeed = upgradeSpeed(estate.upgrades.ranch);
   // 神奇口袋里的温室大棚永久再缩短 20% 作物成熟时间。
   const greenhouse = readEntertainment(state.growth.entertainment).pocket.greenhouse;
-  const cropMs = spec => Math.max(1000, Math.round(spec.growMs * (1 - farmSpeed) * (greenhouse ? 0.8 : 1)));
   const produceMs = spec => Math.max(1000, Math.round(spec.produceMs * (1 - ranchSpeed)));
 
   if (op === 'cook' || op === 'serve' || op === 'prepare-serve' || op === 'rush-result') {
@@ -122,83 +121,92 @@ export function applyFarm(state, payload, now) {
     return msg(`解锁了高级动物${spec.name}！以后花 ${spec.cost} 沙币就能领养。`);
   }
 
-  if (op === 'plant') {
-    if (!Number.isSafeInteger(slot) || slot < 0 || slot >= FARM_PLOTS) return fail('找不到这块菜地。');
+  const validSlot = Number.isSafeInteger(slot) && slot >= 0 && slot < FARM_PLOTS;
+  if (op === 'buy-soil') {
+    if (!validSlot) return fail('找不到这块菜地。');
+    if (!has(SOILS, payload.soil)) return fail('没有这种土地。');
+    if (farm.plots[slot]) return fail('请先收获这块地上的作物，再升级土地。');
+    const soil = SOILS[payload.soil];
+    const cost = soil.price - soilAt(farm, slot).price;
+    if (cost <= 0) return fail('只能购买更高等级的土地。');
+    if (payload.cost !== undefined && payload.cost !== cost) return fail('土地价格已变化，请重新确认。');
+    if (state.coins < cost) return fail(`升级到${soil.name}需要 ${cost} 沙币。`);
+    state.coins -= cost;
+    farm.soils[slot] = soil.id;
+    return msg(`第 ${slot + 1} 块地已升级为${soil.name}，花费 ${cost} 沙币。`);
+  }
+
+  if (op === 'plant' || op === 'plant-all') {
+    const all = op === 'plant-all';
+    if (!all && !validSlot) return fail('找不到这块菜地。');
     if (!has(CROPS, crop)) return fail('没有这种作物种子。');
     const spec = CROPS[crop];
     if (!isCropUnlocked(farm, crop)) return fail(`${spec.name}还没解锁，先到种子菜单花 ${spec.unlockCost} 沙币解锁。`);
-    if (farm.plots[slot]) return fail('这块地已经种着作物啦。');
-    if (state.coins < spec.seedCost) return fail(`沙币不够买${spec.name}种子（需要 ${spec.seedCost} 沙币）。`);
-    state.coins -= spec.seedCost;
-    const growMs = cropMs(spec);
-    farm.plots[slot] = { crop, plantedAt: now, readyAt: now + growMs, watered: false };
-    return msg(`种下了${spec.name}，约 ${Math.round(growMs / 60000)} 分钟后成熟。`);
+    if (!all && farm.plots[slot]) return fail('这块地已经种着作物啦。');
+    const plan = all ? plantingPlan(farm, spec) : { slots: [slot], cost: spec.seedCost, quote: soilAt(farm, slot).id };
+    if (!plan.slots.length) return fail('没有空地，先收获一些作物吧。');
+    if (payload.quote !== undefined && payload.quote !== plan.quote) return fail('菜地有变化，请核对后重新播种。');
+    if (state.coins < plan.cost) return fail(`沙币不够买${spec.name}种子（需要 ${plan.cost} 沙币）。`);
+    state.coins -= plan.cost;
+    for (const i of plan.slots) {
+      const growMs = cropGrowMs(spec, soilAt(farm, i), farmSpeed, greenhouse);
+      farm.plots[i] = { crop, plantedAt: now, readyAt: now + growMs, watered: false };
+    }
+    if (all) return msg(`种下了 ${plan.slots.length} 块${spec.name}，花费 ${plan.cost} 沙币。`);
+    const minutes = Math.round((farm.plots[slot].readyAt - now) / 60000);
+    return msg(`种下了${spec.name}，约 ${minutes} 分钟后成熟。`);
   }
 
-  if (op === 'water') {
-    if (!Number.isSafeInteger(slot) || slot < 0 || slot >= FARM_PLOTS) return fail('找不到这块菜地。');
-    const plot = farm.plots[slot];
-    if (!plot) return fail('这块地还没种作物呢。');
-    if (now >= plot.readyAt) return fail('作物已经成熟啦，快去收获吧。');
-    if (plot.watered) return fail('这株作物已经浇过水啦。');
-    const left = plot.readyAt - now;
-    plot.readyAt = now + Math.max(1000, Math.round(left * (1 - WATER_SPEED_RATIO)));
-    plot.watered = true;
-    return msg(`给${CROPS[plot.crop].name}浇了水，生长加快了 25%！`);
-  }
-
-  if (op === 'water-all') {
-    let count = 0;
-    for (const plot of farm.plots) {
-      if (!plot || plot.watered || now >= plot.readyAt) continue;
-      plot.readyAt = now + Math.max(1000, Math.round((plot.readyAt - now) * (1 - WATER_SPEED_RATIO)));
+  if (op === 'water' || op === 'water-all') {
+    const all = op === 'water-all';
+    if (!all) {
+      if (!validSlot) return fail('找不到这块菜地。');
+      const plot = farm.plots[slot];
+      if (!plot) return fail('这块地还没种作物呢。');
+      if (now >= plot.readyAt) return fail('作物已经成熟啦，快去收获吧。');
+      if (plot.watered) return fail('这株作物已经浇过水啦。');
+    }
+    const targets = all ? farm.plots.filter(p => p && !p.watered && now < p.readyAt) : [farm.plots[slot]];
+    if (!targets.length) return fail('现在没有需要浇水的作物。');
+    for (const plot of targets) {
+      plot.readyAt = now + Math.round((plot.readyAt - now) * (1 - WATER_SPEED_RATIO));
       plot.watered = true;
-      count += 1;
     }
-    if (!count) return fail('现在没有需要浇水的作物。');
-    return msg(`一口气浇了 ${count} 块菜地！`);
+    return msg(`浇了 ${targets.length} 块菜地，剩余时间缩短 ${WATER_SPEED_RATIO * 100}%。`);
   }
 
-  const collectPlot = idx => {
-    const plot = farm.plots[idx];
-    if (!plot || now < plot.readyAt) return null;
-    const spec = CROPS[plot.crop];
-    farm.plots[idx] = null;
-    if (spec.bonusMaterial) {
-      state.growth.materials = state.growth.materials ?? {};
-      state.growth.materials[spec.bonusMaterial] = (state.growth.materials[spec.bonusMaterial] ?? 0) + (spec.bonusCount ?? 1);
-    }
-    if (spec.sellCoins > 0) {
-      farm.products[plot.crop] = (farm.products[plot.crop] ?? 0) + 1;
-    }
-    return spec;
-  };
-
-  if (op === 'harvest') {
-    if (!Number.isSafeInteger(slot) || slot < 0 || slot >= FARM_PLOTS) return fail('找不到这块菜地。');
-    const spec = collectPlot(slot);
-    if (!spec) return fail('作物还没成熟呢。');
-    const extra = spec.bonusMaterial ? `并得到 ${spec.bonusCount ?? 1} 份${materialName(spec.bonusMaterial)}` : '';
-    return msg(`收获了${spec.name}${extra ? '，' + extra : ''}！`);
-  }
-
-  if (op === 'harvest-all') {
+  if (op === 'harvest' || op === 'harvest-all') {
+    const all = op === 'harvest-all';
+    if (!all && !validSlot) return fail('找不到这块菜地。');
     let count = 0;
     const crops = {};
     const mats = {};
-    for (let i = 0; i < FARM_PLOTS; i += 1) {
-      const plot = farm.plots[i];
-      if (!plot || now < plot.readyAt) continue;
-      const spec = collectPlot(i);
-      if (!spec) continue;
+    for (const [i, plot] of farm.plots.entries()) {
+      if ((!all && i !== slot) || !plot || now < plot.readyAt) continue;
+      const spec = CROPS[plot.crop];
+      const qty = soilAt(farm, i).yield;
+      if (spec.sellCoins > 0) crops[spec.id] = (crops[spec.id] ?? 0) + qty;
+      if (spec.bonusMaterial) {
+        const key = spec.bonusMaterial;
+        mats[key] = (mats[key] ?? 0) + (spec.bonusCount ?? 1) * qty;
+      }
+      farm.plots[i] = null;
       count += 1;
-      if (spec.sellCoins > 0) crops[spec.id] = (crops[spec.id] ?? 0) + 1;
-      if (spec.bonusMaterial) mats[spec.bonusMaterial] = (mats[spec.bonusMaterial] ?? 0) + (spec.bonusCount ?? 1);
     }
-    if (!count) return fail('现在还没有成熟的作物。');
-    const parts = Object.entries(crops).map(([k, n]) => `${CROPS[k].name} ×${n}`);
-    for (const [k, n] of Object.entries(mats)) parts.push(`${materialName(k)} ×${n}`);
-    return msg(`一键收获 ${count} 块菜地：${parts.join('、')}！`);
+    if (!count) return fail(all ? '现在还没有成熟的作物。' : '作物还没成熟呢。');
+    // 提示和实际入库使用同一份汇总，树苗等只产材料的作物也参与增产。
+    const parts = [];
+    for (const [key, qty] of Object.entries(crops)) {
+      farm.products[key] = (farm.products[key] ?? 0) + qty;
+      parts.push(`${CROPS[key].name} ×${qty}`);
+    }
+    for (const [key, qty] of Object.entries(mats)) {
+      state.growth.materials ??= {};
+      const materials = state.growth.materials;
+      materials[key] = (materials[key] ?? 0) + qty;
+      parts.push(`${materialName(key)} ×${qty}`);
+    }
+    return msg(`${all ? '一键收获 ' + count + ' 块菜地' : '收获'}：${parts.join('、')}！`);
   }
 
   function feed(animal) {

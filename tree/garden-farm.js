@@ -1,11 +1,12 @@
 import {
   CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEEDER_CAPACITY, FEEDER_PRICE, FRUIT_LIST, MEAT_YIELD,
-  RANCH_ANIMALS, RANCH_CAPACITY, animalReady, cropStage, feedCost, isAnimalUnlocked, isCropUnlocked,
-} from './farm-rules.mjs?v=1.5.1';
+  RANCH_ANIMALS, RANCH_CAPACITY, SOILS, WATER_SPEED_RATIO, animalReady, cropGrowMs, cropStage, feedCost,
+  isAnimalUnlocked, isCropUnlocked, plantingPlan, soilAt,
+} from './farm-rules.mjs?v=1.6.0';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchFeederSvg, ranchPenSvg,
-} from './farm-art.js?v=1.11.1';
-import { createKitchen } from './garden-kitchen.js?v=1.9.0';
+} from './farm-art.js?v=1.12.0';
+import { createKitchen } from './garden-kitchen.js?v=1.9.1';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
@@ -113,6 +114,11 @@ export function createFarm(scene, hooks) {
   const farmDialog = document.getElementById('farm-dialog');
   const farmBody = document.getElementById('farm-body');
   const farmStatus = document.getElementById('farm-status');
+  const farmCoins = document.getElementById('farm-coins');
+  const farmPlant = document.getElementById('farm-plant');
+  const farmWater = document.getElementById('farm-water');
+  const farmHarvest = document.getElementById('farm-harvest');
+  const farmTabs = farmDialog.querySelectorAll('[data-pane]');
   const ranchDialog = document.getElementById('ranch-dialog');
   const ranchBody = document.getElementById('ranch-body');
   const ranchStatus = document.getElementById('ranch-status');
@@ -126,11 +132,13 @@ export function createFarm(scene, hooks) {
   let clockOffset = 0;
   let selectedCrop = 'wheat';
   let selectedPlot = null;
+  let farmPane = 'seeds';
   let selectedAnimal = null;
   let busy = false;
   let orchardOpen = false;
   let timer;
   let cropKey = '';
+  let soilKey = Array(FARM_PLOTS).fill('normal').join('|');
   let herdKey = null;
 
   const now = () => Date.now() + clockOffset;
@@ -138,7 +146,7 @@ export function createFarm(scene, hooks) {
   // 小院营造的设施等级和神奇口袋的温室大棚会缩短成熟时间，这里只改展示，结算仍由服务端按同一规则计算。
   const speed = () => {
     const upgrades = readEstate(snapshot?.growth?.estate).upgrades;
-    const greenhouse = snapshot?.growth?.entertainment?.pocket?.greenhouse ? 0.2 : 0;
+    const greenhouse = Boolean(snapshot?.growth?.entertainment?.pocket?.greenhouse);
     return { farm: upgradeSpeed(upgrades.farm), greenhouse, ranch: upgradeSpeed(upgrades.ranch) };
   };
 
@@ -184,8 +192,9 @@ export function createFarm(scene, hooks) {
     function updateCount(total, details = '') {
       count.hidden = !total;
       count.textContent = total ? '一键收获 ' + total : '';
-      count.setAttribute('aria-label', total ? `一键收获 ${total} 份成熟${kind === 'ranch' ? '产物' : '作物'}` : '暂无可收获');
-      entry.setAttribute('aria-label', '打开' + label + details + (total ? '，可收获 ' + total + ' 份' : ''));
+      const unit = kind === 'ranch' ? '份产物' : '块菜地';
+      count.setAttribute('aria-label', total ? `一键收获 ${total} ${unit}` : '暂无可收获');
+      entry.setAttribute('aria-label', '打开' + label + details + (total ? '，可收获 ' + total + ' ' + unit : ''));
     }
     updateCount(0);
     return { node, contents, updateCount };
@@ -208,23 +217,30 @@ export function createFarm(scene, hooks) {
     // 倒计时每秒更新，只有品种、生长阶段或可收状态变化时才替换立绘，避免牛羊动画每秒从头开始。
     const stages = f.plots.map(plot => plot && cropStage(plot, t));
     const ready = f.animals.map(animal => animalReady(animal, t));
-    const nextCrops = f.plots.map((plot, i) => plot && plot.crop + '-' + stages[i]).join('|');
+    const nextSoils = f.plots.map((_, i) => soilAt(f, i).id).join('|');
+    const nextCrops = nextSoils + ':' + f.plots.map((plot, i) => plot && plot.crop + '-' + stages[i]).join('|');
     const nextHerd = (f.feeder?.wheat ?? '-') + ':' + f.animals.map((animal, i) => `${animal.id}-${animal.kind}-${animal.fed}-${ready[i]}`).join('|');
     if (nextCrops === cropKey && nextHerd === herdKey) return;
     const readyCrops = stages.filter(stage => stage === 'ready').length;
     const readyGoods = ready.filter(Boolean).length;
     if (nextCrops !== cropKey) {
       cropKey = nextCrops;
+      if (nextSoils !== soilKey) {
+        soilKey = nextSoils;
+        beds.node.querySelector('.farm-bed-svg').replaceWith(farmBedSvg(f));
+      }
+      if (farmDialog.open) updateFarmActions(f, t);
       const plants = PLOT_SLOTS.map(({ left, top, width, height, outline }, i) => {
         const plot = f.plots[i];
         const stage = stages[i];
         const slot = btn('', () => open('farm', i), 'plot-slot');
+        const soil = soilAt(f, i);
         placeAt(slot, [left, top]);
         slot.style.width = width / FIELD_SIZE.width * 100 + '%';
         slot.style.height = height / FIELD_SIZE.height * 100 + '%';
         slot.style.setProperty('--plot-outline', `polygon(${outline})`);
         slot.setAttribute('aria-haspopup', 'dialog');
-        slot.setAttribute('aria-label', `第 ${i + 1} 块地，${plot ? CROPS[plot.crop].name + (stage === 'ready' ? '，可以收获' : '，生长中') : '空地，选择种子'}`);
+        slot.setAttribute('aria-label', `第 ${i + 1} 块${soil.name}，${plot ? CROPS[plot.crop].name + (stage === 'ready' ? '，可以收获' : '，生长中') : '空地，选择种子'}`);
         if (plot) {
           const plant = cropArt(plot.crop, stage);
           plant.classList.add('plot-crop', 'is-' + stage);
@@ -304,24 +320,100 @@ export function createFarm(scene, hooks) {
     }
   }
 
-  function seedBox(pick, withSelected) {
-    const f = farmState();
+  function updateFarmActions(f, t) {
+    const spec = CROPS[selectedCrop];
+    const plan = plantingPlan(f, spec);
+    const waterable = f.plots.filter(p => p && !p.watered && t < p.readyAt).length;
+    const ready = f.plots.filter(p => p && t >= p.readyAt).length;
+    const coins = snapshot.coins ?? 0;
+    farmCoins.textContent = `${coins} 沙币`;
+    if (farmPane === 'soils') farmStatus.dataset.hint = '点选一块空地，再选择要购买的土地。';
+    else if (farmPane === 'stock') farmStatus.dataset.hint = '仓库里的收获也可以留给饭店做菜。';
+    else if (!plan.slots.length) farmStatus.dataset.hint = '菜地已种满，成熟后可一键收获。';
+    else if (coins < plan.cost) farmStatus.dataset.hint = `种满空地还差 ${plan.cost - coins} 沙币，可改为单块播种。`;
+    else farmStatus.dataset.hint = '选好种子后，一键播种会种满所有空地。';
+    farmPlant.disabled = !plan.slots.length || coins < plan.cost;
+    farmPlant.querySelector('small').textContent = !plan.slots.length ? '没有空地'
+      : `${spec.name} ${plan.slots.length}块 · ${plan.cost}币`;
+    farmPlant.onclick = () => run({ op: 'plant-all', crop: spec.id, quote: plan.quote });
+    farmWater.disabled = !waterable;
+    farmWater.querySelector('small').textContent = `待浇 ${waterable} 块`;
+    farmHarvest.disabled = !ready;
+    farmHarvest.querySelector('small').textContent = `成熟 ${ready} 块`;
+  }
+
+  function soilLabel(soil, text = soil.name) {
+    const label = el('span', 'fm-soil-label', text);
+    label.dataset.soil = soil.id;
+    return label;
+  }
+
+  function yieldLabel(crop, soil) {
+    return crop.sellCoins > 0 ? `${crop.name} ×${soil.yield}` : `木材 ×${crop.bonusCount * soil.yield}`;
+  }
+
+  function seedBox(f, body) {
+    const { farm, greenhouse } = speed();
+    const empty = plantingPlan(f, CROPS[selectedCrop]).slots;
+    if (!empty.includes(selectedPlot)) selectedPlot = empty[0] ?? null;
+    const soil = selectedPlot === null ? SOILS.normal : soilAt(f, selectedPlot);
+    const minutes = crop => Math.round(cropGrowMs(crop, soil, farm, greenhouse) / 60000);
     const box = el('div', 'fm-seed-groups');
+    const single = btn('', () => run({ op: 'plant', slot: selectedPlot, crop: selectedCrop, quote: soil.id }));
+    single.dataset.focus = 'plant';
+    const preview = el('small', 'fm-sow-preview');
+    const target = el('select', 'fm-target');
+    target.setAttribute('aria-label', '单块播种位置');
+    target.dataset.focus = 'target';
+    target.disabled = !empty.length;
+    if (!empty.length) target.append(el('option', '', '暂无空地'));
+    for (const i of empty) {
+      const option = el('option', '', `第 ${i + 1} 块 · ${soilAt(f, i).name}`);
+      option.value = String(i);
+      option.selected = i === selectedPlot;
+      target.append(option);
+    }
+    target.addEventListener('change', () => {
+      selectedPlot = Number(target.value);
+      render();
+    });
+    const row = el('div', 'fm-single');
+    row.append(target, single, preview);
+    body.append(row);
+
+    // 只改选中态和报价，长列表不重建，键盘焦点和果种图鉴的阅读位置都保留。
+    function selectCrop(crop) {
+      selectedCrop = crop.id;
+      for (const chip of box.querySelectorAll('[data-crop]')) {
+        chip.setAttribute('aria-pressed', String(chip.dataset.crop === crop.id));
+      }
+      single.textContent = `种${crop.name} · ${crop.seedCost}币`;
+      single.disabled = !empty.length || snapshot.coins < crop.seedCost;
+      preview.textContent = empty.length
+        ? `约 ${minutes(crop)} 分钟成熟 · 收获${yieldLabel(crop, soil)}${greenhouse ? ' · 温室生效' : ''}`
+        : '菜地已种满，种子用时按普通地显示。';
+      updateFarmActions(f, now());
+    }
+
     function choicesFor(crops) {
       const choices = el('div', 'fm-seed-grid');
       for (const crop of crops) {
         const locked = !isCropUnlocked(f, crop.id);
         const choice = btn('', () => {
           if (locked) run({ op: 'unlock-crop', crop: crop.id });
-          else pick(crop);
+          else {
+            farmStatus.textContent = '';
+            selectCrop(crop);
+          }
         }, 'fm-seed-chip');
-        if (withSelected && !locked) choice.setAttribute('aria-pressed', String(selectedCrop === crop.id));
+        choice.dataset.focus = crop.id;
         if (locked) choice.classList.add('is-locked');
+        else choice.dataset.crop = crop.id;
         choice.append(cropArt(crop.id, 'ready'), el('strong', '', crop.name), el('small', '', locked
-          ? `🔒 ${crop.unlockCost} 币解锁` : `${crop.seedCost}币 · ${Math.max(1, Math.round(crop.growMs * (1 - speed().farm) * (1 - speed().greenhouse) / 60000))}分`));
+          ? `解锁 ${crop.unlockCost}币` : `${crop.seedCost}币 · ${minutes(crop)}分`));
         const effects = [crop.stamina && `体+${crop.stamina}`, crop.hp && `命+${crop.hp}`, crop.mana && `法+${crop.mana}`].filter(Boolean).join(' ');
         if (crop.fruit) choice.append(el('small', 'fm-fruit-effects', effects));
-        if (locked) choice.setAttribute('aria-label', `解锁${crop.name}，需要 ${crop.unlockCost} 沙币${crop.fruit ? `，食用效果：${effects}` : ''}`);
+        if (locked) choice.setAttribute('aria-label', `解锁${crop.name}，需要 ${crop.unlockCost} 沙币${crop.fruit ? '，食用效果：' + effects : ''}`);
         choices.append(choice);
       }
       return choices;
@@ -331,73 +423,97 @@ export function createFarm(scene, hooks) {
     orchard.open = orchardOpen;
     orchard.addEventListener('toggle', () => { if (orchard.isConnected) orchardOpen = orchard.open; });
     const unlocked = FRUIT_LIST.filter(crop => isCropUnlocked(f, crop.id)).length;
-    orchard.append(el('summary', '', `果种图鉴 · 已解锁 ${unlocked}/${FRUIT_LIST.length}`),
-      el('p', 'growth-hint', '每种水果用沙币单独解锁。食用可恢复柳随风体力、生命或法力，也能给饭店供货。'), choicesFor(FRUIT_LIST));
+    const summary = el('summary', '', `果种图鉴 · 已解锁 ${unlocked}/${FRUIT_LIST.length}`);
+    summary.dataset.focus = 'orchard';
+    orchard.append(summary,
+      el('p', 'growth-hint', '花沙币永久解锁果种。水果可以恢复柳随风的体力、生命或法力，也能给饭店供货。'), choicesFor(FRUIT_LIST));
     box.append(orchard, el('h4', 'fm-seed-title', '高级作物 · 沙币解锁'), choicesFor(CROP_LIST.filter(crop => crop.unlockCost && !crop.fruit)));
-    return box;
+    body.append(box);
+    selectCrop(CROPS[selectedCrop]);
+  }
+
+  function renderSoils(f, body) {
+    const slot = selectedPlot ?? 0;
+    const current = soilAt(f, slot);
+    const grid = el('div', 'fm-soil-grid');
+    for (const [i, plot] of f.plots.entries()) {
+      const soil = soilAt(f, i);
+      const tile = btn('', () => {
+        selectedPlot = i;
+        render();
+      }, 'growth-pick');
+      tile.dataset.focus = 'soil-' + i;
+      tile.setAttribute('aria-pressed', String(i === slot));
+      tile.append(soilLabel(soil, `${i + 1} · ${soil.name}`), el('small', '', plot ? CROPS[plot.crop].name : '空地'));
+      grid.append(tile);
+    }
+    body.append(grid, el('h3', '', `第 ${slot + 1} 块 · ${current.name}`),
+      el('p', 'growth-hint', f.plots[slot] ? '请收获后再升级这块地，或选择其他空地。'
+        : '每块地单独购买，永久生效。升级只补差价，无法降级。用时和产量均以普通地为准。'));
+    for (const soil of Object.values(SOILS)) {
+      if (!soil.price) continue;
+      const cost = soil.price - current.price;
+      const row = el('div', 'growth-row fm-upgrade');
+      const info = el('div');
+      info.append(soilLabel(soil), el('small', '', `成熟用时 ×${soil.time} · 产量 ×${soil.yield}`));
+      const buy = btn(cost > 0 ? `${current.price ? '补' : '买'} ${cost} 沙币` : cost === 0 ? '当前土地' : '已超过', () => {
+        if (window.confirm(`花 ${cost} 沙币将第 ${slot + 1} 块地升级为${soil.name}？成熟用时变为普通地的 ${soil.time} 倍，产量为 ${soil.yield} 倍。购买后不能降级。`)) {
+          run({ op: 'buy-soil', slot, soil: soil.id, cost });
+        }
+      });
+      buy.disabled = cost <= 0 || Boolean(f.plots[slot]) || snapshot.coins < cost;
+      row.append(info, buy);
+      body.append(row);
+    }
+  }
+
+  function renderPlots(f, body, t) {
+    const grid = el('div', 'fm-plot-grid');
+    const { farm, greenhouse } = speed();
+    const seed = CROPS[selectedCrop];
+    for (const [i, plot] of f.plots.entries()) {
+      const soil = soilAt(f, i);
+      const card = el('div', 'fm-plot-card');
+      if (selectedPlot === i) card.classList.add('is-current');
+      card.append(soilLabel(soil, `${i + 1} · ${soil.name}`));
+      if (!plot) {
+        const plant = btn(`种${seed.name}`, () => run({ op: 'plant', slot: i, crop: seed.id, quote: soil.id }), 'growth-pick');
+        plant.disabled = snapshot.coins < seed.seedCost;
+        const minutes = Math.round(cropGrowMs(seed, soil, farm, greenhouse) / 60000);
+        card.append(el('span', 'fm-plot-empty', '空菜地'), el('strong', '', `产量 ×${soil.yield}`),
+          el('small', 'fm-cd-info', `约 ${minutes} 分钟`), plant);
+      } else {
+        const spec = CROPS[plot.crop];
+        const stage = cropStage(plot, t);
+        card.classList.add('is-' + stage);
+        card.append(cropArt(plot.crop, stage), el('strong', '', yieldLabel(spec, soil)));
+        if (stage === 'ready') {
+          card.append(el('small', 'fm-cd-info', '已成熟'), btn('收获', () => run({ op: 'harvest', slot: i }), 'growth-action'));
+        } else {
+          const cd = el('small', 'fm-cd', fmtLeft(plot.readyAt - t));
+          cd.dataset.readyAt = String(plot.readyAt);
+          card.append(cd);
+          if (!plot.watered) card.append(btn('浇水', () => run({ op: 'water', slot: i }), 'growth-pick'));
+          else card.append(el('span', 'growth-done', '已浇水'));
+        }
+      }
+      const action = card.querySelector('button');
+      if (action) action.dataset.focus = 'slot-' + i;
+      grid.append(card);
+    }
+    body.append(el('p', 'growth-hint', `当前选种 ${seed.name} · 每块 ${seed.seedCost} 沙币。每块地可浇一次水，剩余用时缩短 ${WATER_SPEED_RATIO * 100}%。`), grid);
   }
 
   function renderFarmPane(body) {
     const f = farmState();
     const t = now();
-    const readyCount = f.plots.filter(p => p && t >= p.readyAt).length;
-    const hasWaterable = f.plots.some(p => p && !p.watered && t < p.readyAt);
-    body.append(el('p', 'growth-hint', `沙币余额：${snapshot.coins ?? 0} · 成熟后点「一键收获」统一入库 · 高级作物与水果需沙币逐种解锁。${speed().greenhouse ? ' 温室大棚生效中：作物成熟速度 +20%。' : ''}`));
-
-    if (selectedPlot === null) {
-      const quick = el('div', 'yard-actions fm-quick');
-      const harvestAll = btn(readyCount ? `一键收获（${readyCount} 块成熟）` : '一键收获', () => run({ op: 'harvest-all' }), 'growth-action fm-harvest-all');
-      harvestAll.disabled = !readyCount;
-      quick.append(harvestAll);
-      if (hasWaterable) quick.append(btn('一键浇水加速', () => run({ op: 'water-all' }), 'growth-pick'));
-      quick.append(btn('去沙沙饭店', () => open('kitchen'), 'growth-pick'));
-      body.append(quick);
-    }
-
-    if (selectedPlot !== null && !f.plots[selectedPlot]) {
-      body.append(el('h3', '', `第 ${selectedPlot + 1} 块地 · 选择种子`));
-      body.append(seedBox(crop => run({ op: 'plant', slot: selectedPlot, crop: crop.id }), false));
-      return;
-    }
-
-    if (selectedPlot === null) {
-      body.append(seedBox(crop => { selectedCrop = crop.id; render(); }, true));
-    }
-
-    // 6 格农田
-    const grid = el('div', 'fm-plot-grid');
-    for (let i = 0; i < FARM_PLOTS; i += 1) {
-      if (selectedPlot !== null && selectedPlot !== i) continue;
-      const plot = f.plots[i];
-      const card = el('div', 'fm-plot-card');
-      if (!plot) {
-        const spec = CROPS[selectedCrop];
-        card.append(
-          el('span', 'fm-plot-empty', '空菜地'),
-          btn(`种${spec.name}(${spec.seedCost})`, () => run({ op: 'plant', slot: i, crop: selectedCrop }), 'growth-pick'),
-        );
-      } else {
-        const spec = CROPS[plot.crop];
-        const stage = cropStage(plot, t);
-        const left = plot.readyAt - t;
-        card.classList.add('is-' + stage);
-        card.append(
-          (stage === 'ready' ? fruitArt(plot.crop) : null) ?? cropStageSvg(plot.crop, stage),
-          el('strong', '', spec.name),
-        );
-        if (stage === 'ready') {
-          card.append(btn('收获', () => run({ op: 'harvest', slot: i }), 'growth-action yard-recipe-btn'));
-        } else {
-          const cd = el('small', 'fm-cd', fmtLeft(left));
-          cd.dataset.readyAt = String(plot.readyAt);
-          card.append(cd);
-          if (!plot.watered) card.append(btn('浇水', () => run({ op: 'water', slot: i }), 'growth-pick'));
-        }
-      }
-      grid.append(card);
-    }
-    body.append(grid);
-    if (selectedPlot === null) renderWarehouse(body);
+    if (!isCropUnlocked(f, selectedCrop)) selectedCrop = 'wheat';
+    for (const tab of farmTabs) tab.setAttribute('aria-pressed', String(tab.dataset.pane === farmPane));
+    if (farmPane === 'seeds') return seedBox(f, body);
+    updateFarmActions(f, t);
+    if (farmPane === 'plots') renderPlots(f, body, t);
+    if (farmPane === 'soils') renderSoils(f, body);
+    if (farmPane === 'stock') renderWarehouse(body);
   }
 
   function renderFeeder(body, farm) {
@@ -525,11 +641,20 @@ export function createFarm(scene, hooks) {
     renderWarehouse(body);
   }
 
-  function render() {
+  function render(resetFarm = false) {
     if (!snapshot) return;
     if (farmDialog?.open && farmBody) {
-      farmBody.replaceChildren();
-      renderFarmPane(farmBody);
+      // 先在离屏片段中装好内容，再替换。解锁种子或同步快照时避免滚动容器被清空后回到顶部。
+      const top = resetFarm ? 0 : farmBody.scrollTop;
+      const focus = !resetFarm && farmBody.contains(document.activeElement) && document.activeElement.dataset.focus;
+      const content = document.createDocumentFragment();
+      renderFarmPane(content);
+      farmBody.replaceChildren(content);
+      if (focus) farmBody.querySelector(`[data-focus="${focus}"]`)?.focus({ preventScroll: true });
+      farmBody.scrollTop = top;
+      if (resetFarm && farmPane === 'plots') {
+        farmBody.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
+      }
     }
     if (ranchDialog?.open && ranchBody) {
       ranchBody.replaceChildren();
@@ -562,6 +687,7 @@ export function createFarm(scene, hooks) {
 
   function open(nextTab = 'farm', plot = null, animal = null, orderSlot = null) {
     selectedPlot = nextTab === 'farm' ? plot : null;
+    if (nextTab === 'farm') farmPane = plot !== null && farmState()?.plots[plot] ? 'plots' : 'seeds';
     selectedAnimal = nextTab === 'ranch' ? animal : null;
     treasure()?.putAwayTools?.();
     const [target, targetStatus] = nextTab === 'kitchen' ? [kitchenDialog, kitchenStatus]
@@ -571,7 +697,7 @@ export function createFarm(scene, hooks) {
     if (target && !target.open) target.showModal();
     if (target === kitchenDialog) {
       kitchen.select(orderSlot);
-    } else render();
+    } else render(true);
     startTicker();
   }
 
@@ -586,6 +712,17 @@ export function createFarm(scene, hooks) {
   bindDialog(farmDialog, 'farm-close');
   bindDialog(ranchDialog, 'ranch-close');
   bindDialog(kitchenDialog, 'kitchen-close');
+  for (const tab of farmTabs) {
+    tab.addEventListener('click', () => {
+      if (farmPane === tab.dataset.pane) return;
+      farmPane = tab.dataset.pane;
+      farmStatus.textContent = '';
+      render(true);
+    });
+  }
+  farmWater.addEventListener('click', () => run({ op: 'water-all' }));
+  farmHarvest.addEventListener('click', () => run({ op: 'harvest-all' }));
+  document.getElementById('farm-to-kitchen').addEventListener('click', () => open('kitchen'));
   document.getElementById('kitchen-to-farm')?.addEventListener('click', () => open('farm'));
 
   function accept(treasureState, time) {

@@ -24,9 +24,9 @@ import { createMeadowTexture } from './meadow.js?v=1.0.1';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.17';
 import { createSurvival } from './garden-survival.js?v=2.7.0';
-import { createFarm } from './garden-farm.js?v=1.17.0';
-import { createEstate } from './garden-estate.js?v=1.1.1';
-import { createEntertainment } from './garden-entertainment.js?v=1.4.0';
+import { createFarm } from './garden-farm.js?v=1.18.0';
+import { createEstate } from './garden-estate.js?v=1.2.0';
+import { createEntertainment } from './garden-entertainment.js?v=1.4.1';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;

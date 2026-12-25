@@ -4,7 +4,7 @@ import { applyFarm } from '../server/_shared/farm-state.js';
 import { readGrowth } from '../server/_shared/growth-state.js';
 import {
   CROPS, FARM_PRODUCTS, FEEDER_CAPACITY, FEEDER_PRICE, FRUIT_LIST, MEAT_YIELD, RANCH_ANIMALS,
-  animalReady, isCropUnlocked, readFarm,
+  SOILS, animalReady, isCropUnlocked, plantingPlan, readFarm,
 } from '../tree/farm-rules.mjs';
 import {
   KITCHEN_PATIENCE, MEAL_PATIENCE, kitchenMealWindow, kitchenMood, kitchenQueue, kitchenRating, nextKitchenArrival, readKitchen,
@@ -22,6 +22,81 @@ function makeState() {
   state.growth = readGrowth(state, NOW);
   return state;
 }
+
+test('土地按块永久购买，旧档补普通地，升级补差价，不能降级或改动已种的地', () => {
+  const state = makeState();
+  state.growth.farm = readFarm({ plots: [null, null] }, NOW);
+  const buy = (soil, slot = 0) => applyFarm(state, { op: 'buy-soil', soil, slot }, NOW);
+  assert.ok(state.growth.farm.soils.every(id => id === 'normal'));
+  assert.ok(buy('gold').error);
+  assert.ok(buy('black', -1).error);
+  assert.ok(buy('black').event);
+  assert.ok(buy('black').error);
+  assert.ok(buy('silver').event);
+  assert.ok(buy('black').error);
+  assert.equal(state.coins, 1000 - SOILS.silver.price);
+  assert.ok(applyFarm(state, { op: 'plant', slot: 0, crop: 'sapling' }, NOW).event);
+  state.coins = 5000;
+  assert.ok(buy('gold').error);
+  assert.equal(state.coins, 5000);
+  const ready = NOW + 3 * CROPS.sapling.growMs;
+  assert.ok(applyFarm(state, { op: 'harvest', slot: 0 }, ready - 1).error);
+  assert.ok(applyFarm(state, { op: 'harvest', slot: 0 }, ready).event);
+  assert.equal(state.growth.materials.wood, 25);
+  assert.equal(readGrowth(state, ready).farm.soils[0], 'silver');
+});
+
+test('混合土地按各自时长成熟，浇水只缩短一次剩余时间，分批收获增产作物与材料', () => {
+  const state = makeState();
+  state.coins = 5000;
+  for (const [slot, soil] of ['black', 'silver', 'gold'].entries()) {
+    assert.ok(applyFarm(state, { op: 'buy-soil', slot, soil }, NOW).event);
+  }
+  const { growMs, seedCost } = CROPS.sunflower;
+  const before = state.coins;
+  assert.ok(applyFarm(state, { op: 'plant-all', crop: 'sunflower' }, NOW).event);
+  assert.equal(state.coins, before - seedCost * 9);
+  assert.deepEqual(state.growth.farm.plots.map(p => (p.readyAt - NOW) / growMs), [2, 3, 4, 1, 1, 1, 1, 1, 1]);
+  const later = NOW + growMs;
+  assert.ok(applyFarm(state, { op: 'water', slot: 0 }, later).event);
+  assert.ok(applyFarm(state, { op: 'water-all' }, later).event);
+  assert.ok(applyFarm(state, { op: 'water-all' }, later).error);
+  assert.deepEqual(state.growth.farm.plots.map(p => (p.readyAt - later) / growMs), [.75, 1.5, 2.25, 0, 0, 0, 0, 0, 0]);
+  assert.ok(applyFarm(state, { op: 'harvest-all' }, later).event);
+  assert.equal(state.growth.farm.products.sunflower, 6);
+  assert.ok(applyFarm(state, { op: 'harvest-all' }, later + growMs * 2.25).event);
+  assert.equal(state.growth.farm.products.sunflower, 6 + 3 + 5 + 8);
+  assert.equal(state.growth.materials.flower, 6 + 3 + 5 + 8);
+  assert.ok(state.growth.farm.plots.every(p => p === null));
+});
+
+test('一键播种仅填空地，未解锁、报价变化或余额不足都不扣款，土地时间叠加设施与温室', () => {
+  const state = makeState();
+  const sow = (crop, quote) => applyFarm(state, { op: 'plant-all', crop, quote }, NOW);
+  assert.ok(sow('grape').error);
+  const stale = plantingPlan(state.growth.farm, CROPS.wheat).quote;
+  assert.ok(applyFarm(state, { op: 'plant', slot: 2, crop: 'carrot' }, NOW).event);
+  assert.ok(applyFarm(state, { op: 'buy-soil', slot: 1, soil: 'black' }, NOW).event);
+  const balance = 1000 - CROPS.carrot.seedCost - SOILS.black.price;
+  assert.ok(sow('wheat', stale).error);
+  assert.equal(state.coins, balance);
+  const { quote, cost } = plantingPlan(state.growth.farm, CROPS.wheat);
+  assert.equal(cost, 8 * CROPS.wheat.seedCost);
+  state.coins = cost - 1;
+  assert.ok(sow('wheat', quote).error);
+  assert.equal(state.coins, cost - 1);
+  assert.equal(state.growth.farm.plots.filter(Boolean).length, 1);
+  state.growth.estate.upgrades.farm = 2;
+  state.growth.entertainment.pocket.greenhouse = true;
+  state.coins = cost;
+  assert.ok(sow('wheat', quote).event);
+  assert.equal(state.coins, 0);
+  const plots = state.growth.farm.plots;
+  assert.equal(plots[1].readyAt - NOW, Math.round(CROPS.wheat.growMs * 2 * .92 * .8));
+  assert.equal(plots[2].crop, 'carrot');
+  assert.equal(plots[2].readyAt - NOW, CROPS.carrot.growMs);
+  assert.ok(sow('wheat').error);
+});
 
 test('每种水果都需解锁；旧存档已种的草莓仍可收获', () => {
   const state = makeState();
