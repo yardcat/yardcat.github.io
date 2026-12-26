@@ -167,12 +167,15 @@ export function createFarm(scene, hooks) {
 
   async function run(payload) {
     if (busy || !snapshot) return;
+    const farmScroll = farmDialog?.open ? { top: farmBody.scrollTop, pane: farmPane } : null;
     busy = true;
     try {
       const res = await treasure().farm(payload, activeStatus());
       if (res?.growthEvent?.message) showMsg(res.growthEvent.message);
       return res;
     } finally {
+      // 操作响应会同步快照并重建菜单；请求前的位置不受中途重绘影响。
+      if (farmScroll && farmDialog.open && farmPane === farmScroll.pane) farmBody.scrollTop = farmScroll.top;
       busy = false;
     }
   }
