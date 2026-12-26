@@ -219,7 +219,7 @@ button {
     animation: bunker-swing var(--lamp-period) ease-in-out infinite;
   }
 
-  #bunker-room:not(:empty) ~ #bunker-shadows {
+  #bunker-room.has-lamp ~ #bunker-shadows {
     animation: bunker-shadow var(--lamp-period) ease-in-out infinite;
   }
 
@@ -275,8 +275,10 @@ button {
     animation: bunker-dust 8.6s linear infinite;
   }
 
-  .lamp-dust circle:nth-child(even) { --drift: -4px; animation-duration: 7.2s; }
-  .lamp-dust circle:nth-child(3n) { animation-duration: 10.3s; }
+  .lamp-dust circle:nth-child(even) { --drift: -4px; }
+  .lamp-dust circle:nth-child(3n) { --drift: 1.8px; }
+  .lamp-dust circle:nth-child(n + 5) { animation-duration: 7.2s; }
+  .lamp-dust circle:nth-child(n + 9) { animation-duration: 10.3s; }
   .lamp-dust circle:nth-child(4n + 1) { animation-delay: -1.7s; }
   .lamp-dust circle:nth-child(4n + 2) { animation-delay: -3.8s; }
   .lamp-dust circle:nth-child(4n + 3) { animation-delay: -6.2s; }

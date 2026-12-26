@@ -1267,7 +1267,8 @@
   let displayedProps = [];
   function drawProps() {
     const keys = bunkerProps.map(([id]) => {
-      if (id === 'soup' || id === 'water' ? state[id] > 0 : hasItem(id)) return id;
+      const present = id === 'soup' || id === 'water' ? state[id] > 0 : hasItem(id);
+      if (present) return id;
       const broken = DATA.ITEMS[id]?.breakableTo;
       return broken && hasItem(broken) ? broken : null;
     });
@@ -1331,7 +1332,7 @@
 
   function drawBunkerMember({ id, name, ground, marks }, center) {
     const scale = .48;
-    const key = placeFigure(id, center, ground, scale);
+    const figureKey = placeFigure(id, center, ground, scale);
     const label = castElement('text', { x: center, y: ground + 14, class: 'bunker-name' });
     label.textContent = name;
 
@@ -1339,7 +1340,7 @@
     const cols = Math.min(marks.length, 2);
     const width = cols * 16 + 4;
     const height = Math.ceil(marks.length / cols) * 16 + 4;
-    const top = ground - (figureHeights[key] || 205) * scale - height - 3.5;
+    const top = ground - (figureHeights[figureKey] || 205) * scale - height - 3.5;
     castElement('rect', {
       x: center - width / 2, y: top, width, height, rx: 7,
       fill: '#fff0c7', stroke: '#493225', 'stroke-width': 1.3,

@@ -103,6 +103,7 @@
     room.setAttribute('width', 360);
     room.setAttribute('height', 200);
     host.replaceChildren(room);
+    host.classList.add('has-lamp');
   }
 
   // 每个角色只挂载自己的图层，脚底都在第 210 行，身高不同也能踩在同一块地面上。
