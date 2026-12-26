@@ -191,12 +191,93 @@ button {
   flex-shrink: 0;
 }
 
-.bunker-svg {
+.bunker-svg,
+.event-picture:not([hidden]) {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 9 / 5;
   max-height: min(34dvh, 236px);
+}
+
+.event-picture {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse, #ebcc8e, #805739 75%, #493024);
+  pointer-events: none;
+}
+
+.event-picture > svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.event-picture > svg:not(.survival-icon) {
+  width: 100%;
+  height: 100%;
+}
+
+/* 地下室仍保留在原位，选择完成时继续播放跨天、归队等一次性动作。 */
+.event-picture:not([hidden]) + .bunker-svg {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .event-picture .ev-pulse { animation: story-light 2.2s ease-in-out infinite; }
+  .event-picture .ev-float { animation: story-float 3.8s ease-in-out infinite; }
+  .event-picture .ev-knock { animation: story-knock 3.4s ease-in-out infinite; }
+  .event-picture .ev-drop { animation: story-drop 1.7s ease-in infinite; }
+  .event-picture .ev-ripple {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: story-ripple 1.7s ease-out infinite;
+  }
+  .event-picture .ev-drift { animation: story-drift 4s ease-in-out infinite; }
+  .event-picture .ev-turn {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: story-turn 9s linear infinite;
+  }
+  .event-picture .ev-blink {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: story-blink 5.1s ease-in-out infinite;
+  }
+  .event-picture.is-paused * { animation-play-state: paused !important; }
+  @keyframes story-light {
+    0%, 100% { opacity: .45; }
+    38%, 64% { opacity: 1; }
+  }
+  @keyframes story-float {
+    50% { transform: translateY(-4px); }
+  }
+  @keyframes story-knock {
+    0%, 20%, 40%, 100% { transform: none; }
+    6%, 26% { transform: translateX(7px); }
+    9%, 29% { transform: translateX(-2px); }
+  }
+  @keyframes story-drop {
+    0% { opacity: 0; transform: translateY(-13px) scaleY(.96); }
+    22%, 53% { opacity: 1; }
+    56%, 100% { opacity: 0; transform: translateY(40px); }
+  }
+  @keyframes story-ripple {
+    0%, 52% { opacity: 0; transform: scale(.4); }
+    57% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.35); }
+  }
+  @keyframes story-drift {
+    50% { transform: translate(7px, -5px); }
+  }
+  @keyframes story-turn { to { transform: rotate(360deg); } }
+  @keyframes story-blink {
+    0%, 90%, 96%, 100% { transform: none; }
+    93% { transform: scaleY(.08); }
+  }
 }
 
 .bunker-name {
@@ -233,8 +314,27 @@ button {
   }
 
   @keyframes bunker-shadow {
-    0%, 100% { transform: translateX(-1.6px); }
-    50% { transform: translateX(1.6px); }
+    0%, 100% { transform: translateX(-2.2px); }
+    50% { transform: translateX(2.2px); }
+  }
+
+  .bunker-svg .beam-core {
+    transform-origin: 180px 27px;
+    animation: bunker-beam-breath 4.8s ease-in-out infinite;
+  }
+
+  @keyframes bunker-beam-breath {
+    0%, 100% { opacity: .9; transform: scaleX(1); }
+    50% { opacity: 1; transform: scaleX(1.045); }
+  }
+
+  .bunker-svg .vent-ray {
+    animation: bunker-vent 9.5s ease-in-out infinite;
+  }
+
+  @keyframes bunker-vent {
+    0%, 100% { opacity: .35; }
+    50% { opacity: .82; }
   }
 
   @keyframes bunker-light {
@@ -272,24 +372,54 @@ button {
 
   .bunker-svg .lamp-dust circle {
     --drift: 3px;
+    --rise: -18px;
     animation: bunker-dust 8.6s linear infinite;
   }
 
-  .lamp-dust circle:nth-child(even) { --drift: -4px; }
-  .lamp-dust circle:nth-child(3n) { --drift: 1.8px; }
+  .lamp-dust circle:nth-child(even) { --drift: -4.2px; }
+  .lamp-dust circle:nth-child(3n) { --drift: 2.2px; --rise: -22px; }
+  .lamp-dust circle:nth-child(5n) { --rise: -14px; animation-duration: 6.8s; }
   .lamp-dust circle:nth-child(n + 5) { animation-duration: 7.2s; }
   .lamp-dust circle:nth-child(n + 9) { animation-duration: 10.3s; }
+  .lamp-dust circle:nth-child(n + 13) { animation-duration: 9.1s; }
+  .lamp-dust circle:nth-child(n + 21) { animation-duration: 11.4s; --rise: -24px; }
   .lamp-dust circle:nth-child(4n + 1) { animation-delay: -1.7s; }
   .lamp-dust circle:nth-child(4n + 2) { animation-delay: -3.8s; }
   .lamp-dust circle:nth-child(4n + 3) { animation-delay: -6.2s; }
   .lamp-dust circle:nth-child(4n) { animation-delay: -8.3s; }
 
   @keyframes bunker-dust {
-    0% { transform: translate(0, 8px); opacity: 0; }
-    24% { transform: translate(var(--drift), 2px); opacity: .86; }
-    54% { transform: translate(0, -5px); opacity: .55; }
-    76% { transform: translate(calc(-1 * var(--drift)), -10px); opacity: .93; }
-    100% { transform: translate(0, -16px); opacity: 0; }
+    0% { transform: translate(0, 8px) scale(.85); opacity: 0; }
+    20% { transform: translate(var(--drift), 2px) scale(1.08); opacity: .92; }
+    46% { transform: translate(calc(var(--drift) * -.3), -5px) scale(.9); opacity: .48; }
+    72% { transform: translate(calc(-1 * var(--drift)), -11px) scale(1.12); opacity: .95; }
+    100% { transform: translate(0, var(--rise)) scale(.75); opacity: 0; }
+  }
+
+  /* 交互粒子迸发与波纹 */
+  .bunker-spark {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bunker-spark var(--dur, .68s) cubic-bezier(.16, .84, .32, 1) forwards;
+    pointer-events: none;
+  }
+
+  @keyframes bunker-spark {
+    0% { transform: translate(0, 0) scale(1.15); opacity: 1; }
+    70% { opacity: .88; }
+    100% { transform: translate(var(--dx, 0px), var(--dy, -16px)) scale(.2); opacity: 0; }
+  }
+
+  .bunker-ripple {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bunker-ripple .62s ease-out forwards;
+    pointer-events: none;
+  }
+
+  @keyframes bunker-ripple {
+    0% { transform: scale(.25); opacity: .85; }
+    100% { transform: scale(2.1); opacity: 0; }
   }
 
   /* 每人的呼吸、眨眼各有周期，负延时让进屋的第一帧也处于不同姿态。 */
@@ -380,6 +510,640 @@ button {
   }
 
   .bunker-svg.is-paused * { animation-play-state: paused !important; }
+}
+
+/* 每个姿势共用袖色与肤色。脚下定位、走路、上身和表情各用一层。 */
+.bunker-actor [data-figure] {
+  --skin: #ffcd95;
+  --sleeve: #507aa3;
+  --cuff: #89a9bc;
+  --pants: #56616a;
+  --shoe: #704631;
+}
+
+.bunker-actor [data-figure="dolores"] {
+  --sleeve: #ce5b3f;
+  --cuff: #ffe5ba;
+  --pants: #f5b17b;
+  --shoe: #874131;
+}
+
+.bunker-actor [data-figure^="mary_jane"] {
+  --sleeve: #f3ae37;
+  --cuff: #ffdc7e;
+  --pants: #466580;
+  --shoe: #b24431;
+}
+
+.bunker-actor [data-figure="timmy"] {
+  --sleeve: #8f9d54;
+  --cuff: #efbf65;
+  --pants: #ffca8e;
+  --shoe: #477491;
+}
+
+.bunker-actor [data-figure="mary_jane_mutant"] { --skin: #b7cd6c; }
+[data-figure="mary_jane_mutant"] :is(.mutant-glint, .mutant-fang) { display: inline; }
+[data-figure="mary_jane_mutant"] .idle-eyes { stroke: #36652b; }
+[data-figure="mary_jane_mutant"] .smile path:first-child { fill: #a1454e; }
+.bunker-actor .stance, .bunker-actor .head-turn { transform-box: fill-box; transform-origin: 50% 93%; }
+
+/* 口渴饥饿看实际配给，医疗效果在撤销时恢复。严重状态可并存，手臂只画一套。 */
+.bunker-actor[data-condition]:not([data-condition=""]) .smile { display: none; }
+.bunker-actor[data-condition]:not([data-condition=""], [data-action]) .dry-lips { display: inline; }
+.bunker-actor[data-condition~="thirst"] .head-turn { transform: translateY(3px) rotate(-5deg); }
+.bunker-actor[data-condition~="hunger"] .stance { transform: rotate(-5deg); }
+.bunker-actor[data-condition~="injured"] .stance { transform: rotate(5deg); }
+.bunker-actor[data-condition~="sick"] .sweat { display: inline; }
+.bunker-actor[data-condition~="fatigue"] .head-turn { transform: translateY(4px) rotate(6deg); }
+.bunker-actor:not([data-action]):is([data-condition~="hunger"], [data-condition~="injured"]) .arm-home,
+.bunker-actor:is([data-action="water"], [data-action="soup"]) .arm-home { display: none; }
+.bunker-actor[data-condition~="hunger"]:not([data-condition~="injured"], [data-action]) .hold-belly,
+.bunker-actor[data-condition~="injured"]:not([data-action]) .support-arm { display: inline; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 着急、生病、外出或进食时让日常小动作让位。 */
+  .bunker-actor [data-figure="ted"] { --habit: 17s; --habit-offset: -2.3s; }
+  .bunker-actor [data-figure="dolores"] { --habit: 19s; --habit-offset: -14.8s; }
+  .bunker-actor [data-figure="timmy"] { --habit: 14s; --habit-offset: -7.3s; }
+  .bunker-actor [data-figure^="mary_jane"] { --habit: 13s; --habit-offset: -10.4s; }
+
+  .at-ease :is(.push-glasses, .tidy-collar, .tip-cap) {
+    display: inline;
+    transform-box: fill-box;
+    transform-origin: 50% 90%;
+    animation: bunker-reach var(--habit) ease-in-out var(--habit-offset) infinite;
+  }
+
+  .at-ease :is([data-figure="ted"], [data-figure="dolores"]) .arm-home,
+  .at-ease .wave-arm {
+    animation: bunker-rest-arm var(--habit) linear var(--habit-offset) infinite;
+  }
+
+  .at-ease .specs { animation: bunker-specs var(--habit) ease var(--habit-offset) infinite; }
+  .at-ease [data-figure="ted"] .head-turn { animation: bunker-scan var(--habit) ease var(--habit-offset) infinite; }
+  .at-ease [data-figure="ted"] .gaze { animation: bunker-scan-eyes var(--habit) ease var(--habit-offset) infinite; }
+  .at-ease [data-figure="dolores"] .head-turn { animation: bunker-watch var(--habit) ease var(--habit-offset) infinite; }
+  .at-ease [data-figure="dolores"] .gaze { animation: bunker-look-down var(--habit) ease var(--habit-offset) infinite; }
+  .at-ease [data-figure^="mary_jane"] .head-turn { animation: bunker-tilt var(--habit) ease var(--habit-offset) infinite; }
+  .at-ease [data-figure^="mary_jane"] .stance { animation: bunker-rise var(--habit) ease var(--habit-offset) infinite; }
+  .at-ease [data-figure^="mary_jane"] .rest-legs {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: bunker-toes var(--habit) ease var(--habit-offset) infinite;
+  }
+
+  .at-ease [data-figure="timmy"] .stance { animation: bunker-shift 6.7s ease-in-out infinite; }
+  .at-ease .wave-arm {
+    transform-box: fill-box;
+    transform-origin: 14% 59%;
+    animation-name: bunker-wave;
+  }
+  .at-ease .cap {
+    transform-box: fill-box;
+    transform-origin: 32% 50%;
+    animation: bunker-cap var(--habit) ease var(--habit-offset) infinite;
+  }
+
+  @keyframes bunker-reach {
+    0%, 26%, 37%, 100% { opacity: 0; transform: rotate(-17deg) translateY(9px); }
+    27%, 36% { opacity: 1; transform: rotate(-6deg) translateY(4px); }
+    29%, 33.5% { opacity: 1; transform: rotate(1deg) translateY(-2px); }
+    31.5% { opacity: 1; transform: rotate(-2deg) translateY(1px); }
+  }
+  @keyframes bunker-rest-arm {
+    0%, 26%, 37%, 100% { opacity: 1; }
+    27%, 36% { opacity: 0; }
+  }
+  @keyframes bunker-specs {
+    0%, 27%, 36%, 100% { transform: translateY(0); }
+    29%, 33.5% { transform: translateY(-3px); }
+    32% { transform: translateY(-1px); }
+  }
+  @keyframes bunker-scan {
+    0%, 62%, 87%, 100% { transform: rotate(0); }
+    66%, 72% { transform: rotate(-5deg); }
+    76%, 82% { transform: rotate(5deg); }
+  }
+  @keyframes bunker-scan-eyes {
+    0%, 61%, 86%, 100% { transform: translateX(0); }
+    64%, 71% { transform: translateX(-3.5px); }
+    75%, 81% { transform: translateX(3.5px); }
+  }
+  @keyframes bunker-watch {
+    0%, 60%, 82%, 100% { transform: translate(0) rotate(0); }
+    65%, 76% { transform: translate(4px, 3px) rotate(8deg); }
+  }
+  @keyframes bunker-look-down {
+    0%, 59%, 82%, 100% { transform: translate(0); }
+    63%, 76% { transform: translate(3px, 2px); }
+  }
+  @keyframes bunker-tilt {
+    0%, 30%, 54%, 100% { transform: rotate(0); }
+    37%, 47% { transform: rotate(-9deg); }
+  }
+  @keyframes bunker-rise {
+    0%, 70%, 86%, 100% { transform: translateY(0); }
+    75%, 80% { transform: translateY(-5px); }
+  }
+  @keyframes bunker-toes {
+    0%, 70%, 86%, 100% { transform: scaleY(1); }
+    75%, 80% { transform: scaleY(1.07); }
+  }
+  @keyframes bunker-shift {
+    0%, 14%, 100% { transform: rotate(-2deg); }
+    49%, 66% { transform: rotate(2.5deg); }
+  }
+  @keyframes bunker-wave {
+    0%, 26%, 37%, 60%, 82%, 100% { opacity: 1; transform: rotate(0); }
+    27%, 36% { opacity: 0; }
+    64%, 70%, 76% { transform: rotate(-21deg); }
+    67%, 73%, 79% { transform: rotate(7deg); }
+  }
+  @keyframes bunker-cap {
+    0%, 27%, 36%, 100% { transform: rotate(0); }
+    30%, 33% { transform: rotate(-6deg); }
+  }
+
+  .bunker-actor [data-figure="mary_jane_mutant"] .mutant-glint { animation: bunker-glint 3.4s ease-in-out infinite; }
+  .bunker-actor [data-figure="mary_jane_mutant"] .mutant-dust { display: inline; }
+  .mutant-dust circle { animation: bunker-spores 5.4s ease-out infinite; }
+  .mutant-dust circle:nth-child(2) { animation-delay: -3.5s; }
+  .mutant-dust circle:nth-child(3) { animation-delay: -1.8s; }
+  @keyframes bunker-glint { 0%, 100% { opacity: .22; } 50% { opacity: .94; } }
+  @keyframes bunker-spores {
+    0%, 55%, 100% { opacity: 0; }
+    56% { opacity: 0; transform: translate(0, 10px); }
+    72% { opacity: 1; transform: translate(-4px, -7px); }
+    100% { transform: translate(4px, -38px); }
+  }
+
+  .bunker-actor.at-ease .dog-tongue {
+    transform-box: fill-box;
+    transform-origin: center top;
+    animation: bunker-pant .64s ease-in-out infinite;
+  }
+  .bunker-actor.at-ease .dog-head {
+    transform-box: fill-box;
+    transform-origin: 45% 89%;
+    animation: bunker-listen 10.8s ease-in-out infinite;
+  }
+  .bunker-actor.at-ease :is(.dog-ear, .dog-ear-back) {
+    transform-box: fill-box;
+    transform-origin: 70% 15%;
+    animation: bunker-twitch 7.4s ease-in-out infinite;
+  }
+  .bunker-actor.at-ease .dog-ear-back { animation-delay: -.12s; }
+  @keyframes bunker-pant { 50% { transform: scaleY(1.46); } }
+  @keyframes bunker-listen { 0%, 54%, 82%, 100% { transform: rotate(0); } 62%, 74% { transform: rotate(-12deg); } }
+  @keyframes bunker-twitch { 0%, 34%, 41%, 48%, 100% { transform: rotate(0); } 38%, 44% { transform: rotate(15deg); } }
+
+  .at-ease .cat-head, .at-ease .cat-eyes, .at-ease .cat-lids, .at-ease .cat-paw, .at-ease .cat-lick, .at-ease .cat-foot {
+    display: inline;
+    transform-box: fill-box;
+    transform-origin: 50% 95%;
+    animation: bunker-groom 12.6s ease-in-out -4s infinite;
+  }
+  .at-ease .cat-eyes { animation-name: bunker-squint; transform-origin: center; }
+  .at-ease .cat-lids { animation-name: bunker-cat-lids; }
+  .at-ease .cat-paw { animation-name: bunker-paw; }
+  .at-ease .cat-lick { animation-name: bunker-lick; transform-origin: center top; }
+  .at-ease .cat-foot { animation-name: bunker-hide-paw; }
+  @keyframes bunker-squint {
+    0%, 13%, 24%, 58%, 80%, 100% { opacity: 1; transform: scaleY(1); }
+    16%, 20%, 63%, 76% { opacity: 0; transform: scaleY(.1); }
+  }
+  @keyframes bunker-cat-lids { 0%, 13%, 24%, 58%, 80%, 100% { opacity: 0; } 16%, 20%, 63%, 76% { opacity: 1; } }
+  @keyframes bunker-groom { 0%, 58%, 80%, 100% { transform: rotate(0); } 64%, 75% { transform: translateY(5px) rotate(6deg); } }
+  @keyframes bunker-hide-paw { 0%, 57%, 81%, 100% { opacity: 1; } 62%, 77% { opacity: 0; } }
+  @keyframes bunker-paw {
+    0%, 57%, 81%, 100% { opacity: 0; transform: translate(-5px, 30px) rotate(-28deg); }
+    63%, 76% { opacity: 1; transform: translate(0) rotate(0); }
+  }
+  @keyframes bunker-lick {
+    0%, 63%, 68%, 72%, 76%, 100% { opacity: 0; transform: scaleY(.1); }
+    65%, 70%, 74% { opacity: 1; transform: scaleY(1.2); }
+  }
+}
+
+/* 延时沿用各人的呼吸相位。同一人可以同时流汗、发抖和护住伤臂。 */
+@media (prefers-reduced-motion: no-preference) {
+  .bunker-actor[data-condition~="thirst"] .parched {
+    display: inline;
+    transform-box: fill-box;
+    transform-origin: center top;
+    animation: bunker-lips 6.8s ease var(--phase) infinite;
+  }
+  .bunker-actor[data-condition~="hunger"] .hold-belly { animation: bunker-stomach 4.6s ease var(--phase) infinite; }
+  .bunker-actor[data-condition~="sick"] .sweat { animation: bunker-sweat 4.3s ease-in var(--phase) infinite; }
+  .bunker-actor[data-condition~="sick"] .idle-head { animation: bunker-cough 8s ease var(--phase) infinite; }
+  .bunker-actor[data-condition~="sick"] .cough { display: inline; animation: bunker-puff 8s ease var(--phase) infinite; }
+  .bunker-actor[data-condition~="injured"] .support-arm { animation: bunker-brace 5s ease var(--phase) infinite; }
+  .bunker-actor[data-condition~="fatigue"] .idle-eyes { animation: bunker-drowse 9s ease var(--phase) infinite; }
+  .bunker-actor[data-condition~="fatigue"] .idle-lids { animation: bunker-fall-asleep 9s ease var(--phase) infinite; }
+  .bunker-actor[data-condition~="fatigue"] .yawn {
+    display: inline;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bunker-yawn 9s ease var(--phase) infinite;
+  }
+  .bunker-actor[data-condition~="crazy"] .idle-breath { animation: bunker-shiver 2.7s ease-in-out var(--phase) infinite; }
+  .bunker-actor[data-condition~="crazy"] .gaze { animation: bunker-dart 3.1s ease-in-out var(--phase) infinite; }
+
+  @keyframes bunker-lips {
+    0%, 42%, 54%, 100% { opacity: 0; transform: translateX(-3px) scaleY(0); }
+    46% { opacity: 1; transform: translateX(-5px) scaleY(1.3); }
+    51% { opacity: 1; transform: translateX(3px) scaleY(1); }
+  }
+  @keyframes bunker-stomach { 0%, 32%, 63%, 100% { transform: translateY(0); } 46% { transform: translateY(-4px); } }
+  @keyframes bunker-sweat {
+    0%, 24% { transform: translate(0, -12px); opacity: 0; }
+    43%, 75% { opacity: 1; }
+    94%, 100% { transform: translate(5px, 10px); opacity: 0; }
+  }
+  @keyframes bunker-cough {
+    0%, 23%, 31%, 42%, 100% { transform: rotate(0); }
+    26%, 34% { transform: translate(-2px, 5px) rotate(-10deg); }
+  }
+  @keyframes bunker-puff {
+    0%, 25%, 33%, 41%, 100% { opacity: 0; }
+    26%, 34% { opacity: .9; transform: translate(0); }
+    31%, 40% { opacity: 0; transform: translate(-10px, 7px); }
+  }
+  @keyframes bunker-brace { 0%, 60%, 100% { transform: translate(0); } 78% { transform: translate(2px, -2px); } }
+  @keyframes bunker-drowse { 0%, 29%, 64%, 100% { opacity: 1; transform: scaleY(1); } 38%, 57% { opacity: 0; transform: scaleY(.1); } }
+  @keyframes bunker-fall-asleep { 0%, 29%, 64%, 100% { opacity: 0; } 38%, 57% { opacity: 1; } }
+  @keyframes bunker-yawn { 0%, 34%, 62%, 100% { opacity: 0; transform: scale(.2); } 43%, 53% { opacity: 1; transform: scale(1); } }
+  @keyframes bunker-shiver {
+    0%, 36%, 68%, 100% { transform: translate(0); }
+    40%, 48%, 56%, 64% { transform: translate(-1.7px, -1px); }
+    44%, 52%, 60% { transform: translate(1.7px, 0); }
+  }
+  @keyframes bunker-dart {
+    0%, 24%, 63%, 100% { transform: translate(0); }
+    27%, 45% { transform: translate(-4px, 1px); }
+    48%, 61%, 82%, 86% { transform: translate(3px, -2px); }
+  }
+
+  /* 同一角色连续分配时，外层每种动作有独立的结束信号。 */
+  .bunker-actor[data-action] { --meal: 1.22s; }
+  .bunker-actor[data-action] :is(.parched, .yawn, .cough, .sweat, .dry-lips, .smile) { display: none; }
+  .bunker-actor[data-action] :is(.head-turn, .stance) { transform: none; }
+  .bunker-actor[data-action] .idle-head { animation: none; }
+  .bunker-actor[data-action="water"] .cast-response { animation: bunker-drink var(--meal) ease; }
+  .bunker-actor[data-action="soup"] .cast-response { animation: bunker-eat var(--meal) ease; }
+  .bunker-actor[data-action="medkit"] .cast-response { animation: bunker-mend var(--meal) ease; }
+  .bunker-actor[data-action="water"] .bottle, .bunker-actor[data-action="soup"] .tin { display: inline; }
+  .bunker-actor:is([data-action="water"], [data-action="soup"]) .lift-arm { display: inline; animation: bunker-lift var(--meal) ease both; }
+  .bunker-actor:is([data-action="water"], [data-action="soup"]) .portion {
+    display: inline;
+    transform-box: fill-box;
+    transform-origin: 40% 4%;
+    animation: bunker-sip var(--meal) ease-in-out both;
+  }
+  .bunker-actor[data-action="soup"] .portion { animation-name: bunker-spoon; }
+  .bunker-actor[data-action="medkit"] .healing { display: inline; animation: bunker-heal var(--meal) ease-out both; }
+  .bunker-actor[data-action] .relief { display: inline; }
+  .bunker-actor[data-action="medkit"] .idle-eyes { animation: none; opacity: 0; }
+  .bunker-actor[data-action="medkit"] .idle-lids { animation: none; opacity: 1; }
+  .prop-pulse { transform-box: fill-box; transform-origin: center bottom; animation: bunker-prop .48s ease-out both; }
+  .bunker-svg.is-dawn .day-shade { animation: bunker-day .82s ease-in-out both; }
+
+  @keyframes bunker-drink { 28%, 66% { transform: translateY(-1px) rotate(1.6deg); } }
+  @keyframes bunker-eat { 32%, 65% { transform: rotate(-1.5deg); } }
+  @keyframes bunker-mend { 42% { transform: translateY(-2px); } }
+  @keyframes bunker-lift { 0%, 100% { transform: translateY(12px); } 30%, 70% { transform: translateY(0); } }
+  @keyframes bunker-sip {
+    0%, 100% { transform: translate(-21px, 17px) rotate(12deg); opacity: 0; }
+    12%, 88% { opacity: 1; }
+    34%, 65% { transform: translate(0) rotate(73deg); }
+    49% { transform: translate(0) rotate(83deg); }
+  }
+  @keyframes bunker-spoon {
+    0%, 100% { transform: translate(-20px, 23px) rotate(0); opacity: 0; }
+    12%, 88% { opacity: 1; }
+    33%, 65% { transform: translate(-4px, 4px) rotate(48deg); }
+    48% { transform: translate(-4px, 3px) rotate(57deg); }
+  }
+  @keyframes bunker-heal {
+    0% { opacity: 0; transform: translateY(34px); }
+    20%, 68% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-28px); }
+  }
+  @keyframes bunker-prop {
+    0% { opacity: 1; }
+    32% { transform: translateY(-4px) scale(1.2); opacity: 1; }
+    60% { transform: translateY(0) scale(.95); }
+    100% { opacity: 0; transform: translateY(-1px) scale(1); }
+  }
+  @keyframes bunker-day { 0% { opacity: 0; } 33% { opacity: .65; } }
+}
+
+/* 门闩上的挂锁与门板共用左侧铰链。通行结束再让敲门动效接管。 */
+.bunker-svg .door-slab, .bunker-svg [data-prop="lock"] { transform-origin: 140px 90px; }
+.bunker-svg .door-wheel { transform-box: fill-box; transform-origin: center; }
+.bunker-svg.in-passage .passage-view { display: inline; }
+.bunker-svg.in-passage .await-arrival { opacity: 0; }
+.bunker-svg.in-passage[data-event] :is(.door-leak, .knock-lines) { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bunker-svg { --trip-length: 1.68s; }
+  .bunker-svg.in-passage :is(.door-slab, [data-prop="lock"]) {
+    animation: bunker-unseal var(--trip-length) ease-in-out both;
+  }
+  .bunker-svg.in-passage .door-wheel { animation: bunker-unlock var(--trip-length) ease-in-out both; }
+  .bunker-actor[data-trip] .cast-path { animation: bunker-arrive var(--trip-length) ease-in-out both; }
+  .bunker-actor[data-trip="out"] .cast-path { animation-name: bunker-depart; }
+  .bunker-actor[data-trip] .cast-step { animation: bunker-step .28s ease-in-out 6; }
+  .bunker-actor[data-trip="pet"] .cast-step { animation: bunker-bound .21s ease-in-out 8; }
+  .bunker-actor[data-trip="pet"] .cast-response { transform: scaleX(-1); }
+  .bunker-actor[data-trip="pet"] .sitting-body { display: none; }
+  .bunker-actor[data-trip="pet"] .running-body { display: inline; --fur: #d99043; }
+  .bunker-actor[data-trip="pet"] [data-figure="sharikov"] .running-body { --fur: #41322f; }
+  .bunker-actor[data-trip="pet"] :is(.dog-head, .cat-head) {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: translate(19px, 12px) rotate(6deg) scale(.88);
+  }
+  .bunker-actor[data-trip="pet"] :is(.near-paws, .far-paws) {
+    transform-box: fill-box;
+    transform-origin: 50% 10%;
+    animation: bunker-paws .42s ease-in-out 4;
+  }
+  .bunker-actor[data-trip="pet"] .far-paws { animation-direction: reverse; }
+  .bunker-actor[data-trip] :is(.walking-shadow, .walking-legs),
+  .bunker-actor[data-trip="return"] .travel-pack { display: inline; }
+  .bunker-actor[data-trip] .rest-legs { display: none; }
+  .bunker-actor[data-trip] :is(.left-leg, .right-leg) {
+    transform-box: fill-box;
+    transform-origin: 50% 4%;
+    animation: bunker-stride .56s ease-in-out 3;
+  }
+  .bunker-actor[data-trip] .right-leg { animation-direction: reverse; }
+  .bunker-actor[data-trip="return"] .travel-pack { animation: bunker-pack .28s ease-in-out 6; }
+  @keyframes bunker-unseal {
+    0%, 13%, 100% { transform: scaleX(1) skewY(0); }
+    37%, 76% { transform: scaleX(.22) skewY(-4deg); }
+  }
+  @keyframes bunker-unlock {
+    0%, 100% { transform: rotate(0); }
+    18%, 82% { transform: rotate(118deg); }
+  }
+  @keyframes bunker-arrive {
+    0%, 25% { transform: translate(var(--to-door-x), var(--to-door-y)) scale(.69); opacity: 0; }
+    39% { opacity: 1; }
+    93%, 100% { transform: translate(0) scale(1); opacity: 1; }
+  }
+  @keyframes bunker-depart {
+    0% { transform: translate(0) scale(1); opacity: 1; }
+    60% { opacity: 1; }
+    78%, 100% { transform: translate(var(--to-door-x), var(--to-door-y)) scale(.69); opacity: 0; }
+  }
+  @keyframes bunker-step { 50% { transform: translateY(-2.4px); } }
+  @keyframes bunker-paws {
+    0%, 50%, 100% { transform: skewX(0); }
+    25% { transform: skewX(24deg) translateY(-4px); }
+    75% { transform: skewX(-22deg); }
+  }
+  @keyframes bunker-bound {
+    0%, 100% { transform: translateY(0) rotate(0); }
+    32% { transform: translateY(-5px) rotate(-5deg); }
+    70% { transform: translateY(-2.6px) rotate(4deg); }
+  }
+  @keyframes bunker-stride {
+    0%, 50%, 100% { transform: rotate(0); }
+    25% { transform: rotate(14deg) translateY(-4px); }
+    75% { transform: rotate(-13deg); }
+  }
+  @keyframes bunker-pack { 50% { transform: translate(-3px, 3px) rotate(-2deg); } }
+}
+
+/* 仅待决定的事件占用场景。关闭动态效果时保留门缝、漏点等静态线索。 */
+.bunker-svg[data-event="rescue"] .door-leak,
+.bunker-svg[data-event="radiation"] :is(.fallout, .door-leak),
+.bunker-svg[data-event="leak"] .leaking-pipe,
+.bunker-svg[data-event="roaches"] .pest-run,
+.bunker-svg[data-event="spider"] .spider-visit,
+.bunker-svg[data-event="soup"] .strange-can,
+.bunker-svg[data-event="note"] .door-note,
+.bunker-svg[data-event="music"] .music-notes,
+.bunker-svg[data-event="cat"] .visitor-hint,
+.bunker-svg[data-event="dog"] .knock-lines,
+.bunker-svg.is-knock .knock-lines,
+.bunker-svg[data-event="raid"] .watchful { display: inline; }
+.bunker-svg[data-event="raid"] :is(.dog-tongue, .dog-smile) { display: none; }
+.bunker-svg[data-event="raid"] .dog-head { transform: translate(3px, -6px); }
+.bunker-svg[data-event="raid"] .dog-ear { transform-box: fill-box; transform-origin: right top; transform: rotate(18deg); }
+.bunker-svg[data-event="raid"] .dog-tail { animation: none; transform: rotate(15deg); }
+.bunker-svg[data-event="raid"] .bunker-actor:not([data-action], [data-trip]) .head-turn {
+  transform: translateX(calc(5px * var(--look))) rotate(calc(7deg * var(--look)));
+}
+.bunker-svg[data-event="raid"] .bunker-actor:not([data-action], [data-trip]) .gaze {
+  transform: translateX(calc(3px * var(--look)));
+}
+.bunker-svg[data-event="radiation"] .door-leak { stroke: #c5ff79; }
+.bunker-svg[data-event="radiation"] .door-leak path + path { fill: #a6fa70; }
+.bunker-svg[data-event="night"] .day-shade { opacity: .34; }
+.bunker-svg .radio-lamp { opacity: .58; }
+.bunker-svg.is-broadcast .radio-lamp { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bunker-svg .pipe-steam { animation: bunker-steam 21s ease-out -14s infinite; }
+  .bunker-svg .radio-lamp { animation: bunker-tuner 11.7s ease -1.2s infinite; }
+  .bunker-svg.is-broadcast .radio-lamp { animation: bunker-message .84s ease-in-out infinite; }
+  .bunker-svg:not(.in-passage).is-knock .door-wheel { animation: bunker-knock 4.8s ease-in-out infinite; }
+  .bunker-svg:not(.in-passage) .knock-lines { animation: bunker-knock-lines 4.8s ease-in-out infinite; }
+  .bunker-svg:not(.in-passage)[data-event="raid"] :is(.door-impact, [data-prop="lock"]) {
+    animation: bunker-impact 4.8s ease-in-out infinite;
+  }
+  .bunker-svg[data-event="raid"] .dog-head { animation: bunker-alert 4.8s ease-in-out infinite; }
+  .bunker-svg[data-event="raid"] .knock-lines { stroke: #ff9e55; stroke-width: 3.2; }
+  .bunker-svg[data-event="radiation"] .gauge-needle { animation: bunker-pressure 1.8s ease-in-out infinite; }
+  .bunker-svg[data-event="radiation"] .dust-plume { animation: bunker-plume 4.4s ease-out infinite; }
+  .bunker-svg[data-event="radiation"] .door-leak { animation: bunker-seep 3.4s ease-in-out infinite; }
+  .bunker-svg[data-event="rescue"] .door-leak { animation: bunker-seep 1.8s ease-in-out infinite; }
+  .bunker-svg[data-event="rescue"] .door-leak path + path { animation: bunker-sweep 4s ease-in-out infinite; }
+  .bunker-svg .pipe-drop { animation: bunker-leak 1.75s ease-in infinite; }
+  .bunker-svg .drop-splash { animation: bunker-splash 1.75s linear infinite; }
+  .bunker-svg .water-ring { transform-box: fill-box; transform-origin: center; animation: bunker-ring 1.75s ease-out infinite; }
+  .bunker-svg .roach { animation: bunker-scurry 4.7s linear infinite; }
+  .bunker-svg .roach:nth-child(2) { animation-delay: -1.8s; animation-duration: 3.7s; }
+  .bunker-svg .roach:nth-child(3) { animation-delay: -.6s; animation-duration: 5.3s; }
+  .bunker-svg .web-spider { animation: bunker-web 4.2s ease-in-out infinite; }
+  .bunker-svg .soup-vapor { animation: bunker-vapor 2s ease-in-out infinite; }
+  .bunker-svg .door-note { animation: bunker-paper 1.6s ease-out both; }
+  .bunker-svg .visitor-hint { animation: bunker-hint 3.3s ease-in-out infinite; }
+  .bunker-svg .music-notes { animation: bunker-notes 3s ease-out infinite; }
+
+  @keyframes bunker-steam {
+    0%, 87% { transform: translate(1px, 0) scale(.25); opacity: 0; }
+    90% { transform: translate(9px, 4px) scale(.6); opacity: .78; }
+    100% { transform: translate(29px, -5px) scale(1.25); opacity: 0; }
+  }
+  @keyframes bunker-tuner {
+    0%, 12%, 21%, 47%, 56%, 61%, 84%, 100% { opacity: .1; }
+    15%, 51%, 58%, 88% { opacity: .94; }
+  }
+  @keyframes bunker-message { 0%, 100% { opacity: .24; } 46% { opacity: 1; } }
+  @keyframes bunker-knock {
+    0%, 12%, 21%, 43%, 100% { transform: rotate(0); }
+    5%, 16% { transform: rotate(13deg); }
+    9%, 19% { transform: rotate(-7deg); }
+    34% { transform: rotate(22deg); }
+  }
+  @keyframes bunker-knock-lines {
+    0%, 10%, 21%, 42%, 100% { opacity: 0; }
+    5%, 16%, 35% { opacity: 1; }
+  }
+  @keyframes bunker-impact {
+    0%, 9%, 21%, 41%, 100% { transform: translate(0); }
+    4%, 15%, 34% { transform: translate(2.1px, -1px); }
+    6%, 17%, 36% { transform: translate(-1.8px, 1px); }
+    7%, 19%, 38% { transform: translate(1px, 0); }
+  }
+  @keyframes bunker-alert {
+    0%, 14%, 25%, 47%, 100% { transform: translate(3px, -5px); }
+    9%, 20%, 39% { transform: translate(8px, -12px); }
+  }
+  @keyframes bunker-pressure {
+    0%, 100% { transform: rotate(-23deg); }
+    24%, 53% { transform: rotate(37deg); }
+    32% { transform: rotate(21deg); }
+    79% { transform: rotate(-13deg); }
+  }
+  @keyframes bunker-plume {
+    0% { transform: translate(-9px, -7px); opacity: 0; }
+    18%, 57% { opacity: 1; }
+    100% { transform: translate(28px, 34px); opacity: 0; }
+  }
+  @keyframes bunker-seep { 0%, 100% { opacity: .52; } 50% { opacity: 1; } }
+  @keyframes bunker-sweep { 0%, 100% { transform: translateY(-5px); } 50% { transform: translateY(12px); } }
+  @keyframes bunker-leak {
+    0%, 17% { transform: translateY(-4px); opacity: 0; }
+    35% { transform: translateY(0); opacity: 1; }
+    61% { transform: translateY(53px); opacity: 1; }
+    62%, 100% { transform: translateY(53px); opacity: 0; }
+  }
+  @keyframes bunker-splash { 0%, 60%, 78%, 100% { opacity: 0; } 64% { opacity: 1; } 78% { transform: translateY(-4px); } }
+  @keyframes bunker-ring {
+    0%, 60% { opacity: 0; transform: scale(.2); }
+    65% { opacity: 1; }
+    100% { transform: scale(1.7); opacity: 0; }
+  }
+  @keyframes bunker-scurry {
+    0%, 13% { transform: translate(0, -3px); opacity: 0; }
+    16% { opacity: 1; }
+    29% { transform: translate(28px, 4px); }
+    35% { transform: translate(28px, 3px); }
+    45% { transform: translate(49px, -3px); opacity: 1; }
+    57%, 100% { transform: translate(82px, 6px); opacity: 0; }
+  }
+  @keyframes bunker-web { 50% { transform: translate(2px, -15px); } }
+  @keyframes bunker-vapor { 0%, 100% { opacity: 0; } 55% { opacity: .95; } 100% { transform: translateY(-9px); } }
+  @keyframes bunker-paper { from { transform: translateY(-10px); opacity: 0; } 60% { opacity: 1; } }
+  @keyframes bunker-hint { 0%, 40%, 65%, 100% { opacity: 0; } 21%, 52% { opacity: 1; } }
+  @keyframes bunker-notes {
+    0% { opacity: 0; transform: translateY(11px); }
+    36%, 68% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-13px); }
+  }
+}
+
+/* 结局卡直接容纳这一局的地下室，动画与评级、再来一局同时可见。 */
+#dialog-end {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#end-card { position: relative; gap: 6px; padding: 10px 13px 13px; }
+#end-scene {
+  overflow: hidden;
+  background: #463426;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+#end-scene .bunker-svg { max-height: 27dvh; }
+#end-badge {
+  position: absolute;
+  top: 14px;
+  right: 17px;
+  transform: rotate(8deg);
+  pointer-events: none;
+}
+#end-badge .survival-icon { width: clamp(42px, 7.5dvh, 60px); }
+#end-card .menu-stack { margin-top: 3px; }
+#end-card .end-roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+#end-card .end-roster > div { font-size: 12px; }
+#end-card .end-roster .survival-icon { width: 23px; height: 23px; }
+
+.bunker-svg[data-ending]:not([data-ending="wipe"]) :is(.passage-view, .cheer-arm, .relief),
+.bunker-svg[data-ending="twins"] .vista.twins,
+.bunker-svg[data-ending="agent"] .vista.agent,
+.bunker-svg[data-ending="cats"] .vista.cats,
+.bunker-svg[data-ending="icecream"] :is(.vista.icecream, .music-notes),
+.bunker-svg[data-ending="rescue"] .sun-path,
+.bunker-svg[data-ending="twins"] .sun-path { display: inline; }
+.bunker-svg[data-ending] :is(.arm-home, .dry-lips, .smile, .sweat, .support-arm, .hold-belly, .cough, .yawn, .parched),
+.bunker-svg[data-ending] [data-prop="lock"] { display: none; }
+.bunker-svg[data-ending]:not([data-ending="wipe"]) .door-slab { transform: scaleX(.065) skewY(-5deg); }
+.bunker-svg[data-ending="agent"] .day-shade { fill: #17224e; opacity: .21; }
+.bunker-svg[data-ending="wipe"] .day-shade { fill: #141624; opacity: .84; }
+.bunker-svg[data-ending="wipe"] :is(.room-glow, .radio-lamp) { opacity: 0; }
+.bunker-svg[data-ending="wipe"] :is(.lamp-dust, .pipe-steam, .vent-ray) { display: none; }
+.bunker-svg[data-ending="wipe"] * { animation: none; }
+/* 从结局卡回到主页后保留最终姿势，移动 SVG 时避免重播开门。 */
+.bunker-view .bunker-svg[data-ending] * { animation: none !important; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bunker-svg[data-ending]:not([data-ending="wipe"]) .door-wheel { animation: bunker-turn-wheel .68s ease-in-out both; }
+  .bunker-svg[data-ending]:not([data-ending="wipe"]) .door-slab { animation: bunker-open 1.5s ease-in-out both; }
+  .bunker-svg[data-ending] .sun-path { animation: bunker-rays 2.3s ease-out both; }
+  .bunker-svg[data-ending] .cheer-arm {
+    transform-box: fill-box;
+    transform-origin: right bottom;
+    animation: bunker-hooray 1.6s ease-in-out .82s both;
+  }
+  .bunker-svg[data-ending] .cast-step { animation: bunker-cheer 1.4s ease-in-out .88s both; }
+  .bunker-svg[data-ending] .bunker-actor:nth-child(even) .cast-step { animation-delay: 1.06s; }
+  .bunker-svg[data-ending="twins"] .vista.twins { animation: bunker-meet 1.6s ease-out both; }
+  .bunker-svg[data-ending="agent"] .search-beam { transform-origin: 146px 47px; animation: bunker-search 2.8s ease-in-out both; }
+  .bunker-svg[data-ending="cats"] .vista.cats { animation: bunker-crowd 2s ease both; }
+  .bunker-svg[data-ending="icecream"] .vista.icecream { animation: bunker-van 2.4s ease-out both; }
+  .bunker-svg[data-ending="wipe"] .room-glow { animation: bunker-fade-out 2.45s ease-out both; }
+  .bunker-svg[data-ending="wipe"] .day-shade { animation: bunker-lights-out 2.65s ease-in-out both; }
+  .bunker-svg[data-ending]:not([data-ending="wipe"]) .day-shade { animation: bunker-finale 3s ease-in-out both; }
+  .bunker-svg[data-ending="wipe"] .cast-step { animation: none; }
+  @keyframes bunker-turn-wheel { from { transform: rotate(0); } to { transform: rotate(-150deg); } }
+  @keyframes bunker-open {
+    0%, 34% { transform: scaleX(1); }
+    87% { transform: scaleX(.04) skewY(-6deg); }
+    100% { transform: scaleX(.065) skewY(-5deg); }
+  }
+  @keyframes bunker-rays { 0%, 30% { opacity: 0; } 66% { opacity: 1; } 100% { opacity: .76; } }
+  @keyframes bunker-hooray {
+    0% { transform: rotate(-120deg); }
+    25%, 65%, 100% { transform: rotate(-6deg); }
+    46%, 84% { transform: rotate(18deg); }
+  }
+  @keyframes bunker-cheer {
+    0%, 40%, 76%, 100% { transform: translateY(0); }
+    21% { transform: translateY(-8px); }
+    58% { transform: translateY(-5px); }
+    88% { transform: translateY(-2px); }
+  }
+  @keyframes bunker-meet {
+    0%, 34% { transform: translate(180px, 111px); }
+    80% { transform: translate(180px, 72px); }
+    100% { transform: translate(180px, 76px); }
+  }
+  @keyframes bunker-search { 0%, 28% { transform: rotate(19deg); } 65% { transform: rotate(-20deg); } 100% { transform: rotate(-3deg); } }
+  @keyframes bunker-crowd { 0%, 37% { transform: translateY(50px); } 71% { transform: translateY(-3px); } 100% { transform: translateY(0); } }
+  @keyframes bunker-van { 0%, 32% { transform: translateX(-76px); } 87% { transform: translateX(2px); } 100% { transform: translateX(0); } }
+  @keyframes bunker-fade-out { 0% { opacity: 1; } 46% { opacity: .6; } 54% { opacity: .77; } 100% { opacity: 0; } }
+  @keyframes bunker-lights-out { 0% { opacity: 0; } 100% { opacity: .84; } }
+  @keyframes bunker-finale { 0% { opacity: .32; } 46% { opacity: 0; } }
 }
 
 .gear-strip {
@@ -527,7 +1291,13 @@ button {
   white-space: nowrap;
 }
 
-.next-day-btn:active {
+.next-day-btn:disabled {
+  background: var(--paper-alt);
+  color: var(--ink-soft);
+  box-shadow: none;
+}
+
+.next-day-btn:enabled:active {
   transform: translateY(1.5px);
   box-shadow: none;
 }
@@ -1010,6 +1780,22 @@ button {
   padding-block: 4px;
 }
 
+#diff-picker {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#diff-picker button {
+  grid-column: span 2;
+  padding: 6px 2px;
+}
+
+#diff-picker button:nth-child(4),
+#diff-picker button:nth-child(5) {
+  grid-column: span 3;
+}
+
 #diff-picker .survival-icon {
   margin-right: 4px;
 }
@@ -1417,16 +2203,199 @@ button {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 8px;
+  padding: 6px 8px;
   background: #fff;
   border: 1.2px solid rgba(45, 41, 36, 0.25);
-  border-radius: 8px;
+  border-radius: 9px;
   font-size: 12px;
 }
 
 .top-record-row.is-win {
   background: #fff8de;
   border-color: #c28d22;
+}
+
+.home-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.home-action-row .ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 0;
+}
+
+.grade-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ink);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  flex-shrink: 0;
+  box-shadow: 0 1.5px 0 rgba(43, 38, 33, 0.35);
+}
+
+.grade-S { background: linear-gradient(135deg, #c64b8c 0%, #e09f2d 100%); }
+.grade-A { background: #d68b21; }
+.grade-B { background: #4f7a49; }
+.grade-C { background: #4f7b96; }
+.grade-D { background: #8a7f72; }
+
+.tr-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.tr-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+
+.tr-score {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--rust);
+  white-space: nowrap;
+}
+
+.records-formula {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed #c8bc9e;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.end-meta-rating {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+/* 成就弹窗 */
+.ach-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ach-summary .records-status {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.ach-bar-track {
+  flex: 1;
+  height: 8px;
+  background: #dfd6be;
+  border: 1.2px solid var(--ink);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ach-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--olive), var(--gold));
+  transition: width 0.25s ease;
+}
+
+.ach-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(56dvh, 420px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.ach-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(45, 41, 36, 0.35);
+  background: #f5efe0;
+}
+
+.ach-card.is-unlocked {
+  border-style: solid;
+  border-color: #c28d22;
+  background: #fff8de;
+}
+
+.ach-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.2px solid rgba(45, 41, 36, 0.2);
+  flex-shrink: 0;
+}
+
+.ach-card:not(.is-unlocked) .ach-icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.ach-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ach-name {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.ach-card:not(.is-unlocked) .ach-name {
+  color: var(--ink-soft);
+}
+
+.ach-desc {
+  font-size: 11px;
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+
+.ach-flag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #9e6c0d;
+  white-space: nowrap;
+}
+
+.ach-card:not(.is-unlocked) .ach-flag {
+  color: #8f8578;
 }
 
 .tr-rank {
@@ -1441,7 +2410,8 @@ button {
 
 .tr-days {
   flex: none;
-  font-weight: 900;
+  font-size: 11px;
+  font-weight: 850;
   color: var(--ink);
   white-space: nowrap;
 }

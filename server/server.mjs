@@ -113,7 +113,7 @@ const SURVIVAL_ASSETS = new Set([
   '/survival', '/survival/', '/survival/index.html',
   '/survival/style.css', '/survival/data.js', '/survival/icons.js', '/survival/game.js',
   '/survival/icons.svg', '/survival/icons-ui.svg', '/survival/rooms.svg',
-  '/survival/bunker.svg', '/survival/bunker-cast.svg',
+  '/survival/bunker.svg', '/survival/bunker-cast.svg', '/survival/event-scenes.svg',
 ]);
 const POND_ASSETS = new Set([
   '/pond', '/pond/', '/pond/index.html', '/pond/garden.webp',

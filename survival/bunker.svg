@@ -21,14 +21,58 @@
       <stop offset="1" stop-color="#ffcf60" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="beam" x2="0" y2="1">
-      <stop stop-color="#ffea9f" stop-opacity=".35"/>
-      <stop offset=".55" stop-color="#ffe29b" stop-opacity=".08"/>
-      <stop offset="1" stop-color="#ffd574" stop-opacity=".24"/>
+      <stop stop-color="#ffea9f" stop-opacity=".42"/>
+      <stop offset=".52" stop-color="#ffe29b" stop-opacity=".11"/>
+      <stop offset="1" stop-color="#ffd574" stop-opacity=".28"/>
     </linearGradient>
+    <linearGradient id="beam-soft" x2="0" y2="1">
+      <stop stop-color="#fff0b3" stop-opacity=".2"/>
+      <stop offset=".6" stop-color="#ffd97a" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#ffcf63" stop-opacity=".12"/>
+    </linearGradient>
+    <linearGradient id="vent-ray" x1="0" y1="0" x2=".6" y2="1">
+      <stop stop-color="#d2eef4" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#d2eef4" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx=".5" cy=".46" r=".68">
+      <stop offset=".55" stop-color="#2c1d14" stop-opacity="0"/>
+      <stop offset="1" stop-color="#24150d" stop-opacity=".36"/>
+    </radialGradient>
+    <radialGradient id="mote-glow">
+      <stop stop-color="#fffbd6" stop-opacity=".95"/>
+      <stop offset=".4" stop-color="#ffe588" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#ffd15c" stop-opacity="0"/>
+    </radialGradient>
     <radialGradient id="floor-glow">
       <stop stop-color="#ffdc88" stop-opacity=".42"/>
       <stop offset="1" stop-color="#ffc76a" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="outside" x2="0" y2="1">
+      <stop stop-color="#89d5e7"/>
+      <stop offset=".42" stop-color="#fff7bb"/>
+      <stop offset="1" stop-color="#df9b54"/>
+    </linearGradient>
+    <linearGradient id="daylight" x2="0" y2="1">
+      <stop stop-color="#fffcd6"/>
+      <stop offset="1" stop-color="#ffe48c" stop-opacity=".04"/>
+    </linearGradient>
+    <radialGradient id="green-haze">
+      <stop stop-color="#e0ff84" stop-opacity=".84"/>
+      <stop offset="1" stop-color="#aeef71" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="door-cut"><path d="M140 137V55q0-15 15-15h50q15 0 15 15v82Z"/></clipPath>
+    <g id="visitor-cat" stroke-width="1.5">
+      <path d="M-10 14v-25l7 5h6l7-5v25Z" fill="currentColor"/>
+      <path d="M-6-1v2m12-2v2M-3 5q2 2 3-1 1 3 3 1"/>
+      <path d="M-7 4h-6m20 0h6" stroke="#fff3ba" stroke-width=".9"/>
+    </g>
+    <g id="beetle" stroke="#4a281d" stroke-width="1.1">
+      <path class="bug-legs" d="M-5-4l4 4-4 4m5-8 2 4-2 4m4-8 1 4-1 4"/>
+      <ellipse rx="4.6" ry="2.9" fill="#915430"/>
+      <path d="M-3-1h6" stroke="#ecac60"/>
+      <circle cx="4.5" r="1.9" fill="#49241c"/>
+      <path d="M5-1q2-3 5-3M5 1q2 3 5 3"/>
+    </g>
     <pattern id="hazard" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
       <rect width="10" height="10" fill="#e8ab42" stroke="none"/>
       <path d="M0 0h5v10H0Z" fill="#45382a" stroke="none"/>
@@ -125,43 +169,111 @@
   <path d="M124 143V56q0-28 26-28h59q27 0 27 29v86Z" fill="#63452e" opacity=".35" stroke="none"/>
   <path d="M129 142V53q0-23 23-23h56q23 0 23 23v89Z" fill="#635f4c" stroke-width="2.6"/>
   <path d="M134 140V54q0-19 19-19h54q19 0 19 19v86Z" fill="#a29569"/>
-  <path d="M140 138V55q0-15 15-15h50q15 0 15 15v83Z" fill="#628379" stroke-width="2.4"/>
-  <path d="M143 134V55q0-12 12-12h50q12 0 12 12v79Z" fill="#789a86" stroke="none"/>
-  <path d="M146 127V56q0-10 10-10h39" stroke="#b8c49c" stroke-width="2.8"/>
-  <path d="M154 131h58V65" stroke="#486c61" stroke-width="3.4"/>
-  <path d="m145 76 26 18-26 29m70-47-26 18 26 29" stroke="#527669" stroke-width="3"/>
-  <g fill="#a09d78" stroke-width="1.6">
-    <rect x="130" y="61" width="18" height="9" rx="2"/>
-    <rect x="130" y="112" width="18" height="9" rx="2"/>
-    <path d="M137 62v7m0 44v7"/>
-    <rect x="210" y="65" width="19" height="8" rx="2"/>
-    <rect x="211" y="107" width="17" height="8" rx="2"/>
+  <!-- 门洞内的景色只在手轮解锁后露出。 -->
+  <g class="passage-view" clip-path="url(#door-cut)" display="none" stroke-width="1.5">
+    <path d="M139 39h82v100h-82Z" fill="url(#outside)" stroke="none"/>
+    <path d="M141 86l21-20 10 8 9-7 11 10 20-18 11 13v32h-82" fill="#9baf84" stroke="none"/>
+    <path d="M139 97l26-17 16 9 16-6 28 13v43h-86" fill="#797f60" stroke="none"/>
+    <path d="M143 135l23-46h31l21 46" fill="#efc57f" stroke="none"/>
+    <path d="M164 99h35m-41 12h47m-53 13h59" stroke="#ae7a4b" stroke-width="3"/>
+    <g class="sunrise" stroke="#fff8ac" stroke-width="2.6">
+      <circle cx="188" cy="65" r="11" fill="#fffbd3"/>
+      <path d="M188 47v-5m0 46v-5m-18-18h-6m42 0h5m-36-13-4-4m30 30 4 4m-30-4-4 4m30-30 4-4"/>
+    </g>
+    <g class="vista twins" display="none" transform="translate(180 76)">
+      <path d="M-26 20V8q8-10 23-1l5 7q8-15 23-6l2 16Z" fill="#cf5e37"/>
+      <path d="M-23 7l-9-9m54 11 10-9" stroke-width="6" stroke="#603b2a"/>
+      <path d="M-23 7l-9-9m54 11 10-9" stroke-width="3" stroke="#ffce91"/>
+      <circle cx="-13" cy="-5" r="12" fill="#ffcf97"/><circle cx="13" cy="-5" r="12" fill="#ffcf97"/>
+      <path d="M-25-3q-4-15 10-16 14-2 14 15l-8-7-4 3-2-4Zm26-1q-2-14 11-15 17 0 13 16l-8-9-5 4-4-3Z" fill="#6e4633"/>
+      <path d="M-17-5v2m8-2v2M9-5v2m8-2v2" stroke-width="2.4"/>
+      <path d="M-16 1q3 3 6 0m20 0q3 3 6 0"/>
+      <path d="M18-16l6-5v8Z" fill="#ef604b"/>
+    </g>
+    <g class="vista agent" display="none">
+      <path d="M139 38h82v103h-82Z" fill="#243954"/>
+      <path d="M153 69v-6m-3 3h6m22-16v5m-2-2h4m20 25h6m-3-3v6" stroke="#c2e8e0"/>
+      <path d="M204 47q-5 11 9 11-5 9-12 4t3-15Z" fill="#fff3b3"/>
+      <path d="M162 110v-9q0-17 21-16 18 1 18 17v10Z" fill="#1e222d"/>
+      <path d="M171 89l11 15 10-15" fill="#f7dfad"/>
+      <path d="M167 72q0-18 15-16 16 1 14 16-2 16-14 15-14-1-15-15Z" fill="#edac73"/>
+      <path d="M167 69l-3-11 13 2q18-15 20 9l-10-6Z" fill="#2b2b2d"/>
+      <path d="M166 69h32m-30 0q3 14 12 1m4 0q9 12 12-1" stroke="#131a23" stroke-width="3" fill="#191e27"/>
+      <path d="M172 71h3m12 0h3" stroke="#a1d7e1"/>
+      <path class="search-beam" d="M144 44l9 1 65 53-21 29Z" fill="#d5f7fc" opacity=".42" stroke="none"/>
+    </g>
+    <g class="vista cats" display="none">
+      <use href="#visitor-cat" x="158" y="83" color="#fff3d6"/>
+      <use href="#visitor-cat" x="205" y="81" color="#c87438"/>
+      <use href="#visitor-cat" transform="translate(182 70) scale(1.27)" color="#bc9c78"/>
+      <path d="M175 59l-3-9 6 4 4-7 4 7 6-4-3 9Z" fill="#ffc64f"/>
+      <use href="#visitor-cat" x="193" y="94" color="#fff3d6"/>
+      <use href="#visitor-cat" x="170" y="94" color="#ecad56"/>
+    </g>
+    <g class="vista icecream" display="none">
+      <path d="M148 94V66q0-4 4-4h40v8h12l10 12v12Z" fill="#ffc491"/>
+      <path d="M148 84h66v10h-66Z" fill="#e27572"/>
+      <path d="M155 69h29v12h-29Zm41 5h6l6 7h-12Z" fill="#89c8c1"/>
+      <path d="M150 64h39v7h-39Z" fill="#fffae4"/>
+      <path d="M156 64v7m9-7v7m9-7v7m9-7v7" stroke="#e67772" stroke-width="4"/>
+      <circle cx="161" cy="94" r="5" fill="#4a4745"/><circle cx="201" cy="94" r="5" fill="#4a4745"/>
+      <path d="M165 51l6 11 7-11Z" fill="#e69a52"/>
+      <path d="M163 51q0-5 5-6-1-3 3-4 7 3 8 10t-16 0Z" fill="#ffede3"/>
+    </g>
   </g>
-  <g transform="translate(180 94)">
-    <circle cy="2" r="21" fill="#45645a" stroke="none"/>
-    <circle r="18" stroke-width="6.6" stroke="#453528"/>
-    <circle r="18" stroke-width="3.5" stroke="#b8653b"/>
-    <path d="M0-17V17M-15-9l30 18m-30 0 30-18" stroke="#45342a" stroke-width="4.6"/>
-    <path d="M0-17V17M-15-9l30 18m-30 0 30-18" stroke="#dc9356" stroke-width="2.2"/>
-    <path d="M-17-5q3-10 13-12" stroke="#fcc281" stroke-width="1.6"/>
-    <circle r="6.2" fill="#dea453"/>
-    <circle r="2" fill="#95663b" stroke-width="1.3"/>
+  <g class="door-impact">
+    <g class="door-slab">
+      <path d="M140 138V55q0-15 15-15h50q15 0 15 15v83Z" fill="#628379" stroke-width="2.4"/>
+      <path d="M143 134V55q0-12 12-12h50q12 0 12 12v79Z" fill="#789a86" stroke="none"/>
+      <path d="M146 127V56q0-10 10-10h39" stroke="#b8c49c" stroke-width="2.8"/>
+      <path d="M154 131h58V65" stroke="#486c61" stroke-width="3.4"/>
+      <path d="m145 76 26 18-26 29m70-47-26 18 26 29" stroke="#527669" stroke-width="3"/>
+      <g fill="#a09d78" stroke-width="1.6">
+        <rect x="130" y="61" width="18" height="9" rx="2"/>
+        <rect x="130" y="112" width="18" height="9" rx="2"/>
+        <path d="M137 62v7m0 44v7"/>
+        <rect x="210" y="65" width="19" height="8" rx="2"/>
+        <rect x="211" y="107" width="17" height="8" rx="2"/>
+      </g>
+      <g transform="translate(180 94)">
+        <circle cy="2" r="21" fill="#45645a" stroke="none"/>
+        <g class="door-wheel">
+          <circle r="18" stroke-width="6.6" stroke="#453528"/>
+          <circle r="18" stroke-width="3.5" stroke="#b8653b"/>
+          <path d="M0-17V17M-15-9l30 18m-30 0 30-18" stroke="#45342a" stroke-width="4.6"/>
+          <path d="M0-17V17M-15-9l30 18m-30 0 30-18" stroke="#dc9356" stroke-width="2.2"/>
+          <path d="M-17-5q3-10 13-12" stroke="#fcc281" stroke-width="1.6"/>
+          <circle r="6.2" fill="#dea453"/>
+          <circle r="2" fill="#95663b" stroke-width="1.3"/>
+        </g>
+      </g>
+      <!-- 地下室标志：屋顶下方的横线表示地面，楼梯通往地下。 -->
+      <g transform="translate(180 54)" stroke-width="1.5">
+        <path d="M-15-3 0-10 15-3V10q0 4-4 4h-22q-4 0-4-4Z" fill="#344b45"/>
+        <path d="M7-6v-4h4v6" fill="#d68b49"/>
+        <path d="M-18-3 0-12 18-3l-2 3L0-8-16 0Z" fill="#f0b14b"/>
+        <circle cy="-4" r="1.8" fill="#ffea9c" stroke="none"/>
+        <path d="M-19 0h38" stroke-width="4"/>
+        <path d="M-19 0h38" stroke="#ffdc83" stroke-width="1.9"/>
+        <path d="M-12 3h4v3h4v3h4v3h-12Z" fill="#ffe9a8" stroke="none"/>
+        <path d="M7 4v7m-3.5-3.5L7 11l3.5-3.5" stroke="#ffce60" stroke-width="2.4"/>
+      </g>
+    </g>
   </g>
-  <!-- 地下室标志：屋顶下方的横线表示地面，楼梯通往地下。 -->
-  <g transform="translate(180 54)" stroke-width="1.5">
-    <path d="M-15-3 0-10 15-3V10q0 4-4 4h-22q-4 0-4-4Z" fill="#344b45"/>
-    <path d="M7-6v-4h4v6" fill="#d68b49"/>
-    <path d="M-18-3 0-12 18-3l-2 3L0-8-16 0Z" fill="#f0b14b"/>
-    <circle cy="-4" r="1.8" fill="#ffea9c" stroke="none"/>
-    <path d="M-19 0h38" stroke-width="4"/>
-    <path d="M-19 0h38" stroke="#ffdc83" stroke-width="1.9"/>
-    <path d="M-12 3h4v3h4v3h4v3h-12Z" fill="#ffe9a8" stroke="none"/>
-    <path d="M7 4v7m-3.5-3.5L7 11l3.5-3.5" stroke="#ffce60" stroke-width="2.4"/>
+  <g class="door-leak" display="none" stroke="#fff8b4">
+    <path d="M148 42q2-2 9-2h48q15 0 15 15v80h-78" stroke-width="2.4"/>
+    <path d="M220 55l54-14-53 47Zm0 45 65 13-65 9Z" fill="#ffe77c" stroke="none" opacity=".49"/>
   </g>
   <use href="#stud" x="143" y="38"/><use href="#stud" x="217" y="38"/>
   <use href="#stud" x="133" y="88"/><use href="#stud" x="227" y="88"/>
   <rect x="126" y="136" width="108" height="8.5" rx="1" fill="url(#hazard)"/>
   <path d="M124 145h112l6 4H118Z" fill="#746348" stroke-width="1.3"/>
+  <g class="sun-path" display="none" stroke="none" fill="url(#daylight)">
+    <path d="M158 68h47l102 130H48Z" opacity=".44"/>
+    <path d="M169 67h18l-60 129H84Z" opacity=".62"/>
+    <path d="M197 65h7l65 130h-32Z" opacity=".72"/>
+    <ellipse cx="183" cy="147" rx="66" ry="10" fill="#ffe693" opacity=".48"/>
+  </g>
   <!-- 生活痕迹：贴在墙上的风景照、记日划痕和小修补 -->
   <g transform="translate(80 56) rotate(-7)" stroke-width="1.1">
     <rect x="1" y="2" width="22" height="20" fill="#805537" stroke="none" opacity=".55"/>
@@ -175,11 +287,14 @@
   <path d="m240 81 3-7-2-3 7-10 4 3-3 9 8 1-5 9Z" fill="#ad7951" opacity=".6" stroke="none"/>
   <path d="M235 58h5m6 0h3m-12 5h6M116 87h9" stroke="#ac714a" stroke-width="1.3"/>
   <!-- 灯座固定，灯罩、光锥与地面的光斑沿同一根吊线摆动。 -->
+  <path class="vent-ray" d="M84 12h30l38 96-54 12Z" fill="url(#vent-ray)" stroke="none"/>
   <g class="hanging-lamp">
     <g class="room-glow" stroke="none">
-      <path d="M166 27h28l101 139q-108 34-230 0Z" fill="url(#beam)"/>
-      <ellipse cx="180" cy="162" rx="116" ry="22" fill="url(#floor-glow)"/>
-      <ellipse cx="180" cy="29" rx="44" ry="23" fill="url(#bulb)"/>
+      <path class="beam-soft" d="M158 27h44l128 143q-148 38-300 0Z" fill="url(#beam-soft)"/>
+      <path class="beam-core" d="M166 27h28l101 139q-108 34-230 0Z" fill="url(#beam)"/>
+      <ellipse cx="180" cy="162" rx="126" ry="24" fill="url(#floor-glow)"/>
+      <ellipse cx="180" cy="161" rx="68" ry="12" fill="#ffe6a1" opacity=".16"/>
+      <ellipse cx="180" cy="29" rx="48" ry="26" fill="url(#bulb)"/>
     </g>
     <path d="M180 4v12" stroke-width="3"/>
     <rect x="174" y="11" width="12" height="9" rx="3" fill="#666449"/>
@@ -246,6 +361,63 @@
     <path d="M-5 0h10M0-5V5" stroke="#dc6a3f" stroke-width="1.7"/>
     <circle r="1.8" fill="#d5ac6f" stroke-width="1"/>
   </g>
+  <!-- 装饰和事件层贴着画面里的管口、门缝和货架放置。 -->
+  <g transform="translate(93 12)" fill="#fff5dc" stroke="none">
+    <g class="pipe-steam" opacity="0">
+      <path d="M0 6q-9-5-2-10-1-9 7-7 6-6 10 1 11 0 6 8 2 8-7 6-4 6-14 2Z"/>
+      <circle cx="26" cy="-11" r="3.4"/><circle cx="13" cy="-18" r="2"/>
+    </g>
+  </g>
+  <g class="leaking-pipe" display="none" stroke="#345965" stroke-width="1.2">
+    <path d="M256 161q-4-6 10-6 6-6 13-2 15-1 15 5 4 5-12 6-24 6-26-3Z" fill="#8accd4" opacity=".84"/>
+    <path d="M260 159l5-1m14 3 9-2" stroke="#f1f7da" stroke-width="2"/>
+    <ellipse class="water-ring" cx="271" cy="158" rx="9" ry="3" stroke="#fffde6" stroke-width="1.6"/>
+    <path class="pipe-drop" d="M271 96q-7 10 0 10t0-10Z" fill="#95e3ea"/>
+    <path class="drop-splash" d="M268 156l-4-4m11 4 4-4m-8 1v-5" stroke="#eefff2" stroke-width="1.9"/>
+  </g>
+  <g class="pest-run" display="none">
+    <g class="roach"><use href="#beetle" x="42" y="152"/></g>
+    <g class="roach"><use href="#beetle" x="26" y="148"/></g>
+    <g class="roach"><use href="#beetle" x="55" y="150"/></g>
+  </g>
+  <g class="spider-visit" display="none" stroke="#fff3d1" stroke-width="1">
+    <path d="M76 13v50m0-50 20 16m-20-16 48 4m-48 7 7-5 4-5M76 35l12-12 7-8" opacity=".87"/>
+    <g class="web-spider" stroke="#3f2824" stroke-width="2.1">
+      <path d="M75 63l-8-3-1-6m9 12-10-1-3-5m13 9-10 1-2 6m12-4-6 5v5m8-19 8-3 1-6m-9 12 10-1 3-5m-13 9 10 1 2 6m-12-4 6 5v5"/>
+      <ellipse cx="76" cy="65" rx="6" ry="8" fill="#77514d"/>
+      <circle cx="76" cy="72" r="5" fill="#472b29"/>
+      <path d="M74 72h.1m3.9 0h.1" stroke="#ffbd5e"/>
+    </g>
+  </g>
+  <g class="fallout" display="none">
+    <ellipse cx="126" cy="65" rx="50" ry="37" fill="url(#green-haze)" stroke="none"/>
+    <g class="dust-plume" fill="#e4df54" stroke="#82732d" stroke-width=".7">
+      <circle cx="98" cy="41" r="1.8"/><circle cx="108" cy="47" r="1.1"/><circle cx="108" cy="36" r="1.5"/>
+      <circle cx="123" cy="58" r="1.6"/><circle cx="111" cy="58" r="1.4"/><circle cx="131" cy="49" r="1"/>
+      <circle cx="123" cy="41" r="1.2"/><circle cx="119" cy="67" r="2.2"/>
+    </g>
+  </g>
+  <g class="strange-can" display="none">
+    <circle cx="85" cy="142" r="23" fill="url(#green-haze)" stroke="none"/>
+    <path d="M79 136h12v12q-6 3-12 0Z" fill="#c85c31" stroke-width="1.2"/>
+    <path d="M79 142h12" stroke="#ecff8a" stroke-width="4"/>
+    <ellipse cx="85" cy="136" rx="6.2" ry="2" fill="#dcff70" stroke-width="1"/>
+    <path class="soup-vapor" d="M82 132q-4-4 0-8m6 6q4-5 1-9" stroke="#e4ff85" stroke-width="2.3"/>
+  </g>
+  <g class="door-note" display="none" stroke-width="1.2">
+    <path d="M164 147l25-4 7 11-25 5Z" fill="#fff1b7"/>
+    <path d="M170 149l16-3m-13 7 11-2"/>
+  </g>
+  <g class="music-notes" display="none" fill="#ffd580" stroke-width="1.6">
+    <path d="M242 70V52l15-4v17q-2 7-8 5-6-6 5-8v-9l-9 3v13q-2 7-8 5-5-6 5-7Z"/>
+    <path d="M113 67V50q0-3 4-1l5 7-6-2v12q-1 7-7 5-4-4 4-6Z"/>
+  </g>
+  <g class="visitor-hint" display="none" fill="#fff5ad" stroke="#7c4624" stroke-width="1.1">
+    <path d="M117 44l11-6 2 5-13 3Zm1 7 13 2-1 5-13-5Z"/>
+  </g>
+  <g class="knock-lines" display="none" stroke-width="2.5" stroke="#ffe79e">
+    <path d="M126 67l-6-6m5 15-9-2m9 10-8 4M234 67l6-6m-5 15 9-2m-9 10 8 4"/>
+  </g>
   <g class="lamp-dust" stroke="none" fill="#fff1b3">
     <circle cx="152" cy="58" r=".85"/>
     <circle cx="164" cy="74" r=".7"/>
@@ -259,5 +431,18 @@
     <circle cx="117" cy="133" r=".8"/>
     <circle cx="205" cy="128" r="1"/>
     <circle cx="251" cy="135" r=".8"/>
+    <circle cx="128" cy="64" r=".6"/>
+    <circle cx="172" cy="106" r=".75"/>
+    <circle cx="238" cy="74" r=".65"/>
+    <circle cx="102" cy="108" r=".7"/>
+    <circle cx="264" cy="118" r=".6"/>
+    <circle cx="145" cy="144" r=".85"/>
+    <circle cx="218" cy="147" r=".75"/>
+    <circle cx="186" cy="68" r=".65"/>
+    <circle cx="169" cy="86" r="2.8" fill="url(#mote-glow)"/>
+    <circle cx="206" cy="66" r="3.2" fill="url(#mote-glow)"/>
+    <circle cx="148" cy="124" r="3.0" fill="url(#mote-glow)"/>
+    <circle cx="224" cy="130" r="2.6" fill="url(#mote-glow)"/>
   </g>
+  <rect class="bunker-vignette" width="360" height="200" fill="url(#vignette)" stroke="none" pointer-events="none"/>
 </svg>

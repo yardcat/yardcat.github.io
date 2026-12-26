@@ -1,0 +1,1806 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" width="720" height="400" fill="none" stroke="#39291f" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 与地下室共用画幅和墨线。每章只引用公共道具，按事件 ID 独立挂载。 -->
+  <defs>
+    <linearGradient id="art-lime" x2="0" y2="1">
+      <stop stop-color="#754a36"/><stop offset=".46" stop-color="#ce935c"/><stop offset="1" stop-color="#ecca88"/>
+    </linearGradient>
+    <linearGradient id="art-sky" x2="0" y2="1">
+      <stop stop-color="#4b8389"/><stop offset=".51" stop-color="#f8c478"/><stop offset="1" stop-color="#ea8350"/>
+    </linearGradient>
+    <linearGradient id="art-evening" x2="0" y2="1">
+      <stop stop-color="#27304b"/><stop offset=".6" stop-color="#517186"/><stop offset="1" stop-color="#b58674"/>
+    </linearGradient>
+    <radialGradient id="art-lamp">
+      <stop stop-color="#fff6a9" stop-opacity=".92"/><stop offset=".6" stop-color="#ffc35d" stop-opacity=".38"/><stop offset="1" stop-color="#ffac52" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="art-shade" r=".7">
+      <stop offset=".52" stop-color="#2f1920" stop-opacity="0"/><stop offset="1" stop-color="#271926" stop-opacity=".48"/>
+    </radialGradient>
+    <path id="art-edge" stroke="none" fill="url(#art-shade)" d="M0 0h360v200H0z"/>
+    <path id="art-star" fill="#ffdf80" stroke-width="1.4" d="M0-14 4-5 14-4 7 3 9 13 0 8-9 13-7 3-14-4-4-5Z"/>
+    <path id="art-glint" stroke="none" fill="#fff9cb" d="M0-10Q1-1 7 0 1 1 0 10-1 1-7 0-1-1 0-10Z"/>
+    <g id="art-rivet">
+      <circle r="4.4" fill="#998274" stroke-width="1.5"/><path d="M-2 1 2-1" stroke-width="1.5"/>
+      <path d="M-2-2h2" stroke="#ffe3ad" stroke-width="1.4"/>
+    </g>
+    <g id="art-wall">
+      <path fill="url(#art-lime)" stroke="none" d="M0 0h360v200H0z"/>
+      <path opacity=".34" stroke="#714835" d="M0 37H360M0 83H360M0 130H360M58 0v37m128 0V0m123 0v37M117 37v46m126-46v46M42 83v47m135-47v47m120-47v47M95 130v48m142-48v48"/>
+      <path opacity=".35" stroke="#ffeba9" d="M0 40h106m88 0h106M38 86h94m112 0h113M0 133h209"/>
+      <path fill="#80533c" stroke="none" opacity=".52" d="M0 39h30l12 9-16 3-5 16-21 6M360 130h-40l11-10 5-23 24-5M235 0l-12 26-21 5-3-11-8-5-2-15M61 99l22 1-12 5-6-1zM276 66l12-3-3 6-12 1Z"/>
+      <path stroke="#76503a" stroke-width="1.5" d="M40-4 57 11l-6 10 15 13-5 15 11 4m-21-32-19 5m289 51 1 13-10 5 4 10-11 10m11-10 9 4M15 126l18-3m11-7h9M253 30h17"/>
+      <g fill="#ffda92" stroke="none" opacity=".55">
+        <circle cx="95" cy="34" r="2"/><circle cx="89" cy="30" r="1"/><circle cx="282" cy="122" r="2"/><circle cx="289" cy="120" r="1.3"/><circle cx="32" cy="97" r="2"/>
+      </g>
+    </g>
+    <g id="art-desk">
+      <path fill="#79422b" d="M-5 139H365v66H-5Z"/>
+      <path fill="#b47442" d="M-5 134H365v20H-5zM-5 156H365v24H-5zM-5 182H365v23H-5z"/>
+      <path stroke="#e6a461" stroke-width="2" d="M0 136h360M0 158h360M0 184h360"/>
+      <path stroke="#733d2c" stroke-width="1.3" d="M0 143h34l15 4h44m16 3h11M0 173l13-3h44m-8-7h64m-93 29h75l17 4h45m78-56h66m-24 5h60m-110 23h95l19-5h20m-85 31h31q16-9 33-3l19-1M66 178l18-20m213 22-19-24"/>
+      <ellipse cx="217" cy="189" rx="17" ry="2.2" fill="#8b512d" stroke="#9d5d35"/>
+    </g>
+    <g id="art-gate">
+      <path fill="#536969" d="M-5-5H365V170H-5z"/>
+      <rect x="14" y="-40" width="332" height="196" rx="18" fill="#8da090" stroke-width="4"/>
+      <rect x="24" y="-35" width="312" height="181" rx="12" fill="#627b75"/>
+      <path fill="#344944" opacity=".5" stroke="none" d="M27 145 240-8H330L140 145ZM220 145l116-88v41l-62 47Z"/>
+      <path fill="#71877c" d="M0 16h82v24H0m360 52h-68v24h68"/>
+      <path stroke="#b9bd8d" d="M0 19h78m217 76h65M17 9v126M28 138h108"/>
+      <path stroke="#424b46" d="m112 112 17-18m-2 14 7-7M286 43l22-21m-6 18 8-7M72 78l10-12"/>
+      <use href="#art-rivet" x="71" y="28"/><use href="#art-rivet" x="303" y="104"/><use href="#art-rivet" x="31" y="126"/><use href="#art-rivet" x="327" y="12"/>
+      <path fill="#393136" d="M0 161h360v39H0Z"/>
+      <path fill="#967659" d="M0 171h360v29H0Z"/>
+      <path d="M46 171 9 200m139-29-14 29m140-29 39 29M0 183h360" opacity=".45"/>
+    </g>
+    <g id="art-wheel">
+      <circle r="42" fill="#3e3c39" opacity=".5" stroke="none" cy="5"/>
+      <path stroke-width="10" d="M-36 0h72M-18-31 18 31m-36 0 36-62"/>
+      <path stroke="#c46142" stroke-width="5.5" d="M-36 0h72M-18-31 18 31m-36 0 36-62"/>
+      <circle r="36" stroke-width="12"/><circle r="36" stroke="#c85038" stroke-width="7"/>
+      <path d="M-35-10q5-19 26-25m10-1 9 1M35 3l-3 10" stroke="#ffac65" stroke-width="2.6"/>
+      <circle r="10" fill="#9b4940"/><path fill="#cd9865" d="M-6 0-3-5H3L6 0 3 5H-3Z"/>
+    </g>
+    <g id="art-skyline" stroke="none">
+      <path fill="#95685c" d="M0 85h29v12h15v-26l15 6 7-6 10 11v29h21V90h15v20h9V87h24v34h42V98l22 2v13h20V75h21v20h23V76h29v35h12V63h40v33h6v105H0Z"/>
+      <path fill="#525057" d="M0 46l13 5 8 15h9v60h18v-15l10-9 8 8 6-12 12 7v28h42v15h60v-19h38v-10h15v11h13V86l13-6 8 6 8-8 14 11v33h21V88l12-6 6-21h10V46h16v155H0Z"/>
+      <path fill="#ffa654" opacity=".7" d="M4 73h7v9H4zM16 88h7v9h-7zM58 117h6v8h-6zM260 96h6v9h-6zM276 96h6v9h-6zM276 110h6v9h-6zM342 95h6v12h-6zM330 113h6v10h-6z"/>
+      <path fill="#39323b" d="M0 132l32 18 30-5 11 6 12-7 19 12 31-3 27 10 36-9 37 3 12-12 21 8 9-11 19 3 24-17 11 3 29-8v77H0Z"/>
+      <path stroke="#42353c" d="M16 64V20M5 32h24m-15 3q47 43 90 22m-33 52 3-26m-15 1 19 2M333 98l-9-69m-14 14 35-5m-23 4q-22 38-77 20m79-19q20 16 36 12"/>
+    </g>
+    <g id="art-clouds" fill="#ffe9b1" stroke="none" opacity=".63">
+      <path d="M0 49q17-15 35-7 20-32 48-4 21-5 29 10l38 4H0Zm200 22 33-5q5-14 22-9 14-26 36-4 15-3 24 4 20-29 45-16v30Z"/>
+      <path d="M103 32h45l17 3h-63Zm67 17h18l10 2h-31ZM26 78h84l-18 4H18Z"/>
+    </g>
+    <g id="art-night">
+      <path fill="url(#art-evening)" stroke="none" d="M0 0h360v200H0z"/>
+      <circle cx="265" cy="44" r="52" fill="url(#art-lamp)" opacity=".62" stroke="none"/>
+      <path fill="#fff7bf" stroke="none" d="M271 20a24 24 0 1 0 14 39 26 26 0 0 1-14-39Z"/>
+      <use href="#art-glint" x="88" y="33"/><use href="#art-glint" x="227" y="73"/><use href="#art-glint" x="312" y="17"/>
+      <path stroke="#ffedb4" stroke-dasharray=".1 32 1 46" d="M44 14 299 72M75 81 227 8M6 58 321 21"/>
+      <use href="#art-skyline"/>
+    </g>
+    <g id="art-tin">
+      <path fill="#d65337" d="M-23-22H23V24C23 32-23 32-23 24Z"/>
+      <path fill="#fff1c0" d="M-23 2Q0 8 23 2V20Q0 26-23 20Z"/>
+      <path stroke="none" fill="#723632" opacity=".48" d="M10-21H23V24l-13 3Z"/>
+      <path fill="#ccc2a1" d="M-24 22q24 6 48 0v5q-24 7-48 0ZM-24-24h48v5q-24 7-48 0Z"/>
+      <ellipse rx="24" ry="5" cy="-24" fill="#f4ddaa"/>
+      <ellipse rx="16" ry="2.4" cy="-24" stroke="#988467" stroke-width="1.4"/>
+      <circle r="12" cy="4" fill="#ecab41"/><path fill="#d95130" stroke-width="1.3" d="M0 0C-10-3-12 11-2 11H3C12 10 10-3 0 0Z"/>
+      <path fill="#718237" stroke-width="1.4" d="M0 0-5-4-1-3 0-7 2-3 7-4 3 1Z"/>
+      <path d="M-18-12v7m0 14v5" stroke="#ffdb93" stroke-width="3"/>
+    </g>
+    <g id="art-bottle">
+      <path fill="#679897" d="M-9-32H9v10Q19-18 19-3v30q0 8-19 7t-19-7V-3q0-15 10-19Z"/>
+      <path fill="#8bd2d1" d="M-18-5Q-10-10 0-5T18-5V26Q16 32 0 31T-18 26Z" stroke="none"/>
+      <path fill="#ffecb3" d="M-19 0q19 5 38 0v20q-19 6-38 0Z"/>
+      <path fill="#5994a8" stroke-width="1.4" d="M0 4Q11 17 0 18-11 17 0 4Z"/>
+      <rect x="-11" y="-37" width="22" height="9" rx="2" fill="#b14832"/>
+      <path stroke="#fffbce" stroke-width="3" d="M-12-6q0-8 5-11m-6 42 3 1M-6-34h6"/>
+    </g>
+    <g id="art-radio">
+      <path stroke-width="8" d="M-60-42v-16q0-9 11-9h81q10 0 10 10v15"/>
+      <path stroke="#cc9557" stroke-width="3" d="M-60-42v-16q0-9 11-9h81q10 0 10 10v15"/>
+      <rect x="-88" y="-48" width="176" height="98" rx="15" fill="#35595a" stroke-width="3.5"/>
+      <rect x="-84" y="-48" width="170" height="91" rx="13" fill="#59998b"/>
+      <path stroke="#a8d5ac" stroke-width="3.4" d="M-78-22v-11q0-9 9-9h111m7 0h14"/>
+      <rect x="-74" y="-34" width="76" height="68" rx="10" fill="#3d3b33"/>
+      <circle cx="-36" r="28" fill="#23282a"/>
+      <path stroke="#d6ad6b" stroke-width="4" d="M-64-23h56m-59 9h62m-62 9h62m-62 9h62m-62 9h62m-59 9h56"/>
+      <rect x="11" y="-34" width="62" height="30" rx="5" fill="#754c35"/>
+      <rect x="15" y="-30" width="54" height="22" rx="2" fill="#ffde77" stroke-width="1.4"/>
+      <path stroke-width="1.4" d="M20-29v5m7-5v3m7-3v5m7-5v3m7-3v5m7-5v3m7-3v5"/>
+      <path d="M43-27v16" stroke="#d04931" stroke-width="3"/>
+      <path stroke="#583325" stroke-width="1.5" d="M28-12h5v-8h-5v4h5m4-4v5h6m-2-4v7m5 0h.1M56-20h-6v4h6v4h-6"/>
+      <circle cx="27" cy="17" r="14" fill="#785039"/><circle cx="27" cy="15" r="11" fill="#ffd48b"/>
+      <circle cx="60" cy="17" r="14" fill="#785039"/><circle cx="60" cy="15" r="11" fill="#ffd48b"/>
+      <path stroke-width="3" d="m26 13-4-6m39 7 6-5"/>
+      <circle cx="-8" cy="25" r="4" fill="#f75432"/>
+    </g>
+    <g id="art-note" stroke-width="2.4" fill="#ffe18d">
+      <path d="M-9 7V-13L11-18V4C11 12-1 13-1 7Q0 2 7 3V-9L-5-6V8C-5 16-18 17-18 11Q-17 6-9 7Z"/>
+    </g>
+    <g id="art-card">
+      <rect x="-16" y="-22" width="32" height="44" rx="3" fill="#fff0c3"/>
+      <path d="M0-4C-10-14-14 0 0 10 14 0 10-14 0-4Z" fill="#c13d36" stroke="none"/>
+      <path d="M-11-12v-5h3m19 29v5H8" stroke="#c13d36"/>
+    </g>
+    <g id="art-gear" fill="#d29a52">
+      <path d="M-6-23H6L7-17 12-15 18-18 24-9 18-5 18 3 24 8 18 17 11 14 6 17 5 23H-6L-7 17-12 14-18 17-24 9-18 3-18-3-24-8-18-17-11-14-6-17Z"/>
+      <circle r="12" fill="#9e673f"/><circle r="7" fill="#46372c"/>
+      <path stroke="#ffe286" d="M-13-5q3-8 13-9m-2-6h4M-20 8l3-3"/>
+    </g>
+    <g id="art-wrench">
+      <path fill="#939e97" d="M-12-36Q-23-27-15-15L-6-8-8 38C-10 54 10 54 8 38L6-8Q29-21 12-38L10-23 0-18-10-24Z" stroke-width="2.6"/>
+      <path stroke="#d6d6b6" stroke-width="3" d="M-3-6V29M-15-27q-1 7 5 10"/>
+      <circle r="3.3" cy="40" fill="#725342"/>
+    </g>
+    <g id="art-cat" stroke-width="2.6">
+      <path fill="currentColor" d="M-27-12Q-50-4-47-34T-58-62Q-68-63-63-50C-54-38-70-5-40-1L-15-3Z"/>
+      <path fill="#fff2ce" stroke="none" d="M-61-52q-5-13 6-6l6 9-10 5Z"/>
+      <path fill="currentColor" d="M-21-67Q-42-43-35-12-34 2-18-2H26Q44-27 20-64Z"/>
+      <path fill="#fff2ce" stroke="none" d="M-10-55Q-15-32 1-21 20-35 17-57Z"/>
+      <path stroke="#221c20" d="M-22-31q-3 13 8 19m11-14 2 14m22-18-2 20"/>
+      <path fill="#fff2ce" d="M-18-3Q-19-14-8-14 1-14 1-3ZM2-3Q0-15 11-14 22-13 22-3Z"/>
+      <path fill="#b94832" d="M-23-62q22 7 45 0l-3 10q-22 6-41-2Z"/>
+      <circle cy="-48" r="6" fill="#ffc84e"/><path d="M0-46v3" stroke-width="2"/>
+      <path fill="currentColor" d="M-35-88Q-43-104-35-123L-14-109Q2-114 17-109L35-124Q43-106 36-89C55-39-58-39-35-88Z"/>
+      <path fill="#df856d" stroke="none" d="M-33-96l-1-18 12 10M25-104l9-11-1 18"/>
+      <path fill="#fff1cf" stroke="none" d="M-3-108Q-4-85-19-76T-7-57Q13-54 23-68Q5-82 2-108Z"/>
+      <path stroke="#80584b" stroke-width="3" d="M-25-97q9-3 14 4m26-1q8-6 13-3"/>
+      <g fill="#ffbc46">
+        <path d="M-31-88q15-2 21 6-13 14-21-6ZM11-82q7-9 20-6-9 19-20 6Z"/>
+        <path d="M-20-86v6m41-6v5" stroke-width="4"/>
+      </g>
+      <path fill="#d58168" d="M-5-76H6L0-71Z" stroke-width="1.5"/>
+      <path d="M-9-69q4 4 9-2 4 6 9 2M-20-72l-27-3m27 8-23 4m65-9 24-5m-24 10 22 3" stroke-width="1.7"/>
+      <path d="M-32-104l-1-8m3 24 7 1" stroke="#ffda95" stroke-width="1.5"/>
+    </g>
+    <g id="art-vent">
+      <rect x="-70" y="-55" width="140" height="110" rx="9" fill="#485350" stroke-width="3"/>
+      <rect x="-70" y="-55" width="137" height="105" rx="8" fill="#94a28e"/>
+      <rect x="-57" y="-43" width="111" height="82" rx="5" fill="#262227" stroke-width="3"/>
+      <path fill="#526765" d="M-55-40H52L49-30H-53ZM-55-24H52L49-14H-53ZM-55-8H52L49 2H-53ZM-55 8H52L49 18H-53Z"/>
+      <path stroke="#c4bd8c" stroke-width="1.6" d="M-51-38H48M-51-22H48M-51-6H48M-51 10H48"/>
+      <use href="#art-rivet" x="-61" y="-47"/><use href="#art-rivet" x="-61" y="42"/>
+      <use href="#art-rivet" x="59" y="-47"/><use href="#art-rivet" x="59" y="42"/>
+    </g>
+    <g id="art-roach">
+      <path d="M-5-8q-3-14-14-13m19 12q4-15 16-17M-4-4l-9-3-4-5M-6 2l-9 3-3-2M-5 9l-7 6-4-1M5-4l8-4 3-5M5 3l7 2 5-3M4 9l8 5 4-1" stroke="#24181a" stroke-width="1.8"/>
+      <ellipse cy="3" rx="8.5" ry="13" fill="#994430"/>
+      <path d="M0-5v20m-7-9q7 3 14 0m-14 5q7 3 14 0" stroke-width="1.4"/>
+      <ellipse cy="-7" rx="7" ry="5" fill="#3a2321"/>
+      <path stroke="#fbaf57" d="M-4-1v4M-3-8h.6M3-8h.6"/>
+    </g>
+    <g id="art-sign">
+      <path fill="#efb441" stroke-width="3" d="M-39 25-2-37Q0-41 3-36L39 25Q41 29 35 29H-36Q-41 29-39 25Z"/>
+      <g stroke="none" fill="#45322a">
+        <circle cy="4" r="4"/><path d="M-7 4H-21Q-19-7-10-13L-4-2ZM4-2 10-13Q20-6 21 4H7ZM-3 10-10 22Q0 26 10 22L3 10Z"/>
+      </g>
+    </g>
+    <g id="art-jamb">
+      <path fill="#536661" d="M-5-4H72V205H-5Z"/>
+      <path fill="#879884" d="M47-4H70V205H47Z"/>
+      <path fill="#3e4846" d="M0 27h62v28H0M0 148h62v29H0"/>
+      <path stroke="#dec98f" d="M68 9v169M4 30h50M5 151h40"/>
+      <use href="#art-rivet" x="47" y="41"/><use href="#art-rivet" x="47" y="162"/>
+      <rect x="12" y="78" width="30" height="48" rx="5" fill="#b08756"/>
+      <path d="M22 114l2-12a7 7 0 1 1 7 0l3 12Z" fill="#432f2c"/>
+    </g>
+    <g id="art-bursts" stroke="#ffe880" stroke-width="5">
+      <path d="M0-13-14-37M10-18 6-53M21-13 32-43M32-6l16-14M38 4l16-3"/>
+    </g>
+    <g id="art-dog-face" transform="translate(-159 -76)" stroke-width="3">
+          <path fill="#a7572e" d="M180 45Q208 19 225 54 247 75 220 88L196 84Z"/>
+          <path fill="#e8a34d" d="M112 80Q113 23 166 24 196 20 206 61L218 78Q233 112 185 122 131 133 112 80Z"/>
+          <path fill="#ffefc8" stroke="none" d="M157 27q34 19 17 44-45 37 2 49 61-8 33-47-14-2-19-22-7-24-33-24Z"/>
+          <path fill="#b46331" d="M133 46Q111 23 101 43 77 46 82 73 74 96 98 98 114 123 128 92 135 78 133 46Z"/>
+          <path d="M92 76Q87 58 109 50" stroke="#efa851" stroke-width="4"/>
+          <path d="M140 53q7 0 12-7m32 1 10 7" stroke-width="3.6"/>
+          <g class="ev-blink" fill="#372524">
+            <ellipse cx="151" cy="69" rx="8" ry="10"/><ellipse cx="193" cy="67" rx="6" ry="9"/>
+            <path stroke="#fff8d2" stroke-width="5" d="M153 65h.1m42-1h.1"/>
+            <path stroke="#e6ae6d" d="M147 74h.1m43-2h.1"/>
+          </g>
+          <path fill="#36251e" d="M173 85q13-7 23 0-1 11-11 12-11-2-12-12Z"/>
+          <path d="M161 102q10 6 23-5 5 7 16 4m-26 7q9-4 14 0" stroke-width="2.2"/>
+          <path fill="#925534" stroke="none" d="M133 82l7 3-5 7-7-3Zm-45-2 11-3-4 8-5 1ZM152 31l5 7-7 1-4-5Z"/>
+        </g>
+    <g id="art-sister" transform="translate(-244 -78)">
+        <path d="M204 77Q185 35 228 31 248 16 269 36 295 44 287 83L290 121 210 118Z" fill="#76412c" stroke-width="3"/>
+        <path d="M210 75q-17-9-13 9 0 13 13 12C210 135 273 142 278 95Q297 80 280 72L269 52 219 51Z" fill="#efb478" stroke-width="2.7"/>
+        <path d="M203 72q23 2 32-22 1 16-6 21 16-1 24-17 5 13 26 15l-8-25-41-6-19 10Z" fill="#844a31"/>
+        <path d="M276 54l17-14q8 9 7 21l-20-2 5 17-18-4Z" fill="#e36840"/>
+        <path d="M215 82l12-4m25 0 11 4m-26 28q6-6 13-2" stroke-width="2.6"/>
+        <g class="ev-blink" stroke-width="6"><path d="M224 89v4m31-4v4"/></g>
+        <path d="M213 100h9m37 0h9" stroke="#d57d58" stroke-width="4"/>
+        <path stroke="#824730" stroke-width="1.4" d="M230 98h.2m4 2h.2m13-1h.2"/>
+      </g>
+    <g id="art-brother" transform="translate(-110 -89)">
+        <path d="M71 85Q56 37 113 37 162 34 156 92L138 114 86 111Z" fill="#6a3929" stroke-width="3"/>
+        <path d="M76 81Q58 75 62 92 63 103 77 103C83 149 147 151 151 101Q169 96 158 79L144 60H85Z" fill="#f8bf81" stroke-width="2.7"/>
+        <path fill="#81432c" d="M68 84 56 62 75 66 70 40 91 49Q127 21 154 56L146 60 153 79 122 62 132 76 108 65 87 81 85 71Z"/>
+        <path d="M88 88l12-5m29-1 10 5" stroke-width="2.6"/>
+        <path stroke-width="6" d="M97 94v4m36-5v4"/>
+        <ellipse cx="119" cy="118" rx="7" ry="5" fill="#732f27"/>
+        <path d="M83 107h10m43-1h8" stroke="#d57d58" stroke-width="4"/>
+        <path stroke="#824730" stroke-width="1.4" d="M103 104h.3m6 2h.2m15-2h.2"/>
+      </g>
+    <g id="art-med">
+      <rect x="-18" y="-41" width="36" height="20" rx="6" stroke-width="5"/>
+      <rect x="-48" y="-32" width="96" height="70" rx="9" fill="#b64834" stroke-width="3"/>
+      <path d="M-47-12H47M-34-31v18m68-18v18" stroke-width="3"/>
+      <path d="M-7-18H7V-4H21V10H7V25H-7V10H-21V-4H-7Z" fill="#fff1be"/>
+      <path d="M-40 26v-9m3-41h15" stroke="#f4925e" stroke-width="4"/>
+    </g>
+    <g id="art-lock" stroke-width="3">
+      <path d="M-20 2V-16C-20-45 20-45 20-16V2" stroke-width="15"/>
+      <path d="M-20 2V-16C-20-45 20-45 20-16V2" stroke="#a8b2a6" stroke-width="9"/>
+      <rect x="-33" y="-5" width="66" height="49" rx="6" fill="#e5ac45"/>
+      <path d="M-26 12V3H22M-25 30v5" stroke="#ffe392" stroke-width="4"/>
+      <path d="M-5 33-3 21a7 7 0 1 1 6 0l3 12Z" fill="#493226"/>
+    </g>
+    <g id="art-paper">
+      <path d="M-86-56-41-56-32-52-23-57 83-57 85 16 80 24 86 27 87 55-47 55-51 49-61 55-87 56Z" fill="#f6d999" stroke-width="3"/>
+      <path d="M-36-53-29 53-21 53-32-52M32-54 28 53 36 53Z" fill="#d1a568" stroke="none"/>
+      <path stroke="#ae7d4b" stroke-width="1.5" d="M-75-43h26M-72 41h34M22 44h49M60-46h14"/>
+    </g>
+    <g id="art-clock">
+      <circle r="42" fill="#985640" stroke-width="3"/>
+      <circle r="35" fill="#ffdfa1"/>
+      <circle r="30" stroke-dasharray="1 14.7" stroke-width="4"/>
+      <path d="M0-22V0h18" stroke-width="4"/>
+      <path d="M0 0l-14 23" stroke="#bb452f"/>
+      <circle r="4" fill="#d8823b"/>
+    </g>
+    <g id="art-case">
+      <path d="M-21-26v-14h42v14" stroke-width="8"/>
+      <rect x="-60" y="-32" width="120" height="73" rx="8" fill="#876448" stroke-width="3"/>
+      <path d="M-59-6H59v41H-59Z" fill="#bd854d"/>
+      <path d="M-40-32v72m80-72v72" stroke="#563b2c" stroke-width="10"/>
+      <path d="M-49-15h18V3H-49Zm80 0h18V3H31Z" fill="#ffce70"/>
+      <use href="#art-star" y="13"/>
+      <path stroke="#f6c478" d="M-30-26H30M-50 13v10"/>
+    </g>
+    <g id="art-beam">
+      <path d="M-56-12H11L35-23H56V23H35L11 12H-56Z" fill="#526864" stroke-width="3"/>
+      <path d="M-45-11v23m9-23v23m10-23v23m43-26v28M37-21v42"/>
+      <rect x="-17" y="-17" width="21" height="8" rx="2" fill="#c5553b"/>
+      <ellipse cx="53" rx="7" ry="22" fill="#fff6ae"/>
+    </g>
+    <g id="art-temp" stroke-width="3">
+      <path d="M-11 34V-58Q0-73 11-58V34A20 20 0 1 1-11 34Z" fill="#fff1c1"/>
+      <path d="M0-40V45" stroke="#d14d2e" stroke-width="8"/><circle cy="49" r="13" fill="#d14d2e" stroke="none"/>
+      <path d="M16-50h14m-14 13h7m-7 13h14m-14 13h7M16 2h14M16 15h7M16 28h14" stroke="#56392c"/>
+      <path stroke="#ffd18d" d="M-8 47q2-6 6-6"/>
+    </g>
+    <g id="art-heat" stroke-width="4" stroke="#ffe6a9">
+      <path d="M-18 9q-9-9 0-18t0-17M0 7Q-10-3 0-16t0-19M18 9q-9-9 0-18t0-17"/>
+    </g>
+    <g id="art-waves" stroke="#ffe69a" stroke-width="4">
+      <path d="M0-12q10 12 0 24M10-21q19 21 0 42M23-29q27 29 0 58"/>
+    </g>
+    <g id="art-first-aid">
+      <path d="M-51 21q-27-19-9-39 14-19 33-1Q-22-61 9-41 23-69 47-41 84-25 53 17Z" fill="#efdfb6" stroke-width="3"/>
+      <path d="M-54 7q18-19 38-2m12-21q15-11 25 5" stroke="#c29a66"/>
+    </g>
+    <g id="art-rocket" stroke-width="3">
+      <path d="M-23 6Q-50 21-48 61L-27 47H26L48 61Q50 14 23 6Z" fill="#b94c36"/>
+      <path d="M-18 39-22 65H22L18 39Z" fill="#526162"/>
+      <path d="M0-82Q-37-42-26 42Q0 53 26 42 37-42 0-82Z" fill="#e4d3a7"/>
+      <path d="M0-82Q-16-64-21-44Q0-51 21-44 14-66 0-82Z" fill="#d75238"/>
+      <path d="M-17-36Q-23-4-18 27" stroke="#fff4ca" stroke-width="5"/>
+      <circle cy="-13" r="18" fill="#718580"/><circle cy="-13" r="12" fill="#467784"/>
+      <path d="M-7-13l7-7" stroke="#bce1c7"/>
+      <path d="M-26 27q26 10 52 0v11q-26 10-52 0Z" fill="#ca593c"/>
+    </g>
+    <g id="art-ship" stroke-width="3">
+      <path d="M-46-6Q-40-60 0-60T46-6Z" fill="#82b8ac"/>
+      <path d="M-33-26q4-14 21-21" stroke="#f5f7be" stroke-width="5"/>
+      <path d="M-23-30Q-21-46 0-46T23-30Q18-8 0-7T-23-30Z" fill="#b1d96c"/>
+      <path d="M-15-32q12 0 12 11-12 0-12-11ZM15-32Q3-32 3-21 15-21 15-32Z" fill="#343730"/>
+      <path d="M-90 0Q0-38 90 0L62 20Q0 51-62 20Z" fill="#617b77"/>
+      <ellipse rx="93" ry="17" fill="#90a590"/>
+      <ellipse cy="22" rx="36" ry="10" fill="#e1ef7d"/>
+      <g fill="#fff08a"><circle cx="-66" r="6"/><circle cx="-34" r="6"/><circle r="6"/><circle cx="34" r="6"/><circle cx="66" r="6"/></g>
+    </g>
+    <g id="art-dog" stroke-width="3">
+      <path d="M-16 43Q-62 38-87 5C-121-24-109 43-67 57L-20 67Z" fill="#c17738"/>
+      <path d="M-77 45Q-47 36-34 55L-48 49M-99 12q3 9 16 19" stroke="#ffb959" stroke-width="4"/>
+      <path d="M-35 39Q-21 13 26 12L41 43 55 94H-73Q-91 42-35 39Z" fill="#e6a044"/>
+      <path d="M-11 39Q-7 57 5 68L24 84 36 45Z" fill="#ffedc4" stroke="none"/>
+      <path d="M-56 59q31-4 18 21l24 9m10-20 6 17m27-28 12 24" stroke="#915032"/>
+      <path d="M-52 94q3-19 27-12 10 1 11 12ZM1 94Q2 76 22 82l9 12Zm32 0q1-20 19-11l9 11Z" fill="#fff0ca"/>
+      <path d="M-47 30q42 32 84 0L0 64l-29-14-28 9 12-18-9-12Z" fill="#c84b33"/>
+      <use href="#art-dog-face"/>
+    </g>
+    <g id="art-road">
+      <path fill="url(#art-sky)" stroke="none" d="M0 0h360v200H0Z"/>
+      <use href="#art-clouds"/><use href="#art-skyline"/>
+      <path d="M0 149 360 142v58H0Z" fill="#956849"/>
+      <path d="M0 166h31l12-9 20 9h44m145-8h71M64 189h42m1-16h67m98-6 33 8-9 14m19 4h23" stroke="#674639"/>
+      <path d="M8 156h40m14 17h56m65 14h86m13-31h54" stroke="#d09c65" stroke-width="3"/>
+      <path d="M0 175l11-6 13 7 11-4 14 28H0Zm315 25 7-14 15 1 11-13 12 4v22Z" fill="#58423a"/>
+    </g>
+    <g id="art-tv">
+      <rect x="-87" y="-57" width="174" height="114" rx="16" fill="#86523c" stroke-width="3.6"/>
+      <rect x="-81" y="-51" width="162" height="101" rx="13" fill="#b47a4b"/>
+      <rect x="-74" y="-44" width="148" height="87" rx="10" fill="#344844" stroke-width="3"/>
+      <path d="M-67-25q0-12 10-12h25M46 36h13q8 0 8-12" stroke="#77998b" stroke-width="3"/>
+    </g>
+    <g id="art-van" stroke-width="3">
+      <path d="M-115 42V-31Q-113-58-86-58H41Q56-57 56-36H79Q92-35 112 3V45Z" fill="#ebd09b"/>
+      <path d="M-113 4H108L113 19H-112Z" fill="#c45b39" stroke="none"/>
+      <path d="M-112 20H113V40H-112Z" fill="#537873"/>
+      <path d="M-78-40h49V-6H-78Zm102 0H47V-8H24Zm39 11H80L98-1H63Z" fill="#598589"/>
+      <path d="M-57-38v28m113-26V39"/>
+      <path d="M-73-34l-1 11m9 6 4-6m130 17 8-15" stroke="#bfe1c3" stroke-width="3"/>
+      <path d="M-18 37v-74q0-10 10-10H2q10 0 10 10v74Z" fill="#ceb179"/>
+      <path d="M-10-37H5v18h-15Z" fill="#415754"/>
+      <path d="M-13 0H-7m72 8h9M-104-24v42m5-42v42" stroke-width="2"/>
+      <path d="M-121 37H118v12h-239Z" fill="#968a74"/>
+      <circle cx="-72" cy="43" r="22" fill="#3d3230"/><circle cx="-72" cy="43" r="10" fill="#979b83"/>
+      <circle cx="76" cy="43" r="22" fill="#3d3230"/><circle cx="76" cy="43" r="10" fill="#979b83"/>
+      <circle cx="105" cy="13" r="8" fill="#fff2a5"/>
+      <path d="M-76-60v-9h60v9" fill="#867c60"/>
+    </g>
+    <g id="art-bubble">
+      <path d="M-82 0Q-82-54 0-54T82 0Q82 51 0 51L-50 68-39 45Q-82 37-82 0Z" fill="#fff1c1" stroke-width="3"/>
+      <path d="M-70-10q5-22 29-25M43 34l15-7" stroke="#d5af76" stroke-width="3"/>
+    </g>
+    <g id="art-rat" stroke-width="2.5">
+      <path d="M-23 3q-53 22-51-4 1-16 15-12" stroke-width="5"/>
+      <path d="M-23 3q-53 22-51-4 1-16 15-12" stroke="#e5a380"/>
+      <path d="M-22 16Q-52 8-29-15-4-34 21-14L44 7Q27 21-22 16Z" fill="currentColor"/>
+      <path d="M-11 8Q7-2 32 10l-26 6Z" fill="#f2c993" stroke="none"/>
+      <circle cx="9" cy="-17" r="11" fill="currentColor"/><circle cx="9" cy="-17" r="6" fill="#e68e79" stroke="none"/>
+      <circle cx="26" cy="-1" r="3" fill="#211c1f"/><path d="M40 6h4" stroke-width="5"/>
+      <path d="M31 6 49 0M31 9l19 3M-9 14l-4 5h8m20-5-1 5h8"/>
+    </g>
+    <g id="art-mold" stroke="#374237" stroke-width="2">
+      <path d="M-50 0Q-56-29-37-29-29-55-12-38 6-65 21-37 57-41 47-12 70 8 42 21 47 40 13 34-16 58-28 29-53 33-45 20-61 16-50 0Z" fill="#698352"/>
+      <path d="M-35-2Q-37-21-18-12 0-47 18-18 45-13 28 6 38 31 8 20-13 37-19 14Z" fill="#26342a"/>
+      <path stroke="#1f2e27" stroke-width="5" stroke-dasharray=".1 9" d="M-40 4Q-38-50 14-27T38 17Q17 33-32 20Z"/>
+      <circle cx="15" cy="-2" r="7" fill="#86975c"/><circle cx="-9" cy="6" r="4" fill="#7c915c"/>
+    </g>
+    <!-- 日常事件只画物件特写，沿用日志的纸色。留白和阴影固定，换图不挪动下方按钮。 -->
+    <linearGradient id="art-stock" x2=".1" y2="1">
+      <stop stop-color="#e8cc91"/><stop offset=".42" stop-color="#ffedc5"/><stop offset="1" stop-color="#e3c187"/>
+    </linearGradient>
+    <pattern id="art-dots" patternUnits="userSpaceOnUse" width="7" height="7">
+      <circle cx="2" cy="2" r="1.25" fill="#6c452a" stroke="none"/>
+      <circle cx="5.5" cy="5.5" r=".9" fill="#6c452a" stroke="none"/>
+    </pattern>
+    <g id="art-sketch" stroke="none">
+      <path d="M0 0h360v200H0Z" fill="url(#art-stock)"/>
+      <path d="M0 22 16 16 11 24 52 15 19 33 0 38ZM0 193l40-15-16 9 56-8-20 11 56-5-25 15H0ZM360 0h-42l-42 11 51-5-5 6 38-3Zm0 152-37 18 18-2-30 15 49-11Z" fill="#9e6c39" opacity=".13"/>
+      <path d="M91 118Q74 84 110 49 134 25 180 29 234 25 253 57 281 82 263 129L271 127 250 143Q226 165 165 160 120 160 93 137L81 125 96 129Z" fill="currentColor" opacity=".69"/>
+      <path d="M86 70Q99 35 152 28L113 65Q82 87 86 128L61 115Q64 92 86 70ZM220 144Q254 108 285 108L279 138Q251 156 220 144Z" fill="url(#art-dots)" opacity=".3"/>
+      <ellipse cx="181" cy="155" rx="91" ry="9" fill="#784526" opacity=".24"/>
+      <path d="M60 157h43m-19 8h23m147-8h49m-186 9h59m94-18h17" stroke="#93653a" stroke-width="1.8" opacity=".68"/>
+    </g>
+  </defs>
+  <g id="stories" display="none">
+    <!-- 天花板渗水 -->
+    <g id="story-water_leak">
+      <use href="#art-wall"/>
+      <path fill="#334b52" opacity=".28" stroke="none" d="M0 0h360v78H239l-13 18-22-2-10 45-28-2-5-33-29-5-14-19H0Z"/>
+      <path fill="#714535" d="M0 144h360v56H0Z"/>
+      <path d="M-4 152H364V204H-4Z" fill="#a77a59"/>
+      <path d="M0 164h113m131 0h116M41 152l-18 48m218-48 49 48m-10-9h80M11 184h33" opacity=".48"/>
+      <path d="M27 172Q49 163 97 167 80 154 146 157L230 155Q308 155 283 169 365 170 330 184 315 191 256 187 228 201 145 191 64 196 81 183 4 181 27 172Z" fill="#5f969f" stroke-width="1.7"/>
+      <path d="M37 174q16-5 48-4m194 11 36-2M116 186h36m84-2h12" stroke="#b5e3ce"/>
+      <ellipse cx="183" cy="176" rx="78" ry="9" fill="#393334" opacity=".42" stroke="none"/>
+      <g stroke-width="3">
+        <path d="M-10 11H371v47H-10Z" fill="#687777"/>
+        <path d="M0 17h360v10H0Z" stroke="none" fill="#abb39d"/>
+        <path d="M0 45h360v10H0Z" stroke="none" fill="#435151"/>
+        <path d="M79 11Q102 21 114 13L111 30 104 29 96 50 86 45ZM214 58l2-20 8 7 6-7 17 6 6 14ZM307 10h34l3 27-16-8-9 6-4-11Z" stroke="none" fill="#a05c37"/>
+        <path d="M30 0h26v64H30ZM278-3h22v67h-22Z" fill="#afa684"/>
+        <rect x="134" y="4" width="26" height="61" rx="4" fill="#978370"/>
+        <rect x="197" y="4" width="24" height="61" rx="4" fill="#978370"/>
+        <path d="M169 12l14 12-8 6 12 9-9 4 5 15-8 1-3-17 6-4-10-7 10-7Z" fill="#422c23"/>
+      </g>
+      <path stroke="#ede4b8" stroke-width="3.2" d="M35 10v31m104-31v30m63-30v31M66 18h17m145 0h39"/>
+      <use href="#art-rivet" x="147" y="52"/><use href="#art-rivet" x="209" y="52"/><use href="#art-rivet" x="43" y="53"/><use href="#art-rivet" x="289" y="53"/>
+      <path d="M157 58q8-9 16-5l7-9 6 9 11 4q-2 10-10 7-4 13-8 10-5-1-6-11-13 6-16-5Z" fill="#89d4d8"/>
+      <path fill="#738a89" stroke-width="3" d="M122 121Q129 170 137 174 183 190 226 173L241 121Z"/>
+      <path fill="#acb9a3" stroke="none" d="M134 131l8 39 16 5-6-43Zm63 3-2 41 9-1 4-42Z"/>
+      <path stroke="#42575b" d="M134 161q50 14 93 0M124 136q60 16 113 0"/>
+      <ellipse cx="181" cy="121" rx="62" ry="14" fill="#cfd0a7" stroke-width="3"/>
+      <ellipse cx="181" cy="122" rx="55" ry="9.6" fill="#41616a"/>
+      <path d="M132 125q46-13 98 0-46 12-98 0" fill="#7dccd2" stroke="none"/>
+      <ellipse class="ev-ripple" cx="180" cy="121" rx="21" ry="4" stroke="#fff6d2"/>
+      <path d="M128 139c19 46 91 50 106-1" stroke="#41352b" stroke-width="3"/>
+      <path d="M164 174q16 5 31 0" stroke-width="8"/><path d="M164 174q16 5 31 0" stroke-width="4" stroke="#c88242"/>
+      <use href="#art-rivet" x="128" y="139"/><use href="#art-rivet" x="234" y="138"/>
+      <g class="ev-drop">
+        <path d="M180 73Q166 91 180 93 194 91 180 73Z" fill="#7dcedc"/>
+        <path d="M177 85v3" stroke="#fffce1" stroke-width="2.8"/>
+      </g>
+      <path d="M148 109q-12-3-8-9 6-4 8 9Zm63-3q1-14 8-10 4 7-8 10Z" fill="#94d9dd"/>
+      <use href="#art-wrench" transform="translate(64 157) rotate(58) scale(.95)"/>
+      <use href="#art-glint" class="ev-pulse" x="273" y="171"/>
+      <use href="#art-glint" x="222" y="135"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 整理物资 -->
+    <g id="story-broken_gear">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" fill="#6b3929" opacity=".23" stroke="none"/>
+      <path d="M24-4v80q0 13 13 13h86V-4M38-3v70h68V-3" stroke-width="3" fill="#73513a"/>
+      <path d="M50-2 47 39q-8 30 9 30t8-29L68-2M83-1v40l-3 16 8 8 7-7-4-17V-1" fill="#c57743"/>
+      <path d="M0 91h360v109H0Z" fill="#663b2d"/>
+      <use href="#art-desk" transform="translate(0 -112) scale(1 1.52)"/>
+      <path d="M172-6h46l87 198H45Z" fill="#ffe092" opacity=".38" stroke="none"/>
+      <ellipse class="ev-pulse" cx="172" cy="78" rx="151" ry="131" fill="url(#art-lamp)" fill-opacity=".65" stroke="none"/>
+      <use href="#art-radio" transform="translate(272 75) rotate(7) scale(.78)"/>
+      <path fill="#60412d" stroke-width="2.8" d="M192 72 261 83 256 118 187 104Z"/>
+      <path fill="#425f57" d="M197 79l58 9-4 23-58-8Z"/>
+      <path d="M201 85l14 2-3 13 23 3 2-11 13 3" stroke="#daa848" stroke-width="3"/>
+      <path d="M209 80q9-34 22-7t26-12" stroke="#b63828" stroke-width="4"/>
+      <g transform="translate(123 124) rotate(-7)">
+        <path fill="#442e27" stroke="none" opacity=".46" d="M-90-36 106-38 106 57 11 67-103 53Z"/>
+        <path d="M-86-43Q-35-51 0-35 32-51 86-43L100 50Q54 43 9 58L-7 58Q-47 42-100 48Z" fill="#ab4432" stroke-width="3"/>
+        <path d="M-84-44-93 41Q-40 37 0 53L93 42 84-44Z" fill="#d79e58"/>
+        <path fill="#ffefbc" d="M-79-48Q-44-53 0-38 34-53 82-47L89 35Q34 31 0 47-38 30-90 34Z"/>
+        <path d="M-3-36-5 40 1 45 7-39Z" stroke="none" fill="#d8b172"/>
+        <use href="#art-gear" transform="translate(-43 -11) scale(.86)"/>
+        <path d="M-76-11h11m48 0h4M-43-41v6m0 48v6M-70 22h44M16-31h39m-39 9h55m-54 6h26m5 0h24" stroke="#966b43" stroke-width="2"/>
+        <rect x="17" y="-6" width="30" height="30" rx="3" fill="#e3c58a"/>
+        <path d="M23 15 34 4 40 10 31 19m24-21h17M55 6h19M55 13h12M10 31l16-6" stroke="#806850"/>
+        <path d="M61-48v23l6-5 6 4-2-22Z" fill="#b94932" stroke-width="1.3"/>
+      </g>
+      <use href="#art-gear" transform="translate(301 145) rotate(-12)"/>
+      <use href="#art-gear" transform="translate(333 166) scale(.62)"/>
+      <use href="#art-wrench" transform="translate(248 153) rotate(43) scale(1.25)"/>
+      <use href="#art-rivet" x="262" y="185"/><use href="#art-rivet" x="278" y="176"/>
+      <path d="M310 183l22 4m-21-9-2 10M22 144l-8 16m3-18 9 5" stroke-width="4"/>
+      <g class="ev-pulse"><use href="#art-glint" x="280" y="112"/><use href="#art-glint" x="96" y="88"/></g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 军方频道 -->
+    <g id="story-radio_broadcast">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0z" fill="#38212a" opacity=".45" stroke="none"/>
+      <g transform="translate(12 -6) rotate(-8 65 65)">
+        <rect width="110" height="84" x="19" y="19" fill="#ad7646"/>
+        <path d="M24 24h100v74H24Z" fill="#738061"/>
+        <path d="m30 92 19-41 12 19 8-26 17 23 9-15 25 38" stroke="#cdd298"/>
+        <path d="M74 29v63m-40-5h81M60 36l14 6 13-7" stroke="#e6c27f" stroke-width="3"/>
+      </g>
+      <use href="#art-desk"/>
+      <path fill="#ffce69" opacity=".26" stroke="none" d="M125 0h101l121 192H16Z"/>
+      <ellipse cx="187" cy="169" rx="144" ry="16" stroke="none" fill="#3e2923" opacity=".56"/>
+      <path d="M234 75 300 7" stroke-width="7"/><path d="M234 75 300 7" stroke="#d6c9a2" stroke-width="3.2"/>
+      <circle cx="300" cy="7" r="4" fill="#b8b795"/>
+      <use href="#art-radio" transform="translate(177 108) scale(1.31)"/>
+      <ellipse class="ev-pulse" cx="233" cy="84" rx="53" ry="33" fill="url(#art-lamp)" fill-opacity=".45" stroke="none"/>
+      <g class="ev-pulse" stroke="#ffe282" stroke-width="3.4">
+        <path d="M294 32q14 7 16 22m-8-32q19 9 22 28m-14-37q23 9 28 33M47 81q-16 19-1 36M35 73q-21 27-1 54"/>
+        <circle cx="166" cy="141" r="3.6" fill="#ffde72" stroke="none"/>
+      </g>
+      <path d="M354 203H204Q187 188 194 171L221 141 243 130 253 140 273 142 298 172H360Z" fill="#db8957" stroke-width="3"/>
+      <path d="M204 190Q188 180 196 166L210 150Q219 141 225 150L219 162 246 136Q252 125 241 122L226 126Q214 123 220 114L246 105Q257 101 267 114L289 145 298 172 268 204" fill="#f3b373" stroke-width="3"/>
+      <path d="M254 126q17 8 20 22m-32-9q16 6 19 22m-31-12q15 6 16 20M208 173l11-11m8 11-4 13" stroke="#a35437"/>
+      <path d="M266 203l31-44 28 10-17 35Z" fill="#efc779"/><path d="M285 203l28-39 47 14v25Z" fill="#667953"/>
+      <use href="#art-rivet" x="316" y="181"/>
+      <use href="#art-star" transform="translate(75 180) rotate(-15) scale(.65)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 直升机搜寻 -->
+    <g id="story-signal_flare">
+      <path stroke="none" fill="url(#art-sky)" d="M0 0h360v200H0Z"/>
+      <circle cx="78" cy="68" r="52" fill="#fff2b6" stroke="none"/>
+      <use href="#art-clouds"/><use href="#art-skyline"/>
+      <path d="M0 176h122v24H0Zm267 17v-32h93v39H226v-7Z" fill="#55382f"/>
+      <path d="M-1 171h130v8H-1m247 0h114v7H246Z" fill="#b36c47"/>
+      <g class="ev-float">
+        <path class="ev-pulse" d="M139 88 0 152 75 186 155 92Z" stroke="none" fill="#fff4b9" fill-opacity=".65"/>
+        <g transform="rotate(-7 200 68)" stroke-width="2.8">
+          <path d="M199 49v-18m-11 2h22M90 31h218" stroke-width="5"/>
+          <path d="M85 27q102-7 227 0M111 37h48m70 0h57" stroke="#fff1c5" stroke-width="1.7"/>
+          <path d="M221 68 303 57l8-25h12l8 49-15-4-16-8-72 19Z" fill="#768353"/>
+          <path d="M269 61v13m15-15v11" stroke="#f6ca72" stroke-width="6"/>
+          <path d="M168 90l-7 18m54-18 6 18m-88-6q3 8 15 8h99" stroke-width="4.5"/>
+          <path fill="#77895f" d="M128 80Q132 48 170 45H219Q249 47 256 71L238 91Q219 103 165 99 124 98 128 80Z"/>
+          <path fill="#465547" stroke="none" d="M136 89q59 6 109-12l-7 12q-32 15-94 5Z"/>
+          <path fill="#9cd2cb" d="M132 75q8-24 35-24l-3 24Zm42-23h18v22h-19Z"/>
+          <path d="M144 68l12-10m23 9 7-9" stroke="#eff6cf" stroke-width="3"/>
+          <path d="M200 94V52h30v38" stroke-width="1.6"/>
+          <use href="#art-star" x="215" y="69"/>
+          <path d="M124 81h21v10h-21Z" fill="#ffe88c"/>
+          <circle r="16" cx="317" cy="58" stroke="#544437" stroke-width="1.5"/>
+          <path d="M306 47l22 22m0-22-22 22" stroke-width="4"/>
+          <circle r="4" cx="317" cy="58" fill="#dd643a"/>
+        </g>
+      </g>
+      <g fill="#352830" stroke-width="3">
+        <circle cx="69" cy="138" r="7"/><path d="M64 144h10l5 15H61Z"/>
+        <path d="M65 158 60 170m14-12 5 12m-14-23-10-9m18 8 14-16" stroke-width="5"/>
+      </g>
+      <path class="ev-pulse" d="M72 128 86 122 85 111 93 120 104 115 98 126 107 131 94 131 90 140 86 131Z" fill="#ffe784" stroke="#f2723c"/>
+      <ellipse cx="91" cy="127" rx="25" ry="23" fill="url(#art-lamp)" stroke="none"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 三长两短 -->
+    <g id="story-army_knock">
+      <use href="#art-gate"/>
+      <g transform="translate(275 81)">
+        <circle r="71" fill="#71867b" stroke-width="4"/><circle r="63" fill="#566863"/>
+        <use href="#art-rivet" x="-44" y="-33"/><use href="#art-rivet" x="44" y="-33"/>
+        <use href="#art-rivet" x="-44" y="34"/><use href="#art-rivet" x="44" y="34"/>
+        <use href="#art-wheel" transform="scale(1.06)"/>
+      </g>
+      <path fill="#25232b" opacity=".46" stroke="none" d="M0 121 132 55Q213 56 204 128L117 197 0 204Z"/>
+      <g class="ev-knock" stroke-width="3">
+        <path fill="#ac6744" d="M68 106Q81 88 98 62L140 37Q158 26 173 42L198 69Q205 81 192 87 201 105 182 109 180 120 163 122 153 135 119 135L98 156Z"/>
+        <path fill="#e6a466" d="M71 106 103 56 141 36Q159 28 173 42L198 68Q203 80 192 86L168 64 153 74 169 83 145 119 100 131Z"/>
+        <path fill="#f4b87d" d="M86 83Q93 59 112 54L147 49Q164 52 153 66L127 75Q145 102 112 108"/>
+        <path d="M176 66l-11-10m27 30-19-14m9 36-22-16m3 30-14-16m-56-21 15-17" stroke="#894d32"/>
+        <path fill="#b49263" d="M68 91q39 15 51 56l-22 20-49-60Z"/>
+        <path fill="#768249" d="M-10 108 63 77Q111 90 128 154L71 209H-9Z"/>
+        <path fill="#505c3a" stroke="none" d="M0 175l72-19 20-21-10 27 32-11-51 49H0Z"/>
+        <path d="M50 87q45 21 64 72M13 111l31-14" stroke="#cacf82" stroke-width="2.4"/>
+        <use href="#art-star" transform="translate(52 139) rotate(23) scale(1.65)"/>
+      </g>
+      <use href="#art-bursts" class="ev-pulse" transform="translate(191 56) rotate(20)"/>
+      <path d="M205 91l10 7m-14 9 7 8" stroke="#ffdf91" stroke-width="4"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 晨光中的侦察机 -->
+    <g id="story-army_drop_signal">
+      <path stroke="none" fill="url(#art-sky)" d="M0 0h360v200H0Z"/>
+      <circle cx="262" cy="65" r="45" fill="#fff3b3" stroke="none"/>
+      <use href="#art-clouds"/>
+      <path fill="#bb7653" stroke="none" d="M0 91 65 71 163 110 211 78 283 98 320 75 360 84V200H0Z"/>
+      <path fill="#777b54" d="M-4 110 88 98 241 118 304 98 365 95V204H-4Z"/>
+      <path fill="#c8a760" d="M-8 169 143 107 319 123 369 190V205H-8Z"/>
+      <path d="M0 135 71 108l51 4M308 115l52 9m-49-11 49 2M35 176l39-20m205 5 55 30" stroke="#ebc674" stroke-width="3"/>
+      <path d="M-2 140q18-13 31-5 4-23 24-16 11-22 26-5l17 1-96 41Zm319-23q4-18 18-7 15-17 28-7v32Z" fill="#485342"/>
+      <path fill="#594536" stroke="none" opacity=".5" d="m53 183 90-30 21-20 28 2-12 17 97 20-11 8-105-9-30 22-25 1 17-24-64 20Z"/>
+      <path fill="#d3a371" d="M126 157v-17q5-30 57-31t66 31v17Z"/>
+      <path fill="#57655c" d="M136 157q3-39 50-39t52 39Z"/>
+      <path d="M115 158h147v8H115Z" fill="#655247"/>
+      <path d="M151 149 221 132m-64-1 58 18" stroke="#fff4c3" stroke-width="7"/>
+      <g class="ev-drift">
+        <path d="M0 89 119 62M4 76l78-16" stroke="#ffe9a3" stroke-width="3"/>
+        <g transform="rotate(-12 179 61)" stroke-width="2.8">
+          <path fill="#768779" d="M79 55 53 26h21l36 22h124q41-1 48 12-7 15-47 15H134L92 65 63 78H45Z"/>
+          <path d="M92 62 238 67q31 1 44-7-7 13-41 14H137Z" fill="#465553" stroke="none"/>
+          <path fill="#70836b" d="M165 48 125 5h29l69 43m-59 14-67 41 38 3 90-43"/>
+          <path d="m153 72 30 9M170 29l19 3M99 48v16" stroke="#f9cb6d" stroke-width="6"/>
+          <path fill="#b7d9c7" d="M240 48Q221 25 197 48Z"/>
+          <path d="M217 39v9"/>
+          <path d="M236 53h28m-19 6h24" stroke-width="1.6"/>
+          <use href="#art-star" transform="translate(134 56) scale(.66)"/>
+          <ellipse cx="282" cy="60" rx="4" ry="32" fill="#fff5ca" opacity=".55"/>
+          <circle cx="282" cy="60" r="6" fill="#c65d39"/>
+        </g>
+      </g>
+      <path d="M24 200v-58m-17 7h36m-33-4q25 53 81 40m236 15 3-46m-15 2h34" stroke="#3d352c" stroke-width="4"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 废墟学校的呼叫 -->
+    <g id="story-twins_call">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#473942" opacity=".42"/>
+      <g transform="rotate(-5 154 49)">
+        <rect x="14" y="7" width="282" height="103" rx="4" fill="#955835" stroke-width="3"/>
+        <rect x="22" y="14" width="264" height="88" fill="#3a5c51"/>
+        <path stroke="#dedfae" stroke-width="1.8" d="M39 62V25l28 37ZM55 50H44V38M87 43l12-14h8v34M77 72h67M209 53l26-25 32 25m-49-6v22h40V47m-31 22V54h10v15m7-33v-9h7v14"/>
+        <circle cx="158" cy="41" r="18" stroke="#e6dcaa"/><path stroke="#e6dcaa" d="m136 57 43-31M121 36v13m-6-7h13"/>
+        <path d="M22 81q68-12 95 1m35-9 39-41" stroke="#aeaf86" opacity=".25" stroke-width="6"/>
+      </g>
+      <path fill="#724b38" d="M318-2h42v154h-47l13-26-18-19 6-18-12-24 19-7-10-17 15-11Z"/>
+      <path d="M342 24h19m-28 17h27m-33 19h33m-36 24h36m-38 21h38" stroke="#c98a60" stroke-width="3"/>
+      <path d="M0 157h360v43H0Z" fill="#64402d"/>
+      <path d="M174 188Q178 117 239 113 296 114 320 197Z" fill="#c37649" stroke-width="3"/>
+      <path d="M223 125l-1 26 20-13 15 16 13-31Z" fill="#f5d690"/>
+      <use href="#art-sister" transform="translate(244 78) rotate(9)"/>
+      <path fill="#4e8a87" stroke-width="3" d="M41 200q-3-69 63-85 61-9 88 85Z"/>
+      <path fill="#eac976" d="M78 127l37 37 25-35-15 4-19 7Z"/>
+      <use href="#art-brother" transform="translate(110 89) rotate(-6)"/>
+      <g transform="rotate(-12 171 156)">
+        <path d="M178 129V76" stroke-width="6"/><path d="M179 119V77" stroke="#c3b798" stroke-width="2"/>
+        <rect x="146" y="124" width="43" height="63" rx="6" fill="#495144" stroke-width="3"/>
+        <path d="M155 135h23m-23 6h23m-23 6h23m-21 13h8" stroke="#222120" stroke-width="3"/>
+        <circle class="ev-pulse" cx="177" cy="161" r="4" fill="#ff7c42"/>
+        <path fill="#efaa6e" d="M105 189q23-41 47-39 22 4 13 12 9 5 1 12 6 14-23 13l-12 13Z"/>
+        <path d="M165 162l-15-2m16 14-17-4" stroke="#96553d"/>
+      </g>
+      <path class="ev-pulse" d="M174 94q10-9 1-20m7 26q18-16 4-32" stroke="#ffdc75" stroke-width="3"/>
+      <path fill="#6a5042" d="M-4 132l34 6 5 28 26 1 25 34H0Zm270 68 24-34 24 2 21-21 21 4v49Z"/>
+      <path d="M6 139l14 4m21 31 16 1m235 11 6-12 13 2m13-4 15-15" stroke="#b08b63" stroke-width="3"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 夜访的黑衣人 -->
+    <g id="story-agent_knock">
+      <use href="#art-night"/>
+      <path d="M0 200 71 155 166 167 299 136 360 156V200Z" fill="#282733" stroke="none"/>
+      <path d="M98 205Q102 136 166 116H227Q289 134 307 205Z" fill="#292936" stroke-width="3.6"/>
+      <path d="M139 136 157 111H227L248 132 224 200 159 200Z" fill="#ecdfbe" stroke-width="3"/>
+      <path d="m181 135 20 1 5 11-6 9 12 48H180l7-48-10-7Z" fill="#bf4934"/>
+      <path d="m155 116 40 19-25 24Zm74-2-34 21 20 24Z" fill="#ffefcd"/>
+      <path d="M156 115l-32 29 17 6-12 10 38 42h13Zm74-4 27 32-17 8 10 8-31 45h-10Z" fill="#444450"/>
+      <path d="M145 72Q119 70 131 95l15 5 5 19 28 17h26l23-23 4-18q21-9 10-27L231 55H149Z" fill="#d9905f" stroke-width="3"/>
+      <path d="M149 96 156 114 179 128 204 131 226 113 231 94 219 80H150Z" fill="#ecac72" stroke="none"/>
+      <path d="M145 72l4 17 5-19m70 0 5 18 6-19" fill="#32232a" stroke-width="4"/>
+      <path d="M133 75h113m-67 8q8-8 16 0" stroke-width="4"/>
+      <path d="M145 74Q163 69 182 76L177 92Q144 105 145 74ZM194 76Q210 69 231 74Q231 104 199 92Z" fill="#20212e" stroke-width="3"/>
+      <path d="m153 89 12-13m-4 15 11-12m32 9 10-12m-2 14 11-12" stroke="#7494a4" stroke-width="3"/>
+      <path d="M188 85l-5 16 10 1m-13 12 20-1" stroke-width="2.3"/>
+      <path d="M141 56 150 24Q152 12 178 20L211 12Q228 11 231 29L236 57Z" fill="#383744" stroke-width="3"/>
+      <path d="m144 42 87-5 4 20-95 7Z" fill="#99503f"/>
+      <path d="M110 65Q126 48 242 49L265 57Q284 69 201 69L117 74Q95 73 110 65Z" fill="#292634" stroke-width="3"/>
+      <path d="M124 61q27-9 103-9m-66-26 18 2 27-8" stroke="#707481" stroke-width="3"/>
+      <use href="#art-jamb"/>
+      <use href="#art-jamb" transform="translate(360) scale(-.84 1)"/>
+      <g transform="translate(261 155) rotate(10)">
+        <rect x="-27" y="-36" width="54" height="74" rx="5" fill="#643d2f" stroke-width="3"/>
+        <path fill="#e2aa55" d="M-19-24 0-30 19-24V-5Q20 10 0 18-19 9-19-5Z"/>
+        <use href="#art-star" y="-8"/>
+        <path d="M-12 27h24" stroke="#e5bb68" stroke-width="4"/>
+        <path d="M20 37q-3-12-1-27 1-12 9-10 6 2 4 9 13 2 14 18l-3 21Z" fill="#403b44"/>
+      </g>
+      <use href="#art-glint" x="245" y="127" class="ev-pulse"/>
+      <g class="ev-knock">
+        <path d="M101 203 83 174Q64 163 60 139L66 113Q71 104 78 109L92 118Q114 122 116 149L146 201Z" fill="#353441" stroke-width="3"/>
+        <path d="m63 127 17 4 9 8m-27 2 14 3 6 6M73 161l25-11m-11 23 29-17" stroke="#6b6a71" stroke-width="3"/>
+      </g>
+      <path d="M60 102 48 87m21 11-2-17m-14 32-11-6" stroke="#ffd884" stroke-width="3"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 废墟中的冰淇淋车 -->
+    <g id="story-icecream_truck">
+      <path fill="url(#art-sky)" stroke="none" d="M0 0h360v200H0Z"/>
+      <use href="#art-clouds"/><use href="#art-skyline"/>
+      <path fill="#937258" d="M0 159h360v41H0Z"/>
+      <path stroke="#59453d" d="M0 170h120m-37 6-24 9 33 7m166-21h102m-45 6 24 5 2 10"/>
+      <path stroke="#e2b16d" stroke-width="4" d="M142 190h69m32 0h52"/>
+      <ellipse cx="174" cy="170" rx="139" ry="10" fill="#36272c" opacity=".52" stroke="none"/>
+      <g stroke-width="3">
+        <path d="M49 150V65Q49 49 66 49H207Q218 49 218 63V74H260Q273 76 276 85L302 119 309 153H49Z" fill="#ffe7af"/>
+        <path fill="#76b1b2" d="M229 83h32l25 35h-57Z"/>
+        <path d="m242 109 14-20m-6 23 12-15" stroke="#fbf2c6"/>
+        <path d="M49 124h259l2 30H49Z" fill="#e0684e"/>
+        <path d="M219 77v75M49 136h169m17-8h13"/>
+        <rect x="68" y="71" width="134" height="45" fill="#54676b"/>
+        <path d="M134 72v39m-58-7 27-23m-10 24 22-20" stroke="#819d96"/>
+        <path d="M61 115h147v7H61Z" fill="#f7bf67"/>
+        <path d="M62 58h139l10 17H54Z" fill="#ef7553"/>
+        <path d="M85 58 80 75m32-17-2 17m28-17v17m25-17 5 17m20-17 7 17" stroke="#fff1bd" stroke-width="12"/>
+        <path d="M54 75h157q-9 18-26 4-13 14-26 0-15 13-26 0-18 12-25 0-14 14-27 0-17 14-27-4Z" fill="#ea7152"/>
+        <path d="M39 150h278v10H39Z" fill="#90998a"/>
+        <circle cx="98" cy="156" r="22" fill="#3f3333"/><circle cx="98" cy="156" r="12" fill="#a6b5a5"/>
+        <circle cx="262" cy="156" r="22" fill="#3f3333"/><circle cx="262" cy="156" r="12" fill="#a6b5a5"/>
+        <circle cx="300" cy="134" r="7" fill="#fff69d"/>
+        <path d="M116 22h39l-17 28h-5Z" fill="#e5a14f"/>
+        <path d="m122 26 19 16m-12-5 15-12" stroke="#95512d" stroke-width="1.7"/>
+        <path d="M115 25Q104 18 119 12 117 3 132 4 145 0 151 14 164 15 157 26 144 30 136 25 123 31 115 25Z" fill="#faad9b"/>
+        <path d="M121 15q15 5 28-3" stroke="#fff1cc" stroke-width="3.4"/>
+      </g>
+      <path d="M115 116l-9-15h18Zm48 0-9-15h18Z" fill="#e7be70"/>
+      <circle cx="115" cy="100" r="8" fill="#e98e7b"/><circle cx="163" cy="100" r="8" fill="#b7e4ac"/>
+      <g class="ev-drift"><use href="#art-note" transform="translate(246 37) rotate(13)"/><use href="#art-note" transform="translate(79 32) rotate(-22) scale(.75)"/></g>
+      <path d="M0 181 15 174 28 184 43 172 55 200H0Zm300 19 12-11 11 1 13-13 24 7v16Z" fill="#4f3f39"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 门缝外的旺财 -->
+    <g id="story-pancake_hungry">
+      <use href="#art-night"/>
+      <path fill="#786251" d="M-5 143h370v62H-5Z"/>
+      <path d="M0 166h360M5 178h129m-115 14h35m191-7h96M46 143 17 203m226-60 27 57" stroke="#4a392e"/>
+      <path d="M268 68 73 200H360V61Z" fill="#ffce6b" stroke="none" opacity=".5"/>
+      <use href="#art-jamb" transform="translate(360) scale(-1.4 1)"/>
+      <path d="M256-1v203" stroke="#ffee9b" stroke-width="5"/>
+      <ellipse cx="158" cy="170" rx="114" ry="15" fill="#36222a" opacity=".54" stroke="none"/>
+      <g stroke-width="3">
+        <path d="M90 144Q40 148 31 119C21 91 8 120 26 145Q43 167 89 163Z" fill="#b16531"/>
+        <path d="M58 161Q47 111 94 102L164 90 195 159Z" fill="#d7853e"/>
+        <path d="M107 113q-26-11-40 15m48-6q-18 24-9 41" stroke="#efa954"/>
+        <path fill="#e8a148" d="M68 150q4-20 29-10 15 5 7 18 21 1 22 16H77q-12-6-9-24Z"/>
+        <path fill="#ffedc1" d="M169 103q36 13 27 63l-35 4-28-52Z"/>
+        <path fill="#de9b4b" d="M125 135q-3 21 13 34l28 5-20-30m37-13 29 15 16-17 14 13-25 26-36-5"/>
+        <path fill="#ffedc7" d="M136 174q-1-22 24-17 13 1 16 17ZM227 139Q212 122 235 117q21-3 20 13t-18 18Z"/>
+        <path d="M147 173v-6m12 6v-6m86-47-6 7m14 0-7 6" stroke-width="2"/>
+        <path d="M109 94q49 29 87 5l-32 40-39-14-35 2 13-14-17-15Z" fill="#c94830"/>
+        <path d="M112 107q21 0 43 15" stroke="#f78350"/>
+      </g>
+      <g class="ev-float">
+        <use href="#art-dog-face" transform="translate(159 76) rotate(-8)"/>
+      </g>
+      <path class="ev-pulse" stroke="#ffe893" stroke-width="3.5" d="M237 103l8-15m-3 20 9-9m-5 14 5-3"/>
+      <g stroke-width="1.7" fill="#53433a"><path d="M10 185l11-9 18 9-4 7H7Zm181 6 4-6 10-1 8 9Z"/><circle cx="223" cy="180" r="3"/></g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 通风口的招财 -->
+    <g id="story-adopt_sharikov">
+      <use href="#art-wall"/>
+      <path fill="#303e46" opacity=".51" stroke="none" d="M0 0h360v200H0Z"/>
+      <use href="#art-vent" transform="translate(113 77) scale(1.44 1.29)"/>
+      <path fill="#27202a" d="M30 61 192 59V135H30Z"/>
+      <path d="M30 63 192 47v13L30 77Z" fill="#717e70"/>
+      <path stroke="#c8c38b" d="M34 65 190 50"/>
+      <use href="#art-desk"/>
+      <path d="M128 0h145l76 196H62Z" fill="#ffd66e" stroke="none" opacity=".23"/>
+      <ellipse cx="126" cy="155" rx="91" ry="15" fill="#472c26" stroke="none" opacity=".55"/>
+      <use href="#art-cat" transform="translate(126 157) rotate(8 0 -80) scale(1.08)" color="#e99a47"/>
+      <path fill="#c4924d" d="M228 0h132v13H228Z"/>
+      <path stroke-width="5" stroke="#774d39" d="M321 14v117m21-117v117m-33-93h45"/>
+      <ellipse cx="264" cy="166" rx="66" ry="13" fill="#3d2420" stroke="none" opacity=".55"/>
+      <use href="#art-tin" transform="translate(259 127) scale(1.36)"/>
+      <path stroke="#ffde8c" stroke-dasharray="2 6" d="M164 80Q208 80 237 111"/>
+      <g class="ev-pulse">
+        <path stroke="#ffe793" stroke-width="3" d="M248 71l-5-13m18 12 6-19m6 25 11-11"/>
+        <use href="#art-glint" x="227" y="94"/><use href="#art-glint" x="281" y="149"/>
+      </g>
+      <path fill="#d3a263" d="M318 137l48-7v77h-81l-1-32 34-4Z"/>
+      <path d="M319 146l40-6m-63 42h21m10-27v28l30-4" stroke="#834e33"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 猫王加冕 -->
+    <g id="story-cat_empire_crown">
+      <use href="#art-gate"/>
+      <path d="M79 0h203l49 174H16Z" stroke="none" fill="url(#art-lamp)"/>
+      <use href="#art-cat" color="#dd9349" transform="translate(101 119) rotate(-10) scale(.79)"/>
+      <use href="#art-cat" color="#88989c" transform="translate(252 120) scale(-.83 .83)"/>
+      <path fill="#84563b" d="M0 116h360v84H0Z"/>
+      <path fill="#c98e53" d="M0 122h360v78H0Z"/>
+      <path stroke="#99623b" d="M0 161h360M0 188h360M58 170l-10 29m161-26 5 26m78-48 25 49"/>
+      <ellipse cx="181" cy="164" rx="170" ry="19" fill="#674330" opacity=".66" stroke="none"/>
+      <use href="#art-cat" color="#eac88f" transform="translate(47 164) scale(.8)"/>
+      <use href="#art-cat" color="#b05d3d" transform="translate(309 162) rotate(6) scale(-.85 .85)"/>
+      <use href="#art-cat" color="#e99a47" transform="translate(177 169) scale(1.11)"/>
+      <g class="ev-float">
+        <path d="M158 42 148 17 168 25 178 6 188 25 207 16 198 42Z" stroke-width="2.8" fill="#f7ba43"/>
+        <path d="M159 36h37" stroke="#ffeb97" stroke-width="3"/>
+        <path d="m178 19 6 7-6 8-6-8Z" fill="#c44535" stroke-width="1.6"/>
+      </g>
+      <use href="#art-tin" transform="translate(87 161) rotate(-14) scale(.82)"/>
+      <use href="#art-tin" transform="translate(266 159) rotate(13) scale(.94)"/>
+      <path d="M120 164q1 32 56 32t57-32Z" fill="#5d9792" stroke-width="3"/>
+      <ellipse rx="56" ry="11" cx="176" cy="164" fill="#ffe4ab"/>
+      <ellipse rx="48" ry="7" cx="176" cy="166" fill="#c6492d" stroke-width="1.5"/>
+      <path d="M144 166l12-2m17 3 10-2m17 2 5-1" stroke="#ffbd58" stroke-width="3"/>
+      <g class="ev-pulse"><use href="#art-glint" x="224" y="24"/><use href="#art-glint" x="134" y="33"/><use href="#art-glint" x="219" y="169"/></g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 强盗踹门 -->
+    <g id="story-raider_knock">
+      <path stroke="none" fill="#c1593d" d="M0 0h360v200H0Z"/>
+      <path stroke="none" fill="#ee994f" d="M0 0h50l147 100Zm100 0h23l87 115Zm165 0h36l-72 130ZM0 145v-28l166 21Z"/>
+      <use href="#art-skyline" opacity=".65"/>
+      <path d="M-3 169 3 91Q52 38 91 104L117 174Z" fill="#514a3f" stroke-width="3"/>
+      <path d="M19 54 80 42 83 90 56 112 23 93Z" fill="#bf7549"/>
+      <path d="M11 68Q-3 15 39 14 75 10 84 48L93 57 15 77Z" fill="#46373a" stroke-width="3"/>
+      <path d="m18 60 63-16M32 37l-3 10M45 32l-2 10" stroke="#856353" stroke-width="3"/>
+      <path d="M25 80 85 69 82 92 53 112Z" fill="#9f3c2d"/>
+      <path d="m43 72 10 2m15-6 9-5" stroke-width="4"/>
+      <path d="M67 195Q48 99 113 82L167 74Q222 80 220 168L198 205Z" fill="#3c3439" stroke-width="3"/>
+      <path d="M74 133 96 101 110 112l33-15 23 12 25-19 16 28" stroke="#786252" stroke-width="5"/>
+      <g transform="rotate(12 137 60)" stroke-width="3">
+        <path fill="#e1995c" d="M103 35Q97 94 140 100 177 95 176 29Z"/>
+        <path d="M99 54Q88 5 137 6 175 4 182 45Z" fill="#534549"/>
+        <path d="M91 40q52-16 94-8l-2 15q-56-1-90 10Z" fill="#735655"/>
+        <path d="m116 57 15 6m21-1 15-10" stroke-width="5"/>
+        <path d="M121 65h7m22 1h8" stroke="#fff497" stroke-width="3"/>
+        <path d="M105 63 142 69 178 59 169 94 136 113 106 86 80 88 95 73 76 64Z" fill="#ba392f"/>
+        <path d="m120 76 31 6m-28 3 17 8" stroke="#eb7650"/>
+      </g>
+      <g transform="translate(360) scale(-1 1)">
+        <use href="#art-jamb"/>
+        <path fill="#42574f" d="M0-2h17v204H0Z"/>
+      </g>
+      <path class="ev-pulse" fill="#ffdc71" d="M272 90l-14-40 21 24 11-36 2 46 31-21-21 33 34 5-30 12 31 25-39-7 10 37-29-23-17 38-4-40-36 9 13-29-22-29 26 6-1-28Z"/>
+      <g class="ev-knock" stroke-width="3.1">
+        <path d="M89 203 130 129Q140 111 163 118L214 147 238 186 165 173 144 205Z" fill="#80613f"/>
+        <path d="m123 164 18-32 19 3m5 24 21 4" stroke="#ba8858" stroke-width="4"/>
+        <path fill="#4a3730" d="M183 125 219 133 230 93Q233 71 251 74L270 80 268 178 213 183 173 164Z"/>
+        <path fill="#7a5949" d="M219 123 230 93Q232 74 247 79L258 84 256 166 234 167Z"/>
+        <path d="M258 80Q282 70 282 94L279 177 255 181 249 148Z" fill="#302930"/>
+        <path d="M278 95h-11m12 15h-12m11 14h-10m8 19h-11m10 18h-11" stroke="#827164" stroke-width="4"/>
+        <path d="M213 131 233 136m-24 5 20 6m-25 4 18 7" stroke="#e3b46d" stroke-width="3"/>
+      </g>
+      <path stroke="#ffe997" stroke-width="3" d="m175 101 44-9m-24 18 21-5M240 192l-52-9"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 隔壁邻居借水 -->
+    <g id="story-neighbor_borrow">
+      <path stroke="none" d="M0 0h360v200H0Z" fill="url(#art-sky)"/>
+      <use href="#art-clouds"/><use href="#art-skyline"/>
+      <path d="M53 203Q57 125 126 112L189 111Q242 125 265 203Z" fill="#787c53" stroke-width="3.4"/>
+      <path d="M111 113 165 183 204 108 181 99 132 96Z" fill="#f7d999"/>
+      <path d="M99 119 124 107 163 174 196 104 216 122 164 193Z" fill="#926541"/>
+      <path d="M109 125 161 187 206 122" stroke="#c9955f" stroke-width="4" stroke-dasharray="5 4"/>
+      <path d="M152 139h21m-15 10h11" stroke="#b98456"/>
+      <g transform="rotate(6 158 73)">
+        <path fill="#e8e0bd" stroke-width="3" d="M113 93Q89 91 95 67 78 52 99 40q-4-19 18-18 11-21 41-9 23-14 37 7 27-6 24 21 20 8 2 28L212 91Z"/>
+        <path d="M110 61Q93 53 96 76 97 88 112 89 119 130 162 132 201 129 207 90 228 84 219 63L208 67Q215 23 165 24 109 19 110 61Z" fill="#efb77b" stroke-width="2.8"/>
+        <path fill="#c89063" stroke="none" d="M110 75q13 39 52 39t44-36q0 51-45 51t-51-54Z"/>
+        <path d="M131 42q17-5 36-2m-21-7h22M104 70l4 8m102 0 5-8" stroke="#c8885f" stroke-width="1.8"/>
+        <path d="M119 56q14-3 18-8m41-1q7 6 17 7" stroke="#624937" stroke-width="7"/>
+        <path d="M119 55q14-3 18-8m41-1q7 6 17 7" stroke="#fff0c9" stroke-width="4"/>
+        <g fill="#f8e0ac" fill-opacity=".52" stroke-width="2.8">
+          <circle cx="134" cy="72" r="16"/><circle cx="182" cy="72" r="16"/>
+          <path d="M150 71q8-8 16 0m-60-8 12 7m80-1 11-6"/>
+        </g>
+        <path class="ev-blink" d="M137 70v4m43-4v4" stroke-width="5"/>
+        <path d="M123 71l8-9m41 8 6-7" stroke="#fffadc" stroke-width="3"/>
+        <path d="M148 103q11 12 24-1" fill="#813f31"/>
+        <path d="M158 86q-17-6-25 7l-10 7q13 12 35 0 20 13 36-2l-10-5Q173 80 158 86Z" fill="#efdfbe"/>
+        <ellipse cx="158" cy="84" rx="12" ry="9" fill="#e29965"/>
+      </g>
+      <use href="#art-jamb"/>
+      <use href="#art-jamb" transform="translate(360) scale(-.74 1)"/>
+      <path d="M83 200q-10-49 63-48l22 49Z" fill="#9a9a62" stroke-width="3"/>
+      <g transform="translate(229 154) rotate(8)">
+        <path d="M26-15Q64-24 56 9 51 27 25 23L24 13Q49 17 47 2 46-8 26-6Z" fill="#d1dabc" stroke-width="3"/>
+        <path d="M-34-23H35L29 25Q2 38-29 25Z" fill="#98c3b0" stroke-width="3"/>
+        <ellipse cy="-23" rx="35" ry="10" fill="#fff6ce" stroke-width="3"/>
+        <ellipse cy="-22" rx="28" ry="6" fill="#726953" stroke-width="1.7"/>
+        <path d="M-1-8Q-21 16 0 17 18 16-1-8Z" fill="#5f99ae"/>
+        <path d="M-26-9l2 18" stroke="#eaf7ce" stroke-width="4"/>
+        <path d="M-83 38q16-37 39-37 14-18 21-10 4 6-5 15 19-4 21 5l-4 6q9 3 2 13l-10 9-41 11Z" fill="#f4b575" stroke-width="3"/>
+        <path d="M-11 17h-15m16 12-15-1" stroke="#ae6240"/>
+      </g>
+      <use href="#art-glint" class="ev-pulse" x="259" y="133"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 流浪商人的货摊 -->
+    <g id="story-trader_visit">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#3d272e" opacity=".43"/>
+      <path d="M0 5q87 33 195 6t165 1" stroke-width="3"/>
+      <g fill="#ffd47b">
+        <path d="M35 14q-14 23 0 25t0-25Zm51 8q-14 23 0 25t0-25Zm188-20q-14 23 0 25t0-25Zm52 3q-14 23 0 25t0-25Z"/>
+      </g>
+      <path d="M17 154 8 86q-1-22 29-24l66-5q23 4 26 43l-8 59Z" fill="#855733" stroke-width="3"/>
+      <rect x="21" y="45" width="113" height="32" rx="14" fill="#9d9e63" stroke-width="3"/>
+      <path d="M42 47v31l6 57m57-89v87" stroke="#54362a" stroke-width="10"/>
+      <path d="M18 90q37 17 89-3" stroke="#cca260" stroke-width="3"/>
+      <rect x="39" y="94" width="16" height="12" fill="#d6a05c"/>
+      <path fill="#4b6b5e" stroke-width="3" d="M61 158Q69 114 123 96C106 43 142 15 187 8Q246 23 241 88L233 99Q298 110 310 157Z"/>
+      <path fill="#819267" stroke="none" d="M120 81q-4-53 67-70 31 8 44 44l-47-28Z"/>
+      <path fill="#332728" stroke-width="3" d="M134 85Q137 39 183 33 222 43 228 88L210 113 148 114Z"/>
+      <path fill="#bb7850" d="M145 61Q185 71 219 53L213 89 191 103 148 90Z"/>
+      <path d="M143 67 161 70m28 1 19-6" stroke-width="4"/>
+      <path d="M153 77h11m28-2h11" stroke="#ffe490" stroke-width="4"/>
+      <path d="M123 94 142 82Q194 102 226 75L244 100 176 148Z" fill="#b14733" stroke-width="3"/>
+      <path d="M142 102q43 20 84-1m-65 24 35-4" stroke="#ea8750" stroke-width="3"/>
+      <path d="M98 111l17 33m139-32-13 32" stroke="#be884d" stroke-width="12"/>
+      <use href="#art-desk"/>
+      <path fill="#eda664" d="M124 149q-14-22-28-19-31-7-24 16l6 7q15 7 46-4Zm95 1q10-22 27-20 33-4 24 20-20 13-51 0Z" stroke-width="2.6"/>
+      <path d="M84 140v10m11-12 3 14m159-15-2 15m-10-12-2 12"/>
+      <ellipse cx="183" cy="174" rx="161" ry="12" fill="#5b3426" stroke="none" opacity=".58"/>
+      <use href="#art-tin" transform="translate(43 144) scale(1.18)"/>
+      <use href="#art-bottle" transform="translate(98 153) scale(.94)"/>
+      <use href="#art-card" transform="translate(149 163) rotate(-16)"/>
+      <use href="#art-card" transform="translate(174 163) rotate(9)"/>
+      <path d="M203 156h45v18h-45Z" fill="#e5cf95"/>
+      <path d="M208 166h33" stroke-dasharray="2 5" stroke-width="6"/>
+      <rect x="282" y="109" width="32" height="25" rx="6" stroke-width="5"/>
+      <rect x="257" y="120" width="82" height="60" rx="10" fill="#b44833" stroke-width="3"/>
+      <path d="M260 138h76"/>
+      <path d="M291 131h14v12h13v14h-13v13h-14v-13h-13v-14h13Z" fill="#fff3d0"/>
+      <g class="ev-pulse"><use href="#art-glint" x="123" y="118"/><use href="#art-glint" x="264" y="126"/><use href="#art-glint" x="194" y="172"/></g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 通风口的蟑螂群 -->
+    <g id="story-cockroach_swarm">
+      <use href="#art-wall"/>
+      <path fill="#5c3025" opacity=".42" stroke="none" d="M0 0h360v200H0Z"/>
+      <g transform="rotate(-8 90 70)">
+        <use href="#art-vent" transform="translate(92 68) scale(1.1)"/>
+        <path d="M36 69h110v40H34Z" fill="#281d1d"/>
+        <path d="m35 63 110 12-4 12L32 75Z" fill="#4f6261"/>
+        <path d="M39 67l100 11" stroke="#b5b789"/>
+        <path d="m65 87 4 2m8 0 3-4m28 1 3 2m7 0 3-4" stroke="#f77538" stroke-width="3.2"/>
+      </g>
+      <use href="#art-desk"/>
+      <path fill="#81452e" d="M203 24h159v19H203Zm6 23h149v88H209Z"/>
+      <path d="M213 29h147m-146 27h125m-111 8v68m102-49v49" stroke="#b57548" stroke-width="3"/>
+      <use href="#art-tin" transform="translate(248 10) scale(.7)"/><use href="#art-tin" transform="translate(288 8) scale(.78)"/>
+      <path fill="#e6ad53" d="M226 133Q218 102 246 83L232 74Q242 60 260 71 276 56 285 67L271 83Q309 100 290 138Z" stroke-width="3"/>
+      <path d="m243 81 27-2m-25 7h25" stroke-width="4"/>
+      <path d="M233 100q19-11 38 0l-4 24-32-2Z" fill="#ffde8b"/>
+      <path d="M249 116l10-13m-5 6-1-4m1 5h5m-11 2v-5m2 8h5" stroke="#986634"/>
+      <g stroke-width="1.7" fill="#f4bf6a">
+        <path d="m167 168 8-10 12 7-4 9-13 1Zm-43-19 7-6 6 8-9 5Zm94 35 9-8 11 7-4 8h-14Z"/>
+        <circle cx="196" cy="173" r="4"/><circle cx="156" cy="155" r="3"/><circle cx="204" cy="155" r="3"/>
+      </g>
+      <g class="ev-drift">
+        <use href="#art-roach" transform="translate(57 110) rotate(162) scale(.6)"/>
+        <use href="#art-roach" transform="translate(85 127) rotate(155) scale(.84)"/>
+        <use href="#art-roach" transform="translate(111 104) rotate(136) scale(.7)"/>
+        <use href="#art-roach" transform="translate(148 120) rotate(120) scale(.76)"/>
+        <use href="#art-roach" transform="translate(53 150) rotate(115) scale(.73)"/>
+        <use href="#art-roach" transform="translate(108 169) rotate(87) scale(.82)"/>
+      </g>
+      <use href="#art-roach" transform="translate(186 145) rotate(125) scale(1.05)"/>
+      <use href="#art-roach" transform="translate(54 181) rotate(76) scale(1.6)"/>
+      <use href="#art-roach" transform="translate(242 165) rotate(56) scale(1.3)"/>
+      <use href="#art-roach" transform="translate(294 96) rotate(38) scale(.8)"/>
+      <use href="#art-tin" transform="translate(309 148) rotate(-62) scale(1.3)"/>
+      <path d="m170 89 5 12m4 4 12-15m-4 23 14-1" stroke="#ffe492" stroke-width="3.4" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 变异蜘蛛 -->
+    <g id="story-spider_web">
+      <use href="#art-wall"/>
+      <path fill="#313047" opacity=".73" stroke="none" d="M0 0h360v200H0Z"/>
+      <path d="M237-6h128v212H237Z" fill="#473334"/>
+      <path d="M245 132h115M244 46h116" stroke-width="5"/>
+      <path d="M251 53h109M249 139h111M242 7v185" stroke="#9f6946" stroke-width="8"/>
+      <use href="#art-bottle" transform="translate(287 91) scale(1.14)"/>
+      <use href="#art-tin" transform="translate(334 101)"/>
+      <use href="#art-tin" transform="translate(312 14) scale(1.1)"/>
+      <use href="#art-desk" transform="translate(0 33)"/>
+      <g stroke="#d5d9cb" stroke-width="1.45" opacity=".72">
+        <path d="M0 0 130 71 289 199M77 0l53 71 43 129M189 0l-59 71-78 129M292 0 130 71 0 115M350 93 130 71 0 47M120 0l10 71-3 129M222 0l-92 71L0 172"/>
+        <path d="M44 24Q69 26 83 8 103 24 121 15 146 30 176 14 180 37 204 37 184 58 215 80 193 95 191 120 161 113 151 139 136 123 128 138 114 122 94 132 100 105 76 113 73 94 53 97 62 76 43 55 59 44 44 24Z"/>
+        <path d="M7 5Q40 8 58-6 113 12 151-5 189 18 229-1 219 20 251 19 225 56 264 85 236 107 237 157 183 140 163 173 139 153 128 179 104 147 70 171 72 123 32 147 39 109 4 114 25 83 5 48 20 28 7 5Z"/>
+        <path d="M87 47Q103 52 106 38 122 49 125 35 138 48 152 45 155 58 172 52 161 68 176 76 161 84 161 96 145 91 141 111 130 96 107 110 106 91 88 86 99 77 87 63Z"/>
+      </g>
+      <path d="M143 0v85" stroke="#ece1b7" stroke-width="2.7"/>
+      <g class="ev-float" stroke-width="3.2" stroke="#251e29">
+        <path d="M138 119 82 89 41 129 21 164 36 116 77 76 139 102ZM138 109 92 56 37 80 9 106 31 66 98 39 145 98ZM155 97 201 41 249 67 270 108 240 79 205 58 167 111ZM153 112 209 84 248 118 269 161 239 130 207 99 162 128Z" fill="#715070"/>
+        <path d="M114 112 67 128 43 168 34 196 32 160 60 116 115 97ZM185 111 226 122 252 158 258 193 237 164 220 135 174 125Z" fill="#553f59"/>
+        <path fill="#4c394f" d="M102 98Q86 33 146 33 207 33 188 99Z"/>
+        <path d="M118 52l25 16 27-16-15 33h-27Z" fill="#c16055"/>
+        <path fill="#715375" d="M94 100 85 87 103 90Q139 60 182 88L198 85 191 102Q207 146 146 151 84 145 94 100Z"/>
+        <path d="M112 136 93 160 88 192 79 158 98 126Zm61 2 19 24 13 28 1-34-23-30Z" fill="#503b55"/>
+        <path d="M102 78 117 60m64 6 6 8M94 96l10 3m78-5 11 2" stroke="#ac7890" stroke-width="2.4"/>
+        <g fill="#f18645"><circle cx="112" cy="104" r="7"/><circle cx="175" cy="104" r="7"/><circle cx="129" cy="92" r="5"/><circle cx="154" cy="92" r="5"/></g>
+        <g class="ev-blink" fill="#ffe36f"><circle cx="127" cy="115" r="13"/><circle cx="158" cy="115" r="13"/><path d="M130 112v6m31-6v6" stroke-width="6"/></g>
+        <path fill="#fff0bc" d="M121 134q14 0 14 22l-15-11Zm29 1 15-1-3 10-12 11Z"/>
+      </g>
+      <use href="#art-tin" transform="translate(318 177) rotate(10) scale(1.14)"/>
+      <use href="#art-glint" class="ev-pulse" x="53" y="97"/><use href="#art-glint" x="204" y="37"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 黄色粉尘 -->
+    <g id="story-strange_dust">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" fill="#4d4a36" opacity=".5" stroke="none"/>
+      <use href="#art-desk"/>
+      <g transform="translate(88 79)">
+        <rect x="-75" y="-68" width="150" height="138" rx="11" fill="#78847a" stroke-width="3"/>
+        <circle r="60" fill="#303637" stroke-width="4"/>
+        <g class="ev-turn" fill="#87948a" stroke-width="2.5">
+          <path d="M0-6Q-49-32-24-48 18-63 9-10ZM6 0Q32-49 48-24 63 18 10 9ZM0 6Q49 32 24 48-18 63-9 10ZM-6 0Q-32 49-48 24-63-18-10-9Z"/>
+        </g>
+        <circle r="13" fill="#b8975d"/><circle r="6" fill="#565f53"/>
+        <circle r="47" stroke="#50493c"/><circle r="30" stroke="#50493c"/>
+        <path d="M-40-40 40 40M-40 40 40-40" stroke-width="3.6"/>
+        <use href="#art-rivet" x="-65" y="-58"/><use href="#art-rivet" x="65" y="-58"/>
+        <use href="#art-rivet" x="-65" y="59"/><use href="#art-rivet" x="65" y="59"/>
+      </g>
+      <use href="#art-sign" transform="translate(299 39) rotate(8) scale(.76)"/>
+      <g class="ev-drift">
+        <path d="M83 82Q124 91 146 59 146 39 172 37 178 13 207 22 240 11 248 36 280 44 262 73 311 79 340 117Q323 130 286 122 233 96 202 118 166 139 131 108Z" fill="#eac437" opacity=".76" stroke="#edd035" stroke-width="3"/>
+        <path d="M96 90Q169 141 193 93 206 61 175 58 153 54 152 74 155 89 170 82M181 42q22-27 47 0m-7 29q13-37 53-12M81 107q34 31 71 26" stroke="#fff495" stroke-width="3.6"/>
+        <path stroke="#f9e250" stroke-width="5.5" stroke-dasharray=".2 13 .2 27" d="M70 61 167 18 230 29 320 103M76 105l93 48 97-79M101 69l97 20 93-43"/>
+      </g>
+      <ellipse cx="254" cy="178" rx="95" ry="13" stroke="none" fill="#452e26" opacity=".66"/>
+      <g transform="translate(259 126) rotate(9)" stroke-width="3">
+        <path d="M-55-15Q-123-55-106 15q13 34 56 16M49-13q47-13 45 21-1 21-52 21" stroke-width="10"/>
+        <path fill="#51625b" d="M-64 5Q-83-43-37-60 20-83 54-46 81-12 49 24L16 48H-25Z"/>
+        <path fill="#73867c" d="M-62-13Q-58-54-17-54T48-37L31-7-7 26Z"/>
+        <g fill="#262e31"><circle cx="-31" cy="-18" r="28"/><circle cx="29" cy="-18" r="26"/></g>
+        <g fill="#70a49e"><circle cx="-31" cy="-18" r="21"/><circle cx="29" cy="-18" r="19"/></g>
+        <path d="m-46-16 18-16m-13 26 14-14m44-1 11-10m-6 21 14-14" stroke="#e8ecba" stroke-width="4"/>
+        <rect x="-26" y="16" width="52" height="46" rx="9" fill="#394842"/>
+        <circle cy="38" r="23" fill="#99915e"/><circle cy="38" r="16" fill="#34342c"/>
+        <path d="M-7 30H7m-19 8h24m-19 8H7" stroke="#b7a46c" stroke-width="3"/>
+      </g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 发光的汤罐头 -->
+    <g id="story-mutant_soup">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" fill="#282035" stroke="none" opacity=".87"/>
+      <path d="M21 0h24v148H21Zm296 0h24v148h-24Z" fill="#564537"/>
+      <path d="M-5 77h110v11H-5Zm273-8h92v15h-92Z" fill="#74513b"/>
+      <use href="#art-bottle" transform="translate(46 42) scale(.93)"/>
+      <use href="#art-tin" transform="translate(321 37) rotate(9)"/>
+      <use href="#art-desk"/>
+      <path d="M0 112h360v88H0Z" stroke="none" fill="#271933" opacity=".61"/>
+      <ellipse cx="184" cy="154" rx="118" ry="28" fill="#232023" opacity=".56" stroke="none"/>
+      <ellipse class="ev-pulse" cx="183" cy="100" rx="146" ry="116" stroke="none" fill="#b6f749" fill-opacity=".16"/>
+      <path d="M82 162Q80 152 125 148L225 148Q282 152 258 164 290 165 281 177L209 181Q155 196 125 176 88 181 80 173Z" fill="#78ad36" stroke-width="2.7"/>
+      <path stroke="#c6ef6a" stroke-width="3" d="M94 165q3-7 18-6m112 16 29-2m-104 6h21"/>
+      <g transform="translate(180 123) scale(1.87)">
+        <use href="#art-tin"/>
+        <path d="M-22-25q-7-11-17-15-7-5 1-9Q-21-56-7-32L1-25Z" fill="#9e9d78" stroke-width="1.6"/>
+        <path d="M-36-45q9-3 18 7" stroke="#ebdcaa" stroke-width="1.6"/>
+        <ellipse cy="-24" rx="24" ry="5.6" fill="#dfdfac" stroke-width="1.4"/>
+        <path d="M-21-24Q-19-28-14-27-11-34-4-27 3-31 10-26 18-28 21-23 22-19 15-19L15-7Q14 0 11-4L9-19 2-18Q-2-10-6-17L-13-18-14-12Q-18-9-18-15Z" fill="#ace74c" stroke-width="1.35"/>
+        <path d="M-7-25q7 3 18 1" stroke="#f7ff94" stroke-width="2.2"/>
+      </g>
+      <g class="ev-float" fill="#c0ef55" stroke="#40582b">
+        <circle cx="188" cy="48" r="11"/><circle cx="210" cy="24" r="6"/><circle cx="167" cy="24" r="4"/>
+        <circle cx="230" cy="55" r="4"/><circle cx="146" cy="46" r="5"/>
+        <path d="M182 47q0-4 5-4m21-20h1" stroke="#f6ffab" stroke-width="3.2"/>
+      </g>
+      <g class="ev-drift" stroke="#c4ee59" stroke-width="3" opacity=".8">
+        <path d="M154 63q-44-26-9-46m70 42q41-20 19-40M190 28l-2-16"/>
+      </g>
+      <g class="ev-pulse">
+        <use href="#art-glint" x="117" y="92"/><use href="#art-glint" x="245" y="130"/><use href="#art-glint" x="204" y="64"/>
+        <path d="M72 111l24 6M88 88l13 10M258 87l23-8m-23 23 25 7" stroke="#e0fa79" stroke-width="3.5"/>
+      </g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 门下的地铁站纸条 -->
+    <g id="story-missing_family_clue">
+      <use href="#art-gate" transform="translate(0 -101)"/>
+      <use href="#art-wheel" transform="translate(48 -5) scale(1.2)"/>
+      <path fill="#96633f" d="M-4 74H365V204H-4Z"/>
+      <path d="M0 100h360M0 148h360M0 190h360M75 74 0 152M247 74l102 126" stroke="#573a2c" stroke-width="3"/>
+      <path d="M0 103h360M0 151h360M0 193h360" stroke="#cd8850" stroke-width="2.1"/>
+      <path d="M0 62h360v11H0Z" fill="#ffda77" stroke="none"/>
+      <path class="ev-pulse" fill="#ffda77" stroke="none" fill-opacity=".55" d="M130 71 21 200H267L196 71ZM222 70 345 200h15V147L253 70Z"/>
+      <path d="m315 85 13 5 12-5m-39 44h14m-269 4H18m18 42h46" stroke="#59382b" stroke-width="1.5"/>
+      <g transform="rotate(-8 185 118)">
+        <path d="M92 77 290 78 303 183 73 182Z" stroke="none" fill="#442825" opacity=".53"/>
+        <path d="M83 63 139 66 148 71 162 65 276 64 280 108 288 114 283 121 294 172 230 168 225 175 213 170 112 170 104 160 98 169 65 169Z" fill="#ffe6a9" stroke-width="3"/>
+        <path d="M146 71 134 166 153 168 151 87ZM209 66l5 104 11 2-10-12Z" fill="#c59661" stroke="none" opacity=".51"/>
+        <path d="M82 140h52l10-14h33l8-23h79M81 145h56l12-13h29l13-24h72M155 80l18 75m11 0-17-76m30 0 11 79" stroke="#ba9769" stroke-width="1.7"/>
+        <path d="M103 117v-18l13-11 13 12v17Zm7-1v-10h8v10m-20-15 18-17 18 16m-10-10v-5h5v10" stroke="#5c4431" stroke-width="2.5"/>
+        <path d="M116 127q43 22 42-15t38-11q31 4 36 25" stroke="#ac3b2d" stroke-width="3.5" stroke-dasharray="5 7"/>
+        <path d="M221 120l12 8 2-12" stroke="#ac3b2d" stroke-width="3.3"/>
+        <g transform="translate(251 129)">
+          <rect x="-12" y="-14" width="24" height="26" rx="6" fill="#f4c878"/>
+          <path d="M-8-8H8V0H-8Zm1 19-6 6m19-6 6 6M-6 6h.1m12 0h.1" stroke-width="2.6"/>
+          <path d="M-18-17Q3-32 18-14T15 17Q-3 31-21 17T-17-15Q-1-28 12-24" stroke="#c34c35" stroke-width="3"/>
+        </g>
+        <path d="M84 153q4-18 9 1 11-19 11 2 10-7 18-1m21 4h14l9-6 8 6 11-8m38-64q8-11 19 0 9-5 18-2" stroke="#70513e" stroke-width="1.7"/>
+      </g>
+      <g transform="translate(44 160) rotate(-13)">
+        <circle r="31" fill="#ae763b" stroke-width="3"/>
+        <circle r="25" fill="#f4d49a"/>
+        <path d="M-19 0H19M0-20V20" stroke="#a77646"/>
+        <path d="M-6 0 11-20 5 1Z" fill="#cc4e31"/><path d="M-6 0 5 1-11 19Z" fill="#477771"/>
+        <circle r="3.6" fill="#c4894c"/>
+      </g>
+      <g class="ev-pulse"><use href="#art-glint" x="95" y="63"/><use href="#art-glint" x="307" y="65"/></g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 漫长黑夜 -->
+    <g id="story-bored_night">
+      <use href="#art-wall"/>
+      <path fill="#1c253e" d="M0 0h360v200H0Z" opacity=".81" stroke="none"/>
+      <g transform="translate(230 11)">
+        <rect width="112" height="74" rx="7" fill="#6d6054" stroke-width="3"/>
+        <path d="M9 9h94v55H9Z" fill="url(#art-evening)"/>
+        <path d="M81 14a19 19 0 1 0 13 29Q67 39 81 14Z" fill="#ffedac" stroke="none"/>
+        <use href="#art-glint" x="31" y="25"/><use href="#art-glint" x="54" y="43"/>
+        <path d="M40 9v54m25-54v54M9 36h94" stroke-width="3"/>
+      </g>
+      <path d="M238 76 107 187 313 165 335 76Z" fill="#a9c8f2" stroke="none" opacity=".18"/>
+      <g stroke="#d3b681" stroke-width="2.6" opacity=".7">
+        <path d="M25 30v20m8-20v21m8-19v19m8-20v18M22 48l32-15m11-3v20m8-19v19m8-19v19m8-19v19M61 48l33-15M25 62v19m9-19v18m8-17v16m8-17v18M22 78l33-14m10-1v18m8-19v18"/>
+      </g>
+      <use href="#art-desk"/>
+      <path d="M0 134h360v66H0Z" stroke="none" fill="#282237" opacity=".64"/>
+      <ellipse cx="95" cy="119" rx="115" ry="117" fill="url(#art-lamp)" stroke="none"/>
+      <g transform="translate(157 91) rotate(-7)">
+        <path d="M-26-42q-26-25-43 1l-5 14Zm52 0q26-25 43 1l5 14ZM-26 44l-9 26-12-1 8-28Zm52 0 9 26 12-1-8-28Z" fill="#b14b36" stroke-width="3"/>
+        <path d="M-44-52q40-26 88 0M0-48v-17m-9 0H9" stroke-width="4"/>
+        <circle r="58" fill="#b9553e" stroke-width="3.3"/>
+        <circle r="49" fill="#f6dc99" stroke-width="3"/>
+        <circle r="44" stroke="#856744" stroke-width="2.8" stroke-dasharray=".4 4.2"/>
+        <path d="M0-43v6M0 43v-6M-43 0h6M43 0h-6M35-20l-5 3m-50-18 3 5m-18 50 5-3m50 18-3-5M20-35l-3 5m-52 10 5 3m13 47-3 5m50-18 5 3" stroke-width="3.2"/>
+        <path d="M-11-27 0 0l27-13" stroke-width="5"/>
+        <g class="ev-turn" style="animation-duration: 60s"><path d="M0-37V37" stroke="none"/><path d="M0 13V-36" stroke="#c14334" stroke-width="1.8"/></g>
+        <circle r="5" fill="#bd4e33"/>
+        <path stroke="#fff4be" d="M-51-6q1-18 16-31M17-49l9 5" stroke-width="3"/>
+      </g>
+      <ellipse cx="67" cy="175" rx="49" ry="10" fill="#8e5838"/>
+      <path d="M38 163h60q-5 22-31 22-28 0-29-22Z" fill="#7b5b42"/>
+      <path d="M50 166v-50l31-4v53q-12 8-31 1Z" fill="#f4d28a" stroke-width="2.7"/>
+      <path d="M47 113q19 7 37-2v29q-8 5-8-8v-10q-10-3-10 6v19q-7 10-9-2v-20q-14 1-10-12Z" fill="#fff0b5"/>
+      <path d="M65 117v-12"/>
+      <g class="ev-pulse">
+        <path d="M64 110Q45 104 69 73q-5 11 6 18 9 19-11 19Z" fill="#ff9c40" stroke="#f9ae45"/>
+        <path d="M66 108q-12-4 0-15 10 14 0 15Z" fill="#fff9b2" stroke="none"/>
+      </g>
+      <g transform="translate(290 136)">
+        <path d="M23-18q38-10 35 17-2 20-34 21v-8q25 1 24-13 1-12-22-8Z" fill="#729892"/>
+        <path d="M-34-20h67l-5 46q-26 13-58-1Z" fill="#64958e" stroke-width="3"/>
+        <ellipse cy="-20" rx="34" ry="9" fill="#f7dfa0"/>
+        <ellipse cy="-18" rx="28" ry="5" fill="#452d28" stroke="none"/>
+        <path d="M-25-6l1 20" stroke="#a4c3a1" stroke-width="4"/>
+      </g>
+      <use href="#art-card" transform="translate(221 166) rotate(-24) scale(1.25 .83)"/>
+      <use href="#art-card" transform="translate(254 173) rotate(10) scale(1.38 .82)"/>
+      <ellipse cx="148" cy="183" rx="19" ry="6" fill="#b24931"/><ellipse cx="148" cy="178" rx="19" ry="6" fill="#de854b"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 台阶上的低吼 -->
+    <g id="story-pancake_growling">
+      <use href="#art-night"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.24"/>
+      <path d="M0 82h360v118H0Z" fill="#524949"/>
+      <path d="M0 104h360v20H0Zm0 45h360v20H0Z" fill="#332d34"/>
+      <path d="M0 100h360M0 145h360M0 186h360" stroke="#887364" stroke-width="5"/>
+      <path d="M120 123Q86 62 115 44L136 50Q180 12 221 48 265 32 254 92L222 124 244 146 224 149 163 136 119 145 96 135Z" fill="#29232b" stroke-width="4"/>
+      <path d="M144 92q35-31 67-5-11 33-33 33t-34-28" fill="#423239"/>
+      <path d="M167 88h21l-9 10Z" fill="#1e1b24"/>
+      <path class="ev-blink" d="M134 61q18 0 23 11-16 9-23-11ZM202 72q4-12 23-11-11 18-23 11Z" fill="#ffe495"/>
+      <path d="M101 168 236 84 272 33 338 100 107 185Z" fill="#ffda83" fill-opacity=".29" stroke="none" class="ev-pulse"/>
+      <use href="#art-beam" transform="translate(67 180) rotate(-24) scale(1.35)"/>
+      <use href="#art-waves" transform="translate(247 103) scale(.7)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 旺财拉住裤脚 -->
+    <g id="story-pancake_walk">
+      <use href="#art-road"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.1"/>
+      <path d="M225-4h96l-7 139-45 11-62-24Z" fill="#65786e" stroke-width="4"/>
+      <path d="M253 3 247 94 218 115M298 0v107" stroke="#96a890" stroke-width="4"/>
+      <path d="M245 126h71l9 21 24 7 5 24H237Z" fill="#854731" stroke-width="3"/>
+      <path d="M241 169h111v13H240Z" fill="#3c2d2d"/>
+      <use href="#art-dog" transform="translate(156 83) rotate(4) scale(1.02)"/>
+      <path d="M187 106 228 79 259 120 236 135Z" fill="#7a8f7e"/>
+      <path d="m192 108 48 4m-4 10-30-12" stroke="#adbb91"/>
+      <path d="M156 106q18 8 33-2 6 5 13 3" stroke-width="3.5"/>
+      <path d="M83 42 59 36m23 18-29 5m38-29-11-16" stroke="#fff2b8" stroke-width="4" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 受伤的旺财 -->
+    <g id="story-pancake_injured">
+      <use href="#art-gate"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.36"/>
+      <use href="#art-desk"/>
+      <ellipse cx="169" cy="162" rx="146" ry="24" fill="#442b26" opacity=".6"/>
+      <path d="M28 152Q34 70 145 100L201 142 219 171H102Z" fill="#cd853c" stroke-width="3"/>
+      <path d="M37 128 114 104 140 160 75 175Z" fill="#ac3c2c"/>
+      <path d="m44 123 38 37m-7-52 33 43m-56-2 63-29m-13 42 15-11" stroke="#e9b061" stroke-width="4"/>
+      <path d="M126 163q54-31 108-12 20 4 18 22H130Z" fill="#fff0c3" stroke-width="3"/>
+      <use href="#art-dog-face" transform="translate(161 123) rotate(10) scale(1.07)"/>
+      <path d="M128 77l22-6 6 14-24 6Z" fill="#eddeaf"/>
+      <path d="m137 76 5 10m5-12 4 8M96 117l9 9m0-13 9 8" stroke="#8b5033"/>
+      <use href="#art-med" transform="translate(295 125) rotate(9) scale(.96)"/>
+      <path d="M216 42q10-22 24-5 21-9 21 7-2 8-12 9" stroke="#ffecab" stroke-width="3" class="ev-float"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 叼来的牵引绳 -->
+    <g id="story-pancake_fetch">
+      <use href="#art-gate"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.18"/>
+      <use href="#art-wheel" transform="translate(68 65) scale(1.12)"/>
+      <ellipse cx="195" cy="176" rx="140" ry="14" fill="#583829" opacity=".54"/>
+      <use href="#art-dog" transform="translate(177 80)"/>
+      <path d="M188 107Q225 95 241 121C258 163 302 182 316 135S270 101 285 153Q293 180 261 181L230 178" stroke-width="11"/>
+      <path d="M188 107Q225 95 241 121C258 163 302 182 316 135S270 101 285 153Q293 180 261 181L230 178" stroke="#de5f33" stroke-width="6"/>
+      <path d="M235 178h-16q-11 1-6 9 10 6 16-3" stroke="#ffcf68" stroke-width="5"/>
+      <use href="#art-bursts" transform="translate(258 63) rotate(21) scale(.81)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 闪烁的项圈 -->
+    <g id="story-sharikov_collar">
+      <use href="#art-night"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.34"/>
+      <use href="#art-desk"/>
+      <use href="#art-cat" transform="translate(181 255) scale(1.88)" color="#e99a47"/>
+      <rect x="164" y="147" width="34" height="32" rx="7" fill="#565951" stroke-width="3"/>
+      <circle cx="181" cy="163" r="10" fill="#ee5135"/>
+      <circle cx="181" cy="163" r="44" fill="url(#art-lamp)" stroke="none" class="ev-pulse"/>
+      <circle cx="181" cy="163" r="5" fill="#fff6a5" stroke="none"/>
+      <g class="ev-pulse"><use href="#art-waves" transform="translate(217 163) scale(.86)"/><use href="#art-waves" transform="translate(145 163) scale(-.86 .86)"/></g>
+      <use href="#art-glint" transform="translate(201 146)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 克隆装置 -->
+    <g id="story-cat_empire_feast">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.6"/>
+      <use href="#art-desk"/>
+      <path d="M108 12H260V172H108Z" fill="#627266" stroke-width="4"/>
+      <path d="M126 20H242V149H126Z" fill="#4e9b8c"/>
+      <path d="M135 30 152 24 134 131Zm69 117 29-106v65Z" fill="#ceebaf" stroke="none" opacity=".53"/>
+      <ellipse cx="182" cy="151" rx="81" ry="17" fill="#9bd78b" stroke-width="3"/>
+      <use href="#art-cat" transform="translate(183 149) scale(.89)" color="#e99a47"/>
+      <use href="#art-cat" transform="translate(74 173) scale(.93)" color="#e99a47"/>
+      <use href="#art-cat" transform="translate(294 173) scale(-.93 .93)" color="#e99a47"/>
+      <g class="ev-pulse" fill="#ebff85">
+        <path d="m115 51-18 23 12-2-7 22 23-28-14 2Zm141 0-15 25h11l-5 15 23-26h-14Z"/>
+        <circle cx="125" cy="20" r="6"/><circle cx="244" cy="20" r="6"/>
+      </g>
+      <use href="#art-tin" transform="translate(183 166) scale(.9)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 信使的纸条 -->
+    <g id="story-twins_supply">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.2"/>
+      <use href="#art-desk"/>
+      <g transform="translate(168 99) rotate(-8)">
+        <use href="#art-paper" transform="scale(1.28)"/>
+        <use href="#art-brother" transform="translate(-49 -7) scale(.65)"/><use href="#art-sister" transform="translate(22 -9) scale(.65)"/>
+        <path d="M-76 39h54m7 0h29M-69 50h32m6 0h58M62-31h23m-23 9h16" stroke="#936442"/>
+        <path d="M52 0q-11-13-18-3-7 10 18 24Q78-3 62-8Z" fill="#cd503d"/>
+      </g>
+      <use href="#art-bottle" transform="translate(52 124) scale(1.5)"/>
+      <use href="#art-tin" transform="translate(289 136) rotate(12) scale(1.39)"/>
+      <path d="M15 188 52 168 85 168 101 160 120 164 119 188 90 201H16Z" fill="#e3a367"/>
+      <use href="#art-glint" transform="translate(265 88)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 废土学院 -->
+    <g id="story-twins_academy">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.05"/>
+      <rect x="35" y="10" width="288" height="123" rx="5" fill="#955835" stroke-width="3"/>
+      <rect x="44" y="18" width="270" height="106" rx="2" fill="#3c5f53"/>
+      <g stroke="#f8edbd">
+        <path d="M91 67 114 45l22 22m-38-5v23h31V62m-20 22V70h9v14m-4-40V26l20 6-20 6M204 59q10-13 35-4 16-12 38-7v42q-19-4-38 5-22-9-35-3Z"/>
+        <path d="M239 55v40m-26-31h17m-17 9h16m18-12 21-5m-21 16 21-5" stroke-width="1.5"/>
+        <path d="M133 76q32-4 19-20 2-31 34-17l26 12M130 95q21 31 65-4" stroke-dasharray="4 5" stroke="#ebcd73" stroke-width="3"/>
+        <path d="M166 78 176 68l11 10-11 11Z" fill="#dea149" class="ev-pulse"/>
+      </g>
+      <path fill="#58887c" d="M-5 177q7-62 57-60t64 59Z" stroke-width="3"/>
+      <path fill="#c67744" d="M240 176q8-60 55-64t70 65Z" stroke-width="3"/>
+      <use href="#art-sister" transform="translate(292 89) rotate(5) scale(.86)"/><use href="#art-brother" transform="translate(61 95) rotate(-7) scale(.91)"/>
+      <use href="#art-desk" transform="translate(0 19)"/>
+      <g transform="translate(182 152) rotate(-3)">
+        <path d="M-98-35Q-58-49 0-24 50-51 98-35L111 30Q54 17 0 38-54 16-110 31Z" fill="#9e4531" stroke-width="3"/>
+        <path d="M-90-38q52-6 90 14 48-23 89-14l13 61Q49 11 0 32-45 11-101 23Z" fill="#ffe6ad" stroke-width="2.7"/>
+        <path d="M0-22v50m-43-28h23m-23 10h25m-60-29h56m40 8h58M20-1h42M19 9h56" stroke="#a07b4b"/>
+        <use href="#art-gear" transform="translate(-65 0) scale(.69)"/>
+      </g>
+      <path d="M48 186 131 141l-8 12-72 41Z" fill="#e7a546"/><path d="m130 141-9 6" stroke-width="3"/>
+      <use href="#art-card" transform="translate(289 159) rotate(16) scale(.88)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 铁门前的双胞胎 -->
+    <g id="story-twins_meet">
+      <use href="#art-road"/>
+      <path d="M38 203Q46 94 128 107 184 115 194 202Z" fill="#58918b" stroke-width="3"/>
+      <path d="M166 203Q166 94 233 96 297 102 316 202Z" fill="#c97744" stroke-width="3"/>
+      <path d="M81 113 120 156 147 116m46-1 34 40 29-41" fill="#f8d897"/>
+      <use href="#art-brother" transform="translate(111 81) rotate(-6) scale(1.15)"/>
+      <use href="#art-sister" transform="translate(222 75) rotate(8) scale(1.14)"/>
+      <use href="#art-jamb" transform="translate(-22)"/><use href="#art-jamb" transform="translate(360) scale(-.76 1)"/>
+      <path d="M87 202 76 160q-14 10-23-5V112q3-9 11 0l4-10q5-4 10 6 9-7 12 5l3 22q11-15 14 0l-10 24 18 38Z" fill="#edac70" stroke-width="3"/>
+      <g transform="translate(231 171) rotate(-9)"><use href="#art-paper" transform="scale(.69)"/><path d="M-42 10Q-24-35 4-1 21 16 42-18" stroke-dasharray="4 6" stroke="#99532a" stroke-width="3"/><path d="m34-20 17 12m-15 2 13-17" stroke="#c5392e" stroke-width="4"/></g>
+      <use href="#art-bursts" transform="translate(62 88) rotate(-41) scale(.65)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 特工密令 -->
+    <g id="story-agent_mission">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.56"/>
+      <use href="#art-desk"/>
+      <use href="#art-radio" transform="translate(86 91) rotate(-6) scale(.82)"/>
+      <g transform="translate(219 95) rotate(-10)">
+        <use href="#art-paper" transform="scale(1.18 1.3)"/>
+        <path d="M-74-33h85m-85 11h140m-140 14h82m-82 14h129M-72 27h24" stroke-width="3" stroke="#7a5340"/>
+        <path d="M-56-34h37m-22 40h68" stroke-width="10"/>
+        <path d="M29-54h51v27H29Z" fill="#b74f38"/><path d="M35-48h38M39-35h15" stroke="#eec281"/>
+        <path d="M-8 28q-23 21-1 20 21-18 27-4 13-17 24 1" stroke="#784833"/>
+      </g>
+      <use href="#art-lock" transform="translate(274 137) rotate(15) scale(1.08)"/>
+      <path fill="#b78544" d="M38 179v-39l7-15 7 15v39Zm20 0v-39l7-15 7 15v39Zm20 0v-39l7-15 7 15v39Z"/>
+      <path d="M38 173h54" stroke-width="3"/>
+      <use href="#art-glint" transform="translate(300 105)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 夜色中的黑色轿车 -->
+    <g id="story-agent_extract">
+      <use href="#art-night"/>
+      <ellipse cx="180" cy="173" rx="180" ry="22" fill="#29212b" stroke="none"/>
+      <g stroke-width="3.5">
+        <path d="M29 150 46 111 84 101 120 55Q186 41 246 53L288 106 316 112 331 155Z" fill="#2c2c38"/>
+        <path d="M103 99 132 62Q185 57 238 61L270 98Z" fill="#52727c"/>
+        <path d="M124 94 171 62m-27 32 37-23M222 93l24-17" stroke="#87a29c" stroke-width="5"/>
+        <path d="M190 60v39"/>
+        <path d="M54 144h41v22q-3 14-36 6Zm216 0h42l-4 28q-40 9-38-7Z" fill="#24202a"/>
+        <path d="M29 117q71-21 156-13 102-7 143 14v38H29Z" fill="#45424a"/>
+        <path d="M19 150H338v10H19Z" fill="#91968b"/>
+        <path d="M116 115h126l-8 31H125Z" fill="#302939"/>
+        <path d="M126 122h107m-105 8h104m-102 8h100" stroke="#b0a48c"/>
+        <circle cx="78" cy="131" r="17" fill="#fff4b1"/><circle cx="282" cy="131" r="17" fill="#fff4b1"/>
+      </g>
+      <g class="ev-pulse" fill="#ffe787" stroke="none"><path d="M63 125 0 189h120l-27-64Zm207 0-25 64h115l-64-64Z" opacity=".48"/></g>
+      <use href="#art-cat" transform="translate(181 216) scale(.64)" color="#e99a47"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 白大褂科学家 -->
+    <g id="story-scientist_contact">
+      <use href="#art-road"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.32"/>
+      <path d="M54 202q14-85 126-88t125 88Z" fill="#e4dfbf" stroke-width="3"/>
+      <path d="M129 115 173 180 220 119 235 133 217 143 232 153 170 191 109 148 127 142 108 130Z" fill="#fff8dc" stroke-width="3"/>
+      <path d="m151 138 28 15 24-18-3 31-20-8-24 12Z" fill="#ae4433"/>
+      <g class="ev-float">
+        <path d="M111 100 71 75 99 68 74 29 123 46 115 6 154 30 168 3 187 28 224 5 222 37 266 22 240 61 279 59 239 95 228 124 122 123Z" fill="#f6eed0" stroke-width="3"/>
+        <path d="M121 75q-27-13-15 17l14 7Q135 153 180 143 230 138 231 97q30-15 5-25-16-83-98-32Z" fill="#ebb176" stroke-width="3"/>
+        <path d="M121 65l-5-29 32 3 39-13 18 16 33-6-4 34-24-24-40 6-38-5Z" fill="#f2edd4"/>
+        <path d="M150 113q24 33 49-1Z" fill="#8d4233"/>
+        <circle cx="146" cy="78" r="24" stroke-width="5" fill="#aee2d5"/><circle cx="206" cy="78" r="24" stroke-width="5" fill="#aee2d5"/>
+        <path d="M170 78h12m-43-11-8 11m69-11-8 11" stroke-width="4"/>
+        <path d="M152 76v6m52-6v6" stroke-width="6"/>
+        <path d="M170 89q-20 13-4 19l22-3-8-14" fill="#dc8f61"/>
+        <path d="M176 105q-21-9-42 10 17 13 42-1 21 16 42 0-22-19-42-9Z" fill="#fff2ca"/>
+      </g>
+      <use href="#art-jamb" transform="translate(-15)"/><use href="#art-jamb" transform="translate(360) scale(-.85 1)"/>
+      <use href="#art-bottle" transform="translate(88 158) rotate(-12) scale(1.22)"/>
+      <use href="#art-rocket" transform="translate(257 157) rotate(27) scale(.5)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 火箭组件 -->
+    <g id="story-scientist_build">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.18"/>
+      <use href="#art-desk"/>
+      <g transform="translate(127 90) rotate(-4)">
+        <path d="M-93-77H96V79H-93Z" fill="#386571" stroke-width="3"/>
+        <path d="M-83-65H86V68H-83Z" stroke="#a3cbc4" stroke-width="1.3"/>
+        <path d="M-75-48h42m-42 14h27M-60-5v50h15m70-91h40v17M16 44h53M-43-8h85M0-66V68" stroke="#b6d6bb" stroke-dasharray="6 5"/>
+        <use href="#art-rocket" transform="scale(.84)"/>
+        <circle cx="56" cy="-1" r="21" stroke="#ffe184" stroke-width="3"/>
+        <use href="#art-gear" transform="translate(56 -1) scale(.57)"/>
+      </g>
+      <use href="#art-radio" transform="translate(277 90) rotate(9) scale(.85)"/>
+      <use href="#art-beam" transform="translate(258 155) rotate(-11) scale(.94)"/>
+      <use href="#art-wrench" transform="translate(98 145) rotate(60) scale(1.19)"/>
+      <use href="#art-gear" transform="translate(159 164) scale(.81)"/>
+      <use href="#art-glint" transform="translate(314 131)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 发射倒计时 -->
+    <g id="story-scientist_launch">
+      <use href="#art-night"/>
+      <path d="M76 163 113 42 147 163M98 90h27l-29 28 36 4-42 31M119 63h52m-67 30h63" stroke="#936450" stroke-width="6"/>
+      <path d="M0 182h360v18H0Z" fill="#694837"/>
+      <g class="ev-pulse"><ellipse cx="183" cy="166" rx="110" ry="43" fill="url(#art-lamp)" stroke="none"/>
+        <path d="m156 146 7 49 13-17 12 22 19-54Z" fill="#ffb244" stroke="#df6334" stroke-width="3"/>
+      </g>
+      <use href="#art-rocket" transform="translate(183 94) scale(1.02)"/>
+      <g class="ev-drift"><use href="#art-first-aid" transform="translate(85 199) scale(1.4 .84)"/><use href="#art-first-aid" transform="translate(261 204) scale(1.33 1.05)"/></g>
+      <g transform="translate(280 117) rotate(7)">
+        <use href="#art-tv" transform="scale(.46)"/>
+        <path d="m-20-6 8-7v25M3-12h17v24H3Z" stroke="#ffc04b" stroke-width="5" class="ev-pulse"/>
+      </g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 松开的手提箱锁扣 -->
+    <g id="story-open_suitcase" class="story-simple">
+      <use href="#art-sketch" color="#cf985c"/>
+      <use href="#art-case" transform="translate(178 96) rotate(-4) scale(1.45)"/>
+      <path d="m224 60-6-23m23 20 12-23m-2 33 21-9" stroke="#95462e" stroke-width="4"/>
+      <path d="m223 83-3-30 23-2 3 29Z" fill="#ffd87a" stroke-width="3"/>
+      <path d="m229 63 8-1" stroke-width="4"/>
+      <use href="#art-glint" transform="translate(216 49) scale(1.13)"/>
+    </g>
+    <!-- 废弃房车 -->
+    <g id="story-vehicle_part">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.43"/>
+      <path d="M0 0h360v20H0Zm0 20h39v180H0Zm321 0h39v200h-39Z" fill="#674538"/>
+      <path d="M51 0v43m9-43v24m244-24v40" stroke-width="5"/>
+      <path fill="#8f7353" d="M0 144h360v56H0Z"/>
+      <use href="#art-van" transform="translate(175 105) rotate(-5)"/>
+      <path fill="#9e5035" stroke="none" d="M66 79l21-12-1 28 9 9-24 9Zm77-8 9 25 4-12 6 5 4-18ZM178 131l12-8 22 18-26 3Z"/>
+      <path d="m244 74 11 12-7 6 16 8m-9-14 6-8"/>
+      <use href="#art-gear" transform="translate(226 159) rotate(24) scale(1.16)"/>
+      <use href="#art-wrench" transform="translate(96 153) rotate(67) scale(1.27)"/>
+      <use href="#art-gear" transform="translate(261 171) scale(.68)"/>
+      <use href="#art-glint" transform="translate(204 142)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 房车出发 -->
+    <g id="story-vehicle_escape">
+      <use href="#art-road"/>
+      <path d="M0 97h51M7 122h85m-78 19h55" stroke="#fff0ab" stroke-width="4"/>
+      <g class="ev-drift"><use href="#art-first-aid" transform="translate(45 162) scale(.93 .6)"/></g>
+      <g class="ev-float"><use href="#art-van" transform="translate(193 97) rotate(-3) scale(1.16)"/></g>
+      <path class="ev-pulse" d="m309 107 51-22v67l-50-32Z" fill="#fff89e" stroke="none"/>
+      <path d="M51 156q39 22 67 21t62-13" stroke="#7d4436" stroke-width="7"/>
+      <use href="#art-tin" transform="translate(42 158) rotate(-13) scale(.97)"/>
+      <use href="#art-tin" transform="translate(84 166) rotate(12) scale(.88)"/>
+      <use href="#art-glint" transform="translate(255 65)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 发抖的流浪汉 -->
+    <g id="story-stranger_beggar">
+      <use href="#art-night"/>
+      <path d="M0 154h360v46H0Z" fill="#937760"/>
+      <ellipse cx="188" cy="182" rx="121" ry="14" fill="#453333"/>
+      <g class="ev-float" stroke-width="3">
+        <path d="M101 180Q94 91 171 76 249 71 260 174Z" fill="#76634d"/>
+        <path d="m115 121 31-23 23 20 24-26 43 27-56 53Z" fill="#8a4f37"/>
+        <path d="M128 64Q122 10 176 12 231 13 221 81L200 122 146 109Z" fill="#63463b"/>
+        <path d="M134 58Q123 93 158 89L187 99 217 73 213 47Z" fill="#d29162"/>
+        <path d="M118 58Q128-3 185 12 216 15 226 59L211 65 121 76Z" fill="#4b7973"/>
+        <path d="M123 53Q163 41 221 44l8 16-104 15Z" fill="#738977"/>
+        <path d="m135 59 3 9m10-12 3 9m9-12 3 9m9-10 2 9m12-12 3 9m11-9 3 7" stroke-width="2"/>
+        <path d="M149 79l11-5m27-3 11 5m-36 21 22-1" stroke-width="4"/>
+        <path d="M89 186Q68 122 108 119T155 188ZM192 182Q192 112 233 119T268 186Z" fill="#45575c"/>
+        <path d="m86 147 24-13 13 19-24 16Zm126-10 26 5-7 18-24-3Z" fill="#899381" stroke-dasharray="4 3"/>
+        <path d="M103 125q12-26 44-8l51 20-11 25-74-11ZM238 130q-3-25-23-17l-74 24 8 26 69-15Z" fill="#966849"/>
+        <path d="M152 135q-18-24-34-10l4 15 25 16Zm38-12 10-10q18-1 15 10l-19 14Z" fill="#e9ab6d"/>
+      </g>
+      <path d="M10 21 340 9M11 60l316-16m-300 65 300-16" stroke-dasharray="1 31" stroke="#fffad5" stroke-width="3"/>
+      <use href="#art-jamb"/>
+      <use href="#art-bottle" transform="translate(301 155) rotate(13) scale(1.16)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 鼓包的罐头 -->
+    <g id="story-canned_food_rot">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.34"/>
+      <use href="#art-desk"/>
+      <path d="M0 22h360v16H0ZM11 37h23v99H11Zm316 0h22v134h-22Z" fill="#89502e" stroke-width="3"/>
+      <path d="M0 41h360" stroke="#4a382c" stroke-width="6"/>
+      <use href="#art-tin" transform="translate(87 115) scale(1.16)"/><use href="#art-tin" transform="translate(274 106) scale(1.25)"/>
+      <ellipse cx="184" cy="169" rx="92" ry="15" fill="#61552e"/>
+      <g transform="translate(180 119) rotate(-9)">
+        <use href="#art-tin" transform="scale(1.78)"/>
+        <path d="M-42-45Q-7-90 41-45Q5-33-42-45Z" fill="#8d9271" stroke-width="3"/>
+        <path d="M-26-52q12-8 23-7" stroke="#dcd799" stroke-width="4"/>
+        <path d="M-16-62l8 15-5 22q-10 6-9-14l-10-3m54 4q4 17 11 6l8-12" fill="#818138"/>
+        <path d="m19 6 11-5m-3 10 11-7M-35 21l7 8" stroke="#7b3c2f" stroke-width="5"/>
+      </g>
+      <g class="ev-drift" stroke="#cbd27a" stroke-width="4">
+        <path d="M117 74q-16-15 0-32t0-20m90 30q30-11 11-31m24 59q22-21 7-37"/>
+      </g>
+      <use href="#art-mold" transform="translate(72 157) scale(.65 .32)"/>
+      <path class="ev-pulse" d="m270 161 19-38 20 38Z" fill="#ffb634" stroke-width="3"/>
+      <path d="M289 135v12m0 7h.1" stroke-width="4"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 流感蔓延 -->
+    <g id="story-flu_outbreak">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.26"/>
+      <use href="#art-desk"/>
+      <g class="ev-drift" fill="#a9ac67" stroke="#675139" stroke-width="3">
+        <g transform="translate(40 63) scale(1.1)"><path d="M-21 0h42M0-21v42M-15-15l30 30M15-15l-30 30"/><circle r="14"/><circle cx="-3" cy="-5" r="3"/><circle cx="5" cy="5" r="2"/></g>
+        <g transform="translate(199 30) scale(0.8)"><path d="M-21 0h42M0-21v42M-15-15l30 30M15-15l-30 30"/><circle r="14"/><circle cx="-3" cy="-5" r="3"/><circle cx="5" cy="5" r="2"/></g>
+        <g transform="translate(275 76) scale(1.3)"><path d="M-21 0h42M0-21v42M-15-15l30 30M15-15l-30 30"/><circle r="14"/><circle cx="-3" cy="-5" r="3"/><circle cx="5" cy="5" r="2"/></g>
+        <g transform="translate(330 34) scale(0.67)"><path d="M-21 0h42M0-21v42M-15-15l30 30M15-15l-30 30"/><circle r="14"/><circle cx="-3" cy="-5" r="3"/><circle cx="5" cy="5" r="2"/></g>
+        <g transform="translate(115 43) scale(0.64)"><path d="M-21 0h42M0-21v42M-15-15l30 30M15-15l-30 30"/><circle r="14"/><circle cx="-3" cy="-5" r="3"/><circle cx="5" cy="5" r="2"/></g>
+      </g>
+      <use href="#art-med" transform="translate(83 122) rotate(-7) scale(1.3)"/>
+      <use href="#art-first-aid" transform="translate(213 137) rotate(10) scale(1.15)"/>
+      <path d="M164 183q-12-39 9-51l16-17 28 37 20 10 18-16 37 30-32 15Z" fill="#fbefd0"/>
+      <path d="m189 125 5 32 36 15m12 9 12-24 17 19" stroke="#c39b6b"/>
+      <use href="#art-temp" transform="translate(171 101) rotate(28) scale(1.1)"/>
+      <use href="#art-bottle" transform="translate(308 145) rotate(8) scale(.99)"/>
+      <use href="#art-glint" transform="translate(163 76)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 污水倒灌 -->
+    <g id="story-bad_water_pipe">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.35"/>
+      <path d="M0 119h360v81H0Z" fill="#98725a"/>
+      <path d="M0 162h360M113 119l-33 81m171-81 51 81" stroke="#735343"/>
+      <path d="M0 8h131q44 0 44 51v22h-55V66q0-9-13-9H0Z" fill="#69716b" stroke-width="3"/>
+      <path d="M0 20h104q55-3 55 44" stroke="#989e8a" stroke-width="7"/>
+      <path d="M36 2h21v61H36Zm75 65h73v20h-73Z" fill="#9a765d" stroke-width="3"/>
+      <ellipse cx="147" cy="88" rx="35" ry="7" fill="#2b2a26"/>
+      <path d="M118 86Q149 75 176 86L185 137Q203 126 218 141T280 150Q334 159 313 176L253 182 211 193 118 183Q56 196 42 171 29 154 79 153L114 138Z" fill="#677335" stroke-width="3"/>
+      <path d="M131 91q4 39-10 53l-31 20m67-69q10 12 6 39m52 34h40m-91 6-31-2" stroke="#a2aa48" stroke-width="5"/>
+      <ellipse class="ev-ripple" cx="146" cy="151" rx="52" ry="12" stroke="#e6da71" stroke-width="3"/>
+      <use href="#art-bottle" transform="translate(274 101) scale(1.5)"/>
+      <use href="#art-bottle" transform="translate(312 127) rotate(13) scale(1.2)"/>
+      <use href="#art-sign" transform="translate(224 52) rotate(-10) scale(.77)"/>
+      <g class="ev-float" fill="#c6c456"><circle cx="197" cy="117" r="6"/><circle cx="87" cy="121" r="9"/><circle cx="105" cy="100" r="5"/></g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 凌晨三点 -->
+    <g id="story-door_banging_night">
+      <use href="#art-gate"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.61"/>
+      <path d="M0 163h360" stroke="#ff994c" stroke-width="5" class="ev-pulse"/>
+      <path d="M110 164 0 200H360L241 164Z" fill="#fda659" opacity=".29" stroke="none"/>
+      <g class="ev-knock">
+        <use href="#art-wheel" transform="translate(179 84) scale(1.54)"/>
+        <path d="M179 84q33 20 37 32" stroke-width="9"/>
+        <use href="#art-lock" transform="translate(219 139) rotate(-23) scale(.78)"/>
+      </g>
+      <use href="#art-clock" transform="translate(50 55) rotate(-3) scale(.87)"/>
+      <g class="ev-pulse"><use href="#art-bursts" transform="translate(249 61) rotate(22) scale(1.1)"/><use href="#art-bursts" transform="translate(102 103) rotate(-112) scale(.8)"/></g>
+      <path d="M0 185q41-41 96-14l27 29H0Zm264 15 28-32 29-9 39-31v72Z" fill="#251f2b" stroke="none"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 电线短路 -->
+    <g id="story-fire_alarm">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.58"/>
+      <use href="#art-desk"/>
+      <g class="ev-drift" fill="#41383c">
+        <path d="M167 130Q110 118 99 86 70 83 73 58 29 39 51 14 28 5 39-3h140q18 17-6 38 38 27 17 58Z"/>
+        <path d="M55 29q20-34 59-4m-24 30q32-26 53 6m-6-41q18-8 29 6" stroke="#736055" stroke-width="4"/>
+      </g>
+      <path d="M-2 56q58 54 132 22m75-17Q310 39 302-3" stroke-width="13"/>
+      <path d="M-2 56q58 54 132 22m75-17Q310 39 302-3" stroke="#bc4b34" stroke-width="7"/>
+      <path d="m127 79 26-14m-24 18 31 6m44-28-18-5m19 7-16 11" stroke="#ffc26a" stroke-width="4"/>
+      <ellipse cx="176" cy="119" rx="135" ry="83" fill="url(#art-lamp)" opacity=".61" stroke="none"/>
+      <path d="M97 156Q77 132 111 99L128 122Q120 85 154 70 148 102 191 110 213 90 215 62 254 91 231 121L258 104Q286 193 175 177Z" fill="#e7602e" stroke-width="3"/>
+      <path class="ev-float" d="M123 164Q109 135 134 119L152 143Q141 120 168 109L191 132Q213 125 213 107 242 160 210 168Z" fill="#ffdf63" stroke="#ff9d3f"/>
+      <path class="ev-pulse" d="m166 29 12 28 26-25-8 32 29 11-29 8-6 22-11-25-25 10 10-25-17-14 17 2Z" fill="#fff8c0" stroke="#ffb936"/>
+      <use href="#art-tin" transform="translate(311 140) rotate(29) scale(1.18)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 鼠群偷粮 -->
+    <g id="story-rat_infestation">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.54"/>
+      <use href="#art-desk"/>
+      <path d="M10 0h340v130H10Z" fill="#463a34"/>
+      <path d="M0 62h360v13H0Zm14-65h16v144H14Zm315 0h18v142h-18Z" fill="#a56d41" stroke-width="3"/>
+      <path d="M36 66h286m-285 62h291" stroke="#ceb577" stroke-width="3"/>
+      <use href="#art-tin" transform="translate(65 39) scale(.77)"/><use href="#art-tin" transform="translate(102 39) scale(.77)"/>
+      <use href="#art-rat" transform="translate(248 45) scale(-.93 .93)" color="#99816d"/>
+      <path fill="#d7aa62" d="M131 161Q88 116 152 94L131 79Q142 63 182 75 197 59 217 77L196 96Q256 114 222 164Z" stroke-width="3"/>
+      <path d="M149 90h50m-45 7h42" stroke-width="4"/>
+      <path d="M142 165 137 136l15-1 6-14 13 12 11-2 10 15-3 19Z" fill="#4e3326"/>
+      <use href="#art-rat" transform="translate(97 126) rotate(11) scale(1.05)" color="#93847a"/>
+      <use href="#art-rat" transform="translate(275 128) rotate(-18) scale(-1.1 1.1)" color="#655854"/>
+      <path d="M160 167h.1m24-8h.1m32 6h.1m12 17h.1m-30 5h.1m-75-24h.1" stroke="#efc467" stroke-width="8"/>
+      <g class="ev-drift"><use href="#art-rat" transform="translate(116 170) scale(1.32)" color="#766662"/><use href="#art-rat" transform="translate(283 170) scale(-1.14 1.14)" color="#94816d"/></g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 闷热难耐 -->
+    <g id="story-heatwave">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <use href="#art-vent" transform="translate(237 74) scale(1.06)"/>
+      <circle cx="118" cy="75" r="74" fill="url(#art-lamp)" stroke="none"/>
+      <path d="M0 0H360V200H0Z" fill="#f9612c" opacity=".34" stroke="none"/>
+      <use href="#art-paper" transform="translate(112 97) rotate(-8) scale(.53 1.53)"/>
+      <use href="#art-temp" transform="translate(111 97) rotate(-8) scale(1.25)"/>
+      <g class="ev-float"><use href="#art-heat" transform="translate(228 92) scale(1.36)"/><use href="#art-heat" transform="translate(307 61) scale(.61)"/><use href="#art-heat" transform="translate(37 97) scale(.88)"/></g>
+      <path d="M193 165q14-16 77-9 44-7 59 5 27 18-23 21l-79 5q-53-1-34-22Z" fill="#84b1ad"/>
+      <use href="#art-bottle" transform="translate(253 149) rotate(76) scale(1.42)"/>
+      <path class="ev-pulse" d="m53 25 6 20m-27-11 14 14m-28 9 21 4" stroke="#ffefa0" stroke-width="4"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 墙角黑霉 -->
+    <g id="story-mold_growth">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.38"/>
+      <use href="#art-desk"/>
+      <path fill="#3b3432" opacity=".42" d="M258 0h102v153l-102-19Z"/>
+      <path d="M255 0v132l105 21M258 14q-33 21-23 44l-58 33-28 4m25-4-49-19m117-44-17-19" stroke-width="4"/>
+      <use href="#art-mold" transform="translate(247 46) scale(1.18)"/>
+      <use href="#art-mold" transform="translate(173 86) scale(1.21 1.02)"/>
+      <use href="#art-mold" transform="translate(267 109) scale(1.41 .94)"/>
+      <use href="#art-mold" transform="translate(101 112) scale(.61)"/>
+      <use href="#art-mold" transform="translate(171 151) scale(.85 .44)"/>
+      <path d="M0 166q21-40 93-11l29 45H0Z" fill="#795333"/>
+      <use href="#art-tin" transform="translate(62 124) rotate(-12) scale(1.24)"/>
+      <path d="M160 166q48-24 130-1t20 29H172Z" fill="#6a623d"/>
+      <path class="ev-drift" d="M80 39q55-44 124 7t80 111m-190-81q15-69 71-61t169 57" stroke="#cbcf81" stroke-width="5" stroke-dasharray=".3 17 .3 27"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 门外的绿光 -->
+    <g id="story-alien_lights">
+      <use href="#art-night"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.15"/>
+      <path d="M0 0h42v200H0Zm321 0h39v200h-39ZM42 146h279v54H42Z" fill="#384849" stroke-width="3"/>
+      <path d="M0 146h360v11H0ZM0 10h360v8H0Z" fill="#657369"/>
+      <g class="ev-pulse">
+        <path d="M142 69 52 199H309L213 69Z" stroke="none" fill="#96f76d" opacity=".55"/>
+        <ellipse cx="181" cy="163" rx="86" ry="15" fill="#ccff94" stroke="#8ddf67" opacity=".74"/>
+        <path d="M144 145l20-49m63 49-24-46" stroke="#cdff93" stroke-width="3"/>
+      </g>
+      <g class="ev-float"><use href="#art-ship" transform="translate(178 64) scale(.82)"/></g>
+      <path d="M26 0v153M78 0v151M278 0v151M331 0v151" stroke="#2a2724" stroke-width="8"/>
+      <use href="#art-rivet" transform="translate(25 14)"/><use href="#art-rivet" transform="translate(330 14)"/><use href="#art-rivet" transform="translate(25 152)"/><use href="#art-rivet" transform="translate(330 152)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 外星访客的交换 -->
+    <g id="story-alien_abduct_soup">
+      <use href="#art-night"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.3"/>
+      <use href="#art-desk"/>
+      <path class="ev-pulse" d="M149 52 54 182H298L210 52Z" fill="#97f4a4" stroke="none" fill-opacity=".48"/>
+      <ellipse cx="180" cy="163" rx="108" ry="19" fill="#8ad68c" opacity=".6"/>
+      <use href="#art-ship" transform="translate(180 44) scale(.63)"/>
+      <g class="ev-float">
+        <use href="#art-tin" transform="translate(145 113) rotate(-26) scale(1.11)"/>
+        <use href="#art-tin" transform="translate(218 121) rotate(24) scale(1.08)"/>
+      </g>
+      <path d="M96 140v-27l-10 10m10-10 10 10m155 18v-25l-9 9m9-9 9 9" stroke="#e3ffa2" stroke-width="3"/>
+      <use href="#art-glint" transform="translate(200 78)"/><use href="#art-glint" transform="translate(170 151)"/><use href="#art-glint" transform="translate(273 89)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 大气层外的脉冲 -->
+    <g id="story-alien_transmission">
+      <use href="#art-night"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.22"/>
+      <use href="#art-desk"/>
+      <path d="M257 0 68 173M132 163 274 36" stroke="#a7ea9d" opacity=".6" stroke-dasharray="3 9"/>
+      <use href="#art-radio" transform="translate(102 130) rotate(-8) scale(.99)"/>
+      <use href="#art-tv" transform="translate(257 92) rotate(6) scale(.99)"/>
+      <path class="ev-pulse" d="M195 85h11l5-14 6 30 8-46 9 64 8-41 5 14 15 1 9-29 7 60 8-38 6 10h24" stroke="#acf682" stroke-width="3.5"/>
+      <circle cx="99" cy="32" r="20" fill="#a69473"/><ellipse cx="99" cy="32" rx="38" ry="9" transform="rotate(-21 99 32)" stroke="#e6ec9a" stroke-width="3"/>
+      <g class="ev-pulse"><use href="#art-waves" transform="translate(136 38) rotate(20) scale(.67)"/><use href="#art-glint" transform="translate(224 169)"/></g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 邻近避难所失守 -->
+    <g id="story-radio_news">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.57"/>
+      <use href="#art-desk"/>
+      <g transform="translate(223 85) rotate(6)">
+        <use href="#art-paper" transform="scale(1.29 1.21)"/>
+        <path stroke="#968154" stroke-width="3" d="M-93-31h31l44 77h63M-1-57v30l-37 36m5-20h110M63-49v94M-7 49 81-30"/>
+        <path d="M-17 22q4-65 78-26L75 22Z" fill="#627866" stroke-width="3"/>
+        <path d="M5 22q-2-38 33-19l8 19" fill="#362f2b"/>
+        <g class="ev-pulse" stroke="#c63f2b" stroke-width="6">
+          <path d="M-6-37 62 33m-60 3 59-77"/>
+          <ellipse cx="29" rx="55" ry="50"/>
+        </g>
+      </g>
+      <use href="#art-radio" transform="translate(94 132) rotate(-5) scale(.96)"/>
+      <path d="M34 62 21 34 43 43 39 11 61 48 42 44 50 65Z" fill="#ef8c51"/>
+      <use href="#art-sign" transform="translate(288 154) rotate(9) scale(.93)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 废土广播剧 -->
+    <g id="story-radio_drama">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.26"/>
+      <use href="#art-desk"/>
+      <path fill="#943830" d="M0 0H360V196L306 156 311 87Q253 68 236 0H132Q110 77 56 85L65 171 0 200Z" stroke-width="3"/>
+      <path d="M20 0q14 69 46 70m-9-70q11 53 28 53M341 0q-18 69-45 68m9-66q-9 49-28 52" stroke="#d66039" stroke-width="6"/>
+      <g transform="translate(175 72)">
+        <g transform="translate(-44 -13) rotate(-16)">
+          <path d="M-42-30Q0-18 42-30C41 77-39 75-42-30Z" fill="#f9d387" stroke-width="3"/>
+          <path d="M-25-1q8-10 16-2m17 0q9-11 17 2M-23 11Q0 20 23 11-1 49-23 11Z" fill="#763b31" stroke-width="3"/>
+        </g>
+        <g transform="translate(34 -18) rotate(16)">
+          <path d="M-42-30Q0-18 42-30C41 77-39 75-42-30Z" fill="#83b3a9" stroke-width="3"/>
+          <path d="M-25-4q8 12 16 2M8-2q9 10 17-2m-44 26q19-21 38 0" stroke-width="4"/>
+        </g>
+      </g>
+      <use href="#art-radio" transform="translate(173 153) scale(.78)"/>
+      <g class="ev-float"><use href="#art-note" transform="translate(275 108) rotate(16)"/><use href="#art-note" transform="translate(89 122) rotate(-12) scale(.73)"/></g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 电台有奖问答 -->
+    <g id="story-radio_quiz">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.13"/>
+      <use href="#art-desk"/>
+      <use href="#art-radio" transform="translate(110 121) scale(1.12)"/>
+      <g class="ev-float">
+        <use href="#art-bubble" transform="translate(242 65) scale(1.03)"/>
+        <path d="M218 54q2-23 24-21 30 3 15 25-14 10-14 17m0 17h.1" stroke="#ae4933" stroke-width="10"/>
+        <use href="#art-star" transform="translate(191 70) scale(.7)"/><use href="#art-star" transform="translate(287 54) scale(.74)"/>
+      </g>
+      <use href="#art-case" transform="translate(271 150) rotate(8) scale(.87)"/>
+      <path d="M31 56 15 27m29 17-3-27m18 22L72 9" stroke="#ffea91" stroke-width="4"/>
+      <use href="#art-glint" transform="translate(317 122)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 辐射云走向 -->
+    <g id="story-radio_weather">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.25"/>
+      <use href="#art-desk"/>
+      <g transform="translate(222 79) rotate(5)">
+        <use href="#art-tv" transform="scale(1.4 1.22)"/>
+        <path d="M-88 19-60-5-48 2-32-19-5-10 9-28 52-6 83-26M-80 35-56 22-33 30-4 7 18 14 51 4 84 19" stroke="#96a781" stroke-width="2"/>
+        <g class="ev-drift">
+          <use href="#art-first-aid" transform="translate(-18 -4) scale(.9 .66)"/>
+          <use href="#art-sign" transform="translate(-16 -12) scale(.62)"/>
+        </g>
+        <path d="M40-13h43L71-23m12 10L73-3M35 22h35" stroke="#eafbaf" stroke-width="4"/>
+      </g>
+      <use href="#art-radio" transform="translate(91 138) rotate(-4) scale(.93)"/>
+      <use href="#art-bottle" transform="translate(311 144) scale(1.12)"/>
+      <use href="#art-waves" transform="translate(53 54) rotate(-89) scale(.67)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 废土料理频道 -->
+    <g id="story-radio_cooking">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <use href="#art-radio" transform="translate(85 101) rotate(-8) scale(.85)"/>
+      <path d="M0 10h360M251 11v27m41-27v12" stroke-width="5"/>
+      <path d="M299 56 332 15m-24 94L282 30" stroke-width="9"/>
+      <ellipse cx="279" cy="28" rx="8" ry="19" transform="rotate(-19 279 28)" fill="#b17b43"/>
+      <path d="M173 128h-26q-10-10 0-10h28m126 0h25q9 9 0 10h-23" stroke-width="6"/>
+      <path d="M171 102H310Q306 177 241 177T171 102Z" fill="#75a097" stroke-width="3"/>
+      <path d="M186 121q4 23 26 36" stroke="#c0d8ac" stroke-width="6"/>
+      <ellipse cx="240" cy="103" rx="71" ry="19" fill="#dbd9a7" stroke-width="3"/>
+      <ellipse cx="240" cy="106" rx="62" ry="13" fill="#c4582b"/>
+      <path d="M211 107l12-3m34 7 11-6" stroke="#ffe788" stroke-width="4"/>
+      <use href="#art-heat" transform="translate(228 82) scale(1.36)" class="ev-pulse"/>
+      <use href="#art-tin" transform="translate(127 154) rotate(-10) scale(1.07)"/>
+      <use href="#art-note" transform="translate(156 38) rotate(19)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 军方补给核验 -->
+    <g id="story-military_item_drop">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.3"/>
+      <use href="#art-desk"/>
+      <g transform="translate(205 94) rotate(4)">
+        <use href="#art-paper" transform="scale(1.21 1.43)"/>
+        <use href="#art-star" transform="translate(-62 -45) scale(1.35)"/>
+        <path d="M-29-52h93m-93 14h53M-24-9h81M-23 14h78M-23 38h56" stroke-width="4" stroke="#83563c"/>
+        <path d="M-58-15h12v12h-12Zm0 23h12v12h-12Zm0 24h12v12h-12Z"/>
+        <path d="M-59-11l6 7 15-15m-21 30 6 7L-37 2" stroke="#50714a" stroke-width="4"/>
+        <circle cx="63" cy="45" r="24" stroke="#ba4634" stroke-width="4"/>
+        <use href="#art-star" transform="translate(63 45)"/>
+      </g>
+      <use href="#art-med" transform="translate(70 110) rotate(-11) scale(1.1)"/>
+      <use href="#art-lock" transform="translate(108 149) rotate(11) scale(.88)"/>
+      <use href="#art-tin" transform="translate(310 135) rotate(10) scale(1.31)"/>
+      <use href="#art-glint" transform="translate(311 99)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 巡逻队核查 -->
+    <g id="story-military_patrol_check">
+      <use href="#art-road"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.18"/>
+      <path d="M75 205q-13-87 84-93 101-7 117 93Z" fill="#667049" stroke-width="3"/>
+      <path d="m100 164 30-47 42 37 39-40 29 32-66 54Z" fill="#929455" stroke-width="3"/>
+      <path d="M118 74Q98 61 99 85t23 18q18 41 55 39 30-1 43-42 25-4 14-34Z" fill="#df9964" stroke-width="3"/>
+      <path d="M138 85h15m30 0h15m-47 34 34-3m-21-27-5 14 11 2" stroke-width="3"/>
+      <path d="M146 92v4m44-4v4" stroke-width="5"/>
+      <path d="M113 89Q97 10 168 8 235 6 236 75Z" fill="#788851" stroke-width="3.5"/>
+      <path d="M119 53q11-27 34-31" stroke="#b3be74" stroke-width="5"/>
+      <path d="M92 71Q177 53 245 61L249 78Q186 71 92 86Z" fill="#556449" stroke-width="3"/>
+      <use href="#art-star" transform="translate(176 39) scale(1.17)"/>
+      <use href="#art-jamb" transform="translate(-10)"/><use href="#art-jamb" transform="translate(360) scale(-.67 1)"/>
+      <g transform="translate(237 155) rotate(10)">
+        <use href="#art-paper" transform="scale(.68 .64)"/>
+        <rect x="-48" y="-25" width="41" height="48" fill="#94a586"/>
+        <circle cx="-28" cy="-10" r="9" fill="#494c39"/>
+        <path d="M-43 19Q-42 0-28 0t16 19Z" fill="#494c39"/>
+        <path d="M3-13h39M3-3h27M3 7h36" stroke-width="3"/>
+        <use href="#art-star" transform="translate(36 16) scale(.71)"/>
+      </g>
+      <use href="#art-glint" transform="translate(279 138)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 空投标记 -->
+    <g id="story-military_scout_supply">
+      <use href="#art-road"/>
+      <circle cx="89" cy="61" r="48" fill="#fff3ae" stroke="none" opacity=".88"/>
+      <g class="ev-drift" stroke-width="2.5">
+        <path d="M110 63Q130-3 191 8 252 6 270 63Q243 51 221 65 187 53 156 65 136 50 110 63Z" fill="#fff1c4"/>
+        <path d="M143 22 164 15Q140 34 135 58L118 61ZM183 10h16L206 61 174 61ZM211 12 234 18Q257 38 262 60L242 57Z" fill="#c9583e" stroke="none"/>
+        <path d="M110 63 167 117M156 65l20 52m45-52-16 52m65-54-57 54M189 9Q164 25 156 65M190 8q25 13 31 57" stroke-width="1.6"/>
+        <use href="#art-case" transform="translate(189 125) scale(.59)"/>
+      </g>
+      <g class="ev-pulse">
+        <ellipse cx="185" cy="175" rx="87" ry="17" stroke="#ffdd81" stroke-width="3" stroke-dasharray="9 5"/>
+        <path d="M139 167 232 184m1-19-95 18" stroke="#fff5bc" stroke-width="6"/>
+      </g>
+      <path d="M76 148 102 22 139 29 98 165Z" fill="#ffef9d" stroke="none" opacity=".52"/>
+      <use href="#art-beam" transform="translate(56 166) rotate(-37) scale(.83)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 本地自定义事件 -->
+    <g id="story-custom">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity="0.35"/>
+      <use href="#art-desk"/>
+      <path d="M0 0h360v200H0Z" fill="url(#art-lamp)" stroke="none"/>
+      <use href="#art-radio" transform="translate(61 117) rotate(-12) scale(.9)"/>
+      <use href="#art-case" transform="translate(294 132) rotate(7)"/>
+      <g transform="translate(183 100) rotate(-4)">
+        <use href="#art-paper" transform="scale(.9 1.32)"/>
+        <path d="M-12-65v-8q9-18 18 0v19q-8 14-11 1v-15" stroke-width="3"/>
+        <g data-event-icon=""/>
+        <path d="M-32 54h71m-81-101h17" stroke="#b98f58"/>
+      </g>
+      <use href="#art-glint" transform="translate(269 79)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+  </g>
+  <use href="#story-water_leak"/>
+</svg>

@@ -32,7 +32,7 @@
     ['bug_spray', '杀虫剂'], ['suitcase', '手提箱'], ['map', '地图'],
     ['cards', '扑克牌'], ['checkers', '跳棋'], ['gear', '装备'],
     ['ted', '爸爸'], ['dolores', '妈妈'], ['mary_jane', '女儿'],
-    ['timmy', '儿子'], ['pancake', '煎饼'], ['sharikov', '沙里科夫'],
+    ['timmy', '儿子'], ['pancake', '旺财'], ['sharikov', '招财'],
     ['mary_jane_mutant', '变异女儿'], ['family', '家人'], ['sick', '生病'],
     ['injured', '受伤'], ['crazy', '崩溃'], ['fatigue', '疲惫'],
   ]);
@@ -69,8 +69,15 @@
     return svg;
   }
 
+  const BROKEN_FALLBACK = {
+    map_broken: 'map',
+    cards_broken: 'cards',
+    checkers_broken: 'checkers',
+    harmonica_broken: 'harmonica',
+  };
+
   function icon(id, size = 18, x = 0, y = 0) {
-    const key = overrides.get(id) || id;
+    const key = overrides.get(id) || BROKEN_FALLBACK[id] || id;
     const sprite = sprites.get(key);
     if (!sprite) return document.createTextNode('');
     const svg = crop(sprite.sheet, sprite.viewBox, x, y, size, size);
@@ -79,7 +86,7 @@
     return svg;
   }
 
-  // 仅内联游戏自带的两张场景图，让页面能控制内部图层的播放和暂停。
+  // 仅内联游戏自带的场景图，让页面能控制内部图层的播放和暂停。
   async function readArt(url) {
     try {
       const response = await fetch(url);
@@ -106,10 +113,67 @@
     host.classList.add('has-lamp');
   }
 
+  // 搜救期间预取画册。只挂载当日插画，切换日志或重新配给不打断动效。
+  function createEventArt(host) {
+    let sheet;
+    let frame;
+    const layer = document.createElementNS(ns, 'g');
+    let current = null;
+    function paint() {
+      if (!current) {
+        layer.replaceChildren();
+        host.replaceChildren();
+        return;
+      }
+      const scene = sheet?.getElementById('story-' + current.id) || sheet?.getElementById('story-custom');
+      const symbol = sprites.has(current.icon) ? current.icon : 'event';
+      if (!scene) {
+        // 加载期间或离线时仍可直接做选择。
+        host.replaceChildren(icon(symbol, 92));
+        return;
+      }
+      const picture = document.importNode(scene, true);
+      picture.querySelector('[data-event-icon]')?.append(icon(symbol, 92, -46, -46));
+      layer.replaceChildren(picture);
+      if (!frame.isConnected) host.replaceChildren(frame);
+    }
+    readArt(host.dataset.src).then((art) => {
+      if (!art) return;
+      // 只复制一次共用的背景、人物和道具，换天仅替换一组剧情图层。
+      sheet = art.ownerDocument;
+      frame = document.importNode(art, false);
+      frame.append(document.importNode(art.querySelector('defs'), true), layer);
+      paint();
+    });
+    return (event) => {
+      if (event === current) return;
+      current = event;
+      host.hidden = !event;
+      if (event) host.setAttribute('aria-label', event.title);
+      else host.removeAttribute('aria-label');
+      paint();
+    };
+  }
+
   // 每个角色只挂载自己的图层，脚底都在第 210 行，身高不同也能踩在同一块地面上。
-  const castUrl = 'bunker-cast.svg?v=2';
+  const castUrl = 'bunker-cast.svg?v=4';
   const cast = ['dolores', 'mary_jane', 'timmy', 'ted', 'mary_jane_mutant', 'pancake', 'sharikov'];
   let castSheet;
+
+  // 图集中的手势、表情和女儿的两种肤色共用笔画。展开本地图层后才可独立控制每个角色。
+  function copyLayer(sheet, source) {
+    const part = document.importNode(source, true);
+    part.removeAttribute('id');
+    for (const ref of part.querySelectorAll('use')) {
+      const layer = sheet.querySelector(ref.getAttribute('href'));
+      const copy = copyLayer(sheet, layer);
+      for (const { name, value } of ref.attributes) {
+        if (name !== 'href') copy.setAttribute(name, value);
+      }
+      ref.replaceWith(copy);
+    }
+    return part;
+  }
 
   function mountFigure(svg, sheet, key) {
     const source = sheet?.querySelector('#' + key);
@@ -117,21 +181,11 @@
       svg.appendChild(makeSheet(castUrl, cast.length * 120, 216));
       return;
     }
-    const part = document.importNode(source, true);
-    part.removeAttribute('id');
-    // 女儿的两种形态共用轮廓。展开引用后，眨眼动画可以直接作用在眼睛上。
-    const shared = part.querySelector('use[href="#girl"]');
-    if (shared) {
-      const girl = document.importNode(sheet.querySelector('#girl'), true);
-      girl.removeAttribute('id');
-      girl.setAttribute('color', shared.getAttribute('color'));
-      shared.replaceWith(girl);
-    }
     for (const name of ['fill', 'stroke', 'stroke-width', 'stroke-linejoin', 'stroke-linecap']) {
       svg.setAttribute(name, sheet.getAttribute(name));
     }
     svg.setAttribute('overflow', 'visible');
-    svg.appendChild(part);
+    svg.appendChild(copyLayer(sheet, source));
   }
 
   function figure(id, center, ground, scale) {
@@ -176,5 +230,5 @@
   }
 
   const options = Array.from(sprites, ([id, sprite]) => [id, sprite.name]);
-  window.SurvivalIcons = { icon, figure, prepareBunker, withIcons, configure, options };
+  window.SurvivalIcons = { icon, figure, prepareBunker, createEventArt, withIcons, configure, options };
 })();

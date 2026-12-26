@@ -454,7 +454,7 @@ describe('避难所（/survival）与排行榜', () => {
 
     for (const file of [
       'style.css', 'data.js', 'icons.js', 'game.js', 'icons.svg', 'icons-ui.svg', 'rooms.svg',
-      'bunker.svg', 'bunker-cast.svg',
+      'bunker.svg', 'bunker-cast.svg', 'event-scenes.svg',
     ]) {
       const res = await fetch(`${BASE}/survival/${file}`, { method: 'HEAD' });
       assert.equal(res.status, 200, file);
@@ -466,7 +466,7 @@ describe('避难所（/survival）与排行榜', () => {
     }
   });
 
-  it('排行榜支持读写、排序、幂等去重、Top 5 截断与参数校验', async () => {
+  it('排行榜按综合分排序，支持读写、幂等去重、Top 5 截断与参数校验', async () => {
     const empty = await (await fetch(`${BASE}/api/survival/leaderboard`)).json();
     assert.deepEqual(empty.top, []);
 
@@ -479,23 +479,33 @@ describe('避难所（/survival）与排行榜', () => {
     const runs = [
       { id: 'r1', day: 8, win: false, icon: 'end_wipe', ending: '全员失守', diff: '正常' },
       { id: 'r2', day: 15, win: false, icon: 'end_wipe', ending: '全员失守', diff: '困难' },
-      { id: 'r3', day: 15, win: true, icon: 'end_rescue', ending: '军队救援', diff: '正常' },
+      { id: 'r3', day: 15, survivors: 2, win: true, icon: 'end_rescue', ending: '军队救援', diff: '正常' },
       { id: 'r4', day: 30, win: true, icon: 'end_cats', ending: '猫咪帝国', diff: '简单' },
       { id: 'r5', day: 22, win: true, icon: 'end_twins', ending: '双胞胎', diff: '正常' },
-      { id: 'r6', day: 12, win: true, icon: 'end_agent', ending: '特工撤离', diff: '困难' },
+      { id: 'r6', day: 12, survivors: 4, win: true, icon: 'end_agent', ending: '特工撤离', diff: '困难', score: 1, grade: 'D' },
     ];
+    for (const survivors of [-1, 1.5, 5]) {
+      const res = await post('/api/survival/leaderboard', { ...runs[0], id: 'bad-count', survivors });
+      assert.equal(res.status, 400);
+    }
     for (const run of runs) {
       const res = await post('/api/survival/leaderboard', run);
       assert.equal(res.status, 200);
     }
 
-    // 同一局重发不重复入榜
-    const dup = await (await post('/api/survival/leaderboard', runs[3])).json();
-    assert.equal(dup.rank, 1);
+    // 同一局重发保留原始成绩，分数和评级由服务器根据难度、天数、人数重算。
+    const dup = await (await post('/api/survival/leaderboard', { ...runs[3], day: 1, survivors: 4 })).json();
+    assert.equal(dup.rank, 4);
     assert.equal(dup.top.length, 5);
-    assert.deepEqual(dup.top.map(r => r.day), [30, 22, 15, 15, 12]);
-    assert.equal(dup.top[2].win, true);
-    assert.equal(dup.top[3].win, false);
+    assert.deepEqual(dup.top.map(r => [r.day, r.survivors, r.win, r.score, r.grade]), [
+      [12, 4, true, 1037, 'S'],
+      [15, 2, true, 715, 'A'],
+      [22, 1, true, 608, 'A'],
+      [30, 1, true, 420, 'B'],
+      [15, 0, false, 48, 'D'],
+    ]);
+    const result = await (await fetch(`${BASE}/api/survival/leaderboard`)).json();
+    assert.deepEqual(result.top, dup.top);
     assert.equal('id' in dup.top[0], false);
 
     const persisted = JSON.parse(await readFile(path.join(dataDir, 'survival-ranking.json'), 'utf8'));

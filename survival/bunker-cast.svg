@@ -1,78 +1,220 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840" height="216" viewBox="0 0 840 216" fill="none" stroke="#2d211c" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
   <!-- 每格 120 × 216，脚底基线 y=210。保持相同的头身比例和真实身高差。 -->
   <defs>
+    <!-- 表情以嘴角为原点，在每张脸上分别定位。 -->
+    <g id="expression" stroke-width="2.6">
+      <path class="dry-lips" display="none" d="M-7 1Q0-3 7 0" />
+      <path class="parched" display="none" d="M-1 0q4 9 8 0Z" fill="#ee8669" stroke-width="1.8"/>
+      <ellipse class="yawn" display="none" cy="1" rx="5" ry="6" fill="#954936"/>
+      <path class="relief" display="none" d="M-8-2Q0 8 8-3" stroke-width="3.4"/>
+      <path class="sweat" display="none" d="M19-23q-8 14 0 14t0-14Z" fill="#88dffa" stroke="#3c687a" stroke-width="1.8"/>
+      <path class="cough" display="none" d="M-14 3l-8 3m11 3-6 8m13-6-1 8" stroke="#fff3c8" stroke-width="3.5"/>
+    </g>
+    <!-- 袖口、手掌和手中物品一起转动，水瓶和罐头的开口对齐嘴部。 -->
+    <g id="serving">
+      <g class="portion" display="none" stroke-width="3">
+        <g class="bottle" display="none">
+          <path d="M-6 0H6v8q8 5 7 13l-1 20q0 6-12 6t-12-6l-1-20q-1-8 7-13Z" fill="#8cd7f2"/>
+          <path d="M-8 1H8M-11 17q10 3 22 0" stroke="#386597"/>
+          <path d="M-12 22q12 3 24 0v12q-12 4-24 0Z" fill="#fff2ce" stroke="none"/>
+          <path d="M0 23q-8 10 0 10t0-10Z" fill="#407fc2" stroke="none"/>
+          <path d="M-7 13l-2 5m1 18v4" stroke="#fffde3"/>
+        </g>
+        <g class="tin" display="none">
+          <path d="M-16 2h32v28q-14 7-32 0Z" fill="#ce4d32"/>
+          <path d="M-16 10q16 4 32 0v11q-16 5-32 0Z" fill="#fff0c7" stroke="none"/>
+          <ellipse cy="2" rx="16" ry="4" fill="#ffcd77"/>
+          <path d="M-16 29q16 6 32 0" stroke="#fae6ac"/>
+          <circle cy="16" r="5" fill="#d8492a" stroke="none"/>
+          <path d="M-3 12l3 1 3-2" stroke="#59814a" stroke-width="2"/>
+        </g>
+        <g transform="scale(-1 1)">
+          <path d="M-14 20q-6-4-8 6-4 12 9 13l12-3q4-3-1-5 6-4-1-6 1-5-11-5Z" fill="var(--skin)"/>
+          <path d="M-3 25l-6 1m7 5-7 1" stroke-width="2"/>
+        </g>
+      </g>
+    </g>
+    <g id="arm-poses" stroke-width="3.3">
+      <g class="hold-belly" display="none">
+        <path d="M26 78Q9 84 9 105q3 12 31 12l3-16-18-3 4-9" fill="var(--sleeve)"/>
+        <path d="M34 100l9 1-3 17-9-1Z" fill="var(--cuff)"/>
+        <path d="M43 102l7-4q5-2 5 3l8 2q5 8-3 12H41Z" fill="var(--skin)"/>
+        <path d="M66 104q6 4 0 9m6-13q11 9 1 16" stroke="#ffde86" stroke-width="2.5"/>
+      </g>
+      <g class="support-arm" display="none">
+        <path d="M23 77Q6 82 10 106q2 17 46 3l-3-18-24 3" fill="var(--sleeve)"/>
+        <path d="M43 92l12-3 4 18-11 4Z" fill="var(--cuff)"/>
+        <path d="M67 81l18-4 5 16-18 5Z" fill="#f9e7c5"/>
+        <path d="M75 87l8-2m-5-3 2 8" stroke="#c44b32" stroke-width="3"/>
+        <path d="M54 92l8-9q5-4 6 2l9-1q8 5 2 12l-21 9Z" fill="var(--skin)"/>
+        <path d="M76 89l-6 2m8 3-6 2" stroke-width="2"/>
+      </g>
+      <g class="lift-arm" display="none">
+        <path d="M25 78Q6 78 7 94q1 11 12 9 10-3 9-21l-4-8Z" fill="var(--sleeve)"/>
+        <path d="M9 76l16-9 6 11-18 9Z" fill="var(--cuff)"/>
+      </g>
+      <g class="cheer-arm" display="none">
+        <path d="M27 78Q7 77 5 48l17-2q-1 14 14 20Z" fill="var(--sleeve)"/>
+        <path d="M5 48L0 34q-1-6 5-4l2-6q6-4 8 3l4 3q4-2 5 3l-5 13Z" fill="var(--skin)"/>
+        <path d="M3 44l19-4 3 10-18 5Z" fill="var(--cuff)"/>
+      </g>
+      <g class="healing" display="none" stroke="#285943" stroke-width="2.7" fill="#8bf097">
+        <path d="M7 47h9v9h9v9h-9v9H7v-9h-9v-9h9Z"/>
+        <path d="M79 66h6v6h6v6h-6v6h-6v-6h-6v-6h6Z" fill="#e1ff9f"/>
+      </g>
+    </g>
+    <g id="rucksack" class="travel-pack" display="none" stroke-width="3.4">
+      <path d="M6 86q-1-14 14-14h10v59H2q-10-2-8-12l2-27Z" fill="#63724d"/>
+      <path d="M-1 97h23v26H-3Z" fill="#b47a39"/>
+      <rect x="-7" y="75" width="38" height="16" rx="7" fill="#c19458"/>
+      <path d="M7 76v14m9 0V76M-2 107h21" stroke="#584029"/>
+      <path d="M6 104h6v8H6Z" fill="#fad26b"/>
+    </g>
+    <!-- 迈步时腰部保持在原位，左右腿分别绕髋关节交替摆动。 -->
+    <g id="walker" class="walking-legs" display="none">
+      <g class="left-leg">
+        <path d="M26 0h23l-6 57H23Z" fill="var(--pants)"/>
+        <path d="M23 49h20v16H9q-2-10 14-16Z" fill="var(--shoe)"/>
+        <path d="M11 64h31" stroke="#ead1a6"/>
+      </g>
+      <g class="right-leg">
+        <path d="M51 0h22l5 57H56Z" fill="var(--pants)"/>
+        <path d="M56 49h22q16 5 14 16H56Z" fill="var(--shoe)"/>
+        <path d="M57 64h34" stroke="#ead1a6"/>
+      </g>
+    </g>
+    <!-- 进门小跑时改成四足着地，停止后再坐下。 -->
+    <g id="pet-run" class="running-body" display="none" fill="var(--fur)">
+      <g class="far-paws">
+        <path d="M15 94l16 8-6 19q15 3 11 12H16l-5-20Z"/>
+        <path d="M53 90l15-5 9 35q15 2 11 13H67l-8-19Z"/>
+      </g>
+      <path d="M13 86q-19-4-22-26-10-9-12 2 0 36 35 39Z"/>
+      <path d="M8 83Q18 72 44 76l27-14q25 18 9 43-7 9-29 7l-24-3Q1 122 8 83Z"/>
+      <g class="near-paws">
+        <path d="M10 89q-11 7 4 26l-6 13 14 3 9-19-4-13"/>
+        <path d="M48 95q3 22 12 34l12-4-7-30"/>
+        <path d="M9 124q18-3 18 11H7Zm51 1q16-6 20 10H60Z" fill="#fff1ca"/>
+      </g>
+      <path d="M42 72l33 13 7-12-36-13Z" fill="#c94935"/>
+    </g>
     <g id="girl">
       <!-- 共用同一套衣服和发型，肤色包括脸颊与颈部。 -->
-      <path d="m28 108-3 57 17 4 11-40 10 39 17-3-5-56Z" fill="#466580"/>
-      <path d="M35 124q-3 25-1 32m34-32 4 29" stroke="#7598a9" stroke-width="4"/>
-      <path d="m27 159-7 7q-13 0-14 14l35 1 1-18Zm36 2-7 7q-7 1-7 13h31q2-7-2-22Z" fill="#b24431"/>
-      <path d="M7 175h34v8H6Zm42 0h32v8H48Z" fill="#ffedc3" stroke-width="3"/>
-      <path d="m16 168 6 3m3-6 5 3m26 0 5 3m3-6 5 3" stroke="#fff6d3" stroke-width="2.5"/>
-      <path d="m23 151 22 3-2 9-22-2Zm37 3 20-3 2 10-20 2Z" fill="#82a9b9" stroke-width="3"/>
-      <g class="idle-breath">
-        <g class="idle-ponytail">
-          <path d="M54 16q22-17 30 5 3 14 12 12-1 10-9 11 9 7 2 20-4 7-14 7 5-10-4-16-8-5-4-19Z" fill="#51372d"/>
-          <path d="M72 19q4 2 6 13m0 12q7 5 6 13" fill="none" stroke="#986045" stroke-width="3"/>
-          <path d="M53 12q-3-10 9-7 8-6 12 4 13 9 2 16L63 29Z" fill="#f1852b" stroke-width="3"/>
-        </g>
-        <path d="M30 69Q17 73 14 91l4 17 8 5-2 8q22 6 55-1l-2-12q17-14 8-31L64 65Z" fill="#e6a338"/>
-        <path d="m25 102 45 3 8 14q-30 6-54 1Z" fill="#c77426" stroke="none"/>
-        <path d="M24 115q22 5 54 0l1 8q-27 5-55 0Z" fill="#f9bf53" stroke-width="2.8"/>
-        <path d="M32 60v11l10 10 14-10V58Z" fill="currentColor" stroke-width="2.8"/>
-        <path d="M30 63q-6 6 12 15l15-9q8-15 23-6 7 9-9 17L42 91Q8 78 21 65Z" fill="#ffc44e" stroke-width="3.1"/>
-        <path d="M36 85v10m16-10v10" stroke="#6b421e" stroke-width="3"/>
-        <path d="M22 77Q8 88 12 102l21 13 9-13-15-9 3-6M79 76q16 9 10 24l-23 15-7-13 15-9-3-6" fill="#f3ae37"/>
-        <path d="m39 98-9 15h37l-11-15Z" fill="#eda233" stroke-width="2.9"/>
-        <path d="m26 109 7-12m31 2 8 11" stroke="#a55325" stroke-width="3"/>
-        <path d="m16 96 4-10m63-1 2 6m-43 11h11" stroke="#ffdc7e" stroke-width="3"/>
-        <g class="idle-head">
-          <path d="M18 55Q8 44 12 28t24-19q30-5 37 19c3 10-1 24-10 28Z" fill="#53362c"/>
-          <path d="M18 35q10 0 17-13 8 10 17 10l-2-8 12 13q10-7 12 2 3 8-11 12-3 14-20 17-23 2-29-18-2-8 4-15Z" fill="currentColor"/>
-          <path d="M23 30q0-10 11-14" fill="none" stroke="#966045" stroke-width="3"/>
-          <path class="idle-eyes" d="M26 41v5m23-7v5" stroke-width="4.8"/>
-          <path class="idle-lids" opacity="0" d="M22 44q4 4 8-1m15-1q4 4 8-1" stroke-width="3.6"/>
-          <path d="M32 53q7 2 15-2-2 14-15 2Z" fill="#ee8259" stroke-width="2.5"/>
-          <path d="M20 51h.3m4 2h.2m29-5h.3m4-2h.3" stroke="#a66642" stroke-width="2.6"/>
+      <g class="rest-legs">
+        <path d="m28 108-3 57 17 4 11-40 10 39 17-3-5-56Z" fill="#466580"/>
+        <path d="M35 124q-3 25-1 32m34-32 4 29" stroke="#7598a9" stroke-width="4"/>
+        <path d="m27 159-7 7q-13 0-14 14l35 1 1-18Zm36 2-7 7q-7 1-7 13h31q2-7-2-22Z" fill="#b24431"/>
+        <path d="M7 175h34v8H6Zm42 0h32v8H48Z" fill="#ffedc3" stroke-width="3"/>
+        <path d="m16 168 6 3m3-6 5 3m26 0 5 3m3-6 5 3" stroke="#fff6d3" stroke-width="2.5"/>
+        <path d="m23 151 22 3-2 9-22-2Zm37 3 20-3 2 10-20 2Z" fill="#82a9b9" stroke-width="3"/>
+      </g>
+      <use href="#walker" transform="translate(0 111) scale(1 1.1)"/>
+      <use href="#rucksack"/>
+      <g class="stance">
+        <g class="idle-breath">
+          <g class="idle-ponytail">
+            <path d="M54 16q22-17 30 5 3 14 12 12-1 10-9 11 9 7 2 20-4 7-14 7 5-10-4-16-8-5-4-19Z" fill="#51372d"/>
+            <path d="M72 19q4 2 6 13m0 12q7 5 6 13" fill="none" stroke="#986045" stroke-width="3"/>
+            <path d="M53 12q-3-10 9-7 8-6 12 4 13 9 2 16L63 29Z" fill="#f1852b" stroke-width="3"/>
+          </g>
+          <path d="M30 69Q17 73 14 91l4 17 8 5-2 8q22 6 55-1l-2-12q17-14 8-31L64 65Z" fill="#e6a338"/>
+          <path d="m25 102 45 3 8 14q-30 6-54 1Z" fill="#c77426" stroke="none"/>
+          <path d="M24 115q22 5 54 0l1 8q-27 5-55 0Z" fill="#f9bf53" stroke-width="2.8"/>
+          <path d="M32 60v11l10 10 14-10V58Z" fill="currentColor" stroke-width="2.8"/>
+          <path d="M30 63q-6 6 12 15l15-9q8-15 23-6 7 9-9 17L42 91Q8 78 21 65Z" fill="#ffc44e" stroke-width="3.1"/>
+          <path d="M36 85v10m16-10v10" stroke="#6b421e" stroke-width="3"/>
+          <g class="arm-home">
+            <path d="M22 77Q8 88 12 102l21 13 9-13-15-9 3-6" fill="#f3ae37"/>
+            <path d="m16 96 4-10" stroke="#ffdc7e" stroke-width="3"/>
+          </g>
+          <path d="M79 76q16 9 10 24l-23 15-7-13 15-9-3-6" fill="#f3ae37"/>
+          <path d="m39 98-9 15h37l-11-15Z" fill="#eda233" stroke-width="2.9"/>
+          <path d="m26 109 7-12m31 2 8 11" stroke="#a55325" stroke-width="3"/>
+          <path d="M79 86l2 6m-43 11h11" stroke="#ffdc7e" stroke-width="3"/>
+          <g class="head-turn">
+            <g class="idle-head">
+              <path d="M18 55Q8 44 12 28t24-19q30-5 37 19c3 10-1 24-10 28Z" fill="#53362c"/>
+              <path d="M18 35q10 0 17-13 8 10 17 10l-2-8 12 13q10-7 12 2 3 8-11 12-3 14-20 17-23 2-29-18-2-8 4-15Z" fill="currentColor"/>
+              <path d="M23 30q0-10 11-14" fill="none" stroke="#966045" stroke-width="3"/>
+              <g class="gaze">
+                <path class="mutant-glint" display="none" d="M26 41v5m23-7v5" stroke="#efff8e" stroke-width="10"/>
+                <path class="idle-eyes" d="M26 41v5m23-7v5" stroke-width="4.8"/>
+                <path class="idle-lids" opacity="0" d="M22 44q4 4 8-1m15-1q4 4 8-1" stroke-width="3.6"/>
+              </g>
+              <g class="smile">
+                <path d="M32 53q7 2 15-2-2 14-15 2Z" fill="#ee8259" stroke-width="2.5"/>
+                <path class="mutant-fang" display="none" d="M40 53l3 5 2-6Z" fill="#fff8c0" stroke-width="1.2"/>
+              </g>
+              <path d="M20 51h.3m4 2h.2m29-5h.3m4-2h.3" stroke="#a66642" stroke-width="2.6"/>
+              <use href="#expression" transform="translate(40 53)"/>
+            </g>
+            <use href="#serving" transform="translate(40 53)"/>
+          </g>
+          <g class="mutant-dust" display="none" stroke="#617b22" stroke-width="1" fill="#dfff82">
+            <circle cx="4" cy="98" r="3"/><circle cx="92" cy="66" r="2.7"/><circle cx="83" cy="137" r="2.4"/>
+          </g>
+          <use href="#arm-poses"/>
         </g>
       </g>
     </g>
   </defs>
   <g id="dolores" transform="translate(10 10)">
     <!-- 妈妈：挽袖红外套、百褶裙和搭扣皮鞋 -->
-    <path d="M29 149h18l-5 38q-7 9-14 1ZM54 151h17l6 36q-6 7-15 4Z" fill="#f5b17b"/>
-    <path d="M27 180q6 7 15 2l7 7q8 3 5 10H24q-3-10 3-19Zm33 3q8 4 16-2l10 8q9 3 6 10H63Z" fill="#874131"/>
-    <path d="M25 197h29m10 0h27M35 186l-4 5m41-5-5 6" stroke-width="3.5"/>
-    <path d="M40 190h4m30 0h5" stroke="#f7b75a" stroke-width="3.3"/>
+    <g class="rest-legs">
+      <path d="M29 149h18l-5 38q-7 9-14 1ZM54 151h17l6 36q-6 7-15 4Z" fill="#f5b17b"/>
+      <path d="M27 180q6 7 15 2l7 7q8 3 5 10H24q-3-10 3-19Zm33 3q8 4 16-2l10 8q9 3 6 10H63Z" fill="#874131"/>
+      <path d="M25 197h29m10 0h27M35 186l-4 5m41-5-5 6" stroke-width="3.5"/>
+      <path d="M40 190h4m30 0h5" stroke="#f7b75a" stroke-width="3.3"/>
+    </g>
+    <use href="#walker" transform="translate(0 145) scale(1 0.82)"/>
+    <use href="#rucksack"/>
     <path d="M32 109h35q15 19 18 49-26 13-68 2 1-23 15-51Z" fill="#436d6c"/>
     <path d="M39 120 29 161l12 1 6-42Zm21 3 4 38 10-2-8-38Z" fill="#2e514e" stroke="none"/>
     <path d="M22 154q26 8 56-1" stroke="#80a494" stroke-width="3"/>
     <path d="M47 127v23m-11-20-5 14m31-17 5 23" stroke-width="2.6" stroke="#263f40"/>
-    <g class="idle-breath">
-      <path d="M20 78Q0 73 14 55q2-4 0-13Q7 17 31 15 55-4 74 13q15 11 11 32-3 6 3 11 14 19-19 24Z" fill="#40302c"/>
-      <path d="M24 67q-10-4-5-14m58 12q8-3 5-10" stroke="#87604a" stroke-width="3.6"/>
-      <path d="M32 70Q17 76 6 101q-2 10 20 20l6-9-8-11 10-11" fill="#ce5b3f"/>
-      <path d="M13 96q6-11 12-14" stroke="#ef9262" stroke-width="3"/>
-      <path d="M66 68q21 1 21 27l-3 18-15 3-8-30Z" fill="#ae462f"/>
-      <path d="M73 107q-2 8 0 23 0 7 7 7 9 1 9-9l-4-22Z" fill="#ffcd90"/>
-      <path d="m75 124 4 6" stroke-width="2.6"/>
-      <path d="m69 102 19-3 1 10-18 4Z" fill="#fae5b7"/>
-      <path d="m23 79 9-11 31-2 12 10-5 29 6 16-19 4-6-8-5 8-22-5 6-16Z" fill="#cd5d43"/>
-      <path d="m37 74 17 31 10-30Z" fill="#fff0cf"/>
-      <path d="M36 58v14q4 10 20 11l8-9V59Z" fill="#edab70"/>
-      <path d="M36 65 23 79l11 1-4 7 24 19-6-20ZM66 67l8 10-7 1 4 6-17 22 6-25Z" fill="#af4432" stroke-width="2.7"/>
-      <path d="M29 106h42v9H29Z" fill="#80482f" stroke-width="2.8"/>
-      <rect x="49" y="105" width="10" height="11" rx="1.8" fill="#ffc556" stroke-width="2.4"/>
-      <path d="m16 111 8-10 11 5q9-5 11 1l-5 4q7 5-2 8l-8 1Z" fill="#ffcb94"/>
-      <path d="m10 111 12-14 8 6-11 14Z" fill="#f8e1b2" stroke-width="3"/>
-      <g class="idle-head">
-        <path d="M32 38q13-1 25-17 4-6 7-4 5 12 12 16 6 6 3 17-4 21-24 21-15-1-23-13-13-1-13-11-1-10 12-4Z" fill="#ffce95"/>
-        <path d="M34 40q6 24 22 28-14-1-23-12l-5-2Z" fill="#f2ac77" stroke="none"/>
-        <path d="M41 35q6-4 11-2m12-2q5-2 8 2" stroke-width="2.5"/>
-        <path class="idle-eyes" d="M48 42v5m21-7v5" stroke-width="4.6"/>
-        <path class="idle-lids" opacity="0" d="M44 45q4 4 8-1m13-1q4 4 8-1" stroke-width="3.6"/>
-        <path d="M52 56q6 3 12-1" stroke-width="2.6"/>
-        <circle cx="28" cy="58" r="4.6" fill="#f5bf4c" stroke-width="2.4"/>
-        <path d="M18 34q1-12 14-13m6-3q10-8 21-6" stroke="#765343" stroke-width="3.6"/>
+    <g class="stance">
+      <g class="idle-breath">
+        <path d="M20 78Q0 73 14 55q2-4 0-13Q7 17 31 15 55-4 74 13q15 11 11 32-3 6 3 11 14 19-19 24Z" fill="#40302c"/>
+        <path d="M24 67q-10-4-5-14m58 12q8-3 5-10" stroke="#87604a" stroke-width="3.6"/>
+        <path d="M66 68q21 1 21 27l-3 18-15 3-8-30Z" fill="#ae462f"/>
+        <path d="M73 107q-2 8 0 23 0 7 7 7 9 1 9-9l-4-22Z" fill="#ffcd90"/>
+        <path d="m75 124 4 6" stroke-width="2.6"/>
+        <path d="m69 102 19-3 1 10-18 4Z" fill="#fae5b7"/>
+        <path d="m23 79 9-11 31-2 12 10-5 29 6 16-19 4-6-8-5 8-22-5 6-16Z" fill="#cd5d43"/>
+        <path d="m37 74 17 31 10-30Z" fill="#fff0cf"/>
+        <path d="M36 58v14q4 10 20 11l8-9V59Z" fill="#edab70"/>
+        <path d="M36 65 23 79l11 1-4 7 24 19-6-20ZM66 67l8 10-7 1 4 6-17 22 6-25Z" fill="#af4432" stroke-width="2.7"/>
+        <path d="M29 106h42v9H29Z" fill="#80482f" stroke-width="2.8"/>
+        <rect x="49" y="105" width="10" height="11" rx="1.8" fill="#ffc556" stroke-width="2.4"/>
+        <g class="arm-home">
+          <path d="M32 70Q17 76 6 101q-2 10 20 20l6-9-8-11 10-11" fill="#ce5b3f"/>
+          <path d="M13 96q6-11 12-14" stroke="#ef9262" stroke-width="3"/>
+          <path d="m16 111 8-10 11 5q9-5 11 1l-5 4q7 5-2 8l-8 1Z" fill="#ffcb94"/>
+          <path d="m10 111 12-14 8 6-11 14Z" fill="#f8e1b2" stroke-width="3"/>
+        </g>
+        <g class="head-turn">
+          <g class="idle-head">
+            <path d="M32 38q13-1 25-17 4-6 7-4 5 12 12 16 6 6 3 17-4 21-24 21-15-1-23-13-13-1-13-11-1-10 12-4Z" fill="#ffce95"/>
+            <path d="M34 40q6 24 22 28-14-1-23-12l-5-2Z" fill="#f2ac77" stroke="none"/>
+            <path d="M41 35q6-4 11-2m12-2q5-2 8 2" stroke-width="2.5"/>
+            <g class="gaze">
+              <path class="idle-eyes" d="M48 42v5m21-7v5" stroke-width="4.6"/>
+              <path class="idle-lids" opacity="0" d="M44 45q4 4 8-1m13-1q4 4 8-1" stroke-width="3.6"/>
+            </g>
+            <path class="smile" d="M52 56q6 3 12-1" stroke-width="2.6"/>
+            <circle cx="28" cy="58" r="4.6" fill="#f5bf4c" stroke-width="2.4"/>
+            <path d="M18 34q1-12 14-13m6-3q10-8 21-6" stroke="#765343" stroke-width="3.6"/>
+            <use href="#expression" transform="translate(58 56)"/>
+          </g>
+          <use href="#serving" transform="translate(58 56)"/>
+        </g>
+        <g class="tidy-collar" display="none">
+          <path d="M27 76Q7 82 9 102q5 12 27-9L25 82" fill="#ce5b3f"/>
+          <path d="M20 88l10-11 13 12-12 11Z" fill="#fff0cf"/>
+          <path d="M30 78l6-11q13-5 12 6l-7 14Z" fill="#ffcb94"/>
+          <path d="M42 70l-5 4" stroke-width="2.4"/>
+        </g>
+        <use href="#arm-poses"/>
       </g>
     </g>
   </g>
@@ -81,81 +223,129 @@
   </g>
   <g id="timmy" transform="translate(250 40)">
     <!-- 儿子：挥手、短裤、条纹袜和系带球鞋 -->
-    <path d="m26 116 19 1-4 36-14 1Zm29 0h17l2 36H60Z" fill="#ffca8e"/>
-    <path d="M25 137h18l-2 18H26Zm33 0h17v18H60Z" fill="#ffefd0"/>
-    <path d="M28 143h12m21 0h11" stroke="#ba5436" stroke-width="3.6"/>
-    <path d="M25 150q-2 6-11 6-8 2-6 13h34v-19Zm35 0q-3 10 0 19h33q1-10-7-12-9-2-12-7Z" fill="#477491"/>
-    <path d="M8 164h34v6H8Zm51 0h34v6H59Z" fill="#ffedc7" stroke-width="2.8"/>
-    <path d="m22 155 4 3m3-4 4 3m36-2 5-1m2 5 4-2" stroke="#ffedc7" stroke-width="2.9"/>
+    <g class="rest-legs">
+      <path d="m26 116 19 1-4 36-14 1Zm29 0h17l2 36H60Z" fill="#ffca8e"/>
+      <path d="M25 137h18l-2 18H26Zm33 0h17v18H60Z" fill="#ffefd0"/>
+      <path d="M28 143h12m21 0h11" stroke="#ba5436" stroke-width="3.6"/>
+      <path d="M25 150q-2 6-11 6-8 2-6 13h34v-19Zm35 0q-3 10 0 19h33q1-10-7-12-9-2-12-7Z" fill="#477491"/>
+      <path d="M8 164h34v6H8Zm51 0h34v6H59Z" fill="#ffedc7" stroke-width="2.8"/>
+      <path d="m22 155 4 3m3-4 4 3m36-2 5-1m2 5 4-2" stroke="#ffedc7" stroke-width="2.9"/>
+    </g>
+    <use href="#walker" transform="translate(0 111) scale(1 0.9)"/>
+    <use href="#rucksack"/>
     <path d="M24 103h51l5 25-25 2-5-9-4 10-26-3Z" fill="#a77640"/>
     <path d="M25 122l17 2m17 0 14-2" stroke="#e3ad63" stroke-width="3.8"/>
-    <g class="idle-breath">
-      <path d="M24 76Q10 80 11 107l11 1q9-7 11-18" fill="#758546"/>
-      <path d="M12 104q-5 14 4 14t7-15Z" fill="#ffc789"/>
-      <path d="M9 99h16v8H9Z" fill="#efbf65" stroke-width="2.8"/>
-      <path d="M25 76q6-7 22-6l21 2 16 7 6-13 12 4q-3 25-18 27l-10-5 3 19q-27 5-56 0l4-19Z" fill="#8f9d54"/>
-      <path d="M36 66v9q10 11 22 1V65Z" fill="#e69963" stroke-width="3"/>
-      <path d="M32 76q17 19 30-1" stroke="#546239" stroke-width="4"/>
-      <path d="M23 106q27 5 52 0" stroke="#60743e" stroke-width="3.3"/>
-      <path d="M40 88h13l-6 6h8l-15 10 4-7h-7Z" fill="#ffdc83" stroke="none"/>
-      <path d="M89 71q-3-3-5-9-1-5 5-2l3 2 1-8q3-5 5 0v4q4-7 7-2l-1 9-4 8Z" fill="#ffcb95" stroke-width="3"/>
-      <path d="m87 66 16 4-2 8-16-5Z" fill="#f0bf63" stroke-width="3"/>
-      <g class="idle-head">
-        <path d="M17 35C6 10 48-4 72 16q5 5 7 20l15 6-1 7-22 6Z" fill="#919758"/>
-        <path d="M34 25q-2-15 13-15t14 15Z" fill="#34271c"/>
-        <path d="m33 21 29 3" stroke="#e9c576" stroke-width="5"/>
-        <path d="M78 36 69 49m1-28q5 4 5 12" stroke-width="2.7"/>
-        <path d="M16 46Q6 41 9 34l5-1-4-5q32-11 61 0l6 22-8 12H23Z" fill="#4d352d"/>
-        <path d="M14 46q1-9 10-13l5 6 7-9q3 6 12 8l3-8 12 12 1 5q11-12 15-1 3 11-10 13-7 14-26 14-25 0-29-27Z" fill="#ffc995"/>
-        <path class="idle-eyes" d="M27 46v5m24-6v5" stroke-width="4.5"/>
-        <path class="idle-lids" opacity="0" d="M23 49q4 4 8 0m16-1q4 4 8 0" stroke-width="3.6"/>
-        <path d="M33 58q5 3 14-1-3 15-14 1Z" fill="#ee8060" stroke-width="2.3"/>
-        <path d="M20 55h4m30 0h4" stroke="#e89565" stroke-width="2.6"/>
+    <g class="stance">
+      <g class="idle-breath">
+        <g class="arm-home">
+          <path d="M24 76Q10 80 11 107l11 1q9-7 11-18" fill="#758546"/>
+          <path d="M12 104q-5 14 4 14t7-15Z" fill="#ffc789"/>
+          <path d="M9 99h16v8H9Z" fill="#efbf65" stroke-width="2.8"/>
+        </g>
+        <path d="M25 76q6-7 22-6l21 2 6 20 3 19q-27 5-56 0l4-19Z" fill="#8f9d54"/>
+        <path d="M36 66v9q10 11 22 1V65Z" fill="#e69963" stroke-width="3"/>
+        <path d="M32 76q17 19 30-1" stroke="#546239" stroke-width="4"/>
+        <path d="M23 106q27 5 52 0" stroke="#60743e" stroke-width="3.3"/>
+        <path d="M40 88h13l-6 6h8l-15 10 4-7h-7Z" fill="#ffdc83" stroke="none"/>
+        <g class="wave-arm">
+          <path d="M68 72l16 7 6-13 12 4q-3 25-18 27l-10-5" fill="#8f9d54"/>
+          <path d="M89 71q-3-3-5-9-1-5 5-2l3 2 1-8q3-5 5 0v4q4-7 7-2l-1 9-4 8Z" fill="#ffcb95" stroke-width="3"/>
+          <path d="m87 66 16 4-2 8-16-5Z" fill="#f0bf63" stroke-width="3"/>
+        </g>
+        <g class="head-turn">
+          <g class="idle-head">
+            <g class="cap">
+              <path d="M17 35C6 10 48-4 72 16q5 5 7 20l15 6-1 7-22 6Z" fill="#919758"/>
+              <path d="M34 25q-2-15 13-15t14 15Z" fill="#34271c"/>
+              <path d="m33 21 29 3" stroke="#e9c576" stroke-width="5"/>
+              <path d="M78 36 69 49m1-28q5 4 5 12" stroke-width="2.7"/>
+            </g>
+            <path d="M16 46Q6 41 9 34l5-1-4-5q32-11 61 0l6 22-8 12H23Z" fill="#4d352d"/>
+            <path d="M14 46q1-9 10-13l5 6 7-9q3 6 12 8l3-8 12 12 1 5q11-12 15-1 3 11-10 13-7 14-26 14-25 0-29-27Z" fill="#ffc995"/>
+            <g class="gaze">
+              <path class="idle-eyes" d="M27 46v5m24-6v5" stroke-width="4.5"/>
+              <path class="idle-lids" opacity="0" d="M23 49q4 4 8 0m16-1q4 4 8 0" stroke-width="3.6"/>
+            </g>
+            <path class="smile" d="M33 58q5 3 14-1-3 15-14 1Z" fill="#ee8060" stroke-width="2.3"/>
+            <path d="M20 55h4m30 0h4" stroke="#e89565" stroke-width="2.6"/>
+            <use href="#expression" transform="translate(40 59)"/>
+          </g>
+          <use href="#serving" transform="translate(40 59)"/>
+        </g>
+        <g class="tip-cap" display="none">
+          <path d="M68 72l13-5-2-17 17-3q11 51-21 45" fill="#8f9d54"/>
+          <path d="M79 54l-3-12q-1-10 3-12 6-1 5 7l9 1q6 2 1 14Z" fill="#ffcb95"/>
+          <path d="M78 52l19-4 2 10-20 4Z" fill="#efbf65"/>
+        </g>
+        <use href="#arm-poses"/>
       </g>
     </g>
   </g>
   <g id="ted" transform="translate(370 0)">
     <!-- 爸爸：翻领工作服、工具袋、皮带和厚底靴 -->
-    <path d="M24 125 21 188l-10 6q-8 6-5 13h36l5-60 9 1 8 58h31q2-9-12-15l-8-67Z" fill="#704631"/>
-    <path d="M8 202h33v7H6q-2-4 2-7Zm55 0h32l1 7H63Z" fill="#45322b"/>
-    <path d="M15 195q8-3 14 0m44-1 10 1" stroke="#c49159" stroke-width="3"/>
-    <path d="M22 121h57l5 69-24 2-10-46-5 45-26-1Z" fill="#56616a"/>
-    <path d="m77 131 3 55-9 1-7-53ZM46 139l-5 47-10-1q10-37 7-46Z" fill="#3d464e" stroke="none"/>
-    <path d="M19 181h26v10H18Zm40 1 25-3 1 11-25 2Z" fill="#829098" stroke-width="3"/>
-    <path d="M27 165l8 2m30-5 6-3m-22-28v13" stroke="#3c3f43" stroke-width="3"/>
-    <g class="idle-breath">
-      <path d="M16 84q2-15 22-17l24-2q18 2 22 16l-4 54-21 4-5-20-5 8-5 11-26-2Z" fill="#507aa3"/>
-      <path d="M30 78q5-10 13-11h15q10 23 3 46H30Z" fill="#ffedc7"/>
-      <path d="M31 111h34v13H31Z" fill="#71472e"/>
-      <rect x="39" y="112" width="15" height="11" rx="1.5" fill="#dea846" stroke-width="2.5"/>
-      <path d="M15 87Q6 100 8 120l12 4 10-17-4-29" fill="#4c7398"/>
-      <path d="M9 117q-5 10-1 18 1 7 12 5 5-2 3-11l-4-9Z" fill="#ffcc95"/>
-      <path d="M16 128q-2 6 5 6" stroke-width="2.6"/>
-      <path d="M7 111l17 5-2 10-18-5Z" fill="#89a9bc" stroke-width="3"/>
-      <path d="m36 67-10 4-11 11 13 2-5 9 14 27-5 16h10l3-18-5-43Z" fill="#41658a" stroke-width="3"/>
-      <path d="m64 66 13 10-8 5 7 6-20 33 4-39Z" fill="#365679" stroke-width="3"/>
-      <path d="M76 75q14 5 19 37 0 8-18 16l-10-13 9-10-4-8" fill="#567fa6"/>
-      <path d="m68 113 9 12-11 5-4-5Z" fill="#f8be81"/>
-      <path d="m69 112 8-7 12 15-10 8Z" fill="#91b0c3" stroke-width="3"/>
-      <path d="m55 133 13-11" stroke="#2d4054" stroke-width="4.3"/>
-      <path d="m26 76-5 9m60-1 4 12" stroke="#99bdc8" stroke-width="3"/>
-      <path d="M62 90h14v10l-7 3-7-3Z" fill="#6085a7" stroke-width="2.2"/>
-      <path d="M64 93h10" stroke="#d6e1d5" stroke-width="2.4"/>
-      <path d="M39 59v14q11 8 20-1V57Z" fill="#eaa06e"/>
-      <g class="idle-head">
-        <path d="M20 45Q7 36 10 27l6-4q-7-2-6-10 11 6 24-1Q42 6 56 8q17-6 24 8 2 7 10 6 2 8-8 10l3 10-12 15Z" fill="#49352d"/>
-        <path d="M15 26q13 0 22-10t20-5q-16 1-19 17l-13 4-4 10Z" fill="#ded1b4" stroke="none"/>
-        <path d="M20 41q5-9 15-10 11-3 14-14 9 9 17 7l6 13q12-8 10 6-1 7-10 8-7 16-25 17Q23 67 20 41Z" fill="#ffcd95"/>
-        <path d="M65 27v19q1 10-10 17 10-2 16-14l5-2-5-7Z" fill="#eca469" stroke="none"/>
-        <path d="M25 33q4-4 9-3m15-4q4-2 10 0" stroke-width="2.5"/>
-        <path d="m69 36 7-2M41 43h5" stroke-width="3"/>
-        <g fill="#ffdaa4" stroke-width="3.4">
-          <circle cx="30" cy="44" r="11"/>
-          <circle cx="57" cy="40" r="12"/>
+    <g class="rest-legs">
+      <path d="M24 125 21 188l-10 6q-8 6-5 13h36l5-60 9 1 8 58h31q2-9-12-15l-8-67Z" fill="#704631"/>
+      <path d="M8 202h33v7H6q-2-4 2-7Zm55 0h32l1 7H63Z" fill="#45322b"/>
+      <path d="M15 195q8-3 14 0m44-1 10 1" stroke="#c49159" stroke-width="3"/>
+      <path d="M22 121h57l5 69-24 2-10-46-5 45-26-1Z" fill="#56616a"/>
+      <path d="m77 131 3 55-9 1-7-53ZM46 139l-5 47-10-1q10-37 7-46Z" fill="#3d464e" stroke="none"/>
+      <path d="M19 181h26v10H18Zm40 1 25-3 1 11-25 2Z" fill="#829098" stroke-width="3"/>
+      <path d="M27 165l8 2m30-5 6-3m-22-28v13" stroke="#3c3f43" stroke-width="3"/>
+    </g>
+    <use href="#walker" transform="translate(0 124) scale(1 1.31)"/>
+    <use href="#rucksack"/>
+    <g class="stance">
+      <g class="idle-breath">
+        <path d="M16 84q2-15 22-17l24-2q18 2 22 16l-4 54-21 4-5-20-5 8-5 11-26-2Z" fill="#507aa3"/>
+        <path d="M30 78q5-10 13-11h15q10 23 3 46H30Z" fill="#ffedc7"/>
+        <path d="M31 111h34v13H31Z" fill="#71472e"/>
+        <rect x="39" y="112" width="15" height="11" rx="1.5" fill="#dea846" stroke-width="2.5"/>
+        <g class="arm-home">
+          <path d="M15 87Q6 100 8 120l12 4 10-17-4-29" fill="#4c7398"/>
+          <path d="M9 117q-5 10-1 18 1 7 12 5 5-2 3-11l-4-9Z" fill="#ffcc95"/>
+          <path d="M16 128q-2 6 5 6" stroke-width="2.6"/>
+          <path d="M7 111l17 5-2 10-18-5Z" fill="#89a9bc" stroke-width="3"/>
         </g>
-        <path class="idle-eyes" d="M32 41v5m23-10v6" stroke-width="4.8"/>
-        <path class="idle-lids" opacity="0" d="M28 44q4 4 8-1m15-4q4 4 8-1" stroke-width="3.6"/>
-        <path d="M40 57q7 3 14-2" stroke-width="2.6"/>
+        <path d="m36 67-10 4-11 11 13 2-5 9 14 27-5 16h10l3-18-5-43Z" fill="#41658a" stroke-width="3"/>
+        <path d="m64 66 13 10-8 5 7 6-20 33 4-39Z" fill="#365679" stroke-width="3"/>
+        <path d="M76 75q14 5 19 37 0 8-18 16l-10-13 9-10-4-8" fill="#567fa6"/>
+        <path d="m68 113 9 12-11 5-4-5Z" fill="#f8be81"/>
+        <path d="m69 112 8-7 12 15-10 8Z" fill="#91b0c3" stroke-width="3"/>
+        <path d="m55 133 13-11" stroke="#2d4054" stroke-width="4.3"/>
+        <path d="m26 76-5 9m60-1 4 12" stroke="#99bdc8" stroke-width="3"/>
+        <path d="M62 90h14v10l-7 3-7-3Z" fill="#6085a7" stroke-width="2.2"/>
+        <path d="M64 93h10" stroke="#d6e1d5" stroke-width="2.4"/>
+        <path d="M39 59v14q11 8 20-1V57Z" fill="#eaa06e"/>
+        <g class="head-turn">
+          <g class="idle-head">
+            <path d="M20 45Q7 36 10 27l6-4q-7-2-6-10 11 6 24-1Q42 6 56 8q17-6 24 8 2 7 10 6 2 8-8 10l3 10-12 15Z" fill="#49352d"/>
+            <path d="M15 26q13 0 22-10t20-5q-16 1-19 17l-13 4-4 10Z" fill="#ded1b4" stroke="none"/>
+            <path d="M20 41q5-9 15-10 11-3 14-14 9 9 17 7l6 13q12-8 10 6-1 7-10 8-7 16-25 17Q23 67 20 41Z" fill="#ffcd95"/>
+            <path d="M65 27v19q1 10-10 17 10-2 16-14l5-2-5-7Z" fill="#eca469" stroke="none"/>
+            <path d="M25 33q4-4 9-3m15-4q4-2 10 0" stroke-width="2.5"/>
+            <g class="specs">
+              <path d="m69 36 7-2M41 43h5" stroke-width="3"/>
+              <g fill="#ffdaa4" stroke-width="3.4">
+                <circle cx="30" cy="44" r="11"/>
+                <circle cx="57" cy="40" r="12"/>
+              </g>
+            </g>
+            <g class="gaze">
+              <path class="idle-eyes" d="M32 41v5m23-10v6" stroke-width="4.8"/>
+              <path class="idle-lids" opacity="0" d="M28 44q4 4 8-1m15-4q4 4 8-1" stroke-width="3.6"/>
+            </g>
+            <path class="smile" d="M40 57q7 3 14-2" stroke-width="2.6"/>
+            <use href="#expression" transform="translate(47 57)"/>
+          </g>
+          <use href="#serving" transform="translate(47 57)"/>
+        </g>
+        <g class="push-glasses" display="none">
+          <path d="M24 79L14 66 2 72Q-3 110 19 108q10-5 8-21" fill="#507aa3"/>
+          <path d="M5 67l4-12q3-6 10-3l5-9q7-4 5 6l-7 19Z" fill="#ffcd95"/>
+          <path d="M2 65l21-4 2 12-22 4Z" fill="#89a9bc"/>
+          <path d="M11 56l7 3" stroke-width="2.3"/>
+        </g>
+        <use href="#arm-poses"/>
       </g>
     </g>
   </g>
@@ -164,47 +354,73 @@
   </g>
   <g id="pancake" transform="translate(613 74)">
     <!-- 小狗坐在左侧，尾巴向外翘起 -->
-    <g class="dog-tail">
-      <path d="M28 118q-18 8-25-13-8-20-11 0 2 30 34 27Z" fill="#c67937" stroke-width="4.4"/>
-      <path d="M-5 111q3 13 16 15" stroke="#ffbc68" stroke-width="3.5"/>
+    <use href="#pet-run"/>
+    <g class="sitting-body">
+      <g class="dog-tail">
+        <path d="M28 118q-18 8-25-13-8-20-11 0 2 30 34 27Z" fill="#c67937" stroke-width="4.4"/>
+        <path d="M-5 111q3 13 16 15" stroke="#ffbc68" stroke-width="3.5"/>
+      </g>
+      <path d="M28 58q-22 40-13 62 2 16 21 15l38-4q12-18-2-50L61 58Z" fill="#d99043" stroke-width="4.5"/>
+      <path d="M60 72q23 26 10 57l-21 2q1-23-12-32l1-20Z" fill="#ffebc5" stroke="none"/>
+      <path d="M16 123q-9-14 0-24 10-11 21 2 6 7-2 19 10-1 9 13H28" fill="#c67737"/>
+      <path d="M62 98q8 10 5 22-5 4-4 14h28q4-11-10-14l-5-24" fill="#e5a350"/>
+      <path d="m38 99 9 22q-3 5-3 13h27q1-13-9-13l-3-18" fill="#dfa04e"/>
+      <path d="M44 127q12-10 26-1l2 9H45Zm27-1q12-8 19-1l2 9H72Z" fill="#fff2ce" stroke-width="3.5"/>
+      <path d="M54 131v3m7-3v3m19-4v3m5-3v3" stroke-width="2.6"/>
+      <path d="M21 56q16 18 40 12l-15 21-20-15-15 5 4-8-9-3Z" fill="#d45031"/>
     </g>
-    <path d="M28 58q-22 40-13 62 2 16 21 15l38-4q12-18-2-50L61 58Z" fill="#d99043" stroke-width="4.5"/>
-    <path d="M60 72q23 26 10 57l-21 2q1-23-12-32l1-20Z" fill="#ffebc5" stroke="none"/>
-    <path d="M16 123q-9-14 0-24 10-11 21 2 6 7-2 19 10-1 9 13H28" fill="#c67737"/>
-    <path d="M62 98q8 10 5 22-5 4-4 14h28q4-11-10-14l-5-24" fill="#e5a350"/>
-    <path d="m38 99 9 22q-3 5-3 13h27q1-13-9-13l-3-18" fill="#dfa04e"/>
-    <path d="M44 127q12-10 26-1l2 9H45Zm27-1q12-8 19-1l2 9H72Z" fill="#fff2ce" stroke-width="3.5"/>
-    <path d="M54 131v3m7-3v3m19-4v3m5-3v3" stroke-width="2.6"/>
-    <path d="M21 56q16 18 40 12l-15 21-20-15-15 5 4-8-9-3Z" fill="#d45031"/>
-    <path d="M63 22q12-13 23 6 16 17-2 26l-16 3Z" fill="#ae5a2c"/>
-    <path d="M22 34Q32 5 58 11q14 1 19 20l10 9q10 24-20 33-32 9-45-12Z" fill="#e4a050"/>
-    <path d="M47 13q17 5 13 23Q44 51 39 63 55 77 75 68q15-10 12-24l-8-6q-7 3-7-8T61 14Z" fill="#ffedcb" stroke="none"/>
-    <path d="M36 24Q21 11 17 26 4 32 7 43q-4 20 9 20 2 11 12 6 15-16 8-45Z" fill="#b76631"/>
-    <path d="M14 48q-3-10 7-16" stroke="#efaa57" stroke-width="4"/>
-    <path d="M42 38q0-8 5-6m17 0q2-6 5-2" stroke-width="4.3"/>
-    <path d="M54 52q5 5 12-1l12 5q-1 15-16 10Z" fill="#db7159" stroke-width="2.6"/>
-    <path d="M62 40q10-7 15-1 2 6-6 9-8 0-9-8Z" fill="#37261c" stroke-width="2"/>
-    <path d="M49 48q10 13 21 0 5 8 12 4" stroke-width="3.1"/>
+    <g class="dog-head">
+      <path class="dog-ear-back" d="M63 22q12-13 23 6 16 17-2 26l-16 3Z" fill="#ae5a2c"/>
+      <path d="M22 34Q32 5 58 11q14 1 19 20l10 9q10 24-20 33-32 9-45-12Z" fill="#e4a050"/>
+      <path d="M47 13q17 5 13 23Q44 51 39 63 55 77 75 68q15-10 12-24l-8-6q-7 3-7-8T61 14Z" fill="#ffedcb" stroke="none"/>
+      <g class="dog-ear">
+        <path d="M36 24Q21 11 17 26 4 32 7 43q-4 20 9 20 2 11 12 6 15-16 8-45Z" fill="#b76631"/>
+        <path d="M14 48q-3-10 7-16" stroke="#efaa57" stroke-width="4"/>
+      </g>
+      <path class="dog-smile" d="M42 38q0-8 5-6m17 0q2-6 5-2" stroke-width="4.3"/>
+      <path class="watchful" display="none" d="M42 32l7 2m14-2 6-4m-24 9v4m21-6v4" stroke-width="4.4"/>
+      <path class="dog-tongue" d="M54 52q5 5 12-1l12 5q-1 15-16 10Z" fill="#db7159" stroke-width="2.6"/>
+      <path d="M62 40q10-7 15-1 2 6-6 9-8 0-9-8Z" fill="#37261c" stroke-width="2"/>
+      <path d="M49 48q10 13 21 0 5 8 12 4" stroke-width="3.1"/>
+      <path class="watchful" display="none" d="M73 14l6-11m7 20 12-4m-5 14 9 2" stroke="#ffe18c" stroke-width="5"/>
+    </g>
   </g>
   <g id="sharikov" transform="translate(823 72) scale(-.94 1)">
     <!-- 小猫胸前的白斑、铜铃和脚边卷尾 -->
-    <path d="M30 63Q13 93 15 116q0 19 19 19h42Q91 99 66 65Z" fill="#3b2e2b" stroke-width="4.5"/>
-    <path d="M37 69q16 18 5 50l20 6q-2-23 8-29l-6-25Z" fill="#ffefcf" stroke="none"/>
-    <path d="M26 97q-8 17 11 24l-3 10m27-34-2 29m-18-25 1 25" stroke="#261e1b" stroke-width="4"/>
-    <path d="M48 119q-11-1-11 14h18v-7q0-7-7-7Zm17 0q-10 0-10 14h21q1-13-11-14Z" fill="#fff2cf"/>
-    <g class="cat-tail">
-      <path d="M25 127q-30 0-25-24 2-14-1-21-6-13-9-2-3 8 0 19-5 37 28 39 15 0 17-6 1-5-10-5Z" fill="#41322f" stroke-width="4"/>
-      <path d="M-8 91q-3-12 .4-14t7 13Z" fill="#f9eaca" stroke="none"/>
+    <use href="#pet-run"/>
+    <g class="sitting-body">
+      <path d="M30 63Q13 93 15 116q0 19 19 19h42Q91 99 66 65Z" fill="#3b2e2b" stroke-width="4.5"/>
+      <path d="M37 69q16 18 5 50l20 6q-2-23 8-29l-6-25Z" fill="#ffefcf" stroke="none"/>
+      <path d="M26 97q-8 17 11 24l-3 10m27-34-2 29m-18-25 1 25" stroke="#261e1b" stroke-width="4"/>
+      <path class="cat-foot" d="M48 119q-11-1-11 14h18v-7q0-7-7-7Z" fill="#fff2cf"/>
+      <path d="M65 119q-10 0-10 14h21q1-13-11-14Z" fill="#fff2cf"/>
+      <g class="cat-tail">
+        <path d="M25 127q-30 0-25-24 2-14-1-21-6-13-9-2-3 8 0 19-5 37 28 39 15 0 17-6 1-5-10-5Z" fill="#41322f" stroke-width="4"/>
+        <path d="M-8 91q-3-12 .4-14t7 13Z" fill="#f9eaca" stroke="none"/>
+      </g>
     </g>
-    <path d="M19 40Q13 20 20 8l19 13q9-5 23-3L78 6q8 14 4 29 14 25-14 34-54 12-56-15-1-9 7-14Z" fill="#372c2a"/>
-    <path d="M23 32 22 15l10 10m38-2 7-9v15" fill="#d7836b" stroke="none"/>
-    <path d="M52 21q-4 23-19 30-11 8 9 17 17 4 32-4 12-6 1-12Q58 46 56 21Z" fill="#fff0d3" stroke="none"/>
-    <path d="M25 35q16 1 19 8-16 11-19-8ZM65 40q5-8 13-7 0 14-13 7Z" fill="#ecae39" stroke-width="1.8"/>
-    <path d="M36 38v4m35-7v4" stroke-width="3.7"/>
-    <path d="M49 49h13l-6 5Z" fill="#b56752" stroke-width="2"/>
-    <path d="M47 56q3 4 9-2 4 5 9 1M31 55 5 52m26 8L7 64m66-10 22-5m-22 10 22 3" stroke-width="2.5"/>
-    <path d="M27 67q20 9 44 0l-2 8q-19 9-40 0Z" fill="#c94830" stroke-width="3"/>
-    <circle cx="56" cy="82" r="8" fill="#e6aa42" stroke-width="3"/>
-    <path d="M56 83v5m-2-5h4" stroke-width="2"/>
+    <g class="cat-head">
+      <path d="M19 40Q13 20 20 8l19 13q9-5 23-3L78 6q8 14 4 29 14 25-14 34-54 12-56-15-1-9 7-14Z" fill="#372c2a"/>
+      <path d="M23 32 22 15l10 10m38-2 7-9v15" fill="#d7836b" stroke="none"/>
+      <path d="M52 21q-4 23-19 30-11 8 9 17 17 4 32-4 12-6 1-12Q58 46 56 21Z" fill="#fff0d3" stroke="none"/>
+      <g class="cat-eyes">
+        <path d="M25 35q16 1 19 8-16 11-19-8ZM65 40q5-8 13-7 0 14-13 7Z" fill="#ecae39" stroke-width="1.8"/>
+        <path d="M36 38v4m35-7v4" stroke-width="3.7"/>
+      </g>
+      <path class="cat-lids" display="none" d="M26 38q7 8 17 4m22-2q9 3 13-6" stroke="#ffcf8c" stroke-width="3.5"/>
+      <path d="M49 49h13l-6 5Z" fill="#b56752" stroke-width="2"/>
+      <path d="M47 56q3 4 9-2 4 5 9 1M31 55 5 52m26 8L7 64m66-10 22-5m-22 10 22 3" stroke-width="2.5"/>
+      <path class="cat-lick" display="none" d="M49 58q2 19 9 1Z" fill="#ec9583" stroke-width="2"/>
+    </g>
+    <g class="sitting-body">
+      <path d="M27 67q20 9 44 0l-2 8q-19 9-40 0Z" fill="#c94830" stroke-width="3"/>
+      <circle cx="56" cy="82" r="8" fill="#e6aa42" stroke-width="3"/>
+      <path d="M56 83v5m-2-5h4" stroke-width="2"/>
+    </g>
+    <g class="cat-paw" display="none">
+      <path d="M39 104q4-34 20-36l11 10q-12 5-13 26" fill="#493a37"/>
+      <path d="M52 78q-2-10 6-13 12-8 15 6 4 9-10 13Z" fill="#fff0d3"/>
+      <path d="M60 67l2 5m5-6 1 4" stroke-width="2"/>
+    </g>
   </g>
 </svg>
