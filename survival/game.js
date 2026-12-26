@@ -30,6 +30,7 @@
     rushOverlay: $('rush-overlay'),
     behindRush: document.querySelectorAll('.top-bar, .bunker-view, .journal-shell'),
     rushBarFill: $('rush-bar-fill'),
+    rushSeconds: $('rush-seconds'),
     rushIntro: $('rush-intro'),
     rushIntroDesc: $('rush-intro-desc'),
     btnHomeRecords: $('btn-home-records'),
@@ -407,7 +408,9 @@
   }
 
   function showRushTime(left) {
-    dom.rushBarFill.style.width = `${left / rushBudget(rush.difficulty) * 100}%`;
+    const clamped = Math.max(0, left);
+    dom.rushSeconds.textContent = String(clamped);
+    dom.rushBarFill.style.width = `${clamped / rushBudget(rush.difficulty) * 100}%`;
     dom.rushOverlay.classList.toggle('is-panic', left <= rush.rules.familySeconds);
   }
 
@@ -460,6 +463,7 @@
     };
     dom.behindRush.forEach((section) => { section.inert = true; });
     dom.rushOverlay.hidden = false;
+    dom.rushOverlay.classList.remove('is-panic');
     syncBunkerMotion();
     dom.rushIntro.hidden = false;
     dom.rushSearch.hidden = true;
@@ -763,32 +767,26 @@
   // ========== 阶段二：每日生存结算 ==========
   function pickDailyEvent() {
     const s = cfg().survival;
-    if (state.day < (s.firstEventDay ?? 2) || Math.random() > (s.eventTriggerChance ?? 0.9)) {
+    if (aliveInShelter().length === 0 || state.day < (s.firstEventDay ?? 2) || Math.random() > (s.eventTriggerChance ?? 0.9)) {
       state.currentEventId = null;
       state.chosenOptionId = null;
       return;
     }
 
     const hasMissing = state.family.some((m) => m.location === 'missing');
-    let pool = DATA.EVENTS.filter((ev) => {
+    const canMatch = (ev) => {
       if (state.day < (ev.minDay || 1)) return false;
-      if (state.recentEvents.includes(ev.id)) return false;
       if (ev.requiresItem && !hasItem(ev.requiresItem)) return false;
       if (ev.requiresPet && !hasPet(ev.requiresPet)) return false;
-      if (ev.requiresMissing && !hasMissing) return false;
+      // 有人外出探索时，不再触发需要派人接应失踪家人的事件
+      if (ev.requiresMissing && (!hasMissing || state.expedition)) return false;
       if (ev.id === 'adopt_pancake' && hasPet('pancake')) return false;
       if (ev.id === 'adopt_sharikov' && hasPet('sharikov')) return false;
       return true;
-    });
+    };
+    let pool = DATA.EVENTS.filter((ev) => !state.recentEvents.includes(ev.id) && canMatch(ev));
     if (!pool.length) {
-      pool = DATA.EVENTS.filter((ev) =>
-        state.day >= (ev.minDay || 1) &&
-        (!ev.requiresItem || hasItem(ev.requiresItem)) &&
-        (!ev.requiresPet || hasPet(ev.requiresPet)) &&
-        (!ev.requiresMissing || hasMissing) &&
-        !(ev.id === 'adopt_pancake' && hasPet('pancake')) &&
-        !(ev.id === 'adopt_sharikov' && hasPet('sharikov'))
-      );
+      pool = DATA.EVENTS.filter(canMatch);
     }
     if (!pool.length) {
       state.currentEventId = null;
@@ -1757,6 +1755,12 @@
       if (expDraft.gearId) removeItem(expDraft.gearId, 1);
       m.location = 'expedition';
       state.expedition = { memberId: m.id, gearId: expDraft.gearId, daysLeft };
+      // 若避难所已无人留守，或当前是失踪接应事件，清空当天待办事件
+      const curEv = state.currentEventId ? DATA.EVENTS.find((ev) => ev.id === state.currentEventId) : null;
+      if (aliveInShelter().length === 0 || curEv?.requiresMissing) {
+        state.currentEventId = null;
+        state.chosenOptionId = null;
+      }
       addDiary(`已派 ${fm.short} 外出搜刮物资，希望平安归来。`, 'good');
       expDraft.gearId = '';
       playSfx('tap');

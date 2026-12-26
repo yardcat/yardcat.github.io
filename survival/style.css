@@ -884,12 +884,36 @@ button {
   outline-offset: 2px;
 }
 
-.rush-bar-track {
-  height: 9px;
+.rush-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex: none;
+}
+
+.rush-bar-track {
+  height: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
   background: #d6cbb3;
   border-radius: 6px;
   overflow: hidden;
+}
+
+.rush-timer-text {
+  flex: none;
+  min-width: 54px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 850;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.rush-timer-text strong {
+  font: 900 20px/1 ui-monospace, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  color: #a63b27;
 }
 
 #rush-bar-fill {
@@ -899,6 +923,10 @@ button {
 
 .rush-overlay.is-panic {
   box-shadow: inset 0 0 0 3px var(--rust);
+}
+
+.rush-overlay.is-panic .rush-timer-text strong {
+  color: var(--rust);
 }
 
 /* 选人和难度 */
