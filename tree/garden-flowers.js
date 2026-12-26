@@ -67,6 +67,15 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
   const choices = document.getElementById('vase-choices');
   const reset = document.getElementById('vase-reset');
   const next = document.getElementById('vase-next');
+  const placeDialog = document.getElementById('flower-place-dialog');
+  const placeChoices = document.getElementById('flower-place-choices');
+  const placeButton = document.createElement('button');
+  placeButton.type = 'button';
+  placeButton.className = 'flower-place-entry';
+  placeButton.textContent = '放置';
+  placeButton.hidden = true;
+  scene.append(placeButton);
+  let placePoint = null;
   const nodes = new Map();
   let flowers = [];
   let products = {};
@@ -116,10 +125,10 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
 
   // 围栏和房屋在不同屏幕上的占地会变化，以当前画面判断花根是否落在空地。
   function spotError(x, y) {
-    const error = flowerSpotError(flowers, x, y, draft.id, draft.vase);
+    const error = flowerSpotError(flowers, x, y, draft?.id, draft?.vase);
     if (error) return error;
     // 原地换花不受另一台设备上建筑显示尺寸的影响。
-    if (draft.id && flowers.some(f => f.id === draft.id && f.x === x && f.y === y)) return '';
+    if (draft?.id && flowers.some(f => f.id === draft.id && f.x === x && f.y === y)) return '';
     const yard = depthLayer.getBoundingClientRect();
     const px = yard.left + yard.width * x / 100;
     const py = yard.top + yard.height * y / 100;
@@ -174,6 +183,7 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
       scene.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     hint.textContent = placed ? (vase ? '可以换瓶或重新插花，也可以点草地换位置' : '点草地换位置，或收回仓库') : '点一下草地预览，再确认摆放';
+    if (!placed && Number.isFinite(item.x) && Number.isFinite(item.y)) preview(item.x, item.y);
     surface.focus({ preventScroll: true });
   }
 
@@ -208,13 +218,14 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
     }
   }
 
-  function openVase({ vase, crop, leave } = {}) {
+  function openVase({ vase, crop, leave, position } = {}) {
     if (saving || dialog.open || (draft && !draft.vase)) return;
     // 插花面板可以反复开关。只有点击地面的确认按钮才会真正转移库存。
     editor = {
       vase: draft?.vase ?? vase,
       stems: draft ? [...draft.stems] : crop ? [crop] : [],
       leave,
+      position,
     };
     refreshVase();
     dialog.showModal();
@@ -302,6 +313,82 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
     else guide.textContent = '点花枝插入，点花名取下。同一种花可以选多枝。';
   }
 
+  // 只在空地上提供入口，位置仍由已有的摆放校验和确认流程处理。
+  scene.addEventListener('click', event => {
+    if (draft || saving || scene.classList.contains('is-digging') || !event.detail
+      || event.target.closest('button, a, input, select, dialog, .pet, .tree-art, .item-pouch')) return;
+    const box = depthLayer.getBoundingClientRect();
+    const point = { x: (event.clientX - box.left) * 100 / box.width, y: (event.clientY - box.top) * 100 / box.height };
+    if (spotError(point.x, point.y)) {
+      placeButton.hidden = true;
+      return;
+    }
+    placePoint = point;
+    placeButton.style.left = point.x + '%';
+    placeButton.style.top = point.y + '%';
+    placeButton.hidden = false;
+  });
+
+  placeButton.addEventListener('click', event => {
+    event.stopPropagation();
+    if (!placePoint) return;
+    placeButton.hidden = true;
+    placeChoices.replaceChildren();
+    const stock = Object.entries(products).filter(([id, qty]) => canPlaceFlower(id) && qty > 0);
+    const vases = Object.keys(VASE_PRICES).filter(id => goods[id] > 0);
+    if (stock.length) {
+      const heading = document.createElement('h3');
+      heading.textContent = '花朵';
+      const grid = document.createElement('div');
+      grid.className = 'fm-seed-grid';
+      for (const [crop, qty] of stock) {
+        const choice = document.createElement('button');
+        choice.type = 'button';
+        choice.className = 'fm-seed-chip';
+        const label = document.createElement('strong');
+        label.textContent = `${CROPS[crop].name} ×${qty}`;
+        choice.append(cropStageSvg(crop, 'ready'), label);
+        choice.addEventListener('click', () => {
+          placeDialog.close();
+          start({ crop, ...placePoint });
+        });
+        grid.append(choice);
+      }
+      placeChoices.append(heading, grid);
+    }
+    if (vases.length) {
+      const heading = document.createElement('h3');
+      heading.textContent = '花瓶';
+      const grid = document.createElement('div');
+      grid.className = 'fm-seed-grid';
+      for (const vase of vases) {
+        const choice = document.createElement('button');
+        choice.type = 'button';
+        choice.className = 'fm-seed-chip';
+        const label = document.createElement('strong');
+        label.textContent = `${SHOP_COPY[vase].name} ×${goods[vase]}`;
+        choice.append(vaseThumbnail(vase), label);
+        choice.addEventListener('click', () => {
+          placeDialog.close();
+          openVase({ vase, position: placePoint });
+        });
+        grid.append(choice);
+      }
+      placeChoices.append(heading, grid);
+    }
+    if (!stock.length && !vases.length) {
+      const empty = document.createElement('p');
+      empty.className = 'growth-hint';
+      empty.textContent = '仓库里还没有花朵或花瓶，收获鲜花或在商店购买花瓶后即可摆放。';
+      placeChoices.append(empty);
+    }
+    placeDialog.showModal();
+  });
+  document.getElementById('flower-place-close').addEventListener('click', () => placeDialog.close());
+  document.addEventListener('pointerdown', event => {
+    if (!placeButton.hidden && event.target !== placeButton) placeButton.hidden = true;
+  }, true);
+
   document.getElementById('vase-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { if (!dialog.open) editor = null; });
   reset.addEventListener('click', () => {
@@ -309,11 +396,11 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
     renderBouquet();
   });
   next.addEventListener('click', () => {
-    const { vase, stems, leave } = editor;
+    const { vase, stems, leave, position } = editor;
     dialog.close();
     if (!draft) {
       leave?.();
-      start({ vase, stems });
+      start({ vase, stems, ...position });
       return;
     }
     Object.assign(draft, { vase, stems });

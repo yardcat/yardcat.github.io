@@ -15,13 +15,13 @@
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.53.2">
-  <link rel="stylesheet" href="./growth.css?v=2.24.1">
-  <script type="module" src="./garden.js?v=3.80.1"></script>
+  <link rel="stylesheet" href="./growth.css?v=2.24.2">
+  <script type="module" src="./garden.js?v=3.80.3"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.80.1" hidden>v3.80.1</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.80.3" hidden>v3.80.3</span>
     </header>
 
     <div class="garden-layout">
@@ -1167,6 +1167,14 @@
     </form>
   </dialog>
 
+  <dialog id="flower-place-dialog" class="sv-dialog" aria-labelledby="flower-place-title">
+    <div class="fm-dialog-top kitchen-dialog-top">
+      <h2 id="flower-place-title">放置花朵或花瓶</h2>
+      <button type="button" id="flower-place-close" class="growth-pick">关闭</button>
+    </div>
+    <div id="flower-place-choices" class="sv-body"></div>
+  </dialog>
+
   <dialog id="vase-dialog" class="sv-dialog" aria-labelledby="vase-title">
     <div class="vase-head">
       <h2 id="vase-title">插花</h2>
@@ -1195,18 +1203,16 @@
     <div class="fm-dialog-top kitchen-dialog-top">
       <h2 id="farm-title">菜圃</h2>
       <span id="farm-coins"></span>
-      <button type="button" id="farm-to-kitchen" class="growth-pick">去饭店</button>
       <button type="button" id="farm-close" class="fm-dialog-close" aria-label="关闭菜地菜单">×</button>
     </div>
     <div id="farm-plots" class="fm-fixed-plots" role="group" aria-label="选择菜地"></div>
     <div class="growth-subtabs" role="group" aria-label="菜圃菜单">
       <button type="button" class="growth-subtab" data-pane="seeds" aria-pressed="true">选种</button>
-      <button type="button" class="growth-subtab" data-pane="plots" aria-pressed="false">菜地</button>
       <button type="button" class="growth-subtab" data-pane="soils" aria-pressed="false">购买土地</button>
       <button type="button" class="growth-subtab" data-pane="stock" aria-pressed="false">仓库</button>
     </div>
     <div id="farm-body" class="sv-body fm-dialog-body"></div>
-    <div id="farm-sow-dock" class="fm-sow-dock" hidden><button type="button" id="farm-plant" class="growth-action" disabled>一键播种<small></small></button></div>
+    <div id="farm-sow-dock" class="fm-sow-dock" hidden><button type="button" id="farm-plant" class="growth-action" disabled><span></span><small></small></button></div>
     <p id="farm-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 
