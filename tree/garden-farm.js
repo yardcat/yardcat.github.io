@@ -592,8 +592,8 @@ export function createFarm(scene, hooks) {
       const tile = btn('', () => {
         selectedPlot = selectedPlot === i ? null : i;
         cropChosen = false;
-        render(true);
-        farmPlots.querySelector(`[data-farm-slot="${i}"]`)?.focus();
+        render();
+        farmPlots.querySelector(`[data-farm-slot="${i}"]`)?.focus({ preventScroll: true });
       }, 'fm-fixed-plot' + (stage ? ' is-' + stage : ''));
       tile.dataset.farmSlot = String(i);
       tile.setAttribute('aria-pressed', String(selectedPlot === i));
