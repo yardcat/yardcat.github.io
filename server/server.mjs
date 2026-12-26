@@ -27,6 +27,7 @@ import { onRequest as shashaMatch } from './api/garden/shasha-match.js';
 import { onRequest as comments } from './api/comments.js';
 import { onRequest as pond, subscribePond } from './api/pond.js';
 import { onRequest as teacherRank } from './api/teacher.js';
+import { onRequest as survivalRank } from './api/survival.js';
 import { createFileKv } from './file-kv.js';
 import { createAdminHandler } from './admin/admin.mjs';
 
@@ -51,6 +52,7 @@ const routes = new Map([
   ['/api/comments', comments],
   ['/api/pond', pond],
   ['/api/teacher/leaderboard', teacherRank],
+  ['/api/survival/leaderboard', survivalRank],
 ]);
 
 const MIME = {
@@ -107,6 +109,11 @@ const FARM_ASSETS = new Set([
   '/farm/art/sky.webp', '/farm/art/pigments.webp',
   '/farm/paint.js', '/farm/scenery.js', '/farm/sound.js', '/farm/art/cover.webp', '/farm/art/wheat.webp',
 ]);
+const SURVIVAL_ASSETS = new Set([
+  '/survival', '/survival/', '/survival/index.html',
+  '/survival/style.css', '/survival/data.js', '/survival/icons.js', '/survival/game.js',
+  '/survival/icons.svg', '/survival/icons-ui.svg', '/survival/rooms.svg',
+]);
 const POND_ASSETS = new Set([
   '/pond', '/pond/', '/pond/index.html', '/pond/garden.webp',
   '/pond/pond.css', '/pond/pond.js', '/pond/shoal.js', '/pond/koi.js', '/pond/water.js',
@@ -157,6 +164,7 @@ function isPublic(pathname) {
   if (TD_ASSETS.has(pathname)) return true;
   if (QUEQUE_ASSETS.has(pathname)) return true;
   if (FARM_ASSETS.has(pathname)) return true;
+  if (SURVIVAL_ASSETS.has(pathname)) return true;
   if (POND_ASSETS.has(pathname)) return true;
   if (['/zen', '/zen/', '/zen/index.html'].includes(pathname)) return true;
   const withSlash = pathname.endsWith('/') ? pathname : `${pathname}/`;

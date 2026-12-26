@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#3c3a32">
+  <title>避难所</title>
+  <link rel="stylesheet" href="style.css?v=10">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 顶部状态条 -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-title">避难所</span>
+        <span id="day-pill" class="day-pill">第 1 天</span>
+      </div>
+      <div class="supply-pills">
+        <span id="pill-soup" class="supply-pill" role="img"></span>
+        <span id="pill-water" class="supply-pill" role="img"></span>
+        <button id="btn-menu" class="icon-btn" type="button" aria-label="菜单">⋯</button>
+      </div>
+    </header>
+
+    <!-- 上半屏：地下室实景 SVG（实时反映成员、变异、宠物与物品） -->
+    <section class="bunker-view" aria-label="避难所场景">
+      <svg id="bunker-svg" class="bunker-svg" viewBox="0 0 360 190" aria-hidden="true">
+        <defs>
+          <radialGradient id="bunkerLamp" cx="50%" cy="18%" r="65%">
+            <stop offset="0%" stop-color="#ffe8a3" stop-opacity="0.58"></stop>
+            <stop offset="100%" stop-color="#ffe8a3" stop-opacity="0"></stop>
+          </radialGradient>
+        </defs>
+        <rect x="0" y="0" width="360" height="142" fill="#8f8b7d"></rect>
+        <rect x="0" y="142" width="360" height="48" fill="#6b6659"></rect>
+        <line x1="0" y1="142" x2="360" y2="142" stroke="#2d2924" stroke-width="2.5"></line>
+        <g stroke="#737064" stroke-width="1" opacity="0.6">
+          <line x1="90" y1="0" x2="90" y2="142"></line>
+          <line x1="180" y1="0" x2="180" y2="142"></line>
+          <line x1="270" y1="0" x2="270" y2="142"></line>
+          <line x1="0" y1="70" x2="360" y2="70"></line>
+        </g>
+        <!-- 顶部防空洞门 -->
+        <rect x="148" y="0" width="64" height="14" rx="2" fill="#4f544e" stroke="#2d2924" stroke-width="2"></rect>
+        <line x1="180" y1="14" x2="180" y2="28" stroke="#2d2924" stroke-width="2"></line>
+        <path d="M168 34 Q180 22 192 34 Z" fill="#e8c86a" stroke="#2d2924" stroke-width="1.6"></path>
+        <circle cx="180" cy="40" r="145" fill="url(#bunkerLamp)"></circle>
+        <!-- 左侧物资货架 -->
+        <g transform="translate(14,48)">
+          <rect x="0" y="0" width="76" height="94" fill="#635344" stroke="#2d2924" stroke-width="2"></rect>
+          <line x1="0" y1="31" x2="76" y2="31" stroke="#2d2924" stroke-width="2"></line>
+          <line x1="0" y1="62" x2="76" y2="62" stroke="#2d2924" stroke-width="2"></line>
+        </g>
+        <!-- 右侧桌子 -->
+        <g transform="translate(268,94)">
+          <rect x="0" y="18" width="78" height="30" fill="#7c624b" stroke="#2d2924" stroke-width="2"></rect>
+          <rect x="0" y="12" width="78" height="8" fill="#9a7b5d" stroke="#2d2924" stroke-width="2"></rect>
+        </g>
+        <!-- 道具与人物分开绘制，人物状态图标不挡脸。 -->
+        <g id="bunker-props"></g>
+        <g id="bunker-cast"></g>
+      </svg>
+      <div id="gear-strip" class="gear-strip" aria-label="避难所物品"></div>
+    </section>
+
+    <!-- 下半屏：螺旋笔记本 4 页签 -->
+    <section class="journal-shell" aria-label="生存日志">
+      <div class="journal-tabs" role="tablist">
+        <button class="j-tab active" data-tab="diary" data-symbol="diary" type="button">日志</button>
+        <button class="j-tab" data-tab="rations" data-symbol="rations" type="button">分配</button>
+        <button class="j-tab" data-tab="event" data-symbol="event" type="button">事件</button>
+        <button class="j-tab" data-tab="exp" data-symbol="exp" type="button">外出</button>
+      </div>
+      <div id="journal-content" class="journal-content"></div>
+      <div class="journal-footer">
+        <span id="footer-hint" class="footer-hint">分配好口粮与事件后翻页</span>
+        <button id="btn-next-day" class="next-day-btn" type="button">进入第 2 天 →</button>
+      </div>
+    </section>
+
+    <!-- 搜救期间只记录已选行动，确认锁门才写入避难所存档。 -->
+    <section id="rush-overlay" class="rush-overlay" hidden aria-label="房间搜救">
+      <header class="rush-head">
+        <span class="rush-siren" data-symbol="siren" aria-hidden="true"></span>
+        <div>
+          <h1>紧急搜救</h1>
+          <div id="rush-sub" class="rush-sub">选房间和思考都不扣时</div>
+        </div>
+        <div class="rush-clock" role="timer" aria-label="剩余搜救时间"><strong id="rush-seconds">60</strong> 秒</div>
+      </header>
+      <div class="rush-bar-track" aria-hidden="true"><div id="rush-bar-fill"></div></div>
+
+      <div id="rush-intro" class="rush-intro">
+        <div class="rush-house" aria-hidden="true">
+          <svg viewBox="0 0 320 58" fill="#b7553e" stroke="#2b2621" stroke-width="4" stroke-linejoin="round">
+            <path d="M243 42V9h26v33" fill="#d6a878"/>
+            <path d="M239 4h34v10h-34z" fill="#aa523b"/>
+            <path d="M2 55 47 9h174l13 13h38l46 33Z"/>
+            <path d="M16 48h288M32 33h186M43 20h156" stroke="#78382a" stroke-width="3"/>
+            <path d="M106 54 160 3l54 51" fill="#f2c178"/>
+            <circle cx="160" cy="34" r="12" fill="#ffeeaa"/>
+            <path d="M160 23v22m-11-11h22" stroke-width="3"/>
+          </svg>
+          <div></div>
+        </div>
+        <h2>防空警报响了！</h2>
+        <p id="rush-intro-desc"></p>
+        <h3>谁来守门</h3>
+        <div id="lead-picker" class="rush-picker" role="group" aria-label="主控角色"></div>
+        <h3>生存难度</h3>
+        <div id="diff-picker" class="rush-picker" role="group" aria-label="生存难度"></div>
+        <button id="btn-rush-start" class="primary-btn" type="button">开始搜救 →</button>
+      </div>
+
+      <div id="rush-search" class="rush-search" hidden>
+        <div id="rush-rooms" class="rush-rooms" role="group" aria-label="选择房间"></div>
+        <div class="rush-caption">
+          <h2 id="rush-room-name"></h2>
+          <span id="rush-status" role="status"></span>
+        </div>
+        <div id="rush-actions" class="rush-actions" role="group" aria-labelledby="rush-room-name"></div>
+        <div class="rush-footer">
+          <div id="rush-tally" class="rush-tally" aria-live="polite"></div>
+          <div class="rush-toolbar">
+            <button id="btn-rush-undo" class="ghost-btn" type="button">↶ 撤回</button>
+            <button id="btn-rush-finish" class="primary-btn" type="button">锁门进屋 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <template id="rush-room">
+      <button class="rush-room" type="button">
+        <span class="room-title"></span>
+        <span class="room-art" aria-hidden="true"><span class="room-person"></span></span>
+        <span class="room-contents"></span>
+      </button>
+    </template>
+
+    <template id="rush-action">
+      <button class="rush-action" type="button">
+        <span class="action-icon" aria-hidden="true"></span>
+        <span class="action-title"></span>
+        <span class="action-cost"></span>
+      </button>
+    </template>
+
+    <dialog id="dialog-rush" class="modal" aria-labelledby="rush-review-title">
+      <div class="modal-card">
+        <h2 id="rush-review-title">锁门前清点</h2>
+        <dl id="rush-review"></dl>
+        <div class="rush-toolbar">
+          <button class="ghost-btn" type="button" data-close autofocus>返回搜救</button>
+          <button id="btn-rush-confirm" class="primary-btn" type="button">确认锁门</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <footer class="site-beian"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a></footer>
+  </div>
+
+  <!-- 菜单弹窗（无 admin 入口） -->
+  <dialog id="dialog-menu" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>游戏菜单</h3>
+        <button class="close-btn" type="button" data-close>✕</button>
+      </div>
+      <div class="menu-stack">
+        <button id="btn-top-records" class="ghost-btn" data-symbol="trophy" data-size="23" type="button">生存天数 Top 5</button>
+        <button id="btn-restart" class="primary-btn" data-symbol="restart" data-size="23" type="button">重新开始</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 生存天数 Top 5 弹窗 -->
+  <dialog id="dialog-records" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 data-symbol="trophy" data-size="26">生存天数 Top 5</h3>
+        <button class="close-btn" type="button" data-close>✕</button>
+      </div>
+      <div id="records-status" class="records-status">全服榜单 · Top 5</div>
+      <div id="menu-top-records" class="top-records-list"></div>
+    </div>
+  </dialog>
+
+  <!-- 结局结算弹窗 -->
+  <dialog id="dialog-end" class="modal">
+    <div id="end-card" class="end-card">
+      <div id="end-badge" class="end-badge"></div>
+      <h2 id="end-title" class="end-title">军队破门救援！</h2>
+      <p id="end-desc" class="end-desc"></p>
+      <div id="end-meta" class="end-meta"></div>
+      <div id="end-roster" class="end-roster"></div>
+      <div class="menu-stack">
+        <button id="btn-end-restart" class="primary-btn" data-symbol="restart" data-size="23" type="button">再来一局</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="data.js?v=8"></script>
+  <script src="icons.js?v=2"></script>
+  <script src="game.js?v=10"></script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" fill="none" stroke="#352d26" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <pattern id="tiles" width="14" height="11" patternUnits="userSpaceOnUse">
+      <path d="M14 0H0v11" stroke="#83b3a2" stroke-width="1"/>
+    </pattern>
+    <pattern id="boards" width="34" height="14" patternUnits="userSpaceOnUse">
+      <rect width="34" height="14" fill="#d7a773" stroke="none"/>
+      <path d="M0 0h34M0 7h34M23 0v7M5 7v7" stroke="#b88554" stroke-width="1"/>
+    </pattern>
+    <pattern id="stripes" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <rect width="10" height="10" fill="#e7b24d" stroke="none"/>
+      <rect width="5" height="10" fill="#413a30" stroke="none"/>
+    </pattern>
+    <g id="crate">
+      <rect x="0" y="0" width="38" height="25" fill="#c18a59" rx="2"/>
+      <path d="M2 12h34" stroke="#8f5c37"/>
+      <path d="M3 2h5l27 19v2h-6L3 5z" fill="#edbc80"/>
+      <path d="M35 2h-5L3 21v2h6L35 5z" fill="#edbc80"/>
+    </g>
+  </defs>
+
+  <!-- 厨房 -->
+  <g>
+    <path d="M0 0h180v90H0z" fill="#cce5d4" stroke="none"/>
+    <path d="M0 0h180v64H0z" fill="url(#tiles)" stroke="none"/>
+    <path d="M0 68h180v22H0z" fill="url(#boards)" stroke="none"/>
+    <ellipse cx="86" cy="78" rx="73" ry="5" fill="#986b46" opacity=".34" stroke="none"/>
+    <rect x="14" y="10" width="39" height="67" rx="6" fill="#72adae"/>
+    <path d="M19 72V18q0-3 4-3h24" stroke="#c0e6d8" stroke-width="2.8"/>
+    <path d="M14 32h39M45 20v6m0 12v11" stroke-width="2.5"/>
+    <path d="M22 40l13 2-2 16-13-2z" fill="#fff4cc" stroke-width="1"/>
+    <circle cx="28" cy="41" r="2.6" fill="#cf593d" stroke-width="1.2"/>
+    <path d="M24 48l7 1m-7 2 4 1" stroke="#96704a" stroke-width="1"/>
+    <rect x="59" y="44" width="111" height="31" rx="2" fill="#cf9159"/>
+    <path d="M98 46v29M134 46v29M99 57h34M99 66h34M111 52h10m-10 9h10m-10 9h10M140 56v9"/>
+    <rect x="63" y="50" width="30" height="20" rx="3" fill="#676156"/>
+    <path d="M67 54h22" stroke="#f7d7a0" stroke-width="2.5"/>
+    <rect x="56" y="39" width="118" height="7" rx="2" fill="#fff1c9"/>
+    <path d="M66 26h24v9q0 4-5 4H71q-5 0-5-4z" fill="#d96142"/>
+    <path d="M63 26h30M75 22h6M62 30h4M90 30h4"/>
+    <path d="M71 19q-4-3 0-6m6 3q-3-4 0-7" stroke="#fffaf2" stroke-width="2.5"/>
+    <rect x="108" y="7" width="58" height="18" rx="2" fill="#f6cd85"/>
+    <path d="M137 7v18M131 16v4m12-4v4M131 39v-6a5 5 0 0 1 10 0"/>
+    <path d="M103 38h10l1-8h-12z" fill="#be734b"/>
+    <path d="M108 30q-15-3-11-11 6-1 11 11-2-13 8-12 2 6-8 12z" fill="#679070" stroke-width="1.4"/>
+    <path d="M71 81h41l4 5H66z" fill="#c85239" stroke-width="1"/>
+  </g>
+
+  <!-- 卧室 -->
+  <g transform="translate(180)">
+    <rect width="180" height="90" fill="#f3d7ba" stroke="none"/>
+    <path d="M0 68h180v22H0z" fill="url(#boards)" stroke="none"/>
+    <rect x="67" y="8" width="53" height="31" rx="2" fill="#8dbac6"/>
+    <circle cx="108" cy="17" r="5" fill="#ffdf88" stroke="none"/>
+    <path d="M68 35l14-12 12 11 9-5 16 7v2H68z" fill="#679079" stroke-width="1.2"/>
+    <path d="M93 9v29M68 23h51M62 7h63m-61 33h60"/>
+    <path d="M65 8h13l-6 20 3 14H63zm57 0h-12l6 20-3 14h11z" fill="#d98870"/>
+    <path d="M66 28h6m44 0h6"/>
+    <ellipse cx="85" cy="79" rx="67" ry="8" fill="#a76142" stroke="none" opacity=".45"/>
+    <ellipse cx="94" cy="81" rx="43" ry="6" fill="#dd8a72" stroke-width="1.2"/>
+    <path d="M22 61h107v17h-7v-9H22z" fill="#a67248"/>
+    <rect x="15" y="27" width="11" height="52" rx="3" fill="#c9905e"/>
+    <circle cx="20.5" cy="27" r="5" fill="#efbc7d"/>
+    <rect x="26" y="48" width="102" height="14" rx="5" fill="#fff3cd"/>
+    <path d="M28 48q1-19 29-9l6 9z" fill="#fffae3"/>
+    <path d="M59 46h57q13 0 13 12v9H56V50z" fill="#da7661"/>
+    <path d="M70 47v19m13-19v19m13-19v19m13-19v19m13-15v15M57 56h70" stroke="#f7ac8e" stroke-width="1.2"/>
+    <path d="M57 45h10v23H55V47z" fill="#f9c397"/>
+    <rect x="131" y="43" width="36" height="31" rx="2" fill="#c68e57"/>
+    <path d="M132 57h34m-20-6h6m-6 13h6M149 43V27m-9 16h18"/>
+    <path d="M136 30l7-16h12l7 16z" fill="#f7c558"/>
+    <path d="M146 17l-3 10" stroke="#fff1bc" stroke-width="3"/>
+  </g>
+
+  <!-- 客厅 -->
+  <g transform="translate(0 90)">
+    <rect width="180" height="90" fill="#ead9a7" stroke="none"/>
+    <path d="M0 64h180v26H0z" fill="url(#boards)" stroke="none"/>
+    <path d="M18 77h125l9 9H11z" fill="#be7861" stroke-width="1.2"/>
+    <path d="M21 82h118" stroke="#f8c590" stroke-dasharray="4 5"/>
+    <rect x="53" y="7" width="46" height="23" rx="2" fill="#ba8957"/>
+    <path d="M57 11h38v15H57z" fill="#9dc8ce" stroke-width="1.2"/>
+    <circle cx="88" cy="16" r="3" fill="#ffcf63" stroke="none"/>
+    <path d="M58 25l10-11 10 10 6-4 10 5z" fill="#769767" stroke-width="1.1"/>
+    <path d="M24 74V30m-10 44h20" stroke-width="3"/>
+    <path d="M9 32l7-21h16l7 21z" fill="#ffbf5d"/>
+    <path d="M21 15l-3 12" stroke="#ffefad" stroke-width="4"/>
+    <path d="M43 66v10h7v-9m56 0v9h7V66" fill="#986235"/>
+    <rect x="36" y="36" width="84" height="30" rx="9" fill="#84a078"/>
+    <path d="M78 37v19M43 43q1-3 6-3h17" stroke="#69825d"/>
+    <path d="M48 41l18 3-3 15-18-2z" fill="#f4c064"/>
+    <path d="M89 45l17-4 3 15-17 3z" fill="#dc8168"/>
+    <rect x="39" y="55" width="78" height="16" rx="5" fill="#97b086"/>
+    <path d="M46 65h65M78 55v10"/>
+    <rect x="31" y="49" width="14" height="23" rx="5" fill="#759366"/>
+    <rect x="111" y="49" width="14" height="23" rx="5" fill="#759366"/>
+    <rect x="133" y="18" width="36" height="55" rx="2" fill="#ae7649"/>
+    <path d="M133 39h35m-34 17h34"/>
+    <path d="M138 24h6v13h-6z" fill="#8ab6b2"/>
+    <path d="M144 22h6v15h-6z" fill="#ecb369"/>
+    <path d="M151 25l5-2 6 13-5 2zM139 47h17v7h-17z" fill="#ba6048"/>
+    <path d="M139 48h16" stroke="#f5d186" stroke-width="3"/>
+  </g>
+
+  <!-- 地下室口 -->
+  <g transform="translate(180 90)">
+    <rect width="180" height="90" fill="#c7c2aa" stroke="none"/>
+    <path d="M0 65h180v25H0z" fill="#998d78" stroke="none"/>
+    <path d="M3 19h48M24 4v15M10 33h29m-5-14v14M126 16h53m-26 0v13m-30 0h54" stroke="#aba28d"/>
+    <path d="M6 25h13v17h30M121 10h47v36" stroke-width="6" stroke="#504e41"/>
+    <path d="M6 24h14v17h29m72-32h48v37" stroke="#9b9178"/>
+    <path d="M10 81h160" stroke="#746552" stroke-width="2"/>
+    <path d="M49 74V25q0-16 16-16h42q16 0 16 16v49z" fill="#746c58"/>
+    <path d="M56 73V26q0-10 11-10h38q11 0 11 10v47z" fill="#849379"/>
+    <path d="M62 66V27q0-5 6-5h37" stroke="#acb396" stroke-width="2.5"/>
+    <path d="M47 28h14v7H47zM47 54h14v7H47z" fill="#b4ae90"/>
+    <circle cx="87" cy="45" r="19" fill="#65735e"/>
+    <circle cx="87" cy="45" r="14" fill="#9ea48a"/>
+    <path d="M87 28v34M70 45h34M75 33l24 24M75 57l24-24" stroke-width="2.5"/>
+    <circle cx="87" cy="45" r="6" fill="#d1b879" stroke-width="2.5"/>
+    <path d="M46 72h80v7H46z" fill="url(#stripes)"/>
+    <use href="#crate" x="8" y="51"/>
+    <use href="#crate" x="128" y="49"/>
+    <path d="M72 14h30v-4q0-5-7-5H79q-7 0-7 5z" fill="#e9aa57"/>
+    <path d="M79 9h15" stroke="#fff4be" stroke-width="3"/>
+  </g>
+  <path d="M180 0v180M0 90h360" stroke-width="3"/>
+</svg>

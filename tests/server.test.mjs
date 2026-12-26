@@ -438,3 +438,63 @@ describe('文件 KV', () => {
     assert.deepEqual(await kv.get('treasure'), { revision: 2 });
   });
 });
+
+describe('避难所（/survival）与排行榜', () => {
+  it('目录跳转、游戏资源开放，管理页与配置脚本不对外暴露', async () => {
+    const redirect = await fetch(`${BASE}/survival`, { redirect: 'manual' });
+    assert.equal(redirect.status, 301);
+    assert.equal(redirect.headers.get('location'), '/survival/');
+
+    const page = await fetch(`${BASE}/survival/`);
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get('cache-control'), 'no-cache');
+    const html = await page.text();
+    assert.match(html, /<title>避难所<\/title>/);
+    assert.match(html, /沪ICP备2026070595号-1/);
+
+    for (const file of ['style.css', 'data.js', 'icons.js', 'game.js', 'icons.svg', 'icons-ui.svg', 'rooms.svg']) {
+      const res = await fetch(`${BASE}/survival/${file}`, { method: 'HEAD' });
+      assert.equal(res.status, 200, file);
+    }
+    for (const blocked of ['/survival/admin.html', '/survival/admin.js', '/survival/admin.css', '/survival/start.mjs', '/survival/AGENTS.md', '/survival/config.json']) {
+      const res = await fetch(`${BASE}${blocked}`);
+      assert.equal(res.status, 404, `${blocked} 不应可访问`);
+    }
+  });
+
+  it('排行榜支持读写、排序、幂等去重、Top 5 截断与参数校验', async () => {
+    const empty = await (await fetch(`${BASE}/api/survival/leaderboard`)).json();
+    assert.deepEqual(empty.top, []);
+
+    const bad = await post('/api/survival/leaderboard', { id: 'bad', day: 0, win: false, ending: '全灭', diff: '正常' });
+    assert.equal(bad.status, 400);
+
+    const wrongMethod = await fetch(`${BASE}/api/survival/leaderboard`, { method: 'DELETE' });
+    assert.equal(wrongMethod.status, 405);
+
+    const runs = [
+      { id: 'r1', day: 8, win: false, icon: 'end_wipe', ending: '全员失守', diff: '正常' },
+      { id: 'r2', day: 15, win: false, icon: 'end_wipe', ending: '全员失守', diff: '困难' },
+      { id: 'r3', day: 15, win: true, icon: 'end_rescue', ending: '军队救援', diff: '正常' },
+      { id: 'r4', day: 30, win: true, icon: 'end_cats', ending: '猫咪帝国', diff: '简单' },
+      { id: 'r5', day: 22, win: true, icon: 'end_twins', ending: '双胞胎', diff: '正常' },
+      { id: 'r6', day: 12, win: true, icon: 'end_agent', ending: '特工撤离', diff: '困难' },
+    ];
+    for (const run of runs) {
+      const res = await post('/api/survival/leaderboard', run);
+      assert.equal(res.status, 200);
+    }
+
+    // 同一局重发不重复入榜
+    const dup = await (await post('/api/survival/leaderboard', runs[3])).json();
+    assert.equal(dup.rank, 1);
+    assert.equal(dup.top.length, 5);
+    assert.deepEqual(dup.top.map(r => r.day), [30, 22, 15, 15, 12]);
+    assert.equal(dup.top[2].win, true);
+    assert.equal(dup.top[3].win, false);
+    assert.equal('id' in dup.top[0], false);
+
+    const persisted = JSON.parse(await readFile(path.join(dataDir, 'survival-ranking.json'), 'utf8'));
+    assert.equal(persisted.length, 6);
+  });
+});
