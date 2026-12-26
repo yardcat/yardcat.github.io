@@ -155,7 +155,7 @@ button {
   border: var(--border);
   border-radius: 14px;
   overflow: hidden;
-  background: #6b6659;
+  background: #463426;
   box-shadow: var(--shadow);
   flex-shrink: 0;
 }
@@ -164,17 +164,18 @@ button {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 360 / 190;
-  max-height: min(32dvh, 220px);
+  aspect-ratio: 9 / 5;
+  max-height: min(34dvh, 236px);
 }
 
 .bunker-name {
   text-anchor: middle;
-  font-size: 10px;
-  font-weight: 800;
-  fill: #fff4da;
-  stroke: #35291c;
-  stroke-width: 2.2px;
+  font-size: 10.5px;
+  font-weight: 900;
+  fill: #fff2c7;
+  stroke: #4c2c1d;
+  stroke-width: 2.8px;
+  stroke-linejoin: round;
   paint-order: stroke;
 }
 
@@ -1144,6 +1145,15 @@ button {
 .site-beian a {
   color: rgba(243, 236, 218, 0.72);
   text-decoration: none;
+}
+
+.site-beian.is-on-paper {
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.site-beian.is-on-paper a {
+  color: rgba(43, 38, 33, 0.58);
 }
 
 .site-beian a:hover {

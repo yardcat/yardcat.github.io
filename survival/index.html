@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#3c3a32">
   <title>避难所</title>
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%23628379' stroke='%2339291f' stroke-width='3'/%3E%3Cg fill='none' stroke='%23ffe193' stroke-width='3'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Cpath d='M16 7v18M8 11l16 10M8 21l16-10'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -24,39 +25,8 @@
 
     <!-- 上半屏：地下室实景 SVG（实时反映成员、变异、宠物与物品） -->
     <section class="bunker-view" aria-label="避难所场景">
-      <svg id="bunker-svg" class="bunker-svg" viewBox="0 0 360 190" aria-hidden="true">
-        <defs>
-          <radialGradient id="bunkerLamp" cx="50%" cy="18%" r="65%">
-            <stop offset="0%" stop-color="#ffe8a3" stop-opacity="0.58"></stop>
-            <stop offset="100%" stop-color="#ffe8a3" stop-opacity="0"></stop>
-          </radialGradient>
-        </defs>
-        <rect x="0" y="0" width="360" height="142" fill="#8f8b7d"></rect>
-        <rect x="0" y="142" width="360" height="48" fill="#6b6659"></rect>
-        <line x1="0" y1="142" x2="360" y2="142" stroke="#2d2924" stroke-width="2.5"></line>
-        <g stroke="#737064" stroke-width="1" opacity="0.6">
-          <line x1="90" y1="0" x2="90" y2="142"></line>
-          <line x1="180" y1="0" x2="180" y2="142"></line>
-          <line x1="270" y1="0" x2="270" y2="142"></line>
-          <line x1="0" y1="70" x2="360" y2="70"></line>
-        </g>
-        <!-- 顶部防空洞门 -->
-        <rect x="148" y="0" width="64" height="14" rx="2" fill="#4f544e" stroke="#2d2924" stroke-width="2"></rect>
-        <line x1="180" y1="14" x2="180" y2="28" stroke="#2d2924" stroke-width="2"></line>
-        <path d="M168 34 Q180 22 192 34 Z" fill="#e8c86a" stroke="#2d2924" stroke-width="1.6"></path>
-        <circle cx="180" cy="40" r="145" fill="url(#bunkerLamp)"></circle>
-        <!-- 左侧物资货架 -->
-        <g transform="translate(14,48)">
-          <rect x="0" y="0" width="76" height="94" fill="#635344" stroke="#2d2924" stroke-width="2"></rect>
-          <line x1="0" y1="31" x2="76" y2="31" stroke="#2d2924" stroke-width="2"></line>
-          <line x1="0" y1="62" x2="76" y2="62" stroke="#2d2924" stroke-width="2"></line>
-        </g>
-        <!-- 右侧桌子 -->
-        <g transform="translate(268,94)">
-          <rect x="0" y="18" width="78" height="30" fill="#7c624b" stroke="#2d2924" stroke-width="2"></rect>
-          <rect x="0" y="12" width="78" height="8" fill="#9a7b5d" stroke="#2d2924" stroke-width="2"></rect>
-        </g>
-        <!-- 道具与人物分开绘制，人物状态图标不挡脸。 -->
+      <svg id="bunker-svg" class="bunker-svg" viewBox="0 0 360 200" role="img" aria-label="402 号避难所">
+        <image href="bunker.svg?v=1" width="360" height="200"></image>
         <g id="bunker-props"></g>
         <g id="bunker-cast"></g>
       </svg>
@@ -127,6 +97,7 @@
           </div>
         </div>
       </div>
+      <footer class="site-beian is-on-paper"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a></footer>
     </section>
 
     <template id="rush-room">
@@ -201,7 +172,7 @@
   </dialog>
 
   <script src="data.js?v=8"></script>
-  <script src="icons.js?v=2"></script>
-  <script src="game.js?v=10"></script>
+  <script src="icons.js?v=4"></script>
+  <script src="game.js?v=13"></script>
 </body>
 </html>

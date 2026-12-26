@@ -452,9 +452,13 @@ describe('避难所（/survival）与排行榜', () => {
     assert.match(html, /<title>避难所<\/title>/);
     assert.match(html, /沪ICP备2026070595号-1/);
 
-    for (const file of ['style.css', 'data.js', 'icons.js', 'game.js', 'icons.svg', 'icons-ui.svg', 'rooms.svg']) {
+    for (const file of [
+      'style.css', 'data.js', 'icons.js', 'game.js', 'icons.svg', 'icons-ui.svg', 'rooms.svg',
+      'bunker.svg', 'bunker-cast.svg',
+    ]) {
       const res = await fetch(`${BASE}/survival/${file}`, { method: 'HEAD' });
       assert.equal(res.status, 200, file);
+      if (file.endsWith('.svg')) assert.match(res.headers.get('content-type'), /^image\/svg\+xml/, file);
     }
     for (const blocked of ['/survival/admin.html', '/survival/admin.js', '/survival/admin.css', '/survival/start.mjs', '/survival/AGENTS.md', '/survival/config.json']) {
       const res = await fetch(`${BASE}${blocked}`);

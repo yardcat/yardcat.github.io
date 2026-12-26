@@ -1,0 +1,230 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" width="720" height="400" fill="none" stroke="#39291f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 家具与墙面固定，人物、挂锁和可收集物品由游戏按存档放置。 -->
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1">
+      <stop stop-color="#956844"/>
+      <stop offset=".22" stop-color="#d3a56c"/>
+      <stop offset=".9" stop-color="#edc990"/>
+    </linearGradient>
+    <linearGradient id="floor" x2="0" y2="1">
+      <stop stop-color="#835238"/>
+      <stop offset=".36" stop-color="#bf8350"/>
+      <stop offset="1" stop-color="#93613e"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".5" cy=".35" r=".55">
+      <stop stop-color="#fff5bd" stop-opacity=".86"/>
+      <stop offset="1" stop-color="#ffd586" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bulb">
+      <stop stop-color="#fffad9"/>
+      <stop offset=".34" stop-color="#ffe78a" stop-opacity=".86"/>
+      <stop offset="1" stop-color="#ffcf60" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#ffea9f" stop-opacity=".35"/>
+      <stop offset=".55" stop-color="#ffe29b" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#ffd574" stop-opacity=".24"/>
+    </linearGradient>
+    <pattern id="hazard" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <rect width="10" height="10" fill="#e8ab42" stroke="none"/>
+      <path d="M0 0h5v10H0Z" fill="#45382a" stroke="none"/>
+    </pattern>
+    <pattern id="holes" x="2" y="2" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r=".9" fill="#694732" stroke="none"/>
+    </pattern>
+    <g id="stud" stroke-width=".9">
+      <circle r="1.6" fill="#876747"/>
+      <path d="M-1 0q.2-1 1-1" stroke="#f6d58e"/>
+    </g>
+    <g id="clamp">
+      <rect x="-2.6" y="-5.8" width="5.2" height="11.6" rx="1.3" fill="#907c56" stroke-width="1.4"/>
+      <path d="M-1-4h2" stroke="#f4cf8b" stroke-width="1.4"/>
+    </g>
+    <g id="plank">
+      <path d="M0 0h66v5H0z" fill="#ac6d38" stroke-width="1.5"/>
+      <path d="M3 1.5h39m6 0h14" stroke="#e8ae62" stroke-width="1.3"/>
+      <path d="M11 3.6h14m19-.4h5" stroke="#7c4727" stroke-width=".8"/>
+    </g>
+    <g id="upright">
+      <rect width="5.5" height="111" rx="1" fill="#805331"/>
+      <path d="M1.8 3v96" stroke="#c1874c" stroke-width="1.4"/>
+      <path d="M0 1h5v8H0zm0 99h5v10H0z" fill="#6e7961" stroke-width="1"/>
+      <circle cx="2.6" cy="5" r=".8" fill="#efd58f" stroke="none"/>
+    </g>
+    <g id="fan-blade">
+      <path d="M0-2q-3-10 4-8 5 3-2 9Z" fill="#849182" stroke-width="1.15"/>
+    </g>
+  </defs>
+  <!-- 灰泥墙、下部护墙与两侧返墙 -->
+  <path fill="url(#wall)" stroke="none" d="M0 0h360v200H0z"/>
+  <g stroke="#a97048" stroke-width="1" opacity=".56">
+    <path d="M7 32h119m-45 19h52M91 32v19m20-39v20M68 74h68m-41-23v23m31-21v20m-51 13h28M225 30h130m-127 22h76M241 30v22m22-40v18m-6 22v20m-30 0h87"/>
+    <path d="m122 11-4 10 4 3-5 5m124 34 6 6-2 6 11 6m-11-6-5 3M87 54l6 3-3 4m172 21 8-7 3 2 3-5"/>
+  </g>
+  <path d="M0 93h360v52H0Z" fill="#799081" stroke-width="1.4"/>
+  <path d="M0 89h360v6H0Z" fill="#b45739"/>
+  <path d="M0 90h360M0 99h360" stroke="#efc18a" stroke-width="1.3"/>
+  <path d="M0 134h360v10H0z" fill="#735039"/>
+  <path d="M0 136h360" stroke="#af7746"/>
+  <path d="M0 0h360v11H0z" fill="#654330"/>
+  <path d="M0 8h360" stroke="#a77042"/>
+  <path d="M0 12h360" stroke="#553522" stroke-width="5" opacity=".33"/>
+  <path d="M0 0 15 13v130L0 153ZM360 0l-14 12v131l14 10Z" fill="#694732" stroke-width="1.6"/>
+  <path d="M5 8v132m349-132v132" stroke="#9b6841" stroke-width="2.6"/>
+  <ellipse cx="181" cy="87" rx="158" ry="120" fill="url(#light)" stroke="none"/>
+  <!-- 木地板与磨旧的编织毯 -->
+  <path d="M0 151 14 143h332l14 8v49H0Z" fill="url(#floor)"/>
+  <g stroke="#70422c" stroke-width="1.2">
+    <path d="M0 155h360M0 173h360M0 195h360M26 143l-41 23m87-23L0 199m118-56-42 57m75-57-18 57m76-57 18 57m15-57 42 57m4-57 72 56m-26-56 41 23"/>
+    <path d="M17 168h24m-15 2h13M2 187h36m-19-3h23m15-33h35m-47 40h19m6 0h9m208-5h24m-20 3h8m23-28h28m-16 3h14m-7 24h20" opacity=".55"/>
+  </g>
+  <g stroke="#e7ab6d" stroke-width="1.2" opacity=".65">
+    <path d="M2 157h62m244 0h48M22 175h45m222 0h62M105 197h86m12 0h60M6 182h11m302 7h12"/>
+  </g>
+  <path d="M73 192 98 148h164l26 44q-104 6-215 0Z" fill="#63391f" stroke="none" opacity=".46"/>
+  <path d="M74 189 98 148h164l24 41q-102 6-212 0Z" fill="#a54d37" stroke="#673527"/>
+  <path d="m83 185 19-33h156l19 33q-97 5-194 0Z" fill="#c26845" stroke="#f3bb72" stroke-width="1.7"/>
+  <path d="M89 182h182M106 155h148" stroke="#81412d" stroke-dasharray="4 4" stroke-width="1.3"/>
+  <path d="m83 170-5-2m2 7-5-2m2 7-6-2m3 7-6-2m209-13 5-2m-2 7 5-2m-2 7 6-2m-3 7 6-2" stroke="#d39b61"/>
+  <!-- 管线和暖色金属卡箍 -->
+  <path d="M-4 10H89q12 0 12 13v12M364 10H261q-11 0-11 12v7" stroke-width="11" stroke="#38271e"/>
+  <path d="M-4 10H89q12 0 12 13v12M364 10H261q-11 0-11 12v7" stroke-width="7.5" stroke="#a75033"/>
+  <path d="M0 8h89q14 0 14 13M360 8h-99q-13 0-13 13" stroke="#ef9760" stroke-width="2"/>
+  <use href="#clamp" x="24" y="10"/><use href="#clamp" x="72" y="10"/>
+  <use href="#clamp" x="288" y="10"/><use href="#clamp" x="336" y="10"/>
+  <path d="M106 4Q124 41 178 6q38 32 67-2M105 5q28 17 45 14" stroke="#39261d" stroke-width="2.2"/>
+  <path d="M114 31q-7 20-11 42v56h18m133-90q7 20 8 34v58h-13" stroke="#493b2c" stroke-width="6"/>
+  <path d="M114 31q-7 20-11 42v56h18m133-90q7 20 8 34v58h-13" stroke="#9a8f68" stroke-width="3"/>
+  <!-- 进气风扇与压力表 -->
+  <g transform="translate(103 39)">
+    <rect x="-16" y="-15" width="32" height="31" rx="4" fill="#5c5948"/>
+    <circle r="12.6" fill="#34362f"/>
+    <use href="#fan-blade"/>
+    <use href="#fan-blade" transform="rotate(90)"/>
+    <use href="#fan-blade" transform="rotate(180)"/>
+    <use href="#fan-blade" transform="rotate(270)"/>
+    <circle r="2.7" fill="#d4a056" stroke-width="1.2"/>
+    <path d="M-12-12h1m22 0h1m-24 24h1m22 0h1" stroke="#dbc598" stroke-width="1.4"/>
+  </g>
+  <g transform="translate(254 37)">
+    <circle cy="2" r="14" fill="#5f5942"/>
+    <circle r="12.5" fill="#c29956"/>
+    <circle r="10" fill="#fff1bc" stroke-width="1.2"/>
+    <path d="M3-7q4 2 5 6" stroke="#bf492e" stroke-width="2.7"/>
+    <path d="M-7 0h1m1-5 1 1m4-3v1M0 2l4-6" stroke-width="1.5"/>
+    <circle cy="2" r="1.8" fill="#483626" stroke-width=".7"/>
+  </g>
+  <!-- 402 号防爆门，门轴、手轮与防滑门槛 -->
+  <path d="M124 143V56q0-28 26-28h59q27 0 27 29v86Z" fill="#63452e" opacity=".35" stroke="none"/>
+  <path d="M129 142V53q0-23 23-23h56q23 0 23 23v89Z" fill="#635f4c" stroke-width="2.6"/>
+  <path d="M134 140V54q0-19 19-19h54q19 0 19 19v86Z" fill="#a29569"/>
+  <path d="M140 138V55q0-15 15-15h50q15 0 15 15v83Z" fill="#628379" stroke-width="2.4"/>
+  <path d="M143 134V55q0-12 12-12h50q12 0 12 12v79Z" fill="#789a86" stroke="none"/>
+  <path d="M146 127V56q0-10 10-10h39" stroke="#b8c49c" stroke-width="2.8"/>
+  <path d="M154 131h58V65" stroke="#486c61" stroke-width="3.4"/>
+  <path d="m145 76 26 18-26 29m70-47-26 18 26 29" stroke="#527669" stroke-width="3"/>
+  <g fill="#a09d78" stroke-width="1.6">
+    <rect x="130" y="61" width="18" height="9" rx="2"/>
+    <rect x="130" y="112" width="18" height="9" rx="2"/>
+    <path d="M137 62v7m0 44v7"/>
+    <rect x="210" y="65" width="19" height="8" rx="2"/>
+    <rect x="211" y="107" width="17" height="8" rx="2"/>
+  </g>
+  <g transform="translate(180 94)">
+    <circle cy="2" r="21" fill="#45645a" stroke="none"/>
+    <circle r="18" stroke-width="6.6" stroke="#453528"/>
+    <circle r="18" stroke-width="3.5" stroke="#b8653b"/>
+    <path d="M0-17V17M-15-9l30 18m-30 0 30-18" stroke="#45342a" stroke-width="4.6"/>
+    <path d="M0-17V17M-15-9l30 18m-30 0 30-18" stroke="#dc9356" stroke-width="2.2"/>
+    <path d="M-17-5q3-10 13-12" stroke="#fcc281" stroke-width="1.6"/>
+    <circle r="6.2" fill="#dea453"/>
+    <circle r="2" fill="#95663b" stroke-width="1.3"/>
+  </g>
+  <rect x="157" y="45" rx="4" width="46" height="18" fill="#344b45"/>
+  <path d="M170 49l-4 7h7m-2-4v7m8-10h2q2 0 2 2v6q0 2-2 2h-2q-2 0-2-2v-6q0-2 2-2Zm8 2q0-2 3-2t3 2q0 2-3 4t-3 4h7" stroke="#ffe9a8" stroke-width="2" fill="none"/>
+  <circle cx="161" cy="54" r="1.25" fill="#dca75d" stroke="none"/>
+  <circle cx="199" cy="54" r="1.25" fill="#dca75d" stroke="none"/>
+  <use href="#stud" x="143" y="38"/><use href="#stud" x="217" y="38"/>
+  <use href="#stud" x="133" y="88"/><use href="#stud" x="227" y="88"/>
+  <rect x="126" y="136" width="108" height="8.5" rx="1" fill="url(#hazard)"/>
+  <path d="M124 145h112l6 4H118Z" fill="#746348" stroke-width="1.3"/>
+  <!-- 生活痕迹：贴在墙上的风景照、记日划痕和小修补 -->
+  <g transform="translate(80 56) rotate(-7)" stroke-width="1.1">
+    <rect x="1" y="2" width="22" height="20" fill="#805537" stroke="none" opacity=".55"/>
+    <rect width="22" height="20" fill="#ffecbb"/>
+    <rect x="2" y="2" width="18" height="13" fill="#9ac4c1" stroke="none"/>
+    <circle cx="16" cy="6" r="2.7" fill="#ffe192" stroke="none"/>
+    <path d="M2 13 8 6l6 7 3-4 3 4v2H2Z" fill="#709160" stroke="none"/>
+    <path d="M6-2h10l1 5H5Z" fill="#dbb26c" stroke="none"/>
+  </g>
+  <path d="M110 58v8m4-8v8m4-8v8m4-8v8m-14-1 16-6m-14 12v7m4-7v7" stroke="#895a38" stroke-width="1.5"/>
+  <path d="m240 81 3-7-2-3 7-10 4 3-3 9 8 1-5 9Z" fill="#ad7951" opacity=".6" stroke="none"/>
+  <path d="M235 58h5m6 0h3m-12 5h6M116 87h9" stroke="#ac714a" stroke-width="1.3"/>
+  <!-- 搪瓷吊灯；光束在物品和角色后方 -->
+  <path d="M166 27h28l101 139q-108 34-230 0Z" fill="url(#beam)" stroke="none"/>
+  <ellipse cx="180" cy="29" rx="44" ry="23" fill="url(#bulb)" stroke="none"/>
+  <path d="M180-1v17" stroke-width="3"/>
+  <path d="M172 2h16l-3 5h-10Z" fill="#615442"/>
+  <rect x="174" y="11" width="12" height="9" rx="3" fill="#666449"/>
+  <path d="M159 26q4-11 21-11t21 11Z" fill="#4b7569"/>
+  <path d="M166 22q4-4 11-4" stroke="#acc199" stroke-width="2.1"/>
+  <ellipse cx="180" cy="27" rx="21" ry="3.7" fill="#ffd56e"/>
+  <path d="M173 28q0 8 7 8t7-8Z" fill="#fffadd" stroke="#965a2a" stroke-width="1.2"/>
+  <path d="M166 28h28" stroke="#fff5bd" stroke-width="2.6"/>
+  <path d="m168 33-3 3m27-3 3 3m-15 3v2" stroke="#fff4b6" stroke-width="1.7"/>
+  <!-- 储物架及工具挂板 -->
+  <g fill="#523923" opacity=".45" stroke="none">
+    <path d="M10 48h72v100H10zM284 20h73v132h-73z"/>
+    <ellipse cx="47" cy="148" rx="44" ry="6"/>
+    <ellipse cx="317" cy="148" rx="42" ry="6"/>
+  </g>
+  <rect x="11" y="17" width="63" height="22" rx="2.5" fill="#967249"/>
+  <rect x="13" y="19" width="59" height="18" fill="url(#holes)" stroke="none"/>
+  <path d="M27 27v6h4m23-6v6h4" stroke="#443f2d" stroke-width="2.4"/>
+  <use href="#stud" x="15" y="21"/><use href="#stud" x="70" y="21"/>
+  <path d="M11 43h62v100H11Z" fill="#855838"/>
+  <path d="M14 46h56v93H14Z" fill="#95643d" stroke="none"/>
+  <path d="M29 46v94m13-94v94m14-94v94" stroke="#7e512f" stroke-width="1.1"/>
+  <path d="M14 46h56v6H20v19h-6ZM14 77h56v6H20v20h-6Zm0 32h56v6H20v20h-6Z" fill="#5e3c28" stroke="none" opacity=".64"/>
+  <use href="#plank" x="9" y="72"/>
+  <use href="#plank" x="9" y="104"/>
+  <use href="#plank" x="9" y="136"/>
+  <use href="#upright" x="8" y="38"/>
+  <use href="#upright" x="70" y="38"/>
+  <path d="M6 39h72v6H6Z" fill="#bd7e42"/>
+  <path d="M9 41h47m6 0h11" stroke="#f1bd70" stroke-width="1.5"/>
+  <path d="M11 72v5m0 27v5m62-37v5m0 27v5" stroke="#503c29" stroke-width="2.5"/>
+  <!-- 右侧洞洞板和收音机工作台 -->
+  <rect x="282" y="17" width="69" height="87" rx="3" fill="#88613d"/>
+  <rect x="285" y="20" width="63" height="80" rx="1" fill="#b5854e" stroke-width="1.2"/>
+  <rect x="286" y="21" width="61" height="79" fill="url(#holes)" stroke="none"/>
+  <path d="M296 28v6h5m31-6v6h4" stroke="#443f2d" stroke-width="2.4"/>
+  <use href="#stud" x="288" y="23"/><use href="#stud" x="345" y="23"/>
+  <path d="M283 70h67v4h-67z" fill="#dfa05b" stroke-width="1.4"/>
+  <path d="M287 76h59" stroke="#744629" stroke-width="2.6" opacity=".62"/>
+  <path d="M284 108h65v40h-7v-6h-51v6h-7Z" fill="#573e2c"/>
+  <rect x="282" y="107" width="69" height="34" rx="1.5" fill="#557970"/>
+  <path d="M285 112h31v25h-31Z" fill="#739489" stroke-width="1.2"/>
+  <path d="M319 111h27v14h-27Z" fill="#533b2d" stroke-width="1.2"/>
+  <path d="M285 124h31m4 4h26v9h-26z" stroke-width="1.2"/>
+  <path d="M296 117h9m-9 13h9m25 2h6" stroke="#372920" stroke-width="4"/>
+  <path d="M296 116h9m-9 13h9m25 2h6" stroke="#e9b86f" stroke-width="2"/>
+  <rect x="279" y="101" width="74" height="8" rx="1.6" fill="#ae6f3f"/>
+  <path d="M282 103h41m6 0h21" stroke="#f4c07b" stroke-width="2"/>
+  <!-- 墙边水管、阀门和地面细节 -->
+  <path d="M359 134h-6q-4 0-4-4v-12" stroke="#7e613c" stroke-width="5"/>
+  <path d="M359 134h-6q-4 0-4-4v-12" stroke="#d3964f" stroke-width="2"/>
+  <g transform="translate(271 56)">
+    <path d="M0-16v55" stroke="#563c29" stroke-width="6"/>
+    <path d="M0-16v55" stroke="#bc7946" stroke-width="3"/>
+    <circle r="7" fill="#7d4a34" stroke-width="1.4"/>
+    <circle r="5.6" stroke="#db6440" stroke-width="2.6"/>
+    <path d="M-5 0h10M0-5V5" stroke="#dc6a3f" stroke-width="1.7"/>
+    <circle r="1.8" fill="#d5ac6f" stroke-width="1"/>
+  </g>
+  <g stroke="none" fill="#fff0b2">
+    <circle cx="144" cy="44" r=".9"/><circle cx="155" cy="58" r=".7"/>
+    <circle cx="205" cy="37" r=".8"/><circle cx="220" cy="68" r=".65"/>
+    <circle cx="190" cy="83" r=".7"/><circle cx="138" cy="74" r=".8"/>
+  </g>
+</svg>

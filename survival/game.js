@@ -2,7 +2,7 @@
   'use strict';
 
   const DEFAULT_DATA = window.SURVIVAL_DATA;
-  const { icon, withIcons, configure } = window.SurvivalIcons;
+  const { icon, figure, withIcons, configure } = window.SurvivalIcons;
   let DATA = DEFAULT_DATA;
   const SAVE_KEY = 'sixty-sec:save';
   const SAVE_TAG = '2026-12-26-r6'; // 更新版本时改此标记，自动丢弃旧档重开
@@ -159,6 +159,8 @@
 
   async function loadExternalConfig() {
     if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    // 线上 /survival/ 只开放游戏资源，本地配置工具通过 start.mjs 在根目录提供配置。
+    if (location.pathname.startsWith('/survival/')) return;
     try {
       const res = await fetch('config.json', { cache: 'no-store' });
       if (res.ok) {
@@ -1240,54 +1242,98 @@
   }
 
   // ========== 渲染 ==========
-  function portrait(member, size, x, y) {
-    return icon(member.mutant ? 'mary_jane_mutant' : member.id, size, x, y);
+  function portrait(member, size) {
+    return icon(member.mutant ? 'mary_jane_mutant' : member.id, size);
   }
 
-  // 地下室使用自身的 360 × 190 坐标，按每件物品在家具上的落点排布。
+  // 与 bunker.svg 的家具对应，依次为物品、中心坐标、大小和挂放角度。
   const bunkerProps = [
-    ['lock', 170, 1, 20],
-    ['soup', 20, 50, 29], ['water', 55, 50, 29],
-    ['medkit', 18, 80, 31], ['gas_mask', 54, 81, 29],
-    ['book', 18, 112, 30], ['flashlight', 53, 112, 30],
-    ['axe', 225, 32, 36], ['rifle', 111, 28, 42],
-    ['map', 270, 34, 39], ['checkers', 312, 38, 32],
-    ['radio', 267, 75, 33], ['cards', 300, 82, 25], ['harmonica', 323, 85, 24],
-    ['ammo', 18, 145, 28], ['bug_spray', 322, 141, 30],
+    ['lock', 219, 67, 19],
+    ['soup', 28, 59, 27], ['water', 56, 59, 27],
+    ['medkit', 28, 91, 31], ['gas_mask', 56, 91, 28],
+    ['book', 28, 122, 30], ['flashlight', 56, 123, 28],
+    ['axe', 43, 28, 30, -43], ['rifle', 317, 29, 54, 32],
+    ['map', 301, 55, 33], ['checkers', 333, 56, 31],
+    ['radio', 301, 90, 32], ['cards', 333, 89, 27], ['harmonica', 332.5, 118, 25],
+    ['ammo', 21, 158, 28], ['bug_spray', 340, 157, 30],
   ];
 
-  function renderBunkerSvg() {
-    const props = dom.bunkerProps;
-    props.replaceChildren();
-    for (const [id, x, y, size] of bunkerProps) {
+  function drawProps() {
+    dom.bunkerProps.replaceChildren();
+    for (const [id, x, y, size, angle] of bunkerProps) {
       const present = id === 'soup' || id === 'water' ? state[id] > 0 : hasItem(id);
-      const broken = DATA.ITEMS[id]?.breakableTo;
-      if (present) props.appendChild(icon(id, size, x, y));
-      else if (broken && hasItem(broken)) props.appendChild(icon(broken, size, x, y));
+      const key = present ? id : DATA.ITEMS[id]?.breakableTo;
+      if (!present && (!key || !hasItem(key))) continue;
+      // 破损武器保留右下角的红叉，缩小后正放在挂板上。
+      const width = angle && !present ? 24 : size;
+      const item = icon(key, width, x - width / 2, y - width / 2);
+      if (angle && present) item.setAttribute('transform', `rotate(${angle} ${x} ${y})`);
+      dom.bunkerProps.appendChild(item);
     }
-    if (hasPet('pancake')) props.appendChild(icon('pancake', 39, 58, 139));
-    if (hasPet('sharikov')) props.appendChild(icon('sharikov', 37, 264, 141));
+  }
 
-    const inside = aliveInShelter();
-    dom.bunkerCast.replaceChildren();
-    inside.forEach((m, i) => {
-      const center = 180 + (i - (inside.length - 1) / 2) * 43;
-      const name = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      name.setAttribute('x', center);
-      name.setAttribute('y', '158');
-      name.setAttribute('class', 'bunker-name');
-      name.textContent = m.mutant ? '变异' : familyMeta(m.id).short;
-      dom.bunkerCast.append(portrait(m, 43, center - 21.5, 102), name);
+  function castElement(tag, attributes) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    dom.bunkerCast.appendChild(node);
+    return node;
+  }
 
-      // 状态独立排列，避免一种伤病盖住另一种，也保留每名家人的相貌。
-      const marks = ['sick', 'injured', 'crazy'].filter((key) => m[key]);
-      if (!m.mutant && m.fatigueDays > 0) marks.push('fatigue');
-      marks.forEach((id, index) => {
-        const x = center - Math.min(marks.length, 2) * 8 + (index % 2) * 16;
-        const y = 86 - Math.floor(index / 2) * 15;
-        dom.bunkerCast.appendChild(icon(id, 16, x, y));
-      });
+  function placeFigure(id, center, ground, scale) {
+    castElement('ellipse', {
+      cx: center, cy: ground, rx: scale * 48, ry: scale * 8, fill: '#41261a', opacity: .4,
     });
+    const body = figure(id, center, ground, scale);
+    dom.bunkerCast.appendChild(body);
+    return body.dataset?.figure || id;
+  }
+
+  // 父母站在两侧，孩子往前半步。按头顶定位状态，兼顾帽檐、马尾和身高差。
+  const familyOrder = ['dolores', 'mary_jane', 'timmy', 'ted'];
+  const figureHeights = { dolores: 194, mary_jane: 181, mary_jane_mutant: 181, timmy: 164, ted: 205 };
+
+  function drawBunkerMember(m, center) {
+    const member = familyMeta(m.id);
+    const ground = member.isChild ? 174 : 168;
+    const scale = .48;
+    const id = placeFigure(m.mutant ? 'mary_jane_mutant' : m.id, center, ground, scale);
+    const name = castElement('text', { x: center, y: ground + 14, class: 'bunker-name' });
+    name.textContent = m.mutant ? '变异女儿' : member.short;
+
+    const marks = ['sick', 'injured', 'crazy'].filter((key) => m[key]);
+    if (!m.mutant && m.fatigueDays > 0) marks.push('fatigue');
+    if (!marks.length) return;
+    const cols = Math.min(marks.length, 2);
+    const width = cols * 16 + 4;
+    const height = Math.ceil(marks.length / cols) * 16 + 4;
+    const top = ground - (figureHeights[id] || 205) * scale - height - 2;
+    castElement('rect', {
+      x: center - width / 2, y: top, width, height, rx: 7,
+      fill: '#fff0c7', stroke: '#493225', 'stroke-width': 1.3,
+    });
+    marks.forEach((key, i) => {
+      const row = Math.floor(i / cols);
+      const count = Math.min(cols, marks.length - row * cols);
+      const x = center - count * 8 + (i % cols) * 16;
+      dom.bunkerCast.appendChild(icon(key, 16, x, top + 2 + row * 16));
+    });
+  }
+
+  function renderBunkerSvg() {
+    drawProps();
+    const inside = aliveInShelter().sort((a, b) => familyOrder.indexOf(a.id) - familyOrder.indexOf(b.id));
+    dom.bunkerCast.replaceChildren();
+    // 只剩两三人时分站门边，给门闩上的挂锁和头顶的状态图标留出空间。
+    const gap = inside.length === 2 ? 128 : inside.length === 3 ? 64 : 49;
+    inside.forEach((m, i) => drawBunkerMember(m, 180 + (i - (inside.length - 1) / 2) * gap));
+    if (hasPet('pancake')) placeFigure('pancake', 60, 184, .39);
+    if (hasPet('sharikov')) placeFigure('sharikov', 300, 181, .38);
+
+    const names = inside.map((m) => m.mutant ? '变异女儿' : familyMeta(m.id).short);
+    for (const pet of state.pets || []) {
+      if (DATA.PETS[pet]) names.push(DATA.PETS[pet].name);
+    }
+    dom.bunkerCast.ownerSVGElement.setAttribute('aria-label', '402 号避难所，' + (names.join('、') || '暂时无人'));
   }
 
   function renderGearStrip() {

@@ -5,12 +5,17 @@
   const sprites = new Map();
   const overrides = new Map();
 
-  // 按行登记两张图集，中文名称供配置页选择。
-  function addSheet(url, columns, entries) {
+  function makeSheet(url, width, height) {
     const sheet = document.createElementNS(ns, 'image');
     sheet.setAttribute('href', url);
-    sheet.setAttribute('width', columns * 100);
-    sheet.setAttribute('height', Math.ceil(entries.length / columns) * 100);
+    sheet.setAttribute('width', width);
+    sheet.setAttribute('height', height);
+    return sheet;
+  }
+
+  // 按行登记两张图标集，中文名称供配置页选择。
+  function addSheet(url, columns, entries) {
+    const sheet = makeSheet(url, columns * 100, Math.ceil(entries.length / columns) * 100);
     entries.forEach(([id, name], i) => {
       const viewBox = `${i % columns * 100} ${Math.floor(i / columns) * 100} 100 100`;
       sprites.set(id, { sheet, viewBox, name });
@@ -50,22 +55,42 @@
     ['settings', '设置'], ['sliders', '难度配置'], ['save', '保存'],
   ]);
 
-  function icon(id, size = 18, x = 0, y = 0) {
-    const key = overrides.get(id) || id;
-    const sprite = sprites.get(key);
-    if (!sprite) return document.createTextNode('');
+  function crop(sheet, viewBox, x, y, width, height) {
     const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('class', 'survival-icon');
-    svg.setAttribute('data-icon', key);
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('focusable', 'false');
     svg.setAttribute('x', x);
     svg.setAttribute('y', y);
-    svg.setAttribute('width', size);
-    svg.setAttribute('height', size);
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
     svg.setAttribute('overflow', 'hidden');
-    svg.setAttribute('viewBox', sprite.viewBox);
-    svg.appendChild(sprite.sheet.cloneNode());
+    svg.setAttribute('viewBox', viewBox);
+    svg.appendChild(sheet.cloneNode());
+    return svg;
+  }
+
+  function icon(id, size = 18, x = 0, y = 0) {
+    const key = overrides.get(id) || id;
+    const sprite = sprites.get(key);
+    if (!sprite) return document.createTextNode('');
+    const svg = crop(sprite.sheet, sprite.viewBox, x, y, size, size);
+    svg.setAttribute('class', 'survival-icon');
+    svg.setAttribute('data-icon', key);
+    return svg;
+  }
+
+  // 全身立绘单独裁切，角色脚底都在第 210 行，身高不同也能踩在同一块地面上。
+  const cast = ['dolores', 'mary_jane', 'timmy', 'ted', 'mary_jane_mutant', 'pancake', 'sharikov'];
+  let castSheet;
+  function figure(id, center, ground, scale) {
+    const custom = overrides.get(id);
+    const key = cast.includes(custom) ? custom : id;
+    const index = cast.indexOf(key);
+    if (index < 0) return document.createTextNode('');
+    castSheet ||= makeSheet('bunker-cast.svg?v=1', cast.length * 120, 216);
+    const svg = crop(castSheet, `${index * 120} 0 120 216`,
+      center - 60 * scale, ground - 210 * scale, 120 * scale, 216 * scale);
+    svg.setAttribute('data-figure', key);
     return svg;
   }
 
@@ -98,5 +123,5 @@
   }
 
   const options = Array.from(sprites, ([id, sprite]) => [id, sprite.name]);
-  window.SurvivalIcons = { icon, withIcons, configure, options };
+  window.SurvivalIcons = { icon, figure, withIcons, configure, options };
 })();
