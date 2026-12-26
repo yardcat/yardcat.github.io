@@ -2379,6 +2379,69 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 #farm-water { background: var(--rpg-mp-bg); color: var(--rpg-mp); }
 #farm-harvest { background: var(--rpg-gold-bg); color: var(--rpg-gold); }
+
+/* 九块地固定显示，作物列表独立滚动。 */
+.fm-fixed-plots {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .25rem;
+  padding: .25rem var(--farm-pad) .45rem;
+}
+.fm-fixed-plot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  min-width: 0;
+  min-height: clamp(2.4rem, 5.8dvh, 3.1rem);
+  padding: .1rem .2rem;
+  border: 1px solid var(--ios-glass-edge, var(--ui-line));
+  border-radius: .7rem;
+  background: var(--ios-glass-card, rgba(255, 255, 255, .68));
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .72rem;
+  cursor: pointer;
+}
+.fm-fixed-plot :is(.farm-sprite, .farm-svg-art, .farm-fruit-sprite) { flex: none; width: clamp(1.6rem, 4dvh, 2.3rem); }
+.fm-fixed-plot > span:not(.farm-sprite):not(.farm-svg-art):not(.farm-fruit-sprite) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-fixed-plot small { color: var(--ui-muted); font-size: .63rem; white-space: nowrap; }
+.fm-fixed-plot.is-ready { border-color: #d7a12e; background: var(--ios-tint-gold, #fff0c5); }
+.fm-fixed-plot[aria-pressed="true"], .fm-fixed-plot.is-drop-target {
+  border-color: #2f9e66;
+  background: var(--ios-tint-jade, #d8f1df);
+  box-shadow: inset 0 0 0 1px #2f9e66;
+}
+.fm-sow-dock:not([hidden]) {
+  position: absolute;
+  z-index: 2;
+  bottom: 4.3em;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  filter: drop-shadow(0 3px 8px #233b3055);
+}
+.fm-sow-dock button { max-width: 100%; font-weight: 700; }
+.fm-sow-dock small { display: block; font-size: .75em; }
+#farm-body { padding-bottom: 5rem; }
+.fm-drag-ghost {
+  position: fixed;
+  z-index: 5;
+  translate: -50% -120%;
+  padding: .35rem .7rem;
+  border-radius: 999px;
+  background: var(--ui-jade-ink, #267d55);
+  color: white;
+  box-shadow: 0 3px 8px #233b3055;
+  pointer-events: none;
+}
+@media (max-width: 360px) {
+  .fm-fixed-plot { gap: .1rem; font-size: .65rem; }
+  .fm-fixed-plot small { font-size: .58rem; }
+}
+
 .fm-single {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

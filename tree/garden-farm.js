@@ -114,11 +114,11 @@ export function createFarm(scene, hooks) {
   const { treasure, announce, flowers } = hooks;
   const farmDialog = document.getElementById('farm-dialog');
   const farmBody = document.getElementById('farm-body');
+  const farmPlots = document.getElementById('farm-plots');
+  const sowDock = document.getElementById('farm-sow-dock');
   const farmStatus = document.getElementById('farm-status');
   const farmCoins = document.getElementById('farm-coins');
   const farmPlant = document.getElementById('farm-plant');
-  const farmWater = document.getElementById('farm-water');
-  const farmHarvest = document.getElementById('farm-harvest');
   const farmTabs = farmDialog.querySelectorAll('[data-pane]');
   const ranchDialog = document.getElementById('ranch-dialog');
   const ranchBody = document.getElementById('ranch-body');
@@ -386,23 +386,17 @@ export function createFarm(scene, hooks) {
   function updateFarmActions(f, t) {
     const spec = CROPS[selectedCrop];
     const plan = plantingPlan(f, spec);
-    const waterable = f.plots.filter(p => p && !p.watered && t < p.readyAt).length;
-    const ready = f.plots.filter(p => p && t >= p.readyAt).length;
     const coins = snapshot.coins ?? 0;
     farmCoins.textContent = `${coins} 沙币`;
     if (farmPane === 'soils') farmStatus.dataset.hint = '点选一块空地，再选择要购买的土地。';
     else if (farmPane === 'stock') farmStatus.dataset.hint = '收获的花可以插瓶或摆在草地上，食材可以留给饭店做菜。';
     else if (!plan.slots.length) farmStatus.dataset.hint = '菜地已种满，成熟后可一键收获。';
     else if (coins < plan.cost) farmStatus.dataset.hint = `种满空地还差 ${plan.cost - coins} 沙币，可改为单块播种。`;
-    else farmStatus.dataset.hint = '选好种子后，一键播种会种满所有空地。';
+    else farmStatus.dataset.hint = '选好种子后可一键播种，长按种子可拖到上方空地。';
     farmPlant.disabled = !plan.slots.length || coins < plan.cost;
     farmPlant.querySelector('small').textContent = !plan.slots.length ? '没有空地'
       : `${spec.name} ${plan.slots.length}块 · ${plan.cost}币`;
     farmPlant.onclick = () => run({ op: 'plant-all', crop: spec.id, quote: plan.quote });
-    farmWater.disabled = !waterable;
-    farmWater.querySelector('small').textContent = `待浇 ${waterable} 块`;
-    farmHarvest.disabled = !ready;
-    farmHarvest.querySelector('small').textContent = `成熟 ${ready} 块`;
   }
 
   function soilLabel(soil, text = soil.name) {
@@ -418,7 +412,6 @@ export function createFarm(scene, hooks) {
   function seedBox(f, body) {
     const { farm, greenhouse } = speed();
     const empty = plantingPlan(f, CROPS[selectedCrop]).slots;
-    if (!empty.includes(selectedPlot)) selectedPlot = empty[0] ?? null;
     const soil = selectedPlot === null ? SOILS.normal : soilAt(f, selectedPlot);
     const minutes = crop => Math.round(cropGrowMs(crop, soil, farm, greenhouse) / 60000);
     const box = el('div', 'fm-seed-groups');
@@ -442,7 +435,7 @@ export function createFarm(scene, hooks) {
     });
     const row = el('div', 'fm-single');
     row.append(target, single, preview);
-    body.append(row);
+    if (selectedPlot !== null && empty.includes(selectedPlot)) body.append(row);
 
     // 只改选中态和报价，长列表不重建，键盘焦点和果种图鉴的阅读位置都保留。
     function selectCrop(crop) {
@@ -474,6 +467,54 @@ export function createFarm(scene, hooks) {
         else {
           choice.dataset.crop = crop.id;
           choice.setAttribute('aria-pressed', String(selectedCrop === crop.id));
+          choice.draggable = true;
+          choice.addEventListener('dragstart', event => {
+            event.dataTransfer.setData('text/plain', crop.id);
+            event.dataTransfer.effectAllowed = 'copy';
+          });
+          let touchStart = null;
+          let ghost = null;
+          let suppressClick = false;
+          choice.addEventListener('click', event => {
+            if (suppressClick) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+              suppressClick = false;
+            }
+          }, true);
+          choice.addEventListener('touchstart', event => {
+            const touch = event.touches[0];
+            touchStart = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+          }, { passive: true });
+          choice.addEventListener('touchmove', event => {
+            if (!touchStart || event.touches.length !== 1) return;
+            const touch = event.touches[0];
+            if (!ghost && (Date.now() - touchStart.time < 250 || Math.hypot(touch.clientX - touchStart.x, touch.clientY - touchStart.y) < 12)) return;
+            if (!ghost) {
+              ghost = el('div', 'fm-drag-ghost', crop.name);
+              farmDialog.append(ghost);
+            }
+            event.preventDefault();
+            ghost.style.left = touch.clientX + 'px';
+            ghost.style.top = touch.clientY + 'px';
+          }, { passive: false });
+          const finishTouch = event => {
+            if (ghost) {
+              const touch = event.changedTouches[0];
+              const target = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('[data-farm-slot]');
+              ghost.remove();
+              ghost = null;
+              suppressClick = true;
+              setTimeout(() => { suppressClick = false; }, 700);
+              if (event.type !== 'touchcancel' && target && !farmState().plots[Number(target.dataset.farmSlot)]) {
+                const slot = Number(target.dataset.farmSlot);
+                run({ op: 'plant', slot, crop: crop.id, quote: soilAt(farmState(), slot).id });
+              }
+            }
+            touchStart = null;
+          };
+          choice.addEventListener('touchend', finishTouch);
+          choice.addEventListener('touchcancel', finishTouch);
         }
         choice.append(cropArt(crop.id, 'ready'), el('strong', '', crop.name), el('small', '', locked
           ? `解锁 ${crop.unlockCost}币` : `${crop.seedCost}币 · ${minutes(crop)}分`));
@@ -557,6 +598,7 @@ export function createFarm(scene, hooks) {
     const { farm, greenhouse } = speed();
     const seed = CROPS[selectedCrop];
     for (const [i, plot] of f.plots.entries()) {
+      if (i !== selectedPlot) continue;
       const soil = soilAt(f, i);
       const card = el('div', 'fm-plot-card');
       if (selectedPlot === i) card.classList.add('is-current');
@@ -596,14 +638,66 @@ export function createFarm(scene, hooks) {
     body.append(el('p', 'growth-hint', `当前选种 ${seed.name} · 每块 ${seed.seedCost} 沙币。每块地可浇一次水，剩余用时缩短 ${WATER_SPEED_RATIO * 100}%。`), grid);
   }
 
+  function updateSowVisibility() {
+    const seeds = farmBody.querySelector('.fm-seed-groups');
+    const view = farmBody.getBoundingClientRect();
+    const area = seeds?.getBoundingClientRect();
+    sowDock.hidden = farmPane !== 'seeds' || selectedPlot !== null || !area || area.bottom <= view.top || area.top >= view.bottom;
+  }
+
+  function renderFixedPlots(f, t) {
+    farmPlots.replaceChildren();
+    for (const [i, plot] of f.plots.entries()) {
+      const stage = plot && cropStage(plot, t);
+      const tile = btn('', () => {
+        selectedPlot = selectedPlot === i ? null : i;
+        if (farmPane !== 'soils') farmPane = selectedPlot === null || !f.plots[i] ? 'seeds' : 'plots';
+        render(true);
+        farmPlots.querySelector(`[data-farm-slot="${i}"]`)?.focus();
+      }, 'fm-fixed-plot' + (stage ? ' is-' + stage : ''));
+      tile.dataset.farmSlot = String(i);
+      tile.setAttribute('aria-pressed', String(selectedPlot === i));
+      tile.setAttribute('aria-label', `第 ${i + 1} 块地，${soilAt(f, i).name}，${plot ? CROPS[plot.crop].name + (stage === 'ready' ? '，可以收获' : '，生长中') : '空地'}`);
+      if (plot) {
+        tile.append(cropArt(plot.crop, stage), el('span', '', CROPS[plot.crop].name));
+        if (stage === 'ready') tile.append(el('small', '', '可收获'));
+        else {
+          const cd = el('small', 'fm-cd', fmtLeft(plot.readyAt - t));
+          cd.dataset.readyAt = String(plot.readyAt);
+          tile.append(cd);
+        }
+      } else tile.append(soilLabel(soilAt(f, i), String(i + 1)), el('small', '', '空地'));
+      tile.addEventListener('dragover', event => {
+        if (farmState().plots[i]) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        tile.classList.add('is-drop-target');
+      });
+      tile.addEventListener('dragleave', () => tile.classList.remove('is-drop-target'));
+      tile.addEventListener('drop', event => {
+        event.preventDefault();
+        tile.classList.remove('is-drop-target');
+        const crop = event.dataTransfer.getData('text/plain');
+        if (Object.hasOwn(CROPS, crop) && isCropUnlocked(farmState(), crop) && !farmState().plots[i]) {
+          run({ op: 'plant', slot: i, crop, quote: soilAt(farmState(), i).id });
+        }
+      });
+      farmPlots.append(tile);
+    }
+  }
+
   function renderFarmPane(body) {
     const f = farmState();
     const t = now();
     if (!isCropUnlocked(f, selectedCrop)) selectedCrop = 'wheat';
+    renderFixedPlots(f, t);
     for (const tab of farmTabs) tab.setAttribute('aria-pressed', String(tab.dataset.pane === farmPane));
     if (farmPane === 'seeds') return seedBox(f, body);
     updateFarmActions(f, t);
-    if (farmPane === 'plots') renderPlots(f, body, t);
+    if (farmPane === 'plots') {
+      if (selectedPlot === null) body.append(el('p', 'growth-hint', '请先选择上方的一块菜地。'));
+      else renderPlots(f, body, t);
+    }
     if (farmPane === 'soils') renderSoils(f, body);
     if (farmPane === 'stock') renderWarehouse(body);
   }
@@ -744,6 +838,7 @@ export function createFarm(scene, hooks) {
       farmBody.replaceChildren(content);
       if (focus) farmBody.querySelector(`[data-focus="${focus}"]`)?.focus({ preventScroll: true });
       farmBody.scrollTop = top;
+      updateSowVisibility();
       if (resetFarm && farmPane === 'plots') {
         farmBody.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
       }
@@ -812,8 +907,7 @@ export function createFarm(scene, hooks) {
       render(true);
     });
   }
-  farmWater.addEventListener('click', () => run({ op: 'water-all' }));
-  farmHarvest.addEventListener('click', () => run({ op: 'harvest-all' }));
+  farmBody.addEventListener('scroll', updateSowVisibility, { passive: true });
   document.getElementById('farm-to-kitchen').addEventListener('click', () => open('kitchen'));
   document.getElementById('kitchen-to-farm')?.addEventListener('click', () => open('farm'));
 
