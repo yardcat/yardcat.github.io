@@ -336,9 +336,10 @@ export function applyFarm(state, payload, now) {
     if (!validStems(stems)) return fail(`每瓶最多插 ${VASE_CAPACITY} 枝收获的花。`);
     const editing = op === 'arrange-vase';
     const old = editing ? farm.placedFlowers.find(entry => entry.id === id) : null;
-    if (editing && old?.vase !== vase) return fail('这只花瓶已经不在院里了。');
-    if (!editing && !(state.goods?.[vase] > 0)) return fail('没有空花瓶了，先去商店买一只吧。');
+    if (editing && !old?.vase) return fail('这只花瓶已经不在院里了。');
     if (old && !sameVase(old, payload.previous)) return fail('花瓶的位置或花枝变了，请重新打开花瓶。');
+    const takeVase = old?.vase !== vase;
+    if (takeVase && !(state.goods?.[vase] > 0)) return fail('没有这款空花瓶了，先去商店买一只吧。');
     const error = flowerSpotError(farm.placedFlowers, x, y, old?.id, vase);
     if (error) return fail(error);
     const stock = flowerStock(farm.products, old?.stems ?? []);
@@ -348,11 +349,12 @@ export function applyFarm(state, payload, now) {
     }
     // 瓶、花枝、坐标在同一份待提交快照中变更，预览和校验失败都不扣库存。
     farm.products = stock;
-    if (old) Object.assign(old, { stems: [...stems], x, y });
-    else {
+    if (takeVase) {
       if (--state.goods[vase] === 0) delete state.goods[vase];
-      farm.placedFlowers.push({ id: randomBytes(10).toString('hex'), vase, stems: [...stems], x, y });
+      if (old) state.goods[old.vase] = (state.goods[old.vase] ?? 0) + 1;
     }
+    if (old) Object.assign(old, { vase, stems: [...stems], x, y });
+    else farm.placedFlowers.push({ id: randomBytes(10).toString('hex'), vase, stems: [...stems], x, y });
     return msg(`${SHOP_COPY[vase].name}已摆好，${stems.length ? '插了 ' + stems.length + ' 枝花' : '随时可以插花'}。`);
   }
 

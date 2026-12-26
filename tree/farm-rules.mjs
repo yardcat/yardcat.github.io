@@ -81,6 +81,24 @@ const FLOWERS = Object.fromEntries([
   ['morningGlory', '牵牛花', '💠', 13, 18, 37],
   ['camellia', '山茶花', '🌺', 28, 40, 84],
   ['mothOrchid', '蝴蝶兰', '🌸', 36, 50, 108],
+  ['cymbidium', '兰花', '🌼', 28, 40, 84],
+  ['nightBloom', '昙花', '🌼', 40, 58, 120],
+  ['lycoris', '彼岸花', '🌺', 33, 46, 98],
+  ['hyacinth', '风信子', '🪻', 22, 31, 65],
+  ['clover', '四叶草', '🍀', 12, 16, 34],
+  ['moonwort', '苍月草', '💠', 32, 45, 96],
+  ['rainbow', '七彩花', '🌸', 36, 51, 108],
+  // 后院的原创花种。
+  ['mistBell', '雾铃花', '🪻', 20, 28, 60],
+  ['plume', '绯羽花', '🌸', 24, 34, 72],
+  ['lakeCup', '澄湖盏', '💠', 27, 38, 80],
+  ['goldFan', '金扇蝶', '🌼', 25, 35, 74],
+  ['ivoryCrescent', '月弦花', '🌼', 31, 44, 92],
+  ['lilacKite', '紫鸢翎', '🪻', 29, 42, 88],
+  ['dawnLantern', '朝霞灯', '🌺', 23, 32, 68],
+  ['jadeSilk', '翡翠绡', '🌼', 34, 48, 102],
+  ['indigoStar', '靛星雨', '💠', 26, 37, 78],
+  ['rougeFan', '胭脂扇', '🌸', 30, 43, 90],
 ].map(([id, name, glyph, seedCost, minutes, sellCoins]) => [id, {
   id, name, glyph, seedCost, growMs: minutes * MIN, sellCoins, flower: true,
   stamina: 0, hp: 0, mana: 0, bonusMaterial: 'flower', bonusCount: 1,
@@ -160,8 +178,12 @@ export function canPlaceFlower(crop) {
 }
 
 export const VASE_PRICES = {
-  'vase-clay': 30, 'vase-glass': 42, 'vase-celadon': 66,
-  'vase-peach': 80, 'vase-blue': 108, 'vase-night': 148,
+  'vase-clay': 30, 'vase-catnap': 38, 'vase-glass': 42,
+  'vase-pleats': 44, 'vase-jadeRing': 48, 'vase-ginkgo': 58,
+  'vase-nautilus': 64, 'vase-celadon': 66, 'vase-peach': 80,
+  'vase-carp': 88, 'vase-swan': 96, 'vase-blue': 108,
+  'vase-crescent': 114, 'vase-mistPeak': 122, 'vase-crystalwing': 136,
+  'vase-night': 148,
 };
 export const VASE_CAPACITY = 3;
 export const isVase = id => typeof id === 'string' && Object.hasOwn(VASE_PRICES, id);

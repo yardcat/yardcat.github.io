@@ -2568,7 +2568,8 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   font-weight: 650;
 }
 
-.pouch-glyph .vase-art { display: block; width: 1.75rem; height: 1.75rem; }
+.shop-icon .vase-art, .pouch-glyph .vase-art { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pouch-glyph .vase-art { width: 1.75rem; height: 1.75rem; }
 #vase-list .shop-icon { width: clamp(3.1rem, 14vw, 4.25rem); height: auto; aspect-ratio: 1; }
 .vase-head, .vase-foot {
   flex: none;
@@ -2604,20 +2605,31 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 #vase-preview svg { display: block; width: 100%; height: auto; }
 .vase-selection { display: grid; gap: .55rem; }
-#vase-select {
-  width: 100%;
-  min-width: 0;
-  min-height: 2.45rem;
-  border: 1px solid var(--ios-glass-edge);
-  border-radius: .85rem;
-  padding: .4rem;
-  background: var(--ios-glass-card);
-  color: var(--ui-text);
-  font: inherit;
-  font-size: .92em;
-  font-weight: 650;
+#vase-select:not([hidden]) {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .35rem;
+  margin: 0 1.1rem .8rem;
 }
-#vase-select:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+#vase-select button {
+  flex: 1 0 2.75rem;
+  min-width: 0;
+  max-width: 3.6rem;
+  height: clamp(2.75rem, 7dvh, 3.4rem);
+  padding: .26rem;
+  border: 1px solid var(--ios-glass-edge);
+  border-radius: .75rem;
+  background: var(--ios-glass-card);
+}
+#vase-select button[aria-pressed="true"] {
+  background: var(--ui-jade-tint);
+  border-color: var(--ui-jade-ink);
+  box-shadow: inset 0 0 0 1px var(--ui-jade-ink);
+}
+#vase-select img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#vase-name { font-size: 1em; }
 #vase-count { color: var(--ui-jade-ink); font-size: .86em; }
 #vase-stems { display: flex; flex-wrap: wrap; gap: .3rem; min-height: 2rem; }
 #vase-stems button {
@@ -2634,8 +2646,8 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 #vase-choices { grid-template-columns: repeat(auto-fill, minmax(min(5.3rem, 31%), 1fr)); }
 #vase-choices button:enabled:is(:hover, :focus-visible) { border-color: var(--ui-jade-ink); background: var(--ui-jade-tint); }
 #vase-choices button:disabled, #vase-reset:disabled { opacity: .55; cursor: default; }
-#vase-dialog :is(select, button):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
-@media (max-height: 31rem) {
+#vase-dialog button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+@media (max-height: 41rem) {
   #vase-dialog { overflow-y: auto; }
   #vase-dialog .sv-body { flex: none; overflow: visible; }
   .vase-workspace { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); }
@@ -2645,7 +2657,7 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 /* 和角色共用以脚底为原点的透视。花和影子留在同一个 SVG 内，一起受昼夜光线影响。 */
 .yard-flower {
   display: block;
-  width: clamp(1.85rem, 4.2cqw, 3.5rem);
+  width: clamp(2.25rem, 5.5cqw, 4.5rem);
   aspect-ratio: 1;
   padding: 0;
   border: 0;
@@ -2653,9 +2665,9 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   background: transparent;
 }
 button.yard-flower { pointer-events: auto; }
-.yard-flower.has-vase { width: clamp(3.2rem, 7.6cqw, 6.6rem); }
+.yard-flower.has-vase { width: clamp(4rem, 9.4cqw, 8.25rem); }
 /* 空瓶仍沿用花束的画布，只让瓶身附近接收点击。 */
-button.yard-flower.has-vase[data-stems=""] { clip-path: inset(43% 12% 0 round 15%); }
+button.yard-flower.has-vase[data-stems=""] { clip-path: inset(40% 20% 0 round 12%); }
 .scene.is-digging .yard-flower { pointer-events: none; }
 .yard-flower svg {
   display: block;

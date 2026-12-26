@@ -1,5 +1,5 @@
 import { BEIJING_OFFSET, christmasDay, seasonIndex } from './season-schedule.mjs?v=1.1.0';
-import { SEASON_COPY } from './garden-copy.mjs?v=1.8.0';
+import { SEASON_COPY } from './garden-copy.mjs?v=1.9.0';
 import { snowCrystal } from './snow-art.js?v=1.0.0';
 const DAY = 24 * 60 * 60 * 1000;
 const SEASONS = [

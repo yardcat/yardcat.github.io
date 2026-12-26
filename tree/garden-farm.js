@@ -2,16 +2,16 @@ import {
   CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEEDER_CAPACITY, FEEDER_PRICE, FLOWER_LIST, FRUIT_LIST, MEAT_YIELD,
   RANCH_ANIMALS, RANCH_CAPACITY, SOILS, VASE_PRICES, WATER_SPEED_RATIO, animalReady, canPlaceFlower, cropGrowMs, cropStage, feedCost,
   isAnimalUnlocked, isCropUnlocked, plantingPlan, soilAt,
-} from './farm-rules.mjs?v=1.8.0';
+} from './farm-rules.mjs?v=1.9.0';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchFeederSvg, ranchPenSvg, vaseSvg,
-} from './farm-art.js?v=1.13.0';
-import { SHOP_COPY } from './garden-copy.mjs?v=1.8.0';
-import { createKitchen } from './garden-kitchen.js?v=1.9.2';
+} from './farm-art.js?v=1.15.0';
+import { SHOP_COPY } from './garden-copy.mjs?v=1.9.0';
+import { createKitchen } from './garden-kitchen.js?v=1.9.4';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
-const SPRITE_CROPS = { wheat: 0, carrot: 1, sunflower: 2, pumpkin: 3, strawberry: 4, sapling: 5 };
-// 旧作物沿用图集，新品种走矢量插画。
+const SPRITE_CROPS = { wheat: 0, carrot: 1, pumpkin: 3, strawberry: 4, sapling: 5 };
+// 向日葵与其他花枝共用独立插画，保留旧图集各格的原始编号。
 // 四张 3×2 图集按行排版，最后一张的最后一格留空。
 const FRUIT_SPRITES = [
   'tangerine', 'pear', 'redApple', 'greenApple', 'lemon', 'lime',

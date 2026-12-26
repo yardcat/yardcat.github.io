@@ -1,8 +1,8 @@
 import {
   CROPS, FLOWER_GROUND, VASE_CAPACITY, VASE_PRICES, canPlaceFlower, flowerSpotError, flowerStock, sameVase,
-} from './farm-rules.mjs?v=1.8.0';
-import { cropStageSvg, vaseSvg } from './farm-art.js?v=1.13.0';
-import { SHOP_COPY } from './garden-copy.mjs?v=1.8.0';
+} from './farm-rules.mjs?v=1.9.0';
+import { cropStageSvg, vaseSvg, vaseThumbnail } from './farm-art.js?v=1.15.0';
+import { SHOP_COPY } from './garden-copy.mjs?v=1.9.0';
 
 const OBSTACLES = [
   '.yard-farm-plot', '.yard-ranch-pen', '.yard-kitchen-stall', '.yard-shasha-house', '.yard-tower',
@@ -11,11 +11,12 @@ const OBSTACLES = [
 ].join(', ');
 
 function drawVase(node, { vase, stems }) {
+  node.dataset.vase = vase;
   node.dataset.stems = stems.join();
   node.replaceChildren(vaseSvg(vase, stems));
   if (node.matches('button')) {
     const bouquet = stems.map(id => CROPS[id].name).join('、') || '空瓶';
-    node.setAttribute('aria-label', `${SHOP_COPY[vase].name}，${bouquet}，插花、移动或收回`);
+    node.setAttribute('aria-label', `${SHOP_COPY[vase].name}，${bouquet}，插花、换瓶、移动或收回`);
   }
 }
 
@@ -58,6 +59,7 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
   const cancel = document.getElementById('flower-cancel');
   const dialog = document.getElementById('vase-dialog');
   const vaseSelect = document.getElementById('vase-select');
+  const vaseName = document.getElementById('vase-name');
   const bouquet = document.getElementById('vase-preview');
   const count = document.getElementById('vase-count');
   const stemsRow = document.getElementById('vase-stems');
@@ -90,7 +92,7 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
         node.addEventListener('click', () => start({ id: flower.id }));
         nodes.set(flower.id, node);
         depthLayer.append(node);
-      } else if (flower.vase && node.dataset.stems !== flower.stems.join()) {
+      } else if (flower.vase && (node.dataset.vase !== flower.vase || node.dataset.stems !== flower.stems.join())) {
         drawVase(node, flower);
       }
       position(node, flower);
@@ -104,7 +106,8 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
     const { id, vase, crop, previous } = draft;
     if (id) {
       const placed = flowers.find(f => f.id === id);
-      if (placed && (!vase || sameVase(placed, previous))) return;
+      if (placed && !vase) return;
+      if (sameVase(placed, previous) && (vase === previous.vase || goods[vase] > 0)) return;
     } else if (vase ? goods[vase] : products[crop]) return;
     if (dialog.open) dialog.close();
     finish();
@@ -170,7 +173,7 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
     } else {
       scene.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-    hint.textContent = placed ? (vase ? '可以重新插花，也可以点草地换位置' : '点草地换位置，或收回仓库') : '点一下草地预览，再确认摆放';
+    hint.textContent = placed ? (vase ? '可以换瓶或重新插花，也可以点草地换位置' : '点草地换位置，或收回仓库') : '点一下草地预览，再确认摆放';
     surface.focus({ preventScroll: true });
   }
 
@@ -219,14 +222,25 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
   }
 
   function refreshVase() {
-    const fixed = Boolean(draft?.id);
-    const ids = fixed ? [draft.vase] : Object.keys(VASE_PRICES).filter(id => goods[id] > 0);
+    // 已摆好的那一只也可以选回来。切换预览时不占用道具栏里的空瓶。
+    const original = draft?.previous?.vase;
+    const ids = Object.keys(VASE_PRICES).filter(id => id === original || goods[id] > 0);
+    if (!ids.includes(editor.vase)) editor.vase = original ?? ids[0];
+    vaseSelect.hidden = ids.length < 2;
     vaseSelect.replaceChildren(...ids.map(id => {
-      const name = SHOP_COPY[id].name;
-      return new Option(fixed ? name : `${name} ×${goods[id]}`, id);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.vase = id;
+      const label = SHOP_COPY[id].name + (id === original ? '，原瓶' : `，可用 ${goods[id]} 只`);
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      button.append(vaseThumbnail(id));
+      button.addEventListener('click', () => {
+        editor.vase = id;
+        renderBouquet();
+      });
+      return button;
     }));
-    if (ids.includes(editor.vase)) vaseSelect.value = editor.vase;
-    vaseSelect.disabled = ids.length < 2;
     // 只把存档中的原花束算回可用量，尚未保存的预览不增加库存。
     editor.stock = flowerStock(products, draft?.previous?.stems ?? []);
     const crops = Object.keys(editor.stock).filter(id => canPlaceFlower(id) && editor.stock[id] > 0);
@@ -248,9 +262,10 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
   }
 
   function renderBouquet() {
-    const { stems, stock } = editor;
-    const vase = vaseSelect.value;
-    editor.vase = vase;
+    const { stems, stock, vase } = editor;
+    for (const button of vaseSelect.children) button.setAttribute('aria-pressed', String(button.dataset.vase === vase));
+    const original = draft?.previous?.vase;
+    vaseName.textContent = vase ? SHOP_COPY[vase].name + (vase === original ? ' · 原瓶' : ` ×${goods[vase]}`) : '暂无花瓶';
     const left = { ...stock };
     for (const id of stems) left[id] = (left[id] ?? 0) - 1;
     const missing = stems.find(id => left[id] < 0);
@@ -281,14 +296,14 @@ export function createFlowerPlacement(scene, { depthLayer, isTreeAt, treasure, a
     next.textContent = draft ? '预览调整' : stems.length ? '去摆放' : '摆放空瓶';
     if (!vase) guide.textContent = '空花瓶已经用完了，请先去商店选一只。';
     else if (missing) guide.textContent = `${CROPS[missing].name}不够了，请取下缺少的花枝。`;
+    else if (original && vase !== original) guide.textContent = `保存后，${SHOP_COPY[original].name}会放回道具栏。`;
     else if (!choices.childElementCount) guide.textContent = '仓库里还没有花。可以先摆空瓶，等收获后再来插花。';
     else if (full) guide.textContent = '花瓶已满。点上方的花名取下一枝，就能换花。';
-    else guide.textContent = '点下方的花插入瓶中，同一种花可以选多枝。点上方的花名取下。';
+    else guide.textContent = '点花枝插入，点花名取下。同一种花可以选多枝。';
   }
 
   document.getElementById('vase-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { if (!dialog.open) editor = null; });
-  vaseSelect.addEventListener('change', renderBouquet);
   reset.addEventListener('click', () => {
     editor.stems = [];
     renderBouquet();

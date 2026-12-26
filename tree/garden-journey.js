@@ -1,7 +1,7 @@
-import { GROWTH_COPY as copy, VISITOR_COPY, STORY_COPY, SEASON_COPY } from './garden-copy.mjs?v=1.8.0';
+import { GROWTH_COPY as copy, VISITOR_COPY, STORY_COPY, SEASON_COPY } from './garden-copy.mjs?v=1.9.0';
 import { CARE, CHAPTERS, EXPLORATIONS, GUESTS, HELP, PET_GIFTS, SEASONS, SOCIAL, SOUVENIRS, visible } from './growth-rules.mjs?v=1.1.0';
 import { artwork } from './garden-art.js?v=1.1.1';
-import { describe, nameOf } from './growth-ui.js?v=1.0.5';
+import { describe, nameOf } from './growth-ui.js?v=1.0.6';
 import { shashaImage, visitorImage } from './shasha-art.js?v=1.1.1';
 
 export function createJourney(ui, album) {
@@ -42,7 +42,7 @@ export function createJourney(ui, album) {
 
   async function play(id) {
     try {
-      const { playRiver } = await import('./river-play.js?v=1.0.5');
+      const { playRiver } = await import('./river-play.js?v=1.0.6');
       playRiver(ui, id);
     } catch {
       announce('河岸暂时打不开，请稍后再试。');

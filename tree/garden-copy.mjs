@@ -211,6 +211,16 @@ export const SHOP_COPY = {
   'vase-peach': { name: '桃粉花口瓶', caption: '粉釉分成一瓣瓣，瓶口也开了花。' },
   'vase-blue': { name: '青花梅瓶', caption: '白瓷上青枝舒展，落着几朵小蓝花。' },
   'vase-night': { name: '星月鎏金瓶', caption: '深蓝釉里藏着一弯金月和点点繁星。' },
+  'vase-catnap': { name: '白瓷眠猫', caption: '一只白瓷猫枕着尾巴，依在青瓷瓶边。' },
+  'vase-pleats': { name: '折雪', caption: '素白瓶身如一张折起的信纸，棱角染着浅浅的粉。' },
+  'vase-jadeRing': { name: '碧玉环', caption: '温润的青瓷环抱一弯空隙，能望见身后的景色。' },
+  'vase-ginkgo': { name: '银杏折扇', caption: '两片淡金色的银杏叶，在瓶口下轻轻合拢。' },
+  'vase-nautilus': { name: '潮汐海螺', caption: '一圈螺纹慢慢展开，透出柔和的贝母光。' },
+  'vase-carp': { name: '锦鲤衔花', caption: '白瓷鱼尾轻扬，额前留着一点朱红。' },
+  'vase-swan': { name: '白羽天鹅', caption: '天鹅微微低头，花从叠起的白羽间探出来。' },
+  'vase-crescent': { name: '月牙藏星', caption: '一颗小星悬在月牙里，釉色从月白渐入湖蓝。' },
+  'vase-mistPeak': { name: '远山抱月', caption: '青山隐入薄雾，瓷面上只留一轮小小的金月。' },
+  'vase-crystalwing': { name: '雾紫蝶翼', caption: '浅紫色的双翼薄如蝉翼，迎光能看见细细的脉络。' },
 };
 
 export const GIFT_NAMES = {
@@ -341,7 +351,7 @@ export const PAGE_DESCRIPTIONS = {
   chimeEditable: '寄语公开展示。用当前浏览器可以回来编辑。',
   emptyTreasure: '还没挖到东西。拿起小铲子去草地看看吧。',
   shop: '挖到宝物、卖掉换沙币，再来这里买点好玩的。',
-  vases: '用仓库里的花搭配一瓶，也能先摆空瓶。点院里的花瓶可以换花、移动或收回。',
+  vases: '用仓库里的花搭配一瓶，也能先摆空瓶。点院里的花瓶可以换花、换瓶、移动或收回。',
   wardrobe: '买下一次，就能随时切换穿搭。',
   barrageNotice: '弹幕会在共享庭院播放。',
 };
