@@ -65,7 +65,7 @@
     svg.setAttribute('height', height);
     svg.setAttribute('overflow', 'hidden');
     svg.setAttribute('viewBox', viewBox);
-    svg.appendChild(sheet.cloneNode());
+    if (sheet) svg.appendChild(sheet.cloneNode());
     return svg;
   }
 
@@ -79,18 +79,70 @@
     return svg;
   }
 
-  // 全身立绘单独裁切，角色脚底都在第 210 行，身高不同也能踩在同一块地面上。
+  // 仅内联游戏自带的两张场景图，让页面能控制内部图层的播放和暂停。
+  async function readArt(url) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) return null;
+      const art = new DOMParser().parseFromString(await response.text(), 'image/svg+xml').documentElement;
+      if (art.namespaceURI === ns && art.localName === 'svg') return art;
+    } catch {
+      // 无法读取图层时仍可用静态 SVG 显示场景。
+    }
+    return null;
+  }
+
+  async function prepareBunker(host) {
+    const url = host.dataset.src;
+    const art = await readArt(url);
+    if (!art) {
+      host.replaceChildren(makeSheet(url, 360, 200));
+      return;
+    }
+    const room = document.importNode(art, true);
+    room.setAttribute('width', 360);
+    room.setAttribute('height', 200);
+    host.replaceChildren(room);
+  }
+
+  // 每个角色只挂载自己的图层，脚底都在第 210 行，身高不同也能踩在同一块地面上。
+  const castUrl = 'bunker-cast.svg?v=2';
   const cast = ['dolores', 'mary_jane', 'timmy', 'ted', 'mary_jane_mutant', 'pancake', 'sharikov'];
   let castSheet;
+
+  function mountFigure(svg, sheet, key) {
+    const source = sheet?.querySelector('#' + key);
+    if (!source) {
+      svg.appendChild(makeSheet(castUrl, cast.length * 120, 216));
+      return;
+    }
+    const part = document.importNode(source, true);
+    part.removeAttribute('id');
+    // 女儿的两种形态共用轮廓。展开引用后，眨眼动画可以直接作用在眼睛上。
+    const shared = part.querySelector('use[href="#girl"]');
+    if (shared) {
+      const girl = document.importNode(sheet.querySelector('#girl'), true);
+      girl.removeAttribute('id');
+      girl.setAttribute('color', shared.getAttribute('color'));
+      shared.replaceWith(girl);
+    }
+    for (const name of ['fill', 'stroke', 'stroke-width', 'stroke-linejoin', 'stroke-linecap']) {
+      svg.setAttribute(name, sheet.getAttribute(name));
+    }
+    svg.setAttribute('overflow', 'visible');
+    svg.appendChild(part);
+  }
+
   function figure(id, center, ground, scale) {
     const custom = overrides.get(id);
     const key = cast.includes(custom) ? custom : id;
     const index = cast.indexOf(key);
     if (index < 0) return document.createTextNode('');
-    castSheet ||= makeSheet('bunker-cast.svg?v=1', cast.length * 120, 216);
-    const svg = crop(castSheet, `${index * 120} 0 120 216`,
+    const svg = crop(null, `${index * 120} 0 120 216`,
       center - 60 * scale, ground - 210 * scale, 120 * scale, 216 * scale);
     svg.setAttribute('data-figure', key);
+    castSheet ||= readArt(castUrl);
+    castSheet.then((sheet) => mountFigure(svg, sheet, key));
     return svg;
   }
 
@@ -123,5 +175,5 @@
   }
 
   const options = Array.from(sprites, ([id, sprite]) => [id, sprite.name]);
-  window.SurvivalIcons = { icon, figure, withIcons, configure, options };
+  window.SurvivalIcons = { icon, figure, prepareBunker, withIcons, configure, options };
 })();

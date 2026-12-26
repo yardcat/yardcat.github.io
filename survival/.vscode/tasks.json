@@ -1,0 +1,57 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Survival: 启动本地 server 并打开页面",
+      "type": "process",
+      "command": "node",
+      "args": ["start.mjs"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "survival-server",
+        "pattern": {
+          "regexp": "^__NEVER_MATCH__$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^正在启动本地服务",
+          "endsPattern": "^本地服务已启动:"
+        }
+      }
+    },
+    {
+      "label": "Survival: 启动本地 server（后台）",
+      "type": "process",
+      "command": "node",
+      "args": ["start.mjs", "--no-open"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "survival-server-bg",
+        "pattern": {
+          "regexp": "^__NEVER_MATCH__$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^正在启动本地服务",
+          "endsPattern": "^本地服务已启动:"
+        }
+      }
+    }
+  ]
+}

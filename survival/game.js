@@ -2,7 +2,7 @@
   'use strict';
 
   const DEFAULT_DATA = window.SURVIVAL_DATA;
-  const { icon, figure, withIcons, configure } = window.SurvivalIcons;
+  const { icon, figure, prepareBunker, withIcons, configure } = window.SurvivalIcons;
   let DATA = DEFAULT_DATA;
   const SAVE_KEY = 'sixty-sec:save';
   const SAVE_TAG = '2026-12-26-r6'; // 更新版本时改此标记，自动丢弃旧档重开
@@ -16,8 +16,12 @@
     pillWater: $('pill-water'),
     btnRankings: $('btn-rankings'),
     btnMenu: $('btn-menu'),
+    bunkerSvg: $('bunker-svg'),
+    bunkerRoom: $('bunker-room'),
     bunkerProps: $('bunker-props'),
+    bunkerShadows: $('bunker-shadows'),
     bunkerCast: $('bunker-cast'),
+    bunkerLabels: $('bunker-labels'),
     gearStrip: $('gear-strip'),
     journalTabs: Array.from(document.querySelectorAll('.j-tab')),
     journalContent: $('journal-content'),
@@ -64,6 +68,7 @@
 
   let state = null;
   let activeTab = 'diary';
+  let diaryViewDay = null; // null 表示始终看当天日志
   const journalScroll = new Map();
   const journalPages = { diary: renderDiaryTab, rations: renderRationsTab, event: renderEventTab, exp: renderExpTab };
   let leaderboardRequest = null;
@@ -367,9 +372,7 @@
   }
 
   function formatPortions(p) {
-    const unit = cfg().survival.portionPerUnit || 4;
-    const cans = (p / unit).toFixed(p % unit === 0 ? 0 : 1);
-    return `${cans} (${p}份)`;
+    return `${p}份`;
   }
 
   function openSuitcases() {
@@ -457,6 +460,7 @@
     };
     dom.behindRush.forEach((section) => { section.inert = true; });
     dom.rushOverlay.hidden = false;
+    syncBunkerMotion();
     dom.rushIntro.hidden = false;
     dom.rushSearch.hidden = true;
     dom.rushOverlay.scrollTop = 0;
@@ -736,6 +740,7 @@
       chosenOptionId: null,
       recentEvents: [],
       diaryToday,
+      diaryHistory: [],
       rushDone: true,
       over: false,
       ending: null,
@@ -959,6 +964,10 @@
   function advanceDay() {
     if (state.over) return;
     const s = cfg().survival;
+    if (!Array.isArray(state.diaryHistory)) state.diaryHistory = [];
+    if (state.diaryToday && state.diaryToday.length) {
+      state.diaryHistory.push({ day: state.day, entries: state.diaryToday });
+    }
     state.diaryToday = [];
 
     applyChoiceOutcome();
@@ -1211,6 +1220,7 @@
 
   function finishGame(endingKey) {
     state.over = true;
+    syncBunkerMotion();
     state.ending = endingKey;
     saveState();
     const end = DATA.ENDINGS[endingKey];
@@ -1253,55 +1263,83 @@
     ['ammo', 21, 158, 28], ['bug_spray', 340, 157, 30],
   ];
 
+  // 汤和水只在用尽或重新获得时改变画面，逐份分配无需重建整面货架。
+  let displayedProps = [];
   function drawProps() {
+    const keys = bunkerProps.map(([id]) => {
+      if (id === 'soup' || id === 'water' ? state[id] > 0 : hasItem(id)) return id;
+      const broken = DATA.ITEMS[id]?.breakableTo;
+      return broken && hasItem(broken) ? broken : null;
+    });
+    if (keys.every((key, i) => key === displayedProps[i])) return;
+    displayedProps = keys;
     dom.bunkerProps.replaceChildren();
-    for (const [id, x, y, size, angle] of bunkerProps) {
-      const present = id === 'soup' || id === 'water' ? state[id] > 0 : hasItem(id);
-      const key = present ? id : DATA.ITEMS[id]?.breakableTo;
-      if (!present && (!key || !hasItem(key))) continue;
+    for (const [i, key] of keys.entries()) {
+      if (!key) continue;
+      const [id, x, y, size, angle] = bunkerProps[i];
       // 破损武器保留右下角的红叉，缩小后正放在挂板上。
-      const width = angle && !present ? 24 : size;
+      const width = angle && key !== id ? 24 : size;
       const item = icon(key, width, x - width / 2, y - width / 2);
-      if (angle && present) item.setAttribute('transform', `rotate(${angle} ${x} ${y})`);
+      if (angle && key === id) item.setAttribute('transform', `rotate(${angle} ${x} ${y})`);
       dom.bunkerProps.appendChild(item);
     }
   }
 
-  function castElement(tag, attributes) {
+  function syncBunkerMotion() {
+    const paused = document.hidden || !state || state.over || !dom.rushOverlay.hidden;
+    dom.bunkerSvg.classList.toggle('is-paused', paused);
+  }
+
+  function castElement(tag, attributes, parent = dom.bunkerLabels) {
     const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
-    dom.bunkerCast.appendChild(node);
+    parent.appendChild(node);
     return node;
   }
 
+  // 只在成员进出时增删立绘，避免分配物资和跨天时重新播放待机动作。
+  const castSlots = new Map();
   function placeFigure(id, center, ground, scale) {
-    castElement('ellipse', {
-      cx: center, cy: ground, rx: scale * 48, ry: scale * 8, fill: '#41261a', opacity: .4,
-    });
-    const body = figure(id, center, ground, scale);
-    dom.bunkerCast.appendChild(body);
-    return body.dataset?.figure || id;
+    castElement('ellipse', { cx: center, cy: ground, rx: scale * 48, ry: scale * 8 }, dom.bunkerShadows);
+    let slot = castSlots.get(id);
+    if (!slot) {
+      const group = castElement('g', {}, dom.bunkerCast);
+      const body = figure(id, 0, 0, scale);
+      group.appendChild(body);
+      slot = { group, key: body.dataset?.figure || id };
+      castSlots.set(id, slot);
+    }
+    slot.group.setAttribute('transform', `translate(${center} ${ground})`);
+    return slot.key;
   }
 
   // 父母站在两侧，孩子往前半步。按头顶定位状态，兼顾帽檐、马尾和身高差。
   const familyOrder = ['dolores', 'mary_jane', 'timmy', 'ted'];
   const figureHeights = { dolores: 194, mary_jane: 181, mary_jane_mutant: 181, timmy: 164, ted: 205 };
 
-  function drawBunkerMember(m, center) {
+  function bunkerMember(m) {
     const member = familyMeta(m.id);
-    const ground = member.isChild ? 174 : 168;
-    const scale = .48;
-    const id = placeFigure(m.mutant ? 'mary_jane_mutant' : m.id, center, ground, scale);
-    const name = castElement('text', { x: center, y: ground + 14, class: 'bunker-name' });
-    name.textContent = m.mutant ? '变异女儿' : member.short;
-
     const marks = ['sick', 'injured', 'crazy'].filter((key) => m[key]);
     if (!m.mutant && m.fatigueDays > 0) marks.push('fatigue');
+    return {
+      id: m.mutant ? 'mary_jane_mutant' : m.id,
+      name: m.mutant ? '变异女儿' : member.short,
+      ground: member.isChild ? 174 : 168,
+      marks,
+    };
+  }
+
+  function drawBunkerMember({ id, name, ground, marks }, center) {
+    const scale = .48;
+    const key = placeFigure(id, center, ground, scale);
+    const label = castElement('text', { x: center, y: ground + 14, class: 'bunker-name' });
+    label.textContent = name;
+
     if (!marks.length) return;
     const cols = Math.min(marks.length, 2);
     const width = cols * 16 + 4;
     const height = Math.ceil(marks.length / cols) * 16 + 4;
-    const top = ground - (figureHeights[id] || 205) * scale - height - 2;
+    const top = ground - (figureHeights[key] || 205) * scale - height - 3.5;
     castElement('rect', {
       x: center - width / 2, y: top, width, height, rx: 7,
       fill: '#fff0c7', stroke: '#493225', 'stroke-width': 1.3,
@@ -1310,25 +1348,41 @@
       const row = Math.floor(i / cols);
       const count = Math.min(cols, marks.length - row * cols);
       const x = center - count * 8 + (i % cols) * 16;
-      dom.bunkerCast.appendChild(icon(key, 16, x, top + 2 + row * 16));
+      dom.bunkerLabels.appendChild(icon(key, 16, x, top + 2 + row * 16));
     });
   }
 
+  let displayedCast = '';
   function renderBunkerSvg() {
+    syncBunkerMotion();
     drawProps();
-    const inside = aliveInShelter().sort((a, b) => familyOrder.indexOf(a.id) - familyOrder.indexOf(b.id));
-    dom.bunkerCast.replaceChildren();
+    const inside = aliveInShelter()
+      .sort((a, b) => familyOrder.indexOf(a.id) - familyOrder.indexOf(b.id))
+      .map(bunkerMember);
+    const pets = state.pets || [];
+    const layout = JSON.stringify([inside, pets]);
+    if (layout === displayedCast) return;
+    displayedCast = layout;
+
+    dom.bunkerShadows.replaceChildren();
+    dom.bunkerLabels.replaceChildren();
+    const present = new Set([...inside.map((m) => m.id), ...pets]);
+    for (const [id, slot] of castSlots) {
+      if (present.has(id)) continue;
+      slot.group.remove();
+      castSlots.delete(id);
+    }
     // 只剩两三人时分站门边，给门闩上的挂锁和头顶的状态图标留出空间。
     const gap = inside.length === 2 ? 128 : inside.length === 3 ? 64 : 49;
     inside.forEach((m, i) => drawBunkerMember(m, 180 + (i - (inside.length - 1) / 2) * gap));
     if (hasPet('pancake')) placeFigure('pancake', 60, 184, .39);
     if (hasPet('sharikov')) placeFigure('sharikov', 300, 181, .38);
 
-    const names = inside.map((m) => m.mutant ? '变异女儿' : familyMeta(m.id).short);
-    for (const pet of state.pets || []) {
+    const names = inside.map((m) => m.name);
+    for (const pet of pets) {
       if (DATA.PETS[pet]) names.push(DATA.PETS[pet].name);
     }
-    dom.bunkerCast.ownerSVGElement.setAttribute('aria-label', '地下室，' + (names.join('、') || '暂时无人'));
+    dom.bunkerSvg.setAttribute('aria-label', '地下室，' + (names.join('、') || '暂时无人'));
   }
 
   function renderGearStrip() {
@@ -1361,13 +1415,65 @@
 
   function renderDiaryTab() {
     const wrap = document.createElement('div');
-    for (const entry of state.diaryToday) {
+    const history = Array.isArray(state.diaryHistory) ? state.diaryHistory : [];
+    const pages = [
+      ...history.map((item) => ({ day: item.day, entries: item.entries || [], current: false })),
+      { day: state.day, entries: state.diaryToday || [], current: true },
+    ];
+    let idx = pages.length - 1;
+    if (diaryViewDay !== null) {
+      const found = pages.findIndex((p) => p.day === diaryViewDay);
+      if (found >= 0) idx = found;
+      else diaryViewDay = null;
+    }
+    const page = pages[idx];
+
+    if (pages.length > 1) {
+      const pager = document.createElement('div');
+      pager.className = 'diary-pager';
+
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'diary-page-btn';
+      prevBtn.textContent = '← 前一天';
+      prevBtn.disabled = idx <= 0;
+      prevBtn.addEventListener('click', () => {
+        diaryViewDay = pages[idx - 1].day;
+        playSfx('tap');
+        journalScroll.set('diary', 0);
+        renderJournal('diary');
+        dom.journalContent.scrollTop = 0;
+      });
+
+      const title = document.createElement('span');
+      title.className = 'diary-page-title';
+      title.textContent = `第 ${page.day} 天${page.current ? '（今天）' : ''}`;
+
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'diary-page-btn';
+      nextBtn.textContent = '后一天 →';
+      nextBtn.disabled = idx >= pages.length - 1;
+      nextBtn.addEventListener('click', () => {
+        const target = pages[idx + 1];
+        diaryViewDay = target.current ? null : target.day;
+        playSfx('tap');
+        journalScroll.set('diary', 0);
+        renderJournal('diary');
+        dom.journalContent.scrollTop = 0;
+      });
+
+      pager.append(prevBtn, title, nextBtn);
+      wrap.appendChild(pager);
+    }
+
+    for (const entry of page.entries) {
       const d = document.createElement('div');
       d.className = 'diary-entry' + (entry.tone === 'warn' ? ' is-warn' : entry.tone === 'good' ? ' is-good' : '');
       d.appendChild(withIcons(entry.text));
       wrap.appendChild(d);
     }
-    if (state.expedition) {
+    if (page.current && state.expedition) {
       const fm = familyMeta(state.expedition.memberId);
       const d = document.createElement('div');
       d.className = 'diary-entry is-good';
@@ -1397,6 +1503,7 @@
     wrap.appendChild(stock);
 
     for (const m of state.family) {
+      if (m.location === 'left_behind') continue;
       const fm = familyMeta(m.id);
       const card = document.createElement('div');
       card.className = 'member-card' + (!m.alive || m.location !== 'shelter' ? ' is-away' : '');
@@ -1417,8 +1524,7 @@
         sp.append(txt);
         states.appendChild(sp);
       };
-      if (m.location === 'left_behind') tag('留在屋外', 'is-bad');
-      else if (m.location === 'lost') tag('离家出走', 'is-bad');
+      if (m.location === 'lost') tag('离家出走', 'is-bad');
       else if (m.location === 'missing') tag('外出失踪', 'is-bad');
       else if (!m.alive) tag('已遇难', 'is-bad');
       else if (m.location === 'expedition') tag('外出中', 'is-ok');
@@ -1570,19 +1676,25 @@
     s1.innerHTML = '<div class="exp-title">① 选择外出成员（疲惫中成员需先休息）</div>';
     const r1 = document.createElement('div');
     r1.className = 'chip-row';
-    for (const m of inside) {
-      const fm = familyMeta(m.id);
-      const tired = !m.mutant && m.fatigueDays > 0;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.disabled = tired && inside.length > 1;
-      b.className = 'pick-chip' + (expDraft.memberId === m.id ? ' active' : '');
-      b.append(portrait(m, 26), fm.short);
-      if (m.mutant) b.append('变异');
-      if (tired) b.append(icon('fatigue', 16), `累${m.fatigueDays}`);
-      else if (fm.stats.carryBonus) b.append('+1');
-      b.addEventListener('click', () => { expDraft.memberId = m.id; render(); });
-      r1.appendChild(b);
+    if (!eligible.length) {
+      r1.appendChild(Object.assign(document.createElement('div'), {
+        className: 'diary-entry is-warn',
+        textContent: '大家都在休息恢复中，暂时没人可派。',
+      }));
+    } else {
+      for (const m of eligible) {
+        const fm = familyMeta(m.id);
+        const tired = !m.mutant && m.fatigueDays > 0;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pick-chip' + (expDraft.memberId === m.id ? ' active' : '');
+        b.append(portrait(m, 26), fm.short);
+        if (m.mutant) b.append('变异');
+        if (tired) b.append(icon('fatigue', 16), `累${m.fatigueDays}`);
+        else if (fm.stats.carryBonus) b.append('+1');
+        b.addEventListener('click', () => { expDraft.memberId = m.id; render(); });
+        r1.appendChild(b);
+      }
     }
     s1.appendChild(r1);
     wrap.appendChild(s1);
@@ -1671,6 +1783,7 @@
 
   function resetJournal() {
     activeTab = 'diary';
+    diaryViewDay = null;
     journalScroll.clear();
     dom.journalContent.scrollTop = 0;
   }
@@ -1720,8 +1833,41 @@
     }, { passive: false });
   }
 
+  // 信息区无法滚动或已到边缘时拦住滚轮和触摸滚动，防止冒泡到外层页面引起回弹。
+  function bindScrollContain(el) {
+    let startY = 0;
+    el.addEventListener('wheel', (event) => {
+      const maxScroll = el.scrollHeight - el.clientHeight;
+      if (maxScroll <= 0) {
+        event.preventDefault();
+        return;
+      }
+      if ((event.deltaY < 0 && el.scrollTop <= 0) || (event.deltaY > 0 && el.scrollTop >= maxScroll)) {
+        event.preventDefault();
+      }
+    }, { passive: false });
+    el.addEventListener('touchstart', (event) => {
+      startY = event.touches[0]?.clientY ?? 0;
+    }, { passive: true });
+    el.addEventListener('touchmove', (event) => {
+      const maxScroll = el.scrollHeight - el.clientHeight;
+      if (maxScroll <= 0) {
+        event.preventDefault();
+        return;
+      }
+      const currentY = event.touches[0]?.clientY ?? startY;
+      const dy = currentY - startY;
+      startY = currentY;
+      if ((dy > 0 && el.scrollTop <= 0) || (dy < 0 && el.scrollTop >= maxScroll - 1)) {
+        event.preventDefault();
+      }
+    }, { passive: false });
+  }
+
   function bindEvents() {
+    document.addEventListener('visibilitychange', syncBunkerMotion);
     bindTapGestures();
+    bindScrollContain(dom.journalContent);
     dom.journalTabs.forEach((btn, index, tabs) => {
       btn.addEventListener('click', () => {
         if (btn.dataset.tab === activeTab) return;
@@ -1767,6 +1913,7 @@
   }
 
   async function init() {
+    prepareBunker(dom.bunkerRoom);
     await loadExternalConfig();
     configure(DATA);
     bindEvents();

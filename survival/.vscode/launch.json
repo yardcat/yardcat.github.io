@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Survival: 启动 server 并打开页面",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/start.mjs",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Survival: 调试前端页面 (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://127.0.0.1:8130/",
+      "webRoot": "${workspaceFolder}"
+    },
+    {
+      "name": "Survival: 打开配置管理工具 (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://127.0.0.1:8130/admin.html",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Survival: 启动本地 server（后台）"
+    }
+  ]
+}

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#3c3a32">
   <title>避难所</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%23628379' stroke='%2339291f' stroke-width='3'/%3E%3Cg fill='none' stroke='%23ffe193' stroke-width='3'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Cpath d='M16 7v18M8 11l16 10M8 21l16-10'/%3E%3C/g%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -26,10 +26,12 @@
 
     <!-- 上半屏：地下室实景 SVG（实时反映成员、变异、宠物与物品） -->
     <section class="bunker-view" aria-label="避难所场景">
-      <svg id="bunker-svg" class="bunker-svg" viewBox="0 0 360 200" role="img" aria-label="地下室">
-        <image href="bunker.svg?v=2" width="360" height="200"></image>
+      <svg id="bunker-svg" class="bunker-svg is-paused" viewBox="0 0 360 200" role="img" aria-label="地下室">
+        <g id="bunker-room" data-src="bunker.svg?v=3" aria-hidden="true"></g>
         <g id="bunker-props"></g>
+        <g id="bunker-shadows" fill="#41261a" opacity=".4" aria-hidden="true"></g>
         <g id="bunker-cast"></g>
+        <g id="bunker-labels" aria-hidden="true"></g>
       </svg>
       <div id="gear-strip" class="gear-strip" aria-label="避难所物品"></div>
     </section>
@@ -165,7 +167,7 @@
   </dialog>
 
   <script src="data.js?v=9"></script>
-  <script src="icons.js?v=4"></script>
-  <script src="game.js?v=19"></script>
+  <script src="icons.js?v=5"></script>
+  <script src="game.js?v=23"></script>
 </body>
 </html>

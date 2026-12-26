@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4efe6">
+  <title>避难所 · 配置管理工具</title>
+  <link rel="stylesheet" href="admin.css?v=10">
+</head>
+<body>
+  <div class="admin-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-title">避难所</span>
+        <span class="brand-pill">配置工坊</span>
+        <span id="conn-badge" class="status-pill is-warn">检测连接中…</span>
+        <span id="dirty-badge" class="status-pill is-dirty" hidden>● 未保存改动</span>
+        <button id="btn-validate" class="status-pill is-ok" type="button">✓ 校验通过</button>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-raw-json" class="tool-btn" type="button">JSON</button>
+        <button id="btn-import" class="tool-btn" type="button">导入</button>
+        <button id="btn-export" class="tool-btn" type="button">导出</button>
+        <button id="btn-reset" class="tool-btn is-danger" type="button">恢复默认</button>
+        <button id="btn-save" class="tool-btn is-primary" type="button" data-symbol="save" data-size="17">保存配置</button>
+        <a class="tool-btn is-gold" href="index.html" target="_blank" rel="noopener">游戏预览</a>
+        <input id="file-import" type="file" accept=".json,application/json" hidden>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <nav class="sidebar" aria-label="配置分类">
+        <button class="nav-btn active" data-tab="config" type="button">
+          <span data-symbol="chart">数值与节奏</span>
+          <span class="nav-count">全局</span>
+        </button>
+        <button class="nav-btn" data-tab="family" type="button">
+          <span data-symbol="family">家庭成员</span>
+          <span class="nav-count" id="cnt-family">0</span>
+        </button>
+        <button class="nav-btn" data-tab="items" type="button">
+          <span data-symbol="soup">经典物品</span>
+          <span class="nav-count" id="cnt-items">0</span>
+        </button>
+        <button class="nav-btn" data-tab="events" type="button">
+          <span data-symbol="event">避难所事件</span>
+          <span class="nav-count" id="cnt-events">0</span>
+        </button>
+        <button class="nav-btn" data-tab="endings" type="button">
+          <span data-symbol="end_rescue">探索与结局</span>
+          <span class="nav-count">2</span>
+        </button>
+      </nav>
+
+      <main id="main-panel" class="main-panel"></main>
+    </div>
+  </div>
+
+  <dialog id="dialog-issues" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>配置引用校验</h3>
+        <button class="close-btn" type="button" data-close>✕</button>
+      </div>
+      <div id="issues-body" class="issues-body"></div>
+    </div>
+  </dialog>
+
+  <dialog id="dialog-json" class="modal">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h3>原始 JSON（config.json）</h3>
+        <button class="close-btn" type="button" data-close>✕</button>
+      </div>
+      <textarea id="raw-json-area" class="json-area" spellcheck="false"></textarea>
+      <div class="modal-foot">
+        <button id="btn-json-copy" class="tool-btn" type="button">复制</button>
+        <button id="btn-json-apply" class="tool-btn is-primary" type="button">应用到当前编辑</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="data.js?v=9"></script>
+  <script src="icons.js?v=5"></script>
+  <script src="admin.js?v=10"></script>
+</body>
+</html>
