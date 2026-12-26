@@ -5,7 +5,7 @@
   const { icon, figure, prepareBunker, createEventArt, withIcons, configure } = window.SurvivalIcons;
   let DATA = DEFAULT_DATA;
   const SAVE_KEY = 'sixty-sec:save';
-  const SAVE_TAG = '2026-12-27-r10'; // 更新版本时改此标记，自动丢弃旧档重开
+  const SAVE_TAG = '2026-12-27-r11'; // 更新版本时改此标记，自动丢弃旧档重开
   const TOP_KEY = 'sixty-sec:top-records'; // 历史排行榜本地缓存，不随版本重置
   const ACH_KEY = 'sixty-sec:achievements'; // 成就与已解锁结局，不随版本重置
   const VEHICLE_KEY = 'sixty-sec:vehicle'; // 跨局保存房车逃生零件
@@ -20,17 +20,31 @@
     { id: 'survivor_10', icon: 'diary', name: '十日煎熬', desc: '单局坚持到第 10 天' },
     { id: 'survivor_20', icon: 'compass', name: '二十日老兵', desc: '单局坚持到第 20 天' },
     { id: 'survivor_30', icon: 'trophy', name: '地下室传奇', desc: '单局坚持到第 30 天' },
+    { id: 'survivor_50', icon: 'trophy', name: '五十日活化石', desc: '单局坚持到第 50 天' },
+    { id: 'rad_clear', icon: 'radio', name: '重见蓝天', desc: '坚持到外部辐射彻底消退' },
     { id: 'first_expedition', icon: 'exp', name: '初探废墟', desc: '首次派人外出探索并平安返回' },
     { id: 'lucky_suitcase', icon: 'suitcase', name: '神秘大箱子', desc: '首次打开手提箱获得物资组合' },
-    { id: 'mutant_mary', icon: 'mary_jane_mutant', name: '绿皮奇迹', desc: '见证女儿 Mary Jane 变异成「绿皮玛丽」' },
+    { id: 'handyman', icon: 'wrench', name: '全能修理工', desc: '使用百科手册修好损坏的装备' },
+    { id: 'mutant_mary', icon: 'mary_jane_mutant', name: '绿皮奇迹', desc: '见证女儿春妮变异成「绿皮玛丽」' },
     { id: 'pet_pancake', icon: 'pancake', name: '旺财入伙', desc: '收养狗狗「旺财」' },
     { id: 'pet_sharikov', icon: 'sharikov', name: '猫王降临', desc: '收养猫咪「招财」' },
+    { id: 'dark_side', icon: 'warning', name: '黑暗面', desc: '在废土中抢劫了无辜的邻居或流浪汉' },
     { id: 'first_win', icon: 'end_rescue', name: '重见天日', desc: '达成任意 1 个胜利结局' },
+    { id: 'win_rescue', icon: 'end_rescue', name: '正规军驾到', desc: '达成「军队破门救援」结局' },
+    { id: 'win_twins', icon: 'end_twins', name: '新社区伙伴', desc: '达成「双胞胎汇合大团圆」结局' },
+    { id: 'win_agent', icon: 'end_agent', name: '绝密护送', desc: '达成「秘密特工撤离」结局' },
+    { id: 'win_scientist', icon: 'radiation', name: '冲向星辰', desc: '达成「疯狂科学家火箭升空」结局' },
+    { id: 'win_cats', icon: 'end_cats', name: '猫王御用铲屎官', desc: '达成「招财猫咪帝国」结局' },
+    { id: 'win_vehicle', icon: 'wrench', name: '废土狂飙', desc: '集齐零件并达成「改装房车逃生」结局' },
     { id: 'all_alive_win', icon: 'celebrate', name: '一个都不能少', desc: '4 名家人全部存活并达成胜利结局' },
     { id: 'hard_win', icon: 'hard', name: '绝境求生', desc: '在「困难」及以上难度达成任意胜利结局' },
     { id: 'grade_s', icon: 'gold', name: 'S 级守门人', desc: '单局综合评级达到 S 级（≥780 分）' },
     { id: 'endings_3', icon: 'flag', name: '多线大师', desc: '累计解锁 3 种不同的胜利结局' },
+    { id: 'endings_all', icon: 'gold', name: '全结局制霸', desc: '累计解锁全部 6 种不同的胜利结局' },
     { id: 'lone_survivor', icon: 'brain', name: '孤胆守门人', desc: '仅剩 1 名家人存活时达成胜利结局' },
+    { id: 'lose_cats', icon: 'sharikov', name: '猫奴惨案', desc: '克隆猫群断汤，触发「被猫咪统治」结局' },
+    { id: 'lose_raiders', icon: 'warning', name: '门户失守', desc: '连续失守触发「被强盗占领」结局' },
+    { id: 'lose_driven', icon: 'door', name: '无家可归', desc: '独自外出未锁门触发「被驱逐」结局' },
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -356,6 +370,7 @@
     }
     const allIds = [...list];
     if (store.endings.length >= 3) allIds.push('endings_3');
+    if (store.endings.length >= 6) allIds.push('endings_all');
     for (const id of allIds) {
       if (!id || store.unlocked[id]) continue;
       const meta = ACHIEVEMENTS.find((a) => a.id === id);
@@ -379,6 +394,7 @@
     if (state.day >= 10) got.push('survivor_10');
     if (state.day >= 20) got.push('survivor_20');
     if (state.day >= 30) got.push('survivor_30');
+    if (state.day >= 50) got.push('survivor_50');
     if (got.length) unlockAchievements(got);
   }
 
@@ -1090,7 +1106,7 @@
     }
     const chosen = pick(weighted);
     state.currentEventId = chosen.id;
-    state.recentEvents = [...state.recentEvents.slice(-5), chosen.id];
+    state.recentEvents = [...state.recentEvents.slice(-15), chosen.id];
   }
 
   function tryMutateMaryJane() {
@@ -1205,7 +1221,10 @@
     }
     if (r.pancakeStep !== undefined) state.pancakeStep = r.pancakeStep;
     if (r.pancakeFail) state.pancakeFailed = true;
-    if (r.twinsFail) state.twinsFailed = true;
+    if (r.twinsFail) {
+      state.twinsFailed = true;
+      unlockAchievements('dark_side');
+    }
     if (r.setCatBranch) {
       state.catBranch = r.setCatBranch;
       state.catRefuses = 0;
@@ -1288,13 +1307,16 @@
     }
 
     if (r.repairAll) {
+      let repairedAny = false;
       for (const [id, it] of Object.entries(DATA.ITEMS)) {
         if (it.repairTo && hasItem(id)) {
           const n = state.items[id];
           removeItem(id, n);
           addItem(it.repairTo, n);
+          repairedAny = true;
         }
       }
+      if (repairedAny) unlockAchievements('handyman');
     }
     if (r.breakChance && hasItem(r.breakChance.item) && !DATA.ITEMS[r.breakChance.item].unbreakable && Math.random() < risk(r.breakChance.chance)) {
       const it = DATA.ITEMS[r.breakChance.item];
@@ -1308,6 +1330,16 @@
     if (r.mutateMaryJane) tryMutateMaryJane();
 
     const inside = aliveInShelter();
+    if (r.healOne) {
+      const target = inside.find((m) => m.sick || m.injured);
+      if (target) {
+        target.sick = false;
+        target.sickDays = 0;
+        target.injured = false;
+        target.injuredDays = 0;
+        addDiary(`[[medkit]] ${familyMeta(target.id).short}的病伤在抢救中彻底痊愈了！`, 'good');
+      }
+    }
     if (r.cureCrazyAll) inside.forEach((m) => { m.crazy = false; m.boredDays = 0; });
     else if (r.cureCrazyOne) {
       const c = inside.find((m) => m.crazy) || inside.find((m) => (m.boredDays || 0) >= 3);
@@ -1693,6 +1725,7 @@
     checkDayAchievements();
     if (!state.radiationSafe && (state.day >= (s.radiationSafeDayMax ?? 30) || (state.day >= (s.radiationSafeDayMin ?? 16) && Math.random() < (s.radiationSafeChance ?? 0.12)))) {
       state.radiationSafe = true;
+      unlockAchievements('rad_clear');
       if (hasItem('radio')) {
         addDiary('[[radio]] 收音机播报：外部辐射已大幅消退！现在不戴防毒面具出门也安全多了。', 'good');
       }
@@ -1727,9 +1760,13 @@
     if (state.day >= 10) endAch.push('survivor_10');
     if (state.day >= 20) endAch.push('survivor_20');
     if (state.day >= 30) endAch.push('survivor_30');
+    if (state.day >= 50) endAch.push('survivor_50');
     if (runRecord.grade === 'S') endAch.push('grade_s');
+    if (endingKey === 'feline_domination') endAch.push('lose_cats');
+    else if (endingKey === 'raider_overrun') endAch.push('lose_raiders');
+    else if (endingKey === 'driven_away') endAch.push('lose_driven');
     if (isWin) {
-      endAch.push('first_win');
+      endAch.push('first_win', `win_${endingKey}`);
       if (runRecord.survivors === DATA.FAMILY.length) endAch.push('all_alive_win');
       if (runRecord.survivors === 1) endAch.push('lone_survivor');
       if (['hard', 'nightmare', 'tsar_bomba'].includes(currentDiff().id) || ['困难', '噩梦', '炼狱'].includes(currentDiff().name)) {
@@ -2276,6 +2313,7 @@
         if (m.sick) tag('生病', 'is-bad', 'sick');
         if (m.injured) tag('受伤', 'is-bad', 'injured');
         if (m.crazy) tag('崩溃', 'is-bad', 'crazy');
+        else if (!m.mutant && (m.boredDays || 0) >= Math.max(1, (s.boredDaysToCrazy ?? 8) - 1)) tag('不安', 'is-bad', 'crazy');
         else if (!m.mutant && (m.boredDays || 0) >= (s.boredDaysToWarn ?? 5)) tag('无聊', 'is-tired', 'crazy');
         if (!states.children.length) tag('健康', 'is-ok');
       }

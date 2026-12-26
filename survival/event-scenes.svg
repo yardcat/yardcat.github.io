@@ -1784,6 +1784,581 @@
       <use href="#art-beam" transform="translate(56 166) rotate(-37) scale(.83)"/>
       <use href="#art-edge"/>
     </g>
+    <!-- 48 个新增独立事件简图（沿用公共组件与暖墨线画风） -->
+    <!-- 1. 老太太借水 -->
+    <g id="story-elderly_neighbor_tea">
+      <use href="#art-road"/>
+      <use href="#art-jamb" transform="translate(-10)"/><use href="#art-jamb" transform="translate(360) scale(-.67 1)"/>
+      <path d="M126 205q-6-72 54-76 62-4 72 76Z" fill="#8b7d72" stroke-width="3"/>
+      <circle cx="180" cy="86" r="28" fill="#e5b895" stroke-width="3"/>
+      <path d="M150 82q2-34 30-35 30-1 30 34-12-10-30-10-18 0-30 11Z" fill="#d9d4cb" stroke-width="2.5"/>
+      <circle cx="180" cy="48" r="11" fill="#d9d4cb" stroke-width="2.5"/>
+      <path d="M167 86h8m18 0h8m-20 14q9 6 18 0" stroke-width="2.5"/>
+      <use href="#art-bottle" transform="translate(242 146) rotate(12) scale(.8)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 2. 小学老师借桌游 -->
+    <g id="story-teacher_books">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <use href="#art-card" transform="translate(105 128) rotate(-14) scale(1.1)"/>
+      <use href="#art-card" transform="translate(142 132) rotate(10) scale(1.05)"/>
+      <rect x="200" y="96" width="96" height="62" rx="6" fill="#5e4b3c" stroke-width="3"/>
+      <path d="M212 108h72v38h-72z" fill="#e9cf97" stroke-width="1.8"/>
+      <path d="M212 127h72M236 108v38M260 108v38" stroke="#6b5138" stroke-width="1.6"/>
+      <circle cx="224" cy="117" r="6" fill="#c94b3b"/><circle cx="248" cy="136" r="6" fill="#4f6d8a"/><circle cx="272" cy="117" r="6" fill="#c94b3b"/>
+      <use href="#art-glint" transform="translate(182 70)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 3. 末日邮差 -->
+    <g id="story-mailman_letter">
+      <use href="#art-road"/>
+      <use href="#art-clouds" opacity=".5"/>
+      <g transform="translate(180 106) rotate(-6)">
+        <rect x="-78" y="-44" width="156" height="88" rx="6" fill="#f7e8bd" stroke-width="3"/>
+        <path d="M-78-44 0 8 78-44" fill="#ecd59a" stroke-width="3"/>
+        <circle cx="48" cy="-22" r="14" fill="#c4563d" stroke-width="2"/>
+        <path d="M-60 22h52m-52 10h36" stroke="#8d6b47" stroke-width="2.5"/>
+      </g>
+      <use href="#art-star" transform="translate(86 58) scale(.8)" class="ev-pulse"/>
+      <use href="#art-bottle" transform="translate(292 146) rotate(8) scale(.78)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 4. 街区守望队 -->
+    <g id="story-neighborhood_watch">
+      <use href="#art-night"/>
+      <g fill="#424d54" stroke="#231c24" stroke-width="2.5">
+        <circle cx="115" cy="96" r="18"/><path d="M84 185q4-62 31-62t31 62Z"/>
+        <circle cx="180" cy="88" r="20"/><path d="M146 185q4-68 34-68t34 68Z"/>
+        <circle cx="245" cy="96" r="18"/><path d="M214 185q4-62 31-62t31 62Z"/>
+      </g>
+      <path d="M180 68v80m-65-52l-30-30" stroke="#e6c478" stroke-width="3"/>
+      <use href="#art-lock" transform="translate(180 144) scale(.78)"/>
+      <use href="#art-beam" transform="translate(274 140) rotate(-32) scale(.7)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 5. 疯癫理发师 -->
+    <g id="story-barber_scissors">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <g transform="translate(180 96) rotate(-18)">
+        <path d="M-46-24 44 18M-46 24 44-18" stroke="#cfd3ca" stroke-width="7"/>
+        <path d="M-46-24 44 18M-46 24 44-18" stroke="#39291f" stroke-width="2.2"/>
+        <circle cx="-54" cy="-28" r="14" fill="none" stroke="#c85a40" stroke-width="5"/>
+        <circle cx="-54" cy="28" r="14" fill="none" stroke="#c85a40" stroke-width="5"/>
+      </g>
+      <use href="#art-tin" transform="translate(88 142) rotate(-8) scale(.9)"/>
+      <use href="#art-note" transform="translate(268 72) rotate(12)" class="ev-float"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 6. 门外可疑背包 -->
+    <g id="story-lost_backpack_door">
+      <use href="#art-gate"/>
+      <g transform="translate(180 132)">
+        <rect x="-46" y="-52" width="92" height="96" rx="18" fill="#6f8054" stroke-width="3"/>
+        <path d="M-24-52v-16q24-12 48 0v16" fill="none" stroke-width="5"/>
+        <rect x="-32" y="-10" width="64" height="36" rx="8" fill="#8b9c6a" stroke-width="2.5"/>
+        <path d="M-32 4h64M0-10v14" stroke-width="2.5"/>
+      </g>
+      <use href="#art-beam" transform="translate(76 156) rotate(-28) scale(.75)"/>
+      <use href="#art-glint" transform="translate(232 92)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 7. 逃难父子 -->
+    <g id="story-refugee_water_plea">
+      <use href="#art-road"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity=".18"/>
+      <use href="#art-jamb" transform="translate(-10)"/><use href="#art-jamb" transform="translate(360) scale(-.67 1)"/>
+      <circle cx="152" cy="82" r="24" fill="#d8a27c" stroke-width="3"/>
+      <path d="M112 200q0-84 40-84t40 84Z" fill="#69756d" stroke-width="3"/>
+      <circle cx="218" cy="116" r="18" fill="#e6b692" stroke-width="3"/>
+      <path d="M190 200q0-60 28-60t28 60Z" fill="#b87e52" stroke-width="3"/>
+      <use href="#art-bottle" transform="translate(274 148) rotate(-10) scale(.85)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 8. 黑市换物摊 -->
+    <g id="story-bunker_swap_meet">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <path d="M24 44h312l-18 28H42Z" fill="#b65239" stroke-width="3"/>
+      <path d="M72 44 62 72M120 44l-4 28M180 44v28M240 44l4 28M288 44l10 28" stroke="#f4ddaa" stroke-width="5"/>
+      <use href="#art-tin" transform="translate(92 140) scale(.95)"/>
+      <use href="#art-bottle" transform="translate(160 138) scale(.95)"/>
+      <use href="#art-lock" transform="translate(226 140) scale(.95)"/>
+      <use href="#art-gear" transform="translate(286 142) scale(.85)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 9. 拾荒电子商贩 -->
+    <g id="story-black_market_radio">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#231f38" opacity=".2"/>
+      <use href="#art-desk"/>
+      <use href="#art-radio" transform="translate(122 126) rotate(-6) scale(.9)"/>
+      <g transform="translate(256 122) rotate(8)">
+        <circle r="34" fill="#5e6b61" stroke-width="3"/>
+        <circle cx="-12" cy="-6" r="10" fill="#a8d5ac" stroke-width="2.5"/>
+        <circle cx="12" cy="-6" r="10" fill="#a8d5ac" stroke-width="2.5"/>
+        <rect x="-12" y="12" width="24" height="22" rx="6" fill="#3d4741" stroke-width="2.5"/>
+      </g>
+      <use href="#art-waves" transform="translate(116 54) rotate(-90) scale(.5)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 10. 伪慈善骗子 -->
+    <g id="story-charity_scammer">
+      <use href="#art-gate"/>
+      <use href="#art-sign" transform="translate(180 76) scale(1.1)" class="ev-pulse"/>
+      <g transform="translate(180 144)">
+        <rect x="-56" y="-22" width="112" height="44" rx="6" fill="#f3dfb0" stroke-width="3"/>
+        <path d="M-36-2h72M-20 10h40" stroke="#7c563a" stroke-width="3"/>
+      </g>
+      <use href="#art-tin" transform="translate(88 150) rotate(-12) scale(.85)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 11. 双尾浣熊 -->
+    <g id="story-mutant_raccoon">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <g transform="translate(194 128)">
+        <path d="M36 10q36-18 32-44-16 0-24 22m-4 28q42-4 50-30-16-4-32 14" fill="#6b6e70" stroke-width="3"/>
+        <ellipse cx="-10" cy="14" rx="44" ry="30" fill="#828588" stroke-width="3"/>
+        <circle cx="-46" cy="-10" r="24" fill="#828588" stroke-width="3"/>
+        <path d="M-66-14q20-12 40 0v12q-20 10-40 0Z" fill="#2b2d30"/>
+        <circle cx="-54" cy="-8" r="3.5" fill="#fff3a8" stroke="none"/>
+        <circle cx="-36" cy="-8" r="3.5" fill="#fff3a8" stroke="none"/>
+      </g>
+      <use href="#art-tin" transform="translate(106 146) rotate(-16) scale(.9)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 12. 红色行军蚁 -->
+    <g id="story-mutant_ants">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <g fill="#a33327" stroke="#2c1714" stroke-width="2">
+        <ellipse cx="64" cy="152" rx="11" ry="7"/><ellipse cx="80" cy="148" rx="8" ry="6"/><circle cx="91" cy="146" r="5"/>
+        <ellipse cx="144" cy="140" rx="12" ry="8"/><ellipse cx="161" cy="136" rx="8" ry="6"/><circle cx="173" cy="134" r="5"/>
+        <ellipse cx="222" cy="156" rx="11" ry="7"/><ellipse cx="238" cy="152" rx="8" ry="6"/><circle cx="250" cy="150" r="5"/>
+        <ellipse cx="288" cy="132" rx="12" ry="8"/><ellipse cx="305" cy="128" rx="8" ry="6"/><circle cx="316" cy="126" r="5"/>
+      </g>
+      <use href="#art-tin" transform="translate(182 98) scale(1.1)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 13. 发光荧光蘑菇 -->
+    <g id="story-mutant_mushrooms">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#18272b" opacity=".46"/>
+      <use href="#art-desk"/>
+      <g class="ev-pulse">
+        <path d="M126 142v-42m54 42v-64m58 64v-36" stroke="#d5f7b4" stroke-width="11"/>
+        <path d="M88 106q38-46 76 0Z" fill="#77ef8b" stroke-width="2.5"/>
+        <path d="M128 84q52-66 104 0Z" fill="#5ce1b8" stroke-width="3"/>
+        <path d="M206 112q32-38 64 0Z" fill="#9df76b" stroke-width="2.5"/>
+      </g>
+      <use href="#art-glint" transform="translate(178 42)" class="ev-float"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 14. 巨型飞蛾 -->
+    <g id="story-basement_moths">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#211d2a" opacity=".4"/>
+      <circle cx="180" cy="70" r="66" fill="url(#art-lamp)" stroke="none"/>
+      <circle cx="180" cy="64" r="18" fill="#fff6b8" stroke-width="2.5"/>
+      <path d="M180 0v46" stroke-width="3"/>
+      <g class="ev-float" fill="#8f7c66" stroke="#2c221d" stroke-width="2.2">
+        <path d="M106 86q-34-26-44 10 24 18 44 0Zm0 0q34-26 44 10-24 18-44 0Z"/>
+        <path d="M254 96q-30-22-38 8 20 14 38 0Zm0 0q30-22 38 8-20 14-38 0Z"/>
+        <path d="M196 132q-24-18-32 6 18 12 32 0Zm0 0q24-18 32 6-18 12-32 0Z"/>
+      </g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 15. 变异苍蝇 -->
+    <g id="story-mutant_flies">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <use href="#art-bottle" transform="translate(180 132) scale(1.25)"/>
+      <g class="ev-drift" fill="#2b2f31" stroke="#18181a" stroke-width="1.8">
+        <circle cx="122" cy="74" r="7"/><ellipse cx="114" cy="68" rx="9" ry="4" fill="#d9eef2" opacity=".8"/>
+        <circle cx="242" cy="68" r="8"/><ellipse cx="251" cy="62" rx="10" ry="4" fill="#d9eef2" opacity=".8"/>
+        <circle cx="164" cy="46" r="6"/><ellipse cx="157" cy="41" rx="8" ry="3.5" fill="#d9eef2" opacity=".8"/>
+        <circle cx="222" cy="108" r="6.5"/><ellipse cx="230" cy="102" rx="8" ry="3.5" fill="#d9eef2" opacity=".8"/>
+      </g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 16. 脚环信鸽 -->
+    <g id="story-stray_pigeon">
+      <use href="#art-wall"/>
+      <use href="#art-vent" transform="translate(180 86) scale(.92)"/>
+      <g transform="translate(190 128)">
+        <path d="M-24 12q16-34 52-24 18 6 20 26-26 24-72 22Z" fill="#b7c0c7" stroke-width="3"/>
+        <circle cx="-26" cy="-4" r="14" fill="#9eaab3" stroke-width="3"/>
+        <path d="M-40-4l-14 4 14 4Z" fill="#e5a646" stroke-width="2"/>
+        <path d="M2 18v18m12-18v18" stroke="#c86852" stroke-width="3"/>
+        <rect x="-4" y="28" width="12" height="8" rx="2" fill="#f7e39c" stroke-width="1.6"/>
+      </g>
+      <use href="#art-paper" transform="translate(96 142) rotate(-14) scale(.42)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 17. 霓虹甲虫 -->
+    <g id="story-glowing_beetle">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#182132" opacity=".38"/>
+      <use href="#art-desk"/>
+      <g transform="translate(180 120)" class="ev-pulse">
+        <path d="M-22-18l-28-14m28 24l-32 4m32 16l-24 20M22-18l28-14m-28 24l32 4m-32 16l24 20" stroke="#76f7d2" stroke-width="3.5"/>
+        <ellipse rx="28" ry="38" fill="#32dfbc" stroke-width="3"/>
+        <path d="M0-36v74" stroke="#184a45" stroke-width="2.5"/>
+        <circle cy="-36" r="14" fill="#59ffd6" stroke-width="2.5"/>
+      </g>
+      <use href="#art-glint" transform="translate(142 74)" class="ev-float"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 18. 下水道变异巨蟹 -->
+    <g id="story-sewer_crab">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <g transform="translate(180 122)">
+        <path d="M-54 6q-34-18-40-44m94 44q34-18 40-44" stroke="#b9442e" stroke-width="10"/>
+        <circle cx="-90" cy="-42" r="20" fill="#d4583b" stroke-width="3"/>
+        <circle cx="90" cy="-42" r="20" fill="#d4583b" stroke-width="3"/>
+        <path d="M-98-52l12 10-12 10M98-52l-12 10 12 10" stroke="#39291f" stroke-width="3"/>
+        <ellipse rx="58" ry="34" fill="#d4583b" stroke-width="3.5"/>
+        <circle cx="-20" cy="-26" r="6" fill="#ffdf7a"/><circle cx="20" cy="-26" r="6" fill="#ffdf7a"/>
+      </g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 19. 叼罐野猫 -->
+    <g id="story-stray_cat_visit">
+      <use href="#art-gate"/>
+      <g color="#8e8983" transform="translate(158 176) scale(.78)"><use href="#art-cat"/></g>
+      <use href="#art-tin" transform="translate(226 150) rotate(12) scale(.86)"/>
+      <use href="#art-glint" transform="translate(228 112)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 20. 备用发电机短路 -->
+    <g id="story-generator_flicker">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#1b1824" opacity=".48"/>
+      <rect x="108" y="80" width="144" height="86" rx="10" fill="#63706a" stroke-width="3.5"/>
+      <use href="#art-gear" transform="translate(160 124) scale(.9)"/>
+      <path d="M222 66l-18 32h20l-14 34" stroke="#ffe46b" stroke-width="5" class="ev-pulse"/>
+      <use href="#art-wrench" transform="translate(284 128) rotate(28) scale(.85)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 21. 天花板裂缝 -->
+    <g id="story-ceiling_crack">
+      <use href="#art-wall"/>
+      <path d="M60 0l26 34-14 22 36 30M218 0l-18 28 24 22-30 34 12 18" stroke="#2d1e19" stroke-width="4"/>
+      <g fill="#a6907c" stroke="#39291f" stroke-width="2.2">
+        <path d="M126 146l18-16 20 12-6 20-26 2Z"/>
+        <path d="M206 160l14-12 16 10-8 14-18-2Z"/>
+        <path d="M168 110l12-10 10 12-12 8Z" class="ev-drift"/>
+      </g>
+      <use href="#art-tin" transform="translate(88 158) rotate(-18) scale(.82)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 22. 核冬天寒潮 -->
+    <g id="story-cold_snap">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#6eb4d6" opacity=".36"/>
+      <path d="M0 0h360v26q-26 20-48 4t-48 8-48-6-48 10-48-8-48 6T0 26Z" fill="#d9f2fa" stroke="#538ba6" stroke-width="2.5"/>
+      <g stroke="#e9fbff" stroke-width="3" class="ev-drift">
+        <path d="M90 66v28m-14-14h28M196 92v32m-16-16h32M276 62v26m-13-13h26"/>
+      </g>
+      <use href="#art-temp" transform="translate(180 128) scale(.95)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 23. 黑色酸雨 -->
+    <g id="story-acid_rain_vent">
+      <use href="#art-wall"/>
+      <use href="#art-vent" transform="translate(180 70) scale(.95)"/>
+      <g stroke="#6ed44b" stroke-width="4" class="ev-drift">
+        <path d="M138 118v26M162 126v24M188 118v30M214 126v22"/>
+      </g>
+      <ellipse cx="180" cy="172" rx="76" ry="14" fill="#6ed44b" opacity=".68" stroke="#39291f" stroke-width="2.2"/>
+      <use href="#art-sign" transform="translate(292 142) scale(.62)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 24. 辐射尘暴 -->
+    <g id="story-rust_dust_storm">
+      <use href="#art-road"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#a84e2e" opacity=".46"/>
+      <g stroke="#f0ad6b" stroke-width="5" opacity=".75" class="ev-drift">
+        <path d="M-20 56q90-18 180 0t200-4M-30 98q100-14 200 6t210-6M-20 142q95-16 190 4t210-4"/>
+      </g>
+      <use href="#art-sign" transform="translate(180 116) scale(1.05)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 25. 发霉床垫 -->
+    <g id="story-damp_mattress">
+      <use href="#art-wall"/>
+      <g transform="translate(180 132)">
+        <rect x="-112" y="-26" width="224" height="58" rx="14" fill="#b8a894" stroke-width="3"/>
+        <path d="M-112 2q112-10 224 0" stroke="#7d6e5d" stroke-width="2"/>
+        <circle cx="-48" cy="-8" r="14" fill="#d9e0cc" opacity=".82"/>
+        <circle cx="24" cy="4" r="18" fill="#c7d4b8" opacity=".82"/>
+        <circle cx="72" cy="-10" r="11" fill="#e0e6d5" opacity=".82"/>
+      </g>
+      <use href="#art-mold" transform="translate(180 86) scale(.65)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 26. 储物架坍塌 -->
+    <g id="story-broken_shelf">
+      <use href="#art-wall"/>
+      <g transform="translate(180 120) rotate(14)">
+        <rect x="-94" y="-58" width="188" height="14" fill="#8b5a36" stroke-width="3"/>
+        <rect x="-94" y="-8" width="188" height="14" fill="#8b5a36" stroke-width="3"/>
+        <path d="M-82-58v104M82-58v104" stroke="#5d3a22" stroke-width="7"/>
+      </g>
+      <use href="#art-tin" transform="translate(116 156) rotate(-42) scale(.86)"/>
+      <use href="#art-bottle" transform="translate(244 152) rotate(56) scale(.86)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 27. 紫绿毒雾 -->
+    <g id="story-toxic_fog">
+      <use href="#art-gate"/>
+      <g stroke="none" class="ev-drift" opacity=".72">
+        <ellipse cx="86" cy="148" rx="92" ry="44" fill="#6f468a"/>
+        <ellipse cx="220" cy="136" rx="108" ry="50" fill="#52b86d"/>
+        <ellipse cx="150" cy="168" rx="124" ry="38" fill="#86e878"/>
+      </g>
+      <use href="#art-sign" transform="translate(180 90) scale(.92)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 28. 半夜高烧急救 -->
+    <g id="story-medical_emergency">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#2c1922" opacity=".32"/>
+      <use href="#art-desk"/>
+      <use href="#art-med" transform="translate(180 120) scale(1.45)"/>
+      <use href="#art-temp" transform="translate(86 112) scale(.86)"/>
+      <use href="#art-glint" transform="translate(268 78)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 29. 孩子噩梦 -->
+    <g id="story-timmy_nightmare">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#1e223d" opacity=".46"/>
+      <use href="#art-bubble" transform="translate(180 86) scale(1.2)"/>
+      <path d="M150 96q30-42 60 0" fill="#d9573b" stroke-width="2.5"/>
+      <path d="M180 96v-26" stroke="#d9573b" stroke-width="7"/>
+      <use href="#art-note" transform="translate(88 128) rotate(-14)" class="ev-float"/>
+      <use href="#art-beam" transform="translate(274 146) rotate(-26) scale(.7)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 30. 分水争执 -->
+    <g id="story-family_argument">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <use href="#art-bottle" transform="translate(180 122) scale(1.2)"/>
+      <path d="M84 82l26 16m-22 18 28-2m160-32-26 16m22 18-28-2" stroke="#d94e34" stroke-width="5" class="ev-pulse"/>
+      <use href="#art-star" transform="translate(120 62) scale(.62)"/>
+      <use href="#art-star" transform="translate(242 62) scale(.62)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 31. 春妮末日日记 -->
+    <g id="story-mary_jane_diary">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <g transform="translate(180 118) rotate(-5)">
+        <rect x="-66" y="-48" width="132" height="96" rx="8" fill="#c97252" stroke-width="3"/>
+        <rect x="-56" y="-40" width="112" height="80" rx="4" fill="#fbf0cc" stroke-width="2"/>
+        <path d="M-40-20h80m-80 14h64m-64 14h72m-72 14h44" stroke="#7d6044" stroke-width="2.5"/>
+      </g>
+      <use href="#art-tin" transform="translate(284 142) rotate(12) scale(.86)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 32. 旧相册 -->
+    <g id="story-old_photo_album">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <g transform="translate(180 118) rotate(3)">
+        <rect x="-86" y="-48" width="172" height="96" rx="6" fill="#7a4c32" stroke-width="3"/>
+        <rect x="-74" y="-38" width="66" height="76" fill="#f7e8c2" stroke-width="2"/>
+        <rect x="8" y="-38" width="66" height="76" fill="#f7e8c2" stroke-width="2"/>
+        <circle cx="-41" cy="-8" r="14" fill="#f2bd5c" stroke="none"/>
+        <path d="M-74 20l22-18 18 12 26-14v38h-66Z" fill="#78a66a" stroke="none"/>
+        <path d="M22-14h38m-38 14h38m-38 14h26" stroke="#a68868" stroke-width="3"/>
+      </g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 33. 家人生日 -->
+    <g id="story-birthday_memory">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <use href="#art-tin" transform="translate(180 132) scale(1.26)"/>
+      <path d="M180 98V68" stroke="#f5f0da" stroke-width="6"/>
+      <path d="M180 48q12 12 0 22-12-10 0-22Z" fill="#ffd95c" stroke="#e07428" stroke-width="2" class="ev-pulse"/>
+      <use href="#art-star" transform="translate(110 74) scale(.75)" class="ev-float"/>
+      <use href="#art-star" transform="translate(250 74) scale(.75)" class="ev-float"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 34. 停电皮影戏 -->
+    <g id="story-shadow_puppet_night">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#181624" opacity=".52"/>
+      <circle cx="196" cy="94" r="78" fill="url(#art-lamp)" stroke="none"/>
+      <path d="M168 120q-12-26 14-36 10-24 22-4 28-6 18 22 14 14-14 26Z" fill="#291e21" opacity=".82" stroke="none"/>
+      <use href="#art-beam" transform="translate(88 148) rotate(-24) scale(.8)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 35. 扑克锦标赛 -->
+    <g id="story-card_tournament">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <use href="#art-card" transform="translate(118 118) rotate(-22) scale(1.32)"/>
+      <use href="#art-card" transform="translate(180 104) scale(1.4)"/>
+      <use href="#art-card" transform="translate(242 118) rotate(22) scale(1.32)"/>
+      <use href="#art-star" transform="translate(180 42) scale(.8)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 36. 跳棋复仇战 -->
+    <g id="story-checkers_rematch">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <g transform="translate(180 120)">
+        <rect x="-86" y="-44" width="172" height="88" rx="6" fill="#5e412d" stroke-width="3"/>
+        <path d="M-74-32h148v64H-74Z" fill="#eed7a1" stroke-width="2"/>
+        <path d="M-74 0h148M-24-32v64M24-32v64" stroke="#6f4f36" stroke-width="2"/>
+        <circle cx="-49" cy="-16" r="10" fill="#c94634"/><circle cx="0" cy="-16" r="10" fill="#c94634"/>
+        <circle cx="0" cy="16" r="10" fill="#3b5e82"/><circle cx="49" cy="16" r="10" fill="#3b5e82"/>
+      </g>
+      <use href="#art-glint" transform="translate(180 56)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 37. 口琴摇篮曲 -->
+    <g id="story-harmonica_lullaby">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#23223a" opacity=".32"/>
+      <use href="#art-desk"/>
+      <g transform="translate(180 126) rotate(-10)">
+        <rect x="-74" y="-18" width="148" height="36" rx="8" fill="#d8b979" stroke-width="3"/>
+        <path d="M-54-6h12v12h-12zm22 0h12v12h-12zm22 0h12v12h-12zm22 0h12v12h-12zm22 0h12v12h-12z" fill="#3c2d23"/>
+      </g>
+      <g class="ev-float">
+        <use href="#art-note" transform="translate(120 72) rotate(-12)"/>
+        <use href="#art-note" transform="translate(232 58) rotate(14) scale(.86)"/>
+      </g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 38. 水管低语 -->
+    <g id="story-whispering_pipes">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#1e2230" opacity=".4"/>
+      <path d="M64 0v200M296 0v200M64 96h232" stroke="#7c8782" stroke-width="20"/>
+      <path d="M64 0v200M296 0v200M64 96h232" stroke="#39291f" stroke-width="3"/>
+      <use href="#art-waves" transform="translate(180 72) rotate(-90) scale(.66)" class="ev-pulse"/>
+      <use href="#art-note" transform="translate(180 132) scale(.85)" class="ev-float"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 39. 1985 时间胶囊 -->
+    <g id="story-time_capsule">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <g transform="translate(180 116) rotate(-4)">
+        <rect x="-70" y="-34" width="140" height="68" rx="14" fill="#929e96" stroke-width="3"/>
+        <path d="M-24-34v68M24-34v68" stroke="#535d58" stroke-width="3"/>
+        <rect x="-18" y="-12" width="36" height="24" rx="4" fill="#f7e3a8" stroke-width="2"/>
+        <path d="M-10 0h20" stroke="#7a5638" stroke-width="3"/>
+      </g>
+      <use href="#art-glint" transform="translate(248 68)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 40. 笑脸木箱 -->
+    <g id="story-mysterious_package">
+      <use href="#art-gate"/>
+      <g transform="translate(180 126)">
+        <rect x="-54" y="-44" width="108" height="88" rx="6" fill="#c99357" stroke-width="3.5"/>
+        <path d="M-54-20h108" stroke="#7a4c28" stroke-width="3"/>
+        <circle cx="-18" cy="6" r="5" fill="#39291f"/><circle cx="18" cy="6" r="5" fill="#39291f"/>
+        <path d="M-22 20q22 20 44 0" stroke="#39291f" stroke-width="3.5"/>
+      </g>
+      <use href="#art-glint" transform="translate(246 72)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 41. 塔罗预言卡 -->
+    <g id="story-fortune_teller_voice">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#2c1d42" opacity=".36"/>
+      <use href="#art-desk"/>
+      <g transform="translate(180 112) rotate(5)">
+        <rect x="-38" y="-56" width="76" height="112" rx="8" fill="#51366e" stroke-width="3"/>
+        <rect x="-30" y="-48" width="60" height="96" rx="4" fill="#fae6ad" stroke-width="2"/>
+        <circle r="18" fill="#f7c454" stroke-width="2"/>
+        <use href="#art-star" transform="scale(.78)"/>
+      </g>
+      <use href="#art-glint" transform="translate(116 66)" class="ev-float"/>
+      <use href="#art-glint" transform="translate(248 82)" class="ev-float"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 42. 门外小丑 -->
+    <g id="story-clown_outside">
+      <use href="#art-gate"/>
+      <circle cx="180" cy="100" r="46" fill="#fff0d8" stroke-width="3.5"/>
+      <circle cx="128" cy="88" r="18" fill="#d94634" stroke-width="2.5"/>
+      <circle cx="232" cy="88" r="18" fill="#d94634" stroke-width="2.5"/>
+      <circle cx="164" cy="92" r="5" fill="#2b2126"/><circle cx="196" cy="92" r="5" fill="#2b2126"/>
+      <circle cx="180" cy="106" r="10" fill="#d94634" stroke-width="2"/>
+      <path d="M154 118q26 24 52 0" stroke="#c4332b" stroke-width="5"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 43. 午夜冰霜敲门 -->
+    <g id="story-ghost_knock">
+      <use href="#art-gate"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#6398bd" opacity=".36"/>
+      <circle cx="180" cy="104" r="38" fill="#dff5ff" opacity=".78" stroke="#85bfd9" stroke-width="3" class="ev-pulse"/>
+      <path d="M180 66v76M142 104h76" stroke="#ffffff" stroke-width="3"/>
+      <use href="#art-beam" transform="translate(88 152) rotate(-28) scale(.75)"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 44. 后院麦田怪圈 -->
+    <g id="story-ufo_crop_circle">
+      <use href="#art-night"/>
+      <ellipse cx="180" cy="150" rx="118" ry="28" fill="none" stroke="#a6ff78" stroke-width="5" class="ev-pulse"/>
+      <ellipse cx="180" cy="150" rx="68" ry="16" fill="none" stroke="#d5ff94" stroke-width="3"/>
+      <use href="#art-tin" transform="translate(180 144) scale(.86)"/>
+      <use href="#art-ship" transform="translate(180 56) scale(.62)" class="ev-drift"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 45. 半夜撬锁窃贼 -->
+    <g id="story-raider_night_lock">
+      <use href="#art-gate"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#181928" opacity=".42"/>
+      <use href="#art-lock" transform="translate(180 106) scale(1.25)"/>
+      <path d="M98 118l56-10 12 8m-70 16 58-14" stroke="#d9d5c5" stroke-width="4"/>
+      <use href="#art-sign" transform="translate(268 134) scale(.68)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 46. 深夜诗朗诵 -->
+    <g id="story-radio_static_poem">
+      <use href="#art-wall"/>
+      <path d="M0 0h360v200H0Z" stroke="none" fill="#23243f" opacity=".36"/>
+      <use href="#art-desk"/>
+      <use href="#art-radio" transform="translate(180 128) scale(.96)"/>
+      <use href="#art-note" transform="translate(106 72) rotate(-14)" class="ev-float"/>
+      <use href="#art-glint" transform="translate(254 64)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 47. 地下老摇滚电台 -->
+    <g id="story-radio_music_hour">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <use href="#art-radio" transform="translate(160 126) scale(1.04)"/>
+      <g class="ev-float">
+        <use href="#art-note" transform="translate(264 78) rotate(12) scale(1.2)"/>
+        <use href="#art-note" transform="translate(88 86) rotate(-18) scale(1.05)"/>
+        <use href="#art-star" transform="translate(284 128) scale(.7)"/>
+      </g>
+      <use href="#art-edge"/>
+    </g>
+    <!-- 48. 避难所连线交流 -->
+    <g id="story-radio_survivor_story">
+      <use href="#art-wall"/>
+      <use href="#art-desk"/>
+      <use href="#art-radio" transform="translate(120 126) scale(.92)"/>
+      <use href="#art-wrench" transform="translate(252 122) rotate(22) scale(.95)"/>
+      <use href="#art-gear" transform="translate(288 148) scale(.72)"/>
+      <use href="#art-waves" transform="translate(120 62) rotate(-90) scale(.6)" class="ev-pulse"/>
+      <use href="#art-edge"/>
+    </g>
     <!-- 本地自定义事件 -->
     <g id="story-custom">
       <use href="#art-wall"/>

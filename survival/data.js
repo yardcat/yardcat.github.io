@@ -11,7 +11,7 @@ window.SURVIVAL_DATA = {
       supplyWater: 1,
       supplySoup: 1,
       gearCount: 6,
-      mustIncludeItems: ['gas_mask', 'radio'],
+      mustIncludeItems: [],
       riskyPenalty: 'injured',
     },
     // 核心生存生理与事件参数（全部可在 admin.html 中控制）
@@ -365,7 +365,7 @@ window.SURVIVAL_DATA = {
     ],
   },
 
-  // 完整避难所事件池（严格顺序事件链、双宠互斥、招财三分支互斥、双胞胎黑暗面锁定、跨局房车逃生、外星/广播/军方补充任务，共 57 个）
+  // 完整避难所事件池（105 个独立事件：随机指派军方链/真假敲门、双胞胎4步+黑暗面、双宠互斥、招财3分支+猫咪克隆潮、跨局房车、外星/广播/邻居/生物/灾害/家庭心理）
   EVENTS: [
     // --- 军队救援线：0→1 建联 → 从 5 个随机指派任务中完成任意 2 个（1→3） → army_knock 真假敲门（3→4） ---
     {
@@ -710,7 +710,7 @@ window.SURVIVAL_DATA = {
       choices: [
         { id: 'spray', label: '用杀虫剂全屋喷射', needItem: 'bug_spray', result: { log: '虫群瞬间退散，食物保住了！' } },
         { id: 'book', label: '拿百科手册一顿拍', needItem: 'book', result: { log: '拍跑了大半蟑螂（手册依然完好无损）。' } },
-        { id: 'ignore', label: '捂耳朵不管了', result: { log: '蟑螂啃坏了罐头汤，还有人吓病了。', loseSupply: { soup: 2 }, sickRandomChance: 0.35, crazyChance: 0.25 } },
+        { id: 'ignore', label: '捂耳朵不管了', result: { log: '蟑螂啃坏了罐头汤，还有人被虫子吓病了——甚至可能沾上辐射虫毒。', loseSupply: { soup: 2 }, sickRandomChance: 0.35, crazyChance: 0.25, mutateMaryJane: true } },
       ],
     },
     {
@@ -720,7 +720,7 @@ window.SURVIVAL_DATA = {
       choices: [
         { id: 'spray', label: '喷杀虫剂驱赶', needItem: 'bug_spray', result: { log: '蜘蛛抽搐两下钻回通风管了。' } },
         { id: 'axe', label: '抄斧头果断解决', needItem: 'axe', result: { log: '一斧下去干净利落！', breakChance: { item: 'axe', chance: 0.2 } } },
-        { id: 'leave', label: '装没看见绕着走', result: { log: '大家整晚睡不着，有人崩溃并被咬伤。', injureRandomChance: 0.35, crazyChance: 0.3 } },
+        { id: 'leave', label: '装没看见绕着走', result: { log: '大家整晚睡不着，有人崩溃并被变异蜘蛛咬了一口！', injureRandomChance: 0.35, crazyChance: 0.3, mutateMaryJane: true } },
       ],
     },
     {
@@ -987,6 +987,495 @@ window.SURVIVAL_DATA = {
         { id: 'mark_axe', label: '用斧头在木板上刻路标', needItem: 'axe', result: { log: '显眼的箭头刻好了，期待巡逻兵路过。', rescueDelta: 1, delay: { days: 2, log: '你在门口刻下的路标奏效了，巡逻兵留下 3 份汤和 3 份水！', tone: 'good', loot: { soup: 3, water: 3 } } } },
         { id: 'mark_cards', label: '拿扑克牌贴成特殊暗号', needItem: 'cards', result: { log: '五颜六色的牌面格外醒目，等消息吧。', rescueDelta: 1, delay: { days: 2, log: '贴在门上的扑克暗号被发现，侦察兵塞进了 2 份汤和 2 份水！', tone: 'good', loot: { soup: 2, water: 2 } } } },
         { id: 'ignore', label: '担心暴露位置放弃标记', result: { log: '侦察机呼啸着掠过头顶，飞向了远方。' } },
+      ],
+    },
+
+    // =========================================================================
+    // 扩展原版经典独立随机事件池（+48 个，共 105 个独立事件）
+    // =========================================================================
+
+    // --- 一、邻居 / 废土社区连环与善恶道德事件（10 个） ---
+    {
+      id: 'elderly_neighbor_tea', icon: 'handshake', tag: '邻居', minDay: 3, weight: 2,
+      title: '街角老太太颤巍巍敲门',
+      desc: '她想借 1 份水泡药，并说如果好心帮她，几天后会把老伴的旧箱子送过来。',
+      choices: [
+        { id: 'help', label: '递出 1 份水帮老人', result: { log: '老太太泪眼婆娑地道谢，说很快回报我们。', requireSupply: { water: 1 }, loseSupply: { water: 1 }, cureCrazyOne: true, delay: { days: 3, log: '[[handshake]] 老太太守约在门口留下了 1 只急救包和 2 份汤！', tone: 'good', loot: { soup: 2 }, lootItems: ['medkit'] } } },
+        { id: 'rob', label: '抢走她提着的布袋（走黑暗面）', result: { log: '我们抢走了老人的口粮，全家良心难安，双胞胎绝不会原谅这种行径……', loot: { soup: 3, water: 1 }, crazyChance: 0.35, twinsFail: true } },
+        { id: 'refuse', label: '抱歉，我们也紧巴巴的', result: { log: '老人叹了口气慢慢转身离去。' } },
+      ],
+    },
+    {
+      id: 'teacher_books', icon: 'handshake', tag: '邻里', minDay: 4, weight: 2,
+      title: '避难前的小学老师找上门',
+      desc: '他正给废墟里的孩子上课，想借扑克牌或跳棋当教具，换几份存粮。',
+      choices: [
+        { id: 'give_cards', label: '借出扑克牌换补给', needItem: 'cards', consumeItem: 'cards', result: { log: '老师感激地留下 4 份汤和 2 份水！', loot: { soup: 4, water: 2 }, cureCrazyOne: true } },
+        { id: 'give_checkers', label: '借出跳棋换补给', needItem: 'checkers', consumeItem: 'checkers', result: { log: '老师递来 3 份汤和 3 份水，说孩子们一定会开心！', loot: { soup: 3, water: 3 }, cureCrazyOne: true } },
+        { id: 'rob', label: '趁机夺走他的背包（走黑暗面）', result: { log: '我们硬抢了老师的背包，善意彻底破产（双胞胎线永久锁死）……', loot: { soup: 2, water: 2 }, crazyChance: 0.35, twinsFail: true } },
+        { id: 'refuse', label: '留着自己解闷吧', result: { log: '老师礼貌告别，消失在灰雾里。' } },
+      ],
+    },
+    {
+      id: 'mailman_letter', icon: 'compass', tag: '邮差', minDay: 5, weight: 1,
+      title: '末日邮差竟然还在送信！',
+      desc: '一名穿着破烂制服的邮差敲门，说只要给 1 份水，就告诉我们附近哪栋楼藏着物资。',
+      choices: [
+        { id: 'pay_water', label: '请他喝 1 份水换情报', result: { log: '邮差痛快喝完，在纸上画了处藏匿点——我们翻出不少好东西！', requireSupply: { water: 1 }, loseSupply: { water: 1 }, loot: { soup: 3 }, lootItems: ['ammo'] } },
+        { id: 'check_map', label: '拿出地图请他直接标注', needItem: 'map', result: { log: '邮差顺手标了好几个旧仓库，我们在门口就捡到了半瓶水和 2 份汤！', loot: { soup: 2, water: 2 }, breakChance: { item: 'map', chance: 0.1 } } },
+        { id: 'ignore', label: '末日哪来的邮差，别信', result: { log: '邮差吹着口哨蹬车走了。' } },
+      ],
+    },
+    {
+      id: 'neighborhood_watch', icon: 'handshake', tag: '社区', minDay: 6, weight: 2,
+      title: '街区守望队发起互助倡议',
+      desc: '几位邻居组织起夜间巡逻，希望借把斧头或挂锁，承诺若遇险优先照应我们。',
+      choices: [
+        { id: 'lend_axe', label: '把斧头借给巡逻队', needItem: 'axe', consumeItem: 'axe', result: { log: '守望队连声道谢，临走留下一箱罐头汤和 2 份水！', loot: { soup: 4, water: 2 } } },
+        { id: 'show_rifle', label: '展示步枪表示愿意联防', needItem: 'rifle', result: { log: '大家士气大振，邻里分给我们 2 份水做联防补贴。', loot: { water: 2 }, cureCrazyOne: true } },
+        { id: 'skip', label: '各扫门前雪，不参与', result: { log: '守望队成员摇摇头走开了。' } },
+      ],
+    },
+    {
+      id: 'barber_scissors', icon: 'handshake', tag: '访客', minDay: 5, weight: 1,
+      title: '疯癫理发师敲门求生意',
+      desc: '“只要 1 份汤，就能帮全家理出体面发型，保准精神焕发！”',
+      choices: [
+        { id: 'haircut', label: '花 1 份汤全家剪头发', result: { log: '虽然刘海有点狗啃，但大家照着盆水笑成一团，压力全散！', requireSupply: { soup: 1 }, loseSupply: { soup: 1 }, cureCrazyAll: true } },
+        { id: 'shoo', label: '挥手请他离开', result: { log: '理发师咔嚓咔嚓剪着空气走了。' } },
+      ],
+    },
+    {
+      id: 'lost_backpack_door', icon: 'door', tag: '门外', minDay: 3, weight: 2,
+      title: '门口台阶躺着一只鼓囊囊的背包',
+      desc: '四周悄无声息，这可能是逃难者落下的，也可能是强盗设下的诱饵。',
+      choices: [
+        { id: 'check_flash', label: '先打手电观察四周再捡', needItem: 'flashlight', result: { log: '确认没有埋伏！包里装满 2 份汤、2 份水和一把备用挂锁！', loot: { soup: 2, water: 2 }, lootItems: ['lock'], breakChance: { item: 'flashlight', chance: 0.1 } } },
+        { id: 'grab_quick', label: '冲出去一把拽进来', result: { log: '拿到 2 份汤，但被包上的铁丝划破了手！', loot: { soup: 2 }, injureRandomChance: 0.45 } },
+        { id: 'leave', label: '多半是陷阱，别碰', result: { log: '第二天早上背包已经不知去向。' } },
+      ],
+    },
+    {
+      id: 'refugee_water_plea', icon: 'handshake', tag: '逃难者', minDay: 7, weight: 2,
+      title: '一对逃难父子在门外苦苦哀求',
+      desc: '“求求你们给口水吧，孩子快撑不住了……我们用随身带的东西换！”',
+      choices: [
+        { id: 'give_water', label: '大方递出 2 份水', result: { log: '父亲泣不成声，留下了一副旧地图和几张手绘安全标记！', requireSupply: { water: 2 }, loseSupply: { water: 2 }, lootItems: ['map'], cureCrazyOne: true } },
+        { id: 'rob', label: '威胁他们交出包里存货（走黑暗面）', result: { log: '他们哭着丢下罐头跑了。这笔恶行彻底断送了双胞胎线……', loot: { soup: 3 }, crazyChance: 0.4, twinsFail: true } },
+        { id: 'refuse', label: '紧闭铁门不予理会', result: { log: '门外哭声渐远，屋里气氛压抑极了。', crazyChance: 0.25 } },
+      ],
+    },
+    {
+      id: 'bunker_swap_meet', icon: 'handshake', tag: '黑市', minDay: 6, weight: 2,
+      title: '废墟以物易物摊开张',
+      desc: '戴防毒面具的摊主摆出稀罕货：“杀虫剂、弹药、手电，随便换！”',
+      choices: [
+        { id: 'spray_for_water', label: '杀虫剂换 4 份水', needItem: 'bug_spray', consumeItem: 'bug_spray', result: { log: '换回整整 1 瓶清澈矿泉水！', loot: { water: 4 } } },
+        { id: 'ammo_for_soup', label: '弹药换 4 份汤 + 2 份水', needItem: 'ammo', consumeItem: 'ammo', result: { log: '军火硬通货真值钱，满载而归！', loot: { soup: 4, water: 2 } } },
+        { id: 'soup_for_lock', label: '3 份汤换 1 把挂锁', result: { log: '买到一把沉甸甸的防盗挂锁！', requireSupply: { soup: 3 }, loseSupply: { soup: 3 }, lootItems: ['lock'] } },
+        { id: 'leave', label: '逛逛就走，什么也不买', result: { log: '摊主耸耸肩收起帆布。' } },
+      ],
+    },
+    {
+      id: 'black_market_radio', icon: 'antenna', tag: '交易', minDay: 8, weight: 1,
+      title: '拾荒电子商贩沿街叫卖',
+      desc: '他背着一堆拆机件，声称愿意用完好收音机或防毒面具换吃喝。',
+      choices: [
+        { id: 'buy_radio', label: '4 份汤换一台收音机', result: { log: '拧开旋钮居然信号满格，太值了！', requireSupply: { soup: 4 }, loseSupply: { soup: 4 }, lootItems: ['radio'] } },
+        { id: 'buy_mask', label: '4 份水换一套防毒面具', result: { log: '崭新滤芯散发着橡胶味，外出踏实多了！', requireSupply: { water: 4 }, loseSupply: { water: 4 }, lootItems: ['gas_mask'] } },
+        { id: 'skip', label: '太贵了，不买', result: { log: '商贩嘟囔着走向下一条街。' } },
+      ],
+    },
+    {
+      id: 'charity_scammer', icon: 'warning', tag: '骗局', minDay: 7, weight: 2,
+      title: '自称“避难所慈善会”的人来募捐',
+      desc: '几个眼神闪烁的家伙穿着皱巴巴的背心，张口就要 3 份汤做“公益配给”。',
+      choices: [
+        { id: 'verify_book', label: '按手册盘问官方编号', needItem: 'book', result: { log: '他们支支吾吾露了馅，灰溜溜跑了，还慌忙掉下 1 份水！', loot: { water: 1 } } },
+        { id: 'scare_rifle', label: '拉响步枪枪栓送客', needItem: 'rifle', result: { log: '这伙骗子吓得抱头鼠窜！' } },
+        { id: 'donate', label: '信以为真交出 3 份汤', result: { log: '他们笑着接过罐头，转角就听见狂笑——被强盗骗子耍了！', requireSupply: { soup: 3 }, loseSupply: { soup: 3 }, crazyChance: 0.25 } },
+        { id: 'ignore', label: '不搭理直接关窥孔', result: { log: '外面骂骂咧咧踹了两脚门就走了。' } },
+      ],
+    },
+
+    // --- 二、变异生物 / 废土动物 / 虫害（9 个） ---
+    {
+      id: 'mutant_raccoon', icon: 'warning', tag: '变异兽', minDay: 4, weight: 2,
+      title: '一只长着两根尾巴的浣熊溜进来了！',
+      desc: '它正抱着罐头汤打算往通风管里拖，眼神凶巴巴的！',
+      choices: [
+        { id: 'chase_axe', label: '挥斧头把它赶出去', needItem: 'axe', result: { log: '浣熊丢下罐头尖叫逃窜，食物保住了！', breakChance: { item: 'axe', chance: 0.15 } } },
+        { id: 'scare_harmonica', label: '吹尖锐口琴声吓唬它', needItem: 'harmonica', result: { log: '刺耳的高音让浣熊捂着耳朵逃走了！', breakChance: { item: 'harmonica', chance: 0.1 } } },
+        { id: 'let_go', label: '别被咬伤，让它拿走吧', result: { log: '浣熊大摇大摆叼走了 2 份汤……', loseSupply: { soup: 2 } } },
+      ],
+    },
+    {
+      id: 'mutant_ants', icon: 'roach', tag: '虫害', minDay: 3, weight: 2,
+      title: '拳头大的红色行军蚁爬满地板！',
+      desc: '它们顺着门缝排成长队，直奔我们的口粮箱！',
+      choices: [
+        { id: 'spray', label: '用杀虫剂沿门缝封杀', needItem: 'bug_spray', result: { log: '蚁群迅速溃散，一根毛都没伤到我们的粮食！' } },
+        { id: 'use_water', label: '泼 1 份水冲断蚁路', result: { log: '总算冲跑了大部分蚂蚁。', requireSupply: { water: 1 }, loseSupply: { water: 1 } } },
+        { id: 'ignore', label: '等它们自己爬走', result: { log: '蚂蚁搬空了不少汤，还咬伤了家人。', loseSupply: { soup: 2 }, injureRandomChance: 0.35 } },
+      ],
+    },
+    {
+      id: 'mutant_mushrooms', icon: 'radiation', tag: '异变', minDay: 5, weight: 2,
+      title: '潮湿墙根长出一簇发光荧光蘑菇',
+      desc: '幽幽蓝绿光照亮了角落，闻起来竟有点像奶油蘑菇汤……',
+      choices: [
+        { id: 'check_book', label: '查百科手册辨别毒性', needItem: 'book', result: { log: '按手册去掉毒帽煮熟，白赚 2 份鲜美蘑菇汤！', loot: { soup: 2 } } },
+        { id: 'eat_raw', label: '不管了，摘下来煮了吃！', result: { log: '吃下去浑身发绿发热，既饱腹又诡异……', loot: { soup: 3 }, sickRandomChance: 0.45, mutateMaryJane: true } },
+        { id: 'burn_spray', label: '喷杀虫剂彻底清除', needItem: 'bug_spray', result: { log: '荧光蘑菇瞬间枯萎，免了后患。' } },
+        { id: 'leave', label: '留在那当夜灯算了', result: { log: '荧光孢子飘了满屋……', crazyChance: 0.2, mutateMaryJane: true } },
+      ],
+    },
+    {
+      id: 'basement_moths', icon: 'roach', tag: '虫害', minDay: 4, weight: 1,
+      title: '成群巨型飞蛾扑向唯一的大灯泡！',
+      desc: '扑棱棱的翅膀拍打着灯罩，再不管管屋里要彻底黑了。',
+      choices: [
+        { id: 'lure_flash', label: '用手电筒把它们引出通风口', needItem: 'flashlight', result: { log: '飞蛾成群结队追着光束飞了出去！', breakChance: { item: 'flashlight', chance: 0.1 } } },
+        { id: 'spray', label: '拿杀虫剂一通狂喷', needItem: 'bug_spray', result: { log: '飞蛾噼里啪啦全掉下来了。' } },
+        { id: 'turn_off', label: '关灯摸黑熬一晚', result: { log: '漆黑一片让大家神经紧绷。', crazyChance: 0.3 } },
+      ],
+    },
+    {
+      id: 'mutant_flies', icon: 'roach', tag: '虫害', minDay: 5, weight: 1,
+      title: '嗡嗡作响的变异苍蝇铺天盖地',
+      desc: '吵得人脑仁发疼，还不停往水壶口里钻。',
+      choices: [
+        { id: 'spray', label: '喷杀虫剂清场', needItem: 'bug_spray', result: { log: '空气瞬间安静下来！' } },
+        { id: 'use_mask', label: '轮流戴面具捂紧水壶', needItem: 'gas_mask', result: { log: '好歹保住了水源没被污染。' } },
+        { id: 'endure', label: '挥手赶着硬扛', result: { log: '苍蝇毁了 1 份水，还带来了病菌。', loseSupply: { water: 1 }, sickRandomChance: 0.4, crazyChance: 0.2 } },
+      ],
+    },
+    {
+      id: 'stray_pigeon', icon: 'compass', tag: '偶遇', minDay: 3, weight: 2,
+      title: '一只脚环带纸条的信鸽飞进通风口',
+      desc: '它看起来精疲力竭，腿上绑着一只小金属筒。',
+      choices: [
+        { id: 'feed_read', label: '喂它一点碎屑并拆开纸条', result: { log: '纸条标着附近废弃报亭的暗格，居然摸回 2 份水和 1 份汤！', loot: { soup: 1, water: 2 }, cureCrazyOne: true } },
+        { id: 'map_check', label: '对照地图破译鸽环坐标', needItem: 'map', result: { log: '精准定位补给箱！白赚 3 份汤和 2 份水！', loot: { soup: 3, water: 2 } } },
+        { id: 'shoo', label: '怕带辐射，赶紧放飞', result: { log: '信鸽扑棱着翅膀消失在灰雾里。' } },
+      ],
+    },
+    {
+      id: 'glowing_beetle', icon: 'radiation', tag: '异变', minDay: 6, weight: 1,
+      title: '桌角爬出一只发出霓虹光的甲虫',
+      desc: '甲壳像玻璃珠一样透亮，好奇的家人凑近想抓它。',
+      choices: [
+        { id: 'jar_book', label: '照手册用罐头盒扣住丢出去', needItem: 'book', result: { log: '安全清理，还顺便把全家逗乐了！', cureCrazyOne: true } },
+        { id: 'poke', label: '伸手戳一戳看看', result: { log: '甲虫喷出一股荧光粘液，沾了一身！', sickRandomChance: 0.35, mutateMaryJane: true } },
+        { id: 'ignore', label: '离远点别管它', result: { log: '它慢吞吞爬进了墙缝。' } },
+      ],
+    },
+    {
+      id: 'sewer_crab', icon: 'spider', tag: '变异兽', minDay: 8, weight: 1,
+      title: '排水沟里爬出一只脸盆大的变异蟹！',
+      desc: '两只大钳子咔嚓作响，把整个洗手池占领了。',
+      choices: [
+        { id: 'chop_axe', label: '抄斧头一举拿下加餐！', needItem: 'axe', result: { log: '居然煮出满满一锅鲜汤（+3 份），全员大呼过瘾！', loot: { soup: 3 }, breakChance: { item: 'axe', chance: 0.15 } } },
+        { id: 'shoot', label: '开枪轰走它（耗 1 弹药）', needItem: 'rifle', consumeItem: 'ammo', result: { log: '一枪解决，屋里总算安全了！' } },
+        { id: 'hide', label: '缩在角落等它自己爬回去', result: { log: '巨蟹夹破了一桶水才满意离去，还有人被钳伤。', loseSupply: { water: 2 }, injureRandomChance: 0.3, mutateMaryJane: true } },
+      ],
+    },
+    {
+      id: 'stray_cat_visit', icon: 'sharikov', tag: '动物', minDay: 4, weight: 1,
+      title: '门外蹲着一只瘦骨嶙峋的野猫',
+      desc: '它隔着铁门喵喵叫，嘴边还叼着一只亮晶晶的金属罐。',
+      choices: [
+        { id: 'trade_water', label: '倒 1 份水换它嘴里的东西', result: { log: '野猫喝完水放下战利品走了——居然是 2 份完好的罐头汤！', requireSupply: { water: 1 }, loseSupply: { water: 1 }, loot: { soup: 2 } } },
+        { id: 'pet', label: '隔门逗一逗它', result: { log: '毛茸茸的小家伙让大家心情放松不少。', cureCrazyOne: true } },
+        { id: 'ignore', label: '装没听见', result: { log: '喵叫声渐渐消失在废墟里。' } },
+      ],
+    },
+
+    // --- 三、地下室设施 / 极端气候 / 医疗急救（9 个） ---
+    {
+      id: 'generator_flicker', icon: 'wrench', tag: '故障', minDay: 4, weight: 2,
+      title: '备用发电机滋啦冒火花停转了！',
+      desc: '通风扇和电灯同时熄灭，如果不修好，空气会迅速变得浑浊。',
+      choices: [
+        { id: 'fix_book', label: '对照百科手册重新接线', needItem: 'book', result: { log: '嗡的一声重新亮灯！大家齐声欢呼！', cureCrazyOne: true } },
+        { id: 'use_flash', label: '先打手电照明凑合检修', needItem: 'flashlight', result: { log: '勉强接通了应急线路，但手电损耗不小。', breakChance: { item: 'flashlight', chance: 0.25 } } },
+        { id: 'slap_it', label: '摸黑照着机器猛拍两巴掌', result: { log: '电弧闪了一下差点触电，好在灯亮了……有人受了轻伤。', injureRandomChance: 0.4, crazyChance: 0.2 } },
+      ],
+    },
+    {
+      id: 'ceiling_crack', icon: 'warning', tag: '隐患', minDay: 5, weight: 2,
+      title: '天花板震落大片水泥块！',
+      desc: '远处似乎又发生了余震或建筑倒塌，裂缝正不断往下掉灰。',
+      choices: [
+        { id: 'brace_axe', label: '用斧头砍木板撑住横梁', needItem: 'axe', result: { log: '临时支柱稳稳顶住了裂缝！', breakChance: { item: 'axe', chance: 0.2 } } },
+        { id: 'hide_mask', label: '戴面具躲到铁桌底下', needItem: 'gas_mask', result: { log: '漫天灰尘被面具挡住，无人受伤。' } },
+        { id: 'dodge', label: '抱头各凭运气躲避', result: { log: '碎石砸伤了人，还砸瘪了 1 份罐头汤！', loseSupply: { soup: 1 }, injureRandomChance: 0.45 } },
+      ],
+    },
+    {
+      id: 'cold_snap', icon: 'warning', tag: '寒潮', minDay: 6, weight: 2,
+      title: '核冬天寒潮突袭，地下室冷如冰窖',
+      desc: '呼出的白气凝成霜花，冻得大家牙齿直打颤。',
+      choices: [
+        { id: 'warm_soup', label: '多热 2 份汤暖暖身子', result: { log: '热腾腾的汤下肚，全员暖和过来没人生病！', requireSupply: { soup: 2 }, loseSupply: { soup: 2 }, cureCrazyOne: true } },
+        { id: 'burn_cards', label: '忍痛烧掉扑克牌取暖', needItem: 'cards', consumeItem: 'cards', result: { log: '小小火苗撑过了最冷的凌晨！' } },
+        { id: 'huddle', label: '挤成一团硬扛严寒', result: { log: '熬到天亮，有人冻出了重感冒。', sickRandomChance: 0.55 } },
+      ],
+    },
+    {
+      id: 'acid_rain_vent', icon: 'radiation', tag: '酸雨', minDay: 5, weight: 2,
+      title: '外面下起刺鼻的黑色酸雨！',
+      desc: '腐蚀性雨水正顺着通风管道滴滴答答往里渗。',
+      choices: [
+        { id: 'seal_book', label: '按手册拿塑料布封死风道', needItem: 'book', result: { log: '滴水不漏！顺便过滤出了 1 份可用水。', loot: { water: 1 } } },
+        { id: 'use_mask', label: '戴防毒面具冲上去堵口', needItem: 'gas_mask', result: { log: '成功堵住渗水，但面具被酸雨腐蚀了不少。', breakChance: { item: 'gas_mask', chance: 0.3 } } },
+        { id: 'ignore', label: '放个铁桶接住不管了', result: { log: '酸雾弥漫全屋，有人呛病，还毁了 2 份水。', loseSupply: { water: 2 }, sickRandomChance: 0.45 } },
+      ],
+    },
+    {
+      id: 'rust_dust_storm', icon: 'radiation', tag: '沙尘', minDay: 7, weight: 1,
+      title: '红褐色辐射尘暴席卷地表',
+      desc: '铁门缝里不断灌进细沙，每吸一口都嗓子发辣。',
+      choices: [
+        { id: 'use_mask', label: '靠防毒面具滤芯硬撑', needItem: 'gas_mask', result: { log: '安稳度过尘暴，全家平安无事！' } },
+        { id: 'wet_towel', label: '沾 1 份水把门缝塞严实', result: { log: '湿布挡住了大半灰尘，总算挺过去了。', requireSupply: { water: 1 }, loseSupply: { water: 1 } } },
+        { id: 'cough', label: '捂嘴忍耐等风停', result: { log: '尘土呛得全家咳个不停，有人病倒了。', sickRandomChance: 0.5 } },
+      ],
+    },
+    {
+      id: 'damp_mattress', icon: 'sick', tag: '卫生', minDay: 4, weight: 1,
+      title: '床垫受潮长满白毛，奇痒无比',
+      desc: '睡了一晚浑身起红疹，再不处理会传染皮肤病。',
+      choices: [
+        { id: 'spray', label: '用杀虫剂彻底消杀晾干', needItem: 'bug_spray', result: { log: '除螨杀菌一步到位，今晚总算睡个安稳觉！', cureCrazyOne: true } },
+        { id: 'wash_water', label: '花 1 份水擦洗换床单', result: { log: '虽然费了点水，但清爽多了。', requireSupply: { water: 1 }, loseSupply: { water: 1 } } },
+        { id: 'bear', label: '忍着痒继续睡', result: { log: '越挠越糟，有人发炎生病了。', sickRandomChance: 0.45, crazyChance: 0.2 } },
+      ],
+    },
+    {
+      id: 'broken_shelf', icon: 'wrench', tag: '事故', minDay: 3, weight: 2,
+      title: '储物架轰然塌了一半！',
+      desc: '罐头和杂物滚了满地，幸好还能抢救一部分。',
+      choices: [
+        { id: 'fix_axe', label: '用斧背重新钉牢木架', needItem: 'axe', result: { log: '架子修得比以前还结实，还在最底下捡回 1 份遗漏的汤！', loot: { soup: 1 } } },
+        { id: 'fix_book', label: '照手册用绳子重新捆稳', needItem: 'book', result: { log: '整整齐齐码好了所有物资，一点没浪费！' } },
+        { id: 'pick_up', label: '徒手慌忙收拾', result: { log: '摔瘪了 1 份汤，还有人被木刺扎伤了手。', loseSupply: { soup: 1 }, injureRandomChance: 0.35 } },
+      ],
+    },
+    {
+      id: 'toxic_fog', icon: 'radiation', tag: '毒雾', minDay: 9, weight: 1,
+      title: '门外弥漫着诡异的紫绿色浓雾',
+      desc: '哪怕隔着厚铁门都能闻到甜腻的怪味，让人头昏脑涨。',
+      choices: [
+        { id: 'mask', label: '戴防毒面具封紧气阀', needItem: 'gas_mask', result: { log: '稳稳隔绝了毒雾！', breakChance: { item: 'gas_mask', chance: 0.2 } } },
+        { id: 'lock_door', label: '扣紧挂锁压死门缝', needItem: 'lock', result: { log: '厚重的门闩卡得严严实实，毒雾没渗进来。' } },
+        { id: 'breathe', label: '屏息等雾散去', result: { log: '头晕目眩了一整天，有人病倒或产生幻觉！', sickRandomChance: 0.45, crazyChance: 0.35 } },
+      ],
+    },
+    {
+      id: 'medical_emergency', icon: 'sick', tag: '急救', minDay: 6, weight: 2,
+      title: '半夜突发高烧与剧痛！',
+      desc: '地下室闷湿加营养不良，家里人突然冷汗直流、几乎昏厥！',
+      choices: [
+        { id: 'use_medkit', label: '立刻拆一只急救包施救', needItem: 'medkit', consumeItem: 'medkit', result: { log: '及时退烧止痛！不仅化险为夷，还顺手治好了一名病伤家人！', healOne: true, cureCrazyOne: true } },
+        { id: 'use_water_book', label: '用手册物理降温（耗 2 份水）', needItem: 'book', result: { log: '忙活半宿总算把烧退下来了！', requireSupply: { water: 2 }, loseSupply: { water: 2 }, healOne: true } },
+        { id: 'wait', label: '只能拿湿布硬扛', result: { log: '熬了一整夜，病情更重了……', sickRandomChance: 0.65, crazyChance: 0.2 } },
+      ],
+    },
+
+    // --- 四、家庭温情 / 理智 / 娱乐互动（10 个） ---
+    {
+      id: 'timmy_nightmare', icon: 'brain', tag: '心理', minDay: 2, weight: 2,
+      title: '孩子半夜被噩梦惊醒哭个不停',
+      desc: '梦里全是刺耳防空警报和蘑菇云，屋里所有人瞬间睡意全无。',
+      choices: [
+        { id: 'play_harmonica', label: '吹一首轻柔口琴曲哄睡', needItem: 'harmonica', result: { log: '温柔的旋律回荡在地下室，全家睡得格外香甜！', cureCrazyAll: true } },
+        { id: 'read_book', label: '翻百科手册讲露营故事', needItem: 'book', result: { log: '听着有趣的小故事，大家慢慢笑出了声。', cureCrazyAll: true } },
+        { id: 'shine_flash', label: '开手电筒当小夜灯', needItem: 'flashlight', result: { log: '暖黄光晕安抚了恐惧，很快重新睡着了。', cureCrazyOne: true, breakChance: { item: 'flashlight', chance: 0.1 } } },
+        { id: 'comfort', label: '轻拍后背低声安慰', result: { log: '好不容易哄睡，但大人整晚神经紧绷。', crazyChance: 0.25 } },
+      ],
+    },
+    {
+      id: 'family_argument', icon: 'brain', tag: '争执', minDay: 4, weight: 2,
+      title: '谁多喝了一口水？家里爆发激烈争吵！',
+      desc: '狭小空间放大了所有委屈，眼看就要闹翻天。',
+      choices: [
+        { id: 'play_checkers', label: '摆开跳棋用胜负化解火气', needItem: 'checkers', result: { log: '三局两胜下来大家笑作一团，矛盾烟消云散！', cureCrazyAll: true, breakChance: { item: 'checkers', chance: 0.1 } } },
+        { id: 'play_cards', label: '洗副扑克牌转移注意力', needItem: 'cards', result: { log: '打牌吵着吵着就笑开了，气氛重回融洽！', cureCrazyAll: true, breakChance: { item: 'cards', chance: 0.1 } } },
+        { id: 'share_soup', label: '多开 1 份汤当和解加餐', result: { log: '热汤暖胃也暖心，大家互相道了歉。', requireSupply: { soup: 1 }, loseSupply: { soup: 1 }, cureCrazyAll: true } },
+        { id: 'let_fight', label: '任由大家发泄情绪', result: { log: '争吵不欢而散，有人气得躲在墙角崩溃了。', crazyChance: 0.5 } },
+      ],
+    },
+    {
+      id: 'mary_jane_diary', icon: 'brain', tag: '日常', minDay: 3, weight: 1,
+      title: '春妮悄悄写起了“末日吐槽日记”',
+      desc: '她一本正经地把罐头汤评为“最难吃但最救命的液体”，问大家要不要一起写。',
+      choices: [
+        { id: 'join_write', label: '全家轮流写段幽默寄语', result: { log: '笑声在地下室回响，苦中作乐最能撑过难关！', cureCrazyAll: true } },
+        { id: 'draw_map', label: '顺便对照地图画未来旅行计划', needItem: 'map', result: { log: '大家约定获救后去海边度假，士气满满！', cureCrazyAll: true } },
+      ],
+    },
+    {
+      id: 'old_photo_album', icon: 'brain', tag: '回忆', minDay: 5, weight: 1,
+      title: '箱底翻出一本核战前的家庭相册',
+      desc: '泛黄的照片里阳光灿烂、绿草如茵，看得人既温暖又心酸。',
+      choices: [
+        { id: 'reminisce', label: '围坐一起慢慢翻看回忆', result: { log: '虽然眼眶湿润，但活下去的信念更坚定了！', cureCrazyAll: true } },
+        { id: 'check_back', label: '翻翻相册夹层看有没有私房货', result: { log: '居然在旧封皮里找到张小地图线索，门口捡到 1 份水！', loot: { water: 1 } } },
+      ],
+    },
+    {
+      id: 'birthday_memory', icon: 'cone', tag: '温情', minDay: 7, weight: 1,
+      title: '翻日历才想起——今天是家人生日！',
+      desc: '虽然没有蛋糕和蜡烛，但哪怕一点小小的仪式感也很珍贵。',
+      choices: [
+        { id: 'soup_cake', label: '拿 1 份罐头汤当“生日大餐”', result: { log: '全员齐唱生日歌，所有压抑与崩溃一扫而空！', requireSupply: { soup: 1 }, loseSupply: { soup: 1 }, cureCrazyAll: true } },
+        { id: 'harmonica_song', label: '吹口琴奏响生日快乐歌', needItem: 'harmonica', result: { log: '悠扬琴声让人热泪盈眶，全员重振精神！', cureCrazyAll: true } },
+        { id: 'skip', label: '活下去要紧，不过了', result: { log: '大家默默低头，空气有点冷清。', crazyChance: 0.25 } },
+      ],
+    },
+    {
+      id: 'shadow_puppet_night', icon: 'brain', tag: '娱乐', minDay: 3, weight: 1,
+      title: '停电半小时，墙面成了大幕布',
+      desc: '不如趁机演一场皮影戏，给大家找点乐子？',
+      choices: [
+        { id: 'use_flash', label: '用手电筒打光演皮影戏', needItem: 'flashlight', result: { log: '笨拙的小狗和小鸟影子逗得大家前仰后合！', cureCrazyAll: true, breakChance: { item: 'flashlight', chance: 0.1 } } },
+        { id: 'tell_jokes', label: '摸黑讲冷笑话', result: { log: '虽然笑话很冷，但紧张感缓解了不少。', cureCrazyOne: true } },
+      ],
+    },
+    {
+      id: 'card_tournament', icon: 'brain', tag: '娱乐', minDay: 4, weight: 1, requiresItem: 'cards',
+      title: '“第一届避难所扑克锦标赛”开幕！',
+      desc: '赢家可以决定今晚谁睡最暖和的铺位！',
+      choices: [
+        { id: 'play', label: '热热闹闹打三圈！', needItem: 'cards', result: { log: '欢声笑语充满地下室，所有人精神焕发！', cureCrazyAll: true, breakChance: { item: 'cards', chance: 0.1 } } },
+        { id: 'skip', label: '今天太累了，改天再玩', result: { log: '大家各自躺下休息了。' } },
+      ],
+    },
+    {
+      id: 'checkers_rematch', icon: 'brain', tag: '娱乐', minDay: 5, weight: 1, requiresItem: 'checkers',
+      title: '跳棋冠军复仇战打响',
+      desc: '输家不服气，非要再来一局定胜负。',
+      choices: [
+        { id: 'play', label: '爽快应战！', needItem: 'checkers', result: { log: '一盘绝地大翻盘赢得满堂喝彩，烦恼全消！', cureCrazyAll: true, breakChance: { item: 'checkers', chance: 0.1 } } },
+        { id: 'skip', label: '歇会儿吧', result: { log: '棋盘收回了箱子上。' } },
+      ],
+    },
+    {
+      id: 'harmonica_lullaby', icon: 'brain', tag: '娱乐', minDay: 4, weight: 1, requiresItem: 'harmonica',
+      title: '安静夜晚，有人想听口琴',
+      desc: '没有电子噪音的地下室里，一点乐声胜过千言万语。',
+      choices: [
+        { id: 'play', label: '吹一首老歌安抚大家', needItem: 'harmonica', result: { log: '曲终人静，每个人脸上都重新有了笑意。', cureCrazyAll: true, breakChance: { item: 'harmonica', chance: 0.08 } } },
+        { id: 'skip', label: '怕引来强盗，算了', result: { log: '地下室重新归于寂静。' } },
+      ],
+    },
+    {
+      id: 'whispering_pipes', icon: 'brain', tag: '惊魂', minDay: 6, weight: 2,
+      title: '铁水管里传来断断续续的低语声',
+      desc: '像是风声，又像有人隔着几条街对着管道呼救，听得人脊背发凉。',
+      choices: [
+        { id: 'knock_back', label: '照百科手册敲摩尔斯回音', needItem: 'book', result: { log: '对方居然是另一户幸存者！大家互相打气，心里踏实多了！', cureCrazyAll: true } },
+        { id: 'play_music', label: '开收音机盖过怪声', needItem: 'radio', result: { log: '音乐声压住了诡异回响，无人惊慌。', cureCrazyOne: true } },
+        { id: 'listen', label: '竖起耳朵反复听', result: { log: '越听越毛骨悚然，有人彻底慌神了。', crazyChance: 0.45 } },
+      ],
+    },
+
+    // --- 五、神秘异闻 / 强盗变体 / 彩蛋 / 电台节目扩展（10 个） ---
+    {
+      id: 'time_capsule', icon: 'compass', tag: '奇遇', minDay: 5, weight: 1,
+      title: '松动地砖下藏着一只旧铁盒！',
+      desc: '上面写着“1985 年时间胶囊”，里面装的说不定是救命老物件。',
+      choices: [
+        { id: 'pry_axe', label: '用斧头撬开锈死的铁盒', needItem: 'axe', result: { log: '撬开了！里面竟藏着一只保存完好的手提箱和 1 份罐头！', loot: { soup: 1 }, lootItems: ['suitcase'], breakChance: { item: 'axe', chance: 0.1 } } },
+        { id: 'open_hand', label: '拿铁勺慢慢磨开', result: { log: '磨破了手指，但掏出 2 份水和一副怀旧扑克牌！', loot: { water: 2 }, lootItems: ['cards'], injureRandomChance: 0.25 } },
+        { id: 'leave', label: '别破坏地板结构', result: { log: '我们把地砖重新压平了。' } },
+      ],
+    },
+    {
+      id: 'mysterious_package', icon: 'door', tag: '神秘', minDay: 6, weight: 1,
+      title: '门口凭空出现一只没署名的木箱',
+      desc: '箱身上画着一个大大的笑脸，听不见滴答声，但谁也不敢保证安全。',
+      choices: [
+        { id: 'inspect_book', label: '按手册先检查引线再拆箱', needItem: 'book', result: { log: '安全！里面是 3 份汤和 2 份水，好心人真是雪中送炭！', loot: { soup: 3, water: 2 } } },
+        { id: 'open_direct', label: '赌一把直接拆开！', result: { log: '啪地弹出一团彩带和 2 份水，吓得大家魂飞魄散但赚了补给！', loot: { water: 2 }, crazyChance: 0.2 } },
+        { id: 'ignore', label: '绝对是恶作剧或炸弹，别碰', result: { log: '第二天木箱不见了。' } },
+      ],
+    },
+    {
+      id: 'fortune_teller_voice', icon: 'brain', tag: '异闻', minDay: 7, weight: 1,
+      title: '门缝塞进一张手写塔罗预言卡',
+      desc: '卡片写着：“交出 1 份水，命运将在两天后加倍赐福于你。”',
+      choices: [
+        { id: 'pay_water', label: '按指示在门口放 1 份水', result: { log: '第二天清晨水不见了，纸上多了一句“静候佳音”。', requireSupply: { water: 1 }, loseSupply: { water: 1 }, delay: { days: 2, log: '[[celebrate]] 门口真的放着 3 份汤和 2 份水！神秘预言灵验了！', tone: 'good', loot: { soup: 3, water: 2 } } } },
+        { id: 'ignore', label: '装神弄鬼，扔一边', result: { log: '我们把纸片撕碎当柴引了。' } },
+      ],
+    },
+    {
+      id: 'clown_outside', icon: 'warning', tag: '惊魂', minDay: 6, weight: 1,
+      title: '窥孔外站着一个面带怪笑的小丑！',
+      desc: '他手里攥着干瘪气球，一动不动地盯着避难所铁门……',
+      choices: [
+        { id: 'scare_rifle', label: '拉栓鸣枪警告（不耗弹药）', needItem: 'rifle', result: { log: '小丑惊慌失措丢下背包狂奔而去，白捡 2 份汤！', loot: { soup: 2 } } },
+        { id: 'play_harmonica', label: '吹口琴跟他比谁更怪', needItem: 'harmonica', result: { log: '小丑鼓掌鞠躬后放下 1 瓶水蹦跳着走了！', loot: { water: 4 }, cureCrazyOne: true } },
+        { id: 'hide', label: '捂住眼睛躲进角落', result: { log: '那双笑眼让人做了一整晚噩梦……', crazyChance: 0.45 } },
+      ],
+    },
+    {
+      id: 'ghost_knock', icon: 'brain', tag: '灵异', minDay: 8, weight: 1,
+      title: '午夜钟声般规律的轻叩声',
+      desc: '开门看却空无一人，只剩门把手上凝着一层诡异冰霜。',
+      choices: [
+        { id: 'shine_flash', label: '拿手电筒照亮整个楼梯间', needItem: 'flashlight', result: { log: '原来只是松动的铁皮被风吹动，虚惊一场！', cureCrazyOne: true } },
+        { id: 'read_book', label: '翻手册用科学解释给大家听', needItem: 'book', result: { log: '热胀冷缩原理让大家安心睡去了。', cureCrazyOne: true } },
+        { id: 'shiver', label: '裹紧被子念叨保平安', result: { log: '阴森气氛让人精神紧张。', crazyChance: 0.35 } },
+      ],
+    },
+    {
+      id: 'ufo_crop_circle', icon: 'radiation', tag: '外星', minDay: 11, weight: 1,
+      title: '后院废墟一夜之间出现几何焦痕',
+      desc: '完美的同心圆中心摆着一只亮闪闪的铁罐，仿佛在邀请你们去拿。',
+      choices: [
+        { id: 'mask_fetch', label: '戴防毒面具出去拿回铁罐', needItem: 'gas_mask', result: { log: '里面装满 3 份汤与 3 份水，完全没沾上辐射！', loot: { soup: 3, water: 3 }, breakChance: { item: 'gas_mask', chance: 0.15 } } },
+        { id: 'bare_fetch', label: '直接冲出去抱回来', result: { log: '赚了 3 份汤，但圆环残留的辐射尘让人头晕发绿……', loot: { soup: 3 }, sickRandomChance: 0.35, mutateMaryJane: true } },
+        { id: 'ignore', label: '太邪门了，坚决不出门', result: { log: '次日清晨焦痕和铁罐都凭空消失了。' } },
+      ],
+    },
+    {
+      id: 'raider_night_lock', icon: 'warning', tag: '强盗', minDay: 7, weight: 2,
+      title: '半夜听见铁丝撬门锁的细微响动！',
+      desc: '有偷盗团伙想趁我们熟睡悄悄潜入避难所！',
+      choices: [
+        { id: 'use_lock', label: '反扣防盗挂锁（耗 1 挂锁）', needItem: 'lock', consumeItem: 'lock', result: { log: '铁丝嘎嘣折断，窃贼低骂一声溜走了！' } },
+        { id: 'use_axe', label: '猛拉开门挥斧头喝退', needItem: 'axe', result: { log: '窃贼吓得连滚带爬逃跑！', injureRandomChance: 0.2, breakChance: { item: 'axe', chance: 0.15 } } },
+        { id: 'use_flash', label: '手电强光直射门缝诈称有人巡逻', needItem: 'flashlight', result: { log: '窃贼以为撞见武装守卫，立刻撤退！', breakChance: { item: 'flashlight', chance: 0.2 } } },
+        { id: 'sleep', label: '装睡不敢出声', result: { log: '窃贼溜进来摸走了一批物资！', raiderSteal: true, crazyChance: 0.25 } },
+      ],
+    },
+    {
+      id: 'radio_static_poem', icon: 'antenna', tag: '广播', minDay: 4, weight: 1, requiresItem: 'radio',
+      title: '深夜电台飘来无名幸存者的诗朗诵',
+      desc: '沙哑但温柔的声音念着关于春天和重逢的诗句。',
+      choices: [
+        { id: 'listen', label: '静静听完这期深夜节目', result: { log: '眼角微湿，大家彼此握紧了手，所有焦虑散去。', cureCrazyAll: true } },
+      ],
+    },
+    {
+      id: 'radio_music_hour', icon: 'antenna', tag: '广播', minDay: 5, weight: 1, requiresItem: 'radio',
+      title: '奇迹！地下电台放起经典老摇滚！',
+      desc: '熟悉的鼓点穿过电流传进地下室，连灰尘都跟着节奏抖动。',
+      choices: [
+        { id: 'dance', label: '跟着节奏甩掉烦恼！', result: { log: '大家在狭窄屋里笨拙地跳起舞，笑声震落墙灰！', cureCrazyAll: true, breakChance: { item: 'radio', chance: 0.08 } } },
+        { id: 'turn_low', label: '调小音量静静欣赏', result: { log: '轻快旋律抚平了疲惫。', cureCrazyOne: true } },
+      ],
+    },
+    {
+      id: 'radio_survivor_story', icon: 'antenna', tag: '广播', minDay: 7, weight: 1, requiresItem: 'radio',
+      title: '电台连线另一座避难所交流经验',
+      desc: '对方分享了节水技巧和修理旧装备的心得。',
+      choices: [
+        { id: 'note_book', label: '拿百科手册记下修理窍门', needItem: 'book', result: { log: '茅塞顿开！顺手把屋里所有损坏装备全修好了！', repairAll: true, cureCrazyOne: true } },
+        { id: 'just_listen', label: '认真听完做个参考', result: { log: '学到了省水小妙招，凭空多攒下 1 份水！', loot: { water: 1 }, cureCrazyOne: true } },
       ],
     },
   ],
