@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#3c3a32">
   <title>避难所</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%23628379' stroke='%2339291f' stroke-width='3'/%3E%3Cg fill='none' stroke='%23ffe193' stroke-width='3'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Cpath d='M16 7v18M8 11l16 10M8 21l16-10'/%3E%3C/g%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -19,14 +19,15 @@
       <div class="supply-pills">
         <span id="pill-soup" class="supply-pill" role="img"></span>
         <span id="pill-water" class="supply-pill" role="img"></span>
+        <button id="btn-rankings" class="icon-btn" type="button" data-symbol="trophy" aria-label="生存排行榜" aria-haspopup="dialog"></button>
         <button id="btn-menu" class="icon-btn" type="button" aria-label="菜单">⋯</button>
       </div>
     </header>
 
     <!-- 上半屏：地下室实景 SVG（实时反映成员、变异、宠物与物品） -->
     <section class="bunker-view" aria-label="避难所场景">
-      <svg id="bunker-svg" class="bunker-svg" viewBox="0 0 360 200" role="img" aria-label="402 号避难所">
-        <image href="bunker.svg?v=1" width="360" height="200"></image>
+      <svg id="bunker-svg" class="bunker-svg" viewBox="0 0 360 200" role="img" aria-label="地下室">
+        <image href="bunker.svg?v=2" width="360" height="200"></image>
         <g id="bunker-props"></g>
         <g id="bunker-cast"></g>
       </svg>
@@ -35,13 +36,13 @@
 
     <!-- 下半屏：螺旋笔记本 4 页签 -->
     <section class="journal-shell" aria-label="生存日志">
-      <div class="journal-tabs" role="tablist">
-        <button class="j-tab active" data-tab="diary" data-symbol="diary" type="button">日志</button>
-        <button class="j-tab" data-tab="rations" data-symbol="rations" type="button">分配</button>
-        <button class="j-tab" data-tab="event" data-symbol="event" type="button">事件</button>
-        <button class="j-tab" data-tab="exp" data-symbol="exp" type="button">外出</button>
+      <div class="journal-tabs" role="tablist" aria-label="生存日志">
+        <button id="tab-diary" class="j-tab active" data-tab="diary" data-symbol="diary" type="button" role="tab" aria-controls="journal-content">日志</button>
+        <button id="tab-rations" class="j-tab" data-tab="rations" data-symbol="rations" type="button" role="tab" aria-controls="journal-content">分配</button>
+        <button id="tab-event" class="j-tab" data-tab="event" data-symbol="event" type="button" role="tab" aria-controls="journal-content">事件</button>
+        <button id="tab-exp" class="j-tab" data-tab="exp" data-symbol="exp" type="button" role="tab" aria-controls="journal-content">外出</button>
       </div>
-      <div id="journal-content" class="journal-content"></div>
+      <div id="journal-content" class="journal-content" role="tabpanel" tabindex="0" aria-labelledby="tab-diary"></div>
       <div class="journal-footer">
         <span id="footer-hint" class="footer-hint">分配好口粮与事件后翻页</span>
         <button id="btn-next-day" class="next-day-btn" type="button">进入第 2 天 →</button>
@@ -50,14 +51,6 @@
 
     <!-- 搜救期间只记录已选行动，确认锁门才写入避难所存档。 -->
     <section id="rush-overlay" class="rush-overlay" hidden aria-label="房间搜救">
-      <header class="rush-head">
-        <span class="rush-siren" data-symbol="siren" aria-hidden="true"></span>
-        <div>
-          <h1>紧急搜救</h1>
-          <div id="rush-sub" class="rush-sub">选房间和思考都不扣时</div>
-        </div>
-        <div class="rush-clock" role="timer" aria-label="剩余搜救时间"><strong id="rush-seconds">60</strong> 秒</div>
-      </header>
       <div class="rush-bar-track" aria-hidden="true"><div id="rush-bar-fill"></div></div>
 
       <div id="rush-intro" class="rush-intro">
@@ -80,6 +73,7 @@
         <h3>生存难度</h3>
         <div id="diff-picker" class="rush-picker" role="group" aria-label="生存难度"></div>
         <button id="btn-rush-start" class="primary-btn" type="button">开始搜救 →</button>
+        <button id="btn-home-records" class="ghost-btn" data-symbol="trophy" data-size="23" type="button" aria-haspopup="dialog">生存排行榜</button>
       </div>
 
       <div id="rush-search" class="rush-search" hidden>
@@ -128,7 +122,6 @@
     </dialog>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-    <footer class="site-beian"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a></footer>
   </div>
 
   <!-- 菜单弹窗（无 admin 入口） -->
@@ -146,13 +139,13 @@
   </dialog>
 
   <!-- 生存天数 Top 5 弹窗 -->
-  <dialog id="dialog-records" class="modal">
+  <dialog id="dialog-records" class="modal" aria-labelledby="records-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h3 data-symbol="trophy" data-size="26">生存天数 Top 5</h3>
-        <button class="close-btn" type="button" data-close>✕</button>
+        <h3 id="records-title" data-symbol="trophy" data-size="26">生存排行榜</h3>
+        <button class="close-btn" type="button" aria-label="关闭排行榜" data-close>✕</button>
       </div>
-      <div id="records-status" class="records-status">全服榜单 · Top 5</div>
+      <div id="records-status" class="records-status" role="status"></div>
       <div id="menu-top-records" class="top-records-list"></div>
     </div>
   </dialog>
@@ -171,8 +164,8 @@
     </div>
   </dialog>
 
-  <script src="data.js?v=8"></script>
+  <script src="data.js?v=9"></script>
   <script src="icons.js?v=4"></script>
-  <script src="game.js?v=13"></script>
+  <script src="game.js?v=19"></script>
 </body>
 </html>

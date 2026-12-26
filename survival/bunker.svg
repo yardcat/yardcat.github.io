@@ -114,7 +114,7 @@
     <path d="M-7 0h1m1-5 1 1m4-3v1M0 2l4-6" stroke-width="1.5"/>
     <circle cy="2" r="1.8" fill="#483626" stroke-width=".7"/>
   </g>
-  <!-- 402 号防爆门，门轴、手轮与防滑门槛 -->
+  <!-- 地下室防爆门，门轴、手轮与防滑门槛 -->
   <path d="M124 143V56q0-28 26-28h59q27 0 27 29v86Z" fill="#63452e" opacity=".35" stroke="none"/>
   <path d="M129 142V53q0-23 23-23h56q23 0 23 23v89Z" fill="#635f4c" stroke-width="2.6"/>
   <path d="M134 140V54q0-19 19-19h54q19 0 19 19v86Z" fill="#a29569"/>
@@ -140,10 +140,17 @@
     <circle r="6.2" fill="#dea453"/>
     <circle r="2" fill="#95663b" stroke-width="1.3"/>
   </g>
-  <rect x="157" y="45" rx="4" width="46" height="18" fill="#344b45"/>
-  <path d="M170 49l-4 7h7m-2-4v7m8-10h2q2 0 2 2v6q0 2-2 2h-2q-2 0-2-2v-6q0-2 2-2Zm8 2q0-2 3-2t3 2q0 2-3 4t-3 4h7" stroke="#ffe9a8" stroke-width="2" fill="none"/>
-  <circle cx="161" cy="54" r="1.25" fill="#dca75d" stroke="none"/>
-  <circle cx="199" cy="54" r="1.25" fill="#dca75d" stroke="none"/>
+  <!-- 地下室标志：屋顶下方的横线表示地面，楼梯通往地下。 -->
+  <g transform="translate(180 54)" stroke-width="1.5">
+    <path d="M-15-3 0-10 15-3V10q0 4-4 4h-22q-4 0-4-4Z" fill="#344b45"/>
+    <path d="M7-6v-4h4v6" fill="#d68b49"/>
+    <path d="M-18-3 0-12 18-3l-2 3L0-8-16 0Z" fill="#f0b14b"/>
+    <circle cy="-4" r="1.8" fill="#ffea9c" stroke="none"/>
+    <path d="M-19 0h38" stroke-width="4"/>
+    <path d="M-19 0h38" stroke="#ffdc83" stroke-width="1.9"/>
+    <path d="M-12 3h4v3h4v3h4v3h-12Z" fill="#ffe9a8" stroke="none"/>
+    <path d="M7 4v7m-3.5-3.5L7 11l3.5-3.5" stroke="#ffce60" stroke-width="2.4"/>
+  </g>
   <use href="#stud" x="143" y="38"/><use href="#stud" x="217" y="38"/>
   <use href="#stud" x="133" y="88"/><use href="#stud" x="227" y="88"/>
   <rect x="126" y="136" width="108" height="8.5" rx="1" fill="url(#hazard)"/>

@@ -14,6 +14,7 @@
     dayPill: $('day-pill'),
     pillSoup: $('pill-soup'),
     pillWater: $('pill-water'),
+    btnRankings: $('btn-rankings'),
     btnMenu: $('btn-menu'),
     bunkerProps: $('bunker-props'),
     bunkerCast: $('bunker-cast'),
@@ -24,11 +25,10 @@
     btnNextDay: $('btn-next-day'),
     rushOverlay: $('rush-overlay'),
     behindRush: document.querySelectorAll('.top-bar, .bunker-view, .journal-shell'),
-    rushSub: $('rush-sub'),
-    rushSeconds: $('rush-seconds'),
     rushBarFill: $('rush-bar-fill'),
     rushIntro: $('rush-intro'),
     rushIntroDesc: $('rush-intro-desc'),
+    btnHomeRecords: $('btn-home-records'),
     leadPicker: $('lead-picker'),
     diffPicker: $('diff-picker'),
     btnRushStart: $('btn-rush-start'),
@@ -64,6 +64,9 @@
 
   let state = null;
   let activeTab = 'diary';
+  const journalScroll = new Map();
+  const journalPages = { diary: renderDiaryTab, rations: renderRationsTab, event: renderEventTab, exp: renderExpTab };
+  let leaderboardRequest = null;
   let rush = null;
   let expDraft = { memberId: null, gearId: '' };
   let toastTimer = null;
@@ -193,6 +196,15 @@
     }
   }
 
+  function clearState() {
+    state = null;
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch {
+      // 忽略
+    }
+  }
+
   function newRunId() {
     if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
     return `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -216,56 +228,43 @@
     }
   }
 
-  function setRecordsStatus(text) {
-    if (dom.recordsStatus) dom.recordsStatus.textContent = text;
+  function openTopRecords() {
+    if (dom.dialogMenu.open) dom.dialogMenu.close();
+    dom.dialogRecords.showModal();
+    syncTopRecords();
   }
 
-  async function submitLeaderboardEntry(entry) {
-    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+  // 多个入口共用同一次请求，避免较早发出的查询覆盖本局刚提交的成绩。
+  async function syncTopRecords(entry) {
+    if (!entry && leaderboardRequest) return;
+    const cached = loadTopRecords();
+    // 本地配置工具在根目录运行，没有全服榜单接口。
+    if (!location.pathname.startsWith('/survival/') || !/^https?:$/.test(location.protocol)) {
+      renderTopRecords(cached, '本机记录 · Top 5');
+      return;
+    }
+    renderTopRecords(cached, '正在更新…', '');
+    const request = fetch(LEADERBOARD_API, entry ? {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify(entry),
+    } : { cache: 'no-store' });
+    leaderboardRequest = request;
     try {
-      const res = await fetch(LEADERBOARD_API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body: JSON.stringify(entry),
-      });
-      if (!res.ok) return;
+      const res = await request;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const payload = await res.json();
-      if (Array.isArray(payload.top)) {
-        saveTopRecords(payload.top);
-        if (dom.dialogRecords?.open) {
-          setRecordsStatus('全服榜单 · Top 5');
-          renderTopRecords(payload.top);
-        }
-      }
-      if (payload.rank >= 1 && payload.rank <= 5) {
+      if (leaderboardRequest !== request) return;
+      if (!Array.isArray(payload.top)) throw new Error('Invalid leaderboard payload');
+      saveTopRecords(payload.top);
+      renderTopRecords(payload.top, '全服榜单 · Top 5');
+      if (entry && payload.rank >= 1 && payload.rank <= 5) {
         showToast(`[[trophy]] 已登上全服生存榜第 ${payload.rank} 名！`, 3000);
       }
     } catch {
-      // 离线或本地无接口时保留本机缓存
-    }
-  }
-
-  async function openTopRecords() {
-    dom.dialogMenu.close();
-    const cached = loadTopRecords();
-    setRecordsStatus('正在读取全服榜单…');
-    renderTopRecords(cached);
-    dom.dialogRecords.showModal();
-    if (location.protocol !== 'http:' && location.protocol !== 'https:') {
-      setRecordsStatus('本机记录 · Top 5');
-      return;
-    }
-    try {
-      const res = await fetch(LEADERBOARD_API, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const payload = await res.json();
-      if (!Array.isArray(payload.top)) throw new Error('Invalid leaderboard payload');
-      saveTopRecords(payload.top);
-      setRecordsStatus('全服榜单 · Top 5');
-      renderTopRecords(payload.top);
-    } catch {
-      setRecordsStatus('暂时无法连接服务器，显示本机记录');
-      renderTopRecords(cached);
+      if (leaderboardRequest === request) renderTopRecords(cached, '离线 · 本机缓存', '暂时无法获取榜单');
+    } finally {
+      if (leaderboardRequest === request) leaderboardRequest = null;
     }
   }
 
@@ -284,22 +283,20 @@
       .sort((a, b) => (b.day - a.day) || (Number(b.win) - Number(a.win)) || ((a.ts || 0) - (b.ts || 0)))
       .slice(0, 5);
     saveTopRecords(next);
-    submitLeaderboardEntry(entry);
+    syncTopRecords(entry);
   }
 
-  function renderTopRecords(records = loadTopRecords()) {
-    if (!dom.menuTopRecords) return;
-    const list = Array.isArray(records) ? records.slice(0, 5) : [];
-    dom.menuTopRecords.innerHTML = '';
-    if (!list.length) {
+  function renderTopRecords(records, status, emptyText = '暂无成绩，完成一局后再来看看吧！') {
+    dom.recordsStatus.textContent = status;
+    const rows = document.createDocumentFragment();
+    if (!records.length && emptyText) {
       const empty = document.createElement('div');
       empty.className = 'top-record-empty';
-      empty.textContent = '暂无历史记录，完成一局后自动上榜';
-      dom.menuTopRecords.appendChild(empty);
-      return;
+      empty.textContent = emptyText;
+      rows.appendChild(empty);
     }
     const medals = ['gold', 'silver', 'bronze'];
-    list.forEach((rec, i) => {
+    records.slice(0, 5).forEach((rec, i) => {
       const row = document.createElement('div');
       row.className = 'top-record-row' + (rec.win ? ' is-win' : '');
       const rank = document.createElement('span');
@@ -316,10 +313,13 @@
       days.textContent = `第 ${rec.day} 天`;
       const meta = document.createElement('span');
       meta.className = 'tr-meta';
-      meta.append(icon(rec.icon, 20), ` ${rec.ending} · ${rec.diff}`);
+      const ending = document.createElement('span');
+      ending.textContent = rec.ending;
+      meta.append(icon(rec.icon, 20), ending, `· ${rec.diff}`);
       row.append(rank, days, meta);
-      dom.menuTopRecords.appendChild(row);
+      rows.appendChild(row);
     });
+    dom.menuTopRecords.replaceChildren(rows);
   }
 
   function hasItem(id, need = 1) {
@@ -404,7 +404,6 @@
   }
 
   function showRushTime(left) {
-    dom.rushSeconds.textContent = String(left);
     dom.rushBarFill.style.width = `${left / rushBudget(rush.difficulty) * 100}%`;
     dom.rushOverlay.classList.toggle('is-panic', left <= rush.rules.familySeconds);
   }
@@ -444,12 +443,13 @@
   }
 
   function startNewGame() {
+    clearState();
     const leads = DATA.FAMILY.filter((fm) => fm.selectableLead);
     if (!leads.length) leads.push(DATA.FAMILY[0]);
     const rules = { ...DEFAULT_DATA.CONFIG.rush, ...cfg().rush };
     rush = {
       lead: leads[0],
-      difficulty: DATA.DIFFICULTIES.find((d) => d.id === 'fat_man') || DATA.DIFFICULTIES[0],
+      difficulty: DATA.DIFFICULTIES.find((d) => d.id === 'little_boy') || DATA.DIFFICULTIES[0],
       rules,
       penalty: Object.hasOwn(RUSH_PENALTIES, rules.riskyPenalty) ? rules.riskyPenalty : 'injured',
       rooms: [],
@@ -459,7 +459,6 @@
     dom.rushOverlay.hidden = false;
     dom.rushIntro.hidden = false;
     dom.rushSearch.hidden = true;
-    dom.rushSub.textContent = '选房间和思考都不扣时';
     dom.rushOverlay.scrollTop = 0;
     fillPicker(dom.leadPicker, 'lead', leads);
     fillPicker(dom.diffPicker, 'difficulty', DATA.DIFFICULTIES);
@@ -609,10 +608,6 @@
 
     const last = rush.moves[rush.moves.length - 1];
     const done = overtime || !remaining;
-    if (overtime) dom.rushSub.textContent = '已用完最后一次冒险';
-    else if (!remaining) dom.rushSub.textContent = '所有房间都搜完了';
-    else if (left === 0) dom.rushSub.textContent = '可以锁门，或冒险再抢一次';
-    else dom.rushSub.textContent = '选房间免费，行动才扣时';
     dom.rushStatus.textContent = last ? `${last.name}已进屋` : `${rush.lead.short}已在避难所`;
     if (overtime) dom.rushStatus.textContent += ' · ' + rushConsequence();
 
@@ -752,7 +747,7 @@
     rush = null;
     openSuitcases();
     addDiary(`清点物资，罐头汤 ${state.soup} 份、矿泉水 ${state.water} 份、装备 ${Object.values(state.items).reduce((a, b) => a + b, 0)} 件。`);
-    activeTab = 'diary';
+    resetJournal();
     expDraft = { memberId: null, gearId: '' };
     playSfx('boom');
     saveState();
@@ -1209,7 +1204,7 @@
     }
 
     pickDailyEvent();
-    activeTab = 'diary';
+    resetJournal();
     saveState();
     render();
   }
@@ -1333,7 +1328,7 @@
     for (const pet of state.pets || []) {
       if (DATA.PETS[pet]) names.push(DATA.PETS[pet].name);
     }
-    dom.bunkerCast.ownerSVGElement.setAttribute('aria-label', '402 号避难所，' + (names.join('、') || '暂时无人'));
+    dom.bunkerCast.ownerSVGElement.setAttribute('aria-label', '地下室，' + (names.join('、') || '暂时无人'));
   }
 
   function renderGearStrip() {
@@ -1366,9 +1361,6 @@
 
   function renderDiaryTab() {
     const wrap = document.createElement('div');
-    wrap.style.display = 'flex';
-    wrap.style.flexDirection = 'column';
-    wrap.style.gap = '7px';
     for (const entry of state.diaryToday) {
       const d = document.createElement('div');
       d.className = 'diary-entry' + (entry.tone === 'warn' ? ' is-warn' : entry.tone === 'good' ? ' is-good' : '');
@@ -1389,9 +1381,6 @@
   function renderRationsTab() {
     const s = cfg().survival;
     const wrap = document.createElement('div');
-    wrap.style.display = 'flex';
-    wrap.style.flexDirection = 'column';
-    wrap.style.gap = '7px';
 
     const stock = document.createElement('div');
     stock.className = 'diary-entry ration-stock';
@@ -1552,9 +1541,6 @@
 
   function renderExpTab() {
     const wrap = document.createElement('div');
-    wrap.style.display = 'flex';
-    wrap.style.flexDirection = 'column';
-    wrap.style.gap = '8px';
 
     if (state.expedition) {
       const fm = familyMeta(state.expedition.memberId);
@@ -1680,31 +1666,75 @@
 
     renderBunkerSvg();
     renderGearStrip();
+    renderJournal();
+  }
 
+  function resetJournal() {
+    activeTab = 'diary';
+    journalScroll.clear();
+    dom.journalContent.scrollTop = 0;
+  }
+
+  function renderJournal(tab = activeTab) {
+    // 在替换内容前记住各页的位置，避免切换事件或连续分配物资时滚回顶部。
+    const content = dom.journalContent;
+    journalScroll.set(activeTab, content.scrollTop);
+    activeTab = tab;
+    const pending = Boolean(state.currentEventId && !state.chosenOptionId);
     dom.journalTabs.forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === activeTab);
-      if (btn.dataset.tab === 'event') {
-        btn.classList.toggle('has-dot', Boolean(state.currentEventId && !state.chosenOptionId));
-      }
+      const selected = btn.dataset.tab === activeTab;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-selected', String(selected));
+      btn.tabIndex = selected ? 0 : -1;
+      btn.classList.toggle('has-dot', btn.dataset.tab === 'event' && pending);
     });
 
-    dom.journalContent.innerHTML = '';
-    if (activeTab === 'diary') dom.journalContent.appendChild(renderDiaryTab());
-    else if (activeTab === 'rations') dom.journalContent.appendChild(renderRationsTab());
-    else if (activeTab === 'event') dom.journalContent.appendChild(renderEventTab());
-    else dom.journalContent.appendChild(renderExpTab());
+    content.setAttribute('aria-labelledby', 'tab-' + activeTab);
+    content.replaceChildren(journalPages[activeTab]());
+    content.scrollTop = journalScroll.get(activeTab) || 0;
 
-    dom.footerHint.textContent = state.currentEventId && !state.chosenOptionId
+    dom.footerHint.textContent = pending
       ? '提醒：事件页还有决定没选'
       : '确认配给与事件后翻页';
   }
 
+  function bindTapGestures() {
+    document.addEventListener('dblclick', (event) => event.preventDefault());
+
+    // 部分内置浏览器仍会在文字和插画上双击放大。控件保留原生点击，滑动不参与判定。
+    let lastTap = null;
+    const clearTap = () => { lastTap = null; };
+    document.addEventListener('touchmove', clearTap, { passive: true });
+    document.addEventListener('touchcancel', clearTap, { passive: true });
+    document.addEventListener('touchend', (event) => {
+      if (event.touches.length || event.changedTouches.length !== 1 || event.target.closest?.('button, a')) {
+        clearTap();
+        return;
+      }
+      const { clientX: x, clientY: y } = event.changedTouches[0];
+      const time = event.timeStamp;
+      if (event.cancelable && lastTap && time - lastTap.time < 320 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24) {
+        event.preventDefault();
+      }
+      lastTap = { x, y, time };
+    }, { passive: false });
+  }
+
   function bindEvents() {
-    dom.journalTabs.forEach((btn) => {
+    bindTapGestures();
+    dom.journalTabs.forEach((btn, index, tabs) => {
       btn.addEventListener('click', () => {
-        activeTab = btn.dataset.tab;
+        if (btn.dataset.tab === activeTab) return;
         playSfx('tap');
-        render();
+        renderJournal(btn.dataset.tab);
+      });
+      btn.addEventListener('keydown', (event) => {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        event.preventDefault();
+        const next = tabs[(index + step + tabs.length) % tabs.length];
+        next.focus({ preventScroll: true });
+        renderJournal(next.dataset.tab);
       });
     });
 
@@ -1714,6 +1744,8 @@
     dom.btnRushFinish.addEventListener('click', reviewRush);
     dom.btnRushConfirm.addEventListener('click', finishRush);
     dom.btnMenu.addEventListener('click', () => dom.dialogMenu.showModal());
+    dom.btnRankings.addEventListener('click', openTopRecords);
+    dom.btnHomeRecords.addEventListener('click', openTopRecords);
     dom.btnTopRecords.addEventListener('click', openTopRecords);
     dom.btnRestart.addEventListener('click', () => {
       dom.dialogMenu.close();

@@ -575,7 +575,7 @@ window.SURVIVAL_DATA = {
     cats: {
       icon: 'end_cats',
       title: '沙里科夫猫咪帝国！',
-      desc: '全城的流浪猫都向 402 地下室朝拜，你们被尊称为猫王的御用铲屎官，衣食无忧！',
+      desc: '全城的流浪猫都来这间地下室朝拜，你们被尊称为猫王的御用铲屎官，衣食无忧！',
     },
     icecream: {
       icon: 'end_icecream',
