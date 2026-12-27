@@ -1399,59 +1399,62 @@
 
     applyChoiceOutcome();
 
-    // 宠物每日小福利
-    if (hasPet('pancake') && Math.random() < (s.petPancakeFindChance ?? 0.15)) {
-      if (Math.random() < 0.5) {
-        state.soup += 1;
-        addDiary('[[pancake]] 旺财叼回了 1 份罐头汤！', 'good');
-      } else {
-        state.water += 1;
-        addDiary('[[pancake]] 旺财拖回了 1 份矿泉水！', 'good');
-      }
-    }
-    if (hasPet('sharikov') && Math.random() < (s.petSharikovCalmChance ?? 0.45)) {
-      const c = aliveInShelter().find((m) => m.crazy || (m.boredDays || 0) >= 3);
-      if (c) {
-        c.crazy = false;
-        c.boredDays = 0;
-        addDiary(`[[sharikov]] 招财跳上${familyMeta(c.id).short}膝头打呼噜，安抚了焦躁崩溃的情绪！`, 'good');
-      }
-    }
-
-    // 原版猫咪克隆潮：每天 +1 只猫，每只每天吃 1 份汤；断汤则被猫咪统治，喂满 catCloneGoal 只即获胜
-    if (state.catsActive && hasPet('sharikov')) {
-      const goal = s.catCloneGoal || 8;
-      state.catCount = (state.catCount || 2) + 1;
-      if (state.soup < state.catCount) {
-        addDiary(`[[sharikov]] 克隆冰箱又吐出 1 只胖猫（共 ${state.catCount} 只）！存汤不够喂饱猫群了……`, 'warn');
-        return finishGame('feline_domination');
-      }
-      state.soup -= state.catCount;
-      addDiary(`[[sharikov]] 克隆猫群增至 ${state.catCount}/${goal} 只，今天共吃掉了 ${state.catCount} 份罐头汤！`, 'good');
-      if (state.catCount >= goal) {
-        state.catsActive = false;
-        state.progress.cats = s.catsGoal || 3;
-      }
-    }
-
-    // 绿皮玛丽原版行为：偶尔自己溜出去带回补给，但怪异举动也可能吓到家人
-    const mutantMj = state.family.find((m) => m.alive && m.location === 'shelter' && m.mutant);
-    if (mutantMj && Math.random() < (s.mutantWanderChance ?? 0.15)) {
-      if (Math.random() < 0.7) {
-        const gain = 1 + Math.floor(Math.random() * 2);
+    const emptyShelterAtStart = aliveInShelter().length === 0;
+    if (!emptyShelterAtStart) {
+      // 宠物每日小福利（仅屋内有人照料与响应时触发）
+      if (hasPet('pancake') && Math.random() < (s.petPancakeFindChance ?? 0.15)) {
         if (Math.random() < 0.5) {
-          state.soup += gain;
-          addDiary(`[[radiation]] 变异春妮半夜自己钻出通风口，竟带回了 ${gain} 份罐头汤！`, 'good');
+          state.soup += 1;
+          addDiary('[[pancake]] 旺财叼回了 1 份罐头汤！', 'good');
         } else {
-          state.water += gain;
-          addDiary(`[[radiation]] 变异春妮半夜自己溜出去，拖回了 ${gain} 份矿泉水！`, 'good');
+          state.water += 1;
+          addDiary('[[pancake]] 旺财拖回了 1 份矿泉水！', 'good');
         }
-      } else {
-        const scared = aliveInShelter().filter((x) => !x.mutant);
-        if (scared.length) {
-          const victim = pick(scared);
-          victim.boredDays = (victim.boredDays || 0) + 2;
-          addDiary(`[[radiation]] 变异春妮半夜盯着墙角抓虫啃，把${familyMeta(victim.id).short}吓得一宿没睡……`, 'warn');
+      }
+      if (hasPet('sharikov') && Math.random() < (s.petSharikovCalmChance ?? 0.45)) {
+        const c = aliveInShelter().find((m) => m.crazy || (m.boredDays || 0) >= 3);
+        if (c) {
+          c.crazy = false;
+          c.boredDays = 0;
+          addDiary(`[[sharikov]] 招财跳上${familyMeta(c.id).short}膝头打呼噜，安抚了焦躁崩溃的情绪！`, 'good');
+        }
+      }
+
+      // 原版猫咪克隆潮：每天 +1 只猫，每只每天吃 1 份汤；断汤则被猫咪统治，喂满 catCloneGoal 只即获胜
+      if (state.catsActive && hasPet('sharikov')) {
+        const goal = s.catCloneGoal || 8;
+        state.catCount = (state.catCount || 2) + 1;
+        if (state.soup < state.catCount) {
+          addDiary(`[[sharikov]] 克隆冰箱又吐出 1 只胖猫（共 ${state.catCount} 只）！存汤不够喂饱猫群了……`, 'warn');
+          return finishGame('feline_domination');
+        }
+        state.soup -= state.catCount;
+        addDiary(`[[sharikov]] 克隆猫群增至 ${state.catCount}/${goal} 只，今天共吃掉了 ${state.catCount} 份罐头汤！`, 'good');
+        if (state.catCount >= goal) {
+          state.catsActive = false;
+          state.progress.cats = s.catsGoal || 3;
+        }
+      }
+
+      // 绿皮玛丽原版行为：偶尔自己溜出去带回补给，但怪异举动也可能吓到家人
+      const mutantMj = state.family.find((m) => m.alive && m.location === 'shelter' && m.mutant);
+      if (mutantMj && Math.random() < (s.mutantWanderChance ?? 0.15)) {
+        if (Math.random() < 0.7) {
+          const gain = 1 + Math.floor(Math.random() * 2);
+          if (Math.random() < 0.5) {
+            state.soup += gain;
+            addDiary(`[[radiation]] 变异春妮半夜自己钻出通风口，竟带回了 ${gain} 份罐头汤！`, 'good');
+          } else {
+            state.water += gain;
+            addDiary(`[[radiation]] 变异春妮半夜自己溜出去，拖回了 ${gain} 份矿泉水！`, 'good');
+          }
+        } else {
+          const scared = aliveInShelter().filter((x) => !x.mutant);
+          if (scared.length) {
+            const victim = pick(scared);
+            victim.boredDays = (victim.boredDays || 0) + 2;
+            addDiary(`[[radiation]] 变异春妮半夜盯着墙角抓虫啃，把${familyMeta(victim.id).short}吓得一宿没睡……`, 'warn');
+          }
         }
       }
     }
@@ -1619,16 +1622,25 @@
         const fm = familyMeta(exp.memberId);
         if (m && m.alive) {
           const hadOtherInside = aliveInShelter().length > 0;
-          // 仅剩 1 人外出且没留挂锁保护，回来时有概率发现避难所已被他人占领
-          if (!hadOtherInside && !hasItem('lock') && Math.random() < risk(s.drivenAwayChance ?? 0.2)) {
-            const takeovers = [
-              '另一伙幸存者霸占了我们的地下室，隔门把我们赶走了。',
-              '强盗趁虚而入占领了这里，门闩早已换了新锁。',
-              '门上贴着冷冰冰的封条——避难所已经被陌生武装接管。',
-              '屋里挤满了不知哪来的野猫，把门口堵得死死的！',
-            ];
-            addDiary(`[[door]] ${fm.short}千辛万苦回到家，却发现${pick(takeovers)}`, 'warn');
-            return finishGame('driven_away');
+          // 原版高风险：无人守家归来时极易门被锁死或被强盗/幸存者/政府/邪教占领
+          if (!hadOtherInside) {
+            const hasLockHome = hasItem('lock');
+            const takeoverChance = risk(hasLockHome ? (s.drivenAwayWithLockChance ?? 0.12) : (s.drivenAwayChance ?? 0.55));
+            if (Math.random() < takeoverChance) {
+              const takeovers = [
+                '铁门从里面被死死反锁，敲门再也没人回应！',
+                '一伙强盗趁虚而入占领了这里，门闩早已换了新锁。',
+                '另一队幸存者霸占了我们的地下室，隔门把我们赶走了。',
+                '政府人员在门口贴上冷冰冰的封条——避难所已被强制征用！',
+                '一群诡异的邪教徒占据了屋子，在门外立起禁止靠近的木牌！',
+              ];
+              addDiary(`[[door]] ${fm.short}千辛万苦回到家，却发现${pick(takeovers)}`, 'warn');
+              return finishGame('driven_away');
+            }
+            if (hasLockHome && Math.random() < 0.5) {
+              removeItem('lock', 1);
+              addDiary(`[[lock]] 门上满是撬棍砸痕！幸好留在家里的挂锁撑住了（已报废），避难所侥幸保住！`, 'warn');
+            }
           }
           const gear = exp.gearId;
           const hasMask = gear === 'gas_mask';
@@ -1739,7 +1751,13 @@
     if (aliveTotal().length === 0) return finishGame('wipe');
 
     pickDailyEvent();
-    if (!state.diaryToday.length && !state.currentEventId) {
+    if (!aliveInShelter().length && state.expedition) {
+      const expMember = familyMeta(state.expedition.memberId);
+      state.diaryToday.push({
+        text: `[[door]] 避难所目前无人留守，家内事件暂停；外出中的 ${expMember.short} 还需 ${state.expedition.daysLeft} 天返回。`,
+        tone: 'warn',
+      });
+    } else if (!state.diaryToday.length && !state.currentEventId) {
       state.diaryToday.push({ text: '风平浪静的一天，只有灯泡在头顶微微摇晃。', tone: '' });
     }
 
@@ -2277,6 +2295,15 @@
     }
     wrap.appendChild(stock);
 
+    if (!aliveInShelter().length) {
+      const note = document.createElement('div');
+      note.className = 'diary-entry is-warn';
+      note.textContent = state.expedition
+        ? `避难所目前无人留守，无需分配口粮；翻页即可推进 ${familyMeta(state.expedition.memberId).short} 的探险进度（还剩 ${state.expedition.daysLeft} 天）。`
+        : '避难所目前无人留守，无需分配口粮。';
+      wrap.appendChild(note);
+    }
+
     for (const m of state.family) {
       if (m.location === 'left_behind') continue;
       const fm = familyMeta(m.id);
@@ -2380,8 +2407,11 @@
     const ev = currentEvent();
     if (!ev) {
       const calm = document.createElement('div');
-      calm.className = 'diary-entry';
-      calm.textContent = '今天没有突发事件，安心分配物资或派人外出吧！';
+      const isEmpty = !aliveInShelter().length;
+      calm.className = 'diary-entry' + (isEmpty ? ' is-warn' : '');
+      calm.textContent = isEmpty
+        ? '避难所目前无人留守，家内事件暂停；翻页推进探险天数，等待探险者归来（无人守家极易被占领！）。'
+        : '今天没有突发事件，安心分配物资或派人外出吧！';
       wrap.appendChild(calm);
       return wrap;
     }
@@ -2549,6 +2579,16 @@
       wrap.appendChild(s3);
     }
 
+    if (inside.length === 1) {
+      const warn = document.createElement('div');
+      warn.className = 'diary-entry is-warn';
+      const lockKept = hasItem('lock') && expDraft.gearId !== 'lock';
+      warn.textContent = lockKept
+        ? '⚠️ 这是最后一位成员！无人守家仍有被撬门占领风险，好在屋内留有挂锁可大幅降低概率。'
+        : '⚠️ 警告：这是最后一位成员且屋内未留挂锁！归来时极易遇到门被锁死或被强盗/幸存者/政府/邪教占领（直接失败）。';
+      wrap.appendChild(warn);
+    }
+
     const goBtn = document.createElement('button');
     goBtn.type = 'button';
     goBtn.className = 'primary-btn';
@@ -2560,7 +2600,13 @@
         openPendingEvent();
         return;
       }
-      if (inside.length === 1 && !confirm('这是避难所最后一位成员，确定派 TA 冒险外出吗？')) return;
+      if (inside.length === 1) {
+        const lockKept = hasItem('lock') && expDraft.gearId !== 'lock';
+        const tip = lockKept
+          ? '这是避难所最后一位成员！无人守家仍有小概率被撬门占领（留屋挂锁可护门一次），确定派 TA 出发吗？'
+          : '这是避难所最后一位成员且屋内未留挂锁！归来极易遭遇避难所被占领/锁死直接失败，确定冒险出发吗？';
+        if (!confirm(tip)) return;
+      }
       const m = state.family.find((x) => x.id === expDraft.memberId);
       const fm = familyMeta(m.id);
       const s = cfg().survival;
@@ -2637,7 +2683,11 @@
       if (state.chosenOptionId) dom.footerHint.textContent = '物资不足，请重新选择';
     } else {
       dom.btnNextDay.textContent = `进入第 ${state.day + 1} 天 →`;
-      dom.footerHint.textContent = state.chosenOptionId ? '事件已选，翻页时结算' : '确认配给后翻页';
+      if (!aliveInShelter().length && state.expedition) {
+        dom.footerHint.textContent = `无人守家 · ${familyMeta(state.expedition.memberId).short}还需 ${state.expedition.daysLeft} 天`;
+      } else {
+        dom.footerHint.textContent = state.chosenOptionId ? '事件已选，翻页时结算' : '确认配给后翻页';
+      }
     }
   }
 

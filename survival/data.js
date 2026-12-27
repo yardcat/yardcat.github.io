@@ -76,7 +76,8 @@ window.SURVIVAL_DATA = {
       raiderStealItemChance: 0.55,
       raiderOverrunFails: 2, // 连续几次无力抵御强盗直接触发占领团灭
       armyFakeKnockChance: 0.35, // 最终敲门未用收音机核对时，遇到伪装强盗的概率
-      drivenAwayChance: 0.2, // 仅剩 1 人外出且未带挂锁时，回来发现避难所被占领的概率
+      drivenAwayChance: 0.55, // 无人守家且未留挂锁时，归来发现避难所被占领/锁死的概率（对齐原版高风险）
+      drivenAwayWithLockChance: 0.12, // 无人守家但屋内留有挂锁时，仍被强行撬门占领的概率
       vehicleFuelSoup: 20, // 房车逃生所需燃料（5 罐 = 20 份汤）
       eventTriggerChance: 1, // 每个有成员留守的生存日都有一件待处理事件
       // 5 条主线结局目标步数（另加跨局房车逃生结局）
@@ -1587,8 +1588,8 @@ window.SURVIVAL_DATA = {
     },
     driven_away: {
       icon: 'door',
-      title: '你被驱逐出了避难所',
-      desc: '独自外出时没锁好门，等回来敲门时，里面传来了陌生的冷笑：“这里现在归我们了！”',
+      title: '避难所被占领，无家可归',
+      desc: '无人守家的避难所被人趁虚而入——铁门被彻底锁死，里面传出陌生的声音：“这里现在归我们了！”',
     },
     feline_domination: {
       icon: 'end_cats',
