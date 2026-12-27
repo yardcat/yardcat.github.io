@@ -2,12 +2,12 @@ import {
   CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEEDER_CAPACITY, FEEDER_PRICE, FLOWER_LIST, FRUIT_LIST, MEAT_YIELD,
   RANCH_ANIMALS, RANCH_CAPACITY, SOILS, VASE_PRICES, WATER_SPEED_RATIO, animalReady, canPlaceFlower, cropGrowMs, cropStage, feedCost,
   isAnimalUnlocked, isCropUnlocked, plantingPlan, soilAt,
-} from './farm-rules.mjs?v=1.9.0';
+} from './farm-rules.mjs?v=1.9.1';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchFeederSvg, ranchPenSvg, vaseSvg,
-} from './farm-art.js?v=1.15.0';
+} from './farm-art.js?v=1.15.1';
 import { SHOP_COPY } from './garden-copy.mjs?v=1.9.0';
-import { createKitchen } from './garden-kitchen.js?v=1.9.4';
+import { createKitchen } from './garden-kitchen.js?v=1.9.6';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, pumpkin: 3, strawberry: 4, sapling: 5 };
@@ -140,6 +140,7 @@ export function createFarm(scene, hooks) {
   const openSeedGroups = new Set();
   let timer;
   let cropKey = '';
+  let waterableCount = 0;
   let soilKey = Array(FARM_PLOTS).fill('normal').join('|');
   let herdKey = null;
 
@@ -170,8 +171,13 @@ export function createFarm(scene, hooks) {
     const farmScroll = farmDialog?.open ? { top: farmBody.scrollTop, pane: farmPane } : null;
     busy = true;
     try {
-      const res = await treasure().farm(payload, activeStatus());
-      if (res?.growthEvent?.message) showMsg(res.growthEvent.message);
+      const status = activeStatus();
+      const res = await treasure().farm(payload, status);
+      if (res?.growthEvent?.message) {
+        // 菜谱已经更新备餐数量，底栏只在做菜失败时显示提示。
+        if (payload.op === 'cook' && status === kitchenStatus) status.textContent = '';
+        else showMsg(res.growthEvent.message);
+      }
       return res;
     } finally {
       // 操作响应会同步快照并重建菜单；请求前的位置不受中途重绘影响。
@@ -188,10 +194,11 @@ export function createFarm(scene, hooks) {
     entry.setAttribute('aria-haspopup', 'dialog');
     entry.setAttribute('aria-controls', kind === 'ranch' ? 'ranch-dialog' : 'farm-dialog');
     const contents = el('span', layerClass);
-    // 场景上的「可收 N」直接一键收获，不必先打开弹窗。
-    const count = btn('', () => run({ op: kind === 'ranch' ? 'collect-all' : 'harvest-all' }), 'farm-harvest');
+    const quickActions = el('div', 'farm-field-actions');
+    const count = btn('', () => run({ op: kind === 'ranch' ? 'collect-all' : 'harvest-all' }), 'farm-field-action');
     count.hidden = true;
-    node.append(landscape, entry, contents, fieldFrontSvg(kind, label), count);
+    quickActions.append(count);
+    node.append(landscape, entry, contents, fieldFrontSvg(kind, label), quickActions);
     if (kind === 'farm') node.append(el('span', 'farm-scarecrow'));
     depthLayer.append(node);
     function updateCount(total, details = '') {
@@ -202,10 +209,13 @@ export function createFarm(scene, hooks) {
       entry.setAttribute('aria-label', '打开' + label + details + (total ? '，可收获 ' + total + ' ' + unit : ''));
     }
     updateCount(0);
-    return { node, contents, updateCount };
+    return { node, contents, quickActions, updateCount };
   }
 
   const beds = mountField('farm', 'yard-farm-plot', '菜圃', farmBedSvg(), 'yard-plot-crops');
+  const waterAll = btn('', () => run({ op: 'water-all' }), 'farm-field-action is-water');
+  waterAll.hidden = true;
+  beds.quickActions.append(waterAll);
   const pen = mountField('ranch', 'yard-ranch-pen', '牧场', ranchPenSvg(), 'yard-ranch-herd');
   const feeder = btn('', () => open('ranch'), 'ranch-machine');
   feeder.hidden = true;
@@ -221,6 +231,14 @@ export function createFarm(scene, hooks) {
     const t = now();
     // 倒计时每秒更新，只有品种、生长阶段或可收状态变化时才替换立绘，避免牛羊动画每秒从头开始。
     const stages = f.plots.map(plot => plot && cropStage(plot, t));
+    // 浇水后生长阶段可能不变，浮钮需要独立于立绘缓存刷新。
+    const nextWaterableCount = f.plots.filter(plot => plot && !plot.watered && t < plot.readyAt).length;
+    if (nextWaterableCount !== waterableCount) {
+      waterableCount = nextWaterableCount;
+      waterAll.hidden = waterableCount === 0;
+      waterAll.textContent = `一键浇水 ${waterableCount}`;
+      waterAll.setAttribute('aria-label', `一键浇水，${waterableCount} 块菜地可浇水`);
+    }
     const ready = f.animals.map(animal => animalReady(animal, t));
     const nextSoils = f.plots.map((_, i) => soilAt(f, i).id).join('|');
     const nextCrops = nextSoils + ':' + f.plots.map((plot, i) => plot && plot.crop + '-' + stages[i]).join('|');

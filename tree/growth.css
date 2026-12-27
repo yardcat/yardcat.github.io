@@ -2138,12 +2138,21 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   animation: fm-ready-bob 1.4s ease-in-out infinite alternate;
 }
 .ranch-bubble.is-hungry { background: #ffedbf; border: 1px solid #ce924f; animation: none; }
-.farm-harvest {
+.farm-field-actions {
   position: absolute;
   left: 50%;
   top: 2%;
   z-index: 3;
   translate: -50% 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .24rem;
+  width: max-content;
+  max-width: max(100%, 6rem);
+  pointer-events: none;
+}
+.farm-field-action {
   padding: .24rem .56rem;
   border-radius: 1rem;
   border: 1px solid #fff4c8;
@@ -2158,8 +2167,13 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   pointer-events: auto;
   cursor: pointer;
 }
-.farm-harvest:is(:hover, :focus-visible) { filter: brightness(1.06); }
-.scene.is-digging .farm-harvest { pointer-events: none; }
+.farm-field-action.is-water {
+  border-color: #e2f7ff;
+  color: #174c68;
+  background: linear-gradient(#e6faff, #9cdef2);
+}
+.farm-field-action:is(:hover, :focus-visible) { filter: brightness(1.06); }
+.scene.is-digging .farm-field-action { pointer-events: none; }
 @keyframes fm-ready-bob { to { translate: -50% -.18rem; } }
 @keyframes fm-crop-pulse { to { transform: translateY(-2px); } }
 @keyframes fm-cow-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }

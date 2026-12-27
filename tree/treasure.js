@@ -2,8 +2,8 @@ import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-co
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { paintGoldenApple } from './tree-art.js?v=3.4.1';
-import { VASE_CAPACITY, VASE_PRICES, isVase } from './farm-rules.mjs?v=1.9.0';
-import { vaseThumbnail } from './farm-art.js?v=1.15.0';
+import { VASE_CAPACITY, VASE_PRICES, isVase } from './farm-rules.mjs?v=1.9.1';
+import { vaseThumbnail } from './farm-art.js?v=1.15.1';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.1.0';
 import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.4.1';

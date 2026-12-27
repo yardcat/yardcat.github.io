@@ -1,5 +1,5 @@
-import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.9.0';
-import { kitchenStallSvg } from './farm-art.js?v=1.15.0';
+import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.9.1';
+import { kitchenStallSvg } from './farm-art.js?v=1.15.1';
 import { createKitchenRush } from './kitchen-rush.js?v=1.0.0';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_FINE, KITCHEN_RECIPES, kitchenIngredients, kitchenMood, kitchenQueue,
@@ -15,6 +15,7 @@ const clock = new Intl.DateTimeFormat('zh-CN', {
 export function createKitchen(depthLayer, { now, getSnapshot, open, run, announce, el, btn, fmtLeft }) {
   const body = document.getElementById('kitchen-body');
   const dialog = document.getElementById('kitchen-dialog');
+  const status = document.getElementById('kitchen-status');
   const reviews = document.getElementById('kitchen-reviews');
   const tabs = dialog.querySelectorAll('[data-pane]');
   const rush = createKitchenRush(body, { el, now, getSnapshot, run, onOrders: () => switchTab('orders') });
@@ -109,6 +110,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
 
   function switchTab(id, slot = null) {
     resetPrep();
+    if (id === 'cook') status.textContent = '';
     tab = id;
     focusOrder = slot;
     render();
@@ -145,7 +147,7 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
   }
 
   function renderPrep(order, growth, dishes) {
-    const plan = planKitchenOrder(order, dishes, prepFruits);
+    let plan = planKitchenOrder(order, dishes, prepFruits);
     const panel = el('section', 'kitchen-prep');
     panel.setAttribute('aria-label', `为${order.name}备齐并上菜`);
     const title = el('div', 'kitchen-prep-title');
@@ -153,14 +155,12 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
     panel.append(title, el('p', 'kitchen-prep-summary', `用已备好的菜 ${plan.ready.length} 道 · 现做 ${plan.cook.length} 道`));
 
     const availableFruits = FRUIT_LIST.filter(item => (growth?.farm?.products?.[item.id] ?? 0) > 0);
-    let needsFruitChoice = false;
     for (const dish of plan.fruitDishes) {
       const selected = prepFruits[dish];
       const label = el('label', 'kitchen-fruit-select', `${KITCHEN_RECIPES[dish].name}用的水果`);
       const input = el('select');
       input.dataset.kitchenFocus = `fruit-${dish}-${order.slot}`;
       const hasFruit = availableFruits.some(item => item.id === selected);
-      needsFruitChoice ||= !hasFruit;
       const placeholder = el('option', '', availableFruits.length ? '请选择水果' : '仓库没有水果');
       placeholder.value = '';
       placeholder.disabled = true;
@@ -174,23 +174,15 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
       input.disabled = !availableFruits.length || submittingPrep;
       input.addEventListener('change', () => {
         prepFruits[dish] = input.value;
-        render();
+        plan = planKitchenOrder(order, dishes, prepFruits);
+        updateIngredients();
       });
       label.append(input);
       panel.append(label);
     }
 
     const ingredients = el('div', 'kitchen-ingredients kitchen-prep-ingredients');
-    let short = false;
-    for (const [id, amount] of Object.entries(plan.needs)) {
-      const have = kitchenStock(growth, id)?.[id] ?? 0;
-      const name = id === 'fruit' ? '树果' : FARM_PRODUCTS[id].name;
-      const missing = have < amount;
-      short ||= missing;
-      ingredients.append(el('span', missing ? 'is-missing' : '', `${name} ×${amount}（${missing ? '缺 ' + (amount - have) : '库存 ' + have}）`));
-    }
-    if (!ingredients.childElementCount && !needsFruitChoice) ingredients.textContent = '无需额外食材';
-    if (ingredients.textContent) panel.append(ingredients);
+    panel.append(ingredients);
 
     const actions = el('div', 'kitchen-prep-actions');
     const cancel = btn('取消', () => {
@@ -213,10 +205,28 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
       }
     });
     confirm.dataset.kitchenFocus = `confirm-${order.slot}`;
-    confirm.disabled = needsFruitChoice || short || submittingPrep;
-    if (submittingPrep) confirm.textContent = '正在上菜…';
-    else if (needsFruitChoice) confirm.textContent = '请选择水果';
-    else if (short) confirm.textContent = '食材不足';
+
+    function updateIngredients() {
+      const needsFruitChoice = plan.fruitDishes.some(dish => !availableFruits.some(item => item.id === prepFruits[dish]));
+      let short = false;
+      ingredients.replaceChildren();
+      for (const [id, amount] of Object.entries(plan.needs)) {
+        const have = kitchenStock(growth, id)?.[id] ?? 0;
+        const name = id === 'fruit' ? '树果' : FARM_PRODUCTS[id].name;
+        const missing = have < amount;
+        short ||= missing;
+        ingredients.append(el('span', missing ? 'is-missing' : '', `${name} ×${amount}（${missing ? '缺 ' + (amount - have) : '库存 ' + have}）`));
+      }
+      if (!ingredients.childElementCount && !needsFruitChoice) ingredients.textContent = '无需额外食材';
+      ingredients.hidden = !ingredients.textContent;
+      confirm.disabled = needsFruitChoice || short || submittingPrep;
+      if (submittingPrep) confirm.textContent = '正在上菜…';
+      else if (needsFruitChoice) confirm.textContent = '请选择水果';
+      else if (short) confirm.textContent = '食材不足';
+      else confirm.textContent = '确认上菜';
+    }
+
+    updateIngredients();
     actions.append(cancel, confirm);
     panel.append(actions);
     return panel;
@@ -307,9 +317,11 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
       select.append(option);
     }
     if (fruit) select.value = fruit;
+    const updateFruitRecipes = [];
+    // 保留原生下拉框，避免移动端在选完后因重建和恢复焦点而再次弹出选择器。
     select.addEventListener('change', () => {
       fruit = select.value;
-      render();
+      for (const update of updateFruitRecipes) update();
     });
     label.append(select);
     body.append(label, el('p', 'kitchen-guide', '柳随风采集树果，农场供应蔬果和小麦。牧场可收蛋、奶和松露，动物出栏可得鲜肉。数量为库存 / 所需。'));
@@ -325,24 +337,31 @@ export function createKitchen(depthLayer, { now, getSnapshot, open, run, announc
       title.append(el('strong', '', recipe.name),
         el('small', '', requested && !dishes[id] ? '本桌待做' : `已备 ${dishes[id] ?? 0}`));
       const ingredients = el('div', 'kitchen-ingredients');
-      let missing = false;
-      for (const [key, qty] of Object.entries(kitchenIngredients(recipe, fruit))) {
-        const have = kitchenStock(growth, key)?.[key] ?? 0;
-        const name = key === 'fruit' ? '树果' : FARM_PRODUCTS[key].name;
-        if (have < qty) missing = true;
-        ingredients.append(el('span', have < qty ? 'is-missing' : '', `${name} ${have}/${qty}`));
-      }
-      if (recipe.fruit && !fruit) {
-        missing = true;
-        ingredients.append(el('span', 'is-missing', '水果 0/1'));
-      }
-      info.append(title, ingredients);
       const full = (dishes[id] ?? 0) >= KITCHEN_DISH_LIMIT;
-      const cook = btn(full ? '架已满' : missing ? '缺食材' : '做一份',
-        () => run({ op: 'cook', id, ...(recipe.fruit ? { fruit } : {}) }));
-      cook.setAttribute('aria-label', `${recipe.name}，${cook.textContent}`);
+      const cook = btn('', () => run({ op: 'cook', id, ...(recipe.fruit ? { fruit } : {}) }));
       cook.dataset.kitchenFocus = `recipe-${id}`;
-      cook.disabled = full || missing;
+
+      function updateIngredients() {
+        let missing = false;
+        ingredients.replaceChildren();
+        for (const [key, qty] of Object.entries(kitchenIngredients(recipe, fruit))) {
+          const have = kitchenStock(growth, key)?.[key] ?? 0;
+          const name = key === 'fruit' ? '树果' : FARM_PRODUCTS[key].name;
+          if (have < qty) missing = true;
+          ingredients.append(el('span', have < qty ? 'is-missing' : '', `${name} ${have}/${qty}`));
+        }
+        if (recipe.fruit && !fruit) {
+          missing = true;
+          ingredients.append(el('span', 'is-missing', '水果 0/1'));
+        }
+        cook.textContent = full ? '架已满' : missing ? '缺食材' : '做一份';
+        cook.setAttribute('aria-label', `${recipe.name}，${cook.textContent}`);
+        cook.disabled = full || missing;
+      }
+
+      updateIngredients();
+      if (recipe.fruit) updateFruitRecipes.push(updateIngredients);
+      info.append(title, ingredients);
       row.append(dishSprite(id), info, cook);
       body.append(row);
     }
