@@ -2172,6 +2172,26 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   color: #174c68;
   background: linear-gradient(#e6faff, #9cdef2);
 }
+.fm-weather-note {
+  margin: 0 0 .5rem;
+  padding: .38rem .72rem;
+  border: 1px solid rgba(86, 166, 224, .42);
+  border-radius: .75rem;
+  background: linear-gradient(135deg, rgba(214, 240, 255, .72), rgba(235, 248, 255, .58));
+  color: #1f5678;
+  font-size: .78rem;
+  line-height: 1.4;
+}
+.garden-page[data-period="night"] .fm-weather-note {
+  border-color: rgba(114, 188, 240, .34);
+  background: rgba(26, 60, 88, .55);
+  color: #d6edff;
+}
+.growth-done.is-rain {
+  color: #1f648f;
+  background: rgba(196, 232, 252, .68);
+  border-color: rgba(82, 164, 218, .42);
+}
 .farm-field-action:is(:hover, :focus-visible) { filter: brightness(1.06); }
 .scene.is-digging .farm-field-action { pointer-events: none; }
 @keyframes fm-ready-bob { to { translate: -50% -.18rem; } }
@@ -2183,6 +2203,189 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 
 .sv-badge.is-farm { background: linear-gradient(150deg, #6dc45f, #2f8b4e); }
+
+/* 河岸边垂钓入口与弹窗（垂钓小游戏 + 鱼图鉴 + 玻璃鱼缸）。 */
+.river-fish-entry {
+  position: absolute;
+  z-index: 7;
+  left: 72%;
+  bottom: 54.5%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: .08rem;
+  width: clamp(2.8rem, 5.2cqw, 4.1rem);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  filter: drop-shadow(0 2px 4px rgba(18, 40, 48, .35));
+  transition: transform .18s ease, filter .18s ease;
+}
+.river-fish-entry svg { display: block; width: 100%; height: auto; overflow: visible; }
+.river-fish-entry:is(:hover, :focus-visible) { transform: translateY(-2px); filter: drop-shadow(0 0 .35rem #d6f4ff); }
+.scene.is-digging .river-fish-entry { pointer-events: none; }
+.river-fish-label {
+  padding: .08rem .38rem;
+  border-radius: 999px;
+  background: rgba(255, 252, 244, .88);
+  color: #1f4d5e;
+  font: 700 .66rem/1.2 -apple-system, BlinkMacSystemFont, system-ui, 'PingFang SC', sans-serif;
+  box-shadow: 0 2px 6px rgba(18, 40, 48, .22);
+}
+.garden-page[data-period="night"] .river-fish-label { background: rgba(22, 42, 68, .82); color: #dceeff; }
+.fish-entry-ice, .fish-entry-hole { display: none; }
+.scene[data-season="winter"] .fish-entry-ice,
+.scene[data-season="winter"] .fish-entry-hole { display: inline; }
+.scene[data-season="winter"] .fish-entry-ripple { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .fish-entry-ripple { transform-origin: 38px 43px; animation: fish-entry-bob 2.8s ease-in-out infinite; }
+}
+@keyframes fish-entry-bob {
+  0%, 100% { transform: scale(.85); opacity: .75; }
+  50% { transform: scale(1.28); opacity: .18; }
+}
+
+.fish-dialog { width: min(33rem, calc(100% - 1.2rem)); }
+.fish-dialog-body { display: grid; gap: .62rem; }
+.fish-env-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .6rem;
+  padding: .42rem .72rem;
+  border: 1px solid rgba(90, 168, 194, .32);
+  border-radius: .85rem;
+  background: rgba(226, 246, 252, .56);
+  font-size: .78rem;
+}
+.garden-page[data-period="night"] .fish-env-bar {
+  border-color: rgba(114, 186, 224, .28);
+  background: rgba(24, 52, 76, .52);
+}
+.fish-env-bar small { color: var(--ui-muted); }
+.fish-env-tip {
+  flex-basis: 100%;
+  font-size: .72rem;
+  color: var(--ui-muted);
+}
+.fish-env-tip.is-bonus { color: #1a6c85; font-weight: 650; }
+.garden-page[data-period="night"] .fish-env-tip.is-bonus { color: #8be0ff; }
+
+.fish-cast-canvas, .fish-tank-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: inset 0 2px 10px rgba(10, 32, 48, .22), 0 8px 20px -12px rgba(18, 42, 56, .4);
+  touch-action: none;
+  cursor: pointer;
+}
+.fish-cast-btn {
+  width: 100%;
+  min-height: 2.75rem;
+  font-size: .92rem;
+  font-weight: 700;
+  touch-action: none;
+  user-select: none;
+}
+.fish-cast-btn.is-bite {
+  background: linear-gradient(150deg, #ffae42, #e06136);
+  border-color: #ffe29e;
+  color: #fff;
+  animation: fish-bite-pulse .42s ease-in-out infinite alternate;
+}
+.fish-cast-btn.is-reel {
+  background: linear-gradient(150deg, #32b890, #197c62);
+  color: #fff;
+}
+.fish-cast-btn.is-waiting {
+  background: rgba(206, 232, 244, .75);
+  color: #1f546e;
+}
+@keyframes fish-bite-pulse { to { transform: scale(1.02); filter: brightness(1.08); } }
+
+.fish-catch-card {
+  padding: .72rem .82rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(90, 168, 194, .42);
+  background: linear-gradient(145deg, rgba(240, 250, 255, .86), rgba(255, 252, 240, .8));
+  display: grid;
+  gap: .55rem;
+}
+.garden-page[data-period="night"] .fish-catch-card {
+  background: rgba(22, 46, 68, .72);
+  border-color: rgba(116, 190, 232, .35);
+}
+.fish-catch-card.is-rare { border-color: rgba(154, 128, 224, .58); }
+.fish-catch-card.is-legend { border-color: rgba(235, 182, 62, .78); box-shadow: 0 0 18px -6px rgba(242, 190, 62, .52); }
+.fish-catch-head { display: flex; align-items: center; gap: .7rem; }
+.fish-art { width: 4.2rem; height: auto; flex: none; }
+.fish-art.is-locked { opacity: .45; filter: saturate(.2); }
+.fish-catch-meta { display: grid; gap: .18rem; min-width: 0; }
+.fish-catch-meta strong { font-size: .95rem; }
+.fish-catch-meta small, .fish-desc { font-size: .74rem; color: var(--ui-muted); margin: 0; }
+.fish-rarity { font-size: .72rem; letter-spacing: .04em; color: #7a8d94; }
+.fish-rarity.is-fine { color: #3d9970; }
+.fish-rarity.is-rare { color: #7e62c7; }
+.fish-rarity.is-legend { color: #d68f1c; }
+.fish-tag {
+  display: inline-block;
+  width: max-content;
+  padding: .08rem .44rem;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 700;
+}
+.fish-tag.is-new { background: #ffe9ad; color: #7a4b00; }
+.fish-tag.is-rec { background: #d4f5e4; color: #166246; }
+.fish-catch-actions { margin-top: 0; }
+
+.fish-dex-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.fish-dex-progress { width: 100%; height: .48rem; accent-color: #2f9db0; }
+.fish-dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+@media (max-width: 390px) { .fish-dex-grid { grid-template-columns: 1fr; } }
+.fish-dex-card {
+  display: grid;
+  justify-items: center;
+  gap: .16rem;
+  padding: .56rem .48rem;
+  border-radius: .9rem;
+  border: 1px solid rgba(120, 158, 174, .28);
+  background: rgba(255, 255, 255, .64);
+  text-align: center;
+}
+.garden-page[data-period="night"] .fish-dex-card {
+  background: rgba(22, 38, 58, .58);
+  border-color: rgba(130, 176, 206, .22);
+}
+.fish-dex-card.is-legend:not(.is-locked) { border-color: rgba(235, 182, 62, .68); }
+.fish-dex-card.is-rare:not(.is-locked) { border-color: rgba(154, 128, 224, .52); }
+.fish-dex-card strong { font-size: .82rem; }
+.fish-dex-card small { font-size: .68rem; color: var(--ui-muted); line-height: 1.3; }
+.fish-dex-card .fish-cond { font-size: .65rem; }
+
+.fish-bag-section { display: grid; gap: .4rem; margin-top: .35rem; }
+.fish-bag-row > .fish-art { width: 3.1rem; }
+
+.fish-tank-wrap { position: relative; }
+.fish-tank-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .5rem;
+  padding: 1rem;
+  text-align: center;
+  color: #f2fbff;
+  text-shadow: 0 1px 6px rgba(8, 28, 42, .65);
+  pointer-events: none;
+}
+.fish-tank-empty button { pointer-events: auto; }
+.fish-tank-empty p { margin: 0; font-size: .86rem; font-weight: 600; }
 .liu-dialog-top {
   display: flex;
   align-items: center;

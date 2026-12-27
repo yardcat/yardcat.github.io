@@ -1,8 +1,8 @@
 import {
   CROPS, FLOWER_GROUND, VASE_CAPACITY, VASE_PRICES, canPlaceFlower, flowerSpotError, flowerStock, sameVase,
-} from './farm-rules.mjs?v=1.9.1';
-import { cropStageSvg, vaseSvg, vaseThumbnail } from './farm-art.js?v=1.15.1';
-import { SHOP_COPY } from './garden-copy.mjs?v=1.9.0';
+} from './farm-rules.mjs?v=1.10.0';
+import { cropStageSvg, vaseSvg, vaseThumbnail } from './farm-art.js?v=1.15.2';
+import { SHOP_COPY } from './garden-copy.mjs?v=1.10.0';
 
 const OBSTACLES = [
   '.yard-farm-plot', '.yard-ranch-pen', '.yard-kitchen-stall', '.yard-shasha-house', '.yard-tower',

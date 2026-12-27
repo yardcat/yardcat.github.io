@@ -1,4 +1,4 @@
-import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.9.0';
+import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.10.0';
 ﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.4.1';
 import { createSceneView } from './scene-motion.js?v=1.0.0';
 import { createLeafLayer } from './leaves.js?v=3.3.1';
@@ -13,21 +13,21 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.14';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.37.3';
+import { mountTreasure } from './treasure.js?v=3.37.5';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.17';
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.5';
 import { createVisitors } from './visitors.js?v=1.8.8';
-import { mountGardenDebug } from './debug.js?v=3.4.8';
-import { createSeasons } from './seasons.js?v=1.2.2';
-import { createRiver } from './river.js?v=1.2.2';
+import { mountGardenDebug } from './debug.js?v=3.5.0';
+import { createSeasons } from './seasons.js?v=1.3.0';
+import { createRiver } from './river.js?v=1.3.0';
 import { createMeadowTexture } from './meadow.js?v=1.0.2';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.21';
 import { createSurvival } from './garden-survival.js?v=2.7.2';
-import { createFarm } from './garden-farm.js?v=1.20.8';
-import { createFlowerPlacement } from './garden-flowers.js?v=1.2.3';
+import { createFarm } from './garden-farm.js?v=1.21.0';
+import { createFlowerPlacement } from './garden-flowers.js?v=1.2.4';
 import { createEstate } from './garden-estate.js?v=1.2.2';
-import { createEntertainment } from './garden-entertainment.js?v=1.4.4';
+import { createEntertainment } from './garden-entertainment.js?v=1.4.5';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;
@@ -63,7 +63,9 @@ let mahjong;
 for (const description of document.querySelectorAll('[data-garden-copy]')) {
   description.textContent = PAGE_DESCRIPTIONS[description.dataset.gardenCopy];
 }
-const seasons = createSeasons(scene, scene.closest('.scene-frame'));
+const seasons = createSeasons(scene, scene.closest('.scene-frame'), {
+  onWeatherClick: text => growthBook?.announce(text),
+});
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), document.querySelector('#ground-leaves'), scene, artwork);
 const sky = createSky(scene, {
   onPeriodChange(period) {
@@ -764,8 +766,46 @@ document.querySelector('#menu-open-pouch')?.addEventListener('click', () => trea
 document.querySelector('#menu-open-guests')?.addEventListener('click', () => growthBook.open('guests', null));
 document.querySelector('#menu-open-survival')?.addEventListener('click', () => survival.openLiu(survival.hasBeast() ? 'defense' : 'magic'));
 document.querySelector('#menu-open-craft')?.addEventListener('click', () => growthBook.open('craft'));
+let fishingView;
+let fishingLoading;
+let lastFishingSnapshot = null;
+async function openFishing(pane = 'cast') {
+  treasure?.putAwayTools?.();
+  const dialog = document.querySelector('#fishing-dialog');
+  if (!dialog) return;
+  if (!fishingView) {
+    fishingLoading ??= import('./garden-fishing.js?v=1.0.0')
+      .then(({ createFishingView }) => {
+        fishingView = createFishingView(dialog, {
+          treasure: () => treasure,
+          getSnapshot: () => lastFishingSnapshot,
+          now: () => Date.now() + fishingClockOffset,
+          seasons,
+          sky,
+          announce: growthBook.announce,
+        });
+        document.querySelector('#fishing-close')?.addEventListener('click', () => dialog.close());
+        dialog.addEventListener('click', e => {
+          if (e.target !== dialog) return;
+          const r = dialog.getBoundingClientRect();
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+        });
+        return fishingView;
+      })
+      .catch(() => {
+        fishingLoading = null;
+        growthBook.announce('垂钓界面暂时打不开，请稍后再试。');
+      });
+    await fishingLoading;
+  }
+  fishingView?.open(pane);
+}
+let fishingClockOffset = 0;
+
 document.querySelector('#menu-open-estate')?.addEventListener('click', () => estate.open());
 document.querySelector('#menu-open-entertainment')?.addEventListener('click', () => entertainment.open('wheel'));
+document.querySelector('#menu-open-fishing')?.addEventListener('click', () => openFishing('cast'));
+document.querySelector('#river-fish-entry')?.addEventListener('click', () => openFishing('cast'));
 const treasure = mountTreasure(scene, isTreeAt, {
   onGrowth: growthBook.accept,
   onGrowthEvent: growthBook.reward,
@@ -775,6 +815,11 @@ const treasure = mountTreasure(scene, isTreeAt, {
   openVase: flowers.openVase,
   onEstate: (saved, time) => estate.accept(saved, time),
   onEntertainment: (saved, time) => entertainment.accept(saved, time),
+  onFishing: (saved, time) => {
+    lastFishingSnapshot = saved;
+    if (Number.isFinite(time)) fishingClockOffset = time - Date.now();
+    fishingView?.accept(saved, time);
+  },
   onServerTime: seasons.syncClock,
   onPickup: rect => {
     const box = scene.getBoundingClientRect();
@@ -860,7 +905,7 @@ function ensureMahjong() {
   if (mahjong) return Promise.resolve(mahjong);
   if (loadingMahjong) return loadingMahjong;
   loadingMahjong = Promise.all([
-    import('./mahjong-view.js?v=1.0.48'),
+    import('./mahjong-view.js?v=1.0.49'),
     import('./mahjong.js?v=3.7.231'),
     import('./mahjong-shasha.js?v=1.0.9'),
   ]).then(([{ createMahjongDialog }, { mountMahjong }, { createMahjongShasha }]) => {
@@ -915,6 +960,7 @@ debug = mountGardenDebug({
     barrage: { loaded: barrage.list().length, enabled: true },
     sky: { period: sky.state.period, override: sky.current() },
     season: seasons.current(),
+    weather: { id: seasons.weather(), real: seasons.realWeather(), preview: seasons.isWeatherOverridden() },
     preview: { treeAgeHours: treeAgeOverride === null ? null : treeAgeOverride / HOUR, leafPhase: phaseOverride },
     tree: renderedTree,
   }),

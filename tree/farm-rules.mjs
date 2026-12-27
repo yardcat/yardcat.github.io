@@ -1,4 +1,6 @@
 // 前后端共用的农田菜圃（左侧）与牧场（右侧）规则模块。
+import { isRainyAt } from './season-schedule.mjs?v=1.2.0';
+
 export const FARM_GRID_SIZE = 3;
 export const FARM_PLOTS = FARM_GRID_SIZE ** 2;
 export const RANCH_CAPACITY = 8;
@@ -309,6 +311,29 @@ export function animalReady(animal, now) {
     && Number.isSafeInteger(animal.readyAt) && now >= animal.readyAt);
 }
 
+// 统一浇水结算：手动浇水与雨天润田共用同一份 25% 剩余时间加速。
+export function waterPlot(plot, now, byRain = false) {
+  if (!plot || plot.watered || now >= plot.readyAt) return false;
+  plot.readyAt = now + Math.max(1000, Math.round((plot.readyAt - now) * (1 - WATER_SPEED_RATIO)));
+  plot.watered = true;
+  if (byRain) plot.byRain = true;
+  return true;
+}
+
+export function needsRainWater(farm, now) {
+  return isRainyAt(now) && Array.isArray(farm?.plots)
+    && farm.plots.some(plot => plot && !plot.watered && now < plot.readyAt);
+}
+
+export function applyRainToFarm(farm, now) {
+  if (!isRainyAt(now) || !Array.isArray(farm?.plots)) return 0;
+  let count = 0;
+  for (const plot of farm.plots) {
+    if (waterPlot(plot, now, true)) count += 1;
+  }
+  return count;
+}
+
 export function feedCost(farm, count) {
   const wheat = Math.min(count, farm.products.wheat ?? 0);
   return { wheat, coins: (count - wheat) * FEED_COST_COINS };
@@ -328,7 +353,9 @@ export function readFarm(saved, now) {
     const plantedAt = Number.isSafeInteger(raw.plantedAt) && raw.plantedAt > 0 ? raw.plantedAt : now;
     const readyAt = Number.isSafeInteger(raw.readyAt) && raw.readyAt > 0
       ? raw.readyAt : plantedAt + CROPS[raw.crop].growMs * SOILS[soils[i]].time;
-    return { crop: raw.crop, plantedAt, readyAt, watered: Boolean(raw.watered) };
+    const plot = { crop: raw.crop, plantedAt, readyAt, watered: Boolean(raw.watered) };
+    if (raw.byRain && plot.watered) plot.byRain = true;
+    return plot;
   });
   const placedFlowers = [];
   const flowerIds = new Set();

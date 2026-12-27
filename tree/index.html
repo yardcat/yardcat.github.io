@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.53.2">
-  <link rel="stylesheet" href="./growth.css?v=2.24.3">
-  <script type="module" src="./garden.js?v=3.80.9"></script>
+  <link rel="stylesheet" href="./style.css?v=3.54.0">
+  <link rel="stylesheet" href="./growth.css?v=2.26.0">
+  <script type="module" src="./garden.js?v=3.82.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.80.9" hidden>v3.80.9</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.82.0" hidden>v3.82.0</span>
     </header>
 
     <div class="garden-layout">
@@ -681,6 +681,18 @@
 
         <div class="pointer-glow" aria-hidden="true"></div>
         <canvas class="fx-layer" id="fx-layer" aria-hidden="true"></canvas>
+        <button type="button" id="river-fish-entry" class="river-fish-entry" aria-label="河边垂钓、鱼图鉴与玻璃鱼缸" aria-haspopup="dialog" aria-controls="fishing-dialog" title="河边垂钓 · 鱼缸">
+          <svg viewBox="0 0 64 56" aria-hidden="true">
+            <ellipse class="fish-entry-ice" cx="38" cy="43" rx="18" ry="6.5" fill="#d8eff9" stroke="#8ab8d1" stroke-width="1.4"/>
+            <ellipse class="fish-entry-hole" cx="38" cy="43" rx="11" ry="3.8" fill="#2a5778"/>
+            <ellipse class="fish-entry-ripple" cx="38" cy="43" rx="12" ry="4" fill="none" stroke="#fff" stroke-width="1.3" opacity=".75"/>
+            <path d="M5 45Q14 21 31 11" fill="none" stroke="#6f4c30" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M31 11Q36 25 38 40" fill="none" stroke="#f5fbff" stroke-width="1.15" opacity=".86"/>
+            <circle cx="38" cy="41.2" r="3.4" fill="#fff"/>
+            <path d="M34.6 41.2a3.4 3.4 0 0 1 6.8 0Z" fill="#e85b50"/>
+          </svg>
+          <span class="river-fish-label">垂钓</span>
+        </button>
         <div class="season-weather-layer" id="season-weather-layer" aria-hidden="true"></div>
         <div class="yard-toys" hidden>
           <button class="milk-tea" id="milk-tea" type="button" hidden>
@@ -719,6 +731,11 @@
           </span>
           <span class="hud-meters" id="sv-mini-summary" aria-hidden="true"></span>
         </span>
+      </button>
+      <button type="button" class="weather-badge" id="weather-badge" aria-label="今日天气">
+        <span class="weather-badge-icon" aria-hidden="true">☀</span>
+        <span class="weather-badge-text">天气</span>
+        <span class="weather-badge-dot" aria-hidden="true" hidden></span>
       </button>
       <div class="dig-caption" id="dig-caption" role="status" aria-atomic="true"></div>
       <button type="button" id="beast-alert" class="beast-alert" hidden></button>
@@ -760,6 +777,10 @@
             <span class="quick-menu-icon" aria-hidden="true">🎪</span>
             <span>娱乐</span>
           </button>
+          <button class="quick-menu-item" id="menu-open-fishing" type="button">
+            <span class="quick-menu-icon" aria-hidden="true">🎣</span>
+            <span>河边垂钓 · 鱼缸</span>
+          </button>
           <a class="quick-menu-item" href="/farm/">
             <svg class="quick-menu-icon" viewBox="0 0 32 24" aria-hidden="true">
               <circle cx="25" cy="6" r="4.5" fill="#ffd878"/>
@@ -800,6 +821,18 @@
           <button type="button" data-season="summer" aria-pressed="false">夏</button>
           <button type="button" data-season="autumn" aria-pressed="false">秋</button>
           <button type="button" data-season="winter" aria-pressed="false">冬</button>
+        </div>
+        <div class="debug-row" role="group" aria-label="预览天气">
+          <span class="debug-label">天气</span>
+          <button type="button" data-weather="auto" aria-pressed="true">跟随</button>
+          <button type="button" data-weather="sunny" aria-pressed="false">晴</button>
+          <button type="button" data-weather="breeze" aria-pressed="false">风</button>
+          <button type="button" data-weather="rain" aria-pressed="false">小雨</button>
+          <button type="button" data-weather="storm" aria-pressed="false">雷雨</button>
+          <button type="button" data-weather="fog" aria-pressed="false">雾</button>
+          <button type="button" data-weather="rainbow" aria-pressed="false">彩虹</button>
+          <button type="button" data-weather="meteor" aria-pressed="false">流星</button>
+          <button type="button" data-weather="snow" aria-pressed="false">雪</button>
         </div>
         <form class="debug-row" id="debug-visitor-form">
           <label for="debug-visitor">访客</label>
@@ -1206,6 +1239,7 @@
       <button type="button" id="farm-close" class="fm-dialog-close" aria-label="关闭菜地菜单">×</button>
     </div>
     <div id="farm-plots" class="fm-fixed-plots" role="group" aria-label="选择菜地"></div>
+    <p id="farm-weather-note" class="fm-weather-note" role="status" hidden></p>
     <div class="growth-subtabs" role="group" aria-label="菜圃菜单">
       <button type="button" class="growth-subtab" data-pane="seeds" aria-pressed="true">选种</button>
       <button type="button" class="growth-subtab" data-pane="soils" aria-pressed="false">购买土地</button>
@@ -1286,6 +1320,20 @@
 
   <dialog id="entertainment-doll" class="ent-doll-dialog" aria-label="沙沙娃娃机">
     <button type="button" id="entertainment-close-doll" class="ent-doll-close" aria-label="返回小院娱乐" title="返回小院娱乐" autofocus>×</button>
+  </dialog>
+
+  <dialog id="fishing-dialog" class="sv-dialog fish-dialog" aria-labelledby="fishing-title">
+    <div class="fm-dialog-top kitchen-dialog-top">
+      <h2 id="fishing-title">河边垂钓</h2>
+      <button type="button" id="fishing-close" class="fm-dialog-close" aria-label="关闭河边垂钓">×</button>
+    </div>
+    <div class="growth-subtabs" role="group" aria-label="垂钓与鱼缸菜单">
+      <button type="button" class="growth-subtab" data-fish-pane="cast" aria-pressed="true">垂钓</button>
+      <button type="button" class="growth-subtab" data-fish-pane="dex" aria-pressed="false">鱼图鉴</button>
+      <button type="button" class="growth-subtab" data-fish-pane="tank" aria-pressed="false">鱼缸</button>
+    </div>
+    <div id="fishing-body" class="sv-body fish-dialog-body"></div>
+    <p id="fishing-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 
   <dialog id="entertainment-pusher" class="ent-doll-dialog ent-pusher-dialog" aria-label="3D 推筹码">

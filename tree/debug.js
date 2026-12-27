@@ -194,6 +194,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
   const leafButtons = [...panel.querySelectorAll('[data-leaf]')];
   const periodButtons = [...periodPanel.querySelectorAll('[data-period]')];
   const seasonButtons = [...panel.querySelectorAll('button[data-season]')];
+  const weatherButtons = [...panel.querySelectorAll('button[data-weather]')];
 
   function press(buttons, key, value) {
     buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset[key] === value)));
@@ -224,12 +225,19 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     record('预览四季', { season });
   }
 
+  function changeWeather(weather) {
+    press(weatherButtons, 'weather', weather);
+    seasons.setWeatherOverride(weather);
+    record('预览天气', { weather });
+  }
+
   ageButtons.forEach(button => button.addEventListener('click', () => {
     changeAge(button.dataset.treeAge === 'auto' ? null : Number(button.dataset.treeAge));
   }));
   leafButtons.forEach(button => button.addEventListener('click', () => changeLeaf(button.dataset.leaf)));
   periodButtons.forEach(button => button.addEventListener('click', () => changePeriod(button.dataset.period)));
   seasonButtons.forEach(button => button.addEventListener('click', () => changeSeason(button.dataset.season)));
+  weatherButtons.forEach(button => button.addEventListener('click', () => changeWeather(button.dataset.weather)));
   document.querySelector('#debug-custom-age').addEventListener('submit', event => {
     event.preventDefault();
     changeAge(age.valueAsNumber);
@@ -242,6 +250,7 @@ export function mountGardenDebug({ snapshot, refresh, barrage, setTreeAge, setLe
     changeLeaf('auto');
     changePeriod('auto');
     changeSeason('auto');
+    changeWeather('auto');
   });
   document.querySelector('#debug-print').addEventListener('click', () => {
     console.info('[garden:debug] 庭院快照', snapshot());

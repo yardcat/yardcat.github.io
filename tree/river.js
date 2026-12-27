@@ -237,6 +237,28 @@ function drawPaperBoat(ctx, time) {
   ctx.stroke();
 }
 
+// 雨天在河面叠加轻柔扩开的同心圆雨纹，平时不调用、零额外开销。
+function drawRainRipples(ctx, width, height, time, storm, view) {
+  const count = storm ? 20 : 12;
+  const period = storm ? 1.05 : 1.55;
+  ctx.save();
+  ctx.lineWidth = .9;
+  for (let i = 0; i < count; i += 1) {
+    const cycle = (time / period + scatter(i + 2100)) % 1;
+    const x = scatter(i + 2200) * width;
+    if (x < view.left - 24 || x > view.right + 24) continue;
+    const y = (.24 + scatter(i + 2300) * .58) * height;
+    const rx = 2.5 + cycle * (storm ? 15 : 11);
+    const ry = rx * .28;
+    const alpha = (1 - cycle) * (storm ? .46 : .34);
+    ctx.strokeStyle = `rgba(226, 242, 250, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawBoats(ctx, width, height, time, nighttime, view) {
   const boats = nighttime ? PAPER_BOATS : WOODEN_BOATS;
   for (const [start, depth, scale, speed] of boats) {
@@ -282,6 +304,7 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
     const winter = scene.dataset.season === 'winter';
     // 减弱动态时只画静帧，左右滑动仍要能看到整条河。
     const view = motion.matches ? { left: 0, right: width } : sceneView;
+    const weather = scene.dataset.weather;
     // 鱼和浅滩石头在反光下方，小船在水面上方。
     if (!winter) {
       drawRiverbed(ctx, width, height, time, sky.night, view);
@@ -290,6 +313,9 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
       drawShimmer(ctx, width, height, time, sky.night, view);
       drawLightPath(ctx, width, height, time, sky.sunlight, view);
       drawLightPath(ctx, width, height, time, sky.moonlight, view);
+      if (weather === 'rain' || weather === 'storm') {
+        drawRainRipples(ctx, width, height, time, weather === 'storm', view);
+      }
     }
     drawBoats(ctx, width, height, time, sky.period === 'night', view);
     ctx.restore();
@@ -327,7 +353,7 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
   }
 
   new ResizeObserver(resize).observe(canvas);
-  new MutationObserver(refresh).observe(scene, { attributes: true, attributeFilter: ['data-season'] });
+  new MutationObserver(refresh).observe(scene, { attributes: true, attributeFilter: ['data-season', 'data-weather'] });
   document.addEventListener('visibilitychange', refresh);
   document.addEventListener('garden:pause', refresh);
   motion.addEventListener('change', refresh);

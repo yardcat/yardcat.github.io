@@ -2,12 +2,13 @@ import {
   CROPS, CROP_LIST, FARM_PLOTS, FARM_PRODUCTS, FEED_COST_COINS, FEEDER_CAPACITY, FEEDER_PRICE, FLOWER_LIST, FRUIT_LIST, MEAT_YIELD,
   RANCH_ANIMALS, RANCH_CAPACITY, SOILS, VASE_PRICES, WATER_SPEED_RATIO, animalReady, canPlaceFlower, cropGrowMs, cropStage, feedCost,
   isAnimalUnlocked, isCropUnlocked, plantingPlan, soilAt,
-} from './farm-rules.mjs?v=1.9.1';
+} from './farm-rules.mjs?v=1.10.0';
 import {
   FIELD_SIZE, PLOT_SLOTS, cropStageSvg, farmBedSvg, fieldFrontSvg, ranchAnimalSvg, ranchFeederSvg, ranchPenSvg, vaseSvg,
-} from './farm-art.js?v=1.15.1';
-import { SHOP_COPY } from './garden-copy.mjs?v=1.9.0';
-import { createKitchen } from './garden-kitchen.js?v=1.9.6';
+} from './farm-art.js?v=1.15.2';
+import { SHOP_COPY, WEATHER_COPY } from './garden-copy.mjs?v=1.10.0';
+import { isRainyAt, weatherIdAt } from './season-schedule.mjs?v=1.2.0';
+import { createKitchen } from './garden-kitchen.js?v=1.9.7';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, pumpkin: 3, strawberry: 4, sapling: 5 };
@@ -117,6 +118,7 @@ export function createFarm(scene, hooks) {
   const farmPlots = document.getElementById('farm-plots');
   const sowDock = document.getElementById('farm-sow-dock');
   const farmStatus = document.getElementById('farm-status');
+  const farmWeatherNote = document.getElementById('farm-weather-note');
   const farmCoins = document.getElementById('farm-coins');
   const farmPlant = document.getElementById('farm-plant');
   const farmTabs = farmDialog.querySelectorAll('[data-pane]');
@@ -141,6 +143,7 @@ export function createFarm(scene, hooks) {
   let timer;
   let cropKey = '';
   let waterableCount = 0;
+  let lastRainy = null;
   let soilKey = Array(FARM_PLOTS).fill('normal').join('|');
   let herdKey = null;
 
@@ -231,17 +234,19 @@ export function createFarm(scene, hooks) {
     const t = now();
     // 倒计时每秒更新，只有品种、生长阶段或可收状态变化时才替换立绘，避免牛羊动画每秒从头开始。
     const stages = f.plots.map(plot => plot && cropStage(plot, t));
-    // 浇水后生长阶段可能不变，浮钮需要独立于立绘缓存刷新。
-    const nextWaterableCount = f.plots.filter(plot => plot && !plot.watered && t < plot.readyAt).length;
-    if (nextWaterableCount !== waterableCount) {
+    // 雨天自动润田无需手动浇水；浇水按钮独立于立绘缓存刷新。
+    const raining = isRainyAt(t);
+    const nextWaterableCount = raining ? 0 : f.plots.filter(plot => plot && !plot.watered && t < plot.readyAt).length;
+    if (nextWaterableCount !== waterableCount || raining !== lastRainy) {
       waterableCount = nextWaterableCount;
+      lastRainy = raining;
       waterAll.hidden = waterableCount === 0;
       waterAll.textContent = `一键浇水 ${waterableCount}`;
       waterAll.setAttribute('aria-label', `一键浇水，${waterableCount} 块菜地可浇水`);
     }
     const ready = f.animals.map(animal => animalReady(animal, t));
     const nextSoils = f.plots.map((_, i) => soilAt(f, i).id).join('|');
-    const nextCrops = nextSoils + ':' + f.plots.map((plot, i) => plot && plot.crop + '-' + stages[i]).join('|');
+    const nextCrops = (raining ? 'R' : 'D') + ':' + nextSoils + ':' + f.plots.map((plot, i) => plot && `${plot.crop}-${stages[i]}-${plot.byRain ? 1 : 0}`).join('|');
     const nextHerd = (f.feeder?.wheat ?? '-') + ':' + f.animals.map((animal, i) => `${animal.id}-${animal.kind}-${animal.fed}-${ready[i]}`).join('|');
     if (nextCrops === cropKey && nextHerd === herdKey) return;
     const readyCrops = stages.filter(stage => stage === 'ready').length;
@@ -412,12 +417,13 @@ export function createFarm(scene, hooks) {
     const single = selectedPlot !== null;
     const occupied = single && Boolean(f.plots[selectedPlot]);
     const cost = single ? spec.seedCost : plan.cost;
+    const raining = isRainyAt(now());
     farmCoins.textContent = `${coins} 沙币`;
     if (farmPane === 'soils') farmStatus.dataset.hint = '点选一块空地，再选择要购买的土地。';
     else if (farmPane === 'stock') farmStatus.dataset.hint = '收获的花可以插瓶或摆在草地上，食材可以留给饭店做菜。';
-    else if (occupied) farmStatus.dataset.hint = '这块地已有作物，可以浇水或收获；播种请选择空地。';
+    else if (occupied) farmStatus.dataset.hint = raining ? '这块地已有作物，雨水已润湿，成熟后可以收获。' : '这块地已有作物，可以浇水或收获；播种请选择空地。';
     else if (!plan.slots.length) farmStatus.dataset.hint = '菜地已种满，成熟后可以收获。';
-    else farmStatus.dataset.hint = '选择作物后播种；选中空地可种一块，未选地可一键种满。';
+    else farmStatus.dataset.hint = raining ? '今日雨天免浇水，种下即自动浇湿并加速 25%。' : '选择作物后播种；选中空地可种一块，未选地可一键种满。';
     farmPlant.disabled = occupied || !plan.slots.length || coins < cost;
     farmPlant.querySelector('span').textContent = single ? `种植${spec.name}` : '一键播种';
     farmPlant.querySelector('small').textContent = occupied ? '这块地已有作物' : !plan.slots.length ? '没有空地'
@@ -447,7 +453,8 @@ export function createFarm(scene, hooks) {
   function seedBox(f, body) {
     const { farm, greenhouse } = speed();
     const soil = selectedPlot === null ? SOILS.normal : soilAt(f, selectedPlot);
-    const minutes = crop => Math.round(cropGrowMs(crop, soil, farm, greenhouse) / 60000);
+    const rainFactor = isRainyAt(now()) ? 1 - WATER_SPEED_RATIO : 1;
+    const minutes = crop => Math.max(1, Math.round(cropGrowMs(crop, soil, farm, greenhouse) * rainFactor / 60000));
     const box = el('div', 'fm-seed-groups');
     // 只改选中态和报价，长列表不重建，键盘焦点和果种图鉴的阅读位置都保留。
     function selectCrop(crop) {
@@ -558,6 +565,7 @@ export function createFarm(scene, hooks) {
     const grid = el('div', 'fm-plot-grid');
     const { farm, greenhouse } = speed();
     const seed = CROPS[selectedCrop];
+    const raining = isRainyAt(t);
     for (const [i, plot] of f.plots.entries()) {
       if (i !== selectedPlot) continue;
       const soil = soilAt(f, i);
@@ -567,7 +575,7 @@ export function createFarm(scene, hooks) {
       if (!plot) {
         const plant = btn(`种${seed.name}`, () => run({ op: 'plant', slot: i, crop: seed.id, quote: soil.id }), 'growth-pick');
         plant.disabled = snapshot.coins < seed.seedCost;
-        const minutes = Math.round(cropGrowMs(seed, soil, farm, greenhouse) / 60000);
+        const minutes = Math.max(1, Math.round(cropGrowMs(seed, soil, farm, greenhouse) * (raining ? 1 - WATER_SPEED_RATIO : 1) / 60000));
         card.append(el('span', 'fm-plot-empty', '空菜地'), el('strong', '', `产量 ×${soil.yield}`),
           el('small', 'fm-cd-info', `约 ${minutes} 分钟`), plant);
       } else {
@@ -588,15 +596,19 @@ export function createFarm(scene, hooks) {
           const cd = el('small', 'fm-cd', fmtLeft(plot.readyAt - t));
           cd.dataset.readyAt = String(plot.readyAt);
           card.append(cd);
-          if (!plot.watered) card.append(btn('浇水', () => run({ op: 'water', slot: i }), 'growth-pick'));
-          else card.append(el('span', 'growth-done', '已浇水'));
+          if (plot.byRain) card.append(el('span', 'growth-done is-rain', '雨露已润'));
+          else if (plot.watered) card.append(el('span', 'growth-done', '已浇水'));
+          else if (raining) card.append(el('span', 'growth-done is-rain', '雨露润田中'));
+          else card.append(btn('浇水', () => run({ op: 'water', slot: i }), 'growth-pick'));
         }
       }
       const action = card.querySelector('button');
       if (action) action.dataset.focus = 'slot-' + i;
       grid.append(card);
     }
-    body.append(el('p', 'growth-hint', `当前选种 ${seed.name} · 每块 ${seed.seedCost} 沙币。每块地可浇一次水，剩余用时缩短 ${WATER_SPEED_RATIO * 100}%。`), grid);
+    body.append(el('p', 'growth-hint', raining
+      ? `当前选种 ${seed.name} · 每块 ${seed.seedCost} 沙币。今日雨天免浇水，种下与生长中作物自动缩短 ${WATER_SPEED_RATIO * 100}% 用时。`
+      : `当前选种 ${seed.name} · 每块 ${seed.seedCost} 沙币。每块地可浇一次水，剩余用时缩短 ${WATER_SPEED_RATIO * 100}%。`), grid);
   }
 
   function updateSowVisibility() {
@@ -635,6 +647,12 @@ export function createFarm(scene, hooks) {
   function renderFarmPane(body) {
     const f = farmState();
     const t = now();
+    if (farmWeatherNote) {
+      const raining = isRainyAt(t);
+      const wInfo = WEATHER_COPY[weatherIdAt(t)];
+      farmWeatherNote.hidden = !raining;
+      if (raining) farmWeatherNote.textContent = `🌧 今日${wInfo.name}，雨水已润湿菜圃，无需浇水（成熟缩短 ${WATER_SPEED_RATIO * 100}%）。`;
+    }
     if (!isCropUnlocked(f, selectedCrop)) selectedCrop = 'wheat';
     farmPlots.hidden = farmPane !== 'seeds';
     if (farmPane === 'seeds') renderFixedPlots(f, t);

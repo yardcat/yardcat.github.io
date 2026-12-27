@@ -1,5 +1,5 @@
-import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.9.1';
-import { kitchenStallSvg } from './farm-art.js?v=1.15.1';
+import { FARM_PRODUCTS, FRUIT_LIST } from './farm-rules.mjs?v=1.10.0';
+import { kitchenStallSvg } from './farm-art.js?v=1.15.2';
 import { createKitchenRush } from './kitchen-rush.js?v=1.0.0';
 import {
   KITCHEN_DISH_LIMIT, KITCHEN_FINE, KITCHEN_RECIPES, kitchenIngredients, kitchenMood, kitchenQueue,

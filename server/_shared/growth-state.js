@@ -7,6 +7,7 @@ import { readFarm } from '../../tree/farm-rules.mjs';
 import { readKitchen } from '../../tree/kitchen-rules.mjs';
 import { readEstate } from '../../tree/estate-rules.mjs';
 import { readEntertainment } from '../../tree/entertainment-rules.mjs';
+import { readFishing } from '../../tree/fishing-rules.mjs';
 import { computeStats } from '../../tree/survival-rules.mjs';
 
 const gifts = { dog: 'bone', cat: 'shell', panda: 'pebble', capybara: 'old-coin', otter: 'glass' };
@@ -45,7 +46,8 @@ export function readGrowth(state, now) {
     ...readActivities(saved, state.visitorLog),
     survival: readSurvival(saved.survival, now),
     farm: readFarm(saved.farm, now), kitchen: readKitchen(saved.kitchen, now),
-    estate: readEstate(saved.estate), entertainment: readEntertainment(saved.entertainment) };
+    estate: readEstate(saved.estate), entertainment: readEntertainment(saved.entertainment),
+    fishing: readFishing(saved.fishing) };
 }
 
 // 只操作待提交的快照。扣料、奖励和纪念跟随同一个 revision 保存，冲突时整份丢弃。

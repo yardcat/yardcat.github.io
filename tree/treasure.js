@@ -1,15 +1,15 @@
-import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.9.0';
+import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY, WARDROBE_COPY } from './garden-copy.mjs?v=1.10.0';
 import { requestId, requestTreasure } from './shared-garden.js?v=3.5.5';
 import { shopArt } from './shop-art.js?v=3.8.0';
 import { paintGoldenApple } from './tree-art.js?v=3.4.1';
-import { VASE_CAPACITY, VASE_PRICES, isVase } from './farm-rules.mjs?v=1.9.1';
-import { vaseThumbnail } from './farm-art.js?v=1.15.1';
+import { VASE_CAPACITY, VASE_PRICES, isVase } from './farm-rules.mjs?v=1.10.0';
+import { vaseThumbnail } from './farm-art.js?v=1.15.2';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
-import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.1.0';
+import { STOCKING_INTERVAL, STOCKING_REWARD, stockingCount, winterTime, seasonIndex } from './season-schedule.mjs?v=1.2.0';
 import { SURVIVAL_ITEMS, BASE_MATERIAL_PRICES } from './survival-rules.mjs?v=1.4.1';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { DOLL_ITEMS, DOLL_BY_ID } from './doll-rules.mjs?v=1.0.0';
-import { TREE_DROP_KINDS, TREE_INGOT_ID, TREE_INGOT_PRICE, treeDropWindow } from './tree-drop-rules.mjs?v=1.0.1';
+import { TREE_DROP_KINDS, TREE_INGOT_ID, TREE_INGOT_PRICE, treeDropWindow } from './tree-drop-rules.mjs?v=1.0.2';
 
 // 宝箱现在全院共用一份，这个标识只用来区分同浏览器里的多个标签页。
 const OWNER_KEY = 'garden-treasure-owner:v1';
@@ -196,6 +196,7 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     hooks.onFarm?.(saved, serverTime);
     hooks.onEstate?.(saved, serverTime);
     hooks.onEntertainment?.(saved, serverTime);
+    hooks.onFishing?.(saved, serverTime);
     // 首屏的庭院快照跟着宝箱同步一起回来，省掉一次独立的云函数调用（见 load() 的 withFeed）。
     if (result.feed) hooks.onFeed?.(result.feed);
   }
@@ -321,6 +322,15 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       return hooks.onGrowthError?.(message);
     }
     return change('entertainment', item, status ?? feedback);
+  }
+
+  function fishing(item, status) {
+    if (changing || !saved) {
+      const message = changing ? '宝箱正在更新，请稍后再试。' : '请先同步后院。';
+      if (status) status.textContent = message;
+      return hooks.onGrowthError?.(message);
+    }
+    return change('fishing', item, status ?? feedback);
   }
 
   function quotaNow() {
@@ -1306,5 +1316,5 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   }
 
   syncThrottled();
-  return { sync, syncThrottled, grow, survive, farm, estate, entertainment, putAwayTools, openPouch, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
+  return { sync, syncThrottled, grow, survive, farm, estate, entertainment, fishing, putAwayTools, openPouch, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
 }

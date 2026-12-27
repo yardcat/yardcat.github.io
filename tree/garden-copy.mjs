@@ -313,6 +313,17 @@ export const SEASON_COPY = {
   autumn: { name: '秋天', weather: '清秋 · 银杏泛金' },
 };
 
+export const WEATHER_COPY = {
+  sunny: { name: '晴朗', desc: '阳光暖融融的，适合出门散步。' },
+  breeze: { name: '微风', desc: '轻风拂过银杏，风铃叮当轻响。' },
+  rain: { name: '小雨', desc: '细雨润物，河面泛起一圈圈涟漪。', effect: '雨天免浇水 · 成熟缩短 25%' },
+  storm: { name: '雷雨', desc: '骤雨伴着远天微光，记得进屋歇歇。', effect: '雨天免浇水 · 成熟缩短 25%' },
+  fog: { name: '薄雾', desc: '远山笼着一层柔雾，小院像水墨画。' },
+  rainbow: { name: '彩虹', desc: '雨后天晴，天空架起一道柔和彩弧。' },
+  meteor: { name: '流星雨', desc: '夜空偶尔划过流星，快许个愿吧。' },
+  snow: { name: '落雪', desc: '漫天飘雪，小院静悄悄地落满银白。' },
+};
+
 export const CHIME_NAMES = {
   bell: '玻璃铃',
   tube: '竹管',

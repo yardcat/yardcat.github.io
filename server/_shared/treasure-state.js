@@ -8,10 +8,11 @@ import { applyGrowth, readGrowth } from './growth-state.js';
 import { publicGrowth } from './garden-activities.js';
 import { applySurvival, sellSurvivalMaterial, settleWork, tickSurvival } from './survival-state.js';
 import { applyFarm } from './farm-state.js';
-import { VASE_PRICES, isVase } from '../../tree/farm-rules.mjs';
+import { VASE_PRICES, applyRainToFarm, isVase, needsRainWater } from '../../tree/farm-rules.mjs';
 import { KITCHEN_FINE, readKitchen } from '../../tree/kitchen-rules.mjs';
 import { applyEstate } from './estate-state.js';
 import { applyEntertainment } from './entertainment-state.js';
+import { applyFishing } from './fishing-state.js';
 import { DOLL_ITEMS } from '../../tree/doll-rules.mjs';
 import { playDoll, stockMachine, validGrab } from './doll-state.js';
 import { buildSellPrices } from '../../tree/survival-rules.mjs';
@@ -192,7 +193,9 @@ async function recordVisits(store, row, slot, now, allowSurvivalTick = false) {
     // 首次读旧档时即固定未喂食动物的剩余时间，避免再次同步时倒计时仍在走。
     const herd = row.state.growth?.farm?.animals;
     const pauseHerd = Array.isArray(herd) && herd.some(a => !a?.fed && a?.readyAt > 0);
-    if (!needVisit && !needTick && !workDue && !needReviews && !pauseHerd) return row;
+    // 雨天只落盘一次，把当前生长中且未浇水的菜地标为已浇水，避免反复同步重复加速。
+    const needRain = needsRainWater(row.state.growth?.farm, now);
+    if (!needVisit && !needTick && !workDue && !needReviews && !pauseHerd && !needRain) return row;
     // 无人在线也按整点排期，下一次同步时补回近期漏记的来访。
     const earliest = latest < 0 ? slot : Math.max(latest + SLOTS_PER_HOUR, slot - (VISIT_HISTORY_LIMIT - 1) * SLOTS_PER_HOUR);
     const missed = [];
@@ -205,9 +208,10 @@ async function recordVisits(store, row, slot, now, allowSurvivalTick = false) {
     // 和首屏补记共用一次写入。只保存最早未领取的一双，离线期间无需定时写库。
     const nextGrowth = readGrowth({ ...row.state, visitorLog }, now);
     const temp = { ...row.state, visitorLog, growth: nextGrowth };
+    const rained = needRain ? applyRainToFarm(temp.growth.farm, now) : 0;
     const workSettled = workDue && settleWork(temp, now);
     const ticked = allowSurvivalTick ? tickSurvival(temp, now) : false;
-    if (!ticked && !workSettled && !needVisit && !needReviews && !pauseHerd) return row;
+    if (!ticked && !workSettled && !needVisit && !needReviews && !pauseHerd && !rained) return row;
     // 评分进度和沙币同一次落盘，版本冲突后只按重读存档尚未处理的差评扣款。
     const previousBad = Number.isSafeInteger(savedKitchen?.badReviews) ? Math.max(0, savedKitchen.badReviews) : 0;
     const fine = (kitchen.badReviews - previousBad) * KITCHEN_FINE;
@@ -234,7 +238,7 @@ function visitPage(row, before) {
 async function operateTreasure(store, input) {
   const { action, revision, item, before, visitorHistory } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'claim-christmas-gift', 'claim-tree-drop', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'entertainment', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'claim-christmas-gift', 'claim-tree-drop', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'entertainment', 'fishing', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
   if (action === 'doll-grab' && !validGrab(item)) return fail(400, '请重新瞄准玩偶。');
   if (action !== 'sync' && action !== 'visits' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'visits' && before !== undefined && (!Number.isSafeInteger(before) || before < 0)) return fail(400, '无效的访客记录页码。');
@@ -252,6 +256,7 @@ async function operateTreasure(store, input) {
   if (action === 'claim-tree-drop' && (!Number.isSafeInteger(item?.at) || !Object.values(TREE_DROP_KINDS).includes(item.kind))) return fail(400, '找不到这份落宝。');
   if (action === 'estate' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少小院操作。');
   if (action === 'entertainment' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少娱乐操作。');
+  if (action === 'fishing' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少垂钓操作。');
   if (action === 'buy-skin' || action === 'equip-skin') {
     if (typeof item !== 'string' || !(Object.hasOwn(skinShop, item) || (action === 'equip-skin' && Object.hasOwn(defaultOutfits, item)))) {
       return fail(400, '没有这套穿搭。');
@@ -398,6 +403,14 @@ async function operateTreasure(store, input) {
       return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
     }
     return reply(200, { ...values, revision: previous + 1 }, { growthEvent: funEvent });
+  } else if (action === 'fishing') {
+    const { event: fishEvent, error: fishErr } = applyFishing(state, item, now);
+    if (fishErr) return reply(409, snapshot(row, now), { error: fishErr });
+    const { revision: previous, ...values } = state;
+    if (!await store.save(SHARED_OWNER, previous, values)) {
+      return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
+    }
+    return reply(200, { ...values, revision: previous + 1 }, { growthEvent: fishEvent });
   } else if (action === 'buy') {
     if (item === 'hotpot' && !state.campfireUntil) return reply(409, state, { error: '要先点燃火堆，才能买火锅。' });
     if (item === 'hotpot' && state.hotpotUntil) return reply(409, state, { error: '火堆上已经有一锅啦，点它就能开饭。' });

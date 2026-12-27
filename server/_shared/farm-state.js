@@ -3,8 +3,9 @@ import {
   CROPS, FARM_PLOTS, FARM_PRODUCTS, FEEDER_CAPACITY, FEEDER_PRICE, MEAT_YIELD,
   RANCH_ANIMALS, RANCH_CAPACITY, SOILS, VASE_CAPACITY, WATER_SPEED_RATIO,
   animalReady, canPlaceFlower, cropGrowMs, feedCost, flowerSpotError, flowerStock, isAnimalUnlocked, isCropUnlocked,
-  isVase, plantingPlan, readFarm, sameVase, soilAt, validStems,
+  isVase, plantingPlan, readFarm, sameVase, soilAt, validStems, waterPlot,
 } from '../../tree/farm-rules.mjs';
+import { isRainyAt } from '../../tree/season-schedule.mjs';
 import { SHOP_COPY } from '../../tree/garden-copy.mjs';
 import { MATERIALS as MATERIAL_NAMES } from '../../tree/growth-rules.mjs';
 import {
@@ -150,13 +151,18 @@ export function applyFarm(state, payload, now) {
     if (payload.quote !== undefined && payload.quote !== plan.quote) return fail('菜地有变化，请核对后重新播种。');
     if (state.coins < plan.cost) return fail(`沙币不够买${spec.name}种子（需要 ${plan.cost} 沙币）。`);
     state.coins -= plan.cost;
+    const raining = isRainyAt(now);
     for (const i of plan.slots) {
       const growMs = cropGrowMs(spec, soilAt(farm, i), farmSpeed, greenhouse);
-      farm.plots[i] = { crop, plantedAt: now, readyAt: now + growMs, watered: false };
+      const plot = { crop, plantedAt: now, readyAt: now + growMs, watered: false };
+      if (raining) waterPlot(plot, now, true);
+      farm.plots[i] = plot;
     }
-    if (all) return msg(`种下了 ${plan.slots.length} 块${spec.name}，花费 ${plan.cost} 沙币。`);
+    if (all) {
+      return msg(`种下了 ${plan.slots.length} 块${spec.name}，花费 ${plan.cost} 沙币${raining ? '，雨天自动浇湿（成熟缩短 25%）' : ''}。`);
+    }
     const minutes = Math.round((farm.plots[slot].readyAt - now) / 60000);
-    return msg(`种下了${spec.name}，约 ${minutes} 分钟后成熟。`);
+    return msg(`种下了${spec.name}${raining ? '，雨天自动浇湿' : ''}，约 ${minutes} 分钟后成熟。`);
   }
 
   if (op === 'water' || op === 'water-all') {
@@ -166,14 +172,11 @@ export function applyFarm(state, payload, now) {
       const plot = farm.plots[slot];
       if (!plot) return fail('这块地还没种作物呢。');
       if (now >= plot.readyAt) return fail('作物已经成熟啦，快去收获吧。');
-      if (plot.watered) return fail('这株作物已经浇过水啦。');
+      if (plot.watered) return fail(plot.byRain ? '今天下雨啦，雨水已经把这株作物浇湿咯。' : '这株作物已经浇过水啦。');
     }
     const targets = all ? farm.plots.filter(p => p && !p.watered && now < p.readyAt) : [farm.plots[slot]];
-    if (!targets.length) return fail('现在没有需要浇水的作物。');
-    for (const plot of targets) {
-      plot.readyAt = now + Math.round((plot.readyAt - now) * (1 - WATER_SPEED_RATIO));
-      plot.watered = true;
-    }
+    if (!targets.length) return fail(isRainyAt(now) ? '今天下雨啦，雨水已经把菜地浇湿，不用手动浇水。' : '现在没有需要浇水的作物。');
+    for (const plot of targets) waterPlot(plot, now, false);
     return msg(`浇了 ${targets.length} 块菜地，剩余时间缩短 ${WATER_SPEED_RATIO * 100}%。`);
   }
 
