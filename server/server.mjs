@@ -115,6 +115,11 @@ const SURVIVAL_ASSETS = new Set([
   '/survival/icons.svg', '/survival/icons-ui.svg', '/survival/rooms.svg',
   '/survival/bunker.svg', '/survival/bunker-cast.svg', '/survival/event-scenes.svg',
 ]);
+const NEWBEE_ASSETS = new Set([
+  '/newbee', '/newbee/', '/newbee/index.html',
+  '/newbee/style.css', '/newbee/game.js', '/newbee/rules.mjs',
+  '/newbee/valley.webp', '/newbee/cast.webp', '/newbee/items.webp',
+]);
 const POND_ASSETS = new Set([
   '/pond', '/pond/', '/pond/index.html', '/pond/garden.webp',
   '/pond/pond.css', '/pond/pond.js', '/pond/shoal.js', '/pond/koi.js', '/pond/water.js',
@@ -166,6 +171,7 @@ function isPublic(pathname) {
   if (QUEQUE_ASSETS.has(pathname)) return true;
   if (FARM_ASSETS.has(pathname)) return true;
   if (SURVIVAL_ASSETS.has(pathname)) return true;
+  if (NEWBEE_ASSETS.has(pathname)) return true;
   if (POND_ASSETS.has(pathname)) return true;
   if (['/zen', '/zen/', '/zen/index.html'].includes(pathname)) return true;
   const withSlash = pathname.endsWith('/') ? pathname : `${pathname}/`;

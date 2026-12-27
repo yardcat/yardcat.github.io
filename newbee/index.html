@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#39251d">
+  <title>沙沙问道 · 桃溪游记</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18' fill='%23ffcb55' stroke='%2333241a' stroke-width='3'/%3E%3Cpath d='M9 31L15 15L31 9L25 25Z' fill='%23cc4934' stroke='%2333241a' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css?v=1.0.0">
+</head>
+<body>
+  <main class="game" aria-label="沙沙问道">
+    <header class="hud">
+      <button class="avatar" data-cmd="profile" aria-label="查看沙沙的修为"><i class="cast portrait"></i></button>
+      <div class="stats">
+        <h1>沙沙 <span id="realm"></span></h1>
+        <div class="gauge"><i class="icon heart"></i><div class="meter" id="health" role="meter" aria-label="气血"></div></div>
+        <div class="gauge"><i class="icon water"></i><div class="meter blue" id="mana" role="meter" aria-label="灵力"></div></div>
+      </div>
+      <button class="wallet" data-cmd="wallet" aria-label="灵石与集市"><i class="icon stones"></i><span id="stones"></span></button>
+      <button class="menu" data-cmd="menu" aria-label="游戏菜单"><span></span></button>
+    </header>
+    <section class="map" id="map" aria-label="桃溪谷地图">
+      <div class="terrain"></div>
+      <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="petals" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="trail" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="locations">
+        <button class="pin sect" data-cmd="travel" data-id="sect">栖云宗</button>
+        <button class="pin town" data-cmd="travel" data-id="town">桃溪镇</button>
+        <button class="pin cave" data-cmd="travel" data-id="cave">灵竹洞</button>
+        <button class="pin bridge" data-cmd="travel" data-id="bridge">桃溪桥</button>
+      </div>
+      <button class="walkers" data-cmd="tab" data-id="friends" aria-label="拜访路上的道友">
+        <span><i class="cast trader"></i><i class="cast healer"></i></span>
+      </button>
+      <div class="actor" id="hero" aria-hidden="true"><i class="cast girl"></i></div>
+      <div class="actor" id="partner" aria-hidden="true"><i></i><em>!</em></div>
+      <div id="enemy" hidden></div>
+      <div id="notice" role="status"></div>
+    </section>
+    <section class="calendar" aria-label="时令与行动">
+      <span><i class="icon sun"></i><b id="month"></b></span>
+      <span><i class="icon boot"></i>行动 <b id="ap"></b></span>
+      <button class="next" id="next" data-cmd="month">下个月 <b>»</b></button>
+    </section>
+    <section class="journal" aria-label="游历手账">
+      <nav class="tabs" aria-label="手账页签">
+        <button data-cmd="tab" data-id="world" aria-pressed="true"><i class="icon compass"></i>游历</button>
+        <button data-cmd="tab" data-id="train"><i class="icon lotus"></i>修炼</button>
+        <button data-cmd="tab" data-id="bag"><i class="icon bag"></i>行囊</button>
+        <button data-cmd="tab" data-id="friends"><i class="icon friends"></i>道友</button>
+      </nav>
+      <div class="page" id="page"></div>
+    </section>
+    <footer><a href="https://beian.miit.gov.cn/" rel="noopener" target="_blank">沪ICP备2026070595号-1</a></footer>
+  </main>
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <header><h2 id="sheet-title"></h2><button data-cmd="close" aria-label="关闭">×</button></header>
+    <div class="sheet-content" id="sheet-body"></div>
+    <div role="status" id="feedback"></div>
+  </dialog>
+  <noscript>请启用 JavaScript 后游历桃溪谷。</noscript>
+  <script type="module" src="./game.js?v=1.0.0"></script>
+</body>
+</html>
