@@ -14,21 +14,20 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.54.3">
+  <link rel="stylesheet" href="./style.css?v=3.54.4">
   <link rel="stylesheet" href="./growth.css?v=2.29.0">
-  <script type="module" src="./garden.js?v=3.85.3"></script>
+  <script type="module" src="./garden.js?v=3.85.4"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.85.3" hidden>v3.85.3</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.85.4" hidden>v3.85.4</span>
     </header>
 
     <div class="garden-layout">
       <div class="scene-frame">
       <div class="scene-scroll" id="scene-scroll">
-      <!-- 临时布景。移除下方的 data-liu-memorial 即可撤碑并恢复柳随风。 -->
-      <section class="scene" id="scene" data-liu-memorial aria-label="远山下的小河穿过石拱桥，近岸有垂柳和木屋，中央银杏垂着风铃，弧形石径通向树下。左侧是九块菜地，右侧是木栏牧场，沙沙和小动物在草坪散步">
+      <section class="scene" id="scene" aria-label="远山下的小河穿过石拱桥，近岸有垂柳和木屋，中央银杏垂着风铃，弧形石径通向树下。左侧是九块菜地，右侧是木栏牧场，沙沙和护卫柳随风、小动物在草坪散步">
         <div class="sky"></div>
         <div class="stars" id="stars" aria-hidden="true"></div>
         <div class="rays" aria-hidden="true"></div>
@@ -410,32 +409,6 @@
             </g>
           </g>
         </svg>
-        <svg class="yard-memorial" viewBox="0 0 64 120" role="img" aria-label="河对岸的石碑，柳随风之墓">
-          <defs>
-            <linearGradient id="memorial-stone" x1="0" y1="0" x2=".35" y2="1">
-              <stop stop-color="#f5f0df"/>
-              <stop offset=".66" stop-color="#d1d2c5"/>
-              <stop offset="1" stop-color="#adb7ab"/>
-            </linearGradient>
-          </defs>
-          <ellipse class="scenery-shadow" cx="32" cy="116" rx="31" ry="3"/>
-          <g id="memorial-art" stroke-linejoin="round">
-            <path d="M14 105V17Q14 4 31 4H35Q52 5 52 18V105Z" fill="#7b8883" stroke="#515e5b" stroke-width="1.5"/>
-            <path d="M13 103V18Q13 4 30 4T47 18V103Z" fill="url(#memorial-stone)" stroke="#626f69" stroke-width="1.4"/>
-            <path d="M17 100V19Q17 8 30 8T43 19V100Z" fill="none" stroke="#8b968b"/>
-            <path d="M30 15L24 12Q26 9 29 10L30 12L31 10Q34 9 36 12Z" fill="#b18b46"/>
-            <text x="30 30 30 30 30" y="30 46.5 63 79.5 96" text-anchor="middle" font-size="16" font-weight="700" fill="#233634">柳随风之墓</text>
-            <path d="M10 103H52L56 108V111H7V108Z" fill="#a0aca2" stroke="#566661" stroke-width="1.5"/>
-            <path d="M10 103H52L55 107H8Z" fill="#e1e1d3"/>
-            <rect x="4" y="110" width="56" height="7" rx="2" fill="#7b8a83" stroke="#4e5b57" stroke-width="1.5"/>
-            <path d="M6 111H57" stroke="#cdd2c2" stroke-width="2"/>
-            <path d="M7 117Q6 110 1 106Q8 107 11 114Q13 103 21 103Q16 107 15 117ZM46 117Q45 109 40 106Q49 106 51 114Q54 102 63 103Q57 110 56 117Z" fill="#587651"/>
-            <g fill="#fffae8" stroke="#e1b662" stroke-width="1">
-              <circle cx="10" cy="109" r="3"/><circle cx="49" cy="111" r="2.6"/><circle cx="55" cy="105" r="3.5"/>
-            </g>
-            <path class="winter-snowcap" d="M12 15Q13 7 22 4Q32-1 43 5Q51 8 53 16Q47 14 42 10Q30 4 19 13Z"/>
-          </g>
-        </svg>
         <div class="bank-mirror" aria-hidden="true">
           <div class="christmas-sleigh"></div>
           <div class="railway-reflections" id="railway-reflections">
@@ -443,9 +416,6 @@
           </div>
           <svg class="yard-bridge-svg bridge-reflection" viewBox="0 0 240 104">
             <use href="#river-bridge-art"/>
-          </svg>
-          <svg class="yard-memorial" viewBox="0 0 64 120">
-            <use href="#memorial-art"/>
           </svg>
         </div>
         <canvas class="river-motion" id="river-motion" aria-hidden="true"></canvas>

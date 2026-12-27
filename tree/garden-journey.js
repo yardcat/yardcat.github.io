@@ -73,7 +73,6 @@ export function createJourney(ui, album) {
     const send = button(given ? '已送过' : '送一份', () => pay('送给' + copy.pets[id].name, { kind: 'pet-gift', id }, { [gift]: 1 }));
     send.disabled = given;
     body.append(row(nameOf(gift) + ' × 1', '今天第一次送礼，亲密度 +5', send));
-    if (id === 'capybara' && !ui.showLiu) return;
     const [name, gain] = HELP[id];
     const locked = ui.growth.bonds[id] < 200;
     const helped = done('help:' + id);
@@ -133,26 +132,21 @@ export function createJourney(ui, album) {
     const id = guest;
     const f = friends[id];
     const info = VISITOR_COPY.guests[id];
-    const invited = ui.showLiu && id === 'liu-suifeng' && done('help:capybara');
+    const invited = id === 'liu-suifeng' && done('help:capybara');
     const steps = CHAPTERS[id] ?? [];
     body.append(ui.chips(GUESTS.map(key => [key, VISITOR_COPY.guests[key].name]), id, key => {
       guest = key;
       ui.render();
     }));
     const hero = el('section', 'growth-project');
-    if (id === 'liu-suifeng' && !ui.showLiu) {
-      hero.append(artwork(id));
-    } else {
-      const portrait = el('img', 'yard-guest');
-      portrait.src = visitorImage(id);
-      portrait.alt = '';
-      hero.append(portrait);
-    }
+    const portrait = el('img', 'yard-guest');
+    portrait.src = visitorImage(id);
+    portrait.alt = '';
     const words = el('div');
     const last = f.chapter ? STORY_COPY[id][f.chapter - 1] : info.lines[f.affinity % info.lines.length];
     words.append(el('strong', '', info.name + ' · 好感 ' + f.affinity), el('p', '', f.slot || invited ? last : '还没来过，等风捎来消息吧。'),
       el('small', '', invited ? '卡皮巴拉今天请来的客人' : f.slot ? '最近来过 · ' + ui.date.format(f.slot * 60000) : '每小时有一位客人来访'));
-    hero.append(words);
+    hero.append(portrait, words);
     body.append(hero);
     if (invited) body.append(button('请柳随风到院子里坐坐', () => {
       ui.book.close();

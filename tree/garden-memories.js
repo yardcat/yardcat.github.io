@@ -200,7 +200,7 @@ export function createMemories(ui) {
     if (type === 'photo') {
       const preview = photo({ ...scene, ...photoScene(ui.growth, ui.wallet.outfits) });
       dialog.append(preview);
-      if (ui.showLiu && ui.growth.friends['liu-suifeng'].slot) {
+      if (ui.growth.friends['liu-suifeng'].slot) {
         const invite = el('label', 'album-invite');
         invite.append(liu, ' 邀柳随风一起合影');
         liu.addEventListener('change', () => {

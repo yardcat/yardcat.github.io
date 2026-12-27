@@ -183,7 +183,6 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   --river-height: 10.5%;
   --track-gap: .55%;
   --reflection-scale: .62;
-  --bridge-width: clamp(6.6rem, 13.5cqw, 12rem);
   --train-width: clamp(6.5rem, 19cqw, 14rem);
 }
 .mountains {
@@ -226,28 +225,13 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .yard-bridge-svg {
   left: 71.5%;
   bottom: calc(100% - var(--far-bank-y));
-  width: var(--bridge-width);
+  width: clamp(6.6rem, 13.5cqw, 12rem);
   height: auto;
   /* 桥脚在 viewBox 的 y=94，留白 10/104。 */
   translate: -50% 9.6154%;
   transform-origin: 50% 90.3846%;
   pointer-events: none;
 }
-.scene:not([data-liu-memorial]) .yard-memorial,
-.scene[data-liu-memorial] :is(.yard-liu-guard, .liu-duet) { display: none; }
-.yard-memorial {
-  left: clamp(.25rem, .75cqw, .625rem);
-  bottom: calc(100% - var(--far-bank-y));
-  /* 水面以上桥高为桥宽的 65/240，碑高为碑宽的 113/64，等比缩放后碑高约为桥高的 85%。 */
-  width: calc(var(--bridge-width) * .13);
-  height: auto;
-  /* 碑座底边在 117/120，和倒影共用水线，字形保持等比。 */
-  translate: 0 2.5%;
-  transform-origin: 50% 97.5%;
-  font-family: var(--serif);
-  pointer-events: none;
-}
-#memorial-art { filter: brightness(calc(1 - var(--night) * .28)); }
 /* 先让桥身遮住后方的车厢，再一起淡出，避免车窗透过石桥倒影。 */
 .bank-mirror {
   inset: 0;
@@ -264,7 +248,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   mask-image: var(--mirror-fade);
 }
 .scene[data-season="winter"] .bank-mirror { opacity: calc(.32 - var(--night, 0) * .06); }
-.bridge-reflection, .bank-mirror .yard-memorial {
+.bridge-reflection {
   position: absolute;
   scale: 1 calc(-1 * var(--reflection-scale));
   filter: saturate(.75);
