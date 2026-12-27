@@ -4,6 +4,8 @@ import {
 } from './fishing-rules.mjs?v=1.0.0';
 import { seasonIndex, weatherIdAt } from './season-schedule.mjs?v=1.2.0';
 import { SEASON_COPY, WEATHER_COPY } from './garden-copy.mjs?v=1.10.0';
+import { createFrameClock } from './scene-motion.js?v=1.0.0';
+import { createFishingWater } from './fishing-water.js?v=1.0.0';
 
 const SEASON_NAMES = ['冬', '春', '夏', '秋'];
 const SEASON_KEYS = ['winter', 'spring', 'summer', 'autumn'];
@@ -109,10 +111,10 @@ function drawFishBody(ctx, fish, x, y, size, dir, tailPhase, time, isLegend) {
   ctx.quadraticCurveTo(-w * 0.56, h * 0.72 + wag * 0.6, -w * 0.42, 0);
   ctx.fill();
 
-  // 背鳍
+  // 鳍根压进鱼身，水波折射时背鳍不会与身体分离。
   ctx.beginPath();
-  ctx.moveTo(-w * 0.18, -h * 0.72);
-  ctx.quadraticCurveTo(w * 0.04, -h * 1.48, w * 0.22, -h * 0.76);
+  ctx.moveTo(-w * .21, -h * .28);
+  ctx.quadraticCurveTo(-w * .07, -h * 1.28, w * .21, -h * .32);
   ctx.closePath();
   ctx.fill();
 
@@ -127,6 +129,13 @@ function drawFishBody(ctx, fish, x, y, size, dir, tailPhase, time, isLegend) {
   ctx.quadraticCurveTo(w * 0.18, -h * 1.05, -w * 0.46, 0);
   ctx.quadraticCurveTo(w * 0.18, h * 1.05, w * 0.5, 0);
   ctx.fill();
+
+  ctx.strokeStyle = '#fafff0ac';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-w * .18, -h * .3);
+  ctx.quadraticCurveTo(w * .04, -h * .52, w * .21, -h * .37);
+  ctx.stroke();
 
   // 鱼眼与小高光
   ctx.fillStyle = '#fff';
@@ -153,6 +162,9 @@ export function createFishingView(dialog, hooks) {
   const status = document.getElementById('fishing-status');
   const tabs = [...dialog.querySelectorAll('[data-fish-pane]')];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const frames = createFrameClock(30);
+  const castSummary = el('p', 'growth-hint');
+  let water;
 
   let pane = 'cast';
   let dexFilter = 'all';
@@ -172,18 +184,15 @@ export function createFishingView(dialog, hooks) {
   let castRaf = 0;
   let castLastTime = 0;
   let bobberPhase = 0;
-  let castCanvas;
   let castActionBtn;
   let catchCardBox;
 
   // 鱼缸动画状态
-  let tankCanvas;
   let tankActors = [];
   let tankFoods = [];
   let tankBubbles = [];
   let tankRaf = 0;
-  let tankLastTime = 0;
-  let tankKey = '';
+  let tankKey = null;
 
   const fishingData = () => getSnapshot()?.growth?.fishing ?? { total: 0, caught: {}, bestLen: {}, bag: {}, tank: [] };
 
@@ -194,6 +203,8 @@ export function createFishingView(dialog, hooks) {
     cancelAnimationFrame(tankRaf);
     castRaf = 0;
     tankRaf = 0;
+    water = null;
+    frames.reset();
     holding = false;
   }
 
@@ -258,6 +269,7 @@ export function createFishingView(dialog, hooks) {
     holding = false;
     progress = 0.28;
     updateCastButton();
+    if (!castRaf && water && pane === 'cast') startCastLoop();
   }
 
   function startWait() {
@@ -268,6 +280,7 @@ export function createFishingView(dialog, hooks) {
     sfxCast();
     gameState = 'waiting';
     updateCastButton();
+    if (!castRaf) startCastLoop();
     const delay = 1400 + Math.random() * 1700;
     waitTimer = setTimeout(() => {
       if (gameState !== 'waiting' || !dialog.open || pane !== 'cast') return;
@@ -378,8 +391,13 @@ export function createFishingView(dialog, hooks) {
   }
 
   function drawCastFrame(ts) {
-    if (!castCanvas || !dialog.open || pane !== 'cast') {
+    if (!water || !dialog.open || pane !== 'cast') {
       castRaf = 0;
+      return;
+    }
+    // 闲时水波按 30 帧绘制，咬钩和收线仍跟随屏幕刷新，保留原来的操作节奏。
+    if (!motion.matches && gameState !== 'bite' && gameState !== 'reel' && frames.tick(ts) === null) {
+      castRaf = requestAnimationFrame(drawCastFrame);
       return;
     }
     const dt = castLastTime ? Math.min(0.05, (ts - castLastTime) / 1000) : 0.016;
@@ -403,127 +421,111 @@ export function createFishingView(dialog, hooks) {
       }
     }
 
-    const ctx = castCanvas.getContext('2d');
-    const w = castCanvas.width;
-    const h = castCanvas.height;
-    const env = envInfo();
-    const isNight = env.period === 'night';
-    const isDusk = env.period === 'dusk';
-    const isWinter = env.sIdx === 0;
-
-    // 背景天空与河面色调跟随季节和昼夜。
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.42);
-    if (isNight) { skyGrad.addColorStop(0, '#132142'); skyGrad.addColorStop(1, '#31446b'); }
-    else if (isDusk) { skyGrad.addColorStop(0, '#6a5b88'); skyGrad.addColorStop(1, '#f4a87e'); }
-    else if (isWinter) { skyGrad.addColorStop(0, '#b5d4e8'); skyGrad.addColorStop(1, '#e8f4fa'); }
-    else { skyGrad.addColorStop(0, '#8cc8eb'); skyGrad.addColorStop(1, '#e4f2f7'); }
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, w, h * 0.42);
-
-    const waterGrad = ctx.createLinearGradient(0, h * 0.42, 0, h);
-    if (isWinter) { waterGrad.addColorStop(0, '#8db9d4'); waterGrad.addColorStop(1, '#355f80'); }
-    else if (isNight) { waterGrad.addColorStop(0, '#2a4d70'); waterGrad.addColorStop(1, '#12263f'); }
-    else if (isDusk) { waterGrad.addColorStop(0, '#b8857d'); waterGrad.addColorStop(1, '#36586e'); }
-    else { waterGrad.addColorStop(0, '#72b8bd'); waterGrad.addColorStop(1, '#2d6c7a'); }
-    ctx.fillStyle = waterGrad;
-    ctx.fillRect(0, h * 0.42, w, h * 0.58);
-
-    // 柔和岸边线条与冬季冰洞。
-    ctx.fillStyle = isWinter ? '#e9f4fa' : '#7ba06c';
-    ctx.beginPath();
-    ctx.moveTo(0, h * 0.36);
-    ctx.quadraticCurveTo(w * 0.28, h * 0.45, w * 0.52, h * 0.42);
-    ctx.lineTo(0, h * 0.42);
-    ctx.closePath();
-    ctx.fill();
-
-    // 远方微光波纹或雨天涟漪
-    const raining = env.weather === 'rain' || env.weather === 'storm';
-    ctx.strokeStyle = isNight ? 'rgba(190,220,255,0.22)' : 'rgba(255,255,255,0.28)';
-    ctx.lineWidth = 1.4;
-    for (let i = 0; i < 6; i += 1) {
-      const rx = ((i * 93 + bobberPhase * 6) % (w + 60)) - 30;
-      const ry = h * (0.48 + (i % 3) * 0.14);
-      ctx.beginPath();
-      ctx.moveTo(rx, ry);
-      ctx.lineTo(rx + 28, ry);
-      ctx.stroke();
-    }
-    if (raining) {
-      ctx.strokeStyle = 'rgba(232,246,255,0.45)';
-      for (let i = 0; i < 16; i += 1) {
-        const rx = (i * 47 + Math.floor(ts / 80) * 19) % w;
-        const ry = (i * 31 + Math.floor(ts / 55) * 17) % h;
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 4, ry + 14);
-        ctx.stroke();
-      }
+    const t = motion.matches ? 0 : ts / 1000;
+    const { w, h } = water;
+    const under = water.begin(t);
+    const biting = gameState === 'bite';
+    const bx = w * .58;
+    const by = h * .62 + (biting ? 6 + Math.sin(bobberPhase) * 3 : Math.sin(bobberPhase) * 2.2);
+    if (gameState === 'waiting' || biting) {
+      const shadowX = biting ? bx - 10 : w * .25 + Math.sin(bobberPhase * .5) * 58;
+      under.save();
+      under.translate(shadowX, h * .67);
+      under.fillStyle = '#07334e73';
+      under.beginPath();
+      under.ellipse(0, 0, 16, 5.5, 0, 0, Math.PI * 2);
+      under.moveTo(-12, 0);
+      under.lineTo(-22, -5);
+      under.lineTo(-22, 5);
+      under.fill();
+      under.restore();
     }
 
-    // 冰钓洞
-    const bx = w * 0.58;
-    const by = h * 0.62 + (gameState === 'bite' ? 6 + Math.sin(bobberPhase) * 3 : Math.sin(bobberPhase) * 2.2);
-    if (isWinter) {
-      ctx.fillStyle = '#d7eef9';
+    const ctx = water.finish(t);
+    if (seasons.current() === 'winter') {
+      const ice = ctx.createLinearGradient(0, h * .64 - 17, 0, h * .64 + 17);
+      ice.addColorStop(0, '#f3ffff');
+      ice.addColorStop(.55, '#96d8f5');
+      ice.addColorStop(1, '#e2f7ff');
+      ctx.fillStyle = ice;
       ctx.beginPath();
-      ctx.ellipse(bx, h * 0.64, 52, 16, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#264d6d';
-      ctx.beginPath();
-      ctx.ellipse(bx, h * 0.64, 42, 11.5, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.ellipse(bx, h * .64, 53, 17, 0, 0, Math.PI * 2);
+      ctx.ellipse(bx, h * .64, 43, 12, 0, 0, Math.PI * 2);
+      ctx.fill('evenodd');
     }
 
-    // 游近浮标的模糊鱼影
-    if (gameState === 'waiting' || gameState === 'bite') {
-      const shadowX = gameState === 'bite' ? bx - 10 : w * 0.25 + Math.sin(bobberPhase * 0.5) * 58;
-      ctx.save();
-      ctx.fillStyle = 'rgba(18, 42, 56, 0.34)';
-      ctx.beginPath();
-      ctx.ellipse(shadowX, h * 0.67, 16, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 钓竿与鱼线
-    ctx.strokeStyle = '#6c492e';
-    ctx.lineWidth = 4;
+    // 竿身从近处伸进画面，鱼线在明亮的天际线前也要清楚。
+    const tipY = biting || gameState === 'reel' ? h * .22 : h * .16;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(w * 0.08, h * 0.56);
-    ctx.quadraticCurveTo(w * 0.24, h * 0.24, w * 0.43, gameState === 'bite' || gameState === 'reel' ? h * 0.22 : h * 0.16);
+    ctx.moveTo(-4, h * .74);
+    ctx.quadraticCurveTo(w * .23, h * .24, w * .43, tipY);
+    ctx.strokeStyle = '#533527';
+    ctx.lineWidth = 4.6;
+    ctx.stroke();
+    ctx.strokeStyle = '#d99b55';
+    ctx.lineWidth = 2.1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(w * .43, tipY);
+    ctx.lineTo(bx, by - 5);
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#164c645c';
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#fffff3ec';
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.72)';
-    ctx.lineWidth = 1.2;
+    // 红白浮标在水面投下破碎的倒影，咬钩时涟漪加快、加宽。
+    ctx.save();
+    ctx.translate(bx, by);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i < 2 ? '#ecffff89' : '#e94c4088';
+      ctx.beginPath();
+      ctx.ellipse(Math.sin(i * 4 + t * 3) * 1.6, 7 + i * 1.9, 7 - i, .86, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 2; i++) {
+      const ring = (bobberPhase * .18 + i * .5) % 1;
+      ctx.globalAlpha = (1 - ring) * (biting ? 1 : .75);
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 8 + ring * (biting ? 38 : 26), 2 + ring * 9, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = '#105979aa';
+      ctx.lineWidth = biting ? 3.6 : 2.6;
+      ctx.stroke();
+      ctx.strokeStyle = '#e6ffff';
+      ctx.lineWidth = biting ? 2 : 1.2;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    const floatShade = ctx.createRadialGradient(2, -3, 0, 0, 0, 7);
+    floatShade.addColorStop(0, '#ffb08b');
+    floatShade.addColorStop(.54, '#ff4935');
+    floatShade.addColorStop(1, '#ac1c32');
     ctx.beginPath();
-    ctx.moveTo(w * 0.43, gameState === 'bite' || gameState === 'reel' ? h * 0.22 : h * 0.16);
-    ctx.lineTo(bx, by - 4);
-    ctx.stroke();
-
-    // 浮标涟漪
-    const ring = (bobberPhase * 0.35) % 1;
-    ctx.strokeStyle = `rgba(255,255,255,${(1 - ring) * (gameState === 'bite' ? 0.85 : 0.42)})`;
-    ctx.lineWidth = gameState === 'bite' ? 2.4 : 1.4;
-    ctx.beginPath();
-    ctx.ellipse(bx, by + 2, 8 + ring * (gameState === 'bite' ? 36 : 22), 3 + ring * 9, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 红白浮标
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(bx, by, 6.2, 0, Math.PI * 2);
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#f2fffc';
     ctx.fill();
-    ctx.fillStyle = '#e85b50';
+    ctx.strokeStyle = '#12476399';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = floatShade;
     ctx.beginPath();
-    ctx.arc(bx, by, 6.2, Math.PI, 0);
+    ctx.arc(0, 0, 7, Math.PI, 0);
     ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(2, -3.2, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    if (gameState === 'bite') {
-      ctx.fillStyle = '#ffe56e';
+    if (biting) {
       ctx.font = 'bold 28px system-ui, sans-serif';
       ctx.textAlign = 'center';
+      ctx.strokeStyle = '#8a3f1a';
+      ctx.lineWidth = 3;
+      ctx.strokeText('！', bx, by - 22);
+      ctx.fillStyle = '#ffef79';
       ctx.fillText('！', bx, by - 22);
     }
 
@@ -586,6 +588,12 @@ export function createFishingView(dialog, hooks) {
     castRaf = requestAnimationFrame(drawCastFrame);
   }
 
+  function updateCastSummary() {
+    const data = fishingData();
+    const discovered = Object.keys(data.caught).length;
+    castSummary.textContent = `图鉴 ${discovered}/${FISH_LIST.length} · 累计钓获 ${data.total} 条 · 鱼缸 ${data.tank.length}/${TANK_CAPACITY}`;
+  }
+
   function renderCastPane() {
     const env = envInfo();
     const banner = el('div', 'fish-env-bar');
@@ -593,15 +601,14 @@ export function createFishingView(dialog, hooks) {
       el('strong', '', `${env.seasonName} · ${env.periodName} · ${env.weatherName}`),
       el('small', '', `当前水域可遇 ${env.pool.length} 种鱼`),
     );
-    if (seasons.isWeatherOverridden()) {
-      banner.append(el('span', 'fish-env-tip', '提示：渔获按今日真实天气结算'));
+    if (seasons.isWeatherOverridden() || seasons.current() !== env.seasonKey || sky.state.period !== env.period) {
+      banner.append(el('span', 'fish-env-tip', '渔获按北京时间和真实天气结算'));
     } else if (['rain', 'storm', 'fog', 'rainbow', 'meteor', 'snow'].includes(env.weather)) {
       banner.append(el('span', 'fish-env-tip is-bonus', `✨ ${env.weatherName}天气限定鱼儿正活跃！`));
     }
 
-    castCanvas = el('canvas', 'fish-cast-canvas');
-    castCanvas.width = 460;
-    castCanvas.height = 240;
+    const castCanvas = el('canvas', 'fish-cast-canvas');
+    water = createFishingWater(castCanvas, pane, sky, seasons);
     castCanvas.setAttribute('aria-label', '河边垂钓画面，点击抛竿或按住收线');
     castCanvas.addEventListener('pointerdown', onCastPress);
     castCanvas.addEventListener('pointerup', onCastRelease);
@@ -627,10 +634,8 @@ export function createFishingView(dialog, hooks) {
     catchCardBox = el('div', 'fish-catch-slot');
     if (lastCatch) renderCatchCard(lastCatch);
 
-    const data = fishingData();
-    const discovered = Object.keys(data.caught).length;
-    const summary = el('p', 'growth-hint', `图鉴 ${discovered}/${FISH_LIST.length} · 累计钓获 ${data.total} 条 · 鱼缸 ${data.tank.length}/${TANK_CAPACITY}`);
-    body.append(banner, castCanvas, castActionBtn, catchCardBox, summary);
+    updateCastSummary();
+    body.append(banner, castCanvas, castActionBtn, catchCardBox, castSummary);
     updateCastButton();
     startCastLoop();
   }
@@ -742,81 +747,19 @@ export function createFishingView(dialog, hooks) {
   }
 
   function drawTankFrame(ts) {
-    if (!tankCanvas || !dialog.open || pane !== 'tank') {
+    if (!water || !dialog.open || pane !== 'tank') {
       tankRaf = 0;
       return;
     }
-    const dt = tankLastTime ? Math.min(0.05, (ts - tankLastTime) / 1000) : 0.016;
-    tankLastTime = ts;
-    const t = ts / 1000;
-    const ctx = tankCanvas.getContext('2d');
-    const w = tankCanvas.width;
-    const h = tankCanvas.height;
-    const period = sky?.state?.period ?? beijingPeriodAt(now());
-    const night = period === 'night';
-    const dusk = period === 'dusk';
-
-    // 水体背景渐变
-    const water = ctx.createLinearGradient(0, 0, 0, h);
-    if (night) {
-      water.addColorStop(0, '#1e4268');
-      water.addColorStop(0.55, '#122c4a');
-      water.addColorStop(1, '#0d1f36');
-    } else if (dusk) {
-      water.addColorStop(0, '#6c9ca8');
-      water.addColorStop(0.55, '#2b5f70');
-      water.addColorStop(1, '#1d3e4d');
-    } else {
-      water.addColorStop(0, '#8ad5de');
-      water.addColorStop(0.52, '#3a90a6');
-      water.addColorStop(1, '#205b6d');
+    const elapsed = frames.tick(ts);
+    if (elapsed === null) {
+      tankRaf = requestAnimationFrame(drawTankFrame);
+      return;
     }
-    ctx.fillStyle = water;
-    ctx.fillRect(0, 0, w, h);
-
-    // 柔和顶部光束
-    ctx.save();
-    for (let i = 0; i < 3; i += 1) {
-      const gx = w * (0.22 + i * 0.28) + Math.sin(t * 0.6 + i) * 14;
-      const beam = ctx.createLinearGradient(gx, 0, gx + 42, h * 0.78);
-      beam.addColorStop(0, night ? 'rgba(170,218,255,0.14)' : 'rgba(255,252,226,0.22)');
-      beam.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = beam;
-      ctx.beginPath();
-      ctx.moveTo(gx - 22, 0);
-      ctx.lineTo(gx + 22, 0);
-      ctx.lineTo(gx + 68, h * 0.85);
-      ctx.lineTo(gx - 6, h * 0.85);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 底部细沙与鹅卵石
-    const sand = ctx.createLinearGradient(0, h * 0.84, 0, h);
-    sand.addColorStop(0, night ? '#3c4a52' : '#c6b48e');
-    sand.addColorStop(1, night ? '#273238' : '#9c8a66');
-    ctx.fillStyle = sand;
-    ctx.beginPath();
-    ctx.moveTo(0, h * 0.88);
-    ctx.quadraticCurveTo(w * 0.28, h * 0.83, w * 0.56, h * 0.89);
-    ctx.quadraticCurveTo(w * 0.82, h * 0.93, w, h * 0.86);
-    ctx.lineTo(w, h);
-    ctx.lineTo(0, h);
-    ctx.closePath();
-    ctx.fill();
-
-    // 摇曳水草
-    ctx.strokeStyle = night ? '#2a6b62' : '#3d9970';
-    ctx.lineCap = 'round';
-    for (const [bx, heightRatio, width] of [[0.09, 0.34, 5], [0.13, 0.24, 4], [0.83, 0.38, 5.5], [0.88, 0.26, 4.2], [0.54, 0.2, 3.8]]) {
-      const sway = Math.sin(t * 1.4 + bx * 10) * 10;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      ctx.moveTo(w * bx, h * 0.9);
-      ctx.quadraticCurveTo(w * bx + sway, h * (0.9 - heightRatio * 0.5), w * bx + sway * 1.5, h * (0.9 - heightRatio));
-      ctx.stroke();
-    }
+    const dt = Math.min(.05, elapsed);
+    const t = motion.matches ? 0 : ts / 1000;
+    const { w, h } = water;
+    const ctx = water.begin(t);
 
     // 鱼食颗粒
     for (let i = tankFoods.length - 1; i >= 0; i -= 1) {
@@ -863,20 +806,23 @@ export function createFishingView(dialog, hooks) {
       );
     }
 
-    // 气泡
-    ctx.strokeStyle = 'rgba(235, 250, 255, 0.48)';
-    ctx.lineWidth = 1.2;
+    // 透明气泡保留一侧的弧光，碰到水线即消散。
     for (const b of tankBubbles) {
       b.y -= b.v * dt;
-      if (b.y < 0.03) b.y = 0.9;
+      if (b.y < .09) b.y = .9;
+      const x = b.x * w + Math.sin(t * 2 + b.r) * 4;
+      const y = b.y * h;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#e8ffff82';
       ctx.beginPath();
-      ctx.arc(b.x * w + Math.sin(t * 2 + b.r) * 4, b.y * h, b.r, 0, Math.PI * 2);
+      ctx.arc(x, y, b.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffffed';
+      ctx.beginPath();
+      ctx.arc(x, y, b.r * .65, 3.8, 5.1);
       ctx.stroke();
     }
-
-    // 玻璃水波顶面反光
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(0, 0, w, 6);
+    water.finish(t);
 
     if (!motion.matches) tankRaf = requestAnimationFrame(drawTankFrame);
     else tankRaf = 0;
@@ -887,9 +833,8 @@ export function createFishingView(dialog, hooks) {
     syncTankActors(data.tank);
 
     const wrap = el('div', 'fish-tank-wrap');
-    tankCanvas = el('canvas', 'fish-tank-canvas');
-    tankCanvas.width = 480;
-    tankCanvas.height = 270;
+    const tankCanvas = el('canvas', 'fish-tank-canvas');
+    water = createFishingWater(tankCanvas, pane, sky, seasons);
     tankCanvas.setAttribute('aria-label', '玻璃鱼缸，轻点水面撒鱼食逗鱼儿游过来');
     tankCanvas.addEventListener('pointerdown', e => {
       const rect = tankCanvas.getBoundingClientRect();
@@ -897,6 +842,8 @@ export function createFishingView(dialog, hooks) {
       const y = Math.max(0.1, Math.min(0.7, (e.clientY - rect.top) / rect.height));
       tankFoods.push({ x, y, life: 7 });
       if (tankFoods.length > 6) tankFoods.shift();
+      if (!motion.matches) water.ripple(x);
+      if (!tankRaf) tankRaf = requestAnimationFrame(drawTankFrame);
       playTone([[580, 0, 0.08, 0.03]]);
     });
     wrap.append(tankCanvas);
@@ -942,7 +889,6 @@ export function createFishingView(dialog, hooks) {
     }
 
     cancelAnimationFrame(tankRaf);
-    tankLastTime = 0;
     tankRaf = requestAnimationFrame(drawTankFrame);
   }
 
@@ -982,6 +928,11 @@ export function createFishingView(dialog, hooks) {
     if (document.hidden) stopLoops();
     else if (dialog.open) render();
   });
+  motion.addEventListener('change', () => {
+    if (!water || !dialog.open) return;
+    if (pane === 'cast' && !castRaf) startCastLoop();
+    if (pane === 'tank' && !tankRaf) tankRaf = requestAnimationFrame(drawTankFrame);
+  });
 
   function open(nextPane = 'cast') {
     pane = nextPane;
@@ -992,8 +943,8 @@ export function createFishingView(dialog, hooks) {
 
   function accept() {
     if (!dialog.open) return;
-    // 垂钓正在进行时不重绘画布以免打断手感，只在闲置或其它页签时刷新。
-    if (pane === 'cast' && gameState !== 'idle') return;
+    // 结算快照在收竿结束前到达，只更新统计，避免重建画布打断垂钓。
+    if (pane === 'cast' && gameState !== 'idle') return updateCastSummary();
     if (pane === 'tank') {
       const data = fishingData();
       syncTankActors(data.tank);
