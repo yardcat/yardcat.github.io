@@ -1,13 +1,14 @@
 // 河边垂钓小游戏、鱼图鉴与实时玻璃鱼缸（按需懒加载，零首屏负担）。
 import {
-  BAIT_BY_ID, FISH_BY_ID, FISH_LIST, RARITY_META, ROD_BY_ID, RODS, TANK_CAPACITY, beijingPeriodAt, fishPool, readFishing,
-} from './fishing-rules.mjs?v=1.1.0';
-import { createFishingGear } from './fishing-gear.js?v=1.0.0';
+  BAIT_BY_ID, FISH_BY_ID, FISH_LIST, RARITY_META, ROD_BY_ID, RODS, beijingPeriodAt, fishPool, readFishing, tankCapacity,
+} from './fishing-rules.mjs?v=1.2.0';
+import { createFishingGear } from './fishing-gear.js?v=1.0.1';
+import { createFishingTank } from './fishing-tank.js?v=1.0.0';
 import { seasonIndex, weatherIdAt } from './season-schedule.mjs?v=1.2.0';
 import { SEASON_COPY, WEATHER_COPY } from './garden-copy.mjs?v=1.10.0';
 import { createFrameClock } from './scene-motion.js?v=1.0.0';
-import { createFishingWater } from './fishing-water.js?v=1.1.0';
-import { drawSchool, fishPortrait, loadFishArt } from './fish-art.js?v=1.0.0';
+import { createFishingWater } from './fishing-water.js?v=1.2.0';
+import { fishPortrait } from './fish-art.js?v=1.1.0';
 
 const SEASON_NAMES = ['冬', '春', '夏', '秋'];
 const SEASON_KEYS = ['winter', 'spring', 'summer', 'autumn'];
@@ -28,6 +29,8 @@ const ICONS = {
   breeze: 'M3 8h10a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M5 16h9a2.5 2.5 0 1 1-2.5 2.5',
   fog: 'M3 7h14M6 12h15M3 17h14',
   rainbow: 'M2 18a10 10 0 1 1 20 0M6 18a6 6 0 1 1 12 0M10 18a2 2 0 1 1 4 0',
+  expand: 'M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5',
+  collapse: 'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
 };
 
 function icon(name) {
@@ -130,25 +133,21 @@ export function createFishingView(dialog, hooks) {
   let castActionBtn;
   let catchCardBox;
 
-  // 鱼缸动画状态
-  let tankActors = [];
-  let tankFoods = [];
-  let tankBubbles = [];
-  let tankRaf = 0;
-  let tankKey = null;
-
   const emptyFishing = readFishing();
   const fishingData = () => getSnapshot()?.growth?.fishing ?? emptyFishing;
   const currentRod = () => ROD_BY_ID.get(activeCast?.rodId ?? fishingData().rodId) ?? RODS[0];
   const gear = createFishingGear({ el, btn, switchPane, run });
+  const tankView = createFishingTank({
+    dialog, body, sky, seasons, motion, now, getSnapshot, fishingData, run, status,
+    el, btn, icon, playTone, stockRow, renderBucket, switchPane,
+  });
 
   function stopLoops() {
     clearTimeout(waitTimer);
     clearTimeout(biteTimer);
     cancelAnimationFrame(castRaf);
-    cancelAnimationFrame(tankRaf);
+    tankView.detach();
     castRaf = 0;
-    tankRaf = 0;
     water = null;
     frames.reset();
     holding = false;
@@ -160,7 +159,10 @@ export function createFishingView(dialog, hooks) {
   }
 
   async function run(payload) {
-    if (busy || !getSnapshot()) return null;
+    if (busy || !getSnapshot()) {
+      status.textContent = busy ? '正在处理上一次操作，请稍等。' : '正在同步后院，请稍等。';
+      return null;
+    }
     busy = true;
     try {
       const res = await treasure().fishing(payload, status);
@@ -357,7 +359,7 @@ export function createFishingView(dialog, hooks) {
     head.append(meta);
 
     const actions = el('div', 'fish-catch-actions');
-    const full = data.tank.length >= TANK_CAPACITY;
+    const full = data.tank.length >= tankCapacity(data);
     const tankBtn = btn(full ? '鱼缸已满' : '放进鱼缸',
       () => run({ op: 'tank-in', id: spec.id, len: info.len }), 'growth-action');
     const sellBtn = btn(`卖出 +${spec.price} 沙币`, () => run({ op: 'sell', id: spec.id }), 'fish-secondary');
@@ -742,26 +744,26 @@ export function createFishingView(dialog, hooks) {
     return row;
   }
 
-  function renderBucket(data, allowSale) {
+  function renderBucket(data, allowSale, target = body) {
     const entries = FISH_LIST.filter(fish => data.bag[fish.id] > 0);
     if (!entries.length) {
       if (allowSale) {
         const empty = el('div', 'fish-empty');
         empty.append(icon('bag'), el('strong', '', '鱼桶空空的'), el('small', '', '新钓到的鱼会先放在这里。'),
           btn('去抛竿', () => switchPane('cast'), 'growth-action'));
-        body.append(empty);
+        target.append(empty);
       }
       return;
     }
-    const full = data.tank.length >= TANK_CAPACITY;
+    const full = data.tank.length >= tankCapacity(data);
     const count = entries.reduce((sum, fish) => sum + data.bag[fish.id], 0);
     const value = entries.reduce((sum, fish) => sum + fish.price * data.bag[fish.id], 0);
     if (allowSale) {
       const head = el('div', 'fish-stats');
       head.append(el('strong', '', `鱼桶里有 ${count} 条鱼`), el('small', '', `价值 ${value} 沙币`));
-      body.append(head);
+      target.append(head);
     } else {
-      body.append(el('h3', '', `从鱼桶放入 · ${count} 条`));
+      target.append(el('h3', '', `从鱼桶放入 · ${count} 条`));
     }
     const list = el('div', 'fish-stock-list');
     for (const fish of entries) {
@@ -770,237 +772,17 @@ export function createFishingView(dialog, hooks) {
       put.disabled = full;
       const actions = [put];
       if (allowSale) actions.push(btn(`卖 +${fish.price}`, () => run({ op: 'sell', id: fish.id }), 'growth-action'));
+      const kept = data.raised?.filter(entry => entry.species === fish.id).length ?? 0;
       list.append(stockRow(fish, `${fish.name} ×${data.bag[fish.id]}`,
-        `${RARITY_META[fish.rarity].name} · ${fish.price} 沙币`, ...actions));
+        `${RARITY_META[fish.rarity].name} · ${fish.price} 沙币${kept ? ` · 已养 ${kept} 条` : ''}`, ...actions));
     }
-    body.append(list);
+    target.append(list);
     if (allowSale) {
-      body.append(btn(`全部卖出 · +${value} 沙币`, () => run({ op: 'sell-all' }), 'fish-secondary fish-sell-all'),
-        el('p', 'fish-note', '只出售鱼桶里的鱼，鱼缸里的鱼会保留。'));
+      const note = data.raised?.length ? '全部卖出会包含桶里养过的鱼。放回鱼缸可保留成长进度。'
+        : '只出售鱼桶里的鱼，鱼缸里的鱼会保留。';
+      target.append(btn(`全部卖出 · +${value} 沙币`, () => run({ op: 'sell-all' }), 'fish-secondary fish-sell-all'),
+        el('p', 'fish-note', note));
     }
-  }
-
-  // 初次入缸和后续巡游使用相同的水层，减少动态时也能看出各物种的习性。
-  function swimLevel(id, offset) {
-    if (id === 'loach' || id === 'thunderEel') return .62 + offset * .17;
-    if (id === 'goldenDragon' || id === 'minnow') return .18 + offset * .21;
-    return .23 + offset * .48;
-  }
-
-  function syncTankActors(tank) {
-    const nextKey = tank.map(entry => `${entry.id}:${entry.species}:${entry.len}`).join('|');
-    if (nextKey === tankKey) return;
-    tankKey = nextKey;
-    const prevById = new Map(tankActors.map(actor => [actor.id, actor]));
-    // 减少动态时只画第一帧。优先挑水层合适且没有同伴遮挡的入缸位置。
-    const occupied = tank.map(entry => prevById.get(entry.id)).filter(Boolean);
-    const positions = [[.23, .23], [.78, .26], [.5, .2], [.34, .46], [.66, .46], [.23, .68], [.76, .69], [.5, .72]];
-    tankActors = tank.map((entry, idx) => {
-      const existing = prevById.get(entry.id);
-      if (existing) return existing;
-      const level = swimLevel(entry.species, (.24 + idx * .56) % 1);
-      function score([x, y]) {
-        const clearance = Math.min(.25, ...occupied.map(fish => Math.hypot(x - fish.x, y - fish.y)));
-        return clearance * 4 - Math.abs(level - y);
-      }
-      const [x, y] = positions.reduce((best, next) => score(next) > score(best) ? next : best);
-      occupied.push({ x, y });
-      return {
-        ...entry,
-        spec: FISH_BY_ID.get(entry.species),
-        x, y,
-        dir: idx % 2 ? -1 : 1,
-        turn: idx % 2 ? Math.PI : 0,
-        vx: 0,
-        vy: 0,
-        pitch: 0,
-        bobPhase: idx * 1.7,
-        tailPhase: idx * 2.1,
-        targetX: idx % 2 ? .16 : .84,
-        targetY: swimLevel(entry.species, (.42 + idx * .39) % 1),
-      };
-    }).filter(a => a.spec);
-    if (!tankBubbles.length) {
-      tankBubbles = Array.from({ length: 19 }, (_, i) => ({
-        x: (i % 2 ? .15 : .8) + .085 * Math.sin(i * 5.2),
-        y: .1 + Math.random() * .8,
-        r: .65 + (i % 4) ** 2 * .23,
-        v: .065 + (i % 4) * .029,
-      }));
-    }
-  }
-
-  function steerFish(actor, food, dt, w, h) {
-    const { spec } = actor;
-    const eel = spec.shape === 'eel';
-    const slim = spec.shape === 'slim';
-    const pace = (slim ? .105 : eel ? .075 : .062) * (food ? 1.72 : 1);
-    actor.bobPhase += dt * (slim ? 1.95 : 1.25);
-    actor.depth = .46 + .32 * Math.sin(actor.bobPhase * .31);
-    actor.length = Math.min(142, 46 + actor.len * 1.24) * (1 - actor.depth * .22);
-    const margin = actor.length * .53 / w;
-    const clearance = (.29 * actor.length + 9) / h;
-
-    if (food) {
-      // 鱼嘴靠近饵料即可，给身后和两侧的鱼留出转身空间。
-      const side = actor.x < food.x ? -1 : 1;
-      actor.targetX = food.x + side * margin * .72;
-      actor.targetY = food.y + Math.sin(actor.bobPhase) * .055;
-    } else if (Math.hypot(actor.targetX - actor.x, actor.targetY - actor.y) < .055 || Math.random() < dt * .13) {
-      actor.targetX = actor.x < .5 ? .59 + Math.random() * .31 : .1 + Math.random() * .31;
-      actor.targetY = swimLevel(spec.id, Math.random());
-    }
-    actor.targetX = Math.max(margin, Math.min(1 - margin, actor.targetX));
-    actor.targetY = Math.max(clearance, Math.min(.92 - clearance, actor.targetY));
-
-    let dx = actor.targetX - actor.x;
-    let dy = actor.targetY - actor.y;
-    for (const other of tankActors) {
-      if (actor === other) continue;
-      const sx = actor.x - other.x;
-      const sy = actor.y - other.y;
-      const distance = Math.hypot(sx, sy * .95);
-      const space = (actor.length + (other.length ?? actor.length)) * .46 / w;
-      if (distance > 0 && distance < space) {
-        const push = (space - distance) / distance * (food ? .72 : 1.35);
-        dx += sx * push;
-        dy += sy * push;
-      }
-    }
-    const distance = Math.max(.09, Math.hypot(dx, dy));
-    const response = 1 - Math.exp(-(food ? 5.8 : 3.2) * dt);
-    actor.vx += (pace * dx / distance - actor.vx) * response;
-    actor.vy += (pace * dy / distance - actor.vy) * response;
-    actor.x = Math.max(margin, Math.min(1 - margin, actor.x + actor.vx * dt));
-    actor.y = Math.max(clearance, Math.min(.94 - clearance, actor.y + actor.vy * dt));
-    if (food && Math.abs(food.x - actor.x) < margin * 1.3) {
-      // 接近饵料时即使被同伴挤退，也保持鱼嘴朝向饵料。
-      if (Math.abs(food.x - actor.x) > .01) actor.dir = food.x > actor.x ? 1 : -1;
-    } else if (Math.abs(actor.vx) > .012) {
-      actor.dir = actor.vx > 0 ? 1 : -1;
-    }
-    const heading = actor.dir > 0 ? 0 : Math.PI;
-    actor.turn += (heading - actor.turn) * (1 - Math.exp(-5.6 * dt));
-    actor.yaw = actor.turn + .25 * Math.sin(actor.bobPhase * .68);
-    const tilt = Math.atan2(actor.vy * h, Math.abs(actor.vx) * w + 5);
-    actor.pitch += (actor.dir * Math.max(-.34, Math.min(.34, tilt)) - actor.pitch) * response;
-    actor.tailPhase += dt * ((slim ? 6.4 : eel ? 4.4 : 3.7) + Math.hypot(actor.vx, actor.vy) * 32);
-    actor.px = actor.x * w;
-    actor.py = actor.y * h + Math.sin(actor.bobPhase) * 2.7;
-  }
-
-  function drawTankFrame(ts) {
-    if (!water || !dialog.open || pane !== 'tank') {
-      tankRaf = 0;
-      return;
-    }
-    const elapsed = frames.tick(ts);
-    if (elapsed === null) {
-      tankRaf = requestAnimationFrame(drawTankFrame);
-      return;
-    }
-    const dt = Math.min(.05, elapsed);
-    const t = motion.matches ? 0 : ts / 1000;
-    const { w, h } = water;
-    const ctx = water.begin(t);
-
-    // 鱼食颗粒
-    for (let i = tankFoods.length - 1; i >= 0; i -= 1) {
-      const f = tankFoods[i];
-      f.y += dt * 0.08;
-      f.life -= dt;
-      ctx.fillStyle = '#ffe091';
-      ctx.beginPath();
-      ctx.arc(f.x * w, f.y * h, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      if (f.y > 0.88 || f.life <= 0) tankFoods.splice(i, 1);
-    }
-
-    for (const actor of tankActors) steerFish(actor, tankFoods[0], dt, w, h);
-    const visible = [...tankActors].sort((a, b) => b.depth - a.depth);
-    for (const actor of visible) water.shadow(actor);
-    drawSchool(ctx, visible, water.light, t);
-
-    // 透明气泡保留一侧的弧光，碰到水线即消散。
-    for (const b of tankBubbles) {
-      b.y -= b.v * dt;
-      if (b.y < .09) b.y = .9;
-      const x = b.x * w + Math.sin(t * 1.8 + b.r + b.y * 13) * 5;
-      const y = b.y * h;
-      ctx.lineWidth = .62;
-      ctx.strokeStyle = '#cbfaff80';
-      const rim = ctx.createRadialGradient(x, y, 0, x, y, b.r);
-      rim.addColorStop(0, '#2d8da112');
-      rim.addColorStop(.71, '#03425c42');
-      rim.addColorStop(1, '#c1fffe77');
-      ctx.fillStyle = rim;
-      ctx.beginPath();
-      ctx.arc(x, y, b.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffffd9';
-      ctx.beginPath();
-      const shine = x < water.light.x ? 5.25 : 4.15;
-      ctx.arc(x, y, b.r * .65, shine - .55, shine + .55);
-      ctx.stroke();
-    }
-    water.finish(t);
-
-    if (!motion.matches) tankRaf = requestAnimationFrame(drawTankFrame);
-    else tankRaf = 0;
-  }
-
-  function renderTankPane() {
-    const data = fishingData();
-    syncTankActors(data.tank);
-
-    const tankCanvas = el('canvas', 'fish-tank-canvas');
-    water = createFishingWater(tankCanvas, pane, sky, seasons, repaintWater);
-    if (tankActors.length) loadFishArt().then(repaintWater);
-    tankCanvas.setAttribute('aria-label', '玻璃鱼缸，轻点水面或按空格投喂');
-    tankCanvas.setAttribute('role', 'button');
-    tankCanvas.tabIndex = 0;
-    function feedAt(x, y) {
-      tankFoods.push({ x, y, life: 7 });
-      if (tankFoods.length > 6) tankFoods.shift();
-      if (!motion.matches) water.ripple(x);
-      if (!tankRaf) tankRaf = requestAnimationFrame(drawTankFrame);
-      playTone([[580, 0, 0.08, 0.03]]);
-    }
-    // 点击才撒食，手指从鱼缸上划过时还能滚到下方的鱼桶。
-    tankCanvas.addEventListener('click', e => {
-      if (!e.detail) return feedAt(.5, .16);
-      const rect = tankCanvas.getBoundingClientRect();
-      feedAt(Math.max(.08, Math.min(.92, (e.clientX - rect.left) / rect.width)),
-        Math.max(.1, Math.min(.7, (e.clientY - rect.top) / rect.height)));
-    });
-    tankCanvas.addEventListener('keydown', e => {
-      if (e.code !== 'Space' && e.code !== 'Enter') return;
-      e.preventDefault();
-      if (!e.repeat) feedAt(.5, .16);
-    });
-    const caption = el('div', 'fish-stats');
-    caption.append(el('strong', '', `缸中游鱼 ${data.tank.length} / ${TANK_CAPACITY}`));
-    if (data.tank.length) {
-      caption.append(el('small', '', '轻点水面投喂'));
-    } else {
-      caption.append(btn('去河边垂钓', () => switchPane('cast'), 'fish-secondary'));
-    }
-    body.append(tankCanvas, caption);
-    if (data.tank.length) {
-      const list = el('div', 'fish-stock-list');
-      for (const entry of data.tank) {
-        const fish = FISH_BY_ID.get(entry.species);
-        if (!fish) continue;
-        list.append(stockRow(fish, fish.name, `${entry.len} cm · ${RARITY_META[fish.rarity].name}`,
-          btn('捞回鱼桶', () => run({ op: 'tank-out', id: entry.id }), 'fish-secondary')));
-      }
-      body.append(list);
-    }
-    renderBucket(data, false);
-
-    cancelAnimationFrame(tankRaf);
-    tankRaf = requestAnimationFrame(drawTankFrame);
   }
 
   function render(keepScroll = false) {
@@ -1019,7 +801,7 @@ export function createFishingView(dialog, hooks) {
     else if (pane === 'gear') gear.render(body, fishingData(), getSnapshot()?.coins ?? 0, env);
     else if (pane === 'dex') renderDexPane(env);
     else if (pane === 'bag') renderBucket(fishingData(), true);
-    else renderTankPane();
+    else tankView.mount();
     body.scrollTop = scrollTop;
   }
 
@@ -1056,14 +838,19 @@ export function createFishingView(dialog, hooks) {
     onCastRelease();
   });
   document.addEventListener('visibilitychange', () => {
+    if (pane === 'tank' && dialog.open) {
+      if (document.hidden) tankView.pause();
+      else tankView.resume();
+      return;
+    }
     if (document.hidden) suspend();
     else if (dialog.open) render(true);
   });
   // 减弱动态时只有单帧，等水景或鳞纹下载完成后补画一次。
   function repaintWater() {
+    if (pane === 'tank') return tankView.repaint();
     if (!water || !dialog.open || document.hidden) return;
     if (pane === 'cast' && !castRaf) startCastLoop();
-    if (pane === 'tank' && !tankRaf) tankRaf = requestAnimationFrame(drawTankFrame);
   }
   motion.addEventListener('change', repaintWater);
 
@@ -1086,6 +873,9 @@ export function createFishingView(dialog, hooks) {
         repaintWater();
       }
       if (lastCatch) renderCatchCard(lastCatch);
+    } else if (pane === 'tank') {
+      updateBagCount();
+      tankView.update();
     } else {
       render(true);
     }

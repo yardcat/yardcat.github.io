@@ -2,7 +2,36 @@
 // 季节 0/1/2/3 对应 冬/春/夏/秋；昼夜与天气直接沿用小院已有规则。
 import { BEIJING_OFFSET, isRainyWeather, seasonIndex, weatherIdAt } from './season-schedule.mjs?v=1.2.0';
 
-export const TANK_CAPACITY = 8;
+export const TANK_LEVELS = [
+  { capacity: 8, price: 0 },
+  { capacity: 12, price: 180 },
+  { capacity: 16, price: 420 },
+  { capacity: 24, price: 880 },
+];
+export const MEAL_MS = 30 * 60 * 1000;
+export const MAX_MEALS = 10;
+export const MEAL_GAIN = .05;
+
+export function tankCapacity(data) {
+  return (TANK_LEVELS[data.tankLevel - 1] ?? TANK_LEVELS[0]).capacity;
+}
+
+// 只保存初始长度、喂食次数和最后一餐的时刻。离线期间也按同一条曲线长大，
+// 不把养大的体长记入野外钓获纪录，也不需要定时写回宝箱。
+export function mealProgress(entry, now) {
+  if (!entry.meals) return 0;
+  const fraction = Math.max(0, Math.min(1, (now - entry.fedAt) / MEAL_MS));
+  return entry.meals - 1 + fraction;
+}
+
+export function tankLength(entry, now) {
+  return entry.len * (1 + MEAL_GAIN * mealProgress(entry, now));
+}
+
+export function canFeed(entry, now) {
+  return !entry.meals || (entry.meals < MAX_MEALS && now >= entry.fedAt + MEAL_MS);
+}
+
 export const CATCH_COOLDOWN_MS = 2500;
 export const BAIT_PACKS = [1, 5, 10];
 export const BAITS = [
@@ -203,32 +232,49 @@ export function readFishing(saved) {
     const b = posInt(s.bag?.[fish.id]);
     if (b) bag[fish.id] = b;
   }
-  const tank = [];
+  const tankLevel = TANK_LEVELS[posInt(s.tankLevel) - 1] ? s.tankLevel : 1;
+  const capacity = tankCapacity({ tankLevel });
   const seen = new Set();
-  if (Array.isArray(s.tank)) {
-    for (const entry of s.tank) {
-      if (tank.length >= TANK_CAPACITY) break;
+  let nextFishId = posInt(s.nextFishId) || 1;
+  function readIndividuals(entries, inBucket) {
+    const result = [];
+    const remaining = { ...bag };
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      if (!inBucket && result.length >= capacity) break;
       if (!entry || typeof entry.id !== 'string' || !entry.id || entry.id.length > 32 || seen.has(entry.id)) continue;
       if (typeof entry.species !== 'string' || !FISH_BY_ID.has(entry.species)) continue;
       const spec = FISH_BY_ID.get(entry.species);
+      if (inBucket && !remaining[spec.id]) continue;
       const rawLen = Number(entry.len);
-      const len = Number.isFinite(rawLen) && rawLen > 0 ? Math.round(rawLen * 10) / 10 : spec.lengthMin;
-      const at = Number.isSafeInteger(entry.at) && entry.at > 0 ? entry.at : 0;
+      const len = Number.isFinite(rawLen) && rawLen >= .1 && rawLen <= 300 ? Math.round(rawLen * 10) / 10 : spec.lengthMin;
+      const fish = { id: entry.id, species: spec.id, len, at: posInt(entry.at) };
+      const meals = posInt(entry.meals, MAX_MEALS);
+      const fedAt = posInt(entry.fedAt);
+      if (inBucket && !(meals && fedAt)) continue;
+      if (meals && fedAt) Object.assign(fish, { meals, fedAt });
+      if (inBucket) remaining[spec.id]--;
       seen.add(entry.id);
-      tank.push({ id: entry.id, species: entry.species, len, at });
+      if (/^f-\d+$/.test(entry.id)) nextFishId = Math.max(nextFishId, posInt(Number(entry.id.slice(2))) + 1);
+      result.push(fish);
     }
+    return result;
   }
+  const tank = readIndividuals(s.tank, false);
+  // 鱼桶总数仍以 bag 为准，只对已经投喂过的鱼补充个体记录。
+  const raised = readIndividuals(s.raised, true);
   return {
     total: posInt(s.total),
     caught,
     bestLen,
     bag,
     tank,
+    tankLevel,
+    raised,
     baits,
     rods,
     baitId: BAIT_BY_ID.has(s.baitId) ? s.baitId : BAITS[0].id,
     rodId: rods.includes(s.rodId) ? s.rodId : RODS[0].id,
     lastCatchAt: posInt(s.lastCatchAt),
-    nextFishId: Math.max(1, posInt(s.nextFishId) || 1),
+    nextFishId,
   };
 }

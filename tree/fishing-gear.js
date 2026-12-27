@@ -1,5 +1,5 @@
 // 购买、装备和抛竿都沿用共享宝箱；这里只保留本次打开的分类和购买份数。
-import { BAITS, BAIT_BY_ID, BAIT_PACKS, RARITY_META, RODS, ROD_BY_ID, fishWeight } from './fishing-rules.mjs?v=1.1.0';
+import { BAITS, BAIT_BY_ID, BAIT_PACKS, RARITY_META, RODS, ROD_BY_ID, fishWeight } from './fishing-rules.mjs?v=1.2.0';
 
 const BAIT_ART = {
   dough: `<path d="M8 33Q21 19 40 34L31 42H16Z" fill="#b77532"/>

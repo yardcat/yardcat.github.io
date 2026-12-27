@@ -462,12 +462,14 @@ function drawScenery(ctx, image, w, h, light) {
   ctx.restore();
 }
 
-export function createFishingWater(canvas, pane, sky, seasons, repaint) {
+export function createFishingWater(canvas, pane, sky, seasons, repaint, view = null) {
   const tank = pane === 'tank';
-  const w = tank ? 480 : 460;
-  const h = tank ? 270 : 240;
+  // 全屏改变可游动水域的比例，保持相近的像素预算，鱼身始终等比投影。
+  const w = view?.w ?? (tank ? 480 : 460);
+  const h = view?.h ?? (tank ? 270 : 240);
+  const portrait = tank && w < h;
   const top = tank ? 20 : 84;
-  const scale = window.devicePixelRatio > 1 ? 2 : 1.5;
+  const scale = view ? 3 : window.devicePixelRatio > 1 ? 2 : 1.5;
   function context(node) {
     node.width = w * scale;
     node.height = h * scale;
@@ -481,7 +483,8 @@ export function createFishingWater(canvas, pane, sky, seasons, repaint) {
   let light;
   let splash;
   let landscape;
-  loadScenery(tank ? 'reef' : 'river').then(image => {
+  loadScenery(portrait ? 'reef-portrait' : tank ? 'reef' : 'river').then(async image => {
+    if (!image && portrait) image = await loadScenery('reef');
     if (!image) return;
     landscape = image;
     light = null;
@@ -498,7 +501,7 @@ export function createFishingWater(canvas, pane, sky, seasons, repaint) {
     const night = period === 'night';
     const winter = season === 'winter';
     const strength = ({ storm: .21, rain: .38, fog: .42, snow: .64 }[weather] ?? 1) * (night ? .65 : 1);
-    const sourceX = tank ? .686 : .786;
+    const sourceX = portrait ? .65 : tank ? .686 : .786;
     const x = landscape ? (period === 'morning' ? 1 - sourceX : sourceX) : palette.x;
     light = { ...palette, period, season, weather, night, winter, strength, x: w * x };
     if (landscape) {
@@ -511,7 +514,12 @@ export function createFishingWater(canvas, pane, sky, seasons, repaint) {
     const shade = gradient(base, 0, 0, w, 0, ['#093e5b75', '#00798100', '#0d557326', '#00798100', '#093e5b82']);
     base.fillStyle = shade;
     base.fillRect(0, tank ? 0 : top, w, h);
-    drawBed(base, w, h, tank, light);
+    if (view) {
+      base.save();
+      base.scale(w / 480, h / 270);
+      drawBed(base, 480, 270, true, { ...light, x: x * 480 });
+      base.restore();
+    } else drawBed(base, w, h, tank, light);
     if (weather === 'fog' || weather === 'storm' || weather === 'rain') {
       base.fillStyle = weather === 'fog' ? '#dff6ff47' : '#24476b55';
       base.fillRect(0, 0, w, h);
@@ -522,14 +530,19 @@ export function createFishingWater(canvas, pane, sky, seasons, repaint) {
     updateLight();
     ctx.drawImage(base.canvas, 0, 0, w, h);
     under.clearRect(0, 0, w, h);
-    if (tank && !landscape) drawPlants(ctx, t, light.night);
+    if (tank && !landscape) {
+      ctx.save();
+      ctx.scale(w / 480, h / 270);
+      drawPlants(ctx, t, light.night);
+      ctx.restore();
+    }
     drawCaustics(ctx, w, h, top, t, tank, light.strength * (landscape ? .52 : 1));
     return under;
   }
 
   function shadow({ px, py, yaw, depth, length, spec }) {
     const belly = py + length * (spec.shape === 'eel' ? .08 : .16);
-    const floor = Math.min(h - 4, Math.max(belly, h * (.91 - depth * .24)));
+    const floor = Math.min(h - 4, Math.max(belly, h * (.91 - depth * (portrait ? .13 : .24))));
     const gap = Math.max(0, floor - py);
     const offset = (px - light.x) * gap / (h * 2.2);
     const span = length * (.16 + .48 * Math.abs(Math.cos(yaw))) + gap * .08;
@@ -555,7 +568,7 @@ export function createFishingWater(canvas, pane, sky, seasons, repaint) {
       drawPlankton(ctx, w, h, light, t);
       drawTankSurface(ctx, under.canvas, w, top, light, t, splash);
       if (landscape) drawSeagrass(ctx, w, h, light, t);
-      drawGlass(ctx, w, h);
+      if (!view) drawGlass(ctx, w, h);
     } else {
       drawReflection(ctx, base.canvas, w, top, scale, t, landscape ? .19 : .64);
       drawWaves(ctx, w, top, h - top, light, t);

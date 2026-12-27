@@ -93,7 +93,8 @@ export function fishPortrait(fish, locked = false) {
 const vertex = `
   attribute vec3 point;
   uniform vec4 frame, pose, body, motion;
-  uniform mediump vec2 size;
+  uniform mediump vec2 size, viewSize;
+  uniform float thrust;
   varying mediump vec2 uv;
   varying mediump vec3 normal;
   varying mediump vec2 screen;
@@ -102,7 +103,7 @@ const vertex = `
     float u = point.x;
     float tail = 1.0 - u;
     float wave = motion.x - tail * motion.y;
-    float flex = mix(tail * tail * tail, tail, motion.z);
+    float flex = mix(tail * tail * tail, tail, motion.z) * thrust;
     vec2 section = vec2((u - body.x) / (0.966 - body.x), (point.y - 0.51) / body.y);
     float roundness = sqrt(max(0.0, 1.0 - dot(section, section)));
     float flank = point.z * roundness * body.z;
@@ -122,7 +123,7 @@ const vertex = `
     n.xy = tilt * n.xy;
     normal = n;
     screen = pose.xy + p.xy * size.x * (1.0 + 0.14 * p.z);
-    gl_Position = vec4(screen * vec2(2.0 / 480.0, -2.0 / 270.0) + vec2(-1.0, 1.0),
+    gl_Position = vec4(screen * vec2(2.0, -2.0) / viewSize + vec2(-1.0, 1.0),
                        size.y * 0.95 - 0.32 * p.z, 1.0);
   }
 `;
@@ -131,7 +132,7 @@ const fragment = `
   precision mediump float;
   uniform sampler2D scales;
   uniform vec3 light;
-  uniform vec2 size;
+  uniform vec2 size, viewSize;
   varying vec2 uv;
   varying vec3 normal;
   varying vec2 screen;
@@ -141,7 +142,7 @@ const fragment = `
     vec3 n = normalize(normal);
     vec3 sun = normalize(vec3(light.x - screen.x, -screen.y - 65.0, 95.0) * 0.01);
     float lit = max(dot(n, sun), 0.0);
-    float axis = light.x + (0.5 - light.x / 480.0) * 1.3 * screen.y;
+    float axis = light.x + (0.5 - light.x / viewSize.x) * 1.3 * screen.y;
     float beam = 1.0 - smoothstep(24.0, 112.0 + screen.y * 0.42, abs(screen.x - axis));
     float irradiance = light.y * (0.36 + 0.64 * beam);
     float spec = pow(max(0.0, dot(n, normalize(sun + vec3(0.0,0.0,1.0)))), 24.0);
@@ -180,7 +181,7 @@ function createSchool() {
   }
   gl.useProgram(program);
   const locations = {};
-  for (const name of ['pose', 'motion', 'size', 'frame', 'body', 'light']) {
+  for (const name of ['pose', 'motion', 'size', 'frame', 'body', 'light', 'viewSize', 'thrust']) {
     locations[name] = gl.getUniformLocation(program, name);
   }
 
@@ -213,9 +214,15 @@ function createSchool() {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
   gl.enable(gl.DEPTH_TEST);
 
-  return (ctx, actors, light, t) => {
+  return (ctx, actors, { w: width, h: height, light }, t) => {
     if (gl.isContextLost()) return false;
+    if (canvas.width !== ctx.canvas.width || canvas.height !== ctx.canvas.height) {
+      canvas.width = ctx.canvas.width;
+      canvas.height = ctx.canvas.height;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform2f(locations.viewSize, width, height);
     gl.uniform3f(locations.light, light.x, light.night ? .24 : .4 + .6 * light.strength, t % 314);
     for (const actor of actors) {
       const { spec, px, py, yaw, pitch, length, depth, tailPhase } = actor;
@@ -227,15 +234,16 @@ function createSchool() {
       gl.uniform4f(locations.body, center, eel ? .12 : slim ? .17 : .285, eel ? .043 : slim ? .061 : .095, h / w);
       gl.uniform4f(locations.motion, tailPhase, eel ? 8.6 : 4.3, eel ? .92 : .08, Math.sin(yaw));
       gl.uniform4f(locations.pose, px, py, yaw, pitch);
+      gl.uniform1f(locations.thrust, actor.thrust);
       gl.uniform2f(locations.size, length, depth);
       gl.drawElements(gl.TRIANGLES, faces.length, gl.UNSIGNED_SHORT, 0);
     }
-    ctx.drawImage(canvas, 0, 0, 480, 270);
+    ctx.drawImage(canvas, 0, 0, width, height);
     return true;
   };
 }
 
-export function drawSchool(ctx, actors, light, t) {
+export function drawSchool(ctx, actors, water, t) {
   if (!actors.length) return;
   if (atlas && school === undefined) {
     try {
@@ -244,13 +252,14 @@ export function drawSchool(ctx, actors, light, t) {
       school = null;
     }
   }
-  if (school && actors.every(actor => frames.has(actor.spec.id)) && school(ctx, actors, light, t)) return;
+  if (school && actors.every(actor => frames.has(actor.spec.id)) && school(ctx, actors, water, t)) return;
   // 部分内置浏览器没有 WebGL，沿用相同的物种、位置和游动轨迹。
   for (const actor of actors) {
     ctx.save();
     ctx.translate(actor.px, actor.py);
     ctx.rotate(actor.pitch);
-    ctx.scale(Math.cos(actor.yaw) < 0 ? -1 : 1, 1);
+    const facing = Math.cos(actor.yaw);
+    ctx.scale(Math.sign(facing) * (.24 + .76 * Math.abs(facing)), 1);
     ctx.globalAlpha = 1 - actor.depth * .18;
     profile(ctx, actor.spec, actor.length);
     ctx.restore();

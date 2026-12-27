@@ -2399,12 +2399,102 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   touch-action: none;
   cursor: pointer;
 }
+.fish-tank-stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+}
 .fish-tank-canvas {
+  position: absolute;
+  inset: 0;
+  height: 100%;
   touch-action: pan-y;
   border-radius: 1.18rem;
   box-shadow: 0 0 0 1px rgba(59, 176, 182, .48), 0 3px 0 rgba(63, 151, 168, .24), 0 10px 20px -9px rgba(13, 112, 130, .54);
 }
-.fish-tank-canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.fish-tank-canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; }
+.fish-tank-expand, .fish-tank-tip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .32rem;
+  padding: .42rem .78rem;
+  border: 1px solid #d2fcff61;
+  border-radius: 2rem;
+  background: #052e3ccd;
+  color: #f4fffe;
+  font-size: clamp(.76rem, 3.2vw, .88rem);
+  font-weight: 600;
+  box-shadow: 0 2px 8px #00242e34;
+}
+.fish-tank-expand { top: .58rem; right: .58rem; min-height: 2.5rem; }
+.fish-tank-expand:hover { background: #063342; }
+.fish-tank-tip {
+  bottom: .7rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94%;
+  text-align: center;
+  pointer-events: none;
+}
+.fish-tank-tip:empty, .fish-tank-bucket:empty { display: none; }
+/* 原生全屏和仅支持页面全屏的手机共用同一块水面。 */
+#fishing-dialog.is-viewing[open] {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #083747;
+}
+#fishing-dialog.is-viewing :is(.fish-header, .fish-tabs, .fish-tank-details, #fishing-status) { display: none; }
+#fishing-dialog.is-viewing #fishing-body {
+  display: block;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+.is-viewing .fish-tank-stage { height: 100%; aspect-ratio: auto; }
+.is-viewing .fish-tank-canvas { border: 0; border-radius: 0; box-shadow: none; touch-action: none; }
+.is-viewing .fish-tank-expand {
+  top: calc(.8rem + env(safe-area-inset-top, 0px));
+  right: calc(.8rem + env(safe-area-inset-right, 0px));
+}
+.is-viewing .fish-tank-tip { bottom: calc(1.6rem + env(safe-area-inset-bottom, 0px)); }
+.fish-tank-details, .fish-tank-bucket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .68rem;
+}
+.fish-tank-care, .fish-tank-offer:not([hidden]) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+  padding: .72rem;
+  border: 1px solid var(--fish-line);
+  border-radius: 1rem;
+  color: var(--fish-jade);
+  background: linear-gradient(115deg, var(--fish-mist), var(--fish-paper));
+  font-size: clamp(.85rem, 3.6vw, .94rem);
+}
+.fish-tank-care small, .fish-tank-offer small {
+  display: block;
+  color: var(--fish-muted);
+  font-size: clamp(.73rem, 3vw, .82rem);
+}
+.fish-tank-offer:not([hidden]) { grid-template-columns: 1fr 1fr; color: var(--fish-gold); }
+.fish-tank-offer :is(strong, small) { grid-column: 1 / -1; }
+.fish-tank-details .fish-dex-progress { margin-top: .28rem; height: .29rem; }
+.fish-tank-details .fish-stats { flex-wrap: wrap; }
 .fish-cast-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: .72rem; }
 /* 同一块操作区贯穿抛竿到收线，提示变化不挤动主按钮。 */
 .fish-cast-dock {

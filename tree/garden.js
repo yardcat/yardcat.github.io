@@ -774,7 +774,7 @@ async function openFishing(pane = 'cast') {
   const dialog = document.querySelector('#fishing-dialog');
   if (!dialog) return;
   if (!fishingView) {
-    fishingLoading ??= import('./garden-fishing.js?v=1.3.0')
+    fishingLoading ??= import('./garden-fishing.js?v=1.4.0')
       .then(({ createFishingView }) => {
         fishingView = createFishingView(dialog, {
           treasure: () => treasure,

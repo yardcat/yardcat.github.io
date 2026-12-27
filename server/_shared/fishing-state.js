@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
-  BAIT_BY_ID, BAIT_PACKS, CATCH_COOLDOWN_MS, FISH_BY_ID, RARITY_META, ROD_BY_ID, TANK_CAPACITY, readFishing, rollFishCatch,
+  BAIT_BY_ID, BAIT_PACKS, CATCH_COOLDOWN_MS, FISH_BY_ID, RARITY_META, ROD_BY_ID, TANK_LEVELS,
+  canFeed, readFishing, rollFishCatch, tankCapacity, tankLength,
 } from '../../tree/fishing-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
@@ -93,12 +94,38 @@ export function applyFishing(state, payload, now) {
     );
   }
 
+  if (op === 'tank-upgrade') {
+    const next = TANK_LEVELS[fishing.tankLevel];
+    if (!next) return fail('鱼缸已经升到最高级了。');
+    // 版本冲突时宝箱会自动重试，不能把另一台设备刚买过的一级再升一次。
+    if (payload.level !== fishing.tankLevel + 1) return fail('鱼缸等级已变化，请重新查看升级费用。');
+    if (state.coins < next.price) return fail('沙币不够升级鱼缸。');
+    state.coins -= next.price;
+    fishing.tankLevel++;
+    return done(`鱼缸升到 ${fishing.tankLevel} 级，可以养 ${next.capacity} 条鱼了。`,
+      { kind: op, level: fishing.tankLevel, capacity: next.capacity, cost: next.price });
+  }
+
+  if (op === 'tank-feed') {
+    if (!fishing.tank.length) return fail('先放几条鱼进缸吧。');
+    const hungry = fishing.tank.filter(entry => canFeed(entry, now));
+    if (!hungry.length) return fail('鱼儿们都吃饱了。');
+    for (const entry of hungry) {
+      entry.meals = (entry.meals ?? 0) + 1;
+      entry.fedAt = now;
+    }
+    return done(`${hungry.length} 条鱼吃到了鱼食，正在慢慢长大。`, { kind: op, count: hungry.length });
+  }
+
   if (op === 'sell') {
     if (typeof id !== 'string' || !FISH_BY_ID.has(id)) return fail('没有这种鱼。');
     if (!(fishing.bag[id] > 0)) return fail('鱼桶里没有这种鱼可以出售。');
     const fish = FISH_BY_ID.get(id);
     if (state.coins + fish.price > TREASURE_COIN_LIMIT) return fail('沙币已经放不下了。');
     fishing.bag[id] -= 1;
+    // 同种鱼优先出售普通库存，数量不足时才移除养过的个体。
+    const raised = fishing.raised.filter(entry => entry.species === id);
+    if (raised.length > fishing.bag[id]) fishing.raised.splice(fishing.raised.indexOf(raised.at(-1)), 1);
     if (fishing.bag[id] === 0) delete fishing.bag[id];
     state.coins += fish.price;
     return done(`卖出了一条${fish.name}，获得 ${fish.price} 沙币。`, { kind: 'sell', species: id, price: fish.price });
@@ -116,25 +143,31 @@ export function applyFishing(state, payload, now) {
     if (!totalCount) return fail('鱼桶是空的，鱼缸里的鱼不会被卖掉。');
     if (state.coins + totalCoins > TREASURE_COIN_LIMIT) return fail('沙币已经放不下了。');
     fishing.bag = {};
+    fishing.raised = [];
     state.coins += totalCoins;
     return done(`卖出了鱼桶里的 ${totalCount} 条鱼，共得 ${totalCoins} 沙币！`, { kind: 'sell-all', count: totalCount, coins: totalCoins });
   }
 
   if (op === 'tank-in') {
     if (typeof id !== 'string' || !FISH_BY_ID.has(id)) return fail('没有这种鱼。');
-    if (fishing.tank.length >= TANK_CAPACITY) return fail(`鱼缸已经住满 ${TANK_CAPACITY} 条鱼啦，先移回一条吧。`);
+    const capacity = tankCapacity(fishing);
+    if (fishing.tank.length >= capacity) return fail(`鱼缸已经住满 ${capacity} 条鱼啦。`);
     if (!(fishing.bag[id] > 0)) return fail('鱼桶里没有这种鱼。');
     const fish = FISH_BY_ID.get(id);
     const rawLen = Number(payload?.len);
     const len = Number.isFinite(rawLen) && rawLen >= fish.lengthMin && rawLen <= (fishing.bestLen[id] ?? fish.lengthMax)
       ? Math.round(rawLen * 10) / 10
       : (fishing.bestLen[id] ?? Math.round((fish.lengthMin + fish.lengthMax) / 2 * 10) / 10);
-    const entry = { id: `f-${fishing.nextFishId}`, species: id, len, at: now };
-    fishing.nextFishId += 1;
+    const raised = fishing.raised.filter(entry => entry.species === id);
+    // 钓获卡指定刚钓到的鱼；从鱼桶入缸时，优先恢复养过的鱼及其消化进度。
+    const restore = raised.length && (!Number.isFinite(rawLen) || raised.length === fishing.bag[id]);
+    const entry = restore ? fishing.raised.splice(fishing.raised.indexOf(raised[0]), 1)[0]
+      : { id: `f-${fishing.nextFishId++}`, species: id, len, at: now };
+    entry.at = now;
     fishing.bag[id] -= 1;
     if (fishing.bag[id] === 0) delete fishing.bag[id];
     fishing.tank.push(entry);
-    return done(`把 ${len} cm 的${fish.name}放进了玻璃鱼缸！`, { kind: 'tank-in', entry });
+    return done(`把 ${tankLength(entry, now).toFixed(1)} cm 的${fish.name}放进了玻璃鱼缸！`, { kind: 'tank-in', entry });
   }
 
   if (op === 'tank-out') {
@@ -142,6 +175,7 @@ export function applyFishing(state, payload, now) {
     if (index < 0) return fail('鱼缸里找不到这条鱼了。');
     const [removed] = fishing.tank.splice(index, 1);
     fishing.bag[removed.species] = (fishing.bag[removed.species] ?? 0) + 1;
+    if (removed.meals) fishing.raised.unshift(removed);
     const fish = FISH_BY_ID.get(removed.species);
     return done(`把${fish?.name ?? '小鱼'}捞回了鱼桶。`, { kind: 'tank-out', id: removed.id });
   }
