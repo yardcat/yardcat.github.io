@@ -26,7 +26,8 @@ const EXIT_DURATION = 1500;
 const KISS_DURATION = 1250;
 const visitTime = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
-export function createVisitors(scene, { fx, refresh, fetchVisits, claim, previewItem, onStory, onPendingChange }) {
+export function createVisitors(scene, { fx, refresh, fetchVisits, claim, previewItem, onStory, onPendingChange, showLiu = true }) {
+  const canAppear = id => showLiu || id !== 'liu-suifeng';
   const layer = scene.querySelector('#visitor-layer');
   const menuToggle = document.querySelector('#pouch-toggle');
   const logDot = document.querySelector('#visit-log-dot');
@@ -261,7 +262,8 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
       if (visit.gift && visit.slot > latestSlot) projectedGift = visit;
       showGroundGift();
     };
-    if (readAt !== null && readAt <= Date.now()) {
+    // 隐藏期间保留整点排期和礼物，不写入已读时间，恢复后仍能正常来访。
+    if (!canAppear(visit.id) || (readAt !== null && readAt <= Date.now())) {
       shownSlot = visit.slot;
       if (actor) clearActor();
       leaveGift();
@@ -460,7 +462,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
   }
 
   function preview(id, fixedStay, invited = false) {
-    if (!Object.hasOwn(GUESTS, id)) return;
+    if (!Object.hasOwn(GUESTS, id) || !canAppear(id)) return;
     clearTimeout(startTimer);
     clearTimeout(previewTimer);
     clearActor();
@@ -533,7 +535,7 @@ export function createVisitors(scene, { fx, refresh, fetchVisits, claim, preview
   document.addEventListener('close', () => checkReading?.(), true);
   // 仅首屏失败时兜底重试。整点入场由本地排期驱动。
   refreshTimer = setTimeout(refreshWhenDue, 90000);
-  const guests = Object.keys(GUESTS).map(id => ({ id, name: VISITOR_COPY.guests[id].name }));
+  const guests = Object.keys(GUESTS).filter(canAppear).map(id => ({ id, name: VISITOR_COPY.guests[id].name }));
   function dress(id) {
     const next = shashaOutfit(id);
     if (outfit === next) return;

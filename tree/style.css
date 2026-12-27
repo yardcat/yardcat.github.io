@@ -232,6 +232,22 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   transform-origin: 50% 90.3846%;
   pointer-events: none;
 }
+.scene:not([data-liu-memorial]) .yard-memorial,
+.scene[data-liu-memorial] :is(.yard-liu-guard, .liu-duet) { display: none; }
+/* 窄画幅下桥和碑都达到最小宽度时，给桥脚留出间隙。 */
+.scene[data-liu-memorial] .yard-bridge-svg { left: max(71.5%, calc(62.5% + 4.75rem)); }
+.yard-memorial {
+  left: 62.5%;
+  bottom: calc(100% - var(--far-bank-y));
+  width: clamp(2.75rem, 4.65cqw, 3.625rem);
+  height: auto;
+  /* 碑座底边在 117/120，和倒影共用水线，字形保持等比。 */
+  translate: -50% 2.5%;
+  transform-origin: 50% 97.5%;
+  font-family: var(--serif);
+  pointer-events: none;
+}
+#memorial-art { filter: brightness(calc(1 - var(--night) * .28)); }
 /* 先让桥身遮住后方的车厢，再一起淡出，避免车窗透过石桥倒影。 */
 .bank-mirror {
   inset: 0;
@@ -248,7 +264,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   mask-image: var(--mirror-fade);
 }
 .scene[data-season="winter"] .bank-mirror { opacity: calc(.32 - var(--night, 0) * .06); }
-.bridge-reflection {
+.bridge-reflection, .bank-mirror .yard-memorial {
   position: absolute;
   scale: 1 calc(-1 * var(--reflection-scale));
   filter: saturate(.75);

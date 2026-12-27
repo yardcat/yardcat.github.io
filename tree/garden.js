@@ -14,16 +14,16 @@ import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
 import { mountTreasure } from './treasure.js?v=3.37.5';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.17';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.18';
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.5';
-import { createVisitors } from './visitors.js?v=1.8.8';
+import { createVisitors } from './visitors.js?v=1.8.9';
 import { mountGardenDebug } from './debug.js?v=3.5.0';
 import { createSeasons } from './seasons.js?v=1.3.0';
 import { createRiver } from './river.js?v=1.3.0';
 import { createMeadowTexture } from './meadow.js?v=1.0.2';
 import { createRailway } from './railway.js?v=1.0.2';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.21';
-import { createSurvival } from './garden-survival.js?v=2.7.2';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.22';
+import { createSurvival } from './garden-survival.js?v=2.7.3';
 import { createFarm } from './garden-farm.js?v=1.21.0';
 import { createFlowerPlacement } from './garden-flowers.js?v=1.2.4';
 import { createEstate } from './garden-estate.js?v=1.2.2';
@@ -666,13 +666,15 @@ barrage = createBarrage(notify, { poll: false, onMessages: () => debug?.renderBa
 const hotpotMeal = createHotpotMeal(document.querySelector('#hotpot-meal'));
 const campfire = createCampfire(scene, (title, line) => treasure.showCaption(title, line), hotpotMeal.open);
 const shashaPerformance = createShashaPerformance(scene, { fx, critters, groundDepth });
-const guard = createLiuGuard(scene, {
+// 临时布景只影响出场。跳过护卫初始化，避免隐藏后仍播放采集语音或让沙沙停下等候。
+const showLiu = !scene.hasAttribute('data-liu-memorial');
+const guard = showLiu ? createLiuGuard(scene, {
   scroller: sceneScroll, shasha: shashaPerformance, sky, groundDepth, fx, reducedMotion, getAudioContext,
-});
+}) : null;
 const useItem = createItemEffects(scene, {
   fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire,
   shasha: shashaPerformance,
-  callGuard: guard.call,
+  callGuard: guard?.call,
 });
 let pendingGiftsCount = 0;
 let beastIncoming = false;
@@ -689,6 +691,7 @@ function syncMenuDot() {
   }
 }
 const visitors = createVisitors(scene, {
+  showLiu,
   onStory: id => growthBook.openGuest(id),
   onPendingChange: count => { pendingGiftsCount = count; syncMenuDot(); },
   fx,
@@ -726,7 +729,7 @@ function applyOutfits() {
   const outfits = { ...sharedOutfits, ...previewOutfits };
   critters.dress(outfits);
   shashaPerformance.dress(outfits.shasha);
-  guard.dress();
+  guard?.dress();
   growthBook.dress();
   hotpotMeal.dress(outfits.shasha);
   visitors.dress(outfits.shasha);
@@ -746,7 +749,7 @@ function previewOutfit(group, value) {
 }
 const growthBook = createGardenGrowth(scene, document.querySelector('#growth-book'), {
   treasure: () => treasure, survival: () => survival, visitors: () => visitors,
-  shasha: shashaPerformance, critters, fx, isTreeAt,
+  shasha: shashaPerformance, critters, fx, isTreeAt, showLiu,
   garden: () => state, sky, fireworks, playChime, ripple, playRustle, summon: () => visitors.summonLiu(true),
   plantedAt: () => state?.plantedAt,
   isPreview: () => !document.querySelector('#debug-panel').hidden || !document.querySelector('#debug-reopen').hidden,

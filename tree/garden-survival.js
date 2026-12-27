@@ -55,7 +55,7 @@ export function createSurvival(scene, hooks) {
   const menuBeastDot = document.getElementById('menu-beast-dot');
   const menuHouseLabel = document.getElementById('menu-house-label');
   const beastAlert = document.getElementById('beast-alert');
-  const guardNode = document.getElementById('liu-guard');
+  const guardNode = guard && document.getElementById('liu-guard');
   const guardTag = document.getElementById('liu-guard-tag');
   const liuHpFill = document.getElementById('liu-hp-fill');
   const liuHpText = document.getElementById('liu-hp-text');
@@ -210,17 +210,19 @@ export function createSurvival(scene, hooks) {
   function renderEntry() {
     const sv = snapshot?.growth?.survival;
     if (!sv) return;
-    const stats = computeStats(sv);
     if (miniSummary) {
       miniSummary.replaceChildren(...(sv.activeBeast
-        ? [el('span', 'sv-inline-alert', `⚠ ${sv.activeBeast.name}来袭 · 随风迎战`)]
+        ? [el('span', 'sv-inline-alert', `⚠ ${sv.activeBeast.name}来袭${guard ? ' · 随风迎战' : ''}`)]
         : []));
     }
-    const pct = (val, max) => `${Math.max(0, Math.min(100, Math.round(val / Math.max(1, max) * 100)))}%`;
-    if (liuHpFill) liuHpFill.style.width = pct(sv.hp, stats.maxHp);
-    if (liuHpText) liuHpText.textContent = `${sv.hp}/${stats.maxHp}`;
-    if (liuMpFill) liuMpFill.style.width = pct(sv.mana, stats.maxMana);
-    if (liuMpText) liuMpText.textContent = `${sv.mana}/${stats.maxMana}`;
+    if (guardNode) {
+      const stats = computeStats(sv);
+      const pct = (val, max) => `${Math.max(0, Math.min(100, Math.round(val / Math.max(1, max) * 100)))}%`;
+      if (liuHpFill) liuHpFill.style.width = pct(sv.hp, stats.maxHp);
+      if (liuHpText) liuHpText.textContent = `${sv.hp}/${stats.maxHp}`;
+      if (liuMpFill) liuMpFill.style.width = pct(sv.mana, stats.maxMana);
+      if (liuMpText) liuMpText.textContent = `${sv.mana}/${stats.maxMana}`;
+    }
     if (menuBeastDot) menuBeastDot.hidden = !sv.activeBeast;
     if (menuHouseLabel) menuHouseLabel.textContent = sv.houseLevel ? (sv.sleeping ? '进入小房子（熟睡）' : '进入小房子') : '建造小房子';
     onAlertChange?.(Boolean(sv.activeBeast));
@@ -228,7 +230,7 @@ export function createSurvival(scene, hooks) {
     if (beastAlert) {
       if (sv.activeBeast) {
         beastAlert.hidden = false;
-        beastAlert.textContent = `⚠ 猛兽「${sv.activeBeast.name}」闯进后院了！生命 ${sv.activeBeast.hp}/${sv.activeBeast.maxHp} · 柳随风迎战`;
+        beastAlert.textContent = `⚠ 猛兽「${sv.activeBeast.name}」闯进后院了！生命 ${sv.activeBeast.hp}/${sv.activeBeast.maxHp} · ${guard ? '柳随风迎战' : '点击迎战'}`;
       } else {
         beastAlert.hidden = true;
       }
@@ -673,16 +675,19 @@ export function createSurvival(scene, hooks) {
     const sv = snapshot.growth.survival;
     const stats = computeStats(sv);
     const card = el('section', 'sv-stats-card sv-guard-card');
-    const head = el('div', 'sv-guard-head');
-    const avatar = el('img', 'sv-guard-avatar');
-    avatar.src = visitorImage('liu-suifeng');
-    avatar.alt = '护卫柳随风';
-    const meta = el('div');
-    meta.append(
-      el('strong', '', '护卫 · 柳随风'),
-      el('small', '', sv.activeBeast ? '正在戒备猛兽，随时可以迎战！' : (sv.houseLevel && (sv.sleeping || isBeijingNight(now())) ? '守夜休整中，生命缓慢恢复。' : '常驻小院，守护沙沙与伙伴们。')),
-    );
-    head.append(avatar, meta);
+    if (guard) {
+      const head = el('div', 'sv-guard-head');
+      const avatar = el('img', 'sv-guard-avatar');
+      avatar.src = visitorImage('liu-suifeng');
+      avatar.alt = '护卫柳随风';
+      const meta = el('div');
+      meta.append(
+        el('strong', '', '护卫 · 柳随风'),
+        el('small', '', sv.activeBeast ? '正在戒备猛兽，随时可以迎战！' : (sv.houseLevel && (sv.sleeping || isBeijingNight(now())) ? '守夜休整中，生命缓慢恢复。' : '常驻小院，守护沙沙与伙伴们。')),
+      );
+      head.append(avatar, meta);
+      card.append(head);
+    }
     const grid = el('div', 'sv-stats-grid');
     for (const [label, val, cls] of [
       ['生命', `${sv.hp} / ${stats.maxHp}`, 'is-hp'],
@@ -696,7 +701,7 @@ export function createSurvival(scene, hooks) {
       box.append(el('small', '', label), el('strong', '', val));
       grid.append(box);
     }
-    card.append(head, grid);
+    card.append(grid);
     target.append(card);
   }
 

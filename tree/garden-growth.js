@@ -2,8 +2,8 @@ import { GROWTH_COPY as copy, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs
 import { BOND_GAIN, BOND_MARKS, LEVEL_XP, PET_IDS, XP, bondStage, gardenDay, levelOf } from './growth-rules.mjs?v=1.1.0';
 import { addControls, describe } from './growth-ui.js?v=1.0.6';
 import { createWorkshop } from './garden-workshop.js?v=1.4.8';
-import { createJourney } from './garden-journey.js?v=1.0.8';
-import { createMemories } from './garden-memories.js?v=1.0.14';
+import { createJourney } from './garden-journey.js?v=1.0.9';
+import { createMemories } from './garden-memories.js?v=1.0.15';
 import { shashaImage } from './shasha-art.js?v=1.1.1';
 
 const date = new Intl.DateTimeFormat('zh-CN', {
