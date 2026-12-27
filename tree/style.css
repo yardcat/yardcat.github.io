@@ -183,6 +183,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   --river-height: 10.5%;
   --track-gap: .55%;
   --reflection-scale: .62;
+  --bridge-width: clamp(6.6rem, 13.5cqw, 12rem);
   --train-width: clamp(6.5rem, 19cqw, 14rem);
 }
 .mountains {
@@ -225,7 +226,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .yard-bridge-svg {
   left: 71.5%;
   bottom: calc(100% - var(--far-bank-y));
-  width: clamp(6.6rem, 13.5cqw, 12rem);
+  width: var(--bridge-width);
   height: auto;
   /* 桥脚在 viewBox 的 y=94，留白 10/104。 */
   translate: -50% 9.6154%;
@@ -234,15 +235,14 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 .scene:not([data-liu-memorial]) .yard-memorial,
 .scene[data-liu-memorial] :is(.yard-liu-guard, .liu-duet) { display: none; }
-/* 窄画幅下桥和碑都达到最小宽度时，给桥脚留出间隙。 */
-.scene[data-liu-memorial] .yard-bridge-svg { left: max(71.5%, calc(62.5% + 4.75rem)); }
 .yard-memorial {
-  left: 62.5%;
+  left: clamp(.25rem, .75cqw, .625rem);
   bottom: calc(100% - var(--far-bank-y));
-  width: clamp(2.75rem, 4.65cqw, 3.625rem);
+  /* 水面以上桥高为桥宽的 65/240，碑高为碑宽的 113/64，等比缩放后碑高约为桥高的 85%。 */
+  width: calc(var(--bridge-width) * .13);
   height: auto;
   /* 碑座底边在 117/120，和倒影共用水线，字形保持等比。 */
-  translate: -50% 2.5%;
+  translate: 0 2.5%;
   transform-origin: 50% 97.5%;
   font-family: var(--serif);
   pointer-events: none;
