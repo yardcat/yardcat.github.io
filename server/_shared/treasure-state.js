@@ -301,7 +301,7 @@ async function operateTreasure(store, input) {
   const sellPrices = buildSellPrices({ itemPrices: prices, shop, skinShop });
   const reply = (status, current, extra) => {
     // 普通宝箱快照和错误响应都不会带出牌堆、续局凭证或结算账本。
-    const { visitorLog = [], mahjong, shashaMatch, dollMachine, ...treasure } = current;
+    const { visitorLog = [], mahjong, shashaMatch, dollMachine, fishingCasts, ...treasure } = current;
     treasure.growth = publicGrowth(current.growth, gardenDay(now));
     const record = visitInProgress && visitorLog.find(entry => entry.slot === slot);
     const visitor = record ? { id: record.id, slot, endsAt: hourStart + VISIT_WINDOW, gift: record.claimed ? null : record.gift } : null;

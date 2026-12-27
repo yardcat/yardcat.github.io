@@ -179,6 +179,37 @@ function drawPlants(ctx, t, night) {
   }
 }
 
+// 近处两丛带状叶从画面下缘伸出，叶尖随水流摆动，叶根固定在礁石缝里。
+function drawSeagrass(ctx, w, h, light, t) {
+  ctx.save();
+  ctx.globalAlpha = light.night ? .64 : .93;
+  for (const side of [-1, 1]) {
+    const x = side === 1 ? 15 : w - 9;
+    const y = h + 4;
+    for (let i = 0; i < 7; i++) {
+      const seed = i + side * 21;
+      const sway = Math.sin(t * .91 + seed * .45) * 6;
+      const spread = side * (i * 13 - 22);
+      const reach = 15 + 58 * scatter(seed);
+      const tipX = x + spread + sway;
+      const tipY = y - reach;
+      const width = 3 + scatter(seed + 44) * 6;
+      const knee = x + spread * .29;
+      const blade = new Path2D();
+      blade.moveTo(x, y);
+      blade.bezierCurveTo(knee - width, y - reach * .72, tipX - 9 * side, tipY + sway, tipX, tipY);
+      blade.bezierCurveTo(tipX - 19 * side, tipY + sway + 6, knee + width, y - reach * .39, x + width, y);
+      ctx.fillStyle = gradient(ctx, x, y, tipX, tipY, light.night
+        ? ['#001524', '#124644', '#247576'] : ['#0b2413', '#36642a', '#84a742', '#385c1c']);
+      ctx.fill(blade);
+      ctx.lineWidth = .5;
+      ctx.strokeStyle = light.night ? '#73dfcd36' : '#dfff9a57';
+      ctx.stroke(blade);
+    }
+  }
+  ctx.restore();
+}
+
 function drawCaustics(ctx, w, h, top, t, tank, strength) {
   caustics ??= makeCaustics();
   const depth = h - top;
@@ -194,22 +225,50 @@ function drawCaustics(ctx, w, h, top, t, tank, strength) {
   ctx.restore();
 }
 
-// 光柱横向由亮到暗，离入射点越远越分散。水面折出的亮纹比光柱移动得快。
+// 光束的横截面和深度分别衰减，柔边只做一次。水面微波改变每束光的方向和亮度。
+let shaft;
+function sunlight() {
+  const sprite = document.createElement('canvas');
+  sprite.width = 96;
+  sprite.height = 256;
+  const ctx = sprite.getContext('2d');
+  ctx.fillStyle = gradient(ctx, 0, 0, 96, 0, ['#d2ffff00', '#e9ffff66', '#fffef5', '#ecffff66', '#d2ffff00']);
+  ctx.fillRect(0, 0, 96, 256);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = gradient(ctx, 0, 0, 0, 256, ['#fff', '#ffffffba', '#ffffff54', '#ffffff00']);
+  ctx.fillRect(0, 0, 96, 256);
+  return sprite;
+}
+
 function drawRays(ctx, w, h, top, light, t) {
   const { x, sun, strength } = light;
+  shaft ??= sunlight();
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
-  glow(ctx, x, top + 4, w * .47, (h - top) * .87, sun, strength * .48);
-  for (let i = 0; i < 9; i++) {
-    const offset = (i - 4) * 22 + 6 * Math.sin(t * .6 + i);
-    const angle = (w / 2 - x) / w * 1.9 + offset * .002;
-    const width = 5 + scatter(i + 2) * 31;
+  glow(ctx, x, top + 4, w * .34, (h - top) * .88, sun, strength * .25);
+  for (let i = 0; i < 16; i++) {
+    const offset = (i - 7.5) * 7 + Math.cos(t * .48 + i) * 4;
+    const angle = (.5 - x / w) * 1.3 + offset * .009 + .018 * Math.sin(t * .74 + i);
+    const width = 4 + scatter(i + 56) ** 2 * 49;
     ctx.save();
     ctx.transform(1, 0, angle, 1, x + offset, top);
-    ctx.globalAlpha = strength * (.1 + .14 * scatter(50 + i) + .05 * Math.sin(t + i));
-    ctx.fillStyle = gradient(ctx, -width, 0, width, 0, [sun + '00', sun, sun + '00']);
-    ctx.fillRect(-width, 0, width * 2, h - top);
+    ctx.globalAlpha = strength * (.08 + .14 * scatter(i + 3)) * (.74 + .26 * Math.sin(t * 1.2 + i));
+    ctx.drawImage(shaft, -width / 2, 0, width, (h - top) * (1.1 + .24 * Math.cos(i)));
     ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawPlankton(ctx, w, h, light, t) {
+  ctx.save();
+  const slope = (.5 - light.x / w) * 1.3;
+  for (let i = 0; i < 52; i++) {
+    const x = (scatter(i + 91) * w + t * (1.6 + i % 4)) % w;
+    const y = (.1 + .83 * scatter(i + 8)) * h + Math.sin(t * .67 + i) * 5;
+    const radius = .27 + .63 * scatter(i + 413);
+    const beam = Math.max(0, 1 - Math.abs(x - light.x - slope * y) / 153);
+    ctx.globalAlpha = (.26 + beam * .57) * (.62 + .38 * Math.sin(i + t)) * light.strength;
+    oval(ctx, x, y, radius, radius, '#effff8');
   }
   ctx.restore();
 }
@@ -243,6 +302,7 @@ function drawWaves(ctx, w, top, depth, light, t) {
 function drawGlints(ctx, w, top, depth, light, t) {
   const { sun, x, strength } = light;
   ctx.save();
+  const intensity = ctx.globalAlpha * strength;
   ctx.globalCompositeOperation = 'screen';
   const count = depth < 30 ? 32 : 82;
   for (let i = 0; i < count; i++) {
@@ -253,37 +313,25 @@ function drawGlints(ctx, w, top, depth, light, t) {
     const py = top + depth * (.035 + z * .92) + Math.sin(t * 1.3 + i) * 1.3;
     const flash = (.5 + .5 * Math.cos(phase + t * (1.3 + z))) ** 3;
     const length = (2 + 10 * scatter(i + 131)) * (.5 + flash);
-    ctx.globalAlpha = strength * (.24 + flash * .76) * (nearSun ? 1 : .64);
+    ctx.globalAlpha = intensity * (.14 + flash * .86) * (nearSun ? 1 : .64);
     oval(ctx, px, py, length, .35 + flash * .86, nearSun ? sun : '#c6fffd');
-    if (flash > .68 && nearSun) {
+    if (flash > .85 && nearSun) {
       glow(ctx, px, py, 11, 8, sun, .62);
-      oval(ctx, px, py, .72, 1 + 16 * (flash - .68), '#ffffed');
+      oval(ctx, px, py, .54, 1 + 13 * (flash - .85), '#ffffed');
     }
   }
   ctx.restore();
 }
 
-function drawGlass(ctx, w, h, light, t) {
+function drawGlass(ctx, w, h) {
   ctx.save();
-  const side = gradient(ctx, 0, 0, 16, 0, ['#145575a1', '#d6fffaba', '#79fbff47', '#00426236', '#20778500']);
-  for (let i = 0; i < 2; i++) {
-    ctx.fillStyle = side;
-    ctx.fillRect(0, 0, 16, h);
-    ctx.fillStyle = gradient(ctx, 0, 0, 0, h, ['#ffffff00', '#ffffffba', '#ffffff00', '#ffffff85', '#ffffff00']);
-    ctx.fillRect(5, 0, 1.4, h);
-    ctx.translate(w, 0);
-    ctx.scale(-1, 1);
-  }
-  ctx.fillStyle = gradient(ctx, 0, h - 10, 0, h, ['#06476600', '#06476677', '#cefffaab', '#155073bb']);
-  ctx.fillRect(0, h - 10, w, 10);
-  ctx.fillStyle = gradient(ctx, 0, 0, 0, h * .67, ['#ffffff40', '#ffffff00']);
-  ctx.fill(new Path2D('M76 0H117L30 185H0V161ZM128 0H139L52 185H41Z'));
-  ctx.strokeStyle = '#e8ffff99';
-  ctx.lineWidth = 1;
+  ctx.fillStyle = gradient(ctx, 0, h - 6, 0, h, ['#03293b00', '#052e4a6e', '#d6fffd40']);
+  ctx.fillRect(0, h - 6, w, 6);
+  ctx.strokeStyle = '#e8ffff52';
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
-  ctx.roundRect(3, 3, w - 6, h - 6, 14);
+  ctx.roundRect(2, 2, w - 4, h - 4, 15);
   ctx.stroke();
-  glow(ctx, light.x + 7 * Math.sin(t), 20, 85, 21, light.sun, light.strength * .48);
   ctx.restore();
 }
 
@@ -301,30 +349,34 @@ function drawTankSurface(ctx, source, w, top, light, t, splash) {
   }
   wave.lineTo(w, 0);
   ctx.save();
-  ctx.lineWidth = 9;
-  ctx.strokeStyle = '#00668a33';
-  ctx.stroke(wave);
   ctx.clip(wave);
-  ctx.fillStyle = gradient(ctx, 0, 0, 0, top + 4, [light.water[2], light.water[0], light.water[1]]);
-  ctx.fillRect(0, 0, w, top + 9);
-  // 贴着水面的狭长镜像来自本帧缸内的鱼、水草和气泡。
-  ctx.save();
+  // 投到水面下侧的是游鱼和气泡，远处礁石保持在原来的位置。
   ctx.translate(0, top + 4);
   ctx.scale(1, -1);
-  ctx.globalAlpha = .39;
+  ctx.globalAlpha = .25;
   ctx.drawImage(source, 0, 0, w, top + 7);
   ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = .46;
   drawGlints(ctx, w, 2, top - 3, light, t);
   ctx.restore();
-  ctx.strokeStyle = '#98fff99c';
-  ctx.lineWidth = 4.5;
-  ctx.stroke(wave);
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = '#f4ffffef';
-  ctx.stroke(wave);
+  if (age >= 0 && age < 1) {
+    ctx.save();
+    ctx.lineWidth = .95;
+    for (let i = 0; i < 3; i++) {
+      const radius = (age - i * .12) * 86;
+      if (radius <= 0) continue;
+      ctx.globalAlpha = (1 - age) * .85;
+      ctx.strokeStyle = '#ecfffe';
+      ctx.beginPath();
+      ctx.ellipse(splash.x, top - 4, radius, 1 + radius * .13, 0, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 
-function drawReflection(ctx, source, w, top, scale, t) {
+function drawReflection(ctx, source, w, top, scale, t, strength) {
   ctx.save();
   ctx.translate(0, top * 2);
   ctx.scale(1, -1);
@@ -333,7 +385,7 @@ function drawReflection(ctx, source, w, top, scale, t) {
     const bend = Math.sin(t * 1.6 + y * .31) * .65 + Math.sin(t * 2.4 - y * 1.51) * .35;
     const margin = 13 * Math.sqrt(z);
     const sy = Math.max(0, top - y - 2 + z * bend * 9);
-    ctx.globalAlpha = .64 * (1 - z);
+    ctx.globalAlpha = strength * (1 - z);
     ctx.drawImage(source, margin * (1 + bend) * scale, sy * scale, (w - margin * 2) * scale, 2 * scale,
       0, top - y - 2, w, 2);
   }
@@ -367,12 +419,55 @@ function drawWeather(ctx, w, h, top, weather, t) {
   ctx.restore();
 }
 
-export function createFishingWater(canvas, pane, sky, seasons) {
+const scenery = new Map();
+function loadScenery(name) {
+  if (!scenery.has(name)) {
+    const image = new Image();
+    image.src = new URL(`./fishing-${name}.webp?v=1.0.0`, import.meta.url).href;
+    scenery.set(name, image.decode().then(() => image).catch(() => {
+      scenery.delete(name);
+      return null;
+    }));
+  }
+  return scenery.get(name);
+}
+
+// 早晨反向取景，使投影、鱼身高光和照片中的入光口始终在同一侧。
+function drawScenery(ctx, image, w, h, light) {
+  const { period, weather, season } = light;
+  ctx.save();
+  if (period === 'morning') {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(image, 0, 0, w, h);
+  ctx.globalCompositeOperation = 'multiply';
+  const tint = { night: '#345586', dusk: '#ffc1ba', morning: '#fff5da' }[period];
+  if (tint) {
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  if (weather === 'rain' || weather === 'storm' || weather === 'fog' || weather === 'snow') {
+    ctx.fillStyle = weather === 'fog' ? '#cedfdf52' : weather === 'snow' ? '#c5edff32' : '#183a5952';
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (period === 'night') {
+    ctx.fillStyle = gradient(ctx, 0, 0, 0, h, ['#03134026', '#001c4175']);
+    ctx.fillRect(0, 0, w, h);
+  } else if (period === 'dusk' || season === 'autumn') {
+    ctx.fillStyle = gradient(ctx, 0, 0, 0, h * .58, [period === 'dusk' ? '#ff926158' : '#ffc17328', '#ffa86100']);
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.restore();
+}
+
+export function createFishingWater(canvas, pane, sky, seasons, repaint) {
   const tank = pane === 'tank';
   const w = tank ? 480 : 460;
   const h = tank ? 270 : 240;
   const top = tank ? 20 : 84;
-  const scale = Math.min(2, Math.ceil(window.devicePixelRatio || 1));
+  const scale = window.devicePixelRatio > 1 ? 2 : 1.5;
   function context(node) {
     node.width = w * scale;
     node.height = h * scale;
@@ -385,6 +480,13 @@ export function createFishingWater(canvas, pane, sky, seasons) {
   const under = context(document.createElement('canvas'));
   let light;
   let splash;
+  let landscape;
+  loadScenery(tank ? 'reef' : 'river').then(image => {
+    if (!image) return;
+    landscape = image;
+    light = null;
+    repaint();
+  });
 
   // 缓存不动的景物和底色，时段、季节或天气切换时才重新绘制。
   function updateLight() {
@@ -396,7 +498,13 @@ export function createFishingWater(canvas, pane, sky, seasons) {
     const night = period === 'night';
     const winter = season === 'winter';
     const strength = ({ storm: .21, rain: .38, fog: .42, snow: .64 }[weather] ?? 1) * (night ? .65 : 1);
-    light = { ...palette, period, season, weather, night, winter, strength, x: w * palette.x };
+    const sourceX = tank ? .686 : .786;
+    const x = landscape ? (period === 'morning' ? 1 - sourceX : sourceX) : palette.x;
+    light = { ...palette, period, season, weather, night, winter, strength, x: w * x };
+    if (landscape) {
+      drawScenery(base, landscape, w, h, light);
+      return;
+    }
     base.fillStyle = gradient(base, 0, top, 0, h, light.water);
     base.fillRect(0, 0, w, h);
     if (!tank) drawBank(base, w, top, light);
@@ -412,32 +520,44 @@ export function createFishingWater(canvas, pane, sky, seasons) {
 
   function begin(t) {
     updateLight();
-    under.drawImage(base.canvas, 0, 0, w, h);
-    if (tank) drawPlants(under, t, light.night);
-    drawCaustics(under, w, h, top, t, tank, light.strength);
+    ctx.drawImage(base.canvas, 0, 0, w, h);
+    under.clearRect(0, 0, w, h);
+    if (tank && !landscape) drawPlants(ctx, t, light.night);
+    drawCaustics(ctx, w, h, top, t, tank, light.strength * (landscape ? .52 : 1));
     return under;
+  }
+
+  function shadow({ px, py, yaw, depth, length, spec }) {
+    const belly = py + length * (spec.shape === 'eel' ? .08 : .16);
+    const floor = Math.min(h - 4, Math.max(belly, h * (.91 - depth * .24)));
+    const gap = Math.max(0, floor - py);
+    const offset = (px - light.x) * gap / (h * 2.2);
+    const span = length * (.16 + .48 * Math.abs(Math.cos(yaw))) + gap * .08;
+    const opacity = (.12 + .36 * Math.exp(-gap / 67)) * light.strength;
+    glow(ctx, px + offset, floor, span, 3 + gap * .055, '#00273b', opacity);
   }
 
   function ripple(x) {
     splash = { x: x * w, start: performance.now() / 1000 };
   }
 
-  function finish(t) {
-    // 缸内的光要延伸到波峰上方，投喂使水线下凹或抬高时才不会露出直线接缝。
-    const start = tank ? top - 9 : top;
-    drawRays(under, w, h, start, light, t);
-    ctx.drawImage(base.canvas, 0, 0, w * scale, start * scale, 0, 0, w, start);
-    // 折射只扭动水下画面。浮标、鱼竿和收线条最后绘制，位置始终与操作一致。
-    for (let y = start; y < h; y += 4) {
-      const bend = Math.sin(y * .11 + t * 1.6) + .55 * Math.cos(y * .27 - t * 1.9);
+  function finish(t, hasUnderwater = true) {
+    const start = tank ? 0 : top;
+    // 近水面折射较强，缸内只轻微偏折游鱼与气泡，避免鳞纹和礁石抖动。
+    for (let y = start; hasUnderwater && y < h; y += 4) {
+      const wave = Math.sin(y * .09 + t * 1.6) + .35 * Math.cos(y * .19 - t * 1.9);
+      const bend = wave * (tank ? .26 + .55 * Math.exp(-y / 45) : 1);
       const height = Math.min(4, h - y);
-      ctx.drawImage(under.canvas, (2 + bend) * scale, y * scale, (w - 4) * scale, height * scale, 0, y, w, height);
+      ctx.drawImage(under.canvas, 0, y * scale, w * scale, height * scale, bend, y, w, height);
     }
+    drawRays(ctx, w, h, start, light, t);
     if (tank) {
+      drawPlankton(ctx, w, h, light, t);
       drawTankSurface(ctx, under.canvas, w, top, light, t, splash);
-      drawGlass(ctx, w, h, light, t);
+      if (landscape) drawSeagrass(ctx, w, h, light, t);
+      drawGlass(ctx, w, h);
     } else {
-      drawReflection(ctx, base.canvas, w, top, scale, t);
+      drawReflection(ctx, base.canvas, w, top, scale, t, landscape ? .19 : .64);
       drawWaves(ctx, w, top, h - top, light, t);
       drawGlints(ctx, w, top, h - top, light, t);
       drawWeather(ctx, w, h, top, light.weather, t);
@@ -445,5 +565,5 @@ export function createFishingWater(canvas, pane, sky, seasons) {
     return ctx;
   }
 
-  return { w, h, begin, finish, ripple };
+  return { w, h, begin, finish, shadow, ripple, get light() { return light; } };
 }

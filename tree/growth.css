@@ -2247,31 +2247,146 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   50% { transform: scale(1.28); opacity: .18; }
 }
 
-.fish-dialog { width: min(33rem, calc(100% - 1.2rem)); }
-.fish-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .62rem; }
-.fish-env-bar {
+/* 垂钓页把水景、操作区和鱼桶放在同一套日夜配色里，不改变其它小院弹窗。 */
+#fishing-dialog {
+  --fish-pad: clamp(.65rem, 3.2vw, 1rem);
+  --fish-ink: #163e40;
+  --fish-muted: #4b686b;
+  --fish-jade: #096c64;
+  --fish-line: #24676025;
+  --fish-paper: #ffffffb8;
+  --fish-mist: #dcefeb;
+  --fish-gold: #985821;
+  --fish-bg: linear-gradient(156deg, #e4f6f2, #f8faf4 42%, #eff8f6);
+  width: min(42rem, 100% - 1rem);
+  max-height: min(94dvh, 51rem);
+  background: var(--fish-bg);
+  color: var(--fish-ink);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1.4rem 4rem -1rem #03272d66, inset 0 1px 0 #ffffff50;
+}
+.garden-page[data-period="night"] #fishing-dialog {
+  --fish-ink: #edf9f7;
+  --fish-muted: #b3ced2;
+  --fish-jade: #89efd5;
+  --fish-line: #afe2dd30;
+  --fish-paper: #193640cb;
+  --fish-mist: #21515a;
+  --fish-gold: #ffd690;
+  --fish-bg: linear-gradient(155deg, #193c42, #102835 52%, #112c37);
+}
+#fishing-dialog svg {
+  flex: none;
+  display: block;
+  width: 1.3em;
+  height: 1.3em;
+  pointer-events: none;
+}
+#fishing-dialog svg:not(.fish-mark, .fish-gear-art) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fish-header, .fish-tabs button, #fishing-env, .fish-cast-btn, .fish-available, .fish-stats {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: .35rem .6rem;
-  padding: .42rem .72rem;
-  border: 1px solid rgba(90, 168, 194, .32);
-  border-radius: .85rem;
-  background: rgba(226, 246, 252, .56);
-  font-size: .78rem;
+  gap: .42rem;
 }
-.garden-page[data-period="night"] .fish-env-bar {
-  border-color: rgba(114, 186, 224, .28);
-  background: rgba(24, 52, 76, .52);
+.fish-header {
+  flex: none;
+  padding: .62rem var(--fish-pad) .5rem;
 }
-.fish-env-bar small { color: var(--ui-muted); }
-.fish-env-tip {
-  flex-basis: 100%;
-  font-size: .72rem;
-  color: var(--ui-muted);
+#fishing-dialog .fish-mark {
+  width: clamp(1.8rem, 8vw, 2.28rem);
+  height: auto;
+  color: var(--fish-jade);
 }
-.fish-env-tip.is-bonus { color: #1a6c85; font-weight: 650; }
-.garden-page[data-period="night"] .fish-env-tip.is-bonus { color: #8be0ff; }
+#fishing-title {
+  margin-right: auto;
+  font: 750 clamp(1.08rem, 4.8vw, 1.28rem)/1.25 var(--serif);
+  letter-spacing: .065em;
+  white-space: nowrap;
+}
+#fishing-env {
+  color: var(--fish-muted);
+  gap: .3rem;
+  font-size: clamp(.72rem, 3vw, .83rem);
+}
+#fishing-env svg { color: var(--fish-gold); }
+#fishing-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--fish-line);
+  border-radius: 50%;
+  background: var(--fish-paper);
+  color: var(--fish-ink);
+}
+#fishing-close:hover { background: var(--fish-mist); }
+.fish-tabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-inline: var(--fish-pad);
+  padding: .2rem;
+  border-radius: 1rem;
+  background: var(--fish-line);
+}
+.fish-tabs button {
+  justify-content: center;
+  gap: .28rem;
+  padding: .2rem 0;
+  border: 0;
+  min-height: 2.48rem;
+  border-radius: .82rem;
+  background: transparent;
+  color: var(--fish-muted);
+  font-size: clamp(.78rem, 3.4vw, .89rem);
+  font-weight: 650;
+}
+.fish-tabs button[aria-pressed="true"], .fish-filters button[aria-pressed="true"] {
+  background: linear-gradient(150deg, #107e73, #075859);
+  color: #fff;
+  box-shadow: inset 0 1px 0 #ffffff40, 0 3px 8px #04444230;
+}
+#fishing-count {
+  min-width: 1.12rem;
+  padding: 0 .26rem;
+  background: var(--fish-paper);
+  color: var(--fish-jade);
+  line-height: 1.12rem;
+  font-size: .68rem;
+  border-radius: 1rem;
+}
+.fish-tabs button[aria-pressed="true"] #fishing-count { background: #ffdf98; color: #553307; }
+#fishing-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding: .72rem var(--fish-pad) var(--fish-pad);
+  gap: .68rem;
+}
+#fishing-status {
+  margin: 0;
+  padding: .54rem var(--fish-pad);
+  color: var(--fish-ink);
+  background: var(--fish-mist);
+  border-color: var(--fish-line);
+  text-align: center;
+  font-size: clamp(.76rem, 3.1vw, .85rem);
+}
+.fish-note {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(.74rem, 3.15vw, .83rem);
+  color: var(--fish-muted);
+  grid-column: 1 / -1;
+}
 
 .fish-cast-canvas, .fish-tank-canvas {
   display: block;
@@ -2285,108 +2400,315 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
   cursor: pointer;
 }
 .fish-tank-canvas {
+  touch-action: pan-y;
   border-radius: 1.18rem;
   box-shadow: 0 0 0 1px rgba(59, 176, 182, .48), 0 3px 0 rgba(63, 151, 168, .24), 0 10px 20px -9px rgba(13, 112, 130, .54);
 }
+.fish-tank-canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.fish-cast-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: .72rem; }
+/* 同一块操作区贯穿抛竿到收线，提示变化不挤动主按钮。 */
+.fish-cast-dock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7.3rem, 42%);
+  align-items: center;
+  gap: .48rem;
+  min-height: 3.45rem;
+}
+.fish-overview, .fish-phase { display: grid; gap: .12rem; justify-items: start; padding-inline-start: .18rem; }
+.fish-overview {
+  align-content: center;
+  min-height: 3.3rem;
+  padding-block: 0;
+  border: 0;
+  border-radius: .6rem;
+  background: transparent;
+  text-align: left;
+}
+.fish-overview:hover .fish-available { text-decoration: underline; text-underline-offset: .18em; }
+.fish-phase:empty, .fish-catch-slot:empty { display: none; }
+.fish-overview small, .fish-phase small, .fish-stats small, .fish-empty small, .fish-stock small {
+  color: var(--fish-muted);
+  font-size: clamp(.73rem, 3vw, .82rem);
+}
+.fish-available {
+  gap: .36rem;
+  font-size: clamp(.94rem, 4vw, 1.05rem);
+  color: var(--fish-jade);
+  font-weight: 750;
+}
+.fish-available::after {
+  content: '';
+  width: .36rem;
+  height: .36rem;
+  border: solid currentColor;
+  border-width: .12rem .12rem 0 0;
+  transform: rotate(45deg);
+}
+.fish-phase strong { font-size: clamp(.9rem, 3.8vw, 1.03rem); }
+.fish-phase[data-state="bite"] strong { color: var(--fish-gold); }
 .fish-cast-btn {
+  justify-content: center;
+  min-height: 3.35rem;
   width: 100%;
-  min-height: 2.75rem;
-  font-size: .92rem;
-  font-weight: 700;
+  padding: .48rem;
+  font-size: clamp(.96rem, 4.15vw, 1.1rem);
+  font-weight: 750;
+  border: 1px solid #095e5e30;
+  color: white;
+  background: linear-gradient(154deg, #0b8a76, #075862);
+  border-radius: 1.08rem;
+  box-shadow: inset 0 1px 1px #ffffff5e, inset 0 -2px 0 #03232525, 0 .38rem .8rem -.36rem #0d72666b;
   touch-action: none;
   user-select: none;
 }
-.fish-cast-btn.is-bite {
-  background: linear-gradient(150deg, #ffae42, #e06136);
-  border-color: #ffe29e;
-  color: #fff;
+.fish-cast-btn[data-state="waiting"] {
+  background: var(--fish-mist);
+  border-color: var(--fish-line);
+  color: var(--fish-ink);
+  box-shadow: inset 0 1px 0 #ffffff30;
 }
+.fish-cast-btn[data-state="bite"] {
+  background: linear-gradient(145deg, #ffd477, #ff9756);
+  color: #52270a;
+  border-color: #df8c38;
+}
+.fish-cast-btn[data-state="reel"] { background: linear-gradient(145deg, #087c90, #164c72); }
+.fish-cast-btn:active:enabled { box-shadow: inset 0 2px 5px #032b4044; filter: brightness(.94); }
 @media (prefers-reduced-motion: no-preference) {
-  .fish-cast-btn.is-bite { animation: fish-bite-pulse .42s ease-in-out infinite alternate; }
+  .fish-cast-btn[data-state="bite"] { animation: fish-bite-pulse .4s ease-in-out infinite alternate; }
 }
-.fish-cast-btn.is-reel {
-  background: linear-gradient(150deg, #32b890, #197c62);
-  color: #fff;
-}
-.fish-cast-btn.is-waiting {
-  background: rgba(206, 232, 244, .75);
-  color: #1f546e;
-}
-@keyframes fish-bite-pulse { to { transform: scale(1.02); filter: brightness(1.08); } }
+@keyframes fish-bite-pulse { to { box-shadow: 0 0 0 .21rem #e2953038, 0 3px 15px #ffa74966; } }
 
+.fish-catch-card, .fish-dex-card, .fish-stock-list {
+  border: 1px solid var(--fish-line);
+  border-radius: 1.04rem;
+  background: var(--fish-paper);
+}
 .fish-catch-card {
-  padding: .72rem .82rem;
-  border-radius: 1rem;
-  border: 1px solid rgba(90, 168, 194, .42);
-  background: linear-gradient(145deg, rgba(240, 250, 255, .86), rgba(255, 252, 240, .8));
   display: grid;
-  gap: .55rem;
+  gap: .65rem;
+  padding: .76rem;
+  background: linear-gradient(120deg, var(--fish-mist), transparent 55%), var(--fish-paper);
 }
-.garden-page[data-period="night"] .fish-catch-card {
-  background: rgba(22, 46, 68, .72);
-  border-color: rgba(116, 190, 232, .35);
+.fish-catch-card.is-rare, .fish-dex-card.is-rare:not(.is-locked) { border-color: #9673ce88; }
+.fish-catch-card.is-legend, .fish-dex-card.is-legend:not(.is-locked) {
+  background: radial-gradient(ellipse at 35% 25%, #f2c6653b, transparent 78%), var(--fish-paper);
+  border-color: #dea037ae;
 }
-.fish-catch-card.is-rare { border-color: rgba(154, 128, 224, .58); }
-.fish-catch-card.is-legend { border-color: rgba(235, 182, 62, .78); box-shadow: 0 0 18px -6px rgba(242, 190, 62, .52); }
 .fish-catch-head { display: flex; align-items: center; gap: .7rem; }
-.fish-art { width: 4.2rem; height: auto; flex: none; }
-.fish-art.is-locked { opacity: .45; filter: saturate(.2); }
+.fish-art { width: clamp(4.7rem, 24vw, 7.6rem); height: auto; flex: none; }
+.fish-art.is-locked { opacity: .52; }
+.garden-page[data-period="night"] .fish-art.is-locked { filter: brightness(2.2); }
 .fish-catch-meta { display: grid; gap: .18rem; min-width: 0; }
-.fish-catch-meta strong { font-size: .95rem; }
-.fish-catch-meta small, .fish-desc { font-size: .74rem; color: var(--ui-muted); margin: 0; }
-.fish-rarity { font-size: .72rem; letter-spacing: .04em; color: #7a8d94; }
-.fish-rarity.is-fine { color: #3d9970; }
-.fish-rarity.is-rare { color: #7e62c7; }
-.fish-rarity.is-legend { color: #d68f1c; }
+.fish-catch-meta strong { font-size: 1rem; }
+.fish-catch-meta small, .fish-desc {
+  font-size: clamp(.74rem, 3.15vw, .83rem);
+  color: var(--fish-muted);
+}
+.fish-rarity { font-size: .75rem; letter-spacing: .04em; color: var(--fish-muted); white-space: nowrap; }
+.fish-rarity.is-fine { color: var(--fish-jade); }
+.fish-rarity.is-rare { color: #7c50b2; }
+.garden-page[data-period="night"] .fish-rarity.is-rare { color: #d2b5ff; }
+.fish-rarity.is-legend { color: var(--fish-gold); }
 .fish-tag {
-  display: inline-block;
-  width: max-content;
+  width: fit-content;
   padding: .08rem .44rem;
-  border-radius: 999px;
-  font-size: .68rem;
+  border-radius: .5rem;
+  font-size: .72rem;
   font-weight: 700;
 }
 .fish-tag.is-new { background: #ffe9ad; color: #7a4b00; }
 .fish-tag.is-rec { background: #d4f5e4; color: #166246; }
-.fish-catch-actions { margin-top: 0; }
-
-.fish-dex-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
-.fish-dex-progress { width: 100%; height: .48rem; accent-color: #2f9db0; }
-.fish-dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-@media (max-width: 390px) { .fish-dex-grid { grid-template-columns: 1fr; } }
+.fish-catch-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.fish-secondary, #fishing-dialog .growth-action {
+  min-height: 2.55rem;
+  padding: .38rem .74rem;
+  border: 1px solid var(--fish-line);
+  border-radius: .84rem;
+  font-size: clamp(.78rem, 3.35vw, .88rem);
+  font-weight: 650;
+}
+.fish-secondary { color: var(--fish-jade); background: var(--fish-paper); }
+#fishing-dialog .growth-action { color: white; background: linear-gradient(145deg, #0e8170, #075d5c); }
+.fish-secondary:enabled:hover { border-color: var(--fish-jade); }
+.fish-stats { justify-content: space-between; gap: .32rem; }
+.fish-stats strong { font-size: clamp(.9rem, 3.7vw, 1rem); }
+.fish-dex-progress {
+  appearance: none;
+  width: 100%;
+  height: .4rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--fish-line);
+  accent-color: var(--fish-jade);
+}
+.fish-dex-progress::-webkit-progress-bar { background: transparent; }
+.fish-dex-progress::-webkit-progress-value { background: linear-gradient(90deg, #157f79, #4cbf91); border-radius: inherit; }
+.fish-dex-progress::-moz-progress-bar { background: var(--fish-jade); }
+.fish-filters { display: grid; grid-template-columns: .78fr 1.15fr 1.07fr; gap: .4rem; }
+.fish-filters button { padding-inline: .12rem; font-size: clamp(.74rem, 3.15vw, .84rem); }
+.fish-dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
 .fish-dex-card {
-  display: grid;
-  justify-items: center;
-  gap: .16rem;
-  padding: .56rem .48rem;
-  border-radius: .9rem;
-  border: 1px solid rgba(120, 158, 174, .28);
-  background: rgba(255, 255, 255, .64);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: .48rem .52rem .64rem;
+  background: radial-gradient(ellipse at 50% 24%, var(--fish-mist), transparent 60%), var(--fish-paper);
   text-align: center;
 }
-.garden-page[data-period="night"] .fish-dex-card {
-  background: rgba(22, 38, 58, .58);
-  border-color: rgba(130, 176, 206, .22);
+.fish-dex-card .fish-art { width: 88%; max-width: 9.5rem; }
+.fish-dex-card strong { font-size: clamp(.84rem, 3.5vw, .95rem); }
+.fish-dex-card small { color: var(--fish-muted); font-size: clamp(.7rem, 2.9vw, .78rem); line-height: 1.5; }
+.fish-dex-label { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 1.26rem; }
+.fish-in-season { color: var(--fish-jade); font-weight: 720; font-size: .72rem; }
+.fish-in-season::before { content: ''; display: inline-block; width: .36rem; height: .36rem; border-radius: 50%; background: currentColor; margin: 0 .2rem .1rem 0; }
+.fish-dex-card .fish-cond { margin-top: .38rem; padding-top: .38rem; width: 100%; border-top: 1px solid var(--fish-line); }
+.fish-stock-list { padding-inline: .65rem; }
+.fish-stock {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(.4rem, 1.8vw, .8rem);
+  padding-block: .6rem;
 }
-.fish-dex-card.is-legend:not(.is-locked) { border-color: rgba(235, 182, 62, .68); }
-.fish-dex-card.is-rare:not(.is-locked) { border-color: rgba(154, 128, 224, .52); }
-.fish-dex-card strong { font-size: .82rem; }
-.fish-dex-card small { font-size: .68rem; color: var(--ui-muted); line-height: 1.3; }
-.fish-dex-card .fish-cond { font-size: .65rem; }
+.fish-stock + .fish-stock { border-top: 1px solid var(--fish-line); }
+.fish-stock .fish-art { width: clamp(3rem, 14vw, 5.2rem); }
+.fish-stock-info { display: grid; font-size: clamp(.82rem, 3.5vw, .95rem); overflow-wrap: anywhere; }
+.fish-stock-actions { display: flex; gap: .3rem; }
+#fishing-dialog .fish-stock-actions button { padding-inline: clamp(.5rem, 2.3vw, .85rem); white-space: nowrap; }
+.fish-sell-all { min-height: 2.85rem; margin-top: .3rem; color: var(--fish-gold); }
+.fish-empty { display: grid; justify-items: center; gap: .5rem; padding-block: 2.6rem; }
+#fishing-dialog .fish-empty svg { width: 3rem; height: 3rem; color: var(--fish-jade); }
+.fish-empty button { margin-top: .5rem; }
+#fishing-body h3 { color: var(--fish-jade); border: 0; padding: 0; margin: .22rem 0 0; }
+#fishing-body h3::before { background: currentColor; }
 
-.fish-bag-section { display: grid; gap: .4rem; margin-top: .35rem; }
-.fish-bag-row > .fish-art { width: 3.1rem; }
-
-/* 空缸也保留完整水景，提示和入口放在玻璃外。 */
-.fish-tank-empty {
+.fish-gear-strip, .fish-filters.fish-gear-tabs {
+  display: grid;
+  grid-template-columns: 1.16fr 1fr;
+  gap: .5rem;
+}
+.fish-filters.fish-gear-tabs { grid-template-columns: 1fr 1fr; }
+.fish-gear-slot, .fish-packs, .fish-gear-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  margin-top: .8rem;
+  gap: .34rem;
 }
-.fish-tank-empty button { flex: none; }
-.fish-tank-empty p { margin: 0; font-size: .86em; color: var(--ui-muted); }
+.fish-gear-slot {
+  min-height: 2.86rem;
+  padding: .28rem clamp(.3rem, 1.7vw, .7rem);
+  background: var(--fish-paper);
+  border: 1px solid var(--fish-line);
+  color: var(--fish-ink);
+  border-radius: .95rem;
+  font-size: clamp(.75rem, 3.2vw, .87rem);
+  font-weight: 650;
+}
+.fish-gear-slot:enabled::after {
+  content: '';
+  margin: 0 .18rem 0 auto;
+  width: .36rem;
+  height: .36rem;
+  border: solid var(--fish-muted);
+  border-width: .1rem .1rem 0 0;
+  transform: rotate(45deg);
+}
+.fish-gear-slot b { color: var(--fish-jade); }
+.fish-gear-slot.is-empty, .fish-gear-slot.is-empty b { color: var(--fish-gold); }
+.fish-gear-slot:disabled { opacity: .85; }
+.fish-gear-slot:enabled:hover { border-color: var(--fish-jade); }
+#fishing-dialog .fish-gear-art {
+  width: clamp(1.85rem, 7vw, 2.2rem);
+  height: auto;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 .12rem .08rem #362a1828);
+}
+.fish-gear-head span { color: var(--fish-gold); font-size: .86rem; font-weight: 700; }
+.fish-packs {
+  justify-content: space-between;
+  padding: .26rem .3rem .26rem .7rem;
+  background: var(--fish-line);
+  border-radius: 1rem;
+  color: var(--fish-muted);
+  font-size: .8rem;
+}
+.fish-packs span { margin-right: auto; }
+.fish-packs button { min-width: 18%; min-height: 2.3rem; padding: .28rem; }
+.fish-packs [aria-pressed="true"] { background: #0c6c61; color: #fff; }
+.fish-gear-list { display: grid; gap: .52rem; }
+.fish-gear-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .35rem .52rem;
+  border-radius: 1rem;
+  border: 1px solid var(--fish-line);
+  padding: .65rem;
+  background: var(--fish-paper);
+}
+.fish-gear-row.is-equipped { border-color: var(--fish-jade); background: var(--fish-mist); }
+#fishing-dialog .fish-gear-row svg { width: clamp(2.35rem, 10vw, 3.1rem); }
+.fish-gear-info { display: grid; gap: .1rem; }
+.fish-gear-info strong { font-size: clamp(.86rem, 3.7vw, .98rem); }
+.fish-equipped {
+  display: inline-block;
+  margin-left: .36rem;
+  font-size: .68rem;
+  padding: .05rem .36rem;
+  border-radius: .44rem;
+  background: var(--fish-jade);
+  color: var(--fish-mist);
+}
+.fish-gear-row small { font-size: clamp(.72rem, 3vw, .82rem); color: var(--fish-muted); }
+.fish-gear-effect { grid-column: 2 / -1; }
+#fishing-dialog .fish-gear-actions button { padding-inline: clamp(.48rem, 2vw, .84rem); }
+@media (max-width: 420px) {
+  .fish-gear-row { gap: .32rem; padding: .54rem; }
+  .fish-gear-effect { grid-column: 1 / -1; }
+  .fish-gear-slot { gap: .22rem; }
+}
+@media (max-width: 360px) {
+  #fishing-dialog .fish-gear-row svg { width: 2rem; }
+  #fishing-dialog .fish-gear-actions button { padding-inline: .32rem; }
+  .fish-gear-head .fish-secondary { padding-inline: .48rem; }
+}
+
+@media (min-width: 560px) {
+  .fish-dex-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fish-catch-card { grid-template-columns: minmax(0, 1fr) 9rem; align-items: center; }
+  .fish-catch-actions { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  .fish-tabs button { gap: .18rem; position: relative; }
+  #fishing-count {
+    position: absolute;
+    top: -.44rem;
+    right: -.32rem;
+    background: #ffdf98;
+    color: #553307;
+  }
+}
+@media (max-width: 360px) {
+  #fishing-dialog .fish-mark { display: none; }
+  .fish-header { gap: .25rem; }
+  .fish-stock-list { padding-inline: .42rem; }
+  #fishing-dialog .fish-stock-actions button { padding-inline: .38rem; }
+  .fish-dex-card { padding-inline: .36rem; }
+}
+/* 横握手机时把收线按钮挪到画面右侧，浮标和手指不重叠。 */
+@media (min-width: 500px) and (max-height: 520px) {
+  #fishing-dialog { max-height: 97dvh; --fish-pad: .58rem; }
+  .fish-header { padding-block: .2rem; }
+  .fish-tabs button { min-height: 2.15rem; }
+  #fishing-body { padding-block: .45rem; }
+  .fish-cast-layout { grid-template-columns: minmax(0, 1fr) minmax(9.2rem, 30%); align-items: center; }
+  .fish-cast-canvas { max-width: max(14rem, 184dvh - 19.2rem); justify-self: center; }
+  .fish-cast-dock { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+  .fish-overview, .fish-phase { justify-items: center; text-align: center; padding: 0; }
+}
+
 .liu-dialog-top {
   display: flex;
   align-items: center;

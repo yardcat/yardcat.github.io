@@ -4,6 +4,22 @@ import { BEIJING_OFFSET, isRainyWeather, seasonIndex, weatherIdAt } from './seas
 
 export const TANK_CAPACITY = 8;
 export const CATCH_COOLDOWN_MS = 2500;
+export const BAIT_PACKS = [1, 5, 10];
+export const BAITS = [
+  { id: 'dough', name: '麦香面饵', price: 2, rarity: null, multiplier: 1 },
+  { id: 'worm', name: '鲜活红虫', price: 5, rarity: 'fine', multiplier: 3 },
+  { id: 'corn', name: '蜜香玉米', price: 8, rarity: 'rare', multiplier: 3 },
+  { id: 'shrimp', name: '星辉虾饵', price: 12, rarity: 'legend', multiplier: 4 },
+];
+// radius 是捕获框半宽占轨道的比例，loss 是鱼离开框后每秒损失的进度。
+export const RODS = [
+  { id: 'bamboo', name: '竹节竿', price: 0, radius: .135, biteMs: 1750, loss: .14, colors: ['#422616', '#ad6530', '#eab05b'] },
+  { id: 'jade', name: '青溪竿', price: 120, radius: .17, biteMs: 1750, loss: .14, colors: ['#103e3c', '#24817a', '#93eed2'] },
+  { id: 'maple', name: '赤枫竿', price: 180, radius: .135, biteMs: 2600, loss: .1, colors: ['#521827', '#ae393b', '#ff9471'] },
+  { id: 'gold', name: '金鳞竿', price: 480, radius: .185, biteMs: 2600, loss: .09, colors: ['#433018', '#ca891d', '#fff39e'] },
+];
+export const BAIT_BY_ID = new Map(BAITS.map(bait => [bait.id, bait]));
+export const ROD_BY_ID = new Map(RODS.map(rod => [rod.id, rod]));
 export const RARITY_META = {
   common: { name: '普通', stars: 1, firstBonus: 10 },
   fine: { name: '精良', stars: 2, firstBonus: 20 },
@@ -134,19 +150,20 @@ export function fishPool(season, period, weather) {
   return matched.length ? matched : [FISH_BY_ID.get('crucian'), FISH_BY_ID.get('minnow')];
 }
 
-export function fishWeight(fish, weather) {
+export function fishWeight(fish, weather, bait = BAITS[0]) {
   // 雨天微调雨鱼权重，流星雨/彩虹/雪天也让专属鱼更容易被遇见。
-  if (isRainyWeather(weather) && fish.weathers?.some(isRainyWeather)) return fish.weight * 1.8;
-  if (fish.weathers?.includes(weather) && weather !== 'sunny' && weather !== 'breeze') return fish.weight * 1.5;
-  return fish.weight;
+  const weight = fish.weight * (fish.rarity === bait.rarity ? bait.multiplier : 1);
+  if (isRainyWeather(weather) && fish.weathers?.some(isRainyWeather)) return weight * 1.8;
+  if (fish.weathers?.includes(weather) && weather !== 'sunny' && weather !== 'breeze') return weight * 1.5;
+  return weight;
 }
 
-export function rollFishCatch(now, random = Math.random) {
+export function rollFishCatch(now, random = Math.random, bait = BAITS[0]) {
   const season = seasonIndex(now);
   const period = beijingPeriodAt(now);
   const weather = weatherIdAt(now);
   const pool = fishPool(season, period, weather);
-  const weights = pool.map(fish => fishWeight(fish, weather));
+  const weights = pool.map(fish => fishWeight(fish, weather, bait));
   const total = weights.reduce((sum, w) => sum + w, 0);
   let roll = random() * total;
   let picked = pool[0];
@@ -166,6 +183,13 @@ const posInt = (value, max = Number.MAX_SAFE_INTEGER) => (
 
 export function readFishing(saved) {
   const s = saved && typeof saved === 'object' ? saved : {};
+  // 旧鱼桶、鱼缸与纪录原样沿用。竹竿常驻，缺饵时不自动改用更贵的库存。
+  const baits = {};
+  for (const bait of BAITS) {
+    const qty = posInt(s.baits?.[bait.id]);
+    if (qty) baits[bait.id] = qty;
+  }
+  const rods = RODS.map(rod => rod.id).filter(id => id === RODS[0].id || (Array.isArray(s.rods) && s.rods.includes(id)));
   const caught = {};
   const bestLen = {};
   const bag = {};
@@ -200,6 +224,10 @@ export function readFishing(saved) {
     bestLen,
     bag,
     tank,
+    baits,
+    rods,
+    baitId: BAIT_BY_ID.has(s.baitId) ? s.baitId : BAITS[0].id,
+    rodId: rods.includes(s.rodId) ? s.rodId : RODS[0].id,
     lastCatchAt: posInt(s.lastCatchAt),
     nextFishId: Math.max(1, posInt(s.nextFishId) || 1),
   };

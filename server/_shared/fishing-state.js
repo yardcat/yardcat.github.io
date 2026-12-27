@@ -1,10 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import {
-  CATCH_COOLDOWN_MS, FISH_BY_ID, RARITY_META, TANK_CAPACITY, readFishing, rollFishCatch,
+  BAIT_BY_ID, BAIT_PACKS, CATCH_COOLDOWN_MS, FISH_BY_ID, RARITY_META, ROD_BY_ID, TANK_CAPACITY, readFishing, rollFishCatch,
 } from '../../tree/fishing-rules.mjs';
 import { TREASURE_COIN_LIMIT } from './store.js';
 
-// 河边垂钓与鱼缸操作：op = catch / sell / sell-all / tank-in / tank-out。
-// 鱼种、体长与图鉴奖励全部只在服务端决定，扣移入鱼缸保证不重复复制或误卖观赏鱼。
+// 断线、跑鱼或提前收竿不再发请求，未结算的竿随下次抛竿或收竿清理。
+const CAST_LIFETIME = 10 * 60 * 1000;
+
 export function applyFishing(state, payload, now) {
   const { op, id } = payload ?? {};
   const fail = error => ({ error });
@@ -13,11 +15,62 @@ export function applyFishing(state, payload, now) {
   state.growth.fishing = fishing;
   const done = (message, extra) => ({ event: { message, ...(extra ? { fishing: extra } : {}) } });
 
-  if (op === 'catch') {
-    if (fishing.lastCatchAt && now - fishing.lastCatchAt < CATCH_COOLDOWN_MS) {
-      return fail('浮标还没稳住呢，稍等一两秒再收竿吧。');
+  if (op === 'buy-bait' || op === 'equip-bait') {
+    const bait = BAIT_BY_ID.get(id);
+    if (!bait) return fail('没有这种鱼饵。');
+    const stock = fishing.baits[id] ?? 0;
+    if (op === 'buy-bait') {
+      const qty = payload.qty;
+      if (!BAIT_PACKS.includes(qty)) return fail('请选择有效的鱼饵份数。');
+      const cost = bait.price * qty;
+      if (state.coins < cost) return fail('沙币不够购买这些鱼饵。');
+      if (!Number.isSafeInteger(stock + qty)) return fail('鱼饵已经放不下了。');
+      state.coins -= cost;
+      fishing.baits[id] = stock + qty;
+      fishing.baitId = id;
+      return done(`花费 ${cost} 沙币，已装上${bait.name}，剩余 ${stock + qty} 份。`, { kind: op, id, qty, cost });
     }
-    const { fish, len, season, period, weather } = rollFishCatch(now);
+    if (!stock) return fail('这种鱼饵已经用完，请先购买。');
+    fishing.baitId = id;
+    return done(`已换用${bait.name}。`, { kind: op, id });
+  }
+
+  if (op === 'buy-rod' || op === 'equip-rod') {
+    const rod = ROD_BY_ID.get(id);
+    if (!rod) return fail('没有这种鱼竿。');
+    const owned = fishing.rods.includes(id);
+    if (op === 'buy-rod') {
+      if (owned) return fail('已经拥有这根鱼竿了。');
+      if (state.coins < rod.price) return fail('沙币不够购买这根鱼竿。');
+      state.coins -= rod.price;
+      fishing.rods.push(id);
+    } else if (!owned) {
+      return fail('请先购买这根鱼竿。');
+    }
+    fishing.rodId = id;
+    return done(`已换用${rod.name}。`, { kind: op, id });
+  }
+
+  if (op === 'cast' || op === 'catch') {
+    // 共用宝箱可以同时有多台设备在钓。只有本次抛竿的响应包含收竿编号。
+    const active = Array.isArray(state.fishingCasts)
+      ? state.fishingCasts.filter(cast => cast?.at > now - CAST_LIFETIME) : [];
+    if (op === 'cast') {
+      const { baitId, rodId } = fishing;
+      if (payload.baitId !== baitId || payload.rodId !== rodId) return fail('钓具已更换，请看一下当前的鱼饵和鱼竿。');
+      if (!fishing.baits[baitId]) return fail('鱼饵用完啦，请先到钓具铺补充。');
+      const castId = randomUUID();
+      if (--fishing.baits[baitId] === 0) delete fishing.baits[baitId];
+      state.fishingCasts = [...active, { castId, at: now, baitId, rodId }];
+      return done('', { kind: op, castId, baitId, rodId });
+    }
+
+    const cast = active.find(entry => typeof payload.castId === 'string' && entry.castId === payload.castId);
+    if (!cast) return fail('没有可结算的鱼竿，请先装饵抛竿。');
+    // 计时从各自的抛竿开始，避免共用库存的玩家同时上鱼时互相挡住。
+    if (now - cast.at < CATCH_COOLDOWN_MS) return fail('浮标还没稳住呢，稍等一两秒再收竿吧。');
+    state.fishingCasts = active.filter(entry => entry !== cast);
+    const { fish, len, season, period, weather } = rollFishCatch(cast.at, Math.random, BAIT_BY_ID.get(cast.baitId));
     const first = !fishing.caught[fish.id];
     const previousBest = fishing.bestLen[fish.id] ?? 0;
     const record = !first && len > previousBest;
@@ -35,7 +88,8 @@ export function applyFishing(state, payload, now) {
     else if (record) tags.push('打破最大体长纪录！');
     return done(
       `钓到了一条 ${len} cm 的${fish.name}${tags.length ? `（${tags.join(' · ')}）` : ''}！`,
-      { kind: 'catch', species: fish.id, len, first, record, firstBonus, season, period, weather },
+      { kind: 'catch', species: fish.id, len, first, record, firstBonus, season, period, weather,
+        baitId: cast.baitId, rodId: cast.rodId },
     );
   }
 
