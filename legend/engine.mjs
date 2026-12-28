@@ -24,99 +24,99 @@
   // 基础值依次为气血、护体、威力、出招间隔、射程、移速。
   const heroes = [
     cast('wudang', '武当', '沈听澜', '#7ce3e4', [295, 6, 19, .83, 44, 62],
-      '三才剑', '三剑齐发，追击一人。每第三次出剑令目标减速。',
-      ['万剑朝宗', '剑雨扫过全场，连续两次重创所有敌人。'], [
-        path('霜河', '初雪 霜痕 冷月 凝露 悬冰 封江 岁寒', '距迅气力血势息',
-          ['ice', '雪落无声', '每第三次出剑定身目标 1.8 秒，首领时长减半。'],
-          ['winter', '千里冰封', '每第三剑阵冻结目标周围的敌人，额外造成 4 倍威力的冰伤。出招速度降低 12%。', { speed: -12 }],
-          ['寒潭', { reach: 5, spirit: 20 }]),
-        path('归一', '藏锋 击玉 听泉 斩铁 剑意 断峰 穿云', '力破猎锐气力迅',
-          ['swordMark', '剑心通明', '飞剑命中半血以下的敌人时，伤害提高 60%。'],
-          ['united', '一剑归元', '三剑化为一剑，造成 6 倍威力，完全穿甲。出招间隔延长 25%。'],
+      '太极剑', '三剑齐发，追击一人。每第三次出剑以柔劲定身目标。',
+      ['真武七截阵', '七截剑阵扫过全场，连续两次重创所有敌人并定身一秒。'], [
+        path('太极', '起势 揽雀 单鞭 云手 白鹤 野马 如封', '距迅气力血势息',
+          ['ice', '如封似闭', '每第三次出剑定身目标 1.8 秒，首领时长减半。'],
+          ['winter', '太极云手', '每第三剑阵以柔劲定身目标周围的敌人，额外造成 4 倍威力的内伤。出招速度降低 12%。', { speed: -12 }],
+          ['两仪', { reach: 5, spirit: 20 }]),
+        path('剑阵', '神门 截脉 柔云 两仪 剑意 断岳 归元', '力破猎锐气力迅',
+          ['swordMark', '神门十三剑', '飞剑命中半血以下的敌人时，伤害提高 60%。'],
+          ['united', '万剑归一', '三剑化为一剑，造成 6 倍威力，完全穿甲。出招间隔延长 25%。'],
           ['飞渡', { crit: 8, dash: 35 }]),
-        path('流星', '望斗 逐光 飞星 游龙 清虚 掠影 听风', '迅行距锐风力势',
-          ['echo', '回澜', '飞剑命中时，向最近的另一名敌人弹射 2 倍威力。'],
-          ['comet', '星落九天', '每次出剑向另四名敌人各发两剑。主目标受到的剑伤降低 20%。'],
+        path('北斗', '天枢 天璇 天玑 天权 玉衡 开阳 摇光', '迅行距锐风力势',
+          ['ladder', '梯云纵', '踏风冷却缩短 30%，落地时震退附近敌人并令其减速 2 秒。'],
+          ['comet', '天罡剑雨', '每次出剑向另四名敌人各发两剑。主目标受到的剑伤降低 20%。'],
           ['云路', { speed: 10, stride: 12 }]),
       ]),
     cast('shaolin', '少林', '行岳', '#ffcb75', [460, 12, 53, .93, 19, 66],
-      '伏虎棍', '棍扫周围众敌。每第三棍震地，打掉敌人护甲。',
-      ['不动明王', '金钟震退四方敌军，自身获得 4 秒无敌。'], [
-        path('金钟', '铁衣 定心 横练 护元 山门 般若 深藏', '甲息血甲气血息',
-          ['rebound', '铜墙', '每次受击反弹自身防御 3 倍的伤害。'],
-          ['bastion', '金刚不坏', '每次普攻附加防御 3 倍的伤害。移速降低 25%。', { stride: -25 }],
-          ['护法', { guard: 3, health: 10 }]),
-        path('狮吼', '开山 惊雷 伏魔 镇海 震岳 乘势 金音', '力距破猎迅力势',
-          ['quake', '地动', '第三棍的攻击范围扩大一倍，并晕眩普通敌人 1.2 秒。'],
-          ['roar', '梵音破阵', '每两棍发动一次震地，震地伤害翻倍，其他棍法伤害降低 25%。'],
-          ['当头棒', { power: 10, pierce: 15 }]),
-        path('禅灯', '持戒 灯芯 洗髓 明净 问心 佛光 舍身', '气灯息血风势饮',
-          ['mercy', '拈花', '每次震地恢复自身 4% 气血。'],
-          ['vow', '舍身护灯', '施展绝技后修复关灯 80 点，绝技伤害降低 25%。', { force: -25 }],
+      '伏魔杖', '杖扫周围众敌。每第三棍震地，震碎敌人护甲。',
+      ['如来神掌', '金佛镇压四方，震退敌军并使自身获得 4 秒无敌。'], [
+        path('金刚', '铁布 金钟 易筋 洗髓 般若 罗汉 不坏', '甲息血甲气血息',
+          ['rebound', '易筋经', '每次受击反弹自身防御 3 倍的伤害。'],
+          ['bastion', '金刚不坏体', '每次普攻附加防御 3 倍的伤害。移速降低 25%。', { stride: -25 }],
+          ['罗汉堂', { guard: 3, health: 10 }]),
+        path('狮吼', '开山 韦陀 降魔 镇海 震岳 乘势 梵音', '力距破猎迅力势',
+          ['quake', '狮子吼', '第三棍的攻击范围扩大一倍，并晕眩普通敌人 1.2 秒。'],
+          ['roar', '梵音震岳', '每两棍发动一次震地，震地伤害翻倍，其他棍法伤害降低 25%。'],
+          ['达摩院', { power: 10, pierce: 15 }]),
+        path('渡厄', '持戒 布施 忍辱 精进 禅定 慈悲 舍身', '气灯息血风势饮',
+          ['ferry', '一苇渡江', '踏风冷却缩短 20%。每穿过一人回复 2% 气血（至多 8%），无敌延长 0.6 秒。'],
+          ['vow', '舍身护法', '施展绝技后修复关灯 80 点，绝技伤害降低 25%。', { force: -25 }],
           ['化缘', { leech: 3, spirit: 15 }]),
       ]),
     cast('tang', '唐门', '唐疏影', '#d8a0ff', [258, 5, 30, .51, 39, 77],
-      '青芒刺', '飞镖叠毒，毒伤穿甲。最多三层，每层持续四秒。',
-      ['暴雨梨花', '暗器遍洒全场，使敌人立即中三层毒。'], [
-        path('百草', '试毒 蛇信 藏花 冷萃 毒经 九叶 离魂', '力迅距气猎锐力',
-          ['virulent', '蚀骨', '每层毒的伤害提高 80%。'],
-          ['plague', '百花瘴', '带毒者倒下时给周围敌人施三层毒，并造成 3 倍威力的毒爆。镖伤降低 20%。'],
+      '追魂镖', '飞镖叠毒，毒伤穿甲。最多三层，每层持续四秒。',
+      ['暴雨梨花针', '暗器遍洒全场，使敌人立即中三层毒。'], [
+        path('毒经', '淬毒 腐骨 蛇信 毒经 九叶 离魂 万蛊', '力迅距气猎锐力',
+          ['virulent', '淬毒', '每层毒的伤害提高 80%。'],
+          ['plague', '万蛊噬心', '带毒者倒下时给周围敌人施三层毒，并造成 3 倍威力的毒爆。镖伤降低 20%。'],
           ['淬锋', { power: 9, speed: 9 }]),
-        path('机括', '簧机 轻弦 针雨 玄铁 断筋 燕返 透骨', '迅锐破力猎距迅',
-          ['fork', '双燕', '另向附近两名敌人发射一枚带毒的飞镖。'],
+        path('千机', '簧机 轻弦 针雨 玄铁 断筋 燕返 透骨', '迅锐破力猎距迅',
+          ['fork', '子母镖', '另向附近两名敌人发射一枚带毒的飞镖。'],
           ['detonate', '断脉奇针', '镖击叠满三层毒时清空毒层，引爆 7 倍威力的穿甲伤害。'],
           ['指间', { crit: 7, reach: 5 }]),
-        path('夜行', '隐踪 伏线 追月 蹑影 无声 天罗 暗星', '行风血冲息气饮',
-          ['veil', '烟遁', '踏风后额外无敌 1.2 秒。'],
-          ['trap', '天罗地网', '踏风时向全场施两层毒，踏风的直接伤害减半。'],
+        path('暗器', '隐踪 伏线 追月 蹑影 无声 天罗 暗星', '行风血冲息气饮',
+          ['veil', '含沙射影', '踏风后额外无敌 1.2 秒。'],
+          ['trap', '满天花雨', '踏风时向全场施两层毒，踏风的直接伤害减半。'],
           ['迷踪', { haste: 10, guard: 2 }]),
       ]),
     cast('emei', '峨眉', '叶知微', '#ffadcc', [315, 7, 48, .77, 40, 65],
-      '拂花指', '花瓣穿行两名敌人，每四次出手为自己疗伤。',
-      ['莲灯长明', '花雨伤敌，全队存活侠客恢复三成气血，为关灯添油 45 点。'], [
-        path('春雨', '采露 花息 净心 含苞 甘霖 芳草 玉蕊', '息血气息甲饮血',
-          ['lotus', '并蒂莲', '每两次出指便恢复一次气血。'],
-          ['bloom', '枯木逢春', '每次出指疗伤时，向周围迸发气血上限 28% 的花伤。基础威力降低 15%。', { power: -15 }],
+      '金顶绵掌', '掌风穿行两名敌人，每四次出手为自己疗伤。',
+      ['佛光普照', '金光伤敌，全队存活侠客恢复三成气血，为关灯添油 45 点。'], [
+        path('清心', '甘露 杨柳 净心 莲台 慈航 普善 菩提', '息血气息甲饮血',
+          ['lotus', '清心普善咒', '每两次出掌便恢复一次气血。'],
+          ['bloom', '峨眉九阳功', '每次出掌疗伤时，向周围迸发气血上限 28% 的内劲。基础威力降低 15%。', { power: -15 }],
           ['洗心', { health: 12, heal: 2 }]),
-        path('流光', '初照 映日 波心 飞英 花信 绯云 镜水', '迅距锐力猎力破',
-          ['petals', '落英', '花瓣再多穿行三名敌人。'],
-          ['mirror', '照水流光', '普攻同时射出第二道花影，附加 90% 伤害。每次出指疗伤量减半。'],
+        path('绵掌', '飘雪 穿云 拂柳 分花 落英 飞絮 回风', '迅距锐力猎力破',
+          ['petals', '飘雪穿云掌', '掌风再多穿行三名敌人。'],
+          ['mirror', '截手九式', '普攻同时打出第二道掌影，附加 90% 伤害。每次出掌疗伤量减半。'],
           ['溪桥', { speed: 12, crit: 6 }]),
-        path('燃灯', '灯草 续焰 祈福 烛心 济世 回春 绛雪', '灯气势风气甲势',
-          ['shelter', '清心', '接住河灯时额外获得 40 点真气。'],
+        path('佛光', '灯草 续焰 祈福 烛心 济世 回春 绛雪', '灯气势风气甲势',
+          ['shelter', '慈航普度', '接住河灯时额外获得 40 点真气。'],
           ['beacon', '莲台渡厄', '绝技再给关灯补充 90 点灯油，并定身全场 3 秒。绝技伤害降低 35%。', { force: -35 }],
           ['平渡', { spirit: 16, ward: 20 }]),
       ]),
     cast('beggar', '丐帮', '陆九', '#b9e98d', [375, 9, 43, .64, 21, 80],
-      '游龙杖', '杖扫三人并减速。每承受第四次普攻时闪避。',
-      ['醉卷八荒', '重击全场并击退敌人，随后疾攻六秒。'], [
-        path('醉步', '提壶 酒胆 轻身 斜倚 踏歌 枕石 醉眼', '行风甲血息冲风',
-          ['elude', '醉卧', '每第三次受到普攻时闪避。'],
-          ['counter', '醉拳还礼', '闪避时反击周围敌人，造成 5 倍威力。防御降低 3 点。', { guard: -3 }],
-          ['醒酒', { guard: 2, heal: 2 }]),
-        path('降龙', '举杖 搏虎 铁臂 拨云 破门 怒涛 龙鳞', '力迅锐破力猎距',
-          ['sweep', '横扫', '杖击额外波及四人，范围扩大 12 格。'],
-          ['dragon', '龙战于野', '每第四杖朝目标打出贯穿全场的龙劲，造成 6 倍威力，攻速降低 15%。', { speed: -15 }],
+      '打狗棒', '棒扫三人并减速。每承受第四次普攻时闪避。',
+      ['天下无狗', '棒影重击全场并击退敌人，随后疾攻六秒。'], [
+        path('逍遥游', '踏浪 逐风 轻身 掠影 扶摇 醉步 无影', '行风甲血息冲风',
+          ['elude', '逍遥游', '每第三次受到普攻时闪避。'],
+          ['counter', '神龙摆尾', '闪避时回身扫击周围敌人，造成 5 倍威力。防御降低 3 点。', { guard: -3 }],
+          ['醉意', { guard: 2, heal: 2 }]),
+        path('降龙', '潜龙 见龙 飞龙 或跃 亢龙 双龙 战野', '力迅锐破力猎距',
+          ['sweep', '震惊百里', '掌风额外波及四人，范围扩大 12 格。'],
+          ['dragon', '龙战于野', '每第四击朝目标打出贯穿全场的龙劲，造成 6 倍威力，攻速降低 15%。', { speed: -15 }],
           ['临江', { power: 11, dash: 28 }]),
-        path('擒龙', '招手 牵丝 锁喉 见机 乘风 布袋 缚虎', '距气迅势猎饮血',
-          ['snare', '缠龙索', '攻击已减速的敌人时增伤 65%。'],
-          ['whirl', '醉步回风', '踏风后旋身重击身边所有敌人，造成 5 倍威力并减速，冷却延长 15%。', { haste: -15 }],
+        path('打狗', '斜打 拨狗 横打 夺杖 惊蛇 压背 棒头', '距气迅势猎饮血',
+          ['snare', '缠字诀', '攻击已减速的敌人时增伤 65%。'],
+          ['whirl', '棒转乾坤', '踏风后旋身重击身边所有敌人，造成 5 倍威力并减速，冷却延长 15%。', { haste: -15 }],
           ['云梯', { stride: 16, speed: 10 }]),
       ]),
-    cast('spear', '赤霄', '燕红缨', '#ff9165', [348, 8, 58, .88, 26, 76],
-      '回马枪', '长枪穿刺一线，每第四枪燃起战意，伤害翻倍。',
-      ['赤焰燎原', '火浪横扫全场，之后每秒灼烧所有敌人，共五秒。'], [
-        path('烽火', '火星 积薪 余烬 流火 赤地 焦土 金乌', '力势气迅力破猎',
-          ['ember', '余焰', '每次战意爆发都灼烧全场 2 秒。'],
-          ['inferno', '焚天', '灼烧伤害翻三倍，常规枪伤降低 20%。'],
+    cast('spear', '明教', '燕红缨', '#ff9165', [348, 8, 58, .88, 26, 76],
+      '圣火令', '圣火令穿刺一线，每第四击燃起战意，伤害翻倍。',
+      ['圣火燎原', '圣火横扫全场，之后每秒灼烧所有敌人，共五秒。'], [
+        path('圣火', '火种 圣火 余烬 流火 赤地 焦土 燎原', '力势气迅力破猎',
+          ['ember', '地狱火', '每次战意爆发都灼烧全场 2 秒。'],
+          ['inferno', '天火燎原', '灼烧伤害翻三倍，常规攻击伤害降低 20%。'],
           ['燃心', { force: 25, power: 9 }]),
-        path('破军', '点钢 斩将 透阵 逆鳞 夺旗 长虹 飞将', '锐猎距迅力锐破',
-          ['fury', '战鼓', '每第三枪便能爆发一次战意。'],
-          ['execution', '破阵锋', '战意枪伤害变为 5 倍，枪芒宽度减半。'],
+        path('怒火', '点钢 斩将 透阵 逆鳞 夺旗 长虹 飞将', '锐猎距迅力锐破',
+          ['fury', '怒火连斩', '每第三击便能爆发一次战意。'],
+          ['execution', '火焰刀', '战意一击伤害变为 5 倍，圣火令的宽度减半。'],
           ['远征', { hunt: 16, reach: 4 }]),
-        path('踏阵', '扬鞭 奔雷 策马 灵蛇 横江 追命 断水', '行冲风甲血饮冲',
-          ['cavalry', '踏雪', '踏风后下一枪必定爆发战意。'],
-          ['rush', '孤骑入阵', '踏风伤害翻倍。踏风命中至少三人，返还一半冷却。气血上限降低 15%。', { health: -15 }],
+        path('乾坤', '挪移 借力 奔雷 策马 横江 追命 断水', '行冲风甲血饮冲',
+          ['cavalry', '乾坤大挪移', '踏风后下一击必定爆发战意。'],
+          ['rush', '烽火连城', '踏风伤害翻倍。踏风命中至少三人，返还一半冷却。气血上限降低 15%。', { health: -15 }],
           ['回缰', { haste: 10, leech: 3 }]),
       ]),
   ];
@@ -196,6 +196,21 @@
     }
     return queue.length === learned.length + 1;
   }
+  // 贪心推荐配点：优先点出心法与绝学，再补渡脉与星位，结果始终与中心连通。
+  function recommend(hero, budget) {
+    const order = [];
+    for (const i of [1, 0, 2]) {
+      const off = i * 10;
+      for (const n of [5, 8, 9, 1, 2, 6, 7, 3, 4]) order.push(off + n);
+    }
+    const learned = [];
+    for (const goal of order) {
+      if (learned.includes(goal)) continue;
+      const steps = route(hero, learned, goal).filter(n => n && !learned.includes(n));
+      if (learned.length + steps.length <= budget) learned.push(...steps);
+    }
+    return learned;
+  }
   function attributes(hero, learned, level) {
     const p = Object.fromEntries(Object.keys(stats).map(k => [k, 0]));
     p.crit = 5;
@@ -211,10 +226,10 @@
     p.period = interval / (1 + p.speed / 100) * (p.united ? 1.25 : 1);
     p.range = distance + p.reach;
     p.walk = stride * (1 + p.stride / 100);
-    p.cool = 4 * (1 - p.haste / 100);
+    p.cool = 4 * (1 - p.haste / 100) * (p.ladder ? .7 : 1) * (p.ferry ? .8 : 1);
     return p;
   }
-  globalThis.ChangMing = { heroes, route, connected, attributes, limit: 18 };
+  globalThis.ChangMing = { heroes, route, connected, attributes, recommend, limit: 18 };
 })();
 
 (() => {
@@ -269,7 +284,7 @@
       this.s = saved || {
         active: 0, team: [member(index, 0)], tick: 0, kills: 0, bosses: 0, serial: 0, level: 1, xp: 0, oil: MAX_OIL,
         spawnAt: 1, bossAt: BOSS_TIME, chiefIndex: 0, bossY: entryY(), lampAt: 8, lamps: [],
-        enemies: [], debuts: 0, gold: 60,
+        enemies: [], debuts: 0, gold: 60, combo: 0, comboAt: -9, comboBest: 0,
       };
       this.actor = null;
       this.stats = this.s.team.map(h => this.attributes(h));
@@ -322,7 +337,7 @@
         ready: t + .5, cast: 0, castAt: t + 3, root: 0, stun: 0, slow: 0, broken: 0, hurt: 0,
         poison: 0, poisonAt: 0, poisonEnd: 0, swing: -1, special: false };
       this.s.enemies.push(e);
-      if (boss) this.emit('message', def.name + '入关 · 踏风穿过首领可打断蓄力');
+      if (boss) { this.emit('message', def.name + '入关 · 踏风穿过首领可打断蓄力'); this.emit('sfx', 'boss'); }
       return e;
     }
     stream() {
@@ -375,6 +390,7 @@
         const loss = Math.round(amount * 1.45);
         this.s.oil = Math.max(0, this.s.oil - loss);
         this.emit('text', pos(origin), '灯油 −' + loss, '#ff875d');
+        this.emit('sfx', 'gate');
         return;
       }
       this.actor = target;
@@ -382,6 +398,7 @@
       if (t < h.invuln) return;
       if (!special && this.hero.id === 'beggar' && ++h.hits % (p.elude ? 3 : 4) === 0) {
         this.emit('text', pos(h), '闪避', this.hero.color);
+        this.emit('sfx', 'dodge');
         if (p.counter) this.area(h, 35, 5);
         return;
       }
@@ -389,6 +406,7 @@
       h.hp = Math.max(0, h.hp - loss);
       h.hit = t;
       this.emit('text', pos(h), '−' + loss, '#ff9a86');
+      this.emit('sfx', 'hurt');
       if (p.rebound) this.damage(e, p.def * 3 / p.atk, true);
       if (!live(h)) {
         h.revive = t + 6;
@@ -408,7 +426,16 @@
       if (live(e)) return;
       s.kills++;
       s.gold += e.boss ? 45 : e.elite ? 10 : 5;
+      if (t - (s.comboAt ?? -9) < 2.5) s.combo = (s.combo || 0) + 1; else s.combo = 1;
+      s.comboAt = t;
+      s.comboBest = Math.max(s.comboBest || 0, s.combo);
+      if (s.combo % 10 === 0) {
+        s.gold += 8;
+        this.emit('text', pos(e), '连斩 ×' + s.combo, '#ffe08a');
+        this.emit('sfx', 'combo');
+      }
       this.emit('burst', pos(e), e.boss ? '#ffc451' : this.hero.color);
+      this.emit('sfx', 'kill', e.boss);
       this.heal(p.leech);
       this.gain(e.boss ? 40 : 4);
       s.xp += e.boss ? 8 : e.elite ? 3 : 1;
@@ -450,9 +477,10 @@
       const end = pos(dest);
       push(end, 0);
       h.left = end.x < h.x;
-      Object.assign(h, end, { dashAt: t + p.cool, invuln: Math.max(h.invuln, t + .65 + (p.veil ? 1.2 : 0)), charged: !!p.cavalry });
+      Object.assign(h, end, { dashAt: t + p.cool, invuln: Math.max(h.invuln, t + .65 + (p.veil ? 1.2 : 0) + (p.ferry ? .6 : 0)), charged: !!p.cavalry });
       this.emit('line', before, pos(h), this.hero.color, 12);
       this.emit('step');
+      this.emit('sfx', 'dash');
       let count = 0;
       for (const e of s.enemies) {
         if (!live(e)) continue;
@@ -467,6 +495,11 @@
         this.damage(e, 2.2 * (1 + p.dash / 100) * (p.rush ? 2 : 1) * (p.trap ? .5 : 1));
       }
       if (p.rush && count >= 3) h.dashAt -= p.cool / 2;
+      if (p.ferry && count) this.heal(p.max * Math.min(.08, count * .02));
+      if (p.ladder) {
+        this.emit('ring', pos(h), this.hero.color, 24);
+        for (const e of s.enemies) if (live(e) && dist(e, h) <= 24) { push(e, e.boss ? 3 : 10); e.slow = t + 2; }
+      }
       if (p.whirl) this.area(h, 36, 5, e => e.slow = t + 3);
       this.collect(before, h);
       return true;
@@ -492,7 +525,7 @@
         if (id === 'shaolin' || id === 'beggar') push(e, e.boss ? 5 : 24);
         this.emit('line', pos(h), pos(e), this.hero.color, 4);
         this.damage(e, scale);
-        if (id === 'wudang') this.damage(e, scale);
+        if (id === 'wudang') { e.root = Math.max(e.root, t + (e.boss ? .5 : 1)); this.damage(e, scale); }
       }
       return true;
     }
@@ -513,7 +546,6 @@
             if (p.winter) this.area(target, 32, 4, e => e.root = t + (e.boss ? .7 : 1.5));
           }
           this.damage(target, (p.united ? 6 : 3) * (p.comet ? .8 : 1) * (p.swordMark && target.hp <= target.max / 2 ? 1.6 : 1), p.united);
-          if (p.echo && others[0]) { line(target, others[0]); this.damage(others[0], 2); }
           if (p.comet) for (const e of others.slice(0, 4)) { line(h, e); this.damage(e, 2); }
           break;
         }
@@ -521,7 +553,6 @@
           const quake = h.swings % (p.roar ? 2 : 3) === 0;
           const size = (p.range + 7) * (quake && p.quake ? 2 : 1);
           const amp = (p.bastion ? 1 + 3 * p.def / p.atk : 1) * (quake ? p.roar ? 2.6 : 1.3 : p.roar ? .75 : 1);
-          if (quake && p.mercy) this.heal(p.max * .04);
           this.area(h, size, amp, e => {
             if (quake) e.broken = t + 3;
             if (quake && p.quake && !e.boss) e.stun = t + 1.2;
@@ -563,6 +594,7 @@
           this.thrust(target, (charged ? p.execution ? 5 : 2 : 1) * (p.inferno ? .8 : 1), p.execution ? 6 : 12);
         }
       }
+      this.emit('sfx', 'attack', this.hero.id, h.swings);
     }
     thrust(target, scale, width) {
       const h = this.h, enemies = this.s.enemies;

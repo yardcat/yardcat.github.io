@@ -21,7 +21,7 @@
       </div>
       <aside class="legend"><div class="row spread"><h2 id="panel-title">${preview ? '星图试配' : '门派星图'}</h2><button data-map="close" class="round" aria-label="返回">${CM.icon('close')}</button></div>
         <div class="row members">${team.map((h,i) => `<button data-member="${i}">${CM.face(CM.heroes[h.index])}${CM.heroes[h.index].school}</button>`).join('')}</div>
-        <div id="readout"></div><div class="map-actions"><div class="row spread"><button data-map="undo">撤回</button><button data-map="reset">重排本门</button></div>
+        <div id="readout"></div><div class="map-actions"><div class="row spread"><button data-map="undo">撤回</button><button data-map="recommend">推荐配点</button><button data-map="reset">重排本门</button></div>
         <button class="primary" data-map="save">${preview ? '结束试配' : '保存并归阵'}</button></div>
       </aside></article>`;
     const root = host.firstElementChild, svg = root.querySelector('#stars'), info = root.querySelector('#readout');
@@ -84,6 +84,7 @@
           `<p class="route">${steps.length?steps.map(id=>h.nodes[id].name).join(' → '):'退点后，其余星位仍需连通中心。'}</p>
           <button class="outlined" data-map="learn" ${valid?'':'disabled'}>${action}</button>`}</div>`;
       root.querySelector('[data-map="undo"]').disabled = !history[slot].length;
+      root.querySelector('[data-map="recommend"]').disabled = !total;
       root.querySelector('[data-map="reset"]').disabled = !seen.length;
       root.querySelectorAll('[data-member]').forEach((el,i)=>el.classList.toggle('selected',slot===i));
     }
@@ -95,6 +96,7 @@
     root.addEventListener('click', e => {
       const b=e.target.closest('button');
       if (!b) return;
+      CM.play?.('click');
       if (b.hasAttribute('data-member')) { slot=+b.dataset.member; cx=cy=0; zoom=1; view(); choose(0); return; }
       if (b.hasAttribute('data-focus')) { zoom=1; cx=cy=0; view(); choose(+b.dataset.focus); return; }
       switch(b.dataset.map) {
@@ -104,10 +106,17 @@
         case 'in': scale(zoom*1.35); break;
         case 'center': cx=cy=0; scale(1); break;
         case 'undo': if(history[slot].length) drafts[slot]=history[slot].pop(); break;
+        case 'recommend': {
+          const next=CM.recommend(hero(),total);
+          if (next.length!==drafts[slot].length||next.some((id,i)=>id!==drafts[slot][i])) {
+            history[slot].push(drafts[slot]); drafts[slot]=next; selected=0; CM.play?.('pick');
+          }
+          break;
+        }
         case 'reset': history[slot].push(drafts[slot]); drafts[slot]=[]; selected=0; break;
         case 'learn': {
           const {valid,next}=plan();
-          if (valid) { history[slot].push(drafts[slot]); drafts[slot]=next; }
+          if (valid) { history[slot].push(drafts[slot]); drafts[slot]=next; CM.play?.('pick'); }
           break;
         }
       }
