@@ -1,0 +1,106 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Newbee: 启动本地 server 并打开页面",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "start.mjs"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "newbee-server",
+        "pattern": {
+          "regexp": "^([^:]+):(\\d+):(\\d+): (.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "message": 4
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^正在启动本地服务",
+          "endsPattern": "^本地服务已启动:"
+        }
+      }
+    },
+    {
+      "label": "Newbee: 启动本地 server 并打开配置管理",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "start.mjs",
+        "--admin"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "newbee-server",
+        "pattern": {
+          "regexp": "^([^:]+):(\\d+):(\\d+): (.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "message": 4
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^正在启动本地服务",
+          "endsPattern": "^本地服务已启动:"
+        }
+      }
+    },
+    {
+      "label": "Newbee: 启动本地 server（后台）",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "start.mjs",
+        "--no-open",
+        "--port",
+        "8141",
+        "--strict-port"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": {
+        "owner": "newbee-server",
+        "pattern": {
+          "regexp": "^([^:]+):(\\d+):(\\d+): (.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "message": 4
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^正在启动本地服务",
+          "endsPattern": "^本地服务已启动:"
+        }
+      }
+    }
+  ]
+}

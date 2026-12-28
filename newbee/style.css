@@ -768,3 +768,405 @@ dialog header button { font-size: 1.75em; width: 1.4em; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .petals { display: none; }
 }
+
+/* 谷内沿用地标，山野中的路线和落脚点直接显示在天下图上。 */
+.map-tools, #combat-tools {
+  position: absolute;
+  inset: 3% 2.5% auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.map-tools button, #open-arena {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25em;
+  padding: .35em .7em;
+  border: var(--rim);
+  border-radius: 2em;
+  background: linear-gradient(#624330, #3d281d);
+  color: var(--cream);
+  box-shadow: inset 0 1.5px #ffe7af5e, 0 2px 0 #2d1b165e;
+  font-size: 3.5cqw;
+  pointer-events: auto;
+}
+#news-pin { margin-left: auto; color: #ffe3a2; }
+#news-pin.alert { background: #a2321a; color: #fff6db; }
+.map-tools:has(#companion:not([hidden])) button { font-size: 3cqw; padding-inline: .32em; }
+.map-tools { z-index: 3; gap: .8cqw; }
+.map-tools button { white-space: nowrap; font-size: 3.15cqw; padding-inline: .45em; }
+#trial-pin { background: linear-gradient(#ac4124, #7e281b); color: #fff4c8; border-color: #532314; }
+.map-tools:has(#companion:not([hidden])) #trial-pin .icon { display: none; }
+#companion .cast { width: 1.65em; }
+.map-tools .icon { width: 1.55em; }
+#birth-pin { color: #ffe493; }
+#birth-pin::after {
+  content: '';
+  width: .52em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f35332;
+  box-shadow: 0 0 0 1px #ffd586;
+}
+#atlas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  isolation: isolate;
+  box-shadow: inset 0 0 0 .8cqw #ffe4a4, inset 0 0 0 1.25cqw #94603c, inset 0 0 10cqw #b67328a8;
+  background: radial-gradient(ellipse at center, #fff4d4, #f3d495);
+}
+#atlas { display: grid; grid-template-rows: 13% 1fr; padding: 0 1.2cqw 1.2cqw; }
+.atlas-bar, .friend-heading, .house-block > div, .legend span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.atlas-bar { padding-inline: 1.4cqw; gap: .6cqw; }
+.atlas-bar button {
+  min-height: 78%;
+  padding: .12em .54em;
+  border-radius: .65em;
+  background: #533626;
+  color: #fff4cd;
+  font-size: 3.35cqw;
+}
+#discovery { background: none; color: #603917; }
+#regions {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  padding: 1px;
+  background: #867858;
+  overflow: hidden;
+  border-radius: 1.6cqw;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: #d5dd96;
+  box-shadow: inset 0 -.5cqw #55381016;
+  font-size: 3.7cqw;
+}
+.tile.hill { background: #eed4a0; }
+.tile.forest { background: #99c182; }
+.tile.pool { background: #80c9d4; }
+.tile.fog { background: linear-gradient(150deg, #94a89f, #667e78); }
+.tile svg { position: absolute; width: 82%; height: 86%; pointer-events: none; }
+.tile.spent svg { opacity: .42; }
+.tile.route { background: #ffdc75; }
+.tile.route::before {
+  content: '';
+  position: absolute;
+  width: 1.75cqw;
+  aspect-ratio: 1;
+  z-index: 1;
+  border-radius: 50%;
+  background: #ffae00;
+  box-shadow: 0 0 0 1px #734219;
+}
+.tile[aria-pressed="true"] { background: #ffeb98; box-shadow: inset 0 0 0 .8cqw #b34423; }
+.tile[aria-pressed="true"]::before { display: none; }
+.tile:focus-visible { outline-width: 2px; outline-offset: -2px; }
+.tile .cast { width: 72%; position: absolute; z-index: 1; border-radius: 50%; box-shadow: 0 0 0 .62cqw var(--gold); }
+.tile[aria-current="location"] svg, .tile[aria-current="location"] .element { visibility: hidden; }
+.tile .element { margin: 0; width: 1.95em; }
+.tile b, .tile .flag {
+  position: absolute;
+  top: 0;
+  color: #fff9d3;
+  z-index: 2;
+  font-size: 2.65cqw;
+}
+.tile b { right: 0; padding: .1em .27em; border-radius: .2em; background: var(--red); }
+.tile .chance { background: #6f356f; font-size: 3.2cqw; box-shadow: 0 0 0 1px #fff4ac; }
+.pin-person {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  color: var(--cream);
+  background: #4e3520;
+  border-radius: 2em;
+  padding-right: .12em;
+  font-size: 2.65cqw;
+}
+.tile .pin-person .cast {
+  width: 4.65cqw;
+  position: static;
+  box-shadow: none;
+  background-color: #fff6cb;
+  border: 1px solid #523627;
+}
+.travelers {
+  display: flex;
+  gap: 1.4cqw;
+  overflow: auto;
+  scrollbar-width: thin;
+  flex: none;
+}
+.travelers button {
+  display: flex;
+  gap: .26em;
+  align-items: center;
+  padding: .15em .54em .15em .18em;
+  border-radius: 1.3em;
+  background: #fff9e1;
+  border: 1px solid #c49657;
+  white-space: nowrap;
+  font-size: 3.3cqw;
+}
+.travelers .cast { width: 1.82em; }
+.tile .flag {
+  left: 3%;
+  width: 32%;
+  height: 44%;
+  filter: drop-shadow(0 1px 1px #422918);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+}
+.wind { --element: #3d9585; }
+.thunder { --element: #8253ac; }
+.fire { --element: #c94223; }
+.earth { --element: #9d612e; }
+.water { --element: #227da9; }
+.wood { --element: #57852e; }
+.element {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.65em;
+  aspect-ratio: 1;
+  margin-right: .27em;
+  border-radius: 50%;
+  border: .1em solid var(--ink);
+  color: white;
+  background: var(--element);
+  font-weight: 900;
+  font-style: normal;
+  font-family: 'Songti SC', 'STSong', serif;
+  box-shadow: inset 0 .12em #ffffff40, inset 0 -.15em #321e142b;
+  text-shadow: 0 1px 1px var(--shadow);
+}
+.wilderness :is(.trail, #partner em) { display: none; }
+.wilderness #partner { width: 24%; left: 68%; }
+.wilderness #partner .dragon { scale: 1.27; }
+.wilderness .terrain { filter: var(--climate); }
+.wilderness.fighting .terrain { filter: var(--climate) brightness(.78); }
+.map[data-place="wind"] { --climate: hue-rotate(42deg) saturate(.78); }
+.map[data-place="thunder"] { --climate: hue-rotate(156deg) brightness(.82); }
+.map[data-place="fire"] { --climate: sepia(.38) hue-rotate(-40deg) saturate(1.52); }
+.map[data-place="earth"] { --climate: sepia(.6) saturate(1.4); }
+.map[data-place="water"] { --climate: hue-rotate(85deg) saturate(.75); }
+.map[data-place="wood"] { --climate: hue-rotate(22deg) saturate(1.24); }
+.map[data-place="thunder"] #partner .cast { filter: hue-rotate(115deg); }
+.map[data-place="fire"] #partner .cast { filter: hue-rotate(65deg); }
+.map[data-place="wood"] #partner .cast { filter: hue-rotate(180deg); }
+.map[data-place="earth"] #partner .cast { filter: sepia(.75); }
+
+/* 回合制模式允许随时接续自由战斗。 */
+#combat-tools { inset: 22% 4% auto; gap: 2cqw; font-size: 3.4cqw; color: var(--cream); }
+#open-arena { flex: none; min-height: 2.3em; }
+#timer {
+  position: relative;
+  isolation: isolate;
+  border-radius: 1.5em;
+  padding: .32em .72em;
+  overflow: hidden;
+  text-align: center;
+  background: #321e14d9;
+  text-shadow: 0 1px 1px var(--ink);
+}
+.fighting #notice { top: auto; bottom: 2%; }
+.charge { display: flex; gap: .9cqw; }
+.charge i {
+  width: 2.4cqw;
+  aspect-ratio: 1;
+  border: 1.5px solid var(--shadow);
+  background: #c8aa83;
+  rotate: 45deg;
+}
+.charge .charged { background: #ffbe2d; box-shadow: inset 1px 1px #ffeb72; }
+.battle .actions.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.five .btn { grid-column: span 2; font-size: 3.85cqw; }
+.five .btn:nth-last-child(-n+2) { grid-column: span 3; }
+.btn.dim { opacity: .65; }
+
+
+.xp-line { display: flex; align-items: center; gap: 2cqw; font-size: .9em; }
+.xp-line .progress { flex: 1; }
+.cultivation p, .journey p { font-size: .94em; }
+.friends-grid small { font-size: .76em; }
+.journey .actions .btn, .inventory + .actions .btn { font-size: 4cqw; }
+.inventory + .actions .btn { font-size: 3.7cqw; }
+.sheet-content h3 { font-size: 1.05em; margin-bottom: 0; color: #913921; }
+.sheet-content > h3 + .task { margin-top: .45em; }
+.sheet-content .btn:has(small) { flex-wrap: wrap; align-content: center; gap: .12em .3em; }
+.sheet-content .btn small { width: 100%; }
+.sheet-content .visit span { flex: 1; text-align: center; color: #7b5a3b; }
+.summary {
+  background: #fffae9;
+  padding: .75em;
+  border: 1.5px solid #d29753;
+  border-radius: .65em;
+}
+.summary small, .sheet-content > small { color: #69472f; }
+.task small.missing { color: #a7301a; }
+.task small.equipped { color: #466725; white-space: nowrap; }
+.task .element { font-size: 1.18em; margin: 0; }
+.birth-grid, .loadout, .road, .slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .54em;
+}
+.birth-grid button, .fate, .loadout button, .road span, .slots button {
+  background: #fff8e9;
+  padding: .72em .6em;
+  border: 1.5px solid #c58f53;
+  border-radius: .62em;
+  text-align: left;
+  line-height: 1.35;
+}
+.birth-grid button small, .fate small {
+  color: #704e36;
+  font-size: .82em;
+  white-space: normal;
+}
+.birth-grid button[aria-pressed="true"], .road .current, .slots button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #ffdf70, #ffc251);
+  border-color: #883e1a;
+  box-shadow: inset 0 0 0 1px #aa5a2d;
+}
+.birth-grid button[aria-pressed="true"] b::after { content: ' ✓'; color: #396522; }
+.fate { width: 100%; display: flex; align-items: center; gap: .65em; }
+.fate span { flex: 1; }
+.fate .icon { width: 2.45em; }
+.loadout { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.loadout button { text-align: center; padding: .4em .1em; }
+.loadout button small { color: #755331; font-size: .78em; margin: .1em 0; }
+.road, .slots { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .36em; }
+.road span, .slots button { text-align: center; padding: .48em .12em; }
+.road span { color: #8a6b50; }
+.road span.current, .road span.past { color: var(--ink); }
+.road span.past { background: #e8ebc8; border-color: #819049; }
+.road span small { font-size: .72em; }
+@media (max-height: 690px), (min-aspect-ratio: 60/100) {
+  .journey .actions .btn, .cultivation .actions .btn, .battle .btn { min-height: 10.8cqw; }
+  .journey p, .cultivation p { font-size: 3.55cqw; line-height: 1.36; }
+  .battle .actions { gap: 1.4cqw; }
+  .duel-line { font-size: 3.78cqw; }
+  .page .battle { gap: .7cqw; }
+}
+@media (max-width: 360px) {
+  .sheet-content { padding: .85em; }
+  .task, .product { gap: .4em; }
+  .task .btn, .product .btn { font-size: .82em; }
+}
+
+/* 天下图和手账共用原有的纸张与印色。关系图的六个节点围绕当前查看的人。 */
+.friend-heading { font-size: 3.6cqw; }
+.friend-heading .btn { flex: none; min-height: 2em; font-size: 1em; }
+.friends-grid .cast { width: min(12.4cqw, 6.7dvh); }
+.friends-grid button { min-height: 12cqw; padding: .5cqw 1cqw; gap: 1cqw; }
+.friends-grid small { font-size: 3cqw; margin-top: .25em; }
+.friends-grid b { font-size: 3.85cqw; }
+.map-page .btn:only-child { flex: none; width: 100%; }
+.map-page .actions .btn { font-size: 3.73cqw; }
+.legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: .52em; }
+.legend span {
+  flex-direction: column;
+  background: #fffae2;
+  border: 1px solid #cda366;
+  padding: .38em;
+  border-radius: .62em;
+  font-size: .87em;
+}
+.legend svg { width: 2.4em; }
+.house-block, .front, .lot {
+  background: #fff8e6;
+  padding: .72em;
+  border: 1.5px solid #c78c50;
+  border-radius: .65em;
+}
+.house-block { border-left: .44em solid var(--house); }
+.house-block > div { flex-wrap: wrap; gap: .4em; }
+.house-block .mine-list { justify-content: flex-start; margin-top: .6em; }
+.waypoint {
+  padding: .52em .62em;
+  font-size: .86em;
+  color: #614023;
+  background: #ffe6af;
+  border-radius: .45em;
+  white-space: nowrap;
+}
+.front { background: #ffddb5; border-color: #ad5638; }
+.front small { margin-block: .3em .6em; }
+.front .waypoint { background: #a53c21; color: white; }
+.front .waypoint + small { margin-top: .85em; }
+.where { display: flex; align-items: center; justify-content: space-between; gap: .4em; }
+.where .btn { flex: none; font-size: .87em; }
+.rivals { display: grid; grid-template-columns: repeat(3, 1fr); gap: .42em; margin-top: .7em; }
+.rivals button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: .22em;
+  border-radius: .52em;
+  padding: .38em;
+  background: #fff8dd;
+  font-size: .84em;
+}
+.rivals .cast { width: 2.9em; }
+.rivals small { color: #734527; }
+.lot {
+  background: radial-gradient(ellipse at top, #fff2b5, #ffe6ae);
+  text-align: center;
+}
+.lot .detail { justify-content: center; text-align: left; gap: .9em; }
+.lot .detail .icon { width: 25%; }
+.lot .detail b { font-size: 1.15em; }
+.lot p { color: #972f19; margin: .45em auto .62em; }
+.lot .actions .btn { font-size: .94em; padding-inline: .3em; }
+.network {
+  position: relative;
+  aspect-ratio: 1;
+  max-width: 43dvh;
+  margin-inline: auto;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff8dc 0 36%, #ebce94 36.6%, #f8e5bb 37% 62%, transparent 63%);
+}
+.network svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.person-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  translate: -50% -50%;
+  width: 32%;
+  text-align: center;
+  font-size: min(.9em, 2.1dvh);
+  line-height: 1.12;
+  gap: .08em;
+}
+.person-node .cast {
+  width: 46%;
+  border-radius: 50%;
+  border: 2px solid var(--bond, #8f592e);
+  background-color: #fff3d4;
+  box-shadow: 0 2px 0 #69432362;
+}
+.person-node b { background: var(--cream); border-radius: .45em; padding: .06em .32em; }
+.person-node small { color: var(--bond); margin: 0; background: var(--cream); font-size: .82em; padding: .12em .35em; border-radius: .5em; }
+.person-node.focus { left: 50%; top: 50%; }
+.person-node.focus .cast { width: 58%; background-color: var(--gold); }
+@media (max-height: 570px) {
+  .network { max-width: 310px; }
+  .person-node { font-size: 13px; }
+}
+

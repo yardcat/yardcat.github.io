@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173f37">
+  <title>沙沙问道 · 配置管理</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./admin.css?v=1.0.0">
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">
+      <span class="cast portrait" aria-hidden="true"></span>
+      <div><strong>沙沙问道</strong><span>配置管理</span></div>
+    </div>
+    <div class="tools">
+      <button id="raw">JSON</button>
+      <button id="import">导入</button>
+      <button id="export">导出</button>
+      <input type="file" accept=".json,application/json" id="file" hidden>
+      <span class="divider"></span>
+      <button id="preview" class="outline">预览草稿</button>
+      <button id="save" class="primary" disabled>保存配置</button>
+    </div>
+  </header>
+  <div class="layout">
+    <aside>
+      <div class="source">
+        <span id="connection" role="status">正在读取本地配置</span>
+        <small id="file-info">config.json</small>
+      </div>
+      <nav id="tabs" aria-label="配置分类"></nav>
+      <a class="game-link" href="./" target="_blank" rel="noopener">打开游戏 <span aria-hidden="true">↗</span></a>
+    </aside>
+    <main>
+      <div class="panel-tools">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
+          <input id="search" type="search" placeholder="搜索全部配置" aria-label="搜索全部配置">
+        </label>
+        <span id="dirty" role="status">无改动</span>
+        <button id="check">校验</button>
+        <button id="reload">重新载入</button>
+        <button id="reset" class="danger">恢复默认</button>
+      </div>
+      <div id="warning" role="alert" hidden></div>
+      <section class="chapter">
+        <h1 id="title" tabindex="-1"></h1>
+        <p id="note"></p>
+      </section>
+      <div id="cards"></div>
+      <footer>仅管理本机游戏规则 · 保存后刷新游戏生效，开局物资需新开一局。
+        <a href="https://beian.miit.gov.cn/" rel="noopener" target="_blank">沪ICP备2026070595号-1</a>
+      </footer>
+    </main>
+  </div>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <header><h2 id="editor-title">编辑配置 JSON</h2><button data-close aria-label="关闭">×</button></header>
+    <textarea id="json" aria-label="原始配置 JSON" spellcheck="false"></textarea>
+    <p id="json-error" role="alert"></p>
+    <div class="dialog-actions">
+      <button id="copy">复制</button>
+      <button type="button" data-close>取消</button>
+      <button id="apply" class="primary">应用到草稿</button>
+    </div>
+  </dialog>
+  <dialog id="issues" aria-labelledby="issues-title">
+    <header><h2 id="issues-title">配置校验</h2><button data-close aria-label="关闭">×</button></header>
+    <div id="issue-list"></div>
+  </dialog>
+  <dialog id="play" aria-labelledby="play-title">
+    <header><h2 id="play-title">草稿预览 · 不写入存档</h2><button data-close aria-label="关闭预览">×</button></header>
+    <iframe title="沙沙问道新局预览" id="game-frame"></iframe>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+  <script type="module" src="./admin.js?v=1.0.1"></script>
+</body>
+</html>

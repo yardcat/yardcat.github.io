@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#39251d">
   <title>沙沙问道 · 桃溪游记</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18' fill='%23ffcb55' stroke='%2333241a' stroke-width='3'/%3E%3Cpath d='M9 31L15 15L31 9L25 25Z' fill='%23cc4934' stroke='%2333241a' stroke-width='2'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=1.0.0">
+  <link rel="stylesheet" href="./style.css?v=3.3.0">
+  <link rel="stylesheet" href="./arena.css?v=1.0.0">
 </head>
 <body>
   <main class="game" aria-label="沙沙问道">
@@ -25,6 +26,14 @@
       <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="petals" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="trail" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="map-tools">
+        <button data-cmd="birthPanel" id="birth-pin"><i class="icon seal"></i>先天气运</button>
+        <button data-cmd="travel" data-id="bridge" id="return" hidden>‹ 回桃溪</button>
+        <button data-cmd="tab" data-id="friends" id="companion" hidden></button>
+        <button data-cmd="training" id="trial-pin"><i class="icon sword" aria-hidden="true"></i>自由试剑</button>
+        <button data-cmd="news" id="news-pin">月报</button>
+        <button data-cmd="atlas"><i class="icon compass"></i>天下图</button>
+      </div>
       <div class="locations">
         <button class="pin sect" data-cmd="travel" data-id="sect">栖云宗</button>
         <button class="pin town" data-cmd="travel" data-id="town">桃溪镇</button>
@@ -37,6 +46,19 @@
       <div class="actor" id="hero" aria-hidden="true"><i class="cast girl"></i></div>
       <div class="actor" id="partner" aria-hidden="true"><i></i><em>!</em></div>
       <div id="enemy" hidden></div>
+      <div id="combat-tools" hidden>
+        <button data-cmd="arena" id="open-arena">自由战斗</button>
+        <span id="timer"></span>
+      </div>
+      <div id="atlas" hidden>
+        <div class="atlas-bar">
+          <button id="map-home" data-cmd="back">‹ 收图</button>
+          <button data-cmd="mapGuide" id="discovery"></button>
+          <button data-cmd="materials">六域</button>
+          <button data-cmd="warPanel">战局</button>
+        </div>
+        <div id="regions" role="group" aria-label="天下图"></div>
+      </div>
       <div id="notice" role="status"></div>
     </section>
     <section class="calendar" aria-label="时令与行动">
@@ -55,12 +77,43 @@
     </section>
     <footer><a href="https://beian.miit.gov.cn/" rel="noopener" target="_blank">沪ICP备2026070595号-1</a></footer>
   </main>
+  <section id="arena" aria-label="桃溪斗法场" hidden>
+    <canvas tabindex="-1" aria-label="实时斗法。方向键移动，自动出剑，按 Esc 暂停并查看操作。"></canvas>
+    <button id="arena-pause" aria-label="暂停与操作说明" title="暂停与操作说明（Esc）"><span aria-hidden="true"></span></button>
+    <div class="arena-target">
+      <div><strong id="target-name"></strong><span id="target-value"></span></div>
+      <div id="target-life" class="life-line" role="meter" aria-label="对手气血"><i></i></div>
+      <p id="arena-note" role="status"></p>
+    </div>
+    <div id="arena-clock"></div>
+    <div id="arena-stick" aria-hidden="true"><i></i></div>
+    <div class="arena-hud">
+      <div class="arena-vitals">
+        <div class="life-line" id="actor-life" role="meter" aria-label="沙沙气血"><i></i><span></span></div>
+        <div class="life-line" id="actor-mana" role="meter" aria-label="沙沙灵力"><i></i><span></span></div>
+        <div id="arena-focus" aria-label="剑势"><i></i><i></i><i></i></div>
+      </div>
+      <div id="arena-skills" role="group" aria-label="斗法招式"></div>
+    </div>
+    <div id="arena-hint"></div>
+    <dialog id="arena-menu" aria-labelledby="arena-title">
+      <h2 id="arena-title">斗法暂停</h2>
+      <p id="arena-rule"></p>
+      <p>用方向键、WASD 或左侧摇杆移动，也可轻触地面或右键赶路。白点是受击中心，及时避开金色飞羽与红圈。</p>
+      <p>默认自动瞄准。按住鼠标左键定向出剑，按 1 切换自动武技。Q 放绝技，空格突进，攒满三层剑势按 R 放神通清弹，E 服药。</p>
+      <button id="arena-resume">继续斗法</button>
+      <div>
+        <button id="arena-turns">切回合制</button>
+        <button id="arena-leave">撤退</button>
+      </div>
+    </dialog>
+  </section>
   <dialog id="sheet" aria-labelledby="sheet-title">
     <header><h2 id="sheet-title"></h2><button data-cmd="close" aria-label="关闭">×</button></header>
     <div class="sheet-content" id="sheet-body"></div>
     <div role="status" id="feedback"></div>
   </dialog>
   <noscript>请启用 JavaScript 后游历桃溪谷。</noscript>
-  <script type="module" src="./game.js?v=1.0.0"></script>
+  <script type="module" src="./game.js?v=3.3.0"></script>
 </body>
 </html>

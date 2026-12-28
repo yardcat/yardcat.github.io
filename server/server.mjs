@@ -127,7 +127,10 @@ const LEGEND_ASSETS = new Set([
 const NEWBEE_ASSETS = new Set([
   '/newbee', '/newbee/', '/newbee/index.html',
   '/newbee/style.css', '/newbee/game.js', '/newbee/rules.mjs',
+  '/newbee/world.mjs', '/newbee/world-view.js',
   '/newbee/valley.webp', '/newbee/cast.webp', '/newbee/items.webp',
+  '/newbee/arena.js', '/newbee/arena-engine.mjs', '/newbee/arena-art.js',
+  '/newbee/arena.css', '/newbee/battlefield.webp',
 ]);
 const POND_ASSETS = new Set([
   '/pond', '/pond/', '/pond/index.html', '/pond/garden.webp',
