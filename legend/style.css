@@ -354,7 +354,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 @container (max-width: 32rem) {
   .contributions { grid-template-columns: minmax(0,1fr); }
 }
-.atlas { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0,1fr) clamp(20em,30cqw,29em); padding: 0; overflow: hidden; }
+.atlas { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0,1fr) clamp(20em,30cqw,29em); grid-template-rows: minmax(0,1fr); padding: 0; overflow: hidden; }
 .chart {
   position: relative; min-height: 0; overflow: hidden;
   background: radial-gradient(circle at 7px 9px,#fdf3ce5c 1px,transparent 1.6px) 0 0 / 55px 67px,
@@ -384,8 +384,17 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   background: #fff9e5; box-shadow: 0 2px var(--ink);
 }
 .map-hint { position: absolute; bottom: 1.4em; right: 1em; color: #fff0c9; font-size: .8em; pointer-events: none; }
-.legend { padding: 1em 1.4em; border-left: var(--border); overflow-y: auto; display: flex; flex-direction: column; gap: .76em; scrollbar-width: thin; }
-.legend>* { flex: none; }
+/* 旋转后的触屏上，吸底按钮会遮住滚动中的星位。标题和操作栏各占一行，只有详情可滚动。 */
+.legend {
+  --inset: 1.4em; --spacing: .76em; min-width: 0; min-height: 0; border-left: var(--border);
+  display: grid; grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);
+}
+.legend > .row { padding: var(--spacing) var(--inset); border-bottom: 1px solid #e2c48f; }
+.map-scroll {
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  padding: var(--spacing) var(--inset) calc(var(--spacing) + 5px);
+}
+.map-scroll .members { margin-bottom: var(--spacing); }
 .members, .branches, .map-actions .row { display: flex; gap: .42em; }
 .members button { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4em; padding: .32em .16em; font-size: .92em; }
 .members .face { width: 2em; }
@@ -408,10 +417,9 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 .node-info h3 { margin: .3em 0; font-size: 1.4em; }
 .node-info p { margin-bottom: .76em; font-size: .96em; font-weight: 550; }
 .node-info p:last-child, .route { font-size: .86em; }
-.atlas .legend { padding-bottom: 0; }
 .map-actions {
-  display: grid; gap: .65em; margin-top: auto; position: sticky; bottom: 0;
-  background: var(--paper); padding: .54em 0 .72em; border-top: 1px solid #dcb880;
+  display: grid; gap: .65em; padding: .58em var(--inset) .9em;
+  border-top: 1px solid #c69c62; background: #f8e3b6;
 }
 @container (max-width: 980px) or (max-height: 550px) {
   #controls { gap: .35em; }
@@ -434,7 +442,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   #build .menu-button { min-height: 2.1em; padding: .36em; }
   #build small { margin-top: .22em; }
   #codex { padding: .22em; gap: .12em; }
-  .legend { padding: .68em .9em; gap: .56em; }
+  .legend { --inset: .9em; --spacing: .56em; }
   .atlas { grid-template-columns: minmax(0,1fr) clamp(19.5em,36cqw,24em); }
   .node-info { margin-top: .5em; padding-top: .5em; }
   .node-info p { line-height: 1.45; margin-bottom: .44em; }
@@ -447,10 +455,10 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   .scroll { padding: .54em .8em; gap: .3em; }
   .scroll strong { font-size: 1.15em; }
   .buttons { margin-top: .86em; }
-  .map-actions { display: flex; gap: .6em; align-items: center; }
-  .map-actions .row { flex: 1; white-space: nowrap; }
-  .map-actions button { font-size: .86em; padding-inline: .32em; }
-  .map-actions .primary { width: auto; flex: 1; }
+  .map-actions { grid-template-columns: minmax(max-content,1.25fr) minmax(max-content,1fr); gap: .5em; padding-block: .5em .76em; }
+  .map-actions .row { white-space: nowrap; }
+  .map-actions .row button, .map-actions .primary { padding-inline: .32em; font-size: .9em; min-height: 2.92em; }
+  .map-actions .row [data-map="reset"] { flex: 1.25; }
 }
 @container (max-width: 700px) {
   .lobby-band { grid-template-columns: minmax(0,1fr) 23%; gap: .46em 1em; padding: 1.8cqh 2cqw; }
@@ -474,7 +482,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   .cast:last-child { width: max(52px,8.8cqw); }
   .cast:last-child small { font-size: 9px; }
   #automatic { padding: .3em .56em; }
-  .atlas { grid-template-columns: minmax(0,1fr) 44%; }
+  .atlas { grid-template-columns: minmax(0,1fr) max(17.5em,44%); }
   .members .face { display: none; }
   .statline { line-height: 1.32; }
 }
@@ -495,7 +503,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   #actions .primary { min-height: 2.88em; }
   #actions .text-btn { width: auto; }
   #controls { gap: .24em; }
-  .legend { padding: .7em; }
+  .legend { --inset: .7em; }
   .atlas { grid-template-columns: 1fr; grid-template-rows: 52% 48%; }
   .legend { border: 0; border-top: 1px solid var(--edge); }
   .map-tools { flex-direction: row; }

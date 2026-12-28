@@ -22,11 +22,17 @@
         <div class="map-hint">拖动星图 · 滚轮或双指缩放</div>
       </div>
       <aside class="legend"><div class="row spread"><h2 id="panel-title">${preview ? '星图试配' : '门派星图'}</h2><button data-map="close" class="round" aria-label="返回">${CM.icon('close')}</button></div>
-        <div class="row members">${team.map((h,i) => `<button data-member="${i}">${CM.face(CM.heroes[h.index])}${CM.heroes[h.index].school}</button>`).join('')}</div>
-        <div id="readout"></div><div class="map-actions"><div class="row spread"><button data-map="undo">撤回</button><button data-map="reset">清空本门</button></div>
-        <button class="primary" data-map="save">${preview ? '结束试配' : '保存并归阵'}</button></div>
+        <div class="map-scroll">
+          <div class="row members">${team.map((h,i) => `<button data-member="${i}">${CM.face(CM.heroes[h.index])}${CM.heroes[h.index].school}</button>`).join('')}</div>
+          <div id="readout"></div>
+        </div>
+        <div class="map-actions">
+          <div class="row"><button data-map="undo">撤回</button><button data-map="reset">清空本门</button></div>
+          <button class="primary" data-map="save">${preview ? '结束试配' : '保存并归阵'}</button>
+        </div>
       </aside></article>`;
     const root = host.firstElementChild, svg = root.querySelector('#stars'), info = root.querySelector('#readout');
+    const scroller=root.querySelector('.map-scroll');
     function view() {
       const span = 980 / zoom;
       const bound = Math.max(0, 515 - span * .38);
@@ -105,8 +111,7 @@
     function choose(id) {
       selected=id; draw();
       if (zoom>1.7) { cx=hero().nodes[id].x; cy=hero().nodes[id].y; view(); }
-      const aside=root.querySelector('.legend');
-      aside.scrollTop=selected ? aside.scrollHeight : 0;
+      scroller.scrollTop=selected ? scroller.scrollHeight : 0;
     }
     function revise(learned,mode=CM.manual) {
       history[slot].push({ learned:drafts[slot], mode:modes[slot] });
