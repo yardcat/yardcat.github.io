@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102629">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>山海镇妖录 · 昆仑山门</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css?v=1.2.0">
+</head>
+<body>
+  <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#fff3b5"/><stop offset=".5" stop-color="#d6a04d"/><stop offset="1" stop-color="#fff1b1"/>
+      </linearGradient>
+
+      <symbol id="shield" viewBox="0 0 32 37">
+        <path d="M16 2 30 7 29 20Q27 29 16 35Q5 29 3 20L2 7Z" stroke="#ffedaf" stroke-width="2" fill="#e5a143"/>
+        <path d="M16 5 27 9 26 20Q24 27 16 31Z" fill="#bf702f"/>
+        <path d="M16 5 6 9 6 19Z" fill="#ffe795"/>
+        <path d="M16 6 26 10 25 19Q23 26 16 30Q9 26 7 19L6 10Z" fill="none" stroke="#ffdf82" stroke-width="1.5"/>
+      </symbol>
+      <symbol id="pause" viewBox="0 0 36 36"><rect x="7" y="4" width="8" height="28" rx="3" fill="url(#gold)"/><rect x="21" y="4" width="8" height="28" rx="3" fill="url(#gold)"/></symbol>
+      <symbol id="cross" viewBox="0 0 32 32"><path d="M6 6 26 26M26 6 6 26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    </defs>
+  </svg>
+  <main id="screen">
+    <section id="stage" aria-label="山海镇妖录">
+      <canvas id="terrace" width="1774" height="887" aria-hidden="true"></canvas>
+      <canvas id="battle" width="1774" height="887" aria-hidden="true"></canvas>
+      <div id="tiles" role="group" aria-label="四行八列战场，左四列可以布阵"></div>
+      <header class="hud">
+        <div class="left">
+          <button id="title" type="button" aria-label="昆仑山门，查看玩法"></button>
+          <button id="qi" class="plate" type="button"><i class="gem" aria-hidden="true"></i>灵气 <b id="count">0</b></button>
+          <button id="ward" type="button" class="plate" aria-label="镇妖碑">
+            <svg aria-hidden="true"><use href="#shield"/></svg>
+            <svg aria-hidden="true"><use href="#shield"/></svg>
+            <svg aria-hidden="true"><use href="#shield"/></svg>
+          </button>
+        </div>
+        <div class="middle">
+          <button id="wave" type="button" aria-label="查看本波敌情"><span id="waveLabel"></span></button>
+          <div class="track" aria-hidden="true"><span id="progress"></span><i></i><i></i></div>
+        </div>
+        <div class="right">
+          <button id="speed" class="plate" type="button" aria-label="切换战斗速度">1×</button>
+          <button id="menu" class="plate" type="button" aria-label="暂停及选项"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+        </div>
+      </header>
+      <div id="toast" role="status" aria-live="polite" hidden></div>
+      <nav class="dock" aria-label="英雄和战斗指令">
+        <button type="button" id="compass" class="seal" aria-label="阵法与守山要诀"><span>阵法</span></button>
+        <div id="party" role="group" aria-label="选择英雄"></div>
+        <div class="orders">
+          <button type="button" id="detail" class="seal"><span>附灵</span></button>
+          <button type="button" id="command" class="seal"><span>开战</span></button>
+        </div>
+      </nav>
+      <footer><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a></footer>
+      <div id="loading" role="status"><strong>山海镇妖录</strong><span>正在开启昆仑山门…</span></div>
+    </section>
+  </main>
+  <dialog id="panel" aria-labelledby="panelTitle">
+    <header>
+      <h2 id="panelTitle"></h2>
+      <button type="button" data-do="close" class="close" aria-label="关闭"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    </header>
+    <div id="content"></div>
+  </dialog>
+  <script type="module" src="./game.js?v=1.2.0"></script>
+</body>
+</html>
