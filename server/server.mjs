@@ -28,6 +28,7 @@ import { onRequest as comments } from './api/comments.js';
 import { onRequest as pond, subscribePond } from './api/pond.js';
 import { onRequest as teacherRank } from './api/teacher.js';
 import { onRequest as survivalRank } from './api/survival.js';
+import { onRequest as legendRank, MAX_REPORT_BYTES } from './api/legend.js';
 import { createFileKv } from './file-kv.js';
 import { createAdminHandler } from './admin/admin.mjs';
 
@@ -53,6 +54,7 @@ const routes = new Map([
   ['/api/pond', pond],
   ['/api/teacher/leaderboard', teacherRank],
   ['/api/survival/leaderboard', survivalRank],
+  ['/api/legend/leaderboard', legendRank],
 ]);
 
 const MIME = {
@@ -115,6 +117,13 @@ const SURVIVAL_ASSETS = new Set([
   '/survival/icons.svg', '/survival/icons-ui.svg', '/survival/rooms.svg',
   '/survival/bunker.svg', '/survival/bunker-cast.svg', '/survival/event-scenes.svg',
 ]);
+// 配置工坊、草稿、备份和设计文档只在本地使用。
+const LEGEND_ASSETS = new Set([
+  '/legend', '/legend/', '/legend/index.html', '/legend/style.css', '/legend/game.js',
+  '/legend/ui.js', '/legend/scene.js', '/legend/records.js', '/legend/rules.mjs', '/legend/engine.mjs',
+  '/legend/art/pass.webp', '/legend/art/title.webp', '/legend/art/court.webp',
+  '/legend/art/faces.webp', '/legend/art/heroes.webp', '/legend/art/army.webp', '/legend/art/dawn.webp',
+]);
 const NEWBEE_ASSETS = new Set([
   '/newbee', '/newbee/', '/newbee/index.html',
   '/newbee/style.css', '/newbee/game.js', '/newbee/rules.mjs',
@@ -171,6 +180,7 @@ function isPublic(pathname) {
   if (QUEQUE_ASSETS.has(pathname)) return true;
   if (FARM_ASSETS.has(pathname)) return true;
   if (SURVIVAL_ASSETS.has(pathname)) return true;
+  if (LEGEND_ASSETS.has(pathname)) return true;
   if (NEWBEE_ASSETS.has(pathname)) return true;
   if (POND_ASSETS.has(pathname)) return true;
   if (['/zen', '/zen/', '/zen/index.html'].includes(pathname)) return true;
@@ -324,7 +334,8 @@ async function handleRequest(req, res, mahjongOnly = false) {
         });
         return res.end();
       }
-      const request = await toWebRequest(req);
+      const maxBytes = handler === legendRank ? MAX_REPORT_BYTES : Infinity;
+      const request = await toWebRequest(req, undefined, maxBytes);
       const response = await handler({ request, kv });
       return await sendWebResponse(res, response, headOnly);
     }
@@ -344,6 +355,10 @@ async function handleRequest(req, res, mahjongOnly = false) {
 
     return await serveStatic(req, res, staticPath, headOnly);
   } catch (error) {
+    if (error instanceof RangeError && !res.headersSent && pathname.startsWith('/api/legend/')) {
+      res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' });
+      return res.end(JSON.stringify({ error: '守关记录过长。' }));
+    }
     console.error(`${req.method} ${pathname} 失败`, error);
     if (!res.headersSent) {
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
