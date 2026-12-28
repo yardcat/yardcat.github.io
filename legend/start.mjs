@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.webp': 'image/webp' };
-const entries = new Set(['index.html', 'style.css', 'engine.mjs', 'scene.js', 'ui.js', 'game.js']);
+const entries = new Set(['index.html', 'style.css', 'engine.mjs', 'hero-frames.js', 'scene.js', 'ui.js', 'game.js']);
 const port = Number(process.argv[2] || process.env.PORT || 8787);
 const server = createServer(async (request, response) => {
   const path = request.url.split('?')[0];

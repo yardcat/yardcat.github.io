@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#102224">
+  <meta name="theme-color" content="#fff1cf">
   <title>长明 · 雁回关</title>
-  <link rel="stylesheet" href="style.css?v=3.1.3">
-  <script defer src="engine.mjs?v=3.1.3"></script>
-  <script defer src="scene.js?v=3.1.3"></script>
-  <script defer src="ui.js?v=3.1.3"></script>
-  <script defer src="game.js?v=3.1.3"></script>
+  <link rel="stylesheet" href="style.css?v=4.1.0">
+  <script defer src="engine.mjs?v=4.1.0"></script>
+  <script defer src="hero-frames.js?v=4.1.0"></script>
+  <script defer src="scene.js?v=4.1.0"></script>
+  <script defer src="ui.js?v=4.1.0"></script>
+  <script defer src="game.js?v=4.1.0"></script>
 </head>
 <body>
   <main id="stage" class="preview">
@@ -20,6 +21,7 @@
       <symbol id="i-mute" viewBox="0 0 32 32"><path d="M4 12h6l7-6v20l-7-6H4zM22 12l7 8m0-8-7 8"/></symbol>
       <symbol id="i-full" viewBox="0 0 32 32"><path d="M13 6H6v7m13-7h7v7M6 19v7h7m6 0h7v-7"/></symbol>
       <symbol id="i-back" viewBox="0 0 32 32"><path d="M12 5v7H5m15-7v7h7M5 20h7v7m8 0v-7h7"/></symbol>
+      <symbol id="i-boat" viewBox="0 0 32 32"><path d="M2 21h28l-5 6H8zM15 3v18M12 6 5 17h7zM18 5q9 5 9 12h-9z" fill="#fff3b1"/><path d="M5 30q4-2 8 0t8 0q3-2 6 0"/></symbol>
       <symbol id="i-book" viewBox="0 0 32 32"><path d="M4 6q7-2 12 3 5-5 12-3v19q-7-2-12 2-5-4-12-2zM16 9v18M8 12l4 1m-4 4 4 1m8-5 4-1m-4 6 4-1"/></symbol>
       <symbol id="i-stop" viewBox="0 0 32 32"><path stroke-width="5" d="M11 7v18M21 7v18"/></symbol>
       <symbol id="i-close" viewBox="0 0 32 32"><path d="m7 7 18 18M7 25 25 7"/></symbol>
@@ -54,8 +56,13 @@
       </div>
       <div class="clock glass"><b id="timer"></b><span id="tally"></span></div>
       <div id="danger"><div id="boss" hidden><span id="boss-name"></span><div class="bar"><i id="boss-fill"></i></div></div><strong id="warning" hidden></strong></div>
+      <div id="streak" hidden><b></b> 连斩<i></i></div>
       <div id="party" class="row"></div>
-      <div id="build"><button class="menu-button row" data-do="tree"><svg class="icon"><use href="#i-map"/></svg>星图 <b id="points"></b></button><small id="lv"></small><div class="bar"><i id="xp-fill"></i></div></div>
+      <div id="tactics">
+        <div id="build"><button class="menu-button row" data-do="tree"><svg class="icon"><use href="#i-map"/></svg>星图 <b id="points"></b></button><small id="lv"></small><div class="bar"><i id="xp-fill"></i></div></div>
+        <button class="menu-button" id="codex" data-do="codex"><span class="row"><svg class="icon"><use id="codex-icon" href="#i-book"/></svg><b id="duo-title"></b></span><small id="duo-state"></small></button>
+      </div>
+      <div id="duo-flash" role="status" hidden></div>
       <div id="skills" class="row">
         <button id="automatic" data-do="automatic"></button>
         <button id="dash" data-do="dash"><svg class="icon"><use href="#i-dash"/></svg><span id="cd"></span><small>踏风</small></button>

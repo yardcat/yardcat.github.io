@@ -1,0 +1,336 @@
+// 战场、选人和小头像共用同一份线稿。脚底为原点，朝右，100 单位约为一身高。
+(() => {
+  'use strict';
+  const CM = globalThis.ChangMing;
+  const ink = '#35261f', milk = '#fff1c9', gold = '#ffc44b', skin = '#ffce91';
+  const paths = new Map();
+  const tau = 2 * Math.PI;
+  function pens(ctx) {
+    function paint(path, fill, stroke, width) {
+      if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
+      if (stroke) { ctx.lineWidth = width; ctx.strokeStyle = stroke; ctx.stroke(path); }
+    }
+    function shape(data, fill, stroke = ink, width = 3.5) {
+      if (!paths.has(data)) paths.set(data, new Path2D(data));
+      paint(paths.get(data), fill, stroke, width);
+    }
+    function oval(x, y, rx, ry, fill, stroke = null, width = 3.5) {
+      const p = new Path2D();
+      p.ellipse(x, y, rx, ry, 0, 0, tau);
+      paint(p, fill, stroke, width);
+    }
+    function line(x, y, xx, yy, color, width) {
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(xx, yy);
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+    }
+    function at(x, y, angle, draw) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(angle); draw(); ctx.restore();
+    }
+    return { shape, oval, line, at };
+  }
+
+  // 袍色、背光、发色、系带、头像底色
+  const fabrics = [
+    ['#74cfcc','#358e9d','#353243','#f4fbda','#9be0db'],
+    ['#ffba39','#d87729','#6e4336','#bc402b','#ffda79'],
+    ['#a58ae1','#654886','#392d47','#6cf0d8','#cdb7f4'],
+    ['#f797a1','#d7516a','#4a3030','#fff2ce','#ffbdba'],
+    ['#95c454','#4f824c','#69402c','#ffd259','#b9dc85'],
+    ['#f2573e','#b63532','#733334','#ffc645','#ffa35c'],
+  ];
+  // 每列为倾身角、重心横移、下沉、抬膝、主手坐标、兵器角、副手坐标。
+  // 每派各有预备、蓄势、出手、命中、越过目标和回势，帧间按实际时间补间。
+  const forms = [
+    // 武当提腕挑剑
+    [[0,0,0,0,21,5,-44,-18,7],[-12,-5,4,10,8,11,-102,-24,2],[-4,-3,6,7,14,13,-60,-19,-4],
+      [13,12,-3,0,34,-6,-13,-26,7],[17,15,-5,2,31,-15,-36,-23,13],[5,5,-2,4,26,-10,-63,-14,9]],
+    // 少林抡杖，落地时压低膝盖
+    [[-3,0,0,0,20,3,-72,-14,8],[-14,-6,3,10,-15,-15,-113,19,-9],[-8,-3,-9,16,13,-22,-79,22,0],
+      [19,7,7,0,25,4,16,12,-1],[13,8,10,0,22,7,18,10,2],[2,1,4,0,23,4,-26,-10,6]],
+    // 唐门收肩，腾身甩镖
+    [[-5,0,0,0,17,4,-24,-17,8],[-21,-5,6,4,-18,-3,-89,22,2],[-12,-3,-4,12,-9,-16,-73,21,4],
+      [15,9,-9,13,35,-10,-7,-21,3],[20,12,-4,5,32,0,8,-24,14],[8,5,4,0,18,8,33,-13,9]],
+    // 峨眉翻袖推掌
+    [[0,0,0,0,20,4,-32,-18,1],[-8,-5,3,8,5,-2,-64,14,9],[-14,-4,-3,12,10,-14,-79,-12,12],
+      [9,9,-6,2,32,-8,-17,-25,-14],[14,11,-2,0,34,-3,-6,-18,-20],[-3,3,3,2,22,6,-22,-20,5]],
+    // 丐帮错步横扫
+    [[8,0,0,0,19,9,18,-15,0],[0,-4,7,5,-21,4,161,18,-6],[-8,-5,9,9,-5,16,111,21,-7],
+      [18,9,4,0,31,5,4,-23,1],[7,14,1,3,27,-5,-24,-26,-9],[-7,4,4,0,12,3,-68,-15,-5]],
+    // 明教蹬地送令
+    [[4,0,0,0,20,5,-26,-14,8],[-16,-7,4,10,-12,5,-53,18,-7],[-9,-9,7,8,-7,7,-20,24,-3],
+      [18,16,-2,0,35,-4,-16,-23,7],[22,18,4,0,36,-1,-12,-19,14],[4,6,3,2,23,7,-35,-17,5]],
+  ];
+  const times = [0, .16, .26, CM.CONTACT, .46, .69, 1];
+  function pose(index, phase) {
+    const seq = forms[index];
+    if (phase < 0 || phase >= 1) return seq[0];
+    let k = 0;
+    while (phase > times[k+1]) k++;
+    const a = seq[k], b = seq[k+1] || seq[0];
+    const t = (phase-times[k]) / (times[k+1]-times[k]);
+    const mix = k === 2 ? t*t : t*t*(3-2*t);
+    return a.map((v, i) => v + (b[i]-v)*mix);
+  }
+
+  function illustrator(ctx) {
+    const { shape: d, oval: o, line, at } = pens(ctx);
+    // 发髻、花钗和发带保持大轮廓，即使缩小也能认出各派。
+    function head(i, blink, force, sway) {
+      const [cloth, dark, hair, trim] = fabrics[i];
+      const face = i === 4 || i === 1 ? '#f7b978' : skin;
+      if (i === 0 || i === 5) {
+        at(-10,-16,sway,()=>{
+          d('M2 1Q-21-16-25 4Q-29 16-38 13Q-30 28-16 16L-18 22Q-4 19 2 1Z',hair);
+          d('M-6 0Q-17-4-19 7',null,'#fff1c944',3);
+          d('M-3-4Q-24-9-34 3L-24 2L-25 8L-2 1Z',cloth,ink,2.6);
+        });
+      }
+      if (i === 0 || i === 3) {
+        o(-5,-21,10,9,hair,ink);
+        d('M-16-21L6-23L8-17L-15-14Z',i===0?gold:cloth,ink,2.6);
+      }
+      if (i === 2) for (const side of [-1,1]) {
+        o(16*side,-14,8,9,hair,ink); o(17*side,-13,3,3,trim);
+      }
+      if (i === 3) {
+        d('M-17-9Q-26 8-21 25Q-12 20-10 5M14-6Q24 6 20 23L12 15',hair);
+      }
+      o(0,0,21,20,face,ink);
+      d('M-17 0Q-12 18 13 13Q-8 27-18 8Z','#dd785c65',null);
+      if (i === 1) {
+        d('M-13-9Q-9-15-3-15',null,'#ffe8ae',3);
+        for (let j=-1;j<=1;j++) o(5+j*5,-10,1.6,1.6,'#a15132');
+      } else if (i === 4) {
+        d('M-20 4Q-30-6-23-13L-28-15Q-21-23-13-20L-15-26L-2-22Q8-29 16-19L24-20L20-12L25-6L15-7L12-13Q4-5-5-5L-5-10L-14-3L-15 6Z',hair);
+        d('M-21-9Q1-18 21-13L22-8Q1-12-20-2Z',cloth,ink,2.5);
+        d('M-19-7L-30-11L-27-4L-35 0L-20 0Z',trim,ink,2.4);
+      } else {
+        d('M-20 5C-28-21-8-27 5-23Q24-22 22-2L14-10L15-5Q5-7 2-14Q0-7-10-4L-9-10Q-14-5-15 6Z',hair);
+        d('M-14-12Q-11-17-6-17',null,'#ffffff50',3.3);
+        if (i === 5) d('M-18-6Q1-13 21-10L22-6L9-6L6-1L2-6L-17-1Z',gold,ink,2.4);
+        if (i === 2) d('M-20-6L-13-16L-6-10L-12-4Z',trim,ink,2.4);
+        if (i === 3) {
+          for (let j=0;j<5;j++) o(-15+Math.sin(j*tau/5)*5,-12+Math.cos(j*tau/5)*5,4,4,'#ff99aa',ink,1.6);
+          o(-15,-12,3.5,3.5,gold);
+        }
+      }
+      d('M-16 2Q-24-4-23 5Q-22 10-15 10',face,ink,2.7);
+      for (const a of [-4,13]) {
+        o(a+(a<0?-4:3),8,4,2.6,'#ed8162');
+        if (blink) line(a-2,4,a+2,3,ink,2.9);
+        else line(a,1,a,5,ink,3.8);
+        if (force) line(a-3,a<0?-4:-2,a+3,a<0?-2:-4,ink,2.4);
+      }
+      if (i===2) d('M-12 8Q6 12 20 6Q19 18 5 20Q-7 19-12 8Z',dark,ink,2.2);
+      else if (force) o(5,12,3,3,'#a8442f',ink,2);
+      else if (i===4 || i===1) d('M0 10Q6 12 11 9Q6 20 0 10Z','#d86249',ink,2);
+      else d('M1 11Q5 15 9 10',null,ink,2.4);
+    }
+    function weapon(i, force) {
+      if (i === 0) {
+        d('M0-3L36-4L48 0L36 4H0Z','#b5f1f0');
+        d('M8 0L40 0L33-2L8-2Z','#fff',null);
+        d('M-8-2H3V2H-8ZM4-8H9V8H4Z',gold,ink,2.6);
+      } else if (i === 1 || i === 4) {
+        const color = i===1 ? '#e69b45' : '#8abd53';
+        line(-21,0,45,0,ink,9); line(-21,0,45,0,color,4);
+        for (const x of [-18,16,37]) line(x,-2,x,2,ink,2);
+        if (i===1) {
+          o(43,0,8,7,gold,ink,2.8);o(43,0,3,3,'#603322');
+          o(40,8,3,4,gold,ink,1.8);o(48,7,3,4,gold,ink,1.8);
+        }
+      } else if (i===2 && !force) {
+        d('M2-1L5-10L10-4L19-1L11 3L7 10L4 4L-3 3Z','#91f2df',ink,2.5);
+      } else if (i===5) {
+        d('M-10-4H20L35 0L20 5H-10Z',gold);
+        d('M5-1L13-9L18-4L28-7L24 0L28 7L14 5Z','#ff5839',ink,2.2);
+        d('M11 0L21-2L18 2Z',milk,null);
+      }
+    }
+    function sleeve(x, y, xx, yy, color, trim, palm) {
+      const angle = Math.atan2(yy-y,xx-x), length = Math.hypot(xx-x,yy-y);
+      at(x,y,angle,()=>{
+        ctx.beginPath();ctx.moveTo(0,-7);
+        ctx.quadraticCurveTo(length*.36,-10,length-2,-8);
+        ctx.lineTo(length-2,9);
+        ctx.quadraticCurveTo(1,13,-4,5);ctx.quadraticCurveTo(-8,0,0,-7);
+        ctx.fillStyle=color;ctx.fill();ctx.lineWidth=3.2;ctx.strokeStyle=ink;ctx.stroke();
+        line(length-6,-6,length-6,7,trim,3.5);
+        o(length,0,5,palm?8:5,skin,ink,2.7);
+      });
+    }
+    function leg(x, y, dx, up, color) {
+      const fx=x+dx, fy=-5-up;
+      const knee=x+4+dx*.48;
+      for (const [width,c] of [[14,ink],[8,color]]) {
+        ctx.strokeStyle=c;ctx.lineWidth=width;ctx.beginPath();
+        ctx.moveTo(x,y);ctx.lineTo(knee,(y+fy)/2-1);ctx.lineTo(fx,fy);ctx.stroke();
+      }
+      at(fx,fy,-up*.028,()=>{
+        d('M-6-4H3L9 0Q11 5 5 5H-6Z','#593931',ink,2.8);
+        line(-4,2,6,2,milk,2);
+      });
+    }
+    function hero(i, phase, gait, moving, time, mode) {
+      const [cloth,dark,,trim] = fabrics[i];
+      const [lean,dx,dip,knee,hx,hy,angle,ox,oy] = pose(i,phase);
+      const action = phase>=0 && phase<1;
+      const stride = moving && !action ? Math.sin(gait) : 0;
+      const force = action && phase>.24 && phase<.58;
+      const hop = mode==='ult' && action ? Math.sin(phase*Math.PI)*12 : 0;
+      const lift = dip - hop - Math.abs(stride)*4 + Math.sin(time*3+i)*1.35;
+      const swing = Math.sin(time*4+i)*.09 + stride*.2 + lean*.012;
+      leg(-8,-23+lift,-stride*11-dx*.34,Math.max(0,-stride)*8+hop,dark);
+      leg(9,-23+lift,stride*11+dx*.54,Math.max(0,stride)*8+knee+hop,cloth);
+      at(dx*.64,-38+lift,(lean+Math.abs(stride)*9)*Math.PI/180,()=>{
+        at(-10,-5,swing,()=>{
+          d('M4-5Q-11-10-21-3L-33-3L-26 3L-32 8Q-19 11-9 4L4 4Z',trim,ink,2.7);
+        });
+        sleeve(7,-3,ox-stride*9,oy+stride*4,dark,trim,false);
+        d('M-12-11L9-10Q15-3 13 8L20 19Q2 26-20 19L-14 7Z',cloth);
+        d('M-13 4L-6 9L14 7L17 16L-16 19Z',dark,null);
+        d('M-10-8L4 4L12-8M-15 16L-5 18L-1 14L4 18L14 16',null,trim,3.1);
+        d('M-14 4Q0 7 14 4V10Q0 13-14 10Z','#784238',ink,2);
+        o(5,8,4,4,gold,ink,2);
+        if (i===1) for(let j=-1;j<=1;j++)o(7*j,-2-Math.abs(j)*3,3.5,3.5,'#9a5436',ink,2);
+        at(2,-29, -lean*.009+Math.sin(time*2+i)*.034,()=>{
+          head(i,!action && (time+i*.6)%3.7>3.56,force,swing);
+        });
+        const x=hx+stride*8,y=hy+Math.abs(stride)*3;
+        at(x,y,(angle+stride*12)*Math.PI/180,()=>weapon(i,force));
+        sleeve(-10,0,x,y,cloth,trim,i===3);
+      });
+    }
+
+    // 不同军种共用步态和受击动作，靠坐骑、武器和盔冠辨认身份。
+    function enemy(k, phase, hit, cast, part) {
+      const boss = k >= 5, horse = k===1 || k===6;
+      const fallen = part==='fallen';
+      const coat = ['#945149','#db7145','#586579','#7d5991','#c7863e','#ba4030','#569494','#556284','#d47735','#735087','#a93a40'][k];
+      const trim = boss ? gold : '#ec6345';
+      const step = Math.sin(phase);
+      const bob = Math.abs(step)*4;
+      if (horse && !fallen) {
+        for (let j=-1;j<=1;j+=2) {
+          leg(14*j,-20,j*step*11,Math.max(0,j*step)*7,'#a46135');
+        }
+        at(0,-23-bob,0,()=>{
+          d('M-18-8Q-34-21-39 1Q-31-2-24 6Z','#61382d');
+          d('M-22-7Q-11-15 11-8L15-22L11-32L23-26L32-28L30-21L39-8Q41-1 31 0L23-2L17 12Q-28 19-22-7Z','#c67d45');
+          d('M14-23L19-14L10 0L6-10ZM31-14L38-11Q42-4 35-2L27-3Z','#ffe2ab',ink,2.3);
+          o(26,-17,2.5,3,ink);
+        });
+        if (part==='mount') return;
+      } else {
+        leg(-9,-24,-10*step,Math.max(0,-step)*9,coat);
+        leg(9,-24,10*step,Math.max(0,step)*9,coat);
+      }
+      at(hit*10,-37-bob-(horse&&!fallen?15:0)+cast*5,.17*hit+.08*step-.24*cast,()=>{
+        if(horse)ctx.scale(.81,.81);
+        d('M-13-15H13L20 15Q0 23-18 14Z',coat);
+        d('M-15 4Q1 7 15 4L16 10L-16 9Z','#532f28',ink,2.6);
+        o(4,7,4,4,gold,ink,2);
+        if (boss) d('M-10-6Q-30-9-35 14L-42 19Q-25 24-11 13Z','#cc4c39');
+        at(0,-27,-hit*.16,()=>{
+          o(0,0,22,20,'#613b34',ink);
+          d('M-11-3Q5-7 22-3Q25 11 8 11Q-10 11-11-3Z','#ffcd8b',ink,2.7);
+          for (const x of [0,14]) {
+            line(x-3,x===0?0:2,x+3,x===0?2:0,ink,3.8);
+            if(fallen)line(x-2,4,x+2,-2,ink,2.6);
+          }
+          d('M-17 8Q4 4 20 9Q9 28-12 15Z',coat,ink,2.7);
+          if(fallen && k!==3 && k!==4) return;
+          if (boss || k===2 || horse) {
+            d('M-20-10Q-33-23-8-26Q-2-41 5-26Q23-27 25-5Q8-9-12-6L-17 2L-24 0Z',coat);
+            d('M-17-10L-10-15Q4-11 24-14L25-6L-14-5Z',trim,ink,2.5);
+            d('M1-27Q-4-45-28-33L-37-36Q-29-20-14-28L-5-24Z',trim);
+            if (k===7 || k===10) d('M-12-17Q-23-17-27-29Q-29-8-7-10L1-5L8-10Q28-9 30-29Q22-15 10-17L2-26Z',gold);
+            if (k===5 || k===8) d('M-14-23L2-34L18-22L3-13Z',gold,ink,2.6);
+            if (k===9) d('M-22-11L-29-24L-6-16L2-8L19-19L27-24L24-11L3 0Z',gold);
+          } else if (k===3) {
+            d('M-29-6Q-22-22 4-28L30-8Q2-3-29-6Z','#eba34d');
+            d('M-13-12L0-22L14-12',null,'#98572d',3);
+          } else {
+            d('M-18-14Q-31-23-39-15L-28-9L-39-3L-18-6Z',trim);
+            d('M-22-14Q-10-19 21-12L23-6Q2-9-21-5Z',trim,ink,2.6);
+          }
+        });
+        const reach = 20 + hit*10 - cast*12 - step*4;
+        if (k===4) {
+          o(11,1,17,17,trim,ink);o(14,0,13,14,milk,ink,2.6);
+          o(14,0,6,6,coat);
+          if (!fallen) for (const side of [-1,1]) {
+            const top=14+side*(11-hit*6);
+            line(14-side*6,5,top,-17+hit*10,ink,4);
+            o(top,-17+hit*10,4,4,gold,ink,2.5);
+          }
+        } else if (k===3 || k===8) {
+          if(!fallen) at(reach,1,.12*step,()=>{
+            d('M-5-19Q19-1-5 18L-14 0Z',null,ink,3.5);line(-12,0,13,0,gold,3);
+          });
+        } else if(!fallen || k!==0) {
+          at(reach,2,-.76+hit*1.06-cast*.9,()=>{
+            if (k===5 || k===10) {
+              line(-19,0,49,0,ink,6);
+              d('M24 0Q16-18 6-22L14-24L8-31Q34-28 41 0Z','#e95035');
+              d('M38-5L53 0L38 5Z',gold,ink,2.5);
+            } else {
+              d('M-8 2L34-6Q35 5 8 7H-8Z','#eaeedc');
+              line(6,-5,6,9,ink,5);line(6,-4,6,8,gold,2);
+            }
+          });
+        }
+        sleeve(-9,1,reach,3,coat,trim);
+        if (!fallen && (k===2 || k===7)) {
+          d('M-21-7L-8-11L4-5L1 12L-9 17L-20 10Z','#788da2');
+          d('M-15 2L-9-3L-3 3L-9 9Z',gold,ink,2.2);
+        }
+      });
+    }
+    return { hero, enemy };
+  }
+  function tile(width,height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.lineJoin = ctx.lineCap = 'round';
+    return ctx;
+  }
+  const faces = new Map();
+  function portrait(hero) {
+    const i = hero.index;
+    if (!faces.has(i)) {
+      const ctx = tile(180,180);
+      ctx.fillStyle=fabrics[i][4];ctx.fillRect(0,0,180,180);
+      ctx.translate(90,89);
+      for (let n=0;n<12;n++) {
+        ctx.rotate(tau/12);
+        pens(ctx).shape('M0 0L-14-140H14Z','#fff5d941',null);
+      }
+      ctx.scale(2.48,2.48); ctx.translate(-1,69);
+      illustrator(ctx).hero(i,-1,0,false,0);
+      faces.set(i,ctx.canvas.toDataURL());
+    }
+    return faces.get(i);
+  }
+  function createActors(ctx) {
+    const art = illustrator(ctx);
+    const frames = new Map();
+    // 小兵多时，同一兵种的同一动作只描一次。侠客则逐帧调整关节。
+    function soldier(kind, stride, hit, cast, part) {
+      // 末两格留给失去装备的士兵和独立的坐骑，飞散时只变换位置和转角。
+      const n = part==='fallen' ? 22 : part==='mount' ? 23 :
+        hit>0 ? 12+Math.round(hit*5) : cast>0 ? 18+Math.round(cast*3) : Math.round(stride*12/tau)%12;
+      const key = kind*24+n;
+      if (!frames.has(key)) {
+        const brush = tile(204,168);
+        brush.scale(1.35,1.35);brush.translate(62,120);
+        illustrator(brush).enemy(kind,n<12?n*tau/12:0,n>=12&&n<18?(n-12)/5:0,n>=18&&n<22?(n-18)/3:0,part);
+        frames.set(key,brush.canvas);
+      }
+      ctx.drawImage(frames.get(key),-62,-120,204/1.35,168/1.35);
+    }
+    return { hero:art.hero, soldier };
+  }
+  Object.assign(CM, { pens, portrait, createActors });
+})();
