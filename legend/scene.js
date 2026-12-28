@@ -1,804 +1,397 @@
-import { adjacent, LANES, opposite } from './rules.mjs?v=1.4.0';
-import { FPS, FLIGHT_TICKS, crossed, remainingByLane, skillActive } from './engine.mjs?v=1.5.0';
-import { swings, openingMs, pose, sheetUrl, swingTiming } from './hero-frames.js?v=1.5.0';
-
-export const direction = lane => [Math.sin(Math.PI * lane / 4), -Math.cos(Math.PI * lane / 4)];
-export function seat(lane, radius = 0.273) {
-  const [x, y] = direction(lane);
-  return [50 + 100 * x * radius, 50 + 100 * y * radius];
-}
-export function gate(lane) {
-  const [x, y] = direction(lane);
-  const radius = lane % 2 ? 0.515 : 0.44;
-  return [50 + 100 * x * radius, 50 + 100 * y * radius];
-}
-
-const colors = {
-  shaolin: '#ffd575', wudang: '#6ff4df', tang: '#c295ff',
-  emei: '#ffb3cf', beggar: '#b9ec6d', spear: '#ff804e',
-};
-const tau = Math.PI * 2;
-const clamp = t => Math.max(0, Math.min(1, t));
-const out = t => 1 - (1 - clamp(t)) ** 3;
-const angleOf = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
-const offset = ([x, y], angle, length) => [x + Math.cos(angle) * length, y + Math.sin(angle) * length];
-const durations = {
-  strike: .38, hit: .43, defeat: .36, push: .34, spread: .32, hurt: .56, block: .65,
-  link: .76, shift: .5, split: .82, arrow: .55, summon: .86,
-};
-// 减少动态效果时使用静态立绘和对应的出手点。
-const anchors = [[.4, -.32], [.41, -.36], [.33, -.25], [.34, -.39], [.37, -.4], [.28, -.31]];
-
-function atlas(name) {
-  const img = new Image();
-  img.src = 'art/' + name + '.webp?v=1';
-  return img;
-}
-
-export function createScene(canvas) {
-  const ctx = canvas.getContext('2d');
-  const heroes = atlas('heroes');
-  const army = atlas('army');
-  const sheets = [];
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let w = 1, h = 1, u = 1;
-  let effects = [];
-  let recent = {};
-  let hands = {};
-  let endedAt = null;
-  const pushOffsets = new Map();
-  function resize() {
-    const box = canvas.getBoundingClientRect();
-    w = box.width;
-    h = box.height;
-    u = Math.min(w, h);
-    const scale = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(h * scale);
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  }
-  new ResizeObserver(resize).observe(canvas);
-
-  function spot(lane) {
-    const [x, y] = seat(lane);
-    return [w * x / 100, h * y / 100];
-  }
-  function road(lane, radius) {
-    const [x, y] = direction(lane);
-    return [w * (.5 + radius * x), h * (.5 + radius * y)];
-  }
-  function position(e) {
-    const [dx, dy] = direction(e.lane);
-    const r = (e.lane % 2 ? 0.53 : 0.455) - (e.lane % 2 ? 0.395 : 0.32) * e.progress;
-    // 同一山道错开半步，让密集兵团仍能看清残血和先后。
-    const side = [0, 1, -1, 2, -2][e.id % 5] * .055 * (1 - .44 * e.progress);
-    return [w * (0.5 + dx * r - side * dy), h * (0.5 + dy * r + side * dx)];
-  }
-  function movingPosition(e) {
-    const shift = pushOffsets.get(e.id);
-    return shift ? position({ id: e.id, lane: e.lane, progress: e.progress + shift }) : position(e);
-  }
-
-  function disk(x, y, rx, ry, fill, stroke = '') {
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    if (stroke) {
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = stroke;
-      ctx.stroke();
+// 以 1600 × 900 的画稿绘制关城。山水、城墙和旷野仅在尺寸或底图改变时重绘。
+(() => {
+  'use strict';
+  const CM = globalThis.ChangMing;
+  const tau = Math.PI * 2;
+  const X = x => 288 + 1312 * x / CM.field.right;
+  const Y = y => 472 + 6.35 * y;
+  function landscape(canvas) {
+    const ctx = canvas.getContext('2d');
+    const sky = new Image();
+    sky.onload = paint;
+    sky.src = 'art/pass.webp';
+    const stone = new Image();
+    stone.onload = paint;
+    stone.src = 'art/court.webp';
+    let seed = 1;
+    function rnd() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    function shape(d, fill, stroke, line = 1) {
+      const path = new Path2D(d);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = line; ctx.stroke(path); }
     }
-  }
-  function segment(a, b, color, size) {
-    ctx.beginPath();
-    ctx.moveTo(...a);
-    ctx.lineTo(...b);
-    ctx.lineWidth = size;
-    ctx.strokeStyle = color;
-    ctx.stroke();
-  }
-  function caption(text, x, y, color, size) {
-    ctx.font = 'bold ' + Math.max(11, size) + 'px "PingFang SC", sans-serif';
-    ctx.textAlign = 'center';
-    const margin = Math.min(w / 2, ctx.measureText(text).width / 2 + 3);
-    x = Math.max(margin, Math.min(w - margin, x));
-    y = Math.max(Math.max(11, size) + 2, Math.min(h - 4, y));
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#0a161ddb';
-    ctx.strokeText(text, x, y);
-    ctx.fillStyle = color;
-    ctx.fillText(text, x, y);
-  }
-  function person(img, index, cols, pos, size, flip, dy, shadow = true) {
-    if (!img.complete || !img.naturalWidth) return;
-    const [x, y] = pos;
-    const cell = img.naturalWidth / cols;
-    if (shadow) disk(x, y + size * 0.29, size * 0.35, size * 0.1, '#101c28a0');
-    ctx.save();
-    ctx.translate(x, y + dy);
-    if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(img, index % cols * cell, Math.floor(index / cols) * cell, cell, cell,
-      -size * 0.5, -size * 0.68, size, size);
-    ctx.restore();
-  }
-  function ring(pos, radius, color, flat = 1, width = 1.5, start = 0, arc = tau) {
-    ctx.beginPath();
-    ctx.ellipse(...pos, radius, radius * flat, 0, start, start + arc);
-    ctx.lineWidth = width;
-    ctx.strokeStyle = color;
-    ctx.stroke();
-  }
-  function glow(pos, radius, color) {
-    if (reduced.matches || radius <= 0) return;
-    const light = ctx.createRadialGradient(...pos, 0, ...pos, radius);
-    light.addColorStop(0, color + '9a');
-    light.addColorStop(.4, color + '42');
-    light.addColorStop(1, color + '00');
-    disk(...pos, radius, radius, light);
-  }
-  function shards(pos, radius, p, color, n = 8) {
-    if (reduced.matches) return;
-    for (let i = 0; i < n; i++) {
-      const angle = i * 2.4 + .32;
-      const r = radius * (.55 + (i * 7 % 11) / 22) * out(p);
-      const start = offset(pos, angle, r * (.62 + p * .36));
-      const end = offset(pos, angle, r);
-      const drop = p * p * radius * .42;
-      start[1] += drop;
-      end[1] += drop;
-      segment(start, end, i % 3 ? color : '#fff5cc', Math.max(1, u * .003 * (1 - p)));
+    function box(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+    function dot(x, y, rx, ry, color) {
+      ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, tau); ctx.fillStyle = color; ctx.fill();
     }
-  }
-  // 用同一段二次曲线求笔锋位置、切线和已经走过的弧线，避免飞剑与剑气分离。
-  function trail(a, b, bend, head, span, width, color) {
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const angle = angleOf(a, b);
-    const start = clamp(head - span), end = clamp(head);
-    const height = t => 4 * bend * t * (1 - t);
-    const x = len * end, y = height(end);
-    const cx = len * (start + end) / 2;
-    const cy = height(start) + 2 * bend * (1 - 2 * start) * (end - start);
-    ctx.save();
-    ctx.translate(...a);
-    ctx.rotate(angle);
-    for (const [size, ink] of [[width * 2, color + '42'], [width, color], [width * .3, '#fff7d9']]) {
-      ctx.beginPath();
-      ctx.moveTo(len * start, height(start));
-      ctx.quadraticCurveTo(cx, cy - size, x, y);
-      ctx.quadraticCurveTo(cx, cy + size, len * start, height(start));
-      ctx.fillStyle = ink;
-      ctx.fill();
+    function grad(y, bottom, colors) {
+      const result = ctx.createLinearGradient(0, y, 0, bottom);
+      colors.forEach((c, i) => result.addColorStop(i / (colors.length - 1), c));
+      return result;
     }
-    ctx.restore();
-    const tip = offset(offset(a, angle, x), angle + Math.PI / 2, y);
-    return { tip, angle: angle + Math.atan2(4 * bend * (1 - 2 * end), len) };
-  }
-  function crescent(pos, radius, angle, p, color, span = 2.7) {
-    const end = angle - span * .4 + span * out(p);
-    const start = end - span * (1 - p * .78);
-    ctx.save();
-    ctx.translate(...pos);
-    ctx.scale(1, .79);
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, start, end);
-    ctx.quadraticCurveTo(radius * Math.cos(end) * .67, radius * Math.sin(end) * .67,
-      radius * .79 * Math.cos((start + end) / 2), radius * .79 * Math.sin((start + end) / 2));
-    ctx.arc(0, 0, radius * .79, (start + end) / 2, start, true);
-    ctx.closePath();
-    ctx.fillStyle = color + 'cc';
-    ctx.fill();
-    ring([0, 0], radius * .98, '#fff8c9', 1, Math.max(1.5, u * .004), start + .15, end - start - .15);
-    ring([0, 0], radius * 1.09, color, 1, 1.3, start - .24, (end - start) * .85);
-    ctx.restore();
-  }
-  function petal(pos, angle, r, color) {
-    ctx.save();
-    ctx.translate(...pos);
-    ctx.rotate(angle);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(r * .38, -r * .58, r * .97, -r * .38, r, 0);
-    ctx.bezierCurveTo(r * .82, r * .39, r * .42, r * .45, 0, 0);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.restore();
-  }
-  function flower(pos, r, angle) {
-    for (let i = 0; i < 5; i++) petal(pos, angle + i * tau / 5, r, i % 2 ? '#ff95bd' : '#ffe3ed');
-    disk(...pos, r * .24, r * .24, '#ffdc86');
-  }
-  function hero(s, unit, time, fraction) {
-    const { id, lane } = unit;
-    const base = spot(lane);
-    const art = s.config.heroes[id].art;
-    const size = Math.min(w * .192, h * .219);
-    const move = swings[art];
-    // 试排或上阵后才请求该侠客的图集，加载期间仍能看清阵位。
-    if (!reduced.matches && !sheets[art]) {
-      sheets[art] = new Image();
-      sheets[art].src = sheetUrl(art);
+    function local(x, y, scale, fn) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); fn(); ctx.restore();
     }
-    const sheet = reduced.matches ? null : sheets[art];
-    const action = recent[id]?.lane === lane ? recent[id] : null;
-    const loaded = sheet?.complete && sheet.naturalWidth;
-    const sample = loaded ? pose(s, unit, move, action, time, fraction) : null;
-    const focus = sample?.target || (s.phase === 'battle' && action?.hits[0]);
-    const dx = focus ? position(focus)[0] - base[0] : 0;
-    const flip = Math.abs(dx) > size * .17 ? dx < 0 : direction(lane)[0] < -.02;
-    const sign = flip ? -1 : 1;
-    if (!loaded) {
-      const [x, y] = anchors[art];
-      hands[id] = { lane, pos: [base[0] + size * sign * x, base[1] + size * y] };
-      person(heroes, art, 3, base, size, flip, 0);
-      return;
-    }
-    const frame = sample?.frame ?? 0;
-    const foot = base[1] + size * .29;
-    const unitPx = size * move.scale / 256;
-    const tip = n => [base[0] + sign * (move.tip[n][0] - move.pivot) * unitPx, foot + (move.tip[n][1] - 248) * unitPx];
-    // 暗器离手后，拖尾仍从释放帧的指尖延伸，不能随下一帧的收手动作折返。
-    hands[id] = { lane, pos: tip(4) };
-    disk(base[0], foot, size * .35, size * .1, '#101c28a0');
-    if (frame >= 3 && frame <= 5 && move.name !== 'tang') {
-      ctx.save();
-      ctx.globalAlpha = frame === 4 ? .65 : .32;
-      trail(tip(frame - 1), tip(frame), sign * size * .075, 1, 1, size * .042, colors[id]);
-      ctx.restore();
-    }
-    ctx.save();
-    ctx.translate(base[0], foot);
-    ctx.scale(sign * unitPx, unitPx);
-    ctx.drawImage(sheet, frame % 4 * 256, Math.floor(frame / 4) * 256, 256, 256, -move.pivot, -248, 256, 256);
-    ctx.restore();
-  }
-  function hand(id, lane) {
-    return hands[id]?.lane === lane ? hands[id].pos : spot(lane);
-  }
-  function foe(s, e, pos, size, time) {
-    const def = s.config.enemies[e.kind];
-    const bob = reduced.matches || e.progress === 1 ? 0 : -size * .047 * Math.abs(Math.sin(e.age * .5 + e.id));
-    const foot = [pos[0], pos[1] + size * .26];
-    if (e.slow > s.elapsed) {
-      ring(foot, size * .39, '#bef38c', .36);
-      const bound = s.party.some(h => h.id === 'beggar' && s.config.heroes.beggar.paths[h.path]?.effect === 'bind');
-      if (bound) ring(foot, size * .48, '#e3ff9e', .42, 2.4, time * 5, 4.6);
-    }
-    if (e.twin) ring(foot, size * .44, e.shadow ? '#83deff' : '#cc99ff', .42, 2);
-    person(army, e.shadow ? 11 : def.art, 4, pos, size, pos[0] < w / 2, bob);
-    if (e.kind === 'armor' && skillActive(s, e) && e.armorOff <= s.elapsed) {
-      const cycle = (e.age % Math.round(def.skill.period * FPS)) / Math.round(def.skill.duration * FPS);
-      const center = [pos[0], pos[1] - size * .13];
-      const r = size * .52;
-      disk(...center, r, r, '#89dfff20', '#adf3ff99');
-      for (let i = 0; i < 8; i++) {
-        const a = time * .7 + i * tau / 8;
-        ring(center, r, '#294c68', 1, r * .13, a, .61);
-        ring(center, r * 1.05, '#ffdc95', 1, 1.7, a, .61);
+    function panel(x, y, w, h, color) {
+      box(x, y, w, h, color);
+      for (let i = 0; i < h; i += 13) for (let j = 0; j < w; j += 39) {
+        const start = j - (i / 13 % 2) * 19;
+        const l = x + Math.max(start, 0), width = Math.min(x + w - l, start < 0 ? 19 : 38);
+        box(l, y + i, width, 12, pick(['#ffdaa51c','#fff3ca0a','#03091521','#382c2c12']));
+        box(l, y + i, width, 1, '#ffe4ad26');
       }
-      ring(center, r * .89, '#affaff', 1, 2, -Math.PI / 2, tau * (1 - cycle));
     }
-  }
-  function health(s, e, [x, y], size) {
-    const def = s.config.enemies[e.kind];
-    const width = size * .69;
-    const top = Math.max(7, y - size * .63);
-    const armor = e.kind === 'armor' && skillActive(s, e) && e.armorOff <= s.elapsed;
-    const banner = e.kind === 'banner' && skillActive(s, e);
-    ctx.fillStyle = '#171410';
-    ctx.fillRect(x - width / 2 - 1, top - 1, width + 2, 5);
-    ctx.fillStyle = e.stacks ? '#d2a1fc' : e.slow > s.elapsed ? '#b7ed68' : '#ff6850';
-    ctx.fillRect(x - width / 2, top, width * e.hp / e.max, 3);
-    for (let i = 0; i < e.stacks; i++) disk(x - width / 2 + 3 + i * 6, top + 7, 2.1, 2.1, '#e3b2ff', '#422153');
-    if (s.links[e.lane] <= s.elapsed && crossed(s, e.lane)) {
-      for (const side of [0, 1]) {
-        const mark = e.marks[side];
-        if (mark && s.elapsed - mark.tick <= Math.round(s.config.combat.window * FPS)) {
-          const sign = side ? 1 : -1;
-          const edge = x + sign * (width / 2 + 3);
-          segment([edge, top + 2], [edge + sign * 5, top - 3], '#ffe487', 2);
-          segment([edge, top + 2], [edge + sign * 5, top + 7], '#ffe487', 2);
+    function roof(y, k) {
+      local(0, y, k, () => {
+        shape('M-154 -20 Q-121 -5 -62 -60 L56 -60 Q118 -9 154 -22 L126 7 L-125 7Z', grad(-60, 8, ['#162332','#536165','#243038','#141e26']), '#171d24', 3);
+        for (let i = -24; i <= 24; i++) {
+          const bottom = 3 - (i/24) ** 8 * 21;
+          shape(`M${i * 2.52} -59 Q${i * 4.12} -19 ${i * 6.1} ${bottom}`, null, i % 2 ? '#d7c18d5e' : '#070f1999', 1.6);
         }
-      }
-    }
-    const text = e.shot > e.age ? '架弩 ' + Math.ceil((e.shot - e.age) / FPS) + ' · ' :
-      e.armorOff > s.elapsed ? '破甲 · ' : armor ? '披甲 · ' : banner ? '挥旗 · ' : '';
-    if (text || def.boss || e.kind === 'iron') {
-      caption(text + def.name, x, top < 23 ? y + size * .55 : top - 5, '#fff1d2', u * .021);
-    }
-  }
-  function fire(t) {
-    const x = w * 0.484, y = h * 0.39;
-    const light = ctx.createRadialGradient(x, y, 0, x, y, u * 0.17);
-    light.addColorStop(0, '#ffe18a78');
-    light.addColorStop(1, '#ff912300');
-    disk(x, y, u * 0.17, u * 0.17, light);
-    if (reduced.matches) return;
-    for (let i = 0; i < 19; i++) {
-      const q = ((t * (0.33 + (i % 3) * 0.06) + i * 0.23) % 1);
-      const d = (1 - q) * u * 0.0033;
-      disk(x + Math.sin(t * 2 + i) * u * (0.02 + q * 0.05), y - u * 0.2 * q, d, 1.8 * d, '#ffe491');
-    }
-  }
-  function blade(tip, angle, length, color, dart = false) {
-    ctx.save();
-    ctx.translate(...tip);
-    ctx.rotate(angle);
-    const edge = Math.max(2, length * (dart ? .2 : .086));
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(-length * (dart ? .71 : .25), -edge);
-    ctx.lineTo(-length, dart ? 0 : -edge * .67);
-    ctx.lineTo(-length, dart ? 0 : edge * .67);
-    ctx.lineTo(-length * (dart ? .71 : .25), edge);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.strokeStyle = '#fff9de';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    segment([0, 0], [-length, 0], '#fffde4', 1.3);
-    if (!dart) {
-      segment([-length, -edge * 2], [-length, edge * 2], '#f9ca72', Math.max(2, edge * .77));
-      segment([-length, 0], [-length * 1.28, 0], '#ebae5c', Math.max(2, edge * .7));
-    }
-    ctx.restore();
-  }
-  function flying(s, fraction) {
-    // 直接读取尚未命中的招式，倍速、暂停、读档、飞行中换位都沿用引擎的时刻和原阵位。
-    for (const shot of s.shots) {
-      if (shot.target.hp <= 0) continue;
-      const id = shot.h.id;
-      const color = colors[id];
-      const a = hand(id, shot.origin), b = movingPosition(shot.target);
-      const p = reduced.matches ? .73 : clamp(1 - (shot.due - s.elapsed - fraction) / FLIGHT_TICKS);
-      const side = a[0] > w / 2 ? -1 : 1;
-      if (id === 'wudang') {
-        const one = shot.fx === 'one';
-        const count = shot.blades;
-        for (let j = 0; j < count; j++) {
-          const fan = (j - (count - 1) / 2) * Math.min(.046, .18 / count);
-          const bend = u * (fan + (shot.fx === 'rain' ? (shot.target.id % 2 ? .067 : -.067) : -.02 * side));
-          const { tip, angle } = trail(a, b, bend, p, .72, u * (one ? .021 : .007), color);
-          if (one) glow(tip, u * .066, color);
-          blade(tip, angle, u * (one ? .115 : .052), color);
+        shape('M-158 -30 Q-152 -5 -118 0 Q0 10 118 0 Q152 -5 158 -30 L148 -23 Q126 -4 85 -6 L-85 -6 Q-126 -4 -148 -23Z', '#222325', '#dfb574', 2);
+        shape('M-80 -77 Q-77 -60 -51 -65 L51 -65 Q77 -60 80 -77 L72 -57 L-72 -57Z', '#343537', '#d9af70', 2);
+        box(-113, 5, 226, 8, '#462822'); box(-111, 6, 222, 2, '#ab633c');
+        for (let i = -100; i <= 100; i += 20) {
+          box(i - 6, 11, 12, 5, '#1d2224'); box(i - 3, 12, 6, 3, '#d4a267');
         }
-      } else if (id === 'tang') {
-        const { tip, angle } = trail(a, b, side * u * .017, p, .53, u * .009, color);
-        blade(tip, angle, u * .048, color, true);
-      } else {
-        const bend = side * u * .094;
-        trail(a, b, bend * .72, p, .8, u * .006, '#ffebe7');
-        const { tip, angle } = trail(a, b, bend, p, .94, u * .016, color);
-        flower(tip, u * .023, angle + p * 3);
-        if (!reduced.matches) {
-          for (let j = 0; j < 4; j++) petal(offset(tip, j * 2 + p, u * .039), angle + j, u * .018, color);
+        for (const x of [-135,135]) {
+          box(x - 1, 0, 2, 26, '#302b22'); dot(x, 26, 4, 6, '#d9b573');
         }
-      }
+      });
     }
-  }
-  function strike(f, p) {
-    const a = hand(f.id, f.lane), b = position(f.hits[0]);
-    const angle = angleOf(a, b);
-    const color = colors[f.id];
-    const q = out(p * 2.6);
-    if (f.id === 'shaolin') {
-      const radius = Math.min(u * .165, Math.max(u * .084, Math.hypot(b[0] - a[0], b[1] - a[1])));
-      const pivot = offset(b, angle, -radius * .87);
-      trail(a, b, u * .027, q, .81, u * .008, color);
-      crescent(pivot, radius, angle, p, color);
-      if (f.fx === 'quake') {
-        for (const d of [1, 7, 0]) {
-          const lane = (f.lane + d) % 8;
-          const end = road(lane, .45);
-          trail(a, end, 0, out(p * 1.7), .74, u * .012, color);
-          ring(road(lane, .32), u * (.02 + .09 * out(p)), '#ffe69f', .53, 2);
+    function lantern(x, y, k) {
+      local(x, y, k, () => {
+        box(-1, -25, 2, 44, '#4d2820'); box(-2, 12, 4, 16, '#c25326');
+        const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 41);
+        g.addColorStop(0, '#ffb840be'); g.addColorStop(1, '#ff741000');
+        box(-42, -42, 84, 84, g);
+        dot(0, 0, 11, 15, '#c34719'); dot(0, 0, 8, 13, '#ff9e36'); dot(0, -1, 4, 12, '#ffdc81');
+        for (const y of [-15,-8,0,8,14]) box(-9, y, 18, y % 2 ? 3 : 1, '#782c1bba');
+      });
+    }
+    function tower(x, y, k, gate) {
+      local(x, y, k, () => {
+        panel(-128, -145, 256, 154, grad(-145, 0, ['#242933','#67635a','#282f34']));
+        shape('M-140 0 L-130 -141 H-103 L-110 0 M140 0 L130 -141 H103 L110 0', '#252d32', '#93836b', 2);
+        shape('M-64 3 V-51 A64 64 0 0 1 64 -51 V3Z', '#0c171a', '#b29567', 6);
+        shape('M-49 3 V-50 A49 49 0 0 1 49 -50 V3Z', '#572920', '#1c1d1e', 4);
+        for (let i = -40; i <= 40; i += 10) {
+          box(i-1, -50-Math.sqrt(2100-i*i), 2, 50+Math.sqrt(2100-i*i), '#1a181ba8');
+          if (i && !(i % 20)) for (let j = -62; j < 0; j += 16) dot(i,j,2.6,2.6,'#c38a48');
         }
-      }
-    } else if (f.id === 'beggar') {
-      const pivot = offset(b, angle, -u * .046);
-      crescent(pivot, u * .062, angle - .47, p, color, f.fx === 'push' ? 4.8 : 3.2);
-      trail(a, b, -u * .045, q, 1, u * .01, color);
-      for (let i = 0; i < 5; i++) {
-        const turn = angle + i * 1.27 + 2.4 * p;
-        petal(offset(pivot, turn, u * (.05 + p * .052)), turn + 1.4, u * .028, color);
-      }
-    } else if (f.id === 'spear') {
-      const distance = pos => Math.hypot(pos[0] - a[0], pos[1] - a[1]);
-      const targets = f.hits.map(position);
-      const points = f.fx === 'thrust' ? targets : [targets.reduce((far, v) => distance(v) > distance(far) ? v : far)];
-      for (const [i, point] of points.entries()) {
-        const delay = i * f.repeat * f.rate / (1000 * f.duration);
-        if (p < delay) continue;
-        const end = offset(point, angleOf(a, point), u * .058);
-        const progress = out((p - delay) * 3.9);
-        const { tip, angle: dir } = trail(a, end, 0, progress, 1, u * (f.fx === 'thrust' ? .026 : .014), color);
-        trail(a, tip, (i ? -1 : 1) * u * .028, 1, 1, u * .006, '#ffd170');
-        blade(tip, dir, u * .068, '#ffb559', true);
-      }
-    } else if (f.id === 'emei') {
-      const radius = u * (.035 + .055 * out(p));
-      for (let j = 0; j < 6; j++) {
-        const turn = j * tau / 6 + p;
-        petal(offset(a, turn, radius), turn + 1.5, u * .026, color);
-      }
-    } else if (f.id === 'wudang' && f.fx === 'one') {
-      ring(a, u * (.031 + .076 * out(p)), '#b1ffec', .72, 2);
-    }
-  }
-  function impact(f, p) {
-    const pos = position(f.hit), color = colors[f.id];
-    const burst = f.source === 'burst';
-    const tick = f.source === 'poison' || f.source === 'fire';
-    if (!reduced.matches) {
-      if (f.from) trail(position(f.from), pos, u * .044, 1, 1, u * .009, color);
-      shards(pos, u * (burst ? .14 : tick ? .036 : .071), p, color, burst ? 14 : tick ? 3 : 6);
-      if (f.id === 'emei') flower(pos, u * .036 * (1 - p), p * 3);
-      if (burst) {
-        glow(pos, u * .1, color);
-        ring(pos, u * .104 * out(p), '#edb3ff', .69, 2);
-        for (let i = 0; i < 6; i++) {
-          const a = i * tau / 6 + p;
-          blade(offset(pos, a, u * .088 * out(p)), a, u * .045, color, true);
+        box(-2,-98,4,99,'#191718');
+        for (const side of [-1,1]) {
+          ctx.beginPath(); ctx.arc(13 * side, -41, 7, 0, tau); ctx.strokeStyle = '#ddab60'; ctx.lineWidth = 2.6; ctx.stroke();
         }
-      }
-    }
-  }
-  function amounts(time) {
-    // 同一目标的多次命中分列，持续伤害给直接命中和绝学留出位置。
-    let left = u < 500 ? 9 : 18;
-    const occupied = new Set();
-    for (let i = effects.length - 1; i >= 0; i--) {
-      const f = effects[i];
-      if (f.type !== 'hit') continue;
-      const burst = f.source === 'burst';
-      const tick = f.source === 'poison' || f.source === 'fire';
-      if (tick && (reduced.matches || f.slot > 0 || left < 6)) continue;
-      const column = f.hit.id * 3 + f.slot;
-      if (!burst && (left <= 0 || occupied.has(column))) continue;
-      if (!burst) occupied.add(column);
-      left--;
-      const [x, y] = position(f.hit);
-      const p = clamp((time - f.time) / f.duration);
-      const dx = f.slot ? (f.slot % 2 ? -1 : 1) * Math.max(18, u * .04) : 0;
-      const sign = y < u * .19 ? 1 : -1;
-      const rise = reduced.matches ? 0 : p * .058;
-      const distance = (burst ? .156 : f.slot ? .112 : .079) + rise;
-      ctx.save();
-      ctx.globalAlpha = reduced.matches ? 1 : Math.min(1, 3 * (1 - p));
-      caption((burst ? '断脉 −' : '') + f.value, x + dx, y + sign * u * distance,
-        colors[f.id], u * (burst ? .032 : tick ? .018 : .024));
-      ctx.restore();
-    }
-  }
-  function combo(f, p) {
-    const join = position(f.hit);
-    const q = reduced.matches ? 1 : out(p / .31);
-    for (const [i, d] of [7, 1].entries()) {
-      const a = spot((f.lane + d) % 8);
-      const sign = i ? 1 : -1;
-      const head = reduced.matches ? 1 : Math.min(2, q + Math.max(0, p - .32) * 2.8);
-      const { tip } = trail(a, join, sign * u * .046, head, 1, u * .017, '#ffdc71');
-      if (p < .37) {
-        ring(a, u * (.048 + q * .044), colors[f.wings[i]], .61, 2);
-        glow(tip, u * .044, '#ffda65');
-      }
-    }
-    if (q < .92) return;
-    const hit = reduced.matches ? .35 : clamp((p - .17) / .83);
-    glow(join, u * .124 * (1 - hit), '#ffe29a');
-    ring(join, u * (.043 + .086 * out(hit)), '#ffedac', .77, 2);
-    shards(join, u * .156, hit, '#ffdb73', 14);
-    for (const sign of [-1, 1]) {
-      const dir = -Math.PI / 2 + sign * .73;
-      blade(offset(join, dir, u * .054), dir, u * .083, '#ffd16b');
-    }
-    for (const target of f.hits) {
-      const targetPos = position(target);
-      ring(targetPos, u * (.017 + .045 * out(hit)), '#ffdc73', .58, 1.7);
-      if (target.id !== f.hit.id) trail(join, targetPos, u * .028, 1, 1, u * .009, '#ffde87');
-    }
-    const label = '合招' + (f.hits.length > 1 ? ' · ' + f.hits.length + '人' : '');
-    const up = join[1] > .18 * h;
-    caption(label, join[0], join[1] + (up ? -1 : 1) * u * (.09 + hit * .056), '#ffe998', u * .039);
-  }
-  function wards(s, time) {
-    const emei = s.party.find(h => h.id === 'emei');
-    const style = emei && s.config.heroes.emei.paths[emei.path]?.effect;
-    if (s.shield > 0) {
-      const lotus = style === 'lotus';
-      disk(w * .485, h * .479, w * .144, h * .162, '#94ffe610', lotus ? '#ffb7d6' : '#9bfdecc7');
-      if (lotus) for (let i = 0; i < 8; i++) {
-        const angle = i * tau / 8 + time * .28;
-        flower([w * (.485 + .144 * Math.cos(angle)), h * (.479 + .162 * Math.sin(angle))], u * .014, angle);
-      }
-    }
-    if (style !== 'haste') return;
-    for (const ally of s.party.filter(h => adjacent(h.lane, emei.lane))) {
-      const from = spot(emei.lane), to = spot(ally.lane);
-      const bend = (ally.lane + 1) % 8 === emei.lane ? u * .051 : -u * .051;
-      ctx.save();
-      ctx.globalAlpha = .6;
-      const { tip, angle } = trail(from, to, bend, reduced.matches ? 1 : .1 + (time * .74) % 1, .52, u * .009, colors.emei);
-      petal(tip, angle, u * .021, '#ffe1f2');
-      ctx.restore();
-    }
-  }
-  function flames(lane, time) {
-    const end = lane % 2 ? .53 : .455;
-    const a = road(lane, .135), b = road(lane, end);
-    segment(a, b, '#9e251c78', u * .057);
-    segment(a, b, '#ff812b88', u * .031);
-    for (let i = 0; i < 13; i++) {
-      const phase = time * 6 + i * 4.6;
-      const root = road(lane, .135 + (end - .135) * i / 12);
-      const angle = -Math.PI / 2 + .39 * Math.sin(phase);
-      const height = u * (.032 + .012 * Math.cos(phase * 1.7));
-      root[0] += Math.sin(i * 9) * u * .019;
-      petal(root, angle, height, '#ff6227e0');
-      petal(root, angle + .22, height * .64, '#ffe480');
-      if (!reduced.matches) disk(...offset(root, angle, height * 1.35), 1.3, 1.8, '#ffd583');
-    }
-  }
-  function rally(e, time) {
-    const start = road(e.lane, e.lane % 2 ? .52 : .46);
-    const end = road(e.lane, .135);
-    const angle = angleOf(start, end);
-    segment(start, end, '#e34c2f46', u * .071);
-    for (let i = 0; i < 5; i++) {
-      const pos = road(e.lane, .43 - .28 * ((time * .73 + i / 5) % 1));
-      for (const side of [-1, 1]) {
-        segment(offset(pos, angle + side * 2.16, u * .031), pos, '#ffca6f', Math.max(2, u * .005));
-      }
-    }
-    ring(position(e), u * .093, '#ffab56', .59, 2);
-  }
-  function telegraph(s, wind, defended, fraction, time) {
-    if (!wind && !s.aim) return;
-    const lane = wind ? opposite(wind.lane) : s.aim.lane;
-    const ticks = wind ? wind.stage - wind.age : s.aim.due - s.elapsed;
-    const windup = s.config.enemies[wind ? 'wind' : 'bow'].skill.windup;
-    const left = clamp((ticks - fraction) / (windup * FPS));
-    const color = wind ? '#acdcff' : defended ? '#94ffdf' : '#ff9b59';
-    const target = spot(lane);
-    const r = u * (.068 + .05 * left);
-    ring(target, r, '#0c1525c4', .78, 4);
-    ring(target, r, color, .78, 2.5, -Math.PI / 2, tau * left);
-    for (let i = 0; i < 4; i++) {
-      const a = i * tau / 4 + time * 1.3;
-      const mark = [target[0] + r * Math.cos(a), target[1] + r * .78 * Math.sin(a)];
-      segment(mark, offset(mark, a, u * .018), color, 2);
-    }
-    if (wind) {
-      const to = position({ ...wind, lane });
-      ctx.save();
-      ctx.globalAlpha = .4;
-      person(army, s.config.enemies.wind.art, 4, to, u * .192, to[0] < w / 2, 0, false);
-      ctx.setLineDash([6, 7]);
-      ctx.lineDashOffset = -time * 32;
-      segment(position(wind), to, color, 2.5);
-      ctx.restore();
-    } else if (!reduced.matches) {
-      const travel = Math.min(.47, windup);
-      const p = clamp(1 - (ticks - fraction) / (travel * FPS));
-      const from = road(lane, lane % 2 ? .52 : .46);
-      const to = defended ? target : road(lane, .135);
-      glow(from, u * (.035 + .05 * (1 - left)), '#ff682d');
-      if (p > 0) {
-        const { tip, angle } = trail(from, to, 0, p, .69, u * .024, '#ff6127');
-        glow(tip, u * .086, '#ffb130');
-        blade(tip, angle, u * .083, '#ffc153', true);
-      }
-    }
-    const label = wind ? '转向' : defended ? '可拦截' : '火矢';
-    caption(label + ' ' + Math.ceil(ticks / FPS), target[0], target[1] - u * .102, color, u * .03);
-  }
-  function skill(f, p) {
-    const q = out(p);
-    if (f.type === 'split' || f.type === 'shift') {
-      const split = f.type === 'split';
-      const a = position(f.from), b = position(f.hit);
-      for (const side of [-1, 1]) {
-        const color = split ? (side > 0 ? '#cb90ff' : '#83e6ff') : '#bbecff';
-        const center = side > 0 ? a : b;
-        ring(center, u * (.025 + q * .092), color, .67, 2.2);
-        if (reduced.matches) continue;
-        const { tip } = trail(a, b, side * u * (split ? .127 : .054), p * 1.9, .89, u * .014, color);
-        crescent(center, u * .091, side * Math.PI / 2, p, color);
-        glow(tip, u * .06, color);
-      }
-    } else if (f.type === 'summon') {
-      const from = position(f.from);
-      ring(from, u * (.035 + q * .097), '#ffb547', .8, 2.5);
-      for (const entry of f.hits) {
-        const to = position(entry);
-        const bend = (entry.lane + 1) % 8 === f.from.lane ? u * .071 : -u * .071;
-        const r = u * (.055 + q * .05);
-        if (!reduced.matches) trail(from, to, bend, p * 2.1, .86, u * .019, '#ff6e42');
-        ring(to, r, '#ffb748', .48, 2);
-        ring(to, r * .78, '#ffe190', .48);
-        shards(to, u * .155, p, '#ff8b45');
-        for (let j = 0; j < 6; j++) {
-          const a = j * tau / 6 + p;
-          const base = [to[0] + r * Math.cos(a), to[1] + r * Math.sin(a) * .48];
-          petal(base, -Math.PI / 2, u * .056 * (1 - p), '#ff823fad');
+        for (let i = 0; i < 4; i++) box(-80 - i * 5, i * 4, 160 + i * 10, 4, i % 2 ? '#393938' : '#938776');
+        for (let i = 0; i < 2; i++) {
+          const size = 1 - i * .27, top = -218 - i * 77;
+          local(0, top, size, () => {
+            box(-98, 0, 196, 85, '#341f1c');
+            for (let x = -85; x < 90; x += 34) {
+              box(x-10, 18, 20, 39, grad(15,60,['#ad4a23','#fec477']));
+              for (let j = -10; j <= 10; j += 5) box(x + j, 18, 2, 40, '#441c18');
+              for (let j = 18; j < 58; j += 9) box(x-10,j,20,2,'#542518');
+              box(x + 12, 3, 8, 70, '#9b4128'); box(x + 18, 3, 3, 70, '#421d18');
+            }
+            box(-114, 51, 228, 6, '#be6434'); box(-119, 69, 238, 9, '#482923');
+            for (let l = -108; l < 113; l += 12) box(l, 51, 4, 19, '#a54a2b');
+            roof(0, 1);
+          });
         }
-      }
-    } else if (f.type === 'block') {
-      const pos = position(f.hit);
-      const r = u * (.039 + .055 * out(p * 2));
-      trail(spot(f.lane), pos, u * .042, 1, 1, u * .01, colors.shaolin);
-      disk(...pos, r, r * .83, '#ffe37d35');
-      ring(pos, r, '#fff0a0', 1, 2.5, Math.PI, Math.PI);
-      ring(pos, r, '#ffd77e', .24, 2.5);
-      shards(pos, r * 1.28, p, '#ffd77e');
-    } else if (f.type === 'arrow') {
-      const pos = f.blocked ? spot(f.lane) : road(f.lane, .135);
-      const color = f.blocked ? '#a3ffeb' : '#ff6c38';
-      glow(pos, u * .119 * (1 - p), color);
-      ring(pos, u * (.025 + .069 * q), color, f.blocked ? .92 : .63, 3);
-      shards(pos, u * .16, p, color, 14);
-      if (f.blocked && !reduced.matches) {
-        const angle = angleOf([w / 2, h / 2], pos) + .6;
-        blade(offset(pos, angle, u * .124 * q), angle, u * .052, '#ffd489', true);
-      }
+        box(-139, -146, 278, 10, '#262528'); box(-139,-146,278,2,'#dbad6e');
+        for (const side of [-1,1]) { lantern(side*111, -177, 1.05); lantern(side*85,-94,.86); }
+        if (gate) {
+          box(-60,-202,120,44,'#251e1c'); box(-57,-199,114,38,'#daac62'); box(-54,-196,108,32,'#182b2c');
+          ctx.font = 'bold 22px KaiTi,STKaiti,serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffdc90'; ctx.fillText('雁 回 关', 0, -172);
+        }
+      });
     }
-  }
-  function cast(f, p) {
-    const still = reduced.matches;
-    if (f.type === 'strike') {
-      if (!still) strike(f, p);
-    } else if (f.type === 'hit') impact(f, p);
-    else if (f.type === 'link') combo(f, p);
-    else if (f.type === 'hurt') {
-      const color = f.loss ? '#ff956f' : '#8feadf';
-      if (!still) ring([w * .485, h * .48], u * (.12 + .054 * out(p)), color, .82, 2.5);
-      caption(f.loss ? '−' + f.loss : '护盾', w / 2, h * (.52 - (still ? 0 : .11 * p)), color, u * .044);
-    } else if (f.type === 'defeat') {
-      if (!still) shards(position(f.hit), u * (f.boss ? .142 : .059), p, '#ffce87', f.boss ? 15 : 5);
-    } else if (f.type === 'spread' || f.type === 'push') {
-      const color = f.type === 'push' ? colors.beggar : colors.tang;
-      const a = position(f.from), b = position(f.hit);
-      const { tip } = trail(a, b, f.type === 'push' ? 0 : u * .035, still ? 1 : out(p), .91, u * .011, color);
-      ring(tip, u * .029, color, .66);
-    } else skill(f, still ? .48 : p);
-  }
-  function incoming(s) {
-    for (let i = s.batch; i < s.plan.length; i++) {
-      const g = s.plan[i];
-      const seconds = g.at - s.elapsed / FPS;
-      if (seconds > 2) break;
-      if (g.enemy !== 'rider') continue;
-      for (const key of g.lanes) {
-        const lane = LANES.indexOf(key);
-        const [x, y] = seat(lane, lane % 2 ? .50 : .426);
-        ctx.save();
-        ctx.translate(w * x / 100, h * y / 100);
-        ctx.rotate(lane * Math.PI / 4);
-        ctx.strokeStyle = '#ffe6af';
-        ctx.lineWidth = Math.max(2, u * .004);
-        for (const side of [-1, 1]) {
-          const cx = side * u * .013;
-          const cy = side * u * .009;
-          disk(cx, cy, u * .016, u * .017, '#8c2115eb');
-          ctx.beginPath();
-          ctx.arc(cx, cy, u * .01, -.48, Math.PI + .48);
-          ctx.stroke();
+    function maple(x, y, k, dir) {
+      local(x, y, k, () => {
+        ctx.scale(dir, 1);
+        shape('M-12 3 Q12 -36 -4 -93 L-31 -125 L-4 -105 L-1 -152 L7 -104 L42 -140 L24 -102 L8 -86 Q24 -49 10 -2Z', '#392d27');
+        shape('M0 -88 L-61 -110 M4 -77 L76 -112 M2 -90 L-33 -142 M10 -90 L26 -130', null, '#452f23', 4);
+        for (let i = 0; i < 17; i++) {
+          const cx = (rnd() - .5)*137, cy = -158 + Math.abs(cx)*.8 + rnd()*38;
+          for (let j = 0; j < 53; j++) {
+            const a = rnd()*tau, r = rnd()*34;
+            dot(cx + r*Math.cos(a), cy + r*.53*Math.sin(a), rnd()*9+1, rnd()*4+1, pick(['#672515','#a83719','#b9431c','#db5820','#d5782d','#ed9734']));
+          }
+        }
+      });
+    }
+    function flag(x, y, k, enemy) {
+      local(x, y, k, () => {
+        ctx.scale(enemy ? -1 : 1, 1);
+        box(-3,-158,6,160,'#36261f'); box(-2,-158,2,160,'#c39859');
+        shape('M-5 -152 L0 -176 L5 -152Z', '#ad864a');
+        shape('M1 -150 Q24 -159 60 -139 Q55 -120 66 -80 L51 -88 L49 -71 L37 -92 L30 -84 L7 -94Z', enemy ? '#7a2317' : '#153d3e', '#e1aa5e', 1.8);
+        shape('M8 -143 Q24 -150 52 -137 L56 -94 L11 -102Z', null, '#e9b665', 1.35);
+        ctx.translate(30, -114); ctx.scale(enemy ? -1 : 1, 1);
+        ctx.fillStyle = '#f7cd84'; ctx.font = 'bold 26px KaiTi,serif'; ctx.textAlign='center'; ctx.fillText(enemy ? '朔' : '雁', 0, 0);
+      });
+    }
+    function paint() {
+      if (!canvas.width) return;
+      seed = 4820;
+      ctx.setTransform(canvas.width / 1600, 0, 0, canvas.height / 900, 0, 0);
+      box(0,0,1600,900,'#edbd86');
+      if (sky.naturalWidth) {
+        ctx.drawImage(sky,0,80,845,405,0,-64,1600,396);
+        ctx.save(); ctx.translate(1600,0); ctx.scale(-1,1); ctx.globalAlpha=.64;
+        ctx.drawImage(sky,0,135,385,340,0,-10,475,302); ctx.restore();
+      }
+      for (let j = 0; j < 3; j++) {
+        let d = 'M0 295';
+        for (let x = 0; x <= 1620; x += 10) d += ` L${x} ${195 + 19*j - 37*Math.cos(x/85 + j) - rnd()*18 - Math.abs(780-x)*.045}`;
+        shape(d+' V310 H0Z', ['#766a545e','#48535181','#344342aa'][j]);
+      }
+      box(0,163,1600,129,grad(163,292,['#ffe7ab00','#f9cd90a6','#95916b']));
+      for (let i = 0; i < 14; i++) {
+        const x = 90 + i*126, y = 218 + rnd()*22;
+        if (i%3 === 0) tower(x, y, .16 + .08*rnd(), false);
+        for (let j = 0; j < 4; j++) maple(x-40+35*j,y+6,.18+rnd()*.21,1);
+      }
+      box(0,224,1600,676,grad(224,900,['#91805d','#7e704e','#504d37','#222e2e']));
+      if (stone.naturalWidth) {
+        ctx.save(); ctx.globalAlpha=.4;
+        for (let j=0; j<4; j++) for (let i=0; i<3; i++) {
+          ctx.drawImage(stone,310,65,610,164,i*555,225+j*178,556,179);
         }
         ctx.restore();
-        caption('骑 ' + Math.max(1, Math.ceil(seconds)), w * x / 100, h * y / 100 + u * .049, '#ffe6a2', u * .022);
       }
-    }
-  }
-  function draw(s, aim, fraction, opening = 0) {
-    if (!u) return;
-    // 战中只跟随模拟步长。收兵时引擎可能已经重置本波计时，余下的刀光按实时时间淡出。
-    const now = performance.now();
-    fraction = clamp(fraction);
-    const t = s.ticks / FPS + (endedAt == null ? fraction / FPS : (now - endedAt) / 1000);
-    const motion = reduced.matches ? 0 : t;
-    ctx.clearRect(0, 0, w, h);
-    fire(s.phase === 'battle' ? motion : now / 1000);
-    wards(s, motion);
-    for (const e of s.foes) if (e.kind === 'banner' && skillActive(s, e)) rally(e, motion);
-    const wind = s.foes.find(e => e.kind === 'wind' && e.stage > 0);
-    const defended = s.aim && s.party.some(h => h.lane === s.aim.lane);
-    const counts = aim == null ? null : remainingByLane(s);
-    for (let i = 0; i < 8; i++) {
-      const [x, y] = spot(i);
-      const from = road(i, .14), to = road(i, .54);
-      if (s.flames[i] > s.elapsed) flames(i, motion);
-      if (s.aim?.lane === i) segment(from, to, defended ? '#54edba55' : '#df321775', u * .086);
-      if (wind && opposite(wind.lane) === i) segment(from, to, '#8edaff60', u * .052);
-      if (aim != null && (i === aim || adjacent(i, aim))) {
-        const main = i === aim;
-        const arc = i * Math.PI / 4 - Math.PI / 2;
-        ctx.save();
-        ctx.translate(w / 2, h / 2);
-        ctx.scale(w, h);
-        ctx.beginPath();
-        ctx.arc(0, 0, .52, arc - .35, arc + .35);
-        ctx.arc(0, 0, .14, arc + .35, arc - .35, true);
-        ctx.fillStyle = main ? '#ffe97d26' : '#7ffbd41c';
-        ctx.fill();
-        ctx.restore();
-        if (!main) ctx.setLineDash([7, 6]);
-        segment(from, to, main ? '#fff2a7db' : '#8fffe4d9', main ? 3.5 : 2.5);
-        ctx.setLineDash([]);
-        disk(x, y, u * 0.078, u * 0.05, '#205a5269', main ? '#ffe7a1' : '#99ffe1');
-        if (!main && counts[i] && crossed(s, i)) {
-          const join = seat(i, i % 2 ? .415 : .355);
-          const point = [w * join[0] / 100, h * join[1] / 100];
-          for (const offset of [7, 1]) segment(spot((i + offset) % 8), point, '#ffda76ed', Math.max(2, u * .004));
-          disk(...point, u * .009, u * .009, '#fff0ae', '#ad7628');
+      for (let i = 0; i < 9200; i++) {
+        const x = rnd()*1600, y = 227+rnd()*641;
+        dot(x,y,rnd()*12,rnd()*3,pick(['#efb55f37','#ffe9a727','#081d2036','#18281f27']));
+      }
+      // 同一片河滩，远近两岸有草木，中间不画分隔线。
+      const plain = ctx.createRadialGradient(900,480,40,900,480,845);
+      plain.addColorStop(0,'#f1d6a1c9'); plain.addColorStop(.69,'#dbb57f9c'); plain.addColorStop(1,'#bf91591c');
+      box(0,226,1600,523,plain);
+      for(let j=0;j<760;j++) {
+        const x=220+rnd()*1430, y=234+rnd()*504;
+        const tone=pick(['#79552e21','#fce1a937','#c3a47247','#fff3c12b','#87754726']);
+        for(let i=0;i<9;i++) dot(x+(rnd()-.5)*82,y+(rnd()-.5)*29,rnd()*12,rnd()*2.7,tone);
+      }
+      for (const y of [230,724]) {
+        for (let i=0;i<100;i++) {
+          const x=285+rnd()*1350, z=y+rnd()*16, k=rnd()*1.5;
+          dot(x,z,11*k,4*k,'#141f2459');
+          shape(`M${x-7*k} ${z}l${3*k} ${-7*k}h${8*k}l${6*k} ${7*k}z`,pick(['#41453e','#525346','#827157','#67573c']),'#c6ac704a');
+          for(let j=0;j<6;j++) shape(`M${x+8} ${z}l${(rnd()-.5)*20} ${-rnd()*17}`,null,pick(['#99894a','#b6a35e','#dca14b','#344535']),1.5);
         }
       }
+      const shade = ctx.createRadialGradient(118,490,70,118,490,295);
+      shade.addColorStop(0,'#18272977'); shade.addColorStop(1,'#18272900');
+      dot(118,490,295,295,shade);
+      ctx.save();
+      const gateScale = Math.min(1, canvas.width / canvas.height * .76);
+      ctx.translate(0, 472 * (1 - gateScale)); ctx.scale(1, gateScale);
+      for (let i=0;i<6;i++) tower(20 + rnd()*148,215+i*113,.45+rnd()*.2,false);
+      panel(-10,232,188,539,grad(231,700,['#495355','#343e44','#333c3d']));
+      for(let i=0;i<22;i++) {
+        box(147,222+i*24,47,18,'#252f35');box(148,222+i*24,43,5,'#9a947d');box(143,221+i*24,13,20,'#5a635b');
+      }
+      tower(100,306,.64,false); flag(198,313,.82,false);
+      maple(65,477,1.11,-1); maple(213,402,.88,1);
+      tower(133,543,1.03,true);
+      flag(253,523,.94,false); lantern(268,457,1.23);
+      tower(88,718,.8,false); maple(206,707,1.02,1); maple(-2,749,1.42,1);
+      ctx.restore();
+      flag(1477,234,.74,true); flag(1563,737,.82,true);
+      maple(1587,246,.86,-1);
+      for(let n=0;n<180;n++) {
+        const x=rnd()*1600, y=731+rnd()*110;
+        dot(x,y,29,8,'#141e2096');
+        shape(`M${x-21} ${y} l9 -17 l23 -7 l16 23Z`,pick(['#303538','#333c40','#484d48']), '#c4a36f46');
+      }
+      for(const x of [80,360,930,1380,1540]) maple(x, 827+rnd()*48, .6+rnd()*.58, 1);
+      for(let i=0;i<340;i++) {
+        const x=rnd()*1600,y=248+rnd()*504;
+        local(x,y,.32+rnd()*.55,()=>{
+          ctx.rotate(rnd()*tau);
+          shape('M0 0L-9 -3L-5 -5L-5 -11L-1 -8L2 -16L5 -7L10 -9L7 -4L11 -2L1 0L2 5Z',pick(['#c75420bc','#862c1994','#f99b3188']));
+        });
+      }
+      box(0,0,1600,900,grad(0,900,['#30212528','#ffd0750a','#feab430c','#17232f25','#051923ce']));
+      const vignette=ctx.createRadialGradient(840,403,308,840,403,927);
+      vignette.addColorStop(0,'#201a1000');vignette.addColorStop(1,'#18171480');box(0,0,1600,900,vignette);
     }
-    // 击退已在引擎中结算，只在绘制时沿风痕滑向新位置。血条和追踪弹共用这一落点。
-    effects = effects.filter(f => t - f.time < f.duration);
-    pushOffsets.clear();
-    if (!reduced.matches) {
+    return paint;
+  }
+  Object.assign(CM,{ landscape, X, Y });
+})();
+
+(() => {
+  'use strict';
+  const { heroes, foes, X, Y, field, landscape } = globalThis.ChangMing;
+  function createScene(ground, canvas) {
+    const ctx = canvas.getContext('2d');
+    const paint = landscape(ground);
+    const image = name => {
+      const img = new Image(); img.src = 'art/' + name + '.webp'; return img;
+    };
+    const army = image('army'), friends = image('heroes');
+    const attacks = heroes.map(hero => image('attack-' + hero.id));
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const tau = 2 * Math.PI;
+    let w, h, size, effects = [], rotated = false;
+    const x = p => X(p.x) * w / 1600, y = p => Y(p.y) * h / 900;
+    function resize() {
+      w = canvas.clientWidth; h = canvas.clientHeight;
+      rotated = getComputedStyle(canvas).getPropertyValue('--turned').trim() === '1';
+      const dpr = Math.min(devicePixelRatio || 1, 2, 3000 / w);
+      if (!w || !h) return;
+      ground.width = canvas.width = Math.round(w * dpr);
+      ground.height = canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      size = Math.min(h * .141, w * .099);
+      ctx.imageSmoothingQuality = 'high';
+      paint();
+    }
+    new ResizeObserver(resize).observe(canvas);
+    resize();
+    function circle(cx, cy, rx, ry, fill, line, weight = 1.5, arc = tau) {
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, -Math.PI / 2, arc - Math.PI / 2);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (line) { ctx.lineWidth = weight; ctx.strokeStyle = line; ctx.stroke(); }
+    }
+    function text(value, tx, ty, color, fontSize) {
+      const px = Math.max(11, fontSize);
+      ctx.font = `bold ${px}px KaiTi, STKaiti, serif`;
+      ctx.textAlign='center'; ctx.lineJoin='round'; ctx.lineWidth = Math.max(2.2,px * .19);
+      ctx.strokeStyle='#201915dc'; ctx.fillStyle=color;
+      const margin = ctx.measureText(value).width / 2 + 2;
+      const center = Math.min(w-margin,Math.max(margin,tx));
+      ctx.strokeText(value,center,ty); ctx.fillText(value,center,ty);
+    }
+    function glow(cx, cy, r, color) {
+      const g = ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+      g.addColorStop(0,'#fff4bb'); g.addColorStop(.23,color+'bc'); g.addColorStop(1,color+'00');
+      circle(cx,cy,r,r,g);
+    }
+    function unit(run, u, ally, time, preview) {
+      const hero = ally && heroes[u.index];
+      const active = ally && u === run.s.team[run.s.active];
+      const color = ally ? hero.color : u.boss ? '#ffe068' : '#ff6442';
+      const n = size * (ally ? preview ? 1.65 : 1.11 : u.boss ? 1.27 : u.elite ? 1 : .85);
+      const cx = x(u), cy = y(u) + n*.23;
+      const idle = Math.sin(time*3 + cx*.04);
+      const age = run.time - (ally ? u.pose : u.swing);
+      const attack = ally && age >= 0 && age < .46;
+      const k = hero && ['shaolin','wudang','tang','emei','beggar','spear'].indexOf(hero.id);
+      const frame = attack ? Math.min(7, Math.floor(age*17)) : k;
+      const img = !ally ? army : attack ? attacks[u.index] : friends;
+      const col = attack || !ally ? 4 : 3, art = ally ? frame : u.kind;
+      const cell = img.naturalWidth / col;
+      const flip = ally ? u.left : !u.left;
+      circle(cx,cy,n*.39,n*.105,'#1f17126c');
+      if (active || u.boss || u === run.s.enemies[0] && !preview) {
+        circle(cx,cy,n*.45,n*.145,color+'2b','#392418ba',4);
+        circle(cx,cy,n*.45,n*.145,null,active ? '#fff7b6' : '#ffe890',1.7);
+        circle(cx,cy,n*.51,n*.174,null,color,1.2);
+      }
+      if (u.invuln > run.time || u.root > run.time || u.stun > run.time) {
+        circle(cx,cy-n*.39,n*.45,n*.49,'#ffdd6135',u.invuln ? '#ffe291' : '#a2ebff',2);
+      }
+      const jump = Math.abs(Math.sin(u.walk*.38))*n*.035;
+      if (cell) {
+        ctx.save(); ctx.translate(cx,cy-jump); ctx.scale(flip ? -1 : 1,1);
+        if (u.hurt > run.time || run.time - u.hit < .1) ctx.filter='brightness(1.8)';
+        const striding = !ally && age < .19 ? n*.08 : 0;
+        ctx.drawImage(img,art%col*cell,Math.floor(art/col)*cell,cell,cell,-n*.5-striding,-n*.94+idle*1.25,n,n); ctx.restore();
+      }
+      const top = cy-n*.95;
+      if (!preview) {
+        const width = Math.max(19, n*(ally ? .66 : .49));
+        const max = ally ? run.stats[run.s.team.indexOf(u)].max : u.max;
+        ctx.fillStyle='#221914e0'; ctx.fillRect(cx-width/2-1,top-1,width+2,6);
+        ctx.fillStyle=ally ? '#83f4b1' : u.poison ? '#dfa5ff' : '#ff7852';
+        ctx.fillRect(cx-width/2,top,width*u.hp/max,4);
+      }
+      const label = preview ? '' : ally ? hero.name : u.cast ? '蓄力 ' + Math.max(0,u.cast-run.time).toFixed(1) : u.stun>run.time ? '破招' : u.root>run.time ? '定身' : u.boss || u.elite ? foes[u.kind].name : '';
+      if (label) text(label,cx,top-5,ally ? '#fff7cd' : '#ffdf91',size*.165);
+    }
+    function trail(a,b,ink,thick,bend,t) {
+      const ax=x(a),ay=y(a),bx=x(b),by=y(b);
+      const p=Math.min(1,t*2.5), dx=bx-ax,dy=by-ay;
+      const endX=ax+dx*p,endY=ay+dy*p+bend*4*p*(1-p);
+      ctx.beginPath();ctx.moveTo(ax,ay);ctx.quadraticCurveTo(ax+dx*p*.5,ay+dy*p*.5+2*bend*p,endX,endY);
+      ctx.lineCap='round';
+      for (const [d,c] of [[thick*3,ink+'44'],[thick,ink],[thick*.33,'#fff5cf']]) {
+        ctx.lineWidth=Math.max(.8,d);ctx.strokeStyle=c;ctx.stroke();
+      }
+      glow(endX,endY,Math.max(4,thick*2),ink);
+    }
+    function draw(run, preview, anim) {
+      if (!w || !h) return;
+      const s = run.s, now = run.time;
+      const motion = still.matches ? 0 : preview ? anim : now;
+      ctx.clearRect(0,0,w,h);
+      glow(w*.164,h*.512,size*(.38+.04*Math.sin(motion*4)),'#ff9625');
+      for (let i=0;i<21;i++) {
+        const a = ((i*137.55 + motion*(15+i%4*4)) % 1000)/1000;
+        const b = (i*.358 + motion*.043)%1;
+        circle(a*w,(b+.02*Math.sin(a*33))*h,2.8,1.3,i%2?'#ef8d30b0':'#ffdf91b0');
+      }
+      for (const lamp of s.lamps) {
+        const lx=x(lamp),ly=y(lamp)+Math.sin(motion*3)*3,r=size*.14;
+        circle(lx,ly+r*1.4,r*1.55,r*.44,'#8354126e','#ffe69e');
+        glow(lx,ly,r*3.4,'#ff9b18');
+        circle(lx,ly,r,r*1.18,'#ffab26','#803114'); circle(lx,ly,r*.59,r,'#ffea8b');
+        ctx.fillStyle='#832c14';for (const flip of [-1,1]) ctx.fillRect(lx-r*.6,ly+flip*r,r*1.2,3);
+        text('河灯',lx,ly-r*1.85,'#fff0a0',size*.15);
+      }
+      if (s.bossAt-now<=8) {
+        const yy=Y(s.bossY)*h/900;
+        const g=ctx.createLinearGradient(w*.73,0,w,0);g.addColorStop(0,'#dc421200');g.addColorStop(1,'#b1220f9c');
+        ctx.fillStyle=g; ctx.fillRect(.73*w,yy-size*.45,.27*w,size*.9);
+        for(let i=0;i<3;i++) text('❮',w*(.975-i*.027)-Math.sin(motion*6)*4,yy+size*.095,'#ffce86',size*.36);
+      }
+      const units=[];
+      for(const e of s.enemies) if(e.hp>0) {
+        if(e.cast && e.aim) {
+          ctx.save();ctx.setLineDash([8,7]);ctx.strokeStyle='#ff4437';ctx.lineWidth=2.4;
+          ctx.beginPath();ctx.moveTo(x(e),y(e));ctx.lineTo(x(e.aim),y(e.aim));ctx.stroke();ctx.restore();
+          circle(x(e),y(e),size*.67,size*.67,null,'#ff4b29',4,tau*(e.cast-now)/2.5);
+        }
+        units.push([e,false]);
+      }
+      for(const a of s.team) if(a.hp>0) units.push([a,true]);
+      units.sort(([a],[b])=>a.y-b.y);
+      for(const [u,ally] of units) unit(run,u,ally,motion,preview);
+      effects=effects.filter(f=>now-f.at<f.life);
       for (const f of effects) {
-        if (f.type !== 'push') continue;
-        const left = 1 - out((t - f.time) / f.duration);
-        pushOffsets.set(f.hit.id, (f.from.progress - f.hit.progress) * left);
-      }
-    }
-    const units = [];
-    for (const e of s.foes) {
-      if (e.progress < 0 || e.hp <= 0) continue;
-      const size = u * (s.config.enemies[e.kind].boss ? .192 : e.kind === 'iron' ? .162 : e.kind === 'rider' ? .128 : .103);
-      units.push({ e, size, pos: movingPosition(e) });
-    }
-    for (const ally of s.party) units.push({ ally, pos: spot(ally.lane) });
-    units.sort((a, b) => a.pos[1] - b.pos[1]);
-    for (const unit of units) {
-      if (unit.e) foe(s, unit.e, unit.pos, unit.size, motion);
-      else hero(s, unit.ally, t, fraction - opening * FPS / 1000);
-    }
-    flying(s, fraction);
-    for (const f of effects) {
-      const p = clamp((t - f.time) / f.duration);
-      ctx.save();
-      ctx.globalAlpha = reduced.matches ? 1 : Math.min(1, 3 * (1 - p));
-      cast(f, p);
-      ctx.restore();
-    }
-    // 读数和可操作的预警最后画，密集剑雨不能遮住火矢倒计时。
-    amounts(t);
-    for (const unit of units) if (unit.e) health(s, unit.e, unit.pos, unit.size);
-    if (s.phase === 'battle') {
-      incoming(s);
-      telegraph(s, wind, defended, fraction, motion);
-    }
-  }
-  return {
-    draw, resize,
-    opening(s) { return reduced.matches ? 0 : openingMs(s); },
-    clear() { effects = []; recent = {}; hands = {}; endedAt = null; },
-    finish() { endedAt = performance.now(); },
-    add(type, data, tick) {
-      const action = { ...data, type, time: tick / FPS, duration: durations[type] };
-      if (type === 'strike') {
-        Object.assign(action, swingTiming(action));
-        action.duration *= action.rate;
-        recent[data.id] = action;
-      }
-      if (type === 'hit') {
-        const same = effects.filter(f => f.type === 'hit' && f.hit.id === data.hit.id && action.time - f.time < f.duration);
-        const prior = same.find(f => f.time === action.time && f.id === data.id && f.source === data.source);
-        if (prior) {
-          prior.value += data.value;
-          return;
+        const [a,b,c,d]=f.args, t=Math.max(.01,(now-f.at)/f.life);
+        ctx.save();ctx.globalAlpha=Math.min(1,(1-t)*2);
+        if(f.type==='text') text(b,x(a)+f.offset*size*.15,y(a)-size*(.55+t*.59),c,size*.19);
+        if(f.type==='line') trail(a,b,c,d,0,t);
+        if(f.type==='swords') for(let i=0;i<d;i++) trail(a,b,c,d===1?6:2.6,(i-(d-1)/2)*size*.29,t);
+        if(f.type==='ring') {
+          const k=1-(1-t)**3;
+          circle(x(a),y(a),w*c*1312/field.right/1600*k,h*c*6.35/900*k,b+'21',b,2.4);
         }
-        action.slot = same.length % 3;
-        if (data.source === 'burst') action.duration = .6;
+        if(f.type==='burst') for(let i=0;i<10;i++) {
+          const r=size*(.2+(i%4)*.14)*t;
+          circle(x(a)+Math.cos(i*2.4)*r,y(a)+Math.sin(i*2.4)*r,3,2,b);
+        }
+        ctx.restore();
       }
-      effects.push(action);
-      if (effects.length > 72) {
-        const minor = effects.findIndex(f => f.type === 'defeat' || f.type === 'hit' && f.source !== 'burst');
-        effects.splice(Math.max(0, minor), 1);
-      }
-    },
-  };
-}
+    }
+    function add(at,type,...args) {
+      if (still.matches && type!=='text') return;
+      effects.push({at,type,args,life:type==='text'?.62:type==='ring'?.49:.32,offset:effects.length%3-1});
+      if(effects.length>95) effects.shift();
+    }
+    function point(evt) {
+      const rect=canvas.getBoundingClientRect();
+      const px=rotated?(evt.clientY-rect.top)/rect.height:(evt.clientX-rect.left)/rect.width;
+      const py=rotated?(rect.right-evt.clientX)/rect.width:(evt.clientY-rect.top)/rect.height;
+      return { x:(px*1600-288)*field.right/1312, y:(py*900-472)/6.35 };
+    }
+    return { draw,add,point,resize,clear(){ effects=[]; } };
+  }
+  globalThis.ChangMing.createScene=createScene;
+})();
