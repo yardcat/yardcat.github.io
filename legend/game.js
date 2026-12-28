@@ -1,8 +1,12 @@
-import { DEFAULTS, LANES, DIRECTIONS, budget, textOf, countEnemies, enemyHint, enemyHealth } from './rules.mjs?v=1.1.0';
-import { FPS, choose, createRun, difficulty, level, result, step, uncovered } from './engine.mjs?v=1.1.0';
-import { createScene } from './scene.js?v=1.1.0';
-import { createRecords, loadHall, read, write } from './records.js?v=1.1.0';
-import { esc, icon, button, close, face, foe, timeText, difficultyPicker, hud, lanes, commands, panel, statusText } from './ui.js?v=1.1.0';
+import { DEFAULTS, LANES, DIRECTIONS, budget, textOf } from './rules.mjs?v=1.4.0';
+import { FPS, choose, createRun, difficulty, level, previewPlacement, result, step, uncovered } from './engine.mjs?v=1.5.0';
+import { createScene } from './scene.js?v=1.5.0';
+import { previewMove } from './hero-frames.js?v=1.5.0';
+import { createRecords, loadHall, loadPreview, read, write } from './records.js?v=1.5.0';
+import {
+  esc, icon, button, close, face, foe, timeText, difficultyPicker,
+  hud, lanes, commands, panel, statusText, waveReport, enemyInfo, enemyStats,
+} from './ui.js?v=1.5.0';
 
 const $ = id => document.getElementById(id);
 const ui = {
@@ -14,6 +18,8 @@ let custom = false;
 let hall = null;
 let records;
 let s = null;
+let formation = null;
+let lastStatus = '';
 let run = null;
 let demo = null;
 let diff = read('difficulty', 'normal');
@@ -22,13 +28,12 @@ let localService = false;
 let dialog = '';
 let busy = true;
 let boardDiff = '';
-let boardVersion;
 let localBoard = false;
 const newEnemies = [];
-let lastTime = 0, accumulator = 0, lastSaved = 0;
+let lastTime = 0, accumulator = 0, opening = 0, lastSaved = 0;
 let frameId = 0, toastId, alertId;
+let warningUntil = 0;
 let audio;
-const encountered = new Set(read('encountered', []));
 const isLive = () => s?.phase === 'battle' && !ui.paused && ui.mode === 'home' && !dialog;
 const finished = () => s && ['won', 'lost'].includes(s.phase);
 
@@ -63,11 +68,18 @@ function toast(msg) {
   el.hidden = false;
   toastId = setTimeout(() => { el.hidden = true; }, 2400);
 }
-function alertField(msg) {
+function alertField(msg, combat = false) {
   clearTimeout(alertId);
+  warningUntil = combat ? s.ticks + Math.round(1.6 * FPS) : 0;
+  $('alert').classList.toggle('combat', combat);
   $('alert').textContent = msg;
   $('alert').hidden = false;
-  alertId = setTimeout(() => { $('alert').hidden = true; }, 2400);
+  if (!combat) alertId = setTimeout(() => { $('alert').hidden = true; }, 2400);
+}
+function clearWarning() {
+  if (!warningUntil) return;
+  warningUntil = 0;
+  $('alert').hidden = true;
 }
 function hide() {
   if ($('modal').contains($('toast'))) document.body.append($('toast'));
@@ -120,12 +132,12 @@ function renderLobby() {
   $('difficulties').innerHTML = difficultyPicker(config, diff);
   $('diff-hint').textContent = '盟火 ' + current.life + ' · 敌军气血 ' + Math.round(current.health * 100) +
     '% · 移速 ' + Math.round(current.speed * 100) + '% · ' + (current.lock ? '首领战禁换位' : '换位 ' + current.swaps + ' 次');
-  const saved = read('save', null);
-  $('start-options').innerHTML = `${saved ? button('continue', '续守第 ' + Number(saved.wave) + ' 波', '', 'primary') : ''}
+  const saved = records.saved();
+  $('start-options').innerHTML = `${saved ? button('continue', '续守第 ' + Number(saved.state.wave) + ' 波', '', 'primary') : ''}
     ${button('new', icon('swords') + (saved ? '另开新局' : '开始守关'), '', saved ? 'secondary' : 'primary')}`;
   $('lobby').querySelector('.sound').innerHTML = icon(ui.sound ? 'horn' : 'mute');
   $('admin-link').hidden = !localService;
-  const prev = read('last', null);
+  const prev = records.last();
   $('previous').innerHTML = button('example', '第 12 波演练　›') +
     (prev ? button('report', '上局战报 · ' + Number(prev.cleared) + ' 波　›') : '');
   honours();
@@ -135,11 +147,12 @@ function setup() {
   $('lobby').hidden = true;
   $('war').hidden = false;
   $('alert').hidden = true;
+  warningUntil = 0;
   scene ||= createScene($('arena'));
   scene.resize();
   scene.clear();
   newEnemies.length = 0;
-  accumulator = 0;
+  opening = accumulator = 0;
   lastTime = performance.now();
   lastSaved = s.ticks;
   ui.speed = 1;
@@ -152,14 +165,17 @@ function setup() {
 }
 function render(keepScroll = false) {
   if (!s) return;
+  const placing = ui.lane != null && (ui.mode === 'drop' || ui.mode === 'move');
+  formation = placing ? previewPlacement(s, ui.mode === 'drop' ? 'hire' : 'move', ui.selected, ui.lane) : s;
   $('hud').innerHTML = hud(s, ui);
-  const field = lanes(s, ui);
+  const field = lanes(s, ui, formation);
   $('seats').innerHTML = field.seats;
   $('gates').innerHTML = field.gates;
   $('commands').innerHTML = commands(s, ui);
   const area = $('panel');
   const offset = keepScroll ? area.scrollTop : 0;
-  area.innerHTML = panel(s, ui);
+  lastStatus = '';
+  area.innerHTML = panel(s, ui, formation);
   area.dataset.mode = ui.mode;
   area.scrollTop = offset;
   $('war').classList.toggle('playing', s.phase === 'battle');
@@ -187,15 +203,13 @@ function newGame() {
 }
 
 function resume() {
-  const saved = read('save', null);
-  if (!saved || busy) return;
-  const rules = saved.snapshot || DEFAULTS;
-  const session = createRecords(rules, !!saved.custom, scoreReceived);
-  const state = session.restore(saved);
-  if (!state) return toast('规则已变化，无法续守。原存档已保留。');
-  s = state;
-  run = saved.run;
-  records = session;
+  const session = records.restore();
+  if (!session) {
+    renderLobby();
+    return toast('当前规则下没有可续守的战局。');
+  }
+  s = session.state;
+  run = session.run;
   setMode(s.party.length ? 'home' : 'hire');
   ui.paused = s.phase === 'battle';
   setup();
@@ -207,12 +221,11 @@ function lobby(abandon = false) {
     hide();
     return show('practice', '本机演练', `<p>演练不会影响正式存档与英雄榜。</p>${demoButtons()}`, false, true);
   }
-  if (abandon) write('save', null);
+  if (abandon) records.abandon();
   else save();
   hide();
   cancelAnimationFrame(frameId);
-  records = createRecords(config, custom, scoreReceived);
-  s = null;
+  s = formation = null;
   $('war').hidden = true;
   $('lobby').hidden = false;
   renderLobby();
@@ -275,6 +288,7 @@ function dispatch(op, key, value) {
   if (op === 'start') {
     ui.paused = false;
     scene.clear();
+    opening = scene.opening(s);
     sound('wave');
   } else sound('pick');
   if (op === 'book') alertField(key === 'heal' ? '添薪 · 盟火已修复' : '习得「' + s.config.books[key].name + '」');
@@ -284,19 +298,17 @@ function dispatch(op, key, value) {
   render();
 }
 
-function waveInfo() {
-  const { config: c } = s;
-  const rows = s.plan.map((g, i) => `<div class="wave-row ${i < s.batch ? 'sent' : ''}">
-    <b>${i < s.batch ? '已出' : g.at + ' 秒'}</b>${foe(c.enemies[g.enemy])}<span>${esc(c.enemies[g.enemy].name)}
-    <small>${g.lanes.map(l => DIRECTIONS[LANES.indexOf(l)]).join('、')}路</small></span><strong>× ${countEnemies([g])}</strong></div>`);
-  show('waves', '第 ' + s.wave + ' 波 · 出兵时刻', `<p class="center">共 ${countEnemies(s.plan)} 人，数量按每批合计</p>${rows.join('')}`);
+function waveInfo(key) {
+  const lane = key == null || key === '' ? null : Number(key);
+  const switching = dialog === 'waves';
+  show('waves', '第 ' + s.wave + ' 波 · 山道军情', waveReport(formation, lane, formation !== s), true);
+  if (switching) $('modal').querySelector('.route-tabs .chosen').focus({ preventScroll: true });
 }
 
 function foeInfo(id, first = false) {
   const e = s.config.enemies[id];
-  const hp = enemyHealth(s.config, s.diff, s.wave, e);
   show('enemy', first ? '初遇 · ' + e.name : e.name, `<div class="threat">${foe(e)}
-    <p>气血 ${hp}　·　${e.boss ? '每两秒' : '触火'}伤害 ${e.damage}<br>${esc(enemyHint(e))}</p></div>${button('close', '知道了', '', 'gold')}`);
+    <p>${enemyStats(s, id)}</p></div>${button('close', '知道了', '', 'gold')}`);
 }
 
 function guide() {
@@ -304,9 +316,12 @@ function guide() {
   show('guide', '守关须知', `<div class="guide">
     <h3>一夜烽火，六艘归舟</h3><p>朔夜军逼近雁回关。守住中央盟火，每击败一位首领便有一船百姓平安渡河，守过三十波即胜。</p>
     <h3>先选侠客，再点空位</h3><p>第一人免费。每人照看三路，正面全伤，邻路 ${c.combat.wing}%。波前自由调位，开战后侠客自动出招。</p>
-    <h3>夹击与合招</h3><p>西北和东北的侠客在 ${c.combat.window} 秒内命中同一个北路敌人，就能合招。最前方三人各受 ${c.combat.combo} 点伤害，无视护甲。</p>
+    <h3>夹击与合招</h3><p>西北和东北的侠客在 ${c.combat.window} 秒内命中同一个北路敌人，就能合招。最前方三人各受 ${c.combat.combo} 点伤害，无视护甲。血条旁的金色尖角表示一翼已命中，双剑交会时金圈标出合招波及的敌人。</p>
+    <h3>看清首领的下一招</h3><p>逐风使的蓝色虚影标出转向后的山道。烽镝侯点名时，倒计时圈标出火矢落点。正面站有侠客就会显示「可拦截」，守到箭落即可挡下。</p>
     <h3>这笔银两给谁</h3><p>每波得 ${c.economy.reward} 两，击败首领另得 ${c.economy.bounty} 两。招募花 ${c.economy.hire} 两，升星花 ${c.economy.second} 两，突破花 ${c.economy.third} 两。每章第二、第四波后挑选秘籍。</p>
-    <h3>键鼠与触屏</h3><p>点旗帜查来敌，点侠客换位或突破。方向键选阵位，回车确认，空格暂停，Esc 返回。切到后台会暂停并存档。</p>
+    <h3>看旗与试排</h3><p>点山道旗帜看该路出兵时刻，点波次看全部。朱旗表示无人防守，双剑表示两翼可合招。暂停后旗上显示余敌，包含后续批次。</p>
+    <p>选定落点后，战场会先显示新阵形和防守变化。点确认才会花银两或换位次数，取消可恢复原阵。</p>
+    <h3>键鼠与触屏</h3><p>点侠客换位或突破。方向键选阵位，回车确认，空格暂停，Esc 返回。切到后台会暂停并存档。</p>
     <p>每守一波得 ${c.score.wave} 分，另按剩余盟火或失守波击败比例加分。同分时战斗用时短者优先。</p>
     </div>${button('close', '知道了', '', 'gold')}`);
 }
@@ -317,10 +332,18 @@ function library(id) {
   const hero = c.heroes[id];
   show('heroes', '门派图鉴', `<div class="gallery">${Object.entries(c.heroes).map(([k, v]) =>
     button('heroes', face(v) + esc(v.school), k, k === id ? 'chosen' : '')).join('')}</div>
-    <div class="bio library">${face(hero)}<span>${esc(hero.school)}</span><h2>${esc(hero.name)}</h2>
-    <p>${esc(hero.move)}　·　${hero.power} 威力 / ${hero.interval} 秒</p></div>
+    <div class="library">
+      <div><span>${esc(hero.school)}</span><h2>${esc(hero.name)}</h2>
+        <b>${esc(hero.move)}</b><p>${hero.power} 威力 / ${hero.interval} 秒</p>
+        <div class="move-controls"><button type="button" id="move-replay" disabled>${icon('play')} 慢放</button>
+          <button type="button" id="move-step" disabled>下一帧</button></div>
+      </div>
+      <div class="move-stage"><img id="move-sheet" alt="${esc(hero.name + ' · ' + hero.move)}">
+        <span id="move-frame" role="status"></span></div>
+    </div>
     <p>${esc(textOf(hero))}</p><h3 class="rule">三星绝学</h3>
     ${hero.paths.map(v => `<div class="skill-row"><b>${esc(v.name)}　·　${esc(v.tag)}</b><p>${esc(textOf(v))}</p></div>`).join('')}`, true);
+  previewMove(hero.art, $('move-sheet'), $('move-replay'), $('move-step'), $('move-frame'));
 }
 
 function reward() {
@@ -351,26 +374,20 @@ function menu() {
 }
 
 function reportBody(row) {
-  const c = s?.config || config;
   const party = [...row.party].sort((a, b) => b.damage - a.damage);
-  const team = party.map(h => {
-    const hero = c.heroes[h.id];
-    if (!hero) return '';
-    return `<div class="performance">${face(h.art == null ? hero : h)}<span>${esc(h.name || hero.name)} · ${level(h)} 星
-      <small>${DIRECTIONS[h.lane] ? DIRECTIONS[h.lane] + ' · ' : ''}${esc(h.move || hero.paths[h.path]?.name || hero.move)}</small></span><b>${Number(h.damage).toLocaleString()} 伤害</b></div>`;
-  }).join('');
-  const scrolls = Object.entries(row.books).map(([key, n]) => esc(row.bookNames?.[key] || c.books[key]?.name || key) + ' ×' + Number(n)).join('　');
+  const team = party.map(h => `<div class="performance">${face(h)}<span>${esc(h.name)} · ${level(h)} 星
+    <small>${DIRECTIONS[h.lane]} · ${esc(h.move)}</small></span><b>${Number(h.damage).toLocaleString()} 伤害</b></div>`).join('');
+  const scrolls = Object.entries(row.books).map(([key, n]) => esc(row.bookNames[key]) + ' ×' + Number(n)).join('　');
   return `<div class="total">${Number(row.score).toLocaleString()} <small>分</small></div>
     <p class="center">守住 ${Number(row.cleared)} 波　·　盟火 ${Number(row.life)}　·　${timeText(row.ticks)}</p>
     <p class="center">击败 ${Number(row.kills)} 人　·　合招 ${Number(row.combo)} 次</p>
-    ${team}<p>${scrolls}</p>${row.losses?.length ? '<h3>最近受损</h3>' +
+    ${team}<p>${scrolls}</p>${row.losses.length ? '<h3>最近受损</h3>' +
       row.losses.map(e => `<div class="loss">第 ${Number(e.wave)} 波　${DIRECTIONS[e.lane]}路 ${esc(e.name)}　−${Number(e.loss)}</div>`).join('') : ''}`;
 }
 
 function settle() {
   const row = result(s);
   const runId = run.id;
-  const name = run.name || read('name', '无名侠客');
   const ending = row.won ? `<section class="dawn"><img src="art/dawn.webp?v=1" alt="日出时，第六艘渡船也靠了岸，船夫向山上的守关侠客挥手">
     <div><small>雁回关　·　破晓</small><strong>六舟归岸</strong>
     <p>「人都齐了，诸位也回家吧！」</p>${button('seeScore', '查看战报', '', 'gold')}</div></section>` : '';
@@ -380,7 +397,7 @@ function settle() {
     ${reportBody(row)}${button('rank', '查看英雄榜', '', 'minor')}`, false, true);
   sound(row.won ? 'bell' : 'hurt');
   if (row.won) $('modal').classList.add('epilogue');
-  records.finish(s, run, name).then(data => {
+  records.finish(s, run).then(data => {
     if (run?.id !== runId) return;
     const target = $('settle-status');
     if (target) target.textContent = (data.local ? '浏览器榜' : '共享榜') +
@@ -389,57 +406,50 @@ function settle() {
 }
 
 let requestOrder = 0;
-async function rank(diffId = s?.diff || diff, local = false, version = null) {
+async function rank(diffId = s?.diff || diff, local = false) {
   const c = s?.config || config;
   const order = ++requestOrder;
   boardDiff = diffId;
-  boardVersion = version || c.version;
   localBoard = local;
   const back = finished();
   const selection = `<div class="difficulties dark">${difficultyPicker(c, diffId, 'rankDiff')}</div>`;
   show('rank', '英雄榜', selection + '<p class="center" id="loading">翻阅战绩中…</p>', true, back);
-  const data = await records.list(diffId, local, boardVersion);
+  const data = await records.list(diffId, local);
   if (order !== requestOrder || dialog !== 'rank') return;
-  const versions = data.versions || hall?.versions || [c.version];
-  if (!data.local && !data.archived && hall?.version === data.version) {
-    hall.versions = versions;
+  if (!data.local && hall?.version === data.version) {
     hall.top[diffId] = data.top.slice(0, 5);
     if (!s) honours();
   }
   const current = back ? run.id : data.mine;
-  const mine = data.top.findIndex(r => current && (r.entry || r.id) === current);
+  const mine = data.top.findIndex(r => current && (data.local ? r.id : r.entry) === current);
   const rows = data.top.map((r, i) =>
     `<details class="record ${i === mine ? 'mine' : ''}"><summary><b>${i + 1}</b><span>${esc(r.name)}${i === mine ? ' · 我' : ''}<small>${r.won ? '通关' : Number(r.cleared) + ' 波'}　盟火 ${Number(r.life)}</small></span>
       <strong>${Number(r.score).toLocaleString()} 分</strong></summary>${reportBody(r)}</details>`);
-  const picker = versions.length > 1 && !data.local ? `<select aria-label="榜单版本" id="versions">${versions.map(v =>
-    `<option value="${esc(v)}" ${v === boardVersion ? 'selected' : ''}>${esc(v)}${v === versions[0] ? '' : ' · 归档'}</option>`).join('')}</select>` : esc(data.version);
-  const notice = data.unavailable ? '暂时无法读取这一版战绩。' : '尚无战绩，等你守下第一关。';
-  const body = `<div class="board-head"><span>${data.local ? '浏览器榜' : '共享榜'}　·　${picker}　·　前 50 名</span>
+  const body = `<div class="board-head"><span>${data.local ? '浏览器榜' : '共享榜'}　·　${esc(data.version)}　·　前 50 名</span>
     ${records.custom ? '' : button('toggleBoard', local ? '查看共享榜' : '查看浏览器榜', '', 'text-button')}</div>
     ${!local && data.local && !records.custom ? '<p class="center">共享榜暂不可用，已显示本机战绩。</p>' : ''}
     ${mine >= 0 ? '<p class="my-rank">' + (back ? '本局' : '我的近期战绩') + ' · 第 ' + (mine + 1) + ' 名</p>' : ''}
-    ${rows.join('') || '<p class="center empty-row">' + notice + '</p>'}
+    ${rows.join('') || '<p class="center empty-row">尚无战绩，等你守下第一关。</p>'}
     ${back ? button('lobby', '返回大厅', '', 'gold') : ''}`;
   $('loading').outerHTML = body;
-  if ($('versions')) $('versions').onchange = e => rank(diffId, false, e.target.value);
 }
 
 function encounter(type, data) {
   if (type === 'spawn') {
-    if (encountered.has(data.enemy) || ui.demo) return;
-    encountered.add(data.enemy);
-    write('encountered', [...encountered]);
+    if (ui.demo || !records.firstEncounter(data.enemy)) return;
     if (dialog) newEnemies.push(data.enemy);
     else foeInfo(data.enemy, true);
     return;
   }
-  if (type === 'warn') { alertField(data.message); return; }
+  if (type === 'warn') { alertField(data.message, true); return; }
+  if (type === 'shift' || type === 'arrow' || (type === 'defeat' && data.boss)) clearWarning();
   if (type === 'hurt' || type === 'link') sound(type);
-  scene.add(type, data, s.elapsed);
+  scene.add(type, data, s.ticks);
 }
 
 function afterWave() {
-  scene.clear();
+  scene.finish();
+  clearWarning();
   hide();
   if (ui.demo) {
     show('practice', s.life ? '演练守住了' : '演练失守', `<p>第 ${demo.wave} 波　·　剩余盟火 ${s.life}　·　合招 ${s.combo} 次</p>
@@ -463,8 +473,13 @@ function frame(now) {
   lastTime = now;
   if (isLive()) {
     const before = s.ticks;
+    const spawned = s.serial, onField = s.foes.length;
     const prevLife = s.life, prevShield = s.shield;
-    accumulator += dt * ui.speed;
+    // 波首的起手只占画面时间，不使敌军提前行进，也不计入战斗成绩。
+    const delta = dt * ui.speed;
+    const lead = Math.min(opening, delta);
+    opening -= lead;
+    accumulator += delta - lead;
     while (accumulator >= 1000 / FPS && isLive()) {
       accumulator -= 1000 / FPS;
       if (s.plan.some(g => g.enemy === 'rider' && Math.max(0, Math.round((g.at - 2) * FPS)) === s.elapsed)) sound('rider');
@@ -475,10 +490,21 @@ function frame(now) {
         break;
       }
     }
+    if (warningUntil && s.ticks >= warningUntil) clearWarning();
     if (s.ticks - lastSaved >= 2 * FPS) save();
     if (before !== s.ticks && s.phase === 'battle' && $('status')) {
+      // 浏览器会展开 SVG 的自闭合标签，直接比 innerHTML 会在每个战斗步长重画整栏。
       const status = statusText(s);
-      if ($('status').innerHTML !== status) $('status').innerHTML = status;
+      if (lastStatus !== status) {
+        lastStatus = status;
+        $('status').innerHTML = status;
+      }
+      if (s.serial !== spawned || s.foes.length !== onField) {
+        const enemies = $('enemy-list');
+        const focused = enemies.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+        enemies.innerHTML = enemyInfo(s);
+        if (focused) enemies.querySelector(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
+      }
     }
     if ((s.life !== prevLife || s.shield !== prevShield) && $('life')) {
       $('life').textContent = s.life;
@@ -486,22 +512,27 @@ function frame(now) {
       $('shield').textContent = s.shield ? '+' + s.shield : '';
     }
   }
-  scene.draw(s, ui.lane ?? s.party.find(h => h.id === ui.selected)?.lane, isLive(), accumulator * FPS / 1000);
+  scene.draw(formation, ui.lane ?? s.party.find(h => h.id === ui.selected)?.lane, accumulator * FPS / 1000, opening);
   frameId = requestAnimationFrame(frame);
 }
 
 function pickSeat(lane) {
   const h = s.party.find(h => h.lane === lane);
   const picking = ui.mode === 'move' || ui.mode === 'drop';
+  const keyboard = document.activeElement?.matches('button:focus-visible');
   if (picking) {
     if (h && ui.mode === 'drop') return toast('请选择空位');
-    if (h && ui.selected === h.id) return toast('请选择其他阵位');
-    ui.lane = lane;
+    ui.lane = h?.id === ui.selected ? null : lane;
   } else if (h) setMode(ui.mode === 'rearrange' ? 'move' : 'detail', h.id);
   else if (s.party.length >= s.config.economy.slots) {
     setMode('rearrange');
   } else setMode('hire', null, lane);
   render(picking);
+  if (picking && formation !== s) {
+    const confirm = $('panel').querySelector('[data-action="place"]');
+    if (keyboard) confirm.focus({ preventScroll: true });
+    confirm.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 function cancelPanel() {
@@ -533,12 +564,12 @@ async function onCommand(op, key) {
     case 'guide': return guide();
     case 'heroes': return library(key);
     case 'report': {
-      const row = read('last', null);
+      const row = records.last();
       if (row) show('report', '上局战报', reportBody(row));
       return;
     }
     case 'rank': return rank();
-    case 'rankDiff': return rank(key, localBoard, boardVersion);
+    case 'rankDiff': return rank(key, localBoard);
     case 'toggleBoard': return rank(boardDiff, !localBoard);
     case 'seeScore':
       $('modal').classList.remove('epilogue');
@@ -554,7 +585,7 @@ async function onCommand(op, key) {
     case 'new':
       show('new', '接掌盟主令', `<p>${esc(config.difficulties[diff].name)}　·　${esc(config.difficulties[diff].hint)}</p>
         <label class="identity">${custom || !hall || !navigator.onLine ? '侠名 · 本局只记浏览器榜' : '侠名 · 结算后记入英雄榜'}<input id="alias" maxlength="12" placeholder="无名侠客" value="${esc(read('name', ''))}" autocomplete="off"></label>
-        ${read('save', null) ? '<p class="warning">确认后将覆盖尚未完成的守关进度。</p>' : ''}
+        ${records.saved() ? '<p class="warning">确认后将覆盖尚未完成的守关进度。</p>' : ''}
         ${button('begin', '召集群侠', '', 'gold')}`);
       return;
     case 'begin':
@@ -584,7 +615,7 @@ async function onCommand(op, key) {
       ui.speed = ui.speed === 1 ? 2 : 1;
       break;
     case 'pause': return togglePause();
-    case 'waves': return waveInfo();
+    case 'waves': return waveInfo(key);
     case 'enemy': return foeInfo(key);
     case 'books': return books();
     case 'book': return dispatch('book', key);
@@ -639,7 +670,8 @@ document.addEventListener('keydown', event => {
   } else if (event.key.startsWith('Arrow')) {
     event.preventDefault();
     const seats = [...$('seats').querySelectorAll('button')];
-    const index = seats.indexOf(document.activeElement);
+    let index = seats.indexOf(document.activeElement);
+    if (index < 0 && ui.lane != null) index = seats.findIndex(b => Number(b.dataset.key) === ui.lane);
     const delta = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1;
     seats[index < 0 ? 0 : (index + delta + seats.length) % seats.length]?.focus();
   }
@@ -656,17 +688,18 @@ window.addEventListener('online', () => records?.retry());
 async function init() {
   const key = new URLSearchParams(location.search).get('preview');
   if (key) {
-    demo = read('preview:' + key, null);
+    demo = loadPreview(key);
     if (demo) config = demo.config;
     else toast('演练草稿已失效，请从工坊重新打开。');
   }
   if (!demo && (location.pathname === '/' || location.pathname === '/index.html')) {
     try {
       const res = await fetch('/api/config', { cache: 'no-store' });
-      if (res.ok) {
+      if (res.ok || res.status === 422) {
         const data = await res.json();
         localService = data.game === 'legend';
-        if (localService && data.config) { config = data.config; custom = true; }
+        if (localService && data.error) toast('本机配置无效，请到配置工坊查看原因或恢复默认。');
+        else if (localService && data.config) { config = data.config; custom = true; }
       } else if (res.status >= 500) toast('本地配置读取失败，暂用默认规则。');
     } catch { /* 普通静态服务器只使用内置规则。 */ }
   }

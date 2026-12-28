@@ -1,7 +1,7 @@
-import { DEFAULTS, LANES, DIRECTIONS, budget, points, textOf, countEnemies, schedule, chapter, enemyHint, enemyHealth } from './rules.mjs?v=1.1.0';
-import { params, validate, checkParty, readDraft } from './config.mjs?v=1.1.0';
-import { esc, face, foe } from './ui.js?v=1.1.0';
-import { write } from './records.js?v=1.1.0';
+import { DEFAULTS, LANES, DIRECTIONS, budget, points, textOf, countEnemies, schedule, chapter, enemyHint, enemyHealth } from './rules.mjs?v=1.4.0';
+import { params, validate, checkParty } from './config.mjs?v=1.4.0';
+import { esc, face, foe } from './ui.js?v=1.5.0';
+import { savePreview } from './records.js?v=1.5.0';
 
 const $ = id => document.getElementById(id);
 const categories = {
@@ -117,7 +117,7 @@ function editor() {
     if (current.skill) form += box('阶段技能', fields(base + '.skill', Object.keys(current.skill).join(' ')));
   } else {
     form = box('难度系数', fields(base, 'name life health speed swaps extra lock hint')) +
-      box('计分与分榜', field('version') + fields('score', 'wave bonus')) +
+      box('计分与规则版本', field('version') + fields('score', 'wave bonus')) +
       '<p>更改积分规则时须一并修改版本号。自定义规则只写本机榜。</p>' +
       '<button data-op="official">导出正式规则快照</button><p>导出前请填写独立的新版本号。只下载 official.json，不改动当前游戏。</p>';
   }
@@ -235,11 +235,9 @@ function play() {
   if (message) return toast(message);
   if (!Number.isInteger(preview.seed) || preview.seed < 0 || preview.seed > 4294967295) return toast('请填写有效的随机种子');
   const id = Date.now().toString(36);
-  if (!write('preview:' + id, { config: data, wave: preview.wave, diff: preview.diff, seed: preview.seed, party })) {
+  if (!savePreview(id, { config: data, wave: preview.wave, diff: preview.diff, seed: preview.seed, party })) {
     return toast('浏览器无法保存演练草稿，请释放存储空间。');
   }
-  const old = Object.keys(localStorage).filter(key => key.startsWith('legend:1:preview:')).sort();
-  for (const key of old.slice(0, -8)) localStorage.removeItem(key);
   window.open('index.html?preview=' + id, '_blank', 'noopener');
 }
 async function sync(method = 'GET') {
@@ -256,6 +254,12 @@ async function sync(method = 'GET') {
       }),
     });
     const body = await res.json();
+    if (method === 'GET' && res.status === 422 && body.game === 'legend') {
+      revision = body.revision;
+      $('status').classList.add('warn');
+      $('status').textContent = 'config.json 无效，可恢复默认。' + body.error;
+      return;
+    }
     if (!res.ok || body.game !== 'legend') throw new Error(body.error || '本地服务不可用');
     revision = body.revision;
     saved = structuredClone(body.config || DEFAULTS);
@@ -263,6 +267,7 @@ async function sync(method = 'GET') {
       data = structuredClone(saved);
       dirty = false;
     }
+    $('status').classList.remove('warn');
     $('status').textContent = body.config ? '已连接 · config.json' : '已连接 · 默认规则';
     if (method !== 'GET') toast(method === 'PUT' ? '配置已保存，重新打开游戏后新局生效。' : '已恢复默认规则。');
   } catch (error) {
@@ -274,7 +279,7 @@ async function sync(method = 'GET') {
   }
 }
 function asDraft(raw) {
-  const obj = readDraft(raw);
+  const obj = JSON.parse(raw);
   const problems = validate(obj);
   if (problems.length) throw new Error(problems[0].message);
   data = obj;
@@ -368,7 +373,7 @@ document.addEventListener('click', event => {
   switch (b.dataset.op) {
     case 'official':
       if (issues.length) return showIssues();
-      if (data.version === DEFAULTS.version) return toast('请先修改规则版本号，以便保留旧版英雄榜。');
+      if (data.version === DEFAULTS.version) return toast('正式规则需要与内置规则使用不同的版本号。');
       return download('official.json');
     case 'jump': $('problems').close(); return jump(b.dataset.path);
     case 'prev': preview.wave--; return render();

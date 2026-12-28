@@ -141,7 +141,7 @@ const waves = [
 ].map((spawns, i) => ({ wave: i + 1, spawns }));
 
 export const DEFAULTS = {
-  version: '1.1.0',
+  version: '1.4.0',
   economy: { slots: 5, start: 60, hire: 60, second: 40, third: 80, reward: 20, bounty: 30 },
   combat: { wing: 70, boost: 25, combo: 40, window: 1.5, cooldown: 4, growth: 4, heal: 30 },
   score: { wave: 10000, bonus: 5000 },

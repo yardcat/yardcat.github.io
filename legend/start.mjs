@@ -6,8 +6,8 @@ import { readFile, writeFile, mkdir, rename, copyFile, unlink } from 'node:fs/pr
 import { randomUUID, createHash } from 'node:crypto';
 import { createFileKv } from '../server/file-kv.js';
 import { json, HttpError, fail, readJson } from '../server/_shared/http.js';
-import { validate, readDraft } from './config.mjs?v=1.1.0';
-import { DEFAULTS } from './rules.mjs?v=1.1.0';
+import { validate } from './config.mjs?v=1.4.0';
+import { DEFAULTS } from './rules.mjs?v=1.4.0';
 import { onRequest as leaderboard, MAX_REPORT_BYTES } from '../server/api/legend.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -20,7 +20,9 @@ const mime = {
   '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp',
 };
 const assets = new Set([
-  'index.html', 'style.css', 'game.js', 'ui.js', 'scene.js', 'records.js', 'engine.mjs', 'rules.mjs',
+  'index.html', 'style.css', 'game.js', 'ui.js', 'scene.js', 'hero-frames.js', 'records.js', 'engine.mjs', 'rules.mjs',
+  'art/attack-shaolin.webp', 'art/attack-wudang.webp', 'art/attack-tang.webp',
+  'art/attack-emei.webp', 'art/attack-beggar.webp', 'art/attack-spear.webp',
   'art/army.webp', 'art/heroes.webp', 'art/court.webp', 'art/faces.webp', 'art/pass.webp', 'art/title.webp', 'art/dawn.webp',
   'admin.html', 'admin.css', 'admin.js', 'config.mjs',
 ]);
@@ -33,14 +35,20 @@ async function snapshot() {
     if (err.code !== 'ENOENT') throw err;
     return { game: 'legend', revision: 'default', config: null };
   }
-  const config = readDraft(text);
-  const errors = validate(config);
-  if (errors.length) throw new HttpError(500, errors[0].message);
-  return { game: 'legend', revision: createHash('sha256').update(text).digest('hex'), config };
+  // 无效配置不进入游戏，仍保留文件修订号，供工坊确认备份和替换。
+  const file = { game: 'legend', revision: createHash('sha256').update(text).digest('hex') };
+  let config;
+  try { config = JSON.parse(text); }
+  catch { return { ...file, error: 'config.json 不是有效的 JSON。' }; }
+  const [issue] = validate(config);
+  return issue ? { ...file, error: issue.message } : { ...file, config };
 }
 
 async function configure(request) {
-  if (request.method === 'GET') return json(await snapshot());
+  if (request.method === 'GET') {
+    const file = await snapshot();
+    return json(file, file.error ? 422 : 200);
+  }
   if (!['PUT', 'DELETE'].includes(request.method)) throw new HttpError(405, '方法不支持');
   const body = await readJson(request, '配置不能为空', 512 * 1024);
   const update = configQueue.then(async () => {
@@ -50,7 +58,8 @@ async function configure(request) {
       const errors = validate(body.config, current.config || DEFAULTS);
       if (errors.length) throw new HttpError(400, errors[0].message);
     }
-    if (current.config) {
+    const exists = current.revision !== 'default';
+    if (exists) {
       const dir = path.join(root, '.backups');
       await mkdir(dir, { recursive: true });
       await copyFile(configFile, path.join(dir, Date.now() + '-' + randomUUID() + '.json'));
@@ -59,7 +68,7 @@ async function configure(request) {
       const tmp = configFile + '.' + randomUUID() + '.tmp';
       await writeFile(tmp, JSON.stringify(body.config, null, 2) + '\n', 'utf8');
       await rename(tmp, configFile);
-    } else if (current.config) await unlink(configFile);
+    } else if (exists) await unlink(configFile);
     return json(await snapshot());
   });
   configQueue = update.catch(() => {});

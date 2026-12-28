@@ -1,8 +1,11 @@
-import { LANES, DIRECTIONS, adjacent, covers, opposite, schedule, points, countEnemies, enemyHealth } from './rules.mjs?v=1.1.0';
+import { LANES, DIRECTIONS, adjacent, covers, opposite, schedule, points, countEnemies, enemyHealth } from './rules.mjs?v=1.4.0';
 
 // 固定战斗步长，暂停、帧率和倍速都不改变某次出招落在哪一刻。
 export const FPS = 20;
 const ticks = seconds => Math.round(seconds * FPS);
+export const FLIGHT_TICKS = ticks(0.2);
+// 特效只记触发时的位置，避免追着已转向、被击退或退场的敌人跑。
+const point = ({ id, lane, progress }) => ({ id, lane, progress });
 const pct = n => n / 100;
 const playable = s => s.phase === 'ready' || s.phase === 'battle';
 const inField = e => e.hp > 0 && e.progress >= 0;
@@ -28,8 +31,19 @@ export function skillActive(s, e) {
 }
 export const pending = s => s.plan.slice(s.batch);
 export const crossed = (s, lane) => !!at(s, (lane + 1) % 8) && !!at(s, (lane + 7) % 8);
-export const uncovered = s => [...new Set(s.plan.flatMap(r => r.lanes))]
-  .filter(key => !s.party.some(h => covers(h.lane, LANES.indexOf(key))));
+
+// 已出兵的批次改用战场上的实际方位，逐风使转向、双影分身和援兵也要算进去。
+export function remainingByLane(s) {
+  const counts = LANES.map(() => 0);
+  for (const e of s.foes) if (e.hp > 0) counts[e.lane]++;
+  for (const group of pending(s)) {
+    for (const key of group.lanes) counts[LANES.indexOf(key)] += group.each;
+  }
+  return counts;
+}
+
+export const uncovered = (s, counts = remainingByLane(s)) =>
+  LANES.filter((key, lane) => counts[lane] && !s.party.some(h => covers(h.lane, lane)));
 
 function random(s) {
   s.random = (Math.imul(1664525, s.random) + 1013904223) >>> 0;
@@ -148,6 +162,13 @@ export function choose(s, op, key = null, value = null) {
   }
 }
 
+export function previewPlacement(s, op, id, lane) {
+  if (op !== 'hire' && op !== 'move') return s;
+  // 招募和换位只会改写侠客及战局顶层字段。沿用确认时的限制，只把试排的站位交给画面。
+  const draft = { ...s, party: s.party.map(h => ({ ...h })) };
+  return choose(draft, op, id, lane) ? { ...s, party: draft.party } : s;
+}
+
 function spawn(s, kind, lane, index = 0, summoned = false) {
   const unit = s.config.enemies[kind];
   const hp = enemyHealth(s.config, s.diff, s.wave, unit);
@@ -179,20 +200,26 @@ function poison(s, e) {
   e.poison = s.elapsed + ticks(4);
 }
 
-function damage(s, e, value, h, emit) {
+function damage(s, e, value, h, emit, source = 'direct', from = null) {
   if (e.hp <= 0) return;
   const dealt = Math.min(e.hp, Math.max(1, Math.round(value)));
   e.hp -= dealt;
-  if (h) h.damage += dealt;
+  if (h) {
+    h.damage += dealt;
+    emit?.('hit', { id: h.id, hit: point(e), source, value: dealt, from: from && point(from) });
+  }
   if (e.hp > 0) return;
-  emit?.('defeat', { ...e });
+  emit?.('defeat', { hit: point(e), boss: isBoss(s, e) });
   if (e.twin && s.foes.some(f => f !== e && f.twin && f.hp > 0)) return;
   if (!e.summoned) s.killed++;
   s.totalKills++;
   const spread = e.stacks && effect(s, 'tang', 'spread');
   if (spread) s.foes.filter(f => inField(f) && f.lane === e.lane)
     .sort((a, b) => Math.abs(e.progress - a.progress) - Math.abs(e.progress - b.progress))
-    .slice(0, spread).forEach(f => poison(s, f));
+    .slice(0, spread).forEach(f => {
+      poison(s, f);
+      emit?.('spread', { from: point(e), hit: point(f) });
+    });
 }
 
 function link(s, e, h, origin, emit) {
@@ -209,9 +236,12 @@ function link(s, e, h, origin, emit) {
   s.waveLinks++;
   s.combo++;
   e.marks = {};
-  s.foes.filter(f => f.lane === lane && inField(f)).slice(0, count)
-    .forEach(f => damage(s, f, combo, null, emit));
-  emit?.('link', { lane, hit: { ...e } });
+  const victims = s.foes.filter(f => f.lane === lane && inField(f)).slice(0, count);
+  for (const f of victims) damage(s, f, combo, null, emit);
+  emit?.('link', {
+    lane, hit: point(e), hits: victims.map(point),
+    wings: side ? [other.id, h.id] : [h.id, other.id],
+  });
 }
 
 function impact(s, shot, emit) {
@@ -222,14 +252,23 @@ function impact(s, shot, emit) {
   link(s, target, h, origin, emit);
   if (fx === 'burst' && target.stacks >= 3 && target.hp > 0) {
     target.stacks = target.poison = 0;
-    damage(s, target, n, h, emit);
-    emit?.('burst', { hit: { ...target }, value: n });
+    damage(s, target, n, h, emit, 'burst');
   }
   const echo = h.id === 'wudang' && number(s, 'echo');
   if (echo) {
     const next = s.foes.find(e => e !== target && inField(e) && e.lane === target.lane);
-    if (next) damage(s, next, value * pct(echo), h, emit);
+    if (next) damage(s, next, value * pct(echo), h, emit, 'echo', target);
   }
+}
+
+const priority = (s, e) => e.kind === 'iron' || isBoss(s, e);
+
+// 起手时只预览朝向，真正出手仍按当时的敌阵重新选目标。
+export function attackTargets(s, h) {
+  const one = s.config.heroes[h.id].paths[h.path]?.effect === 'one';
+  const targets = s.foes.filter(e => inField(e) && covers(h.lane, e.lane));
+  return targets.sort((a, b) => (one && Number(priority(s, b)) - Number(priority(s, a)))
+    || a.eta - b.eta || Number(b.lane === h.lane) - Number(a.lane === h.lane));
 }
 
 function attack(s, h, emit) {
@@ -238,11 +277,8 @@ function attack(s, h, emit) {
   const path = info.paths[h.path];
   const fx = path?.effect;
   const n = path?.value;
-  const targets = s.foes.filter(e => inField(e) && covers(h.lane, e.lane));
+  const targets = attackTargets(s, h);
   if (!targets.length) return;
-  const priority = e => e.kind === 'iron' || isBoss(s, e);
-  targets.sort((a, b) => (fx === 'one' && Number(priority(b)) - Number(priority(a)))
-    || a.eta - b.eta || Number(b.lane === h.lane) - Number(a.lane === h.lane));
   const first = targets[0];
   const line = targets.filter(e => e.lane === first.lane).sort((a, b) => b.progress - a.progress);
   const speed = s.party.some(p => p.id === 'emei' && adjacent(h.lane, p.lane)) ? effect(s, 'emei', 'haste') : 0;
@@ -250,24 +286,26 @@ function attack(s, h, emit) {
   h.swings++;
   const base = power(s, h) * (1 + pct(h.boost));
   h.boost = 0;
+  const struck = [];
+  const third = h.swings % 3 === 0;
   function strike(e, multiplier = 1, blades = 1) {
     if (!e || e.hp <= 0) return;
     const side = h.lane === e.lane ? 1 : pct(config.combat.wing + number(s, 'reach'));
     const unit = config.enemies[e.kind];
     const armor = e.armorOff > s.elapsed || fx === 'one' ? 0 :
       e.kind === 'armor' && skillActive(s, e) ? unit.skill.guard : unit.armor;
-    const extra = (1 + pct(priority(e) ? number(s, 'boss') : 0)) *
+    const extra = (1 + pct(priority(s, e) ? number(s, 'boss') : 0)) *
       (1 + pct(e.slow > s.elapsed ? effect(s, 'beggar', 'bind') : 0));
     const value = base * side * multiplier * (1 - pct(armor)) * extra;
-    emit?.('strike', { id: h.id, lane: h.lane, enemy: { ...e }, blades, fx, value: Math.round(value) });
+    if (emit) struck.push(point(e));
     // 远程招式在出手时锁定伤害与原阵位，飞行途中换位、升星都不改写旧招。
-    const shot = { target: e, origin: h.lane, h, fx, n, value, due: s.elapsed + ticks(0.2) };
+    const shot = { target: e, origin: h.lane, h, fx, n, value, blades, due: s.elapsed + FLIGHT_TICKS };
     if (['wudang', 'tang', 'emei'].includes(h.id)) s.shots.push(shot);
     else impact(s, shot, emit);
   }
   switch (h.id) {
     case 'shaolin': {
-      const quake = fx === 'quake' && h.swings % 3 === 0;
+      const quake = fx === 'quake' && third;
       for (const e of quake ? targets : line.slice(0, info.hits)) {
         if (quake) e.armorOff = s.elapsed + ticks(n);
         strike(e);
@@ -287,8 +325,12 @@ function attack(s, h, emit) {
     case 'beggar':
       strike(first);
       for (const e of fx === 'bind' ? line.slice(0, 3) : [first]) e.slow = s.elapsed + ticks(2);
-      if (fx === 'push' && h.swings % 3 === 0) {
-        for (const e of line.filter(e => !isBoss(s, e)).slice(0, 3)) e.progress = Math.max(0, e.progress - pct(n));
+      if (fx === 'push' && third) {
+        for (const e of line.filter(e => !isBoss(s, e)).slice(0, 3)) {
+          const from = point(e);
+          e.progress = Math.max(0, e.progress - pct(n));
+          if (e.hp > 0 && e.progress < from.progress) emit?.('push', { from, hit: point(e) });
+        }
       }
       break;
     case 'spear':
@@ -302,6 +344,11 @@ function attack(s, h, emit) {
       break;
     default: strike(first);
   }
+  // 一次横扫、贯穿或剑雨只起一次手，命中反馈由各目标实际扣血时单独发出。
+  const move = !third && (fx === 'quake' || fx === 'push') ? null : fx;
+  if (struck.length) emit('strike', {
+    id: h.id, art: info.art, lane: h.lane, hits: struck, fx: move, interval: h.ready - s.elapsed,
+  });
 }
 
 function bossSkill(s, e, emit) {
@@ -315,9 +362,11 @@ function bossSkill(s, e, emit) {
       e.stage = e.age + ticks(skill.windup);
       warn(name + '将转向' + DIRECTIONS[opposite(e.lane)] + '路', opposite(e.lane));
     } else if (e.age === e.stage) {
+      const from = point(e);
       e.lane = opposite(e.lane);
       e.marks = {};
       e.stage = -1;
+      emit?.('shift', { from, hit: point(e) });
     }
   }
   if (e.kind === 'bow') {
@@ -327,7 +376,9 @@ function bossSkill(s, e, emit) {
       warn(DIRECTIONS[lane] + '路火矢，正面布防可拦截', lane);
     }
     if (s.aim && s.elapsed >= s.aim.due) {
-      if (!at(s, s.aim.lane)) hurt(s, { ...e, lane: s.aim.lane }, skill.fire, emit);
+      const blocked = !!at(s, s.aim.lane);
+      emit?.('arrow', { lane: s.aim.lane, blocked });
+      if (!blocked) hurt(s, { ...e, lane: s.aim.lane }, skill.fire, emit);
       else warn('火矢已拦下', s.aim.lane);
       s.aim = null;
     }
@@ -340,17 +391,20 @@ function bossSkill(s, e, emit) {
     twin.shadow = true;
     twin.progress = e.progress;
     twin.eta = e.eta;
+    emit?.('split', { from: point(e), hit: point(twin) });
     warn('双影分身，两路同时来袭', twin.lane);
   }
   if (e.kind === 'king') {
     if (!e.stage && ratio <= pct(skill.trigger)) {
       e.stage = 1;
-      spawn(s, 'iron', e.lane, 0, true);
+      const guard = spawn(s, 'iron', e.lane, 0, true);
+      emit?.('summon', { from: point(e), hits: [point(guard)] });
       warn('铁面卫护驾', e.lane);
     }
     if (e.stage === 1 && ratio <= pct(skill.flank)) {
       e.stage = 2;
-      for (const offset of [1, 7]) spawn(s, 'rider', (e.lane + offset) % 8, 0, true);
+      const riders = [1, 7].map(offset => spawn(s, 'rider', (e.lane + offset) % 8, 0, true));
+      emit?.('summon', { from: point(e), hits: riders.map(point) });
       warn('两翼骑兵突袭', e.lane);
     }
   }
@@ -385,6 +439,7 @@ function march(s, emit) {
         const guard = s.party.find(h => h.id === 'shaolin');
         if (s.blocks && guard && e.kind !== 'iron' && covers(guard.lane, e.lane)) {
           s.blocks--;
+          emit?.('block', { lane: guard.lane, hit: point(e) });
           emit?.('warn', { lane: e.lane, message: '金钟护关' });
         } else {
           hurt(s, e, def.damage, emit);
@@ -395,11 +450,11 @@ function march(s, emit) {
     }
     if (e.stacks && s.elapsed === e.nextPoison) {
       e.nextPoison += FPS;
-      damage(s, e, (4 + number(s, 'poison')) * e.stacks, s.party.find(h => h.id === 'tang'), emit);
+      damage(s, e, (4 + number(s, 'poison')) * e.stacks, s.party.find(h => h.id === 'tang'), emit, 'poison');
     }
     if (e.poison && s.elapsed >= e.poison) e.stacks = e.poison = 0;
     if (inField(e) && s.elapsed % FPS === 0 && s.flames[e.lane] >= s.elapsed) {
-      damage(s, e, effect(s, 'spear', 'flame'), s.party.find(h => h.id === 'spear'), emit);
+      damage(s, e, effect(s, 'spear', 'flame'), s.party.find(h => h.id === 'spear'), emit, 'fire');
     }
   }
 }

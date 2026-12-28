@@ -1,4 +1,4 @@
-import { DEFAULTS, LANES, countEnemies, DIRECTIONS, budget } from './rules.mjs?v=1.1.0';
+import { DEFAULTS, LANES, countEnemies, DIRECTIONS, budget } from './rules.mjs?v=1.4.0';
 
 // 策划只能选择游戏已实现的招式和兵种，不在配置中执行脚本。
 const object = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -31,18 +31,6 @@ export const params = {
   extra: ['每章第四波铁面卫增援'], lock: ['首领战禁止战中换位'],
   version: ['规则版本'], at: ['出兵时间 · 秒', 0, 90, 0.05], each: ['每路人数', 1, 12],
 };
-
-// 旧工坊的 JSON 没有独立的阶段技能字段，只在读入草稿时补齐。
-export function readDraft(text) {
-  const data = JSON.parse(text);
-  for (const [key, item] of Object.entries(DEFAULTS.enemies)) {
-    const row = data?.enemies?.[key];
-    if (item.skill && object(row) && !Object.hasOwn(row, 'skill')) {
-      row.skill = { ...item.skill };
-    }
-  }
-  return data;
-}
 
 export function validate(config, previous = null) {
   const issues = [];

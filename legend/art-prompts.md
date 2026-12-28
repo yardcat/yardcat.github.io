@@ -37,9 +37,70 @@ Use case: precise-object-edit. This is the background plate for the playable ver
 
 ```text
 Use case: stylized-concept. Create a transparent game character sprite sheet for a Chinese wuxia tower defense game adapting the original designs in these 2 images. Image 1 is an index showing the colours, faces, costumes and positions. Image 2 shows size, style, pose and angle of the full body sprites. One landscape canvas exact 3:2 ratio, TRANSPARENT alpha background. Exactly SIX distinct isolated full-body figures in TWO ROWS and THREE COLUMNS, evenly spaced in six invisible equal SQUARE cells. Each cell contains one centered COMPLETE miniature fighter including feet, hair, ribbons and weapons, all fully within that cell with safe margins of 10%. Align feet close to the bottom of each invisible cell. Ensure true empty transparent space around ALL of each silhouette. NO overlap. No cast shadows or light effects. No square frames, no background, no objects on ground, no landscape, no UI, no lines between cells, absolutely no text, captions or watermarks. Front 3/4 view from slightly above. EACH FIGURE LOOKS TO THE RIGHT AND STRIKES TOWARDS THE RIGHT, ready for combat. Athletic active poses, strong clear silhouette and crisp colors like the reference. About 4 heads tall. Painterly colorful cel-shaded ink illustration with solid dark contour and authentic exquisite hanfu, flying silk fabric and hair.
-Top row: left muscular shaven head SHAOLIN in orange robes and cream trousers lunging right wielding a long golden wood staff in both hands. Center elegant male WUDANG swordsman in flowing white and turquoise robes with a long black high ponytail, one hand gracefully pointing right, straight silver sword in the other hand. Right TANG assassin woman in indigo purple, high ponytail, purple scarf mask and throwing knives. 
-Bottom row: left beautiful EMEI healer with loosely tied hair, flowing ivory-pink hanfu, twirling a long silk ribbon. Center GRIZZLED BEGGAR in ragged moss green clothing, shaggy black grey hair and beard, carrying a wine gourd and swinging a green bamboo pole. Right athletic woman SPEAR GENERAL in red and bronze lamellar armor, dark high ponytail, her red scarf flying, pointing her spear with vermilion horse hair tassel to the right. 
+Top row: left muscular shaven head SHAOLIN in orange robes and cream trousers lunging right wielding a long golden wood staff in both hands. Center elegant male WUDANG swordsman in flowing white and turquoise robes with a long black high ponytail, one hand gracefully pointing right, straight silver sword in the other hand. Right TANG assassin woman in indigo purple, high ponytail, purple scarf mask and throwing knives.
+Bottom row: left beautiful EMEI healer with loosely tied hair, flowing ivory-pink hanfu, twirling a long silk ribbon. Center GRIZZLED BEGGAR in ragged moss green clothing, shaggy black grey hair and beard, carrying a wine gourd and swinging a green bamboo pole. Right athletic woman SPEAR GENERAL in red and bronze lamellar armor, dark high ponytail, her red scarf flying, pointing her spear with vermilion horse hair tassel to the right.
 Maintain exactly the six characters in that order, one per cell. A sprite sheet, no scenery!
+```
+
+## 六派逐帧出招
+
+用内置 ImageGen 分六次生成，以 [六派原立绘](./art/heroes.webp) 作为唯一角色参考。每次使用下方通用提示词和对应门派的一段动作提示词。导出时按实际兵器轮廓裁切，保留透明通道，将同一侠客的八帧按固定比例排成 1024 × 512 WebP。每格 256 × 256，脚底对齐 y=248。赤霄门的站位中心在 x=102，其他五派在 x=128。
+
+[hero-frames.js](./hero-frames.js) 按图集编号记录换帧时刻、立绘比例和各帧的指尖或兵器坐标。图集从左到右、从上到下读取，第五帧对应战斗事件 `strike`。
+
+### 通用提示词
+
+```text
+Use case: stylized-concept. Production sprite sheet for a hand-drawn Chinese wuxia defense game. Input image is a character design reference sheet. Extract the identity of ONLY the specified ONE hero. Animate that same hero performing ONE attack, drawn in EIGHT successive full-body poses, numbered here only as directions. Draw a WIDE 2:1 transparent PNG, exactly FOUR COLUMNS by TWO ROWS of equal invisible square cells. Each of the 8 cells contains ONE complete, separate sprite facing to screen RIGHT. Align centers at x = 12.5%, 37.5%, 62.5%, 87.5% of canvas. Align each pair of feet on a common baseline near bottom of their respective cell. Leave at least 7% inner margin of transparent air on all four sides of EACH cell including around all weapons, tassels and hair; avoid edge crops, do not let sprites touch. NO text, NO numbers, NO lines or borders, NO panel backgrounds, NO ground shadows, NO effects, trails, glow or scenery. Empty background with true transparent alpha.
+Match the precise original face, distinct costume layers and palette, slightly elevated right-facing 3/4 camera, dark fine outer ink line, warm mineral paint and shaded folds, crisp detailed painted 2D cel-shaded character art as in the reference. Adult stylized martial artist, heroic compact proportions, about four heads tall. KEEP SAME HEAD SIZE and body scale, lighting and same character model across ALL eight frames. Each frame must be a DIFFERENT anatomical drawing showing a fluid action sequence: weight shifting through legs, waist twisting, shoulders turning, hands performing the move, cloth and hair following with inertia. One attack only. Both boots remain grounded unless specified. First and last sprites share a similar relaxed guard to make the loop continuous. Impact is pose FIVE, bottom left.
+```
+
+### [少林 · 伏虎棍](./art/attack-shaolin.webp)
+
+```text
+Use ONLY TOP LEFT Shaolin monk. Muscular bald adult male with short black beard, big dark wooden prayer beads, saffron orange monk cloth sweeping left, one bare shoulder, wide cream trousers and brown wrapped boots; exactly ONE plain long straight golden wooden bo staff grasped in both hands. Clear strong silhouettes for a TWO-HANDED SWEEP.
+TOP ROW, four poses left to right: (1) Ready, low wide horse stance, both hands on staff angled up toward right. (2) Bend knees and turn shoulders back, raising staff across chest. (3) Deep coil with elbows bent, staff high diagonally over back shoulder, gather force. (4) Leading foot steps forward, torso accelerates right, staff swinging down from high guard.
+BOTTOM ROW, four poses left to right: (5) STRIKE. Deep lunge toward right, arms drive staff fully extended horizontally to right at chest height, robes whipping back. (6) Follow-through, knee sinks, torso rotated, staff sweeps low, tip angled down to lower right. (7) Retract pole with elbows flexed, rising from the lunge towards center. (8) Settle into first horse stance with front of staff returning diagonally upward. Same wooden staff throughout, both hands anatomically holding the single shaft.
+```
+
+### [武当 · 三才剑](./art/attack-wudang.webp)
+
+```text
+Use ONLY TOP MIDDLE Wudang hero. Elegant adult male swordsman, tall loose black high ponytail tied with celadon jade, narrow white streamers, ivory white and teal Daoist robes with wide sleeves and jade-gold belt, dark boots. A SINGLE straight short silver jian sword with a gold guard in one hand; other hand with index and middle finger together makes the two-finger sword-control gesture. He casts a TELEKINETIC SWORD command with the leading free hand. Keep the sword near his waist for the entire spell.
+TOP ROW four poses in order: (1) Calm wide-legged ready stance, two fingers held upright near sternum; sword held at waist. (2) Body swivels back to gather energy, hand dips past waist, sleeves drift right. (3) Weight on back leg, lift leading forearm with two fingers upright near brow, long sleeve curls up. (4) Shift hips toward right, forearm unfolding, fingers passing shoulder.
+BOTTOM ROW four poses in order: (5) RELEASE! Leading arm shoots straight out pointing to right at eye level, chest leaning, front knee bends deep, hair and sleeves fly behind him, sword stays in rear hand at belt as in the reference. (6) Follow through, arm passes slightly down to right, hair whipping high. (7) Bend elbow and draw hand back to chest as torso rises, fabric catching up. (8) Weight settles into opening guard, two fingers near chest, sleeves drifting to rest.
+```
+
+### [唐门 · 青芒刺](./art/attack-tang.webp)
+
+```text
+Use ONLY TOP RIGHT Tang knife thrower. Athletic young adult woman, high black ponytail, purple face covering MASK over her nose and mouth in ALL frames, flowing violet scarf, fitted dark purple and midnight black light armor with silver trims, deep black trousers and black high boots, small silver throwing darts. A whip-fast OVERHAND THROW. No swords. Always exactly two arms.
+TOP ROW four poses: (1) Wide low guard, elbows bent, small silver darts at waist. (2) Knees compress and shoulders coil back, throwing hand rises close to chest. (3) Load the throw, elbow drawn far back, silver dart held high by her ear, torso twisted, opposite hand guarding. (4) Snap shoulder forward to right, elbow leads and throwing wrist is still cocked.
+BOTTOM ROW four poses: (5) RELEASE, explosive step into a deep right lunge, throwing arm fully extended straight toward screen right, fingertips open and empty after throwing, rear arm spread back with a spare small blade, purple scarf flies left as in reference. (6) Arm sweeps lower across front, leaning forward into follow-through, hips low. (7) Elbow bends back towards belt to collect a new dart, twisting back to center. (8) Guard again with fresh darts, weight balanced, scarf settling. No airborne projectiles, no effects.
+```
+
+### [峨眉 · 拂花指](./art/attack-emei.webp)
+
+```text
+Use ONLY BOTTOM LEFT Emei heroine. Graceful adult Chinese woman, black hair in an ornate half-up bun with a white flower and small gold hairpin, loose dark locks, flowing pink and ivory hanfu with gilded details, wide silk sleeves and a single long rose-pink silk streamer that curves around her. No weapons. A flowing LOTUS PALM CAST, soft graceful finger articulation like classical dance.
+TOP ROW four poses in order: (1) Stand gracefully facing right, hands low ahead of the waist, pink streamer loosely draping on both sides. (2) Dip through knees, arms draw inward across chest, silk curls inward. (3) Rock onto back foot raising the leading hand above her head, open palm and sleeve arched, streamer forming a high halo curve. (4) Turn and uncoil, lifted elbow descends and wrist unfurls toward right, wide sleeves flare.
+BOTTOM ROW four poses: (5) RELEASE! Weight glides onto right foot; a long graceful reach straight toward right at shoulder level with fingers elegantly open as in reference, opposite arm trailing left, pink silk billows in two soft S curves. (6) Follow-through with wrist and arm reaching lower to right, body gently leans, silk still high behind. (7) Gather both arms softly inward, knees straighten, streamer loops low at hips. (8) Return to first poised guard, hands at waist as silk comes to rest. Keep face, flower and color constant through all frames, flowing lightweight fabric.
+```
+
+### [丐帮 · 拦路杖](./art/attack-beggar.webp)
+
+```text
+Use ONLY BOTTOM MIDDLE beggar staff master. Same grinning grizzled middle-aged man, rough windblown shaggy dark greying hair, moustache and dark goatee, bare forearms, ragged moss-green and earth-brown layered tunic, torn olive scarf, rope sash, distinct round amber wine gourd hanging at belt, charcoal baggy trousers, wrapped calves and straw sandals. Exactly ONE short jade GREEN bamboo staff. A playful, powerful DRUNKEN RISING STAFF SWING with a low arc up to right. Differ from an overhead strike.
+TOP ROW four poses: (1) Bouncy wide bent-knee guard, grips green bamboo with two hands angled up to right. (2) Lean drunkenly back onto rear leg, elbows pull staff back across belt. (3) Coil into a very low squat, twist at waist, pole low and angled down nearly touching ground, gourd tilts at hip. (4) Spring out of squat, hips rotate to right, leading shoulder opens as pole whips forward from below.
+BOTTOM ROW four poses: (5) IMPACT, vigorous lunge into right with both arms driving pole up and out toward upper right, torso opens, robe and wild hair fly back. (6) Staff continues through a higher, almost vertical arc above leading shoulder, recoil with elbows rising. (7) He rocks backwards again, pulls staff down diagonally across his body. (8) Weight settles, resume bent-knee guard like first pose, gourd bouncing down. Keep both hands aligned on one bamboo pole.
+```
+
+### [赤霄门 · 回马枪](./art/attack-spear.webp)
+
+```text
+Use ONLY BOTTOM RIGHT spearwoman. Athletic young adult female general with a high flowing black ponytail, red headband and long crimson scarf, ornate dark red and bronze lamellar armor with gold trim, red split skirt, black riding boots. Exactly ONE straight long bronze shaft spear with sharp silver leaf-shaped point and bright red horsehair tassel directly below blade. Spear point on right in all frames. A forceful, straight TWO-HANDED SPEAR THRUST. Keep ALL of spear inside its cell; scale the entire group for room.
+TOP ROW four poses: (1) Wide fighting guard gripping spear with two hands angled slightly upwards to right. (2) Lower hips, rotate shoulders, draw shaft backwards across waist. (3) Maximum coil, weight over bent rear knee, leading knee almost straight, rear hand pulled back, spear level pointed right. (4) Push off back foot into a forward lunge, bent elbows start extending, forward hand guides shaft.
+BOTTOM ROW four poses: (5) FULL EXTENSION! Extra deep right-facing forward lunge, body low and leaning, rear leg straight, arms extend along horizontal shaft at chest height, spearhead reaches as far right as possible, crimson tassel and scarf streaming left. (6) Slight downward follow-through with weight on front knee, tassel swings under spear. (7) Recover by bending elbows strongly and drawing the spear back across her body as she shifts hips to center. (8) Poised broad stance again with weapon slightly up to right, scarf settling. Spear shaft unbroken and straight every frame.
 ```
 
 ## 朔夜军

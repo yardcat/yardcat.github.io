@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#123d36">
   <title>群侠守关录 · 配置工坊</title>
-  <link rel="stylesheet" href="admin.css?v=1.1.0">
+  <link rel="stylesheet" href="admin.css?v=1.4.0">
 </head>
 <body>
   <header>
     <div class="brand"><img src="art/title.webp?v=1" alt="群侠守关录"><h1>配置工坊</h1></div>
-    <div class="state"><span id="status">连接中…</span><strong id="dirty" hidden>有未保存改动</strong><button id="issues">校验</button></div>
+    <div class="state"><span id="status" role="status">连接中…</span><strong id="dirty" hidden>有未保存改动</strong><button id="issues">校验</button></div>
     <div class="tools">
       <button id="json">JSON</button>
       <button id="import">导入</button>
@@ -41,6 +41,6 @@
       document.getElementById('status').textContent = '请在仓库根目录运行 node legend/start.mjs --admin 打开工坊';
     }
   </script>
-  <script type="module" src="admin.js?v=1.1.0"></script>
+  <script type="module" src="admin.js?v=1.5.0"></script>
 </body>
 </html>

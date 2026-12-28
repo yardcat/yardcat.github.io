@@ -28,7 +28,8 @@ header {
 h1 { font: 700 20px var(--serif); letter-spacing: 2px; white-space: nowrap; }
 .state, .tools { font-size: 14px; }
 .state { color: #c2eed7; }
-.state strong, #reset, #issues.warn { color: #ffbba4; }
+.state strong, #status.warn, #reset, #issues.warn { color: #ffbba4; }
+#status.warn { max-width: 32em; overflow-wrap: anywhere; }
 header button, header a { background: #224d46; border-color: #739083; white-space: nowrap; }
 .tools { margin-left: auto; gap: 7px; }
 #save { color: #2e2a18; background: #f5d998; font-weight: 600; }

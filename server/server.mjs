@@ -120,7 +120,9 @@ const SURVIVAL_ASSETS = new Set([
 // 配置工坊、草稿、备份和设计文档只在本地使用。
 const LEGEND_ASSETS = new Set([
   '/legend', '/legend/', '/legend/index.html', '/legend/style.css', '/legend/game.js',
-  '/legend/ui.js', '/legend/scene.js', '/legend/records.js', '/legend/rules.mjs', '/legend/engine.mjs',
+  '/legend/ui.js', '/legend/scene.js', '/legend/hero-frames.js', '/legend/records.js', '/legend/rules.mjs', '/legend/engine.mjs',
+  '/legend/art/attack-shaolin.webp', '/legend/art/attack-wudang.webp', '/legend/art/attack-tang.webp',
+  '/legend/art/attack-emei.webp', '/legend/art/attack-beggar.webp', '/legend/art/attack-spear.webp',
   '/legend/art/pass.webp', '/legend/art/title.webp', '/legend/art/court.webp',
   '/legend/art/faces.webp', '/legend/art/heroes.webp', '/legend/art/army.webp', '/legend/art/dawn.webp',
 ]);
