@@ -11,7 +11,7 @@
   const seconds=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0');
   const label=(id,v)=>{ if($(id).textContent!==String(v)) $(id).textContent=v; };
   const fill=(node,n)=>{node.style.width=Math.max(0,Math.min(100,n*100))+'%';};
-  const storage='changming:3:', runKey='run:4.1';
+  const storage='changming:3:', runKey='run:4.3';
   const natural=n=>Number.isSafeInteger(n)&&n>=0;
   const position=p=>Number.isFinite(p.x)&&Number.isFinite(p.y);
   const school=id=>heroes.find(h=>h.id===id);
@@ -28,25 +28,35 @@
       if (!s || !s.oil || !Number.isInteger(s.tick) || !Number.isFinite(s.bossY) || !s.team[s.active] || s.team.length>4) return null;
       if (!natural(s.level) || !s.level || !natural(s.active) || new Set(s.team.map(h=>h.index)).size!==s.team.length) return null;
       if (s.books.length!==books.length || !s.books.every(natural) || s.triggers.length!==duos.length || !s.triggers.every(natural)) return null;
-      if (!natural(s.bosses) || !s.cargo.every((c,i)=>c.no===s.bosses-s.cargo.length+i+1 && typeof c.rerolled==='boolean' &&
-        c.options.length===3 && c.options.every((id,j)=>natural(id)&&Math.floor(id/2)===j))) return null;
-      if (s.cargo.length+s.books.reduce((sum,n)=>sum+n,0)!==s.bosses) return null;
+      const validCargo=c=>typeof c.rerolled==='boolean' && c.options.length===3 &&
+        c.options.every((id,j)=>natural(id)&&Math.floor(id/2)===j);
+      if (!natural(s.bosses) || !natural(s.docked) || s.docked+s.voyages.length!==s.bosses ||
+        !s.voyages.every((c,i)=>validCargo(c)&&c.no===s.docked+i+1&&Number.isFinite(c.start)) ||
+        !s.cargo.every((c,i)=>validCargo(c)&&c.no===s.docked-s.cargo.length+i+1)) return null;
+      if (s.cargo.length+s.books.reduce((sum,n)=>sum+n,0)!==s.docked) return null;
+      if (s.links.length!==duos.length || !s.links.every(v=>natural(v.damage)&&natural(v.kills)&&v.absorbed>=0&&Number.isFinite(v.absorbed)))return null;
+      const area=a=>position(a.to)&&(!a.from||position(a.from))&&a.radius>0&&Number.isFinite(a.radius);
+      if(!s.fires.every(f=>area(f)&&natural(f.owner)&&Number.isFinite(f.end)&&Number.isFinite(f.next)))return null;
       if (!Number.isFinite(s.linkAt) || (s.link===-1 ? duos.some(d=>CM.hasPair(s.team,d)) :
         !natural(s.link)||!duos[s.link]||!CM.hasPair(s.team,duos[s.link]))) return null;
       const f=s.fire;
       if (f!==null && (duos[s.link]?.id!=='fire'||!position(f.origin)||!natural(f.at)||!natural(f.target)||!natural(f.jumps)||
         !natural(f.kills)||typeof f.focused!=='boolean'||!f.seen.every(natural))) return null;
       for(const h of s.team) {
+        if(![h.damage,h.kills,h.healing,h.taken,h.blocked,h.interrupts].every(v=>Number.isFinite(v)&&v>=0))return null;
         if(!natural(h.plan)||!CM.plans[h.plan]||!Number.isFinite(h.bell)||!Number.isFinite(h.bellUntil)||!Number.isFinite(h.shield)||!position(h)) return null;
         if(!Number.isInteger(h.index) || !heroes[h.index] || !Array.isArray(h.learned) || h.learned.length>Math.min(CM.limit,s.level+1) || h.learned.some(n=>!Number.isInteger(n)||n<1||n>30) || !CM.connected(heroes[h.index],h.learned)) return null;
       }
       if(!s.enemies.every(e=>natural(e.kind)&&foes[e.kind]&&natural(e.id)&&position(e)&&(!e.poison||s.team.some(h=>h.index===e.poisonBy))) || !Array.isArray(s.lamps))return null;
+      if(!s.enemies.every(e=>!e.cast || (e.boss&&Number.isFinite(e.cast)&&Number.isFinite(e.intent.start)&&e.cast>e.intent.start&&
+        e.intent.areas.length>0&&e.intent.areas.every(area)&&Number.isFinite(e.intent.power)&&(!e.intent.land||position(e.intent.land)))))return null;
       return s;
     } catch{return null;}
   }
   let saved=restore(), best=Number(read('best'))||0, selected=0;
   let run=null, overlay='', speed=1, frame=0, previous=0, delta=0, sound=read('sound')!==false, freeze=0;
   let noticeId, flashId, failed=false, gameFull=false, checkpoint=false, shake=read('shake')!==false;
+  let slowBoss=read('slowBoss')!==false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let lastImpact=-1;
   const roles=['太极 · 剑阵','伏魔 · 护阵','淬毒 · 暗器','绵掌 · 疗伤','降龙 · 棒法','圣火 · 连斩'];
@@ -214,6 +224,12 @@
         checkpoint=true;
         play('lamp');
         return notice('渡船靠岸 · 点下方船灯选秘籍，可暂存');
+      case 'sail':
+        checkpoint=true;
+        return notice('第 '+args[0]+' 艘渡船驶向雁回关');
+      case 'charge':
+        if(gate('charge',.8))play('warn');
+        return;
       case 'duo': {
         const [index,,count]=args, duo=duos[index];
         const flash=$('duo-flash');
@@ -347,7 +363,7 @@
   function meters() {
     const s=run.s, h=run.h, t=run.time;
     label('money',s.gold); label('oil',s.oil+' / '+MAX_OIL); fill($('oil-fill'),s.oil/MAX_OIL);
-    label('timer',seconds(t)); label('tally','击败 '+s.kills+'　渡船 '+s.bosses);
+    label('timer',seconds(t)); label('tally','击败 '+s.kills+'　渡船 '+s.docked);
     const streak=$('streak'), windowLeft=1-(t-s.comboAt)/2.5;
     streak.hidden=!(s.combo>=3 && windowLeft>0);
     if(!streak.hidden) {
@@ -370,15 +386,28 @@
       $('codex-icon').setAttribute('href',pending?'#i-boat':'#i-book');
       label('duo-title',pending?'秘籍 ×'+pending:duo?.name||'合招');
     }
-    label('duo-state',pending?(duo?duo.name+' ×'+s.triggers[s.link]:'渡船靠岸'):linkState());
+    const incoming=s.voyages[0];
+    label('duo-state',pending?(duo?duo.name+' ×'+s.triggers[s.link]:'渡船靠岸'):
+      incoming?'靠岸 '+Math.max(1,Math.ceil(incoming.start+CM.DOCK_TIME-t))+' 秒':linkState());
     $('build').classList.toggle('spare',spare>0);
     fill($('xp-fill'),s.xp/CM.need(s.level));
     const time=s.bossAt-t;
     $('warning').hidden=time>8;
     if(time<=8)label('warning','首领将至 · '+foes[run.chief].name+'　'+Math.ceil(time)+' 秒');
-    const chief=s.enemies.find(e=>e.boss&&e.hp>0);
+    const chief=s.enemies.find(e=>e.cast&&e.hp>0)||s.enemies.find(e=>e.boss&&e.hp>0);
+    const speedButton=$('controls').querySelector('[data-do="speed"]');
+    if(speedButton) {
+      const pace=slowBoss&&chief?.cast?1:speed;
+      if(speedButton.textContent!==pace+'×')speedButton.textContent=pace+'×';
+      speedButton.title=pace!==speed?'首领蓄力 · 暂降至 1×':'战斗倍速';
+    }
     $('boss').hidden=!chief;
-    if(chief){label('boss-name',foes[chief.kind].name+'　'+chief.hp+' / '+chief.max);fill($('boss-fill'),chief.hp/chief.max);}
+    if(chief) {
+      const phase=chief.kind===10?' · '+['一','二','三'][CM.phaseOf(chief)-1]+'阶段':'';
+      label('boss-name',foes[chief.kind].name+phase+'　'+chief.hp+' / '+chief.max);
+      label('boss-tech',chief.intent?.name || CM.chiefMoves[chief.kind-5][1]);
+      fill($('boss-fill'),chief.hp/chief.max);
+    }
     $('party').querySelectorAll('.ally').forEach((el,i)=>{
       const a=s.team[i], p=run.stats[i], spare=run.points-a.learned.length;
       el.classList.toggle('partner',!!duo?.pair.includes(heroes[a.index].id));
@@ -403,7 +432,8 @@
       const raw=Math.min(.2,Math.max(0,(now-previous)/1000));
       const held=Math.min(freeze,raw);
       freeze-=held;
-      delta+=(raw-held)*speed;
+      const pace=slowBoss&&run.s.enemies.some(e=>e.hp>0&&e.cast)?1:speed;
+      delta+=(raw-held)*pace;
       while(!freeze&&delta>=STEP&&run.s.oil){run.step();delta-=STEP;}
       if(before!==run.s.tick)meters();
       if(checkpoint||Math.floor(before/90)!==Math.floor(run.s.tick/90))save();
@@ -414,12 +444,32 @@
     frame=requestAnimationFrame(loop);
   }
   function end() {
-    const s=run.s;
     saved=null;write(runKey,null);best=Math.max(best,Math.floor(run.time));write('best',best);
-    show('end','雁回关 · 守城记',`<div class="finish"><strong>${seconds(run.time)}</strong><p>击败 ${s.kills} 人 · 护送 ${s.bosses} 艘渡船 · 最高连斩 ${s.comboBest||0}</p></div>
-      <p>${duos.map((d,i)=>s.triggers[i]?d.name+' ×'+s.triggers[i]:'').filter(Boolean).join('　')||'未施展合招'} · 习得 ${s.bosses-s.cargo.length} 卷秘籍</p>
-      ${s.team.map(h=>`<div class="performance row">${face(heroes[h.index])}${heroes[h.index].name}<small>${CM.plans[h.plan]}</small><span>${Math.round(h.damage).toLocaleString()} 伤害</span></div>`).join('')}
-      <div class="row buttons">${button('home','返回关外','outlined')}${button('again','再守一局','primary')}</div>`,false,true);
+    show('end','雁回关 · 守城记',`${battleReport()}
+      <div class="row buttons">${button('home','返回关外','outlined')}${button('again','再守一局','primary')}</div>`,true,true);
+  }
+  const count=n=>Math.round(n).toLocaleString('zh-CN');
+  function battleReport() {
+    const s=run.s, total=s.team.reduce((sum,h)=>sum+h.damage,0);
+    const metrics=(label,value)=>`<div><dt>${label}</dt><dd>${count(value)}</dd></div>`;
+    const members=s.team.map(h=>{
+      const hero=heroes[h.index], share=total?h.damage/total*100:0;
+      return `<article class="contribution">
+        <header class="row">${face(hero)}<strong>${hero.name}</strong><small>${CM.plans[h.plan]}</small></header>
+        <div class="bar" aria-label="队伍伤害占比 ${share.toFixed(1)}%"><i style="width:${share}%;background:${hero.color}"></i></div>
+        <dl>${metrics('输出',h.damage)}${metrics('击败',h.kills)}${metrics('治疗',h.healing)}
+          ${metrics('承伤',h.taken)}${metrics('护盾吸收',h.blocked)}${metrics('打断',h.interrupts)}</dl></article>`;
+    }).join('');
+    const links=duos.map((d,i)=>{
+      const link=s.links[i];
+      return `<li><strong>${d.name}</strong><span>${s.triggers[i]} 次 · ${count(link.damage)} 伤害 · ${link.kills} 击败
+        ${i===1?' · 金钟吸收 '+count(link.absorbed):''}</span></li>`;
+    }).join('');
+    return `<div class="finish"><strong>${seconds(run.time)}</strong>
+      <p>击败 ${s.kills} 人 · 击退首领 ${s.bosses} 位 · 渡船靠岸 ${s.docked} 艘 · 秘籍 ${s.docked-s.cargo.length} 卷 · 最高 ${s.comboBest} 连斩</p></div>
+      <h3>侠客贡献</h3><div class="contributions">${members}</div>
+      <h3>合招贡献</h3><ul class="link-report">${links}</ul>
+      <p>合招的实际伤害和击败已计入对应侠客，治疗只统计实际恢复的气血。</p>`;
   }
   function tree() {
     const demo=!run;
@@ -477,12 +527,13 @@
       return `<div class="pair ${active?'active':''}" style="--link:${d.color}">
         <div class="row">${pair.map(face).join('')}</div>
         <div><strong>${d.name}</strong>　${pair.map(h=>h.school).join(' × ')}<small>${d.tip}</small>
+        ${s.triggers[i]?'<small>本局 '+s.triggers[i]+' 次 · '+count(s.links[i].damage)+' 伤害 · '+s.links[i].kills+' 击败</small>':''}
         ${s.books[2]&&!missing.length?'<small class="bonus">凝焰诀 · '+d.focus+'</small>':''}</div>
         ${control}</div>`;
     }).join('');
     show('ledger','合招册',`<div class="stack">${rows}</div>
       <p>两人都在场时自动施展。切换会清空金钟及传跳中的毒火，保留调息时间和全队秘籍。</p>
-      <h3>本局秘籍 · ${s.bosses-s.cargo.length} 卷</h3>
+      <h3>本局秘籍 · ${s.docked-s.cargo.length} 卷</h3>
       <div class="learned">${learned||'击败首领后渡船靠岸，点船灯选秘籍。'}</div>
       <div class="buttons row">${cargo?button('codex','返回渡船 · '+s.cargo.length+' 份','primary'):run.fee?button('hire','招募同伴','primary'):''}${button('close','继续守关','outlined')}</div>`,true);
   }
@@ -494,12 +545,14 @@
       <p><strong>${run.hero.secret[0]}</strong>　${run.hero.secret[1]}</p><div class="stack">${button('close','继续守关','primary')}
       <div class="row spread">${button('tree','门派星图','outlined')}${button('codex',run.s.cargo.length?'渡船秘籍':'合招册','outlined')}</div>
       <div class="row spread">${button('help','守关手册','outlined')}${reduced.matches?'<button class="outlined" disabled>系统已减弱动态</button>':button('shake','震屏 · '+(shake?'开':'关'),'outlined')}</div>
+      <div class="row spread">${button('report','战斗统计','outlined')}${button('slow','首领蓄力降速 · '+(slowBoss?'开':'关'),'outlined')}</div>
       ${button('home','保存并返回','outlined')}</div>`);
   }
   function guide() {
     show('help','守关手册',`<div class="guide"><h3>城在左，敌自右来</h3>
       <p>敌军会从右侧任何位置进入旷野。侠客自动追击离城墙最近的敌人。敌军优先追赶活着的侠客，全队倒下后攻城。负伤六秒归阵。灯油耗尽，守关结束。</p>
       <h3>踏风与绝技</h3><p>点战场任意位置，当前侠客会穿过沿途敌人。踏风接河灯能疗伤、添油。看到首领蓄力时，穿过它可打断重击。右侧红光标出首领即将入场的位置。</p>
+      <p>首领会锁定地面红圈或红线。离开标记可避开重击，也可踏风打断。暂停菜单可设置蓄力时降至 1×。</p>
       <p>真气满后点右下绝技。点「手动」切换自动施放；其他侠客遇到精英、首领或群敌时会自动出招。右上角按钮可在 1×、2×、3× 速度间切换。</p>
       <h3>连斩与招募</h3><p>出招的余劲能扫中落点附近的轻兵。两次击败相隔不到 2.5 秒就能续上连斩，每十连斩额外奖励 8 两。点头像切换侠客，再点一次打开星图。每人初始两点悟性，队伍每升一级，每人各得一点，最多十八点。</p>
       <h3>星图与流派</h3><p>大厅可试配并设定首发流派。战斗中为每位侠客选横扫千军、斩将夺旗或固若金汤，升级自动投入悟性。换流派可免费重排。手动加退点会保留其他星位，暂停自动投入。</p>
@@ -520,6 +573,9 @@
       case 'close': play('click'); return panel('');
       case 'tree': play('open'); return tree();
       case 'pause': return pause();
+      case 'report': return show('report','战斗统计',`${battleReport()}<div class="buttons">${button('pause','返回暂停','outlined')}</div>`,true);
+      case 'slow':
+        slowBoss=!slowBoss;write('slowBoss',slowBoss);return pause();
       case 'shake':
         shake=!shake; write('shake',shake); return pause();
       case 'codex': play('open'); return codex();

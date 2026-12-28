@@ -154,6 +154,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 #danger { position: absolute; left: max(1.65cqw,var(--left)); top: calc(max(1.8cqh,var(--top)) + 3.95em); display: grid; gap: .36em; }
 #boss, #warning { padding: .45em .8em; color: #ffefd1; background: #a73c29; }
 #boss-fill { background: #ffc43d; }
+#boss-tech { display: block; margin-top: .26em; color: #fff0bd; font-size: .76em; max-width: 18em; }
 #notice {
   position: absolute; z-index: 3; top: calc(max(1.8cqh,var(--top)) + 4em); left: 50%; transform: translateX(-50%);
   color: var(--paper); background: #442c22eb; padding: .44em 1.18em; text-align: center; pointer-events: none;
@@ -274,9 +275,20 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 .used { text-align: center; width: 100%; color: #8c6341; }
 .finish { text-align: center; }
 .finish strong { font-size: 2.5em; color: var(--rust); }
-.performance { border-top: 2px dashed #deb782; padding: .35em; gap: .74em; }
-.performance .face { width: 2.26em; }
-.performance span:last-child { margin-left: auto; }
+.contributions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .68em; margin: .5em 0 1em; }
+.contribution { background: #fff9e4; border: 2px solid #d7b276; border-radius: .68em; padding: .62em; }
+.contribution header { gap: .4em; margin: 0 0 .38em; border: 0; padding: 0; flex-wrap: wrap; }
+.contribution .face { width: 1.85em; flex: none; }
+.contribution small { color: #835233; }
+.contribution dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35em .3em; margin: .58em 0 0; }
+.contribution dt { font-size: .78em; color: #835233; }
+.contribution dd { margin: 0; font-weight: 900; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.link-report { list-style: none; padding: 0; margin: .4em 0; }
+.link-report li { display: flex; flex-wrap: wrap; gap: .25em .75em; padding: .4em 0; border-bottom: 1px dashed #caa573; }
+.link-report span { color: #704627; font-size: .88em; }
+@container (max-width: 32rem) {
+  .contributions { grid-template-columns: minmax(0,1fr); }
+}
 .atlas { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0,1fr) clamp(20em,30cqw,29em); padding: 0; overflow: hidden; }
 .chart {
   position: relative; min-height: 0; overflow: hidden;

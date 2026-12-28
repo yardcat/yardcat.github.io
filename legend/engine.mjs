@@ -318,7 +318,8 @@
     hit: -10, walk: 0, left: false, ready: 0, invuln: 0, revive: 0, dashAt: 0, swings: 0, hits: 0,
     action: '', strikeAt: 0, span: 0,
     fast: 0, charged: false, pose: -1, plan: CM.defaultPlan(CM.heroes[index]), learned: [],
-    bell: 0, bellUntil: 0, shield: 0, burn: 0, auto: false, damage: 0 });
+    bell: 0, bellUntil: 0, shield: 0, burn: 0, auto: false, damage: 0,
+    kills: 0, healing: 0, taken: 0, blocked: 0, interrupts: 0 });
   const lineDist = (a, b, p) => {
     const x = b.x - a.x, y = b.y - a.y;
     const t = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / (x*x + y*y || 1)));
@@ -331,6 +332,20 @@
     troop('玄甲将', 635, 49, 8, 14, 2.2, 30), troop('烽镝侯', 570, 43, 9, 36, 2.1),
     troop('双影客', 670, 43, 12, 14, 1.5), troop('朔夜王', 850, 55, 11, 16, 1.7, 18)];
   const MAX_OIL = 600;
+  const DOCK_TIME = 3.6;
+  const FLAG_RADIUS = 42;
+  const chiefMoves = [
+    ['竖旗号令','军旗鼓舞附近敌军，可击破'],
+    ['逐风三冲','横向离开冲锋线，踏风可中断余下冲锋'],
+    ['玄甲震地','绕到背后破甲，离开震地范围'],
+    ['烽镝箭雨','离开红圈，箭雨落地后仍会燃烧'],
+    ['双影夹击','实色盔甲是真身，踏风打断可驱散幻影'],
+    ['朔夜号令','随气血进入三阶段，组合直冲、火阵与夹击'],
+  ];
+  const phaseOf = e => e.hp>e.max*.67 ? 1 : e.hp>e.max*.33 ? 2 : 3;
+  const hazardContains = (area,p) => area.from
+    ? lineDist(area.from,area.to,p)<=area.radius
+    : dist(area.to,p)<=area.radius;
   const BOSS_TIME = 50;
   const STEP = 1 / 30;
   const CONTACT = .34;
@@ -359,7 +374,8 @@
         spawnAt: 1, escort: false, bossAt: BOSS_TIME, chiefIndex: 0, bossY: entryY(), lampAt: 8, lamps: [],
         enemies: [], debuts: 0, gold: 60, combo: 0, comboAt: -9, comboBest: 0,
         link: -1, linkAt: 0, triggers: duos.map(() => 0), fire: null,
-        books: books.map(() => 0), cargo: [],
+        books: books.map(() => 0), cargo: [], voyages: [], docked: 0, fires: [],
+        links: duos.map(() => ({ damage:0, kills:0, absorbed:0 })),
       };
       this.actor = null;
       if (!saved) {
@@ -493,12 +509,12 @@
           // 起火点可能是一次补刀。首击强化只在真正命中活目标时消耗。
           const bonus = fire.focused ? 1.2 : 0;
           fire.focused=false;
-          this.damage(target,(1.7+poisoned(target)*.32+bonus+(canJump?0:.6))*this.linkPower,false,first?ming:from);
+          this.damage(target,(1.7+poisoned(target)*.32+bonus+(canJump?0:.6))*this.linkPower,false,first?ming:from,0);
           if (live(target) && target.poison) target.poison--;
         }
         if (!canJump) for (const e of s.enemies) {
           if (!live(e) || fire.seen.includes(e.id) || dist(e,center)>radius) continue;
-          this.damage(e,1.1*this.linkPower,false,center);
+          this.damage(e,1.1*this.linkPower,false,center,0);
         }
       });
       fire.kills+=s.kills-kills;
@@ -518,7 +534,7 @@
       const monk = this.bySchool('shaolin');
       const max = this.stats[this.s.team.indexOf(monk)].max;
       const overflow = Math.max(0,monk.hp+amount-max), before=monk.bell;
-      monk.hp = Math.min(max,monk.hp+amount);
+      this.heal(amount,monk);
       monk.bell = Math.min(max*.32,monk.bell+overflow);
       if (overflow) monk.bellUntil = this.time+8;
       this.emit('line',pos(this.h),pos(monk),'#ffce48',5);
@@ -538,7 +554,7 @@
             if (foes[e.kind].armor) this.emit('text',pos(e),'碎甲','#ffec8a');
           }
           push(e,e.boss ? 2 : 9);
-          this.damage(e,power,true);
+          this.damage(e,power,true,monk,1);
         }
       });
       this.finishSweep(monk,'#ffce48',kills,'反震');
@@ -559,13 +575,13 @@
           const direct = lineDist(lead,end,e) <= 10;
           if (!direct && dist(e,center)>radius) continue;
           if (!e.boss) e.root = Math.max(e.root,this.time+1.15);
-          this.damage(e,(direct ? 2.4 : 1.55)*this.linkPower,false,direct?lead:center);
+          this.damage(e,(direct ? 2.4 : 1.55)*this.linkPower,false,direct?lead:center,2);
         }
         if (this.s.books[2]) {
           const target=this.s.enemies.filter(live).sort(closest)[0];
           if (target) {
             this.emit('swords',pos(center),pos(target),'#7fe8fe',1);
-            this.damage(target,1.55*this.linkPower,false,center);
+            this.damage(target,1.55*this.linkPower,false,center,2);
           }
         }
       });
@@ -595,9 +611,12 @@
       const h = this.h;
       h.qi = Math.min(100, h.qi + n * (1 + this.p.spirit / 100));
     }
-    heal(n) {
-      const h = this.h;
-      if (live(h)) h.hp = Math.min(this.p.max, h.hp + n);
+    heal(n, recipient = this.h) {
+      if (!live(recipient)) return;
+      const max = this.stats[this.s.team.indexOf(recipient)].max;
+      const amount = Math.min(Math.max(0,max-recipient.hp),n);
+      recipient.hp += amount;
+      this.h.healing += amount;
     }
     addOil(n) { this.s.oil = Math.min(MAX_OIL, this.s.oil + n); }
     spawn(kind, y = entryY()) {
@@ -606,8 +625,8 @@
       const e = { id: ++this.s.serial, kind, boss, elite: kind === 2 || kind === 4,
         x: field.right, y,
         hp, max: hp, atk: Math.round(def.attack * (1 + t / 240)), left: true, walk: 0,
-        ready: t + .5, cast: 0, castAt: t + 3, root: 0, stun: 0, slow: 0, broken: 0, hurt: 0,
-        poison: 0, poisonBy: -1, poisonAt: 0, poisonEnd: 0, swing: -1, special: false };
+        ready: t + .5, cast: 0, castAt: t + .8, root: 0, stun: 0, slow: 0, broken: 0, hurt: 0,
+        poison: 0, poisonBy: -1, poisonAt: 0, poisonEnd: 0, swing: -1, intent: null };
       this.s.enemies.push(e);
       if (boss) { this.emit('message', def.name + '入关 · 踏风穿过首领可打断蓄力'); this.emit('sfx', 'boss'); }
       return e;
@@ -703,8 +722,11 @@
       h.bell -= absorbed;
       const shield = Math.min(incoming-absorbed,h.shield);
       h.shield -= shield;
-      const loss = incoming-absorbed-shield;
-      h.hp = Math.max(0, h.hp - loss);
+      const loss = Math.min(h.hp,incoming-absorbed-shield);
+      h.hp -= loss;
+      h.taken += loss;
+      h.blocked += absorbed + shield;
+      this.s.links[1].absorbed += absorbed;
       h.hit = t;
       this.emit('defense', pos(h), pos(e), h.index, loss ? 'hurt' : 'guard');
       this.emit('text',pos(h),loss ? '−' + Math.ceil(loss) : '格挡',loss ? '#ff9a86' : '#ffec85');
@@ -718,13 +740,21 @@
         this.emit('message', this.hero.name + '负伤 · 六秒后归阵');
       }
     }
-    damage(e, scale, pure = false, source = this.h) {
+    damage(e, scale, pure = false, source = this.h, link = -1) {
       if (!live(e)) return;
       const p = this.p, s = this.s, t = this.time;
       const crit = Math.random() < p.crit / 100;
-      const armor = pure || e.broken > t ? 0 : Math.max(foes[e.kind].armor - p.pierce, 0);
+      const rear = !pure && e.kind===7 && e.boss && (source.x-e.x)*(e.left?-1:1)<-2;
+      if(rear && e.broken<=t) {
+        e.broken=t+1.6;
+        this.emit('text',pos(e),'背袭破甲','#ffec8a');
+      }
+      const plate = e.kind===7 && e.boss ? 38 : 0;
+      const armor = pure || e.broken > t ? 0 : Math.max(foes[e.kind].armor + plate - p.pierce, 0);
       const value = Math.round(p.atk * scale * (1 - armor / 100) * (crit ? 1.8 : 1) * (e.elite || e.boss ? 1 + p.hunt / 100 : 1));
-      this.h.damage += Math.min(value, e.hp);
+      const effective=Math.min(value,e.hp), contribution=s.links[link];
+      this.h.damage += effective;
+      if(contribution)contribution.damage += effective;
       e.hp = Math.max(0, e.hp - value);
       if (e.boss && (crit || scale>=3)) e.fracture = t+.28;
       e.hurt = t + .13;
@@ -735,6 +765,8 @@
       this.emit('impact', pos(e), { value, crit, down: !live(e), color: this.hero.color,
         id:e.id, kind:e.kind, boss:e.boss, elite:e.elite, light:e.light, face:e.left ? -1 : 1, dir:e.recoil,
         dx:length ? (e.x-source.x)/length : e.recoil, dy:length ? (e.y-source.y)/length : 0 });
+      // 军旗和幻影承受伤害，击破后不产出连斩、真气、银两和渡船。
+      if(e.prop)return;
       const poisoned = e.poison > 0 && e.poisonEnd > t;
       if (poisoned && (!live(e) || this.hero.id === 'spear')) this.ignite(e);
       if (live(e)) return;
@@ -743,6 +775,8 @@
       const explode = owner && this.stats[s.team.indexOf(owner)].plague;
       e.poison=0;
       s.kills++;
+      this.h.kills++;
+      if(contribution)contribution.kills++;
       s.gold += e.boss ? 45 : e.elite ? 10 : e.light ? 1 : 5;
       if (t - (s.comboAt ?? -9) < 2.5) s.combo = (s.combo || 0) + 1; else s.combo = 1;
       s.comboAt = t;
@@ -754,10 +788,7 @@
         if (s.books[5]) {
           const rank = s.books[5];
           this.addOil(oil(rank));
-          s.team.forEach((ally,i)=>{
-            const max = this.stats[i].max;
-            if (live(ally)) ally.hp = Math.min(max,ally.hp+max*recovery(rank));
-          });
+          s.team.forEach((ally,i)=>this.heal(this.stats[i].max*recovery(rank),ally));
           this.emit('ring',pos(this.h),'#95f3a7',24);
         }
       }
@@ -773,8 +804,10 @@
       if (e.boss) {
         s.bosses++;
         this.addOil(65);
-        s.cargo.push({ no:s.bosses, options:bookChoices(), rerolled:false });
-        this.emit('boat',s.bosses);
+        const start=s.voyages.length?Math.max(t,s.voyages.at(-1).start+.9):t;
+        s.voyages.push({ no:s.bosses, start, options:bookChoices(), rerolled:false });
+        this.clearSummons(e);
+        this.emit('sail',s.bosses);
       }
       // 先结算补刀，再沿施毒者传播。死亡目标已退出 live 集合，连锁不会重复加钱和经验。
       if (explode) this.as(owner,()=>{
@@ -822,7 +855,9 @@
         if (lineDist(before, h, e) > 13) continue;
         count++;
         if (e.cast) {
-          e.cast = 0; e.castAt = t + 6; e.stun = t + 2;
+          e.cast = 0; e.intent = null; e.castAt = t + 6; e.stun = t + 2;
+          for(const unit of s.enemies)if(unit.owner===e.id && unit.prop==='shade')unit.hp=0;
+          h.interrupts++;
           const previousQi=Math.floor(h.qi);
           this.gain(22);
           this.emit('interrupt',pos(e),Math.floor(h.qi)-previousQi);
@@ -989,8 +1024,123 @@
       this.emit('line', pos(h), end, this.hero.color, 7);
       for (const e of enemies) if (lineDist(h, end, e) <= width) this.damage(e, scale);
     }
-    enemy(e, drums) {
+    clearSummons(chief) {
+      for(const e of this.s.enemies)if(e.owner===chief.id)e.hp=0;
+    }
+    summon(chief, prop, at) {
+      if(this.s.enemies.length>=96)return;
+      const kind=prop==='flag'?5:9;
+      const hp=Math.ceil(chief.max*(prop==='flag' ? .17 : .09));
+      this.s.enemies.push({
+        id:++this.s.serial, kind, ...at, prop, owner:chief.id, boss:false, elite:false,
+        hp,max:hp, atk:chief.atk*.58, left:chief.left, walk:0, ready:this.time+.7,
+        cast:0, root:0, stun:0, slow:0, broken:0, hurt:0, poison:0, poisonEnd:0, swing:-1,
+        expires:this.time+(prop==='flag'?13:7)
+      });
+    }
+    charge(e,target,strike=1) {
+      const t=this.time;
+      e.left=target.x<e.x;
+      const from=pos(e), to=pos(target);
+      const distance=dist(e,target)||1;
+      const circle=(at,radius,burn=false)=>({to:pos(at),radius,burn});
+      const line=(a,b,radius)=>dist(a,b)===0?circle(b,radius):{from:pos(a),to:pos(b),radius};
+      const side=(point,d)=>({
+        x:clamp(point.x,0,field.right), y:clamp(point.y+d,field.top,field.bottom)
+      });
+      const through={
+        x:clamp(to.x+(to.x-e.x)/distance*12,0,field.right),
+        y:clamp(to.y+(to.y-e.y)/distance*12,field.top,field.bottom)
+      };
+      const stage=e.kind===10?phaseOf(e):0;
+      let name=chiefMoves[e.kind-5][0], areas, length=2.5, power=1.5, land=null;
+      if(e.kind===5) {
+        areas=[circle(e,24)];
+      } else if(e.kind===6) {
+        name='逐风冲锋 '+strike+'/3';
+        areas=[line(from,through,7)];
+        land=through;
+        length=strike===1?2.5:1;
+        power=1.14;
+      } else if(e.kind===7) {
+        areas=[circle(e,31)];
+        power=1.9;
+      } else if(e.kind===8) {
+        areas=[circle(to,22,true),circle(side(to,to.y>0?-27:27),15,true)];
+        power=1.28;
+      } else if(e.kind===9) {
+        areas=[line(side(from,-23),to,6),line(side(from,23),to,6)];
+      } else {
+        name=['朔夜 · 破阵','朔夜 · 星火','朔夜 · 双影围城'][stage-1];
+        areas=[line(from,through,7)];
+        if(stage>=2)areas.push(circle(side(to,to.y>0?-19:19),18,true));
+        if(stage===3)areas.push(line(side(from,from.y>0?-26:26),to,6));
+        power=1.42;
+      }
+      // 预警与伤害共用同一组坐标。锁定后，目标走出标记便能避开。
+      e.intent={name,areas,start:t,strike,power,land,stage};
+      e.cast=t+length;
+      e.wind=0;
+      this.emit('charge');
+    }
+    resolveChief(e,target) {
+      const s=this.s, t=this.time, attack=e.intent;
+      e.swing=t;
+      e.cast=0;
+      e.intent=null;
+      e.castAt=t+6;
+      e.ready=t+foes[e.kind].period;
+      this.emit('chiefStrike',attack.areas,e.kind);
+      const alive=s.team.filter(live);
+      if(!alive.length && attack.areas.some(area=>hazardContains(area,origin)))this.hurt(e,e.atk*attack.power,null);
+      for(const h of alive) {
+        if(attack.areas.some(area=>hazardContains(area,h)))this.as(h,()=>this.hitHero(e,e.atk*attack.power,true));
+      }
+      // 反伤可能先击败首领，后续冲锋与召唤应立刻停止。
+      if(!live(e))return;
+      if(attack.land) {
+        Object.assign(e,attack.land);
+        push(e,0);
+        if(attack.strike<3)this.charge(e,live(target)?target:s.team.find(live)||origin,attack.strike+1);
+      }
+      if(e.kind===5 && !s.enemies.some(unit=>live(unit)&&unit.owner===e.id)) {
+        this.summon(e,'flag',{ x:clamp(e.x+8,3,field.right), y:clamp(e.y+16,field.top,field.bottom) });
+      }
+      if(e.kind===9 || attack.stage===3) {
+        this.clearSummons(e);
+        const landing=attack.areas.at(-1).to;
+        for(const offset of [-18,18]) {
+          this.summon(e,'shade',{
+            x:clamp(landing.x+16,3,field.right),
+            y:clamp(landing.y+offset,field.top,field.bottom)
+          });
+        }
+      }
+      for(const area of attack.areas) {
+        if(area.burn)s.fires.push({...area,owner:e.id,next:t+.55,end:t+3});
+      }
+    }
+    arrivals() {
+      const s=this.s, t=this.time;
+      while(s.voyages.length && s.voyages[0].start+DOCK_TIME<=t) {
+        const {no,options,rerolled}=s.voyages.shift();
+        s.docked++;
+        s.cargo.push({no,options,rerolled});
+        this.emit('boat',no);
+      }
+      s.fires=s.fires.filter(f=>f.end>t && s.enemies.some(e=>live(e)&&e.id===f.owner));
+      for(const fire of s.fires) {
+        if(t<fire.next)continue;
+        fire.next+=.65;
+        const owner=s.enemies.find(e=>e.id===fire.owner);
+        for(const h of s.team) {
+          if(live(h) && hazardContains(fire,h))this.as(h,()=>this.hitHero(owner,owner.atk*.42,true));
+        }
+      }
+    }
+    enemy(e, drums, flags=[]) {
       const s = this.s, t = this.time, def = foes[e.kind];
+      if(e.prop && t>=e.expires) { e.hp=0; return; }
       if (e.poisonEnd <= t) e.poison = 0;
       if (e.poison && t >= e.poisonAt) {
         const owner = s.team.find(h => h.index === e.poisonBy);
@@ -998,35 +1148,27 @@
         if (owner) this.as(owner,()=>this.damage(e,e.poison*(this.p.virulent ? .72 : .4),true));
       }
       if (!live(e) || e.stun > t) { e.wind = 0; return; }
-      if (e.boss && !e.special && e.hp < e.max * .52) {
-        e.special = true;
-        if (e.kind === 6) { e.x = Math.max(10, e.x - 40); e.y = entryY(); }
-        if (e.kind === 7) e.broken = 0;
-        const allies = { 5: [1,1], 8: [3,3], 9: [2,1,1], 10: [2,4,3,1] };
-        for (const kind of allies[e.kind] || []) this.spawn(kind);
-      }
+      if(e.prop==='flag')return;
       // 队伍失去战斗力时，敌军继续向左推进，恢复后立即重新锁定侠客。
       const h = s.team.filter(live).sort((a, b) => dist(e, a) - dist(e, b))[0];
       const target = h || origin;
-      e.left = target.x < e.x;
       if (e.cast) {
-        e.aim = pos(target);
-        if (t >= e.cast) {
-          this.hurt(e, e.atk * 2.4, h, true);
-          e.cast = 0; e.castAt = t + 6; e.ready = t + def.period;
-        }
+        if (t >= e.cast)this.resolveChief(e,target);
         return;
       }
-      if (e.boss && t >= e.castAt && dist(e, target) < 85) { e.cast = t + 2.5; e.aim = pos(target); e.wind = 0; return; }
+      e.left = target.x < e.x;
+      if (e.boss && t >= e.castAt && dist(e,target)<85) { this.charge(e,target); return; }
+      const rallied = !e.boss && flags.some(f=>live(f) && f.expires>t && dist(e,f)<=FLAG_RADIUS);
+      const attackSpeed = rallied?1.45:1;
       const range = h ? def.reach : Math.max(10, def.reach);
       if (dist(e, target) > range + (e.wind ? 2 : .15)) {
         e.wind = 0;
-        const haste = drums && e.kind !== 4 ? 1.25 : 1;
+        const haste = (drums && e.kind !== 4 ? 1.25 : 1)*(rallied?1.22:1);
         if (e.root <= t) move(e, target, STEP * def.speed * 1.8 * haste * (e.slow > t ? .48 : 1) * Math.min(1.65, 1 + t / 680), range - 1);
       } else if (e.wind && s.tick >= e.wind) {
         e.wind = 0;
-        e.ready = t + def.period;
-        this.hurt(e, e.atk, h);
+        e.ready = t + def.period/attackSpeed;
+        this.hurt(e, e.atk*(rallied?1.24:1), h);
       } else if (!e.wind && e.ready <= t + .1) {
         e.wind = s.tick + 3;
       }
@@ -1037,6 +1179,7 @@
       s.tick++;
       const t = this.time;
       this.stream();
+      this.arrivals();
       this.spreadFire();
       for (const [slot, h] of s.team.entries()) {
         this.actor = h;
@@ -1059,8 +1202,9 @@
         }
       }
       const drums = s.enemies.some(e => e.kind === 4 && live(e));
+      const flags = s.enemies.filter(e => e.prop==='flag' && live(e));
       for (const e of s.enemies) {
-        if (live(e)) this.enemy(e, drums);
+        if (live(e)) this.enemy(e, drums, flags);
         if (!s.oil) { this.actor = null; return; }
       }
       // 已击飞的敌兵仅在画面里保留残影，不参与本帧后续碰撞和绝技人数判断。
@@ -1076,7 +1220,9 @@
           const spread = Math.min(.18, (8 - gap) / 2);
           const x = gap ? (b.x - a.x) / gap * spread : spread;
           const y = gap ? (b.y - a.y) / gap * spread : 0;
-          a.x -= x; a.y -= y; b.x += x; b.y += y;
+          // 军旗和蓄力中的首领固定在地面标记上。
+          if(!a.cast && a.prop!=='flag') { a.x -= x; a.y -= y; }
+          if(!b.cast && b.prop!=='flag') { b.x += x; b.y += y; }
         }
         push(a, 0);
       }
@@ -1117,5 +1263,6 @@
       s.enemies = s.enemies.filter(live);
     }
   }
-  Object.assign(CM, { Run, foes, dist, field, MAX_OIL, STEP, CONTACT, need, duos, books, hasPair });
+  Object.assign(CM, { Run, foes, dist, field, MAX_OIL, STEP, CONTACT, need, duos, books, hasPair,
+    DOCK_TIME, FLAG_RADIUS, chiefMoves, phaseOf });
 })();

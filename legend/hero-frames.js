@@ -83,11 +83,16 @@
   ];
   const tips = [48,45,7,6,45,35];
   const leaps = [15,0,22,17,6,9];
+  // 步幅和抬脚高度随各派的身法变化，防御门派的支撑脚落得更稳。
+  const steps = [[13,8],[9,5],[16,11],[11,10],[15,8],[15,7]];
   const radians = Math.PI/180;
   function beat(t,start,peak,end) {
     if(t<=start || t>=end)return 0;
     const v=t<peak?(t-start)/(peak-start):(end-t)/(end-peak);
     return v*v*(3-2*v);
+  }
+  function actionStride(step,phase) {
+    return step*(1-beat(phase,0,CM.CONTACT,1));
   }
   function stance(i,phase,mode,stride,time,brace) {
     const frame=pose(i,phase);
@@ -95,6 +100,7 @@
     const dash=mode==='dash'?beat(phase,.16,CM.CONTACT,.63):0;
     const land=beat(phase,.49,.67,.91);
     const push=beat(phase,.22,.38,.6);
+    const coil=beat(phase,.035,.17,.31);
     const [lean,dx,dip,knee,hx,hy,angle,ox,oy]=release
       ?frame.map((v,j)=>v+(releases[i][j]-v)*release):frame;
     const hop=mode==='ult'?leaps[i]*beat(phase,.27,.46,.65):dash*8;
@@ -102,7 +108,7 @@
     const lift=dip-hop-Math.abs(stride)*4+Math.sin(time*3+i)*1.35+
       land*(mode==='swing'?2:6)+brace*5;
     return {
-      tilt, dx:dx+dash*8, lift, knee:knee+dash*11, hop, push,
+      tilt, dx:dx+dash*8-coil*2, lift, knee:knee+dash*11, hop, push, coil,
       hx:hx+stride*8+dash*4-brace*7, hy:hy+Math.abs(stride)*3-brace*6,
       angle:(angle+stride*12-dash*9-brace*23)*radians,
       ox:ox-stride*9-dash*7+brace*9, oy:oy+stride*4-brace*11,
@@ -205,19 +211,19 @@
         o(length,0,5,palm?8:5,skin,ink,2.7);
       });
     }
-    function leg(x, y, dx, up, color) {
+    function leg(x, y, dx, up, color, roll=-up*.028) {
       const fx=x+dx, fy=-5-up;
       const knee=x+4+dx*.48;
       for (const [width,c] of [[14,ink],[8,color]]) {
         ctx.strokeStyle=c;ctx.lineWidth=width;ctx.beginPath();
         ctx.moveTo(x,y);ctx.lineTo(knee,(y+fy)/2-1);ctx.lineTo(fx,fy);ctx.stroke();
       }
-      at(fx,fy,-up*.028,()=>{
+      at(fx,fy,roll,()=>{
         d('M-6-4H3L9 0Q11 5 5 5H-6Z','#593931',ink,2.8);
         line(-4,2,6,2,milk,2);
       });
     }
-    function blade(i,phase,mode,time,brace,body) {
+    function blade(i,phase,mode,time,brace,body,step) {
       const contact=CM.CONTACT, color=CM.heroes[i].color;
       const shine=beat(phase,.12,contact,.68);
       if(!shine)return;
@@ -228,7 +234,7 @@
         const points=[];
         for(let j=0;j<7;j++) {
           const t=phase-(7-j)*.028;
-          points.push(tip(i,stance(i,t,mode,0,time,brace)));
+          points.push(tip(i,stance(i,t,mode,actionStride(step,t),time,brace)));
         }
         points.push(end);
         // 笔尾渐细，白色高光只占中间一线，露出各派的颜色。
@@ -248,21 +254,30 @@
     function hero(i, phase, gait, moving, time, mode, fx=false, brace=0) {
       const [cloth,dark,,trim] = fabrics[i];
       const action = phase>=0 && phase<1;
-      const stride = moving && !action ? Math.sin(gait) : 0;
+      const step = moving ? Math.sin(gait) : 0;
+      // 脚在挥击接触段短暂踩实，收招后接回实际移动步态。
+      const stride = actionStride(step,phase);
       const force = action && phase>.24 && phase<.58;
       const body=stance(i,phase,mode,stride,time,brace);
-      const {tilt,dx,lift,knee,hop,push,hx,hy,angle,ox,oy,drag}=body;
+      const {tilt,dx,lift,knee,hop,push,coil,hx,hy,angle,ox,oy,drag}=body;
+      const [reach,rise]=steps[i];
       const swing = Math.sin(time*4+i)*.09 + stride*.2 + tilt*.012+drag;
-      leg(-8,-23+lift,-stride*11-dx*.34-push*5,Math.max(0,-stride)*8+hop+push*3,dark);
-      leg(9,-23+lift,stride*11+dx*.54+push*5,Math.max(0,stride)*8+knee+hop,cloth);
+      leg(-8,-23+lift,-stride*reach-dx*.34-push*5,Math.max(0,-stride)*rise+hop+push*3,dark,
+        stride*.16+push*.23);
+      leg(9,-23+lift,stride*reach+dx*.54+push*5,Math.max(0,stride)*rise+knee+hop,cloth,
+        -stride*.16-knee*.022-coil*.12);
       at(dx*.64,-38+lift,tilt*radians,()=>{
         at(-10,-5,swing,()=>{
           d('M4-5Q-11-10-21-3L-33-3L-26 3L-32 8Q-19 11-9 4L4 4Z',trim,ink,2.7);
         });
         sleeve(7,-3,ox,oy,dark,trim,false);
-        d('M-12-11L9-10Q15-3 13 8L20 19Q2 26-20 19L-14 7Z',cloth);
-        d('M-13 4L-6 9L14 7L17 16L-16 19Z',dark,null);
-        d('M-10-8L4 4L12-8M-15 16L-5 18L-1 14L4 18L14 16',null,trim,3.1);
+        d('M-12-11L9-10Q15-3 13 8L-14 7Z',cloth,ink,2.7);
+        at(0,7,-swing*.41,()=>{
+          d('M-14-1L13-2L20 12Q2 19-20 12Z',cloth);
+          d('M-13 0L-6 3L14 1L17 10L-16 12Z',dark,null);
+          d('M-15 9L-5 11L-1 7L4 11L14 9',null,trim,3.1);
+        });
+        d('M-10-8L4 4L12-8',null,trim,3.1);
         d('M-14 4Q0 7 14 4V10Q0 13-14 10Z','#784238',ink,2);
         o(5,8,4,4,gold,ink,2);
         if (i===1) for(let j=-1;j<=1;j++)o(7*j,-2-Math.abs(j)*3,3.5,3.5,'#9a5436',ink,2);
@@ -272,7 +287,7 @@
         at(hx,hy,angle,()=>weapon(i,force));
         sleeve(-10,0,hx,hy,cloth,trim,i===3);
       });
-      if(fx && action)blade(i,phase,mode,time,brace,body);
+      if(fx && action)blade(i,phase,mode,time,brace,body,step);
     }
 
     // 不同军种共用步态和受击动作，靠坐骑、武器和盔冠辨认身份。
