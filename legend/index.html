@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#fff1cf">
   <title>长明 · 雁回关</title>
-  <link rel="stylesheet" href="style.css?v=4.3.0">
-  <script defer src="engine.mjs?v=4.3.0"></script>
-  <script defer src="hero-frames.js?v=4.3.0"></script>
-  <script defer src="scene.js?v=4.3.0"></script>
-  <script defer src="ui.js?v=4.1.0"></script>
-  <script defer src="game.js?v=4.3.0"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233b2b23'/%3E%3Cpath fill='%23f5652a' d='M16 2c2 9-10 9-6 18-4-1-3-7-3-7-9 19 22 23 19 4-1-5-4-7-4-7 0 4-3 6-3 6S21 7 16 2Z'/%3E%3Cpath fill='%23ffed9b' d='M16 16c1 5-8 8 0 13 8-4 1-8 0-13Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=4.5.0">
+  <script defer src="engine.mjs?v=4.5.0"></script>
+  <script defer src="hero-frames.js?v=4.4.0"></script>
+  <script defer src="scene.js?v=4.5.0"></script>
+  <script defer src="ui.js?v=4.4.0"></script>
+  <script defer src="game.js?v=4.5.0"></script>
 </head>
 <body>
   <main id="stage" class="preview">
@@ -27,6 +28,7 @@
       <symbol id="i-close" viewBox="0 0 32 32"><path d="m7 7 18 18M7 25 25 7"/></symbol>
       <symbol id="i-plus" viewBox="0 0 32 32"><path d="M5 16h22M16 5v22"/></symbol>
       <symbol id="i-dash" viewBox="0 0 32 32"><path d="M3 11h17q8-1 6-5t-6 0M7 16h19q6 1 2 6M3 21h13q6 0 3 6t-6-1"/></symbol>
+      <symbol id="i-parry" viewBox="0 0 32 32"><path d="M16 3Q10 7 4 7v7q0 9 12 15 12-6 12-15V7Q22 7 16 3ZM10 10l12 12m0-12L10 22m-1-5 5 5m4 0 5-5"/></symbol>
       <symbol id="i-sword" viewBox="0 0 32 32"><path d="M9 19 23 4l6-1-1 6-15 14zM5 17l10 10M3 29l8-8M2 26l4 4"/><path d="M7 4v8m-4-4h8m13 11v10m-5-5h10"/></symbol>
       <symbol id="i-coin" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="9"/><path d="M13 13h6v6h-6z"/></symbol>
       <symbol id="i-next" viewBox="0 0 32 32"><path d="M4 16h23L17 6m10 10L17 26"/></symbol>
@@ -36,6 +38,10 @@
     <div class="shade"></div>
     <div id="controls" class="row"></div>
     <section id="home">
+      <div class="difficulty">
+        <div id="levels" class="row" role="group" aria-label="选择守关难度"></div>
+        <small id="difficulty-tip" aria-live="polite"></small>
+      </div>
       <div class="rubric"><h1 aria-label="长明"><svg class="brush" viewBox="0 0 438 198" aria-hidden="true">
         <path d="M114 7Q131 5 141 21Q126 41 77 66Q113 30 114 7M40 33Q57 31 71 45Q67 90 60 151L105 126Q68 164 51 187Q35 181 33 170L41 153Q52 55 40 33M0 100Q29 92 53 86L162 58Q175 55 185 65L182 71Q132 75 99 84L48 100Q10 117 0 100M84 94Q100 88 113 109Q147 138 213 157Q209 166 161 167Q144 162 84 94M106 102L154 137L125 123M34 38L40 85L38 51M58 177L88 145L82 156M13 113L65 96L38 106"/>
         <path fill-rule="evenodd" d="M222 52Q236 51 241 55Q268 49 281 39Q296 41 305 52Q299 79 294 123Q290 142 280 136L274 127L245 135Q244 151 235 151Q227 148 227 128Q232 82 222 52M246 66L244 91L280 79L282 54ZM244 101L244 123L276 113L279 91Z"/>
@@ -54,7 +60,7 @@
         <div><div class="row spread"><strong>雁回关</strong><span id="oil"></span></div><div class="bar"><i id="oil-fill"></i></div></div>
         <div class="gold row"><svg class="icon"><use href="#i-coin"/></svg><b id="money"></b></div>
       </div>
-      <div class="clock glass"><b id="timer"></b><span id="tally"></span></div>
+      <div class="clock glass"><em id="rank"></em> <b id="timer"></b><span id="tally"></span></div>
       <div id="danger"><div id="boss" hidden><span id="boss-name"></span><div class="bar"><i id="boss-fill"></i></div><small id="boss-tech"></small></div><strong id="warning" hidden></strong></div>
       <div id="streak" hidden><b></b> 连斩<i></i></div>
       <div id="party" class="row"></div>
@@ -63,11 +69,19 @@
         <button class="menu-button" id="codex" data-do="codex"><span class="row"><svg class="icon"><use id="codex-icon" href="#i-book"/></svg><b id="duo-title"></b></span><small id="duo-state"></small></button>
       </div>
       <div id="duo-flash" role="status" hidden></div>
-      <div id="skills" class="row">
-        <button id="automatic" data-do="automatic"></button>
-        <button id="dash" data-do="dash"><svg class="icon"><use href="#i-dash"/></svg><span id="cd"></span><small>踏风</small></button>
-        <button id="ult" data-do="ultimate"><svg class="icon"><use href="#i-sword"/></svg><span id="qi"></span><small id="secret"></small></button>
+      <div id="skills">
+        <div class="row assists">
+          <button id="automatic" data-do="automatic" title="切换小技能和绝技自动施放"></button>
+          <button id="dash" data-do="dash" title="踏风 · Q"><svg class="icon" aria-hidden="true"><use href="#i-dash"/></svg>踏风 <span id="cd"></span></button>
+          <button id="parry" data-do="parry" aria-keyshortcuts="F" title="招架 · F　挡住直击并聚气">
+            <svg class="icon" aria-hidden="true"><use href="#i-parry"/></svg><b id="parry-label">招架</b>
+            <span id="parry-cd"></span><kbd>F</kbd><small id="focus-qi" hidden></small>
+          </button>
+        </div>
+        <div id="casts" class="row" role="group" aria-label="门派技能"></div>
       </div>
+      <div id="cast-hint" role="status" hidden></div>
+      <div id="cancel-cast" hidden aria-hidden="true"><svg class="icon"><use href="#i-close"/></svg>取消</div>
     </section>
     <div id="notice" role="status" hidden></div>
     <section id="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="panel-title"></section>

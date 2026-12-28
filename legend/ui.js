@@ -94,7 +94,7 @@
         <div class="branches">${h.branches.map((b,i)=>`<button data-focus="${i*10+9}" style="--branch:${colors[i]}">${b.name} ${seen.filter(n=>h.nodes[n].branch===i).length}</button>`).join('')}</div>
         <div class="node-info"><small>${symbols[node.type]}${node.id?' · '+h.branches[node.branch].name:''}${bought?' · 已习得':''}</small>
         <h3>${node.name}</h3><p>${node.desc}</p>
-        ${!node.id?`<p><strong>${h.secret[0]}</strong> · ${h.secret[1]}</p><p>从中央沿连线点亮星位。选远处招式可一次贯通沿途星位。${preview?'试配不会消耗本局悟性。':''}</p>`:
+        ${!node.id?`${CM.skillList(h)}<p>从中央沿连线点亮星位。选远处招式可一次贯通沿途星位。${preview?'试配不会消耗本局悟性。':''}</p>`:
           `<p class="route">${steps.length?steps.map(id=>h.nodes[id].name).join(' → '):'退点后，其余星位仍需连通中心。'}</p>
           <button class="outlined" data-map="learn" ${valid?'':'disabled'}>${action}</button>`}</div>`;
       root.querySelector('[data-map="undo"]').disabled = !history[slot].length;

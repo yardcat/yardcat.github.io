@@ -81,6 +81,15 @@
     [-9,14, 3, 6, 23,-11,-74,-26, 1],
     [24,19, 0, 1, 40,-14,-27,-24, 8],
   ];
+  // 护身技收势回到胸前，定向招式则将兵刃送出，和普攻的重心变化分开。
+  const guards = [
+    [-6,0,-3,13,11,-16,-92,-18,-11],
+    [ 2,0, 8, 0,12,-11,-83,  3, -4],
+    [-9,1, 4,10,12, -7,-72, -9,-14],
+    [-5,0,-5, 8, 9,-15,-28,-11,-16],
+    [-8,2, 5,12,14,  7,-52,-25,-13],
+    [ 4,3, 2, 1,13,-18,-76,-17,-12],
+  ];
   const tips = [48,45,7,6,45,35];
   const leaps = [15,0,22,17,6,9];
   // 步幅和抬脚高度随各派的身法变化，防御门派的支撑脚落得更稳。
@@ -96,13 +105,15 @@
   }
   function stance(i,phase,mode,stride,time,brace) {
     const frame=pose(i,phase);
-    const release=mode==='ult'?beat(phase,.27,.5,.79):0;
+    const release=mode==='ult'?beat(phase,.27,.5,.79):
+      mode==='guard' || mode==='skill' ? beat(phase,.19,.38,.85) : 0;
+    const accent=mode==='guard'?guards[i]:releases[i];
     const dash=mode==='dash'?beat(phase,.16,CM.CONTACT,.63):0;
     const land=beat(phase,.49,.67,.91);
     const push=beat(phase,.22,.38,.6);
     const coil=beat(phase,.035,.17,.31);
     const [lean,dx,dip,knee,hx,hy,angle,ox,oy]=release
-      ?frame.map((v,j)=>v+(releases[i][j]-v)*release):frame;
+      ?frame.map((v,j)=>v+(accent[j]-v)*release):frame;
     const hop=mode==='ult'?leaps[i]*beat(phase,.27,.46,.65):dash*8;
     const tilt=lean+Math.abs(stride)*9+dash*15-brace*11;
     const lift=dip-hop-Math.abs(stride)*4+Math.sin(time*3+i)*1.35+
