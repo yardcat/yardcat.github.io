@@ -667,6 +667,7 @@
         this.addOil(52 + this.p.ward);
         this.gain(this.p.shelter ? 55 : 15);
         this.emit('ring', pos(l), '#ffce70', 18);
+        this.emit('relight', pos(l), '#ffca48');
         this.emit('message', '接住河灯 · 气血与灯油恢复');
         this.emit('light');
         return false;
@@ -675,10 +676,12 @@
     hurt(e, amount, target, special = false) {
       const t = this.time;
       e.swing = t;
-      this.emit('line', pos(e), pos(target || origin), '#ff9766', 2);
+      if (special) this.emit('siege', pos(e), pos(target || origin), e.kind);
+      else this.emit('line', pos(e), pos(target || origin), '#ff9766', 2);
       if (!target) {
         const loss = Math.round(amount * 1.45);
         this.s.oil = Math.max(0, this.s.oil - loss);
+        this.emit('defense', pos(origin), pos(e), -1, 'gate');
         this.emit('text', pos(origin), '灯油 −' + loss, '#ff875d');
         this.emit('sfx', 'gate');
         return;
@@ -689,6 +692,7 @@
       const h = this.h, p = this.p, t = this.time;
       if (t < h.invuln) return;
       if (!special && this.hero.id === 'beggar' && ++h.hits % (p.elude ? 3 : 4) === 0) {
+        this.emit('defense', pos(h), pos(e), h.index, 'dodge');
         this.emit('text', pos(h), '闪避', this.hero.color);
         this.emit('sfx', 'dodge');
         if (p.counter) this.area(h, 35, 5);
@@ -702,6 +706,7 @@
       const loss = incoming-absorbed-shield;
       h.hp = Math.max(0, h.hp - loss);
       h.hit = t;
+      this.emit('defense', pos(h), pos(e), h.index, loss ? 'hurt' : 'guard');
       this.emit('text',pos(h),loss ? '−' + Math.ceil(loss) : '格挡',loss ? '#ff9a86' : '#ffec85');
       this.emit('sfx', 'hurt');
       if (bell && !h.bell) this.toll(h,bell);
@@ -1039,6 +1044,7 @@
         if (h.bell>=this.p.max*.32 && s.enemies.some(e=>live(e)&&dist(e,h)<=34+this.radiusBonus)) this.toll(h,h.bell);
         if (!live(h) && t >= h.revive) {
           Object.assign(h, stand(slot), { hp: this.p.max, invuln: t + 2 });
+          this.emit('relight', pos(h), '#8cf7b7');
           this.emit('message', this.hero.name + '归阵 · 护体两秒');
         }
         if (s.tick % 30 === 0) {

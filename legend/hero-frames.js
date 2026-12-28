@@ -72,6 +72,52 @@
     return a.map((v, i) => v + (b[i]-v)*mix);
   }
 
+  // 绝技与合招的第二个重拍。挑剑、沉杖、扬镖、展袖、反扫、送令各有落点。
+  const releases = [
+    [-9, 9,-5,14, 22,-22,-67,-24,13],
+    [15, 9, 9, 0, 27,  6, 12, 18,-8],
+    [ 9,11,-5,18, 33, -9,-24,-28,-14],
+    [-6, 1,-8,10, 26,-18,-43,-25,-18],
+    [-9,14, 3, 6, 23,-11,-74,-26, 1],
+    [24,19, 0, 1, 40,-14,-27,-24, 8],
+  ];
+  const tips = [48,45,7,6,45,35];
+  const leaps = [15,0,22,17,6,9];
+  const radians = Math.PI/180;
+  function beat(t,start,peak,end) {
+    if(t<=start || t>=end)return 0;
+    const v=t<peak?(t-start)/(peak-start):(end-t)/(end-peak);
+    return v*v*(3-2*v);
+  }
+  function stance(i,phase,mode,stride,time,brace) {
+    const frame=pose(i,phase);
+    const release=mode==='ult'?beat(phase,.27,.5,.79):0;
+    const dash=mode==='dash'?beat(phase,.16,CM.CONTACT,.63):0;
+    const land=beat(phase,.49,.67,.91);
+    const push=beat(phase,.22,.38,.6);
+    const [lean,dx,dip,knee,hx,hy,angle,ox,oy]=release
+      ?frame.map((v,j)=>v+(releases[i][j]-v)*release):frame;
+    const hop=mode==='ult'?leaps[i]*beat(phase,.27,.46,.65):dash*8;
+    const tilt=lean+Math.abs(stride)*9+dash*15-brace*11;
+    const lift=dip-hop-Math.abs(stride)*4+Math.sin(time*3+i)*1.35+
+      land*(mode==='swing'?2:6)+brace*5;
+    return {
+      tilt, dx:dx+dash*8, lift, knee:knee+dash*11, hop, push,
+      hx:hx+stride*8+dash*4-brace*7, hy:hy+Math.abs(stride)*3-brace*6,
+      angle:(angle+stride*12-dash*9-brace*23)*radians,
+      ox:ox-stride*9-dash*7+brace*9, oy:oy+stride*4-brace*11,
+      drag:beat(phase,.28,.48,.71)*.33-land*.17+dash*.27
+    };
+  }
+  // 取和画人物相同的肩、腕、兵器旋转。反向追击时由外层画布一起镜像。
+  function tip(i,p) {
+    const a=p.tilt*radians, b=a+p.angle;
+    return {
+      x:p.dx*.64+p.hx*Math.cos(a)-p.hy*Math.sin(a)+tips[i]*Math.cos(b),
+      y:p.lift-38+p.hx*Math.sin(a)+p.hy*Math.cos(a)+tips[i]*Math.sin(b)
+    };
+  }
+
   function illustrator(ctx) {
     const { shape: d, oval: o, line, at } = pens(ctx);
     // 发髻、花钗和发带保持大轮廓，即使缩小也能认出各派。
@@ -171,39 +217,66 @@
         line(-4,2,6,2,milk,2);
       });
     }
-    function hero(i, phase, gait, moving, time, mode) {
+    function blade(i,phase,mode,time,brace,body) {
+      const contact=CM.CONTACT, color=CM.heroes[i].color;
+      const shine=beat(phase,.12,contact,.68);
+      if(!shine)return;
+      const end=tip(i,body);
+      ctx.save();
+      ctx.globalAlpha*=shine;
+      if(phase>.24) {
+        const points=[];
+        for(let j=0;j<7;j++) {
+          const t=phase-(7-j)*.028;
+          points.push(tip(i,stance(i,t,mode,0,time,brace)));
+        }
+        points.push(end);
+        // 笔尾渐细，白色高光只占中间一线，露出各派的颜色。
+        for(const [width,c] of [[mode==='ult'?17:11,color+'a8'],[3.4,'#fffee5']]) {
+          for(let j=1;j<points.length;j++) {
+            const a=points[j-1],b=points[j];
+            line(a.x,a.y,b.x,b.y,c,width*j/7);
+          }
+        }
+      }
+      at(end.x,end.y,phase*6,()=>{
+        ctx.scale(.4+shine*.6,.4+shine*.6);
+        d('M0-14L3-3L11 0L3 3L0 14L-3 3L-11 0L-3-3Z','#fffde4',color,2.6);
+      });
+      ctx.restore();
+    }
+    function hero(i, phase, gait, moving, time, mode, fx=false, brace=0) {
       const [cloth,dark,,trim] = fabrics[i];
-      const [lean,dx,dip,knee,hx,hy,angle,ox,oy] = pose(i,phase);
       const action = phase>=0 && phase<1;
       const stride = moving && !action ? Math.sin(gait) : 0;
       const force = action && phase>.24 && phase<.58;
-      const hop = mode==='ult' && action ? Math.sin(phase*Math.PI)*12 : 0;
-      const lift = dip - hop - Math.abs(stride)*4 + Math.sin(time*3+i)*1.35;
-      const swing = Math.sin(time*4+i)*.09 + stride*.2 + lean*.012;
-      leg(-8,-23+lift,-stride*11-dx*.34,Math.max(0,-stride)*8+hop,dark);
-      leg(9,-23+lift,stride*11+dx*.54,Math.max(0,stride)*8+knee+hop,cloth);
-      at(dx*.64,-38+lift,(lean+Math.abs(stride)*9)*Math.PI/180,()=>{
+      const body=stance(i,phase,mode,stride,time,brace);
+      const {tilt,dx,lift,knee,hop,push,hx,hy,angle,ox,oy,drag}=body;
+      const swing = Math.sin(time*4+i)*.09 + stride*.2 + tilt*.012+drag;
+      leg(-8,-23+lift,-stride*11-dx*.34-push*5,Math.max(0,-stride)*8+hop+push*3,dark);
+      leg(9,-23+lift,stride*11+dx*.54+push*5,Math.max(0,stride)*8+knee+hop,cloth);
+      at(dx*.64,-38+lift,tilt*radians,()=>{
         at(-10,-5,swing,()=>{
           d('M4-5Q-11-10-21-3L-33-3L-26 3L-32 8Q-19 11-9 4L4 4Z',trim,ink,2.7);
         });
-        sleeve(7,-3,ox-stride*9,oy+stride*4,dark,trim,false);
+        sleeve(7,-3,ox,oy,dark,trim,false);
         d('M-12-11L9-10Q15-3 13 8L20 19Q2 26-20 19L-14 7Z',cloth);
         d('M-13 4L-6 9L14 7L17 16L-16 19Z',dark,null);
         d('M-10-8L4 4L12-8M-15 16L-5 18L-1 14L4 18L14 16',null,trim,3.1);
         d('M-14 4Q0 7 14 4V10Q0 13-14 10Z','#784238',ink,2);
         o(5,8,4,4,gold,ink,2);
         if (i===1) for(let j=-1;j<=1;j++)o(7*j,-2-Math.abs(j)*3,3.5,3.5,'#9a5436',ink,2);
-        at(2,-29, -lean*.009+Math.sin(time*2+i)*.034,()=>{
+        at(2,-29, -tilt*.009+Math.sin(time*2+i)*.034,()=>{
           head(i,!action && (time+i*.6)%3.7>3.56,force,swing);
         });
-        const x=hx+stride*8,y=hy+Math.abs(stride)*3;
-        at(x,y,(angle+stride*12)*Math.PI/180,()=>weapon(i,force));
-        sleeve(-10,0,x,y,cloth,trim,i===3);
+        at(hx,hy,angle,()=>weapon(i,force));
+        sleeve(-10,0,hx,hy,cloth,trim,i===3);
       });
+      if(fx && action)blade(i,phase,mode,time,brace,body);
     }
 
     // 不同军种共用步态和受击动作，靠坐骑、武器和盔冠辨认身份。
-    function enemy(k, phase, hit, cast, part) {
+    function enemy(k, phase, hit, cast, part, stagger) {
       const boss = k >= 5, horse = k===1 || k===6;
       const fallen = part==='fallen';
       const coat = ['#945149','#db7145','#586579','#7d5991','#c7863e','#ba4030','#569494','#556284','#d47735','#735087','#a93a40'][k];
@@ -225,18 +298,19 @@
         leg(-9,-24,-10*step,Math.max(0,-step)*9,coat);
         leg(9,-24,10*step,Math.max(0,step)*9,coat);
       }
-      at(hit*10,-37-bob-(horse&&!fallen?15:0)+cast*5,.17*hit+.08*step-.24*cast,()=>{
+      at(hit*10-stagger*8,-37-bob-(horse&&!fallen?15:0)+cast*5+stagger*4,
+        .17*hit+.08*step-.24*cast-stagger*.25,()=>{
         if(horse)ctx.scale(.81,.81);
         d('M-13-15H13L20 15Q0 23-18 14Z',coat);
         d('M-15 4Q1 7 15 4L16 10L-16 9Z','#532f28',ink,2.6);
         o(4,7,4,4,gold,ink,2);
         if (boss) d('M-10-6Q-30-9-35 14L-42 19Q-25 24-11 13Z','#cc4c39');
-        at(0,-27,-hit*.16,()=>{
+        at(0,-27,-hit*.16-stagger*.17,()=>{
           o(0,0,22,20,'#613b34',ink);
           d('M-11-3Q5-7 22-3Q25 11 8 11Q-10 11-11-3Z','#ffcd8b',ink,2.7);
           for (const x of [0,14]) {
             line(x-3,x===0?0:2,x+3,x===0?2:0,ink,3.8);
-            if(fallen)line(x-2,4,x+2,-2,ink,2.6);
+            if(fallen || stagger)line(x-2,4,x+2,-2,ink,2.6);
           }
           d('M-17 8Q4 4 20 9Q9 28-12 15Z',coat,ink,2.7);
           if(fallen && k!==3 && k!==4) return;
@@ -255,7 +329,7 @@
             d('M-22-14Q-10-19 21-12L23-6Q2-9-21-5Z',trim,ink,2.6);
           }
         });
-        const reach = 20 + hit*10 - cast*12 - step*4;
+        const reach = 20 + hit*10 - cast*12 - step*4-stagger*7;
         if (k===4) {
           o(11,1,17,17,trim,ink);o(14,0,13,14,milk,ink,2.6);
           o(14,0,6,6,coat);
@@ -269,7 +343,7 @@
             d('M-5-19Q19-1-5 18L-14 0Z',null,ink,3.5);line(-12,0,13,0,gold,3);
           });
         } else if(!fallen || k!==0) {
-          at(reach,2,-.76+hit*1.06-cast*.9,()=>{
+          at(reach,2,-.76+hit*1.06-cast*.9-stagger*.65,()=>{
             if (k===5 || k===10) {
               line(-19,0,49,0,ink,6);
               d('M24 0Q16-18 6-22L14-24L8-31Q34-28 41 0Z','#e95035');
@@ -317,15 +391,21 @@
     const art = illustrator(ctx);
     const frames = new Map();
     // 小兵多时，同一兵种的同一动作只描一次。侠客则逐帧调整关节。
-    function soldier(kind, stride, hit, cast, part) {
-      // 末两格留给失去装备的士兵和独立的坐骑，飞散时只变换位置和转角。
+    function soldier(kind, stride, hit, cast, part, stagger=0) {
+      // 22、23 是骑手和坐骑，24、25 是接触闪光与后仰。群攻时复用着色后的帧。
       const n = part==='fallen' ? 22 : part==='mount' ? 23 :
+        stagger>0 ? (stagger>.6 ? 24 : 25) :
         hit>0 ? 12+Math.round(hit*5) : cast>0 ? 18+Math.round(cast*3) : Math.round(stride*12/tau)%12;
-      const key = kind*24+n;
+      const key = kind*26+n;
       if (!frames.has(key)) {
         const brush = tile(204,168);
         brush.scale(1.35,1.35);brush.translate(62,120);
-        illustrator(brush).enemy(kind,n<12?n*tau/12:0,n>=12&&n<18?(n-12)/5:0,n>=18&&n<22?(n-18)/3:0,part);
+        illustrator(brush).enemy(kind,n<12?n*tau/12:0,n>=12&&n<18?(n-12)/5:0,
+          n>=18&&n<22?(n-18)/3:0,part,n===24 ? .46 : n===25 ? 1 : 0);
+        if(n===24) {
+          brush.globalCompositeOperation='source-atop';
+          brush.fillStyle='#fff5ccad';brush.fillRect(-62,-120,152,125);
+        }
         frames.set(key,brush.canvas);
       }
       ctx.drawImage(frames.get(key),-62,-120,204/1.35,168/1.35);
