@@ -1197,14 +1197,60 @@
         ctx.stroke();
       });
     }
+    function chiefDanger(area,timely,alpha) {
+      world(()=>{
+        arts.geometry(area);
+        ctx.fillStyle=timely?'#bf591b':'#d71f31';
+        ctx.globalAlpha=alpha;
+        ctx.fill('evenodd');
+        ctx.globalAlpha=1;
+        ctx.strokeStyle='#501620';
+        ctx.lineWidth=1.7;
+        ctx.stroke();
+        ctx.strokeStyle=timely?'#fff178':'#ffac84';
+        ctx.lineWidth=.85;
+        ctx.stroke();
+        // 用斜纹区分首领蓄力和地面余火，环形招式保留中央安全区。
+        const box=area.from || area.to, r=area.radius;
+        const left=Math.min(box.x,area.to.x)-r, right=Math.max(box.x,area.to.x)+r;
+        const top=Math.min(box.y,area.to.y)-r, bottom=Math.max(box.y,area.to.y)+r;
+        ctx.clip('evenodd');
+        ctx.globalAlpha=timely?.44:.27;
+        ctx.beginPath();
+        for (let px=left-(bottom-top);px<right;px+=6) {
+          ctx.moveTo(px,top);
+          ctx.lineTo(px+bottom-top,bottom);
+        }
+        ctx.lineWidth=.4;
+        ctx.stroke();
+      });
+    }
+    function dashPreview(h,end) {
+      world(()=>{
+        const range=CM.balance.dashRange;
+        ctx.setLineDash([2,1.7]);
+        o(h.x,h.y,range,range,'#1fc6c617','#b9ffea',.56);
+        ctx.setLineDash([]);
+        if (CM.dist(h,end)>.15) {
+          line(h.x,h.y,end.x,end.y,'#154a55',1.8);
+          line(h.x,h.y,end.x,end.y,'#96fff0',.8);
+          const angle=Math.atan2(end.y-h.y,end.x-h.x);
+          at(end.x,end.y,angle,()=>d('M-5 -3L0 0-5 3',null,'#ecfff2',1));
+        }
+        o(end.x,end.y,2.1,2.1,null,'#ecfff2',.58);
+      });
+    }
     // 危险范围在脚下，名称和进度放在高于侠客的图层。
     function warning(u,now,timely) {
       const n=size*1.36, cx=x(u), cy=y(u)-n*.2;
       const part=Math.min(1,Math.max(0,(u.cast-now)/(u.cast-u.intent.start)));
-      ctx.beginPath();ctx.arc(cx,cy,n*.64,-Math.PI/2,tau*part-Math.PI/2);
-      ctx.lineWidth=5;ctx.strokeStyle='#a12218';ctx.stroke();
-      ctx.lineWidth=2.5;ctx.strokeStyle=timely?'#fff06c':'#ff6330';ctx.stroke();
-      text(u.intent.name+' '+Math.max(0,u.cast-now).toFixed(1),cx,cy-n*.94,timely?'#fff768':'#ffedaf',size*.24,'#971e19');
+      ctx.beginPath();ctx.arc(cx,cy,n*.65,0,tau);
+      ctx.lineWidth=6;ctx.strokeStyle='#621a23';ctx.stroke();
+      ctx.beginPath();ctx.arc(cx,cy,n*.65,-Math.PI/2,tau*part-Math.PI/2);
+      ctx.lineWidth=3.5;ctx.strokeStyle=timely?'#fff06c':'#ff8855';ctx.stroke();
+      const label=u.intent.name+'  '+Math.max(0,u.cast-now).toFixed(1)+'s';
+      const labelX=Math.max(size*1.48,Math.min(w-size*1.48,cx));
+      text(label,labelX,cy-n*1.02,timely?'#fff768':'#fff4db',size*.29,'#60191e');
     }
     function unit(run,{u,ally,walk,n},now,time,tags,threat) {
       const s=run.s,active=ally && s.team[s.active]===u;
@@ -1750,7 +1796,7 @@
         }
       }
       for(const e of s.enemies)if(e.hp>0 && e.intent) {
-        for(const area of e.intent.areas)danger(area,'#c72d32',.33+.09*Math.sin(motion*5),true,e===threat);
+        for (const area of e.intent.areas) chiefDanger(area,e===threat,.4+.075*Math.sin(motion*6));
       }
       for(const lamp of s.lamps) {
         const lx=x(lamp),ly=y(lamp)+Math.sin(motion*3)*3,r=size*.17;
@@ -1761,7 +1807,7 @@
         star(lx,ly,r*.7,paper);
         text('河灯',lx,ly-r*1.58,'#fff3ab',size*.2);
       }
-      if (s.bossAt-now<=8) {
+      if (s.bossAt-now<=8 && s.bossAt<CM.ROUND_TICKS*CM.STEP) {
         const yy=Y(s.bossY)*h/900;
         const g=ctx.createLinearGradient(w*.76,0,w,0);
         g.addColorStop(0,'#e04a1800');g.addColorStop(1,'#db4023a6');
@@ -1774,7 +1820,7 @@
         const walk=stepPosition(u,s.tick,now,now-run.time);
         const n=size*(ally ? 1 : u.boss ? 1.36 : u.elite ? .87 : u.light ? .61 : .74);
         shadow(walk.px,walk.py+n*.28,n);
-        // 一只脚落地只扬尘一次，暂停或命中停顿期间不会反复发射。
+        // 一只脚落地只扬尘一次，暂停期间不会反复发射。
         const foot=Math.floor(walk.travel*(ally ? .29 : .41)/Math.PI);
         if(walk.step && foot!==walk.foot && walk.foot!==undefined) {
           const heavy=ally || u.boss || u.kind===1;
@@ -1804,7 +1850,8 @@
       const groups=impacts>16 ? new Map() : null;
       if(!still.matches)for(const f of effects)if(f.type==='impact')effect(f,now,groups);
       paintParticles(now,false);
-      if(preview)world(()=>arts.aim(run.h,preview.skill,preview.areas));
+      if (preview?.destination) dashPreview(run.h,preview.destination);
+      else if (preview) world(()=>arts.aim(run.h,preview.skill,preview.areas));
       for (const f of effects)if(f.type==='impact')annotation(f,now,groups);
       if(groups)totals(groups);
       for (const f of effects)if(f.type==='text'||f.type==='reward'||f.type==='cleave')annotation(f,now);

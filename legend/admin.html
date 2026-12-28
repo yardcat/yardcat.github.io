@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#faf5e9">
+  <title>配置工坊 · 长明雁回关</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23342b22'/%3E%3Cpath fill='%23ffb240' d='M16 2C18 12 3 13 8 25Q16 34 24 24Q28 14 21 10L20 15Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="admin.css?v=1.0.0">
+  <script defer src="engine.mjs?v=4.7.0"></script>
+  <script defer src="hero-frames.js?v=4.4.0"></script>
+  <script defer src="tuning.js?v=1.1.0"></script>
+  <script defer src="admin.js?v=1.1.0"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 44 44"><rect x="1" y="1" width="42" height="42" rx="13" fill="#382c24"/>
+        <path d="M22 5C24 17 7 19 12 32Q22 44 33 31Q38 21 28 14L27 21Z" fill="#f27a37"/>
+        <path d="M22 17C23 24 14 28 18 34Q22 39 27 33Q31 27 22 17" fill="#ffdf77"/>
+      </svg>
+      <div><small>长明 · 雁回关</small><h1>配置工坊</h1></div>
+    </div>
+    <div class="file">
+      <b id="connection">正在读取本机配置…</b>
+      <span id="dirty" role="status"></span>
+    </div>
+    <div class="tools" role="group" aria-label="文件与预览">
+      <button id="json" type="button" data-icon="code">JSON</button>
+      <button id="import" type="button" data-icon="import">导入</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <button id="export" type="button" data-icon="export">导出</button>
+      <button id="preview" type="button" class="trial" data-icon="play">试玩草稿</button>
+      <button id="save" type="button" class="primary" data-icon="save" title="保存到本机 config.json · ⌘ / Ctrl + S">保存配置</button>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside>
+      <h2>配置分类</h2>
+      <nav id="groups" aria-label="配置分类"></nav>
+      <div class="side-actions">
+        <a href="index.html" target="_blank" rel="noopener" data-icon="open">打开游戏</a>
+        <button type="button" id="reset" data-icon="reset">恢复默认</button>
+      </div>
+    </aside>
+    <main id="main">
+      <div id="notice" role="status" hidden></div>
+      <div class="filter">
+        <label class="search"><span data-icon="search"></span><input id="search" aria-label="搜索所有分类" type="search" placeholder="搜索招式、门派或参数…" autocomplete="off"></label>
+        <button id="changes" type="button" aria-pressed="false">仅看改动</button>
+        <div class="history">
+          <button id="undo" type="button" data-icon="undo" aria-label="撤回" title="撤回"></button>
+          <button id="redo" type="button" data-icon="redo" aria-label="重做" title="重做"></button>
+        </div>
+        <button id="validate" type="button">校验配置</button>
+      </div>
+      <section id="intro">
+        <div><h2 id="heading"></h2><p id="subtitle"></p></div>
+        <div id="summary"></div>
+      </section>
+      <div id="shortcuts" role="group" aria-label="快速定位"></div>
+      <div id="list"></div>
+      <footer>长明 · 本地配置工坊　<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a></footer>
+    </main>
+  </div>
+  <dialog id="raw" aria-labelledby="raw-title">
+    <form method="dialog">
+      <header><h2 id="raw-title">编辑 config.json</h2><button aria-label="关闭" data-icon="close"></button></header>
+      <p>应用后只更新草稿，点击「保存配置」才会写入本机。</p>
+      <textarea id="source" spellcheck="false" aria-label="配置 JSON"></textarea>
+      <p id="raw-error" role="alert" hidden></p>
+      <div class="actions"><button type="button" id="copy">复制</button><button value="cancel">取消</button><button type="button" class="primary" id="apply">应用到草稿</button></div>
+    </form>
+  </dialog>
+  <dialog id="report" aria-labelledby="report-title">
+    <form method="dialog">
+      <header><h2 id="report-title">配置校验</h2><button aria-label="关闭" data-icon="close"></button></header>
+      <div id="issues"></div>
+      <div class="actions"><button class="primary">知道了</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

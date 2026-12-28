@@ -13,6 +13,15 @@
     距: { reach: 6 }, 锐: { crit: 9 }, 势: { force: 30 }, 风: { haste: 12 }, 气: { spirit: 24 },
     息: { heal: 2 }, 破: { pierce: 18 }, 冲: { dash: 40 }, 饮: { leech: 4 }, 灯: { ward: 22 }, 猎: { hunt: 22 },
   };
+  // 本地工坊只覆盖参数。技能判定、招式编号和存档结构仍由引擎维护。
+  const balance = {
+    oil:600, gold:60, hire2:60, hire3:140, hire4:260,
+    lightGold:1, troopGold:5, eliteGold:10, chiefGold:45, chainGold:8, chiefOil:65,
+    levelHp:12, levelPower:.065, critPower:1.5, outgoing:1, incoming:.75, dashTime:4, dashRange:64, revive:6,
+    initialQi:55, passiveQi:2, attackQi:2.5, breakQi:22, lightQi:1, troopQi:4, chiefQi:40,
+    bossPeriod:50, troopPause:10, lampPeriod:18, lampOil:52, dockTime:3.6, flagRadius:42,
+    phase2:67, phase3:33, phaseHaste:15, breakTime:1.45,
+  };
   const describe = mods => Object.entries(mods).map(([key, value]) =>
     stats[key][0] + (value > 0 ? ' +' : ' ') + value + stats[key][1]).join('　');
   function path(name, nodes, traits, special, apex, crossing) {
@@ -164,9 +173,23 @@
     ],
   };
 
+  // 多段招式以单次命中的威力为基准，追加的中毒与灼烧独立结算。
+  const skillPower = {
+    blade:2.7, prison:1.6, yin:1.5, array:1.28, staff:1.35, roar:.88, palm:3.2,
+    pierce:1.1, mist:.35, wheel:.95, needles:1.08, flurry:1.25, spring:.52, lotus:2.6,
+    dragon:1.6, hook:.85, drunk:1.2, whirl:1.16, flame:1.1, wall:.6, fuse:.48, inferno:2.25,
+  };
   // 极坐标描述各门星图。每脉两条外弧、一条内径，流派之间以小径相通。
   function chart(hero, index) {
     hero.skills = techniques[hero.id];
+    for (const item of hero.skills) {
+      if (skillPower[item.id]) item.power=skillPower[item.id];
+      if (item.id==='yin') item.shield=12;
+      if (item.id==='taunt') item.shield=18;
+      if (item.id==='heal') Object.assign(item,{heal:15,shield:10});
+      if (item.id==='spring') item.heal=4;
+      if (item.id==='lotus') Object.assign(item,{heal:30,oil:45});
+    }
     [hero.skills[3].name, hero.skills[3].tip] = hero.secret;
     const nodes = [{ id: 0, x: 0, y: 0, name: hero.move, desc: hero.art, type: 'root', links: [] }];
     const edges = [];
@@ -264,7 +287,7 @@
   const defaultPlan = hero => ['shaolin','emei'].includes(hero.id) ? 2 : 0;
   function priorities(hero, plan) {
     if (plan === manual) return [];
-    return paths[hero.id][plan].split(' ').map(key => hero.nodes.find(n => n.skill===key || n.name===key));
+    return paths[hero.id][plan].split(' ').map(key => hero.nodes.find(n => n.id!==0 && (n.skill===key || n.name===key)));
   }
   const limit = 18;
   function buildRoute(hero, plan, learned) {
@@ -288,6 +311,13 @@
   }
   // 逐级重算时等长路线可能因起点顺序改变而分叉。预览、招募和升级共用整条路线。
   const routes = heroes.map(hero=>plans.slice(0,manual).map((_,mode)=>buildRoute(hero,mode,[])));
+  function refreshChart() {
+    for (const hero of heroes) {
+      Object.assign(hero.nodes[0],{name:hero.move,desc:hero.art});
+      for (const node of hero.nodes) if (node.type==='minor') node.desc=describe(node.mods);
+      routes[hero.index]=plans.slice(0,manual).map((_,mode)=>buildRoute(hero,mode,[]));
+    }
+  }
   function recommend(hero, budget, plan = defaultPlan(hero), learned = []) {
     if (plan === manual || learned.length >= budget) return learned.slice();
     const route = routes[hero.index][plan];
@@ -303,16 +333,17 @@
       if (node.skill) p[node.skill] = true;
     }
     const [hp, guard, damage, interval, distance, stride] = hero.base;
-    p.max = Math.round((hp + (level - 1) * 12) * (1 + p.health / 100));
+    p.max = Math.round((hp + (level - 1) * balance.levelHp) * (1 + p.health / 100));
     p.def = guard + p.guard + Math.floor(level / 4);
-    p.atk = Math.round(damage * (1 + (level - 1) * .065) * (1 + p.power / 100));
+    p.atk = Math.max(1,Math.round(damage * (1 + (level - 1) * balance.levelPower) * (1 + p.power / 100)));
     p.period = interval / (1 + p.speed / 100) * (p.united ? 1.25 : 1);
     p.range = distance + p.reach;
     p.walk = stride * (1 + p.stride / 100);
-    p.cool = 4 * (1 - p.haste / 100) * (p.ladder ? .7 : 1) * (p.ferry ? .8 : 1);
+    p.cool = balance.dashTime * (1 - p.haste / 100) * (p.ladder ? .7 : 1) * (p.ferry ? .8 : 1);
     return p;
   }
-  globalThis.ChangMing = { heroes, route, connected, attributes, recommend, priorities, plans, manual, defaultPlan, limit };
+  globalThis.ChangMing = { heroes, route, connected, attributes, recommend, priorities, plans, manual, defaultPlan, limit,
+    balance, bonuses, stats, refreshChart };
 })();
 
 (() => {
@@ -325,31 +356,31 @@
   const field = { right: 214, top: -37, bottom: 38 };
   const entryY = () => field.top + Math.random() * (field.bottom - field.top);
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
-  const expenses = [0, 60, 140, 260];
+  const { balance } = CM;
   const duos = [
-    { id:'fire', name:'毒火燎原', pair:['tang','spear'], color:'#ff9636',
+    { id:'fire', name:'毒火燎原', pair:['tang','spear'], color:'#ff9636', cooldown:1.35, power:1,
       tip:'圣火令碰毒或带毒者倒下时引燃毒火，优先沿带毒目标连跳。',
       focus:'毒火首个活目标多受 120% 威力伤害，最多跳两次。' },
-    { id:'bell', name:'金钟护灯', pair:['shaolin','emei'], color:'#ffce48',
+    { id:'bell', name:'金钟护灯', pair:['shaolin','emei'], color:'#ffce48', cooldown:0.8, power:1,
       tip:'峨眉疗伤也治疗少林，溢出化为金钟。破盾、震地或蓄满后遇敌反震。',
       focus:'反震击碎敌人护甲，持续 3 秒。' },
-    { id:'frost', name:'霜龙破阵', pair:['wudang','beggar'], color:'#73e8ff',
+    { id:'frost', name:'霜龙破阵', pair:['wudang','beggar'], color:'#73e8ff', cooldown:1.25, power:1,
       tip:'武当第三剑结霜，或丐帮扫中定身敌人，龙劲贯穿并向两侧碎冰。首领免疫合招定身。',
       focus:'碎冰聚成一剑，追击离城最近的存活敌人。' },
   ];
   // 书页显示升重后的总效果，数值与战斗共用，避免把累计增益误读成本次增量。
-  const spread = r=>24*r/(r+3), pursuit = r=>1.15*Math.sqrt(r);
-  const hunt = r=>Math.round(12*Math.sqrt(r)), linkGain = r=>.22*Math.sqrt(r);
-  const lightning = r=>1.75*Math.sqrt(r), dashCut = r=>.45*r/(r+2);
-  const ward = r=>.35*r/(r+2.5), oil = r=>Math.ceil(14*Math.sqrt(r)), recovery = r=>.04*Math.sqrt(r);
+  const spread = r=>books[0].value*r/(r+3), pursuit = r=>books[1].value*Math.sqrt(r);
+  const hunt = r=>Math.round(books[2].value*Math.sqrt(r)), linkGain = r=>.22*Math.sqrt(r);
+  const lightning = r=>books[3].value*Math.sqrt(r), dashCut = r=>.45*r/(r+2);
+  const ward = r=>books[4].value*r/(r+2.5), oil = r=>Math.ceil(books[5].value*Math.sqrt(r)), recovery = r=>.04*Math.sqrt(r);
   const pct = n=>Math.round(n*1000)/10+'%';
   const books = [
-    { name:'引火诀', kind:'扩散', tip:r=>`普攻余劲、传火距离、金钟和碎冰半径增加 ${Math.round(spread(r)*10)/10} 格。` },
-    { name:'回风剑谱', kind:'追击', tip:r=>`每第三击发出两道 ${pct(pursuit(r))} 威力的追剑，优先追击近城敌人。` },
-    { name:'凝焰诀', kind:'破敌', tip:(r,duo)=>`对精英和首领增伤 ${hunt(r)}%，合招增强 ${pct(linkGain(r))}。${duo?.focus||'依主合招改变招式。'}` },
-    { name:'惊雷步', kind:'踏风', tip:r=>`踏风落地引雷，造成 ${pct(lightning(r))} 范围伤害。踏风冷却缩短 ${pct(dashCut(r))}。` },
-    { name:'余烬护体', kind:'护身', tip:r=>`合招或绝技给气血比例最低的存活侠客加 ${pct(ward(r))} 气血上限的护盾，最多积存 35%。` },
-    { name:'长明灯心', kind:'续航', tip:r=>`每十连斩，全队存活侠客恢复 ${pct(recovery(r))} 气血，关灯添油 ${oil(r)} 点。` },
+    { name:'引火诀', value:24, kind:'扩散', tip:r=>`普攻余劲、传火距离、金钟和碎冰半径增加 ${Math.round(spread(r)*10)/10} 格。` },
+    { name:'回风剑谱', value:1.15, kind:'追击', tip:r=>`每第三击发出两道 ${pct(pursuit(r))} 威力的追剑，优先追击近城敌人。` },
+    { name:'凝焰诀', value:12, kind:'破敌', tip:(r,duo)=>`对精英和首领增伤 ${hunt(r)}%，合招增强 ${pct(linkGain(r))}。${duo?.focus||'依主合招改变招式。'}` },
+    { name:'惊雷步', value:1.75, kind:'踏风', tip:r=>`踏风落地引雷，造成 ${pct(lightning(r))} 范围伤害。踏风冷却缩短 ${pct(dashCut(r))}。` },
+    { name:'余烬护体', value:0.35, kind:'护身', tip:r=>`合招或绝技给气血比例最低的存活侠客加 ${pct(ward(r))} 气血上限的护盾，最多积存 35%。` },
+    { name:'长明灯心', value:14, kind:'续航', tip:r=>`每十连斩，全队存活侠客恢复 ${pct(recovery(r))} 气血，关灯添油 ${oil(r)} 点。` },
   ];
   // 偶数项都强化合招，至少留一奇一偶，换选前后都有搭配。
   const bookChoices = () => {
@@ -363,7 +394,7 @@
   const PARRY = { window:15, cooldown:72, gain:20, duration:90, recovery:4 };
   const guardState = () => ({ parryEnd:-1, parryReady:0, parryHit:false, focusEnd:0,
     parries:0, parryBlock:0, parryQi:0 });
-  const member = (index, slot) => ({ index, ...stand(slot), hp: CM.heroes[index].base[0], qi: 55,
+  const member = (index, slot) => ({ index, ...stand(slot), hp: CM.heroes[index].base[0], qi: balance.initialQi,
     hit: -10, walk: 0, left: false, ready: 0, invuln: 0, revive: 0, dashAt: 0, swings: 0, hits: 0,
     action: '', strikeAt: 0, span: 0,
     fast: 0, charged: false, pose: -1, plan: CM.defaultPlan(CM.heroes[index]), learned: [],
@@ -374,25 +405,38 @@
     const t = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / (x*x + y*y || 1)));
     return Math.hypot(a.x + x * t - p.x, a.y + y * t - p.y);
   };
-  const troop = (name, hp, attack, speed, reach, period, armor = 0) => ({ name, hp, attack, speed, reach, period, armor });
-  const foes = [troop('弯刀兵', 35, 17, 8, 9, 1.65), troop('快刀骑', 43, 22, 15, 10, 1.55),
-    troop('铁面卫', 124, 32, 7, 11, 2, 30), troop('火弩手', 54, 23, 8, 36, 2.6), troop('战鼓使', 95, 25, 9, 12, 1.8, 15),
+  const troop = (name,hp,attack,speed,reach,period,armor=0,aggro=44) => ({name,hp,attack,speed,reach,period,armor,aggro});
+  const foes = [troop('弯刀兵', 35, 17, 8, 9, 1.65, 0, 38), troop('快刀骑', 43, 22, 15, 10, 1.55),
+    troop('铁面卫', 124, 32, 7, 11, 2, 30, 42), troop('火弩手', 54, 23, 8, 36, 2.6, 0, 58), troop('战鼓使', 95, 25, 9, 12, 1.8, 15),
     troop('断旗校尉', 420, 40, 9, 14, 2), troop('逐风使', 480, 36, 15, 15, 1.55),
     troop('玄甲将', 635, 49, 8, 14, 2.2, 30), troop('烽镝侯', 570, 43, 9, 36, 2.1),
     troop('双影客', 670, 43, 12, 14, 1.5), troop('朔夜王', 850, 55, 11, 16, 1.7, 18)];
-  const MAX_OIL = 600;
   // 难度只改变来敌，不改侠客的面板、银两或首领时刻，方便比较同一套阵容。
-  const difficulties = [
-    { id:'easy', name:'初试', health:.8, damage:.7, pace:.82, speed:.9, bossHealth:1.3, rest:4.8 },
-    { id:'normal', name:'侠客', health:1, damage:1, pace:1, speed:1, bossHealth:1.6, rest:3.8 },
-    { id:'hard', name:'宗师', health:1.18, damage:1.15, pace:1.15, speed:1.08, bossHealth:1.8, rest:3.25 },
-    { id:'extreme', name:'绝境', health:1.38, damage:1.3, pace:1.32, speed:1.15, bossHealth:2, rest:2.8 },
+  const difficultyAnchors = [
+    {health:.8, damage:.7, pace:.82, speed:.9, bossHealth:1.3, rest:4.8},
+    {health:1, damage:1, pace:1, speed:1, bossHealth:1.6, rest:3.8},
+    {health:1.18, damage:1.15, pace:1.15, speed:1.08, bossHealth:1.8, rest:3.25},
+    {health:1.38, damage:1.3, pace:1.32, speed:1.15, bossHealth:2, rest:2.8},
   ];
-  const difficultyOf = id => difficulties.find(d => d.id === id) || difficulties[1];
-  const DOCK_TIME = 3.6;
-  const FLAG_RADIUS = 42;
+  // 保留原先四档的数值作为第 1、7、13、20 级的基准。
+  function difficultyCurve(anchors) {
+    const bounds = [1,7,13,20];
+    return Array.from({length:20},(_,i)=>{
+      const level=i+1;
+      const upper=bounds.findIndex((bound,j)=>j>0 && level<=bound);
+      const ratio=(level-bounds[upper-1])/(bounds[upper]-bounds[upper-1]);
+      const stats={};
+      for (const key of Object.keys(difficultyAnchors[0])) {
+        const from=anchors[upper-1][key], to=anchors[upper][key];
+        stats[key]=Number((from+(to-from)*ratio).toFixed(2));
+      }
+      return {id:'level'+level,level,name:'难度 '+level,...stats};
+    });
+  }
+  const difficulties = difficultyCurve(difficultyAnchors);
+  const difficultyOf = id => difficulties.find(d => d.id===id) || difficulties[0];
   // 招式名、预警时间和威力同时提供给首领轮换、手册和战场提示。
-  const moveInfo=(id,name,windup,power,hint)=>({id,name,windup,power,hint});
+  const moveInfo=(id,name,windup,power,hint)=>({id,name,windup:Number((windup+.55).toFixed(2)),power,hint});
   const chiefMoves = [
     [
       moveInfo('banner','竖旗号令',2.1,1.35,'点名震地，军旗鼓舞周围小兵'),
@@ -420,12 +464,12 @@
       moveInfo('siege','朔夜 · 围城',2.1,1.4,'双线夹击并召唤幻影'),
     ],
   ];
-  const phaseOf = e => e.hp>e.max*.67 ? 1 : e.hp>e.max*.33 ? 2 : 3;
+  const phaseOf = e => e.hp>e.max*balance.phase2/100 ? 1 : e.hp>e.max*balance.phase3/100 ? 2 : 3;
   const hazardContains = (area,p) => area.from
     ? lineDist(area.from,area.to,p)<=area.radius
     : dist(area.to,p)<=area.radius;
-  const BOSS_TIME = 50;
   const STEP = 1 / 30;
+  const ROUND_TICKS = 12*60*30;
   const CONTACT = .34;
   const need = level => 3 + Math.floor(level * .8);
   const closest = (a, b) => a.x - b.x || Math.abs(a.y) - Math.abs(b.y) || a.id - b.id;
@@ -471,20 +515,21 @@
     e.y = clamp(e.y, field.top, field.bottom);
   }
   class Run {
-    constructor(index, emit = () => {}, saved, opening = CM.defaultPlan(CM.heroes[index]), difficulty = 'normal') {
+    constructor(index, emit = () => {}, saved, opening = CM.defaultPlan(CM.heroes[index]), difficulty = 'level1') {
       this.emit = emit;
       this.difficulty = difficultyOf(saved ? saved.difficulty : difficulty);
       this.s = saved || {
-        active: 0, team: [member(index, 0)], tick: 0, kills: 0, bosses: 0, serial: 0, level: 1, xp: 0, oil: MAX_OIL,
-        spawnAt: 1, escort: false, bossAt: BOSS_TIME, chiefIndex: 0, bossY: entryY(), lampAt: 8, lamps: [],
-        enemies: [], debuts: 0, gold: 60, combo: 0, comboAt: -9, comboBest: 0,
+        active: 0, team: [member(index, 0)], tick: 0, kills: 0, bosses: 0, serial: 0, level: 1, xp: 0, oil: balance.oil,
+        spawnAt: 1, troopsResumeAt: 0, escort: false, bossAt: balance.bossPeriod, chiefIndex: 0, bossY: entryY(), lampAt: 8, lamps: [],
+        enemies: [], debuts: 0, gold: balance.gold, combo: 0, comboAt: -9, comboBest: 0,
         link: -1, linkAt: 0, triggers: duos.map(() => 0), fire: null,
         books: books.map(() => 0), cargo: [], voyages: [], docked: 0, fires: [],
         links: duos.map(() => ({ damage:0, kills:0, absorbed:0 })),
       };
-      // 4.3 存档没有在途暗器和驻场招式，旧档归入侠客档。旧版全场灼烧只续到原定结束。
+      // 4.3 存档没有在途暗器和驻场招式，旧版全场灼烧只续到原定结束。
       const s = this.s;
       s.difficulty = this.difficulty.id;
+      s.troopsResumeAt ??= 0;
       s.shots ??= [];
       s.zones ??= [];
       for (const e of s.enemies) if (e.boss) e.turn ??= e.intent ? 1 : 0;
@@ -511,7 +556,7 @@
     get h() { return this.actor || this.s.team[this.s.active]; }
     get hero() { return CM.heroes[this.h.index]; }
     get p() { return this.stats[this.s.team.indexOf(this.h)]; }
-    get fee() { return expenses[this.s.team.length]; }
+    get fee() { return balance['hire'+(this.s.team.length+1)]; }
     attributes(h) {
       const p = CM.attributes(CM.heroes[h.index], h.learned, this.s.level);
       p.hunt += hunt(this.s.books[2]);
@@ -536,6 +581,9 @@
       return true;
     }
     get time() { return this.s.tick * STEP; }
+    get cleared() { return this.s.oil>0 && this.s.tick>=ROUND_TICKS; }
+    get ended() { return this.cleared || this.s.oil<=0; }
+    get remaining() { return Math.max(0,ROUND_TICKS-this.s.tick)*STEP; }
     get points() { return Math.min(CM.limit, this.s.level + 1); }
     get chief() { return 5 + this.s.chiefIndex % 6; }
     get duo() { return duos[this.s.link]; }
@@ -583,20 +631,20 @@
       ally.shield = Math.min(max*.35,ally.shield + max*ward(rank));
       this.emit('ring',pos(ally),'#78e4f6',11);
     }
-    beginLink(id, point, cooldown) {
+    beginLink(id, point) {
       const s = this.s;
       if (this.duo?.id !== id || !this.together || this.time < s.linkAt) return false;
-      s.linkAt = this.time + cooldown;
+      s.linkAt = this.time + this.duo.cooldown;
       s.triggers[s.link]++;
       this.grantShield();
       this.emit('duo',s.link,pos(point),s.triggers[s.link],this.duo.pair.map(key=>pos(this.bySchool(key))));
       return true;
     }
     get radiusBonus() { return spread(this.s.books[0]); }
-    get linkPower() { return 1 + linkGain(this.s.books[2]); }
+    get linkPower() { return (this.duo?.power ?? 1) * (1 + linkGain(this.s.books[2])); }
     ignite(e) {
       const s = this.s;
-      if (s.fire || !this.beginLink('fire',e,1.35)) return;
+      if (s.fire || !this.beginLink('fire',e)) return;
       // 用敌人编号和逻辑帧记录传火，切换侠客或暂停续守不会跳过途中一段。
       s.fire = { origin:pos(e), target:e.id, at:s.tick+1, seen:[], jumps:s.books[2] ? 2 : 3,
         focused:s.books[2]>0, kills:live(e)?0:1 };
@@ -662,7 +710,7 @@
       else if (amount>overflow) this.emit('text',pos(monk),'+'+Math.ceil(amount-overflow),'#a0ffca');
     }
     toll(monk, charge) {
-      if (!charge || !this.beginLink('bell',monk,.8)) return;
+      if (!charge || !this.beginLink('bell',monk)) return;
       const radius = 34+this.radiusBonus, kills = this.s.kills;
       monk.bell = 0;
       this.emit('toll',pos(monk),radius);
@@ -680,7 +728,7 @@
       this.finishSweep(monk,'#ffce48',kills,'反震');
     }
     shatter(center) {
-      if (!this.beginLink('frost',center,1.25)) return;
+      if (!this.beginLink('frost',center)) return;
       const lead = this.bySchool('beggar'), kills = this.s.kills;
       const length = dist(center,lead);
       const dx = length ? (center.x-lead.x)/length : 1, dy = length ? (center.y-lead.y)/length : 0;
@@ -738,13 +786,13 @@
       recipient.hp += amount;
       this.h.healing += amount;
     }
-    addOil(n) { this.s.oil = Math.min(MAX_OIL, this.s.oil + n); }
+    addOil(n) { this.s.oil = Math.min(balance.oil, this.s.oil + n); }
     spawn(kind, y = entryY()) {
       const def = foes[kind], t = this.time, boss = kind >= 5;
       // 三、四人同放绝技时给首领留出还手机会。入场时定下上限，中途招募和负伤不改血条。
       const partyScale=Math.max(1,this.s.team.length/2);
       const growth=boss ? (1.6+t/95)*this.difficulty.bossHealth*partyScale : 1+t/105;
-      const hp=Math.round(def.hp*growth*(1+(t/380)**2)*this.difficulty.health);
+      const hp=Math.max(1,Math.round(def.hp*growth*(1+(t/380)**2)*this.difficulty.health));
       const e = { id: ++this.s.serial, kind, boss, elite: kind === 2 || kind === 4,
         x: field.right, y,
         hp, max: hp, atk: Math.round(def.attack * (1 + t / 240)), left: true, walk: 0,
@@ -772,12 +820,21 @@
         const flank = (i%2 ? -1 : 1) * (1 + Math.floor(i/2)) * 8;
         const e = this.spawn(0,center+flank);
         e.light = true;
-        e.hp = e.max = Math.round(e.max * .38);
+        e.hp = e.max = Math.max(1,Math.round(e.max * .38));
         e.atk = Math.ceil(e.atk * .52);
       }
     }
     stream() {
       const s = this.s, t = this.time;
+      if (s.tick===Math.round((s.bossAt-8)/STEP) && s.bossAt<ROUND_TICKS*STEP) this.emit('warning');
+      if (t >= s.bossAt) {
+        s.troopsResumeAt=t+balance.troopPause;
+        s.spawnAt=Math.max(s.spawnAt,s.troopsResumeAt);
+        this.spawn(this.chief, s.bossY);
+        s.chiefIndex++;
+        s.bossAt += balance.bossPeriod;
+        s.bossY = entryY();
+      }
       if (t >= s.spawnAt) {
         const unlocks = [[13,1],[28,2],[39,3],[68,4]];
         const roll = Math.random();
@@ -791,16 +848,9 @@
         if (s.enemies.length < 85) this.advance(kind);
         s.spawnAt = t + Math.max(.24, 1.52 / (1 + t / 64)) * (.88 + Math.random() * .24) / this.difficulty.pace;
       }
-      if (s.tick === (s.bossAt - 8) * 30) this.emit('warning');
-      if (t >= s.bossAt) {
-        this.spawn(this.chief, s.bossY);
-        s.chiefIndex++;
-        s.bossAt += BOSS_TIME;
-        s.bossY = entryY();
-      }
       if (t >= s.lampAt) {
         s.lamps.push({ x: 46 + Math.random() * 75, y: entryY(), end: t + 12 });
-        s.lampAt = t + 18;
+        s.lampAt = t + balance.lampPeriod;
         if (t < 10) this.emit('message', '点河灯踏风接灯 · 回血并添灯油');
       }
       s.lamps = s.lamps.filter(l => l.end > t);
@@ -810,7 +860,7 @@
       s.lamps = s.lamps.filter(l => {
         if (lineDist(a, b, l) > 11) return true;
         this.heal(.24 * this.p.max + this.p.ward);
-        this.addOil(52 + this.p.ward);
+        this.addOil(balance.lampOil + this.p.ward);
         this.gain(this.p.shelter ? 55 : 15);
         this.emit('ring', pos(l), '#ffce70', 18);
         this.emit('relight', pos(l), '#ffca48');
@@ -822,14 +872,15 @@
     parrying(h=this.h) { return live(h) && h.parryEnd>=this.s.tick; }
     canParry() {
       const h=this.h;
-      return !!this.s.oil && live(h) && this.s.tick>=h.parryReady && this.time>=h.invuln;
+      return !this.ended && live(h) && this.s.tick>=h.parryReady && this.time>=h.invuln &&
+        this.s.enemies.some(e=>e.boss && live(e));
     }
     incomingStrike(h=this.h) {
       if (!live(h)) return null;
       const tick=this.s.tick;
-      const imminent=e=>e.hp>0 && e.intent && e.cast<=(tick+PARRY.window)*STEP &&
+      const imminent=e=>e.boss && live(e) && e.intent && e.cast<=(tick+PARRY.window)*STEP &&
         e.intent.areas.some(area=>contains(area,h));
-      return this.s.enemies.find(imminent) || this.s.enemies.find(e=>live(e) && e.wind>tick &&
+      return this.s.enemies.find(imminent) || this.s.enemies.find(e=>e.boss && live(e) && e.wind>tick &&
         e.wind<=tick+PARRY.window && e.windTarget===h.index && dist(e,h)<=foes[e.kind].reach+2);
     }
     parry() {
@@ -852,7 +903,7 @@
       if (special) this.emit('siege', pos(e), pos(target || origin), e.kind);
       else this.emit('line', pos(e), pos(target || origin), '#ff9766', 2);
       if (!target) {
-        const loss = Math.min(this.s.oil, Math.round(amount * 1.45 * .75 * this.difficulty.damage));
+        const loss = Math.min(this.s.oil, Math.max(1, Math.round(amount * 1.45 * balance.incoming * this.difficulty.damage)));
         this.s.oil = Math.max(0, this.s.oil - loss);
         this.emit('defense', pos(origin), pos(e), -1, 'gate');
         this.emit('text', pos(origin), '灯油 −' + loss, '#ff875d');
@@ -864,9 +915,9 @@
     hitHero(e,amount,special,groundFire=false) {
       const h = this.h, p = this.p, t = this.time;
       if (t < h.invuln) return;
-      const incoming = Math.max(1, Math.round((amount - p.def) * .75 * this.difficulty.damage));
+      const incoming = Math.max(1, Math.round((amount - p.def) * balance.incoming * this.difficulty.damage));
       // 同一架势能挡住紧挨的多击，只在首次挡住直接攻击时回气。地面余火仍会伤人。
-      if (!groundFire && this.parrying(h)) {
+      if (e.boss && !groundFire && this.parrying(h)) {
         h.parryBlock+=incoming;
         if (!h.parryHit) {
           h.parryHit=true;
@@ -903,9 +954,9 @@
         h.strikeAt = 0;
         h.parryEnd=-1;
         h.focusEnd=0;
-        // 和 time 用同一个整帧基准，避免浮点加法使第 180 帧仍判定为负伤。
-        h.revive = (this.s.tick + Math.round(6/STEP)) * STEP;
-        this.emit('message', this.hero.name + '负伤 · 六秒后归阵');
+        // 和 time 用同一个整帧基准，避免浮点加法使到期帧仍判定为负伤。
+        h.revive = (this.s.tick + Math.round(balance.revive/STEP)) * STEP;
+        this.emit('message', this.hero.name + '负伤 · '+balance.revive+' 秒后归阵');
       }
     }
     damage(e, scale, pure = false, source = this.h, link = -1) {
@@ -919,7 +970,7 @@
       }
       const plate = e.kind===7 && e.boss ? 38 : 0;
       const armor = pure || e.broken > t ? 0 : Math.max(foes[e.kind].armor + plate - p.pierce, 0);
-      const value = Math.max(1,Math.round(p.atk * scale * (1 - armor / 100) * (crit ? 1.5 : 1) * (e.elite || e.boss ? 1 + p.hunt / 100 : 1)));
+      const value = Math.max(1,Math.round(p.atk * scale * balance.outgoing * (1 - armor / 100) * (crit ? balance.critPower : 1) * (e.elite || e.boss ? 1 + p.hunt / 100 : 1)));
       const effective=Math.min(value,e.hp), contribution=s.links[link];
       this.h.damage += effective;
       if(contribution)contribution.damage += effective;
@@ -950,13 +1001,13 @@
       s.kills++;
       this.h.kills++;
       if(contribution)contribution.kills++;
-      s.gold += e.boss ? 45 : e.elite ? 10 : e.light ? 1 : 5;
+      s.gold += e.boss ? balance.chiefGold : e.elite ? balance.eliteGold : e.light ? balance.lightGold : balance.troopGold;
       if (t - (s.comboAt ?? -9) < 2.5) s.combo = (s.combo || 0) + 1; else s.combo = 1;
       s.comboAt = t;
       s.comboBest = Math.max(s.comboBest || 0, s.combo);
       if (s.combo % 10 === 0) {
-        s.gold += 8;
-        this.emit('reward', pos(e), s.combo, 8);
+        s.gold += balance.chainGold;
+        this.emit('reward', pos(e), s.combo, balance.chainGold);
         this.emit('sfx', 'combo');
         if (s.books[5]) {
           const rank = s.books[5];
@@ -967,7 +1018,7 @@
       }
       this.emit('sfx', 'kill', e.boss);
       this.heal(p.leech);
-      this.gain(e.boss ? 40 : e.light ? 1 : 4);
+      this.gain(e.boss ? balance.chiefQi : e.light ? balance.lightQi : balance.troopQi);
       s.xp += e.boss ? 8 : e.elite ? 3 : e.light ? 0 : 1;
       while (s.xp >= need(s.level)) {
         s.xp -= need(s.level++);
@@ -976,7 +1027,7 @@
       }
       if (e.boss) {
         s.bosses++;
-        this.addOil(65);
+        this.addOil(balance.chiefOil);
         const start=s.voyages.length?Math.max(t,s.voyages.at(-1).start+.9):t;
         s.voyages.push({ no:s.bosses, start, options:bookChoices(), rerolled:false });
         this.clearSummons(e);
@@ -1007,13 +1058,28 @@
       e.poison = Math.min(3, e.poison + n);
       e.poisonEnd = this.time + 4;
     }
-    dash(point) {
+    canDash() {
+      return !this.ended && live(this.h) && !this.parrying() && this.time>=this.h.dashAt;
+    }
+    dashTarget(point,stick=null) {
+      const s=this.s, h=this.h, range=balance.dashRange;
+      const nearby=unit=>live(unit) && dist(h,unit)<=range+13;
+      const dest=point || (stick ? along(h,stick.angle,range*stick.power) :
+        s.enemies.find(e=>e.cast && nearby(e)) || s.lamps.find(l=>dist(l,h)<=range+11) ||
+        s.enemies.find(nearby) || {x:h.x+(h.left?-range:range),y:h.y});
+      const dx=dest.x-h.x, dy=dest.y-h.y, length=Math.hypot(dx,dy);
+      if (!length) return pos(h);
+      // 沿瞄准直线在场地边缘截断，落点和实际命中路径保持一致。
+      const across=Math.abs(dx)<1e-8 ? Infinity : ((dx>0?field.right:3)-h.x)/dx;
+      const vertical=Math.abs(dy)<1e-8 ? Infinity : ((dy>0?field.bottom:field.top)-h.y)/dy;
+      const part=Math.max(0,Math.min(1,range/length,across,vertical));
+      return {x:h.x+dx*part,y:h.y+dy*part};
+    }
+    dash(point,stick=null) {
+      if (!this.canDash()) return false;
       const s = this.s, h = this.h, p = this.p, t = this.time;
-      if (!live(h) || this.parrying(h) || t < h.dashAt || !s.oil) return false;
-      const dest = point || s.enemies.find(e => live(e) && e.cast) || s.lamps[0] || s.enemies.find(live) || stand(s.active);
-      const before = pos(h);
-      const end = pos(dest);
-      push(end, 0);
+      const before = pos(h), end = this.dashTarget(point,stick);
+      if (dist(before,end)<.15) return false;
       h.left = end.x < h.x;
       this.pose('dash', .29);
       this.emit('dash', before, end, h.index);
@@ -1029,11 +1095,11 @@
         if (lineDist(before, h, e) > 13) continue;
         count++;
         if (e.cast) {
-          e.cast = 0; e.intent = null; e.castAt = t + this.chiefRest(e); e.stun = t + 1.45;
+          e.cast = 0; e.intent = null; e.castAt = t + this.chiefRest(e); e.stun = t + balance.breakTime;
           for(const unit of s.enemies)if(unit.owner===e.id && unit.prop==='shade')unit.hp=0;
           h.interrupts++;
           const previousQi=Math.floor(h.qi);
-          this.gain(22);
+          this.gain(balance.breakQi);
           this.emit('interrupt',pos(e),Math.floor(h.qi)-previousQi);
         }
         this.damage(e, 1.55 * (1 + p.dash / 100) * (p.rush ? 2 : 1) * (p.trap ? .5 : 1),false,before);
@@ -1127,14 +1193,14 @@
     }
     canCast(slot) {
       const h=this.h;
-      return !!this.s.oil && live(h) && !this.parrying(h) && (slot===3 ? h.qi>=100 : this.time>=h.cooldowns[slot]);
+      return !this.ended && live(h) && !this.parrying(h) && (slot===3 ? h.qi>=100 : this.time>=h.cooldowns[slot]);
     }
     ultimate(stick) { return this.cast(3,stick); }
     cast(slot,stick=null) {
       if (!this.canCast(slot)) return false;
       const s=this.s, h=this.h, p=this.p, t=this.time;
       const skill=this.hero.skills[slot], areas=this.aimSkill(slot,stick), area=areas[0];
-      const {id,name}=skill, kills=s.kills, force=1+p.force/100;
+      const {id,name,power}=skill, kills=s.kills, force=1+p.force/100;
       if (skill.aimable) h.left=area.arc ? Math.cos(area.angle)<0 : (areas[1] || area).to.x<h.x;
       if (slot===3) {
         h.qi=0;
@@ -1167,50 +1233,50 @@
         else this.pulse(z);
       };
       switch(id) {
-        case 'blade': hit(2.7,e=>slow(e,2)); break;
-        case 'prison': hit(1.6,e=>{ e.root=Math.max(e.root,t+(e.boss ? 1.2 : 2.4)); }); break;
+        case 'blade': hit(power,e=>slow(e,2)); break;
+        case 'prison': hit(power,e=>{ e.root=Math.max(e.root,t+(e.boss ? 1.2 : 2.4)); }); break;
         case 'yin':
-          this.protect(h,.12); h.dashAt=t;
-          hit(1.5,e=>displace(e,h,18));
+          this.protect(h,skill.shield/100); h.dashAt=t;
+          hit(power,e=>displace(e,h,18));
           break;
-        case 'array': zone(7,5,1.28*force); break;
-        case 'staff': hit(1.35,e=>{ e.broken=Math.max(e.broken,t+4); }); break;
+        case 'array': zone(7,5,power*force); break;
+        case 'staff': hit(power,e=>{ e.broken=Math.max(e.broken,t+4); }); break;
         case 'taunt':
-          h.taunt=t+4; this.protect(h,.18);
+          h.taunt=t+4; this.protect(h,skill.shield/100);
           this.emit('form',id,area);
           break;
-        case 'roar': hit(.88,e=>{ if (!e.boss) e.stun=Math.max(e.stun,t+1.6); }); break;
+        case 'roar': hit(power,e=>{ if (!e.boss) e.stun=Math.max(e.stun,t+1.6); }); break;
         case 'palm':
           h.invuln=Math.max(h.invuln,t+4);
           if (p.vow) this.addOil(80);
-          hit(3.2*force,e=>{
+          hit(power*force,e=>{
             if (!e.boss) e.stun=Math.max(e.stun,t+1.2);
             if (!e.cast && !e.prop) push(e,e.boss ? 4 : 18);
           });
           break;
-        case 'pierce': hit(e=>e.poison ? 2.2 : 1.1,e=>this.poison(e,1),true); break;
-        case 'mist': zone(3,30,.35); break;
-        case 'wheel': zone(2,15,.95); break;
-        case 'needles': zone(3,7,1.08*force); break;
-        case 'flurry': hit(1.25,e=>slow(e,3)); break;
+        case 'pierce': hit(e=>e.poison ? power*2 : power,e=>this.poison(e,1),true); break;
+        case 'mist': zone(3,30,power); break;
+        case 'wheel': zone(2,15,power); break;
+        case 'needles': zone(3,7,power*force); break;
+        case 'flurry': hit(power,e=>slow(e,3)); break;
         case 'heal': {
-          const ally=this.weakest(), amount=this.stats[s.team.indexOf(ally)].max*.15;
-          this.protect(ally,.1); this.heal(amount,ally);
+          const ally=this.weakest(), amount=this.stats[s.team.indexOf(ally)].max*(skill.heal/100);
+          this.protect(ally,skill.shield/100); this.heal(amount,ally);
           if (ally!==this.bySchool('shaolin')) this.shareHeal(amount);
           this.emit('form',id,area);
           break;
         }
-        case 'spring': zone(3,30,.52); break;
+        case 'spring': zone(3,30,power); break;
         case 'lotus':
-          s.team.forEach((ally,i)=>this.heal(.3*this.stats[i].max,ally));
-          this.shareHeal(.1*p.max);
-          this.addOil(p.beacon ? 135 : 45);
+          s.team.forEach((ally,i)=>this.heal((skill.heal/100)*this.stats[i].max,ally));
+          this.shareHeal((skill.heal/300)*p.max);
+          this.addOil(skill.oil+(p.beacon ? 90 : 0));
           if (p.beacon) for (const e of s.enemies) e.root=Math.max(e.root,t+3);
-          hit(2.6*force);
+          hit(power*force);
           break;
-        case 'dragon': hit(1.6,e=>displace(e,h,16)); break;
+        case 'dragon': hit(power,e=>displace(e,h,16)); break;
         case 'hook':
-          hit(.85,e=>{
+          hit(power,e=>{
             slow(e,3);
             if (e.boss || e.prop) return;
             const point=along(h,area.angle,Math.min(11,dist(h,e)));
@@ -1220,19 +1286,19 @@
           break;
         case 'drunk':
           h.invuln=Math.max(h.invuln,t+1.5); h.fast=Math.max(h.fast,t+3);
-          hit(1.2);
+          hit(power);
           break;
-        case 'whirl': h.fast=t+6; zone(3,9,1.16*force); break;
-        case 'flame': hit(1.1,e=>burn(e,3,t)); break;
-        case 'wall': zone(4,30,.6); break;
+        case 'whirl': h.fast=t+6; zone(3,9,power*force); break;
+        case 'flame': hit(power,e=>burn(e,3,t)); break;
+        case 'wall': zone(4,30,power); break;
         case 'fuse':
           h.charged=true;
-          hit(e=>.48+(e.burn || 0)*.66,e=>{
+          hit(e=>power+(e.burn || 0)*.66,e=>{
             if (e.burn) this.emit('form','ignite',{to:pos(e),radius:10});
             e.burn=0;
           },true);
           break;
-        case 'inferno': hit(2.25*force,e=>burn(e,5,t)); break;
+        case 'inferno': hit(power*force,e=>burn(e,5,t)); break;
       }
       this.finishSweep(area.from || area.to,this.hero.color,kills);
       return true;
@@ -1256,7 +1322,7 @@
       this.emit('form',id,{...area},step);
       if (id==='spring') {
         this.s.team.forEach((ally,i)=>{
-          if (live(ally) && contains(area,ally)) this.heal(this.stats[i].max*.04,ally);
+          if (live(ally) && contains(area,ally)) this.heal(this.stats[i].max*(this.hero.skills[2].heal/100),ally);
         });
       }
       for (const e of this.s.enemies) {
@@ -1273,18 +1339,19 @@
       const s=this.s, h=this.h;
       if (this.time<(h.nextCast || 0) || h.strikeAt) return;
       if (h.cooldowns.every(due=>due>this.time) && h.qi<100) return;
-      const near=s.enemies.filter(e=>live(e) && dist(e,h)<120);
+      const range=this.hero.skills.reduce((max,skill)=>Math.max(max,skill.reach),120);
+      const near=s.enemies.filter(e=>live(e) && dist(e,h)<=range);
       const hurt=s.team.some((a,i)=>live(a) && a.hp<this.stats[i].max*.72);
       if (!near.length && !(hurt && this.hero.id==='emei')) return;
       const danger=near.some(e=>e.elite || e.boss);
       for (const slot of [3,1,2,0]) {
         if (!this.canCast(slot)) continue;
-        const {id}=this.hero.skills[slot];
+        const {id,reach}=this.hero.skills[slot];
         if (id==='heal') {
           if (!hurt) continue;
-        } else if (!(id==='lotus' && (hurt || s.oil<MAX_OIL*.75))) {
+        } else if (!(id==='lotus' && (hurt || s.oil<balance.oil*.75))) {
           if (slot===3 && !danger && near.length<5) continue;
-          if (id==='fuse' && !near.some(e=>e.burn && dist(e,h)<=56)) continue;
+          if (id==='fuse' && !near.some(e=>e.burn && dist(e,h)<=reach)) continue;
           const areas=this.aimSkill(slot);
           const group=near.filter(e=>areas.some(a=>contains(a,e)));
           if (!group.length || ((slot===1 || slot===2) && group.length<2 && !danger && !hurt)) continue;
@@ -1389,7 +1456,7 @@
       const s=this.s, h=this.h, p=this.p, t=this.time;
       const start=pos(target), kills=s.kills, angle=aim(h,target);
       h.swings++;
-      this.gain(2.5);
+      this.gain(balance.attackQi);
       const others=()=>s.enemies.filter(e=>live(e) && e!==target && dist(e,target)<=34 && dist(e,h)<=p.range+8)
         .sort((a,b)=>dist(a,target)-dist(b,target));
       switch (this.hero.id) {
@@ -1502,7 +1569,7 @@
       });
     }
     chiefRest(e) {
-      return this.difficulty.rest*(1-(phaseOf(e)-1)*.15);
+      return this.difficulty.rest*(1-(phaseOf(e)-1)*balance.phaseHaste/100);
     }
     nextChiefMove(e) {
       return chiefMoves[e.kind-5][(e.turn || 0)%3];
@@ -1600,7 +1667,7 @@
       }
       const combo=id==='rush' || id==='hunt';
       const name=move.name+(combo?' '+strike+'/3':'');
-      const length=follow ? 1 : move.windup;
+      const length=follow ? 1.4 : move.windup;
       // 每一段独立锁定，预警、招架提示和落招共用同一份几何范围与截止帧。
       const ticks=Math.max(24,Math.round(length*(1-.07*(stage-1))/STEP));
       e.intent={id,name,areas,start:t,strike,power,land,stage,swap,shadows,aim:to};
@@ -1656,7 +1723,7 @@
     }
     arrivals() {
       const s=this.s, t=this.time;
-      while(s.voyages.length && s.voyages[0].start+DOCK_TIME<=t) {
+      while(s.voyages.length && s.voyages[0].start+balance.dockTime<=t) {
         const {no,options,rerolled}=s.voyages.shift();
         s.docked++;
         s.cargo.push({no,options,rerolled});
@@ -1695,12 +1762,14 @@
       }
       if (!live(e) || e.stun > t) { e.wind = 0; return; }
       if(e.prop==='flag')return;
-      // 队伍失去战斗力时，敌军继续向左推进，恢复后立即重新锁定侠客。
-      const monk = !e.boss && s.team.find(a=>live(a) && a.taunt>t && dist(a,e)<=CM.heroes[a.index].skills[1].reach);
-      // 普攻亮出招架提示后不再换人，原目标倒下时重新起手。
-      const locked = e.wind && s.team.find(a=>live(a) && a.index===e.windTarget);
-      if (e.wind && !locked && (e.windTarget!==undefined || s.team.some(live))) e.wind=0;
-      const h = locked || monk || s.team.filter(live).sort((a, b) => dist(e, a) - dist(e, b))[0];
+      // 小兵只追击感知范围内的侠客。普攻起手后，目标离开范围就重新选敌。
+      const rangeOfInterest=e.boss ? Infinity : Math.max(def.reach,def.aggro);
+      const eligible=a=>live(a) && dist(e,a)<=rangeOfInterest;
+      const locked=e.wind && s.team.find(a=>a.index===e.windTarget && eligible(a));
+      const monk=!e.boss && s.team.find(a=>eligible(a) && a.taunt>t && dist(a,e)<=CM.heroes[a.index].skills[1].reach);
+      let h=locked || monk;
+      if (!h) for (const a of s.team) if (eligible(a) && (!h || dist(e,a)<dist(e,h))) h=a;
+      if (e.wind && e.windTarget!==h?.index) e.wind=0;
       const target = h || origin;
       if (e.cast) {
         if (t >= e.cast)this.resolveChief(e,target);
@@ -1708,7 +1777,7 @@
       }
       e.left = target.x < e.x;
       if (e.boss && t >= e.castAt && dist(e,target)<85) { this.charge(e,target); return; }
-      const rallied = !e.boss && flags.some(f=>live(f) && f.expires>t && dist(e,f)<=FLAG_RADIUS);
+      const rallied = !e.boss && flags.some(f=>live(f) && f.expires>t && dist(e,f)<=balance.flagRadius);
       const attackSpeed = rallied?1.45:1;
       const range = h ? def.reach : Math.max(10, def.reach);
       if (dist(e, target) > range + (e.wind ? 2 : .15)) {
@@ -1730,8 +1799,9 @@
     }
     step() {
       const s = this.s;
-      if (!s.oil) return;
+      if (this.ended) return;
       s.tick++;
+      if (this.ended) return;
       const t = this.time;
       this.stream();
       this.arrivals();
@@ -1749,7 +1819,7 @@
         if (live(h) && h.focusEnd>=s.tick && (h.focusEnd-s.tick)%30===0) this.parryGain(PARRY.recovery);
         if (s.tick % 30 === 0) {
           this.heal(this.p.heal + (t - h.hit >= 3 ? this.p.max * .028 : 0));
-          this.gain(2);
+          this.gain(balance.passiveQi);
         }
       }
       const drums = s.enemies.some(e => e.kind === 4 && live(e));
@@ -1812,7 +1882,7 @@
       s.enemies = s.enemies.filter(live);
     }
   }
-  Object.assign(CM, { Run, foes, dist, field, MAX_OIL, STEP, CONTACT, need, duos, books, hasPair,
-    difficulties, difficultyOf, shotTypes, zoneTypes, along, wheelPoint,
-    DOCK_TIME, FLAG_RADIUS, chiefMoves, phaseOf, PARRY });
+  Object.assign(CM, { Run, foes, dist, field, MAX_OIL:balance.oil, STEP, CONTACT, need, duos, books, hasPair,
+    difficulties, difficultyOf, difficultyCurve, ROUND_TICKS, shotTypes, zoneTypes, along, wheelPoint,
+    DOCK_TIME:balance.dockTime, FLAG_RADIUS:balance.flagRadius, chiefMoves, phaseOf, PARRY });
 })();

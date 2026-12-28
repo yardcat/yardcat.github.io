@@ -3,6 +3,13 @@
   const CM = globalThis.ChangMing;
   const { heroes, foes, Run, STEP, MAX_OIL, duos, books, difficulties, PARRY } = CM;
   const $=id=>document.getElementById(id);
+  // 配置脚本加载失败时停在提示页，避免把试玩记入普通存档。
+  const config=$('legend-config');
+  if (config && CM.configSlot!==config.dataset.slot) {
+    document.body.style.cssText='display:grid;place-items:center;color:var(--paper);padding:1.5rem';
+    document.body.textContent='配置加载失败，请刷新页面或回到配置工坊重新打开。';
+    return;
+  }
   const scene=CM.createScene($('terrain'),$('arena'));
   const icon=CM.icon=id=>`<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
   const face=CM.face=hero=>`<span class="face" aria-hidden="true" style="background-image:url(${CM.portrait(hero)})"></span>`;
@@ -11,7 +18,10 @@
   const seconds=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0');
   const label=(id,v)=>{ if($(id).textContent!==String(v)) $(id).textContent=v; };
   const fill=(node,n)=>{node.style.width=Math.max(0,Math.min(100,n*100))+'%';};
-  const storage='changming:3:';
+  // 工坊预览和各版落盘配置分别记档，正式游戏仍沿用原键名。
+  const storage=CM.configSlot ? 'changming:workshop:'+CM.configSlot+':' : 'changming:3:';
+  const previewing=CM.configSlot?.startsWith('preview-');
+  const storageTarget=()=>previewing ? sessionStorage : localStorage;
   const castKeys=['A','S','D','E'];
   const shapeName={line:'直线',fan:'扇形',spot:'落点',rays:'三路',self:'自身',ally:'援护',team:'全队'};
   // 轮廓与场上的招式一致。小圆键里不依赖文字或颜色辨别方向技。
@@ -50,18 +60,22 @@
   const school=id=>heroes.find(h=>h.id===id);
   const openings=heroes.map(CM.defaultPlan);
   const directions=['清群','斩将','守关','手动'];
-  function read(key) {try{return JSON.parse(localStorage.getItem(storage+key));}catch{return null;} }
+  function read(key) {try{return JSON.parse(storageTarget().getItem(storage+key));}catch{return null;} }
   function write(key,value) {
-    try { if(value===null)localStorage.removeItem(storage+key); else localStorage.setItem(storage+key,JSON.stringify(value)); return true; }
-    catch {return false;}
+    try {
+      const store=storageTarget();
+      if (value===null) store.removeItem(storage+key);
+      else store.setItem(storage+key,JSON.stringify(value));
+      return true;
+    } catch {return false;}
   }
-  // 侠客沿用 4.3 的键名，另外三档各有自己的对局和最佳纪录。
-  const slotKey=(key,id)=>id==='normal' ? key : key+':'+id;
+  // 20 关的挑战进度独立保存，旧四档的无尽对局没有通关状态。
+  const slotKey=(key,id)=>'campaign:'+key+':'+id;
   function restore(id) {
     try {
-      const s=read(slotKey('run:4.3',id));
-      if (!s || !s.oil || !Number.isInteger(s.tick) || !Number.isFinite(s.bossY) || !s.team[s.active] || s.team.length>4) return null;
-      if ((s.difficulty ?? 'normal')!==id) return null;
+      const s=read(slotKey('run',id));
+      if (!s || !s.oil || !natural(s.tick) || s.tick>=CM.ROUND_TICKS || !Number.isFinite(s.bossY) || !s.team[s.active] || s.team.length>4) return null;
+      if (s.difficulty!==id || !Number.isFinite(s.troopsResumeAt) || s.troopsResumeAt<0) return null;
       if (!natural(s.level) || !s.level || !natural(s.active) || new Set(s.team.map(h=>h.index)).size!==s.team.length) return null;
       if (s.books.length!==books.length || !s.books.every(natural) || s.triggers.length!==duos.length || !s.triggers.every(natural)) return null;
       const validCargo=c=>typeof c.rerolled==='boolean' && c.options.length===3 &&
@@ -111,11 +125,16 @@
     } catch{return null;}
   }
   const records=difficulties.map(d=>({ saved:restore(d.id), best:Number(read(slotKey('best',d.id)))||0 }));
-  let difficulty=CM.difficultyOf(read('difficulty')), selected=0, aiming=null;
-  const record=()=>records[difficulties.indexOf(difficulty)];
-  let run=null, overlay='', speed=1, frame=0, previous=0, delta=0, sound=read('sound')!==false, freeze=0;
+  function savedClears() {
+    const n=read('campaign:cleared');
+    return natural(n) ? Math.min(n,difficulties.length) : 0;
+  }
+  let cleared=savedClears();
+  let difficulty=CM.difficultyOf(read('campaign:difficulty')), selected=0, aiming=null;
+  if (difficulty.level>cleared+1) difficulty=difficulties[0];
+  const record=()=>records[difficulty.level-1];
+  let run=null, overlay='', speed=1, frame=0, previous=0, delta=0, sound=read('sound')!==false;
   let noticeId, flashId, failed=false, gameFull=false, checkpoint=false, shake=read('shake')!==false;
-  let slowBoss=read('slowBoss')!==false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let lastImpact=-1;
   const roles=['太极 · 剑阵','伏魔 · 护阵','淬毒 · 暗器','绵掌 · 疗伤','降龙 · 棒法','圣火 · 连斩'];
@@ -268,13 +287,12 @@
     clearTimeout(noticeId); label('notice',msg); $('notice').hidden=false;
     noticeId=setTimeout(()=>$('notice').hidden=true,2400);
   }
-  function hitStop(duration,power) {
-    if(reduced.matches) return;
+  function impactShake(power) {
+    if (!shake || reduced.matches) return;
     const now=performance.now()/1000;
-    if(now-lastImpact<.14 && !freeze && power<6) return;
+    if(now-lastImpact<.14 && power<6) return;
     lastImpact=now;
-    freeze=Math.max(freeze,duration);
-    if(shake)scene.shake(power);
+    scene.shake(power);
   }
   function emit(type,...args) {
     switch(type) {
@@ -307,15 +325,15 @@
         if(!reduced.matches)$('codex').animate([{filter:'brightness(1.5)',transform:'scale(1.09)'},{filter:'none',transform:'none'}],{duration:310});
         break;
       }
-      case 'flare': play(type,args[3]); if(!args[3])hitStop(.048,4); break;
-      case 'toll': case 'frost': case 'thunder': play(type);hitStop(.055,5);break;
+      case 'flare': play(type,args[3]); if(!args[3])impactShake(4); break;
+      case 'toll': case 'frost': case 'thunder': play(type);impactShake(5);break;
       case 'venom': play(type);break;
       case 'interrupt':
-        play(type); hitStop(.075,6);
+        play(type); impactShake(6);
         scene.add(run.time,'burst',args[0],'#ffe875');
         return scene.add(run.time,'text',args[0],args[1]?'破招 · 真气 +'+args[1]:'破招','#ffe875');
       case 'parry':
-        play(type); hitStop(.06,4);
+        play(type); impactShake(4);
         scene.add(run.time,'defense',args[0],args[1],args[2],'parry');
         return scene.add(run.time,'text',args[0],args[3]?'招架 · 真气 +'+args[3]:'招架 · 聚气','#9bffed','parry');
       case 'warning': play('warn'); return;
@@ -324,18 +342,18 @@
         if (args[2]===run.s.team[run.s.active].index) scene.add(run.time,'text',args[1],args[0],heroes[args[2]].color);
         return;
       case 'special':
-        play('ult',args[2]); hitStop(.075,6);
+        play('ult',args[2]); impactShake(6);
         return notice(run.hero.name+' · '+args[0]);
       case 'impact': {
         const hit=args[1];
         play('impact',hit);
-        if(hit.down && hit.boss)hitStop(.09,7);
-        else if(hit.down && hit.elite)hitStop(.048,4);
-        else if(hit.crit)hitStop(.035,3);
+        if(hit.down && hit.boss)impactShake(7);
+        else if(hit.down && hit.elite)impactShake(4);
+        else if(hit.crit)impactShake(3);
         return scene.add(run.time,type,...args);
       }
       case 'cleave':
-        hitStop(args[2]>=5 ? .06 : .036,args[2]>=5?5:3); play('cleave',args[2]);
+        impactShake(args[2]>=5?5:3); play('cleave',args[2]);
         return scene.add(run.time,type,...args);
       case 'light': play('lamp'); return;
       case 'step': return;
@@ -344,10 +362,10 @@
     scene.add(run.time,type,...args);
   }
   function save() {
-    if(!run?.s.oil) return;
+    if(!run || run.ended) return;
     checkpoint=false;
     record().saved=run.s;
-    if(!write(slotKey('run:4.3',run.s.difficulty),run.s)&&!failed) {failed=true; notice('浏览器未开放存档，本次进度仅在当前页面保留。');}
+    if(!write(slotKey('run',run.s.difficulty),run.s)&&!failed) {failed=true; notice('浏览器未开放存档，本次进度仅在当前页面保留。');}
   }
   function controls() {
     const full=!!document.fullscreenElement;
@@ -381,13 +399,27 @@
   const levelTip=d=>'兵血 '+percent(d.health)+' · 伤害 '+percent(d.damage)+' · 出兵 '+percent(d.pace)+' · 移速 '+percent(d.speed);
   function lobbyOptions() {
     const {saved,best}=record();
-    $('levels').innerHTML=difficulties.map((d,i)=>
-      '<button data-do="difficulty" data-key="'+i+'" aria-pressed="'+(d===difficulty)+'" title="'+levelTip(d)+' · 首领起始调息 '+d.rest+' 秒'+
-      (records[i].saved?' · 有续守进度':'')+'">'+d.name+(records[i].saved?'<i aria-label="有存档"></i>':'')+'</button>').join('');
-    label('difficulty-tip',levelTip(difficulty));
+    label('levels',difficulty.name+' ▾');
+    label('difficulty-tip',cleared===difficulties.length?'20 关已通关':'守满 12 分钟');
     $('actions').innerHTML=(saved?button('continue','续守 '+seconds(saved.tick*STEP),'primary'):'')+
       button('start',(saved?'另开新局':'点灯守关')+icon('next'),saved?'text-btn':'primary')+button('tree',icon('map')+'星图 · '+directions[openings[selected]],'text-btn');
-    label('best',best?difficulty.name+' · 最长守关 '+seconds(best):'');
+    const mode=config?.dataset.label || '';
+    label('best',[mode,best?difficulty.name+' · 最长守关 '+seconds(best):''].filter(Boolean).join(' · '));
+  }
+  function difficultyMenu() {
+    cleared=Math.max(cleared,savedClears());
+    const grid=difficulties.map((d,i)=>{
+      const locked=d.level>cleared+1;
+      const state=locked?'未解锁':d.level<=cleared?'已通关':records[i].saved?'可续守':'可挑战';
+      return '<button type="button" data-do="difficulty" data-key="'+i+'" aria-pressed="'+(d===difficulty)+'"'+
+        (locked?' disabled':' title="'+levelTip(d)+'"')+'><b>'+d.name+'</b><small>'+state+'</small></button>';
+    }).join('');
+    show('difficulty','选择守关难度', '<p>守满 12 分钟且城灯未灭即可通关。首次通关后解锁下一关。</p>'+
+      '<div class="level-grid">'+grid+'</div>');
+  }
+  function selectDifficulty(level) {
+    difficulty=difficulties[level-1];
+    write('campaign:difficulty',difficulty.id);
   }
   function home() {
     cancelAnimationFrame(frame); panel(''); run=null;
@@ -409,7 +441,8 @@
     controls();
   }
   function enter(state=null) {
-    cancelAnimationFrame(frame); panel(''); speed=1; freeze=0; lastImpact=-1; scene.clear();
+    if (difficulty.level>cleared+1) return;
+    cancelAnimationFrame(frame); panel(''); speed=1; lastImpact=-1; scene.clear();
     clearTimeout(flashId); $('duo-flash').hidden=true;
     run=new Run(selected,emit,state,openings[selected],difficulty.id); selected=run.h.index;
     label('rank',run.difficulty.name);
@@ -449,7 +482,7 @@
   function meters() {
     const s=run.s, h=run.h, t=run.time;
     label('money',s.gold); label('oil',s.oil+' / '+MAX_OIL); fill($('oil-fill'),s.oil/MAX_OIL);
-    label('timer',seconds(t)); label('tally','击败 '+s.kills+'　渡船 '+s.docked);
+    label('timer',seconds(Math.ceil(run.remaining))); label('tally','击败 '+s.kills+'　渡船 '+s.docked);
     const streak=$('streak'), windowLeft=1-(t-s.comboAt)/2.5;
     streak.hidden=!(s.combo>=3 && windowLeft>0);
     if(!streak.hidden) {
@@ -478,26 +511,25 @@
     $('build').classList.toggle('spare',spare>0);
     fill($('xp-fill'),s.xp/CM.need(s.level));
     const time=s.bossAt-t;
-    $('warning').hidden=time>8;
-    if(time<=8)label('warning','首领将至 · '+foes[run.chief].name+'　'+Math.ceil(time)+' 秒');
+    const bossDue=time<=8 && s.bossAt<CM.ROUND_TICKS*STEP;
+    const troopPause=Math.ceil(s.troopsResumeAt-t);
+    $('warning').hidden=!bossDue && troopPause<=0;
+    if (bossDue) label('warning','首领将至 · '+foes[run.chief].name+'　'+Math.ceil(time)+' 秒');
+    else if (troopPause>0) label('warning','敌军增援暂停 · '+troopPause+' 秒');
     const guarding=run.parrying(), available=run.canParry();
     const threat=available && run.incomingStrike();
-    const chief=threat?.cast ? threat : s.enemies.find(e=>e.cast&&e.hp>0)||s.enemies.find(e=>e.boss&&e.hp>0);
-    const speedButton=$('controls').querySelector('[data-do="speed"]');
-    if(speedButton) {
-      const pace=aiming ? .25 : slowBoss&&chief?.cast ? 1 : speed;
-      const speedText=aiming?'¼×':pace+'×';
-      if(speedButton.textContent!==speedText)speedButton.textContent=speedText;
-      speedButton.title=aiming?'瞄准中 · 0.25×':pace!==speed?'首领蓄力 · 暂降至 1×':'战斗倍速';
-    }
+    const chief=threat || s.enemies.find(e=>e.cast&&e.hp>0) || s.enemies.find(e=>e.boss&&e.hp>0);
     $('boss').hidden=!chief;
     if(chief) {
       const phase=' · '+['一','二','三'][CM.phaseOf(chief)-1]+'阶段';
       label('boss-name',foes[chief.kind].name+phase+'　'+chief.hp+' / '+chief.max);
-      const casting=chief.intent, timely=casting && threat===chief;
-      $('boss').classList.toggle('timely',!!timely);
-      label('boss-tech',casting ? casting.name+'　'+Math.max(.1,chief.cast-t).toFixed(1)+' 秒'+(timely?' · 可招架':'')
-        : '下一招 · '+run.nextChiefMove(chief).name);
+      const casting=chief.intent, timely=threat===chief;
+      $('boss').classList.toggle('casting',!!casting);
+      $('boss').classList.toggle('timely',timely);
+      label('boss-tech',casting ? '蓄力 · '+casting.name+'　'+Math.max(.1,chief.cast-t).toFixed(1)+' 秒'+(timely?' · 可招架':'')
+        : timely ? '普攻将至 · 可招架' : '下一招 · '+run.nextChiefMove(chief).name);
+      $('boss-wind').hidden=!casting;
+      if (casting) fill($('boss-wind-fill'),(chief.cast-t)/(chief.cast-casting.start));
       fill($('boss-fill'),chief.hp/chief.max);
     }
     $('party').querySelectorAll('.ally').forEach((el,i)=>{
@@ -512,7 +544,7 @@
     $('party').querySelector('.hire')?.classList.toggle('poor',s.gold<run.fee);
     label('automatic',h.auto?'自动':'手动'); $('automatic').setAttribute('aria-pressed',String(h.auto));
     label('cd',h.dashAt>t?(h.dashAt-t).toFixed(1):'');
-    $('dash').disabled=!h.hp||h.dashAt>t||guarding;
+    $('dash').disabled=!run.canDash();
     const parry=$('parry'), remaining=(h.parryReady-s.tick)*STEP;
     parry.disabled=!available;
     parry.classList.toggle('timely',!!threat);
@@ -536,29 +568,37 @@
     const before=run.s.tick;
     if(!overlay) {
       const raw=Math.min(.2,Math.max(0,(now-previous)/1000));
-      const held=Math.min(freeze,raw);
-      freeze-=held;
-      const pace=aiming ? .25 : slowBoss&&run.s.enemies.some(e=>e.hp>0&&e.cast) ? 1 : speed;
-      delta+=(raw-held)*pace;
-      while(!freeze&&delta>=STEP&&run.s.oil){run.step();delta-=STEP;}
+      delta+=raw*speed;
+      while (delta>=STEP && !run.ended) { run.step(); delta-=STEP; }
       if(before!==run.s.tick)meters();
       if(checkpoint||Math.floor(before/90)!==Math.floor(run.s.tick/90))save();
     }
     previous=now;
-    if (aiming && !run.canCast(aiming.slot)) cancelAim();
-    if(!overlay||!run.s.oil)scene.draw(run,now/1000,freeze?0:Math.min(STEP,delta),
-      aiming && !aiming.cancel ? {skill:run.hero.skills[aiming.slot],areas:run.aimSkill(aiming.slot,aiming.stick)} : null);
-    if(!run.s.oil)return end();
+    if (aiming && !(aiming.dash ? run.canDash() : run.canCast(aiming.slot))) cancelAim();
+    const preview=aiming && !aiming.cancel && (aiming.dash
+      ? {destination:run.dashTarget(null,aiming.stick)}
+      : {skill:run.hero.skills[aiming.slot],areas:run.aimSkill(aiming.slot,aiming.stick)});
+    if (!overlay) scene.draw(run,now/1000,run.ended?0:Math.min(STEP,delta),preview);
+    if (run.ended) return end();
     frame=requestAnimationFrame(loop);
   }
   function end() {
     const result=record();
     result.saved=null;
-    result.best=Math.max(result.best,Math.floor(run.time));
-    write(slotKey('run:4.3',difficulty.id),null);
+    result.best=Math.max(result.best,Number(read(slotKey('best',difficulty.id)))||0,Math.floor(run.time));
+    write(slotKey('run',difficulty.id),null);
     write(slotKey('best',difficulty.id),result.best);
-    show('end','雁回关 · 守城记',`${battleReport()}
-      <div class="row buttons">${button('home','返回关外','outlined')}${button('again','再守一局','primary')}</div>`,true,true);
+    cleared=Math.max(cleared,savedClears());
+    const won=run.cleared, next=difficulties[difficulty.level];
+    const unlocked=won && difficulty.level===cleared+1;
+    if (unlocked) cleared=difficulty.level;
+    const savedClear=!won || savedClears()>=cleared || write('campaign:cleared',cleared);
+    const detail=unlocked ? (next?'已解锁 '+next.name+'。':'20 关全部通关。') : won?'守城成功。':'城灯熄灭，可重新挑战本关。';
+    const advance=won && next && next.level<=cleared+1;
+    show('end',won?'守关成功 · '+difficulty.name:'守关失败 · '+difficulty.name,`<p>${detail}
+      ${savedClear?'':'浏览器未开放存档，解锁仅在当前页面有效。'}</p>${battleReport()}
+      <div class="row buttons">${button('home','返回关外','outlined')}${button('again','再守一局',advance?'outlined':'primary')}
+      ${advance?button('next','挑战 '+next.name,'primary'):''}</div>`,true,true);
   }
   const count=n=>Math.round(n).toLocaleString('zh-CN');
   function battleReport() {
@@ -641,7 +681,7 @@
         <div class="row">${pair.map(face).join('')}</div>
         <div><strong>${d.name}</strong>　${pair.map(h=>h.school).join(' × ')}<small>${d.tip}</small>
         ${s.triggers[i]?'<small>本局 '+s.triggers[i]+' 次 · '+count(s.links[i].damage)+' 伤害 · '+s.links[i].kills+' 击败</small>':''}
-        ${s.books[2]&&!missing.length?'<small class="bonus">凝焰诀 · '+d.focus+'</small>':''}</div>
+        ${s.books[2]&&!missing.length?'<small class="bonus">'+books[2].name+' · '+d.focus+'</small>':''}</div>
         ${control}</div>`;
     }).join('');
     show('ledger','合招册',`<div class="stack">${rows}</div>
@@ -651,34 +691,35 @@
       <div class="buttons row">${cargo?button('codex','返回渡船 · '+s.cargo.length+' 份','primary'):run.fee?button('hire','招募同伴','primary'):''}${button('close','继续守关','outlined')}</div>`,true);
   }
   function pause() {
-    if(!run?.s.oil)return;
+    if(!run || run.ended)return;
     save();
     show('pause','烽火暂歇 · '+run.difficulty.name,`<p>守关 ${seconds(run.time)}　·　击败 ${run.s.kills} 人　·　最高连斩 ${run.s.comboBest||0}</p>
       <p>${run.hero.school} · ${run.hero.name}　气血 ${Math.ceil(run.h.hp)} / ${run.p.max}　防御 ${run.p.def}</p>
       ${CM.skillList(run.hero)}<div class="stack">${button('close','继续守关','primary')}
       <div class="row spread">${button('tree','门派星图','outlined')}${button('codex',run.s.cargo.length?'渡船秘籍':'合招册','outlined')}</div>
       <div class="row spread">${button('help','守关手册','outlined')}${reduced.matches?'<button class="outlined" disabled>系统已减弱动态</button>':button('shake','震屏 · '+(shake?'开':'关'),'outlined')}</div>
-      <div class="row spread">${button('report','战斗统计','outlined')}${button('slow','首领蓄力降速 · '+(slowBoss?'开':'关'),'outlined')}</div>
+      <div class="row spread">${button('report','战斗统计','outlined')}</div>
       ${button('home','保存并返回','outlined')}</div>`);
   }
   function guide() {
+    const duration=ticks=>Number((ticks*STEP).toFixed(1));
     const chiefs=CM.chiefMoves.map((moves,i)=>
       '<details><summary>'+foes[i+5].name+'　'+moves.map(move=>move.name.replace('朔夜 · ','')).join(' / ')+
       '</summary><div class="skill-list">'+moves.map(move=>'<p><b>'+move.name+'</b>　'+move.hint+'。</p>').join('')+
       '</div></details>').join('');
     show('help','守关手册',`<div class="guide"><h3>城在左，敌自右来</h3>
-      <p>侠客分前后排迎敌，城下告急时优先拦截。敌军优先追赶活着的侠客，全队倒下后攻城。负伤六秒归阵。灯油耗尽，守关结束。</p>
-      <h3>难度与续守</h3><p>在大厅选择难度，每档独立保存进度和最高纪录。难度越高，首领气血越多，出招越快。首领每 50 秒来袭，「${difficulty.name}」档第一阶段每次大招后调息 ${difficulty.rest} 秒。首领入场时按队伍人数确定气血，三人队为双人队的 1.5 倍，四人队为 2 倍。</p>
-      <h3>门派技能</h3><p>每人有三招独立调息的小技能和一招绝技。轻点自动瞄准。带箭头的技能可以按住拖动，松手出招。扇面和直线随方向转动，落点技拖得越远就打得越远。拖到取消区松手或按 Esc 收招。</p>
+      <p>侠客分前后排迎敌，城下告急时优先拦截。小兵只追击警戒范围内的侠客，范围内无人时直奔主城。负伤 ${CM.balance.revive} 秒后归阵。灯油耗尽，守关结束。</p>
+      <h3>难度与续守</h3><p>共有 20 个难度，守满 12 分钟且城灯未灭即通关，首次通关解锁下一级。各关独立保存对局和纪录。当前档首领气血另乘 ${difficulty.bossHealth} 倍。首领每 ${CM.balance.bossPeriod} 秒来袭，登场后小兵停止增援 ${CM.balance.troopPause} 秒。「${difficulty.name}」档第一阶段每次大招后调息 ${difficulty.rest} 秒。首领入场时按队伍人数确定气血，三人队为双人队的 1.5 倍，四人队为 2 倍。</p>
+      <h3>门派技能</h3><p>每人有三招独立调息的小技能和一招绝技。轻点自动瞄准。带箭头的技能可以按住拖动，松手出招。扇面和直线随方向转动，落点技拖得越远就打得越远。拖到取消区松手或按 Esc 收招。瞄准、施放和首领蓄力期间均保持选定的战斗倍速。</p>
       ${CM.skillList(run?.hero || heroes[selected])}
-      <h3>踏风与绝技</h3><p>点战场任意位置，当前侠客会穿过沿途敌人。踏风接河灯能疗伤、添油。看到首领蓄力时，穿过它可打断重击。右侧红光标出首领即将入场的位置。</p>
+      <h3>踏风与绝技</h3><p>按住踏风拖动，松手沿预览路径移动，最远 ${CM.balance.dashRange} 格。也可点战场，或轻点踏风让侠客自动选择方向。踏风接河灯能疗伤、添油。看到首领蓄力时，穿过它可打断重击。右侧红光标出首领即将入场的位置。</p>
       <p>真气满后点最右侧绝技。点「手动」切换小技能与绝技的自动施放。其他侠客自动出招。右上角按钮可在 1×、2×、3× 速度间切换。</p>
       <h3>招架与聚气</h3>
-      <p>当前侠客即将受击时，脚下与招架键会亮金光。按 F 或点「招架」原地防守 ${PARRY.window*STEP} 秒，能挡普攻、飞箭和首领重击。余火要躲开。招架时暂停出招和踏风，按下后调息 ${PARRY.cooldown*STEP} 秒。自动战斗也要手动招架。</p>
-      <p>挡住第一击立即回 ${PARRY.gain} 点基础真气，随后聚气 ${PARRY.duration*STEP} 秒，每秒额外回 ${PARRY.recovery} 点。星图的真气获取加成生效。一次招架可挡多击，回气只触发一次。再次成功会刷新聚气时间。</p>
-      <h3>首领招式</h3><p>左上角显示下一招。红色预警标出危险区，环形中央可躲避。气血降至 67% 和 33% 时首领会加快出招，朔夜王还会追加火区和幻影。暂停菜单可设置蓄力时降至 1×。点首领名字查看应对方法。</p>
+      <p>当前侠客即将受击时，脚下与招架键会亮金光。按 F 或点「招架」原地防守 ${duration(PARRY.window)} 秒，能挡首领的普攻和招式直击。小兵攻击、幻影和地面余火需要躲避。招架时暂停出招和踏风，按下后调息 ${duration(PARRY.cooldown)} 秒。自动战斗也要手动招架。</p>
+      <p>挡住第一击立即回 ${PARRY.gain} 点基础真气，随后聚气 ${duration(PARRY.duration)} 秒，每秒额外回 ${PARRY.recovery} 点。星图的真气获取加成生效。一次招架可挡多击，回气只触发一次。再次成功会刷新聚气时间。</p>
+      <h3>首领招式</h3><p>左上角显示下一招。红色预警标出危险区，外圈收缩条和首领栏提示出招时机，环形招式中央可躲避。气血降至 ${CM.balance.phase2}% 和 ${CM.balance.phase3}% 时首领会加快出招，${foes[10].name}还会追加火区和幻影。点首领名字查看应对方法。</p>
       ${chiefs}
-      <h3>连斩与招募</h3><p>出招的余劲能扫中落点附近的轻兵。两次击败相隔不到 2.5 秒就能续上连斩，每十连斩额外奖励 8 两。点头像切换侠客，再点一次打开星图。每人初始两点悟性，队伍每升一级，每人各得一点，最多十八点。</p>
+      <h3>连斩与招募</h3><p>出招的余劲能扫中落点附近的轻兵。两次击败相隔不到 2.5 秒就能续上连斩，每十连斩额外奖励 ${CM.balance.chainGold} 两。点头像切换侠客，再点一次打开星图。每人初始两点悟性，队伍每升一级，每人各得一点，最多十八点。</p>
       <h3>星图与流派</h3><p>大厅可试配并设定首发流派。战斗中为每位侠客选横扫千军、斩将夺旗或固若金汤，升级自动投入悟性。换流派可免费重排。手动加退点会保留其他星位，暂停自动投入。</p>
       <h3>合招与渡船</h3><p>招募卡会标出能合招的搭档。凑齐首对就自动启用，四人可在合招册切换。每击败一名首领，渡船送来三卷秘籍，任选其一，整队共享。每船可免费换选一次。战斗中不弹窗，待选秘籍可累积，点船灯才暂停。</p>
       <h3>快捷键</h3><p>1–4 切换侠客，A、S、D 小技能，E 绝技，Q 踏风，F 招架，T 星图，R 招募，B 合招册或渡船，空格暂停，Esc 返回。暂停时可关闭震屏。</p></div>${button('close','知道了','primary')}`,true);
@@ -687,10 +728,15 @@
     if(sound) { audioOn(); ambientStart(); }
     switch(op) {
       case 'pick': selected=n; play('click'); return home();
+      case 'levels': return difficultyMenu();
       case 'difficulty':
-        if (run || !difficulties[n]) return;
-        difficulty=difficulties[n]; write('difficulty',difficulty.id);
-        play('pick'); lobbyOptions(); $('levels').children[n].focus({preventScroll:true}); return;
+        if (run || !difficulties[n] || difficulties[n].level>cleared+1) return;
+        selectDifficulty(difficulties[n].level);
+        play('pick'); panel(''); lobbyOptions(); $('levels').focus({preventScroll:true}); return;
+      case 'next':
+        if (!run?.cleared || !difficulties[difficulty.level] || difficulty.level+1>cleared+1) return;
+        selectDifficulty(difficulty.level+1);
+        return enter(record().saved);
       case 'start': {
         const {saved}=record();
         play('click');
@@ -707,8 +753,6 @@
       case 'tree': play('open'); return tree();
       case 'pause': return pause();
       case 'report': return show('report','战斗统计',`${battleReport()}<div class="buttons">${button('pause','返回暂停','outlined')}</div>`,true);
-      case 'slow':
-        slowBoss=!slowBoss;write('slowBoss',slowBoss);return pause();
       case 'shake':
         shake=!shake; write('shake',shake); return pause();
       case 'codex': play('open'); return codex();
@@ -770,37 +814,46 @@
       angle:Math.atan2(end.y-origin.y,end.x-origin.x),
       power:Math.min(1,(pixels-6)/travel),
     };
+    // 使用战场角度绘制摇杆，竖屏旋转后的舞台也能对齐瞄准方向。
     const offset=(aiming.stick?.power || 0)*button.clientWidth*.69;
-    button.style.setProperty('--dx',Math.cos(aiming.stick?.angle || 0)*offset+'px');
-    button.style.setProperty('--dy',Math.sin(aiming.stick?.angle || 0)*offset+'px');
+    const angle=aiming.stick?.angle || 0;
+    button.style.setProperty('--dx',Math.cos(angle)*offset+'px');
+    button.style.setProperty('--dy',Math.sin(angle)*offset+'px');
     const box=$('cancel-cast').getBoundingClientRect();
     aiming.cancel=e.clientX>=box.left && e.clientX<=box.right && e.clientY>=box.top && e.clientY<=box.bottom;
     $('cancel-cast').classList.toggle('over',aiming.cancel);
     const skill=run.hero.skills[aiming.slot];
-    label('cast-hint',aiming.cancel?'松手取消':skill.name+' · '+(aiming.stick?'松手施放':skill.shape==='spot'?'拖动选择落点':'拖动选择方向'));
+    const name=aiming.dash?'踏风':skill.name;
+    const prompt=aiming.stick ? (aiming.dash?'松手踏风':'松手施放') :
+      skill?.shape==='spot'?'拖动选择落点':'拖动选择方向';
+    label('cast-hint',aiming.cancel?'松手取消':name+' · '+prompt);
   }
-  $('casts').addEventListener('pointerdown',e=>{
-    const button=e.target.closest('[data-cast]');
+  $('skills').addEventListener('pointerdown',e=>{
+    const button=e.target.closest('[data-cast],#dash');
     if (aiming || overlay || !run || !button || button.disabled || button.dataset.aim!=='true' || e.button!==0) return;
     e.preventDefault();
     if (sound) { audioOn(); ambientStart(); }
     button.setPointerCapture(e.pointerId);
-    aiming={slot:+button.dataset.cast,button,pointer:e.pointerId,origin:scene.point(e),start:{x:e.clientX,y:e.clientY}};
+    aiming={dash:button.id==='dash',slot:+button.dataset.cast,button,pointer:e.pointerId,origin:scene.point(e),start:{x:e.clientX,y:e.clientY}};
     run.aiming=true;
     button.classList.add('aiming');
     $('cancel-cast').hidden=$('cast-hint').hidden=false;
     updateAim(e);
     meters();
   });
-  $('casts').addEventListener('pointermove',updateAim);
-  $('casts').addEventListener('pointerup',e=>{
+  $('skills').addEventListener('pointermove',updateAim);
+  $('skills').addEventListener('pointerup',e=>{
     if (aiming?.pointer!==e.pointerId) return;
     updateAim(e);
-    const {slot,cancel,stick}=aiming;
+    const {slot,dash,cancel,stick}=aiming;
     cancelAim();
-    if (!cancel && !overlay && run.cast(slot,stick)) { meters(); if (checkpoint) save(); }
+    if (!cancel && !overlay) {
+      if (dash) run.dash(null,stick);
+      else run.cast(slot,stick);
+      meters(); if (checkpoint) save();
+    }
   });
-  for (const type of ['pointercancel','lostpointercapture']) $('casts').addEventListener(type,e=>{
+  for (const type of ['pointercancel','lostpointercapture']) $('skills').addEventListener(type,e=>{
     if (aiming?.pointer===e.pointerId) cancelAim();
   });
   window.addEventListener('blur',cancelAim);
@@ -821,11 +874,15 @@
       return;
     }
     const el=e.target.closest('[data-do]');
-    if (el===$('parry') && e.detail) return;
+    if (e.detail && (el===$('parry') || el===$('dash'))) return;
     if(el&&!el.disabled)action(el.dataset.do,Number(el.dataset.key));
     else if(e.target===$('arena')&&run&&!overlay){
       if (run.parrying()) return;
-      if(!run.dash(scene.point(e)))notice(run.h.hp?'踏风还需 '+(run.h.dashAt-run.time).toFixed(1)+' 秒':'侠客正在疗伤');
+      if (!run.canDash()) {
+        const remaining=Math.max(0,run.h.dashAt-run.time).toFixed(1);
+        return notice(run.h.hp?'踏风还需 '+remaining+' 秒':'侠客正在疗伤');
+      }
+      run.dash(scene.point(e));
       meters();
       if(checkpoint)save();
     }
