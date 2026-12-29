@@ -1055,15 +1055,71 @@ window.addEventListener('online', () => {
   treasure.syncThrottled();
 });
 
-// ---- 点击树：摇晃 + “沙沙”声 ----
+// ---- 天气环境音与场景交互共用浏览器的音频上下文 ----
 let audioContext;
 function getAudioContext() {
   audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
   return audioContext;
 }
+
+const weatherSoundButton = document.querySelector('#weather-sound');
+const WEATHER_SOUND_KEY = 'garden-weather-sound:v1';
+let weatherSoundOn = false;
+let weatherAudio;
+let loadingWeatherAudio = false;
+try { weatherSoundOn = localStorage.getItem(WEATHER_SOUND_KEY) === 'on'; } catch { /* 仅在本页保存选择。 */ }
+
+function showWeatherSound() {
+  weatherSoundButton.setAttribute('aria-checked', String(weatherSoundOn));
+  weatherSoundButton.title = weatherSoundOn ? '关闭天气环境音' : '开启天气环境音';
+}
+
+function setWeatherSound(on) {
+  weatherSoundOn = on;
+  showWeatherSound();
+  try { localStorage.setItem(WEATHER_SOUND_KEY, on ? 'on' : 'off'); } catch { /* 存储不可用时仍能切换。 */ }
+  if (on) unlockWeatherAudio();
+  else weatherAudio?.setEnabled(false);
+}
+
+async function unlockWeatherAudio() {
+  try {
+    // 微信和 Safari 需要在真实点击里先唤醒声音，不能等模块下载完再创建上下文。
+    const ctx = getAudioContext();
+    if (ctx.state !== 'running') await ctx.resume();
+    if (!weatherSoundOn || loadingWeatherAudio) return;
+    if (!weatherAudio) {
+      loadingWeatherAudio = true;
+      try {
+        const { createWeatherAudio } = await import('./weather-audio.js?v=1.0.0');
+        weatherAudio = createWeatherAudio(scene, ctx);
+      } finally {
+        loadingWeatherAudio = false;
+      }
+    }
+    // 网络慢时可能已经关掉开关，不能用点击时的旧状态。
+    weatherAudio.setEnabled(weatherSoundOn);
+  } catch {
+    if (weatherSoundOn) {
+      setWeatherSound(false);
+      growthBook.announce('暂时无法播放天气环境音，请稍后再试。');
+    }
+  }
+}
+
+showWeatherSound();
+weatherSoundButton.addEventListener('click', () => setWeatherSound(!weatherSoundOn));
+// 记住开启偏好，重新进院时等首次交互再播放。点开关本身只切换一次。
+function resumeWeatherSound(event) {
+  if (!event.isTrusted || !weatherSoundOn || (weatherAudio && audioContext.state === 'running')) return;
+  if (!weatherSoundButton.contains(event.target)) unlockWeatherAudio();
+}
+document.addEventListener('click', resumeWeatherSound, true);
+document.addEventListener('keydown', resumeWeatherSound, true);
+
 function playChime(slot) {
   try {
-    audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
+    getAudioContext();
     if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
     const start = audioContext.currentTime;
     const fundamental = [523.25, 587.33, 659.25, 698.46, 783.99, 880][slot] ?? 659.25;
@@ -1083,7 +1139,7 @@ function playChime(slot) {
 
 function playRustle() {
   try {
-    audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
+    getAudioContext();
     if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
     const length = Math.floor(audioContext.sampleRate * 1.1);
     const buffer = audioContext.createBuffer(1, length, audioContext.sampleRate);
@@ -1150,7 +1206,10 @@ artwork.addEventListener('animationend', event => {
 
 // 阵风：树轻轻摇动，叶子飘落，小鸟受惊
 leaves.onGust(strength => {
-  if (seasons.weather() === 'breeze') river?.gust();
+  if (seasons.weather() === 'breeze') {
+    river?.gust();
+    weatherAudio?.gust(strength);
+  }
   if (strength > .9) critters.scare();
   if (depthLayer.classList.contains('is-shaking')) return;
   depthLayer.classList.remove('is-breeze');
