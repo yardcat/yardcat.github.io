@@ -46,7 +46,7 @@
     hook:'M26 4 13 17m4 4-8-8m5-3Q-1 6 4 22q7 12 19 3l4-8-7 3',
     drunk:'M9 4h14m-12 1 2 5-6 7q-5 13 9 13t9-13l-6-7 2-5M10 13l12-3m-9 11 3 3 4-6',
     whirl:'M5 14C9-2 31 0 30 17M27 18C25 32 3 34 2 17M24 16a8 8 0 1 0-8 8q6 0 5-6t-7-1',
-    flame:'M15 3Q27 14 22 16l6-4q5 15-12 17Q0 27 5 11l5 6Q16 12 15 3ZM16 29q-8-5 0-11 8 6 0 11',
+    flame:'M4 28L20 12M15 9L28 4L23 17L19 13Z M12 15Q9 19 13 21M17 20Q20 17 18 14M6 16Q12 6 24 8',
     wall:'M2 27h28M7 22Q1 19 6 8l5 7L16 2l4 13 7-9q3 13-3 16M14 22l2-5 3 5',
     fuse:'M16 2l4 10 10-3-7 9 6 9-11-4-6 7-1-9-9-4 9-4ZM16 15l2 3',
     inferno:'M16 29 3 9l9 6 4-13 4 13 9-6ZM3 18l4 7m22-7-4 7M16 25v-7',
@@ -153,9 +153,15 @@
   }
   let cleared=savedClears();
   let difficulty=CM.difficultyOf(read('campaign:difficulty')), selected=0, aiming=null;
+  const savedAnchor=read('anchorX');
+  let anchorX=typeof savedAnchor==='number' && Number.isFinite(savedAnchor)
+    ? Math.max(CM.ANCHOR_MIN_X,Math.min(CM.ANCHOR_MAX_X,savedAnchor))
+    : CM.DEFAULT_ANCHOR_X;
   if (difficulty.level>cleared+1) difficulty=difficulties[0];
   const record=()=>records[difficulty.level-1];
+  const stanceName=x=>x<=44?'靠左':x>=112?'靠前':'中间';
   let run=null, overlay='', speed=1, frame=0, previous=0, delta=0, sound=read('sound')!==false;
+  let armorySlot=0, armoryTab='gear', marketTab='adv';
   let noticeId, flashId, failed=false, gameFull=false, checkpoint=false, shake=read('shake')!==false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let lastImpact=-1, hitstop=0, lastHitstop=-1;
@@ -459,10 +465,45 @@
     for(const el of [$('home'),$('controls'),$('hud')]) el.inert=!!name;
     previous=performance.now();
   }
-  function show(name,title,html,wide=false,locked=false) {
+  function show(name,title,html,wide=false,locked=false,fit=false) {
     panel(name);
-    $('overlay').innerHTML=`<article class="paper ${wide?'wide':''}"><header class="row spread"><h2 id="panel-title">${title}</h2>${locked?'':round('close','close','返回')}</header>${html}</article>`;
+    $('overlay').innerHTML=`<article class="paper ${wide?'wide':''} ${fit?'fit':''}"><header class="row spread"><h2 id="panel-title">${title}</h2>${locked?'':round('close','close','返回')}</header>${html}</article>`;
     $('overlay').querySelector('button')?.focus({preventScroll:true});
+  }
+  function syncStanceUi(x=run?run.s.anchorX:anchorX) {
+    const cur=Math.round(x);
+    const apply=box=>{
+      if(!box)return;
+      box.querySelectorAll('[data-do="stance"]').forEach(btn=>{
+        const v=Number(btn.dataset.key);
+        const on=v===24 ? cur<=44 : v===132 ? cur>=112 : cur>44 && cur<112;
+        btn.setAttribute('aria-pressed',String(on));
+      });
+      const r=box.querySelector('input[type="range"]');
+      if(r && Number(r.value)!==cur) r.value=String(cur);
+      const val=box.querySelector('.stance-val');
+      if(val) val.textContent=stanceName(cur);
+    };
+    apply($('lobby-stance'));
+    apply($('overlay')?.querySelector('.stance-inline'));
+  }
+  function setStance(x,silent=false) {
+    anchorX=Math.max(CM.ANCHOR_MIN_X,Math.min(CM.ANCHOR_MAX_X,Math.round(Number(x)||CM.DEFAULT_ANCHOR_X)));
+    write('anchorX',anchorX);
+    if(run) { run.setAnchor(anchorX); save(); }
+    syncStanceUi(anchorX);
+    if(!silent) play('click');
+  }
+  function stanceControlHtml(x) {
+    const cur=Math.round(x);
+    return `<div class="stance-inline row spread" role="group" aria-label="调整阵位">
+      <span>阵位 · <b class="stance-val">${stanceName(cur)}</b></span>
+      <div class="row stance-btns">
+        <button type="button" data-do="stance" data-key="24" aria-pressed="${cur<=44}">靠左</button>
+        <button type="button" data-do="stance" data-key="86" aria-pressed="${cur>44&&cur<112}">中间</button>
+        <button type="button" data-do="stance" data-key="132" aria-pressed="${cur>=112}">靠前</button>
+        <input type="range" class="stance-slider" min="${CM.ANCHOR_MIN_X}" max="${CM.ANCHOR_MAX_X}" step="2" value="${cur}" aria-label="微调阵位">
+      </div></div>`;
   }
   const percent=n=>Math.round(n*100)+'%';
   const levelTip=d=>CM.chiefTactics(d.level).label+' · 兵血 '+percent(d.health)+' · 伤害 '+percent(d.damage)+' · 出兵 '+percent(d.pace)+' · 移速 '+percent(d.speed);
@@ -470,6 +511,7 @@
     const {saved,best}=record();
     label('levels',difficulty.name+' ▾');
     label('difficulty-tip',cleared===difficulties.length?'20 关已通关':CM.chiefTactics(difficulty.level).label+' · 12 分钟');
+    syncStanceUi(anchorX);
     $('actions').innerHTML=(saved?button('continue','续守 '+seconds(saved.tick*STEP),'primary'):'')+
       button('start',(saved?'另开新局':'点灯守关')+icon('next'),saved?'text-btn':'primary')+button('tree',icon('map')+'星座 · '+directions[openings[selected]],'text-btn');
     const mode=config?.dataset.label || '';
@@ -483,8 +525,7 @@
       return '<button type="button" data-do="difficulty" data-key="'+i+'" aria-pressed="'+(d===difficulty)+'"'+
         (locked?' disabled':' title="'+levelTip(d)+'"')+'><b>'+d.name+'</b><small>'+state+'</small></button>';
     }).join('');
-    show('difficulty','选择守关难度', '<p>守满 12 分钟且城灯未灭即可通关。首次通关后解锁下一关。</p>'+
-      '<div class="level-grid">'+grid+'</div><p class="level-tactics">难度 6 起会打两连，11 起根据站位变招。难度 16 起进入二阶段可打三连，20 从开场即可三连。</p>');
+    show('difficulty','选择守关难度', '<div class="level-grid">'+grid+'</div><p class="level-tactics">守满 12 分钟通关并解锁下一级 · 难度 6 起二连，11 起变招，16 起二阶段三连，20 开场三连。</p>',true,false,true);
   }
   function selectDifficulty(level) {
     difficulty=difficulties[level-1];
@@ -513,7 +554,8 @@
     if (difficulty.level>cleared+1) return;
     cancelAnimationFrame(frame); panel(''); speed=1; lastImpact=-1; hitstop=0; lastHitstop=-1; scene.clear();
     clearTimeout(flashId); $('duo-flash').hidden=true;
-    run=new Run(selected,emit,state,openings[selected],difficulty.id); selected=run.h.index;
+    run=new Run(selected,emit,state,openings[selected],difficulty.id,anchorX); selected=run.h.index;
+    anchorX=run.s.anchorX;
     label('rank',run.difficulty.name);
     $('home').hidden=true; $('stage').className='playing'; $('hud').hidden=false;
     scene.resize(); controls(); party(); meters(); save(); play('open'); ambientStart();
@@ -743,41 +785,35 @@
     const unlocked=won && difficulty.level===cleared+1;
     if (unlocked) cleared=difficulty.level;
     const savedClear=!won || savedClears()>=cleared || write('campaign:cleared',cleared);
-    const detail=unlocked ? (next?'已解锁 '+next.name+'。':'20 关全部通关。') : won?'守城成功。':'城灯熄灭，可重新挑战本关。';
+    const detail=unlocked ? (next?'已解锁 '+next.name:'20 关全部通关') : won?'守城成功':'城灯熄灭，整军再战';
     const advance=won && next && next.level<=cleared+1;
-    show('end',won?'守关成功 · '+difficulty.name:'守关失败 · '+difficulty.name,`<p>${detail}
-      ${savedClear?'':'浏览器未开放存档，解锁仅在当前页面有效。'}</p>${battleReport()}
-      <div class="row buttons">${button('home','返回关外','outlined')}${button('again','再守一局',advance?'outlined':'primary')}
-      ${advance?button('next','挑战 '+next.name,'primary'):''}</div>`,true,true);
+    // 结算重开页强制紧凑一屏，手机横屏/竖屏无需任何滚动即可浏览战报并一键重开！
+    show('end',(won?'守关成功 · ':'守关失败 · ')+difficulty.name,`<div class="end-fit">
+      <div class="end-top row spread"><span class="end-note">${detail}${savedClear?'':'（存档受限）'}</span><strong class="end-time">${seconds(run.time)}</strong></div>
+      ${battleReport()}
+      <div class="row buttons end-actions">${button('home','返回关外','outlined')}${button('again','再守一局',advance?'outlined':'primary')}
+      ${advance?button('next','挑战 '+next.name,'primary'):''}</div></div>`,true,true,true);
   }
   const count=n=>Math.round(n).toLocaleString('zh-CN');
   function battleReport() {
     const s=run.s, total=s.team.reduce((sum,h)=>sum+h.damage,0);
-    const metrics=(label,value)=>`<div><dt>${label}</dt><dd>${count(value)}</dd></div>`;
     const members=s.team.map(h=>{
       const hero=heroes[h.index], share=total?h.damage/total*100:0;
-      return `<article class="contribution">
-        <header class="row">${face(hero)}<strong>${hero.name}</strong><small>${CM.plans[h.plan]}</small></header>
-        <div class="bar" aria-label="队伍伤害占比 ${share.toFixed(1)}%"><i style="width:${share}%;background:${hero.color}"></i></div>
-        <dl>${metrics('输出',h.damage)}${metrics('击败',h.kills)}${metrics('治疗',h.healing)}
-          ${metrics('承伤',h.taken)}${metrics('护盾吸收',h.blocked)}${metrics('打断',h.interrupts)}
-          ${metrics('招架成功',h.parries)}${metrics('招架免伤',h.parryBlock)}${metrics('招架回气',h.parryQi)}</dl></article>`;
+      return `<article class="mini-contrib">
+        <div class="row spread mc-head"><div class="row">${face(hero)}<b>${hero.name}</b><small>${CM.plans[h.plan]}</small></div><small class="mc-pct">${Math.round(share)}%</small></div>
+        <div class="bar"><i style="width:${share}%;background:${hero.color}"></i></div>
+        <div class="mc-nums"><span>出 <b>${count(h.damage)}</b></span><span>斩 <b>${h.kills}</b></span><span>疗 <b>${count(h.healing)}</b></span><span>挡 <b>${count(h.blocked+h.parryBlock)}</b></span></div>
+      </article>`;
     }).join('');
-    const links=duos.map((d,i)=>{
-      const link=s.links[i];
-      return `<li><strong>${d.name}</strong><span>${s.triggers[i]} 次 · ${count(link.damage)} 伤害 · ${link.kills} 击败
-        ${i===1?' · 金钟吸收 '+count(link.absorbed):''}</span></li>`;
-    }).join('');
-    return `<div class="finish">${run.difficulty.name}　<strong>${seconds(run.time)}</strong>
-      <p>击败 ${s.kills} 人 · 击退首领 ${s.bosses} 位 · 渡船靠岸 ${s.docked} 艘 · 秘籍 ${s.docked-s.cargo.length} 卷 · 最高 ${s.comboBest} 连斩</p></div>
-      <h3>侠客贡献</h3><div class="contributions">${members}</div>
-      <h3>合招贡献</h3><ul class="link-report">${links}</ul>
-      <p>合招的实际伤害和击败已计入对应侠客，治疗只统计实际恢复的气血。</p>`;
+    const links=duos.map((d,i)=>`<span class="duo-chip" style="--dc:${d.color}">${d.name} <b>×${s.triggers[i]}</b> · ${count(s.links[i].damage)}</span>`).join('');
+    return `<div class="end-kpi"><span>击败 <b>${s.kills}</b></span><span>首领 <b>${s.bosses}</b></span><span>渡船 <b>${s.docked}</b></span><span>秘籍 <b>${s.docked-s.cargo.length}</b></span><span>最高连斩 <b>${s.comboBest}</b></span></div>
+      <div class="mini-contribs">${members}</div>
+      <div class="duo-strip">${links}</div>`;
   }
   function tree() {
     const demo=!run;
     panel('tree');
-    CM.starMap($('overlay'),run||new Run(selected,()=>{},null,openings[selected],difficulty.id),demo,(drafts,modes)=>{
+    CM.starMap($('overlay'),run||new Run(selected,()=>{},null,openings[selected],difficulty.id,anchorX),demo,(drafts,modes)=>{
       if(demo && modes && modes[0]!==CM.manual) {
         openings[selected]=modes[0];
         home(); play('pick'); notice(heroes[selected].name+' · 开局采用'+CM.plans[modes[0]]);
@@ -796,18 +832,18 @@
       const duo=duos.find(d=>d.pair.includes(hero.id));
       const partner=duo.pair.find(id=>id!==hero.id);
       const ready=!!run.bySchool(partner);
-      const pair=ready?'合招 · '+duo.name:'与'+school(partner).school+'合招 · '+duo.name;
-      const art=`<strong>${hero.school} · ${hero.name}</strong><small>${roles[hero.index]} · ${CM.plans[CM.defaultPlan(hero)]}</small><small>${pair}</small>`;
-      return {ready,card:button('add',`${face(hero)}<span>${art}</span>${ready?'<small class="duo-tip">'+duo.tip+'</small>':''}`,'candidate'+(ready?' match':''),hero.index)};
+      const pair=ready?'✦ 合招 · '+duo.name:'搭 '+school(partner).school+' · '+duo.name;
+      const art=`<strong>${hero.school} · ${hero.name}</strong><small>${roles[hero.index]}</small><small class="hire-pair">${pair}</small>`;
+      return {ready,card:button('add',`${face(hero)}<span>${art}</span>`,'candidate'+(ready?' match':''),hero.index)};
     }).sort((a,b)=>Number(b.ready)-Number(a.ready)).map(c=>c.card).join('');
-    show('hire','招募侠客',`<p>现有 ${run.s.gold} 两 · 本次招募 ${run.fee} 两 · 新人自动投入 ${run.points} 点悟性</p>
-      <div class="candidates">${cards}</div><p>${run.s.gold<run.fee?'还差 '+(run.fee-run.s.gold)+' 两，击败敌人可以获得银两。':'最多四人。首组合招自动启用，凑齐第二组后可在合招册中切换。'}</p>`,true);
+    show('hire','招募侠客',`<div class="fit-note row spread"><span>存银 <b>${run.s.gold}</b> 两 · 招募需 <b>${run.fee}</b> 两 · 自动投 ${run.points} 悟性</span><small>${run.s.gold<run.fee?'还差 '+(run.fee-run.s.gold)+' 两':'最多 4 人，凑齐即启合招'}</small></div>
+      <div class="candidates">${cards}</div>`,true,false,true);
     if(run.s.gold<run.fee)$('overlay').querySelectorAll('.candidate').forEach(el=>el.disabled=true);
   }
-  // 合招册和渡船共用入口：渡船支持付费重摇与双卷齐收，合招册支持合招升重与双阵齐鸣。
+  // 合招册和渡船共用入口：紧凑三列一屏展示，避免滚动。
   function codex(ledger=false) {
     const s=run.s, cargo=s.cargo[0];
-    const learned=books.map((book,i)=>s.books[i]?`<div><b>${book.name} · ${s.books[i]} 重</b>　${book.tip(s.books[i],run.duo)}</div>`:'').join('');
+    const learnedChips=books.map((book,i)=>s.books[i]?`<span class="relic-chip" style="--rc:#ffcf59" title="${book.tip(s.books[i],run.duo)}">${book.name} ${s.books[i]}重</span>`:'').join('');
     if(cargo&&!ledger) {
       const picksLeft=cargo.picksLeft ?? 1, picked=cargo.picked || [];
       const options=cargo.options.map(id=>{
@@ -821,242 +857,243 @@
         : `<button data-do="reroll" class="outlined" ${s.gold>=rerollCost?'':'disabled'}>银两重摇 (${rerollCost} 两)</button>`;
       const extraBtn=cargo.boughtExtra ? '<span class="used">已启双卷齐收</span>'
         : `<button data-do="extra-book" class="primary" ${s.gold>=CM.CARGO_EXTRA_COST?'':'disabled'}>双卷齐收 +1 卷 (${CM.CARGO_EXTRA_COST} 两)</button>`;
-      show('cargo',`第 ${cargo.no} 艘渡船 · 剩余可选 ${picksLeft} 卷`,`
-        <div class="reading row spread"><span>存银 <b>${s.gold}</b> 两 · ${s.dualLink?'双阵齐鸣':run.duo?.name||'全队通用'}</span>${button('ledger','查看合招与已学秘籍 '+icon('next'),'text-btn')}</div>
+      show('cargo',`第 ${cargo.no} 艘渡船 · 可选 ${picksLeft} 卷`,`
+        <div class="reading row spread"><span>存银 <b>${s.gold}</b> 两 · ${s.dualLink?'双阵齐鸣':run.duo?.name||'全队通用'}</span>${button('ledger','合招册 '+icon('next'),'text-btn')}</div>
         <div class="volumes">${options}</div>
-        <div class="buttons row spread">${change}${extraBtn}${button('close','暂存 · 共 '+s.cargo.length+' 份','outlined')}</div>`,true);
+        <div class="buttons row spread">${change}${extraBtn}${button('close','暂存 ('+s.cargo.length+')','outlined')}</div>`,true,false,true);
       return;
     }
     const readyPairs=duos.filter(d=>CM.hasPair(s.team,d)).length;
     const dualBanner=s.dualLink
-      ? `<div class="dual-banner active"><b>✦ 双阵齐鸣已启</b><span>队内所有已凑齐的合招同时生效、各自独立调息！</span></div>`
+      ? `<div class="dual-banner active"><b>✦ 双阵齐鸣已启</b><span>已凑齐合招全部生效、各自独立调息</span></div>`
       : readyPairs>=2
-      ? `<div class="dual-banner"><div><b>解锁【双阵齐鸣】</b><span>队内已凑齐两组合招！花银两打破限制，同时启用全部合招！</span></div><button data-do="unlock-dual" class="primary" ${s.gold>=CM.DUAL_LINK_COST?'':'disabled'}>解锁 (${CM.DUAL_LINK_COST} 两)</button></div>`
+      ? `<div class="dual-banner"><div><b>解锁【双阵齐鸣】</b><span>已凑齐两组合招，可打破限制同时生效</span></div><button data-do="unlock-dual" class="primary" ${s.gold>=CM.DUAL_LINK_COST?'':'disabled'}>解锁 (${CM.DUAL_LINK_COST} 两)</button></div>`
       : '';
     const rows=duos.map((d,i)=>{
       const pair=d.pair.map(school), ready=!pair.some(h=>!run.bySchool(h.id));
       const active=s.dualLink ? ready : i===s.link;
       const missing=pair.filter(h=>!run.bySchool(h.id));
       const rank=s.linkRanks?.[i]||1, upCost=CM.linkUpgradeCost(rank);
-      const upBtn=ready ? (upCost ? `<button data-do="up-link" data-key="${i}" class="outlined link-up" ${s.gold>=upCost?'':'disabled'}>升至 ${rank+1}重 (${upCost}两)</button>` : '<small class="picked-tag">已满 5 重</small>') : '';
-      const control=active?`<div><b>${s.dualLink?'齐鸣中':'主合招'} · ${rank}重<br>×${s.triggers[i]}</b>${upBtn}</div>`:missing.length?
-        `<small>缺${missing.map(h=>h.school).join('、')}</small>`:`<div>${button('link','启用','outlined',i)}${upBtn}</div>`;
-      return `<div class="pair ${active?'active':''}" style="--link:${d.color}">
-        <div class="row">${pair.map(face).join('')}</div>
-        <div><strong>${d.name}</strong>　${pair.map(h=>h.school).join(' × ')}<small>${d.tip}</small>
-        <small>当前 ${rank} 重：威力 +${(rank-1)*22}% · 调息 -${(rank-1)*8}%</small>
-        ${s.triggers[i]?'<small>本局 '+s.triggers[i]+' 次 · '+count(s.links[i].damage)+' 伤害 · '+s.links[i].kills+' 击败</small>':''}
-        ${s.books[2]&&!missing.length?'<small class="bonus">'+books[2].name+' · '+d.focus+'</small>':''}</div>
-        ${control}</div>`;
+      const upBtn=ready ? (upCost ? `<button data-do="up-link" data-key="${i}" class="outlined link-up" ${s.gold>=upCost?'':'disabled'}>升至 ${rank+1}重 (${upCost}两)</button>` : '<small class="picked-tag">满 5 重</small>') : '';
+      const actBtn=active ? `<b class="picked-tag">${s.dualLink?'齐鸣中':'主合招'} · ×${s.triggers[i]}</b>` : missing.length ? `<small>缺${missing.map(h=>h.school).join('、')}</small>` : button('link','启用','outlined',i);
+      return `<div class="pair-card ${active?'active':''}" style="--link:${d.color}">
+        <div class="row spread"><div class="row">${pair.map(face).join('')}</div><span class="lv-pill">${rank}重</span></div>
+        <strong>${d.name}</strong>
+        <small>${d.tip}</small>
+        <small class="bonus">威力 +${(rank-1)*22}% · 调息 -${(rank-1)*8}%</small>
+        <div class="row spread pair-foot">${actBtn}${upBtn}</div>
+      </div>`;
     }).join('');
-    show('ledger','合招册',`<div class="reading row spread"><span>存银 <b>${s.gold}</b> 两</span><span>合招升重与双阵齐鸣本局永久生效</span></div>
-      ${dualBanner}<div class="stack">${rows}</div>
-      <h3>本局秘籍 · ${books.reduce((sum,_,i)=>sum+s.books[i],0)} 卷</h3>
-      <div class="learned">${learned||'击败首领后渡船靠岸，点船灯选秘籍。'}</div>
-      <div class="buttons row">${cargo?button('codex','返回渡船 · '+s.cargo.length+' 份','primary'):run.fee?button('hire','招募同伴','primary'):''}${button('close','继续守关','outlined')}</div>`,true);
+    show('ledger','合招册 · 存银 '+s.gold+' 两',`${dualBanner}
+      <div class="triple-grid">${rows}</div>
+      <div class="relic-bag compact-bag"><small class="bag-lbl">秘籍 (${books.reduce((sum,_,i)=>sum+s.books[i],0)}卷)：</small>${learnedChips||'<small>击败首领后渡船送来秘籍</small>'}</div>
+      <div class="buttons row compact-btns">${cargo?button('codex','返回渡船 ('+s.cargo.length+')','primary'):run.fee?button('hire','招募同伴','primary'):''}${button('close','继续守关','outlined')}</div>`,true,false,true);
   }
-  // 奇遇、关防与行商面板（G）：顶部江湖奇遇抉择 + 应急战术 + 三大工事 + 12 件行商奇门遗物。
-  function market() {
+  // 奇遇、关防与行商面板（G）：三分页标签（江湖奇遇 / 关防工事 / 江湖行商），一屏完整无需滚动。
+  function market(tab = null) {
     if (!run) return;
     const s=run.s, t=run.time;
-    const advCost=CM.adventureCost(s.adventuresDone||0);
-    const curAdv=s.adventure ? CM.adventureCatalog.find(e=>e.id===s.adventure) : null;
-    const advModsText=CM.describe(s.adventureMods||{});
-    const advLogHtml=(s.adventureLog||[]).slice(0,3).map(l=>`<span class="adv-log-chip" style="--ac:${l.color}" title="${l.summary}">✦ ${l.title}</span>`).join('');
-    const advSection=curAdv ? `<section class="adv-box active" style="--ac:${curAdv.color}">
-        <div class="row spread"><div><span class="adv-tag">${curAdv.tag}</span><strong>${curAdv.title}</strong></div><small>抉择一项即刻生效</small></div>
-        <p class="adv-desc">${curAdv.desc}</p>
-        <div class="adv-choices">${curAdv.choices.map((c,i)=>`<button data-do="pick-adventure" data-key="${i}" class="adv-choice">
-          <div class="row spread"><b>${c.label}</b><span>${c.risk}</span></div>
-          <small>${c.desc}</small>
-        </button>`).join('')}</div>
-      </section>` : `<section class="adv-box">
-        <div class="row spread adv-head">
-          <div><h4>江湖奇遇 · 刷奇遇</h4><p>花银两派人外出寻访高人、古剑冢、商队与秘碑，触发多分支高回报奇遇，快速滚起成长雪球！</p></div>
-          <button data-do="roll-adventure" class="primary adv-roll-btn" ${s.gold>=advCost?'':'disabled'}>寻访奇遇 (${advCost} 两)</button>
-        </div>
-        ${advModsText?`<div class="adv-summary"><b>奇遇累计全队加成：</b>${advModsText}</div>`:''}
-        ${advLogHtml?`<div class="adv-logs">${advLogHtml}</div>`:''}
-      </section>`;
+    if (tab) marketTab=tab;
+    else if (s.adventure) marketTab='adv';
     const oilCost=CM.oilBuyCost(s.oilBuys||0), canOil=s.oil<run.maxOil && s.gold>=oilCost;
     const lampLv=s.lampLevel||0, lampCost=CM.lampUpgradeCost(lampLv);
     const qiCost=CM.qiBuyCost(s.qiBuys||0), qiCd=Math.max(0,(s.qiBuyAt||0)-t), canQi=run.h.hp>0 && run.h.qi<100 && qiCd<=0 && s.gold>=qiCost;
     const boss=run.activeBossForBounty(), stake=CM.bountyStake(s.bountiesWon||0);
     const bountyCard=s.bounty
-      ? `<div class="tac-card hot"><b>军令状进行中</b><small>限 ${Math.max(0,s.bounty.deadline-t).toFixed(1)}s 斩${s.bounty.bossName}</small><span>赏 ${Math.round(s.bounty.stake*2.5)}两+玄铁</span></div>`
-      : `<button data-do="bounty" class="tac-card ${boss&&s.gold>=stake?'gold-ready':''}" ${boss&&s.gold>=stake?'':'disabled'}><b>首领军令状</b><small>${boss?'26s 斩'+foes[boss.kind].name:'待首领入关'}</small><span>押 ${stake}两 → 2.5倍</span></button>`;
-    const fallenHtml=s.team.map((m,i)=>m.hp<=0?`<button data-do="buy-revive" data-key="${i}" class="tac-card gold-ready" ${s.gold>=CM.reviveBuyCost(s.reviveBuys||0)?'':'disabled'}><b>紧急买活 · ${heroes[m.index].name}</b><small>立即满血无敌归阵</small><span>${CM.reviveBuyCost(s.reviveBuys||0)} 两</span></button>`:'').join('');
-    const fortsHtml=CM.fortDefs.map(def=>{
-      const lv=s.forts?.[def.id]||0, maxed=lv>=3, cost=maxed?0:def.costs[lv];
-      const badge=lv?'Lv.'+lv+' / 3':'未建造';
-      const btnText=maxed?'已臻三阶':lv?`升阶至 ${lv+1} 阶 (${cost} 两)`:`建造 (${cost} 两)`;
-      return `<div class="fort-card ${lv?'built':''}">
-        <div class="row spread"><div><strong>${def.name}</strong> <span class="lv-pill">${badge}</span></div><small>${def.tag}</small></div>
-        <p>${def.tip}</p>
-        <button data-do="up-fort" data-key="${def.id}" class="${!maxed&&s.gold>=cost?'primary':'outlined'}" ${!maxed&&s.gold>=cost?'':'disabled'}>${btnText}</button>
-      </div>`;
-    }).join('');
-    const refreshFee=CM.shopRefreshCost(s.shopRefreshes||0);
-    const shopHtml=(s.shop||[]).map((id,idx)=>{
-      const r=CM.relicCatalog.find(item=>item.id===id);
-      if (!r) return '';
-      const owned=s.relics?.[id]||0;
-      return `<div class="relic-card" style="--rc:${r.color}">
-        <div class="row spread"><div><strong>${r.name}</strong>${owned?` <span class="lv-pill">已藏 ×${owned}</span>`:''}</div><small>${r.tag}</small></div>
-        <p>${r.tip}</p>
-        <button data-do="buy-relic" data-key="${idx}" class="${s.gold>=r.cost?'primary':'outlined'}" ${s.gold>=r.cost?'':'disabled'}>购入 (${r.cost} 两)</button>
-      </div>`;
-    }).join('');
-    const bagHtml=Object.entries(s.relics||{}).filter(([,n])=>n>0).map(([id,n])=>{
-      const r=CM.relicCatalog.find(item=>item.id===id);
-      return r?`<span class="relic-chip" style="--rc:${r.color}" title="${r.tip}">${r.name} ×${n}</span>`:'';
-    }).join('');
-    show('market','江湖奇遇 · 关防工事与行商',`<div class="armory-bar row spread">
-        <div class="row resources"><span>存银 <b>${s.gold}</b> 两</span><span>城灯 <b>${s.oil}/${run.maxOil}</b> (Lv.${lampLv})</span><span>奇遇 <b>${s.adventuresDone||0}</b> 次</span></div>
-        <button data-do="refresh-shop" class="outlined refresh-btn" ${s.gold>=refreshFee?'':'disabled'}>刷新遗物货架 (${refreshFee} 两)</button>
-      </div>
-      ${advSection}
-      <div class="tac-strip">
-        <button data-do="buy-oil" class="tac-card" ${canOil?'':'disabled'}><b>紧急添油 +120</b><small>城灯 ${s.oil}/${run.maxOil}</small><span>${oilCost} 两</span></button>
-        <button data-do="up-lamp" class="tac-card" ${lampCost&&s.gold>=lampCost?'':'disabled'}><b>扩建城灯 Lv.${lampLv}/3</b><small>上限+120·自回油·灼门敌</small><span>${lampCost?lampCost+' 两':'已满阶'}</span></button>
-        <button data-do="buy-qi" class="tac-card" ${canQi?'':'disabled'}><b>燃金聚气 · ${run.hero.name}</b><small>${qiCd>0?'调息 '+qiCd.toFixed(0)+'s':'立即满真气放绝技'}</small><span>${qiCost} 两</span></button>
-        ${bountyCard}${fallenHtml}
-      </div>
-      <div class="armory-grid">
-        <section class="armory-col">
-          <h4>战场工事（地形布防 · 永久驻守）</h4>
-          <div class="fort-list">${fortsHtml}</div>
-        </section>
-        <section class="armory-col">
-          <h4>关外行商 · 奇门遗物（可叠加购入）</h4>
-          <div class="relic-list">${shopHtml}</div>
-          <h4>已藏遗物</h4>
-          <div class="relic-bag">${bagHtml||'<small>尚未购入奇门遗物，可消费银两选购并刷新货架。</small>'}</div>
-        </section>
-      </div>`,true);
+      ? `<div class="tac-card hot"><b>军令状进行中</b><small>限 ${Math.max(0,s.bounty.deadline-t).toFixed(0)}s 斩${s.bounty.bossName}</small><span>赏 ${Math.round(s.bounty.stake*2.5)}两</span></div>`
+      : `<button data-do="bounty" class="tac-card ${boss&&s.gold>=stake?'gold-ready':''}" ${boss&&s.gold>=stake?'':'disabled'}><b>首领军令状</b><small>${boss?'26s 斩'+foes[boss.kind].name:'待首领入关'}</small><span>押 ${stake}两</span></button>`;
+    const fallenHtml=s.team.map((m,i)=>m.hp<=0?`<button data-do="buy-revive" data-key="${i}" class="tac-card gold-ready" ${s.gold>=CM.reviveBuyCost(s.reviveBuys||0)?'':'disabled'}><b>买活 ${heroes[m.index].name}</b><small>满血无敌归阵</small><span>${CM.reviveBuyCost(s.reviveBuys||0)} 两</span></button>`:'').join('');
+    const tacStrip=`<div class="tac-strip">
+      <button data-do="buy-oil" class="tac-card" ${canOil?'':'disabled'}><b>添油 +120</b><small>${s.oil}/${run.maxOil}</small><span>${oilCost} 两</span></button>
+      <button data-do="up-lamp" class="tac-card" ${lampCost&&s.gold>=lampCost?'':'disabled'}><b>扩灯 Lv.${lampLv}/3</b><small>上限+120·自回油</small><span>${lampCost?lampCost+' 两':'已满'}</span></button>
+      <button data-do="buy-qi" class="tac-card" ${canQi?'':'disabled'}><b>聚气 · ${run.hero.name}</b><small>${qiCd>0?'冷 '+qiCd.toFixed(0)+'s':'立即满真气'}</small><span>${qiCost} 两</span></button>
+      ${bountyCard}${fallenHtml}</div>`;
+    let body='';
+    if (marketTab==='adv') {
+      const advCost=CM.adventureCost(s.adventuresDone||0);
+      const curAdv=s.adventure ? CM.adventureCatalog.find(e=>e.id===s.adventure) : null;
+      const advModsText=CM.describe(s.adventureMods||{});
+      const advLogHtml=(s.adventureLog||[]).slice(0,4).map(l=>`<span class="adv-log-chip" style="--ac:${l.color}" title="${l.summary}">✦ ${l.title}</span>`).join('');
+      body=(curAdv ? `<section class="adv-box active" style="--ac:${curAdv.color}">
+          <div class="row spread"><div><span class="adv-tag">${curAdv.tag}</span><strong>${curAdv.title}</strong></div><small>择一即刻生效</small></div>
+          <p class="adv-desc">${curAdv.desc}</p>
+          <div class="adv-choices">${curAdv.choices.map((c,i)=>`<button data-do="pick-adventure" data-key="${i}" class="adv-choice">
+            <div class="row spread"><b>${c.label}</b><span>${c.risk}</span></div>
+            <small>${c.desc}</small>
+          </button>`).join('')}</div>
+        </section>` : `<section class="adv-box">
+          <div class="row spread adv-head">
+            <div><h4>江湖奇遇 · 刷奇遇</h4><p>派人寻访高人、古剑冢、商队与秘碑，多分支高回报抉择快速增强！</p></div>
+            <button data-do="roll-adventure" class="primary adv-roll-btn" ${s.gold>=advCost?'':'disabled'}>寻访奇遇 (${advCost} 两)</button>
+          </div>
+          ${advModsText?`<div class="adv-summary"><b>累计全队加成：</b>${advModsText}</div>`:''}
+          ${advLogHtml?`<div class="adv-logs">${advLogHtml}</div>`:''}
+        </section>`)+tacStrip;
+    } else if (marketTab==='fort') {
+      const fortsHtml=CM.fortDefs.map(def=>{
+        const lv=s.forts?.[def.id]||0, maxed=lv>=3, cost=maxed?0:def.costs[lv];
+        const btnText=maxed?'已臻三阶':lv?`升至 ${lv+1} 阶 (${cost}两)`:`建造 (${cost}两)`;
+        return `<div class="fort-card ${lv?'built':''}">
+          <div class="row spread"><strong>${def.name}</strong><span class="lv-pill">${lv?'Lv.'+lv+'/3':'未建'}</span></div>
+          <p>${def.tip}</p>
+          <button data-do="up-fort" data-key="${def.id}" class="${!maxed&&s.gold>=cost?'primary':'outlined'}" ${!maxed&&s.gold>=cost?'':'disabled'}>${btnText}</button>
+        </div>`;
+      }).join('');
+      body=`<div class="triple-grid">${fortsHtml}</div>`+tacStrip;
+    } else {
+      const refreshFee=CM.shopRefreshCost(s.shopRefreshes||0);
+      const shopHtml=(s.shop||[]).map((id,idx)=>{
+        const r=CM.relicCatalog.find(item=>item.id===id);
+        if (!r) return '';
+        const owned=s.relics?.[id]||0;
+        return `<div class="relic-card" style="--rc:${r.color}">
+          <div class="row spread"><strong>${r.name}</strong>${owned?`<span class="lv-pill">×${owned}</span>`:`<small>${r.tag}</small>`}</div>
+          <p>${r.tip}</p>
+          <button data-do="buy-relic" data-key="${idx}" class="${s.gold>=r.cost?'primary':'outlined'}" ${s.gold>=r.cost?'':'disabled'}>购入 (${r.cost} 两)</button>
+        </div>`;
+      }).join('');
+      const bagHtml=Object.entries(s.relics||{}).filter(([,n])=>n>0).map(([id,n])=>{
+        const r=CM.relicCatalog.find(item=>item.id===id);
+        return r?`<span class="relic-chip" style="--rc:${r.color}" title="${r.tip}">${r.name} ×${n}</span>`:'';
+      }).join('');
+      body=`<div class="row spread pane-subbar"><div class="relic-bag compact-bag">${bagHtml||'<small>尚未购入遗物</small>'}</div>
+        <button data-do="refresh-shop" class="primary mini-roll" ${s.gold>=refreshFee?'':'disabled'}>刷新货架 (${refreshFee}两)</button></div>
+        <div class="triple-grid">${shopHtml}</div>`;
+    }
+    const nav=`<div class="pane-tabs" role="tablist">
+      <button data-do="market-pane" data-key="adv" aria-selected="${marketTab==='adv'}">江湖奇遇${s.adventure?' ✦':''}</button>
+      <button data-do="market-pane" data-key="fort" aria-selected="${marketTab==='fort'}">关防工事</button>
+      <button data-do="market-pane" data-key="relic" aria-selected="${marketTab==='relic'}">江湖行商</button>
+    </div>`;
+    show('market','奇遇 · 关防与行商',`<div class="armory-bar row spread">
+        ${nav}
+        <div class="row resources"><span>银 <b>${s.gold}</b></span><span>灯 <b>${s.oil}/${run.maxOil}</b></span><span>奇遇 <b>${s.adventuresDone||0}</b></span></div>
+      </div>${body}`,true,false,true);
   }
-  let armorySlot = 0;
-  function armory(slot = run.s.active) {
+  // 兵甲与武学（W）：四分页标签（刷装备 / 刷武功 / 门派神兵 / 门派武学），横向网格一屏无需滚动。
+  function armory(slot = run.s.active, tab = null) {
     if (!run) return;
     armorySlot = Math.min(slot, run.s.team.length - 1);
+    if (tab) armoryTab = tab;
     const s = run.s, h = s.team[armorySlot], hero = heroes[h.index], p = run.stats[armorySlot];
-    const tierIdx = CM.weaponTierOf(h.weaponLevel || 0), tier = CM.weaponTiers[tierIdx];
-    const chosen = h.weaponLevel >= 2 && h.weaponPath >= 0 ? hero.weapons.choices[h.weaponPath] : null;
-    const subChosen = h.weaponLevel >= 6 && h.weaponSubPath >= 0 ? hero.weapons.choices[h.weaponSubPath] : null;
-    const weaponName = chosen ? (subChosen ? chosen.name.slice(0, 4) + ' · ' + subChosen.name : chosen.name) : hero.weapons.starter;
-    const nextCost = CM.weaponCost(h.weaponLevel || 0, run.forgeDiscount);
-    const fuseCost = Math.round(CM.FUSE_WEAPON_COST * run.forgeDiscount);
-    const hasStone = (s.forgeStones || 0) > 0;
-    const maxed = h.weaponLevel >= CM.MAX_WEAPON_LEVEL;
-    const canForge = !maxed && (hasStone || s.gold >= nextCost);
     const tabs = s.team.map((m, i) => `<button data-do="armory-tab" data-key="${i}" class="${i === armorySlot ? 'selected' : ''}">${face(heroes[m.index])}${heroes[m.index].school}${m.skillPoints ? '<em>+' + m.skillPoints + '</em>' : ''}</button>`).join('');
-    // 铁匠行 · 刷随机词条装备
-    const gearRollFee = CM.gearRollCost(s.gearRolls || 0);
-    const curGearHtml = h.gear
-      ? `<div class="gear-equipped" style="--gc:${h.gear.color}"><div class="row spread"><div><span class="rarity-pill">${h.gear.label}</span> <strong>${h.gear.name}</strong></div><small>换新自动折返 ${Math.round(h.gear.price * .5)} 两</small></div><div class="gear-mods">${CM.describe(h.gear.mods)}</div></div>`
-      : `<div class="gear-equipped empty"><small>${hero.name}尚未穿戴随身装备，可在下方花银两刷新并购置装备大幅提升战力！</small></div>`;
-    const gearOffersHtml = (s.gearShop || []).map((g, idx) => {
-      const price = Math.round(g.price * run.forgeDiscount);
-      const canBuy = s.gold >= price;
-      return `<div class="gear-card" style="--gc:${g.color}">
-        <div class="row spread"><div><span class="rarity-pill">${g.label}</span> <strong>${g.name}</strong></div><b class="gear-price">${price} 两</b></div>
-        <div class="gear-mods">${CM.describe(g.mods)}</div>
-        <button data-do="buy-gear" data-key="${idx}" class="${canBuy ? 'primary' : 'outlined'}" ${canBuy ? '' : 'disabled'}>为${hero.school}换装 (${price} 两)</button>
-      </div>`;
-    }).join('');
-    // 藏经阁 · 刷江湖绝世武功
-    const martialRollFee = CM.martialRollCost(s.martialRolls || 0);
-    const martialOffersHtml = (s.martialShop || []).map((id, idx) => {
-      const m = CM.martialCatalog.find(item => item.id === id);
-      if (!m) return '';
-      const rank = s.martials?.[id] || 0;
-      const cost = CM.martialBuyCost(m, rank, run.forgeDiscount);
-      const canBuy = rank < CM.MAX_MARTIAL_RANK && s.gold >= cost;
-      return `<div class="martial-card" style="--mc:${m.color}">
-        <div class="row spread"><div><span class="rarity-pill">${m.tier}</span> <strong>《${m.name}》</strong>${rank ? ` <span class="lv-pill">${rank}重</span>` : ''}</div><b class="gear-price">${cost} 两</b></div>
-        <p>${m.tip}</p>
-        <button data-do="buy-martial" data-key="${idx}" class="${canBuy ? 'primary' : 'outlined'}" ${canBuy ? '' : 'disabled'}>${rank ? `升至 ${rank + 1} 重 (${cost} 两)` : `习得此功 (${cost} 两)`}</button>
-      </div>`;
-    }).join('');
-    const learnedMartialsHtml = Object.entries(s.martials || {}).filter(([, r]) => r > 0).map(([id, r]) => {
-      const m = CM.martialCatalog.find(item => item.id === id);
-      return m ? `<span class="relic-chip" style="--rc:${m.color}" title="${m.tip}">《${m.name}》${r}重</span>` : '';
-    }).join('');
-    const forgeBtnText = maxed ? (subChosen ? '双魂神兵已成 (+6)' : '神兵已觉醒 (+6 · 可双魂融合)') : hasStone ? `玄铁免费锻造 → +${h.weaponLevel + 1}` : `锻造强化 → +${h.weaponLevel + 1} (${nextCost} 两)`;
-    const choicesHtml = hero.weapons.choices.map((c, idx) => {
-      const picked = h.weaponPath === idx && h.weaponLevel >= 2;
-      const fused = h.weaponLevel >= 6 && h.weaponSubPath === idx;
-      const locked = h.weaponLevel < 2;
-      const modsTxt = Object.entries(c.mods).map(([k, v]) => CM.stats[k][0] + '+' + (h.weaponLevel >= 6 ? Math.round(v * (fused ? .75 : 1.25)) : v) + CM.stats[k][1]).join(' · ');
-      let btn;
-      if (locked) btn = '<small>强化至 +2 解锁择兵</small>';
-      else if (picked) btn = '<b class="picked-tag">主神兵 · 生效中</b>';
-      else if (fused) btn = '<b class="fused-tag">✦ 双魂副兵 · 生效中</b>';
-      else if (maxed) {
-        btn = `<div class="row w-btns">${button('choose-weapon', '设为主兵 (20两)', 'outlined', idx)}<button data-do="fuse-weapon" data-key="${idx}" class="primary" ${s.gold>=fuseCost?'':'disabled'}>双魂融合 (${fuseCost}两)</button></div>`;
-      } else btn = button('choose-weapon', h.weaponPath < 0 ? '择定此兵' : '重铸切换 (20 两)', 'outlined', idx);
-      return `<div class="weapon-choice ${picked ? 'picked' : fused ? 'fused' : ''}" style="--wtint:${c.tint}">
-        <div class="row spread"><strong>${c.name}</strong><small>${c.tag}</small></div>
-        <div class="w-mods">${modsTxt}</div>
-        <p>${c.tip}</p>${btn}</div>`;
-    }).join('');
-    const skillsHtml = hero.skills.map((raw, i) => {
-      const spec = run.skillInfo(i, h);
-      const rank = spec.rank, maxRank = rank >= CM.MAX_SKILL_RANK;
-      const cost = CM.skillCost(rank, run.forgeDiscount);
-      const canUp = !maxRank && ((h.skillPoints || 0) > 0 || s.gold >= cost);
-      const scaleTxt = spec.scaling ? `${spec.scaling.text}加成 +${Math.round(spec.scalingBonus * 100)}%` : '';
-      const powLine = spec.power ? `威力 ${Math.round(spec.power * 100)}%` + (scaleTxt ? `（含${scaleTxt}）` : '') :
-        spec.heal ? `疗伤 ${spec.heal}%` + (spec.shield ? ` · 护盾 ${spec.shield}%` : '') : `护盾 ${spec.shield}%`;
-      const rangeLine = spec.reach ? `射程/半径 ${spec.reach}` + (spec.radius ? ` / 宽 ${spec.radius}` : '') : '全队/单体';
-      const cdLine = spec.cooldown ? `调息 ${spec.cooldown}s` : '满真气施放';
-      const upLabel = maxRank ? '已臻化境' : (h.skillPoints || 0) > 0 ? `免费研习 → Lv.${rank + 1}` : `银两研习 → Lv.${rank + 1} (${cost} 两)`;
-      return `<div class="skill-card">
-        <div class="row spread"><div class="row sc-head">${skillIcon(raw.id)}<div><strong>${castKeys[i]} · ${raw.name}</strong> <span class="lv-pill">Lv.${rank} / ${CM.MAX_SKILL_RANK}</span><small>${shapeName[raw.shape]} · ${cdLine} · ${rangeLine}</small></div></div>
-        <button data-do="up-skill" data-key="${i}" class="${canUp ? 'primary' : 'outlined'} sc-btn" ${canUp ? '' : 'disabled'}>${upLabel}</button></div>
-        <div class="sc-power">${powLine}</div>
-        <p class="sc-tip">${raw.tip}</p>
-        <div class="sc-syn">✦ ${raw.synergy}</div>
-        <div class="sc-milestones"><span class="${rank >= 3 ? 'done' : ''}">${rank >= 3 ? '✓' : '○'} Lv.3：${raw.r3}</span><span class="${rank >= 5 ? 'done' : ''}">${rank >= 5 ? '✓' : '○'} Lv.5：${raw.r5}</span></div>
-      </div>`;
-    }).join('');
-    show('armory', '兵甲 · 刷装备与江湖武功', `<div class="armory-bar row spread"><div class="row members">${tabs}</div>
-      <div class="row resources"><span>银两 <b>${s.gold}</b></span><span>玄铁 <b>${s.forgeStones || 0}</b></span><span>武学点 <b>${h.skillPoints || 0}</b></span></div></div>
-      <div class="armory-grid">
-        <section class="armory-col">
-          <div class="row spread sec-head"><h4>铁匠行 · 刷装备（五档随机词条）</h4><button data-do="roll-gear" class="primary mini-roll" ${s.gold >= gearRollFee ? '' : 'disabled'}>刷装备 (${gearRollFee} 两)</button></div>
-          ${curGearHtml}
-          <div class="gear-list">${gearOffersHtml}</div>
-          <div class="weapon-hero" style="--tier:${tier.color}">
-            <div class="wh-title row"><span class="tier-badge">${tier.name}</span><h3>${weaponName} +${h.weaponLevel || 0}</h3></div>
-            <div class="stat-chips"><span>威力 ${p.atk}</span><span>射程 ${p.range} 格</span><span>范围 ${Math.round(p.areaScale * 100)}%</span><span>攻速 ${p.period.toFixed(2)}s</span></div>
-            <p>每阶锻造提升威力、攻速、射程与范围；+2 阶择兵，+6 阶可进行【双魂融合】！</p>
-            <button data-do="forge-weapon" class="primary" ${canForge ? '' : 'disabled'}>${forgeBtnText}</button>
-          </div>
-          <h4>门派神兵流派（+6 可双魂融合）</h4>
-          <div class="weapon-choices">${choicesHtml}</div>
-        </section>
-        <section class="armory-col">
-          <div class="row spread sec-head"><h4>藏经阁 · 刷江湖武功（全队共享可升重）</h4><button data-do="roll-martial" class="primary mini-roll" ${s.gold >= martialRollFee ? '' : 'disabled'}>刷武功 (${martialRollFee} 两)</button></div>
-          <div class="martial-list">${martialOffersHtml || '<small>十门江湖绝学已全部臻至五重圆满！</small>'}</div>
-          ${learnedMartialsHtml ? `<div class="relic-bag martial-bag">${learnedMartialsHtml}</div>` : ''}
-          <div class="passive-banner"><b>门派被动 · ${hero.passive.name}</b><span>${hero.passive.tip}</span></div>
-          <h4>门派武学研习（Lv.1 → Lv.5 成长与加成）</h4>
-          <div class="skill-cards">${skillsHtml}</div>
-        </section>
-      </div>`, true);
+    let body = '';
+    if (armoryTab === 'gear') {
+      const gearRollFee = CM.gearRollCost(s.gearRolls || 0);
+      const curGear = h.gear
+        ? `<div class="gear-equipped row spread" style="--gc:${h.gear.color}"><div><span class="rarity-pill">${h.gear.label}</span> <strong>${h.gear.name}</strong> <span class="gear-mods-inline">${CM.describe(h.gear.mods)}</span></div><small>换新折返 ${Math.round(h.gear.price * .5)} 两</small></div>`
+        : `<div class="gear-equipped empty"><small>${hero.name}尚未穿戴装备，花银两刷装买装即刻战力暴涨！</small></div>`;
+      const gearOffers = (s.gearShop || []).map((g, idx) => {
+        const price = Math.round(g.price * run.forgeDiscount);
+        const canBuy = s.gold >= price;
+        return `<div class="gear-card" style="--gc:${g.color}">
+          <div class="row spread"><div><span class="rarity-pill">${g.label}</span> <strong>${g.name}</strong></div><b class="gear-price">${price}两</b></div>
+          <div class="gear-mods">${CM.describe(g.mods)}</div>
+          <button data-do="buy-gear" data-key="${idx}" class="${canBuy ? 'primary' : 'outlined'}" ${canBuy ? '' : 'disabled'}>为${hero.school}换装 (${price}两)</button>
+        </div>`;
+      }).join('');
+      body = `<div class="row spread pane-subbar">${curGear}<button data-do="roll-gear" class="primary mini-roll" ${s.gold >= gearRollFee ? '' : 'disabled'}>刷装备 (${gearRollFee}两)</button></div>
+        <div class="triple-grid">${gearOffers}</div>`;
+    } else if (armoryTab === 'martial') {
+      const martialRollFee = CM.martialRollCost(s.martialRolls || 0);
+      const learnedHtml = Object.entries(s.martials || {}).filter(([, r]) => r > 0).map(([id, r]) => {
+        const m = CM.martialCatalog.find(item => item.id === id);
+        return m ? `<span class="relic-chip" style="--rc:${m.color}" title="${m.tip}">《${m.name}》${r}重</span>` : '';
+      }).join('');
+      const offers = (s.martialShop || []).map((id, idx) => {
+        const m = CM.martialCatalog.find(item => item.id === id);
+        if (!m) return '';
+        const rank = s.martials?.[id] || 0;
+        const cost = CM.martialBuyCost(m, rank, run.forgeDiscount);
+        const canBuy = rank < CM.MAX_MARTIAL_RANK && s.gold >= cost;
+        return `<div class="martial-card" style="--mc:${m.color}">
+          <div class="row spread"><div><span class="rarity-pill">${m.tier}</span> <strong>《${m.name}》</strong>${rank ? ` <span class="lv-pill">${rank}重</span>` : ''}</div><b class="gear-price">${cost}两</b></div>
+          <p>${m.tip}</p>
+          <button data-do="buy-martial" data-key="${idx}" class="${canBuy ? 'primary' : 'outlined'}" ${canBuy ? '' : 'disabled'}>${rank ? `升至 ${rank + 1}重 (${cost}两)` : `习得 (${cost}两)`}</button>
+        </div>`;
+      }).join('');
+      body = `<div class="row spread pane-subbar"><div class="relic-bag compact-bag">${learnedHtml || '<small>全队共享江湖绝学，最高可修至 5 重</small>'}</div>
+        <button data-do="roll-martial" class="primary mini-roll" ${s.gold >= martialRollFee ? '' : 'disabled'}>刷武功 (${martialRollFee}两)</button></div>
+        <div class="triple-grid">${offers || '<small>十门江湖绝学已全部臻至五重圆满！</small>'}</div>`;
+    } else if (armoryTab === 'weapon') {
+      const tierIdx = CM.weaponTierOf(h.weaponLevel || 0), tier = CM.weaponTiers[tierIdx];
+      const chosen = h.weaponLevel >= 2 && h.weaponPath >= 0 ? hero.weapons.choices[h.weaponPath] : null;
+      const subChosen = h.weaponLevel >= 6 && h.weaponSubPath >= 0 ? hero.weapons.choices[h.weaponSubPath] : null;
+      const weaponName = chosen ? (subChosen ? chosen.name.slice(0, 4) + ' · ' + subChosen.name : chosen.name) : hero.weapons.starter;
+      const nextCost = CM.weaponCost(h.weaponLevel || 0, run.forgeDiscount);
+      const fuseCost = Math.round(CM.FUSE_WEAPON_COST * run.forgeDiscount);
+      const hasStone = (s.forgeStones || 0) > 0, maxed = h.weaponLevel >= CM.MAX_WEAPON_LEVEL;
+      const canForge = !maxed && (hasStone || s.gold >= nextCost);
+      const forgeBtnText = maxed ? (subChosen ? '双魂神兵 (+6)' : '已满 +6 · 可双魂融合') : hasStone ? `玄铁免费锻 → +${h.weaponLevel + 1}` : `锻造 → +${h.weaponLevel + 1} (${nextCost}两)`;
+      const choicesHtml = hero.weapons.choices.map((c, idx) => {
+        const picked = h.weaponPath === idx && h.weaponLevel >= 2;
+        const fused = h.weaponLevel >= 6 && h.weaponSubPath === idx;
+        const locked = h.weaponLevel < 2;
+        const modsTxt = Object.entries(c.mods).map(([k, v]) => CM.stats[k][0] + '+' + (h.weaponLevel >= 6 ? Math.round(v * (fused ? .75 : 1.25)) : v) + CM.stats[k][1]).join(' · ');
+        let btn;
+        if (locked) btn = '<small>强化至 +2 解锁</small>';
+        else if (picked) btn = '<b class="picked-tag">主神兵 · 生效中</b>';
+        else if (fused) btn = '<b class="fused-tag">✦ 双魂副兵</b>';
+        else if (maxed) btn = `<div class="row w-btns">${button('choose-weapon', '设主兵', 'outlined', idx)}<button data-do="fuse-weapon" data-key="${idx}" class="primary" ${s.gold>=fuseCost?'':'disabled'}>双魂(${fuseCost}两)</button></div>`;
+        else btn = button('choose-weapon', h.weaponPath < 0 ? '择定此兵' : '切换 (20两)', 'outlined', idx);
+        return `<div class="weapon-choice ${picked ? 'picked' : fused ? 'fused' : ''}" style="--wtint:${c.tint}">
+          <div class="row spread"><strong>${c.name}</strong><small>${c.tag}</small></div>
+          <div class="w-mods">${modsTxt}</div>
+          <p>${c.tip}</p>${btn}</div>`;
+      }).join('');
+      body = `<div class="weapon-hero compact-hero row spread" style="--tier:${tier.color}">
+        <div><div class="wh-title row"><span class="tier-badge">${tier.name}</span><h3>${weaponName} +${h.weaponLevel || 0}</h3></div>
+        <div class="stat-chips"><span>威力 ${p.atk}</span><span>射程 ${p.range}格</span><span>范围 ${Math.round(p.areaScale * 100)}%</span><span>攻速 ${p.period.toFixed(2)}s</span></div></div>
+        <button data-do="forge-weapon" class="primary mini-roll" ${canForge ? '' : 'disabled'}>${forgeBtnText}</button></div>
+        <div class="triple-grid">${choicesHtml}</div>`;
+    } else {
+      const skillsHtml = hero.skills.map((raw, i) => {
+        const spec = run.skillInfo(i, h);
+        const rank = spec.rank, maxRank = rank >= CM.MAX_SKILL_RANK;
+        const cost = CM.skillCost(rank, run.forgeDiscount);
+        const canUp = !maxRank && ((h.skillPoints || 0) > 0 || s.gold >= cost);
+        const powLine = spec.power ? `威力 ${Math.round(spec.power * 100)}%` : spec.heal ? `疗伤 ${spec.heal}%` : `护盾 ${spec.shield}%`;
+        const cdLine = spec.cooldown ? `${spec.cooldown}s` : '满气';
+        const upLabel = maxRank ? '已满' : (h.skillPoints || 0) > 0 ? `免费→Lv.${rank + 1}` : `Lv.${rank + 1} (${cost}两)`;
+        return `<div class="skill-card compact-skill">
+          <div class="row spread"><div class="row sc-head">${skillIcon(raw.id)}<div><strong>${castKeys[i]}·${raw.name}</strong> <span class="lv-pill">Lv.${rank}</span><small>${powLine} · ${cdLine} · 距${spec.reach||'全'}</small></div></div>
+          <button data-do="up-skill" data-key="${i}" class="${canUp ? 'primary' : 'outlined'} sc-btn" ${canUp ? '' : 'disabled'}>${upLabel}</button></div>
+          <div class="sc-syn">✦ ${raw.synergy}</div>
+          <div class="sc-milestones"><span class="${rank >= 3 ? 'done' : ''}">${rank >= 3 ? '✓' : '○'}3级:${raw.r3}</span><span class="${rank >= 5 ? 'done' : ''}">${rank >= 5 ? '✓' : '○'}5级:${raw.r5}</span></div>
+        </div>`;
+      }).join('');
+      body = `<div class="passive-banner compact-passive"><b>${hero.passive.name}</b>：${hero.passive.tip}</div>
+        <div class="skill-quad">${skillsHtml}</div>`;
+    }
+    const nav = `<div class="pane-tabs" role="tablist">
+      <button data-do="armory-pane" data-key="gear" aria-selected="${armoryTab==='gear'}">刷装备</button>
+      <button data-do="armory-pane" data-key="martial" aria-selected="${armoryTab==='martial'}">刷武功</button>
+      <button data-do="armory-pane" data-key="weapon" aria-selected="${armoryTab==='weapon'}">门派神兵${(s.forgeStones||0)?' +'+s.forgeStones:''}</button>
+      <button data-do="armory-pane" data-key="skills" aria-selected="${armoryTab==='skills'}">门派武学${(h.skillPoints||0)?' +'+h.skillPoints:''}</button>
+    </div>`;
+    show('armory', '兵甲与武功', `<div class="armory-bar row spread"><div class="row members">${tabs}</div>
+      <div class="row resources"><span>银 <b>${s.gold}</b></span><span>玄铁 <b>${s.forgeStones || 0}</b></span><span>武学点 <b>${h.skillPoints || 0}</b></span></div></div>
+      ${nav}${body}`, true, false, true);
   }
   function pause() {
     if(!run || run.ended)return;
     save();
-    show('pause','烽火暂歇 · '+run.difficulty.name,`<p>守关 ${seconds(run.time)}　·　击败 ${run.s.kills} 人　·　最高连斩 ${run.s.comboBest||0}</p>
-      <p>${run.hero.school} · ${run.hero.name}　气血 ${Math.ceil(run.h.hp)} / ${run.p.max}　防御 ${run.p.def}　射程 ${run.p.range} 格</p>
-      ${CM.skillList(run.hero, run.p, run.h.skillRanks)}<div class="stack">${button('close','继续守关','primary')}
-      <div class="row spread">${button('tree','门派星座','outlined')}${button('armory','兵甲与武学','outlined')}</div>
-      <div class="row spread">${button('market','关防与行商','outlined')}${button('codex',run.s.cargo.length?'渡船秘籍':'合招册','outlined')}</div>
-      <div class="row spread">${button('report','战斗统计','outlined')}${button('help','守关手册','outlined')}</div>
-      <div class="row spread">${reduced.matches?'<button class="outlined" disabled>系统已减弱动态</button>':button('shake','震屏 · '+(shake?'开':'关'),'outlined')}</div>
-      ${button('home','保存并返回','outlined')}</div>`);
+    show('pause','烽火暂歇 · '+run.difficulty.name,`<div class="pause-meta row spread">
+        <span>守关 <b>${seconds(run.time)}</b> · 击败 <b>${run.s.kills}</b> · 连斩 <b>${run.s.comboBest||0}</b></span>
+        <span>${run.hero.school} 气血 ${Math.ceil(run.h.hp)}/${run.p.max} · 威力 ${run.p.atk} · 射程 ${run.p.range}</span>
+      </div>
+      ${stanceControlHtml(run.s.anchorX)}
+      <div class="pause-grid">
+        ${button('close','继续守关','primary')}
+        ${button('tree','门派星座','outlined')}
+        ${button('armory','兵甲与武功','outlined')}
+        ${button('market','奇遇与关防','outlined')}
+        ${button('codex',run.s.cargo.length?'渡船秘籍':'合招册','outlined')}
+        ${button('report','战斗统计','outlined')}
+        ${button('help','守关手册','outlined')}
+        ${reduced.matches?'<button class="outlined" disabled>已减弱动态</button>':button('shake','震屏 · '+(shake?'开':'关'),'outlined')}
+        ${button('home','保存并返回','outlined')}
+      </div>`,true,false,true);
   }
   function guide() {
     const duration=ticks=>Number((ticks*STEP).toFixed(1));
@@ -1102,9 +1139,10 @@
       case 'start': {
         const {saved}=record();
         play('click');
-        if (saved) return show('new','重新点灯',`<p>新局会覆盖「${difficulty.name}」守关 ${seconds(saved.tick*STEP)} 的进度。其他难度不受影响。</p>${button('again','开始新局','primary')}`);
+        if (saved) return show('new','重新点灯',`<p>新局将覆盖「${difficulty.name}」守关 ${seconds(saved.tick*STEP)} 进度，其他难度不受影响。</p><div class="row buttons compact-btns">${button('close','保留进度','outlined')}${button('again','开始新局','primary')}</div>`,false,false,true);
         return enter();
       }
+      case 'stance': setStance(n); return;
       case 'again': return enter();
       case 'continue': return enter(record().saved);
       case 'home': save(); return home();
@@ -1115,6 +1153,7 @@
       case 'tree': play('open'); return tree();
       case 'armory': play('open'); return armory(run.s.active);
       case 'armory-tab': play('click'); return armory(n);
+      case 'armory-pane': play('click'); return armory(armorySlot, String(n));
       case 'roll-gear':
         if (run.refreshGearShop()) { save(); meters(); play('click'); armory(armorySlot); }
         return;
@@ -1152,6 +1191,7 @@
         }
         return;
       case 'market': play('open'); return market();
+      case 'market-pane': play('click'); return market(String(n));
       case 'roll-adventure':
         if (run.rollAdventure()) { save(); meters(); play('open'); market(); }
         return;
@@ -1200,7 +1240,7 @@
         if (run.unlockDualLink()) { save(); meters(); play('level'); codex(true); }
         return;
       case 'pause': return pause();
-      case 'report': return show('report','战斗统计',`${battleReport()}<div class="buttons">${button('pause','返回暂停','outlined')}</div>`,true);
+      case 'report': return show('report','战斗统计',`<div class="end-fit">${battleReport()}<div class="buttons compact-btns">${button('pause','返回暂停','outlined')}${button('close','继续守关','primary')}</div></div>`,true,false,true);
       case 'shake':
         shake=!shake; write('shake',shake); return pause();
       case 'codex': play('open'); return codex();
@@ -1326,7 +1366,8 @@
     }
     const el=e.target.closest('[data-do]');
     if (e.detail && (el===$('parry') || el===$('dash'))) return;
-    if(el&&!el.disabled)action(el.dataset.do, el.dataset.do==='up-fort' ? el.dataset.key : Number(el.dataset.key));
+    const strOps = new Set(['up-fort','armory-pane','market-pane']);
+    if(el&&!el.disabled)action(el.dataset.do, strOps.has(el.dataset.do) ? el.dataset.key : Number(el.dataset.key));
     else if(e.target===$('arena')&&run&&!overlay){
       if (run.parrying()) return;
       if (!run.canDash()) {
@@ -1337,6 +1378,9 @@
       meters();
       if(checkpoint)save();
     }
+  });
+  $('stage').addEventListener('input',e=>{
+    if(e.target.matches('#stance-range,.stance-slider')) setStance(e.target.value,true);
   });
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;

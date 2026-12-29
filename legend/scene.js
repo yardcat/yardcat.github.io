@@ -608,24 +608,27 @@
           else { needle(px,0); at(px*.67,0,t*7,()=>dart(Math.max(1,r*.22))); }
         } else {
           const major=id==='inferno' || id==='blaze';
-          const b=r*1.04*(1-.38*t);
-          // 明教圣火令/刀锋劈斩：宽阔三层烈焰刀浪 + 尖端月牙火刃，砍出烈火劈山气势！
+          const b=r*1.02*(1-.38*t);
+          // 明教红缨长枪贯刺：锋锐巨型枪锋突进 + 螺旋烈焰气旋 + 红缨火星 + 破空气环！
           ctx.beginPath();
-          ctx.moveTo(0,-b*.75); ctx.lineTo(px*.84,-b*1.08); ctx.lineTo(px+r*.85,0); ctx.lineTo(px*.84,b*1.08); ctx.lineTo(0,b*.75);
+          ctx.moveTo(0,-b*.42); ctx.lineTo(px*.78,-b*.92); ctx.lineTo(px+r*1.15,0); ctx.lineTo(px*.78,b*.92); ctx.lineTo(0,b*.42);
           ctx.closePath();
-          ctx.fillStyle=major?'#ff521ee8':'#ff7426dc';ctx.fill();ctx.strokeStyle=fire[0];ctx.lineWidth=.95;ctx.stroke();
-          // 刀锋前缘高光弯月
+          ctx.fillStyle=major?'#ff4e1ce8':'#ff7324dc';ctx.fill();ctx.strokeStyle=fire[0];ctx.lineWidth=.95;ctx.stroke();
+          // 亮银炽金长枪尖端
           ctx.beginPath();
-          ctx.moveTo(px*.55,-b*.95); ctx.quadraticCurveTo(px+r*.95,0,px*.55,b*.95);
-          ctx.quadraticCurveTo(px+r*.32,0,px*.55,-b*.95);
-          ctx.fillStyle='#fffbe0'; ctx.fill();
-          line(0,0,px+r*.3,0,'#ffffff',Math.max(2.1,r*(major ? .42 : .3)));
-          const fCount=Math.max(8,Math.round(length/5.5));
+          ctx.moveTo(px*.68,-b*.68); ctx.lineTo(px+r*1.2,0); ctx.lineTo(px*.68,b*.68); ctx.lineTo(px*.78,0); ctx.closePath();
+          ctx.fillStyle='#ffffff'; ctx.fill(); ctx.strokeStyle='#ffba3a'; ctx.lineWidth=.75; ctx.stroke();
+          // 穿透枪道螺旋气环与纯白中脊
+          line(0,0,px+r*.85,0,'#ffffff',Math.max(2.2,r*(major ? .38 : .26)));
+          for (const frac of [.28,.55,.8]) {
+            o(px*frac,0,b*.22,b*(major?1.15:.92),null,frac>.6?'#ffffff':'#ffdc7a',1.05*(1-t*.6));
+          }
+          const fCount=Math.max(7,Math.round(length/6));
           for(let j=1;j<=fCount;j++) {
             const f=unit(t*1.5-.03*j);
-            flame(px*j/fCount,(j%2?1:-1)*b*.78,pulse(f)*(major?1.5:1.08),Math.PI*.5+Math.sin(j*7)*.55);
+            flame(px*j/fCount,(j%2?1:-1)*b*.76,pulse(f)*(major?1.45:1.02),Math.PI*.5+Math.sin(j*7)*.55);
           }
-          glow(px,0,r*1.85,r*1.45,'#ff7213',.92);
+          glow(px+r*.3,0,r*1.9,r*1.35,'#ff6a18',.92);
         }
       });
     }
@@ -1771,8 +1774,12 @@
         // 2. 兵器专属创痕：刀剑斜裂斩痕 / 棍棒钝击震环 / 暗器穿刺十字
         at(cx,cy,ang,()=>{
           const cutLen=k*(crit?1.18:heavy||down?.92:.72)*Math.sin(Math.min(1,q*1.6)*Math.PI*.5);
-          if(weapon==='wudang' || weapon==='spear' || crit) {
-            // 锐利斜斩刀剑裂口
+          if(weapon==='spear') {
+            // 明教红缨长枪：直线穿刺枪芒 + 爆裂枪环！
+            d(`M${-cutLen*.8} 0L${cutLen*.2} ${-cutLen*.2}L${cutLen*1.25} 0L${cutLen*.2} ${cutLen*.2}Z`,'#ffffff','#ff5924',2.4);
+            o(0,0,cutLen*.22,cutLen*.56,null,'#ffd866',2.2*(1-q)+.4);
+          } else if(weapon==='wudang' || crit) {
+            // 锐利斜斩剑气裂口
             const tilt=(id%2?1:-1)*.52;
             at(0,0,tilt,()=>{
               d(`M${-cutLen} 0L0 ${-cutLen*.16}L${cutLen} 0L0 ${cutLen*.16}Z`,crit?'#fff59c':'#ffffff',crit?'#d9381e':color,2.2);

@@ -112,17 +112,17 @@
       ],
     },
     spear: {
-      starter: '玄铁圣火令',
+      starter: '赤焰红缨枪',
       choices: [
-        { id:'sacred_order', name:'波斯圣火令', tag:'火海蔓延', tint:'#ff7d38',
+        { id:'sacred_order', name:'波斯圣火枪', tag:'火海蔓延', tint:'#ff7d38',
           mods:{ reach:6, area:22, spirit:18 },
-          tip:'火墙持续延长 2 秒，灼烧伤害提高 45%，炎刃风助火海扩散更大。' },
-        { id:'dragon_saber', name:'屠龙焚天刀', tag:'核爆引燃', tint:'#ffd24c',
+          tip:'火墙持续延长 2 秒，灼烧伤害提高 45%，炎枪风助火海扩散更大。' },
+        { id:'dragon_saber', name:'焚天龙胆枪', tag:'核爆引燃', tint:'#ffd24c',
           mods:{ power:24, crit:14, hunt:18 },
           tip:'引爆伤害提高 60% 且保留 2 层圣火，并令引爆可触发会心暴击。' },
         { id:'crimson_spear', name:'乾坤赤焰枪', tag:'踏风战意', tint:'#ff5d5d',
           mods:{ speed:18, pierce:22, haste:16 },
-          tip:'踏风后立刻燃起战意并回气 12 点，下一次圣火攻击或技能范围 +30%。' },
+          tip:'踏风后立刻燃起战意并回气 12 点，下一次长枪突刺或技能范围 +30%。' },
       ],
     },
   };
@@ -222,20 +222,20 @@
           ['whirl', '棒转乾坤', '踏风后旋身重击身边敌人，造成 3 倍威力并减速。冷却延 15%。', { haste: -15 }],
           ['云梯', { stride: 16, speed: 10 }]),
       ]),
-    cast('spear', '明教', '燕红缨', '#ff9165', [330, 7, 19, .98, 16, 76],
-      '圣火令', '火墙叠【圣火】，炎刃借风延展火海，燎原引燃火墙化火龙卷，引爆核爆不熄并化身战神。',
-      { name:'圣火焚天', tip:'火招叠加【圣火】（至多 5 层）；引爆不熄余火并进入【圣火化身】，大幅强化战意与冷却。' },
-      ['圣火燎原', '三道火浪叠满圣火并留焦土；扫过火墙时立即连环爆燃化作火龙卷！'], [
+    cast('spear', '明教', '燕红缨', '#ff9165', [330, 7, 19, .98, 20, 76],
+      '烈焰长枪', '红缨长枪贯阵叠【圣火】，炎枪扫火墙延展火海，燎原化火龙卷，引爆核爆化身战神。',
+      { name:'圣火焚天', tip:'枪招叠加【圣火】（至多 5 层）；引爆不熄余火并进入【圣火化身】，大幅强化战意与冷却。' },
+      ['圣火燎原', '三道火枪长浪叠满圣火并留焦土；扫过火墙时立即连环爆燃化作火龙卷！'], [
         path('圣火', '火种 圣火 余烬 流火 赤地 焦土 燎原', '力势广迅力破猎',
           ['ember', '地狱火', '每次战意爆发都叠 2 层圣火并灼烧 3 秒。'],
           ['inferno', '天火燎原', '灼烧伤害翻三倍，常规普攻直接伤害降低 20%。'],
           ['燃心', { force: 25, power: 9 }]),
         path('怒火', '点钢 斩将 透阵 逆鳞 夺旗 长虹 飞将', '锐猎距灵力锐破',
-          ['fury', '怒火连斩', '每第三击便能爆发一次战意。'],
-          ['execution', '火焰刀', '战意一击伤害变为 3.5 倍，圣火令宽度减半但必暴击。'],
+          ['fury', '怒火连斩', '每第三枪便能爆发一次战意。'],
+          ['execution', '焚天龙枪', '战意一枪伤害变为 3.5 倍，枪锋收束穿透但必定暴击。'],
           ['远征', { hunt: 16, reach: 4, area: 8 }]),
         path('乾坤', '挪移 借力 奔雷 策马 横江 追命 断水', '行冲风甲血饮冲',
-          ['cavalry', '乾坤大挪移', '踏风后下一击必定爆发战意并减炎刃冷却 1.5 秒。'],
+          ['cavalry', '乾坤大挪移', '踏风后下一枪必定爆发战意并减炎枪冷却 1.5 秒。'],
           ['rush', '烽火连城', '踏风伤害翻倍。命中至少三人返还一半冷却。气血上限降 15%。', { health: -15 }],
           ['回缰', { haste: 10, leech: 3 }]),
       ]),
@@ -378,16 +378,16 @@
       }),
     ],
     spear: [
-      skill('flame','炎刃',5,'扇形烈焰斩叠 2 层圣火。斩过火墙时触发【风助火势】，将火墙吹展成蔓延火海！','fan',30,0,.86,{
+      skill('flame','炎枪',5,'红缨长枪扇面烈焰横扫叠 2 层圣火。扫过火墙时触发【风助火势】，将火墙吹展成蔓延火海！','fan',32,0,.86,{
         scaling:{ stat:'force', factor:.007, text:'绝技威力' },
         growth:{ power:.22, cd:.08, area:.1 },
-        synergy:'联动【火墙】：斩过火墙吹展蔓延火海并立即结算一次灼爆',
-        r3:'炎刃叠加 3 层圣火', r5:'炎刃变双段交错十字焰斩',
+        synergy:'联动【火墙】：扫过火墙吹展蔓延火海并立即结算一次灼爆',
+        r3:'炎枪横扫叠加 3 层圣火', r5:'炎枪变双段回马十字烈焰扫',
       }),
-      skill('wall','火墙',10.5,'沿方向铺下 4 秒烈焰火墙，每秒叠圣火灼伤。可被炎刃吹展、被燎原引燃化作火龙卷！','line',54,8,0,{
+      skill('wall','火墙',10.5,'沿方向铺下 4 秒烈焰火墙，每秒叠圣火灼伤。可被炎枪吹展、被燎原引燃化作火龙卷！','line',54,8,0,{
         scaling:{ stat:'force', factor:.007, text:'绝技威力' },
         growth:{ power:.2, cd:.08, area:.1 },
-        synergy:'联动【炎刃/圣火燎原】：可吹展成火海，或被大招燃成火龙卷',
+        synergy:'联动【炎枪/圣火燎原】：可吹展成火海，或被大招燃成火龙卷',
         r3:'火墙宽度 +25% 且附带破甲', r5:'同时铺下双轨交叉焚天火墙',
       }),
       skill('fuse','引爆',8.8,'引爆范围内圣火与火墙造成巨额真伤但保留 1 层余火！每爆一人进入【圣火化身】回血并减冷却！','self',38,0,0,{
@@ -1047,13 +1047,19 @@
     return ids;
   };
   const hasPair = (team, duo) => duo.pair.every(id => team.some(h => CM.heroes[h.index].id === id));
-  // 原始站位靠左紧贴城门外，把右侧大片战场视野留给汹涌来敌。
-  const stand = i => ({ x: [12, 7, 7, 4][i], y: [0, -16, 16, 0][i] });
+  // 人物初始站位默认位于战场正中（anchorX = 86，约屏宽 50.6%），且支持玩家在大厅和局内自由调节。
+  const DEFAULT_ANCHOR_X = 86;
+  const ANCHOR_MIN_X = 16;
+  const ANCHOR_MAX_X = 148;
+  const stand = (i, anchorX = DEFAULT_ANCHOR_X) => ({
+    x: clamp(anchorX + [0, -10, -10, -18][i], 8, 160),
+    y: [0, -16, 16, 0][i],
+  });
   const PARRY = { window:15, cooldown:72, gain:20, duration:90, recovery:4 };
   const guardState = () => ({ parryEnd:-1, parryReady:0, parryHit:false, focusEnd:0,
     parries:0, parryBlock:0, parryQi:0 });
-  const member = (index, slot) => ({
-    index, ...stand(slot), hp: CM.heroes[index].base[0], qi: balance.initialQi,
+  const member = (index, slot, anchorX = DEFAULT_ANCHOR_X) => ({
+    index, ...stand(slot, anchorX), hp: CM.heroes[index].base[0], qi: balance.initialQi,
     hit: -10, walk: 0, left: false, ready: 0, invuln: 0, revive: 0, dashAt: 0, swings: 0, hits: 0,
     action: '', strikeAt: 0, span: 0,
     fast: 0, charged: false, pose: -1, plan: CM.defaultPlan(CM.heroes[index]), learned: [],
@@ -1242,11 +1248,13 @@
   }
 
   class Run {
-    constructor(index, emit = () => {}, saved, opening = CM.defaultPlan(CM.heroes[index]), difficulty = 'level1') {
+    constructor(index, emit = () => {}, saved, opening = CM.defaultPlan(CM.heroes[index]), difficulty = 'level1', anchorX = DEFAULT_ANCHOR_X) {
       this.emit = emit;
       this.difficulty = difficultyOf(saved ? saved.difficulty : difficulty);
+      const startAnchor = clamp(Number.isFinite(anchorX) ? anchorX : DEFAULT_ANCHOR_X, ANCHOR_MIN_X, ANCHOR_MAX_X);
       this.s = saved || {
-        active: 0, team: [member(index, 0)], tick: 0, kills: 0, bosses: 0, serial: 0, level: 1, xp: 0, oil: balance.oil,
+        active: 0, team: [member(index, 0, startAnchor)], tick: 0, kills: 0, bosses: 0, serial: 0, level: 1, xp: 0, oil: balance.oil,
+        anchorX: startAnchor,
         spawnAt: 1, troopsResumeAt: 0, escort: false, bossAt: balance.bossPeriod, chiefIndex: 0, bossY: entryY(), lampAt: 8, lamps: [],
         enemies: [], debuts: 0, gold: balance.gold, forgeStones: 0, extraInsight: 0,
         forts: { barricade: 0, ballista: 0, censer: 0 }, fortTimers: { barricade: 0, ballista: 0, censer: 0 },
@@ -1264,6 +1272,7 @@
       };
       const s = this.s;
       s.difficulty = this.difficulty.id;
+      s.anchorX = clamp(Number.isFinite(s.anchorX) ? s.anchorX : startAnchor, ANCHOR_MIN_X, ANCHOR_MAX_X);
       s.troopsResumeAt ??= 0;
       s.forgeStones ??= 0;
       s.extraInsight ??= 0;
@@ -1323,6 +1332,11 @@
     get p() { return this.stats[this.s.team.indexOf(this.h)]; }
     get fee() { return balance['hire' + (this.s.team.length + 1)]; }
     get maxOil() { return balance.oil + (this.s.lampLevel || 0) * 120; }
+    setAnchor(x) {
+      const next = clamp(Math.round(Number(x) || DEFAULT_ANCHOR_X), ANCHOR_MIN_X, ANCHOR_MAX_X);
+      this.s.anchorX = next;
+      return next;
+    }
     relicCount(id) { return this.s.relics?.[id] || 0; }
     martialRank(id) { return this.s.martials?.[id] || 0; }
     get forgeDiscount() { return Math.pow(.8, Math.min(3, this.relicCount('iron_manual'))); }
@@ -1748,7 +1762,7 @@
       if (!h || live(h) || !s.oil || s.gold < cost) return false;
       s.gold -= cost;
       s.reviveBuys = (s.reviveBuys || 0) + 1;
-      Object.assign(h, stand(slot), { hp: this.stats[slot].max, invuln: this.time + 2.5, revive: 0 });
+      Object.assign(h, stand(slot, s.anchorX), { hp: this.stats[slot].max, invuln: this.time + 2.5, revive: 0 });
       this.emit('relight', pos(h), '#8cf7b7');
       this.emit('synergy', pos(h), CM.heroes[h.index].name + ' · 疾速归阵', '#9ef5b8');
       return true;
@@ -1824,7 +1838,7 @@
       const s = this.s;
       if (!CM.heroes[index] || !s.oil || !this.fee || s.gold < this.fee || s.team.some(h => h.index === index)) return false;
       s.gold -= this.fee;
-      const h = member(index, s.team.length);
+      const h = member(index, s.team.length, s.anchorX);
       h.learned = CM.recommend(CM.heroes[index], this.points, h.plan);
       h.skillPoints = Math.floor(s.level / 2);
       this.autoSpendSkillPoint(h);
@@ -3970,7 +3984,7 @@
           });
         }
         if (!live(h) && t >= h.revive) {
-          Object.assign(h, stand(slot), { hp: this.p.max, invuln: t + 2 });
+          Object.assign(h, stand(slot, s.anchorX), { hp: this.p.max, invuln: t + 2 });
           this.emit('relight', pos(h), '#8cf7b7');
           this.emit('message', this.hero.name + '归阵 · 护体两秒');
         }
@@ -4010,23 +4024,24 @@
         s.enemies.sort(closest);
         const reach = this.p.range, id = this.hero.id;
         const ranged = CM.isRanged(this.hero);
-        // 严守关前左侧防线：仅在敌人进入中前场警戒区时迎击，避免追到最右侧刷怪口而看不到大股来敌。
-        const guardMaxX = ranged ? 52 : 68;
-        const engageX = ranged ? 105 : 112;
+        const anchor = clamp(s.anchorX ?? DEFAULT_ANCHOR_X, ANCHOR_MIN_X, ANCHOR_MAX_X);
+        // 围绕玩家设定的初始/阵线站位巡防迎敌，默认稳守战场正中，调整站位后即时跟随。
+        const guardMaxX = ranged ? Math.min(165, Math.max(anchor + 24, 58)) : Math.min(176, Math.max(anchor + 36, 74));
+        const engageX = Math.min(208, Math.max(anchor + 66, 118));
         const target = this.target(reach + (h.strikeAt ? 2 : 0));
         const shouldEngage = target && (
           dist(h, target) <= reach + 4 ||
           target.x <= engageX ||
-          (target.x <= 135 && (foes[target.kind].reach >= 30 || target.boss))
+          (target.x <= Math.min(205, engageX + 26) && (foes[target.kind].reach >= 30 || target.boss))
         );
         const before = pos(h);
         const gap = reach * spacing[id];
         const side = id === 'beggar' ? (h.swings % 2 ? -8 : 8) : id === 'tang' ? (slot % 2 ? 7 : -7) : id === 'emei' ? 6 : 0;
-        const capX = target && foes[target.kind].reach >= reach && target.x <= 135 ? 96 : guardMaxX;
+        const capX = target && foes[target.kind].reach >= reach && target.x <= Math.min(205, engageX + 26) ? Math.min(182, guardMaxX + 28) : guardMaxX;
         const to = shouldEngage ? {
           x: clamp(target.x - gap, 4, capX),
           y: clamp(target.y + side, field.top, field.bottom),
-        } : stand(slot);
+        } : stand(slot, anchor);
         const casting = h.facingUntil > t;
         if (!h.strikeAt && !casting) move(h, to, this.p.walk * STEP, 1);
         push(h, 0);
@@ -4050,5 +4065,6 @@
     difficulties, difficultyOf, difficultyCurve, ROUND_TICKS, shotTypes, zoneTypes, along, wheelPoint,
     DOCK_TIME: balance.dockTime, FLAG_RADIUS: balance.flagRadius, chiefMoves, chiefTactics, chiefChains,
     chiefChainLabel, chainMoveName, phaseOf, PARRY,
+    DEFAULT_ANCHOR_X, ANCHOR_MIN_X, ANCHOR_MAX_X,
   });
 })();
