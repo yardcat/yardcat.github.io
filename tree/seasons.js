@@ -143,13 +143,12 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {
     const near = [];
     const field = [];
     const meteors = weatherId === 'meteor' ? makeMeteors(mobile) : [];
-    // 春季非雪天保留河岸边原有花瓣点缀。
+    // 春天只在地上撒几簇落瓣，立起的野花由草地按景深排布。
     if (!snow && seasonId === 'spring') {
       const count = mobile ? 12 : 18;
       for (let index = 0; index < count; index += 1) {
         const speck = document.createElement('i');
         speck.className = 'season-blossom';
-        speck.textContent = index % 3 ? '✿' : '❀';
         speck.style.setProperty('--x', `${(index * 37 + 5) % 101}%`);
         speck.style.setProperty('--y', `${4 + (index * 7 % 10)}%`);
         field.push(speck);

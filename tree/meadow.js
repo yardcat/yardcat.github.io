@@ -1,3 +1,36 @@
+// 沿河岸、篱笆和石径留出疏密不同的花草。坐标按整幅小院计算，飞絮也从这些位置起飞。
+const verge = [
+  // 横向位置、离地面底边的距离、大小、草穗或花丛。
+  [5, 54, .55, 'plume'], [19, 53, .48], [24, 54, .7, 'plume'],
+  [36, 53, .6], [39, 54, .47, 'plume'], [57, 53, .5], [61, 54, .66, 'plume'],
+  [67, 53, .49], [81, 54, .69, 'plume'], [94, 53, .62],
+  [2, 39, .88, 'plume'], [26, 36, .63], [31, 27, .72, 'plume'], [40, 43, .54],
+  [44, 34, .53], [56, 38, .67, 'plume'], [68, 32, .64], [92, 41, .7, 'plume'],
+  [33, 13, .95], [39, 17, .81, 'plume'], [42, 9, .73], [56, 22, .63],
+  [59, 7, 1.12, 'plume'], [64, 14, .92], [67, 6, .7, 'plume'],
+  [1, 1, 1.28, 'plume'], [31, 1, 1.17, 'plume'], [35, 2, 1.08],
+  [41, 1, .97], [56, 1, .87], [69, 1.6, 1.23], [98, .8, 1.4, 'plume'],
+];
+
+export function plantVerge(layer, template) {
+  const plants = document.createDocumentFragment();
+  const roots = [];
+  for (const [index, [x, bottom, scale, kind = 'blooms']] of verge.entries()) {
+    const sprig = template.content.firstElementChild.cloneNode(true);
+    sprig.style.left = x + '%';
+    sprig.style.bottom = bottom + '%';
+    sprig.style.setProperty('--size', scale);
+    sprig.style.setProperty('--sway-phase', -(index * 1700 % 6000) + 'ms');
+    const delay = x * 11;
+    sprig.style.setProperty('--wind-delay', delay + 'ms');
+    sprig.querySelector('use').setAttribute('href', '#verge-' + kind);
+    plants.append(sprig);
+    roots.push({ x: x / 100, y: 1 - bottom / 100, scale, kind, delay: delay / 1000 });
+  }
+  layer.append(plants);
+  return roots;
+}
+
 // 纹理固定在场景坐标内，只在尺寸或季节变化时生成，滚动和昼夜切换都不重画草地。
 function randomGenerator(seed) {
   return () => {
@@ -59,6 +92,27 @@ export function createMeadowTexture(canvas, scene) {
           const radius = (.35 + random() * .86) * scale;
           ctx.moveTo(px + radius, py);
           ctx.ellipse(px, py, radius, radius * .68, 0, 0, Math.PI * 2);
+        }
+      }
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    // 笔触在远处压扁，近处散开。用同一张底纹承接天光，避免为每一片草叶单独做动画。
+    if (snow) return;
+    for (const color of ['#294629ac', '#fffcb0dc']) {
+      ctx.beginPath();
+      for (let i = 0; i < clusters; i++) {
+        const x = random() * width;
+        const y = random() * height;
+        const size = (.42 + y / height) * (2.2 + random() * 4);
+        for (let j = -1; j <= 1; j++) {
+          const root = x + size * j * .52;
+          const tip = root + (j + .2) * size * .85;
+          const length = size * (.57 + random() * .6);
+          ctx.moveTo(root, y);
+          ctx.quadraticCurveTo(root, y - length * .65, tip, y - length);
+          ctx.lineTo(root + size * .38, y);
         }
       }
       ctx.fillStyle = color;

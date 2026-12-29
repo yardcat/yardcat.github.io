@@ -4,9 +4,9 @@ import { createSceneView } from './scene-motion.js?v=1.0.0';
 import { createLeafLayer } from './leaves.js?v=3.4.0';
 import { createGroundDepth } from './ground-depth.js?v=1.1.0';
 import { createLiuGuard } from './liu-guard.js?v=1.4.2';
-import { createCritters } from './animals.js?v=3.9.3';
+import { createCritters } from './animals.js?v=3.10.0';
 import { createSky } from './sky.js?v=3.1.7';
-import { createFx } from './fx.js?v=3.2.0';
+import { createFx } from './fx.js?v=3.3.0';
 import { createFireworks } from './fireworks.js?v=3.6.1';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
 import { createBarrage } from './barrage.js?v=3.4.12';
@@ -18,9 +18,9 @@ import { createCampfire, createHotpotMeal, createItemEffects } from './item-effe
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.5';
 import { createVisitors } from './visitors.js?v=1.8.10';
 import { mountGardenDebug } from './debug.js?v=3.5.0';
-import { createSeasons } from './seasons.js?v=1.5.0';
+import { createSeasons } from './seasons.js?v=1.5.1';
 import { createRiver } from './river.js?v=1.5.0';
-import { createMeadowTexture } from './meadow.js?v=1.0.2';
+import { createMeadowTexture, plantVerge } from './meadow.js?v=1.1.0';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.23';
 import { createSurvival } from './garden-survival.js?v=2.7.4';
@@ -98,8 +98,9 @@ const sky = createSky(scene, {
 const waterline = document.querySelector('#river-outline');
 const river = createRiver(riverCanvas, scene, sky.state, waterline, sceneView);
 createMeadowTexture(document.querySelector('#meadow-texture'), scene);
+const verge = plantVerge(depthLayer, document.querySelector('#wild-sprig'));
 createRailway(document.querySelector('#railway'));
-const fx = createFx(document.querySelector('#fx-layer'), scene, sky, sceneView);
+const fx = createFx(document.querySelector('#fx-layer'), scene, sky, sceneView, verge);
 const fireworks = createFireworks(document.querySelector('#firework-layer'), scene);
 const identity = createChimeIdentity();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -181,7 +182,7 @@ function ripple(x, y) {
   ring.addEventListener('animationend', () => ring.remove());
 }
 const critters = createCritters(scene, document.querySelector('#critters'), stage, document.querySelector('#perched-bird'), {
-  fx, leaves, ripple, groundDepth,
+  fx, leaves, ripple, groundDepth, verge,
   onPet: id => growthBook.pat(id),
   onPetDetails: id => growthBook.openPet(id),
 });
@@ -1206,6 +1207,7 @@ artwork.addEventListener('animationend', event => {
 
 // 阵风：树轻轻摇动，叶子飘落，小鸟受惊
 leaves.onGust(strength => {
+  fx.gust(strength);
   if (seasons.weather() === 'breeze') {
     river?.gust();
     weatherAudio?.gust(strength);
@@ -1271,7 +1273,7 @@ scene.addEventListener('click', event => {
     fx.burst(x, y, 'star', 14);
     leaves.gust(.8);
   } else {
-    fx.burst(x, y, 'spark', 10);
+    fx.stirGrass(x, y);
   }
 });
 

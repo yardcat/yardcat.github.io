@@ -2,6 +2,7 @@ import { groundDistance, groundScale } from './ground-depth.js?v=1.1.0';
 import { ANIMAL_COPY, GROWTH_COPY } from './garden-copy.mjs?v=1.10.0';
 import { bondStage } from './growth-rules.mjs?v=1.1.0';
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
+import { isRainyWeather } from './season-schedule.mjs?v=1.2.0';
 
 // 碎碎念的间隔：8–20 秒，随机，热闹一点但不至于刷屏。
 const CHATTER_MIN = 8;
@@ -100,7 +101,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
 
   const actions = {
     butterfly(el, a) {
-      if (motion.matches || scene.dataset.period === 'night') {
+      if (motion.matches || !butterfliesOut) {
         pauseAI(a, 1500);
         play(el, 'tilt', 1400);
         return;
@@ -399,7 +400,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
   // 蝴蝶：白天在草地与树周围漫游
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const visitBird = () => {
-    if (!isPaused() && !motion.matches && scene.dataset.period !== 'night') flyBird();
+    if (!isPaused() && !motion.matches && scene.dataset.period !== 'night' && scene.dataset.weather !== 'storm') flyBird();
   };
   setTimeout(visitBird, 2500);
   setInterval(visitBird, 16000);
@@ -410,10 +411,26 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     host.append(el);
     return { el, x: initialBox.width * (.25 + index * .22), y: initialBox.height * (.55 + index * .05), tx: 0, ty: 0, wait: 0, phase: index * 2 };
   });
+  const flowers = (hooks.verge ?? []).filter(root => root.kind === 'blooms' && root.y < .91);
+  let butterfliesOut;
+  function shelterButterflies() {
+    const { weather, period } = scene.dataset;
+    butterfliesOut = period !== 'night' && !scene.hasAttribute('data-snow')
+      && weather !== 'snow' && !isRainyWeather(weather);
+    for (const b of butterflies) b.el.hidden = !butterfliesOut;
+  }
+  new MutationObserver(shelterButterflies).observe(scene, {
+    attributes: true, attributeFilter: ['data-weather', 'data-snow', 'data-period'],
+  });
+  shelterButterflies();
+
   function retarget(b) {
-    b.tx = hostWidth * (.1 + Math.random() * .8);
-    b.ty = hostHeight * (.42 + Math.random() * .42);
-    b.wait = 2 + Math.random() * 3;
+    // 飞一段再寻一簇花，悬停时收小振幅，保留沿途偶尔追蝶的机会。
+    const flower = !b.hover && flowers[Math.floor(Math.random() * flowers.length)];
+    b.hover = Boolean(flower);
+    b.tx = flower ? hostWidth * flower.x - 10 : hostWidth * rand(.1, .9);
+    b.ty = flower ? hostHeight * flower.y - 22 * flower.scale - 12 : hostHeight * rand(.42, .84);
+    b.wait = flower ? rand(5, 8) : rand(2, 5);
   }
 
   function chaseButterfly(agent) {
@@ -580,7 +597,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
     if (agent.kind === 'dog') {
       if (roll < .34) { pickWalk(agent); return; }
       if (roll < .49) { headForProp(agent, 'leaves'); return; }
-      if (roll < .72 && !night) { chaseButterfly(agent); return; }
+      if (roll < .72 && butterfliesOut) { chaseButterfly(agent); return; }
       if (roll < .88) {
         agent.mode = 'pose'; agent.timer = rand(2.8, 3.8); setPose(agent, 'roll');
         hooks.fx?.burst(...center(agent.el), 'spark', 4);
@@ -728,13 +745,15 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
       lastOpacity = butterflyOpacity;
       for (const b of butterflies) b.el.style.opacity = String(butterflyOpacity);
     }
-    if (butterflyOpacity > 0) {
+    if (butterfliesOut && butterflyOpacity > 0) {
       for (const b of butterflies) {
         b.wait -= dt;
         if (b.wait <= 0) retarget(b);
         b.phase += dt * 3;
-        b.x += (b.tx - b.x) * dt * .5 + Math.cos(b.phase * 1.3) * 18 * dt;
-        b.y += (b.ty - b.y) * dt * .5 + Math.sin(b.phase) * 22 * dt;
+        const hover = b.hover && b.wait < 3;
+        const approach = Math.min(hover ? 1.4 : .78, 136 / Math.max(1, Math.hypot(b.tx - b.x, b.ty - b.y)));
+        b.x += ((b.tx - b.x) * approach + Math.cos(b.phase * 1.3) * (hover ? 6 : 18)) * dt;
+        b.y += ((b.ty - b.y) * approach + Math.sin(b.phase) * (hover ? 8 : 22)) * dt;
         b.el.style.transform = `translate(${b.x}px, ${b.y}px) rotate(${Math.sin(b.phase) * 12}deg)`;
       }
     }
@@ -796,6 +815,7 @@ export function createCritters(scene, host, stage, perchedHost, hooks = {}) {
           pickWalk(a);
         }
       } else if (a.mode === 'chase-butterfly' && a.target && hostWidth > 1) {
+        if (!butterfliesOut) { pickWalk(a); continue; }
         const b = a.target;
         const bx = Math.max(8, Math.min(92, (b.x / hostWidth) * 100));
         const by = Math.max(a.area[2], Math.min(a.area[3], ((hostHeight - b.y) / hostHeight) * 100));

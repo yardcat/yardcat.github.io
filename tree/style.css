@@ -140,6 +140,17 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   text-shadow: 0 1px #4c1c28;
 }
 .sky { inset: 0; background: linear-gradient(var(--sky-top), var(--sky-mid) 55%, var(--sky-bot)); }
+/* 山脊挡住了整幅天空下半部，把晨昏的暖色和月夜的蓝光带回地平线。 */
+.sky::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--far-bank-y);
+  background:
+    radial-gradient(ellipse 45% 68% at var(--sun-x) 73%, color-mix(in srgb, var(--sun) calc(var(--sun-o) * 55%), transparent), transparent),
+    linear-gradient(transparent 13%, color-mix(in srgb, var(--sky-mid) 64%, transparent) 52%, var(--sky-bot) 88%);
+  opacity: calc(.9 - var(--night) * .26);
+}
 .sky-flyby { position: absolute; inset: 0; height: 36%; overflow: hidden; pointer-events: none; }
 .sky-flyby-track {
   position: absolute;
@@ -205,23 +216,24 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   transition: opacity .6s ease;
 }
 .scene[data-season="autumn"] .m-autumn-tint { opacity: calc(.42 - var(--night, 0) * .22); }
-.wood-blossom { fill: #f6bfd2; filter: brightness(calc(1 - var(--night, 0) * .38)); }
-.wood-blossom-light { fill: #fff2f6; opacity: calc(.72 - var(--night, 0) * .32); }
-.scene[data-season="summer"] .wood-blossom { fill: #5c9460; }
-.scene[data-season="summer"] .wood-blossom-light { fill: #9ec97f; }
-.scene[data-season="autumn"] .wood-blossom { fill: #d6763c; }
-.scene[data-season="autumn"] .wood-blossom-light { fill: #f5b95b; }
-.scene[data-snow] .wood-blossom { fill: #adc3d6; }
-.scene[data-snow] .wood-blossom-light { fill: #eff7fd; }
-.cottage-window { fill: color-mix(in srgb, #6e5a4e, #ffd87a calc(var(--night, 0) * 95%)); }
-.yard-cabin-svg {
-  left: 19%;
-  bottom: 63.8%;
-  width: clamp(4.6rem, 9.2cqw, 8rem);
-  height: auto;
-  translate: -50% 0;
-  pointer-events: none;
+.wood-blossom { fill: var(--orchard, #f6bfd2); filter: brightness(calc(1 - var(--night, 0) * .38)); }
+.wood-blossom-light { fill: var(--orchard-light, #fff2f6); opacity: calc(.72 - var(--night, 0) * .32); }
+.scene[data-season="summer"] { --orchard: #5c9460; --orchard-light: #9ec97f; }
+.scene[data-season="autumn"] { --orchard: #d6763c; --orchard-light: #f5b95b; }
+.scene[data-snow] { --orchard: #adc3d6; --orchard-light: #eff7fd; }
+.valley-pines { fill: color-mix(in srgb, var(--near) 76%, var(--mid)); opacity: .68; }
+.valley-clouds {
+  fill: var(--mist);
+  opacity: calc(.23 + var(--mist-o) * .32 - var(--night) * .23);
+  animation: valley-clouds 38s ease-in-out infinite alternate;
 }
+@keyframes valley-clouds { from { translate: -4% 0; } to { translate: 5% -2%; } }
+.valley-fields { fill: var(--meadow-a); opacity: calc(.39 - var(--night) * .24); }
+.scene[data-season="autumn"] .valley-fields { fill: #efbe67; }
+.scene[data-snow] .valley-fields { fill: #f0f7ff; opacity: calc(.46 - var(--night) * .3); }
+.scene { --window-light: min(1, calc(var(--night) * 2.6)); }
+.scene[data-period="dusk"] { --window-light: min(1, calc(.23 + var(--night) * 2.6)); }
+.cottage-window { fill: color-mix(in srgb, #705340, #ffe18c calc(var(--window-light) * 100%)); }
 .yard-bridge-svg {
   left: 71.5%;
   bottom: calc(100% - var(--far-bank-y));
@@ -339,16 +351,28 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 
 .scenery-building { filter: brightness(calc(1 - var(--night) * .42)) saturate(.88); }
 .scenery-shadow { fill: #19292346; }
-.scenery-lamplight { fill: url(#scenery-lamplight); opacity: calc(var(--night) * .85); }
+.scenery-lamplight { fill: url(#scenery-lamplight); opacity: var(--window-light); }
 .cabin-smoke {
-  display: var(--cabin-smoke, inline);
+  --smoke-drift: 18px;
   fill: none;
-  stroke: color-mix(in srgb, var(--mist) 65%, transparent);
-  stroke-width: 2.8;
+  stroke: color-mix(in srgb, var(--mist) 75%, #fff6ec);
+  stroke-width: 6;
   stroke-linecap: round;
-  animation: smoke-rise 5s ease-in-out infinite;
+  opacity: calc(.62 - var(--night) * .28);
 }
-@keyframes smoke-rise { 0%, 100% { opacity: .22; translate: 0 0; } 50% { opacity: .58; translate: 2px -3px; } }
+.cabin-smoke use { opacity: .58; animation: smoke-rise 8s -2s ease-in-out infinite; }
+.cabin-smoke use + use { animation-delay: -6s; }
+.cabin-smoke + .cabin-smoke use { animation-delay: -4s; }
+.cabin-smoke + .cabin-smoke use + use { animation-delay: -8s; }
+.scene[data-weather="breeze"] .cabin-smoke { --smoke-drift: 48px; }
+.scene:is([data-weather="rain"], [data-weather="fog"]) .cabin-smoke { opacity: .28; }
+.scene[data-weather="storm"] .cabin-smoke { display: none; }
+@keyframes smoke-rise {
+  0% { opacity: 0; transform: scale(.32, .08); }
+  28% { opacity: .82; transform: skewX(-8deg) scale(.56, .49); }
+  60% { opacity: .54; transform: translate(4px, -9px) skewX(-12deg) scale(.98, .8); }
+  100% { opacity: 0; transform: translate(var(--smoke-drift), -40px) skewX(-18deg) scale(1.5, .86); }
+}
 .railway { left: 0; bottom: calc(100% - var(--far-bank-y) + var(--track-gap)); width: 100%; height: 4px; pointer-events: none; }
 .railway::before {
   content: ""; position: absolute; inset: 0; opacity: calc(.65 - var(--night, 0) * .26);
@@ -437,9 +461,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   opacity: calc(.82 - var(--night) * .34);
   filter: blur(1.15px);
 }
-/* 只摆动倒影，炊烟留在岸上，避免它持续触发整片倒影的滤镜重绘。 */
 .river-reflection {
-  --cabin-smoke: none;
   opacity: calc(.54 + var(--night, 0) * .07);
   filter: url(#river-ripples);
   transform-origin: 0 18px;
@@ -484,6 +506,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   border-radius: inherit;
   /* 统一主光源在银杏树顶洒下柔和暖池，两侧前景略收暗影拉出景深与焦点。 */
   background:
+    linear-gradient(165deg, rgba(23, 36, 78, calc(.1 * var(--night))), rgba(22, 32, 72, calc(.48 * var(--night)))),
     radial-gradient(ellipse 46% 38% at 49% 16%, rgba(255, 246, 204, calc(.44 - var(--night, 0) * .16)), transparent 68%),
     radial-gradient(ellipse 26% 18% at 49% 15%, rgba(56, 82, 48, calc(.14 + var(--night, 0) * .08)), transparent 70%),
     radial-gradient(ellipse 28% 42% at 14% 26%, rgba(217, 235, 176, calc(.26 - var(--night, 0) * .18)), transparent 70%),
@@ -493,15 +516,30 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 /* 天空鸟群、河面睡莲、草地石径、野花雏菊 */
 .sky-birds {
-  top: clamp(2.1rem, 8.5%, 4.8rem);
-  left: 11%;
+  top: 13%;
+  left: 18%;
   width: clamp(4.2rem, 9.5cqw, 8.2rem);
-  color: color-mix(in srgb, #536978, #c8d8f0 calc(var(--night, 0) * 65%));
-  opacity: calc(.68 - var(--night, 0) * .4);
+  color: color-mix(in srgb, #445663, var(--mid) 20%);
+  opacity: calc(.76 * var(--day));
   pointer-events: none;
-  animation: birds-glide 38s ease-in-out infinite alternate;
+  animation: birds-glide 46s -16s linear infinite;
 }
-@keyframes birds-glide { from { translate: -1.5rem 0; } to { translate: 5rem -.8rem; } }
+.sky-birds g use + use { animation: valley-wingbeat 4.8s ease-in-out infinite; }
+.sky-birds g:nth-of-type(2) use + use { animation-delay: -.36s; }
+.sky-birds g:nth-of-type(3) use + use { animation-delay: -.72s; }
+.scene:is([data-period="night"], [data-weather="storm"], [data-weather="snow"]) .sky-birds { display: none; }
+.scene:is([data-weather="rain"], [data-weather="fog"]) .sky-birds { opacity: calc(.28 * var(--day)); }
+@keyframes valley-wingbeat {
+  0%, 18%, 36% { transform: scaleY(.95); }
+  9%, 27% { transform: scaleY(-.66); }
+  48%, 87% { transform: scaleY(.33); }
+}
+@keyframes birds-glide {
+  0% { translate: -35cqw 1rem; }
+  32% { translate: 7cqw -1.2rem; }
+  62% { translate: 46cqw .7rem; }
+  100% { translate: 95cqw -1.6rem; }
+}
 .scenery-fence { filter: brightness(calc(1 - var(--night, 0) * .44)); }
 .river-lotus {
   pointer-events: none;
@@ -522,35 +560,64 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 .scene[data-snow] .yard-stone-path,
 .house-iso-viewport[data-season="winter"] .hr-stones { --stone-face: #edf4f9; --stone-edge: #abb9c8; }
-.yard-flora {
-  position: absolute;
-  inset: auto 0 0;
-  height: 52%;
-  pointer-events: none;
-  --yf-a: #ffadc0;
-  --yf-b: #fff3b8;
+.wild-sprig {
+  --flower-a: #ffa6bd;
+  --flower-b: #fff3dc;
+  --grass-shade: #557d46;
+  --grass-tip: #96bb50;
+  --grass-ear: #e5eeae;
+  --bend: -7deg;
+  width: calc(clamp(2.6rem, 5.7cqw, 5.4rem) * var(--size));
+  height: auto;
+  overflow: visible;
+  translate: -50% 9.6%;
+  filter: brightness(calc(1 - var(--night) * .36));
 }
-.scene[data-season="summer"] .yard-flora { --yf-a: #ffe070; --yf-b: #ffffff; }
-.scene[data-season="autumn"] .yard-flora { --yf-a: #f29d5e; --yf-b: #ffe18d; }
-.scene[data-snow] .yard-flora { opacity: .18; }
-.yf-cluster {
-  position: absolute;
-  left: var(--x);
-  bottom: var(--y);
-  width: 1.4rem;
-  height: .75rem;
-  filter: brightness(calc(1 - var(--night, 0) * .3));
+.scene[data-season="summer"] .wild-sprig {
+  --flower-a: #fffef2;
+  --flower-b: #ffdb57;
+  --grass-shade: #347351;
+  --grass-tip: #8ebc53;
+  --grass-ear: #fff8cf;
 }
-.yf-cluster::before, .yf-cluster::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  background: var(--yf-a);
-  box-shadow: .48rem .14rem 0 0 var(--yf-b), -.34rem .2rem 0 -.04rem var(--yf-b);
+.scene[data-season="autumn"] .wild-sprig {
+  --flower-a: #ee8244;
+  --flower-b: #fff4ba;
+  --grass-shade: #916139;
+  --grass-tip: #db9b42;
+  --grass-ear: #ffe7ab;
 }
-.yf-cluster::before { width: .44rem; height: .44rem; left: .4rem; top: 0; }
-.yf-cluster::after { width: .32rem; height: .32rem; left: .82rem; top: .22rem; background: #6b9e56; box-shadow: -.65rem .1rem 0 .02rem #5b8c48; }
-.yf-cluster.is-alt::before { background: var(--yf-b); box-shadow: .42rem .18rem 0 0 var(--yf-a); }
+.scene[data-snow] .wild-sprig {
+  --petals: none;
+  --grass-shade: #7e7064;
+  --grass-tip: #a89e83;
+  --grass-ear: #edf7ff;
+}
+.scene[data-weather="breeze"] .wild-sprig { --bend: -16deg; }
+.scene[data-weather="storm"] .wild-sprig { --bend: 23deg; }
+.scene:is([data-weather="rain"], [data-weather="storm"]) .wild-sprig {
+  filter: brightness(calc(.9 - var(--night) * .36)) saturate(.82);
+}
+/* 只摆动根点上方的枝叶，阴影和参与遮挡排序的外框保持静止。 */
+.wild-sprig > g, .wild-sprig > g > use {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.wild-sprig > g > use { animation: verge-sway 6.4s var(--sway-phase) ease-in-out infinite; }
+.wild-sprig:nth-of-type(3n) > g > use { scale: -.89 .86; }
+.wild-sprig:nth-of-type(4n) > g > use { scale: 1.12 .8; }
+.scene-depth.is-breeze .wild-sprig > g { animation: verge-gust 1.45s var(--wind-delay) ease-in-out; }
+@keyframes verge-sway {
+  0%, 100% { transform: skewX(4deg); }
+  39% { transform: skewX(var(--bend)); }
+  60% { transform: skewX(-2deg); }
+  75% { transform: skewX(var(--bend)); }
+}
+@keyframes verge-gust {
+  32% { transform: skewX(-24deg) scaleY(.92); }
+  62% { transform: skewX(7deg); }
+  82% { transform: skewX(-6deg); }
+}
 .yf-mushroom {
   position: absolute;
   left: var(--x);
@@ -796,8 +863,17 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   stroke-linejoin: round;
   filter: drop-shadow(0 0 1px rgba(132, 168, 200, .34));
 }
-.season-blossom { bottom: var(--y); color: #f4c4d9; font: 650 clamp(.75rem, 2.4vw, 1.15rem) var(--serif); text-shadow: 0 1px 2px #49664788; }
-.season-blossom:nth-child(3n) { color: #fff1ce; }
+.season-blossom {
+  bottom: var(--y);
+  color: #ffd6dd;
+  width: .54rem;
+  height: .31rem;
+  border-radius: 80% 10% 80% 25%;
+  background: currentColor;
+  box-shadow: -.64rem -.26rem 0 -.04rem #ffefdf, .34rem -.44rem 0 -.05rem #ffabc1;
+  opacity: calc(.9 - var(--night) * .4);
+}
+.season-blossom:nth-child(3n) { color: #fff1ce; scale: -.77 .85; }
 .season-field .season-flake.is-mid::after {
   content: "";
   position: absolute;
@@ -1121,13 +1197,13 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   95% { opacity: .34; }
 }
 
-.scene[data-weather="breeze"] :is(.grass-tufts i, .yf-cluster) {
+.scene[data-weather="breeze"] .grass-tufts i {
   transform-origin: 50% 100%;
   animation: grass-bend 3.8s ease-in-out infinite;
   animation-delay: var(--breeze-offset, 0s);
 }
-.scene[data-weather="breeze"] :is(.grass-tufts i, .yf-cluster):nth-child(even) { --breeze-offset: -1.6s; }
-.scene[data-weather="breeze"] :is(.grass-tufts i, .yf-cluster):nth-child(3n) { --breeze-offset: -2.5s; }
+.scene[data-weather="breeze"] .grass-tufts i:nth-child(even) { --breeze-offset: -1.6s; }
+.scene[data-weather="breeze"] .grass-tufts i:nth-child(3n) { --breeze-offset: -2.5s; }
 .scene[data-weather="breeze"] .corner-bough {
   transform-origin: left top;
   animation: bough-sway 5.2s ease-in-out infinite alternate;
@@ -1550,6 +1626,19 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   --season-tone: none;
 }
 .stars { inset: 0 0 64% 0; opacity: var(--night); }
+.stars::before {
+  content: "";
+  position: absolute;
+  inset: -28% -5%;
+  rotate: -12deg;
+  background:
+    radial-gradient(ellipse 16% 10% at 59% 42%, #c5ecff24, transparent),
+    radial-gradient(ellipse 25% 19% at 41% 50%, #86dbff2e, transparent),
+    radial-gradient(ellipse 60% 21% at 50% 45%, #9f93ec57, transparent),
+    radial-gradient(ellipse 76% 9% at 62% 51%, #ccbdfc30, transparent);
+}
+.star:nth-child(4n) { box-shadow: 0 0 5px #dbeaff, .6rem .3rem 0 #d5dcff7a, 1.5rem -.6rem 0 #fff8, -.56rem .76rem 0 #ffecda8c; }
+.star:nth-child(7n) { box-shadow: 0 0 7px 1px #f2da9c, -.9rem -.82rem 0 #c5dfff9e, 2.4rem .72rem 0 #e6eaffab; }
 .star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px #fff; animation: twinkle 3s ease-in-out infinite alternate; }
 .scene:not([data-period="night"]):not([data-period="dusk"]) .star { animation: none; }
 @keyframes twinkle { from { opacity: .25; scale: .7; } to { opacity: 1; scale: 1.3; } }
@@ -7054,7 +7143,9 @@ html:is(.mahjong-launch, .garden-page).mahjong-open, html.mahjong-open body {
   /* 移动端节能降发热：关掉实时 SVG feTurbulence 倒影滤镜和常驻高消耗装饰动画，
      并收敛全局 backdrop-filter 半径，避免小屏 GPU 持续过热耗电。 */
   .river-reflection { filter: none; animation: none; opacity: .42; }
-  .sun, .star, .mist, .sky-birds { animation: none; }
+  .sun, .star, .mist { animation: none; }
+  /* 手机上仅部分花丛常驻轻摆，阵风来时仍沿整片草地传递。 */
+  .wild-sprig:not(:nth-of-type(3n)) > g > use { animation: none; }
   .garden-page {
     --ios-blur: blur(10px) saturate(145%);
     --ios-blur-pill: blur(8px) saturate(135%);

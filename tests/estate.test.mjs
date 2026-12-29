@@ -203,18 +203,25 @@ test('estate: 神秘商人按轮出售，每件只能买一次', async () => {
   assert.match(notOffered.body.error, /没有带这件宝物/);
 });
 
-test('estate: 菜圃升级后新种的作物按缩短后的时间成熟', async () => {
-  const { kv, current } = await syncWithCoins(5000);
-  for (let i = 0; i < 2; i += 1) {
-    const up = await act(kv, current, { op: 'upgrade', id: 'farm' });
-    assert.equal(up.status, 200);
-  }
-  const planted = await callTreasure(kv, { action: 'farm', revision: current.revision, item: { op: 'plant', slot: 0, crop: 'wheat' } });
-  assert.equal(planted.status, 200);
-  const plot = planted.body.treasure.growth.farm.plots[0];
-  assert.equal(plot.crop, 'wheat');
-  assert.equal(plot.readyAt - plot.plantedAt, Math.round(10 * 60000 * (1 - upgradeSpeed(3))));
-});
+// 播种当天的雨会自动浇水，固定两个北京时间的正午，避免测试结果跟着运行日期变化。
+for (const [day, rainy] of [['2026-12-28', false], ['2026-12-29', true]]) {
+  test(`estate: 菜圃升级后新种的作物按缩短后的时间成熟（${rainy ? '雨天自动浇水' : '晴天'}）`, async t => {
+    const now = Date.parse(day + 'T12:00:00+08:00');
+    t.mock.method(Date, 'now', () => now);
+    const { kv, current } = await syncWithCoins(5000);
+    for (let i = 0; i < 2; i += 1) {
+      const up = await act(kv, current, { op: 'upgrade', id: 'farm' });
+      assert.equal(up.status, 200);
+    }
+    const planted = await callTreasure(kv, { action: 'farm', revision: current.revision, item: { op: 'plant', slot: 0, crop: 'wheat' } });
+    assert.equal(planted.status, 200);
+    const plot = planted.body.treasure.growth.farm.plots[0];
+    assert.equal(plot.crop, 'wheat');
+    assert.equal(Boolean(plot.byRain), rainy);
+    const upgradedMs = Math.round(10 * 60000 * (1 - upgradeSpeed(3)));
+    assert.equal(plot.readyAt - plot.plantedAt, rainy ? Math.round(upgradedMs * .75) : upgradedMs);
+  });
+}
 
 test('estate: 缺少操作参数时返回 400，未知操作返回中文提示', async () => {
   const { kv, current } = await syncWithCoins(100);

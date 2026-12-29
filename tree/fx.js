@@ -1,5 +1,7 @@
 ﻿// 氛围粒子：萤火虫、日间光尘、点击迸发的爱心/星星/水滴、流星
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
+import { isRainyWeather } from './season-schedule.mjs?v=1.2.0';
+import { cherryPalette, leafPalettes, paintCherryPetal, paintGinkgoLeaf } from './tree-art.js?v=3.4.1';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const PRISM = ['#ff9ec7', '#ffdd81', '#8cf3de', '#91ceff', '#c4abff'];
@@ -37,7 +39,30 @@ function star(context, x, y, s, rotation) {
   context.fill();
 }
 
-export function createFx(canvas, scene, sky, view) {
+// 细梗始终垂在绒伞下面，随横风轻摆。
+function dandelion(ctx, x, y, size, lean) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(lean);
+  ctx.scale(size / 8, size / 8);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#fffde4';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(-1, 3, 1, 8);
+  for (let i = -3; i <= 3; i++) {
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(i * 2, -1, i * 2.3, -6 + i * i * .36);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#95653c';
+  ctx.beginPath();
+  ctx.ellipse(1.5, 8.5, .9, 2.1, -.46, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function createFx(canvas, scene, sky, view, verge = []) {
   const context = canvas.getContext('2d');
   const frames = createFrameClock(30);
   const flyGlow = makeGlowSprite('190,255,120');
@@ -50,11 +75,12 @@ export function createFx(canvas, scene, sky, view) {
   let frameId = 0;
   let clock = 0;
   const particles = [];
+  const drift = [];
+  let gustAt = -Infinity;
+  let gustStrength = 0;
 
   const rand = (a, b) => a + Math.random() * (b - a);
-  const flies = Array.from({ length: 18 }, () => ({
-    x: Math.random(), y: rand(.48, .92), vx: 0, vy: 0, phase: Math.random() * 6.28, speed: rand(.6, 1.4),
-  }));
+  const flies = verge.map(root => ({ ...root, phase: rand(0, 6.28), speed: rand(.56, 1.24) }));
   const motes = Array.from({ length: 14 }, (_, i) => ({
     x: Math.random(), y: Math.random(), size: rand(1, 2.6), speed: rand(.004, .012), phase: Math.random() * 6.28,
     color: PRISM[i % PRISM.length],
@@ -115,7 +141,7 @@ export function createFx(canvas, scene, sky, view) {
   function meteor() {
     if (sky.state.night < .8 || isPaused() || motion.matches) return;
     // 流星雨有自己的星轨和倒影，雾和落雪也会遮住远天的偶发流星。
-    if (['meteor', 'fog', 'snow'].includes(scene.dataset.weather)) return;
+    if (['meteor', 'fog', 'snow'].includes(scene.dataset.weather) || isRainyWeather(scene.dataset.weather)) return;
     const el = document.createElement('i');
     el.className = 'meteor';
     el.style.left = `${rand(10, 70)}%`;
@@ -147,6 +173,120 @@ export function createFx(canvas, scene, sky, view) {
     context.globalAlpha = 1;
   }
 
+  function grassKind() {
+    const { season, weather } = scene.dataset;
+    if (isRainyWeather(weather)) return 'dew';
+    if (scene.hasAttribute('data-snow') || weather === 'snow') return 'frost';
+    if (sky.state.night > .45) return 'firefly';
+    return season === 'spring' ? 'petal' : season === 'autumn' ? 'leaf' : 'seed';
+  }
+
+  function scatter(kind, x, y, count, delay = 0) {
+    const wet = kind === 'dew';
+    for (let i = 0; i < count; i++) {
+      // 点击时左右散开，越过落点上方的「放置」按钮，阵风则从花丛顺势卷起。
+      const reach = delay ? rand(-26, 26) : (i % 2 ? -1 : 1) * rand(32, 78);
+      if (drift.length >= 36) drift.shift();
+      drift.push({
+        kind, x: x + rand(-9, 9), y, age: -delay - rand(0, .18),
+        duration: wet ? rand(.55, 1.05) : rand(2.6, 4.7),
+        reach, rise: rand(.6, 1.25) * (wet ? 32 : 83),
+        angle: rand(0, 6.28), turn: rand(-2, 2), size: rand(5, 9),
+        color: (kind === 'petal' ? cherryPalette : leafPalettes.fruiting)[2 + i % 3],
+      });
+    }
+  }
+
+  function stirGrass(x, y) {
+    if (motion.matches || isPaused()) return;
+    scatter(grassKind(), x, y, 8);
+  }
+
+  function gust(strength) {
+    if (motion.matches || isPaused()) return;
+    gustAt = clock;
+    gustStrength = strength;
+    const kind = grassKind();
+    for (let i = Math.floor(Math.random() * 4); i < verge.length; i += 4) {
+      const root = verge[i];
+      const x = root.x * width;
+      if (x < view.left - 60 || x > view.right + 60) continue;
+      // 与花茎从左到右的延迟一致，靠近弯腰的顶点时才松开花瓣和露珠。
+      scatter(kind, x, root.y * height - 18 * root.scale, 2, root.delay + .32);
+    }
+  }
+
+  function firefly(x, y, alpha, fog) {
+    drawGlow(x, y, fog ? 22 : 14, flyGlow, alpha * (fog ? .26 : .55));
+    context.globalAlpha = alpha * (fog ? .5 : 1);
+    context.fillStyle = '#ffffc8';
+    context.beginPath();
+    context.arc(x, y, 1.6, 0, 6.28);
+    context.fill();
+    context.globalAlpha = 1;
+  }
+
+  function drawGrass(dt, weather) {
+    const kind = grassKind();
+    const fog = weather === 'fog';
+    const wind = (weather === 'breeze' ? 27 : 7) + 62 * gustStrength * Math.exp((gustAt - clock) * .92);
+    // 萤火在花丛和水边缓缓盘旋。晨露和雨珠只在叶尖偶尔闪一下。
+    if (kind === 'firefly' || kind === 'dew' || sky.state.period === 'morning') {
+      for (const fly of flies) {
+        const cx = fly.x * width;
+        if (cx < offset - 80 || cx > offset + sliceWidth + 80) continue;
+        const t = clock * fly.speed + fly.phase;
+        if (kind === 'firefly') {
+          const x = cx + 38 * Math.sin(t) + 16 * Math.sin(t * .47);
+          const y = fly.y * height - 36 + 17 * Math.sin(t * 1.6) + 14 * Math.cos(t * .79);
+          const blink = (.5 + .5 * Math.sin(t * 2.2)) ** 2;
+          firefly(x, y, Math.min(1, (sky.state.night - .45) * 3) * (.08 + .92 * blink), fog);
+        } else if (kind !== 'frost') {
+          const shine = Math.max(0, Math.sin(t)) ** 32;
+          drawGlint(cx + 5, fly.y * height - fly.scale * 12, 4.5 * shine, '#efffff', shine * .85);
+        }
+      }
+    }
+
+    for (let i = drift.length - 1; i >= 0; i--) {
+      const p = drift[i];
+      p.age += dt;
+      if (p.age >= p.duration || p.kind !== kind) { drift.splice(i, 1); continue; }
+      if (p.age < 0) continue;
+      const t = p.age / p.duration;
+      const arc = 4 * t * (1 - t);
+      const sway = Math.sin(p.age * 2.6 + p.angle);
+      const light = kind === 'firefly' || kind === 'seed';
+      if (kind !== 'dew') p.x += wind * dt;
+      const x = p.x + p.reach * (1 - (1 - t) ** 3) + (kind === 'dew' ? 0 : arc * sway * 11);
+      if (x < offset - 24 || x > offset + sliceWidth + 24) continue;
+      const y = p.y - p.rise * (light ? t + arc * .42 : arc);
+      const alpha = Math.min(1, t * 12, (1 - t) * 4);
+      if (kind === 'firefly') {
+        firefly(x, y, alpha * (.72 + .28 * sway), fog);
+      } else if (kind === 'frost') {
+        drawGlint(x, y, p.size * (.62 + .27 * sway), '#d5f6ff', alpha);
+      } else if (kind === 'dew') {
+        drawGlow(x, y, p.size, sparkGlow, alpha * .28);
+        drawGlint(x, y, p.size * .55, '#dffbff', alpha);
+      } else {
+        // 花瓣和种子用原色覆盖，避免叠加发光把粉色和金色都漂成白色。
+        context.save();
+        context.globalCompositeOperation = 'source-over';
+        context.globalAlpha = alpha * (fog ? .56 : .94);
+        if (kind === 'seed') dandelion(context, x, y, p.size, .28 + .53 * sway);
+        else {
+          context.translate(x, y);
+          context.rotate(p.angle + p.age * p.turn);
+          context.scale(1, .3 + .7 * Math.abs(sway));
+          const paint = kind === 'petal' ? paintCherryPetal : paintGinkgoLeaf;
+          paint(context, 0, 0, p.size, 0, p.color);
+        }
+        context.restore();
+      }
+    }
+  }
+
   function frame(now) {
     frameId = requestAnimationFrame(frame);
     const elapsed = frames.tick(now, particles.length ? 60 : 30);
@@ -159,28 +299,7 @@ export function createFx(canvas, scene, sky, view) {
     const night = sky.state.night;
     const weather = scene.dataset.weather;
     const fog = weather === 'fog';
-    if (night > .25 && weather !== 'snow') {
-      // 随机游走和阻尼按经过的时间换算，切换帧率时保持萤火虫原来的活动范围。
-      const noise = Math.sqrt(dt / 20);
-      const drag = Math.pow(.985, dt * 20);
-      for (const fly of flies) {
-        fly.vx += (Math.random() - .5) * .5 * noise * fly.speed;
-        fly.vy += (Math.random() - .5) * .35 * noise * fly.speed;
-        fly.vx *= drag; fly.vy *= drag;
-        fly.x += fly.vx * dt * 3;
-        fly.y += fly.vy * dt * 3;
-        if (fly.x < -.02) fly.x = 1.02; if (fly.x > 1.02) fly.x = -.02;
-        if (fly.y < .4) fly.vy += dt * .3; if (fly.y > .95) fly.vy -= dt * .3;
-        if (fly.x * width < offset - 14 || fly.x * width > offset + sliceWidth + 14) continue;
-        const blink = Math.max(0, Math.sin(clock * fly.speed * 2 + fly.phase));
-        const alpha = Math.min(1, (night - .2) * 1.4) * (.15 + blink * .85);
-        drawGlow(fly.x * width, fly.y * height, fog ? 22 : 14, flyGlow, alpha * (fog ? .26 : .55));
-        context.fillStyle = `rgba(255,255,200,${alpha * (fog ? .5 : 1)})`;
-        context.beginPath();
-        context.arc(fly.x * width, fly.y * height, 1.6, 0, 6.28);
-        context.fill();
-      }
-    }
+    drawGrass(dt, weather);
     const day = 1 - night;
     if (weather === 'snow') {
       // 复用光尘的位置作雪地晶光，雪天不再同时出现暖色光尘和萤火虫。
@@ -190,7 +309,7 @@ export function createFx(canvas, scene, sky, view) {
         const pulse = Math.max(0, Math.sin(clock * 1.7 + mote.phase)) ** 8;
         drawGlint(x, height * (.48 + mote.y * .49), (2 + mote.size) * pulse, '#d5f6ff', pulse * .78);
       }
-    } else if (day > .05 && !fog) {
+    } else if (day > .05 && !fog && !isRainyWeather(weather)) {
       const rainbow = weather === 'rainbow';
       const drift = weather === 'breeze' ? .045 : .004;
       if (rainbow) context.globalCompositeOperation = 'source-over';
@@ -249,6 +368,8 @@ export function createFx(canvas, scene, sky, view) {
     frames.reset();
     if (motion.matches) {
       particles.length = 0;
+      drift.length = 0;
+      gustAt = -Infinity;
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, canvas.width, canvas.height);
       return;
@@ -263,6 +384,6 @@ export function createFx(canvas, scene, sky, view) {
   motion.addEventListener('change', refresh);
   resize();
   refresh();
-  return { burst };
+  return { burst, gust, stirGrass };
 }
 
