@@ -3,7 +3,7 @@
   'use strict';
   const CM = globalThis.ChangMing;
   const { heroes, balance, foes, PARRY } = CM;
-  const defaults = { version: 3 };
+  const defaults = { version: 4 };
   const groups = [];
   const entries = [];
   const num = (label,min,max,step=1) => ({label,min,max,step});
@@ -35,7 +35,8 @@
   });
   rules('drops','击败奖励','击败轻兵也计入连斩。军旗和幻影不发奖励。',balance,{
     lightGold:num('轻兵 · 两',0,999), troopGold:num('普通兵 · 两',0,999), eliteGold:num('精英 · 两',0,999),
-    chiefGold:num('首领 · 两',0,9999), chainGold:num('每十连斩 · 两',0,999), chiefOil:num('击退首领添油',0,9999),
+    chiefGold:num('首领 · 两',0,9999), chainGold:num('每十连斩 · 两',0,999), chainOil:num('每十连斩添油',0,9999),
+    chiefOil:num('击退首领添油',0,9999),
   });
   rules('combat','伤害与成长','威力、射程与招式范围随等级与神兵同步成长。承伤倍率在扣除防御后生效。',balance,{
     xpBase:num('1 级升级基础经验',1,500), xpStep:num('每级经验线性增量',0,200), xpCurve:num('升级经验曲率',0,20,.05),
@@ -49,7 +50,7 @@
   rules('waves','首领与补给','阶段阈值按剩余气血计算。进入第三阶段时，调息累计缩短两次。',balance,{
     bossPeriod:seconds('首领间隔',10,600,1), troopPause:seconds('首领登场后增援暂停',0,60,1), phase2:num('第二阶段 · %',2,99), phase3:num('第三阶段 · %',1,98),
     phaseHaste:num('每阶段调息缩短 · %',0,40), breakTime:seconds('打断僵直'), flagRadius:num('军旗鼓舞半径',1,150),
-    lampPeriod:seconds('河灯间隔',3,180,1), lampOil:num('接灯添油',0,9999), dockTime:seconds('渡船靠岸',.5),
+    dockTime:seconds('渡船靠岸',.5),
   });
   rules('qi','真气与绝技','实际收益受到星图加成和 100 点上限约束。',balance,{
     passiveQi:num('每秒回气',0,100,.1), attackQi:num('普攻回气',0,100,.1), breakQi:num('破招回气',0,100),
@@ -184,7 +185,16 @@
     }
     return issues;
   }
+  function upgradeSupply(data) {
+    if (!object(data.rules?.waves) || !object(data.rules?.drops)) return data;
+    const waves={...data.rules.waves};
+    delete waves.lampPeriod;
+    delete waves.lampOil;
+    const drops={chainOil:defaults.rules.drops.chainOil,...data.rules.drops};
+    return {...data,version:defaults.version,rules:{...data.rules,waves,drops}};
+  }
   function upgrade(data) {
+    if (data?.version===3) return upgradeSupply(data);
     if (data?.version!==1 || !object(data.difficulties)) return data;
     const old=data.difficulties;
     const anchors=['easy','normal','hard','extreme'].map(id=>old[id]);
@@ -203,7 +213,7 @@
     addDefaults('rules','combat','dashRange');
     addDefaults('rules','waves','troopPause');
     for (const key of Object.keys(defaults.troops)) addDefaults('troops',key,'aggro');
-    return {...data,difficulties:levels,version:defaults.version};
+    return upgradeSupply({...data,difficulties:levels});
   }
   function apply(data,slot) {
     const issues=validate(data);

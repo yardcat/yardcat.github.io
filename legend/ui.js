@@ -61,7 +61,8 @@
     const team = run.s.team;
     const totalPoints = () => preview ? CM.limit : run.points;
     const modes = team.map(h => h.plan);
-    const drafts = team.map(h => preview ? CM.recommend(CM.heroes[h.index], totalPoints(), h.plan) : h.learned.slice());
+    const preferred = team.map(h => h.schoolStyle || '');
+    const drafts = team.map((h, i) => preview ? CM.recommend(CM.heroes[h.index], totalPoints(), h.plan, [], preferred[i]) : h.learned.slice());
     const history = team.map(() => []);
     const goals = ['清群与连锁', '会心与破甲', '护身与控场', '逐点修行'];
     let slot = run.s.active, selected = 0;
@@ -113,10 +114,17 @@
       const colors = palettes[h.id] || ['#82dcce', '#ffbc77', '#b7b6ff'];
       const { seen, bought, steps, next, valid } = plan();
       const mode = modes[slot], core = CM.priorities(h, mode);
-      const milestone = core.find(n => !seen.includes(n.id));
+      const choice = h.schoolStyles.find(style => style.id === preferred[slot]);
+      const used = CM.activeStyle(h, seen, preferred[slot]);
+      const milestone = mode !== CM.manual && choice && !seen.includes(choice.node) ? h.nodes[choice.node] : core.find(n => !seen.includes(n.id));
       const cost = milestone ? CM.route(h, seen, milestone.id).length : 0;
-      const projected = cost && total + cost <= maxCap ? CM.recommend(h, total + cost, mode, seen).slice(total) : [];
+      const projected = cost && total + cost <= maxCap ? CM.recommend(h, total + cost, mode, seen, preferred[slot]).slice(total) : [];
       const previewSteps = selected ? steps : projected;
+      const affected = bought ? [selected] : steps;
+      const relicLinks = CM.relicCatalog.filter(r => r.star && run.relicCount(r.id)).flatMap(r => {
+        const amount = affected.reduce((sum, id) => sum + (h.nodes[id].mods?.[r.star] || 0), 0);
+        return amount ? [`<small class="star-relic" style="--relic:${r.color}">${r.name} · ${CM.describe({[r.star]:bought?-amount:amount})}</small>`] : [];
+      }).join('');
       const active = [0, ...seen];
       const lit = selected ? [0, ...next] : [...active, ...previewSteps];
       badge.textContent = h.school + ' · ' + h.constellation.title;
@@ -133,7 +141,7 @@
         const key = n.type === 'key', minor = n.type === 'minor', major = n.type === 'major';
         const radius = !n.id ? 46 : key ? 35 : major ? 29 : minor ? 19 : 24;
         const on = active.includes(n.id), available = n.links.some(id => active.includes(id));
-        const title = !n.id ? h.school : key ? h.branches[n.branch].name : major ? '心' : n.name[0];
+        const title = !n.id ? h.school : key ? h.branches[n.branch].name : n.schoolStyle ? '式' : major ? '心' : n.name[0];
         // 智能外摆标签：上方星点名称放节点上方，下方星点放下方，彻底避免压住相邻星点。
         const labelAbove = n.y < -80;
         const labelY = labelAbove ? -(radius + 17) : (radius + 21);
@@ -150,6 +158,21 @@
       const p = CM.attributes(h, seen, run.s.level, member.weaponLevel || 0, member.weaponPath ?? -1, member.weaponSubPath ?? -1, member.gear || null, run.s.martials || null, run.s.adventureMods || null);
       const pathsHtml = core.map(n => `<button data-focus="${n.id}" class="${seen.includes(n.id) ? 'lit' : ''}">${seen.includes(n.id) ? '✓' : ''}${n.name}</button>`).join(' → ');
       const targetHtml = projected.length ? `<button class="next-node" data-focus="${milestone.id}">再升 ${cost} 级 · ${milestone.name}</button>` : '';
+      const stylesHtml = h.schoolStyles.map(style => {
+        const lit = seen.includes(style.node), active = used?.id === style.id;
+        const picked = choice?.id === style.id;
+        const left = CM.route(h, seen, style.node).length;
+        const label = picked ? (lit ? '已主修' : '主修目标') : lit ? '主修此路' : mode === CM.manual ? '选为目标' : '按此修行';
+        const relic = style.relic, owned = run.relicCount(relic.id);
+        return `<article class="school-path${active ? ' active' : ''}" style="--route:${colors[h.nodes[style.node].branch]}">
+          <div class="row spread"><strong>${style.name}</strong><small>${active ? '当前招式' : lit ? '已习得' : `需 ${left} 点`}</small></div>
+          <p><b>${'ASDE'[style.slot]} · ${style.skillName}</b> ${style.tip}</p>
+          <small class="school-path-relic">${relic.name} ${owned ? '· 已获得' : ''} · ${relic.tip}</small>
+          <div class="row spread"><button class="text-btn" data-focus="${style.node}">${h.nodes[style.node].name} ${CM.icon('next')}</button>
+            <button class="${picked ? 'outlined' : 'primary'}" data-school-style="${style.id}" ${picked ? 'disabled' : ''}>${label}</button></div>
+        </article>`;
+      }).join('');
+      const inNode = h.schoolStyles.find(style => style.node === selected);
       const actionText = valid ? bought ? '退回 1 点' : `投入 ${steps.length} 点` : bought ? '请先退回相连支路' : `还差 ${next.length - total} 点`;
       const extraBought = run.s.extraInsight || 0;
       const insightFee = CM.insightCost(extraBought);
@@ -159,13 +182,16 @@
       info.innerHTML = `<div class="row spread"><h3>${h.name} <small class="star-tag">${h.constellation.title}</small></h3><span class="insight">悟性 ${total - seen.length} / ${total}</span></div>
         ${!preview ? `<div class="row spread insight-row"><small>存银 ${run.s.gold} 两 · 顿悟 ${extraBought}/${CM.MAX_EXTRA_INSIGHT}</small>${insightBtn}</div>` : ''}
         <div class="statline">气血 ${p.max} · 防御 ${p.def} · 威力 ${p.atk} · ${p.period.toFixed(2)}s<br>射程 ${p.range} 格 · 范围 ${Math.round(p.areaScale * 100)}% · 调息 ${Math.round(p.cdrFactor * 100)}%</div>
+        <div class="school-paths" aria-label="门派改招流派">${stylesHtml}</div>
         <div class="plans">${CM.plans.map((name, i) => `<button data-plan="${i}" aria-pressed="${mode === i}">${name}<small>${goals[i]}</small></button>`).join('')}</div>
         <div class="road">${pathsHtml || '手动保留当前星位，升级后自行分配。'}</div>
         ${targetHtml}
-        <small class="plan-note">${preview ? '可为新局首位侠客选流派，开局从 1 点起步。手动试配不保存。' : '选流派免费重排，升级自动投入。单独加退点转手动。'}</small>
+        <small class="plan-note">${preview ? '开局从 1 点起步，自动修行会优先走向主修心法。手动只做试配。' : '每人同时主修一条改招路线。自动修行可按主修重排，单独加退点会转为手动。'}</small>
         <div class="branches">${h.branches.map((b, i) => `<button data-focus="${i * 10 + 9}" style="--branch:${colors[i]}">${b.name} ${seen.filter(n => h.nodes[n].branch === i).length}</button>`).join('')}</div>
         <div class="node-info"><small>${symbols[node.type]}${node.id ? ' · ' + h.branches[node.branch].name : ''}${bought ? ' · 已习得' : ''}</small>
         <h3>${node.name}</h3><p>${node.desc}</p>
+        ${inNode ? `<p><b>${inNode.name} · ${inNode.skillName}</b> ${inNode.tip}</p><p>${inNode.relic.name} · ${inNode.relic.tip}</p>` : ''}
+        ${relicLinks}
         ${!node.id ? `<div class="passive-box"><b>被动 · ${h.passive.name}</b>　${h.passive.tip}</div>${CM.skillList(h, p, member.skillRanks)}<p>从中央沿星座脉络点亮星位。选远处绝学可一次贯通沿途星位。</p>` :
           `<p class="route">${steps.length ? steps.map(id => h.nodes[id].name).join(' → ') : '退点后，其余星位仍需连通中心。'}</p>
           <button class="outlined" data-map="learn" ${valid ? '' : 'disabled'}>${actionText}</button>`}</div>`;
@@ -179,10 +205,11 @@
       if (zoom > 1.6) { cx = hero().nodes[id].x; cy = hero().nodes[id].y; view(); }
       scroller.scrollTop = selected ? scroller.scrollHeight : 0;
     }
-    function revise(learned, mode = CM.manual) {
-      history[slot].push({ learned: drafts[slot], mode: modes[slot] });
+    function revise(learned, mode = CM.manual, style = preferred[slot]) {
+      history[slot].push({ learned: drafts[slot], mode: modes[slot], style: preferred[slot] });
       modes[slot] = mode;
       drafts[slot] = learned;
+      preferred[slot] = style;
     }
     root.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -190,21 +217,30 @@
       CM.play?.('click');
       if (b.hasAttribute('data-member')) { slot = +b.dataset.member; cx = cy = 0; zoom = 1; view(); choose(0); return; }
       if (b.hasAttribute('data-focus')) { zoom = 1; cx = cy = 0; view(); choose(+b.dataset.focus); return; }
+      if (b.hasAttribute('data-school-style')) {
+        const style = hero().schoolStyles.find(item => item.id === b.dataset.schoolStyle);
+        const mode = modes[slot], seen = drafts[slot];
+        const keep = mode === CM.manual || (!preview && seen.includes(style.node));
+        const next = keep ? seen : CM.recommend(hero(), totalPoints(), mode, [], style.id);
+        revise(next, mode, style.id);
+        CM.play?.('pick');
+        return choose(style.node);
+      }
       if (b.hasAttribute('data-plan')) {
         const mode = +b.dataset.plan;
         if (mode === modes[slot]) return;
-        revise(mode === CM.manual ? drafts[slot] : CM.recommend(hero(), totalPoints(), mode), mode);
+        revise(mode === CM.manual ? drafts[slot] : CM.recommend(hero(), totalPoints(), mode, [], preferred[slot]), mode);
         CM.play?.('pick');
         return choose(0);
       }
       switch (b.dataset.map) {
         case 'close': return finish();
-        case 'save': return finish(preview ? null : drafts, modes);
+        case 'save': return finish(preview ? null : drafts, modes, preferred);
         case 'insight':
           if (!preview && run.buyInsight()) {
             // 自动流派队员的草稿同步延伸新悟性点
             team.forEach((m, i) => {
-              if (modes[i] !== CM.manual) drafts[i] = CM.recommend(CM.heroes[m.index], totalPoints(), modes[i], drafts[i]);
+              if (modes[i] !== CM.manual) drafts[i] = CM.recommend(CM.heroes[m.index], totalPoints(), modes[i], drafts[i], preferred[i]);
             });
             CM.play?.('level');
           }
@@ -214,7 +250,7 @@
         case 'center': cx = cy = 0; scale(1); break;
         case 'undo': {
           const last = history[slot].pop();
-          if (last) { drafts[slot] = last.learned; modes[slot] = last.mode; }
+          if (last) { drafts[slot] = last.learned; modes[slot] = last.mode; preferred[slot] = last.style; }
           return choose(0);
         }
         case 'reset': revise([]); return choose(0);

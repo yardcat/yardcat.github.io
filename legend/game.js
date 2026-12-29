@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const CM = globalThis.ChangMing;
-  const { heroes, foes, Run, STEP, MAX_OIL, duos, books, difficulties, PARRY } = CM;
+  const { heroes, foes, Run, STEP, MAX_OIL, duos, books, bookSets, bookSetRank, STARTER_KILLS, difficulties, PARRY, PURSUIT } = CM;
   const $=id=>document.getElementById(id);
   // 配置脚本加载失败时停在提示页，避免把试玩记入普通存档。
   const config=$('legend-config');
@@ -23,7 +23,7 @@
   const previewing=CM.configSlot?.startsWith('preview-');
   const storageTarget=()=>previewing ? sessionStorage : localStorage;
   const castKeys=['A','S','D','E'];
-  const shapeName={line:'直线',fan:'扇形',spot:'落点',rays:'三路',self:'自身',ally:'援护',team:'全队'};
+  const shapeName={line:'直线',fan:'扇形',spot:'落点',rays:'三路',self:'自身',ally:'援护',team:'全队',step:'换侧'};
   // 轮廓与场上的招式一致。小圆键里不依赖文字或颜色辨别方向技。
   const glyphs={
     blade:'M4 28 23 9m-15 9 6 6M12 19 24 4l5-1-1 5-14 13M3 12l7-7m9 24 9-9',
@@ -57,8 +57,8 @@
     const rangeTxt = spec.reach ? ' · 射程 ' + spec.reach : '';
     const powTxt = spec.power ? ' · ' + Math.round(spec.power * 100) + '% 威力' +
       (spec.scaling && spec.scalingBonus > 0 ? '(含' + spec.scaling.text + '+' + Math.round(spec.scalingBonus * 100) + '%)' : '') : '';
-    return shapeName[skill.shape] + ' · ' + cd + rangeTxt + powTxt + '　' + skill.tip +
-      (skill.synergy ? ' [' + skill.synergy + ']' : '');
+    return shapeName[spec.shape] + ' · ' + cd + rangeTxt + powTxt + '　' + spec.tip +
+      (spec.tip === skill.tip && skill.synergy ? ' [' + skill.synergy + ']' : '');
   }
   CM.skillList = (hero, p = null, ranks = [1, 1, 1, 1]) => '<div class="skill-list">' + hero.skills.map((skill, i) => {
     const spec = p ? CM.skillSpec(hero, i, p, ranks?.[i] || 1) : skill;
@@ -69,6 +69,8 @@
   const position=p=>Number.isFinite(p.x)&&Number.isFinite(p.y);
   const school=id=>heroes.find(h=>h.id===id);
   const openings=heroes.map(CM.defaultPlan);
+  const savedSchoolOpenings=read('school-openings');
+  const openingStyles=heroes.map((hero,i)=>hero.schoolStyles.find(style=>style.id===savedSchoolOpenings?.[i])?.id || '');
   const directions=['清群','斩将','守关','手动'];
   function read(key) {try{return JSON.parse(storageTarget().getItem(storage+key));}catch{return null;} }
   function write(key,value) {
@@ -90,6 +92,11 @@
       if (s.books.length!==books.length || !s.books.every(natural) || s.triggers.length!==duos.length || !s.triggers.every(natural)) return null;
       const validCargo=c=>typeof c.rerolled==='boolean' && c.options.length===3 &&
         c.options.every((id,j)=>natural(id)&&Math.floor(id/2)===j);
+      if (s.openingCache!=null && (!validCargo(s.openingCache) || s.openingCache.no!==0 ||
+        s.kills<STARTER_KILLS || s.openingCache.picksLeft!==1)) return null;
+      if (s.bookUses!==undefined && (!Array.isArray(s.bookUses) || s.bookUses.length!==bookSets.length ||
+        !s.bookUses.every(natural))) return null;
+      if (s.fortVolley!==undefined && typeof s.fortVolley!=='boolean') return null;
       if (!natural(s.bosses) || !natural(s.docked) || s.docked+s.voyages.length!==s.bosses ||
         !s.voyages.every((c,i)=>validCargo(c)&&c.no===s.docked+i+1&&Number.isFinite(c.start)) ||
         !s.cargo.every((c,i)=>validCargo(c)&&c.no===s.docked-s.cargo.length+i+1)) return null;
@@ -106,7 +113,9 @@
       if (s.zones && !s.zones.every(z=>CM.zoneTypes.includes(z.id) && owner(z) && area(z.area) &&
         natural(z.start) && natural(z.count) && natural(z.step) && z.step<=z.count && natural(z.gap) && z.gap>0 &&
         Number.isFinite(z.scale) && (!['wall','wheel'].includes(z.id) || position(z.area.from)) &&
-        (z.id!=='wheel' || z.seen.every(natural)) &&
+        (z.follow===undefined || z.id==='spring' && s.team.some(h=>h.index===z.follow) && natural(z.follow)) &&
+        (z.id!=='wheel' || (z.seen.every(natural) && (!z.returnTo || position(z.returnTo)) &&
+          (z.mistStart===undefined || natural(z.mistStart)))) &&
         (z.id!=='needles' || (Number.isFinite(z.area.angle) && Number.isFinite(z.area.arc))))) return null;
       if(!s.fires.every(f=>area(f)&&natural(f.owner)&&Number.isFinite(f.end)&&Number.isFinite(f.next)))return null;
       if (!Number.isFinite(s.linkAt) || (s.link===-1 ? duos.some(d=>CM.hasPair(s.team,d)) :
@@ -123,13 +132,25 @@
         if (h.parryEnd!==undefined && (!Number.isSafeInteger(h.parryEnd)||h.parryEnd< -1||
           ![h.parryReady,h.parries,h.focusEnd,h.parryBlock].every(natural)||typeof h.parryHit!=='boolean'||
           !Number.isFinite(h.parryQi)||h.parryQi<0)) return null;
+        if (h.pursuit!=null && (!natural(h.pursuit.step) || h.pursuit.step<1 || h.pursuit.step>PURSUIT.followups ||
+          !Number.isFinite(h.pursuit.until) || h.pursuit.until<0)) return null;
+        if (h.riposteUntil!==undefined && (!Number.isFinite(h.riposteUntil) || h.riposteUntil<0)) return null;
+        if (h.tideSlots!==undefined && (!natural(h.tideSlots) || h.tideSlots>7)) return null;
+        if (!Number.isInteger(h.index) || !heroes[h.index]) return null;
+        const styles=heroes[h.index].schoolStyles;
+        if (h.schoolStyle!==undefined && h.schoolStyle!=='' && !styles.some(style=>style.id===h.schoolStyle)) return null;
+        if (h.schoolEcho!=null && (!styles.some(style=>style.id===h.schoolEcho.id) || !position(h.schoolEcho.point) ||
+          !Number.isFinite(h.schoolEcho.until) || h.schoolEcho.until<0)) return null;
+        if (h.schoolWardUntil!==undefined && (!Number.isFinite(h.schoolWardUntil) || h.schoolWardUntil<0)) return null;
         if(![h.damage,h.kills,h.healing,h.taken,h.blocked,h.interrupts].every(v=>Number.isFinite(v)&&v>=0))return null;
         if(!natural(h.plan)||!CM.plans[h.plan]||!Number.isFinite(h.bell)||!Number.isFinite(h.bellUntil)||!Number.isFinite(h.shield)||!position(h)) return null;
         const maxLearn = Math.min(CM.limit, s.level) + (s.extraInsight || 0);
-        if(!Number.isInteger(h.index) || !heroes[h.index] || !Array.isArray(h.learned) || h.learned.length>maxLearn || h.learned.some(n=>!Number.isInteger(n)||n<1||n>30) || !CM.connected(heroes[h.index],h.learned)) return null;
+        if(!Array.isArray(h.learned) || h.learned.length>maxLearn || h.learned.some(n=>!Number.isInteger(n)||n<1||n>30) || !CM.connected(heroes[h.index],h.learned)) return null;
       }
-      if(!s.enemies.every(e=>natural(e.kind)&&foes[e.kind]&&natural(e.id)&&position(e)&&(!e.poison||s.team.some(h=>h.index===e.poisonBy))) || !Array.isArray(s.lamps))return null;
+      if(!s.enemies.every(e=>natural(e.kind)&&foes[e.kind]&&natural(e.id)&&position(e)&&(!e.poison||s.team.some(h=>h.index===e.poisonBy))))return null;
       for (const e of s.enemies) {
+        if (e.pursuitLock!==undefined && (!Number.isFinite(e.pursuitLock) || e.pursuitLock<0)) return null;
+        if (e.huntSealUntil!==undefined && (!Number.isFinite(e.huntSealUntil) || e.huntSealUntil<0)) return null;
         const moves=CM.chiefMoves[e.kind-5], m=e.intent;
         if (e.boss && (!moves || (e.turn!==undefined && (!natural(e.turn)||!moves[e.turn])))) return null;
         if (!e.cast) continue;
@@ -152,7 +173,7 @@
     return natural(n) ? Math.min(n,difficulties.length) : 0;
   }
   let cleared=savedClears();
-  let difficulty=CM.difficultyOf(read('campaign:difficulty')), selected=0, aiming=null;
+  let difficulty=CM.difficultyOf(read('campaign:difficulty')), selected=0, aiming=null, cursor=null;
   const savedAnchor=read('anchorX');
   let anchorX=typeof savedAnchor==='number' && Number.isFinite(savedAnchor)
     ? Math.max(CM.ANCHOR_MIN_X,Math.min(CM.ANCHOR_MAX_X,savedAnchor))
@@ -161,11 +182,13 @@
   const record=()=>records[difficulty.level-1];
   const stanceName=x=>x<=44?'靠左':x>=112?'靠前':'中间';
   let run=null, overlay='', speed=1, frame=0, previous=0, delta=0, sound=read('sound')!==false;
-  let armorySlot=0, armoryTab='gear', marketTab='adv';
+  let armorySlot=0, armoryTab='gear', marketTab='adv', marketSlot=0;
   let noticeId, flashId, failed=false, gameFull=false, checkpoint=false, shake=read('shake')!==false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let lastImpact=-1, hitstop=0, lastHitstop=-1;
   const roles=['太极 · 剑阵','伏魔 · 护阵','淬毒 · 暗器','绵掌 · 疗伤','降龙 · 棒法','圣火 · 连斩'];
+  const manualTips={wudang:'踏风穿剑印可追锋',shaolin:'挡住首领后，伏虎可立即反击',tang:'折返前走位，接回飞轮可急攻',
+    emei:'拖动莲心，可指定援护对象',beggar:'拖动醉步，可换侧横扫',spear:'引爆可把近处火墙化为回火'};
 
   /* ---------- 声音：内置合成，不依赖音频文件 ---------- */
   let ac=null, master=null, noiseBuffer=null, ambientTimer=0, stopAmbient=()=>{};
@@ -233,7 +256,15 @@
         noise(.44,{vol:.07,freq:a%2?1800:460,to:a%2?190:3400,q:.6});
         break;
       }
-      case 'dash': noise(.22,{vol:.06,freq:900,to:2600,q:1.1}); break;
+      case 'dash':
+        noise(.18,{vol:.06,freq:900+(a||0)*340,to:2700,q:1.1});
+        if(a) tone(690+a*205,.14,{vol:.052,to:830+a*205});
+        break;
+      case 'execution':
+        noise(.14,{vol:.14,freq:3950,to:460,q:.8});
+        tone(140,.19,{vol:.13,to:56});
+        tone(1670,.24,{vol:.065,to:1130,delay:.032});
+        break;
       case 'impact': if(gate(a.crit||a.boss?'heavy':'impact',a.crit||a.boss ? .06 : .045)) {
         const heavy=a.crit || a.boss || a.heavy, w=a.weapon;
         const blunt=w==='shaolin' || w==='beggar';
@@ -372,6 +403,17 @@
       case 'sail':
         checkpoint=true;
         return notice('第 '+args[0]+' 艘渡船启航 · 获玄铁 +1（可铸神兵）');
+      case 'openingCache':
+        checkpoint=true;
+        play('pick');
+        return notice('开卷奖励已到 · 点下方秘籍或按 B 三选一');
+      case 'bookProc': {
+        const [index,point]=args, set=bookSets[index];
+        if (!gate('book-proc-'+index,.55)) return;
+        if (index===1) tone(191,.16,{vol:.081,to:64});
+        else tone(index===0?914:660,.19,{vol:.052,to:index===0?1310:880});
+        return scene.add(run.time,'synergy',point,set.name,set.color);
+      }
       case 'synergy':
         if (gate('synergy', .18)) tone(760, .14, { vol:.045, type:'triangle', to:1140 });
         return scene.add(run.time, type, ...args);
@@ -402,6 +444,17 @@
         play(type); impactShake(4);
         scene.add(run.time,'defense',args[0],args[1],args[2],'parry');
         return scene.add(run.time,'text',args[0],args[3]?'招架 · 真气 +'+args[3]:'招架 · 聚气','#9bffed','parry');
+      case 'dash':
+        play(type,args[3]);
+        return scene.add(run.time,type,...args);
+      case 'execution': {
+        const [point, source]=args, angle=Math.atan2(point.y-source.y,point.x-source.x);
+        play(type);
+        impactShake(4.5,Math.cos(angle),Math.sin(angle));
+        triggerHitstop(38);
+        scene.add(run.time,type,...args);
+        return scene.add(run.time,'text',point,'斩杀','#ffe29a','execution');
+      }
       case 'warning': play('warn'); return;
       case 'technique':
         play('attack',heroes[args[2]].id);
@@ -430,8 +483,6 @@
         impactShake(args[2]>=5?5.5:3.4); play('cleave',args[2]);
         triggerHitstop(args[2]>=4?32:22);
         return scene.add(run.time,type,...args);
-      case 'light': play('lamp'); return;
-      case 'step': return;
       case 'sfx': return play(args[0],args[1]);
     }
     scene.add(run.time,type,...args);
@@ -509,11 +560,12 @@
   const levelTip=d=>CM.chiefTactics(d.level).label+' · 兵血 '+percent(d.health)+' · 伤害 '+percent(d.damage)+' · 出兵 '+percent(d.pace)+' · 移速 '+percent(d.speed);
   function lobbyOptions() {
     const {saved,best}=record();
+    const hero=heroes[selected];
     label('levels',difficulty.name+' ▾');
     label('difficulty-tip',cleared===difficulties.length?'20 关已通关':CM.chiefTactics(difficulty.level).label+' · 12 分钟');
     syncStanceUi(anchorX);
     $('actions').innerHTML=(saved?button('continue','续守 '+seconds(saved.tick*STEP),'primary'):'')+
-      button('start',(saved?'另开新局':'点灯守关')+icon('next'),saved?'text-btn':'primary')+button('tree',icon('map')+'星座 · '+directions[openings[selected]],'text-btn');
+      button('start',(saved?'另开新局':'点灯守关')+icon('next'),saved?'text-btn':'primary')+button('tree',icon('map')+'星座 · '+(hero.schoolStyles.find(style=>style.id===openingStyles[selected])?.name || directions[openings[selected]]),'text-btn');
     const mode=config?.dataset.label || '';
     label('best',[mode,best?difficulty.name+' · 最长守关 '+seconds(best):''].filter(Boolean).join(' · '));
   }
@@ -552,9 +604,9 @@
   }
   function enter(state=null) {
     if (difficulty.level>cleared+1) return;
-    cancelAnimationFrame(frame); panel(''); speed=1; lastImpact=-1; hitstop=0; lastHitstop=-1; scene.clear();
+    cancelAnimationFrame(frame); panel(''); speed=1; lastImpact=-1; hitstop=0; lastHitstop=-1; cursor=null; scene.clear();
     clearTimeout(flashId); $('duo-flash').hidden=true;
-    run=new Run(selected,emit,state,openings[selected],difficulty.id,anchorX); selected=run.h.index;
+    run=new Run(selected,emit,state,openings[selected],difficulty.id,anchorX,openingStyles[selected]); selected=run.h.index;
     anchorX=run.s.anchorX;
     label('rank',run.difficulty.name);
     $('home').hidden=true; $('stage').className='playing'; $('hud').hidden=false;
@@ -562,7 +614,7 @@
     if(!document.fullscreenElement) fullscreen(true);
     const pair=duos.find(d=>d.pair.includes(run.hero.id));
     const partner=school(pair.pair.find(id=>id!==run.hero.id));
-    notice(state?'继续守关 · '+run.difficulty.name:'默认自动施招（右下可切手动）· 攒银两刷装备、刷武功、寻奇遇快速成长！');
+    notice(state?'继续守关 · '+run.difficulty.name:'默认自动施招 · 右下角可切换手动');
     previous=performance.now(); delta=0; frame=requestAnimationFrame(loop);
   }
   function party() {
@@ -570,9 +622,9 @@
       (run.fee?button('hire',icon('plus')+'招募<small>'+run.fee+' 两</small>','hire'):'');
     $('casts').innerHTML=run.hero.skills.map((skill,i)=>{
       const spec=run.skillInfo(i);
-      const help=castKeys[i]+' · '+skill.name+' Lv.'+spec.rank+'　'+skillInfo(skill,spec);
-      return '<button class="cast" data-cast="'+i+'" data-aim="'+skill.aimable+'" title="'+help+'" aria-label="'+help+'">'+
-        skillIcon(skill.id)+'<span></span><em class="rank">Lv.'+spec.rank+'</em><small>'+skill.name+'</small><kbd>'+castKeys[i]+'</kbd><i aria-hidden="true"></i></button>';
+      const help=castKeys[i]+' · '+spec.name+' Lv.'+spec.rank+'　'+skillInfo(skill,spec);
+      return '<button class="cast" data-cast="'+i+'" data-aim="'+spec.aimable+'" title="'+help+'" aria-label="'+help+'">'+
+        skillIcon(skill.id)+'<span></span><em class="rank">Lv.'+spec.rank+'</em><small>'+spec.name+'</small><kbd>'+castKeys[i]+'</kbd><i aria-hidden="true"></i></button>';
     }).join('');
     $('stage').style.setProperty('--hero',run.hero.color);
   }
@@ -626,10 +678,13 @@
     const advCost=CM.adventureCost(s.adventuresDone||0);
     const canAdv=!s.adventure && s.gold>=advCost;
     const canBuildFort=CM.fortDefs.some(f=>(s.forts?.[f.id]||0)<3 && s.gold>=f.costs[s.forts?.[f.id]||0]);
+    const schoolRelic=run.p.schoolStyle?.relic;
+    const canBuySchool=schoolRelic && !run.relicCount(schoolRelic.id) && s.gold>=schoolRelic.cost;
+    const canBuyBuild=CM.relicCatalog.some(r=>r.unique && s.shop.includes(r.id) && !run.relicCount(r.id) && s.gold>=r.cost);
     const marketBtn=$('market');
-    marketBtn.classList.toggle('spare',!!s.adventure || canAdv || canBuildFort || run.canPlaceBounty());
+    marketBtn.classList.toggle('spare',!!s.adventure || canAdv || canBuildFort || canBuySchool || canBuyBuild || run.canPlaceBounty());
     label('market-title',s.adventure?'奇遇待选!':fortTotal?'奇遇 · 关防'+fortTotal:'奇遇 · 行商');
-    label('market-state',s.bounty?'悬赏 '+Math.max(0,s.bounty.deadline-t).toFixed(0)+'s':s.adventure?'点击抉择':canAdv?'寻奇遇 '+advCost+'两':'奇遇 '+(s.adventuresDone||0)+' 次');
+    label('market-state',s.bounty?'悬赏 '+Math.max(0,s.bounty.deadline-t).toFixed(0)+'s':s.adventure?'点击抉择':canBuySchool?'门派遗物在售':canBuyBuild?'构筑遗物在售':canAdv?'寻奇遇 '+advCost+'两':'奇遇 '+(s.adventuresDone||0)+' 次');
     // 门派专属被动状态胶囊
     const chip=$('passive-chip'), sid=run.hero.id;
     let chipText='', chipHot=false;
@@ -639,8 +694,9 @@
       chipHot=h.empowered || marks>=3;
     } else if (sid==='shaolin') {
       const zen=Math.floor(h.passive||0);
-      chipText=zen>=100?'金刚怒目 · 下招强化!':'金刚禅意 '+zen+' / 100';
-      chipHot=zen>=100;
+      const riposte=run.isManual(h) && h.riposteUntil>t;
+      chipText=riposte?'伏虎反击 '+(h.riposteUntil-t).toFixed(1)+'s':zen>=100?'金刚怒目 · 下招强化!':'金刚禅意 '+zen+' / 100';
+      chipHot=riposte || zen>=100;
     } else if (sid==='tang') {
       const rapid=Math.max(0,(h.rapidUntil||0)-t);
       chipText=rapid>0?'连珠疾攻 '+rapid.toFixed(1)+'s':'被动 · 千机剧毒';
@@ -661,17 +717,18 @@
     chip.hidden=!chipText;
     chip.classList.toggle('hot',chipHot);
     label('passive-chip',chipText);
-    const duo=run.duo, pending=s.cargo.length, book=$('codex');
-    if(book.dataset.state!==s.link+'/'+pending) {
-      book.dataset.state=s.link+'/'+pending;
-      book.title=pending?'渡船秘籍 · B':'合招册 · B';
+    const duo=run.duo, pending=run.bookOfferCount, book=$('codex');
+    const opening=!!s.openingCache, offerState=s.link+'/'+pending+'/'+opening;
+    if(book.dataset.state!==offerState) {
+      book.dataset.state=offerState;
+      book.title=opening?'开卷奖励 · B':pending?'渡船秘籍 · B':'合招册 · B';
       book.classList.toggle('arrived',!!pending);
       book.style.setProperty('--link',duo?.color||'#f1d7a1');
-      $('codex-icon').setAttribute('href',pending?'#i-boat':'#i-book');
+      $('codex-icon').setAttribute('href',pending&&!opening?'#i-boat':'#i-book');
       label('duo-title',pending?'秘籍 ×'+pending:duo?.name||'合招');
     }
     const incoming=s.voyages[0];
-    label('duo-state',pending?(duo?duo.name+' ×'+s.triggers[s.link]:'渡船靠岸'):
+    label('duo-state',opening?'开卷三选一':pending?(duo?duo.name+' ×'+s.triggers[s.link]:'渡船靠岸'):
       incoming?'靠岸 '+Math.max(1,Math.ceil(incoming.start+CM.DOCK_TIME-t))+' 秒':linkState());
     $('build').classList.toggle('spare',spare>0);
     fill($('xp-fill'),s.xp/CM.need(s.level));
@@ -703,8 +760,9 @@
       $('boss').classList.toggle('chaining',!!chain);
       $('boss').classList.toggle('switched',!!chain?.switched);
       $('boss').classList.toggle('timely',timely);
-      label('boss-tech',casting ? (CM.chiefChainLabel(chain)||'蓄力')+' · '+casting.name+'　'+Math.max(.1,chief.cast-t).toFixed(1)+' 秒'+(timely?' · 可招架':'')
-        : timely ? '普攻将至 · 可招架' : '下一招 · '+run.nextChiefMove(chief).name);
+      const tech=casting ? (CM.chiefChainLabel(chain)||'蓄力')+' · '+casting.name+'　'+Math.max(.1,chief.cast-t).toFixed(1)+' 秒'+(timely?' · 可招架':'')
+        : timely ? '普攻将至 · 可招架' : '下一招 · '+run.nextChiefMove(chief).name;
+      label('boss-tech',tech+(chief.huntSealUntil>t?' · 军符 '+(chief.huntSealUntil-t).toFixed(1)+'s':''));
       $('boss-wind').hidden=!casting;
       if (casting) fill($('boss-wind-fill'),(chief.cast-t)/(chief.cast-casting.start));
       fill($('boss-fill'),chief.hp/chief.max);
@@ -722,33 +780,64 @@
     });
     $('party').querySelector('.hire')?.classList.toggle('poor',s.gold<run.fee);
     label('automatic',h.auto?'自动':'手动'); $('automatic').setAttribute('aria-pressed',String(h.auto));
-    label('cd',h.dashAt>t?(h.dashAt-t).toFixed(1):'');
-    $('dash').disabled=!run.canDash();
+    const follow=run.pursuitStep(), dash=$('dash'), pursuit=$('pursuit');
+    label('dash-label',follow?'追锋':'踏风');
+    label('cd',follow ? follow+'/'+PURSUIT.followups : h.dashAt>t ? (h.dashAt-t).toFixed(1) : '');
+    dash.classList.toggle('pursuing',!!follow);
+    dash.disabled=!run.canDash();
+    const pursuitLeft=follow ? (h.pursuit.until-t)/PURSUIT.window : 0;
+    pursuit.hidden=!run.canPursue(h) || (!follow && !s.enemies.some(e=>run.pursuitMark(e)));
+    pursuit.classList.toggle('charged',!!follow);
+    label('pursuit-label',follow ? '再踏风 · 穿过下一道剑印' : '踏风穿过剑印可追锋');
+    pursuit.style.setProperty('--pursuit-left',percent(pursuitLeft));
     const parry=$('parry'), remaining=(h.parryReady-s.tick)*STEP;
     parry.disabled=!available;
     parry.classList.toggle('timely',!!threat);
     parry.classList.toggle('guarding',guarding);
     label('parry-label',guarding ? (h.parryHit?'已挡':'架势') : threat?'招架!':'招架');
     label('parry-cd',guarding||!h.hp?'':remaining>0?(Math.ceil(remaining*10)/10).toFixed(1):h.invuln>t?'护体':'');
-    $('focus-qi').hidden=h.focusEnd<=s.tick;
-    if (h.focusEnd>s.tick) label('focus-qi','聚气 '+Math.ceil((h.focusEnd-s.tick)*STEP)+' 秒');
+    const focus=$('focus-qi');
+    focus.hidden=h.focusEnd<=s.tick;
+    const tide=$('tide-state'), flow=h.tideSlots||0;
+    tide.hidden=!h.hp || !run.relicCount('tide_slip');
+    if (!tide.hidden) {
+      tide.classList.toggle('ready',flow===7);
+      label('tide-state',flow===7?'潮汐 · 绝技已强化':'潮汐 · 待施 '+castKeys.slice(0,3).filter((_,i)=>!(flow&(1<<i))).join('/'));
+    }
+    const specs=run.hero.skills.map((_,i)=>run.skillInfo(i));
+    const mastery=$('school-state'), style=run.p.schoolStyle;
+    const echo=h.schoolEcho?.id===style?.id && h.schoolEcho?.until>t ? h.schoolEcho : null;
+    mastery.hidden=!h.hp || !style;
+    if (!mastery.hidden) {
+      const spec=specs[style.slot];
+      const ready=style.id==='array_yin' && spec.anchor ? 'D · 阵心锁定' : style.id==='wheel_lance' && spec.source ? 'A · 借轮起针' : '';
+      mastery.classList.toggle('ready',!!echo || !!ready);
+      const cue={'sword_return':'D 回剑','drunk_return':'D 折返','wheel_lance':'A 借轮','dragon_spot':'A 借势'};
+      label('school-state',echo?cue[style.id]+' · '+(echo.until-t).toFixed(1)+'s':ready || style.name+(run.p.schoolRelic?' · 遗物已启':''));
+    }
+    $('skill-status').hidden=chip.hidden && focus.hidden && tide.hidden && mastery.hidden;
+    if (!focus.hidden) label('focus-qi','聚气 '+Math.ceil((h.focusEnd-s.tick)*STEP)+' 秒');
     const casts=$('casts').children;
     for (let i=0;i<casts.length;i++) {
-      const el=casts[i], spec=run.skillInfo(i);
+      const el=casts[i], spec=specs[i];
       const remaining=i===3 ? 0 : Math.max(0,h.cooldowns[i]-t);
-      const text=i===3 ? (h.qi>=100?'':Math.floor(h.qi)+'%') : remaining>0 ? remaining.toFixed(1) : '';
+      const text=spec.backStep?'折返':i===3 ? (h.qi>=100?'':Math.floor(h.qi)+'%') : remaining>0 ? remaining.toFixed(1) : '';
       const meter=el.querySelector('span');
       if (meter.textContent!==text) meter.textContent=text;
       const rk=el.querySelector('.rank');
       const rkText='Lv.'+spec.rank;
-      if (rk && rk.textContent!==rkText) {
-        rk.textContent=rkText;
-        const help=castKeys[i]+' · '+spec.name+' '+rkText+'　'+skillInfo(run.hero.skills[i],spec);
+      if (rk.textContent!==rkText) rk.textContent=rkText;
+      const title=el.querySelector('small');
+      if (title.textContent!==spec.name) title.textContent=spec.name;
+      const help=castKeys[i]+' · '+spec.name+' '+rkText+'　'+skillInfo(run.hero.skills[i],spec);
+      if (el.title!==help) {
         el.title=help;
         el.setAttribute('aria-label',help);
       }
+      if (el.dataset.aim!==String(spec.aimable)) el.dataset.aim=String(spec.aimable);
+      el.classList.toggle('school-cast',!!(spec.school || spec.spentEcho));
       el.disabled=!run.canCast(i);
-      el.style.setProperty('--ready',percent(i===3 ? h.qi/100 : 1-remaining/Math.max(.1,spec.cooldown)));
+      el.style.setProperty('--ready',percent(spec.backStep ? 1 : i===3 ? h.qi/100 : 1-remaining/Math.max(.1,spec.cooldown)));
     }
   }
   function loop(now) {
@@ -767,9 +856,19 @@
     }
     previous=now;
     if (aiming && !(aiming.dash ? run.canDash() : run.canCast(aiming.slot))) cancelAim();
-    const preview=aiming && !aiming.cancel && (aiming.dash
-      ? {destination:run.dashTarget(null,aiming.stick)}
-      : {skill:run.skillInfo(aiming.slot),areas:run.aimSkill(aiming.slot,aiming.stick)});
+    let preview=null;
+    if (aiming && !aiming.cancel) {
+      if (aiming.dash) {
+        const destination=run.dashTarget(null,aiming.stick);
+        const mark=run.dashMark(run.h,destination);
+        preview={destination,mark};
+        label('cast-hint',mark && run.canExecute(mark) ? '松手斩杀' : mark ? '松手追锋' : aiming.stick ? '松手踏风' : '踏风 · 拖动选择方向');
+      } else {
+        const skill=run.skillInfo(aiming.slot), areas=run.aimSkill(aiming.slot,aiming.stick,skill);
+        preview={skill,areas};
+        if (skill.shape==='ally') label('cast-hint',skill.name+' · 松手选定 '+heroes[areas[0].target].name);
+      }
+    }
     if (!overlay) scene.draw(run,now/1000,run.ended?0:Math.min(STEP,delta),preview);
     if (run.ended) return end();
     frame=requestAnimationFrame(loop);
@@ -806,22 +905,26 @@
       </article>`;
     }).join('');
     const links=duos.map((d,i)=>`<span class="duo-chip" style="--dc:${d.color}">${d.name} <b>×${s.triggers[i]}</b> · ${count(s.links[i].damage)}</span>`).join('');
-    return `<div class="end-kpi"><span>击败 <b>${s.kills}</b></span><span>首领 <b>${s.bosses}</b></span><span>渡船 <b>${s.docked}</b></span><span>秘籍 <b>${s.docked-s.cargo.length}</b></span><span>最高连斩 <b>${s.comboBest}</b></span></div>
+    const volumes=s.books.reduce((sum,rank)=>sum+rank,0), sets=s.bookUses.reduce((sum,n)=>sum+n,0);
+    return `<div class="end-kpi"><span>击败 <b>${s.kills}</b></span><span>首领 <b>${s.bosses}</b></span><span>渡船 <b>${s.docked}</b></span><span>秘籍 <b>${volumes}</b></span><span>最高连斩 <b>${s.comboBest}</b></span>${sets?`<span>合卷触发 <b>${sets}</b></span>`:''}</div>
       <div class="mini-contribs">${members}</div>
       <div class="duo-strip">${links}</div>`;
   }
   function tree() {
     const demo=!run;
     panel('tree');
-    CM.starMap($('overlay'),run||new Run(selected,()=>{},null,openings[selected],difficulty.id,anchorX),demo,(drafts,modes)=>{
+    CM.starMap($('overlay'),run||new Run(selected,()=>{},null,openings[selected],difficulty.id,anchorX,openingStyles[selected]),demo,(drafts,modes,styles)=>{
       if(demo && modes && modes[0]!==CM.manual) {
         openings[selected]=modes[0];
-        home(); play('pick'); notice(heroes[selected].name+' · 开局采用'+CM.plans[modes[0]]);
+        openingStyles[selected]=styles[0];
+        write('school-openings',openingStyles);
+        const style=heroes[selected].schoolStyles.find(item=>item.id===styles[0]);
+        home(); play('pick'); notice(heroes[selected].name+' · 开局采用'+(style?.name || CM.plans[modes[0]]));
         return;
       }
       if(drafts&&run) {
-        drafts.forEach((learned,slot)=>run.update(learned,slot,false,modes[slot]));
-        save(); meters(); play('pick');
+        drafts.forEach((learned,slot)=>run.update(learned,slot,false,modes[slot],styles[slot]));
+        save(); party(); meters(); play('pick');
       }
       panel('');
     });
@@ -842,25 +945,31 @@
   }
   // 合招册和渡船共用入口：紧凑三列一屏展示，避免滚动。
   function codex(ledger=false) {
-    const s=run.s, cargo=s.cargo[0];
+    const s=run.s, cargo=run.bookOffer;
     const learnedChips=books.map((book,i)=>s.books[i]?`<span class="relic-chip" style="--rc:#ffcf59" title="${book.tip(s.books[i],run.duo)}">${book.name} ${s.books[i]}重</span>`:'').join('');
     if(cargo&&!ledger) {
       const picksLeft=cargo.picksLeft ?? 1, picked=cargo.picked || [];
       const options=cargo.options.map(id=>{
         const book=books[id], rank=s.books[id]+1, taken=picked.includes(id);
         const badge=run.duo&&id%2===0 ? '合招 · '+book.kind : book.kind;
-        const tag=taken?'本船已收入':rank>1?'升至 '+rank+' 重':'习得';
-        return `<button data-do="study" data-key="${id}" class="scroll book-${id}${taken?' taken':''}" ${taken?'disabled':''}><small>${badge}</small><strong>${book.name}</strong><span>${book.tip(rank,run.duo)}</span><b>${tag}</b></button>`;
+        const group=Math.floor(id/2), set=bookSets[group];
+        const current=bookSetRank(s.books,group), next=Math.min(2,rank,s.books[id^1]), unlock=!taken && next>current;
+        const pairing=unlock?`${next===2?'升为二阶':'即刻成套'} · ${set.name}`:
+          current?`${set.name} · ${current===2?'二阶':'已成套'}`:`${set.name} · 搭${books[id^1].name}`;
+        const tag=taken?'已收入':rank>1?'升至 '+rank+' 重':'习得';
+        return `<button data-do="study" data-key="${id}" class="scroll book-${id}${taken?' taken':''}${unlock?' forming':''}" ${taken?'disabled':''}>
+          <small>${badge}</small><strong>${book.name}</strong><span>${book.tip(rank,run.duo)}</span>
+          <small class="scroll-set" title="${set.stages[Math.max(0,next-1)]}">${pairing}${unlock?`<em>${set.stages[next-1]}</em>`:''}</small><b>${tag}</b></button>`;
       }).join('');
       const rerollCost=CM.cargoRerollCost(cargo.paidRerolls||0);
-      const change=!cargo.rerolled ? button('reroll','免费换选 1 次','outlined')
+      const change=!cargo.rerolled ? button('reroll','免费换选 1 次','outlined') : !cargo.no ? ''
         : `<button data-do="reroll" class="outlined" ${s.gold>=rerollCost?'':'disabled'}>银两重摇 (${rerollCost} 两)</button>`;
-      const extraBtn=cargo.boughtExtra ? '<span class="used">已启双卷齐收</span>'
+      const extraBtn=!cargo.no ? '' : cargo.boughtExtra ? '<span class="used">已启双卷齐收</span>'
         : `<button data-do="extra-book" class="primary" ${s.gold>=CM.CARGO_EXTRA_COST?'':'disabled'}>双卷齐收 +1 卷 (${CM.CARGO_EXTRA_COST} 两)</button>`;
-      show('cargo',`第 ${cargo.no} 艘渡船 · 可选 ${picksLeft} 卷`,`
+      show('cargo',`${cargo.no?'第 '+cargo.no+' 艘渡船':'开卷奖励'} · 可选 ${picksLeft} 卷`,`
         <div class="reading row spread"><span>存银 <b>${s.gold}</b> 两 · ${s.dualLink?'双阵齐鸣':run.duo?.name||'全队通用'}</span>${button('ledger','合招册 '+icon('next'),'text-btn')}</div>
         <div class="volumes">${options}</div>
-        <div class="buttons row spread">${change}${extraBtn}${button('close','暂存 ('+s.cargo.length+')','outlined')}</div>`,true,false,true);
+        <div class="buttons row spread">${change}${extraBtn}${button('close','暂存 ('+run.bookOfferCount+')','outlined')}</div>`,true,false,true);
       return;
     }
     const readyPairs=duos.filter(d=>CM.hasPair(s.team,d)).length;
@@ -884,12 +993,20 @@
         <div class="row spread pair-foot">${actBtn}${upBtn}</div>
       </div>`;
     }).join('');
+    const sets=bookSets.map((set,i)=>{
+      const level=bookSetRank(s.books,i), a=i*2, b=a+1;
+      const detail=level ? `第 ${level} 阶 · 触发 ${s.bookUses[i]} 次` : '凑齐两卷即成套';
+      return `<article class="book-set${level?' active':''}" style="--set:${set.color}">
+        <strong>${set.name}</strong><small>${books[a].name} ${s.books[a]}重 · ${books[b].name} ${s.books[b]}重</small>
+        <small>${detail}</small><p>${set.stages[level===2?1:0]}</p></article>`;
+    }).join('');
     show('ledger','合招册 · 存银 '+s.gold+' 两',`${dualBanner}
       <div class="triple-grid">${rows}</div>
-      <div class="relic-bag compact-bag"><small class="bag-lbl">秘籍 (${books.reduce((sum,_,i)=>sum+s.books[i],0)}卷)：</small>${learnedChips||'<small>击败首领后渡船送来秘籍</small>'}</div>
-      <div class="buttons row compact-btns">${cargo?button('codex','返回渡船 ('+s.cargo.length+')','primary'):run.fee?button('hire','招募同伴','primary'):''}${button('close','继续守关','outlined')}</div>`,true,false,true);
+      <div class="book-sets" aria-label="秘籍合卷">${sets}</div>
+      <div class="relic-bag compact-bag"><small class="bag-lbl">秘籍 (${s.books.reduce((sum,rank)=>sum+rank,0)} 卷)</small>${learnedChips||'<small>累计击败 '+STARTER_KILLS+' 人即可开卷</small>'}</div>
+      <div class="buttons row compact-btns">${cargo?button('codex','返回选卷 ('+run.bookOfferCount+')','primary'):run.fee?button('hire','招募同伴','primary'):''}${button('close','继续守关','outlined')}</div>`,true,false,true);
   }
-  // 奇遇、关防与行商面板（G）：三分页标签（江湖奇遇 / 关防工事 / 江湖行商），一屏完整无需滚动。
+  // 奇遇、关防与遗物共用同一份银两，门派货架按已入队的侠客切换。
   function market(tab = null) {
     if (!run) return;
     const s=run.s, t=run.time;
@@ -940,21 +1057,37 @@
         </div>`;
       }).join('');
       body=`<div class="triple-grid">${fortsHtml}</div>`+tacStrip;
+    } else if (marketTab==='school') {
+      const member=s.team[marketSlot], hero=heroes[member.index];
+      const active=run.stats[marketSlot].schoolStyle;
+      const members=s.team.map((h,i)=>button('market-member',face(heroes[h.index])+heroes[h.index].school,'',i)).join('');
+      const wares=hero.schoolStyles.map(style=>{
+        const r=style.relic, owned=run.relicCount(r.id), enabled=active?.id===style.id;
+        const learned=member.learned.includes(style.node), ready=!owned && s.gold>=r.cost;
+        const state=owned ? enabled ? '已生效' : '已收纳' : learned ? '心法已点亮' : `心法 · ${hero.nodes[style.node].name}`;
+        return `<div class="relic-card build-relic" style="--rc:${hero.color}">
+          <div class="row spread"><strong>${r.name}</strong><small>${state}</small></div>
+          <p><b>${style.name}</b> · ${r.tip}</p>
+          <button data-do="buy-school" data-key="${r.id}" class="${ready?'primary':'outlined'}" ${ready?'':'disabled'}>${owned?'已购入':'购入 ('+r.cost+' 两)'}</button>
+        </div>`;
+      }).join('');
+      body=`<div class="row school-shop-members" aria-label="选择门派遗物">${members}</div>
+        <div class="school-wares">${wares}</div><p class="school-shop-note">购入后，主修对应心法时生效。按 T 可查看路线或切换主修。</p>`;
     } else {
       const refreshFee=CM.shopRefreshCost(s.shopRefreshes||0);
       const shopHtml=(s.shop||[]).map((id,idx)=>{
         const r=CM.relicCatalog.find(item=>item.id===id);
         if (!r) return '';
-        const owned=s.relics?.[id]||0;
-        return `<div class="relic-card" style="--rc:${r.color}">
-          <div class="row spread"><strong>${r.name}</strong>${owned?`<span class="lv-pill">×${owned}</span>`:`<small>${r.tag}</small>`}</div>
+        const owned=s.relics?.[id]||0, bought=r.unique && owned, canBuy=!bought && s.gold>=r.cost;
+        return `<div class="relic-card${r.unique?' build-relic':''}" style="--rc:${r.color}">
+          <div class="row spread"><strong>${r.name}</strong>${owned&&!r.unique?`<span class="lv-pill">×${owned}</span>`:`<small>${r.tag}</small>`}</div>
           <p>${r.tip}</p>
-          <button data-do="buy-relic" data-key="${idx}" class="${s.gold>=r.cost?'primary':'outlined'}" ${s.gold>=r.cost?'':'disabled'}>购入 (${r.cost} 两)</button>
+          <button data-do="buy-relic" data-key="${idx}" class="${canBuy?'primary':'outlined'}" ${canBuy?'':'disabled'}>${bought?'已购入':'购入 ('+r.cost+' 两)'}</button>
         </div>`;
       }).join('');
       const bagHtml=Object.entries(s.relics||{}).filter(([,n])=>n>0).map(([id,n])=>{
         const r=CM.relicCatalog.find(item=>item.id===id);
-        return r?`<span class="relic-chip" style="--rc:${r.color}" title="${r.tip}">${r.name} ×${n}</span>`:'';
+        return r?`<span class="relic-chip" style="--rc:${r.color}" title="${r.tip}">${r.name}${r.unique?'':' ×'+n}</span>`:'';
       }).join('');
       body=`<div class="row spread pane-subbar"><div class="relic-bag compact-bag">${bagHtml||'<small>尚未购入遗物</small>'}</div>
         <button data-do="refresh-shop" class="primary mini-roll" ${s.gold>=refreshFee?'':'disabled'}>刷新货架 (${refreshFee}两)</button></div>
@@ -964,11 +1097,13 @@
       <button data-do="market-pane" data-key="adv" aria-selected="${marketTab==='adv'}">江湖奇遇${s.adventure?' ✦':''}</button>
       <button data-do="market-pane" data-key="fort" aria-selected="${marketTab==='fort'}">关防工事</button>
       <button data-do="market-pane" data-key="relic" aria-selected="${marketTab==='relic'}">江湖行商</button>
+      <button data-do="market-pane" data-key="school" aria-selected="${marketTab==='school'}">门派遗物</button>
     </div>`;
     show('market','奇遇 · 关防与行商',`<div class="armory-bar row spread">
         ${nav}
         <div class="row resources"><span>银 <b>${s.gold}</b></span><span>灯 <b>${s.oil}/${run.maxOil}</b></span><span>奇遇 <b>${s.adventuresDone||0}</b></span></div>
       </div>${body}`,true,false,true);
+    if (marketTab==='school') $('overlay').querySelectorAll('[data-do="market-member"]').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===marketSlot)));
   }
   // 兵甲与武学（W）：四分页标签（刷装备 / 刷武功 / 门派神兵 / 门派武学），横向网格一屏无需滚动。
   function armory(slot = run.s.active, tab = null) {
@@ -1056,9 +1191,9 @@
         const cdLine = spec.cooldown ? `${spec.cooldown}s` : '满气';
         const upLabel = maxRank ? '已满' : (h.skillPoints || 0) > 0 ? `免费→Lv.${rank + 1}` : `Lv.${rank + 1} (${cost}两)`;
         return `<div class="skill-card compact-skill">
-          <div class="row spread"><div class="row sc-head">${skillIcon(raw.id)}<div><strong>${castKeys[i]}·${raw.name}</strong> <span class="lv-pill">Lv.${rank}</span><small>${powLine} · ${cdLine} · 距${spec.reach||'全'}</small></div></div>
+          <div class="row spread"><div class="row sc-head">${skillIcon(raw.id)}<div><strong>${castKeys[i]}·${spec.name}</strong> <span class="lv-pill">Lv.${rank}</span><small>${powLine} · ${cdLine} · 距${spec.reach||'全'}</small></div></div>
           <button data-do="up-skill" data-key="${i}" class="${canUp ? 'primary' : 'outlined'} sc-btn" ${canUp ? '' : 'disabled'}>${upLabel}</button></div>
-          <div class="sc-syn">✦ ${raw.synergy}</div>
+          <div class="sc-syn">${spec.tip===raw.tip?(raw.synergy || raw.tip):spec.tip}</div>
           <div class="sc-milestones"><span class="${rank >= 3 ? 'done' : ''}">${rank >= 3 ? '✓' : '○'}3级:${raw.r3}</span><span class="${rank >= 5 ? 'done' : ''}">${rank >= 5 ? '✓' : '○'}5级:${raw.r5}</span></div>
         </div>`;
       }).join('');
@@ -1088,7 +1223,7 @@
         ${button('tree','门派星座','outlined')}
         ${button('armory','兵甲与武功','outlined')}
         ${button('market','奇遇与关防','outlined')}
-        ${button('codex',run.s.cargo.length?'渡船秘籍':'合招册','outlined')}
+        ${button('codex',run.bookOfferCount?'领取秘籍':'合招册','outlined')}
         ${button('report','战斗统计','outlined')}
         ${button('help','守关手册','outlined')}
         ${reduced.matches?'<button class="outlined" disabled>已减弱动态</button>':button('shake','震屏 · '+(shake?'开':'关'),'outlined')}
@@ -1112,18 +1247,24 @@
       <h3>门派连招与武学成长</h3><p>六大门派各有专属被动印记与技能融合闭环（如武当剑牢留地脉+剑气分光+两仪引爆刷冷、少林护阵伏虎破甲+狮吼共振、唐门毒雾+飞轮淬毒三叉+透骨扩毒、峨眉甘露莲池+拂花花绽+莲心引爆、丐帮擒龙刷龙掌+撞群龙震、明教火墙+炎刃风助火势+燎原火龙卷）。每招均可由 Lv.1 研习至 Lv.5，成长威力、缩短调息、扩大范围，并享受门派专属副属性加成（Lv.3 / Lv.5 解锁质变）！</p>
       ${CM.skillList(run?.hero || heroes[selected], run?.p || CM.attributes(heroes[selected], [], 1), run?.h.skillRanks || [1, 1, 1, 1])}
       <h3>神兵铸造与射程成长</h3><p>初始侠客射程较短，需靠升级、点亮星座星位、锻造神兵与研习武学逐步扩大攻击距离与技能范围。击败首领必得【玄铁】，在「兵甲（W）」中可免费锻造兵器；强化至 +2 阶（精钢）可三选一门派神兵流派，+6 阶触发神兵觉醒！</p>
-      <h3>踏风与绝技</h3><p>按住踏风拖动，松手沿预览路径移动，最远 ${CM.balance.dashRange} 格。也可点战场，或轻点踏风让侠客自动选择方向。踏风接河灯能疗伤、添油。看到首领蓄力时，穿过它可打断重击。右侧红光标出首领即将入场的位置。</p>
-      <p>默认已开启自动施展门派技能与绝技，随时可点右下角「自动」切回手动操作；拖动技能键仍可手动瞄准释放。右上角按钮可在 1×、2×、3× 速度间切换。</p>
+      <h3>踏风与手动瞄准</h3><p>按住踏风拖动，松手沿预览路径移动，最远 ${CM.balance.dashRange} 格。也可点战场，或轻点踏风自动选择方向。穿过蓄力中的首领能打断重击。</p>
+      <p>门派技能默认自动施放，点右下角切换。手动时，鼠标移到战场内，按 Q 或方向技能快捷键可朝光标施放。两种模式都能拖动方向技能瞄准，右上可在 1×、2×、3× 速度间切换。</p>
+      <h3>武当 · 踏风追锋</h3><p>用剑气、剑牢、御剑普攻或成功招架刻下剑印。手动踏风耗掉沿途首个目标的剑印，${PURSUIT.window} 秒内可再踏一次，一轮最多追加 ${PURSUIT.followups} 次。踏空会断开追锋，同一目标隔 ${PURSUIT.lock} 秒才能再借势。也可留剑印给两仪或七截阵引爆。</p>
+      <p>脚下剑印变金时可斩杀。普通兵气血至 ${percent(PURSUIT.troop)}、精英至 ${percent(PURSUIT.elite)} 即可收割。首领气血至 ${percent(PURSUIT.chief)} 时须用追加踏风。追加踏风可以破招，护体由普通踏风提供。</p>
+      <h3>各派手动招式</h3><p>少林成功招架后，可立即用伏虎反击并震地回血。唐门在飞轮折返前移动可改变返程刃路，接住可疾攻并缩短透骨调息。峨眉可拖动莲心，指定先援护的队友。丐帮可拖动醉步换侧，在落点一扫，再接擒龙或龙掌。明教在火墙旁施放引爆，可消耗一道火墙，让回火沿原路灼伤圈外敌人。</p>
       <h3>招架与聚气</h3>
       <p>当前侠客即将受击时，脚下与招架键会亮金光。按 F 或点「招架」原地防守 ${duration(PARRY.window)} 秒，能挡首领的普攻和招式直击。小兵攻击、幻影和地面余火需要躲避。招架时暂停出招和踏风，按下后调息 ${duration(PARRY.cooldown)} 秒。自动战斗也要手动招架。</p>
       <p>挡住第一击立即回 ${PARRY.gain} 点基础真气，随后聚气 ${duration(PARRY.duration)} 秒，每秒额外回 ${PARRY.recovery} 点。星图的真气获取加成生效。一次招架可挡多击，回气只触发一次。再次成功会刷新聚气时间。</p>
       <h3>首领招式</h3><p>左上角显示下一招。红色预警标出危险区，外圈收缩条和首领栏提示出招时机，环形招式中央可躲避。气血降至 ${CM.balance.phase2}% 和 ${CM.balance.phase3}% 时首领会加快出招，${foes[10].name}还会追加火区和幻影。难度 6 起会连续出招，每段重新锁定并独立预警。招架可挡住当前一击，踏风穿过蓄力中的首领可以中止整套连招。点下方首领名字查看变招条件。</p>
       ${chiefs}
       <h3>银两成长：刷装备、刷武功与江湖奇遇</h3><p>侠客开局战力较弱，需要攒银两在「兵甲（W）」中<b>刷随机词条装备</b>（凡/良/珍/极/绝世五档，换装自动半价回收旧装）与<b>刷江湖绝世武功</b>（《九阴真经》《九阳神功》《北冥神功》《独孤九剑》《小无相功》等十门全队共享绝学，可叠至 5 重并触发专属特技），并在「奇遇 · 行商（G）」中<b>寻访江湖奇遇</b>做出风险与收益抉择，迅速拉开成长跨度！</p>
-      <h3>关防工事、江湖行商与破限消费</h3><p>按 <b>G</b> 打开「奇遇 · 关防与行商」：除寻访奇遇外，还可修建升级三大战场工事（火油拒马、城头床弩、聚灵战鼓台），选购 12 件奇门遗物，或紧急添油、扩建城灯、燃金聚气、买活倒地侠客、立下首领【军令状】；星座支持银两「顿悟」，+6 神兵支持「双魂融合」，合招册可升重并启「双阵齐鸣」，渡船支持付费重摇与「双卷齐收」！</p>
-      <h3>连斩、星座与渡船</h3><p>六大门派拥有截然不同的专属星座树。队伍每升 1 级全队各得 1 点悟性（基础至多 18 点，顿悟最高 26 点），每升 2 级额外获得 1 点免费武学点。每击败一名首领，获得玄铁 +1 且渡船送来三卷秘籍。快捷键：1–4 切人，A/S/D/E 技能，Q 踏风，F 招架，T 星座，W 兵甲，G 关防行商，R 招募，B 合招/渡船，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
+      <h3>构筑遗物</h3><p>按 G 到江湖行商买遗物。想轮转绝技，可用潮汐玉简搭配调息星位。想在前排反打，可用赤铜护心配合防御星位和护盾。断锋军符适合用破招创造斩将机会，猎杀星位能放大军符效果。烽弩图配合床弩，把清兵连斩转成城头齐射。</p>
+      <h3>主修和门派遗物</h3><p>按 T 在星图挑选两条改招路线，点亮对应心法即可用变招。都点亮后可以切换当前主修。按 G 进「门派遗物」，每位入队侠客都有两件专属遗物，搭配正在主修的路线后生效。</p>
+      <h3>关防与银两</h3><p>奇遇面板可修建工事、添油、扩灯、聚气、买活和立首领军令状。星座可花银两顿悟，兵器升到 +6 可融合双魂，合招册可启用双阵齐鸣，渡船可以付费重摇或双卷齐收。</p>
+      <h3>连斩与合卷</h3><p>每十连斩添油 ${CM.balance.chainOil} 点。累计击败 ${STARTER_KILLS} 人可以开卷三选一，之后击败首领由渡船送卷。两本配对秘籍各学一重即激活合卷，各学两重可升到第二阶。选卷牌面会标出即时成套的效果，合招册可以查看各套的进度。</p>
+      <p>队伍每升 1 级全队各得 1 点悟性（基础至多 18 点，顿悟最高 26 点），每升 2 级额外获得 1 点免费武学点。击败首领获得玄铁 +1。快捷键：1–4 切人，A/S/D/E 技能，Q 踏风，F 招架，T 星座，W 兵甲，G 关防行商，R 招募，B 合招与秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
   }
-  function action(op,n) {
+  function action(op,n,stick) {
     if(sound) { audioOn(); ambientStart(); }
     switch(op) {
       case 'pick': selected=n; play('click'); return home();
@@ -1190,8 +1331,19 @@
           save(); party(); meters(); play('pick'); armory(armorySlot);
         }
         return;
-      case 'market': play('open'); return market();
+      case 'market': {
+        marketSlot=run.s.active;
+        const relic=run.p.schoolStyle?.relic;
+        play('open');
+        return market(!run.s.adventure && relic && !run.relicCount(relic.id) && run.s.gold>=relic.cost ? 'school' : null);
+      }
       case 'market-pane': play('click'); return market(String(n));
+      case 'market-member':
+        if (run.s.team[n]) { marketSlot=n; play('click'); market('school'); }
+        return;
+      case 'buy-school':
+        if (run.buySchoolRelic(marketSlot,n)) { save(); party(); meters(); play('level'); market('school'); }
+        return;
       case 'roll-adventure':
         if (run.rollAdventure()) { save(); meters(); play('open'); market(); }
         return;
@@ -1253,15 +1405,20 @@
       case 'reroll':
         if(run.reroll()) { save(); play('pick'); codex(); }
         return;
-      case 'study':
+      case 'study': {
+        const group=Math.floor(n/2), beforeSet=bookSetRank(run.s.books,group);
         if(run.study(n)) {
           save(); meters(); play('level');
-          const stillPicking = run.s.cargo[0]?.picksLeft > 0 && run.s.cargo[0]?.picked?.length;
+          const setRank=bookSetRank(run.s.books,group), stillPicking=run.bookOffer?.picked?.length;
           if (stillPicking) codex();
           else panel('');
-          notice('习得「'+books[n].name+'」 · '+run.s.books[n]+' 重'+(run.s.cargo.length?' · 尚有 '+run.s.cargo.length+' 份':''));
+          if (setRank>beforeSet) {
+            scene.add(run.time,'relight',{x:run.h.x,y:run.h.y},bookSets[group].color);
+            notice(bookSets[group].name+' · '+(setRank===2?'升至二阶':'合卷已成'));
+          } else notice('习得「'+books[n].name+'」 · '+run.s.books[n]+' 重'+(run.bookOfferCount?' · 尚有 '+run.bookOfferCount+' 份':''));
         }
         return;
+      }
       case 'speed': speed=speed===1?2:speed===2?3:1; play('click'); return controls();
       case 'hire': return hire();
       case 'add':
@@ -1275,12 +1432,17 @@
         if(!run.s.team[n])return;
         if(run.s.active===n)return tree();
         run.s.active=n; party(); meters(); play('click'); return;
-      case 'automatic': run.h.auto=!run.h.auto; notice(run.hero.name+' · '+(run.h.auto?'自动':'手动')+'施展小技能和绝技');break;
-      case 'dash': run.dash(); break;
+      case 'automatic':
+        run.h.auto=!run.h.auto;
+        run.h.pursuit=null;
+        run.h.riposteUntil=0;
+        notice(run.hero.name+' · '+(run.h.auto ? '自动施招' : manualTips[run.hero.id]));
+        party(); break;
+      case 'dash': run.dash(n || null); break;
       case 'parry':
         if (run.parry()) cancelAim();
         break;
-      case 'cast': run.cast(n);break;
+      case 'cast': run.cast(n,stick); break;
     }
     if(run) { meters(); if(checkpoint)save(); }
   }
@@ -1313,10 +1475,11 @@
     const box=$('cancel-cast').getBoundingClientRect();
     aiming.cancel=e.clientX>=box.left && e.clientX<=box.right && e.clientY>=box.top && e.clientY<=box.bottom;
     $('cancel-cast').classList.toggle('over',aiming.cancel);
-    const skill=run.hero.skills[aiming.slot];
+    const skill=aiming.dash?null:run.skillInfo(aiming.slot);
     const name=aiming.dash?'踏风':skill.name;
-    const prompt=aiming.stick ? (aiming.dash?'松手踏风':'松手施放') :
-      skill?.shape==='spot'?'拖动选择落点':'拖动选择方向';
+    const prompt=skill?.backStep ? '松手折返' : aiming.stick ? (aiming.dash?'松手踏风':'松手施放') :
+      skill?.shape==='ally' ? '拖动选择队友' : skill?.school==='carry_mist' ? '拖动选择折返点' :
+        skill?.shape==='step' || skill?.shape==='spot' || skill?.school==='cross_wall' ? '拖动选择落点' : '拖动选择方向';
     label('cast-hint',aiming.cancel?'松手取消':name+' · '+prompt);
   }
   $('skills').addEventListener('pointerdown',e=>{
@@ -1347,8 +1510,10 @@
   for (const type of ['pointercancel','lostpointercapture']) $('skills').addEventListener(type,e=>{
     if (aiming?.pointer===e.pointerId) cancelAim();
   });
-  window.addEventListener('blur',cancelAim);
-  window.addEventListener('resize',cancelAim);
+  const arena=$('arena');
+  arena.addEventListener('pointermove',e=>{ if(e.pointerType==='mouse') cursor=scene.point(e); });
+  arena.addEventListener('pointerleave',()=>{ cursor=null; });
+  for(const event of ['blur','resize']) window.addEventListener(event,()=>{ cursor=null; cancelAim(); });
   // 按下就判定，等手指抬起会丢掉最后几帧的招架机会。
   $('parry').addEventListener('pointerdown',e=>{
     if (!run || overlay || e.button!==0 || !run.canParry()) return;
@@ -1366,7 +1531,7 @@
     }
     const el=e.target.closest('[data-do]');
     if (e.detail && (el===$('parry') || el===$('dash'))) return;
-    const strOps = new Set(['up-fort','armory-pane','market-pane']);
+    const strOps = new Set(['up-fort','armory-pane','market-pane','buy-school']);
     if(el&&!el.disabled)action(el.dataset.do, strOps.has(el.dataset.do) ? el.dataset.key : Number(el.dataset.key));
     else if(e.target===$('arena')&&run&&!overlay){
       if (run.parrying()) return;
@@ -1392,9 +1557,18 @@
     }
     if(!run)return;
     const slot=castKeys.findIndex(key=>e.code==='Key'+key);
-    if(slot>=0) { e.preventDefault(); return action('cast',slot); }
+    const point=run.isManual() ? cursor : null;
+    if(slot>=0) {
+      e.preventDefault();
+      const spec=run.skillInfo(slot);
+      const destination=point || ((spec.school || spec.source) ? cursor : null);
+      if (!destination || !spec.aimable) return action('cast',slot);
+      const source=spec.source || run.h;
+      const dx=destination.x-source.x, dy=destination.y-source.y;
+      return action('cast',slot,{angle:Math.atan2(dy,dx),power:Math.min(1,Math.hypot(dx,dy)/(spec.aimRange || spec.reach))});
+    }
     const key={KeyQ:'dash',KeyF:'parry',KeyT:'tree',KeyW:'armory',KeyG:'market',KeyR:'hire',KeyB:'codex',Space:'pause',Escape:'pause'}[e.code];
-    if(key){e.preventDefault();action(key);}
+    if(key){e.preventDefault();action(key,key==='dash' ? point : undefined);}
     if(/^[1-4]$/.test(e.key))action('focus',+e.key-1);
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&run?.s.oil&&!overlay)pause();});

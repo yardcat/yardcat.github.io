@@ -6,7 +6,7 @@
     stride: ['身法移速', '%'], reach: ['出招距离', ''], area: ['招式范围', '%'], cdr: ['调息缩短', '%'],
     crit: ['会心几率', '%'], force: ['绝技威力', '%'], haste: ['踏风冷却缩短', '%'], spirit: ['真气获取', '%'],
     heal: ['每秒回血', ''], pierce: ['穿透护甲', '%'], dash: ['踏风伤害', '%'],
-    leech: ['击败回血', ''], ward: ['河灯额外补给', ''], hunt: ['对精英与首领增伤', '%'],
+    leech: ['击败回血', ''], ward: ['连斩补给', ''], hunt: ['对精英与首领增伤', '%'],
   };
   const bonuses = {
     力: { power: 13 }, 迅: { speed: 13 }, 血: { health: 15 }, 甲: { guard: 3 }, 行: { stride: 18 },
@@ -17,13 +17,13 @@
   // 本地工坊只覆盖参数。技能判定、招式编号和存档结构仍由引擎维护。
   const balance = {
     oil:600, gold:80, hire2:60, hire3:140, hire4:260,
-    lightGold:2, troopGold:8, eliteGold:18, chiefGold:80, chainGold:16, chiefOil:65,
+    lightGold:2, troopGold:8, eliteGold:18, chiefGold:80, chainGold:16, chainOil:8, chiefOil:65,
     xpBase:18, xpStep:9, xpCurve:1.85,
     levelHp:14, levelPower:.065, levelReach:.8, levelArea:1.2,
     weaponCostBase:45, weaponCostStep:52, skillCostBase:40, skillCostStep:42,
     critPower:1.5, outgoing:1, incoming:.82, dashTime:4, dashRange:58, revive:6,
     initialQi:50, passiveQi:2, attackQi:2.5, breakQi:22, lightQi:1, troopQi:4, chiefQi:40,
-    bossPeriod:50, troopPause:10, lampPeriod:18, lampOil:52, dockTime:3.6, flagRadius:42,
+    bossPeriod:50, troopPause:10, dockTime:3.6, flagRadius:42,
     phase2:67, phase3:33, phaseHaste:15, breakTime:1.45,
   };
   const describe = mods => Object.entries(mods).map(([key, value]) =>
@@ -127,6 +127,48 @@
     },
   };
 
+  const schoolStyle = (id, star, slot, name, skillName, tip, relicName, cost, relicTip) => ({
+    id, star, slot, name, skillName, tip, relic: { id: 'school_' + id, name: relicName, cost, tip: relicTip },
+  });
+  const schoolStyles = {
+    wudang: [
+      schoolStyle('array_yin','swordMark',2,'剑牢归元','阵心两仪','先布剑牢，再用 D 从阵心引爆剑印，武当留在原地。附近没有剑牢时仍从身旁出招。',
+        '青磁阵枢',115,'阵心两仪把命中的普通兵牵向阵心，为下一次七截阵聚敌。'),
+      schoolStyle('sword_return','ladder',2,'踏影回剑','回锋两仪','普通踏风留下 3.5 秒剑影。期间用 D 回到剑影，再从落点引爆剑印。',
+        '回声剑穗',115,'返剑途中掠过的敌人会被减速并刻上剑印，可以接着从原路追锋。'),
+    ],
+    shaolin: [
+      schoolStyle('guardian_bell','rebound',1,'护友金钟','指护金钟','S 可拖动选定队友，将护阵护盾给对方，少林自己仍会嘲讽附近敌人。',
+        '同心铜铃',125,'护盾目标相距 40 格内时，少林替其挡下第一记直击，并承受原威力的 65%。'),
+      schoolStyle('roar_route','quake',2,'推阵狮吼','开道狮吼','D 改为向选定方向发出扇形狮吼，将普通敌人推远。先破甲仍可触发共振。',
+        '破阵梵铃',115,'被推出去的敌人会破甲 4 秒，神掌拍中时可以接出金莲。'),
+    ],
+    tang: [
+      schoolStyle('carry_mist','virulent',2,'借轮移雾','移雾飞轮','拖动 D 选折返点。飞轮去程掠过自己的毒雾，折返时把雾带到那里，方便再用透骨或暴雨引爆。',
+        '引风蝎匣',115,'搬走毒雾后，原地还留一团两跳即散的残雾，可分别封住两处入口。'),
+      schoolStyle('wheel_lance','fork',0,'借轮穿阵','借轮透骨','飞轮在场时，A 从飞轮当前位置按选定方向发射，可从侧后方贯穿敌阵。',
+        '回机轮轴',115,'接住飞轮后，折返点留机关 4 秒。下一发透骨仍可从那里起针，使用后机关消失。'),
+    ],
+    emei: [
+      schoolStyle('moving_spring','lotus',2,'随行甘露','随行莲池','D 可指定一名队友，甘露莲池跟着他移动。独自守关时随自己移动。',
+        '双蒂莲坠',120,'对另一名队友使用莲心，可以把仍在场的随行莲池传给他。'),
+      schoolStyle('petal_relay','petals',1,'接力飞花','传花莲心','S 仍治疗伤员，同时可选一处落花印引绽。起点每有一层印记，飞花就向附近敌人多传一跳，最多三跳。',
+        '落英珠',115,'飞花传至本来就有落花印的敌人时，会立即引绽。可先用拂花铺一条传花路线。'),
+    ],
+    beggar: [
+      schoolStyle('drunk_return','elude',2,'醉影折返','醉影步','D 换侧后，3 秒内可再按 D 回到起点。折返沿用第一次出招的调息。',
+        '醉仙双履',120,'折返沿途扫出棒风，给命中的敌人留下破绽，可接龙掌或天下无狗。'),
+      schoolStyle('dragon_spot','sweep',1,'擒龙布阵','抛龙擒拿','S 改为选择远处一个落点，将范围内普通敌人聚到那里。聚到两人仍刷新龙掌。',
+        '牵龙绳扣',120,'擒拿成功后，4 秒内下一记龙掌可以从聚敌点出手，朝任意方向把敌人推出去。'),
+    ],
+    spear: [
+      schoolStyle('cross_wall','ember',1,'横烽守道','横烽火墙','S 在选定地点横铺一道火墙，减速穿过的普通兵。',
+        '并炉炬芯',120,'炎枪扫过横墙时，墙的两端各燃起一滩火海。'),
+      schoolStyle('fuse_line','fury',2,'引火穿锋','穿锋引爆','D 改为可瞄的贯穿火线。引爆后，从最远的爆点把圣火接给前方一名未着火者。',
+        '烬火令箭',115,'接到圣火的人脚下留下焦土，经过焦土的敌兵也会被点燃。'),
+    ],
+  };
+
   function path(name, nodes, traits, special, apex, crossing) {
     return { name, names: nodes.split(' '), traits: Array.from(traits), special, apex, crossing };
   }
@@ -139,7 +181,7 @@
   const heroes = [
     cast('wudang', '武当', '沈听澜', '#7ce3e4', [285, 5, 9, .9, 26, 62],
       '太极剑', '御剑刻下【太极剑印】，剑牢控阵、剑气分光、两仪引爆刷冷，七截阵引天剑齐落。',
-      { name:'太极剑印', tip:'技能与每第 3 轮普攻刻下剑印（至多 3 层）；施放技能后下次普攻强化穿刺并叠印。' },
+      { name:'太极剑印', tip:'技能与每第 3 轮普攻刻下剑印（至多 3 层）；施放技能后下次普攻强化穿刺并叠印。手动踏风可取剑印接续追锋。' },
       ['真武七截阵', '落阵七剑，引爆阵内所有剑印召唤额外天剑；布在剑牢地脉上范围与威力大增。'], [
         path('太极', '起势 揽雀 单鞭 云手 白鹤 野马 如封', '距迅气广血势息',
           ['ice', '如封似闭', '每第三次出剑定身目标 1.8 秒，首领时长减半。'],
@@ -201,7 +243,7 @@
           ['mirror', '截手九式', '飞花命中附加 65% 掌影伤害。每次出掌疗伤量减半。'],
           ['溪桥', { speed: 12, crit: 6 }]),
         path('佛光', '灯草 续焰 祈福 烛心 济世 回春 绛雪', '灯气势灵气甲势',
-          ['shelter', '慈航普度', '接住河灯时额外获得 40 点真气，并触发一次全队花息。'],
+          ['shelter', '慈航普度', '每十连斩，峨眉回复 12 点基础真气，并为全队存活侠客恢复 4% 气血。'],
           ['beacon', '莲台渡厄', '绝技再补关灯 90 点灯油并定身全场 3 秒。绝技伤害降低 35%。', { force: -35 }],
           ['平渡', { spirit: 16, ward: 20 }]),
       ]),
@@ -274,7 +316,7 @@
       }),
     ],
     shaolin: [
-      skill('staff','伏虎',5,'扇面重扫破甲 4.5 秒。命中嘲讽或晕眩目标时追加二段震地并回血！','fan',26,0,1.02,{
+      skill('staff','伏虎',5,'扇面重扫破甲 4.5 秒。命中嘲讽或晕眩目标时追加震地并回血。手动招架成功可立刻接伏虎反击。','fan',26,0,1.02,{
         scaling:{ stat:'def', factor:.055, text:'防御' },
         growth:{ power:.22, cd:.08, area:.1 },
         synergy:'联动【护阵/狮吼】：打受控目标触发二段震地回血',
@@ -312,7 +354,7 @@
         synergy:'联动【飞轮/透骨/暴雨】：飞轮穿雾淬毒三叉，大招穿雾爆射',
         r3:'毒雾持续延至 4.5 秒，减速加剧', r5:'毒雾每次脉冲额外叠加 2 层剧毒',
       }),
-      skill('wheel','飞轮',7.8,'飞轮去回双段叠毒；接轮进入 3 秒连珠疾攻！穿过毒雾时淬毒变大，折返化作三叉毒刃！','line',52,7,0,{
+      skill('wheel','飞轮',7.8,'飞轮去回双段叠毒，穿毒雾后折返散出毒刃。手动施放时，飞轮折返瞬间朝你当时的位置飞回。接轮疾攻并缩短透骨调息。','line',52,7,0,{
         scaling:{ stat:'speed', factor:.009, text:'攻速' },
         growth:{ power:.22, cd:.09, area:.09 },
         synergy:'联动【毒雾】：穿雾淬毒扩大、延长毒雾并折返三叉',
@@ -332,7 +374,7 @@
         synergy:'联动【甘露/花绽】：打入莲池立即弹射花绽回血',
         r3:'一次刻下 2 层落花印', r5:'花瓣折返二段扫击',
       }),
-      skill('heal','莲心',11,'为最虚弱队友回血加盾并套 4 秒【护体莲环】持续叠印，同时引爆全场所有落花印发生花绽！','ally',0,12,0,{
+      skill('heal','莲心',11,'为最虚弱队友回血加盾，套护体莲环并引爆全场落花印。手动时可指定先救谁。','ally',0,12,0,{
         scaling:{ stat:'heal', factor:.04, text:'每秒回血' },
         growth:{ power:.2, cd:.08, area:.1 },
         synergy:'联动【落花印/佛光】：引爆全场落花印，莲环随佛光共鸣',
@@ -364,7 +406,7 @@
         synergy:'联动【龙掌/天下无狗】：聚怪挂破绽、刷新并强化龙掌',
         r3:'聚怪同时叠加 2 层醉意', r5:'破绽易伤增至 40% 且聚怪附带短晕',
       }),
-      skill('drunk','醉步',11.5,'无敌 1.5 秒并反扫叠 2 层醉意，进入 3.5 秒狂醉疾攻：每次普攻减擒龙与龙掌调息 0.45 秒！','self',23,0,0,{
+      skill('drunk','醉步',11.5,'无敌 1.5 秒并反扫叠 2 层醉意，普攻缩短擒龙与龙掌调息。手动时可拖动换侧，在落点反扫。','self',23,0,0,{
         scaling:{ stat:'stride', factor:.01, text:'身法移速' },
         growth:{ power:.2, cd:.08, area:.1 },
         synergy:'联动【连招刷冷】：狂醉疾攻普攻狂刷 A/S 冷却',
@@ -390,7 +432,7 @@
         synergy:'联动【炎枪/圣火燎原】：可吹展成火海，或被大招燃成火龙卷',
         r3:'火墙宽度 +25% 且附带破甲', r5:'同时铺下双轨交叉焚天火墙',
       }),
-      skill('fuse','引爆',8.8,'引爆范围内圣火与火墙造成巨额真伤但保留 1 层余火！每爆一人进入【圣火化身】回血并减冷却！','self',38,0,0,{
+      skill('fuse','引爆',8.8,'引爆身边圣火，保留余火并进入圣火化身。手动施放时可点燃一处相交的火墙，卷起回火扫过圈外敌人。','self',38,0,0,{
         scaling:{ stat:'hunt', factor:.01, text:'猎杀增伤' },
         growth:{ power:.24, cd:.09, area:.1 },
         synergy:'联动【圣火/火墙】：按层数核爆且不熄余火，进战神化身刷冷',
@@ -563,8 +605,18 @@
     hero.nodes = nodes;
     hero.edges = edges;
     hero.index = index;
+    hero.schoolStyles = schoolStyles[hero.id].map(style => {
+      const node = nodes.find(n => n.skill === style.star);
+      node.schoolStyle = style.id;
+      return { ...style, node: node.id };
+    });
   }
   heroes.forEach(chart);
+
+  function activeStyle(hero, learned, preferred) {
+    const unlocked = hero.schoolStyles.filter(style => learned.includes(style.node));
+    return unlocked.find(style => style.id === preferred) || unlocked[0] || null;
+  }
 
   function route(hero, learned, goal, value) {
     const queue = [0, ...learned];
@@ -832,7 +884,7 @@
       tip:'南翼阵台：光环内侠客攻速、回气与调息全面加速；3 级每 6 秒击鼓为全队疗伤加盾。' },
   ];
 
-  // 12 件江湖行商奇门遗物（随机构筑 + 跨阵营协同 + 经济滚雪球）
+  // 江湖行商遗物。改变招式运转的遗物每局只购一次。
   const relicCatalog = [
     { id:'abacus', name:'金算盘', tag:'经济滚雪球', cost:160, color:'#ffd24d',
       tip:'每持有 500 两存款全队威力 +6%（最高 +36%）；击败敌人额外 +1 两。' },
@@ -851,13 +903,21 @@
     { id:'thunder_drum', name:'惊雷战鼓', tag:'技能连锁', cost:200, color:'#b8a4ff',
       tip:'全队每累计施放 5 次门派技能，自动在敌群引落天雷造成 220% 范围真伤。' },
     { id:'lotus_lamp', name:'长明琉璃盏', tag:'城灯续航', cost:195, color:'#ffbb55',
-      tip:'城灯回油与添油效率提高 30%；每击退一位首领免费触发一次全队河灯赐福。' },
+      tip:'城灯添油效率提高 30%。每击退一位首领，全队存活侠客恢复 15% 气血并疾攻 4 秒。' },
     { id:'iron_manual', name:'百炼谱', tag:'铸兵折扣', cost:175, color:'#9ad5ca',
       tip:'全队防御 +4；今后锻造兵器与研习武学的银两消耗降低 20%。' },
     { id:'combo_jade', name:'连环双鱼佩', tag:'合招强化', cost:220, color:'#ff9ac8',
       tip:'双人合招冷却缩短 22%，合招造成的伤害额外提高 25%。' },
     { id:'dragon_banner', name:'镇关虎符', tag:'工事增幅', cost:215, color:'#f2a65a',
       tip:'火油拒马、城头床弩与聚灵战鼓台的威力、频率与光环效果全面提高 35%。' },
+    { id:'tide_slip', name:'潮汐玉简', tag:'轮转绝技', cost:135, color:'#9ce9d0', unique:true, star:'cdr',
+      tip:'每位侠客施展过 A、S、D 后，下一次绝技威力和治疗增强 36%，调息缩短属性再提高这次增幅，至多额外 24%。施放后回 16 点基础真气。' },
+    { id:'iron_echo', name:'赤铜护心', tag:'守御反震', cost:145, color:'#edac76', unique:true, star:'guard',
+      tip:'护盾或金钟耗尽时震伤附近敌人并短晕小兵。防御越高，反震越重。每位侠客间隔 2.4 秒。' },
+    { id:'hunt_order', name:'断锋军符', tag:'破招斩将', cost:145, color:'#f6c379', unique:true, star:'hunt',
+      tip:'打断首领或挡住其直击时刻下 4 秒军符。全队对带符首领增伤 22%，攻击者的猎杀属性可将增幅提高到 36%。' },
+    { id:'siege_scroll', name:'烽弩图', tag:'连斩城防', cost:125, color:'#d4a975', unique:true,
+      tip:'建造城头床弩后，每十连斩装填一次齐射。齐射提前开火并多打两名敌人，间隔至少 2.5 秒。' },
   ];
 
   const hasWeapon = (p, id) => p.weaponId === id || p.weaponSubId === id;
@@ -892,8 +952,13 @@
       routes[hero.index] = plans.slice(0, manual).map((_, mode) => buildRoute(hero, mode, [], limit + MAX_EXTRA_INSIGHT));
     }
   }
-  function recommend(hero, budget, plan = defaultPlan(hero), learned = []) {
+  function recommend(hero, budget, plan = defaultPlan(hero), learned = [], preferred = '') {
     if (plan === manual || learned.length >= budget) return learned.slice();
+    const style = hero.schoolStyles.find(item => item.id === preferred);
+    if (style && !learned.includes(style.node)) {
+      learned = [...learned, ...route(hero, learned, style.node).slice(0, budget - learned.length)];
+      if (learned.length === budget) return learned;
+    }
     const r = routes[hero.index][plan];
     const path = learned.every((id, i) => id === r[i]) ? r : buildRoute(hero, plan, learned, Math.max(limit, budget));
     return path.slice(0, budget);
@@ -991,7 +1056,7 @@
   const skillCost = (rank, discount = 1) => rank >= MAX_SKILL_RANK ? 0 : Math.round((balance.skillCostBase + (rank - 1) * balance.skillCostStep) * discount);
 
   globalThis.ChangMing = {
-    heroes, route, connected, attributes, skillSpec, recommend, priorities, plans, manual, defaultPlan, limit,
+    heroes, route, connected, attributes, skillSpec, activeStyle, recommend, priorities, plans, manual, defaultPlan, limit,
     balance, bonuses, stats, describe, refreshChart, weaponTiers, weaponTierOf, weaponCost, skillCost, hasWeapon,
     MAX_WEAPON_LEVEL, MAX_SKILL_RANK, MAX_EXTRA_INSIGHT, MAX_LINK_RANK, MAX_MARTIAL_RANK, isRanged,
     fortDefs, relicCatalog, insightCost, FUSE_WEAPON_COST, DUAL_LINK_COST, linkUpgradeCost,
@@ -1038,14 +1103,34 @@
     { name:'回风剑谱', value:1.15, kind:'追击', tip:r => `每第三击发出两道 ${pct(pursuit(r))} 威力的追剑，优先拦截近城敌人。` },
     { name:'凝焰诀', value:12, kind:'破敌', tip:(r, duo) => `对精英和首领增伤 ${hunt(r)}%，合招增强 ${pct(linkGain(r))}。${duo?.focus || '依主合招改变招式。'}` },
     { name:'惊雷步', value:1.75, kind:'踏风', tip:r => `踏风落地引雷，造成 ${pct(lightning(r))} 范围伤害。踏风冷却缩短 ${pct(dashCut(r))}。` },
-    { name:'余烬护体', value:0.35, kind:'护身', tip:r => `合招或绝技给气血比例最低的存活侠客加 ${pct(ward(r))} 护盾，最多积存 35%。` },
+    { name:'余烬护体', value:0.35, kind:'护身', tip:r => `合招或绝技给气血比例最低的存活侠客加 ${pct(ward(r))} 护盾，最多积存 38%。` },
     { name:'长明灯心', value:14, kind:'续航', tip:r => `每十连斩，全队存活侠客恢复 ${pct(recovery(r))} 气血，关灯添油 ${oil(r)} 点。` },
   ];
-  const bookChoices = () => {
-    const ids = [0, 2, 4].map(i => i + (Math.random() < .5 ? 0 : 1));
-    if (ids.every(i => i % 2) || ids.every(i => !(i % 2))) ids[Math.floor(Math.random() * 3)] ^= 1;
+  const bookSets = [
+    { name:'回风剑雨', color:'#8ee6d6', stages:['追剑命中后，各向近敌分出最多 2 道飞剑。', '每把追剑最多分出 4 道飞剑，分剑威力提升。'] },
+    { name:'雷火破军', color:'#d0b6ff', stages:['普通踏风穿过精英或首领，落雷连击附近最多 3 人。', '落雷连击扩大至 5 人，并破甲 2.5 秒。'] },
+    { name:'长明同耀', color:'#ffe09b', stages:['每十连斩，存活侠客各获 12% 气血护盾和 12 点基础真气。', '护盾升至 19%，基础真气升至 18 点，小技能调息缩短 1.2 秒。'] },
+  ];
+  const STARTER_KILLS = 12;
+  const bookSetRank = (ranks, set) => Math.min(2, ranks[set * 2], ranks[set * 2 + 1]);
+  const bookChoices = ranks => {
+    const groups = [0, 1, 2];
+    const ids = groups.map(i => i * 2 + (Math.random() < .5 ? 0 : 1));
+    const gaps = groups.filter(i => bookSetRank(ranks, i) < 2 && ranks[i * 2] !== ranks[i * 2 + 1]);
+    const chosen = gaps[Math.floor(Math.random() * gaps.length)];
+    if (chosen !== undefined) {
+      const i = chosen * 2;
+      ids[chosen] = ranks[i] < ranks[i + 1] ? i : i + 1;
+    }
+    if (ids.every(i => i % 2 === ids[0] % 2)) {
+      const other = groups.filter(i => i !== chosen);
+      ids[other[Math.floor(Math.random() * other.length)]] ^= 1;
+    }
     return ids;
   };
+  const bookOffer = (no, ranks) => ({
+    no, options: bookChoices(ranks), rerolled: false, picksLeft: 1, paidRerolls: 0, boughtExtra: false, picked: [],
+  });
   const hasPair = (team, duo) => duo.pair.every(id => team.some(h => CM.heroes[h.index].id === id));
   // 人物初始站位默认位于战场正中（anchorX = 86，约屏宽 50.6%），且支持玩家在大厅和局内自由调节。
   const DEFAULT_ANCHOR_X = 86;
@@ -1056,11 +1141,13 @@
     y: [0, -16, 16, 0][i],
   });
   const PARRY = { window:15, cooldown:72, gain:20, duration:90, recovery:4 };
+  const PURSUIT = { lock:3, window:1.8, followups:2, troop:.28, elite:.16, chief:.06 };
+  const DASH_WIDTH = 13;
   const guardState = () => ({ parryEnd:-1, parryReady:0, parryHit:false, focusEnd:0,
     parries:0, parryBlock:0, parryQi:0 });
   const member = (index, slot, anchorX = DEFAULT_ANCHOR_X) => ({
     index, ...stand(slot, anchorX), hp: CM.heroes[index].base[0], qi: balance.initialQi,
-    hit: -10, walk: 0, left: false, ready: 0, invuln: 0, revive: 0, dashAt: 0, swings: 0, hits: 0,
+    hit: -10, walk: 0, left: false, ready: 0, invuln: 0, revive: 0, dashAt: 0, pursuit: null, swings: 0, hits: 0,
     action: '', strikeAt: 0, span: 0,
     fast: 0, charged: false, pose: -1, plan: CM.defaultPlan(CM.heroes[index]), learned: [],
     skillRanks: [1, 1, 1, 1], skillPoints: 0, weaponLevel: 0, weaponPath: -1, weaponSubPath: -1,
@@ -1167,6 +1254,8 @@
   const need = level => Math.max(8, Math.round(balance.xpBase + (level - 1) * balance.xpStep + Math.pow(level - 1, 1.8) * balance.xpCurve));
   const closest = (a, b) => a.x - b.x || Math.abs(a.y) - Math.abs(b.y) || a.id - b.id;
   const live = e => !!e && e.hp > 0;
+  const activeZone = (z, tick) => tick < z.start + z.gap * z.count;
+  const echoOf = (h, id, time) => h.schoolEcho?.id === id && h.schoolEcho.until > time ? h.schoolEcho.point : null;
   const aim = (a, b) => a.x === b.x && a.y === b.y ? (a.left ? Math.PI : 0) : Math.atan2(b.y - a.y, b.x - a.x);
   const along = (a, angle, r) => ({ x: a.x + Math.cos(angle) * r, y: a.y + Math.sin(angle) * r });
   const sector = (from, angle, radius, arc) => ({ to: pos(from), angle, radius, arc });
@@ -1192,8 +1281,11 @@
   const spacing = { wudang: .72, shaolin: .32, tang: .76, emei: .8, beggar: .4, spear: .54 };
   function wheelPoint(z, tick) {
     const { from, to } = z.area;
-    const portion = 1 - Math.abs(1 - clamp((tick - z.start) / z.gap, 0, 2));
-    return { x: from.x + (to.x - from.x) * portion, y: from.y + (to.y - from.y) * portion };
+    const portion = clamp((tick - z.start) / z.gap, 0, 2);
+    const returning = portion > 1;
+    const a = returning ? to : from, b = returning ? z.returnTo || from : to;
+    const u = returning ? portion - 1 : portion;
+    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
   }
   function move(unit, to, amount, stop) {
     const d = dist(unit, to);
@@ -1234,28 +1326,36 @@
     return dist(pa, pb) <= (a.radius || 0) + (b.radius || 0);
   }
 
-  // 随机抽选 3 件不重复的行商遗物
-  function rollShopRelics(exclude = []) {
-    const pool = CM.relicCatalog.map(r => r.id).filter(id => !exclude.includes(id));
-    const source = pool.length >= 3 ? pool : CM.relicCatalog.map(r => r.id);
+  // 新货架至少有一件尚未买到的构筑遗物，旧货补位时先看剩余两格。
+  function rollShopRelics(owned = {}, exclude = [], count = 3) {
+    const available = CM.relicCatalog.filter(r => !(r.unique && owned[r.id]));
+    const pool = available.filter(r => !exclude.includes(r.id));
+    const builds = pool.filter(r => r.unique);
     const out = [];
-    const copy = source.slice();
-    while (out.length < 3 && copy.length) {
-      const i = Math.floor(Math.random() * copy.length);
-      out.push(copy.splice(i, 1)[0]);
+    const hasBuild = count === 1 && CM.relicCatalog.some(r => r.unique && exclude.includes(r.id));
+    const choices = !builds.length && count > 1 ? available.filter(r => r.unique) : builds;
+    if (choices.length && !hasBuild) {
+      const picked = choices[Math.floor(Math.random() * choices.length)];
+      out.push(picked.id);
+      const index = pool.indexOf(picked);
+      if (index >= 0) pool.splice(index, 1);
+    }
+    while (out.length < count && pool.length) {
+      const i = Math.floor(Math.random() * pool.length);
+      out.push(pool.splice(i, 1)[0].id);
     }
     return out;
   }
 
   class Run {
-    constructor(index, emit = () => {}, saved, opening = CM.defaultPlan(CM.heroes[index]), difficulty = 'level1', anchorX = DEFAULT_ANCHOR_X) {
+    constructor(index, emit = () => {}, saved, opening = CM.defaultPlan(CM.heroes[index]), difficulty = 'level1', anchorX = DEFAULT_ANCHOR_X, preferred = '') {
       this.emit = emit;
       this.difficulty = difficultyOf(saved ? saved.difficulty : difficulty);
       const startAnchor = clamp(Number.isFinite(anchorX) ? anchorX : DEFAULT_ANCHOR_X, ANCHOR_MIN_X, ANCHOR_MAX_X);
       this.s = saved || {
         active: 0, team: [member(index, 0, startAnchor)], tick: 0, kills: 0, bosses: 0, serial: 0, level: 1, xp: 0, oil: balance.oil,
         anchorX: startAnchor,
-        spawnAt: 1, troopsResumeAt: 0, escort: false, bossAt: balance.bossPeriod, chiefIndex: 0, bossY: entryY(), lampAt: 8, lamps: [],
+        spawnAt: 1, troopsResumeAt: 0, escort: false, bossAt: balance.bossPeriod, chiefIndex: 0, bossY: entryY(),
         enemies: [], debuts: 0, gold: balance.gold, forgeStones: 0, extraInsight: 0,
         forts: { barricade: 0, ballista: 0, censer: 0 }, fortTimers: { barricade: 0, ballista: 0, censer: 0 },
         lampLevel: 0, oilBuys: 0, reviveBuys: 0, qiBuys: 0, qiBuyAt: 0,
@@ -1267,11 +1367,13 @@
         bounty: null, bountiesWon: 0,
         combo: 0, comboAt: -9, comboBest: 0,
         link: -1, linkAt: 0, triggers: duos.map(() => 0), fire: null,
-        books: books.map(() => 0), cargo: [], voyages: [], docked: 0, fires: [],
+        books: books.map(() => 0), bookUses: bookSets.map(() => 0), openingCache: null, cargo: [], voyages: [], docked: 0, fires: [],
         links: duos.map(() => ({ damage: 0, kills: 0, absorbed: 0 })),
       };
       const s = this.s;
       s.difficulty = this.difficulty.id;
+      delete s.lamps;
+      delete s.lampAt;
       s.anchorX = clamp(Number.isFinite(s.anchorX) ? s.anchorX : startAnchor, ANCHOR_MIN_X, ANCHOR_MAX_X);
       s.troopsResumeAt ??= 0;
       s.forgeStones ??= 0;
@@ -1281,7 +1383,7 @@
       s.lampLevel ??= 0;
       s.oilBuys ??= 0; s.reviveBuys ??= 0; s.qiBuys ??= 0; s.qiBuyAt ??= 0;
       s.relics ??= {};
-      if (!Array.isArray(s.shop) || s.shop.length !== 3) s.shop = rollShopRelics();
+      if (!Array.isArray(s.shop) || s.shop.length !== 3) s.shop = rollShopRelics(s.relics);
       s.shopRefreshes ??= 0;
       s.bloodStacks ??= 0;
       s.skillCastCount ??= 0;
@@ -1300,6 +1402,9 @@
       s.linkAts ??= [0, 0, 0];
       s.bounty ??= null;
       s.bountiesWon ??= 0;
+      s.bookUses ??= bookSets.map(() => 0);
+      // 升级前已过开卷门槛的对局也补发一次，领完会写回 null。
+      if (s.openingCache === undefined) s.openingCache = s.kills >= STARTER_KILLS ? bookOffer(0, s.books) : null;
       s.shots ??= [];
       s.zones ??= [];
       for (const e of s.enemies) if (e.boss) e.turn ??= e.intent ? 1 : 0;
@@ -1319,7 +1424,8 @@
       this.actor = null;
       if (!saved) {
         this.h.plan = opening;
-        this.h.learned = CM.recommend(CM.heroes[index], this.points, opening);
+        this.h.schoolStyle = preferred;
+        this.h.learned = CM.recommend(CM.heroes[index], this.points, opening, [], preferred);
       }
       this.stats = this.s.team.map(h => this.attributes(h));
       if (!saved) {
@@ -1350,11 +1456,14 @@
     }
     attributes(h) {
       const s = this.s;
+      const hero = CM.heroes[h.index];
       const p = CM.attributes(
-        CM.heroes[h.index], h.learned, s.level,
+        hero, h.learned, s.level,
         h.weaponLevel || 0, h.weaponPath ?? -1, h.weaponSubPath ?? -1,
         h.gear || null, s.martials || null, s.adventureMods || null
       );
+      p.schoolStyle = CM.activeStyle(hero, h.learned, h.schoolStyle);
+      p.schoolRelic = !!p.schoolStyle && !!this.relicCount(p.schoolStyle.relic.id);
       p.hunt += hunt(s.books[2]);
       p.cool *= 1 - dashCut(s.books[3]);
       if (s.books[0]) p.areaScale *= 1 + spread(s.books[0]) * .011;
@@ -1381,7 +1490,53 @@
       if (hero.id === 'emei' && CM.hasWeapon(p, 'jadeflute') && slot === 2) bonusArea += .25;
       if (hero.id === 'beggar' && slot === 3) bonusArea += (h.passive || 0) * .06;
       if (hero.id === 'spear' && CM.hasWeapon(p, 'crimson_spear') && h.charged) bonusArea += .3;
-      return CM.skillSpec(hero, slot, p, h.skillRanks?.[slot] || 1, bonusArea);
+      const spec = CM.skillSpec(hero, slot, p, h.skillRanks?.[slot] || 1, bonusArea);
+      const style = p.schoolStyle;
+      const allyAim = () => this.s.team.reduce((reach, ally) => live(ally) ? Math.max(reach, dist(h, ally)) : reach, 28);
+      if (style?.id === 'dragon_spot' && slot === 0) {
+        const source = echoOf(h, style.id, this.time);
+        if (source) return { ...spec, name: '借势龙掌', source, spentEcho: true, tip: style.relic.tip };
+      }
+      if (style?.slot === slot) {
+        const { id, skillName, tip } = style;
+        const chosen = { ...spec, name: skillName, school: id, tip: p.schoolRelic ? tip + ' ' + style.relic.tip : tip };
+        const echo = echoOf(h, id, this.time);
+        switch (id) {
+          case 'array_yin': {
+            const fieldZone = this.s.zones.find(z => z.id === 'prisonField' && z.by === h.index && activeZone(z, this.s.tick) && dist(h, z.area.to) <= 90);
+            if (fieldZone) return { ...chosen, anchor: fieldZone.area.to };
+            break;
+          }
+          case 'sword_return':
+            if (echo) return { ...chosen, anchor: echo, spentEcho: true };
+            break;
+          case 'guardian_bell':
+          case 'moving_spring':
+            return { ...chosen, shape: 'ally', aimable: true, aimRange: allyAim(), radius: spec.radius || 16 };
+          case 'roar_route':
+            return { ...chosen, shape: 'fan', aimable: true, reach: spec.reach * 1.12, arc: .86 };
+          case 'wheel_lance': {
+            const wheel = this.s.zones.find(z => z.id === 'wheel' && z.by === h.index && !z.caught && activeZone(z, this.s.tick));
+            if (wheel || echo) return { ...chosen, source: wheel ? wheelPoint(wheel, this.s.tick) : echo, spentEcho: !wheel };
+            break;
+          }
+          case 'petal_relay':
+          case 'dragon_spot':
+            return { ...chosen, shape: 'spot', aimable: true, reach: Math.min(85, 55 * spec.areaMul), radius: Math.min(30, 17 * spec.areaMul) };
+          case 'drunk_return':
+            // 两段醉步沿用同一个抬手入口，换侧后的 click 不会顺势把人送回去。
+            if (echo) return { ...chosen, name: '醉影归步', shape: 'step', aimable: true, aimRange: 26, anchor: echo, backStep: true };
+            return { ...chosen, shape: 'step', aimable: true, aimRange: 26 };
+          case 'fuse_line':
+            return { ...chosen, shape: 'line', aimable: true, reach: Math.min(106, 63 * spec.areaMul), radius: Math.min(14, 7 * spec.areaMul) };
+        }
+        return chosen;
+      }
+      if (this.isManual(h)) {
+        if (spec.id === 'drunk') return { ...spec, aimable: true, shape: 'step', aimRange: 22 };
+        if (spec.id === 'heal') return { ...spec, aimable: true, aimRange: allyAim() };
+      }
+      return spec;
     }
     // 锻造武器（优先消耗玄铁，不足则消耗享折扣后的银两）
     upgradeWeapon(slot = this.s.active, useStone = true) {
@@ -1477,22 +1632,34 @@
     buyRelic(shopIndex) {
       const s = this.s, id = s.shop?.[shopIndex];
       const def = CM.relicCatalog.find(r => r.id === id);
-      if (!def || s.gold < def.cost) return false;
+      if (!def || s.gold < def.cost || (def.unique && this.relicCount(id))) return false;
       s.gold -= def.cost;
       s.relics[id] = (s.relics[id] || 0) + 1;
-      // 购买后从剩余遗物中补货一件，始终保持货架 3 选
-      const next = rollShopRelics(s.shop.filter((_, i) => i !== shopIndex));
-      s.shop[shopIndex] = next[0] || id;
+      this.restockRelic(shopIndex);
       this.stats = s.team.map(h => this.attributes(h));
       this.emit('synergy', pos(this.h), '得宝 · ' + def.name, def.color);
       return true;
+    }
+    buySchoolRelic(slot, id) {
+      const h = this.s.team[slot];
+      const relic = h && CM.heroes[h.index].schoolStyles.find(style => style.relic.id === id)?.relic;
+      if (!relic || this.relicCount(id) || this.s.gold < relic.cost) return false;
+      this.s.gold -= relic.cost;
+      this.s.relics[id] = 1;
+      this.stats[slot] = this.attributes(h);
+      this.emit('synergy', pos(h), '得宝 · ' + relic.name, CM.heroes[h.index].color);
+      return true;
+    }
+    restockRelic(shopIndex) {
+      const s = this.s, exclude = s.shop.filter((_, i) => i !== shopIndex);
+      s.shop[shopIndex] = rollShopRelics(s.relics, exclude, 1)[0];
     }
     refreshShop() {
       const s = this.s, cost = CM.shopRefreshCost(s.shopRefreshes || 0);
       if (s.gold < cost) return false;
       s.gold -= cost;
       s.shopRefreshes = (s.shopRefreshes || 0) + 1;
-      s.shop = rollShopRelics(s.shop);
+      s.shop = rollShopRelics(s.relics, s.shop);
       return true;
     }
     // ========== 刷装备：刷新铁匠货摊与买装穿戴（旧装半价折银） ==========
@@ -1653,9 +1820,10 @@
             summary = '商队酬谢重金：立得银两 +' + gain + ' 两！';
           } else if (choiceIdx === 1) {
             const unowned = CM.relicCatalog.filter(r => !s.relics[r.id]);
-            const pool = unowned.length ? unowned : CM.relicCatalog;
+            const pool = unowned.length ? unowned : CM.relicCatalog.filter(r => !r.unique);
             const r = pool[Math.floor(Math.random() * pool.length)];
             s.relics[r.id] = (s.relics[r.id] || 0) + 1;
+            if (r.unique && s.shop.includes(r.id)) this.restockRelic(s.shop.indexOf(r.id));
             this.recalcTeam(true);
             summary = '获赠异域奇珍：【' + r.name + '】×' + s.relics[r.id] + '！';
           } else {
@@ -1860,6 +2028,8 @@
     get points() { return Math.min(CM.limit, this.s.level) + (this.s.extraInsight || 0); }
     get chief() { return 5 + this.s.chiefIndex % 6; }
     get duo() { return duos[this.s.link]; }
+    get bookOffer() { return this.s.openingCache || this.s.cargo[0]; }
+    get bookOfferCount() { return this.s.cargo.length + (this.s.openingCache ? 1 : 0); }
     bySchool(id) { return this.s.team.find(h => CM.heroes[h.index].id === id); }
     duoIndex(id) { return duos.findIndex(d => d.id === id); }
     // 双阵齐鸣解锁后，队内凑齐的所有合招同时生效且独立计时！
@@ -1883,39 +2053,43 @@
     }
     // 渡船秘籍：首次免费换选，之后支持花费递增银两继续重摇！
     reroll() {
-      const s = this.s, cargo = s.cargo[0];
+      const s = this.s, cargo = this.bookOffer;
       if (!cargo) return false;
       if (!cargo.rerolled) {
         cargo.options = cargo.options.map(id => id ^ 1);
         cargo.rerolled = true;
         return true;
       }
+      if (!cargo.no) return false;
       const paid = cargo.paidRerolls || 0;
       const cost = CM.cargoRerollCost(paid);
       if (s.gold < cost) return false;
       s.gold -= cost;
       cargo.paidRerolls = paid + 1;
-      cargo.options = bookChoices();
+      cargo.options = bookChoices(s.books);
       return true;
     }
     // 渡船「双卷齐收」：花银两解锁本船多选 1 卷秘籍！
     buyExtraBook() {
-      const s = this.s, cargo = s.cargo[0];
-      if (!cargo || cargo.boughtExtra || (cargo.picked?.length || 0) >= 2 || s.gold < CM.CARGO_EXTRA_COST) return false;
+      const s = this.s, cargo = this.bookOffer;
+      if (!cargo?.no || cargo.boughtExtra || (cargo.picked?.length || 0) >= 2 || s.gold < CM.CARGO_EXTRA_COST) return false;
       s.gold -= CM.CARGO_EXTRA_COST;
       cargo.boughtExtra = true;
       cargo.picksLeft = (cargo.picksLeft || 1) + 1;
       return true;
     }
     study(id) {
-      const s = this.s, cargo = s.cargo[0];
+      const s = this.s, cargo = this.bookOffer;
       if (!s.oil || !cargo?.options.includes(id)) return false;
       if (cargo.picked?.includes(id)) return false;
       s.books[id]++;
       cargo.picked = [...(cargo.picked || []), id];
       const left = (cargo.picksLeft ?? 1) - 1;
       cargo.picksLeft = left;
-      if (left <= 0) s.cargo.shift();
+      if (left <= 0) {
+        if (cargo.no) s.cargo.shift();
+        else s.openingCache = null;
+      }
       this.stats = s.team.map(h => this.attributes(h));
       return true;
     }
@@ -1937,10 +2111,90 @@
         if (slot < 0) return;
         ally = s.team[slot];
       }
-      const max = this.stats[s.team.indexOf(ally)].max;
-      const amount = ratioOverride ? max * ratioOverride : max * ward(rank);
-      ally.shield = Math.min(max * .38, ally.shield + amount);
+      this.protect(ally, ratioOverride ?? ward(rank));
       this.emit('ring', pos(ally), '#78e4f6', 11);
+    }
+    bookProc(set, point) {
+      this.s.bookUses[set]++;
+      this.emit('bookProc', set, pos(point));
+    }
+    chaseSwords() {
+      const h = this.h, s = this.s, set = bookSetRank(s.books, 0);
+      const pool = s.enemies.filter(live).sort(closest);
+      if (!pool.length) return;
+      const main = [pool[0], pool[1] || pool[0]], struck = new Set(main), centers = [];
+      const power = pursuit(s.books[1]);
+      for (const target of main) if (live(target)) {
+        const point = pos(target);
+        this.emit('swords', pos(h), point, '#fff2a4', 1);
+        this.damage(target, power);
+        if (set) centers.push(point);
+      }
+      let split = 0;
+      for (const point of centers) {
+        const neighbors = pool.filter(e => live(e) && !struck.has(e) && dist(e, point) <= 22 + this.radiusBonus)
+          .sort((a, b) => dist(a, point) - dist(b, point)).slice(0, set * 2);
+        for (const e of neighbors) {
+          if (!live(e)) continue;
+          struck.add(e);
+          split++;
+          this.emit('swords', point, pos(e), bookSets[0].color, 1);
+          this.damage(e, power * (set === 2 ? .78 : .52), false, point);
+        }
+      }
+      if (split) this.bookProc(0, h);
+    }
+    thunderChain(center, set) {
+      const targets = this.s.enemies.filter(e => live(e) && dist(e, center) <= 31 + this.radiusBonus)
+        .sort((a, b) => dist(a, center) - dist(b, center)).slice(0, set === 2 ? 5 : 3);
+      if (!targets.length) return;
+      this.bookProc(1, center);
+      let from = center;
+      for (const e of targets) {
+        if (!live(e)) continue;
+        const point = pos(e);
+        this.emit('bookArc', from, point, bookSets[1].color);
+        this.damage(e, lightning(this.s.books[3]) * (set === 2 ? .92 : .67), true, from);
+        if (set === 2 && live(e)) e.broken = Math.max(e.broken, this.time + 2.5);
+        from = point;
+      }
+    }
+    sweepReward(point) {
+      const s = this.s, t = this.time, rank = s.books[5], set = bookSetRank(s.books, 2);
+      const allies = s.team.filter(live);
+      const supply = allies.reduce((best, h) => Math.max(best, this.stats[s.team.indexOf(h)].ward), 0);
+      const before = s.oil;
+      this.addOil(balance.chainOil + Math.min(22, Math.floor(supply / 3)) + (rank ? oil(rank) : 0));
+      s.gold += balance.chainGold;
+      this.emit('reward', pos(point), s.combo, balance.chainGold, s.oil - before);
+      this.emit('sfx', 'combo');
+      if (rank) {
+        for (const h of allies) this.heal(this.stats[s.team.indexOf(h)].max * recovery(rank), h);
+        this.emit('ring', pos(this.h), '#95f3a7', 24);
+      }
+      if (set && allies.length) {
+        for (const h of allies) this.as(h, () => {
+          this.gain(set === 2 ? 18 : 12);
+          this.grantShield(set === 2 ? .19 : .12, h);
+          if (set === 2) h.cooldowns = h.cooldowns.map(due => Math.max(t, due - 1.2));
+        });
+        this.bookProc(2, this.h);
+      }
+      if (this.relicCount('siege_scroll') && s.forts.ballista) s.fortVolley = true;
+      const emei = this.bySchool('emei');
+      if (live(emei) && this.stats[s.team.indexOf(emei)].shelter) this.as(emei, () => {
+        this.gain(12);
+        for (const h of allies) this.heal(this.stats[s.team.indexOf(h)].max * .04, h);
+      });
+      // 修罗血印：每 10 连斩永久叠加全队威力并回血。
+      if (this.relicCount('blood_seal')) {
+        const cap = 10 * this.relicCount('blood_seal');
+        if ((s.bloodStacks || 0) < cap) {
+          s.bloodStacks = (s.bloodStacks || 0) + 1;
+          this.stats = s.team.map(h => this.attributes(h));
+        }
+        for (const h of allies) this.heal(this.stats[s.team.indexOf(h)].max * .04, h);
+      }
     }
     beginLink(id, point) {
       const s = this.s, idx = this.duoIndex(id);
@@ -2080,17 +2334,24 @@
       const count = this.s.kills - before;
       if (count >= 2) this.emit('cleave', pos(point), color, count, source);
     }
-    update(learned, slot = this.s.active, advance = false, plan = this.s.team[slot]?.plan) {
+    update(learned, slot = this.s.active, advance = false, plan = this.s.team[slot]?.plan, preferred = this.s.team[slot]?.schoolStyle) {
       const h = this.s.team[slot];
       if (!h || !CM.plans[plan] || learned.length > this.points || !CM.connected(CM.heroes[h.index], learned)) return false;
       const old = this.stats[slot];
+      const hero = CM.heroes[h.index];
       h.plan = plan;
-      h.learned = CM.recommend(CM.heroes[h.index], this.points, plan, learned);
+      h.schoolStyle = hero.schoolStyles.some(style => style.id === preferred) ? preferred : '';
+      h.learned = CM.recommend(hero, this.points, plan, learned, h.schoolStyle);
       if (advance && h.learned.length > learned.length) {
-        const node = CM.heroes[h.index].nodes[h.learned[learned.length]];
+        const node = hero.nodes[h.learned[learned.length]];
         if (node.skill) this.emit('text', pos(h), '悟得 · ' + node.name, '#ffed87');
       }
       const p = this.stats[slot] = this.attributes(h);
+      if (p.schoolStyle?.id !== old.schoolStyle?.id) {
+        h.schoolEcho = null;
+        if (old.schoolStyle?.id === 'guardian_bell') for (const ally of this.s.team) ally.schoolWardUntil = 0;
+        if (p.schoolStyle) this.emit('synergy', pos(h), p.schoolStyle.name + ' · 成式', hero.color);
+      }
       if (live(h)) h.hp = advance ? Math.min(p.max, h.hp + p.max * .15) : h.hp * p.max / old.max;
       h.bell = Math.min(h.bell, p.max * .32);
       h.shield = Math.min(h.shield, p.max * .38);
@@ -2177,35 +2438,6 @@
         if (s.enemies.length < 85) this.advance(kind);
         s.spawnAt = t + Math.max(.24, 1.52 / (1 + t / 64)) * (.88 + Math.random() * .24) / this.difficulty.pace;
       }
-      if (t >= s.lampAt) {
-        s.lamps.push({ x: 46 + Math.random() * 75, y: entryY(), end: t + 12 });
-        s.lampAt = t + balance.lampPeriod;
-        if (t < 10) this.emit('message', '点河灯踏风接灯 · 回血并添灯油');
-      }
-      s.lamps = s.lamps.filter(l => l.end > t);
-    }
-    collect(a, b) {
-      const s = this.s, t = this.time;
-      s.lamps = s.lamps.filter(l => {
-        if (lineDist(a, b, l) > 11) return true;
-        this.heal(.24 * this.p.max + this.p.ward);
-        this.addOil(balance.lampOil + this.p.ward);
-        this.gain(this.p.shelter ? 55 : 15);
-        s.gold += 12;
-        // 风险收益博弈：出城接灯获银两与全队 4 秒【长明赐福】疾攻刷冷！
-        s.team.forEach((ally, i) => {
-          if (!live(ally)) return;
-          if (this.p.shelter) this.heal(this.stats[i].max * .08, ally);
-          ally.fast = Math.max(ally.fast || 0, t + 4);
-          for (let k = 0; k < 3; k++) ally.cooldowns[k] = Math.max(t, ally.cooldowns[k] - 1.5);
-        });
-        this.emit('ring', pos(l), '#ffce70', 18);
-        this.emit('relight', pos(l), '#ffca48');
-        this.emit('synergy', pos(l), '长明赐福 · +12 两', '#ffe07d');
-        this.emit('message', '接住河灯 · 回血添油、+12 两并赐福全队');
-        this.emit('light');
-        return false;
-      });
     }
     parrying(h = this.h) { return live(h) && h.parryEnd >= this.s.tick; }
     canParry() {
@@ -2303,6 +2535,11 @@
       }
       this.as(target, () => this.hitHero(e, amount, special));
     }
+    markChief(e) {
+      if (!e.boss || !this.relicCount('hunt_order')) return;
+      if (!(e.huntSealUntil > this.time)) this.emit('synergy', pos(e), '断锋军符 · 破绽', '#f6c379');
+      e.huntSealUntil = this.time + 4;
+    }
     hitHero(e, amount, special, groundFire = false) {
       const h = this.h, p = this.p, t = this.time;
       if (t < h.invuln) return;
@@ -2323,7 +2560,13 @@
           h.focusEnd = this.s.tick + PARRY.duration;
           const gained = this.parryGain(PARRY.gain);
           this.addZen(h, 25);
+          if (this.canPursue(h)) this.addSwordMark(e);
+          if (this.hero.id === 'shaolin' && this.isManual(h)) {
+            h.cooldowns[0] = t;
+            h.riposteUntil = t + 2.4;
+          }
           this.emit('parry', pos(h), pos(e), h.index, gained);
+          this.markChief(e);
         }
         return;
       }
@@ -2340,6 +2583,16 @@
         }
         return;
       }
+      if (!groundFire && h.schoolWardUntil > t) {
+        const monk = this.bySchool('shaolin');
+        if (monk !== h && live(monk) && dist(monk, h) <= 40 &&
+            this.stats[this.s.team.indexOf(monk)]?.schoolStyle?.id === 'guardian_bell') {
+          h.schoolWardUntil = 0;
+          this.emit('defense', pos(h), pos(monk), h.index, 'guard');
+          this.emit('synergy', pos(monk), '同心铜铃 · 代挡', '#ffcb75');
+          return this.as(monk, () => this.hitHero(e, amount * .65, special));
+        }
+      }
       const bell = h.bell, absorbed = Math.min(incoming, bell);
       h.bell -= absorbed;
       const shield = Math.min(incoming - absorbed, h.shield);
@@ -2354,6 +2607,14 @@
       this.emit('defense', pos(h), pos(e), h.index, loss ? 'hurt' : 'guard');
       this.emit('text', pos(h), loss ? '−' + Math.ceil(loss) : '格挡', loss ? '#ff9a86' : '#ffec85');
       this.emit('sfx', 'hurt');
+      if (live(h) && ((shield && !h.shield) || (absorbed && !h.bell)) &&
+          t >= (h.ironEchoAt || 0) && this.relicCount('iron_echo')) {
+        h.ironEchoAt = t + 2.4;
+        this.emit('synergy', pos(h), '赤铜护心 · 反震', '#edac76');
+        this.area(h, Math.min(31, 20 * p.areaScale), 1.1 + p.def * 3 / p.atk, f => {
+          if (!f.boss) f.stun = Math.max(f.stun, t + .65);
+        }, 'quake', true);
+      }
       if (bell && !h.bell) this.toll(h, bell);
       if (p.rebound) this.damage(e, p.def * (CM.hasWeapon(p, 'vajra') ? 5 : 3) / p.atk, true);
       if (this.hero.id === 'shaolin' && h.taunt > t && CM.hasWeapon(p, 'vajra')) {
@@ -2368,6 +2629,10 @@
         h.strikeAt = 0;
         h.parryEnd = -1;
         h.focusEnd = 0;
+        h.pursuit = null;
+        h.riposteUntil = 0;
+        h.schoolEcho = null;
+        h.schoolWardUntil = 0;
         h.revive = (this.s.tick + Math.round(balance.revive / STEP)) * STEP;
         this.emit('message', this.hero.name + '负伤 · ' + balance.revive + ' 秒后归阵');
       }
@@ -2391,6 +2656,7 @@
       const inSpring = s.zones.some(z => z.id === 'spring' && contains(z.area, h) &&
         CM.hasWeapon(this.stats[s.team.findIndex(a => a.index === z.by)] || {}, 'jadeflute'));
       const exposeMul = (e.expose || 0) > t ? (this.bySchool('beggar')?.skillRanks?.[1] >= 5 ? 1.4 : 1.25) : 1;
+      const sealMul = e.huntSealUntil > t ? 1 + Math.min(.36, .22 + Math.max(0, p.hunt) / 420) : 1;
       // 行商遗物伤害协同：金算盘(按存银)、火油葫芦(燃烧增伤+点燃)、五毒铜铃(异常增伤)
       const abacusCount = this.relicCount('abacus');
       const abacusMul = abacusCount ? 1 + Math.min(.36 * abacusCount, Math.floor(s.gold / 500) * .06 * abacusCount) : 1;
@@ -2401,9 +2667,14 @@
       const venomMul = venomBell && debuffed ? 1 + .16 * venomBell : 1;
       if (fireGourd && !pure && Math.random() < .3) burn(e, 2, t, 1);
       const value = Math.max(1, Math.round(
-        p.atk * scale * balance.outgoing * (inSpring ? 1.25 : 1) * exposeMul * abacusMul * fireMul * venomMul *
+        p.atk * scale * balance.outgoing * (inSpring ? 1.25 : 1) * exposeMul * sealMul * abacusMul * fireMul * venomMul *
         (1 - armor / 100) * (crit ? balance.critPower : 1) * (e.elite || e.boss ? 1 + p.hunt / 100 : 1)
       ));
+      this.applyHit(e, value, source, crit, scale, link);
+    }
+    // 伤害和斩杀共用一次扣血、击败奖励与首领掉落结算。
+    applyHit(e, value, source, crit, scale, link) {
+      const h = this.h, p = this.p, s = this.s, t = this.time;
       const effective = Math.min(value, e.hp), contribution = s.links[link];
       h.damage += effective;
       if (contribution) contribution.damage += effective;
@@ -2438,25 +2709,10 @@
       if (t - (s.comboAt ?? -9) < 2.5) s.combo = (s.combo || 0) + 1; else s.combo = 1;
       s.comboAt = t;
       s.comboBest = Math.max(s.comboBest || 0, s.combo);
-      if (s.combo % 10 === 0) {
-        s.gold += balance.chainGold;
-        this.emit('reward', pos(e), s.combo, balance.chainGold);
-        this.emit('sfx', 'combo');
-        if (s.books[5]) {
-          const rank = s.books[5];
-          this.addOil(oil(rank));
-          s.team.forEach((ally, i) => this.heal(this.stats[i].max * recovery(rank), ally));
-          this.emit('ring', pos(h), '#95f3a7', 24);
-        }
-        // 修罗血印：每 10 连斩永久叠加全队威力并回血
-        if (this.relicCount('blood_seal')) {
-          const cap = 10 * this.relicCount('blood_seal');
-          if ((s.bloodStacks || 0) < cap) {
-            s.bloodStacks = (s.bloodStacks || 0) + 1;
-            this.stats = s.team.map(ally => this.attributes(ally));
-          }
-          s.team.forEach((ally, i) => this.heal(this.stats[i].max * .04, ally));
-        }
+      if (s.combo % 10 === 0) this.sweepReward(e);
+      if (s.kills === STARTER_KILLS) {
+        s.openingCache = bookOffer(0, s.books);
+        this.emit('openingCache');
       }
       this.emit('sfx', 'kill', e.boss);
       this.heal(p.leech);
@@ -2489,17 +2745,17 @@
           this.emit('message', '军令状大捷！赢得赏银 ' + prize + ' 两、玄铁 +1，全队真气满盈！');
           s.bounty = null;
         }
-        // 长明琉璃盏：击退首领额外触发一次全队河灯赐福
+        // 长明琉璃盏随首领结算发放疗伤与疾攻。
         if (this.relicCount('lotus_lamp')) {
           s.team.forEach((ally, i) => {
             if (!live(ally)) return;
             this.heal(this.stats[i].max * .15, ally);
             ally.fast = Math.max(ally.fast || 0, t + 4);
           });
-          this.emit('synergy', pos(this.h), '琉璃盏 · 长明赐福', '#ffce6e');
+          this.emit('synergy', pos(this.h), '琉璃盏 · 胜势', '#ffce6e');
         }
         const start = s.voyages.length ? Math.max(t, s.voyages.at(-1).start + .9) : t;
-        s.voyages.push({ no: s.bosses, start, options: bookChoices(), rerolled: false, picksLeft: 1, paidRerolls: 0, boughtExtra: false });
+        s.voyages.push({ ...bookOffer(s.bosses, s.books), start });
         this.clearSummons(e);
         this.emit('sail', s.bosses);
       }
@@ -2529,14 +2785,51 @@
       e.poison = Math.min(cap, e.poison + n);
       e.poisonEnd = this.time + 4.5;
     }
+    isManual(h = this.h) {
+      return h === this.s.team[this.s.active] && !h.auto;
+    }
+    canPursue(h = this.h) {
+      return CM.heroes[h.index].id === 'wudang' && live(h) && this.isManual(h);
+    }
+    pursuitStep(h = this.h) {
+      return this.canPursue(h) && h.pursuit?.until > this.time ? h.pursuit.step : 0;
+    }
+    pursuitMark(e) {
+      return live(e) && !e.prop && e.swordMark > 0 && e.swordMarkEnd > this.time && (e.pursuitLock || 0) <= this.time;
+    }
+    canExecute(e, follow = this.pursuitStep()) {
+      const threshold = e.boss ? (follow ? PURSUIT.chief : 0) : e.elite ? PURSUIT.elite : PURSUIT.troop;
+      return e.hp <= e.max * threshold;
+    }
+    dashMark(from, to) {
+      if (!this.canPursue() || dist(from, to) < .15) return null;
+      const dx = to.x - from.x, dy = to.y - from.y;
+      let first = null, best = Infinity;
+      for (const e of this.s.enemies) {
+        if (!this.pursuitMark(e) || lineDist(from, to, e) > DASH_WIDTH) continue;
+        const projection = (e.x - from.x) * dx + (e.y - from.y) * dy;
+        if (projection < best) { first = e; best = projection; }
+      }
+      return first;
+    }
     canDash() {
-      return !this.ended && live(this.h) && !this.parrying() && this.time >= this.h.dashAt;
+      return !this.ended && live(this.h) && !this.parrying() && (this.pursuitStep() > 0 || this.time >= this.h.dashAt);
     }
     dashTarget(point, stick = null) {
       const s = this.s, h = this.h, range = balance.dashRange;
-      const nearby = unit => live(unit) && dist(h, unit) <= range + 13;
+      const nearby = unit => live(unit) && dist(h, unit) <= range + DASH_WIDTH;
+      let marked = null;
+      if (!point && !stick && this.canPursue(h)) {
+        let best = Infinity;
+        for (const e of s.enemies) {
+          if (!this.pursuitMark(e) || !nearby(e)) continue;
+          const score = dist(h, e) - (this.canExecute(e) ? range : 0);
+          if (score < best) { marked = e; best = score; }
+        }
+      }
       const dest = point || (stick ? along(h, stick.angle, range * stick.power) :
-        s.enemies.find(e => e.cast && nearby(e)) || s.lamps.find(l => dist(l, h) <= range + 11) ||
+        (marked && along(marked, aim(h, marked), 7)) ||
+        s.enemies.find(e => e.cast && nearby(e)) ||
         s.enemies.find(nearby) || { x: h.x + (h.left ? -range : range), y: h.y });
       const dx = dest.x - h.x, dy = dest.y - h.y, length = Math.hypot(dx, dy);
       if (!length) return pos(h);
@@ -2550,32 +2843,45 @@
       const s = this.s, h = this.h, p = this.p, t = this.time;
       const before = pos(h), end = this.dashTarget(point, stick);
       if (dist(before, end) < .15) return false;
-      h.left = end.x < h.x;
+      const follow = this.pursuitStep(h), marked = this.dashMark(before, end);
+      const execute = marked && this.canExecute(marked, follow);
+      const next = marked && follow < PURSUIT.followups ? follow + 1 : 0;
+      h.pursuit = next ? { step: next, until: t + PURSUIT.window } : null;
+      if (marked) {
+        marked.swordMark = 0;
+        marked.pursuitLock = t + PURSUIT.lock;
+      }
+      if (end.x !== h.x) h.left = end.x < h.x;
       this.pose('dash', .29);
-      this.emit('dash', before, end, h.index);
-      const fireDash = p.cavalry || CM.hasWeapon(p, 'crimson_spear');
-      Object.assign(h, end, {
-        dashAt: t + p.cool,
-        invuln: Math.max(h.invuln, t + .65 + (p.veil ? 1.2 : 0) + (p.ferry ? .6 : 0)),
-        charged: fireDash || h.charged,
-      });
-      if (p.cavalry) h.cooldowns[0] = Math.max(t, h.cooldowns[0] - 1.5);
-      if (p.weaponId === 'crimson_spear' || p.weaponSubId === 'crimson_spear') this.gain(12);
-      if (this.relicCount('wind_boots')) h.dashCritUntil = Math.max(h.dashCritUntil || 0, t + 3);
-      const lbRank = this.martialRank('lingbo');
-      if (lbRank) s.team.forEach(ally => live(ally) && this.protect(ally, Math.min(.28, .08 + lbRank * .04)));
-      if (p.veil) h.rapidUntil = Math.max(h.rapidUntil || 0, t + 3);
-      if (this.hero.id === 'beggar') this.addDrunk(h, 1);
-      this.emit('line', before, pos(h), this.hero.color, 12);
-      this.emit('step');
-      this.emit('sfx', 'dash');
+      this.emit('dash', before, end, h.index, marked || follow ? follow + 1 : 0);
+      Object.assign(h, end);
+      if (this.canPursue(h)) h.facingUntil = Math.max(h.facingUntil || 0, t + .16);
+      // 基础踏风的冷却、护体和构筑收益只在起手时结算。
+      if (!follow) {
+        const crimson = CM.hasWeapon(p, 'crimson_spear');
+        if (p.schoolStyle?.id === 'sword_return') h.schoolEcho = { id: 'sword_return', point: before, until: t + 3.5 };
+        h.dashAt = t + p.cool;
+        h.invuln = Math.max(h.invuln, t + .65 + (p.veil ? 1.2 : 0) + (p.ferry ? .6 : 0));
+        h.charged = h.charged || p.cavalry || crimson;
+        if (p.cavalry) h.cooldowns[0] = Math.max(t, h.cooldowns[0] - 1.5);
+        if (crimson) this.gain(12);
+        if (this.relicCount('wind_boots')) h.dashCritUntil = Math.max(h.dashCritUntil || 0, t + 3);
+        const lbRank = this.martialRank('lingbo');
+        if (lbRank) s.team.forEach(ally => live(ally) && this.protect(ally, Math.min(.28, .08 + lbRank * .04)));
+        if (p.veil) h.rapidUntil = Math.max(h.rapidUntil || 0, t + 3);
+        if (this.hero.id === 'beggar') this.addDrunk(h, 1);
+      }
       const beforeKills = s.kills;
-      let count = 0;
-      for (const e of s.enemies) {
+      const thunderSet = follow ? 0 : bookSetRank(s.books, 1);
+      let count = 0, thunderPoint = null;
+      // 路线先结算选中的剑印，旁击引发的合招和毒爆随后处理。
+      const targets = marked ? [marked, ...s.enemies.filter(e => e !== marked)] : s.enemies;
+      for (const e of targets) {
         if (!live(e)) continue;
-        if (p.trap) this.poison(e, 2);
-        if (lineDist(before, h, e) > 13) continue;
+        if (!follow && p.trap) this.poison(e, 2);
+        if (lineDist(before, end, e) > DASH_WIDTH) continue;
         count++;
+        if (thunderSet && !thunderPoint && (e.boss || e.elite)) thunderPoint = pos(e);
         if (e.cast) {
           e.cast = 0; e.intent = null; e.castAt = t + this.chiefRest(e); e.stun = t + balance.breakTime;
           for (const unit of s.enemies) if (unit.owner === e.id && unit.prop === 'shade') unit.hp = 0;
@@ -2583,27 +2889,36 @@
           const previousQi = Math.floor(h.qi);
           this.gain(balance.breakQi);
           this.emit('interrupt', pos(e), Math.floor(h.qi) - previousQi);
+          this.markChief(e);
         }
-        this.damage(e, 1.55 * (1 + p.dash / 100) * (p.rush ? 2 : 1) * (p.trap ? .5 : 1), false, before);
-      }
-      if (p.rush && count >= 3) h.dashAt -= p.cool / 2;
-      if (p.ferry && count) this.heal(p.max * Math.min(.08, count * .02));
-      if (p.ladder) {
-        const r = 22 * p.areaScale;
-        this.emit('ring', pos(h), this.hero.color, r);
-        for (const e of s.enemies) if (live(e) && dist(e, h) <= r) {
-          if (!e.cast && e.prop !== 'flag') push(e, e.boss ? 3 : 10);
-          e.slow = t + 2;
-          this.addSwordMark(e, 1);
+        if (execute && e === marked) {
+          this.applyHit(e, e.hp, before, false, 3, -1);
+          this.emit('execution', pos(e), before, h.index);
+        } else {
+          const power = follow ? 1.12 : 1.55 * (p.rush ? 2 : 1) * (p.trap ? .5 : 1);
+          this.damage(e, power * (1 + p.dash / 100), false, before);
         }
       }
-      if (p.whirl) this.area(h, 28 * p.areaScale, 3, e => e.slow = t + 3, 'whirl');
-      if (s.books[3]) {
-        this.emit('thunder', pos(h));
-        this.area(h, 24 + this.radiusBonus, lightning(s.books[3]));
+      if (!follow) {
+        if (p.rush && count >= 3) h.dashAt -= p.cool / 2;
+        if (p.ferry && count) this.heal(p.max * Math.min(.08, count * .02));
+        if (p.ladder) {
+          const r = 22 * p.areaScale;
+          this.emit('ring', pos(h), this.hero.color, r);
+          for (const e of s.enemies) if (live(e) && dist(e, h) <= r) {
+            if (!e.cast && e.prop !== 'flag') push(e, e.boss ? 3 : 10);
+            e.slow = t + 2;
+            this.addSwordMark(e, 1);
+          }
+        }
+        if (p.whirl) this.area(h, 28 * p.areaScale, 3, e => e.slow = t + 3, 'whirl');
+        if (thunderPoint) this.thunderChain(thunderPoint, thunderSet);
+        if (s.books[3]) {
+          this.emit('thunder', pos(h));
+          this.area(h, 24 + this.radiusBonus, lightning(s.books[3]));
+        }
       }
-      this.collect(before, h);
-      this.finishSweep(h, this.hero.color, beforeKills);
+      this.finishSweep(h, this.hero.color, beforeKills, follow ? '追锋' : undefined);
       return true;
     }
     target(reach) {
@@ -2652,16 +2967,56 @@
       ally.shield = Math.min(max * .38, ally.shield + max * ratio);
     }
     // 所有技能的瞄准、预览、结算、特效绘制完全共用 skillInfo(slot) 给出的动态成长几何。
-    aimSkill(slot, stick = null) {
-      const h = this.h, skill = this.skillInfo(slot, h);
+    aimSkill(slot, stick = null, skill = this.skillInfo(slot)) {
+      const h = this.h, source = skill.source || h;
       const { shape, reach, radius, arc } = skill;
       const circle = (point, r) => ({ to: pos(point), radius: r });
+      if (skill.anchor) return [circle(skill.anchor, reach)];
+      if (shape === 'step') {
+        const point = stick ? along(h, stick.angle, skill.aimRange * stick.power) : pos(h);
+        if (!stick && skill.school === 'drunk_return') {
+          const target = this.target(reach + 12);
+          if (target) {
+            point.x += Math.min(skill.aimRange * .65, Math.max(0, target.x - h.x));
+            point.y += target.y < h.y ? -12 : 12;
+          }
+        }
+        push(point, 0);
+        return [circle(point, reach)];
+      }
       if (shape === 'self') return [circle(h, reach)];
-      if (shape === 'ally') return [circle(this.weakest() || h, Math.max(12, radius))];
+      if (shape === 'ally') {
+        let ally = this.weakest() || h;
+        if (skill.aimable && stick) {
+          const point = along(h, stick.angle, skill.aimRange * stick.power);
+          for (const a of this.s.team) if (live(a) && dist(a, point) < dist(ally, point)) ally = a;
+        }
+        return [{ ...circle(ally, Math.max(12, radius)), target: ally.index }];
+      }
       if (shape === 'team') return this.s.team.filter(live).map(ally => circle(ally, reach));
-      const target = stick ? null : this.target(reach);
+      let target = stick ? null : skill.source
+        ? this.s.enemies.find(e => live(e) && dist(source, e) <= reach) : this.target(reach);
+      if (!stick && skill.school === 'petal_relay') {
+        target = this.s.enemies.find(e => live(e) && e.lotusMark > 0 && e.lotusMarkEnd > this.time && dist(h, e) <= reach) || target;
+      }
+      if (!stick && skill.school === 'fuse_line') {
+        target = this.s.enemies.find(e => live(e) && e.burn > 0 && dist(h, e) <= reach) || target;
+      }
       const angle = stick ? stick.angle : !target ? (h.left ? Math.PI : 0) :
-        skill.id === 'wall' ? this.firingAngle(target, reach, radius) : aim(h, target);
+        skill.id === 'wall' && skill.school !== 'cross_wall' ? this.firingAngle(target, reach, radius) : aim(source, target);
+      if (skill.school === 'cross_wall') {
+        const length = stick ? reach * stick.power : target ? Math.min(reach, dist(h, target)) : reach * .55;
+        const pivot = along(h, angle, length);
+        push(pivot, 0);
+        const wall = (direction, size) => {
+          const from = along(pivot, direction, -size), to = along(pivot, direction, size);
+          push(from, 0); push(to, 0);
+          return { from, to, radius, pivot };
+        };
+        const walls = [wall(angle + Math.PI / 2, reach * .46)];
+        if (skill.rank >= 5) walls.push(wall(angle + .45, reach * .38));
+        return walls;
+      }
       if (shape === 'fan') return [sector(h, angle, reach, arc)];
       if (shape === 'spot') {
         // 武当七截阵在自动瞄准时优先落在已有剑牢地脉上触发共鸣！
@@ -2679,19 +3034,33 @@
         const offsets = skill.rank >= 3 ? [-arc * 1.35, -arc * .68, 0, arc * .68, arc * 1.35] : [-arc, 0, arc];
         return offsets.map(offset => ({ from: pos(h), to: along(h, angle + offset, reach), radius }));
       }
-      return [{ from: pos(h), to: along(h, angle, reach), radius }];
+      let length = reach;
+      if (skill.school === 'carry_mist') {
+        const wanted = stick ? reach * stick.power : target ? dist(source, target) + 12 : reach;
+        length = clamp(wanted, 12, reach);
+      }
+      const to = along(source, angle, length);
+      if (skill.id === 'wheel' && (skill.school === 'carry_mist' || this.p.schoolStyle?.id === 'wheel_lance')) push(to, 0);
+      return [{ from: pos(source), to, radius }];
     }
     canCast(slot) {
       const h = this.h;
-      return !this.ended && live(h) && !this.parrying(h) && (slot === 3 ? h.qi >= 100 : this.time >= h.cooldowns[slot]);
+      if (this.ended || !live(h) || this.parrying(h)) return false;
+      if (slot === 2 && this.p.schoolStyle?.id === 'drunk_return' && echoOf(h, 'drunk_return', this.time)) return true;
+      return slot === 3 ? h.qi >= 100 : this.time >= h.cooldowns[slot];
     }
     ultimate(stick) { return this.cast(3, stick); }
     cast(slot, stick = null) {
       if (!this.canCast(slot)) return false;
       const s = this.s, h = this.h, p = this.p, t = this.time;
-      const skill = this.skillInfo(slot, h), areas = this.aimSkill(slot, stick), area = areas[0];
-      const { id, name, power, rank } = skill, kills = s.kills, force = 1 + p.force / 100;
-      if (skill.aimable) h.left = area.arc ? Math.cos(area.angle) < 0 : (areas[1] || area).to.x < h.x;
+      const skill = this.skillInfo(slot, h), areas = this.aimSkill(slot, stick, skill), area = areas[0];
+      const { id, name, power, rank, school } = skill, kills = s.kills;
+      if (skill.backStep) return this.drunkBack(area.to, power);
+      if (skill.spentEcho) h.schoolEcho = null;
+      const tide = this.relicCount('tide_slip'), tidal = tide && slot === 3 && h.tideSlots === 7;
+      const tidePower = tidal ? 1.36 + Math.min(.24, Math.max(0, p.cdr) * .004) : 1;
+      const force = (1 + p.force / 100) * tidePower;
+      if (skill.aimable) h.left = area.arc ? Math.cos(area.angle) < 0 : (area.pivot || (areas[1] || area).to).x < (skill.source || h).x;
 
       // 丐帮专属被动【行云流水】连招增伤 + 叠醉意
       let chainMul = 1;
@@ -2726,12 +3095,22 @@
 
       if (slot === 3) {
         h.qi = Math.min(45, 15 * this.relicCount('jade_pendant'));
+        if (tidal) {
+          h.tideSlots = 0;
+          this.gain(16);
+          this.emit('synergy', pos(h), '潮汐玉简 · 绝技涌潮', '#9ce9d0');
+        }
         this.grantShield();
         const bmRank = this.martialRank('beiming');
         if (bmRank) this.heal(p.max * Math.min(.4, bmRank * .1));
         this.emit('special', name, pos(h), h.index);
       } else {
         h.cooldowns[slot] = t + skill.cooldown;
+        if (tide) {
+          const before = h.tideSlots || 0;
+          h.tideSlots = before | (1 << slot);
+          if (before !== 7 && h.tideSlots === 7) this.emit('synergy', pos(h), '潮汐已满', '#9ce9d0');
+        }
         this.emit('technique', name, pos(h), h.index);
       }
       // 江湖武功特技联动：吸星大法施招加盾、小无相功追加无相剑气
@@ -2827,11 +3206,23 @@
           break;
         }
         case 'yin': {
+          const center = area.to;
+          const returnFrom = school === 'sword_return' && skill.anchor ? pos(h) : null;
+          if (returnFrom) {
+            this.emit('dash', returnFrom, center, h.index);
+            Object.assign(h, center);
+          }
           this.protect(h, (rank >= 3 ? skill.shield + 6 : skill.shield) / 100);
           h.dashAt = t;
           let detonated = 0;
           hit(e => power + (e.swordMark || 0) * .65, e => {
-            displace(e, h, 16);
+            if (school === 'array_yin' && skill.anchor && p.schoolRelic) {
+              if (!e.boss && !e.elite && !e.cast && !e.prop && dist(e, center) > 3) {
+                this.emit('form', 'tether', { from: pos(e), to: center });
+                Object.assign(e, along(e, aim(e, center), Math.min(18, dist(e, center) - 3)));
+                push(e, 0);
+              }
+            } else displace(e, center, 16);
             if (e.swordMark > 0 && e.swordMarkEnd > t) {
               const stacks = e.swordMark;
               detonated += stacks;
@@ -2848,6 +3239,13 @@
             h.cooldowns[1] = Math.max(t, h.cooldowns[1] - cut);
             this.gain(detonated * (rank >= 3 ? 7 : 4));
             this.emit('synergy', pos(h), '两仪引爆 · 调息-' + cut.toFixed(1) + 's', '#7ce3e4');
+          }
+          if (returnFrom && p.schoolRelic) {
+            this.emit('form', 'blade', { from: returnFrom, to: center, radius: 6 });
+            for (const e of s.enemies) if (live(e) && lineDist(returnFrom, center, e) <= 7) {
+              this.addSwordMark(e, 1);
+              slow(e, 1.4);
+            }
           }
           break;
         }
@@ -2872,27 +3270,34 @@
         // ========== 少林：金刚禅意 + 护阵蓄力 + 伏虎破甲二段 + 狮吼声波共振 + 神掌金莲 ==========
         case 'staff': {
           const breakTime = CM.hasWeapon(p, 'dharma') ? 6.5 : 4.5;
+          const riposte = this.isManual(h) && h.riposteUntil > t;
           let comboHits = 0;
           hit(power, e => {
-            const controlled = h.taunt > t || e.stun > t || e.root > t;
+            const controlled = riposte || h.taunt > t || e.stun > t || e.root > t;
             e.broken = Math.max(e.broken, t + breakTime);
             if (CM.hasWeapon(p, 'dharma')) slow(e, 2.5);
             if (controlled) comboHits++;
           });
           if (comboHits > 0) {
+            if (riposte) h.riposteUntil = 0;
             const r = area.radius * (rank >= 3 ? 1.15 : .92);
             this.heal(p.max * Math.min(.14, .04 + comboHits * .02));
             if (rank >= 5) this.protect(h, .15);
-            this.emit('synergy', pos(h), '伏虎震地', '#ffcb75');
+            this.emit('synergy', pos(h), riposte ? '伏虎反震' : '伏虎震地', '#ffcb75');
             this.area(h, r, dmgScale(power * .75), f => { f.broken = Math.max(f.broken, t + breakTime); }, 'quake');
           }
           break;
         }
         case 'taunt': {
           h.taunt = t + 4.5;
-          this.protect(h, skill.shield / 100);
+          const ward = s.team.find(ally => ally.index === area.target) || h;
+          this.protect(ward, skill.shield / 100);
+          if (school === 'guardian_bell' && p.schoolRelic) {
+            for (const ally of s.team) ally.schoolWardUntil = ally === ward && ally !== h ? h.taunt : 0;
+          }
           this.addZen(h, rank >= 3 ? 55 : 35);
-          this.emit('form', id, area);
+          this.emit('form', id, { to: pos(h), radius: skill.reach });
+          if (ward !== h) this.emit('form', 'heal', area);
           if (rank >= 5) h.tauntBurst = t + 4.5;
           break;
         }
@@ -2901,6 +3306,9 @@
           hit(power, e => {
             if (!e.boss) e.stun = Math.max(e.stun, t + 1.65);
             if (e.broken > t) resonated.push(e);
+            if (school === 'roar_route' && !e.elite && !e.prop && displace(e, h, 16) && p.schoolRelic) {
+              e.broken = Math.max(e.broken, t + 4);
+            }
           });
           if (resonated.length) {
             h.cooldowns[0] = Math.max(t, h.cooldowns[0] - Math.min(3, resonated.length * 1.1));
@@ -2978,13 +3386,19 @@
           break;
         }
         case 'wheel': {
-          const z = zone(2, 15, power, { enhanced: false });
+          const guided = this.isManual(h);
+          const carryMist = school === 'carry_mist';
+          const z = zone(2, guided ? 19 : 15, power, {
+            enhanced: false, guided, carryMist, mistTrail: carryMist && p.schoolRelic,
+            wheelRelic: p.schoolStyle?.id === 'wheel_lance' && p.schoolRelic,
+          });
           // 检测起手路线是否穿过毒雾
           const mist = s.zones.find(m => m.id === 'mist' && areasOverlap(area, m.area));
           if (mist) {
             z.enhanced = true;
             z.area.radius *= 1.35;
             mist.count++;
+            if (carryMist && mist.by === h.index && !mist.echoMist) z.mistStart = mist.start;
             this.emit('synergy', pos(mist.area.to), '淬毒飞轮 · 毒雾延长', '#8efbe4');
           }
           break;
@@ -3031,7 +3445,7 @@
           break;
         }
         case 'heal': {
-          const ally = this.weakest() || h;
+          const ally = s.team.find(a => a.index === area.target) || (school === 'petal_relay' && this.weakest()) || h;
           const targets = [ally];
           if (rank >= 5) {
             const second = this.weakest(ally);
@@ -3046,6 +3460,19 @@
             if (rank >= 3) targetAlly.fast = Math.max(targetAlly.fast || 0, t + 3);
             this.emit('form', id, { to: pos(targetAlly), radius: Math.max(12, skill.radius) });
           }
+          if (school === 'petal_relay') {
+            this.petalRelay(area, p.schoolRelic);
+            break;
+          }
+          if (p.schoolStyle?.id === 'moving_spring' && p.schoolRelic) {
+            const spring = s.zones.find(z => z.id === 'spring' && z.by === h.index && z.follow !== undefined && activeZone(z, s.tick));
+            if (spring && spring.follow !== ally.index) {
+              this.emit('schoolTrail', spring.area.to, pos(ally), '#ff9ac8');
+              spring.follow = ally.index;
+              spring.area.to = pos(ally);
+              this.emit('synergy', pos(ally), '双蒂莲坠 · 接池', '#ff9ac8');
+            }
+          }
           // 莲心立即引爆全场带落花印的敌人
           let bloomed = 0;
           for (const e of s.enemies) {
@@ -3059,15 +3486,18 @@
         }
         case 'spring': {
           const count = rank >= 3 ? 5 : 4;
-          zone(count, 28, power, { petalShot: rank >= 5 });
+          if (school === 'moving_spring') {
+            s.zones = s.zones.filter(z => z.id !== 'spring' || z.by !== h.index || z.follow === undefined);
+          }
+          zone(count, 28, power, { petalShot: rank >= 5, follow: school === 'moving_spring' ? area.target : undefined });
           break;
         }
         case 'lotus': {
           s.team.forEach((ally, i) => {
-            this.heal((skill.heal / 100) * this.stats[i].max, ally);
+            this.heal((skill.heal / 100) * this.stats[i].max * tidePower, ally);
             if (rank >= 3) this.protect(ally, .15);
           });
-          this.shareHeal((skill.heal / 300) * p.max);
+          this.shareHeal((skill.heal / 300) * p.max * tidePower);
           this.addOil(skill.oil + (p.beacon ? 90 : 0));
           if (p.beacon) for (const e of s.enemies) e.root = Math.max(e.root, t + 3);
           hit(power * force, e => this.addLotusMark(e, 2));
@@ -3094,7 +3524,7 @@
             this.emit('form', id, a);
             for (const e of s.enemies) {
               if (!live(e) || !contains(a, e)) continue;
-              const pushed = displace(e, h, rank >= 5 ? 20 : 15);
+              const pushed = displace(e, a.from, rank >= 5 ? 20 : 15);
               this.damage(e, dmgScale(power * mult), false, a.from);
               if (pushed && live(e)) {
                 // 检查是否撞到其他敌人引发【龙震碰撞】
@@ -3105,10 +3535,10 @@
           };
           runDragon(area, twin ? 1.25 : 1);
           if (twin) {
-            this.emit('synergy', pos(h), '亢龙有悔 · 双龙', '#b9e98d');
+            this.emit('synergy', area.from, '亢龙有悔 · 双龙', '#b9e98d');
             const ang = Math.atan2(area.to.y - area.from.y, area.to.x - area.from.x);
             const len = dist(area.from, area.to);
-            runDragon({ from: pos(h), to: along(h, ang + .16, len), radius: area.radius }, .75);
+            runDragon({ from: area.from, to: along(area.from, ang + .16, len), radius: area.radius }, .75);
           }
           if (collided.length) {
             const collideMul = CM.hasWeapon(p, 'dragon_staff') ? 1.5 : .78;
@@ -3123,18 +3553,20 @@
           break;
         }
         case 'hook': {
+          const distant = school === 'dragon_spot';
           let pulled = 0;
           hit(power, e => {
             slow(e, 3);
             e.expose = Math.max(e.expose || 0, t + 4.2);
             if (rank >= 5 && !e.boss) e.stun = Math.max(e.stun, t + .6);
-            if (e.boss || e.prop) return;
+            if (e.boss || e.prop || (distant && (e.elite || e.cast))) return;
             pulled++;
-            const point = along(h, area.angle, Math.min(10, dist(h, e)));
+            const point = distant ? along(area.to, pulled * 2.4, Math.min(5, pulled * 1.2)) : along(h, area.angle, Math.min(10, dist(h, e)));
             this.emit('form', 'tether', { from: pos(e), to: point });
             Object.assign(e, point); push(e, 0);
           });
           if (rank >= 3) this.addDrunk(h, 2);
+          if (distant && pulled && p.schoolRelic) h.schoolEcho = { id: school, point: area.to, until: t + 4 };
           if (pulled >= 2) {
             h.cooldowns[0] = t;
             h.dragonReady = true;
@@ -3143,6 +3575,13 @@
           break;
         }
         case 'drunk': {
+          if (skill.aimRange && dist(h, area.to) > .15) {
+            const takeoff = pos(h);
+            this.pose('dash', .29);
+            this.emit('dash', takeoff, area.to, h.index);
+            Object.assign(h, area.to);
+            if (school === 'drunk_return') h.schoolEcho = { id: school, point: takeoff, until: t + 3 };
+          }
           this.addDrunk(h, 2);
           h.invuln = Math.max(h.invuln, t + (rank >= 3 ? 2 : 1.5));
           h.fast = Math.max(h.fast, t + 3.6);
@@ -3163,26 +3602,34 @@
           if (rank >= 5) hit(power * .7, e => burn(e, 3, t, 1));
           if (hitWall) {
             const windMul = CM.hasWeapon(p, 'sacred_order') ? 1.45 : 1.15;
-            const seaCenter = along(hitWall.area.to, area.angle, 14);
-            push(seaCenter, 0);
-            const seaR = (20 * p.areaScale) * windMul;
-            s.zones.push({ id: 'flameSea', area: { to: seaCenter, radius: seaR }, by: h.index, start: s.tick, gap: 25, count: 4, scale: dmgScale(power * .55), step: 0, rank });
-            this.emit('synergy', seaCenter, '风助火势 · 火海蔓延', '#ff8234');
-            this.area(seaCenter, seaR, dmgScale(power * .95), e => burn(e, 4, t, 2), 'ignite', true);
+            const atBothEnds = hitWall.transverse && p.schoolStyle?.id === 'cross_wall' && p.schoolRelic;
+            const centers = atBothEnds ? [hitWall.area.from, hitWall.area.to] : [along(hitWall.area.pivot || hitWall.area.to, area.angle, 14)];
+            const seaR = 20 * p.areaScale * windMul * (atBothEnds ? .8 : 1);
+            for (const point of centers) {
+              const seaCenter = pos(point);
+              push(seaCenter, 0);
+              s.zones.push({ id: 'flameSea', area: { to: seaCenter, radius: seaR }, by: h.index, start: s.tick, gap: 25, count: 4, scale: dmgScale(power * .55), step: 0, rank });
+              this.area(seaCenter, seaR, dmgScale(power * .95), e => burn(e, 4, t, 2), 'ignite', true);
+            }
+            this.emit('synergy', pos(hitWall.area.pivot || hitWall.area.to), atBothEnds ? '并炉炬芯 · 两端起火' : '风助火势 · 火海蔓延', '#ff8234');
           }
           break;
         }
         case 'wall': {
           const wallCount = 4 + (CM.hasWeapon(p, 'sacred_order') ? 2 : 0);
-          const wallArea = rank >= 3 ? { ...area, radius: area.radius * 1.25 } : area;
-          s.zones.push({ id: 'wall', area: wallArea, by: h.index, start: s.tick, gap: 30, count: wallCount, scale: dmgScale(power), step: 0, rank });
-          this.pulse(s.zones.at(-1));
-          if (rank >= 5) {
+          const transverse = school === 'cross_wall';
+          const walls = areas.slice();
+          if (!transverse && rank >= 5) {
             const ang = Math.atan2(area.to.y - area.from.y, area.to.x - area.from.x);
             const len = dist(area.from, area.to);
-            const crossArea = { from: pos(h), to: along(h, ang + .35, len), radius: wallArea.radius };
-            s.zones.push({ id: 'wall', area: crossArea, by: h.index, start: s.tick, gap: 30, count: wallCount, scale: dmgScale(power * .85), step: 0, rank });
-            this.pulse(s.zones.at(-1));
+            walls.push({ from: pos(h), to: along(h, ang + .35, len), radius: area.radius });
+          }
+          for (const [i, wall] of walls.entries()) {
+            const wallArea = { ...wall, radius: wall.radius * (!transverse && rank >= 3 ? 1.25 : 1) };
+            const z = { id: 'wall', area: wallArea, by: h.index, start: s.tick, gap: 30, count: wallCount,
+              scale: dmgScale(power * (i ? .85 : 1)), step: 0, rank, transverse: transverse && i === 0 };
+            s.zones.push(z);
+            this.pulse(z);
           }
           break;
         }
@@ -3190,12 +3637,14 @@
           h.charged = true;
           const saber = CM.hasWeapon(p, 'dragon_saber');
           let detonated = 0;
+          let last = null;
           hit(e => {
             const stacks = e.burn > 0 ? Math.max(1, e.burnStacks || 1) : 0;
             return (power + stacks * .55 + (e.burn || 0) * .35) * (saber ? 1.6 : 1);
           }, e => {
             if (e.burn > 0) {
               detonated++;
+              if (school === 'fuse_line' && (!last || dist(area.from, e) > dist(area.from, last))) last = pos(e);
               this.emit('form', 'ignite', { to: pos(e), radius: 12 * p.areaScale });
               // 引爆不再灭绝余火：至少保留 1 层（屠龙刀保留 2 层），维持灼烧循环！
               e.burn = Math.max(2, Math.floor(e.burn * .5));
@@ -3203,6 +3652,23 @@
             }
             if (rank >= 5) burn(e, 4, t, 3);
           }, true, saber);
+          if (last) this.passFlame(area, last, power, rank, p.schoolRelic);
+          // 燃尽一面火墙换取逆向扫过的回火，落点内的敌人已承受主爆。
+          const wallIndex = this.isManual(h) ? s.zones.findIndex(z =>
+            z.id === 'wall' && z.by === h.index && s.tick < z.start + z.gap * z.count && areasOverlap(area, z.area)) : -1;
+          if (wallIndex >= 0) {
+            const [wall] = s.zones.splice(wallIndex, 1);
+            const sweep = { from: wall.area.to, to: wall.area.from, radius: wall.area.radius };
+            this.emit('form', 'blaze', sweep);
+            this.emit('synergy', sweep.from, '回火沿墙', '#ffb067');
+            for (const e of s.enemies) {
+              if (!live(e) || contains(area, e) || !contains(sweep, e)) continue;
+              const stacks = e.burn > 0 ? e.burnStacks || 1 : 0;
+              if (stacks) detonated++;
+              burn(e, 3.5, t, 2);
+              this.damage(e, dmgScale(power * 1.15 + stacks * .4), true, sweep.from);
+            }
+          }
           if (detonated > 0) {
             h.fireAvatar = Math.max(h.fireAvatar || 0, t + 4.5);
             if (rank >= 3) h.fast = Math.max(h.fast, t + 4);
@@ -3231,14 +3697,85 @@
       this.finishSweep(area.from || area.to, this.hero.color, kills);
       return true;
     }
+    petalRelay(area, linked) {
+      const s = this.s, t = this.time;
+      const marked = e => e.lotusMark > 0 && e.lotusMarkEnd > t;
+      const seed = s.enemies.filter(e => live(e) && marked(e) && (e.bloomCd || 0) <= t && contains(area, e))
+        .sort((a, b) => b.lotusMark - a.lotusMark || dist(a, area.to) - dist(b, area.to))[0];
+      if (!seed) return;
+      const hops = Math.min(3, seed.lotusMark), seen = new Set([seed.id]);
+      let point = pos(seed);
+      this.triggerFlowerBloom(seed);
+      for (let i = 0; i < hops; i++) {
+        const next = s.enemies.filter(e => live(e) && !seen.has(e.id) && dist(e, point) <= 30)
+          .sort((a, b) => dist(a, point) - dist(b, point))[0];
+        if (!next) break;
+        const bloom = linked && marked(next);
+        this.emit('schoolTrail', point, pos(next), '#ff9ac8');
+        this.addLotusMark(next, 1, !bloom);
+        if (bloom) this.triggerFlowerBloom(next);
+        seen.add(next.id);
+        point = pos(next);
+      }
+    }
+    drunkBack(to, power) {
+      const h = this.h, t = this.time, from = pos(h), kills = this.s.kills;
+      h.schoolEcho = null;
+      this.pose('dash', .24);
+      this.emit('dash', from, to, h.index);
+      this.emit('technique', '醉影归步', to, h.index);
+      Object.assign(h, to);
+      h.nextCast = t + .5;
+      h.facingUntil = t + .18;
+      if (this.p.schoolRelic) {
+        const sweep = { from, to, radius: 8 };
+        this.emit('form', 'dragon', sweep);
+        for (const e of this.s.enemies) if (live(e) && contains(sweep, e)) {
+          e.expose = Math.max(e.expose || 0, t + 3.5);
+          this.damage(e, power * .75, false, from);
+        }
+      }
+      this.finishSweep(to, this.hero.color, kills);
+      return true;
+    }
+    passFlame(area, point, power, rank, leavesAsh) {
+      const s = this.s, t = this.time, direction = aim(area.from, area.to);
+      const dx = Math.cos(direction), dy = Math.sin(direction);
+      const next = s.enemies.filter(e => live(e) && !e.prop && !e.burn && dist(e, point) <= 32 &&
+          (e.x - point.x) * dx + (e.y - point.y) * dy > 3)
+        .sort((a, b) => dist(a, point) - dist(b, point))[0];
+      if (!next) return;
+      const to = pos(next);
+      this.emit('schoolTrail', point, to, '#ff9559');
+      burn(next, 4, t, 2);
+      if (leavesAsh) {
+        s.zones.push({ id: 'flameSea', area: { to, radius: Math.min(20, 12 * this.p.areaScale) },
+          by: this.h.index, start: s.tick, gap: 25, count: 3, scale: power * .52, step: 0, rank });
+      }
+    }
+    carryWheelMist(wheel) {
+      const s = this.s;
+      const mist = s.zones.find(z => z.id === 'mist' && z.by === wheel.by && z.start === wheel.mistStart && !z.echoMist && activeZone(z, s.tick));
+      if (!mist) return;
+      const from = mist.area.to, to = pos(wheel.area.to);
+      mist.area.to = to;
+      this.emit('schoolTrail', from, to, '#b6a1ed');
+      this.emit('synergy', to, '借轮移雾', '#d8a0ff');
+      if (wheel.mistTrail) {
+        s.zones.push({ ...mist, area: { to: from, radius: mist.area.radius * .72 }, start: s.tick,
+          step: 0, count: 2, scale: mist.scale * .65, echoMist: true });
+      }
+    }
     wheelSweep(z) {
       const tick = this.s.tick, h = this.h, p = this.p;
+      if (z.guided && !z.returnTo && tick >= z.start + z.gap) z.returnTo = pos(h);
       if (!z.step && tick > z.start + z.gap) {
         z.step = 1;
         z.seen = [];
+        if (z.carryMist && z.mistStart !== undefined) this.carryWheelMist(z);
         // 淬毒飞轮或 Lv.5 / 千机暴雨匣：折返瞬间绽放扇形穿刺毒刃！
         if (z.enhanced || z.rank >= 5 || CM.hasWeapon(p, 'stormbox')) {
-          const ang = Math.atan2(z.area.from.y - z.area.to.y, z.area.from.x - z.area.to.x);
+          const ang = aim(z.area.to, z.returnTo || z.area.from);
           const fanArc = z.rank >= 5 ? .72 : .48;
           const fanArea = sector(z.area.to, ang, 38 * p.areaScale, fanArc);
           this.emit('form', 'needles', fanArea, 1);
@@ -3251,6 +3788,11 @@
         }
       }
       const from = wheelPoint(z, tick - 1), to = wheelPoint(z, tick);
+      if (z.carryMist && !z.step && z.mistStart === undefined) {
+        const mist = this.s.zones.find(m => m.id === 'mist' && m.by === z.by && !m.echoMist && activeZone(m, tick) &&
+          lineDist(from, to, m.area.to) <= m.area.radius + z.area.radius);
+        if (mist) z.mistStart = mist.start;
+      }
       // 飞行途中经过毒雾也能淬毒！
       if (!z.enhanced) {
         const mist = this.s.zones.find(m => m.id === 'mist' && dist(to, m.area.to) <= m.area.radius + z.area.radius);
@@ -3268,10 +3810,16 @@
         this.damage(e, z.scale * (z.enhanced ? 1.35 : 1), false, from);
       }
       // 飞轮返程接住时进入【连珠暗器】疾攻态！
-      if (tick >= z.start + z.gap * 2 - 1 && !z.caught) {
+      if (tick >= z.start + z.gap * 2 - (z.guided ? 0 : 1) && !z.caught) {
         z.caught = true;
+        if (z.guided && (!live(h) || dist(h, to) > 16)) return;
         h.rapidUntil = Math.max(h.rapidUntil || 0, this.time + (z.rank >= 3 ? 4.2 : 3));
-        this.emit('synergy', pos(h), '连珠疾攻', '#d8a0ff');
+        if (z.guided) h.cooldowns[0] = Math.max(this.time, h.cooldowns[0] - 2);
+        if (live(h) && z.wheelRelic && this.p.schoolStyle?.id === 'wheel_lance') {
+          h.schoolEcho = { id: 'wheel_lance', point: pos(z.area.to), until: this.time + 4 };
+          this.emit('synergy', h.schoolEcho.point, '回机轮轴 · 待发', '#d8a0ff');
+        }
+        this.emit('synergy', pos(h), z.guided ? '接轮 · 透骨调息缩短' : '连珠疾攻', '#d8a0ff');
       }
     }
     pulse(z) {
@@ -3311,6 +3859,7 @@
         if (id === 'wall' || id === 'flameSea') {
           burn(e, 2.5, t, 1);
           if (id === 'wall' && z.rank >= 3) e.broken = Math.max(e.broken, t + 2);
+          if (z.transverse && !e.boss && !e.elite) e.slow = Math.max(e.slow, t + 1);
         }
         if (id === 'whirl') {
           if ((e.expose || 0) > t) this.damage(e, scale * .45, false, area.to, -1, true);
@@ -3328,11 +3877,13 @@
     autoCast() {
       const s = this.s, h = this.h, id = this.hero.id;
       if (this.time < (h.nextCast || 0) || h.strikeAt) return;
-      if (h.cooldowns.every(due => due > this.time) && h.qi < 100) return;
+      if (h.cooldowns.every(due => due > this.time) && h.qi < 100 && !this.canCast(2)) return;
       const range = this.hero.skills.reduce((max, _, slot) => Math.max(max, this.skillInfo(slot, h).reach), 60);
       const near = s.enemies.filter(e => live(e) && dist(e, h) <= range);
       const hurt = s.team.some((a, i) => live(a) && a.hp < this.stats[i].max * .72);
-      if (!near.length && !(hurt && id === 'emei')) return;
+      const style = this.p.schoolStyle?.id;
+      if (!near.length && !(hurt && (id === 'emei' || style === 'guardian_bell')) &&
+          !['array_yin', 'sword_return', 'wheel_lance', 'dragon_spot'].includes(style)) return;
       const danger = near.some(e => e.elite || e.boss);
       // 门派定制连招优先级
       const comboOrders = {
@@ -3348,15 +3899,22 @@
         if (!this.canCast(slot)) continue;
         const spec = this.skillInfo(slot, h);
         const sid = spec.id;
+        if (spec.backStep) {
+          if (near.some(e => dist(h, e) <= 13) && !near.some(e => dist(spec.anchor, e) <= 13)) return this.cast(slot);
+          continue;
+        }
+        if (spec.school === 'guardian_bell' && (hurt || near.some(e => dist(h, e) <= spec.reach))) return this.cast(slot);
+        if (spec.school === 'moving_spring' && hurt) return this.cast(slot);
         if (sid === 'heal') {
           const hasMarks = near.some(e => (e.lotusMark || 0) >= 2);
           if (!hurt && !hasMarks) continue;
         } else if (!(sid === 'lotus' && (hurt || s.oil < balance.oil * .75))) {
           if (slot === 3 && !danger && near.length < 4) continue;
           if (sid === 'fuse' && !near.some(e => e.burn > 0 && dist(e, h) <= spec.reach)) continue;
-          if (sid === 'yin' && !near.some(e => dist(e, h) <= spec.reach && (e.swordMark > 0 || dist(e, h) <= 18))) continue;
-          const areas = this.aimSkill(slot);
-          const group = near.filter(e => areas.some(a => contains(a, e)));
+          if (sid === 'yin' && !spec.anchor && !near.some(e => dist(e, h) <= spec.reach && (e.swordMark > 0 || dist(e, h) <= 18))) continue;
+          const areas = this.aimSkill(slot, null, spec);
+          const nearby = spec.source || spec.anchor || spec.shape === 'ally' || spec.school === 'cross_wall' ? s.enemies.filter(live) : near;
+          const group = nearby.filter(e => areas.some(a => contains(a, e)));
           if (!group.length || (sid === 'taunt' && group.length < 2 && !danger)) continue;
         }
         return this.cast(slot);
@@ -3437,6 +3995,10 @@
     ongoing() {
       const s = this.s;
       for (const zone of s.zones) {
+        if (zone.follow !== undefined) {
+          const ally = s.team.find(h => h.index === zone.follow);
+          if (live(ally)) zone.area.to = pos(ally);
+        }
         if (zone.step >= zone.count || s.tick < zone.start + zone.step * zone.gap) continue;
         const owner = s.team.find(h => h.index === zone.by);
         if (zone.id === 'whirl' && !live(owner)) { zone.step = zone.count; continue; }
@@ -3582,15 +4144,7 @@
           break;
         }
       }
-      if (s.books[1] && h.swings % 3 === 0) {
-        const targets = s.enemies.filter(live).sort(closest);
-        for (let i = 0; i < 2 && targets.length; i++) {
-          const foe = targets[i] || targets[0];
-          if (!live(foe)) continue;
-          this.emit('swords', pos(h), pos(foe), '#fff2a4', 1);
-          this.damage(foe, pursuit(s.books[1]));
-        }
-      }
+      if (s.books[1] && h.swings % 3 === 0) this.chaseSwords();
       this.finishSweep(start, this.hero.color, kills);
       this.emit('sfx', 'attack', this.hero.id, h.swings);
     }
@@ -3905,17 +4459,25 @@
       }
       // 4. 城头床弩 (ballista)：远程优先狙杀火弩手/战鼓使/首领
       const aLv = s.forts?.ballista || 0;
-      if (aLv > 0 && t >= (s.fortTimers.ballista || 0)) {
+      const volley = s.fortVolley && t >= (s.fortTimers.volley || 0);
+      if (aLv > 0 && (volley || t >= (s.fortTimers.ballista || 0))) {
         const def = CM.fortDefs[1], pt = { x: def.x, y: def.y };
         const pool = s.enemies.filter(e => live(e) && dist(e, pt) <= 190)
           .sort((a, b) => ((b.kind === 3 || b.kind === 4 ? 200 : b.boss ? 150 : b.elite ? 80 : 0) - a.x) -
                           ((a.kind === 3 || a.kind === 4 ? 200 : a.boss ? 150 : a.elite ? 80 : 0) - b.x));
         if (pool.length) {
           s.fortTimers.ballista = t + def.period[aLv - 1] / fortBoost;
-          const shots = aLv >= 2 ? pool.slice(0, 2) : [pool[0]];
+          if (volley) {
+            s.fortVolley = false;
+            s.fortTimers.volley = t + 2.5;
+            this.emit('synergy', pt, '烽弩图 · 城头齐射', '#f3c777');
+          }
+          const shotCount = (aLv >= 2 ? 2 : 1) + (volley ? 2 : 0);
           const scale = (def.dmg[aLv - 1] * fortBoost) / Math.max(1, this.stats[0].atk) * (1 + (s.level - 1) * .13);
           this.as(lead, () => {
-            for (const target of shots) {
+            let fired = 0;
+            for (const target of pool) {
+              if (!live(target)) continue;
               this.emit('fortShot', pt, pos(target), aLv);
               if (aLv >= 2) target.broken = Math.max(target.broken, t + 3);
               this.damage(target, scale, true, pt);
@@ -3923,6 +4485,7 @@
                 this.emit('form', 'ignite', { to: pos(target), radius: 16 });
                 for (const f of s.enemies) if (live(f) && f !== target && dist(f, target) <= 16) this.damage(f, scale * .6, true, target);
               }
+              if (++fired >= shotCount) break;
             }
           });
         }
@@ -4034,7 +4597,6 @@
           target.x <= engageX ||
           (target.x <= Math.min(205, engageX + 26) && (foes[target.kind].reach >= 30 || target.boss))
         );
-        const before = pos(h);
         const gap = reach * spacing[id];
         const side = id === 'beggar' ? (h.swings % 2 ? -8 : 8) : id === 'tang' ? (slot % 2 ? 7 : -7) : id === 'emei' ? 6 : 0;
         const capX = target && foes[target.kind].reach >= reach && target.x <= Math.min(205, engageX + 26) ? Math.min(182, guardMaxX + 28) : guardMaxX;
@@ -4045,7 +4607,6 @@
         const casting = h.facingUntil > t;
         if (!h.strikeAt && !casting) move(h, to, this.p.walk * STEP, 1);
         push(h, 0);
-        this.collect(before, h);
         if (h.strikeAt && s.tick >= h.strikeAt) {
           h.strikeAt = 0;
           if (target && dist(h, target) <= reach + 2) this.attack(target);
@@ -4061,10 +4622,10 @@
     }
   }
   Object.assign(CM, {
-    Run, foes, dist, field, MAX_OIL: balance.oil, STEP, CONTACT, need, duos, books, hasPair,
+    Run, foes, dist, field, MAX_OIL: balance.oil, STEP, CONTACT, need, duos, books, bookSets, bookSetRank, STARTER_KILLS, hasPair,
     difficulties, difficultyOf, difficultyCurve, ROUND_TICKS, shotTypes, zoneTypes, along, wheelPoint,
     DOCK_TIME: balance.dockTime, FLAG_RADIUS: balance.flagRadius, chiefMoves, chiefTactics, chiefChains,
-    chiefChainLabel, chainMoveName, phaseOf, PARRY,
+    chiefChainLabel, chainMoveName, phaseOf, PARRY, PURSUIT, DASH_WIDTH,
     DEFAULT_ANCHOR_X, ANCHOR_MIN_X, ANCHOR_MAX_X,
   });
 })();
