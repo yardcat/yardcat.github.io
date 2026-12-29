@@ -63,11 +63,13 @@
     const modes = team.map(h => h.plan);
     const preferred = team.map(h => h.schoolStyle || '');
     const keystones = team.map(h => h.keystone || '');
+    const gemDrafts = team.map(h => Array.isArray(h.gems) && h.gems.length === 3 ? h.gems.slice() : ['', '', '']);
     const drafts = team.map((h, i) => preview ? CM.recommend(CM.heroes[h.index], totalPoints(), h.plan, [], preferred[i]) : h.learned.slice());
     const history = team.map(() => []);
     const goals = ['清群与连锁', '会心与破甲', '护身与控场', '逐点修行'];
     const synById = Object.fromEntries(CM.synergyCatalog.map(item => [item.id, item]));
-    let slot = run.s.active, selected = 0;
+    const gemById = Object.fromEntries(CM.starGemCatalog.map(item => [item.id, item]));
+    let slot = run.s.active, selected = 0, gemBranch = 0;
     let zoom = 1, cx = 0, cy = 0;
     const hero = () => CM.heroes[team[slot].index];
     host.innerHTML = `<article class="atlas">
@@ -152,8 +154,13 @@
         // 智能外摆标签：上方星点名称放节点上方，下方星点放下方，彻底避免压住相邻星点。
         const labelAbove = n.y < -80;
         const labelY = labelAbove ? -(radius + 17) : (radius + 21);
+        const branchGem = key && n.branch >= 0 && gemDrafts[slot]?.[n.branch] ? gemById[gemDrafts[slot][n.branch]] : null;
+        const branchStarCnt = key && n.branch >= 0 ? seen.filter(id => h.nodes[id].branch === n.branch).length : 0;
+        const gemHalo = branchGem ? `<circle r="${radius + 13}" class="gem-orbit${branchStarCnt >= 5 ? ' on' : ''}" style="--gem:${branchGem.color}"/>
+          <circle cx="${radius - 4}" cy="${-(radius - 4)}" r="10" class="gem-dot" style="--gem:${branchGem.color}"/>` : '';
         return `<g role="button" tabindex="0" aria-label="${n.name}，${n.desc}" data-node="${n.id}" transform="translate(${n.x},${n.y})" style="--branch:${colors[n.branch] || h.constellation.accent}" class="star ${n.type} ${on ? 'on' : available ? 'ready' : ''} ${previewSteps.includes(n.id) ? 'path' : ''}">
           <title>${n.name} · ${n.desc}</title><circle r="${radius + 10}" fill="transparent"/>
+          ${gemHalo}
           ${key || major || !n.id ? `<rect class="halo" x="${-.8 * radius}" y="${-.8 * radius}" width="${1.6 * radius}" height="${1.6 * radius}" transform="rotate(45)"/>` : ''}
           <circle r="${radius}" class="gem"/><circle r="${radius - 5}" class="halo"/>
           <text y="1" font-size="${!n.id ? 28 : key ? 19 : major ? 22 : 19}">${title}</text>
@@ -162,7 +169,7 @@
       }).join('');
       svg.innerHTML = constellationBackdrop(h) + ksHalo + lines + stars;
 
-      const p = CM.attributes(h, seen, run.s.level, member.weaponLevel || 0, member.weaponPath ?? -1, member.weaponSubPath ?? -1, member.gear || null, run.s.martials || null, run.s.adventureMods || null, keystones[slot], team.length, run.synergies);
+      const p = CM.attributes(h, seen, run.s.level, member.weaponLevel || 0, member.weaponPath ?? -1, member.weaponSubPath ?? -1, member.gear || null, run.s.martials || null, run.s.adventureMods || null, keystones[slot], team.length, run.synergies, gemDrafts[slot], run.s.relics);
       const pathsHtml = core.map(n => `<button data-focus="${n.id}" class="${seen.includes(n.id) ? 'lit' : ''}">${seen.includes(n.id) ? '✓' : ''}${n.name}</button>`).join(' → ');
       const targetHtml = projected.length ? `<button class="next-node" data-focus="${milestone.id}">再升 ${cost} 级 · ${milestone.name}</button>` : '';
       const keystoneBtns = CM.keystoneCatalog.map(k => {
@@ -172,10 +179,40 @@
           <b>${k.name}</b><small>${tagsTxt}</small></button>`;
       }).join('');
       const keystoneBox = `<section class="keystone-box" aria-label="天星命格">
-        <div class="row spread"><strong class="ks-head">天星命格 · 改写流派规则</strong><small>${seen.length >= CM.KEYSTONE_MIN_POINTS ? (ksObj ? '✦ ' + ksObj.name + '已生效' : '可免费择一激活') : `点亮 ${CM.KEYSTONE_MIN_POINTS} 星生效 (${seen.length}/${CM.KEYSTONE_MIN_POINTS})`}</small></div>
+        <div class="row spread"><strong class="ks-head">天星命格 (8选1 · 改写规则)</strong><small>${seen.length >= CM.KEYSTONE_MIN_POINTS ? (ksObj ? '✦ ' + ksObj.name + '已生效' : '可免费择一激活') : `点亮 ${CM.KEYSTONE_MIN_POINTS} 星生效 (${seen.length}/${CM.KEYSTONE_MIN_POINTS})`}</small></div>
         <div class="ks-grid">${keystoneBtns}</div>
         ${ksObj ? `<p class="ks-desc" style="--ks:${ksObj.color}"><b>${ksObj.name} · ${ksObj.tradeoff}</b>　${ksObj.tip}</p>` : '<small class="ks-empty">点击上方任一命格可免费激活或切换，彻底改变输出与生存机制。</small>'}
       </section>`;
+      // 天星灵珠镶嵌面板（每条支脉 1 槽，随支脉已点亮星数成长，5 星激活专属质变并计入流派羁绊）
+      const ownedGems = CM.starGemCatalog.filter(g => run.s.starGems?.[g.id]);
+      const findDraftOwner = gid => {
+        for (let ti = 0; ti < gemDrafts.length; ti++) {
+          const bi = gemDrafts[ti].indexOf(gid);
+          if (bi >= 0) return { slot: ti, branch: bi };
+        }
+        return null;
+      };
+      const curSlotGemId = gemDrafts[slot][gemBranch] || '';
+      const curSlotGem = curSlotGemId ? gemById[curSlotGemId] : null;
+      const curBranchStars = seen.filter(n => h.nodes[n].branch === gemBranch).length;
+      const gemBox = !preview ? `<section class="gem-box" aria-label="天星灵珠镶嵌">
+        <div class="row spread"><strong class="ks-head">天星灵珠 · 支脉镶嵌 (${ownedGems.length}/8)</strong><small>星越深越强 · 5★质变</small></div>
+        <div class="gem-slots">${h.branches.map((b, bi) => {
+          const gid = gemDrafts[slot][bi] || '', gd = gid ? gemById[gid] : null;
+          const cnt = seen.filter(n => h.nodes[n].branch === bi).length;
+          return `<button class="gem-slot${gemBranch === bi ? ' active' : ''}${gd ? ' filled' : ''}" data-gem-branch="${bi}" style="--gem:${gd ? gd.color : colors[bi]}" title="${gd ? gd.name + ' · ' + gd.perText + '\n' + gd.star5Tip : '点击选中此支脉槽位进行镶嵌'}">
+            <b>${b.name}脉 ${cnt}★</b><small>${gd ? '✦' + gd.name.slice(0, 2) + (cnt >= 5 ? '★' : '') : '空槽'}</small></button>`;
+        }).join('')}</div>
+        ${ownedGems.length ? `<div class="gem-bag">${ownedGems.map(g => {
+          const owner = findDraftOwner(g.id);
+          const here = owner && owner.slot === slot && owner.branch === gemBranch;
+          const ownerTxt = owner ? (here ? '已嵌此脉' : CM.heroes[team[owner.slot].index].school + '·' + CM.heroes[team[owner.slot].index].branches[owner.branch].name) : '闲置';
+          return `<button class="gem-chip${here ? ' here' : owner ? ' used' : ''}" data-socket-gem="${g.id}" style="--gem:${g.color}" title="${g.name}（${synById[g.tag]?.name}）\n${g.perText}\n${g.star5Tip}">
+            <b>${g.name}</b><small>${ownerTxt}</small></button>`;
+        }).join('')}${curSlotGem ? `<button class="gem-chip unequip" data-socket-gem="" title="从${h.branches[gemBranch].name}脉卸下灵珠">卸下</button>` : ''}</div>
+        ${curSlotGem ? `<p class="ks-desc" style="--ks:${curSlotGem.color}"><b>${curSlotGem.name}（${h.branches[gemBranch].name}脉 ${curBranchStars}★）</b> ${curSlotGem.perText} · <span class="${curBranchStars >= 5 ? 'gem5-on' : ''}">${curBranchStars >= 5 ? '✓已觉醒：' : '5星解锁：'}${curSlotGem.star5Tip}</span></p>` : '<small class="ks-empty">选择上方支脉槽位，再点灵珠即可免费一键镶嵌或跨脉调换。</small>'}`
+        : '<small class="ks-empty">击败第 2/4/6 位首领免费赠珠，或在【奇遇 · 行商(G) → 星盘灵珠】购买！</small>'}
+      </section>` : '';
       const stylesHtml = h.schoolStyles.map(style => {
         const lit = seen.includes(style.node), active = used?.id === style.id;
         const picked = choice?.id === style.id;
@@ -217,6 +254,7 @@
         ${!preview ? `<div class="row spread insight-row"><small>存银 ${run.s.gold} 两 · 顿悟 ${extraBought}/${CM.MAX_EXTRA_INSIGHT}</small>${insightBtn}</div>` : ''}
         <div class="statline">气血 ${p.max} · 防御 ${p.def} · 威力 ${p.atk} · ${p.period.toFixed(2)}s<br>射程 ${p.range} 格 · 范围 ${Math.round(p.areaScale * 100)}% · 调息 ${Math.round(p.cdrFactor * 100)}%</div>
         ${keystoneBox}
+        ${gemBox}
         <div class="school-paths" aria-label="门派三脉改招流派">${stylesHtml}</div>
         <div class="plans">${CM.plans.map((name, i) => `<button data-plan="${i}" aria-pressed="${mode === i}">${name}<small>${goals[i]}</small></button>`).join('')}</div>
         <div class="road">${pathsHtml || '手动保留当前星位，升级后自行分配。'}</div>
@@ -241,19 +279,35 @@
       if (zoom > 1.6) { cx = hero().nodes[id].x; cy = hero().nodes[id].y; view(); }
       scroller.scrollTop = selected ? scroller.scrollHeight : 0;
     }
-    function revise(learned, mode = CM.manual, style = preferred[slot], ks = keystones[slot]) {
-      history[slot].push({ learned: drafts[slot], mode: modes[slot], style: preferred[slot], ks: keystones[slot] });
+    function revise(learned, mode = CM.manual, style = preferred[slot], ks = keystones[slot], nextGems = null) {
+      history[slot].push({ learned: drafts[slot], mode: modes[slot], style: preferred[slot], ks: keystones[slot], allGems: gemDrafts.map(g => g.slice()) });
       modes[slot] = mode;
       drafts[slot] = learned;
       preferred[slot] = style;
       keystones[slot] = ks;
+      if (nextGems) {
+        for (let i = 0; i < gemDrafts.length; i++) gemDrafts[i] = nextGems[i].slice();
+      }
     }
     root.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
       CM.play?.('click');
-      if (b.hasAttribute('data-member')) { slot = +b.dataset.member; cx = cy = 0; zoom = 1; view(); choose(0); return; }
+      if (b.hasAttribute('data-member')) { slot = +b.dataset.member; gemBranch = 0; cx = cy = 0; zoom = 1; view(); choose(0); return; }
       if (b.hasAttribute('data-focus')) { zoom = 1; cx = cy = 0; view(); choose(+b.dataset.focus); return; }
+      if (b.hasAttribute('data-gem-branch')) { gemBranch = +b.dataset.gemBranch; draw(); return; }
+      if (b.hasAttribute('data-socket-gem')) {
+        const gid = b.dataset.socketGem;
+        const copy = gemDrafts.map(g => g.slice());
+        if (gid) {
+          for (const row of copy) for (let i = 0; i < 3; i++) if (row[i] === gid) row[i] = '';
+        }
+        copy[slot][gemBranch] = gid;
+        revise(drafts[slot], modes[slot], preferred[slot], keystones[slot], copy);
+        CM.play?.('pick');
+        draw();
+        return;
+      }
       if (b.hasAttribute('data-keystone')) {
         const nextKs = keystones[slot] === b.dataset.keystone ? '' : b.dataset.keystone;
         revise(drafts[slot], modes[slot], preferred[slot], nextKs);
@@ -279,7 +333,7 @@
       }
       switch (b.dataset.map) {
         case 'close': return finish();
-        case 'save': return finish(preview ? null : drafts, modes, preferred, keystones);
+        case 'save': return finish(preview ? null : drafts, modes, preferred, keystones, preview ? null : gemDrafts);
         case 'insight':
           if (!preview && run.buyInsight()) {
             // 自动流派队员的草稿同步延伸新悟性点
@@ -294,7 +348,10 @@
         case 'center': cx = cy = 0; scale(1); break;
         case 'undo': {
           const last = history[slot].pop();
-          if (last) { drafts[slot] = last.learned; modes[slot] = last.mode; preferred[slot] = last.style; keystones[slot] = last.ks ?? ''; }
+          if (last) {
+            drafts[slot] = last.learned; modes[slot] = last.mode; preferred[slot] = last.style; keystones[slot] = last.ks ?? '';
+            if (last.allGems) for (let i = 0; i < gemDrafts.length; i++) gemDrafts[i] = last.allGems[i].slice();
+          }
           return choose(0);
         }
         case 'reset': revise([]); return choose(0);

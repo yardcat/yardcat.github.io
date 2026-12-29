@@ -1094,11 +1094,11 @@
           light(a,b,1.85);
           break;
         case 'fusion': {
-          const cols={plaguefire:'#ff7248',iceThunder:'#80f4ff',soulRend:'#ffe278',crimsonCross:'#ff5c8a',spiritNova:'#6ef0e0',qimen:'#ff9e68'};
+          const cols={plaguefire:'#ff7248',iceThunder:'#80f4ff',soulRend:'#ffe278',crimsonCross:'#ff5c8a',spiritNova:'#6ef0e0',qimen:'#ff9e68',iceFire:'#ff9b7a',dragonTiger:'#ffd26b',karmaPillar:'#ff7f8f',thunderTower:'#b8a4ff'};
           const col=cols[a]||'#ffe066';
-          spray(when,b,a==='plaguefire'?'ember':a==='iceThunder'?'ice':'spark',col,12,null,1.75,true);
+          spray(when,b,a==='plaguefire'||a==='karmaPillar'?'ember':a==='iceThunder'||a==='iceFire'?'ice':'spark',col,12,null,1.75,true);
           spray(when,b,'pixel',col,7,null,1.4,true);
-          light(b,col,2.35,a==='plaguefire'||a==='qimen');
+          light(b,col,2.35,a==='plaguefire'||a==='qimen'||a==='dragonTiger'||a==='thunderTower');
           break;
         }
         case 'gadgetFx': {
@@ -2204,10 +2204,16 @@
           }
           break;
         case 'fusion': {
-          const cols={plaguefire:'#ff7248',iceThunder:'#80f4ff',soulRend:'#ffe278',crimsonCross:'#ff5c8a',spiritNova:'#6ef0e0',qimen:'#ff9e68'};
+          const cols={plaguefire:'#ff7248',iceThunder:'#80f4ff',soulRend:'#ffe278',crimsonCross:'#ff5c8a',spiritNova:'#6ef0e0',qimen:'#ff9e68',iceFire:'#ff9b7a',dragonTiger:'#ffd26b',karmaPillar:'#ff7f8f',thunderTower:'#b8a4ff'};
           const col=cols[a]||'#ffe066', cx=x(b), cy=y(b);
           wave(b,c||20,t,col);
-          if (a==='crimsonCross' || a==='soulRend') {
+          if (a==='iceFire') wave(b,(c||20)*.72,Math.min(1,t*1.25),'#7ce8ff');
+          if (a==='thunderTower') wave(b,(c||20)*.82,Math.min(1,t*1.3),'#e6d6ff');
+          if (a==='karmaPillar') {
+            glow(cx,cy-size*.6,size*.48*(1-t*.4),size*1.6*(1-t*.2),col,.75*(1-t));
+            line(cx,cy+size*.1,cx,cy-size*2.2*(1-t*.3),'#fff2cc',size*.18*(1-t));
+          }
+          if (a==='crimsonCross' || a==='soulRend' || a==='dragonTiger') {
             slash(cx,cy,-.65,size*(1.15+t*.7),col,t);
             slash(cx,cy,.65,size*(1.15+t*.7),'#fff5c0',t);
           } else {
@@ -2255,9 +2261,9 @@
       breeze(motion);
       harbor(s,now,motion);
       floorLight();
-      // 绘制已建造的三大城关工事及其范围光环（未建时不干扰画面）
+      // 绘制已建造的四大城关工事及其范围光环（未建时不干扰画面）
       if (s.forts) {
-        const bLv=s.forts.barricade||0, aLv=s.forts.ballista||0, cLv=s.forts.censer||0;
+        const bLv=s.forts.barricade||0, aLv=s.forts.ballista||0, cLv=s.forts.censer||0, tLv=s.forts.tower||0;
         if (bLv>0) {
           const def=CM.fortDefs[0], r=def.radius[bLv-1], fx=x(def), fy=y(def);
           world(()=>{
@@ -2315,6 +2321,31 @@
             glow(0,-34,26,20,'#ffcf48',.42+.15*Math.sin(motion*6));
           });
           text('鼓台 '+cLv+'阶',fx,fy+size*.28,'#ffe990',size*.17);
+        }
+        if (tLv>0) {
+          const def=CM.fortDefs[3], fx=x(def), fy=y(def);
+          world(()=>{
+            if (tLv>=3) o(def.x,def.y,26,26,'#9b7bff16','#c4a0ff88',.6);
+          });
+          at(fx,fy,0,()=>{
+            const k=size*.011; ctx.scale(k,k);
+            o(0,4,30,10,'#5d352255');
+            // 青紫八卦雷塔塔身 + 重檐屋顶 + 悬浮紫电雷球
+            d('M-22 6L-16-14H16L22 6Z','#5e4a7c',brown,3.8);
+            d('M-25-12L0-24L25-12Z','#453766',brown,3.4);
+            d('M-15-20L-11-36H11L15-20Z','#7962a8',brown,3.4);
+            d('M-20-34L0-46L20-34Z','#554380',brown,3.2);
+            const hover=Math.sin(motion*6)*3;
+            glow(0,-54+hover,22+tLv*5,22+tLv*5,'#b89eff',.52+.2*Math.sin(motion*9));
+            o(0,-54+hover,9+tLv*1.6,9+tLv*1.6,tLv>=3?'#fff0a6':'#d4b8ff','#5c3f99',2.4);
+            at(0,-54+hover,motion*(2.4+tLv*.9),()=>{
+              for (let j=0;j<(tLv>=2?4:2);j++) {
+                const ang=j*tau/(tLv>=2?4:2);
+                star(Math.cos(ang)*16,Math.sin(ang)*10,5.5,'#e9dcff',ang);
+              }
+            });
+          });
+          text('雷塔 '+tLv+'阶',fx,fy+size*.28,'#e0c8ff',size*.17);
         }
       }
       if ((s.lampLevel||0)>0) {

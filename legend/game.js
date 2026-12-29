@@ -18,8 +18,8 @@
   const seconds=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0');
   const label=(id,v)=>{ if($(id).textContent!==String(v)) $(id).textContent=v; };
   const fill=(node,n)=>{node.style.width=Math.max(0,Math.min(100,n*100))+'%';};
-  // v6.0.0 独立存档键：涵盖八大流派羁绊、六大天星命格、18 路全脉改招、奇门装备特效、奇门锦囊与 8 卷秘籍。
-  const storage=CM.configSlot ? 'changming:workshop:'+CM.configSlot+':' : 'changming:7:';
+  // v6.5.0 独立存档键：涵盖全 15 组跨派合招、万阵齐鸣、8 颗天星灵珠、6 组万象合流、8 枚天星命格、天雷八卦塔与 6 件黑市禁宝。
+  const storage=CM.configSlot ? 'changming:workshop:'+CM.configSlot+':' : 'changming:8:';
   const synById=Object.fromEntries(CM.synergyCatalog.map(item=>[item.id,item]));
   const gearFxById=Object.fromEntries(CM.gearEffects.map(item=>[item.id,item]));
   function tagPills(tags, synList, ownedAlready=false) {
@@ -113,6 +113,8 @@
       if (s.bookUses!==undefined && (!Array.isArray(s.bookUses) || s.bookUses.length!==bookSets.length ||
         !s.bookUses.every(natural))) return null;
       if (s.fortVolley!==undefined && typeof s.fortVolley!=='boolean') return null;
+      if (s.forts?.tower!==undefined && (!natural(s.forts.tower) || s.forts.tower>3)) return null;
+      if (s.starGems!==undefined && (!s.starGems || typeof s.starGems!=='object' || Array.isArray(s.starGems))) return null;
       if (!natural(s.bosses) || !natural(s.docked) || s.docked+s.voyages.length!==s.bosses ||
         !s.voyages.every((c,i)=>validCargo(c)&&c.no===s.docked+i+1&&Number.isFinite(c.start)) ||
         !s.cargo.every((c,i)=>validCargo(c)&&c.no===s.docked-s.cargo.length+i+1)) return null;
@@ -156,6 +158,7 @@
         const styles=heroes[h.index].schoolStyles;
         if (h.schoolStyle!==undefined && h.schoolStyle!=='' && !styles.some(style=>style.id===h.schoolStyle)) return null;
         if (h.keystone!==undefined && h.keystone!=='' && !CM.keystoneCatalog.some(k=>k.id===h.keystone)) return null;
+        if (h.gems!==undefined && (!Array.isArray(h.gems) || h.gems.length!==3 || !h.gems.every(gid=>gid===''||CM.starGemCatalog.some(g=>g.id===gid)))) return null;
         if (h.schoolEcho!=null && (!styles.some(style=>style.id===h.schoolEcho.id) || !position(h.schoolEcho.point) ||
           !Number.isFinite(h.schoolEcho.until) || h.schoolEcho.until<0)) return null;
         if (h.schoolWardUntil!==undefined && (!Number.isFinite(h.schoolWardUntil) || h.schoolWardUntil<0)) return null;
@@ -199,7 +202,7 @@
   const record=()=>records[difficulty.level-1];
   const stanceName=x=>x<=44?'靠左':x>=112?'靠前':'中间';
   let run=null, overlay='', speed=1, frame=0, previous=0, delta=0, sound=read('sound')!==false;
-  let armorySlot=0, armoryTab='gear', marketTab='adv', marketSlot=0;
+  let armorySlot=0, armoryTab='gear', marketTab='adv', marketSlot=0, codexTab='team';
   let noticeId, flashId, failed=false, gameFull=false, checkpoint=false, shake=read('shake')!==false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let lastImpact=-1, hitstop=0, lastHitstop=-1;
@@ -659,7 +662,7 @@
   }
   function linkState() {
     const s=run.s, duo=run.duo;
-    if (s.dualLink) return '双阵齐鸣 ×'+s.triggers.reduce((a,b)=>a+b,0);
+    if (s.dualLink) return '万阵齐鸣 ×'+s.triggers.reduce((a,b)=>a+b,0);
     if (!duo) return '查看搭配';
     if (!run.together) return '等候归阵';
     if (s.fire) return '传火中';
@@ -669,9 +672,12 @@
       const monk=run.bySchool('shaolin'), max=run.stats[s.team.indexOf(monk)].max;
       return monk.bell ? '金钟 '+Math.ceil(monk.bell/(max*.32)*100)+'%' : '等待花息';
     }
-    let toxic=0;
-    for (const e of s.enemies) if (e.hp>0 && e.poison>0 && e.poisonEnd>run.time) toxic++;
-    return toxic ? '中毒 '+toxic+' 人' : '等待铺毒';
+    if (duo.id==='fire') {
+      let toxic=0;
+      for (const e of s.enemies) if (e.hp>0 && e.poison>0 && e.poisonEnd>run.time) toxic++;
+      return toxic ? '中毒 '+toxic+' 人' : '等待铺毒';
+    }
+    return '就绪 · ×'+(s.triggers[s.link]||0);
   }
   function meters() {
     const s=run.s, h=run.h, t=run.time, maxOil=run.maxOil;
@@ -703,7 +709,7 @@
     label('weapon-title',h.gear?h.gear.label+'装':wTier.name+' +'+(h.weaponLevel||0));
     label('weapon-state',skillPts?'武学点 +'+skillPts:(s.forgeStones||0)?'玄铁 ×'+s.forgeStones:martialTotal?'武功 '+martialTotal+'重':'刷装备 · 武功');
     // 奇遇与关防行商按钮状态
-    const fortTotal=(s.forts?.barricade||0)+(s.forts?.ballista||0)+(s.forts?.censer||0);
+    const fortTotal=(s.forts?.barricade||0)+(s.forts?.ballista||0)+(s.forts?.censer||0)+(s.forts?.tower||0);
     const advCost=Math.round(CM.adventureCost(s.adventuresDone||0)*run.shopDiscount);
     const canAdv=!s.adventure && s.gold>=advCost;
     const canBuildFort=CM.fortDefs.some(f=>(s.forts?.[f.id]||0)<3 && s.gold>=run.fortCost(f.id));
@@ -714,16 +720,17 @@
     marketBtn.classList.toggle('spare',!!s.adventure || canAdv || canBuildFort || canBuySchool || canBuyBuild || run.canPlaceBounty());
     label('market-title',s.adventure?'奇遇待选!':fortTotal?'奇遇 · 关防'+fortTotal:'奇遇 · 行商');
     label('market-state',s.bounty?'悬赏 '+Math.max(0,s.bounty.deadline-t).toFixed(0)+'s':s.adventure?'点击抉择':canBuySchool?'门派遗物在售':canBuyBuild?'构筑遗物在售':canAdv?'寻奇遇 '+advCost+'两':'奇遇 '+(s.adventuresDone||0)+' 次');
-    // 顶部万象流派羁绊实时徽章条（点击可打开万象流派总览 Y）
+    // 顶部万象流派羁绊与万象合流实时徽章条（点击可打开万象流派总览 Y）
     const synList=run.synergySummary();
-    const activeSyns=synList.filter(item=>item.count>0).sort((a,b)=>b.tier-a.tier||b.count-a.count).slice(0,5);
-    const synSig=activeSyns.map(a=>a.id+':'+a.count+':'+a.tier).join(',');
+    const activeFusions=run.fusionSummary().filter(f=>f.active);
+    const activeSyns=synList.filter(item=>item.count>0).sort((a,b)=>b.tier-a.tier||b.count-a.count).slice(0,activeFusions.length?4:5);
+    const synSig=activeFusions.map(f=>f.id).join('+')+'|'+activeSyns.map(a=>a.id+':'+a.count+':'+a.tier).join(',');
     const synBar=$('synergy-bar');
     if (synBar && synBar.dataset.sig!==synSig) {
       synBar.dataset.sig=synSig;
-      synBar.innerHTML=activeSyns.length
-        ? activeSyns.map(item=>`<button class="syn-pill${item.tier>=2?' max':item.tier===1?' on':''}" data-do="builds" style="--sc:${item.color}" title="${item.name}（${item.count} 层）· 点击查看万象流派 (Y)"><b>${item.short}</b><span>${item.count}${item.tier>=2?'✦':''}</span></button>`).join('')
-        : `<button class="syn-pill idle" data-do="builds" title="查看八大万象流派羁绊与配装指南 (Y)">✦ 万象流派</button>`;
+      const fusionPills=activeFusions.slice(0,2).map(f=>`<button class="syn-pill fusion" data-do="builds" style="--sc:${f.color}" title="万象合流【${f.name}】· ${f.tip}"><b>✦${f.name}</b></button>`).join('');
+      const synPills=activeSyns.map(item=>`<button class="syn-pill${item.tier>=2?' max':item.tier===1?' on':''}" data-do="builds" style="--sc:${item.color}" title="${item.name}（${item.count} 层）· 点击查看万象流派 (Y)"><b>${item.short}</b><span>${item.count}${item.tier>=2?'✦':''}</span></button>`).join('');
+      synBar.innerHTML=(fusionPills+synPills) || `<button class="syn-pill idle" data-do="builds" title="查看八大万象流派羁绊与万象合流指南 (Y)">✦ 万象流派</button>`;
     }
     // 奇门锦囊快捷按钮栏（Z/X/C/V），只显示有存货的锦囊
     const gBar=$('gadgets');
@@ -805,7 +812,7 @@
       const bBtn=$('bounty-btn');
       if (s.bounty) {
         bBtn.hidden=false; bBtn.disabled=true; bBtn.className='active';
-        label('bounty-btn','军令 '+Math.max(0,s.bounty.deadline-t).toFixed(1)+'s · 赏'+Math.round(s.bounty.stake*2.5));
+        label('bounty-btn','军令 '+Math.max(0,s.bounty.deadline-t).toFixed(1)+'s · 赏'+Math.round(s.bounty.stake*(s.bounty.mult||2.5)));
       } else {
         const stake=CM.bountyStake(s.bountiesWon||0);
         bBtn.hidden=false; bBtn.disabled=s.gold<stake; bBtn.className='';
@@ -964,16 +971,22 @@
         <div class="mc-nums"><span>出 <b>${count(h.damage)}</b></span><span>斩 <b>${h.kills}</b></span><span>疗 <b>${count(h.healing)}</b></span><span>挡 <b>${count(h.blocked+h.parryBlock)}</b></span></div>
       </article>`;
     }).join('');
-    const links=duos.map((d,i)=>`<span class="duo-chip" style="--dc:${d.color}">${d.name} <b>×${s.triggers[i]}</b> · ${count(s.links[i].damage)}</span>`).join('');
+    // 15 组合招下仅展示本局已触发或队内已凑齐的前 6 组，保持结算页单屏紧凑
+    const activeLinks=duos.map((d,i)=>({d,i,trig:s.triggers[i]||0,dmg:s.links[i]?.damage||0,ready:CM.hasPair(s.team,d)}))
+      .filter(x=>x.trig>0||x.ready).sort((a,b)=>b.trig-a.trig||b.dmg-a.dmg).slice(0,6);
+    const links=activeLinks.length
+      ? activeLinks.map(({d,trig,dmg})=>`<span class="duo-chip" style="--dc:${d.color}">${d.name} <b>×${trig}</b> · ${count(dmg)}</span>`).join('')
+      : '<span class="duo-chip" style="--dc:#d9c293">单侠守关 · 未启合招</span>';
+    const fusions=run.fusionSummary().filter(f=>f.active).map(f=>`<span class="duo-chip fusion-chip" style="--dc:${f.color}">✦${f.name}${f.procs?' ×'+f.procs:''}</span>`).join('');
     const volumes=s.books.reduce((sum,rank)=>sum+rank,0), sets=s.bookUses.reduce((sum,n)=>sum+n,0);
     return `<div class="end-kpi"><span>击败 <b>${s.kills}</b></span><span>首领 <b>${s.bosses}</b></span><span>渡船 <b>${s.docked}</b></span><span>秘籍 <b>${volumes}</b></span><span>最高连斩 <b>${s.comboBest}</b></span>${sets?`<span>合卷触发 <b>${sets}</b></span>`:''}</div>
       <div class="mini-contribs">${members}</div>
-      <div class="duo-strip">${links}</div>`;
+      <div class="duo-strip">${links}${fusions}</div>`;
   }
   function tree() {
     const demo=!run;
     panel('tree');
-    CM.starMap($('overlay'),run||new Run(selected,()=>{},null,openings[selected],difficulty.id,anchorX,openingStyles[selected],openingKeystones[selected]),demo,(drafts,modes,styles,keystones)=>{
+    CM.starMap($('overlay'),run||new Run(selected,()=>{},null,openings[selected],difficulty.id,anchorX,openingStyles[selected],openingKeystones[selected]),demo,(drafts,modes,styles,keystones,gems)=>{
       if(demo && modes) {
         if (modes[0]!==CM.manual) openings[selected]=modes[0];
         openingStyles[selected]=styles[0];
@@ -986,43 +999,65 @@
         return;
       }
       if(drafts&&run) {
+        if (gems) {
+          const used = new Set();
+          run.s.team.forEach((m, slot) => {
+            const row = Array.isArray(gems[slot]) && gems[slot].length === 3 ? gems[slot] : ['', '', ''];
+            m.gems = row.map(gid => {
+              if (!gid || used.has(gid) || !run.s.starGems?.[gid] || !CM.starGemCatalog.some(g => g.id === gid)) return '';
+              used.add(gid);
+              return gid;
+            });
+          });
+        }
         drafts.forEach((learned,slot)=>run.update(learned,slot,false,modes[slot],styles[slot],keystones?.[slot]));
+        run.recalcTeam(true,true);
         save(); party(); meters(); play('pick');
       }
       panel('');
     });
   }
-  // 万象流派图鉴（Y）：一屏 8 格纵览全队流派进度、已激活质变与组成来源。
+  // 万象流派图鉴（Y）：一屏纵览 8 大流派进度 + 6 组双流派【万象合流】终极融合！
   function builds() {
     if (!run) return;
     const list=run.synergySummary().sort((a,b)=>b.tier-a.tier||b.count-a.count);
+    const fusions=run.fusionSummary();
     const cards=list.map(item=>`<article class="build-card${item.tier>=2?' max':item.tier===1?' on':''}" style="--sc:${item.color}">
       <div class="row spread"><strong>${item.name}</strong><span class="lv-pill">${item.count} / ${item.t4}${item.tier>=2?' ✦圆满':item.tier===1?' ✦共鸣':''}</span></div>
       <p class="${item.tier>=1?'lit':''}"><b>(2)</b> ${item.desc2}</p>
       <p class="${item.tier>=2?'lit':''}"><b>(4)</b> ${item.desc4}</p>
-      <small class="build-src">${item.sources.length ? '已集：'+item.sources.slice(0,5).join(' · ')+(item.sources.length>5?'…':'') : item.summary}${item.procs?` · 触发 ${item.procs} 次`:''}</small>
+      <small class="build-src">${item.sources.length ? '已集：'+item.sources.slice(0,4).join(' · ')+(item.sources.length>4?'…':'') : item.summary}${item.procs?` · 触发 ${item.procs} 次`:''}</small>
     </article>`).join('');
-    show('builds','万象流派 · 羁绊总览',`<div class="fit-note row spread">
-      <span>遗物、江湖武功、装备奇门特效、星图单脉(≥5星)、天星命格、渡船秘籍与工事均可提供流派印记！</span>
-      <small>2 件成型 · 4 件圆满</small></div>
+    const fusionCards=fusions.map(f=>{
+      const pairNames=f.pair.map(pid=>synById[pid]?.short||pid).join('2 + ')+'2';
+      return `<article class="fusion-card${f.active?' on':''}" style="--fc:${f.color}">
+        <div class="row spread"><strong>${f.active?'✦ ':''}${f.name}</strong><small>${f.active?(f.procs?'触发 '+f.procs+'次':'已觉醒'):pairNames}</small></div>
+        <p>${f.tip}</p>
+      </article>`;
+    }).join('');
+    show('builds','万象流派与双派合流',`<div class="fit-note row spread">
+      <span>遗物、武功、奇门装备、星图单脉(≥5星)、天星灵珠、命格、跨派合招、秘籍与工事均可叠流派！</span>
+      <small>两派各达 2 层即觉醒【万象合流】</small></div>
       <div class="build-grid">${cards}</div>
-      <div class="buttons row compact-btns">${button('tree','前往星座 (T)','outlined')}${button('armory','兵甲与武功 (W)','outlined')}${button('market','奇遇与行商 (G)','outlined')}${button('close','继续守关','primary')}</div>`,true,false,true);
+      <div class="fusion-head row spread"><b>✦ 万象合流 · 双流派终极融合 (${fusions.filter(f=>f.active).length}/6)</b><small>任意两派各凑齐 2 件自动觉醒叠加</small></div>
+      <div class="fusion-grid">${fusionCards}</div>
+      <div class="buttons row compact-btns">${button('tree','星图与灵珠 (T)','outlined')}${button('armory','兵甲与武功 (W)','outlined')}${button('market','奇遇与行商 (G)','outlined')}${button('close','继续守关','primary')}</div>`,true,false,true);
   }
   function hire() {
     if(!run.fee)return;
+    const currentSchools=run.s.team.map(m=>heroes[m.index].id);
     const cards=heroes.filter(h=>!run.bySchool(h.id)).map(hero=>{
-      const duo=duos.find(d=>d.pair.includes(hero.id));
-      const partner=duo.pair.find(id=>id!==hero.id);
-      const ready=!!run.bySchool(partner);
-      const pair=ready?'✦ 合招 · '+duo.name:'搭 '+school(partner).school+' · '+duo.name;
+      // 全 15 组跨派合招：招募任何侠客都会与队内所有现役队友解锁对应专属合招！
+      const unlocked=duos.filter(d=>d.pair.includes(hero.id) && d.pair.some(id=>currentSchools.includes(id)));
+      const pair=unlocked.length ? `✦ 解锁 ${unlocked.length} 组合招：${unlocked.map(d=>d.name).join(' · ')}` : '可与所有五派自由搭配合招';
       const art=`<strong>${hero.school} · ${hero.name}</strong><small>${roles[hero.index]}</small><small class="hire-pair">${pair}</small>`;
-      return {ready,card:button('add',`${face(hero)}<span>${art}</span>`,'candidate'+(ready?' match':''),hero.index)};
-    }).sort((a,b)=>Number(b.ready)-Number(a.ready)).map(c=>c.card).join('');
-    show('hire','招募侠客',`<div class="fit-note row spread"><span>存银 <b>${run.s.gold}</b> 两 · 招募需 <b>${run.fee}</b> 两 · 自动投 ${run.points} 悟性</span><small>${run.s.gold<run.fee?'还差 '+(run.fee-run.s.gold)+' 两':'最多 4 人，凑齐即启合招'}</small></div>
+      return {count:unlocked.length,card:button('add',`${face(hero)}<span>${art}</span>`,'candidate'+(unlocked.length?' match':''),hero.index)};
+    }).sort((a,b)=>b.count-a.count).map(c=>c.card).join('');
+    show('hire','招募侠客 · 群侠合壁',`<div class="fit-note row spread"><span>存银 <b>${run.s.gold}</b> 两 · 招募需 <b>${run.fee}</b> 两 · 自动投 ${run.points} 悟性</span><small>${run.s.gold<run.fee?'还差 '+(run.fee-run.s.gold)+' 两':'六派两两皆有专属合招，4人队可启 6 组合招！'}</small></div>
       <div class="candidates">${cards}</div>`,true,false,true);
     if(run.s.gold<run.fee)$('overlay').querySelectorAll('.candidate').forEach(el=>el.disabled=true);
   }
-  // 合招册和渡船共用入口：紧凑三列一屏展示，避免滚动。
+  // 合招册和渡船共用入口：支持全 15 组跨派自由合招、万阵齐鸣与「队内合招 / 全15组图鉴」双视图切换。
   function codex(ledger=false) {
     const s=run.s, cargo=run.bookOffer, synList=run.synergySummary();
     const learnedChips=books.map((book,i)=>s.books[i]?`<span class="relic-chip" style="--rc:#ffcf59" title="${book.tip(s.books[i],run.duo)}">${book.name} ${s.books[i]}重</span>`:'').join('');
@@ -1047,43 +1082,64 @@
       const extraBtn=!cargo.no ? '' : cargo.boughtExtra ? '<span class="used">已启双卷齐收</span>'
         : `<button data-do="extra-book" class="primary" ${s.gold>=CM.CARGO_EXTRA_COST?'':'disabled'}>双卷齐收 +1 卷 (${CM.CARGO_EXTRA_COST} 两)</button>`;
       show('cargo',`${cargo.no?'第 '+cargo.no+' 艘渡船':'开卷奖励'} · 可选 ${picksLeft} 卷`,`
-        <div class="reading row spread"><span>存银 <b>${s.gold}</b> 两 · ${s.dualLink?'双阵齐鸣':run.duo?.name||'全队通用'}</span>${button('ledger','合招册 '+icon('next'),'text-btn')}</div>
+        <div class="reading row spread"><span>存银 <b>${s.gold}</b> 两 · ${s.dualLink?'万阵齐鸣':run.duo?.name||'全队通用'}</span>${button('ledger','合招册 '+icon('next'),'text-btn')}</div>
         <div class="volumes">${options}</div>
         <div class="buttons row spread">${change}${extraBtn}${button('close','暂存 ('+run.bookOfferCount+')','outlined')}</div>`,true,false,true);
       return;
     }
-    const readyPairs=duos.filter(d=>CM.hasPair(s.team,d)).length;
+    const teamDuos=duos.map((d,i)=>({d,i})).filter(({d})=>CM.hasPair(s.team,d));
+    const readyPairs=teamDuos.length;
     const dualBanner=s.dualLink
-      ? `<div class="dual-banner active"><b>✦ 双阵齐鸣已启</b><span>已凑齐合招全部生效、各自独立调息</span></div>`
+      ? `<div class="dual-banner active"><b>✦ 万阵齐鸣已启 (${readyPairs} 组合招同响)</b><span>队内所有已凑齐合招全部生效、各自独立调息并计入流派羁绊</span></div>`
       : readyPairs>=2
-      ? `<div class="dual-banner"><div><b>解锁【双阵齐鸣】</b><span>已凑齐两组合招，可打破限制同时生效</span></div><button data-do="unlock-dual" class="primary" ${s.gold>=CM.DUAL_LINK_COST?'':'disabled'}>解锁 (${CM.DUAL_LINK_COST} 两)</button></div>`
+      ? `<div class="dual-banner"><div><b>解锁【万阵齐鸣】</b><span>已凑齐 ${readyPairs} 组合招，解锁后队内全部合招同时触发（4人队可 6 阵同响）！</span></div><button data-do="unlock-dual" class="primary" ${s.gold>=CM.DUAL_LINK_COST?'':'disabled'}>解锁 (${CM.DUAL_LINK_COST} 两)</button></div>`
       : '';
-    const rows=duos.map((d,i)=>{
-      const pair=d.pair.map(school), ready=!pair.some(h=>!run.bySchool(h.id));
-      const active=s.dualLink ? ready : i===s.link;
-      const missing=pair.filter(h=>!run.bySchool(h.id));
-      const rank=s.linkRanks?.[i]||1, upCost=CM.linkUpgradeCost(rank);
-      const upBtn=ready ? (upCost ? `<button data-do="up-link" data-key="${i}" class="outlined link-up" ${s.gold>=upCost?'':'disabled'}>升至 ${rank+1}重 (${upCost}两)</button>` : '<small class="picked-tag">满 5 重</small>') : '';
-      const actBtn=active ? `<b class="picked-tag">${s.dualLink?'齐鸣中':'主合招'} · ×${s.triggers[i]}</b>` : missing.length ? `<small>缺${missing.map(h=>h.school).join('、')}</small>` : button('link','启用','outlined',i);
-      return `<div class="pair-card ${active?'active':''}" style="--link:${d.color}">
-        <div class="row spread"><div class="row">${pair.map(face).join('')}</div><span class="lv-pill">${rank}重</span></div>
-        <strong>${d.name}</strong>
-        <small>${d.tip}</small>
-        <small class="bonus">威力 +${(rank-1)*22}% · 调息 -${(rank-1)*8}%</small>
-        <div class="row spread pair-foot">${actBtn}${upBtn}</div>
-      </div>`;
-    }).join('');
-    const sets=bookSets.map((set,i)=>{
-      const level=bookSetRank(s.books,i), a=i*2, b=a+1;
-      const detail=level ? `第 ${level} 阶 · 触发 ${s.bookUses[i]} 次` : '凑齐两卷即成套';
-      return `<article class="book-set${level?' active':''}" style="--set:${set.color}">
-        <strong>${set.name}</strong><small>${books[a].name} ${s.books[a]}重 · ${books[b].name} ${s.books[b]}重</small>
-        <small>${detail}</small><p>${set.stages[level===2?1:0]}</p></article>`;
-    }).join('');
-    show('ledger','合招册 · 存银 '+s.gold+' 两',`${dualBanner}
-      <div class="triple-grid">${rows}</div>
-      <div class="book-sets" aria-label="秘籍合卷">${sets}</div>
-      <div class="relic-bag compact-bag"><small class="bag-lbl">秘籍 (${s.books.reduce((sum,rank)=>sum+rank,0)} 卷)</small>${learnedChips||'<small>累计击败 '+STARTER_KILLS+' 人即可开卷</small>'}</div>
+    const tabBar=`<div class="pane-tabs" role="tablist">
+      <button data-do="codex-tab" data-key="team" aria-selected="${codexTab==='team'}">当前队内合招 (${readyPairs})</button>
+      <button data-do="codex-tab" data-key="all" aria-selected="${codexTab==='all'}">全 15 组跨派合招图鉴</button>
+    </div>`;
+    let mainArea='';
+    if (codexTab==='all') {
+      const allCards=duos.map((d,i)=>{
+        const pair=d.pair.map(school), ready=CM.hasPair(s.team,d);
+        const active=s.dualLink ? ready : i===s.link;
+        return `<div class="duo-atlas-card${active?' active':ready?' ready':''}" style="--link:${d.color}" title="${d.tip}">
+          <div class="row spread"><strong>${d.name}</strong><small>${pair[0].school}×${pair[1].school}</small></div>
+          <div class="row" style="gap:.2em;flex-wrap:wrap">${tagPills(d.tags,synList,active)}</div>
+          <p>${d.tip}</p>
+        </div>`;
+      }).join('');
+      mainArea=`<div class="duo-atlas-grid">${allCards}</div>`;
+    } else {
+      const displayList=readyPairs
+        ? teamDuos
+        : duos.map((d,i)=>({d,i})).filter(({d})=>d.pair.includes(run.hero.id));
+      const rows=displayList.map(({d,i})=>{
+        const pair=d.pair.map(school), ready=CM.hasPair(s.team,d);
+        const active=s.dualLink ? ready : i===s.link;
+        const missing=pair.filter(h=>!run.bySchool(h.id));
+        const rank=s.linkRanks?.[i]||1, upCost=CM.linkUpgradeCost(rank);
+        const upBtn=ready ? (upCost ? `<button data-do="up-link" data-key="${i}" class="outlined link-up" ${s.gold>=upCost?'':'disabled'}>升${rank+1}重(${upCost}两)</button>` : '<small class="picked-tag">满5重</small>') : '';
+        const actBtn=active ? `<b class="picked-tag">${s.dualLink?'齐鸣':'主合招'} ×${s.triggers[i]}</b>` : missing.length ? `<small>招${missing.map(h=>h.school).join('、')}解锁</small>` : button('link','设为主招','outlined',i);
+        return `<div class="pair-card compact-pair ${active?'active':''}" style="--link:${d.color}">
+          <div class="row spread"><div class="row">${pair.map(face).join('')}<strong>${d.name}</strong></div><span class="lv-pill">${rank}重</span></div>
+          <div class="row" style="gap:.22em;margin:.12em 0">${tagPills(d.tags,synList,active)}</div>
+          <small>${d.tip}</small>
+          <div class="row spread pair-foot">${actBtn}${upBtn}</div>
+        </div>`;
+      }).join('');
+      const sets=bookSets.map((set,i)=>{
+        const level=bookSetRank(s.books,i), a=i*2, b=a+1;
+        const detail=level ? `第 ${level} 阶 · 触发 ${s.bookUses[i]} 次` : '凑齐两卷成套';
+        return `<article class="book-set${level?' active':''}" style="--set:${set.color}">
+          <strong>${set.name}</strong><small>${books[a].name}${s.books[a]} · ${books[b].name}${s.books[b]}</small>
+          <small>${detail}</small><p>${set.stages[level===2?1:0]}</p></article>`;
+      }).join('');
+      mainArea=`<div class="triple-grid">${rows}</div>
+        <div class="book-sets" aria-label="秘籍合卷">${sets}</div>
+        <div class="relic-bag compact-bag"><small class="bag-lbl">秘籍 (${s.books.reduce((sum,rank)=>sum+rank,0)} 卷)</small>${learnedChips||'<small>累计击败 '+STARTER_KILLS+' 人即可开卷</small>'}</div>`;
+    }
+    show('ledger','合招册 · 存银 '+s.gold+' 两',`${tabBar}${dualBanner}${mainArea}
       <div class="buttons row compact-btns">${cargo?button('codex','返回选卷 ('+run.bookOfferCount+')','primary'):run.fee?button('hire','招募同伴','primary'):''}${button('close','继续守关','outlined')}</div>`,true,false,true);
   }
   // 奇遇、奇门锦囊、关防与遗物共用同一份银两，所有商品附带流派印记与凑羁绊提示。
@@ -1097,7 +1153,7 @@
     const qiCost=CM.qiBuyCost(s.qiBuys||0), qiCd=Math.max(0,(s.qiBuyAt||0)-t), canQi=run.h.hp>0 && run.h.qi<100 && qiCd<=0 && s.gold>=qiCost;
     const boss=run.activeBossForBounty(), stake=CM.bountyStake(s.bountiesWon||0);
     const bountyCard=s.bounty
-      ? `<div class="tac-card hot"><b>军令状进行中</b><small>限 ${Math.max(0,s.bounty.deadline-t).toFixed(0)}s 斩${s.bounty.bossName}</small><span>赏 ${Math.round(s.bounty.stake*2.5)}两</span></div>`
+      ? `<div class="tac-card hot"><b>军令状进行中</b><small>限 ${Math.max(0,s.bounty.deadline-t).toFixed(0)}s 斩${s.bounty.bossName}</small><span>赏 ${Math.round(s.bounty.stake*(s.bounty.mult||2.5))}两</span></div>`
       : `<button data-do="bounty" class="tac-card ${boss&&s.gold>=stake?'gold-ready':''}" ${boss&&s.gold>=stake?'':'disabled'}><b>首领军令状</b><small>${boss?'26s 斩'+foes[boss.kind].name:'待首领入关'}</small><span>押 ${stake}两</span></button>`;
     const fallenHtml=s.team.map((m,i)=>m.hp<=0?`<button data-do="buy-revive" data-key="${i}" class="tac-card gold-ready" ${s.gold>=CM.reviveBuyCost(s.reviveBuys||0)?'':'disabled'}><b>买活 ${heroes[m.index].name}</b><small>满血无敌归阵</small><span>${CM.reviveBuyCost(s.reviveBuys||0)} 两</span></button>`:'').join('');
     const tacStrip=`<div class="tac-strip">
@@ -1120,12 +1176,28 @@
           </button>`).join('')}</div>
         </section>` : `<section class="adv-box">
           <div class="row spread adv-head">
-            <div><h4>江湖奇遇 · 12 种随机机缘</h4><p>寻访高人、天星陨铁炉、墨家秘窟、万毒谷与百晓生，定向补齐流派拼图！</p></div>
+            <div><h4>江湖奇遇 · 14 种随机机缘</h4><p>寻访高人、天星灵珠阁、幽冥鬼市、天星陨铁炉、墨家秘窟与百晓生，定向补齐流派拼图！</p></div>
             <button data-do="roll-adventure" class="primary adv-roll-btn" ${s.gold>=advCost?'':'disabled'}>寻访奇遇 (${advCost} 两)</button>
           </div>
           ${advModsText?`<div class="adv-summary"><b>累计全队加成：</b>${advModsText}</div>`:''}
           ${advLogHtml?`<div class="adv-logs">${advLogHtml}</div>`:''}
         </section>`)+tacStrip;
+    } else if (marketTab==='gems') {
+      const ownedCnt=Object.keys(s.starGems||{}).filter(k=>s.starGems[k]).length;
+      const cards=CM.starGemCatalog.map(g=>{
+        const owned=!!s.starGems?.[g.id], cost=run.starGemCost(g.id), canBuy=!owned && s.gold>=cost;
+        const owner=run.gemOwner(g.id);
+        const loc=owner ? `${heroes[s.team[owner.slot].index].school}·${heroes[s.team[owner.slot].index].branches[owner.branch].name}脉` : '珠囊闲置';
+        return `<div class="gem-shop-card${owned?' owned':''}" style="--gem:${g.color}">
+          <div class="row spread"><div><strong>${g.name}</strong> ${tagPills([g.tag],synList,owned)}</div><small>${owned?loc:cost+'两'}</small></div>
+          <p class="gem-per">${g.perText}</p>
+          <p class="gem-s5">5★：${g.star5Tip}</p>
+          ${owned ? `<button data-do="tree" class="outlined">星图换脉 (T)</button>`
+            : `<button data-do="buy-gem" data-key="${g.id}" class="${canBuy?'primary':'outlined'}" ${canBuy?'':'disabled'}>购入并镶嵌 (${cost}两)</button>`}
+        </div>`;
+      }).join('');
+      body=`<div class="fit-note row spread"><span>星盘灵珠 (${ownedCnt}/8)：嵌于星图任意支脉，属性随该脉星数成倍成长，5★觉醒质变并计入流派！</span><small>斩第 2/4/6 首领免费赠珠</small></div>
+        <div class="gem-shop-grid">${cards}</div>`;
     } else if (marketTab==='gadget') {
       const cards=CM.gadgetCatalog.map(g=>{
         const owned=s.gadgets?.[g.id]||0, cost=run.gadgetCost(g.id), canBuy=owned<5 && s.gold>=cost;
@@ -1149,7 +1221,7 @@
           <button data-do="up-fort" data-key="${def.id}" class="${!maxed&&s.gold>=cost?'primary':'outlined'}" ${!maxed&&s.gold>=cost?'':'disabled'}>${btnText}</button>
         </div>`;
       }).join('');
-      body=`<div class="triple-grid">${fortsHtml}</div>`+tacStrip;
+      body=`<div class="fort-quad">${fortsHtml}</div>`+tacStrip;
     } else if (marketTab==='school') {
       const member=s.team[marketSlot], hero=heroes[member.index];
       const active=run.stats[marketSlot].schoolStyle;
@@ -1173,22 +1245,23 @@
         const r=CM.relicCatalog.find(item=>item.id===id);
         if (!r) return '';
         const owned=s.relics?.[id]||0, bought=r.unique && owned, cost=Math.round(r.cost*run.shopDiscount), canBuy=!bought && s.gold>=cost;
-        return `<div class="relic-card${r.unique?' build-relic':''}" style="--rc:${r.color}">
-          <div class="row spread"><div><strong>${r.name}</strong> ${tagPills(r.tags,synList,owned>0)}</div>${owned&&!r.unique?`<span class="lv-pill">×${owned}</span>`:`<small>${r.tag}</small>`}</div>
+        return `<div class="relic-card${r.cursed?' cursed-relic':r.unique?' build-relic':''}" style="--rc:${r.color}">
+          <div class="row spread"><div><strong>${r.name}</strong> ${tagPills(r.tags,synList,owned>0)}</div>${r.cursed?`<span class="cursed-pill">禁宝</span>`:owned&&!r.unique?`<span class="lv-pill">×${owned}</span>`:`<small>${r.tag}</small>`}</div>
           <p>${r.tip}</p>
           <button data-do="buy-relic" data-key="${idx}" class="${canBuy?'primary':'outlined'}" ${canBuy?'':'disabled'}>${bought?'已购入':'购入 ('+cost+' 两)'}</button>
         </div>`;
       }).join('');
       const bagHtml=Object.entries(s.relics||{}).filter(([,n])=>n>0).map(([id,n])=>{
         const r=CM.relicCatalog.find(item=>item.id===id);
-        return r?`<span class="relic-chip" style="--rc:${r.color}" title="${r.tip}">${r.name}${r.unique?'':' ×'+n}</span>`:'';
+        return r?`<span class="relic-chip${r.cursed?' cursed':''}" style="--rc:${r.color}" title="${r.tip}">${r.cursed?'☠':''}${r.name}${r.unique?'':' ×'+n}</span>`:'';
       }).join('');
-      body=`<div class="row spread pane-subbar"><div class="relic-bag compact-bag">${bagHtml||'<small>尚未购入遗物</small>'}</div>
+      body=`<div class="row spread pane-subbar"><div class="relic-bag compact-bag">${bagHtml||'<small>尚未购入遗物（含 6 件高险高报【黑市禁宝】）</small>'}</div>
         <button data-do="refresh-shop" class="primary mini-roll" ${s.gold>=refreshFee?'':'disabled'}>刷新货架 (${refreshFee}两)</button></div>
         <div class="triple-grid">${shopHtml}</div>`;
     }
     const nav=`<div class="pane-tabs" role="tablist">
       <button data-do="market-pane" data-key="adv" aria-selected="${marketTab==='adv'}">江湖奇遇${s.adventure?' ✦':''}</button>
+      <button data-do="market-pane" data-key="gems" aria-selected="${marketTab==='gems'}">星盘灵珠</button>
       <button data-do="market-pane" data-key="gadget" aria-selected="${marketTab==='gadget'}">奇门锦囊</button>
       <button data-do="market-pane" data-key="fort" aria-selected="${marketTab==='fort'}">关防工事</button>
       <button data-do="market-pane" data-key="relic" aria-selected="${marketTab==='relic'}">江湖行商</button>
@@ -1356,10 +1429,11 @@
       <p>挡住第一击立即回 ${PARRY.gain} 点基础真气，随后聚气 ${duration(PARRY.duration)} 秒，每秒额外回 ${PARRY.recovery} 点。星图的真气获取加成生效。一次招架可挡多击，回气只触发一次。再次成功会刷新聚气时间。</p>
       <h3>首领招式</h3><p>左上角显示下一招。红色预警标出危险区，外圈收缩条和首领栏提示出招时机，环形招式中央可躲避。气血降至 ${CM.balance.phase2}% 和 ${CM.balance.phase3}% 时首领会加快出招，${foes[10].name}还会追加火区和幻影。难度 6 起会连续出招，每段重新锁定并独立预警。招架可挡住当前一击，踏风穿过蓄力中的首领可以中止整套连招。点下方首领名字查看变招条件。</p>
       ${chiefs}
-      <h3>万象流派与天星命格</h3><p>遗物、14 门江湖武功、珍品以上装备的奇门特效、星图单脉（≥5星）、天星命格、渡船秘籍与工事均带有流派印记。凑齐 2 件或 4 件即可激活<b>万剑弹幕、瘟疫毒火、雷霆极速、金钟反震、极影刺杀、墨家机关、金银富甲、真气天罡</b>八大流派质变！按 <b>Y</b> 随时查看万象流派图鉴。</p>
-      <p>在星图（T）中，点亮 4 颗星位即可免费激活并随时切换六大规则改写型<b>【天星命格】</b>（血祭修罗、气海无穷、孤胆剑尊、以守代攻、千影踏风、万象元素），配合六派全部 <b>18 路主修改招</b> 与 4/7 星支脉共鸣，自由创造截然不同的流派！</p>
+      <h3>万象流派、双派合流与群侠合壁</h3><p>遗物（34 件含 6 件高险高报【黑市禁宝】）、14 门江湖武功、12 种装备奇门特效、星图单脉（≥5星）、8 颗【天星灵珠】、8 枚【天星命格】、15 组全跨派合招、渡船秘籍与 4 座工事（含【天雷八卦塔】）均带有流派印记。凑齐 2 件或 4 件激活八大流派质变；任意配对的两大流派各达 2 层即自动觉醒<b>6 组【万象合流】双流派终极融合</b>（剑雷风暴、焚城毒焰、暗金刺客、圣盾天罡、冰火剑莲、神机轰雷）！按 <b>Y</b> 随时查看。</p>
+      <p>六大门派两两组合皆有专属跨派合招（全 <b>15 组</b>），任意招人都有强力联动；凑齐 ≥2 组即可花费 240 两解锁<b>【万阵齐鸣】</b>，让四人队最多 6 组合招全部同时生效！</p>
+      <p>在星图（T）中，点亮 4 颗星位可免费激活并切换八大规则改写型<b>【天星命格】</b>（含金镖散财、合招宗师），并可将购得或击败第 2/4/6 首领免费获赠的 <b>8 颗天星灵珠</b> 自由镶嵌到任意支脉中，星数越深珠威越盛，5 星觉醒质变！</p>
       <h3>奇门锦囊与主动道具</h3><p>在「奇遇行商（G）」→「奇门锦囊」可储备<b>霹雳火雷（Z）、冰魄寒玉（X）、狂战烈酒（C）、墨家奇门阵（V）</b>，战中一键施放瞬间破局！</p>
-      <h3>银两成长：刷装备、刷武功与江湖奇遇</h3><p>在「兵甲（W）」中可刷带<b>奇门特效</b>的五档装备与 14 门全队共享江湖武功，在「奇遇 · 行商（G）」中可寻访 12 种随机江湖奇遇与 28 件行商遗物，并在渡船秘籍中凑齐 4 套合卷（含「奇门星爆」）。</p>
+      <h3>银两成长：刷装备、刷武功与 14 种江湖奇遇</h3><p>在「兵甲（W）」中可刷带<b>奇门特效</b>的五档装备与 14 门全队共享江湖武功，在「奇遇 · 行商（G）」中可寻访 14 种江湖奇遇（含天星灵珠阁、幽冥鬼市）、选购 8 颗星盘灵珠、建造四大工事与 34 件行商/黑市遗物。</p>
       <p>队伍每升 1 级全队各得 1 点悟性（基础至多 18 点，顿悟最高 26 点），每升 2 级额外获得 1 点免费武学点。快捷键：1–4 切人，A/S/D/E 技能，Q 踏风，F 招架，Z/X/C/V 奇门锦囊，T 星座，Y 万象流派，W 兵甲，G 奇遇行商，R 招募，B 合招与秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
   }
   function action(op,n,stick) {
@@ -1394,6 +1468,13 @@
       case 'buy-gadget':
         if (run.buyGadget(String(n))) { save(); meters(); play('pick'); market('gadget'); }
         return;
+      case 'buy-gem':
+        if (run.buyStarGem(String(n))) { save(); party(); meters(); play('level'); market('gems'); }
+        return;
+      case 'codex-tab':
+        codexTab=String(n)==='all'?'all':'team';
+        play('click');
+        return codex(true);
       case 'use-gadget':
         if (run.useGadget(String(n))) { save(); meters(); }
         return;
@@ -1529,8 +1610,8 @@
       case 'add':
         if(run.recruit(n)) {
           panel('');party();meters();save();play('pick');
-          const unlocked=duos.find(d=>d.pair.includes(heroes[n].id)&&CM.hasPair(run.s.team,d));
-          notice(unlocked?unlocked.name+(run.duo===unlocked?' · 合招已启用':' · 可在合招册启用'):heroes[n].name+'入阵 · 点头像切换侠客');
+          const unlocked=duos.filter(d=>d.pair.includes(heroes[n].id)&&CM.hasPair(run.s.team,d));
+          notice(unlocked.length ? `解锁 ${unlocked.length} 组合招：${unlocked.map(d=>d.name).join(' · ')}` : heroes[n].name+'入阵 · 点头像切换侠客');
         }
         return;
       case 'focus':
@@ -1636,7 +1717,7 @@
     }
     const el=e.target.closest('[data-do]');
     if (e.detail && (el===$('parry') || el===$('dash'))) return;
-    const strOps = new Set(['up-fort','armory-pane','market-pane','buy-school','buy-gadget','use-gadget']);
+    const strOps = new Set(['up-fort','armory-pane','market-pane','buy-school','buy-gadget','use-gadget','buy-gem','codex-tab']);
     if(el&&!el.disabled)action(el.dataset.do, strOps.has(el.dataset.do) ? el.dataset.key : Number(el.dataset.key));
     else if(e.target===$('arena')&&run&&!overlay){
       if (run.parrying()) return;

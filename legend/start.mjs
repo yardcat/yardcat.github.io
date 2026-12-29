@@ -110,7 +110,7 @@ function gamePage(html,url) {
   const payload=JSON.stringify(data).replaceAll('<','\\u003c');
   const label=state.error?'配置无效，使用默认值':token===null?'本机配置':'草稿试玩';
   const scripts='<script id="legend-config" type="application/json" data-slot="'+slot+'" data-label="'+label+'">'+payload+'</script>'+
-    '<script defer src="tuning.js?v=1.5.0"></script>';
+    '<script defer src="tuning.js?v=1.6.0"></script>';
   return html.replace('<!-- legend-local -->',()=>scripts).replace('<title>','<title>'+label+' · ');
 }
 const server = createServer(async (req,res)=>{

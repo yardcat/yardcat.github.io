@@ -3,7 +3,7 @@
   'use strict';
   const CM = globalThis.ChangMing;
   const { heroes, balance, foes, PARRY } = CM;
-  const defaults = { version: 5 };
+  const defaults = { version: 6 };
   const groups = [];
   const entries = [];
   const num = (label,min,max,step=1) => ({label,min,max,step});

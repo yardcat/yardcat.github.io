@@ -554,18 +554,18 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   border-radius: .38em; padding: .16em .42em; margin: .2em 0 .38em; line-height: 1.36;
 }
 .gear-plain { display: block; font-size: .74em; color: #8d684b; margin: .12em 0 .38em; }
-.build-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .46em; }
+.build-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .34em; }
 .build-card {
-  padding: .48em .58em; border: 2px solid #c29562; border-left: .38em solid var(--sc,#ffd459);
-  border-radius: .58em; background: #fffaf0; display: flex; flex-direction: column; gap: .2em;
+  padding: .34em .48em; border: 1.5px solid #c29562; border-left: .34em solid var(--sc,#ffd459);
+  border-radius: .52em; background: #fffaf0; display: flex; flex-direction: column; gap: .12em;
 }
 .build-card.on { background: color-mix(in srgb, var(--sc,#ffd459) 16%, #fffaf0); border-color: var(--ink); }
 .build-card.max { background: color-mix(in srgb, var(--sc,#ffd459) 32%, #fffcf2); border-color: var(--ink); box-shadow: 0 2px var(--ink); }
-.build-card strong { font-size: .92em; }
-.build-card p { margin: 0; font-size: .74em; color: #7a583f; line-height: 1.34; }
+.build-card strong { font-size: .86em; }
+.build-card p { margin: 0; font-size: .7em; color: #7a583f; line-height: 1.25; }
 .build-card p.lit { color: #241913; font-weight: 750; }
 .build-card p b { color: #9c381f; }
-.build-src { font-size: .7em; color: #19645a; margin-top: auto; line-height: 1.32; }
+.build-src { font-size: .66em; color: #19645a; margin-top: auto; line-height: 1.24; }
 .gadget-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5em; }
 .gadget-grid .relic-card { display: flex; flex-direction: column; }
 .relic-card.build-relic { border-top: .3em solid var(--rc); }
@@ -825,19 +825,116 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 }
 .ks-head { font-size: .86em; color: #8c341b; }
 .keystone-box > .row small { font-size: .74em; color: #6d472c; }
-.ks-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .32em; margin-top: .34em; }
+.ks-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .26em; margin-top: .34em; }
 .ks-btn {
-  display: grid; gap: .06em; padding: .26em .24em; border: 1.5px solid #b58556; border-top: 3px solid var(--ks,#ffcb47);
+  display: grid; gap: .04em; padding: .22em .14em; border: 1.5px solid #b58556; border-top: 3px solid var(--ks,#ffcb47);
   border-radius: .44em; background: #fffdf5; text-align: center;
 }
-.ks-btn b { font-size: .8em; color: var(--ink); white-space: nowrap; }
-.ks-btn small { font-size: .68em; color: #754b2e; }
+.ks-btn b { font-size: .76em; color: var(--ink); white-space: nowrap; }
+.ks-btn small { font-size: .64em; color: #754b2e; }
 .ks-btn.active { background: color-mix(in srgb, var(--ks,#ffcb47) 36%, #fffbe6); border-color: var(--ink); box-shadow: 0 2px var(--ink); }
 .ks-desc {
   margin: .36em 0 0 !important; font-size: .78em; line-height: 1.4; color: #462e20;
   padding: .28em .42em; border-left: 3px solid var(--ks,#ffcb47); background: #fffdf4; border-radius: .34em;
 }
 .ks-empty { display: block; margin-top: .32em; font-size: .74em; color: #7c5234; }
+/* 星图天星灵珠镶嵌区与 SVG 灵珠光环 */
+.gem-orbit { fill: none; stroke: var(--gem,#7ce8ff); stroke-width: 3.6; stroke-dasharray: 6 6; opacity: .78; }
+.gem-orbit.on { stroke-dasharray: none; stroke-width: 4.8; opacity: 1; }
+.gem-dot { fill: var(--gem,#7ce8ff); stroke: #fffef0; stroke-width: 2.6; }
+.gem-box {
+  margin: .42em 0 .54em; padding: .42em .52em; border: 1.5px solid #5a8c9e; border-radius: .56em;
+  background: linear-gradient(145deg,#f3fbfd,#e6f4f7);
+}
+.gem-box > .row small { font-size: .72em; color: #2b6273; white-space: nowrap; }
+.gem-slots { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .3em; margin-top: .32em; }
+.gem-slot {
+  display: grid; gap: .04em; padding: .24em .2em; border: 1.5px solid #86a5b0; border-top: 3px solid var(--gem,#7ce8ff);
+  border-radius: .44em; background: #ffffff; text-align: center;
+}
+.gem-slot b { font-size: .76em; color: var(--ink); }
+.gem-slot small { font-size: .68em; color: #4a6672; }
+.gem-slot.filled { background: color-mix(in srgb, var(--gem,#7ce8ff) 22%, #fff); }
+.gem-slot.active { border-color: var(--ink); box-shadow: 0 2px var(--ink); background: color-mix(in srgb, var(--gem,#7ce8ff) 38%, #fffef4); }
+.gem-bag { display: flex; flex-wrap: wrap; gap: .26em; margin-top: .34em; }
+.gem-chip {
+  display: inline-flex; align-items: center; gap: .26em; padding: .18em .44em;
+  border: 1.5px solid var(--ink); border-left: 4px solid var(--gem,#7ce8ff); border-radius: .42em;
+  background: color-mix(in srgb, var(--gem,#7ce8ff) 22%, #fffef5); font-size: .74em;
+}
+.gem-chip b { color: var(--ink); }
+.gem-chip small { color: #5f4530; font-size: .88em; }
+.gem-chip.here { background: color-mix(in srgb, var(--gem,#7ce8ff) 48%, #fffbe0); box-shadow: 0 1.5px var(--ink); }
+.gem-chip.used { opacity: .82; }
+.gem-chip.unequip { border-left-color: #a95b42; background: #fae4dc; color: #7a2d1a; font-weight: 800; }
+.gem5-on { color: #136b55; font-weight: 850; }
+/* 万象合流双派融合、四大工事2x2、黑市禁宝、星盘灵珠商店与全15组合招图鉴 */
+.syn-pill.fusion {
+  background: linear-gradient(125deg, color-mix(in srgb, var(--sc,#ffe066) 55%, #302116), #4a2a19);
+  border-color: var(--sc,#ffe066); color: #fffbe0; box-shadow: 0 0 8px color-mix(in srgb, var(--sc,#ffe066) 50%, transparent);
+}
+.fusion-head { margin: .34em 0 .2em; font-size: .78em; color: #8c341b; }
+.fusion-head small { color: #6f4b2f; }
+.fusion-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .32em; }
+.fusion-card {
+  padding: .28em .44em; border: 1.5px solid #c9a777; border-left: .34em solid var(--fc,#ffd459);
+  border-radius: .48em; background: #fcf6e6; opacity: .76;
+}
+.fusion-card.on {
+  opacity: 1; border-color: var(--ink);
+  background: linear-gradient(135deg, #fffdf0 20%, color-mix(in srgb, var(--fc,#ffd459) 34%, #fff3d2));
+  box-shadow: 0 2px var(--ink);
+}
+.fusion-card strong { font-size: .78em; color: var(--ink); }
+.fusion-card small { font-size: .66em; color: #7e401f; font-weight: 800; }
+.fusion-card p { margin: .12em 0 0; font-size: .68em; line-height: 1.24; color: #4d3322; }
+.duo-chip.fusion-chip { background: color-mix(in srgb, var(--dc,#ffd459) 42%, #fffbe6); border-color: var(--ink); font-weight: 900; }
+.fort-quad { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .52em; }
+.fort-quad .fort-card { display: flex; flex-direction: column; padding: .48em .66em; }
+.fort-quad .fort-card p { margin: .2em 0 .38em; font-size: .8em; line-height: 1.38; }
+.fort-quad .fort-card button { margin-top: auto; min-height: 2em; }
+.relic-card.cursed-relic {
+  background: linear-gradient(145deg, #2b1a22, #3e2028); border-color: #d94662; border-left-width: .48em; color: #ffecec;
+}
+.relic-card.cursed-relic strong { color: #ffd4dc; }
+.relic-card.cursed-relic p { color: #f6ced6; }
+.relic-card.cursed-relic button.outlined {
+  background: #4e2632; color: #ffe4e8; border-color: #e8768c; box-shadow: 0 2px #1c0c12;
+}
+.relic-card.cursed-relic button.outlined:disabled {
+  background: #492833; color: #f5cbd4; border-color: #c26a7d; opacity: .92;
+}
+.relic-card.cursed-relic button.primary {
+  background: linear-gradient(180deg, #ff6b81, #d6304c); color: #fffaf5; border-color: #ffd0d8;
+}
+.cursed-pill {
+  font-size: .7em; font-weight: 900; padding: .08em .42em; border-radius: .36em;
+  background: #d93855; color: #fff6f7; border: 1px solid #ff9eb0;
+}
+.relic-chip.cursed { background: #3b1c26; color: #ffd4dc; border-color: #e2536e; }
+.gem-shop-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .42em; }
+.gem-shop-card {
+  display: flex; flex-direction: column; padding: .42em .52em; border: 1.5px solid #b5946e;
+  border-top: .34em solid var(--gem,#7ce8ff); border-radius: .56em; background: #fffbf2;
+}
+.gem-shop-card.owned { background: color-mix(in srgb, var(--gem,#7ce8ff) 20%, #fffef5); border-color: var(--ink); }
+.gem-shop-card strong { font-size: .84em; color: var(--ink); }
+.gem-shop-card small { font-size: .7em; color: #8c3d1e; font-weight: 800; }
+.gem-shop-card .gem-per { margin: .2em 0 .14em; font-size: .74em; font-weight: 800; color: #196259; line-height: 1.3; }
+.gem-shop-card .gem-s5 { margin: 0 0 .36em; font-size: .72em; color: #5b3c28; line-height: 1.32; }
+.gem-shop-card button { margin-top: auto; min-height: 1.95em; font-size: .76em; }
+.pair-card.compact-pair { padding: .42em .56em; }
+.pair-card.compact-pair .face { width: 1.65em; }
+.duo-atlas-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .34em; }
+.duo-atlas-card {
+  padding: .34em .42em; border: 1.5px solid #c9a77a; border-left: .3em solid var(--link,#ffcb55);
+  border-radius: .46em; background: #faf2df; opacity: .78;
+}
+.duo-atlas-card.ready { opacity: 1; background: #fff9e6; border-color: #7c5938; }
+.duo-atlas-card.active { opacity: 1; background: color-mix(in srgb, var(--link,#ffcb55) 28%, #fffef2); border-color: var(--ink); box-shadow: 0 2px var(--ink); }
+.duo-atlas-card strong { font-size: .78em; color: var(--ink); }
+.duo-atlas-card small { font-size: .66em; color: #7a4526; font-weight: 800; }
+.duo-atlas-card p { margin: .16em 0 0; font-size: .68em; line-height: 1.28; color: #543725; }
 .branch-mile { display: grid; gap: .16em; margin: .32em 0 .48em; font-size: .78em; color: #855e41; background: #fbf0d3; padding: .34em .48em; border-radius: .42em; }
 .branch-mile .on { color: #155f4f; font-weight: 850; }
 .branches button { display: grid; justify-items: center; gap: .04em; line-height: 1.2; }
@@ -1016,7 +1113,9 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   #danger { top: 15cqh; }
   #notice { top: 25cqh; max-width: 91%; width: max-content; }
   #streak { top: 13cqh; }
-  .triple-grid, .skill-quad, .mini-contribs, .pause-grid, .build-grid, .gadget-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .triple-grid, .skill-quad, .mini-contribs, .pause-grid, .build-grid, .gadget-grid, .fort-quad, .gem-shop-grid, .fusion-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .duo-atlas-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .ks-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .candidates { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .book-sets { grid-template-columns: repeat(2,minmax(0,1fr)); }
   #synergy-bar { top: calc(8cqh + 3.2em); max-width: 90cqw; }
