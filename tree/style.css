@@ -748,7 +748,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .scene[data-snow] :is(.grass-tufts, .leaf-layer) { opacity: .35; }
 
 .season-weather-layer { inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
-.scene[data-season="spring"]:not([data-snow]) .season-weather-layer { z-index: 6; }
+.scene[data-season="spring"]:not([data-snow], [data-weather="rain"], [data-weather="storm"]) .season-weather-layer { z-index: 6; }
 .season-weather-layer i { position: absolute; left: var(--x); }
 .scene[data-snow] .season-weather-layer { container-type: size; }
 .season-flake {
@@ -846,6 +846,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .scene[data-weather="storm"] .sky { filter: brightness(.66) saturate(.62); }
 .scene:is([data-weather="rain"], [data-weather="storm"]) .sun,
 .scene:is([data-weather="rain"], [data-weather="storm"]) .rays { opacity: 0; }
+.scene:is([data-weather="rain"], [data-weather="storm"]) .moon { opacity: calc(var(--moon-o) * .28); }
 .scene:is([data-weather="rain"], [data-weather="storm"]) .stars { opacity: calc(var(--night, 0) * .12); }
 .scene:is([data-weather="rain"], [data-weather="storm"]) .cloud {
   background: linear-gradient(180deg, #cad6e2, #9aaab8);
@@ -855,8 +856,51 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   background: linear-gradient(180deg, #7e8d9c, #536170);
   opacity: .92;
 }
-.scene:is([data-weather="rain"], [data-weather="storm"]) .meadow { filter: brightness(.92) saturate(.94); }
-.scene[data-weather="storm"] .meadow { filter: brightness(.84) saturate(.88); }
+/* 远山原有的雾在林带后面，最低一层移到水面上方，随河岸位置漂移。 */
+.scene:is([data-weather="rain"], [data-weather="storm"]) {
+  --rain-fog: color-mix(in srgb, var(--mist) 60%, #a8bfd3);
+  --rain-light: color-mix(in srgb, var(--sky-mid) 54%, #d9f2ff);
+  --rain-density: .5;
+}
+.scene[data-weather="storm"] { --rain-density: .72; }
+.scene:is([data-weather="rain"], [data-weather="storm"]) .mist {
+  opacity: calc(var(--rain-density) - var(--night) * .18);
+  background: radial-gradient(ellipse, var(--rain-fog), transparent 71%);
+}
+.scene:is([data-weather="rain"], [data-weather="storm"]) .m3 {
+  z-index: 1;
+  top: calc(var(--far-bank-y) - var(--river-height) * .54);
+  bottom: auto;
+  height: calc(var(--river-height) * 1.42);
+  background:
+    radial-gradient(ellipse 33% 34% at 25% 56%, var(--rain-fog), transparent),
+    radial-gradient(ellipse 30% 42% at 74% 41%, var(--rain-fog), transparent),
+    radial-gradient(ellipse 52% 28% at 52% 64%, color-mix(in srgb, var(--rain-fog) 58%, transparent), transparent);
+  animation-duration: 24s;
+}
+.scene:is([data-weather="rain"], [data-weather="storm"]) .meadow { filter: brightness(.88) saturate(.83); }
+.scene[data-weather="storm"] .meadow { filter: brightness(.75) saturate(.76); }
+.scene:is([data-weather="rain"], [data-weather="storm"]) .meadow::after {
+  background:
+    radial-gradient(ellipse 28% 48% at 49% 16%, #243f4847, transparent 80%),
+    radial-gradient(ellipse 45% 10% at 48% 34%, var(--sky-mid), transparent 72%),
+    radial-gradient(ellipse 32% 7% at 37% 82%, var(--rain-light), transparent 74%),
+    radial-gradient(ellipse 27% 8% at 74% 67%, var(--sky-mid), transparent 75%),
+    linear-gradient(177deg, var(--sky-bot), transparent 26%, #203b48a8);
+  opacity: .34;
+}
+.scene:is([data-weather="rain"], [data-weather="storm"]) .yard-stone-path {
+  --stone-face: color-mix(in srgb, var(--rain-light) 55%, #808585);
+  --stone-edge: #626e70;
+}
+.rain-pools, .rain-field { display: none; left: 0; bottom: 0; width: 100%; pointer-events: none; }
+.scene:is([data-weather="rain"], [data-weather="storm"]) :is(.rain-pools, .rain-field) { display: block; }
+.rain-pools {
+  height: 53%;
+  opacity: calc(.82 - var(--night) * .23);
+  filter: brightness(calc(1 - var(--night) * .47)) saturate(.83);
+}
+.rain-field { height: 100%; }
 .scene[data-weather="fog"] .mist {
   opacity: calc(var(--mist-o, .4) + .42);
   background: radial-gradient(ellipse at center, color-mix(in srgb, #f4f7f9 92%, transparent) 0, color-mix(in srgb, #e6edf2 58%, transparent) 48%, transparent 76%);
@@ -868,26 +912,62 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 
 .season-rain {
   top: -3rem;
-  width: 1.4px;
+  width: 2.2px;
   height: var(--rain-len, 18px);
   border-radius: 999px;
-  background: linear-gradient(180deg, transparent 0%, rgba(210, 234, 250, .38) 38%, rgba(232, 245, 255, .82) 100%);
-  transform: rotate(11deg);
+  background: linear-gradient(transparent, #cfe8ff42 47%, #f1fbffad);
+  transform: rotate(var(--rain-angle, 11deg));
   animation: season-rain var(--rain-time, 1s) var(--rain-delay, 0s) linear infinite;
 }
-.season-rain.is-near {
-  width: 1.8px;
-  background: linear-gradient(180deg, transparent 0%, rgba(216, 238, 252, .5) 42%, rgba(242, 250, 255, .9) 100%);
-}
-.season-rain.is-storm { transform: rotate(17deg); }
+.scene[data-weather="storm"] .season-rain { --rain-angle: 17deg; --rain-drift: -30cqh; }
 @keyframes season-rain {
-  from { transform: translate3d(0, 0, 0) rotate(11deg); }
-  to { transform: translate3d(-19cqh, calc(100cqh + 4rem), 0) rotate(11deg); }
+  from { transform: translate3d(0, 0, 0) rotate(var(--rain-angle, 11deg)); }
+  to { transform: translate3d(var(--rain-drift, -19cqh), calc(100cqh + 4rem), 0) rotate(var(--rain-angle, 11deg)); }
 }
-.season-rain.is-storm { animation-name: season-rain-storm; }
-@keyframes season-rain-storm {
-  from { transform: translate3d(0, 0, 0) rotate(17deg); }
-  to { transform: translate3d(-30cqh, calc(100cqh + 4rem), 0) rotate(17deg); }
+/* 水珠贴在可见画幅，横向拖动时小院从它后面经过。只在小水珠内画高光和暗边。 */
+.rain-lens { inset: 0; z-index: 8; border-radius: 1.9rem; overflow: hidden; pointer-events: none; }
+.rain-lens:empty { display: none; }
+.rain-lens i {
+  position: absolute;
+  aspect-ratio: .87;
+  border-radius: 54% 46% 52% 48% / 62% 59% 41% 38%;
+  background:
+    radial-gradient(ellipse 18% 11% at 34% 23%, #fff 15%, #ffffffb3 50%, transparent),
+    radial-gradient(ellipse 43% 24% at 59% 81%, #f4ffffd9, transparent),
+    radial-gradient(ellipse at 52% 67%, #d6f2ff0a 37%, #233f5666 70%, #f4ffffab);
+  box-shadow: inset 0 1px 1px #17395857, inset 0 -1px 1px #f4ffffc2, 0 1.4px 2px #1a304b47;
+  opacity: .68;
+  animation: rain-slide linear infinite;
+}
+.rain-lens i::before {
+  content: "";
+  position: absolute;
+  bottom: 82%;
+  left: 39%;
+  width: 22%;
+  height: calc(var(--slide) * .64);
+  border-radius: 50%;
+  background: linear-gradient(transparent, #eafaff42 76%, #eafaff17);
+  transform-origin: bottom;
+  animation: rain-trail linear infinite;
+  animation-duration: inherit;
+  animation-delay: inherit;
+}
+.rain-lens.is-paused i, .rain-lens.is-paused i::before { animation-play-state: paused; }
+@keyframes rain-slide {
+  0%, 91%, 100% { opacity: 0; }
+  0% { transform: scale(.35); }
+  6% { opacity: .82; transform: scale(.94); }
+  35% { transform: translateY(2px) scale(1); }
+  44% { transform: translateY(calc(var(--slide) * .38)) scale(.88, 1.32); }
+  58% { opacity: .74; transform: translateY(calc(var(--slide) * .44)); }
+  91%, 100% { transform: translateY(var(--slide)) scale(.72, 1.24); }
+}
+@keyframes rain-trail {
+  0%, 35%, 100% { transform: scaleY(0); opacity: 0; }
+  44% { transform: scaleY(.54); opacity: .9; }
+  62% { transform: scaleY(.46); opacity: .38; }
+  86% { transform: scaleY(1); opacity: .7; }
 }
 .season-lightning {
   inset: 0 !important;
@@ -965,6 +1045,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 
 @media (prefers-reduced-motion: reduce) {
   .season-rain { top: var(--rest-y); animation: none; opacity: .55; }
+  .rain-lens i::before { display: none; }
   .season-lightning, .season-breeze, .season-meteor { animation: none; }
   .season-lightning { opacity: 0; }
   .season-breeze { left: 26% !important; opacity: .4; }

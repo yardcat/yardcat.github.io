@@ -18,8 +18,8 @@ import { createCampfire, createHotpotMeal, createItemEffects } from './item-effe
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.5';
 import { createVisitors } from './visitors.js?v=1.8.10';
 import { mountGardenDebug } from './debug.js?v=3.5.0';
-import { createSeasons } from './seasons.js?v=1.3.0';
-import { createRiver } from './river.js?v=1.3.0';
+import { createSeasons } from './seasons.js?v=1.4.0';
+import { createRiver } from './river.js?v=1.4.0';
 import { createMeadowTexture } from './meadow.js?v=1.0.2';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.23';
@@ -79,8 +79,11 @@ function applyDisplay(next, readAt = 0) {
   }
 }
 
+const riverCanvas = document.querySelector('#river-motion');
+let rain;
 const seasons = createSeasons(scene, scene.closest('.scene-frame'), {
   onWeatherClick: text => growthBook?.announce(text),
+  onRainChange: updateRain,
 });
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), document.querySelector('#ground-leaves'), scene, artwork);
 const sky = createSky(scene, {
@@ -93,7 +96,7 @@ const sky = createSky(scene, {
   },
 });
 const waterline = document.querySelector('#river-outline');
-const river = createRiver(document.querySelector('#river-motion'), scene, sky.state, waterline, sceneView);
+const river = createRiver(riverCanvas, scene, sky.state, waterline, sceneView);
 createMeadowTexture(document.querySelector('#meadow-texture'), scene);
 createRailway(document.querySelector('#railway'));
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky, sceneView);
@@ -103,6 +106,25 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 try {
   localStorage.removeItem('garden-journal:v1');
 } catch { /* Storage can be disabled. */ }
+
+async function updateRain(weather) {
+  if (weather && !rain) {
+    // 晴天不下载雨景模块。慢网下切走预览时，不能把刚加载完的雨景挂回去。
+    const module = await import('./rain.js?v=1.0.0').catch(error => {
+      console.warn('雨景加载失败，保留近景雨丝和雾气。', error);
+    });
+    if (!module || rain || !river || scene.dataset.weather !== weather) return;
+    rain = module.createRain({
+      scene, river: riverCanvas, tree: canvas, treeBase: TREE_BASE_Y / VIEW.h,
+      field: document.querySelector('#rain-field'),
+      pools: document.querySelector('#rain-pools'),
+      lens: document.querySelector('#rain-lens'),
+    });
+  }
+  if (!rain) return;
+  rain.setWeather(weather);
+  river.setRain(weather ? rain : null);
+}
 
 let feedbackTimer;
 function notify(text, tone = 'success') {
@@ -227,6 +249,7 @@ function paintTree(phase) {
   const season = seasons.current();
   scene.dataset.treeStyle = treeOutfit.startsWith('tree-') ? treeOutfit.slice(5) : 'ginkgo';
   drawTree(canvas, phase, treeOutfit, season, treeDensity);
+  rain?.reflect();
 }
 
 function repaintTreeStyle() {
@@ -274,7 +297,12 @@ function renderTree() {
   const cycleAge = elapsed % CYCLE;
   const growth = Math.min(1, elapsed / BLOOM);
   const progress = Math.floor(growth * 100);
-  depthLayer.style.setProperty('--tree-scale', (.76 + growth * (MATURE_SCALE - .76)).toFixed(3));
+  const treeScale = (.76 + growth * (MATURE_SCALE - .76)).toFixed(3);
+  if (treeScale !== depthLayer.style.getPropertyValue('--tree-scale')) {
+    depthLayer.style.setProperty('--tree-scale', treeScale);
+    // 减弱动态时没有缩放过渡结束事件，树龄预览仍需同步倒影大小。
+    if (reducedMotion.matches) rain?.reflect();
+  }
   growthMeter.value = progress;
   growthValue.textContent = `${progress}%`;
   growthMeter.hidden = growthLabel.hidden = progress === 100;

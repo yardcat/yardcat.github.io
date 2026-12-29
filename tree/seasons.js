@@ -23,7 +23,7 @@ export function seasonAt(now) {
   return SEASONS[seasonIndex(now)];
 }
 
-export function createSeasons(scene, frame, { onWeatherClick } = {}) {
+export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {}) {
   const weatherBadge = document.querySelector('#weather-badge');
   const weatherBadgeIcon = weatherBadge?.querySelector('.weather-badge-icon');
   const weatherBadgeText = weatherBadge?.querySelector('.weather-badge-text');
@@ -77,20 +77,18 @@ export function createSeasons(scene, frame, { onWeatherClick } = {}) {
     });
   }
 
-  function makeRain(mobile, storm) {
-    const count = storm ? (mobile ? 42 : 64) : (mobile ? 28 : 44);
+  function makeNearRain(storm) {
+    // 只让镜头前的虚焦雨丝穿过画幅，院内的雨由画布按实际落点截断。
+    const count = storm ? 22 : 12;
     const nodes = Array.from({ length: count }, (_, index) => {
       const drop = document.createElement('i');
-      const near = index % 4 === 0;
-      drop.className = `season-rain${near ? ' is-near' : ''}${storm ? ' is-storm' : ''}`;
-      drop.style.setProperty('--x', `${(index * 29 + 3) % 104 - 2}%`);
+      drop.className = 'season-rain';
+      drop.style.setProperty('--x', `${(index + .5) * 118 / count}%`);
       drop.style.setProperty('--rest-y', `${(index * 19 + 4) % 92}%`);
-      const duration = storm
-        ? (near ? 0.56 + (index % 4) * 0.06 : 0.8 + (index % 5) * 0.08)
-        : (near ? 0.85 + (index % 4) * 0.08 : 1.2 + (index % 5) * 0.12);
+      const duration = (storm ? .48 : .72) + (index * 5 % 7) * .045;
       drop.style.setProperty('--rain-time', `${duration.toFixed(2)}s`);
       drop.style.setProperty('--rain-delay', `${(-duration * ((index * 17 % 41) / 41)).toFixed(2)}s`);
-      drop.style.setProperty('--rain-len', `${near ? (storm ? 30 : 24) : (storm ? 20 : 16)}px`);
+      drop.style.setProperty('--rain-len', `${(storm ? 28 : 18) + index % 5 * 3}px`);
       return drop;
     });
     if (storm) {
@@ -144,7 +142,7 @@ export function createSeasons(scene, frame, { onWeatherClick } = {}) {
       }
     }
     if (weatherId === 'snow') nodes.push(...makeSnow(mobile));
-    else if (weatherId === 'rain' || weatherId === 'storm') nodes.push(...makeRain(mobile, weatherId === 'storm'));
+    else if (isRainyWeather(weatherId)) nodes.push(...makeNearRain(weatherId === 'storm'));
     else if (weatherId === 'breeze') nodes.push(...makeBreeze(mobile));
     else if (weatherId === 'rainbow') {
       const arc = document.createElement('i');
@@ -182,6 +180,8 @@ export function createSeasons(scene, frame, { onWeatherClick } = {}) {
       updateBadge(season, weatherId);
       return;
     }
+    const previousRain = isRainyWeather(currentWeather) ? currentWeather : null;
+    const rain = isRainyWeather(weatherId) ? weatherId : null;
     scene.toggleAttribute('data-snow', snow);
     if (current !== season) scene.dataset.season = season.id;
     scene.dataset.weather = weatherId;
@@ -189,6 +189,7 @@ export function createSeasons(scene, frame, { onWeatherClick } = {}) {
     currentWeather = weatherId;
     updateBadge(season, weatherId);
     layer.replaceChildren(...makeWeather(season.id, weatherId, snow));
+    if (rain !== previousRain) onRainChange?.(rain);
   }
 
   function update() {
