@@ -60,7 +60,8 @@
   });
 
   const level=group('difficulties','难度档位','mountain');
-  for (const d of CM.difficulties) level(d.id,d.name,'气血倍率作用于全部敌人，首领再乘额外倍率。每级均需守满 12 分钟才能解锁下一级。',d,{
+  for (const d of CM.difficulties) level(d.id,d.name,'首领打法为「'+CM.chiefTactics(d.level).label+
+    '」。气血倍率作用于全部敌人，首领再乘额外倍率。',d,{
     health:factor('敌军气血'), damage:factor('敌军伤害'),
     pace:factor('出兵频率'), speed:factor('敌军移速'), bossHealth:factor('首领额外气血'), rest:seconds('首领基础调息',.5,60,.01),
   });
@@ -112,7 +113,7 @@
   foes.slice(5).forEach((e,i)=>bosses('chief'+i,e.name,'第 '+(i+1)+' 位首领。'+(i===2?'护甲另加正面重甲 38%，被背袭时破甲。':'入场气血额外受难度和人数影响。'),e,enemyFields));
   const moves=group('moves','首领招式','burst');
   CM.chiefMoves.forEach((set,i)=>set.forEach((move,j)=>{
-    moves(move.id,foes[i+5].name+' · '+move.name,'第 '+(j+1)+' 招。蓄力随阶段加快，最短 0.8 秒。连招的后续段单独瞄准。',move,{
+    moves(move.id,foes[i+5].name+' · '+move.name,'第 '+(j+1)+' 招。蓄力随阶段加快，最短 0.8 秒。高难度连招的后续段独立瞄准，预警至少 1.1 秒。',move,{
       name:text('招式名',12), windup:seconds('起手蓄力',.8,15), power:num('攻击倍数',.01,20,.01), hint:text('手册提示',100),
     },{boss:'chief'+i});
   }));

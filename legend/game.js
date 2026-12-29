@@ -120,6 +120,12 @@
         if (!e.boss || !Number.isFinite(e.cast) || !Number.isFinite(m.start) || e.cast<=m.start ||
           !m.areas.length || !m.areas.every(area) || !Number.isFinite(m.power) || (m.land&&!position(m.land)) ||
           (m.aim&&!position(m.aim)) || (m.id!==undefined&&!moves.some(move=>move.id===m.id))) return null;
+        if (m.chain) {
+          const {step,total,switched}=m.chain, pattern=CM.chiefChains[e.kind-5];
+          const allowed=step===1 ? m.id===pattern.opener : m.id===pattern.follow || m.id===pattern.counter;
+          if (!natural(step) || step<1 || step>total || ![2,3].includes(total) || !allowed ||
+              typeof switched!=='boolean' || (switched && step!==2)) return null;
+        }
       }
       return s;
     } catch{return null;}
@@ -396,11 +402,11 @@
     $('overlay').querySelector('button')?.focus({preventScroll:true});
   }
   const percent=n=>Math.round(n*100)+'%';
-  const levelTip=d=>'兵血 '+percent(d.health)+' · 伤害 '+percent(d.damage)+' · 出兵 '+percent(d.pace)+' · 移速 '+percent(d.speed);
+  const levelTip=d=>CM.chiefTactics(d.level).label+' · 兵血 '+percent(d.health)+' · 伤害 '+percent(d.damage)+' · 出兵 '+percent(d.pace)+' · 移速 '+percent(d.speed);
   function lobbyOptions() {
     const {saved,best}=record();
     label('levels',difficulty.name+' ▾');
-    label('difficulty-tip',cleared===difficulties.length?'20 关已通关':'守满 12 分钟');
+    label('difficulty-tip',cleared===difficulties.length?'20 关已通关':CM.chiefTactics(difficulty.level).label+' · 12 分钟');
     $('actions').innerHTML=(saved?button('continue','续守 '+seconds(saved.tick*STEP),'primary'):'')+
       button('start',(saved?'另开新局':'点灯守关')+icon('next'),saved?'text-btn':'primary')+button('tree',icon('map')+'星图 · '+directions[openings[selected]],'text-btn');
     const mode=config?.dataset.label || '';
@@ -415,7 +421,7 @@
         (locked?' disabled':' title="'+levelTip(d)+'"')+'><b>'+d.name+'</b><small>'+state+'</small></button>';
     }).join('');
     show('difficulty','选择守关难度', '<p>守满 12 分钟且城灯未灭即可通关。首次通关后解锁下一关。</p>'+
-      '<div class="level-grid">'+grid+'</div>');
+      '<div class="level-grid">'+grid+'</div><p class="level-tactics">难度 6 起会打两连，11 起根据站位变招。难度 16 起进入二阶段可打三连，20 从开场即可三连。</p>');
   }
   function selectDifficulty(level) {
     difficulty=difficulties[level-1];
@@ -524,9 +530,12 @@
       const phase=' · '+['一','二','三'][CM.phaseOf(chief)-1]+'阶段';
       label('boss-name',foes[chief.kind].name+phase+'　'+chief.hp+' / '+chief.max);
       const casting=chief.intent, timely=threat===chief;
+      const chain=casting?.chain;
       $('boss').classList.toggle('casting',!!casting);
+      $('boss').classList.toggle('chaining',!!chain);
+      $('boss').classList.toggle('switched',!!chain?.switched);
       $('boss').classList.toggle('timely',timely);
-      label('boss-tech',casting ? '蓄力 · '+casting.name+'　'+Math.max(.1,chief.cast-t).toFixed(1)+' 秒'+(timely?' · 可招架':'')
+      label('boss-tech',casting ? (CM.chiefChainLabel(chain)||'蓄力')+' · '+casting.name+'　'+Math.max(.1,chief.cast-t).toFixed(1)+' 秒'+(timely?' · 可招架':'')
         : timely ? '普攻将至 · 可招架' : '下一招 · '+run.nextChiefMove(chief).name);
       $('boss-wind').hidden=!casting;
       if (casting) fill($('boss-wind-fill'),(chief.cast-t)/(chief.cast-casting.start));
@@ -703,13 +712,18 @@
   }
   function guide() {
     const duration=ticks=>Number((ticks*STEP).toFixed(1));
-    const chiefs=CM.chiefMoves.map((moves,i)=>
-      '<details><summary>'+foes[i+5].name+'　'+moves.map(move=>move.name.replace('朔夜 · ','')).join(' / ')+
-      '</summary><div class="skill-list">'+moves.map(move=>'<p><b>'+move.name+'</b>　'+move.hint+'。</p>').join('')+
-      '</div></details>').join('');
+    const chiefs=CM.chiefMoves.map((moves,i)=>{
+      const {opener,follow,counter,near,far}=CM.chiefChains[i];
+      const moveName=id=>CM.chainMoveName(moves.find(move=>move.id===id));
+      const condition=near?'有人贴近':far?'全队拉远':'队伍分散或拉远';
+      return '<details><summary>'+foes[i+5].name+'　'+moves.map(move=>move.name.replace('朔夜 · ','')).join(' / ')+
+        '</summary><div class="skill-list">'+moves.map(move=>'<p><b>'+move.name+'</b>　'+move.hint+'。</p>').join('')+
+        '<p>难度 6 起，'+moveName(opener)+'接'+moveName(follow)+'。难度 11 起，若'+condition+'，第二招会改为'+
+        moveName(counter)+'。三连的末段会补上本轮尚未使用的招式。</p></div></details>';
+    }).join('');
     show('help','守关手册',`<div class="guide"><h3>城在左，敌自右来</h3>
       <p>侠客分前后排迎敌，城下告急时优先拦截。小兵只追击警戒范围内的侠客，范围内无人时直奔主城。负伤 ${CM.balance.revive} 秒后归阵。灯油耗尽，守关结束。</p>
-      <h3>难度与续守</h3><p>共有 20 个难度，守满 12 分钟且城灯未灭即通关，首次通关解锁下一级。各关独立保存对局和纪录。当前档首领气血另乘 ${difficulty.bossHealth} 倍。首领每 ${CM.balance.bossPeriod} 秒来袭，登场后小兵停止增援 ${CM.balance.troopPause} 秒。「${difficulty.name}」档第一阶段每次大招后调息 ${difficulty.rest} 秒。首领入场时按队伍人数确定气血，三人队为双人队的 1.5 倍，四人队为 2 倍。</p>
+      <h3>难度与续守</h3><p>共有 20 个难度，守满 12 分钟且城灯未灭即通关，首次通关解锁下一级。各关独立保存对局和纪录。当前难度的首领打法为「${CM.chiefTactics(difficulty.level).label}」。首领每 ${CM.balance.bossPeriod} 秒来袭，登场后小兵停止增援 ${CM.balance.troopPause} 秒。「${difficulty.name}」档第一阶段每次大招后调息 ${difficulty.rest} 秒。首领入场时按队伍人数确定气血，三人队为双人队的 1.5 倍，四人队为 2 倍。</p>
       <h3>门派技能</h3><p>每人有三招独立调息的小技能和一招绝技。轻点自动瞄准。带箭头的技能可以按住拖动，松手出招。扇面和直线随方向转动，落点技拖得越远就打得越远。拖到取消区松手或按 Esc 收招。瞄准、施放和首领蓄力期间均保持选定的战斗倍速。</p>
       ${CM.skillList(run?.hero || heroes[selected])}
       <h3>踏风与绝技</h3><p>按住踏风拖动，松手沿预览路径移动，最远 ${CM.balance.dashRange} 格。也可点战场，或轻点踏风让侠客自动选择方向。踏风接河灯能疗伤、添油。看到首领蓄力时，穿过它可打断重击。右侧红光标出首领即将入场的位置。</p>
@@ -717,7 +731,7 @@
       <h3>招架与聚气</h3>
       <p>当前侠客即将受击时，脚下与招架键会亮金光。按 F 或点「招架」原地防守 ${duration(PARRY.window)} 秒，能挡首领的普攻和招式直击。小兵攻击、幻影和地面余火需要躲避。招架时暂停出招和踏风，按下后调息 ${duration(PARRY.cooldown)} 秒。自动战斗也要手动招架。</p>
       <p>挡住第一击立即回 ${PARRY.gain} 点基础真气，随后聚气 ${duration(PARRY.duration)} 秒，每秒额外回 ${PARRY.recovery} 点。星图的真气获取加成生效。一次招架可挡多击，回气只触发一次。再次成功会刷新聚气时间。</p>
-      <h3>首领招式</h3><p>左上角显示下一招。红色预警标出危险区，外圈收缩条和首领栏提示出招时机，环形招式中央可躲避。气血降至 ${CM.balance.phase2}% 和 ${CM.balance.phase3}% 时首领会加快出招，${foes[10].name}还会追加火区和幻影。点首领名字查看应对方法。</p>
+      <h3>首领招式</h3><p>左上角显示下一招。红色预警标出危险区，外圈收缩条和首领栏提示出招时机，环形招式中央可躲避。气血降至 ${CM.balance.phase2}% 和 ${CM.balance.phase3}% 时首领会加快出招，${foes[10].name}还会追加火区和幻影。难度 6 起会连续出招，每段重新锁定并独立预警。招架可挡住当前一击，踏风穿过蓄力中的首领可以中止整套连招。点下方首领名字查看变招条件。</p>
       ${chiefs}
       <h3>连斩与招募</h3><p>出招的余劲能扫中落点附近的轻兵。两次击败相隔不到 2.5 秒就能续上连斩，每十连斩额外奖励 ${CM.balance.chainGold} 两。点头像切换侠客，再点一次打开星图。每人初始两点悟性，队伍每升一级，每人各得一点，最多十八点。</p>
       <h3>星图与流派</h3><p>大厅可试配并设定首发流派。战斗中为每位侠客选横扫千军、斩将夺旗或固若金汤，升级自动投入悟性。换流派可免费重排。手动加退点会保留其他星位，暂停自动投入。</p>

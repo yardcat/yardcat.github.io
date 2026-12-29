@@ -96,6 +96,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 }
 .level-grid button[aria-pressed=true] { background: #ffc949; }
 .level-grid small { font-size: .78em; color: #75452e; }
+.paper .level-tactics { margin: .85em 0 .25em; color: #75452e; font-size: .87em; }
 .level-grid button:disabled { opacity: .66; background: #e8dbbd; }
 @media (pointer: coarse) { .level-grid button { min-height: 44px; } }
 #difficulty-tip { color: #774227; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -179,6 +180,9 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 #boss.casting #boss-tech { color: #fff3d4; font-weight: 850; font-size: .87em; }
 #boss-wind { height: .36em; margin-top: .36em; background: #431526; }
 #boss-wind-fill { background: #ff9c69; }
+#boss.chaining #boss-wind-fill { background: #ffc378; }
+#boss.switched { background: #6e245f; border-color: #401941; }
+#boss.switched #boss-wind-fill { background: #ffd2f8; }
 #boss.timely { outline: 2px solid #ffe084; }
 #boss.timely #boss-wind-fill { background: #ffe084; }
 #boss.timely #boss-tech { color: #ffea71; }

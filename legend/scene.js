@@ -623,13 +623,13 @@
         for (let j=0;j<16;j++) at(to.x,to.y,j*tau/16,()=>{
           line(r,0,Math.max(inner,r-12),0,'#95cfff',1.6);
         });
-      } else if (from && (id==='arrows' || id==='formation')) {
+      } else if (from && (id==='arrows' || id==='formation' || id==='hunt')) {
         const angle=Math.atan2(to.y-from.y,to.x-from.x);
         at(from.x,from.y,angle,()=>{
           const dx=CM.dist(from,to)*u;
           line(0,0,dx,0,'#c33a22',3.4);
           line(0,0,dx,0,'#fff8ad',1.4);
-          at(dx,0,0,()=>d('M-10-4L1 0-10 4-7 0Z',id==='arrows'?'#ffdb5a':'#fdf7da','#80261f',.7));
+          at(dx,0,0,()=>d('M-10-4L1 0-10 4-7 0Z',id==='formation'?'#fdf7da':'#ffdb5a','#80261f',.7));
         });
       } else if (area.burn || id==='hunt') {
         const count=id==='hunt'?1:7;
@@ -1197,17 +1197,17 @@
         ctx.stroke();
       });
     }
-    function chiefDanger(area,timely,alpha) {
+    function chiefDanger(area,timely,alpha,switched) {
       world(()=>{
         arts.geometry(area);
-        ctx.fillStyle=timely?'#bf591b':'#d71f31';
+        ctx.fillStyle=timely?'#bf591b':switched?'#96268f':'#d71f31';
         ctx.globalAlpha=alpha;
         ctx.fill('evenodd');
         ctx.globalAlpha=1;
         ctx.strokeStyle='#501620';
         ctx.lineWidth=1.7;
         ctx.stroke();
-        ctx.strokeStyle=timely?'#fff178':'#ffac84';
+        ctx.strokeStyle=timely?'#fff178':switched?'#ffd6ff':'#ffac84';
         ctx.lineWidth=.85;
         ctx.stroke();
         // 用斜纹区分首领蓄力和地面余火，环形招式保留中央安全区。
@@ -1250,6 +1250,8 @@
       ctx.lineWidth=3.5;ctx.strokeStyle=timely?'#fff06c':'#ff8855';ctx.stroke();
       const label=u.intent.name+'  '+Math.max(0,u.cast-now).toFixed(1)+'s';
       const labelX=Math.max(size*1.48,Math.min(w-size*1.48,cx));
+      const chain=u.intent.chain;
+      if (chain) text(CM.chiefChainLabel(chain),labelX,cy-n*1.31,chain.switched?'#ffcdff':'#ffc68d',size*.24,'#60191e');
       text(label,labelX,cy-n*1.02,timely?'#fff768':'#fff4db',size*.29,'#60191e');
     }
     function unit(run,{u,ally,walk,n},now,time,tags,threat) {
@@ -1796,7 +1798,7 @@
         }
       }
       for(const e of s.enemies)if(e.hp>0 && e.intent) {
-        for (const area of e.intent.areas) chiefDanger(area,e===threat,.4+.075*Math.sin(motion*6));
+        for (const area of e.intent.areas) chiefDanger(area,e===threat,.4+.075*Math.sin(motion*6),e.intent.chain?.switched);
       }
       for(const lamp of s.lamps) {
         const lx=x(lamp),ly=y(lamp)+Math.sin(motion*3)*3,r=size*.17;

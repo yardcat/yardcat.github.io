@@ -415,10 +415,10 @@
   const difficultyAnchors = [
     {health:.8, damage:.7, pace:.82, speed:.9, bossHealth:1.3, rest:4.8},
     {health:1, damage:1, pace:1, speed:1, bossHealth:1.6, rest:3.8},
-    {health:1.18, damage:1.15, pace:1.15, speed:1.08, bossHealth:1.8, rest:3.25},
-    {health:1.38, damage:1.3, pace:1.32, speed:1.15, bossHealth:2, rest:2.8},
+    {health:1.18, damage:1.15, pace:1.23, speed:1.13, bossHealth:1.8, rest:3.05},
+    {health:1.38, damage:1.3, pace:1.55, speed:1.27, bossHealth:2, rest:2.25},
   ];
-  // 保留原先四档的数值作为第 1、7、13、20 级的基准。
+  // 按四个基准关卡插值。高难度提高进攻节奏，气血和单次伤害沿用上一版。
   function difficultyCurve(anchors) {
     const bounds = [1,7,13,20];
     return Array.from({length:20},(_,i)=>{
@@ -464,6 +464,28 @@
       moveInfo('siege','朔夜 · 围城',2.1,1.4,'双线夹击并召唤幻影'),
     ],
   ];
+  const chiefChains = [
+    {opener:'banner', follow:'formation', counter:'sabre', near:31},
+    {opener:'leap', follow:'backhand', counter:'rush', far:30},
+    {opener:'fissure', follow:'ring', counter:'quake', near:23},
+    {opener:'rain', follow:'arrows', counter:'hunt', far:36},
+    {opener:'cross', follow:'exchange', counter:'marks', spread:26},
+    {opener:'breach', follow:'blaze', counter:'siege', near:29},
+  ];
+  const chiefTiers = [
+    {level:20, label:'开场三连', follow:true, adaptive:true, tripleAt:1},
+    {level:16, label:'二阶段三连', follow:true, adaptive:true, tripleAt:2},
+    {level:11, label:'临场变招', follow:true, adaptive:true, tripleAt:Infinity},
+    {level:6, label:'追加二连', follow:true, adaptive:false, tripleAt:Infinity},
+    {level:1, label:'基础招式', follow:false, adaptive:false, tripleAt:Infinity},
+  ];
+  const chiefTactics = level=>chiefTiers.find(tier=>level>=tier.level);
+  const chainMoveName = move=>move.id==='rush'?'逐风截路':move.id==='hunt'?'隔火追矢':move.name;
+  function chiefChainLabel(chain) {
+    if (!chain) return '';
+    const label=chain.switched?'变招':chain.step===3?'终段':'连招';
+    return label+' '+chain.step+'/'+chain.total;
+  }
   const phaseOf = e => e.hp>e.max*balance.phase2/100 ? 1 : e.hp>e.max*balance.phase3/100 ? 2 : 3;
   const hazardContains = (area,p) => area.from
     ? lineDist(area.from,area.to,p)<=area.radius
@@ -978,7 +1000,7 @@
       e.hp = Math.max(0, e.hp - value);
       if (live(e) && e.boss && phaseOf(e)>previousPhase) {
         if (!e.cast) e.castAt=Math.min(e.castAt,t+.8);
-        this.emit('text',pos(e),phaseOf(e)===3?'殊死一搏':'变招','#ffab66');
+        this.emit('text',pos(e),phaseOf(e)===3?'殊死一搏':'进入二阶段','#ffab66');
       }
       if (e.boss && (crit || scale>=3)) e.fracture = t+.28;
       e.hurt = t + .13;
@@ -1574,12 +1596,17 @@
     nextChiefMove(e) {
       return chiefMoves[e.kind-5][(e.turn || 0)%3];
     }
-    charge(e,target,strike=1,follow=null) {
+    charge(e,target,{move=this.nextChiefMove(e), strike=1, chain=null, switched=false}={}) {
       const s=this.s, t=this.time, stage=phaseOf(e);
-      const move=follow || this.nextChiefMove(e);
-      // 起手就推进轮次，打断一招不会让首领每次醒来都只会同一招。
-      if (!follow) e.turn=((e.turn || 0)+1)%3;
       const {id,power}=move;
+      if (strike===1 && !chain) {
+        // 起手就推进轮次，打断后从下一招继续轮换。
+        e.turn=((e.turn || 0)+1)%3;
+        const tier=chiefTactics(this.difficulty.level);
+        if (tier.follow && id===chiefChains[e.kind-5].opener) {
+          chain={step:1,total:stage>=tier.tripleAt?3:2};
+        }
+      }
       const allies=s.team.filter(live);
       if (id==='hunt' || id==='leap') {
         target=allies.reduce((far,h)=>dist(h,e)>dist(far,e)?h:far,target);
@@ -1607,7 +1634,7 @@
           });
           break;
         case 'rush':
-          areas=[line(from,through,7)];
+          areas=chain ? [line(from,through,7),circle(through,12)] : [line(from,through,7)];
           land=through;
           break;
         case 'leap':
@@ -1632,7 +1659,7 @@
           areas=[-2,-1,0,1,2].map(n=>line(from,along(from,angle+n*.28,102),4));
           break;
         case 'hunt':
-          areas=[circle(to,14)];
+          areas=chain ? [line(from,through,4),circle(to,12)] : [circle(to,14)];
           break;
         case 'cross':
           areas=cross(); shadows=true;
@@ -1665,12 +1692,15 @@
           shadows=true;
         }
       }
-      const combo=id==='rush' || id==='hunt';
-      const name=move.name+(combo?' '+strike+'/3':'');
-      const length=follow ? 1.4 : move.windup;
-      // 每一段独立锁定，预警、招架提示和落招共用同一份几何范围与截止帧。
-      const ticks=Math.max(24,Math.round(length*(1-.07*(stage-1))/STEP));
+      const repeated=id==='rush' || id==='hunt';
+      // 三冲和三矢独立使用时仍是三段，接入其他招式时只取其中一次。
+      const name=chain ? chainMoveName(move) : move.name+(repeated?' '+strike+'/3':'');
+      const follow=chain && chain.step>1;
+      const length=follow ? Math.min(1.7,move.windup*.82) : strike>1 ? 1.4 : move.windup;
+      // 每段重建攻击范围，起手后锁定。连招的后续段保留至少 1.1 秒预警。
+      const ticks=Math.max(follow?33:24,Math.round(length*(1-.07*(stage-1))/STEP));
       e.intent={id,name,areas,start:t,strike,power,land,stage,swap,shadows,aim:to};
+      if (chain) e.intent.chain={...chain,switched};
       e.cast=(s.tick+ticks)*STEP;
       e.wind=0;
       this.emit('charge');
@@ -1716,10 +1746,32 @@
       for (const area of attack.areas) {
         if (area.burn) s.fires.push({...area,owner:e.id,next:t+.55,end:t+3});
       }
-      if ((id==='rush' || id==='hunt') && attack.strike<3) {
+      if (attack.chain) {
+        this.followChiefChain(e,attack);
+      } else if ((id==='rush' || id==='hunt') && attack.strike<3) {
         const move=chiefMoves[e.kind-5].find(m=>m.id===id);
-        this.charge(e,live(target)?target:s.team.find(live)||origin,attack.strike+1,move);
+        this.charge(e,live(target)?target:s.team.find(live)||origin,{move,strike:attack.strike+1});
       }
+    }
+    followChiefChain(e,attack) {
+      const {step,total}=attack.chain;
+      if (step>=total) return;
+      const pattern=chiefChains[e.kind-5];
+      const allies=this.s.team.filter(live);
+      const nearest=allies.reduce((a,h)=>!a || dist(e,h)<dist(e,a)?h:a,null);
+      const gap=nearest ? dist(e,nearest) : Infinity;
+      // 第一段落下后再看走位，近身、拉远和分散会引出不同的第二招。
+      let switched=false;
+      if (step===1 && nearest && chiefTactics(this.difficulty.level).adaptive) {
+        if (pattern.near) switched=gap<=pattern.near;
+        else if (pattern.far) switched=gap>=pattern.far;
+        else switched=gap>pattern.spread*1.4 || allies.some(h=>dist(h,nearest)>=pattern.spread);
+      }
+      // 第三段补上本轮还没出的招式。
+      const useCounter=step===2 ? attack.id===pattern.follow : switched;
+      const id=useCounter ? pattern.counter : pattern.follow;
+      const move=chiefMoves[e.kind-5].find(m=>m.id===id);
+      this.charge(e,nearest||origin,{move,chain:{step:step+1,total},switched});
     }
     arrivals() {
       const s=this.s, t=this.time;
@@ -1884,5 +1936,5 @@
   }
   Object.assign(CM, { Run, foes, dist, field, MAX_OIL:balance.oil, STEP, CONTACT, need, duos, books, hasPair,
     difficulties, difficultyOf, difficultyCurve, ROUND_TICKS, shotTypes, zoneTypes, along, wheelPoint,
-    DOCK_TIME:balance.dockTime, FLAG_RADIUS:balance.flagRadius, chiefMoves, phaseOf, PARRY });
+    DOCK_TIME:balance.dockTime, FLAG_RADIUS:balance.flagRadius, chiefMoves, chiefTactics, chiefChains, chiefChainLabel, chainMoveName, phaseOf, PARRY });
 })();
