@@ -3,7 +3,7 @@
   'use strict';
   const CM = globalThis.ChangMing;
   const { heroes, balance, foes, PARRY } = CM;
-  const defaults = { version: 4 };
+  const defaults = { version: 5 };
   const groups = [];
   const entries = [];
   const num = (label,min,max,step=1) => ({label,min,max,step});
@@ -136,6 +136,8 @@
     ['落雷伤害系数',10,'踏风落地引雷，伤害系数乘以重数的平方根。'],
     ['护盾系数 · 0.1 为 10%',1,'护盾按气血上限计算，最多积存 35%。'],
     ['十连斩添油系数',999,'添油系数乘以重数的平方根，向上取整。'],
+    ['奇门火雷伤害系数',10,'每 4 次技能掷出奇门火雷，伤害系数乘以重数的平方根。'],
+    ['异常与暴击增伤 · %',100,'对异常状态与暴击伤害生效，增幅乘以重数的平方根。'],
   ];
   CM.books.forEach((book,i)=>{
     const [label,max,hint]=effects[i];

@@ -204,14 +204,14 @@
     const venom=['#542076','#c480fc','#baffef'], pink=['#993864','#ff88b6','#fff5d1'];
     const jade=['#185739','#89dc6d','#eeffab'], fire=['#9f271a','#ff6123','#fff383'];
     const palettes=[ice,gold,venom,pink,jade,fire];
-    const school={quake:1,swing:1,tether:4,sweep:4,ignite:5,thrust:5,blaze:5,prisonField:0,flameSea:5};
+    const school={quake:1,swing:1,tether:4,sweep:4,ignite:5,thrust:5,blaze:5,prisonField:0,flameSea:5,bagua:0,zenChain:1,wineFire:5,rodWheel:4};
     for (const hero of heroes) for (const skill of hero.skills) school[skill.id]=hero.index;
     const duration={
       blade:.38,prison:.72,yin:.64,array:.4,staff:.4,taunt:.66,roar:.6,palm:.78,
       pierce:.34,mist:.75,needles:.32,flurry:.48,heal:.69,spring:.86,lotus:.92,
       dragon:.52,hook:.46,tether:.32,drunk:.54,whirl:.4,flame:.5,wall:.66,fuse:.56,
       ignite:.44,inferno:.74,thrust:.3,blaze:.42,quake:.48,swing:.31,sweep:.32,
-      prisonField:.6,flameSea:.6,
+      prisonField:.6,flameSea:.6,bagua:.6,zenChain:.55,wineFire:.55,rodWheel:.45,
     };
     const unit=t=>Math.max(0,Math.min(1,t));
     const ease=t=>1-(1-unit(t))**3;
@@ -344,23 +344,34 @@
     }
     function shot(p,t) {
       const {from,to,type,bend}=p;
-      const colors=type==='sword'?ice:type==='dart'?venom:pink;
+      const colors=type==='sword' || type==='star' ? ice : type==='dart' ? venom : type==='coin' ? gold : type==='orb' ? (p.color==='#ffd166' ? gold : pink) : pink;
       const angle=Math.atan2(to.y-from.y,to.x-from.x), dist=CM.dist(from,to);
       at(from.x,from.y-2.2,angle,()=>{
         const height=q=>4*bend*q*(1-q);
         const u=unit(t), px=dist*u, py=height(u);
-        const tail=Math.max(0,u-(type==='sword'?.5:.34)), tx=dist*tail, ty=height(tail);
+        const tail=Math.max(0,u-(type==='sword' || type==='star' ? .5 : .34)), tx=dist*tail, ty=height(tail);
         const dx=px-tx, dy=py-ty, len=Math.hypot(dx,dy);
         const lift=(height((tail+u)/2)-(ty+py)/2)*1.4;
         at(tx,ty,Math.atan2(dy,dx),()=>{
-          ribbon(ctx,len+1.7,type==='petal'?1.6:1.2,lift,colors[1]+'a6');
+          ribbon(ctx,len+1.7,type==='petal' || type==='orb' ? 1.6 : 1.2,lift,(p.color || colors[1])+'a6');
           ribbon(ctx,len+.8,.45,lift,colors[2]);
         });
         const headAng=Math.atan2(4*bend*(1-2*u),dist);
-        glow(px,py,7.5,4.8,colors[1],.5);
+        glow(px,py,7.5,4.8,p.color || colors[1],.5);
         at(px,py,headAng,()=>{
           if (type==='sword') sword(p.pure ? 1.72 : 1.22);
-          else if (type==='dart') { ctx.rotate(t*14); dart(1.15); }
+          else if (type==='star') {
+            ctx.scale(1.15,1.15);
+            d('M-5 0L0-2.6L7 0L0 2.6Z',p.color || '#7ce8ff',ice[0],.4);
+            d('M-3 0L0-1.2L5 0L0 1.2Z','#ffffff',null);
+          } else if (type==='coin') {
+            ctx.rotate(t*18);
+            o(0,0,2.7,2.7,'#ffd94a','#8f4b14',.55);
+            d('M-1-1H1V1H-1Z','#8f4b14',null);
+          } else if (type==='orb') {
+            o(0,0,2.6,2.6,p.color || '#ff90b8','#6b2a3f',.45);
+            o(-.6,-.6,1,1,'#fffef0');
+          } else if (type==='dart') { ctx.rotate(t*14); dart(1.15); }
           else flower(0,0,1.04,t*7);
         });
       });
@@ -436,13 +447,48 @@
       });
     }
     function zone(z,tick) {
-      if (!['mist','wall','spring','array','prisonField','flameSea'].includes(z.id)) return;
+      if (!['mist','wall','spring','array','prisonField','flameSea','bagua','zenChain','wineFire','rodWheel'].includes(z.id)) return;
       const a=z.area, p=a.to, r=a.radius, age=Math.max(0,(tick-z.start)/z.gap);
-      const c=palettes[school[z.id]];
+      const c=palettes[school[z.id] ?? 0];
       ctx.save();
       ctx.globalAlpha*=unit(Math.min((z.count-age)*2,.68+age*4));
       wash(a,c,z.id==='mist'?.38:.25);
-      if (z.id==='wall') {
+      if (z.id==='bagua') {
+        at(p.x,p.y,age*.28,()=>{
+          wake(ctx,r*.98,0,.85,'#8cf0b8cc');
+          wake(ctx,r*.72,1.1,.55,'#eaffd8aa');
+          for(let j=0;j<8;j++) {
+            const ang=j*tau/8;
+            line(Math.cos(ang)*r*.74,Math.sin(ang)*r*.74,Math.cos(ang)*r*.96,Math.sin(ang)*r*.96,'#fff5bc',.6);
+          }
+          at(0,0,-age*.56,()=>{
+            for(let j=0;j<4;j++) {
+              const ang=j*tau/4;
+              at(Math.cos(ang)*r*.52,Math.sin(ang)*r*.52,ang+Math.PI/2,()=>sword(.72));
+            }
+          });
+        });
+      } else if (z.id==='zenChain') {
+        const distance=CM.dist(a.from,p);
+        at(a.from.x,a.from.y,Math.atan2(p.y-a.from.y,p.x-a.from.x),()=>{
+          line(0,0,distance,0,'#ffd24ccc',1.8);
+          line(0,0,distance,0,'#fffce0',.65);
+          const beads=Math.max(4,Math.round(distance/9));
+          for(let j=1;j<beads;j++) o(distance*j/beads,Math.sin(age*6+j)*1.2,1.6,1.6,'#ffda66','#8f4c1a',.45);
+        });
+      } else if (z.id==='wineFire') {
+        for(let j=0;j<8;j++) {
+          const ang=j*tau/8+age*.45, rad=r*(.35+.45*(j%2));
+          flame(p.x+Math.cos(ang)*rad,p.y+Math.sin(ang)*rad,.36+.44*pulse((age*1.2+j*.19)%1),Math.sin(ang)*.25);
+        }
+      } else if (z.id==='rodWheel') {
+        const mid={x:(a.from.x+p.x)/2,y:(a.from.y+p.y)/2};
+        at(mid.x,mid.y,age*5.4,()=>{
+          wake(ctx,r*1.1,0,1.2,jade[2]);
+          line(-r*1.15,0,r*1.15,0,'#76d668',2);
+          line(-r*1.05,0,r*1.05,0,'#e8ffc8',.7);
+        });
+      } else if (z.id==='wall') {
         const distance=CM.dist(a.from,p);
         at(a.from.x,a.from.y,Math.atan2(p.y-a.from.y,p.x-a.from.x),()=>{
           const count=Math.max(7,Math.round(distance/5.5));
@@ -1047,6 +1093,21 @@
           spray(when,a,'spark',b,10,-Math.PI*.5,1.6,true);
           light(a,b,1.85);
           break;
+        case 'fusion': {
+          const cols={plaguefire:'#ff7248',iceThunder:'#80f4ff',soulRend:'#ffe278',crimsonCross:'#ff5c8a',spiritNova:'#6ef0e0',qimen:'#ff9e68'};
+          const col=cols[a]||'#ffe066';
+          spray(when,b,a==='plaguefire'?'ember':a==='iceThunder'?'ice':'spark',col,12,null,1.75,true);
+          spray(when,b,'pixel',col,7,null,1.4,true);
+          light(b,col,2.35,a==='plaguefire'||a==='qimen');
+          break;
+        }
+        case 'gadgetFx': {
+          const cols={bomb:'#ff7d38',frost:'#7ce8ff',wine:'#ffbe44',array:'#8cf0b8'};
+          const col=cols[a]||'#ffd459';
+          spray(when,b,a==='frost'?'ice':a==='bomb'?'ember':'spark',col,14,null,1.85,true);
+          light(b,col,2.6,a==='bomb');
+          break;
+        }
       }
     }
     const lights=[];
@@ -2142,6 +2203,34 @@
             star(x(a)+Math.cos(ang)*r,y(a)+Math.sin(ang)*r*.74,size*.16*(1-t),i%2?b:'#ffef97',ang+t);
           }
           break;
+        case 'fusion': {
+          const cols={plaguefire:'#ff7248',iceThunder:'#80f4ff',soulRend:'#ffe278',crimsonCross:'#ff5c8a',spiritNova:'#6ef0e0',qimen:'#ff9e68'};
+          const col=cols[a]||'#ffe066', cx=x(b), cy=y(b);
+          wave(b,c||20,t,col);
+          if (a==='crimsonCross' || a==='soulRend') {
+            slash(cx,cy,-.65,size*(1.15+t*.7),col,t);
+            slash(cx,cy,.65,size*(1.15+t*.7),'#fff5c0',t);
+          } else {
+            for (let j=0;j<6;j++) {
+              const ang=j*tau/6+t*2.4, r=size*(.35+t*1.1);
+              star(cx+Math.cos(ang)*r,cy+Math.sin(ang)*r*.7,size*.15*(1-t),j%2?col:'#fff8d6',ang);
+            }
+          }
+          break;
+        }
+        case 'gadgetFx': {
+          const cols={bomb:'#ff7d38',frost:'#7ce8ff',wine:'#ffbe44',array:'#8cf0b8'};
+          const col=cols[a]||'#ffd459';
+          wave(b,c||24,t,col);
+          if (a==='bomb') wave(b,(c||24)*.62,Math.min(1,t*1.4),'#fff299');
+          if (a==='frost') {
+            for (let j=0;j<10;j++) {
+              const ang=j*tau/10+t, rad=size*(.6+t*3.2);
+              star(x(b)+Math.cos(ang)*rad,y(b)+Math.sin(ang)*rad*.62,size*.18*(1-t),'#c8fbff',ang);
+            }
+          }
+          break;
+        }
       }
       ctx.restore();
     }
@@ -2231,6 +2320,39 @@
       if ((s.lampLevel||0)>0) {
         world(()=>o(0,0,24,24,'#ffaa3016','#ffcf5977',.65));
       }
+      // 墨家机关 2 件激活的【墨家连弩傀儡】（位于城前要冲 {x:42,y:-14}）
+      if (run.synTier?.('siege') >= 1) {
+        const pt={x:42,y:-14}, tx=x(pt), ty=y(pt), over=run.synTier('siege')>=2 && now<(s.overdriveUntil||0);
+        at(tx,ty,0,()=>{
+          const k=size*.0105; ctx.scale(k,k);
+          o(0,4,28,9,'#5d352255');
+          if (over) glow(0,-16,44,34,'#80f5b8',.55+.2*Math.sin(motion*12));
+          d('M-20 4L-14-18H14L20 4Z',over?'#4eb88a':'#6d9684',brown,3.6);
+          o(0,-24,14,14,over?'#ffdf66':'#9ae3c0',brown,3.4);
+          at(0,-24,motion*(over?4.2:1.6),()=>{
+            line(-18,0,18,0,brown,5); line(-15,0,15,0,'#fff5c8',2.2);
+            line(0,-18,0,18,brown,5); line(0,-15,0,15,'#fff5c8',2.2);
+          });
+        });
+        text(over?'傀儡·超载!':'连弩傀儡',tx,ty+size*.26,over?'#9affc4':'#c8f7df',size*.16);
+      }
+      // 场上【星影幻身 / 孤影分身】渲染
+      if (s.phantoms?.length) {
+        for (const ph of s.phantoms) {
+          const px=x(ph), py=y(ph), col=heroes[ph.by]?.color || '#b89eff';
+          const left=Math.max(0,(ph.end-now)/4);
+          glow(px,py-size*.25,size*.45,size*.55,col,.42);
+          at(px,py,0,()=>{
+            o(0,0,size*.24,size*.09,col+'55',col,1.6);
+            ctx.globalAlpha=.68;
+            d(`M0,${-size*.62}L${size*.18},${-size*.22}L0,${-size*.06}L${-size*.18},${-size*.22}Z`,col,'#fff8e0',1.6);
+            o(0,-size*.72,size*.11,size*.11,'#fff8e6',col,1.8);
+          });
+          if (left>0) {
+            ctx.fillStyle=col; ctx.fillRect(px-size*.2,py+size*.12,size*.4*Math.min(1,left),3);
+          }
+        }
+      }
       if(s.zones.length)world(()=>{
         for(const z of s.zones) arts.zone(z,still.matches ? z.start+(z.step-.5)*z.gap : now/CM.STEP);
       });
@@ -2318,11 +2440,16 @@
         const g=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.32,w/2,h/2,Math.max(w,h)*.66);
         g.addColorStop(0,'#ff3a1a00');g.addColorStop(1,'#ff3a1a');
         ctx.globalAlpha=.2+.07*Math.sin(motion*4);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
+      } else if ((s.frostBoostUntil||0)>now || (s.wineBoostUntil||0)>now) {
+        const col=(s.frostBoostUntil||0)>now?'#6be8ff':'#ffae38';
+        const g=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.38,w/2,h/2,Math.max(w,h)*.68);
+        g.addColorStop(0,col+'00');g.addColorStop(1,col);
+        ctx.globalAlpha=.14+.04*Math.sin(motion*6);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
       }
     }
     const life={ impact:.58, text:.72, reward:.88, burst:.46, strike:.27, launch:.2, slashMulti:.34, ring:.4, cleave:.44, dash:.28, execution:.38, form:.42,
       line:.17, swords:.23, duo:.35, flare:.4, venom:.34, frost:.58, toll:.6, thunder:.32,
-      defense:.24, siege:.39, chiefStrike:.42, relight:.52, synergy:.78, fortShot:.26, bookArc:.27, schoolTrail:.32 };
+      defense:.24, siege:.39, chiefStrike:.42, relight:.52, synergy:.78, fortShot:.26, bookArc:.27, schoolTrail:.32, fusion:.48, gadgetFx:.52 };
     const priority={ line:0, ring:0, swords:0, launch:1, strike:1, venom:1, burst:1, defense:1, schoolTrail:1, slashMulti:2, text:2, impact:2 };
     function add(at,type,...args) {
       if (!life[type] || (still.matches && type!=='text' && type!=='impact' && type!=='reward')) return;
