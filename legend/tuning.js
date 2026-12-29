@@ -3,7 +3,7 @@
   'use strict';
   const CM = globalThis.ChangMing;
   const { heroes, balance, foes, PARRY } = CM;
-  const defaults = { version: 2 };
+  const defaults = { version: 3 };
   const groups = [];
   const entries = [];
   const num = (label,min,max,step=1) => ({label,min,max,step});
@@ -37,8 +37,12 @@
     lightGold:num('轻兵 · 两',0,999), troopGold:num('普通兵 · 两',0,999), eliteGold:num('精英 · 两',0,999),
     chiefGold:num('首领 · 两',0,9999), chainGold:num('每十连斩 · 两',0,999), chiefOil:num('击退首领添油',0,9999),
   });
-  rules('combat','伤害与成长','威力成长按初始威力计算。承伤倍率在扣除防御后生效。',balance,{
+  rules('combat','伤害与成长','威力、射程与招式范围随等级与神兵同步成长。承伤倍率在扣除防御后生效。',balance,{
+    xpBase:num('1 级升级基础经验',1,500), xpStep:num('每级经验线性增量',0,200), xpCurve:num('升级经验曲率',0,20,.05),
     levelHp:num('每级增加气血',0,999), levelPower:num('每级威力增幅 · 0.1 为 10%',0,1,.001),
+    levelReach:num('每级射程基础成长',0,10,.05), levelArea:num('每级招式范围成长 · %',0,20,.1),
+    weaponCostBase:num('兵器首级锻造银两',1,999), weaponCostStep:num('兵器每级锻造递增',0,999),
+    skillCostBase:num('武学首级研习银两',1,999), skillCostStep:num('武学每级研习递增',0,999),
     critPower:num('会心伤害 · 倍',1,10,.01), outgoing:factor('侠客总伤害'), incoming:factor('敌军基础伤害'),
     dashTime:seconds('踏风调息',.5), dashRange:num('踏风最大距离',10,150), revive:seconds('负伤归阵',1,30,1),
   });
@@ -82,11 +86,11 @@
     const fields={name:text('招式名',i<3?3:5)};
     if (i<3) fields.cooldown=seconds('技能调息',.2,120);
     if (s.power) fields.power=num('单次伤害 · 威力倍数',.01,30,.01);
-    if (s.heal) fields.heal=num(s.id==='spring'?'每秒恢复气血 · %':'恢复气血 · %',1,100);
+    if (s.heal) fields.heal=num(s.id==='spring'?'每秒恢复气血 · %':'恢复气血 · %',.5,100,.5);
     if (s.oil!==undefined) fields.oil=num('关灯添油',0,9999);
     if (s.shield) fields.shield=num('护盾 · %',1,35);
-    if (s.reach) fields.reach=num(s.shape==='self'||s.shape==='team'?'生效半径':'施放距离',1,210);
-    if (s.radius) fields.radius=num(s.shape==='spot'?'落点半径':'路径半宽',1,90);
+    if (s.reach) fields.reach=num(s.shape==='self'||s.shape==='team'?'生效半径':'施放距离',1,210,.5);
+    if (s.radius) fields.radius=num(s.shape==='spot'?'落点半径':'路径半宽',1,90,.5);
     if (s.arc) fields.arc=num(s.shape==='rays'?'分路夹角 · 弧度':'扇面半角 · 弧度',.05,3.14,.01);
     if (!s.shield && !s.heal) fields.tip=text('武学说明',140);
     skills(s.id,hero.school+' · '+s.name,['A · 一技能','S · 二技能','D · 三技能','E · 满真气绝技'][i]+'　'+shapes[s.shape]+
@@ -95,11 +99,13 @@
 
   const stars=group('stars','星图加成','star');
   for (const [sign,bonus] of Object.entries(CM.bonuses)) {
-    const key=Object.keys(bonus)[0], [label,unit]=CM.stats[key];
+    const keys=Object.keys(bonus), firstKey=keys[0], [label]=CM.stats[firstKey];
     const count=heroes.flatMap(h=>h.nodes).filter(n=>n.mods===bonus).length;
-    stars(key,sign+' · '+label,'六派共有 '+count+' 个普通星位使用这项加成。改动后会重新计算自动修行路线。',bonus,{
-      [key]:num('每个星位增加'+label+unit,0,key==='haste'?20:key==='crit'?25:100),
-    });
+    const schema=Object.fromEntries(keys.map(k=>{
+      const [kLabel,kUnit]=CM.stats[k];
+      return [k,num('每个星位增加'+kLabel+kUnit,0,k==='haste'||k==='cdr'?20:k==='crit'?25:100)];
+    }));
+    stars(firstKey,sign+' · '+label,'六派共有 '+count+' 个普通星位使用这项加成。改动后会重新计算自动修行路线。',bonus,schema);
   }
   const enemyFields={
     name,hp:num('基础气血',1,100000),attack:num('攻击',1,9999),armor:num('护甲减伤 · %',0,95),

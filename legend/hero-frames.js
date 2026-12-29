@@ -189,25 +189,58 @@
       else if (i===4 || i===1) d('M0 10Q6 12 11 9Q6 20 0 10Z','#d86249',ink,2);
       else d('M1 11Q5 15 9 10',null,ink,2.4);
     }
-    function weapon(i, force) {
-      if (i === 0) {
-        d('M0-3L36-4L48 0L36 4H0Z','#b5f1f0');
-        d('M8 0L40 0L33-2L8-2Z','#fff',null);
-        d('M-8-2H3V2H-8ZM4-8H9V8H4Z',gold,ink,2.6);
-      } else if (i === 1 || i === 4) {
-        const color = i===1 ? '#e69b45' : '#8abd53';
-        line(-21,0,45,0,ink,9); line(-21,0,45,0,color,4);
-        for (const x of [-18,16,37]) line(x,-2,x,2,ink,2);
-        if (i===1) {
-          o(43,0,8,7,gold,ink,2.8);o(43,0,3,3,'#603322');
-          o(40,8,3,4,gold,ink,1.8);o(48,7,3,4,gold,ink,1.8);
+    function weapon(i, force, tier = 0, tint = null, subTint = null) {
+      const accent = tint || ['#7ce3e4', '#ffcb75', '#d8a0ff', '#ffadcc', '#b9e98d', '#ff9165'][i];
+      if (tier >= 2) {
+        ctx.save();
+        ctx.globalAlpha *= tier >= 3 ? .55 : .32;
+        o(22, 0, tier >= 3 ? 28 : 20, tier >= 3 ? 11 : 8, accent);
+        if (subTint) {
+          ctx.globalAlpha = .58;
+          o(28, 0, 20, 7, subTint);
         }
-      } else if (i===2 && !force) {
-        d('M2-1L5-10L10-4L19-1L11 3L7 10L4 4L-3 3Z','#91f2df',ink,2.5);
-      } else if (i===5) {
-        d('M-10-4H20L35 0L20 5H-10Z',gold);
-        d('M5-1L13-9L18-4L28-7L24 0L28 7L14 5Z','#ff5839',ink,2.2);
-        d('M11 0L21-2L18 2Z',milk,null);
+        ctx.restore();
+      }
+      if (i === 0) {
+        const len = tier >= 3 ? 54 : tier >= 2 ? 51 : 48;
+        const bladeFill = tier >= 3 ? '#fff6c4' : tier >= 2 ? accent : tier === 1 ? '#d4fbfa' : '#b5f1f0';
+        d(`M0-3L${len-12}-4.4L${len} 0L${len-12} 4.4H0Z`, bladeFill);
+        d(`M8 0L${len-8} 0L${len-15}-2L8-2Z`, '#fff', null);
+        if (tier >= 1) line(10, 0, len - 6, 0, tier >= 3 ? accent : '#ffffff', tier >= 2 ? 2.2 : 1.4);
+        d('M-8-2H3V2H-8ZM4-8H9V8H4Z', tier >= 2 ? '#ffe066' : gold, ink, 2.6);
+        if (tier >= 3) {
+          o(6, 0, 3.4, 3.4, accent, ink, 1.5);
+          d(`M${len-10}-7L${len+4} 0L${len-10} 7`, null, '#fff8c7', 1.8);
+        }
+      } else if (i === 1 || i === 4) {
+        const len = tier >= 3 ? 51 : tier >= 2 ? 48 : 45;
+        const color = tier >= 2 ? accent : i === 1 ? '#e69b45' : '#8abd53';
+        line(-21, 0, len, 0, ink, tier >= 2 ? 10.5 : 9);
+        line(-21, 0, len, 0, color, tier >= 2 ? 5.2 : 4);
+        for (const x of [-18, 16, len - 8]) line(x, -3, x, 3, tier >= 1 ? gold : ink, 2.3);
+        if (i === 1) {
+          o(len - 2, 0, tier >= 2 ? 10 : 8, tier >= 2 ? 9 : 7, tier >= 3 ? '#ffe878' : gold, ink, 2.8);
+          o(len - 2, 0, 3.5, 3.5, tier >= 2 ? accent : '#603322');
+          o(len - 5, 9, 3.5, 4.5, gold, ink, 1.8); o(len + 3, 8, 3.5, 4.5, gold, ink, 1.8);
+        } else if (tier >= 2) {
+          d(`M${len-6}-5L${len+6} 0L${len-6} 5Z`, '#fff6b2', ink, 2);
+        }
+      } else if (i === 2 && !force) {
+        const sc = tier >= 3 ? 1.25 : tier >= 2 ? 1.12 : 1;
+        ctx.save(); ctx.scale(sc, sc);
+        d('M2-1L5-10L10-4L19-1L11 3L7 10L4 4L-3 3Z', tier >= 2 ? accent : '#91f2df', ink, 2.5);
+        if (tier >= 1) o(8, 0, 2.4, 2.4, '#fff9c4', ink, 1.2);
+        ctx.restore();
+      } else if (i === 3 && tier >= 1) {
+        // 峨眉进阶后显现青莲玉剑/玉笛/金顶环光
+        const len = tier >= 3 ? 40 : tier >= 2 ? 34 : 26;
+        d(`M2-2.5L${len-6}-3.5L${len} 0L${len-6} 3.5L2 2.5Z`, tier >= 2 ? accent : '#ffe2ef', ink, 2.2);
+        line(6, 0, len - 4, 0, '#fffdf0', 1.6);
+      } else if (i === 5) {
+        const len = tier >= 3 ? 42 : tier >= 2 ? 38 : 35;
+        d(`M-10-4H${len-15}L${len} 0L${len-15} 5H-10Z`, tier >= 2 ? '#ffe066' : gold);
+        d(`M5-1L13-9L18-4L${len-7}-8L${len-10} 0L${len-7} 8L14 5Z`, tier >= 2 ? accent : '#ff5839', ink, 2.2);
+        d('M11 0L24-2.4L20 2.4Z', milk, null);
       }
     }
     function sleeve(x, y, xx, yy, color, trim, palm) {
@@ -234,71 +267,72 @@
         line(-4,2,6,2,milk,2);
       });
     }
-    function blade(i,phase,mode,time,brace,body,step) {
-      const contact=CM.CONTACT, color=CM.heroes[i].color;
-      const shine=beat(phase,.12,contact,.68);
-      if(!shine)return;
-      const end=tip(i,body);
+    function blade(i, phase, mode, time, brace, body, step, tier = 0, tint = null) {
+      const contact = CM.CONTACT, color = tint || CM.heroes[i].color;
+      const shine = beat(phase, .1, contact, .74);
+      if (!shine) return;
+      const end = tip(i, body);
       ctx.save();
-      ctx.globalAlpha*=shine;
-      if(phase>.24) {
-        const points=[];
-        for(let j=0;j<7;j++) {
-          const t=phase-(7-j)*.028;
-          points.push(tip(i,stance(i,t,mode,actionStride(step,t),time,brace)));
+      ctx.globalAlpha *= Math.min(1, shine * 1.25);
+      if (phase > .2) {
+        const points = [];
+        for (let j = 0; j < 10; j++) {
+          const t = phase - (10 - j) * .024;
+          points.push(tip(i, stance(i, t, mode, actionStride(step, t), time, brace)));
         }
         points.push(end);
-        // 笔尾渐细，白色高光只占中间一线，露出各派的颜色。
-        for(const [width,c] of [[mode==='ult'?17:11,color+'a8'],[3.4,'#fffee5']]) {
-          for(let j=1;j<points.length;j++) {
-            const a=points[j-1],b=points[j];
-            line(a.x,a.y,b.x,b.y,c,width*j/7);
+        // 饱满三层挥砍光刃残影：暗色轮廓 + 高饱和刀气带 + 纯白锐利刃心，刀剑棍棒一眼可见！
+        const boost = (1 + tier * .16) * (mode === 'ult' ? 1.45 : mode === 'skill' ? 1.2 : 1.05);
+        for (const [width, c] of [[24 * boost, '#35261f88'], [19 * boost, color + 'dd'], [7.5 * boost, '#ffffff']]) {
+          for (let j = 1; j < points.length; j++) {
+            const a = points[j - 1], b = points[j];
+            line(a.x, a.y, b.x, b.y, c, width * (j / 10) * (.45 + .55 * shine));
           }
         }
       }
-      at(end.x,end.y,phase*6,()=>{
-        ctx.scale(.4+shine*.6,.4+shine*.6);
-        d('M0-14L3-3L11 0L3 3L0 14L-3 3L-11 0L-3-3Z','#fffde4',color,2.6);
+      at(end.x, end.y, phase * 8, () => {
+        const s = (.65 + shine * .75) * (1 + tier * .15);
+        ctx.scale(s, s);
+        d('M0-18L4-4L15 0L4 4L0 18L-4 4L-15 0L-4-4Z', '#ffffff', color, 2.8);
       });
       ctx.restore();
     }
-    function hero(i, phase, gait, moving, time, mode, fx=false, brace=0) {
-      const [cloth,dark,,trim] = fabrics[i];
-      const action = phase>=0 && phase<1;
+    function hero(i, phase, gait, moving, time, mode, fx = false, brace = 0, weaponTier = 0, weaponTint = null, weaponSubTint = null) {
+      const [cloth, dark, , trim] = fabrics[i];
+      const action = phase >= 0 && phase < 1;
       const step = moving ? Math.sin(gait) : 0;
-      // 脚在挥击接触段短暂踩实，收招后接回实际移动步态。
-      const stride = actionStride(step,phase);
-      const force = action && phase>.24 && phase<.58;
-      const body=stance(i,phase,mode,stride,time,brace);
-      const {tilt,dx,lift,knee,hop,push,coil,hx,hy,angle,ox,oy,drag}=body;
-      const [reach,rise]=steps[i];
-      const swing = Math.sin(time*4+i)*.09 + stride*.2 + tilt*.012+drag;
-      leg(-8,-23+lift,-stride*reach-dx*.34-push*5,Math.max(0,-stride)*rise+hop+push*3,dark,
-        stride*.16+push*.23);
-      leg(9,-23+lift,stride*reach+dx*.54+push*5,Math.max(0,stride)*rise+knee+hop,cloth,
-        -stride*.16-knee*.022-coil*.12);
-      at(dx*.64,-38+lift,tilt*radians,()=>{
-        at(-10,-5,swing,()=>{
-          d('M4-5Q-11-10-21-3L-33-3L-26 3L-32 8Q-19 11-9 4L4 4Z',trim,ink,2.7);
+      const stride = actionStride(step, phase);
+      const force = action && phase > .24 && phase < .58;
+      const body = stance(i, phase, mode, stride, time, brace);
+      const { tilt, dx, lift, knee, hop, push, coil, hx, hy, angle, ox, oy, drag } = body;
+      const [reach, rise] = steps[i];
+      const swing = Math.sin(time * 4 + i) * .09 + stride * .2 + tilt * .012 + drag;
+      leg(-8, -23 + lift, -stride * reach - dx * .34 - push * 5, Math.max(0, -stride) * rise + hop + push * 3, dark,
+        stride * .16 + push * .23);
+      leg(9, -23 + lift, stride * reach + dx * .54 + push * 5, Math.max(0, stride) * rise + knee + hop, cloth,
+        -stride * .16 - knee * .022 - coil * .12);
+      at(dx * .64, -38 + lift, tilt * radians, () => {
+        at(-10, -5, swing, () => {
+          d('M4-5Q-11-10-21-3L-33-3L-26 3L-32 8Q-19 11-9 4L4 4Z', trim, ink, 2.7);
         });
-        sleeve(7,-3,ox,oy,dark,trim,false);
-        d('M-12-11L9-10Q15-3 13 8L-14 7Z',cloth,ink,2.7);
-        at(0,7,-swing*.41,()=>{
-          d('M-14-1L13-2L20 12Q2 19-20 12Z',cloth);
-          d('M-13 0L-6 3L14 1L17 10L-16 12Z',dark,null);
-          d('M-15 9L-5 11L-1 7L4 11L14 9',null,trim,3.1);
+        sleeve(7, -3, ox, oy, dark, trim, false);
+        d('M-12-11L9-10Q15-3 13 8L-14 7Z', cloth, ink, 2.7);
+        at(0, 7, -swing * .41, () => {
+          d('M-14-1L13-2L20 12Q2 19-20 12Z', cloth);
+          d('M-13 0L-6 3L14 1L17 10L-16 12Z', dark, null);
+          d('M-15 9L-5 11L-1 7L4 11L14 9', null, trim, 3.1);
         });
-        d('M-10-8L4 4L12-8',null,trim,3.1);
-        d('M-14 4Q0 7 14 4V10Q0 13-14 10Z','#784238',ink,2);
-        o(5,8,4,4,gold,ink,2);
-        if (i===1) for(let j=-1;j<=1;j++)o(7*j,-2-Math.abs(j)*3,3.5,3.5,'#9a5436',ink,2);
-        at(2,-29, -tilt*.009+Math.sin(time*2+i)*.034,()=>{
-          head(i,!action && (time+i*.6)%3.7>3.56,force,swing);
+        d('M-10-8L4 4L12-8', null, trim, 3.1);
+        d('M-14 4Q0 7 14 4V10Q0 13-14 10Z', '#784238', ink, 2);
+        o(5, 8, 4, 4, gold, ink, 2);
+        if (i === 1) for (let j = -1; j <= 1; j++) o(7 * j, -2 - Math.abs(j) * 3, 3.5, 3.5, '#9a5436', ink, 2);
+        at(2, -29, -tilt * .009 + Math.sin(time * 2 + i) * .034, () => {
+          head(i, !action && (time + i * .6) % 3.7 > 3.56, force, swing);
         });
-        at(hx,hy,angle,()=>weapon(i,force));
-        sleeve(-10,0,hx,hy,cloth,trim,i===3);
+        at(hx, hy, angle, () => weapon(i, force, weaponTier, weaponTint, weaponSubTint));
+        sleeve(-10, 0, hx, hy, cloth, trim, i === 3);
       });
-      if(fx && action)blade(i,phase,mode,time,brace,body,step);
+      if (fx && action) blade(i, phase, mode, time, brace, body, step, weaponTier, weaponSubTint || weaponTint);
     }
 
     // 不同军种共用步态和受击动作，靠坐骑、武器和盔冠辨认身份。
@@ -429,8 +463,9 @@
         illustrator(brush).enemy(kind,n<12?n*tau/12:0,n>=12&&n<18?(n-12)/5:0,
           n>=18&&n<22?(n-18)/3:0,part,n===24 ? .46 : n===25 ? 1 : 0);
         if(n===24) {
+          // 经典动作游戏高对比纯白受击闪帧，打中瞬间极具肉感。
           brush.globalCompositeOperation='source-atop';
-          brush.fillStyle='#fff5ccad';brush.fillRect(-62,-120,152,125);
+          brush.fillStyle='#ffffffec';brush.fillRect(-62,-120,152,125);
         }
         frames.set(key,brush.canvas);
       }
