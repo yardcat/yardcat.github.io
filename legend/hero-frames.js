@@ -5,14 +5,17 @@
   const ink = '#35261f', milk = '#fff1c9', gold = '#ffc44b', skin = '#ffce91';
   const paths = new Map();
   const tau = 2 * Math.PI;
+  function pathFor(data) {
+    if (!paths.has(data)) paths.set(data, new Path2D(data));
+    return paths.get(data);
+  }
   function pens(ctx) {
     function paint(path, fill, stroke, width) {
       if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
       if (stroke) { ctx.lineWidth = width; ctx.strokeStyle = stroke; ctx.stroke(path); }
     }
     function shape(data, fill, stroke = ink, width = 3.5) {
-      if (!paths.has(data)) paths.set(data, new Path2D(data));
-      paint(paths.get(data), fill, stroke, width);
+      paint(pathFor(data), fill, stroke, width);
     }
     function oval(x, y, rx, ry, fill, stroke = null, width = 3.5) {
       const p = new Path2D();
@@ -135,21 +138,38 @@
     };
   }
 
+  // 眼线和眼白共用同一段上缘，避免小头像里的粗眼线压住瞳孔。
+  const eyes = [
+    // 武当
+    { iris: '#2a8a9c', glow: '#a6f8ff', lid: 'M-5 .4C-4.6-4.6 .8-5 4.9-2.1',
+      lower: 'C5.1 2 3.2 4.2 .1 4.2Q-4.2 4.2-5 .4Z' },
+    // 少林
+    { iris: '#7a3d14', glow: '#e8a854', lid: 'M-5 0Q-4.8-2.4-3.2-2.9Q.3-4.1 4.8-3.6',
+      lower: 'L4.7 1Q4.5 4.1 .1 4.1Q-4.6 4.1-5 0Z' },
+    // 唐门
+    { iris: '#9348de', glow: '#e3b2ff', lid: 'M-5 .6C-4.4-4.5 .3-4.6 5.2-3.4',
+      lower: 'C5.4 1 3.5 4.2 .1 4.2Q-4.1 4.2-5 .6Z' },
+    // 峨眉
+    { iris: '#db5a84', glow: '#ffd0df', lid: 'M-4.8 .2C-4.8-6.2 4.9-6.6 4.9-.5',
+      lower: 'C4.9 6.4-4.8 6.5-4.8 .2Z' },
+    // 丐帮
+    { iris: '#3f7d2f', glow: '#aee868', lid: 'M-5 0C-4.6-4.3-.3-4.5 2.2-3.9Q4.1-3.5 5.3-2.2',
+      lower: 'C5 2 3.5 3.9 .5 4Q-4 4.1-5 0Z' },
+    // 明教
+    { iris: '#d9381e', glow: '#ffca59', lid: 'M-5.1 .6C-4.7-3.2-1.7-5.9 5.2-2.7',
+      lower: 'C4.5 2.3 3.2 4.4-.5 4.4Q-4.8 4.4-5.1 .6Z' },
+  ];
+
   function illustrator(ctx) {
     const { shape: d, oval: o, line, at } = pens(ctx);
-    // 发髻、花钗和发带保持大轮廓，即使缩小也能认出各派。
-    // 男女分明、六人六相的精致国风眼眸：局部坐标约定 -x 为内眼角、+x 为外眼角，通过 dir 镜像确保左右眼外眼角对称上挑
-    function drawEye(ex, ey, i, blink, force, right) {
-      const iris = ['#2a8a9c', '#7a3d14', '#9348de', '#db5a84', '#3f7d2f', '#d9381e'][i];
-      const irisHi = ['#a6f8ff', '#e8a854', '#e3b2ff', '#ffd0df', '#aee868', '#ffca59'][i];
-      const female = i === 2 || i === 3 || i === 5;
+    function drawEye(ex, ey, i, blink, right) {
       const dir = right ? 1 : -1;
       const sx = right ? .92 : 1;
       ctx.save();
       ctx.translate(ex, ey);
       ctx.scale(dir * sx, 1);
       if (blink) {
-        if (female) {
+        if (i === 2 || i === 3 || i === 5) {
           d('M-4.6 .8Q0-2.4 4.8 .3', null, ink, 2.4);
           line(4.2, .1, 6.4, -1.5, ink, 1.8);
         } else {
@@ -158,84 +178,30 @@
         ctx.restore();
         return;
       }
-      if (i === 0) {
-        // 武当 · 沈听澜（男）：狭长冷峻丹凤细目，清冷儒雅
-        const p = new Path2D('M-5.0 .6Q0-2.4 5.4-1.8Q.4 1.8-5.0 .6Z');
-        ctx.fillStyle = '#fdfcf6'; ctx.fill(p);
-        ctx.save(); ctx.clip(p);
-        o(.7 * dir, -.2, 2.2, 2.3, iris);
-        o(.8 * dir, -.2, 1.25, 1.35, '#1a242b');
-        o(-.2 * dir, -.9, .8, .8, '#ffffff');
-        ctx.restore();
-        ctx.lineWidth = 1.4; ctx.strokeStyle = ink; ctx.stroke(p);
-        d('M-5.4 .6Q0-2.9 6.2-2.2', null, ink, 2.6);
-      } else if (i === 1) {
-        // 少林 · 行岳（男）：硬朗方棱刚毅虎目，留出凌厉目白
-        const p = new Path2D('M-4.8-1.6L5.0-2.4L4.4 2.1Q0 2.7-4.4 1.8Z');
-        ctx.fillStyle = '#fffdf5'; ctx.fill(p);
-        ctx.save(); ctx.clip(p);
-        o(.5 * dir, 0, 2.4, 2.4, iris);
-        o(.6 * dir, 0, 1.4, 1.4, '#24140e');
-        o(-.3 * dir, -.8, .85, .85, '#fff7de');
-        ctx.restore();
-        ctx.lineWidth = 1.6; ctx.strokeStyle = ink; ctx.stroke(p);
-        d('M-5.4-1.6L5.6-2.6', null, ink, 3.2);
-        d('M-3.6 3.5Q0 4.3 3.8 3.2', null, '#b86c45', 1.3);
-      } else if (i === 4) {
-        // 丐帮 · 陆九（男）：半睁斜压痞帅狼目，上眼睑压直显洒脱不羁
-        const p = new Path2D('M-5.0-.6L5.4-2.6Q4.0 2.6-.2 2.7Q-4.0 2.3-5.0-.6Z');
-        ctx.fillStyle = '#fffef6'; ctx.fill(p);
-        ctx.save(); ctx.clip(p);
-        o(.7 * dir, -.3, 2.7, 2.7, iris);
-        o(.7 * dir, .9, 1.7, 1.1, irisHi);
-        o(.8 * dir, -.2, 1.4, 1.5, '#1e1915');
-        o(-.4 * dir, -.6, .95, .95, '#ffffff');
-        ctx.restore();
-        ctx.lineWidth = 1.5; ctx.strokeStyle = ink; ctx.stroke(p);
-        d('M-5.6-.6L6.2-3.0', null, ink, 2.9);
-      } else if (i === 2) {
-        // 唐门 · 唐疏影（女）：狭长挑尾冷艳狐眼 + 外眼角浓黑飞翘眼线
-        const p = new Path2D('M-5.2 1.0Q-.2-3.4 5.5-2.5Q1.8 2.8-5.2 1.0Z');
-        ctx.fillStyle = '#fffef9'; ctx.fill(p);
-        ctx.save(); ctx.clip(p);
-        o(.7 * dir, -.1, 2.9, 3.0, iris);
-        o(.7 * dir, 1.2, 1.8, 1.1, irisHi);
-        o(.8 * dir, -.1, 1.45, 1.65, '#21132e');
-        o(-.6 * dir, -1.2, 1.2, 1.2, '#ffffff');
-        o(1.7 * dir, 1.0, .65, .65, '#ffefff');
-        ctx.restore();
-        ctx.lineWidth = 1.5; ctx.strokeStyle = ink; ctx.stroke(p);
-        d('M-5.6 .9Q-.2-3.9 6.9-3.6', null, ink, 2.9);
-        line(4.8, -2.6, 7.8, -4.7, ink, 2.1);
-        line(3.8, -2.9, 6.2, -4.7, ink, 1.5);
+      const { iris, glow, lid, lower } = eyes[i];
+      const outline = lid + lower;
+      d(outline, '#fffef8', null);
+      ctx.save();
+      ctx.clip(pathFor(outline));
+      // 眼型左右镜像，瞳孔和高光仍朝同一方向。
+      ctx.scale(dir, 1);
+      o(.55, .1, 3.15, i === 3 ? 4.2 : 3.8, iris, '#38252a', .7);
+      o(.55, 1.85, 2.25, 1.4, glow);
+      o(.6, -.05, 1.9, 2.45, '#261a20');
+      o(-.7, -1.15, 1.2, 1.2, '#fff');
+      o(1.85, 1.6, .55, .55, '#fff9df');
+      ctx.restore();
+
+      d(outline, null, '#55342b', 1.25);
+      d(lid, null, ink, i === 1 ? 2.3 : 2);
+      if (i === 2) {
+        d('M3.6-3.8Q5.8-3.5 7.4-5.7Q6.4-1.9 4.6-1.6Z', ink, null);
       } else if (i === 3) {
-        // 峨眉 · 叶知微（女）：六人中唯一水润温柔大杏眼，眼尾微柔显温婉
-        o(0, .2, 4.4, 4.6, '#fffef9', ink, 1.6);
-        o(.5 * dir, .5, 3.1, 3.5, iris);
-        o(.5 * dir, 2.0, 2.0, 1.4, irisHi);
-        o(.6 * dir, .4, 1.65, 1.85, '#2b161c');
-        o(-.8 * dir, -1.2, 1.45, 1.45, '#ffffff');
-        o(1.6 * dir, 1.8, .78, .78, '#fff7dc');
-        d('M-4.9-.6Q0-5.5 5.2-1.4', null, ink, 2.6);
-        line(4.4, -1.3, 6.5, -2.8, ink, 1.8);
-        line(3.5, -2.6, 5.4, -4.1, ink, 1.4);
-      } else {
-        // 明教 · 燕红缨（女）：英气修长丹凤瑞眼 + 外眼角标志性赤红凤尾眼妆
-        d('M2.2-2.2Q5.8-3.2 8.0-5.0Q5.6-.8 2.8 .5Z', '#e03e28c4', null);
-        const p = new Path2D('M-5.0 .7Q-.2-3.5 5.3-2.2Q1.4 2.9-5.0 .7Z');
-        ctx.fillStyle = '#fffef9'; ctx.fill(p);
-        ctx.save(); ctx.clip(p);
-        o(.7 * dir, 0, 2.8, 3.1, iris);
-        o(.7 * dir, 1.3, 1.8, 1.2, irisHi);
-        o(.8 * dir, 0, 1.45, 1.65, '#261310');
-        o(-.6 * dir, -1.2, 1.2, 1.2, '#ffffff');
-        o(1.6 * dir, 1.2, .7, .7, '#fff2c2');
-        ctx.restore();
-        ctx.lineWidth = 1.6; ctx.strokeStyle = ink; ctx.stroke(p);
-        d('M-5.5 .6Q-.1-4.0 6.6-3.1', null, ink, 2.9);
-        line(4.7, -2.3, 7.2, -4.2, ink, 2);
+        line(4.7, -1.1, 6.5, -2.6, ink, 1.6);
+        line(4, -2.8, 5.3, -4, ink, 1.3);
+      } else if (i === 5) {
+        d('M3.3-3.4Q5.9-3.7 7.6-5.6Q6.7-2.2 4.9-1.6Z', '#df3825', null);
       }
-      if (force) line(-3.4, 2.8, 3.4, 2.1, ink, 1.5);
       ctx.restore();
     }
 
@@ -313,9 +279,8 @@
         d('M-13 6Q-10 11-5 12', null, '#b8684440', 2.4);
       }
 
-      // 六人六相眼眸
-      drawEye(-3.6, 2.2, i, blink, force, false);
-      drawEye(12.2, 2.2, i, blink, force, true);
+      drawEye(-3.6, 2.2, i, blink, false);
+      drawEye(12.2, 2.2, i, blink, true);
 
       // 男女差异鼻型：男侠硬朗高挺鼻梁线，女侠小巧秀气鼻影
       if (female) {
@@ -358,7 +323,7 @@
         // 唐门：纤细冷艳挑眉 + 眼下绯红泪痣
         d(`M-9.2 ${-5.0-tiltF*.3}Q-3.5 ${-7.3} 1.2 ${-4.6+tiltF*.5}`, null, hair, 1.9);
         d(`M7.8 ${-4.6+tiltF*.5}Q13.5 ${-7.6} 18.8 ${-5.4-tiltF*.3}`, null, hair, 1.9);
-        o(15.2, 6.8, 1.25, 1.25, '#c9344e');
+        o(16.2, 5.95, .9, .9, '#c9344e');
       } else if (i === 3) {
         // 峨眉：温柔远山弯柳黛眉 + 眉心朱红花钿
         d(`M-8.8 ${-4.4}Q-3.4 ${-7.6+tiltF*.5} .8 ${-5.2}`, null, '#5a3638', 1.9);
