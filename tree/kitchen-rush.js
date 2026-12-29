@@ -1,10 +1,10 @@
 import {
   KITCHEN_RUSH, KITCHEN_RUSH_GUESTS, KITCHEN_RUSH_DISHES, kitchenRushClaimedToday,
-} from './kitchen-rush-rules.mjs?v=1.0.0';
+} from './kitchen-rush-rules.mjs?v=1.0.1';
 import {
   createRushRound, rushAdvance, rushChop, rushComboMultiplier, rushDiscardDish, rushFinishBurner, rushPickup,
   rushRecipe, rushResult, rushSelectTicket, rushServeDish, rushStartCook, rushStoveAction, rushTargetDish,
-} from './kitchen-rush-engine.mjs?v=1.0.0';
+} from './kitchen-rush-engine.mjs?v=1.0.1';
 
 const PASS_SIZE = KITCHEN_RUSH.passSize;
 const GUEST_ATLAS_COLS = 7;
@@ -14,7 +14,7 @@ const clockLabel = ms => `${Math.max(0, Math.ceil(ms / 1000))} 秒`;
 
 function dishHtml(id, extra = '') {
   const index = KITCHEN_RUSH_DISHES.indexOf(id);
-  const variant = index >= 16 ? ' is-ranch' : index >= 8 ? ' is-extra' : '';
+  const variant = index >= 24 ? ' is-garden' : index >= 16 ? ' is-ranch' : index >= 8 ? ' is-extra' : '';
   const x = (index % 4) / 3 * 100;
   const y = Math.floor(index % 8 / 4) * 100;
   return `<span class="kitchen-dish-sprite rush-dish${variant}${extra ? ` ${extra}` : ''}" style="background-position:${x}% ${y}%" aria-hidden="true"></span>`;

@@ -1,6 +1,6 @@
 import {
   KITCHEN_RUSH, KITCHEN_RUSH_DISHES, KITCHEN_RUSH_GUESTS, kitchenRushGuest, kitchenRushRecipe, kitchenRushStars,
-} from './kitchen-rush-rules.mjs?v=1.0.0';
+} from './kitchen-rush-rules.mjs?v=1.0.1';
 
 // 忙碌厨房的纯规则状态机：不碰 DOM，方便前端动画和离线模拟共用同一套节奏。
 const GUEST_COUNT = KITCHEN_RUSH_GUESTS.length;

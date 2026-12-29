@@ -3778,6 +3778,7 @@ button.yard-flower.has-vase[data-stems=""] { clip-path: inset(40% 20% 0 round 12
 }
 .kitchen-dish-sprite.is-extra { background-image: url('./kitchen-extra.svg?v=1.0.0'); }
 .kitchen-dish-sprite.is-ranch { background-image: url('./kitchen-ranch.svg?v=1.0.0'); }
+.kitchen-dish-sprite.is-garden { background-image: url('./kitchen-garden.svg?v=1.0.0'); }
 #kitchen-dialog .growth-pick {
   min-height: 2.4rem;
   padding: .42rem .85rem;
@@ -3909,6 +3910,7 @@ button.yard-flower.has-vase[data-stems=""] { clip-path: inset(40% 20% 0 round 12
 }
 .kitchen-summary { margin: 0 0 .55rem; }
 .kitchen-summary > span:last-child { flex-basis: 100%; }
+.kitchen-choice-stack { display: grid; gap: .38rem; }
 .kitchen-fruit-select { margin: 0; font-size: .92em; }
 .kitchen-fruit-select select {
   max-width: 100%;

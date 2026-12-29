@@ -1,3 +1,6 @@
+import { CROPS, FARM_PRODUCTS, canPlaceFlower } from './farm-rules.mjs?v=1.10.0';
+import { FISH_BY_ID } from './fishing-rules.mjs?v=1.2.0';
+
 const MIN = 60_000;
 // 旧存档和结账请求用从 Unix 纪元起的刻钟数标识订单，改来客频率时保留这个单位。
 const SLOT_MS = 15 * MIN;
@@ -46,16 +49,47 @@ export const KITCHEN_RECIPES = {
   meatBun: { name: '鲜肉包', needs: { meat: 1, wheat: 1 }, price: 108 },
   pumpkinStew: { name: '南瓜炖肉', needs: { meat: 1, pumpkin: 1 }, price: 168 },
   truffleEgg: { name: '松露炒蛋', needs: { truffle: 1, duckEgg: 1 }, price: 228 },
+  // 河鱼菜从鱼桶选鱼，绝不消耗鱼缸里的观赏鱼；花菜从农场仓库选花。
+  steamedFish: { name: '清蒸鲜鱼', needs: {}, fish: true, price: 66 },
+  fishSoup: { name: '奶香鱼汤', needs: { milk: 1 }, fish: true, price: 112 },
+  grilledFish: { name: '香烤鱼串', needs: { wheat: 1 }, fish: true, price: 84 },
+  fishTofu: { name: '萝卜炖鱼', needs: { carrot: 1 }, fish: true, price: 96 },
+  flowerCake: { name: '鲜花饼', needs: { wheat: 1 }, flower: true, price: 98 },
+  flowerTea: { name: '鲜花清茶', needs: {}, flower: true, price: 78 },
+  flowerMilk: { name: '花香牛乳', needs: { milk: 1 }, flower: true, price: 126 },
+  flowerPudding: { name: '花露蒸蛋', needs: { egg: 1 }, flower: true, price: 108 },
 };
 
+export function kitchenChoiceKind(recipe) {
+  if (recipe?.fish) return 'fish';
+  if (recipe?.flower) return 'flower';
+  if (recipe?.fruit) return 'fruit';
+  return null;
+}
+
+export function validKitchenChoice(kind, id) {
+  if (typeof id !== 'string') return false;
+  if (kind === 'fruit') return Boolean(CROPS[id]?.fruit);
+  if (kind === 'fish') return FISH_BY_ID.has(id);
+  if (kind === 'flower') return canPlaceFlower(id);
+  return false;
+}
+
 export function kitchenStock(growth, key) {
-  return key === 'fruit' ? growth?.materials : growth?.farm?.products;
+  if (key === 'fruit') return growth?.materials;
+  if (FISH_BY_ID.has(key)) return growth?.fishing?.bag;
+  return growth?.farm?.products;
+}
+
+export function kitchenIngredientName(key) {
+  if (key === 'fruit') return '树果';
+  return FISH_BY_ID.get(key)?.name ?? FARM_PRODUCTS[key]?.name ?? key;
 }
 
 // 小铺是虚构的跨时代茶棚，台词不是引文。常客各有招牌偏好，其余菜色轮换。
 const GUESTS = [
   ['孙悟空', '西游', 'fruitPlate', '俺老孙闻着果香来的，烦请快些！'],
-  ['苏轼', '词人', 'pumpkinPorridge', '灶火这么旺，怎的还不见粥来？'],
+  ['苏轼', '词人', 'fishSoup', '灶火这么旺，怎的还不见鲜鱼汤来？'],
   ['张衡', '科学家', 'milkBread', '我都把星位默算一回了，还要等多久？'],
   ['哪吒', '封神', 'carrotBun', '再慢些，风火轮都要凉透啦！'],
   ['诸葛亮', '三国', 'harvestStew', '不如先理一理灶上的次序？'],
@@ -66,12 +100,12 @@ const GUESTS = [
   ['辛弃疾', '词人', 'harvestStew', '灶上只闻声响，何时才见热气上桌？'],
   ['司马光', '砸缸典故', 'carrotBun', '连院里那口缸都看过了，包子还没出笼？'],
   ['莫言', '诺贝尔文学奖', 'berryCake', '麦香绕了半个院子，点心还不来？'],
-  ['姜子牙', '封神', 'fruitPlate', '等鱼上钩是我的强项，等菜可未必。'],
+  ['姜子牙', '封神', 'steamedFish', '等鱼上钩是我的强项，等菜可未必。'],
   ['关羽', '三国 · 武将', 'scallopedCake', '马已饮足了水，饼可曾出炉？'],
   ['杜甫', '诗人', 'pumpkinSoup', '风渐凉了，先端碗热汤如何？'],
   ['祖冲之', '数学家', 'yakYogurt', '又算完一行，倒还没等到这一碗。'],
   ['猪八戒', '西游', 'fruitPie', '再不开饭，俺就要把菜牌念第二遍啦！'],
-  ['李清照', '词人', 'fruitPlate', '庭前叶落了好几片，果盏还未摆好么？'],
+  ['李清照', '词人', 'flowerTea', '庭前叶落了好几片，花茶还未沏好么？'],
   ['韩信', '武将 · 一饭千金', 'carrotBun', '这回不必摆大阵仗，快些出笼便好。'],
   ['泰戈尔', '诺贝尔文学奖', 'fruitCustard', '园子很美，只是这一碗让我等得有点久。'],
   ['杨戬', '封神', 'harvestStew', '哮天犬都绕着棚子转了三圈了。'],
@@ -79,7 +113,7 @@ const GUESTS = [
   ['岳飞', '武将', 'carrotCake', '劳驾快些，我还要赶路。'],
   ['屠呦呦', '科学家 · 诺贝尔奖', 'fruitSalad', '可以告诉我还要几分钟吗？'],
   ['孟浩然', '诗人', 'pumpkinPorridge', '就着这锅香气，我已经坐过一阵风了。'],
-  ['王羲之', '书法家 · 兰亭典故', 'fruitPie', '「等」字我都练了三遍，点心还没来么？'],
+  ['王羲之', '书法家 · 兰亭典故', 'flowerCake', '「等」字我都练了三遍，鲜花饼还没来么？'],
   ['袁隆平', '农业科学家', 'scallopedCake', '田里我都转了一趟，该轮到这张单了吧？'],
   ['川端康成', '诺贝尔文学奖', 'berryMilk', '窗边的光都挪远了，奶昔可以端来了吗？'],
 ];
@@ -279,15 +313,17 @@ export function kitchenMood(order, now, ready) {
   return ['new', '店家好，麻烦照着单子来一份。'];
 }
 
-export function kitchenIngredients(recipe, fruitId) {
-  return recipe.fruit && fruitId ? { ...recipe.needs, [fruitId]: 1 } : recipe.needs;
+export function kitchenIngredients(recipe, chosenId) {
+  const kind = kitchenChoiceKind(recipe);
+  return kind && chosenId ? { ...recipe.needs, [chosenId]: 1 } : recipe.needs;
 }
 
 // 已备好的菜直接上桌。把尚需现做的菜合并成一份食材清单，供预览和结账共同使用。
-export function planKitchenOrder(order, dishes, fruits = {}) {
+export function planKitchenOrder(order, dishes, choices = {}) {
   const ready = [];
   const cook = [];
   const fruitDishes = [];
+  const choiceDishes = [];
   const needs = {};
   for (const id of order.ids) {
     if (dishes[id] > 0) {
@@ -295,12 +331,14 @@ export function planKitchenOrder(order, dishes, fruits = {}) {
       continue;
     }
     const recipe = KITCHEN_RECIPES[id];
+    const kind = kitchenChoiceKind(recipe);
     cook.push(id);
-    if (recipe.fruit) fruitDishes.push(id);
-    for (const [ingredient, amount] of Object.entries(kitchenIngredients(recipe, fruits[id]))) {
+    if (kind === 'fruit') fruitDishes.push(id);
+    if (kind) choiceDishes.push({ id, kind });
+    for (const [ingredient, amount] of Object.entries(kitchenIngredients(recipe, choices[id]))) {
       needs[ingredient] = (needs[ingredient] ?? 0) + amount;
     }
   }
   const quote = JSON.stringify([order.price, ready, cook, needs]);
-  return { ready, cook, fruitDishes, needs, quote };
+  return { ready, cook, fruitDishes, choiceDishes, needs, quote };
 }

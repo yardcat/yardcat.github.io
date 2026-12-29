@@ -8,6 +8,20 @@ import { TREASURE_COIN_LIMIT } from './store.js';
 // 断线、跑鱼或提前收竿不再发请求，未结算的竿随下次抛竿或收竿清理。
 const CAST_LIFETIME = 10 * 60 * 1000;
 
+// 扣减鱼桶库存时优先消耗普通鱼，数量不足时才同步移除已喂养个体，防止 bag 与 raised 失同步。
+export function consumeBagFish(fishing, species, qty = 1) {
+  if (!(fishing?.bag?.[species] >= qty)) return false;
+  fishing.bag[species] -= qty;
+  const raised = fishing.raised.filter(entry => entry.species === species);
+  while (raised.length > fishing.bag[species]) {
+    const victim = raised.pop();
+    const index = fishing.raised.indexOf(victim);
+    if (index >= 0) fishing.raised.splice(index, 1);
+  }
+  if (fishing.bag[species] === 0) delete fishing.bag[species];
+  return true;
+}
+
 export function applyFishing(state, payload, now) {
   const { op, id } = payload ?? {};
   const fail = error => ({ error });
@@ -122,11 +136,7 @@ export function applyFishing(state, payload, now) {
     if (!(fishing.bag[id] > 0)) return fail('鱼桶里没有这种鱼可以出售。');
     const fish = FISH_BY_ID.get(id);
     if (state.coins + fish.price > TREASURE_COIN_LIMIT) return fail('沙币已经放不下了。');
-    fishing.bag[id] -= 1;
-    // 同种鱼优先出售普通库存，数量不足时才移除养过的个体。
-    const raised = fishing.raised.filter(entry => entry.species === id);
-    if (raised.length > fishing.bag[id]) fishing.raised.splice(fishing.raised.indexOf(raised.at(-1)), 1);
-    if (fishing.bag[id] === 0) delete fishing.bag[id];
+    consumeBagFish(fishing, id, 1);
     state.coins += fish.price;
     return done(`卖出了一条${fish.name}，获得 ${fish.price} 沙币。`, { kind: 'sell', species: id, price: fish.price });
   }

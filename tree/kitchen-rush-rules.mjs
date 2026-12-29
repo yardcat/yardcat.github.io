@@ -1,4 +1,4 @@
-import { KITCHEN_RECIPES, kitchenIngredients } from './kitchen-rules.mjs?v=1.9.0';
+import { KITCHEN_RECIPES, kitchenChoiceKind, kitchenIngredients } from './kitchen-rules.mjs?v=1.10.0';
 
 // 忙碌厨房：限时出餐的纯规则与结算。和异步来客的沙沙饭店互不影响。
 export const KITCHEN_RUSH = {
@@ -22,7 +22,7 @@ export const KITCHEN_RUSH_GUESTS = [
 ];
 const INGREDIENT_NAMES = {
   wheat: '小麦', carrot: '胡萝卜', pumpkin: '南瓜', milk: '牛奶', egg: '鸡蛋', duckEgg: '鸭蛋',
-  goatMilk: '羊奶', gooseEgg: '鹅蛋', meat: '鲜肉', truffle: '松露', fruit: '鲜果',
+  goatMilk: '羊奶', gooseEgg: '鹅蛋', meat: '鲜肉', truffle: '松露', fruit: '鲜果', fish: '鲜鱼', flower: '鲜花',
 };
 const BEIJING_OFFSET = 8 * 60 * 60_000;
 
@@ -45,7 +45,7 @@ export function kitchenRushRecipe(id) {
     perfectMs: 1600,
     burnMs: 3000 + tier * 300,
     base: Math.round(recipe.price * 0.55),
-    ingredients: Object.entries(kitchenIngredients(recipe, recipe.fruit ? 'fruit' : undefined))
+    ingredients: Object.entries(kitchenIngredients(recipe, kitchenChoiceKind(recipe) ?? undefined))
       .map(([key, amount]) => ({ key, amount, name: INGREDIENT_NAMES[key] ?? key })),
   };
 }

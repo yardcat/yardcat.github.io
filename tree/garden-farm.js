@@ -8,7 +8,7 @@ import {
 } from './farm-art.js?v=1.15.2';
 import { SHOP_COPY, WEATHER_COPY } from './garden-copy.mjs?v=1.10.0';
 import { isRainyAt, weatherIdAt } from './season-schedule.mjs?v=1.2.0';
-import { createKitchen } from './garden-kitchen.js?v=1.9.7';
+import { createKitchen } from './garden-kitchen.js?v=1.10.0';
 import { readEstate, upgradeSpeed } from './estate-rules.mjs?v=1.0.2';
 
 const SPRITE_CROPS = { wheat: 0, carrot: 1, pumpkin: 3, strawberry: 4, sapling: 5 };
