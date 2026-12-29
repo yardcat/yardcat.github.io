@@ -27,6 +27,10 @@ function timestamp(value) {
 const asNumber = value => Number.isFinite(value) ? number.format(value) : '—';
 const rounds = row => row.totalRounds ? `${row.cleared ?? 0}/${row.totalRounds}` : '—';
 const sections = {
+  display: {
+    title: '小院展示', summary: '管理横幅、浏览器标题和页面提示。保存后，访客刷新小院即可看到新文案。',
+    columns: [['项目', row => row.label], ['当前文案', row => row.values.text]],
+  },
   barrage: {
     title: '弹幕', summary: '查看庭院弹幕，修改文字或删除单条记录。',
     columns: [['弹幕文字', row => row.values.text], ['发送时间', row => timestamp(row.at)]],
@@ -178,7 +182,7 @@ function openEditor(record) {
     const input = element(name === 'content' ? 'textarea' : 'input');
     input.name = name;
     input.value = value ?? '';
-    input.required = name !== 'message' && !(name === 'points' && record.kind === 'abandoned');
+    input.required = current !== 'display' && name !== 'message' && !(name === 'points' && record.kind === 'abandoned');
     if (numeric) {
       input.type = 'number';
       input.min = current === 'ranking' ? 1 : 0;
@@ -187,7 +191,7 @@ function openEditor(record) {
     } else if (['content', 'name'].includes(name)) {
       input.maxLength = name === 'content' ? 1000 : 40;
     }
-    const title = fieldLabels[name] ?? (current === 'chimes' ? '风铃文字' : '弹幕文字');
+    const title = record.label ?? fieldLabels[name] ?? (current === 'chimes' ? '风铃文字' : '弹幕文字');
     const label = element('label', title);
     label.append(input);
     return label;
@@ -195,6 +199,7 @@ function openEditor(record) {
   remove.hidden = !record.removable;
   remove.textContent = current === 'ranking' ? '撤下榜单' : '删除记录';
   const notes = [record.mode, record.lastPlay && `最后一手 ${record.lastPlay}`].filter(Boolean);
+  if (current === 'display') notes.push(record.note);
   notes.push('保存后立即更新服务器正式存档。');
   if (current === 'games' && record.kind === 'receipt') notes.push('修改历史记录只调整展示数据，已经发放的沙币按原结算保留。');
   find('editor-note').textContent = notes.join(' · ');

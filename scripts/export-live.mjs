@@ -72,6 +72,7 @@ try {
 }
 
 const files = { 'treasure.json': treasure, 'garden.json': garden, 'comments.json': comments };
+if (feed.display) files['garden-display.json'] = feed.display;
 for (const [name, payload] of Object.entries(files)) {
   const text = JSON.stringify(payload);
   await writeFile(path.join(outDir, name), text, 'utf8');

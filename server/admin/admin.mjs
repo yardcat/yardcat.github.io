@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { GARDEN_DISPLAY_FIELDS, GARDEN_DISPLAY_KEY, displayOverrides } from '../_shared/garden-display.js';
 import { HttpError, json, readJson } from '../_shared/http.js';
 import { updateKv } from '../_shared/kv.js';
 import { normalizeTopScores } from '../_shared/mahjong-state.js';
@@ -20,6 +21,7 @@ const HEADERS = {
 };
 const TABLES = ['treasure', 'mahjong-free'];
 const SECTIONS = new Map([
+  ['display', [GARDEN_DISPLAY_KEY]],
   ['barrage', ['garden']],
   ['comments', ['comments']],
   ['games', TABLES],
@@ -34,6 +36,13 @@ function versionOf(value) {
 }
 
 function listRecords(section, key, stored, ranking) {
+  if (section === 'display') {
+    const display = displayOverrides(stored);
+    return GARDEN_DISPLAY_FIELDS.map(({ id, label, fallback, limit }, index) => ({
+      index, kind: id, label, values: { text: display[id] ?? fallback }, editable: true,
+      note: `最多 ${limit} 个字符。留空恢复默认文案「${fallback}」。`,
+    }));
+  }
   if (section === 'barrage') {
     return (stored?.barrage ?? []).map(({ text, createdAt }, index) => ({
       index, at: createdAt, values: { text }, editable: true, removable: true,
@@ -158,6 +167,13 @@ function updateMahjong(stored, section, { index, kind }, values, remove) {
 
 function applyChange(stored, section, record, values, remove) {
   const { index } = record;
+  if (section === 'display') {
+    const { id, label, fallback, limit } = GARDEN_DISPLAY_FIELDS[index];
+    const text = readText(values.text, label, limit, { optional: true, controls: true, codePoints: true });
+    if (!text || text === fallback) delete stored[id];
+    else stored[id] = text;
+    return;
+  }
   if (section === 'comments') {
     if (remove) stored.splice(index, 1);
     else Object.assign(stored[index], {
@@ -194,14 +210,15 @@ async function writeSection(kv, section, keys, dataDir, input) {
     }
 
     // 同一把写入锁内保留原文件，并在备份成功后才允许写回。
-    const previous = JSON.stringify(stored);
+    const previous = JSON.stringify(stored ?? {});
     const accepted = Object.fromEntries(Object.keys(record.values).map(field => [field, values?.[field]]));
-    applyChange(stored, section, record, accepted, remove);
+    const next = section === 'display' ? { ...stored } : stored;
+    applyChange(next, section, record, accepted, remove);
     const backupDir = path.join(dataDir, '.admin-backups');
     const backup = `${key}-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}.json`;
     await mkdir(backupDir, { recursive: true, mode: 0o700 });
     await writeFile(path.join(backupDir, backup), previous, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
-    return { value: stored, result: { backup } };
+    return { value: next, result: { backup } };
   });
 }
 

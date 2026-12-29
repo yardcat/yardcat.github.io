@@ -60,6 +60,8 @@ ECS 的管理页面和接口由 `garden` 进程通过私有 Unix 套接字 `/run
 
 可编辑弹幕、评论留言、已结算麻将记录、榜单、风铃文字和沙币余额。后院和独立麻将的对局一起显示，进行中的牌局只读。结算记录和对应榜单的分数及留言在一次写入中同步。每次修改前会在数据目录的 `.admin-backups/` 保留原始 JSON。
 
+「小院展示」可编辑日常横幅、圣诞横幅、浏览器标题、风铃和宝箱的空状态提示、小卖部说明。留空保存可恢复该项默认文案。设置随庭院快照返回，保存后刷新小院即可看到，离线时沿用最近缓存或页面默认值。
+
 ---
 
 ## 3. 前端工程约定（tree/）
@@ -335,12 +337,13 @@ API 处理函数的签名是 `onRequest({ request, kv })`，`request` 是 Web �
 
 ### 11.2 存储为什么用 JSON 文件而不是数据库
 
-全部状态只有 3 个 key：
+后院的主要存档如下：
 
 | 文件 | 内容 |
 | --- | --- |
 | `data/treasure.json` | `{revision, state}`，宝箱全部状态 |
 | `data/garden.json` | `{plantedAt, revision, chimes, archive, barrage}` |
+| `data/garden-display.json` | 后台自定义的展示文案，缺省字段沿用页面默认文案 |
 | `data/comments.json` | 评论数组 |
 
 两个用户、低频写，SQLite 的索引和事务没有收益，反而多一层依赖。`server/file-kv.js` 先写 `.tmp`，再用原子 rename 替换原文件，落盘后才更新内存缓存。读取失败会返回错误，只有文件不存在才初始化。

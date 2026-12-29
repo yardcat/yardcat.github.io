@@ -63,6 +63,22 @@ let mahjong;
 for (const description of document.querySelectorAll('[data-garden-copy]')) {
   description.textContent = PAGE_DESCRIPTIONS[description.dataset.gardenCopy];
 }
+const displayFields = Array.from(document.querySelectorAll('title, [data-garden-display]'), element => ({
+  element, id: element.dataset.gardenDisplay ?? 'pageTitle', fallback: element.textContent,
+}));
+let display;
+let displayReadAt = 0;
+
+function applyDisplay(next, readAt = 0) {
+  if (!next || typeof next !== 'object' || Array.isArray(next) || readAt < displayReadAt) return;
+  display = next;
+  displayReadAt = readAt;
+  for (const { element, id, fallback } of displayFields) {
+    const text = typeof display[id] === 'string' && display[id] ? display[id] : fallback;
+    if (element.textContent !== text) element.textContent = text;
+  }
+}
+
 const seasons = createSeasons(scene, scene.closest('.scene-frame'), {
   onWeatherClick: text => growthBook?.announce(text),
 });
@@ -538,6 +554,7 @@ function applyGarden(snapshot, source = '操作响应') {
     garden: { plantedAt: state.plantedAt, revision: state.revision,
       archive: state.archive, chimes: state.chimes },
     messages: barrageMessages,
+    display,
   });
 }
 
@@ -556,6 +573,7 @@ function reportLink(failures) {
 }
 
 function applyFeed(data) {
+  applyDisplay(data?.display, data?.serverTime);
   if (Array.isArray(data?.messages)) {
     barrageMessages = data.messages;
     barrage.setMessages(barrageMessages);
@@ -985,6 +1003,7 @@ debug = mountGardenDebug({
 // 先拿本地快照把树和风铃画出来，再去服务器核对；首次访问才等网络。
 const cached = readCache();
 if (cached?.garden) {
+  applyDisplay(cached.display);
   barrageMessages = Array.isArray(cached.messages) ? cached.messages : [];
   barrage.setMessages(barrageMessages);
   applyGarden(cached.garden, '本地缓存');

@@ -16,12 +16,12 @@
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.54.4">
   <link rel="stylesheet" href="./growth.css?v=2.29.0">
-  <script type="module" src="./garden.js?v=3.85.4"></script>
+  <script type="module" src="./garden.js?v=3.85.5"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.85.4" hidden>v3.85.4</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.85.5" hidden>v3.85.5</span>
     </header>
 
     <div class="garden-layout">
@@ -717,7 +717,10 @@
           <button type="button" class="growth-action" id="flower-confirm">放这里</button>
         </div>
       </div>
-      <p class="welcome-banner"><span>谢谢沙沙宝贝</span><span class="christmas-greeting">沙沙宝贝，圣诞快乐</span></p>
+      <p class="welcome-banner">
+        <span data-garden-display="welcomeBanner">谢谢沙沙宝贝</span>
+        <span class="christmas-greeting" data-garden-display="christmasGreeting">沙沙宝贝，圣诞快乐</span>
+      </p>
       <div class="barrage-layer" id="barrage-layer" aria-hidden="true"></div>
       <button type="button" class="game-hud" id="growth-entry" aria-controls="growth-book" aria-haspopup="dialog" aria-label="后院等级与状态，打开后院手记">
         <span class="hud-lv-badge" aria-hidden="true">
@@ -953,7 +956,7 @@
             <h2 id="chime-title">枝头风铃</h2>
             <span id="chime-count"></span>
           </div>
-          <p class="empty-chimes" id="empty-chimes" hidden data-garden-copy="emptyChimes"></p>
+          <p class="empty-chimes" id="empty-chimes" hidden data-garden-copy="emptyChimes" data-garden-display="emptyChimes"></p>
           <ul id="chime-list" class="chime-list"></ul>
           <details class="chime-archive" id="chime-archive" hidden>
             <summary>收好的风铃 <span id="chime-archive-count"></span></summary>
@@ -1074,7 +1077,7 @@
       <div id="treasure-panel-items" role="tabpanel" aria-labelledby="treasure-tab-items">
         <p class="treasure-dig-quota" id="treasure-dig-quota"></p>
         <button type="button" class="growth-pick" id="treasure-craft" aria-controls="growth-book" aria-haspopup="dialog">去工坊看配方和合成 ›</button>
-        <p class="treasure-empty" id="treasure-empty" hidden data-garden-copy="emptyTreasure"></p>
+        <p class="treasure-empty" id="treasure-empty" hidden data-garden-copy="emptyTreasure" data-garden-display="emptyTreasure"></p>
         <div id="treasure-items" class="treasure-groups"></div>
       </div>
       <div id="treasure-panel-pouch" class="treasure-pouch-pane" role="tabpanel" aria-labelledby="treasure-tab-pouch" hidden>
@@ -1089,7 +1092,7 @@
           <button id="shop-tab-clothes" type="button" role="tab" aria-controls="pet-wardrobe" aria-selected="false" tabindex="-1">装扮</button>
         </div>
         <div id="shop-panel-goods" role="tabpanel" aria-labelledby="shop-tab-goods">
-          <p class="shop-note" data-garden-copy="shop"></p>
+          <p class="shop-note" data-garden-copy="shop" data-garden-display="shop"></p>
           <ul id="shop-list" class="shop-list"></ul>
         </div>
         <div id="shop-panel-vases" role="tabpanel" aria-labelledby="shop-tab-vases" hidden>

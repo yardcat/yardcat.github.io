@@ -1,3 +1,4 @@
+import { GARDEN_DISPLAY_KEY, displayOverrides } from '../_shared/garden-display.js';
 import { HttpError, json, readJson } from '../_shared/http.js';
 import { updateKv } from '../_shared/kv.js';
 
@@ -114,10 +115,15 @@ function remove(data, id, owner) {
   return { patch: { chimes, archive } };
 }
 
-// 庭院 + 弹幕一次取回，首屏只发一个请求。
+// 展示文案随庭院和弹幕一起取回，配置读取失败时仍能正常打开小院。
 export async function readFeed(kv) {
-  const data = await readGarden(kv);
-  return { ...snapshot(data), messages: data.barrage, serverTime: Date.now() };
+  const [data, display] = await Promise.all([
+    readGarden(kv),
+    kv.get(GARDEN_DISPLAY_KEY, 'json').then(displayOverrides).catch(error => {
+      console.error('读取小院展示配置失败', error);
+    }),
+  ]);
+  return { ...snapshot(data), messages: data.barrage, display, serverTime: Date.now() };
 }
 
 export async function onRequest({ request, kv }) {
