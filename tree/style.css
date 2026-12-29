@@ -747,20 +747,29 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 .scene[data-season="winter"] #ginkgo-tree { filter: saturate(.68) brightness(calc(1.02 - var(--night) * .26)); }
 .scene[data-snow] :is(.grass-tufts, .leaf-layer) { opacity: .35; }
 
-.season-weather-layer { inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
-.scene[data-season="spring"]:not([data-snow], [data-weather="rain"], [data-weather="storm"]) .season-weather-layer { z-index: 6; }
-.season-weather-layer i { position: absolute; left: var(--x); }
-.scene[data-snow] .season-weather-layer { container-type: size; }
+/* 天象在山后，倒影在船下，落地的雪和花瓣在角色身后，只有近景雨雪掠过镜头。 */
+.season-sky, .season-water, .season-field, .season-weather-layer {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.season-sky { bottom: auto; height: var(--far-bank-y); }
+.season-water { top: var(--far-bank-y); bottom: auto; height: calc(var(--river-height) * .69); }
+.season-weather-layer { z-index: 8; }
+:is(.season-sky, .season-water, .season-field, .season-weather-layer) i { position: absolute; left: var(--x); }
+.scene[data-weather="snow"] :is(.season-field, .season-weather-layer) { container-type: size; }
 .season-flake {
-  top: -2rem;
+  top: -.5rem;
   width: var(--flake-size);
   height: var(--flake-size);
   opacity: var(--flake-alpha, .78);
-  animation: season-snow var(--fall-time) var(--fall-delay) linear infinite;
+  animation:
+    snow-settle var(--fall-time) var(--fall-delay) linear infinite,
+    snow-sway var(--fall-time) var(--fall-delay) ease-in-out infinite;
 }
 .season-flake.is-far { z-index: 0; }
 .season-flake.is-mid { z-index: 1; }
-.season-flake.is-near { z-index: 2; }
+.season-flake.is-near { animation-name: snow-pass, snow-sway; }
 /* 居中指数衰减雪雾渐变，消除圆球感与硬边缘；轻微错开长宽比更像自然失焦雪花。 */
 .season-flake.is-far:empty {
   border-radius: 50%;
@@ -789,12 +798,54 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
 }
 .season-blossom { bottom: var(--y); color: #f4c4d9; font: 650 clamp(.75rem, 2.4vw, 1.15rem) var(--serif); text-shadow: 0 1px 2px #49664788; }
 .season-blossom:nth-child(3n) { color: #fff1ce; }
-@keyframes season-snow {
-  from { transform: translate(0, 0) rotate(0deg); }
-  to {
-    transform: translate(var(--drift), 105vh) rotate(var(--spin, 0deg));
-    transform: translate(var(--drift), calc(100cqh + 2rem)) rotate(var(--spin, 0deg));
-  }
+.season-field .season-flake.is-mid::after {
+  content: "";
+  position: absolute;
+  inset: 10% -90%;
+  opacity: 0;
+  background: radial-gradient(ellipse, white, #dcf3ff99 36%, transparent 70%);
+  animation: snow-powder var(--fall-time) var(--fall-delay) ease-out infinite;
+}
+@keyframes snow-sway {
+  0% { translate: 0; }
+  23% { translate: var(--drift) 0; }
+  46% { translate: calc(var(--drift) * -.38) 0; }
+  69% { translate: calc(var(--drift) * .8) 0; }
+  82%, 100% { translate: calc(var(--drift) * .42) 0; }
+}
+@keyframes snow-pass {
+  from { transform: translateY(-1rem); }
+  to { transform: translateY(calc(100cqh + 2rem)); }
+}
+@keyframes snow-settle {
+  0% { transform: translateY(-1rem) rotate(0deg); }
+  82% { transform: translateY(var(--landing)) rotate(var(--spin, 0deg)); opacity: var(--flake-alpha); }
+  85%, 100% { transform: translateY(var(--landing)) rotate(var(--spin, 0deg)) scale(1.2, .48); }
+  90% { opacity: var(--flake-alpha); }
+  100% { opacity: 0; }
+}
+@keyframes snow-powder {
+  0%, 82% { opacity: 0; transform: scale(.2); }
+  84% { opacity: .95; }
+  89%, 100% { opacity: 0; transform: scale(1.25); }
+}
+.scene[data-weather="snow"] .season-sky {
+  background: linear-gradient(color-mix(in srgb, var(--mist) 39%, transparent), transparent 85%);
+}
+.scene[data-weather="snow"] :is(.sun, .moon) { filter: saturate(.35); }
+.scene[data-weather="snow"] .rays { opacity: calc(var(--sun-o) * .16); }
+.scene[data-weather="snow"] .stars { opacity: calc(var(--night) * .26); }
+.scene[data-weather="snow"] .season-field {
+  background:
+    radial-gradient(ellipse 43% 9% at 12% 99%, #edf8ffa8, transparent),
+    radial-gradient(ellipse 32% 8% at 90% 97%, #eefaff91, transparent),
+    linear-gradient(transparent 46%, #ecf6ff26 52%, transparent 71%);
+}
+.scene[data-weather="snow"][data-season="winter"] .season-water {
+  background:
+    linear-gradient(117deg, transparent 30%, #f3fcff55 34%, transparent 37% 61%, #f3fcff47 63%, transparent 68%),
+    radial-gradient(ellipse 52% 45% at 50% 82%, #d5f5ff88, transparent);
+  opacity: calc(.8 - var(--night) * .4);
 }
 @media (prefers-reduced-motion: reduce) { .season-flake { top: var(--rest-y); } }
 
@@ -840,7 +891,46 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   }
 }
 
-/* 动态天气视觉层：不用满屏 blur，用纯渐变与 transform 动画兼顾质感与移动端帧率。 */
+/* 光束和树荫都跟随天空模块的日月位置，晴夜只保留清冷的月晕。 */
+.scene:is([data-weather="sunny"], [data-weather="rainbow"]) .rays {
+  --beam-y: calc((3% + var(--sun-y) * .28) / .46);
+  background:
+    radial-gradient(circle at var(--sun-px) var(--beam-y), #fff7cae6, #fff7c933 30%, transparent 62%),
+    conic-gradient(from 90deg at var(--sun-px) var(--beam-y),
+      transparent 16deg, #fffbd6ad 27deg, transparent 34deg 45deg,
+      #fffce7c9 53deg, transparent 56deg 63deg, #fffce987 76deg, transparent 94deg,
+      #fff5beac 116deg, transparent 130deg 137deg, #fffeed94 143deg, transparent 161deg);
+}
+.scene[data-weather="sunny"] .moon::before {
+  content: "";
+  position: absolute;
+  inset: -130%;
+  background: radial-gradient(circle, #deecff47, transparent 54%, #e6f4ff29 57%, transparent 60%);
+}
+.scene:is([data-weather="sunny"], [data-weather="rainbow"]) .meadow::before {
+  content: "";
+  position: absolute;
+  left: calc(49% + (50% - var(--sun-x)) * .15);
+  top: 23%;
+  width: 34%;
+  height: 32%;
+  translate: -50% -50%;
+  opacity: calc(var(--sun-o) * var(--day) * .74);
+  background:
+    radial-gradient(ellipse 9% 5% at 19% 40%, #fff7baad, transparent),
+    radial-gradient(ellipse 6% 4% at 27% 53%, #fffdd8c2, transparent),
+    radial-gradient(ellipse 10% 8% at 38% 71%, #ffefb685, transparent),
+    radial-gradient(ellipse 12% 6% at 61% 55%, #fffac6a6, transparent),
+    radial-gradient(ellipse 6% 4% at 73% 69%, #fffcc5d9, transparent),
+    radial-gradient(ellipse 9% 6% at 81% 41%, #fffde9b0, transparent),
+    radial-gradient(ellipse 42% 36%, #fff0ad61, transparent);
+  animation: meadow-sunlight 7s ease-in-out infinite alternate;
+}
+@keyframes meadow-sunlight {
+  from { transform: translateX(-2%) skewX(-4deg); }
+  to { transform: translateX(3%) skewX(6deg); }
+}
+
 .scene:is([data-weather="rain"], [data-weather="storm"]) .season-weather-layer { container-type: size; }
 .scene:is([data-weather="rain"], [data-weather="storm"]) .sky { filter: brightness(.82) saturate(.74); }
 .scene[data-weather="storm"] .sky { filter: brightness(.66) saturate(.62); }
@@ -901,11 +991,40 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   filter: brightness(calc(1 - var(--night) * .47)) saturate(.83);
 }
 .rain-field { height: 100%; }
+/* 远山隐在雾后，另一层低雾从水面越过近岸，在人物身后散开。 */
+.scene[data-weather="fog"] { --fog-color: color-mix(in srgb, var(--sky-mid) 48%, var(--mist)); }
+.scene[data-weather="fog"] .season-sky { background: linear-gradient(transparent, var(--fog-color) 84%); opacity: .74; }
+.scene[data-weather="fog"] .mountains { opacity: .5; }
+.scene[data-weather="fog"] .yard-scenery { opacity: .78; }
+.scene[data-weather="fog"] :is(.rays, .stars) { opacity: 0; }
+.scene[data-weather="fog"] .sun { opacity: calc(var(--sun-o) * .45); }
+.scene[data-weather="fog"] .moon { opacity: calc(var(--moon-o) * .54); }
 .scene[data-weather="fog"] .mist {
-  opacity: calc(var(--mist-o, .4) + .42);
-  background: radial-gradient(ellipse at center, color-mix(in srgb, #f4f7f9 92%, transparent) 0, color-mix(in srgb, #e6edf2 58%, transparent) 48%, transparent 76%);
+  opacity: calc(.76 - var(--night) * .18);
+  background:
+    radial-gradient(ellipse 42% 49% at 34% 50%, var(--fog-color), transparent),
+    radial-gradient(ellipse 33% 39% at 72% 54%, var(--fog-color), transparent);
 }
-.scene[data-weather="fog"] .sky { filter: saturate(.76) brightness(1.02); }
+.scene[data-weather="fog"] .m2 { height: 16%; }
+.scene[data-weather="fog"] .m3 {
+  z-index: 1;
+  top: calc(var(--far-bank-y) - 10%);
+  bottom: auto;
+  height: 18%;
+  animation-duration: 26s;
+}
+.scene[data-weather="fog"] .season-field::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--far-bank-y) - 2%) -18% auto;
+  height: 28%;
+  background:
+    radial-gradient(ellipse 30% 42% at 24% 47%, var(--fog-color), transparent),
+    radial-gradient(ellipse 39% 30% at 78% 39%, var(--fog-color), transparent),
+    radial-gradient(ellipse 40% 21% at 53% 29%, var(--fog-color), transparent);
+  opacity: calc(.59 - var(--night) * .19);
+  animation: mist-drift 18s ease-in-out infinite alternate-reverse;
+}
 .scene[data-weather="breeze"] .cloud { animation-duration: 54s; }
 .scene[data-weather="breeze"] .c2 { animation-duration: 78s; }
 .scene[data-weather="breeze"] .c3 { animation-duration: 102s; }
@@ -983,64 +1102,146 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   95% { opacity: .34; }
 }
 
+.scene[data-weather="breeze"] :is(.grass-tufts i, .yf-cluster) {
+  transform-origin: 50% 100%;
+  animation: grass-bend 3.8s ease-in-out infinite;
+  animation-delay: var(--breeze-offset, 0s);
+}
+.scene[data-weather="breeze"] :is(.grass-tufts i, .yf-cluster):nth-child(even) { --breeze-offset: -1.6s; }
+.scene[data-weather="breeze"] :is(.grass-tufts i, .yf-cluster):nth-child(3n) { --breeze-offset: -2.5s; }
+.scene[data-weather="breeze"] .corner-bough {
+  transform-origin: left top;
+  animation: bough-sway 5.2s ease-in-out infinite alternate;
+}
+@keyframes grass-bend {
+  0%, 100% { transform: skewX(-3deg); }
+  35% { transform: skewX(-22deg); }
+  58% { transform: skewX(3deg); }
+  78% { transform: skewX(-10deg); }
+}
+@keyframes bough-sway { from { rotate: -1deg; } to { rotate: 2.8deg; } }
 .season-breeze {
+  --x: -6rem;
+  --petal: #a3c65e;
   top: var(--y);
-  left: -4rem !important;
-  width: var(--breeze-size, 44px);
-  height: 2px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(255, 252, 236, .62) 48%, rgba(216, 244, 210, .42) 78%, transparent);
+  width: var(--breeze-size);
+  height: .8rem;
   opacity: 0;
-  animation: season-breeze var(--breeze-time, 6s) var(--breeze-delay, 0s) ease-in-out infinite;
+  animation: season-breeze var(--breeze-time) var(--breeze-delay) linear infinite;
+}
+.scene[data-season="spring"] .season-breeze { --petal: #ffbad0; }
+.scene[data-season="autumn"] .season-breeze { --petal: #ffbe4b; }
+.scene[data-snow] .season-breeze { --petal: #edfaff; }
+.season-breeze::before, .season-breeze::after {
+  content: "";
+  position: absolute;
+}
+.season-breeze::before {
+  inset: 0;
+  border-bottom: 1.5px solid #fffde8de;
+  border-radius: 50%;
+  box-shadow: 0 5px 0 -4px #fcfff0b3;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 72%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 72%, transparent);
+}
+.season-breeze::after {
+  right: 9%;
+  top: 44%;
+  width: .68rem;
+  height: .39rem;
+  border-radius: 90% 12% 85% 10%;
+  background: linear-gradient(155deg, #fff6c5 15%, var(--petal) 53%, #59652a77 56%, var(--petal) 66%);
+  animation: petal-turn 1.9s var(--breeze-delay) ease-in-out infinite;
+}
+@keyframes petal-turn {
+  0% { transform: rotate(-15deg); }
+  45% { transform: translateY(-.55rem) rotate(135deg) scaleY(.25); }
+  100% { transform: rotate(345deg); }
 }
 @keyframes season-breeze {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
-  18% { opacity: .68; }
-  75% { opacity: .45; }
-  100% { transform: translate3d(calc(100cqw + 8rem), -1.4rem, 0); opacity: 0; }
+  0% { transform: translate(0) rotate(-6deg); opacity: 0; }
+  15% { opacity: .78; }
+  33% { transform: translate(36cqw, -1.9rem) rotate(5deg); }
+  63% { transform: translate(71cqw, .4rem) rotate(-3deg); }
+  86% { opacity: .68; }
+  100% { transform: translate(calc(100cqw + 6rem), -2.6rem) rotate(-8deg); opacity: 0; }
 }
 
-.season-rainbow {
-  top: -10%;
-  left: 50% !important;
-  width: clamp(18rem, 72cqw, 58rem);
-  aspect-ratio: 2 / 1;
-  translate: -50% 0;
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  background: radial-gradient(
-    ellipse 100% 100% at 50% 100%,
-    transparent 52%,
-    rgba(164, 132, 232, .34) 56%,
-    rgba(114, 178, 240, .34) 60%,
-    rgba(130, 214, 174, .32) 64%,
-    rgba(248, 232, 132, .34) 68%,
-    rgba(248, 178, 114, .32) 72%,
-    rgba(240, 128, 138, .32) 76%,
-    transparent 81%
-  );
-  opacity: calc(.22 + var(--day, 1) * .56);
-  mask-image: linear-gradient(180deg, #000 0 64%, transparent 94%);
-  -webkit-mask-image: linear-gradient(180deg, #000 0 64%, transparent 94%);
+/* 主虹外红内紫，副虹反序。以同一条远岸为轴压缩倒影，水光被细波打断。 */
+.scene[data-weather="rainbow"] {
+  --rainbow-bands: #fffbe11f 60%, #fcf2ff38 68%, #b890f392 71%, #868cf699 73%,
+    #6cc2ffa8 75%, #78e8aeae 77%, #fff486bf 79%, #ffc079b8 81%, #ff868eae 83%,
+    #57558413 86%, #57558410 89%, #ff9a9147 91%, #ffe7a04a 93%, #91e4c742 95%, #b0acff36 97%, transparent 100%;
 }
+.scene[data-weather="rainbow"] .season-sky {
+  background: radial-gradient(ellipse 48% 103% at 50% 101%, var(--rainbow-bands));
+  opacity: calc(.3 + var(--day) * .67);
+}
+.scene[data-weather="rainbow"] .season-water {
+  background: radial-gradient(ellipse 48% 103% at 50% -1%, var(--rainbow-bands));
+  opacity: calc(.24 + var(--day) * .5);
+  -webkit-mask-image: repeating-linear-gradient(#0009 0 1px, #000 2px 3px, #0003 4px 6px);
+  mask-image: repeating-linear-gradient(#0009 0 1px, #000 2px 3px, #0003 4px 6px);
+  animation: rainbow-ripple 3.6s ease-in-out infinite alternate;
+}
+.scene[data-season="winter"] .season-water { animation: none; }
+@keyframes rainbow-ripple { from { transform: skewX(-5deg); } to { transform: skewX(6deg); } }
 
+.scene[data-weather="meteor"] .season-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 39% 23% at 29% 61%, #988aff47, transparent),
+    radial-gradient(ellipse 34% 28% at 70% 22%, #88ffff33, transparent),
+    linear-gradient(167deg, transparent 22%, #b79dff1a 37%, #e6dbff47 44%, #678ed62b 49%, transparent 64%);
+  opacity: var(--night);
+}
+.scene[data-weather="meteor"] .star:nth-child(5n)::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  background: radial-gradient(ellipse 12% 50%, white, transparent), radial-gradient(ellipse 50% 12%, white, transparent);
+}
+.scene[data-weather="meteor"] .cloud { opacity: calc(var(--cloud-o) * .42); }
 .season-meteor {
   top: var(--y);
-  width: clamp(3.4rem, 8cqw, 6.2rem);
-  height: 1.8px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(255, 250, 224, .95), rgba(206, 226, 255, .45) 45%, transparent);
-  opacity: 0;
+  width: calc(var(--run) * .68);
+  height: 2px;
+  color: var(--starlight);
+  background: linear-gradient(90deg, white, currentColor 6%, #bbdaff82 43%, transparent);
   transform-origin: left center;
-  animation: season-meteor var(--meteor-time, 6s) var(--meteor-delay, 0s) ease-out infinite;
+  animation: season-meteor var(--meteor-time) var(--meteor-delay) linear infinite;
 }
-.scene:not([data-period="night"]):not([data-period="dusk"]) .season-meteor {
-  filter: drop-shadow(0 0 2px rgba(255, 248, 214, .55));
+.season-sky .season-meteor::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 5px 2px currentColor, 0 0 13px 3px currentColor, 14px 3px 1px -2px currentColor, 29px -4px 1px -2px white;
+}
+.season-water .season-meteor {
+  --slope: -.08;
+  --angle: 4deg;
+  top: calc(76% - var(--y) * .55);
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse 50% 49% at 25% 50%, currentColor, transparent);
+  -webkit-mask-image: repeating-linear-gradient(#000 0 1px, #0003 2px 3px);
+  mask-image: repeating-linear-gradient(#000 0 1px, #0003 2px 3px);
 }
 @keyframes season-meteor {
-  0%, 74% { transform: translate3d(0, 0, 0) rotate(-32deg) scaleX(.35); opacity: 0; }
-  78% { opacity: calc(.42 + var(--night, 0) * .56); }
-  90% { transform: translate3d(-9rem, 5.6rem, 0) rotate(-32deg) scaleX(1.1); opacity: 0; }
-  100% { transform: translate3d(-9rem, 5.6rem, 0) rotate(-32deg) scaleX(1.1); opacity: 0; }
+  0% { transform: translate(0, 0) rotate(var(--angle, -26.56deg)) scaleX(.08); opacity: 0; }
+  3% { opacity: calc(.44 + var(--night) * .55); }
+  9% { opacity: calc(.28 + var(--night) * .68); }
+  15%, 100% {
+    transform: translate(calc(-1 * var(--run)), calc(var(--run) * var(--slope, .5))) rotate(var(--angle, -26.56deg)) scaleX(1);
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1048,8 +1249,9 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   .rain-lens i::before { display: none; }
   .season-lightning, .season-breeze, .season-meteor { animation: none; }
   .season-lightning { opacity: 0; }
-  .season-breeze { left: 26% !important; opacity: .4; }
-  .season-meteor { opacity: calc(.28 + var(--night, 0) * .45); transform: rotate(-32deg); }
+  .season-breeze { --x: var(--rest-x); opacity: .5; }
+  .season-meteor { opacity: calc(.24 + var(--night) * .48); transform: rotate(var(--angle, -26.56deg)) scaleX(.6); }
+  .season-meteor:nth-child(n+4) { display: none; }
 }
 
 /* 圣诞布景随全景移动，灯串和礼物只在启用主题时加载。 */

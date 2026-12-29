@@ -185,13 +185,16 @@ export function createLeafLayer(canvas, groundCanvas, scene, tree) {
     const dt = Math.min(.05, elapsed);
     clock += dt;
 
-    nextGust -= dt;
+    // 微风天保持向右的底风，阵风仍由同一时钟带动树冠、风铃和河水。
+    const breezy = scene.dataset.weather === 'breeze';
+    nextGust -= dt * (breezy ? 2 : 1);
     if (nextGust <= 0) {
-      gust(.6 + Math.random() * .8);
+      gust(.6 + Math.random() * (breezy ? .45 : .8));
       nextGust = 9 + Math.random() * 9;
     }
     windTarget *= Math.pow(.35, dt);
-    wind += (windTarget - wind) * Math.min(1, dt * 3);
+    const steady = breezy ? 28 + 12 * Math.sin(clock * 1.7) : 0;
+    wind += (windTarget + steady - wind) * Math.min(1, dt * 3);
     spawnCredit += RATE[phase] * dt;
     if (spawnCredit >= 1) { spawn(Math.floor(spawnCredit)); spawnCredit %= 1; }
 

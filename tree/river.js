@@ -7,6 +7,7 @@ const PAPER_BOATS = [[.19, .54, 1, 6.8], [.59, .46, .72, 4.8], [.82, .62, .88, 6
 const fract = value => value - Math.floor(value);
 const scatter = index => fract(Math.sin(index * 127.1 + 311.7) * 43758.5453);
 const BED_COLORS = ['#668c83', '#94b5a1', '#cec8a5', '#7ba6a3'];
+const CLOUD_LIGHT = { storm: .18, rain: .38, fog: .3, snow: .52 };
 
 const riverbed = Array.from({ length: 68 }, (_, i) => ({
   x: scatter(i + 100),
@@ -77,12 +78,13 @@ function drawRiverbed(ctx, width, height, time, night, view) {
 }
 
 // 光斑沿日月投影聚散，近岸散得更开，保留其余水面的颜色和倒影。
-function drawLightPath(ctx, width, height, time, light, view) {
+function drawLightPath(ctx, width, height, time, light, view, weather) {
   if (!light || light.strength < .025) return;
   const center = Math.max(0, Math.min(width, light.x * width));
   const reach = Math.max(32, height * .58 + width * .022);
   if (center + reach * 1.8 < view.left || center - reach * 1.8 > view.right) return;
   softPatch(ctx, center, height * .51, reach * 1.6, height * .46, light.color, light.strength * .24);
+  const clear = weather === 'sunny' || weather === 'rainbow';
   for (const { offset, depth, length, phase } of reflections) {
     const spread = reach * (.18 + depth * .96);
     const x = center + (offset + Math.sin(time * .85 + phase) * .15) * spread;
@@ -92,7 +94,37 @@ function drawLightPath(ctx, width, height, time, light, view) {
     const y = depth * height + Math.sin(time + phase) * height * .022;
     const opacity = light.strength * shimmer * (.52 - Math.abs(offset) * .22);
     softPatch(ctx, x, y, radius, .8 + depth * 2.3, light.color, opacity);
+    // 只在最亮的几个波峰上出现短促的星芒，位置随日月投影一起移动。
+    if (clear && shimmer > .72) {
+      const intensity = (shimmer - .72) / .28;
+      ctx.save();
+      ctx.fillStyle = light.color;
+      ctx.globalAlpha = intensity * light.strength * .94;
+      ctx.fillRect(x - radius * .46, y - .6, radius * .92, 1.2);
+      ctx.fillRect(x - .55, y - intensity * 3, 1.1, intensity * 6);
+      ctx.restore();
+    }
   }
+}
+
+// 阵风掠过水面中段时树冠开始摆动，随后细波向右岸散去。
+function drawGust(ctx, width, height, age, night, view) {
+  if (age < 0 || age >= 3.6) return;
+  const front = width * (.24 + age * .25);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = '#eefefe';
+  for (let i = 0; i < 19; i++) {
+    const x = front + width * (scatter(i + 710) - .5) * .36;
+    if (x < view.left - 54 || x > view.right) continue;
+    const y = height * (.26 + .5 * scatter(i + 745));
+    const crest = .5 + .5 * Math.sin(i * 2.3 + age * 5);
+    ctx.globalAlpha = crest * Math.sin(Math.PI * age / 3.6) * (.76 - night * .4);
+    waterStroke(ctx, x, y, 12 + 36 * crest, 2);
+    waterStroke(ctx, x - 6, y + 2.8, 10 * crest, -.8);
+  }
+  ctx.restore();
 }
 
 // 用缓慢移动的明暗面表现水流的起伏，暗部也让浅滩有深度。
@@ -269,6 +301,7 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
   let frameId = 0;
   const frames = createFrameClock(30);
   let time = 0;
+  let gustAt = -Infinity;
   let rain;
 
   const hasWater = () => width && height && scene.dataset.season !== 'winter';
@@ -290,16 +323,17 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
     ctx.clip(water);
     ctx.scale(1 / xScale, 1 / yScale);
     const weather = scene.dataset.weather;
-    const sunlight = weather === 'storm' ? .18 : weather === 'rain' ? .38 : 1;
+    const sunlight = CLOUD_LIGHT[weather] ?? 1;
     drawRiverbed(ctx, width, height, time, sky.night, view);
     drawFish(ctx, width, height, time, sky.night, view);
     drawCurrents(ctx, width, height, time, sky.night, view);
-    // 雨云遮住日月时只留漫反光。涟漪沿用岸线裁切，船和睡莲仍在水花前面。
+    // 云雾遮挡日月时只留漫反光。波纹沿用岸线裁切，船和睡莲仍在水花前面。
     drawShimmer(ctx, width, height, time, sky.night, view, sunlight);
     if (sunlight === 1) {
-      drawLightPath(ctx, width, height, time, sky.sunlight, view);
-      drawLightPath(ctx, width, height, time, sky.moonlight, view);
+      drawLightPath(ctx, width, height, time, sky.sunlight, view, weather);
+      drawLightPath(ctx, width, height, time, sky.moonlight, view, weather);
     }
+    if (weather === 'breeze') drawGust(ctx, width, height, time - gustAt, sky.night, view);
     rain?.draw(dt, view, ctx);
     drawBoats(ctx, width, height, time, sky.period === 'night', view);
     ctx.restore();
@@ -318,6 +352,7 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
     cancelAnimationFrame(frameId);
     frameId = 0;
     frames.reset();
+    if (!hasWater() || scene.dataset.weather !== 'breeze' || motion.matches) gustAt = -Infinity;
     if (isPaused() || (!rain && !hasWater())) return;
     rain?.resize();
     draw();
@@ -351,6 +386,7 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
   resize();
   return {
     resize,
+    gust() { if (hasWater()) gustAt = time; },
     setRain(effect) {
       rain = effect;
       refresh();

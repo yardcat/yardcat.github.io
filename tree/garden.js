@@ -1,12 +1,12 @@
 import { PAGE_DESCRIPTIONS, TREE_COPY } from './garden-copy.mjs?v=1.10.0';
 ﻿import { TREE_BASE_Y, VIEW, branchPositions, drawTree } from './tree-art.js?v=3.4.1';
 import { createSceneView } from './scene-motion.js?v=1.0.0';
-import { createLeafLayer } from './leaves.js?v=3.3.1';
+import { createLeafLayer } from './leaves.js?v=3.4.0';
 import { createGroundDepth } from './ground-depth.js?v=1.1.0';
 import { createLiuGuard } from './liu-guard.js?v=1.4.2';
 import { createCritters } from './animals.js?v=3.9.3';
 import { createSky } from './sky.js?v=3.1.7';
-import { createFx } from './fx.js?v=3.1.4';
+import { createFx } from './fx.js?v=3.2.0';
 import { createFireworks } from './fireworks.js?v=3.6.1';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
 import { createBarrage } from './barrage.js?v=3.4.12';
@@ -18,8 +18,8 @@ import { createCampfire, createHotpotMeal, createItemEffects } from './item-effe
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.5';
 import { createVisitors } from './visitors.js?v=1.8.10';
 import { mountGardenDebug } from './debug.js?v=3.5.0';
-import { createSeasons } from './seasons.js?v=1.4.0';
-import { createRiver } from './river.js?v=1.4.0';
+import { createSeasons } from './seasons.js?v=1.5.0';
+import { createRiver } from './river.js?v=1.5.0';
 import { createMeadowTexture } from './meadow.js?v=1.0.2';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.23';
@@ -1150,6 +1150,7 @@ artwork.addEventListener('animationend', event => {
 
 // 阵风：树轻轻摇动，叶子飘落，小鸟受惊
 leaves.onGust(strength => {
+  if (seasons.weather() === 'breeze') river?.gust();
   if (strength > .9) critters.scare();
   if (depthLayer.classList.contains('is-shaking')) return;
   depthLayer.classList.remove('is-breeze');

@@ -28,6 +28,9 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {
   const weatherBadgeIcon = weatherBadge?.querySelector('.weather-badge-icon');
   const weatherBadgeText = weatherBadge?.querySelector('.weather-badge-text');
   const weatherBadgeDot = weatherBadge?.querySelector('.weather-badge-dot');
+  const skyLayer = scene.querySelector('.season-sky');
+  const waterLayer = scene.querySelector('.season-water');
+  const fieldLayer = scene.querySelector('.season-field');
   const layer = scene.querySelector('#season-weather-layer');
   let timer;
   let clockOffset = 0;
@@ -38,7 +41,7 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {
   let actualWeather;
 
   function makeSnow(mobile) {
-    const count = mobile ? 28 : 44;
+    const count = mobile ? 42 : 66;
     return Array.from({ length: count }, (_, index) => {
       const speck = document.createElement('i');
       // 给雪花错开的初始高度和速度，切到冬天时不用等第一场雪慢慢落下来。
@@ -53,16 +56,21 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {
           ? 12 + (index * 11 % 50) / 10
           : 19 + (index * 13 % 80) / 10;
       speck.style.setProperty('--fall-time', `${duration.toFixed(1)}s`);
-      speck.style.setProperty('--fall-delay', `${(-duration * ((index * 21 % 47) / 47)).toFixed(2)}s`);
+      speck.style.setProperty('--fall-delay', `${(-duration * ((index * 29 % 67) / 67)).toFixed(2)}s`);
+      // 远处落在近岸，中景落在脚边，只有靠近镜头的雪片飞出画幅。
+      const landing = depth === 'far' ? 47 + index * 13 % 16 : 63 + index * 11 % 34;
+      speck.style.setProperty('--landing', `${landing}cqh`);
       const crystal = depth === 'mid' && index % 4 === 0;
       if (crystal) {
-        speck.append(snowCrystal(index));
-        speck.style.setProperty('--spin', index % 2 ? '-220deg' : '260deg');
+        // 筛选雪晶后再编号，避免每次取到同一根冰枝和同一个旋转方向。
+        const shape = index / 4;
+        speck.append(snowCrystal(shape));
+        speck.style.setProperty('--spin', shape % 2 ? '-180deg' : '360deg');
       }
       const size = depth === 'near'
         ? 8 + index % 7
         : depth === 'mid'
-          ? (crystal ? 10 + index % 5 : 4 + index % 4)
+          ? (crystal ? 12 + index % 5 : 4 + index % 4)
           : 2.5 + index % 3;
       speck.style.setProperty('--flake-size', `${size}px`);
       speck.style.setProperty('--flake-alpha', depth === 'near'
@@ -100,35 +108,41 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {
   }
 
   function makeBreeze(mobile) {
-    const count = mobile ? 8 : 12;
+    const count = mobile ? 6 : 9;
     return Array.from({ length: count }, (_, index) => {
       const gust = document.createElement('i');
       gust.className = 'season-breeze';
-      gust.style.setProperty('--y', `${10 + (index * 17) % 62}%`);
-      gust.style.setProperty('--breeze-time', `${(5.5 + (index % 4) * 1.4).toFixed(1)}s`);
-      gust.style.setProperty('--breeze-delay', `${(-index * 0.9).toFixed(1)}s`);
-      gust.style.setProperty('--breeze-size', `${(38 + (index % 3) * 18)}px`);
+      gust.style.setProperty('--y', `${15 + (index * 19) % 62}%`);
+      gust.style.setProperty('--rest-x', `${5 + (index * 31) % 82}%`);
+      const duration = 7 + (index % 4) * 1.35;
+      gust.style.setProperty('--breeze-time', `${duration}s`);
+      gust.style.setProperty('--breeze-delay', `${-duration * (index + .5) / count}s`);
+      gust.style.setProperty('--breeze-size', `${55 + (index % 3) * 18}px`);
       return gust;
     });
   }
 
   function makeMeteors(mobile) {
-    const count = mobile ? 5 : 7;
+    const count = mobile ? 7 : 10;
     return Array.from({ length: count }, (_, index) => {
       const streak = document.createElement('i');
       streak.className = 'season-meteor';
-      streak.style.setProperty('--x', `${16 + (index * 19) % 74}%`);
-      streak.style.setProperty('--y', `${4 + (index * 9) % 24}%`);
-      const duration = 5.4 + (index % 4) * 1.7;
+      streak.style.setProperty('--x', `${14 + (42 + index * 31) % 83}%`);
+      streak.style.setProperty('--y', `${6 + (index * 13) % 36}%`);
+      streak.style.setProperty('--run', `${13 + (index * 7) % 11}cqw`);
+      streak.style.setProperty('--starlight', ['#fff3c3', '#ceecff', '#e9daff'][index % 3]);
+      const duration = 6.5 + (index % 5) * 1.27;
       streak.style.setProperty('--meteor-time', `${duration.toFixed(1)}s`);
-      streak.style.setProperty('--meteor-delay', `${(-duration * ((index * 13 % 29) / 29)).toFixed(2)}s`);
+      streak.style.setProperty('--meteor-delay', `${(-duration * ((index * 13 + 2) % 29) / 29).toFixed(2)}s`);
       return streak;
     });
   }
 
-  function makeWeather(seasonId, weatherId, snow) {
+  function renderWeather(seasonId, weatherId, snow) {
     const mobile = matchMedia('(max-width: 950px) and (pointer: coarse)').matches;
-    const nodes = [];
+    const near = [];
+    const field = [];
+    const meteors = weatherId === 'meteor' ? makeMeteors(mobile) : [];
     // 春季非雪天保留河岸边原有花瓣点缀。
     if (!snow && seasonId === 'spring') {
       const count = mobile ? 12 : 18;
@@ -138,18 +152,20 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {
         speck.textContent = index % 3 ? '✿' : '❀';
         speck.style.setProperty('--x', `${(index * 37 + 5) % 101}%`);
         speck.style.setProperty('--y', `${4 + (index * 7 % 10)}%`);
-        nodes.push(speck);
+        field.push(speck);
       }
     }
-    if (weatherId === 'snow') nodes.push(...makeSnow(mobile));
-    else if (isRainyWeather(weatherId)) nodes.push(...makeNearRain(weatherId === 'storm'));
-    else if (weatherId === 'breeze') nodes.push(...makeBreeze(mobile));
-    else if (weatherId === 'rainbow') {
-      const arc = document.createElement('i');
-      arc.className = 'season-rainbow';
-      nodes.push(arc);
-    } else if (weatherId === 'meteor') nodes.push(...makeMeteors(mobile));
-    return nodes;
+    if (weatherId === 'snow') {
+      for (const flake of makeSnow(mobile)) {
+        (flake.classList.contains('is-near') ? near : field).push(flake);
+      }
+    } else if (isRainyWeather(weatherId)) near.push(...makeNearRain(weatherId === 'storm'));
+    else if (weatherId === 'breeze') field.push(...makeBreeze(mobile));
+    // 同一颗流星和它的水光共用位置、时长和相位，随弹窗一起暂停。
+    skyLayer.replaceChildren(...meteors);
+    waterLayer.replaceChildren(...meteors.map(streak => streak.cloneNode(false)));
+    fieldLayer.replaceChildren(...field);
+    layer.replaceChildren(...near);
   }
 
   function updateBadge(season, weatherId) {
@@ -188,7 +204,7 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {
     current = season;
     currentWeather = weatherId;
     updateBadge(season, weatherId);
-    layer.replaceChildren(...makeWeather(season.id, weatherId, snow));
+    renderWeather(season.id, weatherId, snow);
     if (rain !== previousRain) onRainChange?.(rain);
   }
 
