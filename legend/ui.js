@@ -59,17 +59,17 @@
 
   function starMap(host, run, preview, finish) {
     const team = run.s.team;
-    const totalPoints = () => preview ? CM.limit : run.points;
+    let slot = run.s.active, selected = 0, gemBranch = 0;
+    const totalPoints = (i = slot) => preview ? CM.limit : run.pointsFor(team[i]);
     const modes = team.map(h => h.plan);
     const preferred = team.map(h => h.schoolStyle || '');
     const keystones = team.map(h => h.keystone || '');
     const gemDrafts = team.map(h => Array.isArray(h.gems) && h.gems.length === 3 ? h.gems.slice() : ['', '', '']);
-    const drafts = team.map((h, i) => preview ? CM.recommend(CM.heroes[h.index], totalPoints(), h.plan, [], preferred[i]) : h.learned.slice());
+    const drafts = team.map((h, i) => preview ? CM.recommend(CM.heroes[h.index], totalPoints(i), h.plan, [], preferred[i]) : h.learned.slice());
     const history = team.map(() => []);
     const goals = ['清群与连锁', '会心与破甲', '护身与控场', '逐点修行'];
     const synById = Object.fromEntries(CM.synergyCatalog.map(item => [item.id, item]));
     const gemById = Object.fromEntries(CM.starGemCatalog.map(item => [item.id, item]));
-    let slot = run.s.active, selected = 0, gemBranch = 0;
     let zoom = 1, cx = 0, cy = 0;
     const hero = () => CM.heroes[team[slot].index];
     host.innerHTML = `<article class="atlas">
@@ -169,7 +169,7 @@
       }).join('');
       svg.innerHTML = constellationBackdrop(h) + ksHalo + lines + stars;
 
-      const p = CM.attributes(h, seen, run.s.level, member.weaponLevel || 0, member.weaponPath ?? -1, member.weaponSubPath ?? -1, member.gear || null, run.s.martials || null, run.s.adventureMods || null, keystones[slot], team.length, run.synergies, gemDrafts[slot], run.s.relics);
+      const p = CM.attributes(h, seen, member.level, member.weaponLevel || 0, member.weaponPath ?? -1, member.weaponSubPath ?? -1, member.gear || null, run.s.martials || null, run.s.adventureMods || null, keystones[slot], team.length, run.synergies, gemDrafts[slot], run.s.relics);
       const pathsHtml = core.map(n => `<button data-focus="${n.id}" class="${seen.includes(n.id) ? 'lit' : ''}">${seen.includes(n.id) ? '✓' : ''}${n.name}</button>`).join(' → ');
       const targetHtml = projected.length ? `<button class="next-node" data-focus="${milestone.id}">再升 ${cost} 级 · ${milestone.name}</button>` : '';
       const keystoneBtns = CM.keystoneCatalog.map(k => {
@@ -251,7 +251,7 @@
         <span class="${selBranchCnt >= 7 ? 'on' : ''}">${selBranchCnt >= 7 ? '✓' : '○'} 7星 · ${selBranchMeta.t7}</span>
       </div>` : '';
       info.innerHTML = `<div class="row spread"><h3>${h.name} <small class="star-tag">${h.constellation.title}</small></h3><span class="insight">悟性 ${total - seen.length} / ${total}</span></div>
-        ${!preview ? `<div class="row spread insight-row"><small>存银 ${run.s.gold} 两 · 顿悟 ${extraBought}/${CM.MAX_EXTRA_INSIGHT}</small>${insightBtn}</div>` : ''}
+        ${!preview ? `<div class="row spread insight-row"><small>${member.level} 级 · 经验 ${member.xp}/${CM.need(member.level)}<br>存银 ${run.s.gold} 两 · 顿悟 ${extraBought}/${CM.MAX_EXTRA_INSIGHT}</small>${insightBtn}</div>` : ''}
         <div class="statline">气血 ${p.max} · 防御 ${p.def} · 威力 ${p.atk} · ${p.period.toFixed(2)}s<br>射程 ${p.range} 格 · 范围 ${Math.round(p.areaScale * 100)}% · 调息 ${Math.round(p.cdrFactor * 100)}%</div>
         ${keystoneBox}
         ${gemBox}
@@ -338,7 +338,7 @@
           if (!preview && run.buyInsight()) {
             // 自动流派队员的草稿同步延伸新悟性点
             team.forEach((m, i) => {
-              if (modes[i] !== CM.manual) drafts[i] = CM.recommend(CM.heroes[m.index], totalPoints(), modes[i], drafts[i], preferred[i]);
+              if (modes[i] !== CM.manual) drafts[i] = CM.recommend(CM.heroes[m.index], totalPoints(i), modes[i], drafts[i], preferred[i]);
             });
             CM.play?.('level');
           }

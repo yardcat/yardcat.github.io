@@ -16,13 +16,13 @@
   };
   // 本地工坊只覆盖参数。技能判定、招式编号和存档结构仍由引擎维护。
   const balance = {
-    oil:600, gold:80, hire2:60, hire3:140, hire4:260,
-    lightGold:2, troopGold:8, eliteGold:18, chiefGold:80, chainGold:16, chainOil:8, chiefOil:65,
+    oil:600, gold:20, hire2:2000, hire3:6000, hire4:10000,
+    lightGold:0, troopGold:6, eliteGold:14, chiefGold:160, chainGold:7, chainOil:4, chiefOil:50,
     xpBase:18, xpStep:9, xpCurve:1.85,
-    levelHp:14, levelPower:.065, levelReach:.8, levelArea:1.2,
-    weaponCostBase:45, weaponCostStep:52, skillCostBase:40, skillCostStep:42,
-    critPower:1.5, outgoing:1, incoming:.82, dashTime:4, dashRange:58, revive:6,
-    initialQi:50, passiveQi:2, attackQi:2.5, breakQi:22, lightQi:1, troopQi:4, chiefQi:40,
+    levelHp:16, levelPower:.08, levelReach:.8, levelArea:1.2,
+    weaponCostBase:120, weaponCostStep:110, skillCostBase:150, skillCostStep:140,
+    critPower:1.5, outgoing:1, incoming:1, dashTime:4, dashRange:58, revive:6,
+    initialQi:0, passiveQi:2, attackQi:2.5, breakQi:22, lightQi:1, troopQi:4, chiefQi:40,
     bossPeriod:50, troopPause:10, dockTime:3.6, flagRadius:42,
     phase2:67, phase3:33, phaseHaste:15, breakTime:1.45,
   };
@@ -38,7 +38,19 @@
   ];
   const weaponTierOf = level => level >= 6 ? 3 : level >= 4 ? 2 : level >= 2 ? 1 : 0;
   const MAX_WEAPON_LEVEL = 6;
-  const MAX_SKILL_RANK = 5;
+  // 研习和免费武学点共用个人等级要求，存银再多也要逐步解锁。
+  const skillLevels = [1, 2, 4, 6, 8];
+  const MAX_SKILL_RANK = skillLevels.length;
+  const BREAKTHROUGH_GAP = 4;
+  // 同一式可由武学或神兵施展。用招式槽位匹配，星图改变招名后仍保留研习进度。
+  const breakthroughs = {
+    wudang: { name:'七星剑雨', slot:0, weapon:'sevenstar', tip:'七柄飞剑分头追敌，穿甲刻印。只剩一人时七剑齐落。' },
+    shaolin: { name:'金刚震岳', slot:2, weapon:'vajra', tip:'震碎身周敌人的护甲，震晕小兵并为自己加盾。防御越高，震伤越重。' },
+    tang: { name:'百蛊连爆', slot:1, weapon:'peacock', tip:'在至多三名敌人身上引发毒爆，叠两层毒。爆圈重叠可重复命中。' },
+    emei: { name:'莲华飞渡', slot:2, weapon:'yitian', tip:'引发花绽，治疗伤员，再散出三朵飞花弹射刻印。' },
+    beggar: { name:'三龙出海', slot:0, weapon:'dragon_staff', tip:'三道龙劲向前扇形贯穿，击退沿途敌人。贴身可连中三掌。' },
+    spear: { name:'烈火焚原', slot:1, weapon:'sacred_order', tip:'长枪贯穿一线，叠两层圣火，落点留下持续灼烧的火海。' },
+  };
 
   const weaponCatalog = {
     wudang: {
@@ -215,9 +227,9 @@
       summary:'自动炮台、拒马火海与工事超载阵地流派' },
     { id:'wealth', name:'金银富甲', short:'富甲', color:'#ffe052',
       t2:2, t4:4,
-      desc2:'击败敌军银两 +35%，刷装备/武功/奇遇/锻造消耗再降 15%！',
+      desc2:'击败掉银 +20%，刷装备、武功、奇遇与锻造花费降低 15%。',
       desc4:'解锁【一掷千金】：每次施放技能额外向敌群抛射金镖暴雨（每存 100 两 +12% 伤害）！',
-      summary:'滚雪球暴富、无限刷宝与以钱砸人神豪流派' },
+      summary:'储备银两、降低开销，以金镖强化输出' },
     { id:'spirit', name:'真气天罡', short:'天罡', color:'#6ef0e0',
       t2:2, t4:4,
       desc2:'全队基础回气 +30%，合招与绝技范围扩大 20%，绝技威力 +18%！',
@@ -275,7 +287,7 @@
       perStar:{ area:3, guard:1 }, perText:'每星范围 +3%、防御 +1、全队工事威力频率 +5%',
       star5Tip:'所在支脉 ≥5 星：每 3 次普攻召出 1 枚追踪神机火雷轰炸敌群！' },
     { id:'gem_gold',    name:'聚宝黄珠', tag:'wealth',     color:'#ffe052', cost:155,
-      perStar:{ power:3 }, perText:'每星威力 +3%、击败掉银 +8%',
+      perStar:{ power:3 }, perText:'每星威力 +3%、击败掉银 +3%',
       star5Tip:'所在支脉 ≥5 星：击败敌军 20% 概率向周围爆射 2 枚穿刺金镖！' },
     { id:'gem_qi',      name:'混元苍珠', tag:'spirit',     color:'#6ef0e0', cost:155,
       perStar:{ spirit:8, force:9 }, perText:'每星回气 +8%、绝技威力 +9%',
@@ -289,7 +301,7 @@
     { id:'plague_siege',    name:'焚城毒焰', pair:['plaguefire','siege'], color:'#ff8e52',
       tip:'城关工事与连弩傀儡命中必叠 2 层剧毒与 2 层圣火，30% 留下毒火焦土！' },
     { id:'gold_assassin',   name:'暗金刺客', pair:['assassin','wealth'], color:'#ffcf6e',
-      tip:'会心暴击与斩杀额外掠夺 6 两赏银；每存 200 两会心伤害额外 +12%（上限 +150%）！' },
+      tip:'会心或斩杀掠夺 2 两，全队每 3 秒一次。每存 200 两会心伤害 +12%（上限 +150%）。' },
     { id:'aegis_spirit',    name:'圣盾天罡', pair:['fortress','spirit'], color:'#78f2de',
       tip:'护盾吸收伤害的 50% 转化为全队真气；施放绝技瞬间为全队刷满 25% 气血护盾！' },
     { id:'frostfire_lotus', name:'冰火剑莲', pair:['barrage','plaguefire'], color:'#ff9cd6',
@@ -481,7 +493,7 @@
         scaling:{ stat:'spirit', factor:.008, text:'真气获取' },
         growth:{ power:.22, cd:.09, area:.1 },
         synergy:'联动【剑印】：引爆剑印返还真气与冷却',
-        r3:'护盾增至 20%，引爆额外回气', r5:'引爆剑印同时在原地落下一柄重剑',
+        r3:'护盾额外增加 6 个百分点，引爆额外回气', r5:'引爆剑印同时在原地落下一柄重剑',
       }),
       finisher('array','spot',58,25,0,{
         scaling:{ stat:'spirit', factor:.01, text:'真气获取' },
@@ -734,6 +746,7 @@
   function chart(hero, index) {
     hero.skills = techniques[hero.id];
     hero.weapons = weaponCatalog[hero.id];
+    hero.breakthrough = breakthroughs[hero.id];
     for (const item of hero.skills) {
       if (skillPower[item.id]) item.power = skillPower[item.id];
       if (item.id === 'yin') item.shield = 14;
@@ -840,9 +853,11 @@
     return paths[hero.id][plan].split(' ').map(key => hero.nodes.find(n => n.id !== 0 && (n.skill === key || n.name === key)));
   }
   const limit = 18;
+  const insightPoints = (h, extra = 0) => Math.min(limit, h.level) + extra;
   const MAX_EXTRA_INSIGHT = 8;
   const insightCosts = [220, 340, 480, 650, 850, 1080, 1350, 1650];
   const insightCost = bought => insightCosts[bought] || 0;
+  const SWITCH_WEAPON_COST = 20;
   const FUSE_WEAPON_COST = 550;
   const DUAL_LINK_COST = 680;
   const MAX_LINK_RANK = 5;
@@ -853,7 +868,7 @@
   const lampUpgradeCost = lv => lampUpgradeCosts[lv] || 0;
   const reviveBuyCost = n => 60 + n * 25;
   const qiBuyCost = n => 90 + n * 35;
-  const bountyStake = done => 150 + done * 35;
+  const bountyStake = done => 100 + Math.min(5, done) * 20;
   const shopRefreshCost = n => 50 + n * 25;
   const cargoRerollCost = n => 60 + n * 60;
   const CARGO_EXTRA_COST = 260;
@@ -891,7 +906,7 @@
     { id:'vitality',   name:'生生', tag:'fortress', tip:'治疗与护盾效率 +30%，溢出治疗化作光弹打击敌人。' },
     { id:'execute_edge', name:'绝影', tag:'assassin', tip:'对满血(>80%)或残血(<30%)敌军必暴击且增伤 35%（绝世 50%）。' },
     { id:'craftsman',  name:'巧工', tag:'siege', tip:'自身每施放 2 次技能，使全场已建工事立即额外齐射一次！' },
-    { id:'fortune',    name:'招财', tag:'wealth', tip:'击败普通兵额外 +3 两、精英 +10 两；存银越高暴击越高（最高 +25%）。' },
+    { id:'fortune',    name:'招财', tag:'wealth', tip:'击败普通兵额外 +1 两、精英和首领 +2 两。存银越高会心越高（最高 +25%）。' },
     { id:'return_qi',  name:'归元', tag:'spirit', tip:'施放绝技后 4 秒威力 +35%，并立即返还 20 点真气（绝世 28 点）。' },
   ];
   const gearRollCost = n => 30 + Math.min(8, n) * 10;
@@ -986,13 +1001,13 @@
       tip:'每重威力 +12%、穿透 +14%；全队普攻 22% 概率施加剧毒与 2 秒破甲！' },
     { id:'zhemei', name:'天山折梅手', tier:'秘传', cost:160, color:'#ffd46e', tags:['wealth','assassin'],
       mods:{ speed:14, crit:7, ward:14 },
-      tip:'每重攻速 +14%、会心 +7%；每次会心有 25% 概率从敌人身上摘取 3×重数 两银两！' },
+      tip:'每重攻速 +14%、会心 +7%。会心时有 25% 概率摘取等同重数的银两，全队每 3 秒至多一次。' },
     { id:'mozi', name:'墨子兼爱剑', tier:'绝世', cost:180, color:'#80e5b8', tags:['siege','wealth'],
       mods:{ guard:3, reach:3, area:12 },
       tip:'每重防御 +3、射程 +3、范围 +12%；城关工事伤害与频率额外提高 18%×重数！' },
   ];
   const martialRollCost = n => 40 + Math.min(8, n) * 12;
-  const martialBuyCost = (def, rank = 0, discount = 1) => Math.round(def.cost * (1 + rank * .35) * discount);
+  const martialBuyCost = (def, rank = 0, discount = 1) => Math.round(def.cost * (1 + rank * .7) * discount);
   function rollMartialShop(owned = {}, exclude = []) {
     const available = martialCatalog.filter(m => (owned[m.id] || 0) < MAX_MARTIAL_RANK).map(m => m.id);
     const fresh = available.filter(id => !exclude.includes(id));
@@ -1047,7 +1062,7 @@
       id:'secret_pavilion', title:'残碑悟道', tag:'武学宗师', color:'#d594ff',
       desc:'箭雨击落城砖，墙内竟藏着前朝大宗师留下的武学残碑，字迹龙飞凤舞。',
       choices:[
-        { label:'拓印招式真解', risk:'武学点', desc:'全队每位侠客立刻获得武学点 +1，免费升阶门派技能！' },
+        { label:'拓印招式真解', risk:'武学点', desc:'全队每人获得 1 点武学点，达到对应等级后可在兵甲中手动研习。' },
         { label:'参悟身法秘奥', risk:'稳健', desc:'全队永久身法移速 +15%、踏风调息 -12%、技能调息 -6%。' },
       ],
     },
@@ -1146,8 +1161,8 @@
 
   // 江湖行商遗物（28 件，全部带有流派印记，改变招式运转的核心遗物每局唯一）。
   const relicCatalog = [
-    { id:'abacus', name:'金算盘', tag:'经济滚雪球', cost:160, color:'#ffd24d', tags:['wealth'],
-      tip:'每持有 500 两存款全队威力 +6%（最高 +36%）；击败敌人额外 +1 两。' },
+    { id:'abacus', name:'金算盘', tag:'积银增威', cost:160, color:'#ffd24d', unique:true, tags:['wealth'],
+      tip:'每存 500 两全队威力 +6%（最高 +36%），击败掉银 +20%。' },
     { id:'fire_gourd', name:'火油葫芦', tag:'全队灼烧', cost:180, color:'#ff7d38', tags:['plaguefire'],
       tip:'全队普攻与技能 30% 概率点燃目标 2 秒；对燃烧敌人伤害提高 15%。' },
     { id:'jade_pendant', name:'吸星玉佩', tag:'极速回气', cost:190, color:'#7ce3e4', tags:['spirit'],
@@ -1200,14 +1215,14 @@
     { id:'fire_cart', name:'火龙出水车', tag:'城头火炮', cost:205, color:'#ff7442', unique:true, tags:['siege','plaguefire'],
       tip:'每 5 秒从雁回关城头齐射 5 枚火龙火箭轰炸敌阵，并在落点留 3 秒灼烧焦土！' },
     { id:'treasure_basin', name:'聚宝铜盆', tag:'存银生息', cost:170, color:'#ffe052', unique:true, tags:['wealth'],
-      tip:'每过 20 秒按存银的 8% 产生红利（单次最高 +140 两）；每次刷新商店/刷装/刷武功返还 15 两！' },
+      tip:'每 20 秒获得存银的 3%（最多 35 两）。刷新行商、装备或武功返还 5 两。' },
     { id:'tiangang_stone', name:'天罡共鸣石', tag:'绝技幻影', cost:200, color:'#6ef0e0', unique:true, star:'force', tags:['spirit','barrage'],
       tip:'任意侠客施放绝技时，额外召出 1 道随机门派大招虚影余波（天剑/金掌/毒针/火浪）协同轰炸！' },
     // ========== 六件高风险高收益「黑市禁宝」（伴随代价但收益逆天，每局唯一） ==========
     { id:'cursed_blade', name:'血契魔刃', tag:'黑市禁宝', cost:155, color:'#ff4d6d', unique:true, cursed:true, tags:['assassin','plaguefire'],
       tip:'【禁宝】代价：全队气血上限 -20%。收益：全队威力 +45%、会心 +15%、击败回血 +6！' },
     { id:'greed_box', name:'贪婪魔匣', tag:'黑市禁宝', cost:145, color:'#ffaa33', unique:true, cursed:true, tags:['wealth'],
-      tip:'【禁宝】代价：敌军移速 +15%、伤害 +12%。收益：全图击杀掉银与首领赏金翻倍（+100%）！' },
+      tip:'【禁宝】代价：敌军移速 +15%、伤害 +12%。收益：击败掉银 +40%。' },
     { id:'thunder_shackle', name:'狂雷枷锁', tag:'黑市禁宝', cost:150, color:'#a87bff', unique:true, cursed:true, tags:['thunder','spirit'],
       tip:'【禁宝】代价：全队普攻间隔延长 30%。收益：小技能与绝技威力 +55%、全队调息 -18%！' },
     { id:'lone_banner', name:'孤城绝旗', tag:'黑市禁宝', cost:150, color:'#ff7f50', unique:true, cursed:true, tags:['fortress','siege'],
@@ -1215,7 +1230,7 @@
     { id:'gu_altar', name:'万蛊血坛', tag:'黑市禁宝', cost:155, color:'#e056fd', unique:true, cursed:true, tags:['plaguefire','barrage'],
       tip:'【禁宝】代价：自然与脱战回血归零。收益：场上每名带毒/火敌军给全队 +4% 威力（至多 +80%）与 +3% 攻速（至多 +60%）！' },
     { id:'war_drum_oath', name:'破釜战鼓', tag:'黑市禁宝', cost:150, color:'#ff6b6b', unique:true, cursed:true, tags:['spirit','assassin'],
-      tip:'【禁宝】代价：护盾获取减半。收益：首领军令状赏金升至 3.5 倍、对精英首领增伤 +45%、首领登场全队立满真气！' },
+      tip:'【禁宝】代价：护盾获取减半。收益：军令状连本带利返还 2 倍、对精英首领增伤 +45%、首领登场全队立满真气！' },
   ];
 
   const hasWeapon = (p, id) => p.weaponId === id || p.weaponSubId === id;
@@ -1298,7 +1313,7 @@
           }
           if (gid === 'gem_fire') p.gemBurnMul += cnt * .12;
           if (gid === 'gem_siege') p.gemSiegeBonus += cnt * .05;
-          if (gid === 'gem_gold') p.gemGoldBonus += cnt * .08;
+          if (gid === 'gem_gold') p.gemGoldBonus += cnt * 3;
         }
         if (cnt >= 5) {
           p.gem5[gid] = true;
@@ -1401,7 +1416,9 @@
     const g = s.growth || { power: .22, cd: .07, area: .06 };
     const areaGrowth = Math.min(.065, g.area || .06);
     const powGrowth = Math.min(.28, (g.power || .22) + .04);
-    const rawArea = (p.areaScale || 1) * (1 + lv * areaGrowth) * (1 + bonusArea);
+    // 低阶小招要贴近或聚怪才能打满，三阶恢复完整覆盖。绝技仍可用来救场。
+    const reachFactor = slot === 3 ? 1 : Math.min(1, .84 + .08 * lv);
+    const rawArea = (p.areaScale || 1) * (1 + lv * areaGrowth) * (1 + bonusArea) * reachFactor;
     const areaMul = rawArea <= 1.65 ? rawArea : 1.65 + (rawArea - 1.65) * .55;
     const statVal = s.scaling ? (p[s.scaling.stat] || 0) : 0;
     const scalingBonus = s.scaling ? statVal * s.scaling.factor * .95 : 0;
@@ -1412,7 +1429,8 @@
     const radius = s.radius ? Number(Math.min(54, s.radius * areaMul).toFixed(1)) : 0;
     const arc = s.arc ? Number(Math.min(Math.PI * .72, s.arc * (1 + lv * .03)).toFixed(3)) : 0;
     const heal = s.heal ? Number((s.heal * (1 + lv * .13) * (hasWeapon(p, 'sunwheel') ? 1.3 : 1)).toFixed(1)) : 0;
-    const shield = s.shield ? Number((s.shield * (1 + lv * .11) * (hasWeapon(p, 'sunwheel') ? 1.3 : 1)).toFixed(1)) : 0;
+    const shieldBonus = s.id === 'yin' && lv >= 2 ? 6 : 0;
+    const shield = s.shield ? Number((s.shield * (1 + lv * .11) * (hasWeapon(p, 'sunwheel') ? 1.3 : 1) + shieldBonus).toFixed(1)) : 0;
     const oil = s.oil ? Math.round(s.oil * (1 + lv * .12) + (lv >= 2 ? 25 : 0)) : 0;
     return { ...s, rank: lv + 1, power, basePower, scalingBonus, cooldown, reach, radius, arc, heal, shield, oil, areaMul };
   }
@@ -1422,9 +1440,9 @@
 
   globalThis.ChangMing = {
     heroes, route, connected, attributes, skillSpec, activeStyle, recommend, priorities, plans, manual, defaultPlan, limit,
-    balance, bonuses, stats, describe, refreshChart, weaponTiers, weaponTierOf, weaponCost, skillCost, hasWeapon,
-    MAX_WEAPON_LEVEL, MAX_SKILL_RANK, MAX_EXTRA_INSIGHT, MAX_LINK_RANK, MAX_MARTIAL_RANK, isRanged,
-    fortDefs, relicCatalog, insightCost, FUSE_WEAPON_COST, DUAL_LINK_COST, linkUpgradeCost,
+    balance, bonuses, stats, describe, refreshChart, weaponTiers, weaponTierOf, weaponCost, skillCost, skillLevels, insightPoints, hasWeapon,
+    MAX_WEAPON_LEVEL, MAX_SKILL_RANK, BREAKTHROUGH_GAP, MAX_EXTRA_INSIGHT, MAX_LINK_RANK, MAX_MARTIAL_RANK, isRanged,
+    fortDefs, relicCatalog, insightCost, SWITCH_WEAPON_COST, FUSE_WEAPON_COST, DUAL_LINK_COST, linkUpgradeCost,
     oilBuyCost, lampUpgradeCost, reviveBuyCost, qiBuyCost, bountyStake, shopRefreshCost, cargoRerollCost, CARGO_EXTRA_COST,
     gearRarities, gearEffects, gearRollCost, rollGearItem, rollGearShop,
     martialCatalog, martialRollCost, martialBuyCost, rollMartialShop,
@@ -1560,7 +1578,7 @@
   const guardState = () => ({ parryEnd:-1, parryReady:0, parryHit:false, focusEnd:0,
     parries:0, parryBlock:0, parryQi:0 });
   const member = (index, slot, anchorX = DEFAULT_ANCHOR_X) => ({
-    index, ...stand(slot, anchorX), hp: CM.heroes[index].base[0], qi: balance.initialQi,
+    index, level: 1, xp: 0, ...stand(slot, anchorX), hp: CM.heroes[index].base[0], qi: balance.initialQi,
     hit: -10, walk: 0, left: false, ready: 0, invuln: 0, revive: 0, dashAt: 0, pursuit: null, swings: 0, hits: 0,
     action: '', strikeAt: 0, span: 0,
     fast: 0, charged: false, pose: -1, plan: CM.defaultPlan(CM.heroes[index]), learned: [], keystone: '',
@@ -1580,16 +1598,17 @@
   };
   const troop = (name, hp, attack, speed, reach, period, armor = 0, aggro = 44) => ({ name, hp, attack, speed, reach, period, armor, aggro });
   const foes = [
-    troop('弯刀兵', 35, 17, 8, 9, 1.65, 0, 38), troop('快刀骑', 43, 22, 15, 10, 1.55),
-    troop('铁面卫', 124, 32, 7, 11, 2, 30, 42), troop('火弩手', 54, 23, 8, 36, 2.6, 0, 58), troop('战鼓使', 95, 25, 9, 12, 1.8, 15),
-    troop('断旗校尉', 420, 40, 9, 14, 2), troop('逐风使', 480, 36, 15, 15, 1.55),
-    troop('玄甲将', 635, 49, 8, 14, 2.2, 30), troop('烽镝侯', 570, 43, 9, 36, 2.1),
-    troop('双影客', 670, 43, 12, 14, 1.5), troop('朔夜王', 850, 55, 11, 16, 1.7, 18),
+    troop('弯刀兵', 42, 20, 9, 11, 1.45, 0, 40), troop('快刀骑', 51, 26, 17, 13, 1.35),
+    troop('铁面卫', 146, 36, 8, 13, 1.8, 30, 44), troop('火弩手', 63, 26, 9, 46, 2.1, 0, 64), troop('战鼓使', 116, 29, 10, 14, 1.6, 15),
+    troop('断旗校尉', 470, 50, 10, 16, 1.7), troop('逐风使', 540, 45, 16, 17, 1.35),
+    troop('玄甲将', 700, 60, 9, 16, 1.9, 30), troop('烽镝侯', 640, 53, 10, 44, 1.8),
+    troop('双影客', 750, 54, 13, 16, 1.3), troop('朔夜王', 950, 68, 12, 18, 1.5, 18),
   ];
-  // 难度曲线：难度 1 友好入门，中后期及高难显著增加兵潮韧性与首领威压，凸显亲自守城与构筑价值。
+  // 快刀骑能在第一波弯刀兵抵达时追上队伍。铁面卫初登场时带一名侧翼火弩手。
+  const debuts = [[5, 1], [15, 3], [23, 2], [36, 4]];
   const difficultyAnchors = [
-    { health:.85, damage:.75, pace:.85, speed:.92, bossHealth:1.4, rest:4.6 },
-    { health:1.25, damage:1.1, pace:1.05, speed:1.02, bossHealth:2.1, rest:3.5 },
+    { health:.85, damage:.9, pace:.85, speed:.92, bossHealth:1.4, rest:4 },
+    { health:1.25, damage:1.1, pace:1.05, speed:1.02, bossHealth:2.1, rest:3.2 },
     { health:1.75, damage:1.38, pace:1.3, speed:1.15, bossHealth:2.8, rest:2.75 },
     { health:2.45, damage:1.7, pace:1.6, speed:1.28, bossHealth:3.8, rest:2.05 },
   ];
@@ -1609,7 +1628,7 @@
   }
   const difficulties = difficultyCurve(difficultyAnchors);
   const difficultyOf = id => difficulties.find(d => d.id === id) || difficulties[0];
-  const moveInfo = (id, name, windup, power, hint) => ({ id, name, windup: Number((windup + .55).toFixed(2)), power, hint });
+  const moveInfo = (id, name, windup, power, hint) => ({ id, name, windup: Number((windup + .15).toFixed(2)), power, hint });
   const chiefMoves = [
     [
       moveInfo('banner', '竖旗号令', 2.1, 1.35, '点名震地，军旗鼓舞周围小兵'),
@@ -1664,6 +1683,7 @@
     ? lineDist(area.from, area.to, p) <= area.radius
     : dist(area.to, p) <= area.radius;
   const STEP = 1 / 30;
+  const windupTicks = foe => foe.boss ? 12 : 6;
   const ROUND_TICKS = 12 * 60 * 30;
   const CONTACT = .34;
   // 减缓英雄升级速度：前期平缓递进，10-12 分钟达到满构筑，避免开局迅速满级。
@@ -1769,7 +1789,7 @@
       this.difficulty = difficultyOf(saved ? saved.difficulty : difficulty);
       const startAnchor = clamp(Number.isFinite(anchorX) ? anchorX : DEFAULT_ANCHOR_X, ANCHOR_MIN_X, ANCHOR_MAX_X);
       this.s = saved || {
-        active: 0, team: [member(index, 0, startAnchor)], tick: 0, kills: 0, bosses: 0, serial: 0, level: 1, xp: 0, oil: balance.oil,
+        active: 0, team: [member(index, 0, startAnchor)], tick: 0, kills: 0, bosses: 0, serial: 0, oil: balance.oil,
         anchorX: startAnchor,
         spawnAt: 1, troopsResumeAt: 0, escort: false, bossAt: balance.bossPeriod, chiefIndex: 0, bossY: entryY(),
         enemies: [], debuts: 0, gold: balance.gold, forgeStones: 0, extraInsight: 0,
@@ -1780,7 +1800,7 @@
         gearShop: CM.rollGearShop(1, 0), gearRolls: 0,
         martials: {}, martialShop: CM.rollMartialShop(), martialRolls: 0,
         adventure: null, adventuresDone: 0, adventureMods: {}, adventureLog: [], lastAdventureId: '',
-        gadgets: { bomb: 1, frost: 0, wine: 0, array: 0 }, gadgetReady: {},
+        gadgets: { bomb: 0, frost: 0, wine: 0, array: 0 }, gadgetReady: {},
         frostBoostUntil: 0, wineBoostUntil: 0, phantoms: [],
         turretAt: 0, overdriveAt: 12, overdriveUntil: 0, interestAt: 20, fireCartAt: 5, mohistMineAt: 4.5,
         barrageHits: 0, barrageBuffStacks: 0, barrageBuffUntil: 0, thunderCount: 0, swordBoxSwings: 0,
@@ -1793,6 +1813,13 @@
         links: duos.map(() => ({ damage: 0, kills: 0, absorbed: 0 })),
       };
       const s = this.s;
+      // 旧局只在续守时拆分已有修为，后续招募一律使用 member 的初始值。
+      for (const h of s.team) {
+        h.level ??= s.level ?? 1;
+        h.xp ??= s.xp ?? 0;
+      }
+      delete s.level;
+      delete s.xp;
       s.difficulty = this.difficulty.id;
       delete s.lamps;
       delete s.lampAt;
@@ -1816,7 +1843,7 @@
       s.fusionProcs ??= {};
       s.loneBannerAt ??= 10;
       s.overdriveThunderAt ??= 0;
-      if (!Array.isArray(s.gearShop) || !s.gearShop.length) s.gearShop = CM.rollGearShop(s.level || 1, s.gearRolls || 0);
+      if (!Array.isArray(s.gearShop) || !s.gearShop.length) s.gearShop = CM.rollGearShop(s.team[0].level, s.gearRolls || 0);
       s.gearRolls ??= 0;
       s.martials ??= {};
       if (!Array.isArray(s.martialShop) || !s.martialShop.length) s.martialShop = CM.rollMartialShop(s.martials);
@@ -1826,7 +1853,7 @@
       s.adventureMods ??= {};
       s.adventureLog ??= [];
       s.lastAdventureId ??= '';
-      s.gadgets ??= { bomb: 1, frost: 0, wine: 0, array: 0 };
+      s.gadgets ??= { bomb: 0, frost: 0, wine: 0, array: 0 };
       s.gadgetReady ??= {};
       s.frostBoostUntil ??= 0;
       s.wineBoostUntil ??= 0;
@@ -1882,7 +1909,7 @@
         this.h.plan = opening;
         this.h.schoolStyle = preferred;
         this.h.keystone = CM.keystoneCatalog.some(k => k.id === openingKeystone) ? openingKeystone : '';
-        this.h.learned = CM.recommend(CM.heroes[index], this.points, opening, [], preferred);
+        this.h.learned = CM.recommend(CM.heroes[index], this.pointsFor(this.h), opening, [], preferred);
       }
       this.synergies = {};
       this.fusions = {};
@@ -2027,7 +2054,7 @@
       const s = this.s;
       const hero = CM.heroes[h.index];
       const p = CM.attributes(
-        hero, h.learned, s.level,
+        hero, h.learned, h.level,
         h.weaponLevel || 0, h.weaponPath ?? -1, h.weaponSubPath ?? -1,
         h.gear || null, s.martials || null, s.adventureMods || null,
         h.keystone || '', s.team.length, this.synergies,
@@ -2056,7 +2083,7 @@
       if (bloodBonus) p.atk = Math.max(1, Math.round(p.atk * (1 + bloodBonus / 100)));
       return p;
     }
-    skillInfo(slot, h = this.h) {
+    skillInfo(slot, h = this.h, rank = h.skillRanks[slot]) {
       const idx = this.s.team.indexOf(h);
       const p = this.stats[idx] || this.attributes(h);
       const hero = CM.heroes[h.index];
@@ -2066,7 +2093,7 @@
       if (hero.id === 'emei' && CM.hasWeapon(p, 'jadeflute') && slot === 2) bonusArea += .25;
       if (hero.id === 'beggar' && slot === 3) bonusArea += (h.passive || 0) * .06;
       if (hero.id === 'spear' && CM.hasWeapon(p, 'crimson_spear') && h.charged) bonusArea += .3;
-      const spec = CM.skillSpec(hero, slot, p, h.skillRanks?.[slot] || 1, bonusArea);
+      const spec = CM.skillSpec(hero, slot, p, rank, bonusArea);
       const style = p.schoolStyle;
       const allyAim = () => this.s.team.reduce((reach, ally) => live(ally) ? Math.max(reach, dist(h, ally)) : reach, 28);
       if (style?.id === 'dragon_spot' && slot === 0) {
@@ -2138,17 +2165,14 @@
       } else return false;
       const oldMax = this.stats[slot].max;
       h.weaponLevel++;
-      if (h.weaponLevel >= 2 && h.weaponPath < 0) {
-        h.weaponPath = Math.min(2, h.plan === CM.manual ? 0 : h.plan);
-      }
       this.stats[slot] = this.attributes(h);
       if (live(h)) h.hp = Math.min(this.stats[slot].max, h.hp * this.stats[slot].max / oldMax);
       return true;
     }
     chooseWeapon(slot, pathIndex) {
       const h = this.s.team[slot];
-      if (!h || h.weaponLevel < 2 || pathIndex < 0 || pathIndex > 2 || h.weaponPath === pathIndex) return false;
-      const fee = h.weaponPath < 0 ? 0 : 20;
+      if (!h || h.weaponLevel < 2 || !Number.isInteger(pathIndex) || pathIndex < 0 || pathIndex > 2 || h.weaponPath === pathIndex) return false;
+      const fee = h.weaponPath < 0 ? 0 : CM.SWITCH_WEAPON_COST;
       if (this.s.gold < fee) return false;
       this.s.gold -= fee;
       const oldMax = this.stats[slot].max;
@@ -2161,7 +2185,8 @@
     // 神兵双魂融合：满 +6 觉醒后花重金融合第二把门派神兵！
     fuseWeapon(slot, subIndex) {
       const h = this.s.team[slot];
-      if (!h || h.weaponLevel < CM.MAX_WEAPON_LEVEL || subIndex < 0 || subIndex > 2 || subIndex === h.weaponPath || h.weaponSubPath === subIndex) return false;
+      if (!h || h.weaponPath < 0 || h.weaponLevel < CM.MAX_WEAPON_LEVEL || !Number.isInteger(subIndex) ||
+          subIndex < 0 || subIndex > 2 || subIndex === h.weaponPath || h.weaponSubPath === subIndex) return false;
       const cost = Math.round(CM.FUSE_WEAPON_COST * this.forgeDiscount);
       if (this.s.gold < cost) return false;
       this.s.gold -= cost;
@@ -2172,20 +2197,23 @@
       this.emit('synergy', pos(h), '神兵双魂融合', '#ffd14c');
       return true;
     }
-    // 技能研习升阶（优先消耗免费武学点，不足则消耗享折扣后的银两）
-    upgradeSkill(slot, skillSlot) {
+    skillUpgrade(slot, skillSlot) {
       const h = this.s.team[slot];
-      if (!h || skillSlot < 0 || skillSlot > 3) return false;
-      const rank = h.skillRanks[skillSlot] || 1;
-      if (rank >= CM.MAX_SKILL_RANK) return false;
-      if (h.skillPoints > 0) {
-        h.skillPoints--;
-      } else {
-        const cost = CM.skillCost(rank, this.forgeDiscount);
-        if (this.s.gold < cost) return false;
-        this.s.gold -= cost;
-      }
-      h.skillRanks[skillSlot] = rank + 1;
+      if (!h || !Number.isInteger(skillSlot) || skillSlot < 0 || skillSlot >= h.skillRanks.length) return null;
+      const rank = h.skillRanks[skillSlot];
+      if (rank >= CM.MAX_SKILL_RANK) return null;
+      const required = CM.skillLevels[rank];
+      const free = h.skillPoints > 0;
+      const cost = free ? 0 : CM.skillCost(rank, this.forgeDiscount);
+      return { required, free, cost, ready: h.level >= required && this.s.gold >= cost };
+    }
+    upgradeSkill(slot, skillSlot) {
+      const offer = this.skillUpgrade(slot, skillSlot);
+      if (!offer?.ready) return false;
+      const h = this.s.team[slot];
+      if (offer.free) h.skillPoints--;
+      else this.s.gold -= offer.cost;
+      h.skillRanks[skillSlot]++;
       return true;
     }
     // 星座「顿悟」：花费递增银两为全队突破悟性上限（最多 +8 点，达 26 点）
@@ -2313,7 +2341,7 @@
       const s = this.s, cost = Math.round(CM.shopRefreshCost(s.shopRefreshes || 0) * this.shopDiscount);
       if (s.gold < cost) return false;
       s.gold -= cost;
-      if (this.relicCount('treasure_basin')) s.gold += 15;
+      if (this.relicCount('treasure_basin')) s.gold += 5;
       s.shopRefreshes = (s.shopRefreshes || 0) + 1;
       s.shop = rollShopRelics(s.relics, s.shop);
       return true;
@@ -2406,9 +2434,9 @@
       const s = this.s, cost = Math.round(CM.gearRollCost(s.gearRolls || 0) * this.shopDiscount);
       if (s.gold < cost) return false;
       s.gold -= cost;
-      if (this.relicCount('treasure_basin')) s.gold += 15;
+      if (this.relicCount('treasure_basin')) s.gold += 5;
       s.gearRolls = (s.gearRolls || 0) + 1;
-      s.gearShop = CM.rollGearShop(s.level, s.gearRolls);
+      s.gearShop = CM.rollGearShop(s.team[0].level, s.gearRolls);
       return true;
     }
     buyGear(slot, offerIdx) {
@@ -2419,8 +2447,9 @@
       s.gold -= price;
       const refund = h.gear ? Math.round(h.gear.price * .5) : 0;
       if (refund) s.gold += refund;
-      h.gear = { ...item, mods: { ...item.mods }, tags: item.tags ? item.tags.slice() : [] };
-      s.gearShop[offerIdx] = CM.rollGearItem(s.level, s.gearRolls || 0, 0);
+      // 折价换装按实付银两计算，避免折扣叠加后换装反而赚钱。
+      h.gear = { ...item, price, mods: { ...item.mods }, tags: item.tags ? item.tags.slice() : [] };
+      s.gearShop[offerIdx] = CM.rollGearItem(s.team[0].level, s.gearRolls || 0, 0);
       this.recalcTeam(true);
       this.emit('synergy', pos(h), '换装 · ' + item.label + item.name, item.color);
       return { ok: true, item, refund };
@@ -2430,7 +2459,7 @@
       const s = this.s, cost = Math.round(CM.martialRollCost(s.martialRolls || 0) * this.shopDiscount);
       if (s.gold < cost) return false;
       s.gold -= cost;
-      if (this.relicCount('treasure_basin')) s.gold += 15;
+      if (this.relicCount('treasure_basin')) s.gold += 5;
       s.martialRolls = (s.martialRolls || 0) + 1;
       s.martialShop = CM.rollMartialShop(s.martials, s.martialShop);
       return true;
@@ -2460,20 +2489,30 @@
       }
       this.recalcTeam(true);
     }
-    grantExperience(amount) {
-      const s = this.s;
-      s.xp += Math.max(1, Math.round(amount));
-      while (s.xp >= need(s.level)) {
-        s.xp -= need(s.level++);
-        const grantSkillPt = s.level % 2 === 0;
-        s.team.forEach((ally, slot) => {
-          if (grantSkillPt) {
-            ally.skillPoints = (ally.skillPoints || 0) + 1;
-            this.autoSpendSkillPoint(ally);
-          }
-          this.update(ally.learned, slot, true);
-        });
-        this.emit('level', s.level, grantSkillPt);
+    grantSkillPoint(h) {
+      const remaining = h.skillRanks.reduce((sum, rank) => sum + CM.MAX_SKILL_RANK - rank, 0);
+      if (h.skillPoints < remaining) h.skillPoints++;
+    }
+    // 只分享入队以后的战果。奇遇的比例经验按各自下一级的需求计算。
+    grantExperience(amount, relative = false) {
+      if (!(amount > 0) || !Number.isFinite(amount)) return;
+      const gains = [];
+      this.s.team.forEach((h, slot) => {
+        h.xp += relative ? Math.ceil(need(h.level) * amount) : Math.round(amount);
+        if (h.xp < need(h.level)) return;
+        const before = this.stats[slot], points = h.skillPoints;
+        while (h.xp >= need(h.level)) {
+          h.xp -= need(h.level);
+          h.level++;
+          if (h.level % 2 === 0) this.grantSkillPoint(h);
+          this.update(h.learned, slot, true);
+        }
+        gains.push({ slot, before, points: h.skillPoints - points });
+      });
+      if (gains.length) {
+        // 有人点亮支脉时，其他人的羁绊属性也要同步生效。
+        this.recalcTeam();
+        this.emit('level', gains);
       }
     }
     rollAdventure() {
@@ -2503,7 +2542,7 @@
               s.extraInsight = (s.extraInsight || 0) + 1;
               s.team.forEach((ally, slot) => { if (ally.plan !== CM.manual) this.update(ally.learned, slot, true); });
             }
-            this.grantExperience(Math.ceil(need(s.level) * .6));
+            this.grantExperience(.6, true);
             summary = '得高人指点：全队悟性 +1 且修为大增！';
           } else if (choiceIdx === 1) {
             const cands = CM.martialCatalog.filter(m => (s.martials[m.id] || 0) < CM.MAX_MARTIAL_RANK);
@@ -2528,7 +2567,7 @@
             summary = '拔出古剑得玄铁 ×2！惊动 2 名铁面卫袭关！';
           } else if (choiceIdx === 1) {
             const minR = Math.random() < .42 ? 4 : 3;
-            const item = CM.rollGearItem(s.level + 2, (s.gearRolls || 0) + 5, minR);
+            const item = CM.rollGearItem(h.level + 2, (s.gearRolls || 0) + 5, minR);
             const refund = h.gear ? h.gear.price : 0;
             if (refund) s.gold += refund;
             h.gear = item;
@@ -2583,11 +2622,8 @@
           break;
         case 'secret_pavilion':
           if (choiceIdx === 0) {
-            s.team.forEach(ally => {
-              ally.skillPoints = (ally.skillPoints || 0) + 1;
-              this.autoSpendSkillPoint(ally);
-            });
-            summary = '拓印宗师残碑：全队每位侠客武学点 +1！';
+            s.team.forEach(ally => this.grantSkillPoint(ally));
+            summary = '拓印宗师残碑 · 武学点 +1，可在兵甲中手动研习。';
           } else {
             this.addAdventureMod({ stride: 15, haste: 12, cdr: 6 });
             summary = '参悟绝世身法：全队永久移速 +15%、踏风调息 -12%、技能调息 -6%！';
@@ -2597,9 +2633,9 @@
           if (choiceIdx === 0) {
             if (h.weaponLevel < CM.MAX_WEAPON_LEVEL) {
               h.weaponLevel++;
-              if (h.weaponLevel >= 2 && h.weaponPath < 0) h.weaponPath = Math.min(2, h.plan === CM.manual ? 0 : h.plan);
               this.recalcTeam(true);
               summary = '名匠开炉淬火：' + CM.heroes[h.index].name + '兵器直升 +' + h.weaponLevel + '！';
+              if (h.weaponLevel >= 2 && h.weaponPath < 0) summary += '按 W 免费择兵。';
             } else {
               this.addAdventureMod({ power: 16, reach: 3 });
               summary = '兵器已达 +6，转铸剑意：全队永久威力 +16%、射程 +3 格！';
@@ -2636,14 +2672,14 @@
             }
           } else {
             s.gold += 140;
-            this.grantExperience(Math.ceil(need(s.level) * .75));
+            this.grantExperience(.75, true);
             summary = '顺天应人：稳得 140 两银两且全队修为大增！';
           }
           break;
         case 'meteor_furnace':
           if (choiceIdx === 0) {
             const minR = Math.random() < .48 ? 4 : 3;
-            const item = CM.rollGearItem(s.level + 3, (s.gearRolls || 0) + 6, minR);
+            const item = CM.rollGearItem(h.level + 3, (s.gearRolls || 0) + 6, minR);
             const refund = h.gear ? h.gear.price : 0;
             if (refund) s.gold += refund;
             h.gear = item;
@@ -2843,10 +2879,11 @@
       this.emit('synergy', pos(h), '燃金聚气 · 真气满盈', '#ffeb70');
       return true;
     }
-    // 首领悬赏军令状：押注银两，26 秒内击退当前在场首领赢取 2.5 倍赏金 + 玄铁 + 全队满真气
+    // 在战况未定时立军令状，避免等首领只剩一击再押银。
     activeBossForBounty() {
-      return this.s.enemies.find(e => e.boss && live(e));
+      return this.s.enemies.find(e => e.boss && live(e) && e.hp >= e.max * .8);
     }
+    get bountyMultiplier() { return this.relicCount('war_drum_oath') ? 2 : 1.5; }
     canPlaceBounty() {
       const s = this.s, boss = this.activeBossForBounty();
       const stake = CM.bountyStake(s.bountiesWon || 0);
@@ -2856,7 +2893,7 @@
       if (!this.canPlaceBounty()) return false;
       const s = this.s, boss = this.activeBossForBounty();
       const stake = CM.bountyStake(s.bountiesWon || 0);
-      const mult = this.relicCount('war_drum_oath') ? 3.5 : 2.5;
+      const mult = this.bountyMultiplier;
       s.gold -= stake;
       s.bounty = {
         bossId: boss.id, bossName: foes[boss.kind].name, stake, mult,
@@ -2886,29 +2923,12 @@
       this.emit('message', '已解锁【万阵齐鸣】：队内全部 ' + pairCount + ' 组已凑齐合招同时生效、独立调息！');
       return true;
     }
-    autoSpendSkillPoint(h) {
-      if (h.plan === CM.manual || h.skillPoints <= 0) return;
-      // 有大点大，其次按门派核心连招技能升阶
-      const orderByPlan = [
-        [3, 0, 1, 2], // 横扫千军：主大招与核心输出
-        [3, 0, 2, 1], // 斩将夺旗：主大招与爆发/引爆
-        [3, 1, 2, 0], // 固若金汤：主大招与控场/护阵
-      ][h.plan] || [3, 0, 1, 2];
-      while (h.skillPoints > 0) {
-        const target = orderByPlan.find(i => (h.skillRanks[i] || 1) < CM.MAX_SKILL_RANK);
-        if (target === undefined) break;
-        h.skillPoints--;
-        h.skillRanks[target] = (h.skillRanks[target] || 1) + 1;
-      }
-    }
     recruit(index) {
       const s = this.s;
       if (!CM.heroes[index] || !s.oil || !this.fee || s.gold < this.fee || s.team.some(h => h.index === index)) return false;
       s.gold -= this.fee;
       const h = member(index, s.team.length, s.anchorX);
-      h.learned = CM.recommend(CM.heroes[index], this.points, h.plan);
-      h.skillPoints = Math.floor(s.level / 2);
-      this.autoSpendSkillPoint(h);
+      h.learned = CM.recommend(CM.heroes[index], this.pointsFor(h), h.plan);
       const p = this.attributes(h);
       h.hp = p.max;
       h.invuln = this.time + 2;
@@ -2925,7 +2945,7 @@
     get cleared() { return this.s.oil > 0 && this.s.tick >= ROUND_TICKS; }
     get ended() { return this.cleared || this.s.oil <= 0; }
     get remaining() { return Math.max(0, ROUND_TICKS - this.s.tick) * STEP; }
-    get points() { return Math.min(CM.limit, this.s.level) + (this.s.extraInsight || 0); }
+    pointsFor(h) { return CM.insightPoints(h, this.s.extraInsight); }
     get chief() { return 5 + this.s.chiefIndex % 6; }
     get duo() { return duos[this.s.link]; }
     get bookOffer() { return this.s.openingCache || this.s.cargo[0]; }
@@ -3498,7 +3518,7 @@
     }
     update(learned, slot = this.s.active, advance = false, plan = this.s.team[slot]?.plan, preferred = this.s.team[slot]?.schoolStyle, keystone = this.s.team[slot]?.keystone, gems = undefined) {
       const h = this.s.team[slot];
-      if (!h || !CM.plans[plan] || learned.length > this.points || !CM.connected(CM.heroes[h.index], learned)) return false;
+      if (!h || !CM.plans[plan] || learned.length > this.pointsFor(h) || !CM.connected(CM.heroes[h.index], learned)) return false;
       const old = this.stats[slot];
       const hero = CM.heroes[h.index];
       h.plan = plan;
@@ -3507,7 +3527,7 @@
       if (Array.isArray(gems) && gems.length === 3) {
         h.gems = gems.map(gid => (gid && this.s.starGems?.[gid] && CM.starGemCatalog.some(g => g.id === gid)) ? gid : '');
       }
-      h.learned = CM.recommend(hero, this.points, plan, learned, h.schoolStyle);
+      h.learned = CM.recommend(hero, this.pointsFor(h), plan, learned, h.schoolStyle);
       if (advance && h.learned.length > learned.length) {
         const node = hero.nodes[h.learned[learned.length]];
         if (node.skill) this.emit('text', pos(h), '悟得 · ' + node.name, '#ffed87');
@@ -3713,15 +3733,15 @@
     }
     spawn(kind, y = entryY()) {
       const def = foes[kind], t = this.time, boss = kind >= 5;
-      const partyScale = Math.max(1, this.s.team.length / 2);
-      // 随时间与新装备/技能体系同步递增敌军韧性，后期保持攻防紧张感
-      const growth = boss ? (1.85 + t / 68) * this.difficulty.bossHealth * partyScale : 1 + t / 78;
+      // 双人就能轮流护阵并触发合招。只强化新入场的敌人，负伤和换人不改场上血量。
+      const partyScale = 1 + (this.s.team.length - 1) * (boss ? .6 : .15);
+      const growth = boss ? (1.85 + t / 68) * this.difficulty.bossHealth : 1 + t / 78;
       const lateRamp = 1 + (t / 290) ** 2.15;
-      const hp = Math.max(1, Math.round(def.hp * growth * lateRamp * this.difficulty.health));
+      const hp = Math.max(1, Math.round(def.hp * growth * lateRamp * this.difficulty.health * partyScale));
       const e = {
         id: ++this.s.serial, kind, boss, elite: kind === 2 || kind === 4,
         x: field.right, y,
-        hp, max: hp, atk: Math.round(def.attack * (1 + t / 195)), left: true, walk: 0,
+        hp, max: hp, atk: Math.round(def.attack * (1 + t / 260)), left: true, walk: 0,
         ready: t + .5, cast: 0, castAt: t + .8, root: 0, stun: 0, slow: 0, broken: 0, hurt: 0,
         poison: 0, poisonBy: -1, poisonAt: 0, poisonEnd: 0,
         burn: 0, burnStacks: 0, burnAt: 0,
@@ -3744,7 +3764,7 @@
       const s = this.s;
       const lead = this.spawn(kind);
       s.escort = !s.escort;
-      if (!s.escort) return;
+      if (!s.escort) return lead;
       const count = Math.min(6, 3 + Math.floor(this.time / 55), 85 - s.enemies.length);
       const depth = Math.ceil(count / 2) * 8;
       const center = clamp(lead.y, field.top + depth, field.bottom - depth);
@@ -3756,6 +3776,7 @@
         e.hp = e.max = Math.max(1, Math.round(e.max * .38));
         e.atk = Math.ceil(e.atk * .52);
       }
+      return lead;
     }
     stream() {
       const s = this.s, t = this.time;
@@ -3769,16 +3790,19 @@
         s.bossY = entryY();
       }
       if (t >= s.spawnAt) {
-        const unlocks = [[13, 1], [28, 2], [39, 3], [68, 4]];
         const roll = Math.random();
         let kind = 0;
-        const first = unlocks[s.debuts];
-        if (first && t >= first[0]) { kind = first[1]; s.debuts++; }
-        else if (t > 68 && roll < .085) kind = 4;
-        else if (t > 39 && roll < .21) kind = 3;
-        else if (t > 28 && roll < .21 + Math.min(.23, t / 1200)) kind = 2;
-        else if (t > 13 && roll < .52) kind = 1;
-        if (s.enemies.length < 85) this.advance(kind);
+        const first = debuts[s.debuts];
+        const debut = first && t >= first[0];
+        if (debut) { kind = first[1]; s.debuts++; }
+        else if (s.debuts >= 4 && roll < .085) kind = 4;
+        else if (s.debuts >= 2 && roll < .21) kind = 3;
+        else if (s.debuts >= 3 && roll < .21 + Math.min(.23, Math.max(.08, t / 1200))) kind = 2;
+        else if (s.debuts >= 1 && roll < .52) kind = 1;
+        if (s.enemies.length < 85) {
+          const lead = this.advance(kind);
+          if (debut && kind === 2 && s.enemies.length < 85) this.spawn(3, lead.y > 0 ? -21 : 21);
+        }
         s.spawnAt = t + Math.max(.24, 1.52 / (1 + t / 64)) * (.88 + Math.random() * .24) / this.difficulty.pace;
       }
     }
@@ -3908,7 +3932,9 @@
       if (qkRank) reduction *= Math.max(.7, 1 - qkRank * .06);
       if (this.synTier('fortress') >= 2 && (h.shield > 0 || h.bell > 0)) reduction *= .82;
       const greedMul = this.relicCount('greed_box') ? 1.12 : 1;
-      const incoming = Math.max(1, Math.round((amount - p.def) * balance.incoming * this.difficulty.damage * reduction * greedMul));
+      // 防御只能削去部分原始威力，招架、减伤与护盾仍能继续抵消这一击。
+      const afterArmor = Math.max(amount - p.def, amount * (e.boss ? .65 : .35));
+      const incoming = Math.max(1, Math.round(afterArmor * balance.incoming * this.difficulty.damage * reduction * greedMul));
       if (e.boss && !groundFire && this.parrying(h)) {
         h.parryBlock += incoming;
         if (!h.parryHit) {
@@ -4109,8 +4135,21 @@
       ));
       this.applyHit(e, value, source, crit, scale, link, meta);
     }
+    awardKillGold(e, p) {
+      const s = this.s;
+      const base = e.boss ? balance.chiefGold : e.elite ? balance.eliteGold : e.light ? balance.lightGold : balance.troopGold;
+      const fortune = p.gearEffect !== 'fortune' || e.light ? 0 : e.elite || e.boss ? 2 : 1;
+      if (!base && !fortune) return;
+      // 各项加成相加，零头攒够一两再入账，避免小额掉落逐次取整放大收益。
+      const bonus = (this.synTier('wealth') ? 20 : 0) + (this.relicCount('abacus') ? 20 : 0) +
+        (this.relicCount('greed_box') ? 40 : 0) + this.stats.reduce((sum, stat) => sum + stat.gemGoldBonus, 0);
+      const extra = (s.goldRemainder || 0) + base * bonus;
+      s.gold += base + fortune + Math.floor(extra / 100);
+      s.goldRemainder = extra % 100;
+    }
     // 伤害和斩杀共用一次扣血、击败奖励、流派联动与首领掉落结算。
     applyHit(e, value, source, crit, scale, link, meta = null) {
+      if (!live(e)) return;
       const h = this.h, p = this.p, s = this.s, t = this.time;
       // 极影刺杀 2 件：直接斩杀气血降至 20% 以下的普通兵与精英！
       let synExecuted = false;
@@ -4123,6 +4162,8 @@
       if (contribution) contribution.damage += effective;
       const previousPhase = e.boss && phaseOf(e);
       e.hp = Math.max(0, e.hp - value);
+      // 会心引雷、合招等会递归命中同一目标，只有亲自扣完最后一点气血的那一击结算。
+      const killingBlow = !live(e);
       if (live(e) && e.boss && phaseOf(e) > previousPhase) {
         if (!e.cast) e.castAt = Math.min(e.castAt, t + .8);
         this.emit('text', pos(e), phaseOf(e) === 3 ? '殊死一搏' : '进入二阶段', '#ffab66');
@@ -4152,17 +4193,17 @@
           this.fireExtraShot('star', h, 1, 1.2 * this.synPowerMul(), { splitStar: this.synTier('barrage') >= 2 });
         }
       }
+      if ((crit || synExecuted) && this.hasFusion('gold_assassin') && t >= (s.lootReady || 0)) {
+        s.lootReady = t + 3;
+        this.procFusion('gold_assassin');
+        s.gold += 2;
+      }
       if (crit) {
         const zmRank = this.martialRank('zhemei');
-        if (zmRank && Math.random() < .25) {
-          const bonusGold = 3 * zmRank;
-          s.gold += bonusGold;
-          this.emit('text', pos(e), '+' + bonusGold + '两', '#ffe052');
-        }
-        // 万象合流【暗金刺客】：暴击掠夺 6 两赏银
-        if (this.hasFusion('gold_assassin')) {
-          this.procFusion('gold_assassin');
-          s.gold += 6;
+        if (zmRank && t >= (s.zhemeiReady || 0) && Math.random() < .25) {
+          s.zhemeiReady = t + 3;
+          s.gold += zmRank;
+          this.emit('text', pos(e), '+' + zmRank + '两', '#ffe052');
         }
         // 天雷紫珠 5 星：暴击必劈 2 链闪电
         if (p.gem5?.gem_thunder && live(e)) {
@@ -4194,10 +4235,9 @@
       const poisoned = e.poison > 0 && e.poisonEnd > t;
       const burning = e.burn > 0;
       if (poisoned && (!live(e) || this.hero.id === 'spear')) this.ignite(e);
-      if (live(e)) return;
+      if (!killingBlow) return;
       if (synExecuted) {
         this.procSynergy('assassin');
-        if (this.hasFusion('gold_assassin')) { this.procFusion('gold_assassin'); s.gold += 6; }
         this.emit('execution', pos(e), source, h.index);
         if (this.synTier('assassin') >= 2) {
           h.dashAt = t;
@@ -4227,11 +4267,7 @@
       s.kills++;
       h.kills++;
       if (contribution) contribution.kills++;
-      const baseGold = (e.boss ? balance.chiefGold : e.elite ? balance.eliteGold : e.light ? balance.lightGold : balance.troopGold) + this.relicCount('abacus');
-      const fortuneBonus = p.gearEffect === 'fortune' ? (e.elite || e.boss ? 10 : e.light ? 1 : 3) : 0;
-      const gemGoldMul = 1 + s.team.reduce((sum, _, i) => sum + (this.stats[i]?.gemGoldBonus || 0), 0);
-      const wealthMul = (this.synTier('wealth') >= 1 ? 1.35 : 1) * gemGoldMul * (this.relicCount('greed_box') ? 2 : 1);
-      s.gold += Math.round((baseGold + fortuneBonus) * wealthMul);
+      this.awardKillGold(e, p);
       // 聚宝黄珠 5 星：击败敌军 20% 概率爆射 2 枚穿刺金镖
       if (p.gem5?.gem_gold && Math.random() < .2) {
         this.fireExtraShot('coin', e, 2, 1.05 * this.synPowerMul());
@@ -4247,19 +4283,7 @@
       this.emit('sfx', 'kill', e.boss);
       this.heal(p.leech * (p.keystone === 'blood_asura' ? 2 : 1));
       this.gain((e.boss ? balance.chiefQi : e.light ? balance.lightQi : balance.troopQi) + 2 * this.relicCount('jade_pendant'));
-      s.xp += e.boss ? 9 : e.elite ? 3 : e.light ? 0 : 1;
-      while (s.xp >= need(s.level)) {
-        s.xp -= need(s.level++);
-        const grantSkillPt = s.level % 2 === 0;
-        s.team.forEach((ally, slot) => {
-          if (grantSkillPt) {
-            ally.skillPoints = (ally.skillPoints || 0) + 1;
-            this.autoSpendSkillPoint(ally);
-          }
-          this.update(ally.learned, slot, true);
-        });
-        this.emit('level', s.level, grantSkillPt);
-      }
+      if (!e.light) this.grantExperience(e.boss ? 9 : e.elite ? 3 : 1);
       // 瘟疫毒火 4 件：带毒或燃烧敌军倒下引发【尸爆毒焰】传染周围！
       if (hadPlagueFire && this.synTier('plaguefire') >= 2 && !this._inCorpse) {
         this._inCorpse = true;
@@ -4278,9 +4302,9 @@
         s.bosses++;
         s.forgeStones = (s.forgeStones || 0) + 1;
         this.addOil(balance.chiefOil);
-        // 核验首领悬赏军令状是否成功达成（破釜战鼓提升至 3.5 倍赏金）！
+        // 以立令时约定的倍率结算，旧局尚未结算的军令状也保留原赏金。
         if (s.bounty && s.bounty.bossId === e.id && t <= s.bounty.deadline) {
-          const bMult = s.bounty.mult || (this.relicCount('war_drum_oath') ? 3.5 : 2.5);
+          const bMult = s.bounty.mult || this.bountyMultiplier;
           const prize = Math.round(s.bounty.stake * bMult);
           s.gold += prize;
           s.forgeStones++;
@@ -4918,7 +4942,7 @@
             this.emit('dash', returnFrom, center, h.index);
             Object.assign(h, center);
           }
-          this.protect(h, (rank >= 3 ? skill.shield + 6 : skill.shield) / 100);
+          this.protect(h, skill.shield / 100);
           h.dashAt = t;
           let detonated = 0;
           hit(e => power + (e.swordMark || 0) * .65, e => {
@@ -5924,6 +5948,74 @@
         this.damage(e, .62, true, point);
       }
     }
+    // 只在满足任一路线时计数。换兵暂停计数，切回、换人和续守都不会重置首击。
+    breakthroughIn(h = this.h) {
+      const art = CM.heroes[h.index].breakthrough;
+      const p = this.stats[this.s.team.indexOf(h)];
+      if (h.skillRanks[art.slot] < 3 && !CM.hasWeapon(p, art.weapon)) return 0;
+      return h.breakthroughLeft ?? 1;
+    }
+    tryBreakthrough(target, point, angle) {
+      const h = this.h, left = this.breakthroughIn(h);
+      if (!left) return;
+      if (left > 1) {
+        h.breakthroughLeft = left - 1;
+        return;
+      }
+      const first = h.breakthroughLeft === undefined;
+      h.breakthroughLeft = CM.BREAKTHROUGH_GAP;
+      const s = this.s, p = this.p, t = this.time;
+      const spread = Math.min(1.55, p.areaScale);
+      const nearby = () => s.enemies.filter(e => live(e) && dist(e, point) <= 54 * spread)
+        .sort((a, b) => dist(a, point) - dist(b, point));
+      this.emit('breakthrough', h.index, pos(h), first);
+      switch (this.hero.id) {
+        case 'wudang': {
+          const foes = nearby();
+          for (let i = 0; i < 7 && foes.length && s.shots.length < 76; i++) {
+            this.shoot('sword', h, foes[i % foes.length], 1.65, {
+              bend: (i - 3) * 8, delay: Math.abs(i - 3) * 2, addMark: true, pure: true, extraShot: true, splash: true,
+            });
+          }
+          break;
+        }
+        case 'shaolin':
+          this.area(h, 36 * spread, 2.1 + 2 * p.def / p.atk, e => {
+            e.broken = Math.max(e.broken, t + 3);
+            if (!e.boss) e.stun = Math.max(e.stun, t + 1);
+          }, 'quake', true);
+          this.protect(h, .08);
+          break;
+        case 'tang': {
+          // 先锁定爆点，前一个毒爆击杀相邻目标时，后续爆炸仍会发生。
+          const centers = nearby().slice(0, 3).map(pos);
+          const radius = 18 * spread;
+          for (const center of centers) {
+            this.emit('venom', center, radius);
+            this.area(center, radius, 1.6, e => this.poison(e, 2), null, true);
+          }
+          break;
+        }
+        case 'emei': {
+          this.addLotusMark(target, 3);
+          const foes = nearby();
+          for (let i = 0; i < 3 && foes.length && s.shots.length < 76; i++) {
+            this.shoot('petal', h, foes[i % foes.length], 1.15, {
+              bend: (i - 1) * 16, hops: 2, addLotus: i === 0, extraShot: true,
+            });
+          }
+          break;
+        }
+        case 'beggar':
+          for (const offset of [0, -.34, .34]) this.thrust(angle + offset, 84 * spread, 10 * spread, 1.85, 'dragon');
+          break;
+        case 'spear':
+          this.thrust(angle, 88 * spread, 13 * spread, 2.4, 'blaze', true);
+          s.zones.push({ id: 'flameSea', area: { to: point, radius: 22 * spread }, by: h.index,
+            start: s.tick, gap: 30, count: 3, scale: .85, step: 0, rank: 1 });
+          break;
+      }
+    }
     attack(target) {
       const s = this.s, h = this.h, p = this.p, t = this.time;
       const start = pos(target), kills = s.kills, angle = aim(h, target);
@@ -6036,6 +6128,7 @@
           break;
         }
       }
+      this.tryBreakthrough(target, start, angle);
       if (s.books[1] && h.swings % 3 === 0) this.chaseSwords();
       // 装备【剑雨】：每 3 次普攻追加 2/3 柄追踪飞剑
       if (p.gearEffect === 'sword_rain' && h.swings % 3 === 0) {
@@ -6309,7 +6402,8 @@
       const rallied = !e.boss && flags.some(f => live(f) && f.expires > t && dist(e, f) <= balance.flagRadius);
       const attackSpeed = rallied ? 1.45 : 1;
       const range = h ? def.reach : Math.max(10, def.reach);
-      if (dist(e, target) > range + (e.wind ? 2 : .15)) {
+      // 密集兵线的轻微推挤不应反复取消小兵已经起手的攻击。
+      if (dist(e, target) > range + (e.wind ? (e.boss ? 2 : 3.5) : .15)) {
         e.wind = 0;
         const haste = (drums && e.kind !== 4 ? 1.25 : 1) * (rallied ? 1.22 : 1) * (this.relicCount('greed_box') ? 1.15 : 1);
         if (e.root <= t) move(e, target, STEP * def.speed * 1.8 * haste * this.difficulty.speed * (e.slow > t ? .48 : 1) * Math.min(1.65, 1 + t / 680), range - 1);
@@ -6318,7 +6412,7 @@
         e.ready = t + def.period / attackSpeed;
         this.hurt(e, e.atk * (rallied ? 1.24 : 1), h);
       } else {
-        const lead = e.boss ? 12 : 8;
+        const lead = windupTicks(e);
         const impact = (s.tick + lead) * STEP;
         if (!e.wind && e.ready <= impact && (!e.boss || e.castAt > impact)) {
           e.wind = s.tick + lead;
@@ -6391,12 +6485,12 @@
         if (t > s.bounty.deadline) this.emit('message', '军令状超时失利，押银未返');
         s.bounty = null;
       }
-      // 聚宝铜盆：每 20 秒按存银 8% 产生红利（最高 +140 两）
+      // 红利只按实有存银发放，清空银袋不会凭空生息。
       if (this.relicCount('treasure_basin') && t >= (s.interestAt || 20)) {
         s.interestAt = t + 20;
-        const gain = Math.min(140, Math.max(12, Math.floor(s.gold * .08)));
+        const gain = Math.min(35, Math.floor(s.gold * .03));
         s.gold += gain;
-        this.emit('synergy', pos(lead), '聚宝生息 +' + gain + '两', '#ffe052');
+        if (gain) this.emit('synergy', pos(lead), '聚宝生息 +' + gain + '两', '#ffe052');
       }
       // 蛊王金蚕：每 3 秒自动传染 1 层毒火给附近未中毒者
       if (this.relicCount('gu_worm') && t >= (s.guSpreadAt || 3)) {
@@ -6438,7 +6532,7 @@
         if (targets.length) {
           s.turretAt = t + (overdrive ? .68 : 1.25);
           this.procSynergy('siege');
-          const scale = (1.1 + s.level * .06) * this.synPowerMul() * (overdrive ? 1.35 : 1);
+          const scale = (1.1 + lead.level * .06) * this.synPowerMul() * (overdrive ? 1.35 : 1);
           this.as(lead, () => {
             for (const target of targets) {
               this.emit('fortShot', pt, pos(target), overdrive ? 3 : 2);
@@ -6513,7 +6607,7 @@
           s.fortTimers.barricade = t + 1 / fortBoost;
           const inside = s.enemies.filter(e => live(e) && dist(e, pt) <= r);
           if (inside.length) {
-            const scale = (def.dps[bLv - 1] * fortBoost) / Math.max(1, this.stats[0].atk) * (1 + (s.level - 1) * .12);
+            const scale = (def.dps[bLv - 1] * fortBoost) / Math.max(1, this.stats[0].atk) * (1 + (lead.level - 1) * .12);
             this.as(lead, () => {
               for (const e of inside) {
                 e.slow = Math.max(e.slow, t + 1.3);
@@ -6545,7 +6639,7 @@
             this.emit('synergy', pt, '烽弩图 · 城头齐射', '#f3c777');
           }
           const shotCount = (aLv >= 2 ? 2 : 1) + (volley ? 2 : 0) + (overdrive ? 1 : 0);
-          const scale = (def.dmg[aLv - 1] * fortBoost) / Math.max(1, this.stats[0].atk) * (1 + (s.level - 1) * .13);
+          const scale = (def.dmg[aLv - 1] * fortBoost) / Math.max(1, this.stats[0].atk) * (1 + (lead.level - 1) * .13);
           this.as(lead, () => {
             let fired = 0;
             for (const target of pool) {
@@ -6598,7 +6692,7 @@
           s.towerShots = (s.towerShots || 0) + 1;
           const main = pool[0];
           const chains = def.chains[tLv - 1] + (overdrive ? 1 : 0);
-          const scale = (def.dmg[tLv - 1] * fortBoost) / Math.max(1, this.stats[0].atk) * (1 + (s.level - 1) * .13);
+          const scale = (def.dmg[tLv - 1] * fortBoost) / Math.max(1, this.stats[0].atk) * (1 + (lead.level - 1) * .13);
           this.as(lead, () => {
             this.emit('bookArc', pt, pos(main), '#b8a4ff');
             main.slow = Math.max(main.slow, t + 2);
@@ -6671,7 +6765,7 @@
         }
         if (live(h) && h.focusEnd >= s.tick && (h.focusEnd - s.tick) % 30 === 0) this.parryGain(PARRY.recovery);
         if (s.tick % 30 === 0) {
-          if (!this.relicCount('gu_altar')) this.heal(this.p.heal + (t - h.hit >= 3 ? this.p.max * .028 : 0));
+          if (!this.relicCount('gu_altar')) this.heal(this.p.heal + (t - h.hit >= 4 ? this.p.max * .015 : 0));
           this.gain(balance.passiveQi);
           // 狂战烈酒：全队小技能调息翻倍流转
           if ((s.wineBoostUntil || 0) > t) {
@@ -6799,7 +6893,7 @@
   }
   Object.assign(CM, {
     Run, foes, dist, field, MAX_OIL: balance.oil, STEP, CONTACT, need, duos, books, bookSets, bookSetRank, STARTER_KILLS, hasPair,
-    difficulties, difficultyOf, difficultyCurve, ROUND_TICKS, shotTypes, zoneTypes, along, wheelPoint,
+    difficulties, difficultyOf, difficultyCurve, ROUND_TICKS, shotTypes, zoneTypes, along, wheelPoint, windupTicks,
     DOCK_TIME: balance.dockTime, FLAG_RADIUS: balance.flagRadius, chiefMoves, chiefTactics, chiefChains,
     chiefChainLabel, chainMoveName, phaseOf, PARRY, PURSUIT, DASH_WIDTH,
     DEFAULT_ANCHOR_X, ANCHOR_MIN_X, ANCHOR_MAX_X,

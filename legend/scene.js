@@ -1525,6 +1525,14 @@
       // 门派专属被动状态光环
       if (ally) {
         const sid=heroes[u.index].id;
+        // 下一击能发动突破时点亮脚下星芒，留出外圈显示首领招架预警。
+        if (run.breakthroughIn(u)===1) {
+          glow(cx,cy,n*.5,n*.17,color,.52);
+          for (let j=0;j<4;j++) {
+            const a=time*1.6+j*tau/4;
+            star(cx+Math.cos(a)*n*.4,cy+Math.sin(a)*n*.13,n*.066,'#fff6ad',a);
+          }
+        }
         if (sid==='wudang' && u.empowered) o(cx,cy-n*.45,n*.5,n*.56,'#7ce3e422','#aaffff',2);
         if (sid==='shaolin' && (u.passive||0)>=100) {
           glow(cx,cy-n*.46,n*.78,n*.78,'#ffd447',.55);
@@ -1581,7 +1589,7 @@
           actors.hero(u.index,guarding ? .38 : phase,gait,moving,time,mode,!still.matches,recoil+evade*.53,wTier,wChoice?.tint||null,wSub?.tint||null);
         } else {
           const hit=age>=0 && age<.22?(1-age/.22)**2:0;
-          const charge=u.cast?1:u.wind?Math.max(0,1-(u.wind-s.tick)/(u.boss?12:8)):0;
+          const charge=u.cast?1:u.wind?Math.max(0,1-(u.wind-s.tick)/CM.windupTicks(u)):0;
           const flinch=!still.matches && shock>=0 && shock<1 && !u.cast?1-shock:0;
           if(u.prop==='shade')ctx.globalAlpha*=.48;
           actors.soldier(u.kind,gait,hit,charge,null,flinch);

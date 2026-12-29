@@ -29,16 +29,16 @@
   }
 
   const rules=group('rules','数值与节奏','sliders');
-  rules('start','开局与招募','各难度共用开局资源。招募价格按新队员入队后的总人数计算。',balance,{
+  rules('start','开局与招募','各难度共用开局资源。招募价格按入队后总人数计算，新侠客从 1 级、零经验开始。',balance,{
     oil:num('关灯油量上限',1,99999), gold:num('起始银两',0,99999), initialQi:num('起始真气',0,100),
-    hire2:num('第二人 · 两',1,9999), hire3:num('第三人 · 两',1,9999), hire4:num('第四人 · 两',1,9999),
+    hire2:num('第二人 · 两',1,99999), hire3:num('第三人 · 两',1,99999), hire4:num('第四人 · 两',1,99999),
   });
   rules('drops','击败奖励','击败轻兵也计入连斩。军旗和幻影不发奖励。',balance,{
     lightGold:num('轻兵 · 两',0,999), troopGold:num('普通兵 · 两',0,999), eliteGold:num('精英 · 两',0,999),
     chiefGold:num('首领 · 两',0,9999), chainGold:num('每十连斩 · 两',0,999), chainOil:num('每十连斩添油',0,9999),
     chiefOil:num('击退首领添油',0,9999),
   });
-  rules('combat','伤害与成长','威力、射程与招式范围随等级与神兵同步成长。承伤倍率在扣除防御后生效。',balance,{
+  rules('combat','伤害与成长','武学须手动研习，第 2 至 5 阶分别需要侠客达到 '+CM.skillLevels.slice(1).join('、')+' 级。防御最多抵消普通攻击威力的 65%、首领威力的 35%，再计算承伤倍率。',balance,{
     xpBase:num('1 级升级基础经验',1,500), xpStep:num('每级经验线性增量',0,200), xpCurve:num('升级经验曲率',0,20,.05),
     levelHp:num('每级增加气血',0,999), levelPower:num('每级威力增幅 · 0.1 为 10%',0,1,.001),
     levelReach:num('每级射程基础成长',0,10,.05), levelArea:num('每级招式范围成长 · %',0,20,.1),
@@ -94,8 +94,10 @@
     if (s.radius) fields.radius=num(s.shape==='spot'?'落点半径':'路径半宽',1,90,.5);
     if (s.arc) fields.arc=num(s.shape==='rays'?'分路夹角 · 弧度':'扇面半角 · 弧度',.05,3.14,.01);
     if (!s.shield && !s.heal) fields.tip=text('武学说明',140);
+    const rangeHint=i<3?'一、二阶射程和范围另乘 84%、92%。':'';
+    const artHint=hero.breakthrough.slot===i?'练到三阶可发动「'+hero.breakthrough.name+'」。':'';
     skills(s.id,hero.school+' · '+s.name,['A · 一技能','S · 二技能','D · 三技能','E · 满真气绝技'][i]+'　'+shapes[s.shape]+
-      (s.aimable?' · 可拖动':'')+'。'+(s.shield || s.heal?'技能说明随数值更新。':'持续招式按每段计算，额外灼烧、毒伤单独结算。'),s,fields,{hero});
+      (s.aimable?' · 可拖动':'')+'。'+rangeHint+artHint+(s.shield || s.heal?'技能说明随数值更新。':'持续招式按每段计算，额外灼烧、毒伤单独结算。'),s,fields,{hero});
   });
 
   const stars=group('stars','星图加成','star');
@@ -113,7 +115,7 @@
     speed:num('移动速度',1,100),reach:num('攻击距离',1,84),period:seconds('普攻间隔',.5,15,.01),
   };
   const troops=group('troops','普通与精英','shield');
-  foes.slice(0,5).forEach((e,i)=>troops('unit'+i,e.name,'范围内无人时向主城推进。实际警戒范围至少等于攻击距离。',e,{
+  foes.slice(0,5).forEach((e,i)=>troops('unit'+i,e.name,'范围内无人时向主城推进。每多一位侠客，新入场的小兵与精英气血增加 15%。',e,{
     ...enemyFields, aggro:num('警戒范围',5,120),
   }));
   const bosses=group('bosses','首领属性','crown');

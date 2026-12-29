@@ -17,8 +17,17 @@
   const round=(op,symbol,title)=>`<button data-do="${op}" class="round" title="${title}" aria-label="${title}">${icon(symbol)}</button>`;
   const seconds=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0');
   const label=(id,v)=>{ if($(id).textContent!==String(v)) $(id).textContent=v; };
+  const castKeys=['A','S','D','E'];
+  const needsWeapon=h=>h.weaponLevel>=2 && h.weaponPath<0;
+  function breakthroughGoal(hero, h=null) {
+    const {slot,weapon}=hero.breakthrough;
+    const skill=hero.skills[slot].name, choice=hero.weapons.choices.find(c=>c.id===weapon);
+    const rank=h ? Math.min(3,h.skillRanks[slot])+'/3' : '3';
+    return castKeys[slot]+'·'+skill+' '+rank+' 阶 或 '+(h && h.weaponLevel>=2?'装备':'+2 选')+choice.name;
+  }
+  const breakthroughCount=left=>left===1?'下一击触发':'再攻 '+left+' 次';
   const fill=(node,n)=>{node.style.width=Math.max(0,Math.min(100,n*100))+'%';};
-  // v6.5.0 独立存档键：涵盖全 15 组跨派合招、万阵齐鸣、8 颗天星灵珠、6 组万象合流、8 枚天星命格、天雷八卦塔与 6 件黑市禁宝。
+  // 沿用原存档键，旧局的共享等级由 Run 在续守时转为个人修为。
   const storage=CM.configSlot ? 'changming:workshop:'+CM.configSlot+':' : 'changming:8:';
   const synById=Object.fromEntries(CM.synergyCatalog.map(item=>[item.id,item]));
   const gearFxById=Object.fromEntries(CM.gearEffects.map(item=>[item.id,item]));
@@ -35,7 +44,6 @@
   }
   const previewing=CM.configSlot?.startsWith('preview-');
   const storageTarget=()=>previewing ? sessionStorage : localStorage;
-  const castKeys=['A','S','D','E'];
   const shapeName={line:'直线',fan:'扇形',spot:'落点',rays:'三路',self:'自身',ally:'援护',team:'全队',step:'换侧'};
   // 轮廓与场上的招式一致。小圆键里不依赖文字或颜色辨别方向技。
   const glyphs={
@@ -103,7 +111,8 @@
       const s=read(slotKey('run',id));
       if (!s || !s.oil || !natural(s.tick) || s.tick>=CM.ROUND_TICKS || !Number.isFinite(s.bossY) || !s.team[s.active] || s.team.length>4) return null;
       if (s.difficulty!==id || !Number.isFinite(s.troopsResumeAt) || s.troopsResumeAt<0) return null;
-      if (!natural(s.level) || !s.level || !natural(s.active) || new Set(s.team.map(h=>h.index)).size!==s.team.length) return null;
+      if (!natural(s.active) || new Set(s.team.map(h=>h.index)).size!==s.team.length) return null;
+      if (s.goldRemainder!==undefined && (!natural(s.goldRemainder) || s.goldRemainder>=100)) return null;
       if (s.books.length!==books.length || !s.books.every(natural) || s.triggers.length!==duos.length || !s.triggers.every(natural)) return null;
       const validCargo=c=>typeof c.rerolled==='boolean' && c.options.length===3 &&
         c.options.every(id=>natural(id)&&id<books.length) &&
@@ -142,6 +151,10 @@
       if (f!==null && ((!s.dualLink && duos[s.link]?.id!=='fire')||!position(f.origin)||!natural(f.at)||!natural(f.target)||!natural(f.jumps)||
         !natural(f.kills)||typeof f.focused!=='boolean'||!f.seen.every(natural))) return null;
       for(const h of s.team) {
+        const level=h.level ?? s.level, xp=h.xp ?? s.xp;
+        if (!natural(level) || !level || !natural(xp) || xp>=CM.need(level)) return null;
+        if (h.skillPoints!==undefined && !natural(h.skillPoints)) return null;
+        if (h.breakthroughLeft!==undefined && (!natural(h.breakthroughLeft)||!h.breakthroughLeft||h.breakthroughLeft>CM.BREAKTHROUGH_GAP)) return null;
         if (h.cooldowns && (h.cooldowns.length!==3 || !h.cooldowns.every(Number.isFinite))) return null;
         if (h.skillRanks && (h.skillRanks.length!==4 || !h.skillRanks.every(r=>natural(r)&&r>=1&&r<=CM.MAX_SKILL_RANK))) return null;
         if (h.weaponLevel!==undefined && (!natural(h.weaponLevel)||h.weaponLevel>CM.MAX_WEAPON_LEVEL)) return null;
@@ -164,7 +177,7 @@
         if (h.schoolWardUntil!==undefined && (!Number.isFinite(h.schoolWardUntil) || h.schoolWardUntil<0)) return null;
         if(![h.damage,h.kills,h.healing,h.taken,h.blocked,h.interrupts].every(v=>Number.isFinite(v)&&v>=0))return null;
         if(!natural(h.plan)||!CM.plans[h.plan]||!Number.isFinite(h.bell)||!Number.isFinite(h.bellUntil)||!Number.isFinite(h.shield)||!position(h)) return null;
-        const maxLearn = Math.min(CM.limit, s.level) + (s.extraInsight || 0);
+        const maxLearn = CM.insightPoints({level}, s.extraInsight);
         if(!Array.isArray(h.learned) || h.learned.length>maxLearn || h.learned.some(n=>!Number.isInteger(n)||n<1||n>30) || !CM.connected(heroes[h.index],h.learned)) return null;
       }
       if(!s.enemies.every(e=>natural(e.kind)&&foes[e.kind]&&natural(e.id)&&position(e)&&(!e.poison||s.team.some(h=>h.index===e.poisonBy))))return null;
@@ -203,7 +216,7 @@
   const stanceName=x=>x<=44?'靠左':x>=112?'靠前':'中间';
   let run=null, overlay='', speed=1, frame=0, previous=0, delta=0, sound=read('sound')!==false;
   let armorySlot=0, armoryTab='gear', marketTab='adv', marketSlot=0, codexTab='team';
-  let noticeId, flashId, failed=false, gameFull=false, checkpoint=false, shake=read('shake')!==false;
+  let noticeId, flashId, levelId, failed=false, gameFull=false, checkpoint=false, shake=read('shake')!==false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let lastImpact=-1, hitstop=0, lastHitstop=-1;
   const roles=['太极 · 剑阵','伏魔 · 护阵','淬毒 · 暗器','绵掌 · 疗伤','降龙 · 棒法','圣火 · 连斩'];
@@ -393,6 +406,31 @@
     clearTimeout(noticeId); label('notice',msg); $('notice').hidden=false;
     noticeId=setTimeout(()=>$('notice').hidden=true,2400);
   }
+  function showLevelGains(gains) {
+    checkpoint=true;
+    play('level');
+    // 独立于渡船、绝技等战斗提示，击倒首领的同一帧也能看清成长。
+    const box=$('level-up');
+    const lines=gains.map(({slot,before,points})=>{
+      const h=run.s.team[slot], hero=heroes[h.index], p=run.stats[slot];
+      const at={x:h.x,y:h.y};
+      scene.add(run.time,'relight',at,'#ffe27d');
+      scene.add(run.time,'text',at,'升至 '+h.level+' 级','#ffed9e');
+      const unlock=CM.skillLevels.indexOf(h.level);
+      const bonus=points ? '武学点 +'+points+' · W' : h.level<=CM.limit ? '悟性 +1' : '';
+      const stats=['气血上限 +'+(p.max-before.max)];
+      if (p.atk>before.atk) stats.push('威力 +'+(p.atk-before.atk));
+      if (p.def>before.def) stats.push('防御 +'+(p.def-before.def));
+      if (unlock===2 && !run.breakthroughIn(h) && h.skillRanks[hero.breakthrough.slot]===2) {
+        stats.push(hero.skills[hero.breakthrough.slot].name+'升三阶可突破');
+      } else if (unlock>0) stats.push('可研习 '+(unlock+1)+' 阶');
+      return `<div><b>${hero.name} · ${h.level} 级</b> ${bonus}<small>${stats.join('　')}</small></div>`;
+    });
+    clearTimeout(levelId);
+    box.innerHTML=lines.join('');
+    box.hidden=false;
+    levelId=setTimeout(()=>box.hidden=true,3000);
+  }
   function impactShake(power,dx=0,dy=0) {
     if (!shake || reduced.matches) return;
     const now=performance.now()/1000;
@@ -407,15 +445,18 @@
     lastHitstop=now;
     hitstop=Math.max(hitstop,ms/1000);
   }
+  function flashArt(faces,name,color) {
+    const flash=$('duo-flash');
+    clearTimeout(flashId);
+    flash.innerHTML=faces.map(face).join('')+'<b>'+name+'</b>';
+    flash.style.setProperty('--link',color);
+    flash.hidden=false;
+    flashId=setTimeout(()=>flash.hidden=true,1800);
+  }
   function emit(type,...args) {
     switch(type) {
       case 'message': return notice(args[0]);
-      case 'level': {
-        play('level');
-        const manual=run.s.team.some(h=>h.plan===CM.manual);
-        const skillTip=args[1] ? ' · 武学点 +1' : '';
-        return notice('修为 '+args[0]+' 级 · '+(args[0]>=CM.limit?'属性与射程提升':manual?'悟性 +1 · 星座可点':'已按流派修行')+skillTip);
-      }
+      case 'level': return showLevelGains(args[0]);
       case 'boat':
         checkpoint=true;
         play('lamp');
@@ -450,16 +491,21 @@
       case 'charge':
         if(gate('charge',.8))play('warn');
         return;
+      case 'breakthrough': {
+        const [index,point,first]=args, hero=heroes[index], art=hero.breakthrough;
+        if (first) {
+          checkpoint=true;
+          flashArt([hero],'突破 · '+art.name,hero.color);
+          scene.add(run.time,'relight',point,hero.color);
+          play('level');
+          impactShake(5);
+          triggerHitstop(55);
+        }
+        return scene.add(run.time,'synergy',point,art.name,hero.color);
+      }
       case 'duo': {
         const [index,,count]=args, duo=duos[index];
-        const flash=$('duo-flash');
-        if(count===1) {
-          clearTimeout(flashId);
-          flash.innerHTML=duo.pair.map(id=>face(school(id))).join('')+'<b>'+duo.name+'</b>';
-          flash.style.setProperty('--link',duo.color);
-          flash.hidden=false;
-          flashId=setTimeout(()=>flash.hidden=true,1800);
-        }
+        if(count===1) flashArt(duo.pair.map(id=>school(id)),duo.name,duo.color);
         if(!reduced.matches)$('codex').animate([{filter:'brightness(1.5)',transform:'scale(1.09)'},{filter:'none',transform:'none'}],{duration:310});
         break;
       }
@@ -630,6 +676,7 @@
     const h=heroes[selected];
     $('selected').innerHTML=`<em>${h.school}</em> ${h.name} <small>${h.constellation.title} · ${h.weapons.starter}</small>`;
     label('description',`【${h.passive.name}】${h.art}`);
+    label('opening-goal',h.breakthrough.name+' · '+breakthroughGoal(h));
     $('roster').innerHTML=heroes.map((hero,i)=>`<button data-do="pick" data-key="${i}" aria-pressed="${selected===i}" title="${hero.name} · ${roles[i]}">${face(hero)}<span>${hero.school}</span></button>`).join('');
     lobbyOptions();
     controls();
@@ -638,19 +685,18 @@
     if (difficulty.level>cleared+1) return;
     cancelAnimationFrame(frame); panel(''); speed=1; lastImpact=-1; hitstop=0; lastHitstop=-1; cursor=null; scene.clear();
     clearTimeout(flashId); $('duo-flash').hidden=true;
+    clearTimeout(levelId); $('level-up').hidden=true;
     run=new Run(selected,emit,state,openings[selected],difficulty.id,anchorX,openingStyles[selected],openingKeystones[selected]); selected=run.h.index;
     anchorX=run.s.anchorX;
     label('rank',run.difficulty.name);
     $('home').hidden=true; $('stage').className='playing'; $('hud').hidden=false;
     scene.resize(); controls(); party(); meters(); save(); play('open'); ambientStart();
     if(!document.fullscreenElement) fullscreen(true);
-    const pair=duos.find(d=>d.pair.includes(run.hero.id));
-    const partner=school(pair.pair.find(id=>id!==run.hero.id));
     notice(state?'继续守关 · '+run.difficulty.name:'默认自动施招 · 右下角可切换手动');
     previous=performance.now(); delta=0; frame=requestAnimationFrame(loop);
   }
   function party() {
-    $('party').innerHTML=run.s.team.map((a,i)=>button('focus',`${face(heroes[a.index])}<span class="recover"></span><b>${heroes[a.index].school}</b><span class="bar"><i></i></span><em></em>`,'ally'+(run.s.active===i?' chosen':''),i)).join('')+
+    $('party').innerHTML=run.s.team.map((a,i)=>button('focus',`${face(heroes[a.index])}<small class="ally-level"></small><span class="recover"></span><b>${heroes[a.index].school}</b><span class="bar"><i></i></span><em></em>`,'ally'+(run.s.active===i?' chosen':''),i)).join('')+
       (run.fee?button('hire',icon('plus')+'招募<small>'+run.fee+' 两</small>','hire'):'');
     $('casts').innerHTML=run.hero.skills.map((skill,i)=>{
       const spec=run.skillInfo(i);
@@ -694,8 +740,8 @@
       streak.classList.toggle('hot',s.combo>=10);
       streak.lastElementChild.style.transform='scaleX('+windowLeft+')';
     }
-    const spare=run.points-h.learned.length;
-    label('points',spare?'+'+spare:directions[h.plan]); label('lv',run.hero.name+' · '+s.level+' 级');
+    const spare=run.pointsFor(h)-h.learned.length;
+    label('points',spare?'+'+spare:directions[h.plan]); label('lv',run.hero.name+' · '+h.level+' 级');
     // 兵甲按钮状态（含装备、武功、神兵与武学点提示）
     const wTier=CM.weaponTiers[CM.weaponTierOf(h.weaponLevel||0)];
     const wCost=CM.weaponCost(h.weaponLevel||0, run.forgeDiscount);
@@ -704,10 +750,15 @@
     const martialTotal=Object.values(s.martials||{}).reduce((a,b)=>a+b,0);
     const canRollGear=s.gold>=CM.gearRollCost(s.gearRolls||0);
     const armoryBtn=$('armory');
-    armoryBtn.classList.toggle('spare',canForge || skillPts>0 || (!h.gear && canRollGear));
+    const choose=s.team.some(needsWeapon);
+    armoryBtn.classList.toggle('spare',choose || canForge || skillPts>0 || (!h.gear && canRollGear));
     armoryBtn.style.setProperty('--tier',h.gear?h.gear.color:wTier.color);
-    label('weapon-title',h.gear?h.gear.label+'装':wTier.name+' +'+(h.weaponLevel||0));
-    label('weapon-state',skillPts?'武学点 +'+skillPts:(s.forgeStones||0)?'玄铁 ×'+s.forgeStones:martialTotal?'武功 '+martialTotal+'重':'刷装备 · 武功');
+    label('weapon-title',choose?'择兵 · W':skillPts?'研习 · W':h.gear?h.gear.label+'装':wTier.name+' +'+(h.weaponLevel||0));
+    label('weapon-state',choose?'免费三选一':skillPts?'武学点 +'+skillPts:(s.forgeStones||0)?'玄铁 ×'+s.forgeStones:martialTotal?'武功 '+martialTotal+'重':'刷装备 · 武功');
+    const left=run.breakthroughIn(), art=run.hero.breakthrough;
+    $('breakthrough').classList.toggle('active',left>0);
+    $('breakthrough').classList.toggle('ready',left===1);
+    label('breakthrough',art.name+' · '+(left?breakthroughCount(left):breakthroughGoal(run.hero,h)));
     // 奇遇与关防行商按钮状态
     const fortTotal=(s.forts?.barricade||0)+(s.forts?.ballista||0)+(s.forts?.censer||0)+(s.forts?.tower||0);
     const advCost=Math.round(CM.adventureCost(s.adventuresDone||0)*run.shopDiscount);
@@ -795,7 +846,8 @@
     label('duo-state',opening?'开卷三选一':pending?(duo?duo.name+' ×'+s.triggers[s.link]:'渡船靠岸'):
       incoming?'靠岸 '+Math.max(1,Math.ceil(incoming.start+CM.DOCK_TIME-t))+' 秒':linkState());
     $('build').classList.toggle('spare',spare>0);
-    fill($('xp-fill'),s.xp/CM.need(s.level));
+    fill($('xp-fill'),h.xp/CM.need(h.level));
+    $('build').title=run.hero.name+' · 经验 '+h.xp+' / '+CM.need(h.level);
     const time=s.bossAt-t;
     const bossDue=time<=8 && s.bossAt<CM.ROUND_TICKS*STEP;
     const troopPause=Math.ceil(s.troopsResumeAt-t);
@@ -812,10 +864,10 @@
       const bBtn=$('bounty-btn');
       if (s.bounty) {
         bBtn.hidden=false; bBtn.disabled=true; bBtn.className='active';
-        label('bounty-btn','军令 '+Math.max(0,s.bounty.deadline-t).toFixed(1)+'s · 赏'+Math.round(s.bounty.stake*(s.bounty.mult||2.5)));
+        label('bounty-btn','军令 '+Math.max(0,s.bounty.deadline-t).toFixed(1)+'s · 赏'+Math.round(s.bounty.stake*(s.bounty.mult||run.bountyMultiplier)));
       } else {
         const stake=CM.bountyStake(s.bountiesWon||0);
-        bBtn.hidden=false; bBtn.disabled=s.gold<stake; bBtn.className='';
+        bBtn.hidden=run.activeBossForBounty()!==chief; bBtn.disabled=s.gold<stake; bBtn.className='';
         label('bounty-btn','立军令状 '+stake+'两');
       }
       const casting=chief.intent, timely=threat===chief;
@@ -832,17 +884,19 @@
       fill($('boss-fill'),chief.hp/chief.max);
     }
     $('party').querySelectorAll('.ally').forEach((el,i)=>{
-      const a=s.team[i], p=run.stats[i], spare=run.points-a.learned.length;
+      const a=s.team[i], p=run.stats[i], spare=run.pointsFor(a)-a.learned.length;
       const inPair=s.dualLink ? duos.some(d=>CM.hasPair(s.team,d)&&d.pair.includes(heroes[a.index].id)) : !!duo?.pair.includes(heroes[a.index].id);
       el.classList.toggle('partner',inPair);
       const ultReq=p.keystone==='endless_qi'?75:100;
       el.classList.toggle('down',!a.hp); el.classList.toggle('charged',a.qi>=ultReq&&a.hp>0);
       fill(el.querySelector('i'),a.hp/p.max);
+      const level=el.querySelector('.ally-level');
+      if (level.textContent!==a.level+'级') level.textContent=a.level+'级';
       el.querySelector('.recover').textContent=a.hp?'':Math.ceil(Math.round((a.revive-t)/STEP)*STEP)+'s';
       el.querySelector('em').textContent=spare?'+'+spare:'';
       const downTip=!a.hp ? ` · 关防面板可花 ${CM.reviveBuyCost(s.reviveBuys||0)} 两紧急买活` : '';
       const ksObj=p.keystone ? CM.keystoneCatalog.find(k=>k.id===p.keystone) : null;
-      el.title=`${heroes[a.index].name} · ${CM.plans[a.plan]}${ksObj?' · ✦'+ksObj.name:''}　气血 ${Math.ceil(a.hp)} / ${p.max}　防御 ${p.def}　护盾 ${Math.ceil(a.bell+a.shield)}　真气 ${Math.floor(a.qi)}${downTip}`;
+      el.title=`${heroes[a.index].name} · ${a.level} 级 · 经验 ${a.xp}/${CM.need(a.level)} · ${CM.plans[a.plan]}${ksObj?' · ✦'+ksObj.name:''}　气血 ${Math.ceil(a.hp)} / ${p.max}　防御 ${p.def}　护盾 ${Math.ceil(a.bell+a.shield)}　真气 ${Math.floor(a.qi)}${downTip}`;
     });
     $('party').querySelector('.hire')?.classList.toggle('poor',s.gold<run.fee);
     label('automatic',h.auto?'自动':'手动'); $('automatic').setAttribute('aria-pressed',String(h.auto));
@@ -966,9 +1020,9 @@
     const members=s.team.map(h=>{
       const hero=heroes[h.index], share=total?h.damage/total*100:0;
       return `<article class="mini-contrib">
-        <div class="row spread mc-head"><div class="row">${face(hero)}<b>${hero.name}</b><small>${CM.plans[h.plan]}</small></div><small class="mc-pct">${Math.round(share)}%</small></div>
+        <div class="row spread mc-head"><div class="row">${face(hero)}<b>${hero.name}</b><small>${h.level} 级 · ${CM.plans[h.plan]}</small></div><small class="mc-pct">${Math.round(share)}%</small></div>
         <div class="bar"><i style="width:${share}%;background:${hero.color}"></i></div>
-        <div class="mc-nums"><span>出 <b>${count(h.damage)}</b></span><span>斩 <b>${h.kills}</b></span><span>疗 <b>${count(h.healing)}</b></span><span>挡 <b>${count(h.blocked+h.parryBlock)}</b></span></div>
+        <div class="mc-nums"><span>出 <b>${count(h.damage)}</b></span><span>斩 <b>${h.kills}</b></span><span>疗 <b>${count(h.healing)}</b></span><span>承伤 <b>${count(h.taken)}</b></span><span>挡 <b>${count(h.blocked+h.parryBlock)}</b></span></div>
       </article>`;
     }).join('');
     // 15 组合招下仅展示本局已触发或队内已凑齐的前 6 组，保持结算页单屏紧凑
@@ -1053,7 +1107,7 @@
       const art=`<strong>${hero.school} · ${hero.name}</strong><small>${roles[hero.index]}</small><small class="hire-pair">${pair}</small>`;
       return {count:unlocked.length,card:button('add',`${face(hero)}<span>${art}</span>`,'candidate'+(unlocked.length?' match':''),hero.index)};
     }).sort((a,b)=>b.count-a.count).map(c=>c.card).join('');
-    show('hire','招募侠客 · 群侠合壁',`<div class="fit-note row spread"><span>存银 <b>${run.s.gold}</b> 两 · 招募需 <b>${run.fee}</b> 两 · 自动投 ${run.points} 悟性</span><small>${run.s.gold<run.fee?'还差 '+(run.fee-run.s.gold)+' 两':'六派两两皆有专属合招，4人队可启 6 组合招！'}</small></div>
+    show('hire','招募侠客 · 第 '+(run.s.team.length+1)+' 人',`<div class="fit-note row spread"><span>存银 <b>${run.s.gold}</b> 两 · 招募需 <b>${run.fee}</b> 两 · ${run.s.gold<run.fee?'还差 '+(run.fee-run.s.gold)+' 两':'可招募'}</span><small>1 级入队，经验和武学点从零开始，入队后共享击败经验。</small></div>
       <div class="candidates">${cards}</div>`,true,false,true);
     if(run.s.gold<run.fee)$('overlay').querySelectorAll('.candidate').forEach(el=>el.disabled=true);
   }
@@ -1153,8 +1207,8 @@
     const qiCost=CM.qiBuyCost(s.qiBuys||0), qiCd=Math.max(0,(s.qiBuyAt||0)-t), canQi=run.h.hp>0 && run.h.qi<100 && qiCd<=0 && s.gold>=qiCost;
     const boss=run.activeBossForBounty(), stake=CM.bountyStake(s.bountiesWon||0);
     const bountyCard=s.bounty
-      ? `<div class="tac-card hot"><b>军令状进行中</b><small>限 ${Math.max(0,s.bounty.deadline-t).toFixed(0)}s 斩${s.bounty.bossName}</small><span>赏 ${Math.round(s.bounty.stake*(s.bounty.mult||2.5))}两</span></div>`
-      : `<button data-do="bounty" class="tac-card ${boss&&s.gold>=stake?'gold-ready':''}" ${boss&&s.gold>=stake?'':'disabled'}><b>首领军令状</b><small>${boss?'26s 斩'+foes[boss.kind].name:'待首领入关'}</small><span>押 ${stake}两</span></button>`;
+      ? `<div class="tac-card hot"><b>军令状进行中</b><small>限 ${Math.max(0,s.bounty.deadline-t).toFixed(0)}s 斩${s.bounty.bossName}</small><span>赏 ${Math.round(s.bounty.stake*(s.bounty.mult||run.bountyMultiplier))}两</span></div>`
+      : `<button data-do="bounty" class="tac-card ${run.canPlaceBounty()?'gold-ready':''}" ${run.canPlaceBounty()?'':'disabled'}><b>首领军令状</b><small>${boss?'26s 斩'+foes[boss.kind].name:'首领气血须 ≥80%'}</small><span>押 ${stake} 两 · 返 ${Math.round(stake*run.bountyMultiplier)} 两</span></button>`;
     const fallenHtml=s.team.map((m,i)=>m.hp<=0?`<button data-do="buy-revive" data-key="${i}" class="tac-card gold-ready" ${s.gold>=CM.reviveBuyCost(s.reviveBuys||0)?'':'disabled'}><b>买活 ${heroes[m.index].name}</b><small>满血无敌归阵</small><span>${CM.reviveBuyCost(s.reviveBuys||0)} 两</span></button>`:'').join('');
     const tacStrip=`<div class="tac-strip">
       <button data-do="buy-oil" class="tac-card" ${canOil?'':'disabled'}><b>添油 +120</b><small>${s.oil}/${run.maxOil}</small><span>${oilCost} 两</span></button>
@@ -1273,13 +1327,24 @@
       </div>${body}`,true,false,true);
     if (marketTab==='school') $('overlay').querySelectorAll('[data-do="market-member"]').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===marketSlot)));
   }
-  // 兵甲与武学（W）：四分页标签（刷装备 / 刷武功 / 门派神兵 / 门派武学），展示装备奇门特效与流派印记。
+  // 从战场打开时先处理尚未择定的兵器，再引导到可用的武学点。
+  function openArmory() {
+    const {team,active}=run.s;
+    const choose=needsWeapon(team[active]) ? active : team.findIndex(needsWeapon);
+    if (choose>=0) return armory(choose,'weapon');
+    const canSpend=(h,i)=>h.skillPoints>0 && h.skillRanks.some((_,k)=>run.skillUpgrade(i,k)?.ready);
+    let slot=canSpend(team[active],active) ? active : team.findIndex(canSpend);
+    if (slot<0) slot=team.findIndex(h=>h.skillPoints>0);
+    if (slot>=0) return armory(slot,'skills');
+    return armory(active,run.breakthroughIn() ? null : 'weapon');
+  }
   function armory(slot = run.s.active, tab = null) {
     if (!run) return;
     armorySlot = Math.min(slot, run.s.team.length - 1);
     if (tab) armoryTab = tab;
     const s = run.s, h = s.team[armorySlot], hero = heroes[h.index], p = run.stats[armorySlot], synList = run.synergySummary();
-    const tabs = s.team.map((m, i) => `<button data-do="armory-tab" data-key="${i}" class="${i === armorySlot ? 'selected' : ''}">${face(heroes[m.index])}${heroes[m.index].school}${m.skillPoints ? '<em>+' + m.skillPoints + '</em>' : ''}</button>`).join('');
+    const art = hero.breakthrough, left = run.breakthroughIn(h);
+    const tabs = s.team.map((m, i) => `<button data-do="armory-tab" data-key="${i}" class="${i === armorySlot ? 'selected' : ''}">${face(heroes[m.index])}${heroes[m.index].school}<small>${m.level}级</small>${m.skillPoints ? '<em>+' + m.skillPoints + '</em>' : ''}</button>`).join('');
     let body = '';
     if (armoryTab === 'gear') {
       const gearRollFee = Math.round(CM.gearRollCost(s.gearRolls || 0) * run.shopDiscount);
@@ -1331,7 +1396,7 @@
       const fuseCost = Math.round(CM.FUSE_WEAPON_COST * run.forgeDiscount);
       const hasStone = (s.forgeStones || 0) > 0, maxed = h.weaponLevel >= CM.MAX_WEAPON_LEVEL;
       const canForge = !maxed && (hasStone || s.gold >= nextCost);
-      const forgeBtnText = maxed ? (subChosen ? '双魂神兵 (+6)' : '已满 +6 · 可双魂融合') : hasStone ? `玄铁免费锻 → +${h.weaponLevel + 1}` : `锻造 → +${h.weaponLevel + 1} (${nextCost}两)`;
+      const forgeBtnText = maxed ? (!chosen ? '已满 +6 · 请择兵' : subChosen ? '双魂神兵 (+6)' : '已满 +6 · 可双魂融合') : hasStone ? `玄铁免费锻 → +${h.weaponLevel + 1}` : `锻造 → +${h.weaponLevel + 1} (${nextCost}两)`;
       const choicesHtml = hero.weapons.choices.map((c, idx) => {
         const picked = h.weaponPath === idx && h.weaponLevel >= 2;
         const fused = h.weaponLevel >= 6 && h.weaponSubPath === idx;
@@ -1341,12 +1406,15 @@
         if (locked) btn = '<small>强化至 +2 解锁</small>';
         else if (picked) btn = '<b class="picked-tag">主神兵 · 生效中</b>';
         else if (fused) btn = '<b class="fused-tag">✦ 双魂副兵</b>';
-        else if (maxed) btn = `<div class="row w-btns">${button('choose-weapon', '设主兵', 'outlined', idx)}<button data-do="fuse-weapon" data-key="${idx}" class="primary" ${s.gold>=fuseCost?'':'disabled'}>双魂(${fuseCost}两)</button></div>`;
-        else btn = button('choose-weapon', h.weaponPath < 0 ? '择定此兵' : '切换 (20两)', 'outlined', idx);
+        else if (!chosen) btn = button('choose-weapon', '免费择定', 'outlined', idx);
+        else {
+          btn = `<button data-do="choose-weapon" data-key="${idx}" class="outlined" ${s.gold>=CM.SWITCH_WEAPON_COST?'':'disabled'}>切换 (${CM.SWITCH_WEAPON_COST}两)</button>`;
+          if (maxed) btn = `<div class="row w-btns">${btn}<button data-do="fuse-weapon" data-key="${idx}" class="primary" ${s.gold>=fuseCost?'':'disabled'}>双魂(${fuseCost}两)</button></div>`;
+        }
         return `<div class="weapon-choice ${picked ? 'picked' : fused ? 'fused' : ''}" style="--wtint:${c.tint}">
           <div class="row spread"><strong>${c.name}</strong><small>${c.tag}</small></div>
           <div class="w-mods">${modsTxt}</div>
-          <p>${c.tip}</p>${btn}</div>`;
+          <p>${c.tip}</p>${c.id===art.weapon?'<strong class="art-tag">装备即突破 · '+art.name+'</strong>':''}${btn}</div>`;
       }).join('');
       body = `<div class="weapon-hero compact-hero row spread" style="--tier:${tier.color}">
         <div><div class="wh-title row"><span class="tier-badge">${tier.name}</span><h3>${weaponName} +${h.weaponLevel || 0}</h3></div>
@@ -1356,20 +1424,25 @@
     } else {
       const skillsHtml = hero.skills.map((raw, i) => {
         const spec = run.skillInfo(i, h);
-        const rank = spec.rank, maxRank = rank >= CM.MAX_SKILL_RANK;
-        const cost = CM.skillCost(rank, run.forgeDiscount);
-        const canUp = !maxRank && ((h.skillPoints || 0) > 0 || s.gold >= cost);
-        const powLine = spec.power ? `威力 ${Math.round(spec.power * 100)}%` : spec.heal ? `疗伤 ${spec.heal}%` : `护盾 ${spec.shield}%`;
-        const cdLine = spec.cooldown ? `${spec.cooldown}s` : '满气';
-        const upLabel = maxRank ? '已满' : (h.skillPoints || 0) > 0 ? `免费→Lv.${rank + 1}` : `Lv.${rank + 1} (${cost}两)`;
+        const rank = spec.rank, offer = run.skillUpgrade(armorySlot, i);
+        const next = offer && run.skillInfo(i, h, rank + 1);
+        const stat = (key, unit) => {
+          const fmt = n => key === 'power' ? Math.round(n * 100) : key === 'reach' ? Math.round(n * 10) / 10 : n;
+          const now = fmt(spec[key]), after = next && fmt(next[key]);
+          return now + (next && now !== after ? '<b> → ' + after + '</b>' : '') + unit;
+        };
+        const powLine = spec.heal ? '疗伤 ' + stat('heal', '%') : spec.shield ? '护盾 ' + stat('shield', '%') : '威力 ' + stat('power', '%');
+        const cdLine = spec.cooldown ? stat('cooldown', 's') : '满气';
+        const upLabel = !offer ? '已满阶' : h.level < offer.required ? `需侠客 ${offer.required} 级` :
+          offer.free ? '研习 · 1 点' : `研习 · ${offer.cost} 两`;
         return `<div class="skill-card compact-skill">
-          <div class="row spread"><div class="row sc-head">${skillIcon(raw.id)}<div><strong>${castKeys[i]}·${spec.name}</strong> <span class="lv-pill">Lv.${rank}</span><small>${powLine} · ${cdLine} · 距${spec.reach||'全'}</small></div></div>
-          <button data-do="up-skill" data-key="${i}" class="${canUp ? 'primary' : 'outlined'} sc-btn" ${canUp ? '' : 'disabled'}>${upLabel}</button></div>
+          <div class="row spread"><div class="row sc-head">${skillIcon(raw.id)}<div><strong>${castKeys[i]}·${spec.name}</strong> <span class="lv-pill">Lv.${rank}</span><small>${powLine} · ${cdLine}${spec.reach?' · 距'+stat('reach',''):''}</small></div></div>
+          <button data-do="up-skill" data-key="${i}" class="${offer?.ready ? 'primary' : 'outlined'} sc-btn" ${offer?.ready ? '' : 'disabled'}>${upLabel}</button></div>
           <div class="sc-syn">${spec.tip===raw.tip?(raw.synergy || raw.tip):spec.tip}</div>
-          <div class="sc-milestones"><span class="${rank >= 3 ? 'done' : ''}">${rank >= 3 ? '✓' : '○'}3级:${raw.r3}</span><span class="${rank >= 5 ? 'done' : ''}">${rank >= 5 ? '✓' : '○'}5级:${raw.r5}</span></div>
+          <div class="sc-milestones"><span class="${rank >= 3 ? 'done' : ''}">${rank >= 3 ? '✓' : '○'} 3 阶 · ${raw.r3}${i===art.slot?' <b class="art-tag">突破 · '+art.name+'</b>':''}</span><span class="${rank >= 5 ? 'done' : ''}">${rank >= 5 ? '✓' : '○'} 5 阶 · ${raw.r5}</span></div>
         </div>`;
       }).join('');
-      body = `<div class="passive-banner compact-passive"><b>${hero.passive.name}</b>：${hero.passive.tip}</div>
+      body = `<div class="passive-banner compact-passive"><b>${hero.name} · ${h.level} 级　经验 ${h.xp}/${CM.need(h.level)}</b>　每逢偶数级获得 1 点武学点，手动研习优先用点。<div>${hero.passive.name} · ${hero.passive.tip}</div></div>
         <div class="skill-quad">${skillsHtml}</div>`;
     }
     const nav = `<div class="pane-tabs" role="tablist">
@@ -1378,9 +1451,16 @@
       <button data-do="armory-pane" data-key="weapon" aria-selected="${armoryTab==='weapon'}">门派神兵${(s.forgeStones||0)?' +'+s.forgeStones:''}</button>
       <button data-do="armory-pane" data-key="skills" aria-selected="${armoryTab==='skills'}">门派武学${(h.skillPoints||0)?' +'+h.skillPoints:''}</button>
     </div>`;
+    const path = h.skillRanks[art.slot]>=3 ? '武学已成 · 换兵仍生效' : left ?
+      '靠神兵发动 · '+hero.skills[art.slot].name+'练至 3 阶后可自由换兵' : breakthroughGoal(hero,h)+'，任选其一';
+    const banner = armoryTab==='weapon' || armoryTab==='skills' ? `
+      <div class="art-banner ${left?'active':''}" role="status">
+        <b>${art.name} · ${left?breakthroughCount(left):'待突破'}</b>　${path}
+        <div>首次突破后下一击发动，之后每 ${CM.BREAKTHROUGH_GAP} 次普攻发动一次。${art.tip}</div>
+      </div>` : '';
     show('armory', '兵甲与武功', `<div class="armory-bar row spread"><div class="row members">${tabs}</div>
       <div class="row resources"><span>银 <b>${s.gold}</b></span><span>玄铁 <b>${s.forgeStones || 0}</b></span><span>武学点 <b>${h.skillPoints || 0}</b></span></div></div>
-      ${nav}${body}`, true, false, true);
+      ${nav}${banner}${body}`, true, false, true);
   }
   function pause() {
     if(!run || run.ended)return;
@@ -1404,6 +1484,7 @@
   }
   function guide() {
     const duration=ticks=>Number((ticks*STEP).toFixed(1));
+    const hero=run?.hero || heroes[selected];
     const chiefs=CM.chiefMoves.map((moves,i)=>{
       const {opener,follow,counter,near,far}=CM.chiefChains[i];
       const moveName=id=>CM.chainMoveName(moves.find(move=>move.id===id));
@@ -1415,8 +1496,12 @@
     }).join('');
     show('help','守关手册',`<div class="guide"><h3>城在左，敌自右来</h3>
       <p>侠客分前后排迎敌，城下告急时优先拦截。小兵只追击警戒范围内的侠客，范围内无人时直奔主城。负伤 ${CM.balance.revive} 秒后归阵。灯油耗尽，守关结束。</p>
-      <h3>难度与续守</h3><p>共有 20 个难度，守满 12 分钟且城灯未灭即通关，首次通关解锁下一级。各关独立保存对局和纪录。当前难度的首领打法为「${CM.chiefTactics(difficulty.level).label}」。首领每 ${CM.balance.bossPeriod} 秒来袭，登场后小兵停止增援 ${CM.balance.troopPause} 秒。「${difficulty.name}」档第一阶段每次大招后调息 ${difficulty.rest} 秒。首领入场时按队伍人数确定气血，三人队为双人队的 1.5 倍，四人队为 2 倍。</p>
-      <h3>门派连招与武学成长</h3><p>六大门派各有专属被动印记与技能融合闭环（如武当剑牢留地脉+剑气分光+两仪引爆刷冷、少林护阵伏虎破甲+狮吼共振、唐门毒雾+飞轮淬毒三叉+透骨扩毒、峨眉甘露莲池+拂花花绽+莲心引爆、丐帮擒龙刷龙掌+撞群龙震、明教火墙+炎刃风助火势+燎原火龙卷）。每招均可由 Lv.1 研习至 Lv.5，成长威力、缩短调息、扩大范围，并享受门派专属副属性加成（Lv.3 / Lv.5 解锁质变）！</p>
+      <h3>难度与续守</h3><p>共有 20 个难度，守满 12 分钟且城灯未灭即通关，首次通关解锁下一级。各关独立保存对局和纪录。当前难度的首领打法为「${CM.chiefTactics(difficulty.level).label}」。首领每 ${CM.balance.bossPeriod} 秒来袭，登场后小兵停止增援 ${CM.balance.troopPause} 秒。「${difficulty.name}」档第一阶段每次大招后调息 ${difficulty.rest} 秒。每多一名队友，新入场的小兵与精英气血增加 15%，首领增加 60%，均以单人气血为基准。</p>
+      <h3>开局与突破 · ${hero.breakthrough.name}</h3><p>开局有 ${CM.balance.initialQi} 点真气，前两阶小招范围较窄。留踏风切入侧翼，先压住火弩手。按 W 选择一条路线突破，${breakthroughGoal(hero)}。只靠神兵突破时，换下该兵器会暂停效果。</p>
+      <p>首次突破后下一击发动，之后每 ${CM.BREAKTHROUGH_GAP} 次普攻发动一次。${hero.breakthrough.tip}</p>
+      <h3>招募与修为</h3><p>开局 ${CM.balance.gold} 两。按 R 招募第 2、3、4 名侠客，依次花费 ${CM.balance.hire2}、${CM.balance.hire3}、${CM.balance.hire4} 两。新侠客从 1 级、零经验开始。入队后每人都获得完整的击败经验，轻兵只计连斩和回气。切换头像查看个人进度。</p>
+      <p>侠客每升一级增加 ${CM.balance.levelHp} 点基础气血和 ${percent(CM.balance.levelPower)} 基础威力。每级 1 点悟性，基础上限 ${CM.limit} 点，全队顿悟另计。星图可以自动配点。每到偶数级获得 1 点个人武学点，按 W 在「门派武学」中自己选招研习。</p>
+      <h3>门派连招与武学成长</h3><p>侠客达到 ${CM.skillLevels.slice(1).join('、')} 级后，分别开放技能第 2、3、4、5 阶。研习优先消耗 1 点武学点，没有点数时可用银两。第 3、5 阶会解锁新效果。自动施招和星图流派都不会替你升级技能。</p>
       ${CM.skillList(run?.hero || heroes[selected], run?.p || CM.attributes(heroes[selected], [], 1), run?.h.skillRanks || [1, 1, 1, 1])}
       <h3>神兵铸造与射程成长</h3><p>初始侠客射程较短，需靠升级、点亮星座星位、锻造神兵与研习武学逐步扩大攻击距离与技能范围。击败首领必得【玄铁】，在「兵甲（W）」中可免费锻造兵器；强化至 +2 阶（精钢）可三选一门派神兵流派，+6 阶触发神兵觉醒！</p>
       <h3>踏风与手动瞄准</h3><p>按住踏风拖动，松手沿预览路径移动，最远 ${CM.balance.dashRange} 格。也可点战场，或轻点踏风自动选择方向。穿过蓄力中的首领能打断重击。</p>
@@ -1430,11 +1515,12 @@
       <h3>首领招式</h3><p>左上角显示下一招。红色预警标出危险区，外圈收缩条和首领栏提示出招时机，环形招式中央可躲避。气血降至 ${CM.balance.phase2}% 和 ${CM.balance.phase3}% 时首领会加快出招，${foes[10].name}还会追加火区和幻影。难度 6 起会连续出招，每段重新锁定并独立预警。招架可挡住当前一击，踏风穿过蓄力中的首领可以中止整套连招。点下方首领名字查看变招条件。</p>
       ${chiefs}
       <h3>万象流派、双派合流与群侠合壁</h3><p>遗物（34 件含 6 件高险高报【黑市禁宝】）、14 门江湖武功、12 种装备奇门特效、星图单脉（≥5星）、8 颗【天星灵珠】、8 枚【天星命格】、15 组全跨派合招、渡船秘籍与 4 座工事（含【天雷八卦塔】）均带有流派印记。凑齐 2 件或 4 件激活八大流派质变；任意配对的两大流派各达 2 层即自动觉醒<b>6 组【万象合流】双流派终极融合</b>（剑雷风暴、焚城毒焰、暗金刺客、圣盾天罡、冰火剑莲、神机轰雷）！按 <b>Y</b> 随时查看。</p>
-      <p>六大门派两两组合皆有专属跨派合招（全 <b>15 组</b>），任意招人都有强力联动；凑齐 ≥2 组即可花费 240 两解锁<b>【万阵齐鸣】</b>，让四人队最多 6 组合招全部同时生效！</p>
+      <p>六大门派两两组合皆有专属跨派合招（全 <b>15 组</b>）。凑齐至少 2 组可花费 ${CM.DUAL_LINK_COST} 两解锁<b>【万阵齐鸣】</b>，让四人队最多 6 组合招全部同时生效！</p>
       <p>在星图（T）中，点亮 4 颗星位可免费激活并切换八大规则改写型<b>【天星命格】</b>（含金镖散财、合招宗师），并可将购得或击败第 2/4/6 首领免费获赠的 <b>8 颗天星灵珠</b> 自由镶嵌到任意支脉中，星数越深珠威越盛，5 星觉醒质变！</p>
       <h3>奇门锦囊与主动道具</h3><p>在「奇遇行商（G）」→「奇门锦囊」可储备<b>霹雳火雷（Z）、冰魄寒玉（X）、狂战烈酒（C）、墨家奇门阵（V）</b>，战中一键施放瞬间破局！</p>
       <h3>银两成长：刷装备、刷武功与 14 种江湖奇遇</h3><p>在「兵甲（W）」中可刷带<b>奇门特效</b>的五档装备与 14 门全队共享江湖武功，在「奇遇 · 行商（G）」中可寻访 14 种江湖奇遇（含天星灵珠阁、幽冥鬼市）、选购 8 颗星盘灵珠、建造四大工事与 34 件行商/黑市遗物。</p>
-      <p>队伍每升 1 级全队各得 1 点悟性（基础至多 18 点，顿悟最高 26 点），每升 2 级额外获得 1 点免费武学点。快捷键：1–4 切人，A/S/D/E 技能，Q 踏风，F 招架，Z/X/C/V 奇门锦囊，T 星座，Y 万象流派，W 兵甲，G 奇遇行商，R 招募，B 合招与秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
+      <p>击败普通兵、精英、首领分别获得 ${CM.balance.troopGold}、${CM.balance.eliteGold}、${CM.balance.chiefGold} 两，每十连斩另得 ${CM.balance.chainGold} 两。首领气血尚有 80% 或更多时可立军令状，26 秒内击败可连本带利收回 1.5 倍押银，持有破釜战鼓时为 2 倍。</p>
+      <h3>快捷键</h3><p>1–4 切人，A/S/D/E 技能，Q 踏风，F 招架，Z/X/C/V 奇门锦囊，T 星座，Y 万象流派，W 兵甲，G 奇遇行商，R 招募，B 合招与秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
   }
   function action(op,n,stick) {
     if(sound) { audioOn(); ambientStart(); }
@@ -1478,7 +1564,13 @@
       case 'use-gadget':
         if (run.useGadget(String(n))) { save(); meters(); }
         return;
-      case 'armory': play('open'); return armory(run.s.active);
+      case 'breakthrough': {
+        play('open');
+        const h=run.h, slot=run.hero.breakthrough.slot;
+        const train=run.skillUpgrade(run.s.active,slot)?.ready;
+        return armory(run.s.active,needsWeapon(h) || (!train && !run.breakthroughIn()) ? 'weapon' : 'skills');
+      }
+      case 'armory': play('open'); return openArmory();
       case 'armory-tab': play('click'); return armory(n);
       case 'armory-pane': play('click'); return armory(armorySlot, String(n));
       case 'roll-gear':
@@ -1514,7 +1606,10 @@
         return;
       case 'up-skill':
         if (run.upgradeSkill(armorySlot, n)) {
-          save(); party(); meters(); play('pick'); armory(armorySlot);
+          save(); party(); meters(); play('level'); armory(armorySlot);
+          const card=$('overlay').querySelectorAll('.skill-card')[n];
+          card.classList.add('trained');
+          card.scrollIntoView({block:'nearest'});
         }
         return;
       case 'market': {
@@ -1611,7 +1706,7 @@
         if(run.recruit(n)) {
           panel('');party();meters();save();play('pick');
           const unlocked=duos.filter(d=>d.pair.includes(heroes[n].id)&&CM.hasPair(run.s.team,d));
-          notice(unlocked.length ? `解锁 ${unlocked.length} 组合招：${unlocked.map(d=>d.name).join(' · ')}` : heroes[n].name+'入阵 · 点头像切换侠客');
+          notice(heroes[n].name+' · 1 级入阵 · 解锁 '+unlocked.map(d=>d.name).join(' · '));
         }
         return;
       case 'focus':
