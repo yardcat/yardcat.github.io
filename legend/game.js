@@ -1927,10 +1927,10 @@
       <h3>门派连招与武学成长</h3><p>侠客达到 ${CM.skillLevels.slice(1).join('、')} 级后，分别开放技能第 2、3、4、5 阶。研习优先消耗 1 点武学点，没有点数时可用银两。第 3、5 阶会解锁新效果。自动施招和星图流派都不会替你升级技能。</p>
       ${CM.skillList(run?.hero || heroes[selected], run?.p || CM.attributes(heroes[selected], [], 1), run?.h.skillRanks || [1, 1, 1, 1])}
       <h3>神兵铸造与射程成长</h3><p>初始侠客射程较短，需靠升级、点亮星座星位、锻造神兵与研习武学逐步扩大攻击距离与技能范围。击败首领必得【玄铁】，在「兵甲（W）」中可免费锻造兵器；强化至 +2 阶（精钢）可三选一门派神兵流派，+6 阶触发神兵觉醒！</p>
-      <h3>横屏双指操控（手游键位）</h3><p><b>左手摇杆</b>：在左下角任意位置按下并拖动，360° 自由控制当前主控侠客走位、绕背玄甲将、拉扯躲首领红圈或走位接唐门飞轮；松手后稳住片刻再自动迎敌，可与右手技能双指同时操作。键鼠端也可用方向键 ↑↓←→ 走位。</p>
-      <p><b>右手扇形技能轮盘</b>：右下核心大圆为绝技（E），内环三弧依次为 1/2/3 技能（A / S / D），外弧双圆为召唤师技能位「踏风（Q）」与「招架（F）」，左上方圆形徽章为「奇门锦囊（Z/X/C/V）」。轻点方向技自动索敌，按住拖动可精准瞄准，拖入右上红圈松手取消施放。</p>
-      <h3>踏风与手动瞄准</h3><p>按住踏风拖动，松手沿预览路径移动，最远 ${CM.balance.dashRange} 格。也可点击战场空白处，或轻点踏风自动选择方向。穿过蓄力中的首领能打断重击。</p>
-      <p>门派技能默认自动施放，点技能盘上方胶囊切换。手动时，鼠标移到战场内，按 Q 或方向技能快捷键可朝光标施放。两种模式都能拖动方向技能瞄准，右上可在 1×、2×、3× 速度间切换。</p>
+      <h3>横屏双指操控（手游键位）</h3><p><b>左手区</b>：左下角 360° 动态虚拟摇杆自由控制当前主控侠客走位、绕背玄甲将、拉扯躲首领红圈或走位接唐门飞轮，松手后稳住原地迎敌；摇杆正上方设有独立的<b>「招架（F）」</b>圆钮，首领直击亮金光时左拇指轻抬即刻招架。键鼠端可用方向键 ↑↓←→ 走位。</p>
+      <p><b>右手扇形技能轮盘</b>：右下核心大圆为绝技（E），内环三弧依次为 1/2/3 技能（A / S / D），外弧为「踏风（Q）」，左上方圆形徽章为「奇门锦囊（Z/X/C/V）」。轻点方向技自动索敌，按住拖动可精准瞄准，拖入右上红圈松手取消施放；自身/全队技能按住可预览范围，未拖入取消圈松手即必施放。</p>
+      <h3>踏风与手动瞄准</h3><p>按住踏风拖动，松手沿预览路径移动，最远 ${CM.balance.dashRange} 格；轻点踏风自动选择方向。穿过蓄力中的首领能打断重击。</p>
+      <p>门派技能默认自动施放，点技能盘上方胶囊切换。手动时，鼠标移到战场内，按 Q 或方向技能快捷键可朝光标施放。两种模式都能按住技能预览与拖动瞄准，右上可在 1×、2×、3× 速度间切换。</p>
       <h3>武当 · 踏风追锋</h3><p>用剑气、剑牢、御剑普攻或成功招架刻下剑印。手动踏风耗掉沿途首个目标的剑印，${PURSUIT.window} 秒内可再踏一次，一轮最多追加 ${PURSUIT.followups} 次。踏空会断开追锋，同一目标隔 ${PURSUIT.lock} 秒才能再借势。也可留剑印给两仪或七截阵引爆。</p>
       <p>脚下剑印变金时可斩杀。普通兵气血至 ${percent(PURSUIT.troop)}、精英至 ${percent(PURSUIT.elite)} 即可收割。首领气血至 ${percent(PURSUIT.chief)} 时须用追加踏风。追加踏风可以破招，护体由普通踏风提供。</p>
       <h3>各派手动招式</h3><p>少林成功招架后，可立即用伏虎反击并震地回血。唐门在飞轮折返前移动可改变返程刃路，接住可疾攻并缩短透骨调息。峨眉可拖动莲心，指定先援护的队友。丐帮可拖动醉步换侧，在落点一扫，再接擒龙或龙掌。明教在火墙旁施放引爆，可消耗一道火墙，让回火沿原路灼伤圈外敌人。</p>
@@ -2239,9 +2239,9 @@
     moveJoy={pointer:e.pointerId,start:{x:e.clientX,y:e.clientY},radius:r};
     setJoyVisual(0,0,true);
   });
-  moveZone.addEventListener('pointermove',updateMoveJoy);
-  for (const type of ['pointerup','pointercancel','lostpointercapture']) {
-    moveZone.addEventListener(type,e=>{
+  window.addEventListener('pointermove',updateMoveJoy);
+  for (const type of ['pointerup','pointercancel']) {
+    window.addEventListener(type,e=>{
       if (moveJoy?.pointer!==e.pointerId) return;
       const pad=$('move-pad');
       moveJoy=null;
@@ -2264,43 +2264,49 @@
   }
   function updateAim(e) {
     if (aiming?.pointer!==e.pointerId) return;
-    const {origin,start,button}=aiming;
+    const {origin,start,button,aimable}=aiming;
     const end=scene.point(e), dx=e.clientX-start.x, dy=e.clientY-start.y, pixels=Math.hypot(dx,dy);
-    // 贴屏边拖动时缩短摇杆行程，右下角的落点技向右、向下也能打满射程。
-    const roomX=dx ? (dx>0 ? innerWidth-start.x : start.x)*pixels/Math.abs(dx) : Infinity;
-    const roomY=dy ? (dy>0 ? innerHeight-start.y : start.y)*pixels/Math.abs(dy) : Infinity;
-    const travel=Math.max(15,Math.min(button.clientWidth*.84,roomX-10,roomY-10));
-    aiming.stick=pixels<7 ? null : {
-      angle:Math.atan2(end.y-origin.y,end.x-origin.x),
-      power:Math.min(1,(pixels-6)/travel),
-    };
-    // 使用战场角度绘制摇杆，竖屏旋转后的舞台也能对齐瞄准方向。
-    const offset=(aiming.stick?.power || 0)*Math.min(button.clientWidth*.68,48);
-    const angle=aiming.stick?.angle || 0;
-    button.style.setProperty('--dx',Math.cos(angle)*offset+'px');
-    button.style.setProperty('--dy',Math.sin(angle)*offset+'px');
+    if (aimable) {
+      // 贴屏边拖动时缩短摇杆行程，右下角的落点技向右、向下也能打满射程；微划 (<12px) 视为轻点自动索敌，避免落点砸脚下打空。
+      const roomX=dx ? (dx>0 ? innerWidth-start.x : start.x)*pixels/Math.abs(dx) : Infinity;
+      const roomY=dy ? (dy>0 ? innerHeight-start.y : start.y)*pixels/Math.abs(dy) : Infinity;
+      const travel=Math.max(18,Math.min(button.clientWidth*.86,roomX-10,roomY-10));
+      aiming.stick=pixels<12 ? null : {
+        angle:Math.atan2(end.y-origin.y,end.x-origin.x),
+        power:Math.min(1,(pixels-8)/travel),
+      };
+      // 使用战场角度绘制摇杆，竖屏旋转后的舞台也能对齐瞄准方向。
+      const offset=(aiming.stick?.power || 0)*Math.min(button.clientWidth*.68,48);
+      const angle=aiming.stick?.angle || 0;
+      button.style.setProperty('--dx',Math.cos(angle)*offset+'px');
+      button.style.setProperty('--dy',Math.sin(angle)*offset+'px');
+    } else {
+      aiming.stick=null;
+    }
     const box=$('cancel-cast').getBoundingClientRect();
     aiming.cancel=e.clientX>=box.left && e.clientX<=box.right && e.clientY>=box.top && e.clientY<=box.bottom;
     $('cancel-cast').classList.toggle('over',aiming.cancel);
     const skill=aiming.dash?null:run.skillInfo(aiming.slot);
     const name=aiming.dash?'踏风':skill.name;
-    const prompt=skill?.guide ? '拖向敌人选首击' : skill?.backStep ? '松手折返' : aiming.stick ? (aiming.dash?'松手踏风':'松手施放') :
-      skill?.shape==='ally' ? '拖动选择队友' : skill?.school==='carry_mist' ? '拖动选择折返点' :
-        skill?.shape==='step' || skill?.shape==='spot' || skill?.school==='cross_wall' ? '拖动选择落点' : '拖动选择方向';
+    const prompt=!aimable ? '松手施放 · 滑向右上取消' :
+      skill?.guide ? '拖向敌人选首击' : skill?.backStep ? '松手折返' : aiming.stick ? (aiming.dash?'松手踏风':'松手施放') :
+        skill?.shape==='ally' ? '拖动选择队友' : skill?.school==='carry_mist' ? '拖动选择折返点' :
+          skill?.shape==='step' || skill?.shape==='spot' || skill?.school==='cross_wall' ? '松手自动索敌 · 拖动选落点' : '松手自动索敌 · 拖动选方向';
     label('cast-hint',aiming.cancel?'松手取消':name+' · '+prompt);
   }
   let dragButton=null;
   $('skills').addEventListener('pointerdown',e=>{
     const button=e.target.closest('[data-cast],#dash');
     if (!aiming) dragButton=null;
-    if (aiming || overlay || !run || !button || button.disabled || button.dataset.aim!=='true' || e.button!==0) return;
+    // 所有技能按钮（含自身/全队无方向招式）统一走 pointerdown → pointerup 释放，防止手机微滑移出按钮被吞掉无反应。
+    if (aiming || overlay || !run || !button || button.disabled || e.button!==0) return;
     e.preventDefault();
     if (sound) { audioOn(); ambientStart(); }
     button.setPointerCapture(e.pointerId);
     const slot=+button.dataset.cast, cue=run.chainCue();
     const linked=cue && (cue.extra===slot || slot===3 && cue.slot===3 && run.h.skillRanks[3]>=CM.CHAIN.ultRank);
     dragButton=button;
-    aiming={dash:button.id==='dash',slot,cue:linked?cue:null,button,pointer:e.pointerId,origin:scene.point(e),start:{x:e.clientX,y:e.clientY}};
+    aiming={dash:button.id==='dash',aimable:button.dataset.aim==='true',slot,cue:linked?cue:null,button,pointer:e.pointerId,origin:scene.point(e),start:{x:e.clientX,y:e.clientY}};
     run.aiming=true;
     button.classList.add('aiming');
     $('stage').classList.add('aim-active');
@@ -2308,8 +2314,8 @@
     updateAim(e);
     meters();
   });
-  $('skills').addEventListener('pointermove',updateAim);
-  $('skills').addEventListener('pointerup',e=>{
+  window.addEventListener('pointermove',updateAim);
+  window.addEventListener('pointerup',e=>{
     if (aiming?.pointer!==e.pointerId) return;
     updateAim(e);
     const {slot,dash,cancel,stick}=aiming;
@@ -2320,7 +2326,7 @@
       meters(); if (checkpoint) save();
     }
   });
-  for (const type of ['pointercancel','lostpointercapture']) $('skills').addEventListener(type,e=>{
+  window.addEventListener('pointercancel',e=>{
     if (aiming?.pointer===e.pointerId) cancelAim();
   });
   const arena=$('arena');
@@ -2338,24 +2344,14 @@
     if(sound){audioOn();ambientStart();}
     const cast=e.target.closest('[data-cast]');
     if (cast) {
-      // 追击结束后 E 可能已变回点按，仍要吞掉这次拖动派生的 click。键盘激活不受影响。
-      if (!cast.disabled && (!e.detail || cast!==dragButton && cast.dataset.aim!=='true')) action('cast',+cast.dataset.cast);
+      // 鼠标/触屏释放已由 pointerup 统一处理，click 仅保留给键盘激活（e.detail===0）。
+      if (!cast.disabled && !e.detail) action('cast',+cast.dataset.cast);
       return;
     }
     const el=e.target.closest('[data-do]');
     if (e.detail && (el===$('parry') || el===$('dash'))) return;
     const strOps = new Set(['up-fort','armory-pane','market-pane','buy-school','buy-gadget','use-gadget','buy-gem','codex-tab']);
     if(el&&!el.disabled)action(el.dataset.do, strOps.has(el.dataset.do) ? el.dataset.key : Number(el.dataset.key));
-    else if(e.target===$('arena')&&run&&!overlay){
-      if (run.parrying()) return;
-      if (!run.canDash()) {
-        const remaining=Math.max(0,run.h.dashAt-run.time).toFixed(1);
-        return notice(run.h.hp?'踏风还需 '+remaining+' 秒':'侠客正在疗伤');
-      }
-      run.dash(scene.point(e));
-      meters();
-      if(checkpoint)save();
-    }
   });
   $('stage').addEventListener('input',e=>{
     if(e.target.matches('#stance-range,.stance-slider')) setStance(e.target.value,true);

@@ -2290,7 +2290,7 @@
         }
         return chosen;
       }
-      if (slot < 3 && spec.id !== 'taunt' && rank === 1 && this.openingForm(h)) spec.focusIntro = true;
+      // 所有门派主动小招均按当前阶位范围完整命中，确保所见即所得并展现完整门派招式特效。
       if (this.isManual(h)) {
         if (spec.id === 'drunk') return { ...spec, aimable: true, shape: 'step', aimRange: 22 };
         if (spec.id === 'heal') return { ...spec, aimable: true, aimRange: allyAim() };
@@ -5120,9 +5120,7 @@
       const shackleMul = this.relicCount('thunder_shackle') ? 1.55 : 1;
       const dmgScale = base => base * chainMul * zenBoost * shackleMul;
       const castForm = (form, a) => {
-        if (!focused || !locked) this.emit('form', form, a);
-        else if (a.from) this.emit('form', form, { ...a, to: pos(locked), radius: Math.min(a.radius, 4.5) });
-        else this.emit('form', 'focusHit', { to: pos(locked), angle: aim(h, locked), radius: 9, by: h.index });
+        this.emit('form', form, a);
       };
       const zoneBurst = (center, radius, scale, act, form, pure = false) => {
         if (!focused) return this.area(center, radius, scale, act, form, pure);

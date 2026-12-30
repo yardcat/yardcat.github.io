@@ -209,13 +209,13 @@
       rodTap:4,rodRush:4,rodCrash:4,spearPoint:5,emberSpill:5};
     for (const hero of heroes) for (const skill of hero.skills) school[skill.id]=hero.index;
     const duration={
-      blade:.38,prison:.72,yin:.64,array:.4,staff:.4,taunt:.66,roar:.6,palm:.78,
-      pierce:.34,mist:.75,needles:.32,flurry:.48,heal:.69,spring:.86,lotus:.92,
-      dragon:.52,hook:.46,tether:.32,drunk:.54,whirl:.4,flame:.5,wall:.66,fuse:.56,
-      ignite:.44,inferno:.74,thrust:.3,blaze:.42,quake:.48,swing:.31,sweep:.32,
-      prisonField:.6,flameSea:.6,bagua:.6,zenChain:.55,wineFire:.55,rodWheel:.45,
-      focusHit:.22,swordPoint:.25,swordArc:.31,drawSword:.29,staffTap:.23,staffRing:.45,bellReturn:.26,dartTurn:.22,
-      venomSpill:.36,lotusRoots:.58,rodTap:.22,rodRush:.23,rodCrash:.38,spearPoint:.24,emberSpill:.36,
+      blade:.54,prison:.84,yin:.76,array:.52,staff:.56,taunt:.76,roar:.74,palm:.86,
+      pierce:.50,mist:.84,needles:.44,flurry:.64,heal:.76,spring:.92,lotus:.98,
+      dragon:.66,hook:.62,tether:.40,drunk:.66,whirl:.52,flame:.64,wall:.74,fuse:.68,
+      ignite:.58,inferno:.82,thrust:.40,blaze:.54,quake:.58,swing:.40,sweep:.42,
+      prisonField:.68,flameSea:.68,bagua:.68,zenChain:.62,wineFire:.62,rodWheel:.52,
+      focusHit:.32,swordPoint:.25,swordArc:.31,drawSword:.29,staffTap:.23,staffRing:.48,bellReturn:.32,dartTurn:.26,
+      venomSpill:.42,lotusRoots:.64,rodTap:.22,rodRush:.28,rodCrash:.44,spearPoint:.24,emberSpill:.42,
     };
     const unit=t=>Math.max(0,Math.min(1,t));
     const ease=t=>1-(1-unit(t))**3;
@@ -240,7 +240,7 @@
         }
       }
     }
-    // 只在真实范围内铺一层散光，让剑、焰和落点粒子承担主要轮廓。
+    // 在真实范围内铺一层鲜明散光并勾出清晰亮边，确保手机小屏一眼看清招式轮廓与落点。
     function wash(a,c,alpha) {
       if (alpha<=0) return;
       ctx.save();
@@ -249,14 +249,19 @@
       if (from) {
         at(from.x,from.y,Math.atan2(to.y-from.y,to.x-from.x),()=>{
           const g=ctx.createLinearGradient(0,-r,0,r);
-          g.addColorStop(0,c[1]+'00'); g.addColorStop(.52,c[1]); g.addColorStop(1,c[1]+'00');
-          ctx.globalAlpha*=alpha;
+          g.addColorStop(0,c[1]+'18'); g.addColorStop(.52,c[1]); g.addColorStop(1,c[1]+'18');
+          ctx.globalAlpha*=Math.min(1,alpha*1.38);
           ctx.fillStyle=g; ctx.fillRect(-r,-r,CM.dist(from,to)+2*r,2*r);
         });
       } else {
         const center=a.arc?CM.along(to,a.angle,r*.62):to;
-        glow(center.x,center.y,r*1.22,r*1.12,c[1],alpha);
+        glow(center.x,center.y,r*1.28,r*1.18,c[1],Math.min(1,alpha*1.35));
       }
+      ctx.restore();
+      ctx.save();
+      geometry(a);
+      ctx.globalAlpha*=Math.min(1,alpha*1.45);
+      ctx.strokeStyle=c[2]; ctx.lineWidth=.95; ctx.stroke();
       ctx.restore();
     }
     // 逐拍点亮路径，保留首领预警和敌人的身影。只预告第一跳，后面的活敌仍在出招时决定。
@@ -637,12 +642,12 @@
         const end=(ease(t*1.9)*2-1)*a.arc, start=Math.max(-a.arc,end-2.15*a.arc*(1-t*t*.82));
         const r=a.radius;
         if (end<=start) return;
-        const sweep=end-start, fade=1-t*.78;
-        rim(ctx,r,start,end,r*.22*fade,colors[1]+'b7');
-        rim(ctx,r*.985,start+sweep*.27,end,r*.081*fade,colors[2]);
-        rim(ctx,r*.77,start-sweep*.08,end-sweep*.16,r*.06*fade,colors[1]+'94');
-        rim(ctx,r*.61,start+sweep*.24,end-sweep*.26,r*.034*fade,colors[2]+'80');
-        glow(Math.cos(end)*r*.91,Math.sin(end)*r*.91,r*.29,r*.23,colors[1],.59*fade);
+        const sweep=end-start, fade=1-t*.72;
+        rim(ctx,r,start,end,r*.30*fade,colors[1]+'d8');
+        rim(ctx,r*.99,start+sweep*.18,end,r*.12*fade,colors[2]);
+        rim(ctx,r*.78,start-sweep*.08,end-sweep*.12,r*.09*fade,colors[1]+'b4');
+        rim(ctx,r*.60,start+sweep*.2,end-sweep*.22,r*.05*fade,colors[2]+'a6');
+        glow(Math.cos(end)*r*.91,Math.sin(end)*r*.91,r*.38,r*.31,colors[1],.78*fade);
       });
     }
     function fan(id,a,t,step,c) {
@@ -654,8 +659,8 @@
         });
         return;
       }
-      wash(a,c,.27*(1-t)**1.7);
-      if (['staff','swing','sweep','flame'].includes(id)) arc(a,t,c,step || 1);
+      wash(a,c,.46*(1-t)**1.5);
+      if (['staff','swing','sweep','flame','flurry','hook'].includes(id)) arc(a,t,c,step || 1);
       if (id==='staff' || id==='swing') {
         // 少林棍棒重砸：沿弧锋砸起金色钝击裂纹与震荡气环
         for(let j=-1;j<=1;j++) {
@@ -734,7 +739,7 @@
         });
         return;
       }
-      if (id!=='tether') wash(a,c,.38*(1-t)**1.8);
+      if (id!=='tether') wash(a,c,.54*(1-t)**1.6);
       const angle=Math.atan2(a.to.y-a.from.y,a.to.x-a.from.x);
       const length=CM.dist(a.from,a.to), r=a.radius;
       at(a.from.x,a.from.y,angle,()=>{
@@ -759,18 +764,20 @@
           });
         } else if(id==='blade' || id==='pierce') {
           const swordWave=id==='blade';
-          ribbon(ctx,px+r*.74,r*(swordWave?.64:.24),-r*.18,c[1]+'bf');
-          at(px*.18,-r*.09,0,()=>ribbon(ctx,px*.82+r*.77,r*.15,r*.1,c[2]));
+          ribbon(ctx,px+r*.92,r*(swordWave?.86:.46),-r*.2,c[1]+'e8');
+          at(px*.12,-r*.09,0,()=>ribbon(ctx,px*.9+r*.92,r*(swordWave?.28:.2),r*.1,c[2]));
           for (const sgn of [-1,1]) {
-            const start=sgn<0?.21:.45;
-            at(px*start,sgn*r*.54,sgn*.035,()=>ribbon(ctx,px*(.9-start),r*.14,sgn*r*.31,c[1]+'90'));
+            const start=sgn<0?.16:.38;
+            at(px*start,sgn*r*.62,sgn*.04,()=>ribbon(ctx,px*(.95-start),r*.22,sgn*r*.35,c[1]+'ba'));
           }
-          if(swordWave) at(px,0,0,()=>sword(Math.max(1.1,r*.19)));
-          else { needle(px,0); at(px*.66,r*.24,t*7,()=>dart(Math.max(.7,r*.15))); }
+          glow(px,0,r*1.5,r*.95,c[1],.68*(1-t));
+          if(swordWave) at(px,0,0,()=>sword(Math.max(1.45,r*.25)));
+          else { needle(px,0); at(px*.66,r*.24,t*7,()=>dart(Math.max(1.05,r*.22))); }
         } else if(id==='fuse') {
-          ribbon(ctx,px+r*.52,r*.27,-r*.36,'#ff9a48d8');
-          at(px*.32,r*.19,0,()=>ribbon(ctx,px*.68,r*.11,-r*.17,'#fff2ba'));
-          at(px,r*.2,0,()=>flame(0,0,.48+pulse(t)*.56,-.7));
+          ribbon(ctx,px+r*.72,r*.45,-r*.36,'#ff8c38ec');
+          at(px*.24,r*.19,0,()=>ribbon(ctx,px*.78,r*.2,-r*.17,'#fff5c4'));
+          glow(px,0,r*1.4,r*.9,'#ff7a22',.72*(1-t));
+          at(px,r*.2,0,()=>flame(0,0,.78+pulse(t)*.72,-.7));
         } else {
           const major=id==='inferno' || id==='blaze';
           const b=r*(1-.5*t);
@@ -820,8 +827,13 @@
         }
         return;
       }
-      wash(a,c,(id==='array'?.22:.36)*(1-t)**1.6);
+      wash(a,c,(id==='array'?.36:.54)*(1-t)**1.45);
       const k=ease(t*1.86), fade=1-t;
+      if (t<.72) {
+        const ringT=t/.72;
+        glow(p.x,p.y,r*(.65+.45*ringT),r*(.52+.36*ringT),c[1],.55*(1-ringT));
+        at(p.x,p.y,0,()=>wake(ctx,r*(.32+.72*ease(ringT)),ringT*1.4,1.95*(1-ringT),c[2]));
+      }
       switch(id) {
         case 'prison': case 'quake':
           eruption(p.x,p.y,r,t,id==='prison');

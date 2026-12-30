@@ -50,7 +50,7 @@ button:enabled:active { filter: brightness(.85); }
   }
 }
 canvas, .shade, #home, #hud, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
-#arena { cursor: crosshair; touch-action: none; }
+#arena { cursor: default; touch-action: none; }
 .preview #arena, .shade, #hud { pointer-events: none; }
 .shade { background: linear-gradient(#7c502018,transparent 15%,transparent 80%,#6539152b); }
 #controls { position: absolute; right: max(2cqw,var(--right)); top: max(2.6cqh,var(--top)); gap: .54em; z-index: 2; }
@@ -213,7 +213,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 #synergy-bar .syn-pill span { font-variant-numeric: tabular-nums; color: #7a2d14; font-weight: 950; }
 /* 主动装备位（王者风圆形锦囊键），位于右手技能轮盘左外弧 */
 #gadgets {
-  position: absolute; right: calc(2.74 * var(--d)); bottom: calc(2.48 * var(--d));
+  position: absolute; right: calc(2.74 * var(--d)); bottom: calc(1.78 * var(--d));
   gap: .34em; justify-content: flex-end; flex-wrap: nowrap; pointer-events: none; z-index: 2;
 }
 .gadget-btn {
@@ -339,13 +339,13 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 
 /* 左手 360° 动态虚拟移动摇杆（参照王者荣耀左下角摇杆体验） */
 #move-zone {
-  --joy: clamp(104px, min(30cqh, 15.8cqw), 146px);
+  --joy: clamp(98px, min(28cqh, 14.8cqw), 138px);
   position: absolute; left: max(1.2cqw, var(--left)); bottom: max(1.6cqh, var(--bottom));
-  width: clamp(148px, min(42cqh, 25cqw), 240px); height: clamp(134px, min(42cqh, 25cqw), 220px);
+  width: clamp(144px, min(40cqh, 24cqw), 228px); height: clamp(112px, min(31cqh, 16.5cqw), 152px);
   pointer-events: auto; touch-action: none; -webkit-touch-callout: none; z-index: 2;
 }
 #move-pad {
-  position: absolute; left: calc(var(--joy) * .62); bottom: calc(var(--joy) * .56);
+  position: absolute; left: calc(var(--joy) * .62); bottom: calc(var(--joy) * .54);
   width: var(--joy); height: var(--joy); transform: translate(-50%, 50%);
   border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, #35271f26 0%, #35271f52 62%, #fff1cf36 100%);
@@ -535,12 +535,18 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   border-width: 2.5px;
   box-shadow: inset 0 3px #ffe8a6a6, inset 0 -5px #8c481448, 0 0 0 2px #ffe49455, var(--shadow);
 }
-/* 二环双召唤师技能圆位：踏风 Q（闪现位）与招架 F（守御位） */
+/* 二环召唤师技能圆位：踏风 Q（闪现位）与屏幕左侧独立招架圆钮 F */
 #dash {
   --tint: #7adcd1; --size: calc(.90 * var(--d)); --cx: calc(3.78 * var(--d)); --cy: calc(.72 * var(--d));
 }
 #parry {
-  --tint: #ffd984; --size: calc(.90 * var(--d)); --cx: calc(3.36 * var(--d)); --cy: calc(1.86 * var(--d));
+  --tint: #ffd984; --size: clamp(46px, min(13cqh, 6.5cqw), 62px);
+  position: absolute;
+  left: max(2.2cqw, var(--left));
+  bottom: calc(max(1.6cqh, var(--bottom)) + clamp(118px, min(33cqh, 17cqw), 156px));
+  right: auto;
+  width: var(--size); height: var(--size);
+  z-index: 3;
 }
 .cast .icon { width: calc(.42 * var(--size)); height: calc(.42 * var(--size)); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .summoner .icon { width: calc(.44 * var(--size)); height: calc(.44 * var(--size)); stroke-width: 2.5; }
@@ -556,7 +562,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 }
 .cast kbd, .summoner kbd {
   position: absolute; top: -.18em; left: -.22em; background: var(--ink); color: var(--paper);
-  border-radius: 50%; font: 850 clamp(9px, calc(.2 * var(--d)), 12px)/1.52 var(--sans); width: 1.52em; text-align: center;
+  border-radius: 50%; font: 850 clamp(9px, calc(.22 * var(--size)), 12px)/1.52 var(--sans); width: 1.52em; text-align: center;
 }
 .cast[data-aim=true]::after, #dash[data-aim=true]::after {
   content: ''; position: absolute; right: 5%; top: 5%; width: 0; height: 0; transform: rotate(45deg);
@@ -603,12 +609,12 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 }
 .cast.awake small { padding: .04em .24em; border-radius: .3em; background: #2e2030; color: #fff6c7; }
 @keyframes wake-ready { 0% { transform: scale(1.08); } 100% { transform: scale(1); } }
-.cast.aiming i, #dash.aiming i {
+.cast[data-aim=true].aiming i, #dash.aiming i {
   position: absolute; inset: -42%; border: 2px solid #ebfffb; background: #1c4e4f48;
   box-shadow: 0 0 0 2px #116866, inset 0 0 12px #7cf7e455; border-radius: 50%; pointer-events: none;
   display: grid; place-items: center;
 }
-.cast.aiming i::after, #dash.aiming i::after {
+.cast[data-aim=true].aiming i::after, #dash.aiming i::after {
   content: ''; width: 20%; aspect-ratio: 1; border-radius: 50%; background: #e8fff6;
   border: 2px solid #0e5855; box-shadow: 0 0 8px #8effeb; transform: translate(var(--dx),var(--dy));
 }
@@ -1372,7 +1378,8 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   .status .ember { display: none; }
   #party { gap: 4px; }
   #skills { --d: clamp(43px, min(12.6cqh, 6.4cqw), 54px); gap: .18em; }
-  #move-zone { --joy: clamp(92px, min(27cqh, 14.5cqw), 120px); width: clamp(132px, 22cqw, 170px); height: clamp(122px, 37cqh, 162px); }
+  #move-zone { --joy: clamp(88px, min(26cqh, 14cqw), 112px); width: clamp(128px, 21cqw, 166px); height: clamp(102px, 29cqh, 128px); }
+  #parry { --size: clamp(42px, min(12cqh, 6.2cqw), 50px); bottom: calc(max(1.6cqh, var(--bottom)) + clamp(108px, 31cqh, 134px)); }
   #tactics { left: 45%; grid-template-columns: repeat(4, clamp(50px, 6.8cqw, 66px)); gap: 3px; }
   #automatic { padding: .18em .46em; }
   .atlas { grid-template-columns: minmax(0,1fr) max(17.5em,44%); }
@@ -1463,8 +1470,9 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 }
 @container (max-width: 579px) {
   #skills { --d: clamp(39px, min(11.4cqh, 7.6cqw), 46px); }
-  #move-zone { --joy: clamp(82px, 18cqw, 102px); width: clamp(114px, 24cqw, 140px); height: clamp(106px, 28cqh, 134px); }
-  #tactics { left: 50%; bottom: calc(max(1.6cqh, var(--bottom)) + 146px); grid-template-columns: repeat(4, minmax(50px, 18cqw)); }
+  #move-zone { --joy: clamp(80px, 17cqw, 98px); width: clamp(112px, 24cqw, 138px); height: clamp(92px, 24cqh, 114px); }
+  #parry { --size: clamp(40px, 9cqw, 46px); bottom: calc(max(1.6cqh, var(--bottom)) + 98px); }
+  #tactics { left: 50%; bottom: calc(max(1.6cqh, var(--bottom)) + 152px); grid-template-columns: repeat(4, minmax(50px, 18cqw)); }
   .skill-tree { grid-template-columns: 1fr; }
   .volumes { grid-template-columns: 1fr; }
   .scroll { display: grid; grid-template-columns: 1fr auto; text-align: left; gap: .28em; border-top-width: 3px; }
