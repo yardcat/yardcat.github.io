@@ -63,10 +63,17 @@
     [[4,0,0,0,18,5,-16,-14,6],[-18,-8,5,10,-14,7,-22,16,-2],[-11,-10,7,8,-10,8,-12,20,0],
       [20,17,-1,0,38,-3,-5,-18,5],[24,20,3,0,40,0,-2,-15,10],[5,6,3,2,22,6,-19,-15,5]],
   ];
+  const swordPoses = {
+    swordPoint: [[0,0,0,0,21,5,-44,-18,7],[-9,-5,5,7,7,-2,-18,-20,6],[-4,1,4,4,14,-3,-8,-21,7],
+      [18,15,-1,0,37,-5,1,-24,9],[15,16,0,1,34,-4,2,-22,7],[3,6,1,3,24,2,-17,-17,8]],
+    swordArc: forms[0],
+    drawSword: [[0,0,0,0,21,5,-44,-18,7],[-16,-9,10,0,-8,17,146,-20,13],[-18,-8,11,1,-7,17,140,-22,13],
+      [15,13,3,0,31,-1,-12,-21,15],[24,19,-2,4,32,-22,-57,-24,13],[9,10,1,2,24,-10,-76,-17,8]],
+  };
   const times = [0, .16, .26, CM.CONTACT, .46, .69, 1];
-  function pose(index, phase) {
-    const seq = forms[index];
-    if (phase < 0 || phase >= 1) return seq[0];
+  function pose(index, phase, mode) {
+    if (phase < 0 || phase >= 1) return forms[index][0];
+    const seq = swordPoses[mode] || forms[index];
     let k = 0;
     while (phase > times[k+1]) k++;
     const a = seq[k], b = seq[k+1] || seq[0];
@@ -107,7 +114,7 @@
     return step*(1-beat(phase,0,CM.CONTACT,1));
   }
   function stance(i,phase,mode,stride,time,brace) {
-    const frame=pose(i,phase);
+    const frame=pose(i,phase,mode);
     const release=mode==='ult'?beat(phase,.27,.5,.79):
       mode==='guard' || mode==='skill' ? beat(phase,.19,.38,.85) : 0;
     const accent=mode==='guard'?guards[i]:releases[i];
@@ -120,7 +127,7 @@
     const hop=mode==='ult'?leaps[i]*beat(phase,.27,.46,.65):dash*8;
     const tilt=lean+Math.abs(stride)*9+dash*15-brace*11;
     const lift=dip-hop-Math.abs(stride)*4+Math.sin(time*3+i)*1.35+
-      land*(mode==='swing'?2:6)+brace*5;
+      land*(mode==='swing'||swordPoses[mode]?2:6)+brace*5;
     return {
       tilt, dx:dx+dash*8-coil*2, lift, knee:knee+dash*11, hop, push, coil,
       hx:hx+stride*8+dash*4-brace*7, hy:hy+Math.abs(stride)*3-brace*6,
@@ -522,17 +529,18 @@
           points.push(tip(i, stance(i, t, mode, actionStride(step, t), time, brace)));
         }
         points.push(end);
-        // 饱满三层挥砍光刃残影：暗色轮廓 + 高饱和刀气带 + 纯白锐利刃心，刀剑棍棒一眼可见！
-        const boost = (1 + tier * .16) * (mode === 'ult' ? 1.45 : mode === 'skill' ? 1.2 : 1.05);
-        for (const [width, c] of [[24 * boost, '#35261f88'], [19 * boost, color + 'dd'], [7.5 * boost, '#ffffff']]) {
+        // 细刃心先亮，收招时外层尾迹先断成短段。
+        const boost = (1 + tier * .12) * (mode === 'ult' ? 1.65 : mode === 'skill' ? 1.26 : 1);
+        for (const [width, c] of [[11 * boost, '#35261f55'], [7.4 * boost, color + 'af'], [2.6 * boost, '#ffffff']]) {
           for (let j = 1; j < points.length; j++) {
+            if (phase > .46 && j < 5 && j % 2 === 0) continue;
             const a = points[j - 1], b = points[j];
             line(a.x, a.y, b.x, b.y, c, width * (j / 10) * (.45 + .55 * shine));
           }
         }
       }
       at(end.x, end.y, phase * 8, () => {
-        const s = (.65 + shine * .75) * (1 + tier * .15);
+        const s = (.4 + shine * .47) * (1 + tier * .12);
         ctx.scale(s, s);
         d('M0-18L4-4L15 0L4 4L0 18L-4 4L-15 0L-4-4Z', '#ffffff', color, 2.8);
       });
@@ -623,13 +631,14 @@
     function enemy(k, phase, hit, cast, part, stagger) {
       const boss = k >= 5, horse = k===1 || k===6;
       const fallen = part==='fallen';
+      const air = part==='up' ? 1 : part==='drop' ? -1 : 0;
       const coat = ['#945149','#db7145','#586579','#7d5991','#c7863e','#ba4030','#569494','#556284','#d47735','#735087','#a93a40'][k];
       const trim = boss ? gold : '#ec6345';
       const step = Math.sin(phase);
       const bob = Math.abs(step)*4;
       if (horse && !fallen) {
         for (let j=-1;j<=1;j+=2) {
-          leg(14*j,-20,j*step*11,Math.max(0,j*step)*7,'#a46135');
+          leg(14*j,-20,air ? -j*6 : j*step*11,air ? 8+j*air*3 : Math.max(0,j*step)*7,'#a46135');
         }
         at(0,-23-bob,0,()=>{
           d('M-18-8Q-34-21-39 1Q-31-2-24 6Z','#61382d');
@@ -639,8 +648,8 @@
         });
         if (part==='mount') return;
       } else {
-        leg(-9,-24,-10*step,Math.max(0,-step)*9,coat);
-        leg(9,-24,10*step,Math.max(0,step)*9,coat);
+        leg(-9,-24,air ? 11*air : -10*step,air ? 10+air*5 : Math.max(0,-step)*9,coat);
+        leg(9,-24,air ? -8*air : 10*step,air ? 9-air*5 : Math.max(0,step)*9,coat);
       }
       at(hit*10-stagger*8,-37-bob-(horse&&!fallen?15:0)+cast*5+stagger*4,
         .17*hit+.08*step-.24*cast-stagger*.25,()=>{
@@ -747,16 +756,17 @@
     const frames = new Map();
     // 小兵多时，同一兵种的同一动作只描一次。侠客则逐帧调整关节。
     function soldier(kind, stride, hit, cast, part, stagger=0) {
-      // 22、23 是骑手和坐骑，24、25 是接触闪光与后仰。群攻时复用着色后的帧。
+      // 群攻时同兵种复用命中、后仰和两张腾空帧，抬腿与落地时的姿势分开绘制。
       const n = part==='fallen' ? 22 : part==='mount' ? 23 :
+        part==='up' ? 26 : part==='drop' ? 27 :
         stagger>0 ? (stagger>.6 ? 24 : 25) :
         hit>0 ? 12+Math.round(hit*5) : cast>0 ? 18+Math.round(cast*3) : Math.round(stride*12/tau)%12;
-      const key = kind*26+n;
+      const key = kind*28+n;
       if (!frames.has(key)) {
         const brush = tile(204,168);
         brush.scale(1.35,1.35);brush.translate(62,120);
         illustrator(brush).enemy(kind,n<12?n*tau/12:0,n>=12&&n<18?(n-12)/5:0,
-          n>=18&&n<22?(n-18)/3:0,part,n===24 ? .46 : n===25 ? 1 : 0);
+          n>=18&&n<22?(n-18)/3:0,part,n===24 ? .46 : n===25 || n===26 ? 1 : n===27 ? .36 : 0);
         if(n===24) {
           // 经典动作游戏高对比纯白受击闪帧，打中瞬间极具肉感。
           brush.globalCompositeOperation='source-atop';

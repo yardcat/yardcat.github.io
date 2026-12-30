@@ -253,6 +253,8 @@
       info.innerHTML = `<div class="row spread"><h3>${h.name} <small class="star-tag">${h.constellation.title}</small></h3><span class="insight">悟性 ${total - seen.length} / ${total}</span></div>
         ${!preview ? `<div class="row spread insight-row"><small>${member.level} 级 · 经验 ${member.xp}/${CM.need(member.level)}<br>存银 ${run.s.gold} 两 · 顿悟 ${extraBought}/${CM.MAX_EXTRA_INSIGHT}</small>${insightBtn}</div>` : ''}
         <div class="statline">气血 ${p.max} · 防御 ${p.def} · 威力 ${p.atk} · ${p.period.toFixed(2)}s<br>射程 ${p.range} 格 · 范围 ${Math.round(p.areaScale * 100)}% · 调息 ${Math.round(p.cdrFactor * 100)}%</div>
+        ${CM.attackGuide(h)}
+        ${CM.chainGuide(h, preview ? null : member)}
         ${keystoneBox}
         ${gemBox}
         <div class="school-paths" aria-label="门派三脉改招流派">${stylesHtml}</div>
