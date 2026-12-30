@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#201622">
 <title>檐下 · 雪夜小屋</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d2c33'/%3E%3Cpath d='M16 5v3M10 11c0-2.6 2.7-4.5 6-4.5s6 1.9 6 4.5v9c0 2.6-2.7 4.5-6 4.5s-6-1.9-6-4.5v-9Z' fill='%23ffcf7d'/%3E%3Cpath d='M11 26h10' stroke='%23c08a5b' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=5.1.6">
+<link rel="stylesheet" href="style.css?v=5.2.0">
 </head>
 <body>
 <!-- 精简线性图标库 -->
@@ -69,16 +69,13 @@
 
 <div id="app" class="app">
   <!-- 窗前视角，前景和操作栏固定在镜头外。 -->
-  <div id="viewport" class="viewport" role="region" aria-label="雪夜小屋，拖动或用方向键转动视角，Home 键回正">
+  <div id="viewport" class="viewport" role="region" aria-label="雪夜小屋，左右拖动或按左右方向键平移，Home 键回正">
     <div id="camera" class="camera">
-      <div id="world" class="world weather-snow lamp-on">
+      <div id="world" class="world weather-snow lamp-on" aria-busy="true">
 
-        <img class="room-shell" id="roomShellImg" alt="" draggable="false" fetchpriority="high">
+        <img class="room-shell" id="roomShellImg" src="assets/cabin-wide.webp?v=5.2.0" alt="" draggable="false" fetchpriority="high">
         <div class="window-opening" id="windowOpening" aria-hidden="true">
-          <div class="landscape">
-            <canvas class="lake-distance"></canvas>
-            <canvas id="weatherCanvas"></canvas>
-          </div>
+          <canvas id="weatherCanvas"></canvas>
           <canvas id="fogCanvas"></canvas>
           <div class="window-breeze"></div>
           <div class="curtain-cover left"></div>
@@ -127,7 +124,7 @@
         </div>
 
         <div class="hotspots" id="hotspots">
-          <button class="hotspot hs-window" data-act="view-window" aria-label="走近窗边看风景和画画"><span class="tag">走近窗边</span></button>
+          <button class="hotspot hs-window" data-act="view-window" aria-label="打开窗边工具，听风或画画"><span class="tag">窗边工具</span></button>
           <button class="hotspot hs-logs" data-act="fire" aria-label="添一根柴"><span class="tag">添柴</span></button>
           <button class="hotspot hs-fire" data-act="fire-panel" aria-label="照看炉火"><span class="tag">照看炉火</span></button>
           <button class="hotspot hs-bed" data-act="bed-click" aria-label="躺下休息"><span class="tag">躺一会儿</span></button>
@@ -146,7 +143,7 @@
     </div>
 
     <div class="window-line" id="windowLine" aria-live="polite"></div>
-    <!-- 前景与房间分开，切换机位后毛毯仍在视野下方 -->
+    <!-- 毛毯固定在视野下方，打开窗边工具时让出画画区域 -->
     <div class="fg-blanket-wrap" id="fgBlanketWrap" aria-hidden="true">
       <div class="fg-blanket-parallax" id="fgBlanketParallax">
         <img class="fg-blanket-img" alt="" draggable="false">
@@ -171,9 +168,6 @@
         </button>
       </div>
       <div class="top-right">
-        <button class="icon-pill" id="wideViewBtn" data-act="view-wide" aria-label="拉远宽景总览整个安全屋" title="宽景总览 / 自由视野">
-          <svg class="icon"><use href="#i-expand"></use></svg>
-        </button>
         <button class="icon-pill" id="lampBtn" data-act="lamp" aria-label="开关房间灯" title="开关灯">
           <svg class="icon"><use href="#i-lamp"></use></svg>
         </button>
@@ -188,7 +182,7 @@
     <div class="view-info">
       <a class="view-back-pill garden-back-link" href="/tree/">‹ 返回小院</a>
       <button class="view-back-pill" id="viewBackPill" data-act="view-room" hidden>‹ 回到小屋</button>
-      <button class="view-back-pill zoom-reset-pill" id="zoomResetPill" data-act="zoom-reset" aria-label="恢复当前视角" hidden>回正</button>
+      <button class="view-back-pill pan-reset-pill" id="panResetPill" data-act="pan-reset" aria-label="回到画面中央" hidden>回正</button>
       <span class="timer-badge" id="sleepTimerBadge" hidden></span>
       <aside class="journal-strip" id="journalStrip" hidden aria-label="小屋温暖状态">
         <div class="j-mini"><span>炉火</span><div class="j-bar"><i data-bar="fire"></i></div><b data-val="fire">72</b></div>
@@ -216,10 +210,9 @@
     <!-- 六个入口始终留在屏幕边缘，让出中间的窗景 -->
     <div class="look-hint" id="lookHint" aria-hidden="true">
       <svg viewBox="0 0 40 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M13 5C-2 7-2 14 13 16m-4-4 4 4-5 2M27 5c15 2 15 9 0 11m4-4-4 4 5 2"/>
-        <path d="M20 2v18m-3-15 3-3 3 3m-6 12 3 3 3-3"/>
+        <path d="M4 11h32M11 4l-7 7 7 7M29 4l7 7-7 7"/>
       </svg>
-      窗前左右滑动 120°
+      左右轻拖，看看窗外
     </div>
     <nav class="bottom-dock" aria-label="小屋控制栏">
       <button data-act="panel-weather" id="dockWeather"><svg class="icon" aria-hidden="true"><use href="#i-peaks"></use></svg><span>窗外</span></button>
@@ -260,10 +253,10 @@
 
 <script src="core.js?v=4.0.0"></script>
 <script src="audio.js?v=4.0.0"></script>
-<script src="room.js?v=5.1.0"></script>
-<script src="panorama.js?v=5.1.6"></script>
-<script src="art.js?v=5.0.0"></script>
+<script src="room.js?v=5.2.0"></script>
+<script src="panorama.js?v=5.2.0"></script>
+<script src="art.js?v=5.2.0"></script>
 <script src="cat.js?v=5.0.1"></script>
-<script src="game.js?v=5.1.4"></script>
+<script src="game.js?v=5.2.0"></script>
 </body>
 </html>

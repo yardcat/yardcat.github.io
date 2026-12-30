@@ -4,7 +4,6 @@
 
   var TAU = Math.PI * 2;
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
-  function lerp(a, b, t) { return a + (b - a) * t; }
 
   function hexA(hex, a) {
     var h = hex.replace('#', '');
@@ -40,7 +39,12 @@
   }
 
   /* ================= 1. 巨幕万象窗景（852x504：森林 / 海边 / 云海 / 宇宙 × 7 天气） ================= */
-  function WeatherScene(canvas, callbacks) {
+  function WeatherScene(canvas, room, callbacks) {
+    this.room = room;
+    this.water = new Path2D();
+    this.water.moveTo(room.water[0][0], room.water[0][1]);
+    for (var i = 1; i < room.water.length; i++) this.water.lineTo(room.water[i][0], room.water[i][1]);
+    this.water.closePath();
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.cb = callbacks || {};
@@ -56,7 +60,6 @@
     this.t = 0;
     this.snowDepth = 0.42;
     this.parallaxX = 0;
-    this.parallaxY = 0;
 
     this.flash = 0;
     this.bolt = null;
@@ -65,32 +68,22 @@
     this.nextMeteor = 2.6;
 
     this.stars = [];
-    this.dropsFar = [];
-    this.dropsNear = [];
-    this.droplets = [];
-    this.streams = [];
-    this.flakesFar = [];
-    this.flakesNear = [];
     this.birds = [];
     this.cloudBands = [];
     this.cosmosLayer = null;
 
     this.buildStatic();
-    this.lake = new Image();
+    this.sprites = makeWeatherSprites();
     this.initParticles();
   }
 
-  WeatherScene.prototype.setRoom = function (room) {
-    this.room = room;
-    this.resizeCanvas();
+  WeatherScene.prototype.resizeCanvas = function () {
+    this.dpr = this.powerSaver ? 1 : clamp(window.devicePixelRatio || 1, 1.5, 2);
+    var glass = this.room.glass;
+    this.canvas.width = Math.ceil(glass[2] * this.dpr);
+    this.canvas.height = Math.ceil(glass[3] * this.dpr);
   };
 
-  WeatherScene.prototype.resizeCanvas = function () {
-    this.dpr = this.powerSaver ? 1 : 1.5;
-    var glass = this.room && this.room.glass;
-    this.canvas.width = Math.round((glass ? glass[2] : this.W) * this.dpr);
-    this.canvas.height = Math.round((glass ? glass[3] : this.H) * this.dpr);
-  };
   WeatherScene.prototype.setPowerSaver = function (on) {
     var next = !!on;
     if (this.powerSaver === next) return;
@@ -99,9 +92,8 @@
     this.initParticles();
   };
 
-  WeatherScene.prototype.setParallax = function (nx, ny) {
-    this.parallaxX = clamp(nx || 0, -1.5, 1.5);
-    this.parallaxY = clamp(ny || 0, -1.5, 1.5);
+  WeatherScene.prototype.setPan = function (x) {
+    this.parallaxX = x;
   };
 
   WeatherScene.prototype.setScenery = function (scenery) {
@@ -115,9 +107,6 @@
 
   WeatherScene.prototype.setState = function (weather, phase, snowDepth, scenery) {
     if (scenery) this.setScenery(scenery);
-    if (this.scenery === 'forest' && /^(rain|heavy_rain|thunder|morning)$/.test(weather) && !this.lake.src) {
-      this.lake.src = 'assets/lake-seasons.webp?v=5.0.0';
-    }
     var changed = weather !== this.weather;
     if (weather) this.weather = weather;
     if (phase) this.phase = phase;
@@ -357,86 +346,174 @@
     this.cosmosLayer = c;
   };
 
+  // 将细小的渐变光斑预先画好，暴雪时也不必每帧创建几百个渐变。
+  function makeWeatherSprites() {
+    function sprite(paint) {
+      var el = document.createElement('canvas');
+      el.width = el.height = 48;
+      var g = el.getContext('2d');
+      g.translate(24, 24);
+      paint(g);
+      return el;
+    }
+
+    function flake(soft) {
+      return sprite(function (g) {
+        var glow = g.createRadialGradient(0, 0, 0, 0, 0, 24);
+        glow.addColorStop(0, '#ffffff');
+        glow.addColorStop(soft ? 0.24 : 0.55, soft ? '#ebf6ffab' : '#f2fafff0');
+        glow.addColorStop(0.82, soft ? '#bfdeff1c' : '#dceeff80');
+        glow.addColorStop(1, '#badaff00');
+        g.fillStyle = glow;
+        g.fillRect(-24, -24, 48, 48);
+      });
+    }
+
+    function bead(warm) {
+      return sprite(function (g) {
+        // 上缘映出深色窗棂，下缘兜住月光或灯火，保留水珠中央的透明度。
+        var lens = g.createLinearGradient(0, -21, 0, 21);
+        lens.addColorStop(0, '#0c193aca');
+        lens.addColorStop(0.53, '#17325b30');
+        lens.addColorStop(0.83, warm ? '#ffcf89bd' : '#b7dcffb8');
+        lens.addColorStop(1, '#f2fbffeb');
+        g.beginPath();
+        g.arc(0, 0, 21, 0, TAU);
+        g.fillStyle = lens;
+        g.fill();
+        g.strokeStyle = '#0d204494';
+        g.lineWidth = 2;
+        g.stroke();
+        g.beginPath();
+        g.ellipse(-7, -11, 6.5, 3.5, -0.5, 0, TAU);
+        g.fillStyle = '#ffffffef';
+        g.fill();
+      });
+    }
+
+    var streak = sprite(function (g) {
+      var tail = g.createLinearGradient(0, -24, 0, 24);
+      tail.addColorStop(0, '#b4ddff00');
+      tail.addColorStop(0.74, '#d8edffca');
+      tail.addColorStop(0.95, '#f5fbff');
+      tail.addColorStop(1, '#f5fbff00');
+      g.fillStyle = tail;
+      g.fillRect(-24, -24, 48, 48);
+    });
+    return { snow: flake(false), softSnow: flake(true), rain: streak, cool: bead(false), warm: bead(true) };
+  }
+
   WeatherScene.prototype.initParticles = function () {
     var r = rng(this.weather.length * 149 + 73);
-    var W = this.W, H = this.H;
+    var W = this.room.glass[2], H = this.room.glass[3];
     var factor = this.powerSaver ? 0.5 : 1;
-    var i;
-    this.dropsFar = [];
-    this.dropsNear = [];
+    var i, z;
+    this.rain = [];
     this.droplets = [];
-    this.streams = [];
-    this.flakesFar = [];
-    this.flakesNear = [];
-
-    if (this.weather === 'rain' || this.weather === 'heavy_rain' || this.weather === 'thunder') {
+    this.ripples = [];
+    this.snow = [];
+    this.slant = 0;
+    if (/^(rain|heavy_rain|thunder)$/.test(this.weather)) {
       var heavy = this.weather !== 'rain';
-      var farN = Math.round((heavy ? 185 : 105) * factor);
-      var nearN = Math.round((heavy ? 135 : 72) * factor);
-      var dropN = Math.round((heavy ? 36 : 26) * factor);
-      var streamN = heavy ? Math.round(18 * factor) : 4;
-
-      for (i = 0; i < farN; i++) {
-        this.dropsFar.push({
-          x: r() * (W + 180) - 60, y: r() * H,
-          len: (heavy ? 13 : 8) + r() * 10,
-          speed: (heavy ? 310 : 215) + r() * 150,
-          alpha: (heavy ? 0.24 : 0.16) + r() * 0.22,
-          w: 0.65 + r() * 0.45
+      for (i = 0; i < (heavy ? 420 : 190) * factor; i++) {
+        z = Math.pow(r(), 1.6);
+        var speed = (heavy ? 330 : 210) + z * (heavy ? 540 : 390) + r() * 60;
+        this.rain.push({
+          x: r() * W, y: r() * H, speed: speed, z: z,
+          len: speed * (0.022 + r() * 0.016), width: 0.6 + z * 1.05,
+          alpha: (0.14 + z * 0.43) * (0.7 + r() * 0.3)
         });
       }
-      for (i = 0; i < nearN; i++) {
-        this.dropsNear.push({
-          x: r() * (W + 200) - 70, y: r() * H,
-          len: (heavy ? 20 : 12) + r() * 16,
-          speed: (heavy ? 430 : 300) + r() * 210,
-          alpha: (heavy ? 0.34 : 0.25) + r() * 0.34,
-          w: (heavy ? 1.15 : 0.85) + r() * 0.8
-        });
-      }
-      for (i = 0; i < dropN; i++) {
+      for (i = 0; i < (heavy ? 185 : 99) * factor; i++) {
+        var sliding = i < (heavy ? 35 : 16) * factor;
+        var size = sliding ? 2.1 + r() * 2.8 : 0.6 + r() * 1.3;
         this.droplets.push({
-          x: 20 + r() * (W - 40), y: r() * H,
-          r: 1.7 + r() * 2.8,
-          speed: (heavy ? 12 : 3.5) + r() * (heavy ? 24 : 10),
-          trail: 12 + r() * 32,
-          wob: r() * TAU,
-          warm: r() < 0.38
+          x: r() * W, y: r() * H, r: size, p: r() * TAU,
+          speed: sliding ? size * (heavy ? 20 : 11) : 0,
+          trail: 0, rate: 0.45 + r() * 1.3, warm: r() < 0.21
         });
       }
-      for (i = 0; i < streamN; i++) {
-        this.streams.push({
-          x: 28 + r() * (W - 56), y: r() * H,
-          len: 40 + r() * 75,
-          speed: (heavy ? 44 : 24) + r() * 44,
-          w: 1.15 + r() * 1.15,
-          phase: r() * TAU
+      for (i = 0; i < (heavy ? 52 : 23) * factor; i++) {
+        this.ripples.push({
+          x: 702 + r() * 520, y: 400 + r() * 110, age: r(),
+          rate: 0.9 + r() * 1.2, size: 4 + r() * 7
         });
       }
     } else if (this.weather === 'snow' || this.weather === 'blizzard') {
-      var blizz = this.weather === 'blizzard';
-      var sFarN = Math.round((blizz ? 340 : 212) * factor);
-      var sNearN = Math.round((blizz ? 158 : 86) * factor);
-      for (i = 0; i < sFarN; i++) {
-        this.flakesFar.push({
-          x: r() * (W + 100) - 50, y: r() * H,
-          r: 0.8 + r() * 1.4,
-          speed: (blizz ? 40 : 14) + r() * (blizz ? 44 : 18),
-          wind: (blizz ? 120 : 9) + r() * (blizz ? 85 : 12),
-          p: r() * TAU, wob: 0.7 + r() * 1.4,
-          alpha: 0.34 + r() * 0.38
+      var storm = this.weather === 'blizzard';
+      // 深度同时决定速度、大小和透光度。近景只留少量柔焦雪片。
+      for (i = 0; i < (storm ? 610 : 310) * factor; i++) {
+        z = Math.pow(r(), 1.65);
+        var soft = z > 0.88;
+        this.snow.push({
+          x: r() * (W + 56) - 28, y: r() * (H + 30) - 15, z: z,
+          size: soft ? 9 + r() * 10 : 1.4 + z * 4.6 + r() * 0.9,
+          speed: (12 + z * 35 + r() * 11) * (storm ? 2.25 : 1),
+          p: r() * TAU, wob: 0.65 + r() * 1.45,
+          alpha: soft ? 0.40 + r() * 0.24 : 0.42 + z * 0.38 + r() * 0.18,
+          sprite: soft ? this.sprites.softSnow : this.sprites.snow
         });
       }
-      for (i = 0; i < sNearN; i++) {
-        this.flakesNear.push({
-          x: r() * (W + 120) - 60, y: r() * H,
-          r: 1.5 + r() * (blizz ? 4.4 : 3.1),
-          speed: (blizz ? 62 : 24) + r() * (blizz ? 58 : 26),
-          wind: (blizz ? 170 : 16) + r() * (blizz ? 105 : 18),
-          p: r() * TAU, wob: 0.5 + r() * 1.1,
-          alpha: 0.58 + r() * 0.38
-        });
+    }
+  };
+
+  WeatherScene.prototype.updateRain = function (dt) {
+    var W = this.room.glass[2], H = this.room.glass[3], t = this.t;
+    var wind = this.weather === 'rain' ? 0.14 : (this.weather === 'heavy_rain' ? 0.27 : 0.39);
+    this.slant = wind * (1 + 0.23 * Math.sin(t * 0.95) + 0.15 * Math.sin(t * 2.3));
+    var i;
+    for (i = 0; i < this.rain.length; i++) {
+      var d = this.rain[i];
+      d.y += d.speed * dt;
+      d.x -= d.speed * this.slant * dt;
+      if (d.x < -20) d.x += W + 40;
+      if (d.y > H) {
+        d.y -= H + d.len;
+        d.x = Math.random() * (W + 40) - 20;
       }
+    }
+    for (i = 0; i < this.droplets.length; i++) {
+      var g = this.droplets[i];
+      if (!g.speed) continue;
+      // 附着的水珠先积聚再滑落，留下的水痕在停顿时缓缓收短。
+      var pulse = Math.pow(0.5 + 0.5 * Math.sin(t * g.rate + g.p), 4);
+      var dy = g.speed * (0.04 + pulse) * dt;
+      g.y += dy;
+      g.x += Math.sin(g.y * 0.095 + g.p) * dy * 0.085;
+      g.trail = Math.min(95, g.trail * Math.exp(-dt * 0.52) + dy);
+      if (g.y - g.trail > H + 12) {
+        g.y = -10;
+        g.x = Math.random() * W;
+        g.trail = 0;
+      }
+    }
+    for (i = 0; i < this.ripples.length; i++) {
+      var ripple = this.ripples[i];
+      ripple.age += dt * ripple.rate;
+      if (ripple.age >= 1) {
+        ripple.age -= 1;
+        ripple.x = 702 + Math.random() * 520;
+        ripple.y = 400 + Math.random() * 110;
+      }
+    }
+  };
+
+  WeatherScene.prototype.updateSnow = function (dt) {
+    var W = this.room.glass[2], H = this.room.glass[3], t = this.t;
+    var storm = this.weather === 'blizzard';
+    var gust = Math.sin(t * 0.81) + 0.55 * Math.sin(t * 1.87);
+    var wind = storm ? 162 + 58 * gust : 6 + 8 * gust;
+    for (var i = 0; i < this.snow.length; i++) {
+      var f = this.snow[i];
+      var turn = t * f.wob + f.p;
+      f.x += (wind * (0.55 + f.z) + Math.sin(turn) * (7 + f.z * 17)) * dt;
+      f.y += f.speed * (1 + 0.18 * Math.cos(turn * 1.6) + 0.1 * Math.sin(t + f.x * 0.016)) * dt;
+      if (f.y > H + 15) {
+        f.y = -15;
+        f.x = Math.random() * (W + 56) - 28;
+      }
+      if (f.x > W + 28) f.x -= W + 56;
+      if (f.x < -28) f.x += W + 56;
     }
   };
 
@@ -476,69 +553,32 @@
   WeatherScene.prototype.update = function (dt) {
     dt = clamp(dt, 0, 0.1);
     this.t += dt;
-    var W = this.W, H = this.H, i;
+    var W = this.W, i;
 
-    if (this.weather === 'rain' || this.weather === 'heavy_rain' || this.weather === 'thunder') {
-      var slant = this.weather === 'rain' ? 0.22 : (this.weather === 'heavy_rain' ? 0.34 : 0.42);
-      for (i = 0; i < this.dropsFar.length; i++) {
-        var df = this.dropsFar[i];
-        df.y += df.speed * dt;
-        df.x -= df.speed * slant * dt;
-        if (df.y > H + 20) { df.y = -24 - Math.random() * 30; df.x = Math.random() * (W + 180) - 30; }
-      }
-      for (i = 0; i < this.dropsNear.length; i++) {
-        var dn = this.dropsNear[i];
-        dn.y += dn.speed * dt;
-        dn.x -= dn.speed * (slant + 0.05) * dt;
-        if (dn.y > H + 28) { dn.y = -32 - Math.random() * 36; dn.x = Math.random() * (W + 200) - 30; }
-      }
-      for (i = 0; i < this.droplets.length; i++) {
-        var g = this.droplets[i];
-        var pulse = Math.pow(0.5 + 0.5 * Math.sin(this.t * 1.5 + g.wob), 2);
-        g.y += g.speed * (0.28 + 1.3 * pulse) * dt;
-        g.x += Math.sin(this.t * 2.4 + g.wob) * 1.4 * dt;
-        if (g.y > H + 12) { g.y = -12; g.x = 20 + Math.random() * (W - 40); }
-      }
-      for (i = 0; i < this.streams.length; i++) {
-        var st = this.streams[i];
-        st.y += st.speed * dt;
-        if (st.y - st.len > H + 12) { st.y = -12; st.x = 28 + Math.random() * (W - 56); }
-      }
-      if (this.weather === 'thunder' && this.scenery !== 'cosmos') {
+    if (this.rain.length && this.scenery !== 'cosmos') {
+      this.updateRain(dt);
+      if (this.weather === 'thunder') {
         this.nextLightning -= dt;
         if (this.nextLightning <= 0) {
           this.triggerLightning();
           this.nextLightning = 6.2 + Math.random() * 9.2;
         }
       }
-    } else if (this.weather === 'snow' || this.weather === 'blizzard') {
-      for (i = 0; i < this.flakesFar.length; i++) {
-        var ff = this.flakesFar[i];
-        ff.y += ff.speed * dt;
-        ff.x += (ff.wind + Math.sin(this.t * ff.wob + ff.p) * 12) * dt;
-        if (ff.y > H + 10) { ff.y = -10; ff.x = Math.random() * (W + 100) - 50; }
-        if (ff.x > W + 40) ff.x = -35;
-        if (ff.x < -40) ff.x = W + 35;
-      }
-      for (i = 0; i < this.flakesNear.length; i++) {
-        var fn = this.flakesNear[i];
-        fn.y += fn.speed * dt;
-        fn.x += (fn.wind + Math.sin(this.t * fn.wob + fn.p) * 18) * dt;
-        if (fn.y > H + 16) { fn.y = -14; fn.x = Math.random() * (W + 120) - 60; }
-        if (fn.x > W + 50) fn.x = -45;
-        if (fn.x < -50) fn.x = W + 45;
-      }
+    } else if (this.snow.length && this.scenery !== 'cosmos') {
+      this.updateSnow(dt);
     }
 
     if (this.weather === 'clear_night' || this.scenery === 'cosmos') {
       this.nextMeteor -= dt;
       if (this.nextMeteor <= 0) {
         this.nextMeteor = this.scenery === 'cosmos' ? (1.8 + Math.random() * 3.4) : (3.6 + Math.random() * 5.6);
+        // 湖景只有山脊以上的一小片天空，流星落到山前就该消失。
+        var forest = this.scenery === 'forest';
         this.meteors.push({
-          x: 140 + Math.random() * (W - 200),
-          y: 16 + Math.random() * 140,
-          vx: -(240 + Math.random() * 160),
-          vy: 68 + Math.random() * 62,
+          x: forest ? 475 + Math.random() * 210 : 140 + Math.random() * (W - 200),
+          y: forest ? 60 + Math.random() * 22 : 16 + Math.random() * 140,
+          vx: forest ? -210 : -(240 + Math.random() * 160),
+          vy: forest ? 69 : 68 + Math.random() * 62,
           life: 0, max: 0.72 + Math.random() * 0.38
         });
       }
@@ -873,36 +913,60 @@
     }
   };
 
-  // 雪夜直接使用原画，保留窗框与玻璃的反光。只在雨天和清晨载入另一张图集。
-  WeatherScene.prototype.drawLake = function (ctx, width, height) {
+  // 只给画里的月光、山色和灯窗补光，不裁切或缩放原画里的湖景。
+  WeatherScene.prototype.drawLake = function (ctx) {
+    var room = this.room, t = this.t;
+    var pane = room.glass;
     var morning = this.weather === 'morning';
-    if (morning || /^(rain|heavy_rain|thunder)$/.test(this.weather)) {
-      if (!this.lake.naturalWidth) return;
-      var sw = this.lake.naturalWidth, sh = this.lake.naturalHeight / 2 - 4;
-      var scale = Math.max(width / sw, height / sh) * 1.045;
-      var x = (width - sw * scale) * 0.6 - this.parallaxX * 10;
-      var y = (height - sh * scale) / 2 - this.parallaxY * 5;
-      ctx.drawImage(this.lake, 0, morning ? sh + 6 : 2, sw, sh, x, y, sw * scale, sh * scale);
-      return;
+    var raining = this.rain.length > 0;
+    ctx.save();
+    ctx.translate(-pane[0], -pane[1]);
+    var lights = morning || raining ? room.seasonLights : room.lights;
+    if (morning) {
+      softBlob(ctx, 1210, 145, 140, 94, '#fff1be', 0.18 + Math.sin(t * 0.65) * 0.05);
+    } else if (this.weather === 'blizzard') {
+      softBlob(ctx, room.moon[0] + 28 * Math.cos(t * 0.35), room.moon[1], 192, 94, '#354b6a', 0.65);
+    } else if (!raining) {
+      softBlob(ctx, room.moon[0], room.moon[1], 100, 86, '#b4ceff', 0.08 + 0.035 * Math.sin(t * 0.7));
+      ctx.fillStyle = '#f8fcff';
+      for (var i = 0; i < 34; i++) {
+        var star = this.stars[i];
+        ctx.globalAlpha = (this.weather === 'snow' ? 0.15 : 0.32) * (1 + Math.sin(t * star.tw + star.p));
+        ctx.beginPath();
+        ctx.arc(700 + star.x * 0.51, 100 + star.y * 0.39, star.r * 0.53, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    for (var j = 0; j < lights.length; j++) {
+      var light = lights[j];
+      softBlob(ctx, light[0], light[1], 29, 17, '#ffae42', 0.13 + 0.045 * Math.cos(t * 1.8 + j));
     }
 
-    var room = this.room, t = this.t;
-    ctx.save();
-    ctx.translate(-room.glass[0], -room.glass[1]);
-    ctx.globalCompositeOperation = 'screen';
-    // 微光跟随真实的月亮、远处灯窗及其倒影，不在树枝上另画星月。
-    softBlob(ctx, room.moon[0], room.moon[1], 102, 98, '#adcaff', 0.12 + 0.04 * Math.sin(t * 0.7));
-    room.lights.forEach(function (p, i) {
-      softBlob(ctx, p[0], p[1], 31, 21, '#ffbc57', 0.19 + 0.06 * Math.cos(t * 1.8 + i));
-    });
-    var lake = room.reflection;
-    for (var i = 0; i < 20; i++) {
-      var wave = Math.sin(t * 1.65 + i * 7.13);
-      var posX = lake[0] + Math.sin(i * 11) * lake[2] * 0.36 + 3 * wave;
-      var posY = lake[1] + lake[3] * (i / 20) + Math.cos(i + t) * 1.4;
-      ctx.globalAlpha = 0.13 + 0.12 * wave;
-      ctx.fillStyle = i % 3 ? '#ffcf82' : '#fff1cd';
-      ctx.fillRect(posX, posY, (wave + 1.1) * 9, 1.5);
+    // 岸边轮廓不规则，水光和涟漪共享水域裁剪，远处水圈更扁、更小。
+    ctx.clip(this.water);
+    for (var k = 0; k < lights.length; k++) {
+      var lamp = lights[k];
+      for (var line = 0; line < 18; line++) {
+        var phase = line * 7.13 + k * 2.4;
+        var wave = Math.sin(t * (raining ? 3.4 : 1.65) + phase);
+        var x = lamp[0] + Math.sin(line * 11) * lamp[3] * 0.42 + 3 * wave;
+        var y = lamp[2] + lamp[4] * (line / 18) + Math.cos(phase + t) * 1.2;
+        ctx.globalAlpha = (0.17 + 0.16 * wave) * (1 - line / 24);
+        ctx.fillStyle = line % 3 ? '#ffcd74' : '#fff2cb';
+        ctx.fillRect(x - 4, y, (wave + 1.4) * 6, 1.1);
+      }
+    }
+    ctx.lineWidth = 0.85;
+    for (var n = 0; n < this.ripples.length; n++) {
+      var ripple = this.ripples[n];
+      var depth = (ripple.y - 395) / 120;
+      var radius = ripple.size * (0.45 + depth) * Math.sqrt(ripple.age);
+      ctx.globalAlpha = 0.47 * Math.sin(Math.PI * Math.sqrt(ripple.age));
+      ctx.strokeStyle = Math.abs(ripple.x - lights[1][0]) < 31 ? '#ffdc91' : '#bbdcff';
+      ctx.beginPath();
+      ctx.ellipse(ripple.x, ripple.y, radius, radius * (0.1 + depth * 0.14), 0, 0, TAU);
+      ctx.stroke();
     }
     ctx.restore();
   };
@@ -910,16 +974,16 @@
   WeatherScene.prototype.draw = function () {
     var ctx = this.ctx, W = this.W, H = this.H, t = this.t;
     var px = this.parallaxX;
-    var py = this.parallaxY;
+    var py = 0;
     var w = this.weather;
     var sc = this.scenery;
     var pane = this.room.glass;
     var dpr = this.dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, pane[2], pane[3]);
-    if (sc === 'forest') this.drawLake(ctx, pane[2], pane[3]);
+    if (sc === 'forest') this.drawLake(ctx);
 
-    // 保持雪粒、月亮和星球的圆形。竖窗向灯塔和行星偏移，超出玻璃的部分由画布裁掉。
+    // 其它窗景仍按原有画布等比绘制，粒子稍后切回玻璃坐标。
     var scale = Math.max(pane[2] / W, pane[3] / H);
     var focus = sc === 'cosmos' ? 0.82 : (sc === 'ocean' ? 0.7 : 0.5);
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale,
@@ -992,40 +1056,19 @@
       ctx.restore();
     }
 
-    if (w === 'morning' && sc !== 'cosmos') {
-      if (sc === 'forest') {
-        ctx.save();
-        var beam = ctx.createLinearGradient(W * 0.72, 0, W * 0.25, H);
-        beam.addColorStop(0, 'rgba(255,244,205,0.22)');
-        beam.addColorStop(0.65, 'rgba(255,232,175,0.08)');
-        beam.addColorStop(1, 'rgba(255,232,175,0)');
-        ctx.fillStyle = beam;
-        ctx.beginPath();
-        ctx.moveTo(W * 0.50, 0); ctx.lineTo(W * 0.92, 0); ctx.lineTo(W * 0.54, H); ctx.lineTo(W * 0.14, H);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      } else {
-        // 海边与云海清晨采用无硬边的柔和径向晨曦暖晖
-        softBlob(ctx, W * 0.68 + skyOffX, 96, 360, 220, '#fff0cc', 0.22);
-      }
+    if (w === 'morning' && sc !== 'cosmos' && sc !== 'forest') {
+      softBlob(ctx, W * 0.68 + skyOffX, 96, 360, 220, '#fff0cc', 0.22);
     }
 
-    // 4. 大雨/雷雨/暴雪大气薄雾与闪电（宇宙中屏蔽暴雨雾，保持深空通透）
     if (sc !== 'cosmos') {
-      if (w === 'heavy_rain' || w === 'thunder') {
-        var mist = ctx.createLinearGradient(0, 80, 0, H);
-        mist.addColorStop(0, 'rgba(28,44,62,0.16)');
-        mist.addColorStop(0.6, 'rgba(84,112,136,0.24)');
-        mist.addColorStop(1, 'rgba(28,44,62,0.12)');
-        ctx.fillStyle = mist;
-        ctx.fillRect(0, 0, W, H);
-      } else if (w === 'blizzard') {
-        var bMist = ctx.createLinearGradient(0, 0, W, H);
-        bMist.addColorStop(0, 'rgba(218,232,250,0.24)');
-        bMist.addColorStop(0.55, 'rgba(210,226,248,0.12)');
-        bMist.addColorStop(1, 'rgba(225,238,255,0.30)');
-        ctx.fillStyle = bMist;
+      // 雨雾和吹雪只掠过边缘，视野中央留给山脊和松针的细节。
+      if (w === 'heavy_rain' || w === 'thunder' || w === 'blizzard') {
+        var veil = ctx.createLinearGradient(0, 0, W, 0);
+        var edge = w === 'blizzard' ? '#c9e0ff36' : '#6988aa20';
+        veil.addColorStop(0, edge);
+        veil.addColorStop(0.48, '#829ec000');
+        veil.addColorStop(1, edge);
+        ctx.fillStyle = veil;
         ctx.fillRect(0, 0, W, H);
       }
 
@@ -1060,128 +1103,85 @@
         ctx.restore();
       }
 
-      // 5. 多层景深雨雪与晶莹玻璃水珠/水流
-      if (w === 'rain' || w === 'heavy_rain' || w === 'thunder') {
-        var slant = w === 'rain' ? 0.22 : 0.38;
-        this.drawRainLayer(ctx, this.dropsFar, slant);
-        this.drawRainLayer(ctx, this.dropsNear, slant + 0.05);
-        this.drawGlassRain(ctx);
-      } else if (w === 'snow' || w === 'blizzard') {
-        this.drawSnowLayer(ctx, this.flakesFar, false);
-        this.drawSnowLayer(ctx, this.flakesNear, true);
-        if (this.snowDepth > 0.06) {
-          var frost = ctx.createLinearGradient(0, H - 72, 0, H);
-          frost.addColorStop(0, 'rgba(232,242,255,0)');
-          frost.addColorStop(1, 'rgba(235,245,255,' + (0.04 + this.snowDepth * 0.1).toFixed(3) + ')');
-          ctx.fillStyle = frost;
-          ctx.fillRect(0, H - 72, W, 72);
-        }
-      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (this.rain.length) this.drawRain(ctx);
+      else if (this.snow.length) this.drawSnow(ctx, pane[2], pane[3]);
     }
-
   };
-  WeatherScene.prototype.drawRainLayer = function (ctx, list, slant) {
+
+  WeatherScene.prototype.drawRain = function (ctx) {
+    ctx.save();
+    // 雨丝朝向和下落轨迹共用风向。一次错切整层，保留每滴雨各自的速度和长度。
+    ctx.transform(1, 0, -this.slant, 1, 0, 0);
+    for (var i = 0; i < this.rain.length; i++) {
+      var d = this.rain[i];
+      ctx.globalAlpha = d.alpha;
+      var x = d.x - this.parallaxX * d.z * 8 + this.slant * d.y;
+      ctx.drawImage(this.sprites.rain, x, d.y, d.width, d.len);
+    }
+    ctx.restore();
+
+    // 水珠附着在玻璃上，不跟随室外的阵风。
     ctx.save();
     ctx.lineCap = 'round';
-    for (var i = 0; i < list.length; i++) {
-      var d = list[i];
-      ctx.strokeStyle = 'rgba(214,235,252,' + d.alpha + ')';
-      ctx.lineWidth = d.w;
-      ctx.beginPath();
-      ctx.moveTo(d.x, d.y);
-      ctx.lineTo(d.x - d.len * slant, d.y + d.len);
-      ctx.stroke();
+    for (var j = 0; j < this.droplets.length; j++) {
+      var bead = this.droplets[j];
+      var r = bead.r;
+      if (bead.trail > 3) {
+        var start = bead.y - bead.trail;
+        var trail = ctx.createLinearGradient(0, start, 0, bead.y);
+        trail.addColorStop(0, '#b0d6ff00');
+        trail.addColorStop(0.83, '#c1e4ff2e');
+        trail.addColorStop(1, '#edfcff69');
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = r * 0.55;
+        ctx.strokeStyle = trail;
+        ctx.beginPath();
+        ctx.moveTo(bead.x + Math.sin(bead.p) * 1.5, start);
+        ctx.bezierCurveTo(bead.x - 2, start + bead.trail * 0.3,
+          bead.x + 2, bead.y - bead.trail * 0.3, bead.x, bead.y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = bead.speed ? 0.9 : 0.45 + 0.24 * Math.sin(this.t * bead.rate + bead.p);
+      var ry = r * (1 + Math.min(0.5, bead.trail / 110));
+      ctx.drawImage(bead.warm ? this.sprites.warm : this.sprites.cool, bead.x - r, bead.y - ry, r * 2, ry * 2);
     }
     ctx.restore();
   };
 
-  WeatherScene.prototype.drawGlassRain = function (ctx) {
-    var i;
-    for (i = 0; i < this.streams.length; i++) {
-      var s = this.streams[i];
-      var sg = ctx.createLinearGradient(s.x, s.y - s.len, s.x, s.y);
-      sg.addColorStop(0, 'rgba(210,235,255,0)');
-      sg.addColorStop(0.7, 'rgba(220,242,255,0.24)');
-      sg.addColorStop(1, 'rgba(255,255,255,0.56)');
-      ctx.strokeStyle = sg;
-      ctx.lineWidth = s.w;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(s.x, s.y - s.len);
-      ctx.bezierCurveTo(
-        s.x + Math.sin(s.phase) * 5, s.y - s.len * 0.65,
-        s.x - Math.cos(s.phase) * 5, s.y - s.len * 0.3,
-        s.x, s.y
-      );
-      ctx.stroke();
+  WeatherScene.prototype.drawSnow = function (ctx, W, H) {
+    ctx.save();
+    for (var i = 0; i < this.snow.length; i++) {
+      var f = this.snow[i];
+      var roll = Math.sin(this.t * f.wob * 2.1 + f.p);
+      var x = f.x - this.parallaxX * (2 + 9 * f.z);
+      var height = f.size * (0.83 + 0.17 * roll);
+      ctx.globalAlpha = f.alpha * (0.9 + 0.1 * roll);
+      ctx.drawImage(f.sprite, x - f.size / 2, f.y - height / 2, f.size, height);
     }
-    for (i = 0; i < this.droplets.length; i++) {
-      var g = this.droplets[i];
-      var tg = ctx.createLinearGradient(g.x, g.y - g.trail, g.x, g.y);
-      tg.addColorStop(0, 'rgba(220,238,252,0)');
-      tg.addColorStop(1, 'rgba(225,242,255,0.22)');
-      ctx.strokeStyle = tg;
-      ctx.lineWidth = g.r * 0.72;
-      ctx.beginPath();
-      ctx.moveTo(g.x, g.y - g.trail);
-      ctx.lineTo(g.x, g.y);
-      ctx.stroke();
-      var rg = ctx.createRadialGradient(g.x - g.r * 0.3, g.y - g.r * 0.35, 0.2, g.x, g.y, g.r * 1.45);
-      rg.addColorStop(0, 'rgba(255,255,255,0.82)');
-      rg.addColorStop(0.5, g.warm ? 'rgba(255,222,168,0.34)' : 'rgba(204,232,252,0.32)');
-      rg.addColorStop(1, 'rgba(130,175,215,0.06)');
-      ctx.fillStyle = rg;
-      ctx.beginPath();
-      ctx.ellipse(g.x, g.y, g.r, g.r * 1.38, 0, 0, TAU);
-      ctx.fill();
-    }
-  };
-
-  WeatherScene.prototype.drawSnowLayer = function (ctx, list, bokeh) {
-    for (var i = 0; i < list.length; i++) {
-      var f = list[i];
-      var x = f.x - this.parallaxX * (bokeh ? 13 : 4);
-      var y = f.y - this.parallaxY * (bokeh ? 6 : 2);
-      if (bokeh && f.r > 3.6) {
-        // 近处焦外雪片只有柔软光晕，远景用小而清晰的亮点。
-        softBlob(ctx, x, y, f.r * 2.65, f.r * 2.3, '#d8e8ff', f.alpha * 0.78);
-        softBlob(ctx, x, y, f.r * 1.2, f.r, '#ffffff', f.alpha * 0.45);
-        continue;
-      }
-      ctx.fillStyle = 'rgba(241,249,255,' + f.alpha + ')';
-      ctx.beginPath();
-      ctx.arc(x, y, f.r * (bokeh ? 0.86 : 0.73), 0, TAU);
-      ctx.fill();
+    ctx.restore();
+    if (this.snowDepth > 0.06) {
+      var frost = ctx.createLinearGradient(0, H - 36, 0, H);
+      frost.addColorStop(0, '#dcefff00');
+      frost.addColorStop(0.86, '#dcefff17');
+      frost.addColorStop(1, 'rgba(237,248,255,' + (0.1 + 0.45 * this.snowDepth) + ')');
+      ctx.fillStyle = frost;
+      ctx.fillRect(0, H - 36, W, 36);
     }
   };
 
   /* ================= 2. 玻璃起雾与画画 ================= */
-  function GlassFogCanvas(canvas) {
-    this.canvas = canvas;
+  // 只有主动呵气和画画才起雾。玻璃尺寸固定，转屏时随原画缩放，笔迹原位保留。
+  function GlassFogCanvas(canvas, pane) {
     this.ctx = canvas.getContext('2d');
-    this.W = 852;
-    this.H = 504;
-    canvas.width = this.W;
-    canvas.height = this.H;
+    this.W = canvas.width = pane[2];
+    this.H = canvas.height = pane[3];
     this.fogLevel = 0;
-    this.targetFog = 0;
     this.brushRadius = 18;
     this.lastPt = null;
     this.refogAcc = 0;
   }
 
-  GlassFogCanvas.prototype.resize = function (width, height) {
-    if (this.W === width && this.H === height) return;
-    // 重设画布尺寸会清空像素，横竖屏切换前先留下雾面上的笔迹。
-    var old = document.createElement('canvas');
-    old.width = this.W;
-    old.height = this.H;
-    old.getContext('2d').drawImage(this.canvas, 0, 0);
-    this.canvas.width = this.W = width;
-    this.canvas.height = this.H = height;
-    this.endDraw();
-    this.ctx.drawImage(old, 0, 0, width, height);
-  };
   GlassFogCanvas.prototype.setBrushSize = function (radius) {
     this.brushRadius = clamp(Number(radius) || 18, 8, 36);
   };
@@ -1203,9 +1203,6 @@
     this.fogLevel = 0;
   };
 
-  GlassFogCanvas.prototype.setWeather = function (weather, scenery) {
-    this.targetFog = scenery === 'cosmos' ? 0 : (weather === 'blizzard' ? 0.1 : (/rain|thunder/.test(weather) ? 0.065 : 0));
-  };
   GlassFogCanvas.prototype.breatheFog = function () {
     this.fogLevel = Math.max(this.fogLevel, 0.56);
     this.fillFog(0.56);
@@ -1250,9 +1247,9 @@
     ctx.restore();
   };
 
-  GlassFogCanvas.prototype.drawHeart = function () {
+  GlassFogCanvas.prototype.drawHeart = function (centerX) {
     if (this.fogLevel < 0.34) this.breatheFog();
-    var cx = this.W * 0.50;
+    var cx = this.W * clamp(centerX, 0.28, 0.8);
     var cy = this.H * 0.45;
     var scale = 5.4;
     for (var a = 0; a <= TAU; a += 0.045) {
@@ -1263,7 +1260,7 @@
   };
 
   GlassFogCanvas.prototype.update = function (dt) {
-    if (this.fogLevel < 0.01 && !this.targetFog) {
+    if (this.fogLevel < 0.01) {
       if (this.fogLevel) this.clearFog();
       return;
     }
@@ -1278,20 +1275,8 @@
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = 'rgba(0,0,0,' + k.toFixed(4) + ')';
     ctx.fillRect(0, 0, W, H);
-
-    var target = this.targetFog;
-    if (target > 0.01) {
-      ctx.globalCompositeOperation = 'source-over';
-      var add = target * k;
-      var g = ctx.createRadialGradient(W * 0.5, H * 0.48, H * 0.25, W * 0.5, H * 0.5, W * 0.62);
-      g.addColorStop(0, 'rgba(224,236,246,' + (add * 0.38).toFixed(4) + ')');
-      g.addColorStop(0.68, 'rgba(226,238,248,' + (add * 0.72).toFixed(4) + ')');
-      g.addColorStop(1, 'rgba(232,242,250,' + Math.min(0.82, add * 1.08).toFixed(4) + ')');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-    }
     ctx.restore();
-    this.fogLevel = lerp(this.fogLevel, target, k);
+    this.fogLevel *= 1 - k;
   };
 
   /* ================= 3. 炉火和余烬 ================= */
