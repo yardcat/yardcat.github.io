@@ -1,4 +1,4 @@
-/* 两个机位分别按原画像素标注。玻璃不是矩形，天气、笔迹和明信片必须沿同一条窗沿裁切。 */
+/* 两个机位分别按原画像素标注，天气和笔迹沿同一条窗沿裁切。 */
 (function (global) {
   'use strict';
 
@@ -130,53 +130,5 @@
     });
   }
 
-  function clip(ctx, points, inverse) {
-    ctx.beginPath();
-    if (inverse) ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    points.forEach(function (pt, i) {
-      if (i) ctx.lineTo(pt[0], pt[1]);
-      else ctx.moveTo(pt[0], pt[1]);
-    });
-    ctx.closePath();
-    ctx.clip('evenodd');
-  }
-
-  function postcard(world, room, state, cat) {
-    var c = document.createElement('canvas');
-    c.width = room.width;
-    c.height = room.height;
-    var ctx = c.getContext('2d');
-    var shell = world.querySelector('.room-shell');
-    if (!shell.complete || !shell.naturalWidth) return null;
-    ctx.drawImage(shell, 0, 0);
-    ctx.save();
-    clip(ctx, room.edge);
-    ctx.drawImage(world.querySelector('#weatherCanvas'), ...room.glass);
-    ctx.drawImage(world.querySelector('#fogCanvas'), ...room.glass);
-    if (!state.curtainOpen) {
-      var fabric = ctx.createLinearGradient(room.glass[0], 0, room.glass[0] + room.glass[2], 0);
-      for (var i = 0; i <= 32; i++) fabric.addColorStop(i / 32, i % 2 ? '#564833' : '#222324');
-      ctx.fillStyle = fabric;
-      ctx.fillRect(...room.glass);
-    }
-    ctx.restore();
-    if (!state.lampOn) {
-      ctx.save();
-      clip(ctx, room.edge, true);
-      ctx.fillStyle = state.weather === 'morning' && state.scenery !== 'cosmos' ? 'rgba(18,15,24,.16)' : 'rgba(8,9,24,.54)';
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.restore();
-    }
-    ctx.drawImage(world.querySelector('#fireCanvas'), ...room.hearth);
-    if (room.tv && state.tvOn) {
-      ctx.save();
-      clip(ctx, room.tvEdge);
-      ctx.drawImage(world.querySelector('#tvCanvas'), ...room.tv);
-      ctx.restore();
-    }
-    cat.draw(ctx);
-    return c;
-  }
-
-  global.CozyRoom = { choose: choose, mount: mount, postcard: postcard };
+  global.CozyRoom = { choose: choose, mount: mount };
 })(window);

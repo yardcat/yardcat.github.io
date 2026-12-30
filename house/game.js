@@ -722,9 +722,6 @@
         fogScene.clearFog();
         toast('玻璃擦得干干净净，远处的山林更清晰了。');
         return;
-      case 'postcard':
-        savePostcard();
-        return;
       case 'preset':
         applyPreset(arg);
         return;
@@ -811,7 +808,7 @@
     refreshSheet();
   }
 
-  /* ---------- 一键治愈声景预设、呼唤小猫与明信片留念 ---------- */
+  /* ---------- 声景预设与呼唤小猫 ---------- */
   function applyPreset(id) {
     ensureAudio();
     if (id === 'snow_hearth') {
@@ -917,35 +914,6 @@
     }
     saveState();
     refreshSheet();
-  }
-
-  function savePostcard() {
-    try {
-      var c = window.CozyRoom.postcard(world, room, state, cat);
-      if (!c) { toast('小屋还在加载，稍后再保存。'); return; }
-      var ctx = c.getContext('2d');
-      var scInfo = C.SCENERIES[state.scenery] || C.SCENERIES.forest;
-      var stamp = state.scenery === 'cosmos'
-        ? ('檐下 · ' + C.formatClock(state.minutes) + ' · ' + scInfo.fullLabel)
-        : ('檐下 · ' + C.formatClock(state.minutes) + ' · ' + scInfo.label + ' · ' + C.WEATHER[state.weather].label);
-      ctx.fillStyle = 'rgba(14, 18, 24, 0.56)';
-      ctx.fillRect(c.width - 306, c.height - 57, 282, 36);
-      ctx.fillStyle = '#ffebc8';
-      ctx.font = '17px serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(stamp, c.width - 36, c.height - 33);
-      var url = c.toDataURL('image/png');
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'yanxia-' + state.scenery + '-' + state.weather + '-' + C.formatClock(state.minutes).replace(':', '') + '.png';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      audio.chime('soft');
-      toast('已保存今晚的安全屋明信片。');
-    } catch (e) {
-      toast('本地文件打开模式下浏览器禁止导出图片，通过网址打开即可保存明信片。', 3600);
-    }
   }
 
   /* ---------- 本地视频导入（频道 8） ---------- */
@@ -1158,13 +1126,12 @@
         '<button class="ghost-btn" data-sheet-act="fire-panel">照看炉火</button>' +
         '<button class="ghost-btn" data-sheet-act="view-bed">躺床视角</button>' +
         '</div>' +
-        '<div class="btn-row full">' +
+        '<div class="btn-row trio">' +
         '<button class="ghost-btn" data-sheet-act="cat-call" data-arg="bed">唤猫上床</button>' +
         '<button class="ghost-btn" data-sheet-act="cat-call" data-arg="window">唤猫看窗</button>' +
         '<button class="ghost-btn" data-sheet-act="cat-call" data-arg="fire">唤猫烤火</button>' +
         '</div>' +
-        '<div class="btn-row full">' +
-        '<button class="ghost-btn" data-sheet-act="postcard">保存小屋明信片</button>' +
+        '<div class="btn-row trio">' +
         '<button class="ghost-btn" data-sheet-act="read">读一页书</button>' +
         '<button class="ghost-btn" data-sheet-act="journal">安心手账</button>' +
         '<button class="ghost-btn" data-sheet-act="sleep-morning">睡到天亮</button>' +

@@ -84,16 +84,6 @@
     }
   };
 
-  CozyCat.prototype.draw = function (ctx) {
-    if (!this.sheet.naturalWidth) return;
-    ctx.save();
-    ctx.shadowColor = 'rgba(39, 13, 24, .66)';
-    ctx.shadowOffsetY = this.bounds[2] * 0.024;
-    ctx.shadowBlur = this.bounds[2] * 0.035;
-    ctx.drawImage(this.spriteEl, ...this.bounds);
-    ctx.restore();
-  };
-
   CozyCat.prototype.transition = function (nextState, nextSpot, duration) {
     if (!POSE_MAP[nextState]) return;
     var moved = nextSpot && this.spots[nextSpot] && nextSpot !== this.spot;

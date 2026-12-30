@@ -428,7 +428,6 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 .wt-btns button:hover, .wt-btns button.active, .wt-btns button[aria-pressed="true"] {
   background: #e9af662e; color: var(--amber);
 }
-@media (min-height: 531px) { .wt-btns button:last-child { grid-column: 1 / -1; } }
 .bottom-dock {
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
   padding: 3px clamp(7px, 1.7vw, 14px); border-radius: 999px;
@@ -457,8 +456,11 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   .bottom-dock button { height: 42px; font-size: 12px; }
   .bottom-dock button .icon { height: 19px; }
   .window-tools { width: min(92vw, 665px); }
-  .wt-btns { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .wt-btns button { min-height: 30px; }
+}
+@media (max-height: 530px) and (min-width: 560px) {
+  .wt-btns { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .wt-btns button:last-child { grid-column: span 2; }
 }
 .beian-footer {
   position: absolute; left: 0; right: 0; bottom: max(2px, env(safe-area-inset-bottom)); line-height: 13px;
@@ -668,6 +670,7 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 .danger-btn { border-color: rgba(240, 118, 96, 0.45); color: #ffb3a3; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .btn-row.full button { flex: 1; min-width: min(120px, 45%); }
+.btn-row.trio button { flex: 1; min-width: 0; padding-inline: 4px; }
 
 /* 手账弹窗内部样式 */
 .j-tasks { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
