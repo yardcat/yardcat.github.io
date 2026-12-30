@@ -47,21 +47,19 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   transition: opacity .32s ease-out; pointer-events: none;
 }
 .room-face.ready > img { opacity: 1; }
-.face-reading, .face-music {
-  --blend: 5.7%;
-  --join-feather: 48%;
-  --fade: linear-gradient(90deg, transparent, #000 var(--blend), #000 calc(100% - var(--blend)), transparent);
+/* 侧墙贴近正面的接缝端保持 100% 不透明以严丝合缝咬合，仅在远离正面的背面端柔化收尾 */
+.face-music {
+  --fade: linear-gradient(90deg, transparent, #000 5%, #000);
 }
-.camera.wide-room .room-face { --blend: 4.1%; --join-feather: 55%; }
+.face-reading {
+  --fade: linear-gradient(90deg, #000, #000 95%, transparent);
+}
 .wall-edge {
   position: absolute; top: 0; width: var(--wall-edge-width); height: 100%; pointer-events: none;
+  z-index: 1;
 }
 .wall-edge-left { left: 0; }
 .wall-edge-right { right: 0; transform: scaleX(-1); }
-.room-face .wall-edge {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--join-feather));
-  mask-image: linear-gradient(90deg, transparent, #000 var(--join-feather));
-}
 .room-face:not(.ready) .wall-edge { display: none; }
 /* 只羽化原画和光影。遮罩不套在按钮的父层，以免改变投影后的点击区域。 */
 .room-face > img, .room-face::after {
@@ -69,11 +67,11 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   mask-image: var(--fade, none);
 }
 .face-duvet, .face-ceiling {
-  --soft-edge: 8%;
+  --soft-edge: 12%;
   --fade: linear-gradient(90deg, transparent, #000 var(--soft-edge), #000 calc(100% - var(--soft-edge)), transparent),
     linear-gradient(180deg, transparent, #000 var(--soft-edge), #000 calc(100% - var(--soft-edge)), transparent);
 }
-.face-ceiling { --soft-edge: 4%; }
+.face-ceiling { --soft-edge: 7%; }
 :is(.face-duvet, .face-ceiling) > img, :is(.face-duvet, .face-ceiling)::after {
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
@@ -99,7 +97,7 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 .power-saver .room-face::before { animation: none; }
 .room-face::after, .world::after {
   z-index: 2;
-  background: linear-gradient(#190f16a6, transparent 5% 94%, #412c4066);
+  background: linear-gradient(#190f1688, transparent 7% 93%, #412c4048);
 }
 .room-face::after { transition: background-color .85s; }
 .lamp-off .room-face::after { background-color: #0b0a20a8; }

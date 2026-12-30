@@ -88,16 +88,22 @@
   function createJoinMask(width, height) {
     var mask = { width: Math.ceil(width / 3), height: Math.ceil(height / 3) };
     var alpha = new Uint8Array(mask.width * mask.height);
+    var ao = new Float32Array(mask.width * mask.height);
     for (var y = 0; y < mask.height; y++) {
-      // 屋顶和被面各留较宽过渡，家具所在的中段只混合很窄的一带。
+      // 屋顶和被面各留较宽色温收敛带，中段家具区只混合极窄一带以免发糊。
       var v = y / (mask.height - 1);
-      var reach = 0.28 + 0.24 * (1 - smoothstep(v / 0.25)) + 0.72 * smoothstep((v - 0.56) / 0.25);
+      var reach = 0.36 + 0.30 * (1 - smoothstep(v / 0.24)) + 0.54 * smoothstep((v - 0.62) / 0.22);
+      // 真实木屋 90° 内墙角微阴影只作用在上方墙面与屋顶区，底部被褥/地板区淡出为 0。
+      var wallZone = 1 - smoothstep((v - 0.58) / 0.14);
       for (var x = 0; x < mask.width; x++) {
         var amount = 1 - smoothstep(x / ((mask.width - 1) * reach));
         alpha[y * mask.width + x] = Math.round(128 * amount);
+        var aoDist = 1 - smoothstep(x / Math.max(2, (mask.width - 1) * 0.24));
+        ao[y * mask.width + x] = wallZone * aoDist * 0.14;
       }
     }
     mask.alpha = alpha;
+    mask.ao = ao;
     return mask;
   }
 
@@ -145,9 +151,10 @@
       for (var x = 0; x < edge.width; x++) {
         var idx = y * edge.width + x;
         var pixel = idx * 4;
-        data[pixel] += red;
-        data[pixel + 1] += green;
-        data[pixel + 2] += blue;
+        var shade = 1 - mask.ao[idx];
+        data[pixel] = (data[pixel] + red) * shade;
+        data[pixel + 1] = (data[pixel + 1] + green) * shade;
+        data[pixel + 2] = (data[pixel + 2] + blue) * shade;
         data[pixel + 3] = mask.alpha[idx];
       }
     }
@@ -220,7 +227,7 @@
       radius = room.width / 2 - 0.8;
       halfHeight = room.height / 2 - 0.8;
       // 同一机位只生成一次遮罩。拖动只更新透视，不重新处理原画像素。
-      seamWidth = Math.round(room.width * (room.tv ? 0.075 : 0.118));
+      seamWidth = Math.round(room.width * 0.058);
       seamMask = createJoinMask(seamWidth, room.height);
       camera.style.setProperty('--wall-edge-width', (seamWidth / room.width * 100) + '%');
       joins.forEach(function (join) {
@@ -231,9 +238,9 @@
         var el = face.el, spec = face.spec;
         var horizontal = spec.horizontal;
         var depth = horizontal ? halfHeight : radius;
-        // 侧墙略微重叠，让茶桌和被褥能逐渐隐入相邻原画。正面维持原坐标，
-        // 窗户、猫和炉火的投影仍跟随 room.js 的标注。
-        var overlap = horizontal ? (spec.name === 'duvet' ? 1.22 : 1.09) : (i ? (room.tv ? 1.09 : 1.13) : 1);
+        // 侧墙与正面在 90° 墙角棱线精确咬合（overlap = 1），避免无 Z-buffer 时侧墙穿模倒盖正墙形成重影双边；
+        // 顶面与床面保持柔化微重叠，让抬头看星灯和低头看手账顺滑过渡。
+        var overlap = horizontal ? (spec.name === 'duvet' ? 1.18 : 1.08) : 1;
         face.rx = radius * (horizontal ? overlap : 1);
         face.rz = radius * overlap;
         face.placement = spec.rotation + ' translateZ(-' + depth + 'px) scale(' + overlap + ',' +
@@ -245,7 +252,8 @@
         el.style.width = room.width + 'px';
         el.style.height = (horizontal ? room.width : room.height) + 'px';
         var suffix = room.tv && !horizontal ? '-wide' : '';
-        face.src = 'assets/cabin-' + spec.name + suffix + '.webp?v=5.1.0';
+        var ver = horizontal ? '5.1.0' : '5.1.6';
+        face.src = 'assets/cabin-' + spec.name + suffix + '.webp?v=' + ver;
         if (face.src !== face.img.getAttribute('src')) el.classList.remove('ready');
         spec.actions.forEach(function (action, j) {
           var rect = room.tv && action[3] ? action[3] : action[2];
