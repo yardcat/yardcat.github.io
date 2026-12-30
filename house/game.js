@@ -1,4 +1,4 @@
-/* 檐下 · 2.5D 治愈系安全屋主控（全屏视差、手势浏览、玻璃涂鸦、混音台、睡眠定时与节能帧率） */
+/* 檐下 · 雪夜小屋主控（环视、玻璃涂鸦、混音台、睡眠定时与节能帧率） */
 (function () {
   'use strict';
 
@@ -33,6 +33,8 @@
   var windowLine = $('#windowLine');
   var catActor = $('#catActor');
   var catBubble = $('#catBubble');
+  var landscape = $('.landscape');
+  var motes = $('.dust-motes');
   var glassDrawZone = $('#glassDrawZone');
   var fgBlanketParallax = $('#fgBlanketParallax');
   var fgWrapNote = $('#fgBlanketWrap .wrap-note');
@@ -163,94 +165,82 @@
     }, 8500);
   }
 
-  /* 先算机位，再叠加手势偏移。切换原画时同步重定位，避免上一张的坐标出现在新画面上。 */
+  var lookHint = $('#lookHint');
+  var panorama = window.createPanorama(cameraEl, world, zoomResetPill, lookHint);
   var cam = {
     vw: window.innerWidth, vh: window.innerHeight,
-    userZoom: 1, userOffX: 0, userOffY: 0,
-    pointerX: 0, pointerY: 0, gyroX: 0, gyroY: 0,
-    curScale: 1, curTx: 0, curTy: 0, curPx: 0, curPy: 0
+    pointerX: 0, pointerY: 0, gyroX: 0, gyroY: 0, curPx: 0, curPy: 0
   };
 
-  function resetFreeCamera() {
-    cam.userZoom = 1;
-    cam.userOffX = 0;
-    cam.userOffY = 0;
-  }
-
-  function computeCameraTarget() {
-    var vw = cam.vw, vh = cam.vh, w = room.width, h = room.height;
-    var cover = Math.max(vw / w, vh / h);
-    var fit = Math.min(vw / w, vh / h);
-    var base = cover;
-    var cx = w * 0.5, cy = h * 0.5;
-    var glass = room.glass;
-    if (viewMode === 'window') {
-      base = Math.max(cover, Math.min(vw / glass[2], vh / glass[3]) * 1.04);
-      cx = glass[0] + glass[2] / 2;
-      cy = glass[1] + glass[3] * 0.56;
-    } else if (viewMode === 'wide') {
-      base = fit;
-    } else if (viewMode === 'bed') {
-      base *= room.tv ? 1.22 : 1.10;
-      cx = w * (room.tv ? 0.59 : 0.53);
-      cy = h * 0.56;
-    } else if (viewMode === 'tv') {
-      base = Math.max(cover, Math.min(vw / 275, vh / 355));
-      cx = 1554;
-      cy = 266;
-    } else if (!room.tv && cover * h > vh) {
-      // 短屏多保留些被沿，不能把猫咪压在下方操作栏后面。
-      cy += (h - vh / cover) * 0.11;
-    }
-    var scale = Math.max(fit, base * cam.userZoom);
-    var originX = vw / 2 - cx * scale, originY = vh / 2 - cy * scale;
-    var dx = vw - w * scale, dy = vh - h * scale;
-    var tx = dx < 0 ? clamp(originX + cam.userOffX, dx, 0) : dx / 2;
-    var ty = dy < 0 ? clamp(originY + cam.userOffY, dy, 0) : dy / 2;
-    return { scale: scale, tx: tx, ty: ty, originX: originX, originY: originY, minZoom: Math.max(0.62, fit / base) };
-  }
-
-  function updateCamera(dt, instant) {
-    var tgt = computeCameraTarget();
-    var smooth = instant || reducedMotion.matches ? 1 : clamp(dt * 10, 0.08, 0.48);
-    cam.curScale = lerp(cam.curScale, tgt.scale, smooth);
-    cam.curTx = lerp(cam.curTx, tgt.tx, smooth);
-    cam.curTy = lerp(cam.curTy, tgt.ty, smooth);
-    var panX = (cam.vw / 2 - cam.curTx) / (room.width * cam.curScale) - 0.5;
-    cam.curPx = lerp(cam.curPx, reducedMotion.matches ? 0 : clamp(panX * 2 + cam.pointerX * 0.65 + cam.gyroX, -1, 1), smooth);
-    cam.curPy = lerp(cam.curPy, reducedMotion.matches ? 0 : clamp(cam.pointerY * 0.55 + cam.gyroY, -1, 1), smooth);
-    cameraEl.style.transform = 'translate3d(' + cam.curTx.toFixed(2) + 'px,' + cam.curTy.toFixed(2) + 'px,0) scale(' + cam.curScale.toFixed(6) + ')';
+  function updateParallax(dt) {
+    // 周期函数让飘雪和前景跟着视线自然越过正后方。
+    var smooth = reducedMotion.matches ? 1 : clamp(dt * 10, 0.08, 0.48);
+    var px = Math.sin(panorama.view.yaw) + cam.pointerX * 0.65 + cam.gyroX;
+    var py = Math.sin(panorama.view.pitch) + cam.pointerY * 0.55 + cam.gyroY;
+    cam.curPx = lerp(cam.curPx, reducedMotion.matches ? 0 : clamp(px, -1, 1), smooth);
+    cam.curPy = lerp(cam.curPy, reducedMotion.matches ? 0 : clamp(py, -1, 1), smooth);
     weatherScene.setParallax(cam.curPx, cam.curPy);
     fgBlanketParallax.style.setProperty('--fg-px', (-cam.curPx * 24).toFixed(1) + 'px');
-    zoomResetPill.hidden = Math.abs(cam.userZoom - 1) < 0.01;
-    var label = cam.userZoom.toFixed(1) + '× 复原';
-    if (!zoomResetPill.hidden && zoomResetPill.textContent !== label) zoomResetPill.textContent = label;
+    viewport.classList.toggle('looking-vertical', Math.abs(panorama.view.pitch) > 0.55);
+    if (world.hidden) return;
+
+    // 正面分为被面、炉边、玻璃和湖面。视线落到景物内部才转焦，避免
+    // 窗台和猫同时在画面里时，默认机位把其中一个主体虚化得太重。
+    var focus = panorama.view.focus;
+    if (viewMode === 'window') focus = drawMode ? 'glass' : 'far';
+    else if (cat.state === 'petted' || (viewMode === 'bed' && focus === 'room')) focus = 'near';
+    if (focus === 'far' && !state.curtainOpen) focus = 'room';
+    if (cameraEl.dataset.focus !== focus) cameraEl.dataset.focus = focus;
+    // 远处的雪山比窗框移动得慢，近处的猫与金色光尘则更快。
+    var x = prefs.powerSaver ? 0 : cam.curPx;
+    var y = prefs.powerSaver ? 0 : cam.curPy;
+    landscape.style.setProperty('--lake-x', (x * room.glass[2] * 0.026).toFixed(1) + 'px');
+    landscape.style.setProperty('--lake-y', (-y * 7).toFixed(1) + 'px');
+    catActor.style.transform = cat.spot === 'bed' ?
+      'translate(' + (-x * 17).toFixed(1) + 'px,' + (y * 8).toFixed(1) + 'px)' : '';
+    motes.style.transform = 'translate(' + (-x * 26).toFixed(1) + 'px,' + (y * 11).toFixed(1) + 'px)';
   }
 
   function mountRoom() {
     room = window.CozyRoom.choose(cam.vw, cam.vh, viewMode);
     window.CozyRoom.mount(world, room);
+    cameraEl.classList.toggle('wide-room', !!room.tv);
+    panorama.mount(room);
     cat.spots = room.spots;
     cat.applyVisual();
     weatherScene.setRoom(room);
     fogScene.resize(room.glass[2], room.glass[3]);
   }
 
-  function onResize() {
-    cam.vw = window.innerWidth;
-    cam.vh = window.innerHeight;
-    if (room !== window.CozyRoom.choose(cam.vw, cam.vh, viewMode)) {
-      activePointers.clear();
-      pinch = drag = null;
-      endStroke();
-      viewport.classList.remove('dragging');
-      resetFreeCamera();
-      mountRoom();
+  // 只在取景区域变化时读取布局。刘海、手账和换行后的工具栏都要留出空间。
+  function frameCamera() {
+    var top = 0, bottom = cam.vh;
+    if (viewMode === 'window') {
+      top = $('.view-info').getBoundingClientRect().bottom + 6;
+      bottom = $('#windowTools').getBoundingClientRect().top - 6;
     }
-    cam.userZoom = Math.max(cam.userZoom, computeCameraTarget().minZoom);
-    updateCamera(0, true);
+    panorama.frame(cam.vw, cam.vh, viewMode, top, bottom);
+  }
+
+  function onResize() {
+    cam.vw = viewport.clientWidth || window.innerWidth;
+    cam.vh = viewport.clientHeight || window.innerHeight;
+    cancelGesture();
+    if (room !== window.CozyRoom.choose(cam.vw, cam.vh, viewMode)) mountRoom();
+    // 转屏只更换原画和焦距，保留原来的朝向。
+    frameCamera();
+    panorama.render(0, true);
   }
   window.addEventListener('resize', onResize);
+  if (window.ResizeObserver) {
+    var layoutObserver = new ResizeObserver(function (entries) {
+      if (entries.some(function (entry) { return entry.target === viewport; })) onResize();
+      else if (viewMode === 'window') frameCamera();
+    });
+    layoutObserver.observe(viewport);
+    layoutObserver.observe($('.view-info'));
+    layoutObserver.observe($('#windowTools'));
+  }
 
   var activePointers = new Map();
   var drag = null;
@@ -273,9 +263,11 @@
     fogScene.endDraw();
   }
 
-  function glassPoint(ev) {
-    var r = glassDrawZone.getBoundingClientRect();
-    return [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)];
+  function cancelGesture() {
+    activePointers.clear();
+    pinch = drag = null;
+    endStroke();
+    viewport.classList.remove('dragging');
   }
 
   function pinchMetrics() {
@@ -286,60 +278,61 @@
     };
   }
 
-  // 以手势起点所指的那一个房间像素为锚点，连续缩放不会漂回画面中央。
-  function zoomAt(start, zoom, x, y) {
-    cam.userZoom = clamp(zoom, start.target.minZoom, 2.4);
-    var next = computeCameraTarget();
-    var ratio = next.scale / start.target.scale;
-    cam.userOffX = x - (start.x - start.target.tx) * ratio - next.originX;
-    cam.userOffY = y - (start.y - start.target.ty) * ratio - next.originY;
+  function beginDrag(id, point, moved) {
+    drag = { id: id, start: panorama.start(point.x, point.y), moved: moved };
   }
 
   viewport.addEventListener('pointerdown', function (ev) {
-    if (ev.button !== 0 || sheetKind || sleepOverlayOpen || sleepPureMode) return;
+    if (ev.button !== 0 || sheetKind || sleepOverlayOpen || sleepPureMode || activePointers.size >= 2) return;
     ensureAudio();
     wakeUI();
-    activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    if (activePointers.size >= 2) {
+    var point = { x: ev.clientX, y: ev.clientY };
+    activePointers.set(ev.pointerId, point);
+    if (activePointers.size === 2) {
       endStroke();
       drag = null;
-      viewport.classList.remove('dragging');
-      pinch = pinchMetrics();
-      pinch.zoom = cam.userZoom;
-      pinch.target = computeCameraTarget();
+      var mid = pinchMetrics();
+      pinch = { start: panorama.start(mid.x, mid.y), dist: mid.dist };
+      activePointers.forEach(function (_, id) { viewport.setPointerCapture(id); });
+      viewport.classList.add('dragging');
       return;
     }
     if (drawMode && ev.target === glassDrawZone) {
-      stroke = ev.pointerId;
-      glassDrawZone.setPointerCapture(ev.pointerId);
-      fogScene.beginDraw(...glassPoint(ev));
-      return;
+      var uv = panorama.glassPoint(point.x, point.y);
+      if (uv) {
+        stroke = ev.pointerId;
+        glassDrawZone.setPointerCapture(ev.pointerId);
+        fogScene.beginDraw(uv[0], uv[1]);
+        return;
+      }
     }
-    drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, target: computeCameraTarget(), moved: false };
+    beginDrag(ev.pointerId, point, false);
   });
 
   viewport.addEventListener('pointermove', function (ev) {
-    if (activePointers.has(ev.pointerId)) {
-      activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    }
-    if (pinch && activePointers.size >= 2) {
-      var mid = pinchMetrics();
-      zoomAt(pinch, pinch.zoom * mid.dist / pinch.dist, mid.x, mid.y);
-    } else if (stroke === ev.pointerId) {
-      fogScene.moveDraw(...glassPoint(ev));
-    } else if (drag && drag.id === ev.pointerId) {
-      var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) < 7) return;
-      if (!drag.moved) {
-        drag.moved = true;
-        viewport.classList.add('dragging');
-        viewport.setPointerCapture(ev.pointerId);
+    if (!activePointers.has(ev.pointerId)) {
+      if (ev.pointerType === 'mouse') {
+        cam.pointerX = ev.clientX / cam.vw * 2 - 1;
+        cam.pointerY = ev.clientY / cam.vh * 2 - 1;
       }
-      cam.userOffX = drag.target.tx - drag.target.originX + dx;
-      cam.userOffY = drag.target.ty - drag.target.originY + dy;
-    } else if (ev.pointerType === 'mouse') {
-      cam.pointerX = ev.clientX / cam.vw * 2 - 1;
-      cam.pointerY = ev.clientY / cam.vh * 2 - 1;
+      return;
+    }
+    activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pinch) {
+      var mid = pinchMetrics();
+      panorama.zoomAt(pinch.start, pinch.start.zoom * mid.dist / pinch.dist, mid.x, mid.y);
+    } else if (stroke === ev.pointerId) {
+      var uv = panorama.glassPoint(ev.clientX, ev.clientY);
+      if (uv) fogScene.moveDraw(uv[0], uv[1]);
+    } else if (drag && drag.id === ev.pointerId) {
+      if (!drag.moved) {
+        if (Math.hypot(ev.clientX - drag.start.x, ev.clientY - drag.start.y) < 6) return;
+        // 确认是拖动再捕获。点猫、书和炉火时，点击仍能落到原物件上。
+        viewport.setPointerCapture(ev.pointerId);
+        viewport.classList.add('dragging');
+        drag.moved = true;
+      }
+      panorama.drag(drag.start, ev.clientX, ev.clientY);
     }
   });
 
@@ -347,20 +340,33 @@
     if (!activePointers.delete(ev.pointerId)) return;
     if (stroke === ev.pointerId) endStroke();
     if (pinch || (drag && drag.moved)) suppressClickUntil = performance.now() + 240;
-    if (activePointers.size < 2) pinch = null;
-    if (drag && ev.pointerId === drag.id) drag = null;
+    if (pinch && activePointers.size === 1) {
+      // 双指结束后，留在屏幕上的手指可以直接继续环视。
+      activePointers.forEach(function (point, id) { beginDrag(id, point, true); });
+      pinch = null;
+      return;
+    }
+    pinch = drag = null;
     viewport.classList.remove('dragging');
   }
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('blur', cancelGesture);
 
   viewport.addEventListener('wheel', function (ev) {
     if (sheetKind || sleepOverlayOpen || sleepPureMode) return;
     ev.preventDefault();
     wakeUI();
-    var start = { x: ev.clientX, y: ev.clientY, target: computeCameraTarget() };
-    zoomAt(start, cam.userZoom * Math.exp(-ev.deltaY * 0.0014), start.x, start.y);
+    var start = panorama.start(ev.clientX, ev.clientY);
+    var unit = ev.deltaMode === 1 ? 16 : (ev.deltaMode === 2 ? cam.vh : 1);
+    if (!ev.ctrlKey && (ev.shiftKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY))) {
+      panorama.turn((ev.deltaX || ev.deltaY) * unit / start.f, 0);
+      return;
+    }
+    panorama.zoomAt(start, start.zoom * Math.exp(-ev.deltaY * unit * 0.0014), start.x, start.y);
   }, { passive: false });
+
+
   /* ---------- 手机陀螺仪视差（默认关闭） ---------- */
   function onDeviceOrientation(ev) {
     if (!prefs.gyro) return;
@@ -465,9 +471,11 @@
 
   /* ---------- 视角切换与睡眠定时 ---------- */
   function setViewMode(mode) {
+    cancelGesture();
     setDrawMode(false);
     viewMode = mode;
-    resetFreeCamera();
+    lookHint.hidden = true;
+    panorama.reset();
     state.bedView = mode === 'bed';
     viewport.classList.toggle('view-window', mode === 'window');
     viewport.classList.toggle('view-bed', mode === 'bed');
@@ -475,10 +483,8 @@
     $('#viewBackPill').hidden = mode === 'room';
     $('#windowTools').hidden = mode !== 'window';
     $('.bottom-dock').hidden = mode === 'window';
-    if (window.CozyRoom.choose(cam.vw, cam.vh, mode) !== room) {
-      mountRoom();
-      updateCamera(0, true);
-    }
+    var switchRoom = window.CozyRoom.choose(cam.vw, cam.vh, mode) !== room;
+    if (switchRoom) mountRoom();
     closeSheet();
     if (mode === 'window') {
       if (!state.curtainOpen) act('curtain');
@@ -488,6 +494,8 @@
     }
     saveState();
     syncUI();
+    frameCamera();
+    if (switchRoom) panorama.render(0, true);
     wakeUI();
   }
 
@@ -507,11 +515,11 @@
   }
 
   function togglePureSleep() {
+    cancelGesture();
     sleepPureMode = !sleepPureMode;
     app.classList.toggle('sleep-pure', sleepPureMode);
     $('#uiChrome').inert = sleepPureMode;
-    $('#hotspots').inert = sleepPureMode;
-    catActor.tabIndex = sleepPureMode ? -1 : 0;
+    cameraEl.inert = sleepPureMode;
     sleepExitPill.hidden = !sleepPureMode;
     if (sleepPureMode) {
       setDrawMode(false);
@@ -660,6 +668,14 @@
   function act(name, arg) {
     ensureAudio();
     wakeUI();
+    // 在背向窗户时操作窗边工具，先把相机带回玻璃前。
+    if (viewMode === 'window' && (name === 'fog-heart' || name === 'fog-breathe' || name === 'fog-clear' ||
+      name === 'listen' || name === 'scenery-next' || name === 'curtain' || name === 'window-open' ||
+      (name === 'fog-draw' && !drawMode))) {
+      if (world.hidden || Math.abs(panorama.view.yaw) > 0.42 || Math.abs(panorama.view.pitch) > 0.4) {
+        panorama.reset();
+      }
+    }
     var events;
     switch (name) {
       case 'view-window': setViewMode('window'); return;
@@ -675,9 +691,9 @@
       case 'view-wide': setViewMode(viewMode === 'wide' ? 'room' : 'wide'); return;
       case 'view-bed': setViewMode(viewMode === 'bed' ? 'room' : 'bed'); return;
       case 'zoom-reset':
-        resetFreeCamera();
+        cancelGesture();
+        panorama.reset();
         audio.click();
-        toast('已恢复默认视野。');
         return;
       case 'scenery':
         events = C.setScenery(state, arg);
@@ -936,6 +952,7 @@
   /* ---------- 暗夜暖光抽屉面板渲染 ---------- */
   var sheetOpener = null;
   function openSheet(kind) {
+    cancelGesture();
     if (!sheetKind) sheetOpener = document.activeElement;
     sheetKind = kind;
     sheetBackdrop.dataset.panel = kind;
@@ -1111,7 +1128,7 @@
 
     if (kind === 'more') {
       return '<h2 class="s-title" id="sheetTitle">我的小屋</h2>' +
-        '<p class="s-desc">狸花猫' + cat.getStatusLabel() + '。拖动可环顾，双指或滚轮可以缩放。</p>' +
+        '<p class="s-desc">狸花猫' + cat.getStatusLabel() + '。左右滑动环视一周，上下滑动看星灯和手账。双指或滚轮缩放，点「回正」恢复视角。</p>' +
         '<div class="toggle-list">' +
         '<div class="toggle-row"><div><b>「什么都不用做」随心模式</b><small>无任务、无数值焦虑、炉火常燃，纯享陪伴</small></div>' +
         '<button class="switch-btn' + (state.carefree ? ' on' : '') + '" data-sheet-act="carefree">' + (state.carefree ? '已开启' : '手账模式') + '</button></div>' +
@@ -1354,6 +1371,7 @@
 
   /* ---------- 智能节流主循环（默认 30 FPS / 省电 18 FPS / 后台暂停） ---------- */
   var rafId = null;
+  var lastLookTs = performance.now();
   var lastFrameTs = performance.now();
   var lastLogicTs = performance.now();
   var uiAcc = 0;
@@ -1367,6 +1385,10 @@
     }
     rafId = requestAnimationFrame(loop);
 
+    // 手势跟随屏幕刷新。即使粒子降到 18 FPS，也不让手指拖着镜头等下一帧。
+    var direct = reducedMotion.matches || !!pinch || !!(drag && drag.moved);
+    panorama.render(clamp((now - lastLookTs) / 1000, 0, 0.1), direct);
+    lastLookTs = now;
     var minInterval = prefs.powerSaver ? 54 : 32; // 省电 ~18fps，标准 ~30fps
     if (now - lastFrameTs < minInterval) return;
     lastFrameTs = now;
@@ -1389,23 +1411,22 @@
       });
     }
 
-    // 相机平滑阻尼与 2.5D 视差更新
-    updateCamera(dt, false);
+    updateParallax(dt);
 
-    // 渲染窗外四大世界与多层天气、雾气复雾、炉火、8频道电视
+    // 转向背面仍推进时间和声音，只省去视野外的像素绘制。
     weatherScene.setState(state.weather, C.getPhase(state.minutes), state.snowDepth, state.scenery);
     weatherScene.update(reducedMotion.matches ? dt * 0.24 : dt);
-    weatherScene.draw();
+    if (!world.hidden) weatherScene.draw();
 
     fogScene.update(dt);
 
     fireScene.setFire(state.fire);
     fireScene.update(reducedMotion.matches ? dt * 0.25 : dt);
-    fireScene.draw();
+    if (!world.hidden) fireScene.draw();
 
     tvScene.setState(state.tvOn, state.tvChannel);
     tvScene.update(dt);
-    if ((room.tv || tvPreview) && state.tvOn) {
+    if (((room.tv && !world.hidden) || tvPreview) && state.tvOn) {
       tvScene.draw();
       if (tvPreview) tvPreview.getContext('2d').drawImage(tvCanvas, 0, 0);
     }
@@ -1425,9 +1446,9 @@
       lightningFlash.style.opacity = lFlash > 0.01 ? (lFlash * 0.85).toFixed(3) : '0';
     }
 
-    // 壁炉在两张画的左侧，使用实际相机中心计算距离。
-    var cameraX = (cam.vw / 2 - cam.curTx) / (room.width * cam.curScale);
-    var fireProx = viewMode === 'window' ? 0.5 : (viewMode === 'bed' ? 0.36 : clamp(1 - cameraX * 0.87, 0.3, 1));
+    var fireProx = panorama.fireProximity();
+    if (viewMode === 'window') fireProx *= 0.7;
+    if (viewMode === 'bed') fireProx *= 0.5;
     audio.update(dt, {
       scenery: state.scenery,
       weather: state.weather,
@@ -1474,13 +1495,14 @@
 
   function startLoop() {
     if (rafId !== null || document.hidden) return;
-    lastFrameTs = performance.now();
+    lastLookTs = lastFrameTs = performance.now();
     lastLogicTs = performance.now();
     rafId = requestAnimationFrame(loop);
   }
 
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      cancelGesture();
       saveState();
       if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
     } else {
@@ -1522,7 +1544,21 @@
       else if (sleepPureMode) togglePureSleep();
       else if (drawMode) setDrawMode(false);
       else if (viewMode !== 'room') setViewMode('room');
+      else panorama.reset();
+      return;
     }
+    if (sheetKind || sleepOverlayOpen || sleepPureMode || ev.altKey || ev.metaKey || ev.ctrlKey) return;
+    var step = Math.PI / 8;
+    switch (ev.key) {
+      case 'ArrowLeft': panorama.turn(-step, 0); break;
+      case 'ArrowRight': panorama.turn(step, 0); break;
+      case 'ArrowUp': panorama.turn(0, step); break;
+      case 'ArrowDown': panorama.turn(0, -step); break;
+      case 'Home': panorama.reset(); break;
+      default: return;
+    }
+    ev.preventDefault();
+    wakeUI();
   });
 
   // 首次触摸解锁声音。沉浸时第一次轻触只唤醒界面，不误点画中的物件。
@@ -1539,7 +1575,6 @@
   document.addEventListener('focusin', wakeUI);
 
   /* ---------- 初始化启动 ---------- */
-  mountRoom();
   if (viewMode === 'bed') {
     viewport.classList.add('view-bed');
     $('#viewBackPill').hidden = false;

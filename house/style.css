@@ -26,14 +26,82 @@ button, input { font-family: inherit; color: inherit; }
 svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 .app { position: fixed; inset: 0; height: 100dvh; overflow: hidden; }
 .viewport {
-  position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab;
+  position: absolute; inset: 0; overflow: hidden; overflow: clip; touch-action: none; cursor: grab;
+  overscroll-behavior: none; -webkit-user-select: none; user-select: none;
   background: radial-gradient(ellipse at 30% 63%, #61331f, transparent 57%),
     radial-gradient(ellipse at 65% 38%, #202e51, #100e19 74%);
 }
 .viewport.dragging, .viewport.dragging * { cursor: grabbing; }
-.camera { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.camera { position: absolute; inset: 0; }
+/* 每一面都从同一个观察点投影。让发光、滤镜和动画留在各自的平面内。 */
+.room-face, .world {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0;
+  /* 斜看时面的一端在相机后方。由视口统一裁切，保留可见区域的点击。 */
+  isolation: isolate; overflow: visible; touch-action: none;
+}
+.room-face:not(.ready) {
+  background: radial-gradient(ellipse at 45% 45%, #74432c, #372022 65%, #21131a);
+}
+.room-face > img {
+  display: block; width: 100%; height: 100%; opacity: 0;
+  transition: opacity .32s ease-out; pointer-events: none;
+}
+.room-face.ready > img { opacity: 1; }
+.face-reading, .face-door, .face-music {
+  --blend: 5%;
+  --fade: linear-gradient(90deg, transparent, #000 var(--blend), #000 calc(100% - var(--blend)), transparent);
+}
+.camera.wide-room .room-face { --blend: 2.1%; }
+/* 只羽化原画和光影。遮罩不套在按钮的父层，以免改变投影后的点击区域。 */
+.room-face > img, .room-face::after {
+  -webkit-mask-image: var(--fade, none);
+  mask-image: var(--fade, none);
+}
+.face-duvet, .face-ceiling {
+  --soft-edge: 8%;
+  --fade: linear-gradient(90deg, transparent, #000 var(--soft-edge), #000 calc(100% - var(--soft-edge)), transparent),
+    linear-gradient(180deg, transparent, #000 var(--soft-edge), #000 calc(100% - var(--soft-edge)), transparent);
+}
+.face-ceiling { --soft-edge: 4%; }
+:is(.face-duvet, .face-ceiling) > img, :is(.face-duvet, .face-ceiling)::after {
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.room-face:not(.ready) .hotspot { display: none; }
+.room-face::before, .room-face::after, .world::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+}
+.room-face::before {
+  z-index: 1; mix-blend-mode: screen;
+  background: radial-gradient(ellipse 13% 13% at var(--light), #ffac4659, transparent);
+  animation: glimmer 4.2s ease-in-out infinite alternate;
+}
+.face-reading { --light: 76% 40%; }
+.face-door { --light: 33% 30%; }
+.face-music { --light: 32% 43%; }
+.camera.wide-room .face-reading { --light: 73% 35%; }
+.camera.wide-room .face-door { --light: 35% 22%; }
+.camera.wide-room .face-music { --light: 38% 42%; }
+.face-ceiling { --light: 50% 48%; }
+.face-ceiling::before {
+  background: radial-gradient(closest-side at var(--light), #ffce6766, transparent);
+}
+.face-duvet::before, .lamp-off .room-face::before { display: none; }
+.power-saver .room-face::before { animation: none; }
+.room-face::after, .world::after {
+  z-index: 2;
+  background: linear-gradient(to right, #170c1744, transparent 4% 96%, #170c1744),
+    linear-gradient(#190f16a6, transparent 5% 94%, #412c4066);
+}
+.room-face::after { transition: background-color .85s; }
+.lamp-off .room-face::after { background-color: #0b0a20a8; }
+.lamp-off .face-ceiling::after { background-color: #09071ae6; }
+.room-face .hotspot { z-index: 3; }
+.face-duvet::after {
+  background: radial-gradient(closest-side, transparent 75%, #442e4655);
+}
+.face-ceiling::after { box-shadow: inset 0 0 64px 14px #120b0fea; }
 .world {
-  position: relative; overflow: hidden; user-select: none; isolation: isolate;
   transition: opacity .32s ease-out;
   --flicker: .74;
   --tv-r: 255; --tv-g: 168; --tv-b: 92; --cold: 0;
@@ -42,12 +110,54 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 .world[aria-busy="true"] { opacity: 0; pointer-events: none; transition: none; }
 .world[aria-busy="true"] .hotspot { pointer-events: none; }
 .world[data-room="cabin-bedside"] {
-  --fire-x: 11%; --fire-y: 50%; --pool-x: 38%; --pool-y: 61%;
+  --fire-x: 29.7%; --fire-y: 51%; --pool-x: 45%; --pool-y: 61%;
 }
 .room-shell { width: 100%; height: 100%; display: block; pointer-events: none; }
+/* 景深跟着各面的原画走。手账、灯、炉火和猫的位置要留在清晰区。 */
+.depth-falloff {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  --focus-mask: linear-gradient(#000c, transparent 24%, transparent 63%, #000 88%);
+  -webkit-mask-image: var(--focus-mask), var(--fade, linear-gradient(#000, #000));
+  mask-image: var(--focus-mask), var(--fade, linear-gradient(#000, #000));
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.world .depth-falloff {
+  --focus-mask: linear-gradient(#000c, #0003 17%, transparent 30%, transparent 70%, #000 89%);
+}
+.wide-room .world .depth-falloff {
+  --focus-mask: linear-gradient(#0008, transparent 13%, transparent 65%, #000 91%);
+}
+.face-duvet .depth-falloff, .face-ceiling .depth-falloff {
+  --focus-mask: radial-gradient(ellipse closest-side, transparent 39%, #000b 76%, #000);
+}
+.room-face:not(.ready) .depth-falloff { display: none; }
+.room-shell, .cat-actor, .fire-stage, #weatherCanvas { transition: filter .58s ease; }
+.camera[data-focus="near"] .room-shell { filter: blur(1.8px); }
+.camera[data-focus="near"] .fire-stage { filter: blur(1.2px); }
+.camera[data-focus="far"] .spot-bed { filter: blur(3.6px); }
+.camera[data-focus="far"] .fire-stage { filter: blur(1.5px); }
 .window-opening { position: absolute; overflow: hidden; z-index: 1; }
-#weatherCanvas, #fogCanvas, .window-breeze, .glass-shine {
+.landscape, .lake-distance, #weatherCanvas, #fogCanvas, .window-breeze, .glass-shine {
   position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none;
+}
+/* 湖面原本与窗框共用一张插画。只移动玻璃深处的景物，边沿的松枝
+   和窗台保持原位。其他天气由动态画布自己处理视差。 */
+.lake-distance {
+  display: none; filter: blur(1.65px); transition: filter .62s ease;
+  --lake-mask: radial-gradient(ellipse 51% 58% at 51% 51%, #000 68%, transparent 94%);
+  -webkit-mask-image: var(--lake-mask);
+  mask-image: var(--lake-mask);
+}
+.scenery-forest:is(.weather-snow, .weather-blizzard, .weather-clear_night) .landscape {
+  transform: translate(var(--lake-x, 0px), var(--lake-y, 0px));
+}
+.scenery-forest:is(.weather-snow, .weather-blizzard, .weather-clear_night) .lake-distance { display: block; }
+[data-focus="near"] .lake-distance, [data-focus="glass"] .lake-distance { filter: blur(5.4px); }
+[data-focus="far"] .lake-distance { filter: none; }
+[data-focus="near"] #weatherCanvas, [data-focus="glass"] #weatherCanvas { filter: blur(2px); }
+[data-focus="room"] .world:not(.scenery-forest:is(.weather-snow, .weather-blizzard, .weather-clear_night)) #weatherCanvas {
+  filter: blur(1.45px);
 }
 .window-breeze {
   opacity: 0;
@@ -97,7 +207,8 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   to { opacity: .88; transform: scale(1.18); }
 }
 .lamp-halo { background: radial-gradient(ellipse 230px 211px at 1498px 410px, #ffd27833, transparent); }
-[data-room="cabin-bedside"] .lamp-halo, .lamp-off .lamp-halo, .lamp-off .string-lights-glow { opacity: 0; }
+[data-room="cabin-bedside"] .lamp-halo { background: radial-gradient(ellipse 165px 185px at 991px 528px, #ffd27838, transparent); }
+.lamp-off .lamp-halo, .lamp-off .string-lights-glow { opacity: 0; }
 .dust-motes { z-index: 6; inset: auto; }
 .dust-motes i {
   position: absolute; width: 4px; height: 4px; border-radius: 50%;
@@ -106,6 +217,10 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 }
 .dust-motes i:nth-child(3n) { width: 2px; height: 2px; }
 .dust-motes i:nth-child(5n) { background: #d4eaff; box-shadow: 0 0 9px #a2cfff; }
+.dust-motes i:nth-child(7n) {
+  width: 13px; height: 13px; background: radial-gradient(#fffaddad, #ffc6703d 55%, transparent);
+  box-shadow: 0 0 12px #ffad4e70; filter: blur(1.6px);
+}
 @keyframes drift {
   0% { opacity: 0; transform: translate(0, 12px); }
   32% { opacity: .85; }
@@ -115,6 +230,7 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 .power-saver .dust-motes i:nth-child(even) { display: none; }
 .power-saver .string-lights-glow i, .power-saver .candle-halos i { animation-play-state: paused; }
 .power-saver .glass-shine { animation-play-state: paused !important; }
+.power-saver .room-shell, .power-saver #weatherCanvas, .power-saver .fire-stage { filter: none !important; }
 
 .fire-stage, .tv-screen {
   position: absolute; overflow: hidden; z-index: 5; pointer-events: none;
@@ -258,10 +374,8 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 .hotspots { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
 .hotspot {
   position: absolute; padding: 0; border: none; background: transparent; cursor: pointer;
-  pointer-events: auto; border-radius: 18px;
+  pointer-events: auto; border-radius: 18px; touch-action: none;
 }
-.hs-books-table { left: 1414px; top: 801px; width: 249px; height: 70px; }
-[data-room="cabin-bedside"] .hs-books-table { display: none; }
 .hotspot .tag {
   position: absolute; left: 50%; top: 16%; transform: translate(-50%, 3px);
   padding: 7px 14px; border-radius: 999px; pointer-events: none;
@@ -275,6 +389,7 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   .hotspot:hover .tag { opacity: 1; transform: translate(-50%, 0); transition-delay: .65s; }
 }
 .hotspot:focus-visible .tag { opacity: 1; }
+.viewport.dragging .hotspot .tag { opacity: 0; }
 .ui-faded .hotspot .tag, .sleep-pure .hotspot .tag { display: none; }
 .view-window .hs-window, .sleep-pure .hotspot, .sleep-pure .cat-actor { pointer-events: none; }
 .glass-draw-zone { position: absolute; z-index: 10; display: none; touch-action: none; cursor: crosshair; }
@@ -296,15 +411,14 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 }
 
 .window-line {
-  position: absolute; left: 50%; top: 46%; width: min(68%, 570px); z-index: 9; pointer-events: none;
+  position: absolute; left: 50%; top: 42%; width: min(82%, 510px); z-index: 13; pointer-events: none;
   translate: -50% 0;
   padding: 11px 20px; border-radius: 16px; text-align: center;
   background: rgba(14, 18, 24, 0.82); border: 1px solid rgba(255, 224, 174, 0.24);
-  color: #ffefd2; font-size: 16px; line-height: 1.55; letter-spacing: 0.4px;
+  color: #ffefd2; font-size: clamp(14px, 3.75vw, 17px); line-height: 1.55; letter-spacing: 0.4px;
   opacity: 0; transform: translateY(8px); transition: opacity 0.45s, transform 0.45s;
 }
 .window-line.show { opacity: 1; transform: none; }
-[data-room="cabin-bedside"] .window-line { font-size: 26px; }
 [data-room="cabin-bedside"] .cat-bubble { font-size: 25px; padding: 11px 21px; }
 [data-room="cabin-bedside"] .float-item { font-size: 28px; }
 [data-room="cabin-bedside"] .spot-bed .cat-purr { font-size: 29px; }
@@ -321,10 +435,12 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 }
 .fg-blanket-img {
   width: 100%; height: auto; max-height: 42vh; object-fit: cover; object-position: center top; display: block;
-  filter: drop-shadow(0 -14px 28px rgba(0, 0, 0, 0.52));
+  filter: blur(2.8px) drop-shadow(0 -14px 28px rgba(0, 0, 0, 0.52));
 }
-.lamp-off .fg-blanket-img { filter: brightness(0.68) sepia(0.18) drop-shadow(0 -14px 28px rgba(0, 0, 0, 0.72)); }
-.blanket-wrapped .fg-blanket-parallax { transform: translate3d(var(--fg-px, 0px), 10%, 0); }
+.lamp-off .fg-blanket-img { filter: blur(2.8px) brightness(0.68) sepia(0.18) drop-shadow(0 -14px 28px rgba(0, 0, 0, 0.72)); }
+.blanket-wrapped .viewport:not(.view-window):not(.looking-vertical) .fg-blanket-parallax {
+  transform: translate3d(var(--fg-px, 0px), 10%, 0);
+}
 .wrap-note {
   position: absolute; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom));
   transform: translate(-50%, 14px);
@@ -365,6 +481,19 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   cursor: pointer; transition: border-color .2s, transform .14s, color .2s;
 }
 .view-back-pill, .timer-badge { font: 500 13px/1 var(--font-sans); height: 34px; }
+.zoom-reset-pill { color: var(--amber); font-variant-numeric: tabular-nums; }
+.look-hint {
+  position: absolute; left: 50%; bottom: calc(var(--dock-bottom) + clamp(65px, 8svh, 92px));
+  transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+  padding: 5px 13px; border-radius: 30px; background: #24152199;
+  color: var(--cream); font-size: 12px; white-space: nowrap; pointer-events: none;
+  animation: suggest-look 5.4s both;
+}
+.look-hint svg { width: 32px; height: 19px; color: var(--amber); }
+@keyframes suggest-look {
+  0%, 12%, 100% { opacity: 0; }
+  25%, 78% { opacity: 1; }
+}
 .timer-badge { color: var(--amber); cursor: default; font-variant-numeric: tabular-nums; }
 .status-pill:active, .view-back-pill:active, .icon-pill:active { transform: scale(.95); }
 .status-pill:hover, .view-back-pill:hover, .icon-pill:hover { border-color: #ffe5a7; }
@@ -377,7 +506,7 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 .icon-pill { width: var(--control); padding: 0; font-size: clamp(18px, 4.7vw, 22px); }
 .icon-pill.off { color: #ebd6be9c; border-color: #ebd6be8c; }
 .icon-pill.active { color: var(--amber); border-color: var(--amber); }
-@media (max-width: 560px), (max-aspect-ratio: 81/100) {
+@media (max-width: 560px), (max-aspect-ratio: 118/100) {
   #wideViewBtn, .scenery-text { display: none; }
   .icon-pill, .status-pill { position: relative; }
   .icon-pill::after, .status-pill::after { content: ""; position: absolute; inset: -5px -3px; }
@@ -462,6 +591,12 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   .wt-btns { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .wt-btns button:last-child { grid-column: span 2; }
 }
+@media (max-height: 530px) and (min-width: 780px) {
+  .window-tools { width: min(94vw, 920px); }
+  .wt-btns { grid-template-columns: 1.45fr repeat(8, minmax(0, 1fr)); gap: 2px; }
+  .wt-btns button { font-size: 12px; padding-inline: 2px; }
+  .wt-btns button:last-child { grid-column: auto; }
+}
 .beian-footer {
   position: absolute; left: 0; right: 0; bottom: max(2px, env(safe-area-inset-bottom)); line-height: 13px;
   text-align: center; pointer-events: none;
@@ -527,11 +662,13 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   margin: 0 auto 12px; background: rgba(255, 232, 198, 0.24);
 }
 .sheet-close {
-  position: absolute; right: 14px; top: 14px; width: 32px; height: 32px;
+  /* 手账标题的半透明文字会创建层叠上下文，关闭按钮要始终接到点击。 */
+  position: absolute; z-index: 1; right: 14px; top: 14px; width: 32px; height: 32px;
   border-radius: 50%; border: none;
   background: rgba(255, 255, 255, 0.08); color: var(--cream);
   font-size: 20px; line-height: 1; cursor: pointer;
 }
+.sheet-close::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
 .sheet-close:hover { background: rgba(255, 255, 255, 0.16); }
 
 .s-eyebrow { margin: 0 0 3px; font-size: 11.5px; letter-spacing: 2px; color: var(--amber); opacity: 0.85; }

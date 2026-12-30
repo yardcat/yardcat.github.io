@@ -1,30 +1,34 @@
-/* 两个机位分别按原画像素标注，天气和笔迹沿同一条窗沿裁切。 */
+/* 环视的正面各自按原画像素标注，天气和笔迹沿同一条窗沿裁切。 */
 (function (global) {
   'use strict';
 
   var bedside = {
-    image: 'cabin-bedside', width: 880, height: 1787,
-    glass: [320, 190, 560, 710],
-    edge: [[362, 328], [880, 190], [880, 900], [350, 888], [340, 813], [329, 757],
-      [320, 714], [320, 493], [347, 401]],
-    hearth: [4, 725, 198, 269],
-    spots: { bed: [542, 1417, 622], window: [563, 941, 233], fire: [336, 1110, 238], rug: [473, 1080, 208] },
+    image: 'cabin-bedside', src: 'assets/cabin-bedside-pan.webp?v=5.1.0',
+    width: 1086, height: 1448, focus: [554, 707],
+    glass: [457, 286, 372, 455],
+    edge: [[480, 376], [817, 286], [821, 391], [829, 454], [829, 682],
+      [806, 660], [788, 652], [798, 679], [779, 684], [782, 709], [755, 712],
+      [780, 732], [790, 741], [477, 731], [466, 658], [459, 612], [457, 502], [469, 442]],
+    hearth: [257, 623, 131, 177],
+    spots: { bed: [616, 1136, 432], window: [575, 770, 165], fire: [466, 896, 158], rug: [380, 916, 148] },
     hits: {
-      logs: [0, 1014, 164, 196], fire: [0, 702, 244, 307], books: [66, 415, 172, 164],
-      bed: [0, 1185, 880, 602], lamp: [364, 161, 516, 152], kettle: [690, 900, 178, 154]
+      logs: [185, 801, 150, 128], fire: [220, 588, 204, 213], books: [245, 404, 177, 143],
+      'books-table': [14, 264, 161, 470], bed: [316, 905, 770, 543],
+      lamp: [930, 425, 156, 161], kettle: [693, 753, 127, 92]
     },
-    bulbs: [[385, 261], [416, 273], [453, 281], [489, 289], [529, 286], [568, 271],
-      [605, 251], [639, 231], [671, 220], [711, 224], [753, 218], [791, 191], [837, 160], [873, 124]],
-    candles: [[186, 407], [230, 465], [259, 945]],
-    cup: [786, 958],
-    dust: [183, 856, 547, 254],
-    moon: [693, 371],
-    lights: [[707, 688]],
-    reflection: [710, 726, 46, 116]
+    bulbs: [[496, 337], [518, 342], [561, 339], [588, 327], [616, 312], [650, 313],
+      [677, 304], [704, 286], [747, 281], [779, 265], [802, 248]],
+    candles: [[371, 430], [397, 466], [419, 772]],
+    cup: [757, 782],
+    dust: [365, 684, 440, 198],
+    moon: [693, 401],
+    lights: [[704, 604]],
+    reflection: [704, 628, 38, 90]
   };
 
   var wide = {
-    image: 'cabin-wide', width: 1672, height: 941,
+    image: 'cabin-wide', src: 'assets/cabin-wide.webp?v=5.0.0',
+    width: 1672, height: 941, focus: [836, 470.5],
     glass: [432, 87, 907, 430],
     edge: [[496, 88], [720, 88], [787, 96], [840, 93], [897, 87], [1066, 94],
       [1136, 88], [1282, 87], [1292, 158], [1312, 232], [1339, 295], [1335, 515],
@@ -35,7 +39,7 @@
     hits: {
       logs: [0, 651, 166, 243], fire: [43, 406, 236, 244], books: [619, 511, 151, 68],
       bed: [813, 578, 859, 363], tv: [1474, 143, 192, 182],
-      lamp: [1431, 343, 144, 164], kettle: [1366, 673, 142, 123]
+      'books-table': [1414, 801, 249, 70], lamp: [1431, 343, 144, 164], kettle: [1366, 673, 142, 123]
     },
     bulbs: [[535, 49], [595, 50], [631, 66], [675, 78], [724, 89], [787, 93], [833, 91],
       [877, 85], [907, 76], [951, 55], [987, 75], [1034, 86], [1080, 90], [1123, 83], [1153, 73], [1196, 58]],
@@ -50,7 +54,8 @@
   };
 
   function choose(width, height, mode) {
-    return width / height < 0.81 && mode !== 'wide' && mode !== 'tv' ? bedside : wide;
+    // 横向原画按高度铺满竖屏时，甚至放不下整扇窗。
+    return width < height * 1.18 && mode !== 'wide' && mode !== 'tv' ? bedside : wide;
   }
 
   function place(el, box) {
@@ -82,14 +87,24 @@
     world.style.height = room.height + 'px';
     // 切换机位会重排所有叠层。先等相应主景到位，避免慢网下看到悬空的火焰和猫。
     world.setAttribute('aria-busy', 'true');
-    shell.onload = function () { world.removeAttribute('aria-busy'); };
+    var pane = room.glass;
+    function ready() {
+      // 雪夜原画把远山和窗框画在了一起。只取玻璃内的像素做远景，
+      // 画笔、窗帘和反光仍贴在原来的玻璃上，不随远景位移。
+      var lake = world.querySelector('.lake-distance');
+      lake.width = pane[2];
+      lake.height = pane[3];
+      lake.getContext('2d').drawImage(shell, pane[0], pane[1], pane[2], pane[3],
+        0, 0, pane[2], pane[3]);
+      world.removeAttribute('aria-busy');
+    }
+    shell.onload = ready;
     shell.onerror = function () {
       world.removeAttribute('aria-busy');
       shell.alt = '小屋插画未能载入，请稍后刷新页面。';
     };
-    shell.src = 'assets/' + room.image + '.webp?v=5.0.0';
-    if (shell.complete && shell.naturalWidth) world.removeAttribute('aria-busy');
-    var pane = room.glass;
+    shell.src = room.src;
+    if (shell.complete && shell.naturalWidth) ready();
     ['.window-opening', '.hs-window', '.glass-draw-zone'].forEach(function (selector) {
       var el = world.querySelector(selector);
       place(el, pane);
