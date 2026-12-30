@@ -784,11 +784,6 @@
         brush.scale(1.35,1.35);brush.translate(62,120);
         illustrator(brush).enemy(kind,n<12?n*tau/12:0,n>=12&&n<18?(n-12)/5:0,
           n>=18&&n<22?(n-18)/3:0,part,n===24 ? .46 : n===25 || n===26 ? 1 : n===27 ? .36 : 0);
-        if(n===24) {
-          // 经典动作游戏高对比纯白受击闪帧，打中瞬间极具肉感。
-          brush.globalCompositeOperation='source-atop';
-          brush.fillStyle='#ffffffec';brush.fillRect(-62,-120,152,125);
-        }
         frames.set(key,brush.canvas);
       }
       ctx.drawImage(frames.get(key),-62,-120,204/1.35,168/1.35);
