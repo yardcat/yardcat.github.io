@@ -6,20 +6,20 @@
   var POSE_MAP = {
     sleep: { col: 0, row: 0, anim: 'cat-anim-sleep', label: '在安稳打盹' },
     wake: { col: 1, row: 0, anim: 'cat-anim-wake', label: '刚睡醒伸个大懒腰' },
-    watch_rain: { col: 2, row: 0, anim: 'cat-anim-rain', label: '趴在窗台看雨滴滑落' },
-    watch_snow: { col: 0, row: 1, anim: 'cat-anim-snow', label: '伸出小爪子扑窗外雪花' },
-    warm_fire: { col: 0, row: 0, anim: 'cat-anim-fire', label: '在壁炉边蜷成一团烤火' },
+    watch_rain: { col: 2, row: 0, anim: 'cat-anim-rain', label: '蹲在巨幕窗台看窗外风景' },
+    watch_snow: { col: 0, row: 1, anim: 'cat-anim-snow', label: '在窗台伸爪扑窗外飘雪' },
+    warm_fire: { col: 0, row: 0, anim: 'cat-anim-fire', label: '在毛石壁炉旁蜷成一团烤火' },
     cozy_bed: { col: 1, row: 1, anim: 'cat-anim-cozy', label: '钻到床尾毛毯边撒娇' },
     petted: { col: 1, row: 1, anim: 'cat-anim-pet', label: '眯起眼睛呼噜呼噜' },
     scared: { col: 2, row: 1, anim: 'cat-anim-scared', label: '被雷声吓了一跳，躲到床上' }
   };
 
-  // 1600x900 写实石木小屋中写实狸花猫的 4 个精准站位（避开底部悬浮控制栏）
+  // 1600x900 巨幕全景安全屋中写实狸花猫的 4 个精准站位（避开底部悬浮控制栏）
   var SPOTS = {
-    bed: { x: 928, y: 526, w: 176, flip: false },
-    window: { x: 186, y: 626, w: 164, flip: true },
-    fire: { x: 506, y: 646, w: 162, flip: false },
-    rug: { x: 726, y: 638, w: 168, flip: false }
+    bed: { x: 938, y: 526, w: 176, flip: false },
+    window: { x: 526, y: 526, w: 146, flip: false },
+    fire: { x: 256, y: 636, w: 158, flip: true },
+    rug: { x: 640, y: 650, w: 164, flip: false }
   };
 
   function CozyCat(el, opts) {
@@ -118,8 +118,12 @@
     }
   };
 
-  CozyCat.prototype.onWeatherChange = function (weather) {
+  CozyCat.prototype.onWeatherChange = function (weather, scenery) {
     if (this.overrideTimer > 0) return;
+    if (scenery && scenery !== 'forest' && Math.random() < 0.72) {
+      this.transition('watch_rain', 'window', 30);
+      return;
+    }
     if ((weather === 'snow' || weather === 'blizzard') && Math.random() < 0.65) {
       this.transition('watch_snow', 'window', 28);
     } else if ((weather === 'rain' || weather === 'heavy_rain') && Math.random() < 0.6) {
@@ -152,13 +156,14 @@
 
     var pool = [];
     var w = env.weather || 'snow';
+    var sc = env.scenery || 'forest';
     var curtainOpen = env.curtainOpen !== false;
     var fire = env.fire || 0;
 
-    if (curtainOpen && (w === 'rain' || w === 'heavy_rain')) {
+    if (curtainOpen && (sc !== 'forest' || w === 'rain' || w === 'heavy_rain' || w === 'clear_night')) {
       pool.push(['watch_rain', 'window'], ['watch_rain', 'window']);
     }
-    if (curtainOpen && (w === 'snow' || w === 'blizzard')) {
+    if (curtainOpen && sc !== 'cosmos' && (w === 'snow' || w === 'blizzard')) {
       pool.push(['watch_snow', 'window'], ['watch_snow', 'window']);
     }
     if (fire >= 35) {

@@ -23,6 +23,7 @@
 
     this.volumes = Object.assign({}, DEFAULT_VOLUMES);
     this.env = {
+      scenery: 'forest',
       weather: 'snow',
       fire: 72,
       curtainOpen: true,
@@ -213,6 +214,72 @@
     windDepth.connect(L.windLow.filter.frequency);
     windLfo.start();
 
+    // 海边专属：慢节奏海浪潮汐拍岸声（接在 outdoorLP 下，随窗帘/开窗滤波联动）
+    var oceanAmp = ctx.createGain();
+    oceanAmp.gain.value = 0.72;
+    oceanAmp.connect(this.outdoorLP);
+
+    L.oceanSurf = this.loopNoise('lowpass', 360, 0.55, oceanAmp);
+    L.oceanFoam = this.loopNoise('bandpass', 1420, 0.85, oceanAmp);
+
+    var surfFreqLfo = ctx.createOscillator();
+    surfFreqLfo.frequency.value = 0.105; // 约 9.5 秒一轮涨落海浪
+    var surfFreqDepth = ctx.createGain();
+    surfFreqDepth.gain.value = 210;
+    surfFreqLfo.connect(surfFreqDepth);
+    surfFreqDepth.connect(L.oceanSurf.filter.frequency);
+
+    var surfVolDepth = ctx.createGain();
+    surfVolDepth.gain.value = 0.26;
+    surfFreqLfo.connect(surfVolDepth);
+    surfVolDepth.connect(oceanAmp.gain);
+    surfFreqLfo.start();
+
+    // 宇宙专属：极度静谧治愈的深空暖低频氛围垫（双失谐正弦/三角 + 极慢呼吸 LFO）
+    var cosmosLP = ctx.createBiquadFilter();
+    cosmosLP.type = 'lowpass';
+    cosmosLP.frequency.value = 230;
+    var cosmosBreath = ctx.createGain();
+    cosmosBreath.gain.value = 0.78;
+    var cosmosGain = ctx.createGain();
+    cosmosGain.gain.value = 0;
+
+    var cOsc1 = ctx.createOscillator();
+    cOsc1.type = 'sine';
+    cOsc1.frequency.value = 65.41; // C2
+    var cOsc2 = ctx.createOscillator();
+    cOsc2.type = 'triangle';
+    cOsc2.frequency.value = 98.0;  // G2
+    cOsc2.detune.value = 4;
+    var cOsc3 = ctx.createOscillator();
+    cOsc3.type = 'sine';
+    cOsc3.frequency.value = 196.0; // G3 极微泛音
+    cOsc3.detune.value = -5;
+    var cOsc3G = ctx.createGain();
+    cOsc3G.gain.value = 0.16;
+
+    var cosmosLfo = ctx.createOscillator();
+    cosmosLfo.type = 'sine';
+    cosmosLfo.frequency.value = 0.065;
+    var cosmosLfoG = ctx.createGain();
+    cosmosLfoG.gain.value = 0.22;
+    cosmosLfo.connect(cosmosLfoG);
+    cosmosLfoG.connect(cosmosBreath.gain);
+
+    cOsc1.connect(cosmosLP);
+    cOsc2.connect(cosmosLP);
+    cOsc3.connect(cOsc3G);
+    cOsc3G.connect(cosmosLP);
+    cosmosLP.connect(cosmosBreath);
+    cosmosBreath.connect(cosmosGain);
+    cosmosGain.connect(this.outdoorLP);
+
+    cOsc1.start();
+    cOsc2.start();
+    cOsc3.start();
+    cosmosLfo.start();
+    L.cosmosDrone = { gain: cosmosGain };
+
     // 壁炉低频轰鸣接入 fireBus
     L.fireRumble = this.loopNoise('lowpass', 170, 0.5, this.fireBus);
 
@@ -326,17 +393,21 @@
     var blanketCutoff = e.blanket ? 2150 : 18500;
     this.blanketLP.frequency.setTargetAtTime(blanketCutoff, now, t);
 
-    // 2. 窗外雨声（小雨/大雨/雷雨自然变强，雪天/晴夜微弱或静默）
+    // 2. 窗外雨声（小雨/大雨/雷雨自然变强；宇宙真空静默，云海略柔化）
     var w = e.weather;
+    var sc = e.scenery || 'forest';
     var rainScale = 0;
-    if (w === 'rain') rainScale = 0.88;
-    else if (w === 'heavy_rain') rainScale = 1.38;
-    else if (w === 'thunder') rainScale = 1.48;
-    else if (w === 'morning') rainScale = 0.04;
+    if (sc !== 'cosmos') {
+      if (w === 'rain') rainScale = 0.88;
+      else if (w === 'heavy_rain') rainScale = 1.38;
+      else if (w === 'thunder') rainScale = 1.48;
+      else if (w === 'morning') rainScale = 0.04;
+      if (sc === 'clouds') rainScale *= 0.56;
+    }
     L.rainHigh.gain.gain.setTargetAtTime(v.rain * rainScale * 0.15, now, t);
     L.rainBody.gain.gain.setTargetAtTime(v.rain * rainScale * 0.12, now, t);
 
-    // 3. 窗外风声（暴雪/雷雨/大雨明显，小雪轻柔松风，晴夜极轻）
+    // 3. 窗外风声 + 海边海浪 + 宇宙深空氛围声联动
     var windScale = 0.3;
     if (w === 'blizzard') windScale = 1.55;
     else if (w === 'thunder') windScale = 1.1;
@@ -345,8 +416,33 @@
     else if (w === 'rain') windScale = 0.4;
     else if (w === 'clear_night') windScale = 0.24;
     else if (w === 'morning') windScale = 0.22;
+
+    if (sc === 'cosmos') {
+      windScale = 0;
+    } else if (sc === 'clouds') {
+      // 万米云海：高空轻风更绵长空灵
+      windScale = Math.max(windScale, 0.62);
+    } else if (sc === 'ocean') {
+      windScale = Math.max(windScale * 0.85, 0.34);
+    }
+    var airMul = sc === 'clouds' ? 0.056 : 0.042;
     L.windLow.gain.gain.setTargetAtTime(v.wind * windScale * 0.16, now, t);
-    L.windAir.gain.gain.setTargetAtTime(v.wind * windScale * 0.042, now, t);
+    L.windAir.gain.gain.setTargetAtTime(v.wind * windScale * airMul, now, t);
+
+    // 海边专属：海浪拍岸潮汐声（由风/雨主滑块联合驱动，暴风雨更澎湃、晴夜轻柔）
+    if (L.oceanSurf && L.oceanFoam) {
+      var oceanOn = sc === 'ocean';
+      var surfEnergy = Math.max(0.24, v.wind * 0.65 + v.rain * 0.48);
+      var surfWeatherMul = (w === 'thunder' || w === 'blizzard' || w === 'heavy_rain') ? 1.28 : (w === 'clear_night' || w === 'morning' ? 0.78 : 1.0);
+      L.oceanSurf.gain.gain.setTargetAtTime(oceanOn ? surfEnergy * surfWeatherMul * 0.19 : 0, now, t);
+      L.oceanFoam.gain.gain.setTargetAtTime(oceanOn ? surfEnergy * surfWeatherMul * 0.032 : 0, now, t);
+    }
+
+    // 宇宙专属：极柔和深空低频氛围垫
+    if (L.cosmosDrone) {
+      var cosmosBase = Math.max(0.28, v.wind * 0.55 + v.rain * 0.45);
+      L.cosmosDrone.gain.gain.setTargetAtTime(sc === 'cosmos' ? cosmosBase * 0.058 : 0, now, t);
+    }
 
     // 4. 壁炉低频（靠近壁炉视角更清晰）
     var fireNorm = clamp(e.fire / 100, 0, 1);
@@ -430,9 +526,10 @@
       }
     }
 
-    // 雨天偶发细碎水滴轻敲玻璃与屋檐
+    // 雨天偶发细碎水滴轻敲玻璃与屋檐（宇宙真空不敲雨）
     var w = this.env.weather;
-    if ((w === 'rain' || w === 'heavy_rain' || w === 'thunder') && this.volumes.rain > 0.05) {
+    var sc = this.env.scenery || 'forest';
+    if (sc !== 'cosmos' && (w === 'rain' || w === 'heavy_rain' || w === 'thunder') && this.volumes.rain > 0.05) {
       var dropRate = w === 'rain' ? 1.5 : 3.4;
       this.dropAcc += dt * dropRate * (0.6 + Math.random() * 0.8);
       if (this.dropAcc >= 1) {
@@ -441,8 +538,8 @@
       }
     }
 
-    // 清晨远山轻柔鸟鸣（随窗帘/开窗滤波实时变化）
-    if (w === 'morning' && this.volumes.wind > 0.04) {
+    // 清晨森林轻柔鸟鸣（随窗帘/开窗滤波实时变化）
+    if (sc === 'forest' && w === 'morning' && this.volumes.wind > 0.04) {
       this.birdAcc += dt * 0.22;
       if (this.birdAcc >= 1) {
         this.birdAcc = -Math.random() * 0.6;

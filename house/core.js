@@ -10,6 +10,36 @@
 
   var WEATHER_ORDER = ['rain', 'heavy_rain', 'thunder', 'snow', 'blizzard', 'clear_night', 'morning'];
 
+  var SCENERY_ORDER = ['forest', 'ocean', 'clouds', 'cosmos'];
+
+  var SCENERIES = {
+    forest: { id: 'forest', label: '森林', fullLabel: '幽深森林', desc: '针叶松林、山谷微雾与远方暖灯', icon: '🌲' },
+    ocean: { id: 'ocean', label: '海边', fullLabel: '辽阔海边', desc: '碎银海面、近岸浪花与远方灯塔', icon: '🌊' },
+    clouds: { id: 'clouds', label: '云海', fullLabel: '万米云海', desc: '绵延翻涌的云层、远方雪峰与轻风', icon: '☁️' },
+    cosmos: { id: 'cosmos', label: '宇宙', fullLabel: '浩瀚宇宙', desc: '静谧深空星河、冰环行星与流星', icon: '🌌' }
+  };
+
+  var SCENERY_LINES = {
+    ocean: [
+      '潮水一遍遍推上岸又轻轻退去，远处岬角的灯塔不紧不慢地转着暖光。',
+      '整片海面在窗外铺开，浪花在玻璃下面拍碎成淡淡的银白。',
+      '不用急着去任何地方，就坐在炉火旁，把一整晚的海浪慢慢听完。',
+      '海风从遥远的水面吹过来，屋里只剩柴火噼啪和潮汐平稳的呼吸。'
+    ],
+    clouds: [
+      '窗外是望不到尽头的柔软云海，仿佛整间木屋都轻轻浮在半空里。',
+      '翻涌的白云从窗台下方缓缓流过，远方的雪峰只露出安静的一角。',
+      '尘世的喧嚣都被隔在万米云层之下，这里只剩高空微风与暖灯。',
+      '云海像一层永远不会散去的棉被，把今夜和疲惫都温柔地托住了。'
+    ],
+    cosmos: [
+      '巨大的冰环行星静静悬在窗外，整条银河像一条无声流淌的细沙。',
+      '在几万光年之外的寂静深空里，这间亮着炉火的小木屋正把你稳稳护住。',
+      '一颗流星悄悄滑过深空，时间在星海面前慢得几乎停了下来。',
+      '窗外是浩瀚宇宙，屋里是暖炉、毛毯和呼噜着的小猫，世界刚好够大也够小。'
+    ]
+  };
+
   var WEATHER = {
     rain: { id: 'rain', label: '小雨', verb: '听雨', desc: '细密的雨丝，水珠缓缓划过玻璃', group: 'rain' },
     heavy_rain: { id: 'heavy_rain', label: '大雨', verb: '听大雨', desc: '远处山林被雨雾笼罩，玻璃上淌出水流', group: 'rain' },
@@ -155,6 +185,7 @@
       v: VERSION,
       day: 1,
       minutes: 1230,
+      scenery: 'forest',
       weather: 'rain',
       fire: 62,
       eternalFire: false,
@@ -209,6 +240,7 @@
 
     s.day = Math.max(1, Math.floor(num(s.day, 1)));
     s.minutes = normMinutes(s.minutes);
+    if (!SCENERIES[s.scenery]) s.scenery = 'forest';
     if (!WEATHER[s.weather]) s.weather = 'rain';
     ['fire', 'warmth', 'calm', 'energy', 'kettleHeat', 'tvCalmToday', 'musicCalmToday'].forEach(function (k) {
       s[k] = clamp(num(s[k], 0), 0, 100);
@@ -435,6 +467,14 @@
   }
 
   /* ---------- 窗边、窗帘与灯光 ---------- */
+  function setScenery(s, scenery) {
+    if (!SCENERIES[scenery]) return [{ type: 'toast', text: '窗外目前可以切往森林、海边、云海和宇宙。' }];
+    if (s.scenery === scenery) return [];
+    s.scenery = scenery;
+    s.curtainOpen = true;
+    return [{ type: 'scenery', scenery: scenery }];
+  }
+
   function setWeather(s, weather) {
     if (!WEATHER[weather]) return [{ type: 'toast', text: '窗外只有这几种温柔的天气。' }];
     if (s.weather === weather) return [];
@@ -484,10 +524,12 @@
     s.listenCooldown = 8;
     s.listensToday++;
     s.stats.listens++;
-    var lines = WINDOW_LINES[s.weather] || WINDOW_LINES.rain;
+    var lines = (s.scenery !== 'forest' && SCENERY_LINES[s.scenery])
+      ? SCENERY_LINES[s.scenery]
+      : (WINDOW_LINES[s.weather] || WINDOW_LINES.rain);
     var lineIndex = (s.listensToday - 1) % lines.length;
     var gain = s.listensToday === 1 ? 6 : 2;
-    events.push({ type: 'listen', weather: s.weather, lineIndex: lineIndex, gain: gain });
+    events.push({ type: 'listen', weather: s.weather, scenery: s.scenery, lineIndex: lineIndex, line: lines[lineIndex], gain: gain });
     addCalm(s, gain, events);
     completeTask(s, 'listen', events);
     return events;
@@ -714,6 +756,7 @@
     });
     s.minutes = clamp(Math.floor(num(raw.minutes, defaults.minutes)), 0, 1439);
     s.day = Math.max(1, Math.floor(num(raw.day, 1)));
+    s.scenery = SCENERIES[raw.scenery] ? raw.scenery : 'forest';
     s.weather = WEATHER[raw.weather] ? raw.weather : 'rain';
     ['fire', 'warmth', 'calm', 'energy', 'kettleHeat', 'tvCalmToday', 'musicCalmToday'].forEach(function (k) {
       s[k] = clamp(num(raw[k], defaults[k]), 0, 100);
@@ -767,6 +810,9 @@
   return {
     VERSION: VERSION,
     MINUTES_PER_SECOND: MINUTES_PER_SECOND,
+    SCENERY_ORDER: SCENERY_ORDER,
+    SCENERIES: SCENERIES,
+    SCENERY_LINES: SCENERY_LINES,
     WEATHER_ORDER: WEATHER_ORDER,
     WEATHER: WEATHER,
     TV_CHANNELS: TV_CHANNELS,
@@ -783,6 +829,7 @@
     toggleEternalFire: toggleEternalFire,
     toggleCarefree: toggleCarefree,
     toggleBlanket: toggleBlanket,
+    setScenery: setScenery,
     setWeather: setWeather,
     toggleCurtain: toggleCurtain,
     toggleWindowOpen: toggleWindowOpen,

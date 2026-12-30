@@ -363,3 +363,24 @@ test('存档：往返一致，非法数据返回 null', () => {
   assert.equal(weird.tasks.cat, false);
   assert.equal(weird.tasks.log, true);
 });
+
+test('窗外世界：森林/海边/云海/宇宙切换、听窗短句与老存档兼容', () => {
+  const s = Core.createState();
+  assert.equal(s.scenery, 'forest');
+  assert.deepEqual(Core.SCENERY_ORDER, ['forest', 'ocean', 'clouds', 'cosmos']);
+
+  const ev = Core.setScenery(s, 'cosmos');
+  assert.equal(s.scenery, 'cosmos');
+  assert.equal(s.curtainOpen, true);
+  assert.ok(ev.some(e => e.type === 'scenery' && e.scenery === 'cosmos'));
+
+  const listen = Core.listenWindow(s).find(e => e.type === 'listen');
+  assert.equal(listen.scenery, 'cosmos');
+  assert.ok(Core.SCENERY_LINES.cosmos.includes(listen.line));
+
+  const reloaded = Core.fromJSON(Core.toJSON(s));
+  assert.equal(reloaded.scenery, 'cosmos');
+
+  const legacy = Core.fromJSON(JSON.stringify({ v: 1, minutes: 1200, fire: 60, weather: 'snow' }));
+  assert.equal(legacy.scenery, 'forest');
+});

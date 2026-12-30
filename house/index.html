@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
-<title>檐下 · 安全屋 · 雨雪之夜</title>
+<title>檐下 · 巨幕安全屋 · 万象窗景</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d2c33'/%3E%3Cpath d='M16 5v3M10 11c0-2.6 2.7-4.5 6-4.5s6 1.9 6 4.5v9c0 2.6-2.7 4.5-6 4.5s-6-1.9-6-4.5v-9Z' fill='%23ffcf7d'/%3E%3Cpath d='M11 26h10' stroke='%23c08a5b' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=3.0.0">
+<link rel="stylesheet" href="style.css?v=4.0.0">
 </head>
 <body>
 <!-- 精简线性图标库 -->
@@ -32,6 +32,7 @@
     <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></g></symbol>
     <symbol id="i-cup" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V9Z"/><path d="M16 11h2a3 3 0 0 1 0 6h-2"/></g></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5Z"/></g></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></g></symbol>
   </defs>
 </svg>
 
@@ -41,12 +42,12 @@
     <div id="camera" class="camera">
       <div id="world" class="world weather-snow lamp-on">
 
-        <!-- 1~4 层：左侧通顶落地大窗与副窗的 2.5D 写实室外世界 -->
+        <!-- 1~4 层：居中无遮挡巨幕全景落地窗（852×504：森林 / 海边 / 云海 / 宇宙） -->
         <div class="window-opening" id="windowOpening">
           <div class="outside-scenery" id="outsideScenery" aria-hidden="true">
-            <img class="scenery-img scenery-snow active" id="scenerySnow" src="assets/outside-snow.webp?v=3.0.0" alt="" draggable="false">
-            <img class="scenery-img scenery-rain" id="sceneryRain" src="assets/outside-rain.webp?v=3.0.0" alt="" draggable="false">
-            <img class="scenery-img scenery-morning" id="sceneryMorning" src="assets/outside-morning.webp?v=3.0.0" alt="" draggable="false">
+            <img class="scenery-img scenery-snow active" id="scenerySnow" src="assets/outside-snow.webp?v=4.0.0" alt="" draggable="false">
+            <img class="scenery-img scenery-rain" id="sceneryRain" src="assets/outside-rain.webp?v=4.0.0" alt="" draggable="false">
+            <img class="scenery-img scenery-morning" id="sceneryMorning" src="assets/outside-morning.webp?v=4.0.0" alt="" draggable="false">
           </div>
           <canvas id="weatherCanvas"></canvas>
           <canvas id="fogCanvas"></canvas>
@@ -56,29 +57,21 @@
           <div class="glass-shine" aria-hidden="true"></div>
         </div>
 
-        <!-- 扶手椅后方小副窗同步实景 -->
-        <div class="sub-window-opening" id="subWindowOpening" aria-hidden="true">
-          <img class="scenery-img scenery-snow active" id="subScenerySnow" src="assets/outside-snow.webp?v=3.0.0" alt="" draggable="false">
-          <img class="scenery-img scenery-rain" id="subSceneryRain" src="assets/outside-rain.webp?v=3.0.0" alt="" draggable="false">
-          <img class="scenery-img scenery-morning" id="subSceneryMorning" src="assets/outside-morning.webp?v=3.0.0" alt="" draggable="false">
-        </div>
+        <!-- 5 层：电影级写实摄影石木安全屋主体（居中 852×504 巨幕窗已无遮挡抠透，左壁炉右电视与大床） -->
+        <img class="room-shell" id="roomShellImg" src="assets/room-shell.webp?v=4.0.0" alt="" draggable="false">
 
-        <!-- 5 层：电影级写实摄影石木安全屋主体（12 块落地窗格与副窗已精准抠透） -->
-        <img class="room-shell" id="roomShellImg" src="assets/room-shell.webp?v=3.0.0" alt="" draggable="false">
-
-        <!-- 屋内局部微光：石墙与起居区暖黄串灯微呼吸、床头台灯柔光、壁炉台 3 支蜡烛与漂浮暖尘 -->
+        <!-- 屋内局部微光：右侧毛石墙暖黄串灯微呼吸、床头台灯柔光、左侧壁炉台 3 支蜡烛与漂浮暖尘 -->
         <div class="string-lights-glow" aria-hidden="true">
-          <i style="left:755px;top:244px;--d:0s"></i>
-          <i style="left:820px;top:246px;--d:-.7s"></i>
-          <i style="left:896px;top:248px;--d:-1.5s"></i>
-          <i style="left:970px;top:234px;--d:-.3s"></i>
-          <i style="left:1048px;top:206px;--d:-1.9s"></i>
-          <i style="left:1124px;top:232px;--d:-1.1s"></i>
-          <i style="left:1202px;top:236px;--d:-.5s"></i>
-          <i style="left:1286px;top:232px;--d:-2.2s"></i>
-          <i style="left:1368px;top:216px;--d:-.9s"></i>
-          <i style="left:1442px;top:186px;--d:-1.6s"></i>
-          <i style="left:1502px;top:156px;--d:-.2s"></i>
+          <i style="left:1246px;top:232px;--d:0s"></i>
+          <i style="left:1278px;top:240px;--d:-.6s"></i>
+          <i style="left:1314px;top:246px;--d:-1.3s"></i>
+          <i style="left:1352px;top:246px;--d:-.2s"></i>
+          <i style="left:1392px;top:242px;--d:-1.8s"></i>
+          <i style="left:1432px;top:232px;--d:-1.0s"></i>
+          <i style="left:1468px;top:218px;--d:-.4s"></i>
+          <i style="left:1504px;top:198px;--d:-2.1s"></i>
+          <i style="left:1538px;top:174px;--d:-.8s"></i>
+          <i style="left:1568px;top:152px;--d:-1.5s"></i>
         </div>
         <div class="dust-motes" aria-hidden="true">
           <i style="left:18%;top:46%;--dur:11s;--d:0s"></i>
@@ -139,8 +132,8 @@
 
         <!-- 9 层：直接物品交互热区 + 观景玻璃涂鸦事件层 -->
         <div class="hotspots" id="hotspots">
-          <button class="hotspot hs-window" data-act="view-window" aria-label="靠近落地大窗看风景或在雾玻璃上画画">
-            <span class="tag">落地窗 · 观景 / 雾上画画</span>
+          <button class="hotspot hs-window" data-act="view-window" aria-label="靠近巨幕全景窗看森林、海边、云海或宇宙，或在雾玻璃上画画">
+            <span class="tag">巨幕全景窗 · 观景 / 切换世界 / 雾上画画</span>
             <span class="dot"></span>
           </button>
           <button class="hotspot hs-logs" data-act="fire" aria-label="拿一根木柴放进壁炉">
@@ -151,8 +144,8 @@
             <span class="tag">毛石壁炉 · 添柴 / 常燃</span>
             <span class="dot"></span>
           </button>
-          <button class="hotspot hs-books" data-act="read" aria-label="从书架抽一本书读一句">
-            <span class="tag">书架 · 读一页</span>
+          <button class="hotspot hs-books" data-act="read" aria-label="翻开枕边书读一句温柔的话">
+            <span class="tag">枕边书 · 读一页</span>
             <span class="dot"></span>
           </button>
           <button class="hotspot hs-tv" data-act="tv-panel" aria-label="打开电视遥控器或换台">
@@ -186,7 +179,7 @@
     <!-- 10 层：最前景厚针织毛毯（视差幅度最大，点击毛毯缓缓盖到视野下方） -->
     <div class="fg-blanket-wrap" id="fgBlanketWrap" aria-hidden="true">
       <div class="fg-blanket-parallax" id="fgBlanketParallax">
-        <img class="fg-blanket-img" src="assets/blanket-fg.webp?v=3.0.0" alt="" draggable="false">
+        <img class="fg-blanket-img" src="assets/blanket-fg.webp?v=4.0.0" alt="" draggable="false">
       </div>
       <span class="wrap-note">厚毛毯把你裹得暖暖的 · 声音也变得更柔和了</span>
     </div>
@@ -197,16 +190,22 @@
     <!-- 顶部极简状态栏 -->
     <header class="top-bar">
       <div class="top-left">
-        <button class="status-pill" id="statusPill" data-act="panel-weather" aria-label="切换窗外天气">
+        <button class="status-pill" id="statusPill" data-act="panel-weather" aria-label="切换窗外世界与天气">
           <span class="clock-text" id="clockLabel">22:18</span>
           <span class="sep">·</span>
+          <span class="scenery-text" id="sceneryLabel">🌲 森林</span>
+          <span class="sep" id="weatherSep">·</span>
           <span class="weather-text" id="weatherLabel">❄ 小雪</span>
           <span class="timer-badge" id="sleepTimerBadge" hidden></span>
         </button>
-        <button class="view-back-pill" id="viewBackPill" data-act="view-room" hidden>← 返回</button>
+        <button class="view-back-pill" id="viewBackPill" data-act="view-room" hidden>← 全景</button>
+        <button class="view-back-pill zoom-reset-pill" id="zoomResetPill" data-act="zoom-reset" hidden>1.0×</button>
       </div>
 
       <div class="top-right">
+        <button class="icon-pill" id="wideViewBtn" data-act="view-wide" aria-label="拉远宽景总览整个安全屋" title="宽景总览 / 自由视野">
+          <svg class="icon"><use href="#i-expand"></use></svg>
+        </button>
         <button class="icon-pill" id="lampBtn" data-act="lamp" aria-label="开关房间灯" title="开关灯">
           <svg class="icon"><use href="#i-lamp"></use></svg>
         </button>
@@ -227,10 +226,11 @@
       <button class="j-mini-btn" data-act="journal" id="taskCountChip">手账 0/8</button>
     </aside>
 
-    <!-- 观景模式玻璃涂鸦工具栏 -->
+    <!-- 观景模式玻璃涂鸦与世界切换工具栏 -->
     <div class="window-tools" id="windowTools" hidden>
-      <span class="wt-hint">用手指在起雾的玻璃上写字或画画</span>
+      <span class="wt-hint">双指/滚轮可缩放 · 用手指在起雾玻璃上写字画画</span>
       <div class="wt-btns">
+        <button data-act="scenery-next" id="wtSceneryBtn" class="active">切换窗外 · 森林</button>
         <button data-act="fog-breathe">呵气起雾</button>
         <button data-act="fog-heart">画颗爱心</button>
         <button data-act="fog-brush" id="wtBrushBtn">画笔 · 中</button>
@@ -241,16 +241,16 @@
       </div>
     </div>
 
-    <!-- 竖屏 3 点空间视角快切导航（对应左窗 -> 中炉 -> 右床） -->
+    <!-- 竖屏 3 点空间视角快切导航（对应左壁炉 -> 中巨幕全景窗 -> 右电视与大床） -->
     <div class="pan-dots" id="panDots" hidden aria-label="快速切换房间视角">
-      <button data-pan="-1" aria-label="看向落地大窗"><i></i><span>窗</span></button>
-      <button data-pan="-0.2" class="active" aria-label="看向毛石壁炉与扶手椅"><i></i><span>炉</span></button>
-      <button data-pan="0.85" aria-label="看向壁挂电视与实木大床"><i></i><span>床</span></button>
+      <button data-pan="-0.98" aria-label="看向左侧毛石壁炉"><i></i><span>炉</span></button>
+      <button data-pan="0" class="active" aria-label="正对居中巨幕全景窗"><i></i><span>窗</span></button>
+      <button data-pan="0.98" aria-label="看向右侧壁挂电视与实木大床"><i></i><span>床</span></button>
     </div>
 
-    <!-- 竖屏左右滑动轻提示 -->
+    <!-- 竖屏自由视角轻提示 -->
     <div class="swipe-hint" id="swipeHint" aria-hidden="true">
-      <span>〈 左右滑动环顾安全屋 〉</span>
+      <span>〈 左右滑动环顾 · 双指缩放看全景 〉</span>
     </div>
 
     <!-- 底部极简悬浮坞 -->
@@ -305,14 +305,14 @@
   <div class="intro-layer" id="intro" hidden>
     <div class="intro-card" role="dialog" aria-modal="true" aria-labelledby="introTitle">
       <div class="intro-thumb">
-        <img src="assets/room-shell.webp?v=3.0.0" alt="檐下安全屋预览">
+        <img src="assets/room-shell.webp?v=4.0.0" alt="檐下安全屋预览">
       </div>
-      <p class="intro-eyebrow">一间隐于山林的 2.5D 写实安全屋</p>
+      <p class="intro-eyebrow">一间拥有巨幕全景窗的 2.5D 写实安全屋</p>
       <h1 id="introTitle">檐下</h1>
       <p class="intro-lead">外面的世界再冷，这里也永远温暖。</p>
-      <p class="intro-desc">落地大窗外是漫天风雪与雾气松林，毛石壁炉里木柴噼啪作响，厚针织毛毯铺满木床，狸花猫蜷在床尾睡得正香。你可以什么都不做，只把手机放在身边，听一晚上的雨雪与炉火。</p>
+      <p class="intro-desc">整面无遮挡的巨幕落地窗外，可以是幽深雪林、辽阔海边、万米云海，也可以是浩瀚宇宙。左侧毛石壁炉木柴噼啪，右侧大床铺着厚针织毛毯，狸花猫蜷在床尾打盹。双指或滚轮可随时自由拉近拉远视野。</p>
       <button class="primary-btn" id="enterBtn">推门进去</button>
-      <p class="intro-foot">建议打开声音 · 竖屏可左右滑动环顾房间</p>
+      <p class="intro-foot">建议打开声音 · 支持双指缩放与自由拖拽视角</p>
     </div>
   </div>
 
@@ -324,10 +324,10 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 </div>
 
-<script src="core.js?v=3.0.0"></script>
-<script src="audio.js?v=3.0.0"></script>
-<script src="art.js?v=3.0.0"></script>
-<script src="cat.js?v=3.0.0"></script>
-<script src="game.js?v=3.0.0"></script>
+<script src="core.js?v=4.0.0"></script>
+<script src="audio.js?v=4.0.0"></script>
+<script src="art.js?v=4.0.0"></script>
+<script src="cat.js?v=4.0.0"></script>
+<script src="game.js?v=4.0.0"></script>
 </body>
 </html>

@@ -38,11 +38,10 @@
   var scenerySnow = $('#scenerySnow');
   var sceneryRain = $('#sceneryRain');
   var sceneryMorning = $('#sceneryMorning');
-  var subScenerySnow = $('#subScenerySnow');
-  var subSceneryRain = $('#subSceneryRain');
-  var subSceneryMorning = $('#subSceneryMorning');
   var roomShellImg = $('#roomShellImg');
   var panDots = $('#panDots');
+  var wideViewBtn = $('#wideViewBtn');
+  var zoomResetPill = $('#zoomResetPill');
   var floatLayer = $('#floatLayer');
   var windowLine = $('#windowLine');
   var catActor = $('#catActor');
@@ -67,6 +66,7 @@
   var savedState = C.fromJSON(read(SAVE_KEY) || '');
   var state = savedState || C.createState({
     minutes: 1338,
+    scenery: 'forest',
     weather: 'snow',
     fire: 76,
     warmth: 78,
@@ -120,11 +120,12 @@
 
   var weatherScene = new window.CozyArt.WeatherScene($('#weatherCanvas'), {
     onLightning: function () {
-      if (lightningFlash) {
+      if (state.scenery !== 'cosmos' && lightningFlash) {
         lightningFlash.style.opacity = '0.92';
       }
     },
     onThunder: function (strength) {
+      if (state.scenery === 'cosmos') return;
       audio.thunder(strength);
       if (state.weather === 'thunder') {
         cat.onThunder();
@@ -143,13 +144,13 @@
   var sheetKind = null;
   var sleepOverlayOpen = false;
   var sleepPureMode = false;
-  var viewMode = state.bedView ? 'bed' : 'room'; // 'room' | 'window' | 'bed'
+  var viewMode = state.bedView ? 'bed' : 'room'; // 'room' | 'wide' | 'window' | 'bed'
   var localVideoUrl = null;
   var localVideoName = '';
-  var brushSizes = [{ label: '细', r: 9 }, { label: '中', r: 15 }, { label: '粗', r: 23 }];
+  var brushSizes = [{ label: '细', r: 10 }, { label: '中', r: 18 }, { label: '粗', r: 28 }];
   var brushIdx = 1;
   var catSpriteImg = new Image();
-  catSpriteImg.src = 'assets/cat-sprites.webp?v=3.0.0';
+  catSpriteImg.src = 'assets/cat-sprites.webp?v=4.0.0';
 
   // 睡眠倒计时（毫秒时间戳）
   var sleepTimerMin = 0;
@@ -187,12 +188,15 @@
     }, 6500);
   }
 
-  /* ---------- 2.5D 相机、视差与手势滑动 ---------- */
+  /* ---------- 2.5D 自由视角相机（全景 / 宽景总览 / 巨幕观景 / 躺床 + 双指与滚轮自由缩放） ---------- */
   var cam = {
     vw: window.innerWidth,
     vh: window.innerHeight,
-    pan: -0.58,       // -1(左侧大落地窗) ~ -0.58(大窗+毛石壁炉黄金首帧) ~ +0.85(右壁挂电视与实木大床)
-    targetPan: -0.58,
+    pan: 0,           // -1(最左毛石壁炉) ~ 0(居中巨幕全景窗 C 位) ~ +1(最右壁挂电视与大床)
+    targetPan: 0,
+    userZoom: 1,      // 用户自由缩放倍率（0.62 ~ 2.4，1 为默认）
+    userOffX: 0,      // 自由平移偏移 X（屏幕像素）
+    userOffY: 0,      // 自由平移偏移 Y（屏幕像素）
     pointerX: 0,      // -1..1（桌面鼠标微视差）
     pointerY: 0,
     gyroX: 0,
@@ -206,52 +210,75 @@
     initialized: false
   };
 
+  function resetFreeCamera() {
+    cam.userZoom = 1;
+    cam.userOffX = 0;
+    cam.userOffY = 0;
+  }
+
   function computeCameraTarget() {
     var vw = cam.vw, vh = cam.vh;
-    var baseScale = Math.max(vw / ROOM_W, vh / ROOM_H);
+    var coverScale = Math.max(vw / ROOM_W, vh / ROOM_H);
+    var containScale = Math.min(vw / ROOM_W, vh / ROOM_H);
     var scale, tx, ty;
 
     if (viewMode === 'window') {
-      // 近距离观景模式：精准聚焦左侧通顶大落地窗（0..304, 82..798）
-      var fitW = vw / 390;
-      var fitH = vh / 760;
-      scale = Math.max(baseScale * 1.04, Math.min(fitW, fitH));
-      tx = vw * 0.5 - 156 * scale;
-      ty = vh * 0.49 - 442 * scale;
+      // 巨幕沉浸观景模式：精准聚焦居中无格全景窗（368..1220, 146..650，中心 794, 398）
+      var fitW = vw / 876;
+      var fitH = vh / 528;
+      var baseWin = Math.max(Math.min(fitW, fitH), coverScale * 1.02);
+      scale = clamp(baseWin * cam.userZoom, containScale * 0.92, coverScale * 2.5);
+      tx = vw * 0.5 - 794 * scale + cam.userOffX;
+      ty = vh * 0.49 - 398 * scale + cam.userOffY;
+      cam.canPan = false;
+    } else if (viewMode === 'wide') {
+      // 拉远宽景总览：即使在竖屏手机上也能一眼收尽左壁炉、中巨幕窗、右电视与大床全貌
+      scale = clamp(containScale * cam.userZoom, containScale * 0.85, coverScale * 2.2);
+      tx = (vw - ROOM_W * scale) * 0.5 + cam.userOffX;
+      ty = (vh - ROOM_H * scale) * 0.5 + cam.userOffY;
       cam.canPan = false;
     } else if (viewMode === 'bed') {
-      // 躺床视角：柔和聚焦右侧床尾针织毛毯与壁炉/落地窗远景
-      scale = baseScale * (vw < vh ? 1.06 : 1.12);
-      tx = vw * 0.5 - 920 * scale;
-      ty = vh * 0.52 - 510 * scale;
+      // 躺床仰望视角：窝在右侧床尾毛毯上，正望巨幕窗外与左侧暖炉
+      scale = clamp(coverScale * (vw < vh ? 1.04 : 1.10) * cam.userZoom, containScale * 0.95, coverScale * 2.3);
+      tx = vw * 0.5 - 880 * scale + cam.userOffX;
+      ty = vh * 0.52 - 486 * scale + cam.userOffY;
       cam.canPan = false;
     } else {
-      // 默认全景房间：竖屏全屏左右滑，横屏完整呈现略带视差余量
-      var overflowX = ROOM_W * baseScale - vw;
-      if (overflowX > 48) {
-        scale = baseScale;
+      // 默认全景房间：竖屏居中对准巨幕窗并可左右自由环顾，叠加双指/滚轮自由缩放与全向拖拽
+      var overflowBase = ROOM_W * coverScale - vw;
+      if (overflowBase > 48 && Math.abs(cam.userZoom - 1) < 0.04) {
+        scale = coverScale;
         cam.canPan = true;
-        var halfOver = overflowX * 0.5;
-        // pan: -1 -> 靠左(tx=0), 0 -> 居中正对窗户, +1 -> 靠右(tx=-overflowX)
+        var halfOver = overflowBase * 0.5;
         tx = -halfOver - cam.targetPan * halfOver;
         ty = (vh - ROOM_H * scale) * 0.5;
       } else {
-        scale = baseScale * 1.035;
+        var defaultScale = overflowBase > 48 ? coverScale : coverScale * 1.03;
+        scale = clamp(defaultScale * cam.userZoom, containScale * 0.94, coverScale * 2.4);
         cam.canPan = false;
         var extraX = ROOM_W * scale - vw;
         var extraY = ROOM_H * scale - vh;
-        tx = -extraX * 0.5 - (cam.pointerX + cam.gyroX) * Math.min(26, extraX * 0.45);
-        ty = -extraY * 0.5 - (cam.pointerY + cam.gyroY) * Math.min(16, extraY * 0.45);
+        var parallaxX = cam.userZoom > 1.05 ? 0 : (cam.pointerX + cam.gyroX) * Math.min(26, Math.max(0, extraX * 0.45));
+        var parallaxY = cam.userZoom > 1.05 ? 0 : (cam.pointerY + cam.gyroY) * Math.min(16, Math.max(0, extraY * 0.45));
+        var panBase = overflowBase > 48 && extraX > 10 ? -cam.targetPan * (extraX * 0.5) : 0;
+        tx = (vw - ROOM_W * scale) * 0.5 + panBase + cam.userOffX - parallaxX;
+        ty = (vh - ROOM_H * scale) * 0.5 + cam.userOffY - parallaxY;
       }
     }
 
-    // 限制相机绝不露出房间外黑边
-    var minTx = Math.min(0, vw - ROOM_W * scale);
-    var maxTx = Math.max(0, vw - ROOM_W * scale);
-    var minTy = Math.min(0, vh - ROOM_H * scale);
-    var maxTy = Math.max(0, vh - ROOM_H * scale);
-    tx = clamp(tx, minTx, maxTx);
-    ty = clamp(ty, minTy, maxTy);
+    // 边界钳位：房间大于视口时不露黑边；用户拉远小于视口时优雅居中
+    if (ROOM_W * scale >= vw) {
+      tx = clamp(tx, vw - ROOM_W * scale, 0);
+    } else {
+      tx = (vw - ROOM_W * scale) * 0.5;
+      cam.userOffX = 0;
+    }
+    if (ROOM_H * scale >= vh) {
+      ty = clamp(ty, vh - ROOM_H * scale, 0);
+    } else {
+      ty = (vh - ROOM_H * scale) * 0.5;
+      cam.userOffY = 0;
+    }
 
     return { scale: scale, tx: tx, ty: ty };
   }
@@ -264,8 +291,9 @@
     cam.curTx = lerp(cam.curTx, tgt.tx, smooth);
     cam.curTy = lerp(cam.curTy, tgt.ty, smooth);
 
-    // 计算综合 2.5D 视差向量（驱动窗外多层景深 + 前景毛毯大位移）
-    var targetPx = clamp(cam.targetPan * 0.85 + cam.pointerX * 0.65 + cam.gyroX * 0.9, -1.25, 1.25);
+    // 综合 2.5D 视差向量（驱动巨幕窗外多层景深 + 前景毛毯大位移）
+    var panFactor = cam.canPan ? cam.targetPan * 0.85 : clamp(-cam.userOffX / Math.max(300, cam.vw), -0.9, 0.9) * 0.45;
+    var targetPx = clamp(panFactor + cam.pointerX * 0.65 + cam.gyroX * 0.9, -1.25, 1.25);
     var targetPy = clamp(cam.pointerY * 0.55 + cam.gyroY * 0.75, -1, 1);
     cam.curPx = lerp(cam.curPx, targetPx, smooth);
     cam.curPy = lerp(cam.curPy, targetPy, smooth);
@@ -275,17 +303,24 @@
 
     weatherScene.setParallax(cam.curPx, cam.curPy);
     if (outsideScenery) {
-      outsideScenery.style.setProperty('--bg-px', (-cam.curPx * 14).toFixed(2) + 'px');
-      outsideScenery.style.setProperty('--bg-py', (-cam.curPy * 6).toFixed(2) + 'px');
+      outsideScenery.style.setProperty('--bg-px', (-cam.curPx * 18).toFixed(2) + 'px');
+      outsideScenery.style.setProperty('--bg-py', (-cam.curPy * 7).toFixed(2) + 'px');
     }
     fgBlanketParallax.style.setProperty('--fg-px', (-cam.curPx * 46).toFixed(1) + 'px');
 
-    // 显示或隐藏竖屏左右滑动轻引导与 3 点快切导航（左窗 / 中炉 / 右床）
+    // 缩放复位胶囊实时提示
+    if (zoomResetPill) {
+      var zoomed = Math.abs(cam.userZoom - 1) > 0.04;
+      zoomResetPill.hidden = !zoomed;
+      if (zoomed) zoomResetPill.textContent = cam.userZoom.toFixed(1) + '× 复原';
+    }
+
+    // 竖屏 3 点空间视角快切导航（左炉 / 中巨幕窗 / 右电视与大床）
     var showPanNav = cam.canPan && viewMode === 'room' && !introOpen && !sleepPureMode;
     if (panDots) {
       panDots.hidden = !showPanNav;
       if (showPanNav) {
-        var activeVal = cam.targetPan < -0.6 ? -1 : (cam.targetPan > 0.35 ? 0.85 : -0.2);
+        var activeVal = cam.targetPan < -0.45 ? -0.98 : (cam.targetPan > 0.45 ? 0.98 : 0);
         $$('button', panDots).forEach(function (b) {
           b.classList.toggle('active', Math.abs(Number(b.getAttribute('data-pan')) - activeVal) < 0.05);
         });
@@ -305,16 +340,38 @@
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', function () { setTimeout(onResize, 120); });
 
-  /* ---------- 手指左右滑动 + 桌面鼠标视差 + 陀螺仪 ---------- */
-  var drag = { active: false, id: null, startX: 0, startY: 0, startPan: 0, moved: false, vx: 0, lastX: 0, lastT: 0 };
+  /* ---------- 手指自由滑动、双指捏合缩放、桌面滚轮缩放、鼠标视差与陀螺仪 ---------- */
+  var activePointers = new Map();
+  var pinch = { active: false, startDist: 1, startZoom: 1, midX: 0, midY: 0, startOffX: 0, startOffY: 0 };
+  var drag = { active: false, id: null, startX: 0, startY: 0, startPan: 0, startOffX: 0, startOffY: 0, moved: false, vx: 0, lastX: 0, lastT: 0 };
   var suppressClickUntil = 0;
+
+  function beginPinch() {
+    var pts = Array.from(activePointers.values());
+    if (pts.length < 2) return;
+    drag.active = false;
+    pinch.active = true;
+    pinch.startDist = Math.max(20, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+    pinch.startZoom = cam.userZoom;
+    pinch.midX = (pts[0].x + pts[1].x) * 0.5;
+    pinch.midY = (pts[0].y + pts[1].y) * 0.5;
+    pinch.startOffX = cam.userOffX;
+    pinch.startOffY = cam.userOffY;
+    if (!prefs.swipedOnce) { prefs.swipedOnce = true; savePrefs(); }
+  }
 
   viewport.addEventListener('pointerdown', function (ev) {
     ensureAudio();
     wakeUI();
     if (sleepPureMode) return;
-    if (viewMode === 'window' && ev.target === glassDrawZone) return;
+    if (viewMode === 'window' && ev.target === glassDrawZone && activePointers.size === 0) return;
     if (ev.button && ev.button !== 0) return;
+
+    activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (activePointers.size >= 2) {
+      beginPinch();
+      return;
+    }
 
     drag.active = true;
     drag.id = ev.pointerId;
@@ -323,11 +380,29 @@
     drag.lastX = ev.clientX;
     drag.lastT = performance.now();
     drag.startPan = cam.targetPan;
+    drag.startOffX = cam.userOffX;
+    drag.startOffY = cam.userOffY;
     drag.moved = false;
     drag.vx = 0;
   });
 
   viewport.addEventListener('pointermove', function (ev) {
+    if (activePointers.has(ev.pointerId)) {
+      activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    }
+    // 双指捏合自由缩放与跟随平移
+    if (pinch.active && activePointers.size >= 2) {
+      var pts = Array.from(activePointers.values());
+      var dist = Math.max(20, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      var midX = (pts[0].x + pts[1].x) * 0.5;
+      var midY = (pts[0].y + pts[1].y) * 0.5;
+      cam.userZoom = clamp(pinch.startZoom * (dist / pinch.startDist), 0.62, 2.4);
+      cam.userOffX = clamp(pinch.startOffX + (midX - pinch.midX), -900, 900);
+      cam.userOffY = clamp(pinch.startOffY + (midY - pinch.midY), -600, 600);
+      suppressClickUntil = performance.now() + 280;
+      return;
+    }
+
     // 桌面鼠标平滑 2.5D 微视差
     if (ev.pointerType === 'mouse' && !drag.active) {
       cam.pointerX = (ev.clientX / Math.max(1, cam.vw) - 0.5) * 2;
@@ -356,13 +431,22 @@
         prefs.swipedOnce = true;
         savePrefs();
       }
-    } else if (viewMode === 'room') {
+    } else if (cam.userZoom > 1.03 || viewMode === 'wide' || viewMode === 'bed' || viewMode === 'window') {
+      // 缩放或切换机位后，允许上下左右全向自由平移
+      cam.userOffX = clamp(drag.startOffX + dx, -900, 900);
+      cam.userOffY = clamp(drag.startOffY + dy, -600, 600);
+    } else {
       cam.pointerX = clamp(-dx / 240, -1, 1);
       cam.pointerY = clamp(-dy / 240, -1, 1);
     }
   });
 
   function endDrag(ev) {
+    if (ev) activePointers.delete(ev.pointerId);
+    if (pinch.active && activePointers.size < 2) {
+      pinch.active = false;
+      suppressClickUntil = performance.now() + 260;
+    }
     if (!drag.active || (ev && ev.pointerId !== drag.id)) return;
     if (drag.moved) {
       suppressClickUntil = performance.now() + 260;
@@ -376,6 +460,21 @@
   }
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
+
+  // 桌面滚轮自由缩放（拉近看窗外星河海浪与壁炉细节，拉远看全屋宽景）
+  viewport.addEventListener('wheel', function (ev) {
+    if (sheetKind || introOpen || sleepPureMode) return;
+    ev.preventDefault();
+    wakeUI();
+    var factor = Math.exp(-ev.deltaY * 0.0014);
+    var nextZoom = clamp(cam.userZoom * factor, 0.62, 2.4);
+    if (Math.abs(nextZoom - 1) < 0.03) {
+      nextZoom = 1;
+      cam.userOffX = 0;
+      cam.userOffY = 0;
+    }
+    cam.userZoom = nextZoom;
+  }, { passive: false });
 
   /* ---------- 起雾窗玻璃手指写字画画 ---------- */
   var glassDrawing = false;
@@ -455,8 +554,8 @@
 
   /* ---------- 飘字、气泡、窗边诗句与 Toast ---------- */
   var ANCHORS = {
-    window: [160, 420], fire: [615, 580], kettle: [1520, 740], blanket: [1080, 680],
-    tv: [1242, 380], bed: [1080, 640], books: [840, 440], lamp: [1458, 500], center: [800, 450]
+    window: [794, 390], fire: [273, 570], kettle: [1520, 740], blanket: [1080, 680],
+    tv: [1360, 390], bed: [1080, 640], books: [1386, 600], lamp: [1458, 500], center: [800, 450]
   };
   function scheduleRemove(el, ms) {
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, ms);
@@ -514,15 +613,20 @@
   /* ---------- 视角切换与睡眠定时 ---------- */
   function setViewMode(mode) {
     viewMode = mode;
+    resetFreeCamera();
     state.bedView = mode === 'bed';
     viewport.classList.toggle('view-window', mode === 'window');
     viewport.classList.toggle('view-bed', mode === 'bed');
+    viewport.classList.toggle('view-wide', mode === 'wide');
     $('#viewBackPill').hidden = mode === 'room';
     $('#windowTools').hidden = mode !== 'window';
     if (mode === 'window') {
       closeSheet();
       if (!state.curtainOpen) act('curtain');
-      toast('用手指可以在起雾的玻璃上写字、画爱心。', 3200);
+      toast('已拉近巨幕全景窗：可一键切换森林/海边/云海/宇宙，或在雾玻璃上画画。', 3200);
+    } else if (mode === 'wide') {
+      closeSheet();
+      toast('已切换宽景总览：全屋炉火、巨幕大窗、壁挂电视与大床尽收眼底。', 2600);
     } else if (mode === 'bed') {
       cat.onBedToggle(true);
       if (!state.blanket) act('blanket');
@@ -596,10 +700,19 @@
             toast('掀开了毛毯。');
           }
           break;
+        case 'scenery':
+          audio.whoosh();
+          weatherScene.setScenery(e.scenery);
+          fogScene.setWeather(state.weather, e.scenery);
+          if (e.scenery === 'cosmos') fogScene.clearFog();
+          cat.onWeatherChange(state.weather, e.scenery);
+          var scInfo = C.SCENERIES[e.scenery];
+          toast('窗外世界已切往 ' + scInfo.icon + ' ' + scInfo.fullLabel + ' · ' + scInfo.desc, 3400);
+          break;
         case 'weather':
           audio.whoosh();
-          fogScene.setWeather(e.weather);
-          cat.onWeatherChange(e.weather);
+          fogScene.setWeather(e.weather, state.scenery);
+          cat.onWeatherChange(e.weather, state.scenery);
           toast('窗外换成了' + C.WEATHER[e.weather].label + ' · ' + C.WEATHER[e.weather].desc, 3200);
           break;
         case 'curtain':
@@ -616,7 +729,7 @@
           break;
         case 'listen':
           var list = C.WINDOW_LINES[e.weather] || C.WINDOW_LINES.rain;
-          showWindowLine(list[e.lineIndex % list.length], 6800);
+          showWindowLine(e.line || list[e.lineIndex % list.length], 6800);
           audio.chime('soft');
           break;
         case 'pet':
@@ -691,7 +804,21 @@
     switch (name) {
       case 'view-window': setViewMode('window'); return;
       case 'view-room': setViewMode('room'); return;
+      case 'view-wide': setViewMode(viewMode === 'wide' ? 'room' : 'wide'); return;
       case 'view-bed': setViewMode(viewMode === 'bed' ? 'room' : 'bed'); return;
+      case 'zoom-reset':
+        resetFreeCamera();
+        audio.click();
+        toast('已恢复默认视野。');
+        return;
+      case 'scenery':
+        events = C.setScenery(state, arg);
+        break;
+      case 'scenery-next':
+        var idx = C.SCENERY_ORDER.indexOf(state.scenery);
+        var nextSc = C.SCENERY_ORDER[(idx + 1) % C.SCENERY_ORDER.length];
+        events = C.setScenery(state, nextSc);
+        break;
       case 'bed-click':
         if (viewMode === 'bed') openSheet('sleep');
         else setViewMode('bed');
@@ -814,6 +941,7 @@
   function applyPreset(id) {
     ensureAudio();
     if (id === 'snow_hearth') {
+      C.setScenery(state, 'forest');
       C.setWeather(state, 'snow');
       C.toggleCurtain(state, true);
       C.toggleWindowOpen(state, false);
@@ -824,8 +952,49 @@
       C.toggleMusic(state, false);
       audio.setVolumes({ rain: 0.25, fire: 0.65, purr: 0.35, wind: 0.28, thunder: 0.2, tv: 0.32, music: 0.35 });
       setViewMode('room');
-      toast('已切换：风雪壁炉夜 · 漫天飞雪与海边日落');
+      toast('已切换：风雪壁炉夜 · 幽深雪林与暖黄壁炉');
+    } else if (id === 'ocean_tide') {
+      C.setScenery(state, 'ocean');
+      C.setWeather(state, 'clear_night');
+      C.toggleCurtain(state, true);
+      C.toggleWindowOpen(state, true);
+      C.toggleEternalFire(state, true);
+      C.toggleLamp(state, false);
+      C.toggleBlanket(state, false);
+      C.setTVChannel(state, 0);
+      C.toggleMusic(state, false);
+      audio.setVolumes({ rain: 0.45, fire: 0.48, purr: 0.32, wind: 0.72, thunder: 0.0, tv: 0.2, music: 0.25 });
+      setViewMode('room');
+      toast('已切换：海边听涛夜 · 辽阔海面、旋转灯塔与潮汐浪声');
+    } else if (id === 'cloud_drift') {
+      C.setScenery(state, 'clouds');
+      C.setWeather(state, 'morning');
+      C.toggleCurtain(state, true);
+      C.toggleWindowOpen(state, true);
+      C.toggleEternalFire(state, true);
+      C.toggleLamp(state, true);
+      C.toggleBlanket(state, false);
+      C.setTVChannel(state, 0);
+      C.toggleMusic(state, true);
+      audio.setVolumes({ rain: 0.1, fire: 0.32, purr: 0.30, wind: 0.64, thunder: 0.0, tv: 0.18, music: 0.42 });
+      setViewMode('room');
+      toast('已切换：云端漫步 · 万米云海、晨光光斑与高空微风');
+    } else if (id === 'cosmos_voyage') {
+      C.setScenery(state, 'cosmos');
+      C.setWeather(state, 'clear_night');
+      C.toggleCurtain(state, true);
+      C.toggleWindowOpen(state, false);
+      C.toggleEternalFire(state, true);
+      C.toggleLamp(state, false);
+      C.toggleBlanket(state, true);
+      C.setTVChannel(state, 0);
+      C.toggleMusic(state, false);
+      fogScene.clearFog();
+      audio.setVolumes({ rain: 0.35, fire: 0.54, purr: 0.40, wind: 0.55, thunder: 0.0, tv: 0.15, music: 0.22 });
+      setViewMode('room');
+      toast('已切换：宇宙漫游 · 冰环行星、浩瀚星河与深空静谧');
     } else if (id === 'rain_alone') {
+      C.setScenery(state, 'forest');
       C.setWeather(state, 'rain');
       C.toggleCurtain(state, true);
       C.toggleWindowOpen(state, false);
@@ -837,6 +1006,7 @@
       setViewMode('room');
       toast('已切换：听雨独处 · 细雨敲窗与深夜电台');
     } else if (id === 'thunder_cozy') {
+      C.setScenery(state, 'forest');
       C.setWeather(state, 'thunder');
       C.toggleCurtain(state, true);
       C.toggleWindowOpen(state, false);
@@ -847,20 +1017,10 @@
       audio.setVolumes({ rain: 0.85, fire: 0.68, purr: 0.45, wind: 0.48, thunder: 0.52, tv: 0.18, music: 0.2 });
       setViewMode('bed');
       toast('已切换：雷雨躲被窝 · 关灯盖好厚毛毯');
-    } else if (id === 'morning_bed') {
-      C.setWeather(state, 'morning');
-      C.toggleCurtain(state, true);
-      C.toggleWindowOpen(state, true);
-      C.toggleLamp(state, true);
-      C.toggleBlanket(state, false);
-      C.setTVChannel(state, 0);
-      C.toggleMusic(state, true);
-      audio.setVolumes({ rain: 0.1, fire: 0.25, purr: 0.32, wind: 0.58, thunder: 0.0, tv: 0.2, music: 0.38 });
-      setViewMode('room');
-      toast('已切换：清晨赖床 · 阳光光斑与远山鸟鸣');
     }
-    fogScene.setWeather(state.weather);
-    cat.onWeatherChange(state.weather);
+    weatherScene.setScenery(state.scenery);
+    fogScene.setWeather(state.weather, state.scenery);
+    cat.onWeatherChange(state.weather, state.scenery);
     saveMixer();
     saveState();
     syncUI();
@@ -894,52 +1054,65 @@
       ctx.fillStyle = '#0c1320';
       ctx.fillRect(0, 0, ROOM_W, ROOM_H);
 
-      // 1. 左侧落地大窗与副窗实景 + 动态雨雪 + 雾玻璃画画
-      var bgImg = (state.weather === 'snow' || state.weather === 'blizzard') ? scenerySnow
-        : (state.weather === 'morning' ? sceneryMorning : sceneryRain);
+      // 1. 居中 852×504 巨幕全景窗实景（森林用 35mm 摄影底图，海边/云海/宇宙由 weatherCanvas 直出高清实景）
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 82, 304, 716);
+      ctx.rect(368, 146, 852, 504);
       ctx.clip();
-      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-        var sc = Math.max(360 / bgImg.naturalWidth, 780 / bgImg.naturalHeight);
-        var sw = bgImg.naturalWidth * sc, sh = bgImg.naturalHeight * sc;
-        ctx.drawImage(bgImg, 152 - sw * 0.5, 440 - sh * 0.5, sw, sh);
+      if (state.scenery === 'forest') {
+        var bgImg = (state.weather === 'snow' || state.weather === 'blizzard') ? scenerySnow
+          : (state.weather === 'morning' ? sceneryMorning : sceneryRain);
+        if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+          var sc = Math.max(880 / bgImg.naturalWidth, 540 / bgImg.naturalHeight);
+          var sw = bgImg.naturalWidth * sc, sh = bgImg.naturalHeight * sc;
+          ctx.drawImage(bgImg, 794 - sw * 0.5, 398 - sh * 0.5, sw, sh);
+        }
       }
-      ctx.drawImage($('#weatherCanvas'), 0, 82, 304, 716);
-      ctx.drawImage($('#fogCanvas'), 0, 82, 304, 716);
+      ctx.drawImage($('#weatherCanvas'), 368, 146, 852, 504);
+      ctx.drawImage($('#fogCanvas'), 368, 146, 852, 504);
       ctx.restore();
-
-      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(714, 294, 32, 186);
-        ctx.clip();
-        ctx.drawImage(bgImg, 660, 280, 240, 200);
-        ctx.restore();
-      }
 
       // 2. 写实石木安全屋室内主体
       if (roomShellImg && roomShellImg.complete && roomShellImg.naturalWidth > 0) {
         ctx.drawImage(roomShellImg, 0, 0, ROOM_W, ROOM_H);
       }
 
-      // 3. 毛石壁炉火焰与壁挂平板电视画面
-      ctx.drawImage($('#fireCanvas'), 540, 500, 154, 204);
-      ctx.drawImage($('#tvCanvas'), 1110, 300, 263, 158);
+      // 3. 左侧毛石壁炉火焰与右侧平板电视画面（避让床头台灯灯罩前沿）
+      ctx.drawImage($('#fireCanvas'), 196, 492, 154, 204);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(1255, 310);
+      ctx.lineTo(1463, 310);
+      ctx.lineTo(1463, 440);
+      ctx.lineTo(1425, 440);
+      ctx.lineTo(1417, 474);
+      ctx.lineTo(1255, 474);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage($('#tvCanvas'), 1255, 310, 208, 164);
+      ctx.restore();
 
-      // 4. 关灯氛围或壁炉暖橙柔光
-      if (!state.lampOn && state.weather !== 'morning') {
-        ctx.fillStyle = 'rgba(6, 10, 20, 0.56)';
-        ctx.fillRect(0, 0, ROOM_W, ROOM_H);
+      // 4. 关灯氛围（借用离屏 roomShellImg 遮罩仅压暗室内与大床，巨幕窗景保持通透）与左侧壁炉暖橙柔光
+      if (!state.lampOn && (state.weather !== 'morning' || state.scenery === 'cosmos')) {
+        var darkC = document.createElement('canvas');
+        darkC.width = ROOM_W;
+        darkC.height = ROOM_H;
+        var dCtx = darkC.getContext('2d');
+        if (roomShellImg && roomShellImg.complete && roomShellImg.naturalWidth > 0) {
+          dCtx.drawImage(roomShellImg, 0, 0, ROOM_W, ROOM_H);
+          dCtx.globalCompositeOperation = 'source-in';
+        }
+        dCtx.fillStyle = 'rgba(6, 10, 20, 0.56)';
+        dCtx.fillRect(0, 0, ROOM_W, ROOM_H);
+        ctx.drawImage(darkC, 0, 0);
       }
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
-      var fg = ctx.createRadialGradient(615, 620, 20, 615, 620, 440);
+      var fg = ctx.createRadialGradient(273, 600, 20, 273, 600, 440);
       fg.addColorStop(0, 'rgba(255,148,58,0.44)');
       fg.addColorStop(1, 'rgba(255,112,34,0)');
       ctx.fillStyle = fg;
-      ctx.fillRect(220, 280, 780, 620);
+      ctx.fillRect(0, 260, 720, 640);
       ctx.restore();
 
       // 5. 当前位置和姿态的写实狸花猫
@@ -950,12 +1123,12 @@
           sleep: [0, 0], wake: [1, 0], watch_rain: [2, 0], watch_snow: [0, 1],
           warm_fire: [0, 0], cozy_bed: [1, 1], petted: [1, 1], scared: [2, 1]
         }[cat.state] || [0, 0];
-        var lx = parseFloat(catActor.style.left) || 928;
+        var lx = parseFloat(catActor.style.left) || 938;
         var ty = parseFloat(catActor.style.top) || 526;
         var dw = parseFloat(catActor.style.width) || 176;
         var dh = parseFloat(catActor.style.height) || 143;
         ctx.save();
-        if (cat.spot === 'window') {
+        if (cat.spot === 'fire') {
           ctx.translate(lx + dw, ty);
           ctx.scale(-1, 1);
           ctx.drawImage(catSpriteImg, poseCoords[0] * cw, poseCoords[1] * ch, cw, ch, 0, 0, dw, dh);
@@ -966,17 +1139,21 @@
       }
 
       // 6. 温柔角落印记
+      var scInfo = C.SCENERIES[state.scenery] || C.SCENERIES.forest;
+      var stamp = state.scenery === 'cosmos'
+        ? ('檐下 · ' + C.formatClock(state.minutes) + ' · ' + scInfo.fullLabel)
+        : ('檐下 · ' + C.formatClock(state.minutes) + ' · ' + scInfo.label + ' · ' + C.WEATHER[state.weather].label);
       ctx.fillStyle = 'rgba(14, 18, 24, 0.56)';
-      ctx.fillRect(ROOM_W - 252, ROOM_H - 48, 228, 30);
+      ctx.fillRect(ROOM_W - 296, ROOM_H - 48, 272, 30);
       ctx.fillStyle = '#ffebc8';
       ctx.font = '15px serif';
       ctx.textAlign = 'right';
-      ctx.fillText('檐下 · ' + C.formatClock(state.minutes) + ' · ' + C.WEATHER[state.weather].label, ROOM_W - 36, ROOM_H - 28);
+      ctx.fillText(stamp, ROOM_W - 36, ROOM_H - 28);
 
       var url = c.toDataURL('image/png');
       var a = document.createElement('a');
       a.href = url;
-      a.download = 'yanxia-' + state.weather + '-' + C.formatClock(state.minutes).replace(':', '') + '.png';
+      a.download = 'yanxia-' + state.scenery + '-' + state.weather + '-' + C.formatClock(state.minutes).replace(':', '') + '.png';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1031,6 +1208,13 @@
 
   function renderSheet(kind) {
     if (kind === 'weather') {
+      var sceneryCards = C.SCENERY_ORDER.map(function (id) {
+        var sc = C.SCENERIES[id];
+        var on = state.scenery === id;
+        return '<button class="sc-card sc-' + id + (on ? ' active' : '') + '" data-sheet-act="scenery" data-arg="' + id + '">' +
+          '<b><span>' + sc.icon + '</span>' + sc.fullLabel + '</b>' +
+          '<small>' + sc.desc + '</small></button>';
+      }).join('');
       var cards = C.WEATHER_ORDER.map(function (id) {
         var w = C.WEATHER[id];
         var on = state.weather === id;
@@ -1038,11 +1222,16 @@
           '<b><span>' + WEATHER_EMOJI[id] + '</span>' + w.label + '</b>' +
           '<small>' + w.desc + '</small></button>';
       }).join('');
-      return '<p class="s-eyebrow">窗外的世界</p>' +
-        '<h2 class="s-title" id="sheetTitle">选一种今夜的天气</h2>' +
+      var weatherNote = state.scenery === 'cosmos'
+        ? '<p class="s-subhead">天气氛围（深空模式保持真空通透，切回森林/海边/云海可叠加雨雪晨光）</p>'
+        : '<p class="s-subhead">叠加天气与天色</p>';
+      return '<p class="s-eyebrow">巨幕全景窗 · 万象世界</p>' +
+        '<h2 class="s-title" id="sheetTitle">你想把窗户搬去哪里？</h2>' +
+        '<div class="scenery-grid">' + sceneryCards + '</div>' +
+        weatherNote +
         '<div class="weather-grid">' + cards + '</div>' +
         '<div class="btn-row full">' +
-        '<button class="primary-btn" data-sheet-act="view-window">靠近窗户 · 雾玻璃画画</button>' +
+        '<button class="primary-btn" data-sheet-act="view-window">靠近巨幕窗 · 沉浸观景</button>' +
         '<button class="ghost-btn" data-sheet-act="window-open">' + (state.windowOpen ? '关好窗户' : '推开一条窗缝') + '</button>' +
         '<button class="ghost-btn" data-sheet-act="curtain">' + (state.curtainOpen ? '拉上窗帘' : '拉开窗帘') + '</button>' +
         '</div>';
@@ -1067,19 +1256,24 @@
       }).join('');
 
       var notes = [];
-      if (!state.curtainOpen) notes.push('窗帘已拉上（雨风声变得沉闷柔和）');
-      if (state.windowOpen) notes.push('窗户开着缝（雨风声放大清亮）');
+      if (state.scenery === 'ocean') notes.push('海边世界（海浪潮汐拍岸声已自动融入）');
+      else if (state.scenery === 'clouds') notes.push('万米云海（高空轻风空灵绵长）');
+      else if (state.scenery === 'cosmos') notes.push('浩瀚宇宙（室外雨风静默，深空静谧低频轻鸣）');
+      if (!state.curtainOpen) notes.push('窗帘已拉上（窗外声变闷柔和）');
+      if (state.windowOpen) notes.push('窗户开着缝（窗外声放大清亮）');
       if (state.blanket) notes.push('已盖毛毯（整体环境声柔和包裹）');
       if (cat.isNearUser()) notes.push('小猫在床边（呼噜声贴近耳畔）');
-      if (!notes.length) notes.push('声音会随拉窗帘、开窗、盖毛毯、靠近壁炉和猫咪位置实时变化。');
+      if (!notes.length) notes.push('声音会随四大窗外世界、拉窗帘、开窗、盖毛毯与猫咪位置实时变化。');
 
       return '<p class="s-eyebrow">今晚的声音</p>' +
         '<h2 class="s-title" id="sheetTitle">每一道声响都可以慢慢调</h2>' +
         '<div class="preset-grid">' +
-        '<button class="preset-btn" data-sheet-act="preset" data-arg="snow_hearth"><b>❄ 风雪壁炉夜</b><small>小雪 · 旺火 · 海边日落</small></button>' +
-        '<button class="preset-btn" data-sheet-act="preset" data-arg="rain_alone"><b>🌧 听雨独处</b><small>细雨 · 深夜电台 · 八音盒</small></button>' +
+        '<button class="preset-btn" data-sheet-act="preset" data-arg="snow_hearth"><b>❄ 风雪壁炉夜</b><small>森林 · 小雪 · 旺火</small></button>' +
+        '<button class="preset-btn" data-sheet-act="preset" data-arg="ocean_tide"><b>🌊 海边听涛夜</b><small>海边 · 潮汐海浪 · 关灯</small></button>' +
+        '<button class="preset-btn" data-sheet-act="preset" data-arg="cloud_drift"><b>☁️ 云端漫步</b><small>云海 · 晨光 · 高空微风</small></button>' +
+        '<button class="preset-btn" data-sheet-act="preset" data-arg="cosmos_voyage"><b>🌌 宇宙漫游</b><small>宇宙 · 冰环行星 · 深空</small></button>' +
+        '<button class="preset-btn" data-sheet-act="preset" data-arg="rain_alone"><b>🌧 听雨独处</b><small>森林 · 细雨 · 深夜电台</small></button>' +
         '<button class="preset-btn" data-sheet-act="preset" data-arg="thunder_cozy"><b>⛈ 雷雨躲被窝</b><small>关灯 · 厚毛毯 · 远雷</small></button>' +
-        '<button class="preset-btn" data-sheet-act="preset" data-arg="morning_bed"><b>☀ 清晨赖床</b><small>晨光 · 窗缝 · 山谷鸟鸣</small></button>' +
         '</div>' +
         '<div class="mixer-list">' + rows + '</div>' +
         '<div class="acoustic-note">声学联动：' + notes.join(' · ') + '</div>' +
@@ -1167,6 +1361,11 @@
         '<button class="switch-btn' + (prefs.gyro ? ' on' : '') + '" data-sheet-act="gyro">' + (prefs.gyro ? '已开启' : '已关闭') + '</button></div>' +
         '<div class="toggle-row"><div><b>长时间挂机省电模式</b><small>降为 18 FPS 与轻量化粒子，进一步降低发热</small></div>' +
         '<button class="switch-btn' + (prefs.powerSaver ? ' on' : '') + '" data-sheet-act="power-saver">' + (prefs.powerSaver ? '省电中' : '标准 30fps') + '</button></div>' +
+        '</div>' +
+        '<div class="btn-row full">' +
+        '<button class="ghost-btn" data-sheet-act="view-wide">' + (viewMode === 'wide' ? '返回标准视角' : '拉远宽景总览') + '</button>' +
+        '<button class="ghost-btn" data-sheet-act="view-window">巨幕近景看窗</button>' +
+        '<button class="ghost-btn" data-sheet-act="view-bed">躺床视角</button>' +
         '</div>' +
         '<div class="btn-row full">' +
         '<button class="ghost-btn" data-sheet-act="cat-call" data-arg="bed">唤猫上床</button>' +
@@ -1288,14 +1487,29 @@
   /* ---------- UI 同步 ---------- */
   function syncUI() {
     var w = state.weather;
+    var sc = state.scenery || 'forest';
     var wInfo = C.WEATHER[w] || C.WEATHER.snow;
+    var scInfo = C.SCENERIES[sc] || C.SCENERIES.forest;
     var phase = C.getPhase(state.minutes);
 
     $('#clockLabel').textContent = C.formatClock(state.minutes);
-    $('#weatherLabel').textContent = (WEATHER_EMOJI[w] || '❄') + ' ' + wInfo.label;
+    var scLabel = $('#sceneryLabel');
+    if (scLabel) scLabel.textContent = scInfo.icon + ' ' + scInfo.label;
+    var wSep = $('#weatherSep');
+    var wLabel = $('#weatherLabel');
+    if (sc === 'cosmos') {
+      if (wSep) wSep.hidden = true;
+      if (wLabel) wLabel.hidden = true;
+    } else {
+      if (wSep) wSep.hidden = false;
+      if (wLabel) {
+        wLabel.hidden = false;
+        wLabel.textContent = (WEATHER_EMOJI[w] || '❄') + ' ' + wInfo.label;
+      }
+    }
 
     // 房间状态类
-    world.className = 'world weather-' + w +
+    world.className = 'world weather-' + w + ' scenery-' + sc +
       (state.lampOn ? ' lamp-on' : ' lamp-off') +
       (state.curtainOpen ? '' : ' curtain-closed') +
       (state.windowOpen ? ' window-open' : '') +
@@ -1306,17 +1520,15 @@
     app.classList.toggle('lamp-off', !state.lampOn);
     app.classList.toggle('power-saver', !!prefs.powerSaver);
 
-    // 窗外三套写实森林实景平滑交叉切换（主落地窗 + 扶手椅后副窗同步）
+    // 森林世界下三套 35mm 写实摄影平滑交叉切换（海边/云海/宇宙由 CSS 自动淡隐森林底图）
     var isSnowScene = w === 'snow' || w === 'blizzard';
     var isMorningScene = w === 'morning';
     if (scenerySnow) scenerySnow.classList.toggle('active', isSnowScene);
     if (sceneryMorning) sceneryMorning.classList.toggle('active', isMorningScene);
     if (sceneryRain) sceneryRain.classList.toggle('active', !isSnowScene && !isMorningScene);
-    if (subScenerySnow) subScenerySnow.classList.toggle('active', isSnowScene);
-    if (subSceneryMorning) subSceneryMorning.classList.toggle('active', isMorningScene);
-    if (subSceneryRain) subSceneryRain.classList.toggle('active', !isSnowScene && !isMorningScene);
 
     // 顶部与底部按钮高亮
+    if (wideViewBtn) wideViewBtn.classList.toggle('active', viewMode === 'wide');
     $('#lampBtn').classList.toggle('active', !!state.lampOn);
     $('#lampBtn').classList.toggle('off', !state.lampOn);
     var soundUse = $('#soundQuickBtn use');
@@ -1328,6 +1540,8 @@
     $('#teaReadyChip').hidden = !(state.tea > 0);
 
     // 观景工具栏文字同步
+    var wtSc = $('#wtSceneryBtn');
+    if (wtSc) wtSc.textContent = '切换窗外 · ' + scInfo.icon + scInfo.label;
     var wtOpen = $('#wtOpenBtn');
     if (wtOpen) {
       wtOpen.textContent = state.windowOpen ? '关好窗缝' : '推开窗缝';
@@ -1344,8 +1558,8 @@
     }
 
     // 同步渲染引擎参数
-    weatherScene.setState(w, phase, state.snowDepth);
-    fogScene.setWeather(w);
+    weatherScene.setState(w, phase, state.snowDepth, sc);
+    fogScene.setWeather(w, sc);
     fireScene.setFire(state.fire);
     tvScene.setState(state.tvOn, state.tvChannel);
 
@@ -1421,6 +1635,7 @@
       var evs = C.tick(state, dt);
       if (evs.length) handleEvents(evs);
       cat.update(dt, {
+        scenery: state.scenery,
         weather: state.weather,
         curtainOpen: state.curtainOpen,
         fire: state.fire,
@@ -1432,8 +1647,8 @@
     // 相机平滑阻尼与 2.5D 视差更新
     updateCamera(dt, false);
 
-    // 渲染窗外多层天气、雾气复雾、炉火、8频道电视
-    weatherScene.setState(state.weather, C.getPhase(state.minutes), state.snowDepth);
+    // 渲染窗外四大世界与多层天气、雾气复雾、炉火、8频道电视
+    weatherScene.setState(state.weather, C.getPhase(state.minutes), state.snowDepth, state.scenery);
     weatherScene.update(dt);
     weatherScene.draw();
 
@@ -1456,14 +1671,15 @@
       world.style.setProperty('--tv-g', String(rgb[1]));
       world.style.setProperty('--tv-b', String(rgb[2]));
     }
-    var lFlash = weatherScene.getFlash();
+    var lFlash = state.scenery === 'cosmos' ? 0 : weatherScene.getFlash();
     if (lightningFlash) {
       lightningFlash.style.opacity = lFlash > 0.01 ? (lFlash * 0.85).toFixed(3) : '0';
     }
 
-    // 空间声学焦点同步（壁炉位于中左 pan ≈ -0.25，越靠近它柴火声越清晰）
-    var fireProx = viewMode === 'window' ? 0.52 : (viewMode === 'bed' ? 0.42 : clamp(1 - Math.abs(cam.targetPan + 0.25) * 0.72, 0.25, 1));
+    // 空间声学焦点同步（新壁炉位于最左 pan ≈ -0.95，越靠近它柴火声越清晰）
+    var fireProx = viewMode === 'window' ? 0.50 : (viewMode === 'bed' ? 0.36 : clamp(1 - Math.abs(cam.targetPan + 0.92) * 0.48, 0.30, 1));
     audio.update(dt, {
+      scenery: state.scenery,
       weather: state.weather,
       fire: state.fire,
       curtainOpen: state.curtainOpen,
