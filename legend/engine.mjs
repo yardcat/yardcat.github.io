@@ -1473,6 +1473,8 @@
   const dist = (a, b = origin) => Math.hypot(a.x - b.x, a.y - b.y);
   const pos = a => ({ x: a.x, y: a.y });
   const field = { right: 214, top: -37, bottom: 38 };
+  // 侠客最右活动边界（对应画布 X ≈ 1279 / 1600 ≈ 屏幕宽度 80%），避免人物走进最右侧遮挡战斗画面。
+  const HERO_MAX_X = 162;
   const entryY = () => field.top + Math.random() * (field.bottom - field.top);
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
   const { balance } = CM;
@@ -1862,6 +1864,10 @@
   function push(e, len) {
     e.x = clamp(e.x + len, 3, field.right);
     e.y = clamp(e.y, field.top, field.bottom);
+  }
+  function clampHero(h) {
+    h.x = clamp(h.x, 3, HERO_MAX_X);
+    h.y = clamp(h.y, field.top, field.bottom);
   }
   // 判定两个区域是否相交（用于飞轮穿毒雾、炎刃斩火墙、拂花入莲池等技能融合）。
   function areasOverlap(a, b) {
@@ -4624,10 +4630,10 @@
         s.enemies.find(nearby) || { x: h.x + (h.left ? -range : range), y: h.y });
       const dx = dest.x - h.x, dy = dest.y - h.y, length = Math.hypot(dx, dy);
       if (!length) return pos(h);
-      const across = Math.abs(dx) < 1e-8 ? Infinity : ((dx > 0 ? field.right : 3) - h.x) / dx;
+      const across = Math.abs(dx) < 1e-8 ? Infinity : ((dx > 0 ? HERO_MAX_X : 3) - h.x) / dx;
       const vertical = Math.abs(dy) < 1e-8 ? Infinity : ((dy > 0 ? field.bottom : field.top) - h.y) / dy;
       const part = Math.max(0, Math.min(1, range / length, across, vertical));
-      return { x: h.x + dx * part, y: h.y + dy * part };
+      return { x: clamp(h.x + dx * part, 3, HERO_MAX_X), y: clamp(h.y + dy * part, field.top, field.bottom) };
     }
     dash(point, stick = null) {
       if (!this.canDash()) return false;
@@ -4846,7 +4852,7 @@
             point.y += target.y < h.y ? -12 : 12;
           }
         }
-        push(point, 0);
+        clampHero(point);
         return [circle(point, reach)];
       }
       if (shape === 'self') return [circle(h, reach)];
@@ -5214,8 +5220,10 @@
           const center = area.to;
           const returnFrom = school === 'sword_return' && skill.anchor ? pos(h) : null;
           if (returnFrom) {
-            this.emit('dash', returnFrom, center, h.index);
-            Object.assign(h, center);
+            const dest = pos(center);
+            clampHero(dest);
+            this.emit('dash', returnFrom, dest, h.index);
+            Object.assign(h, dest);
           }
           this.protect(h, skill.shield / 100);
           h.dashAt = t;
@@ -5279,7 +5287,7 @@
           const chargeOrigin = school === 'zen_charge' ? pos(h) : null;
           if (chargeOrigin && area.to) {
             const dest = pos(area.to);
-            push(dest, 0);
+            clampHero(dest);
             this.emit('dash', chargeOrigin, dest, h.index);
             Object.assign(h, dest);
             h.invuln = Math.max(h.invuln, t + .45);
@@ -5644,10 +5652,11 @@
         }
         case 'drunk': {
           if (skill.aimRange && dist(h, area.to) > .15) {
-            const takeoff = pos(h);
+            const takeoff = pos(h), dest = pos(area.to);
+            clampHero(dest);
             this.pose('dash', .29);
-            this.emit('dash', takeoff, area.to, h.index);
-            Object.assign(h, area.to);
+            this.emit('dash', takeoff, dest, h.index);
+            Object.assign(h, dest);
             if (school === 'drunk_return') h.schoolEcho = { id: school, point: takeoff, until: t + 3 };
           }
           this.addDrunk(h, 2);
@@ -5668,7 +5677,7 @@
           if (school === 'flame_lance' && area.to) {
             // 踏焰冲枪：顺枪锋长突留短火径，冲过火墙或焦土立即刷新踏风并引发爆燃！
             const startPt = pos(h), dest = pos(area.to);
-            push(dest, 0);
+            clampHero(dest);
             this.emit('dash', startPt, dest, h.index);
             Object.assign(h, dest);
             h.invuln = Math.max(h.invuln, t + .4);
@@ -6411,24 +6420,25 @@
       }
     }
     drunkBack(to, power) {
-      const h = this.h, t = this.time, from = pos(h), kills = this.s.kills;
+      const h = this.h, t = this.time, from = pos(h), dest = pos(to), kills = this.s.kills;
+      clampHero(dest);
       h.schoolEcho = null;
       this.pose('dash', .24);
       const shadow = this.p.schoolRelic;
-      this.emit(shadow ? 'ghost' : 'dash', from, to, h.index);
-      this.emit('technique', shadow ? '鬼影闪' : '醉影归步', to, h.index);
-      Object.assign(h, to);
+      this.emit(shadow ? 'ghost' : 'dash', from, dest, h.index);
+      this.emit('technique', shadow ? '鬼影闪' : '醉影归步', dest, h.index);
+      Object.assign(h, dest);
       h.nextCast = t + .5;
       h.facingUntil = t + .18;
       if (shadow) {
         h.invuln = Math.max(h.invuln, t + .36);
-        const sweep = { from, to, radius: 8 };
+        const sweep = { from, to: dest, radius: 8 };
         for (const e of this.s.enemies) if (live(e) && contains(sweep, e)) {
           e.expose = Math.max(e.expose || 0, t + 3.5);
           this.damage(e, power * .75, false, from, -1, false, { direct: true });
         }
       }
-      this.finishSweep(to, this.hero.color, kills);
+      this.finishSweep(dest, this.hero.color, kills);
       return true;
     }
     passFlame(area, point, power, rank, leavesAsh) {
@@ -7868,8 +7878,8 @@
         const reach = this.p.range, id = this.hero.id;
         const ranged = CM.isRanged(this.hero);
         const anchor = clamp(s.anchorX ?? DEFAULT_ANCHOR_X, ANCHOR_MIN_X, ANCHOR_MAX_X);
-        // 人物出场在战场中间，开战后以当前位置动态迎敌，清完敌人或走位后留在原地，不再自动走回原位。
-        const guardMaxX = ranged ? Math.min(182, Math.max(anchor + 24, h.x + 28, 58)) : Math.min(192, Math.max(anchor + 36, h.x + 36, 74));
+        // 人物出场在战场中间，开战后以当前位置动态迎敌，清完敌人或走位后留在原地，且最右不超过屏幕 80%（HERO_MAX_X）。
+        const guardMaxX = ranged ? Math.min(HERO_MAX_X, Math.max(anchor + 24, h.x + 28, 58)) : Math.min(HERO_MAX_X, Math.max(anchor + 36, h.x + 36, 74));
         const engageX = Math.min(208, Math.max(anchor + 66, h.x + 66, 118));
         const target = this.target(reach + (h.strikeAt ? 2 : 0));
         const inRange = target && dist(h, target) <= reach;
@@ -7881,11 +7891,11 @@
         );
         const gap = reach * spacing[id];
         const side = id === 'beggar' ? (h.swings % 2 ? -8 : 8) : id === 'tang' ? (slot % 2 ? 7 : -7) : id === 'emei' ? 6 : 0;
-        const capX = target && foes[target.kind].reach >= reach && target.x <= Math.min(205, engageX + 26) ? Math.min(196, guardMaxX + 20) : guardMaxX;
-        // 迎敌时若目标在右侧，不因保持射程间距或阵位上限而向左倒退。
+        const capX = Math.min(HERO_MAX_X, target && foes[target.kind].reach >= reach && target.x <= Math.min(205, engageX + 26) ? guardMaxX + 20 : guardMaxX);
+        // 迎敌时若目标在右侧，不因保持射程间距或阵位上限而向左倒退，同时严格不超过最右 80% 边界。
         const engageXTo = target
-          ? (target.x >= h.x ? Math.min(target.x, Math.max(h.x, clamp(target.x - gap, 4, capX))) : clamp(target.x - gap, 4, capX))
-          : h.x;
+          ? (target.x >= h.x ? Math.min(HERO_MAX_X, target.x, Math.max(h.x, clamp(target.x - gap, 4, capX))) : clamp(target.x - gap, 4, capX))
+          : Math.min(h.x, HERO_MAX_X);
         const to = shouldEngage ? {
           x: engageXTo,
           y: clamp(target.y + side, field.top, field.bottom),
@@ -7893,9 +7903,9 @@
         const casting = h.facingUntil > t;
         const stick = slot === s.active ? this.moveStick : null;
         if (stick) {
-          // 手机横屏左手摇杆手动走位：略高于自动巡防速度以便拉扯躲红圈与绕背，松手后原地稳住片刻。
+          // 手机横屏左手摇杆手动走位：略高于自动巡防速度以便拉扯躲红圈与绕背，最右不超出屏幕 80%，松手后原地稳住片刻。
           const stepLen = this.p.walk * 1.18 * STEP * stick.power;
-          const nx = clamp(h.x + stick.x * stepLen, 4, field.right - 4);
+          const nx = clamp(h.x + stick.x * stepLen, 4, HERO_MAX_X);
           const ny = clamp(h.y + stick.y * stepLen, field.top, field.bottom);
           const moved = Math.hypot(nx - h.x, ny - h.y);
           h.x = nx;
@@ -7909,7 +7919,7 @@
           // 目标已在普攻射程内时原地站定出招；无迎敌目标时留在原地，不再走回初始位置。
           move(h, to, this.p.walk * STEP, 1);
         }
-        push(h, 0);
+        clampHero(h);
         if (h.strikeAt && s.tick >= h.strikeAt) {
           h.strikeAt = 0;
           if (target && dist(h, target) <= reach + 2) this.attack(target);

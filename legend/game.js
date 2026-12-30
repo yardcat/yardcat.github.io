@@ -1021,9 +1021,11 @@
     label('weapon-title',choose?'择兵 · W':skillPts?'研习 · W':h.gear?h.gear.label+'装':wTier.name+' +'+(h.weaponLevel||0));
     label('weapon-state',choose?'免费三选一':skillPts?'武学点 +'+skillPts:(s.forgeStones||0)?'玄铁 ×'+s.forgeStones:martialTotal?'武功 '+martialTotal+'重':'刷装备 · 武功');
     const left=run.breakthroughIn(), art=run.hero.breakthrough;
-    $('breakthrough').classList.toggle('active',left>0);
-    $('breakthrough').classList.toggle('ready',left===1);
-    label('breakthrough',art.name+' · '+(left?breakthroughCount(left):breakthroughGoal(run.hero,h)));
+    const bt=$('breakthrough');
+    bt.classList.toggle('active',left>0);
+    bt.classList.toggle('ready',left===1);
+    label('breakthrough',left ? art.name+' · '+(left===1?'下击发':left+'击') : '突破 · '+art.name);
+    bt.title=art.name+' · '+(left?breakthroughCount(left):breakthroughGoal(run.hero,h))+'　点击查看 (W)';
     // 奇遇与关防行商按钮状态
     const fortTotal=(s.forts?.barricade||0)+(s.forts?.ballista||0)+(s.forts?.censer||0)+(s.forts?.tower||0);
     const advCost=Math.round(CM.adventureCost(s.adventuresDone||0)*run.shopDiscount);
@@ -1065,41 +1067,41 @@
         }
       }
     }
-    // 门派专属被动状态胶囊
+    // 门派专属被动状态胶囊（精简文案，减少右侧画面遮挡）
     const chip=$('passive-chip'), sid=run.hero.id;
     let chipText='', chipHot=false;
     if (sid==='wudang') {
       const marks=s.enemies.reduce((n,e)=>n+(e.hp>0&&(e.swordMarkEnd||0)>t?(e.swordMark||0):0),0);
-      chipText=h.empowered?'强化御剑就绪':marks?'场上剑印 ×'+marks:'被动 · 太极剑印';
+      chipText=h.empowered?'强化御剑':marks?'剑印 ×'+marks:'太极剑印';
       chipHot=h.empowered || marks>=3;
       if (run.p.swordMark || run.p.united) {
-        chipText='下一击 · '+['直刺','弧斩','拔剑'][h.swings%3]+(marks?' · 剑印 ×'+marks:'');
+        chipText=['直刺','弧斩','拔剑'][h.swings%3]+(marks?' · 印×'+marks:'');
         chipHot=h.swings%3===2 || h.empowered;
       }
     } else if (sid==='shaolin') {
       const zen=Math.floor(h.passive||0);
       const riposte=run.isManual(h) && h.riposteUntil>t;
       const nextQuake=(run.p.quake || run.p.roar) && (h.swings+1)%(run.p.roar?2:3)===0;
-      chipText=riposte?'伏虎反击 '+(h.riposteUntil-t).toFixed(1)+'s':zen>=100?'金刚怒目 · 下招强化!':nextQuake?'下棍震地 · 禅意 '+zen:'金刚禅意 '+zen+' / 100';
+      chipText=riposte?'伏虎反击 '+(h.riposteUntil-t).toFixed(1)+'s':zen>=100?'金刚怒目!':nextQuake?'下棍震地 · 禅'+zen:'禅意 '+zen;
       chipHot=riposte || zen>=100 || nextQuake;
     } else if (sid==='tang') {
       const rapid=Math.max(0,(h.rapidUntil||0)-t);
-      chipText=rapid>0?'连珠疾攻 '+rapid.toFixed(1)+'s':'被动 · 千机剧毒';
+      chipText=rapid>0?'疾攻 '+rapid.toFixed(1)+'s':'千机剧毒';
       chipHot=rapid>0;
     } else if (sid==='emei') {
       const marks=s.enemies.reduce((n,e)=>n+(e.hp>0&&(e.lotusMarkEnd||0)>t?(e.lotusMark||0):0),0);
       const nextRoots=(run.p.bloom || CM.hasWeapon(run.p,'jadeflute')) && (h.swings+1)%4===0;
-      chipText=nextRoots?'下击生莲根':marks?'场上落花印 ×'+marks:'被动 · 青莲花绽';
+      chipText=nextRoots?'下击莲根':marks?'花印 ×'+marks:'青莲花绽';
       chipHot=marks>=2 || nextRoots;
     } else if (sid==='beggar') {
       const dr=h.passive||0;
       const nextRam=run.p.dragon && (h.swings+1)%4===0;
-      chipText=(h.dragonReady?'亢龙就绪 · ':nextRam?'下棒撞击 · ':'')+'醉意 ×'+dr+(t<=(h.comboUntil||0)&&h.comboChain>0?' · 连招'+(h.comboChain+1)+'段':'');
+      chipText=(h.dragonReady?'亢龙 · ':nextRam?'下棒撞 · ':'')+'醉意 ×'+dr+(t<=(h.comboUntil||0)&&h.comboChain>0?' · '+(h.comboChain+1)+'段':'');
       chipHot=h.dragonReady || dr>=3 || nextRam;
     } else if (sid==='spear') {
       const av=Math.max(0,(h.fireAvatar||0)-t);
       const nextPierce=run.p.fury && (h.swings+1)%3===0;
-      chipText=av>0?'圣火化身 '+av.toFixed(1)+'s':h.charged?'战意就绪':nextPierce?'下枪贯阵':'被动 · 圣火焚天';
+      chipText=av>0?'圣火 '+av.toFixed(1)+'s':h.charged?'战意就绪':nextPierce?'下枪贯阵':'圣火焚天';
       chipHot=av>0 || h.charged || nextPierce;
     }
     chip.hidden=!chipText;
@@ -1172,7 +1174,7 @@
       el.title=`${heroes[a.index].name} · ${a.level} 级 · 经验 ${a.xp}/${CM.need(a.level)} · ${CM.plans[a.plan]}${ksObj?' · ✦'+ksObj.name:''}　气血 ${Math.ceil(a.hp)} / ${p.max}　防御 ${p.def}　护盾 ${Math.ceil(a.bell+a.shield)}　真气 ${Math.floor(a.qi)}${downTip}`;
     });
     $('party').querySelector('.hire')?.classList.toggle('poor',s.gold<run.fee);
-    label('automatic',h.auto?'自动施招':'手动施招'); $('automatic').setAttribute('aria-pressed',String(h.auto));
+    label('automatic',h.auto?'自动':'手动'); $('automatic').setAttribute('aria-pressed',String(h.auto));
     const follow=run.pursuitStep(), dash=$('dash'), pursuit=$('pursuit');
     const carrying=run.carriedWhirl();
     const dashRemain=Math.max(0,h.dashAt-t);
@@ -1226,7 +1228,7 @@
     combo.classList.toggle('live',!!cue);
     combo.classList.toggle('quick',!!quick);
     combo.classList.toggle('awake',!!(wake && availableNext));
-    const route=chain ? chain.name+' · '+sequence(chain) : '技能树 · K';
+    const route=chain ? chain.name+' '+sequence(chain) : '技能树';
     const nextHint=!availableNext ? final?'待蓄气':'待调息' : sweep ? '七星斩' : final ? '觉醒' : quick ? '快接' : '接招';
     const hint=bonus!==undefined ? castKeys[bonus]+' '+chain.follow+(wake && availableNext?' / E 觉醒':'') :
       nextHint+' '+castKeys[next]+' · '+(wake?.name || specs[next]?.name || '')+(cue?.enhanced?'·极':'');
