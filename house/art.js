@@ -41,10 +41,6 @@
   /* ================= 1. 巨幕万象窗景（852x504：森林 / 海边 / 云海 / 宇宙 × 7 天气） ================= */
   function WeatherScene(canvas, room, callbacks) {
     this.room = room;
-    this.water = new Path2D();
-    this.water.moveTo(room.water[0][0], room.water[0][1]);
-    for (var i = 1; i < room.water.length; i++) this.water.lineTo(room.water[i][0], room.water[i][1]);
-    this.water.closePath();
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.cb = callbacks || {};
@@ -944,7 +940,14 @@
     }
 
     // 岸边轮廓不规则，水光和涟漪共享水域裁剪，远处水圈更扁、更小。
-    ctx.clip(this.water);
+    // 使用基础画布路径，避免手机内置浏览器缺少 Path2D 时阻断整个小屋的启动。
+    ctx.beginPath();
+    ctx.moveTo(room.water[0][0], room.water[0][1]);
+    for (var point = 1; point < room.water.length; point++) {
+      ctx.lineTo(room.water[point][0], room.water[point][1]);
+    }
+    ctx.closePath();
+    ctx.clip();
     for (var k = 0; k < lights.length; k++) {
       var lamp = lights[k];
       for (var line = 0; line < 18; line++) {

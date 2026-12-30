@@ -33,17 +33,24 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 }
 .viewport.dragging, .viewport.dragging * { cursor: grabbing; }
 .camera { position: absolute; inset: 0; }
+.room-load {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: var(--cream); font: 500 16px/1.5 var(--font-serif);
+}
+.room-load a { color: var(--amber); padding: 12px; }
 .world {
   position: absolute; left: 0; top: 0; transform-origin: 0 0;
-  isolation: isolate; touch-action: none;
-  transition: opacity .32s ease-out;
+  width: 100%; height: 100%; isolation: isolate; touch-action: none;
   --flicker: .74;
   --tv-r: 255; --tv-g: 168; --tv-b: 92; --cold: 0;
   --fire-x: 9.6%; --fire-y: 62%; --pool-x: 21%; --pool-y: 82%;
 }
-.world[aria-busy="true"] { opacity: 0; pointer-events: none; transition: none; }
-.world[aria-busy="true"] .hotspot { pointer-events: none; }
-.room-shell { width: 100%; height: 100%; display: block; pointer-events: none; }
+/* 图片可以先于脚本显示。即使脚本未能启动，也只隐藏尚未定位的交互层。 */
+.world[aria-busy="true"] > :not(.room-shell) { visibility: hidden; }
+.room-shell {
+  width: 100%; height: 100%; display: block; pointer-events: none;
+  object-fit: cover; object-position: 60% 35%;
+}
 .window-opening { position: absolute; overflow: hidden; z-index: 1; }
 /* 雪夜直接露出原画。旧图集上半幅是雨夜、下半幅是清晨，只在切换天气时加载。
    两端各裁掉约 12px，避开分界线，也不必逐帧把静态窗景重绘到粒子画布上。 */

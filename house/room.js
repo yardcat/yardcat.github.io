@@ -55,10 +55,18 @@
 
   function mount(world) {
     var shell = world.querySelector('.room-shell');
+    var loading = world.parentElement.querySelector('.room-load');
     world.style.width = room.width + 'px';
     world.style.height = room.height + 'px';
     function ready() {
-      if (!shell.naturalWidth) shell.alt = '小屋插画未能载入，请稍后刷新页面。';
+      // 失败提示留在视口中间，避免随横图左上角一起被竖屏裁掉。
+      if (shell.naturalWidth) {
+        loading.hidden = true;
+      } else {
+        world.hidden = true;
+        loading.querySelector('span').hidden = true;
+        loading.querySelector('a').hidden = false;
+      }
       world.removeAttribute('aria-busy');
     }
     if (shell.complete) ready();
