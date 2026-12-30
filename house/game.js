@@ -1128,7 +1128,7 @@
 
     if (kind === 'more') {
       return '<h2 class="s-title" id="sheetTitle">我的小屋</h2>' +
-        '<p class="s-desc">狸花猫' + cat.getStatusLabel() + '。左右滑动环视一周，上下滑动看星灯和手账。双指或滚轮缩放，点「回正」恢复视角。</p>' +
+        '<p class="s-desc">狸花猫' + cat.getStatusLabel() + '。左右滑动可在窗前转动 120°，上下滑动看星灯和手账。双指或滚轮缩放，点「回正」恢复视角。</p>' +
         '<div class="toggle-list">' +
         '<div class="toggle-row"><div><b>「什么都不用做」随心模式</b><small>无任务、无数值焦虑、炉火常燃，纯享陪伴</small></div>' +
         '<button class="switch-btn' + (state.carefree ? ' on' : '') + '" data-sheet-act="carefree">' + (state.carefree ? '已开启' : '手账模式') + '</button></div>' +

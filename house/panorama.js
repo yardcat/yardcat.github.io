@@ -1,12 +1,11 @@
-/* 檐下 · 六面环视。相机在房间内，窗、猫和电视仍是正面原来的可交互元素。 */
+/* 檐下 · 窗前视角。相机在房间内，窗、猫和电视仍是正面原来的可交互元素。 */
 (function (global) {
   'use strict';
 
   var HALF_PI = Math.PI / 2;
-  var TURN = Math.PI * 2;
+  var MAX_YAW = Math.PI / 3;
 
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
-  function wrap(angle) { return angle - TURN * Math.round(angle / TURN); }
 
   function smoothstep(value) {
     var t = clamp(value, 0, 1);
@@ -370,7 +369,7 @@
       if (resetButton.hidden === changed) resetButton.hidden = !changed;
       if (changed) {
         var direction = Math.abs(view.pitch) > 0.92 ? (view.pitch > 0 ? '星灯' : '床上') :
-          ['窗边', '书架', '门厅', '唱片柜'][(Math.round(view.yaw / HALF_PI) + 4) % 4];
+          ['唱片柜', '窗边', '书架'][Math.round(view.yaw / HALF_PI) + 1];
         var label = Math.abs(view.zoom - 1) > 0.05 ? view.zoom.toFixed(1) + '×' : direction;
         label += ' · 回正';
         if (resetButton.textContent !== label) resetButton.textContent = label;
@@ -382,13 +381,11 @@
       var moving = false;
       for (var key in target) {
         var delta = target[key] - view[key];
-        if (key === 'yaw') delta = wrap(delta);
         if (Math.abs(delta) < 0.0001 || instant) {
           if (view[key] !== target[key]) dirty = true;
           view[key] = target[key];
         } else {
           view[key] += k * delta;
-          if (key === 'yaw') view[key] = wrap(view[key]);
           moving = true;
         }
       }
@@ -401,14 +398,14 @@
     }
 
     function turn(yaw, pitch) {
-      target.yaw = wrap(target.yaw + yaw);
+      target.yaw = clamp(target.yaw + yaw, -MAX_YAW, MAX_YAW);
       target.pitch = clamp(target.pitch + pitch, -HALF_PI, HALF_PI);
     }
 
     function drag(from, x, y) {
-      target.yaw = wrap(from.yaw - (x - from.x) / from.f);
+      target.yaw = clamp(from.yaw - (x - from.x) / from.f, -MAX_YAW, MAX_YAW);
       target.pitch = clamp(from.pitch + (y - from.y) / from.f, -HALF_PI, HALF_PI);
-      // 到达正上、正下后不积累越界距离，反向移动一像素就能离开极点。
+      // 到达边界后不积累越界距离，反向移动一像素就能离开边界。
       from.x = x;
       from.y = y;
       from.yaw = target.yaw;
@@ -420,7 +417,8 @@
       target.zoom = clamp(zoom, 0.65, 2.4);
       var f = from.f * target.zoom / from.zoom;
       // 让双指中心、滚轮落点指向原来的方向，手指并拢时也能继续移动。
-      target.yaw = wrap(from.yaw + Math.atan((from.x - width / 2) / from.f) - Math.atan((x - width / 2) / f));
+      target.yaw = clamp(from.yaw + Math.atan((from.x - width / 2) / from.f) -
+        Math.atan((x - width / 2) / f), -MAX_YAW, MAX_YAW);
       target.pitch = clamp(from.pitch + Math.atan((y - height / 2) / f) -
         Math.atan((from.y - height / 2) / from.f), -HALF_PI, HALF_PI);
     }
