@@ -82,6 +82,7 @@
   function saveState() { store(SAVE_KEY, C.toJSON(state)); }
 
   /* ---------- 视觉与行为子系统 ---------- */
+  var syncWindowLight = window.CozyRoom.createWindowLight(world);
   var fogScene = new window.CozyArt.GlassFogCanvas($('#fogCanvas'), room.glass);
   var fireCanvas = $('#fireCanvas');
   var fireScene = new window.CozyArt.FireScene(fireCanvas);
@@ -102,6 +103,7 @@
   cat.setInitial(state.catState, state.catSpot);
 
   var weatherScene = new window.CozyArt.WeatherScene($('#weatherCanvas'), room, {
+    lakeLayers: $('#windowOpening .lake-layers'),
     onThunder: function (strength) {
       if (state.scenery === 'cosmos') return;
       audio.thunder(strength);
@@ -1157,6 +1159,7 @@
 
     // 同步渲染引擎参数
     weatherScene.setState(w, phase, state.snowDepth, sc);
+    syncWindowLight(sc, w, state.curtainOpen);
     fireScene.setFire(state.fire);
     tvScene.setState(state.tvOn, state.tvChannel);
 
@@ -1223,6 +1226,8 @@
     // 手势跟随屏幕刷新。即使粒子降到 18 FPS，也不让手指拖着镜头等下一帧。
     var direct = reducedMotion.matches || !!(drag && drag.moved);
     panorama.render(clamp((now - lastLookTs) / 1000, 0, 0.1), direct);
+    var pan = reducedMotion.matches ? 0 : panorama.position;
+    weatherScene.setPan(pan);
     lastLookTs = now;
     var minInterval = prefs.powerSaver ? 54 : 32; // 省电 ~18fps，标准 ~30fps
     if (now - lastFrameTs < minInterval) return;
@@ -1246,8 +1251,6 @@
       });
     }
 
-    var pan = reducedMotion.matches ? 0 : panorama.position;
-    weatherScene.setPan(pan);
     fgBlanketParallax.style.setProperty('--fg-px', (-pan * 16).toFixed(1) + 'px');
 
     weatherScene.setState(state.weather, C.getPhase(state.minutes), state.snowDepth, state.scenery);
@@ -1277,7 +1280,8 @@
       tvRoomGlow.style.setProperty('--tv-g', String(rgb[1]));
       tvRoomGlow.style.setProperty('--tv-b', String(rgb[2]));
     }
-    var lFlash = reducedMotion.matches || state.scenery === 'cosmos' ? 0 : weatherScene.getFlash();
+    var lFlash = reducedMotion.matches || !state.curtainOpen || state.scenery === 'cosmos' ||
+      state.weather !== 'thunder' ? 0 : weatherScene.getFlash();
     if (lightningFlash) {
       lightningFlash.style.opacity = lFlash > 0.01 ? (lFlash * 0.85).toFixed(3) : '0';
     }

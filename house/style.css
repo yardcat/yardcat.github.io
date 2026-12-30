@@ -41,7 +41,7 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 .world {
   position: absolute; left: 0; top: 0; transform-origin: 0 0;
   width: 100%; height: 100%; isolation: isolate; touch-action: none;
-  --flicker: .74;
+  --flicker: .74; --daylight: 0;
   --tv-r: 255; --tv-g: 168; --tv-b: 92; --cold: 0;
   --fire-x: 9.6%; --fire-y: 62%; --pool-x: 21%; --pool-y: 82%;
 }
@@ -51,13 +51,36 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   width: 100%; height: 100%; display: block; pointer-events: none;
   object-fit: cover; object-position: 60% 35%;
 }
-.window-opening { position: absolute; overflow: hidden; z-index: 1; }
-/* 雪夜直接露出原画。旧图集上半幅是雨夜、下半幅是清晨，只在切换天气时加载。
-   两端各裁掉约 12px，避开分界线，也不必逐帧把静态窗景重绘到粒子画布上。 */
-.scenery-forest:is(.weather-rain, .weather-heavy_rain, .weather-thunder, .weather-morning) .window-opening {
-  background: url('assets/lake-seasons.webp?v=5.0.0') center 2.5% / 100% auto no-repeat;
+.window-reflection {
+  position: absolute; pointer-events: none; mix-blend-mode: hard-light;
 }
-.scenery-forest.weather-morning .window-opening { background-position: center 97.5%; }
+.window-opening { position: absolute; overflow: hidden; z-index: 1; }
+/* 两层只在平移时出现。外层按枝叶留出的空隙取景，内层随林带一起遮住远山。 */
+.lake-layers, .lake-layers div {
+  position: absolute; inset: 0; pointer-events: none;
+}
+.world:not(.scenery-forest) .lake-layers { display: none; }
+.lake-layers, .lake-treeline {
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-image: var(--winter-mask);
+  mask-image: var(--winter-mask);
+}
+.lake-valley, .lake-sky { background: var(--season-scene, var(--snow-scene)); }
+.lake-valley { transform: translateX(var(--valley-x)); }
+.lake-sky { transform: translateX(var(--sky-x)); }
+/* 图集上半幅是雨夜、下半幅是清晨，三层同源、同尺度，共用裁切位置。 */
+.scenery-forest:is(.weather-rain, .weather-heavy_rain, .weather-thunder, .weather-morning) .window-opening {
+  --season-scene: url('assets/lake-seasons.webp?v=5.0.0') center var(--season-y, 2.5%) / 100% auto no-repeat;
+  background: var(--season-scene);
+}
+.scenery-forest.weather-morning .window-opening { --season-y: 97.5%; }
+.scenery-forest:is(.weather-rain, .weather-heavy_rain, .weather-thunder, .weather-morning) :is(.lake-layers, .lake-treeline) {
+  -webkit-mask-image: var(--summer-mask);
+  mask-image: var(--summer-mask);
+}
 #weatherCanvas, #fogCanvas, .window-breeze, .glass-shine {
   position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none;
 }
@@ -91,11 +114,11 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 
 /* 亮点落在原画灯芯上，起伏错开，避免串灯一起明灭。 */
 .string-lights-glow, .candle-halos, .dust-motes, .lamp-halo, .room-darkness,
-.fire-room-glow, .fire-shadow-sway, .tv-room-glow, .morning-sunbeam, .lightning-flash,
+.fire-room-glow, .fire-shadow-sway, .tv-room-glow, .window-spill, .lightning-flash,
 .cold-tint, .vignette {
   position: absolute; inset: 0; z-index: 4; pointer-events: none;
 }
-.string-lights-glow, .lamp-halo, .tv-room-glow, .morning-sunbeam, .room-darkness {
+.string-lights-glow, .lamp-halo, .tv-room-glow, .window-spill, .room-darkness {
   transition: opacity .85s ease;
 }
 .string-lights-glow i, .candle-halos i {
@@ -182,8 +205,16 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   background: radial-gradient(ellipse 380px 350px at var(--fire-x) var(--fire-y), #12101b16, #0b0a20a8),
     linear-gradient(#0e102743, #100c1a26);
 }
-.lamp-off .room-darkness { opacity: 1; }
-.lamp-off.weather-morning:not(.scenery-cosmos):not(.curtain-closed) .room-darkness { opacity: .26; }
+.lamp-off .room-darkness { opacity: calc(1 - var(--daylight)); }
+/* 窗台靠近光源，木地板和被面的漫反射更柔和。窗光从灯火下方透进来。 */
+.window-spill {
+  z-index: 3; mix-blend-mode: screen; opacity: var(--daylight);
+  background:
+    radial-gradient(ellipse 425px 112px at var(--glint-x) 550px, rgba(var(--glint-rgb), .4), transparent),
+    radial-gradient(ellipse 495px 276px at 1110px 630px, rgba(var(--sky-rgb), .25), transparent),
+    radial-gradient(ellipse 298px 229px at 688px 763px, rgba(var(--sky-rgb), .23), transparent),
+    linear-gradient(127deg, transparent 28%, rgba(var(--glint-rgb), .18) 49%, transparent 72%);
+}
 .fire-room-glow {
   background:
     radial-gradient(ellipse 283px 244px at var(--fire-x) var(--fire-y), #ffad35a8, #ff742337 46%, transparent),
@@ -199,12 +230,6 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   mix-blend-mode: screen; opacity: 0;
 }
 .tv-on .tv-room-glow { opacity: .7; }
-.morning-sunbeam {
-  opacity: 0; mix-blend-mode: screen;
-  background: linear-gradient(127deg, transparent 20%, #fff6c636 43%, transparent 74%),
-    radial-gradient(ellipse at 60% 73%, #ffe8ae4f, transparent 56%);
-}
-.weather-morning:not(.curtain-closed):not(.scenery-cosmos) .morning-sunbeam { opacity: 1; }
 .lightning-flash { z-index: 7; background: radial-gradient(ellipse at 55% 40%, #ddf1ffaf, #b3d0ff33); mix-blend-mode: screen; opacity: 0; }
 .cold-tint {
   opacity: var(--cold); transition: opacity 1.2s ease;

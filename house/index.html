@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#201622">
 <title>檐下 · 雪夜小屋</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d2c33'/%3E%3Cpath d='M16 5v3M10 11c0-2.6 2.7-4.5 6-4.5s6 1.9 6 4.5v9c0 2.6-2.7 4.5-6 4.5s-6-1.9-6-4.5v-9Z' fill='%23ffcf7d'/%3E%3Cpath d='M11 26h10' stroke='%23c08a5b' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=5.2.1">
+<link rel="stylesheet" href="style.css?v=5.3.0">
 </head>
 <body>
 <!-- 精简线性图标库 -->
@@ -78,7 +78,14 @@
       <div id="world" class="world weather-snow lamp-on" aria-busy="true">
 
         <img class="room-shell" id="roomShellImg" src="assets/cabin-wide.webp?v=5.2.0" alt="" draggable="false" fetchpriority="high">
+        <canvas class="window-reflection" aria-hidden="true" hidden></canvas>
         <div class="window-opening" id="windowOpening" aria-hidden="true">
+          <!-- 近处枝叶和岸边留在底图上，林带挡住远山，玻璃水珠与笔迹始终贴窗。 -->
+          <div class="lake-layers" hidden>
+            <div class="lake-valley">
+              <div class="lake-treeline"><div class="lake-sky"></div></div>
+            </div>
+          </div>
           <canvas id="weatherCanvas"></canvas>
           <canvas id="fogCanvas"></canvas>
           <div class="window-breeze"></div>
@@ -87,6 +94,7 @@
           <div class="glass-shine"></div>
         </div>
         <div class="room-darkness" id="roomDarkness" aria-hidden="true"></div>
+        <div class="window-spill" aria-hidden="true"></div>
         <div class="string-lights-glow" aria-hidden="true"></div>
         <div class="candle-halos" aria-hidden="true"></div>
         <div class="dust-motes" aria-hidden="true"></div>
@@ -115,7 +123,6 @@
         <div class="fire-room-glow" id="fireRoomGlow" aria-hidden="true"></div>
         <div class="fire-shadow-sway" id="fireShadowSway" aria-hidden="true"></div>
         <div class="tv-room-glow" id="tvRoomGlow" aria-hidden="true"></div>
-        <div class="morning-sunbeam" id="morningSunbeam" aria-hidden="true"></div>
         <div class="lightning-flash" id="lightningFlash" aria-hidden="true"></div>
         <div class="cold-tint" id="coldTint" aria-hidden="true"></div>
         <div class="vignette" aria-hidden="true"></div>
@@ -258,10 +265,10 @@
 <script src="core.js?v=4.0.0"></script>
 <script src="audio.js?v=4.0.0"></script>
 <!-- 5.2.0 曾用于已回退的环视版，旧脚本会在手机上缓存七天，不可复用。 -->
-<script src="room.js?v=5.2.1"></script>
+<script src="room.js?v=5.3.0"></script>
 <script src="panorama.js?v=5.2.1"></script>
-<script src="art.js?v=5.2.1"></script>
+<script src="art.js?v=5.3.0"></script>
 <script src="cat.js?v=5.0.1"></script>
-<script src="game.js?v=5.2.1"></script>
+<script src="game.js?v=5.3.0"></script>
 </body>
 </html>

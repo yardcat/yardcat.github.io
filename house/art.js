@@ -39,11 +39,11 @@
   }
 
   /* ================= 1. 巨幕万象窗景（852x504：森林 / 海边 / 云海 / 宇宙 × 7 天气） ================= */
-  function WeatherScene(canvas, room, callbacks) {
+  function WeatherScene(canvas, room, options) {
     this.room = room;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.cb = callbacks || {};
+    this.onThunder = options && options.onThunder;
     this.W = 852;
     this.H = 504;
     this.dpr = 1.5;
@@ -56,6 +56,12 @@
     this.t = 0;
     this.snowDepth = 0.42;
     this.parallaxX = 0;
+    this.lakeLayers = options && options.lakeLayers;
+    this.lakeSkyX = 0;
+    this.lakeValleyX = 0;
+    if (this.lakeLayers && !('maskImage' in this.lakeLayers.style || 'webkitMaskImage' in this.lakeLayers.style)) {
+      this.lakeLayers = null;
+    }
 
     this.flash = 0;
     this.bolt = null;
@@ -67,6 +73,7 @@
     this.birds = [];
     this.cloudBands = [];
     this.cosmosLayer = null;
+    this.planetLayer = null;
 
     this.buildStatic();
     this.sprites = makeWeatherSprites();
@@ -89,7 +96,16 @@
   };
 
   WeatherScene.prototype.setPan = function (x) {
+    if (this.parallaxX === x) return;
     this.parallaxX = x;
+    if (!this.lakeLayers) return;
+    if (this.lakeLayers.hidden !== (x === 0)) this.lakeLayers.hidden = x === 0;
+    var shift = this.room.lakeShift;
+    this.lakeSkyX = x * shift.sky;
+    this.lakeValleyX = x * shift.valley;
+    this.lakeLayers.style.setProperty('--valley-x', this.lakeValleyX + 'px');
+    // 远山嵌在林带内，只补两层的位移差。
+    this.lakeLayers.style.setProperty('--sky-x', (this.lakeSkyX - this.lakeValleyX) + 'px');
   };
 
   WeatherScene.prototype.setScenery = function (scenery) {
@@ -152,7 +168,7 @@
     }
   };
 
-  // 离屏预渲染电影《星际穿越》写实级深空星河、暗尘埃带与带环气态巨行星（零每帧耗电）
+  // 银河与行星分别缓存，拖动时能从星环的间隙看到后方的星光移动。
   WeatherScene.prototype.buildCosmosCache = function () {
     var CW = this.W + 80;
     var CH = this.H + 40;
@@ -216,7 +232,13 @@
       }
     }
 
-    // 4. 电影级超写实带环气态巨行星（悬于中右上方，含精确后环 -> 行星本体 -> 行星投影 -> 前环！）
+    this.cosmosLayer = c;
+    c = document.createElement('canvas');
+    c.width = CW;
+    c.height = CH;
+    g = c.getContext('2d');
+
+    // 行星的阴影只投在星环上。
     var px = CW * 0.67;
     var py = CH * 0.44;
     var R = 94;
@@ -339,7 +361,7 @@
     g.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
     g.restore();
 
-    this.cosmosLayer = c;
+    this.planetLayer = c;
   };
 
   // 将细小的渐变光斑预先画好，暴雪时也不必每帧创建几百个渐变。
@@ -542,7 +564,7 @@
     var strength = 0.65 + Math.random() * 0.35;
     var self = this;
     setTimeout(function () {
-      if (self.weather === 'thunder' && self.cb.onThunder) self.cb.onThunder(strength);
+      if (self.weather === 'thunder' && self.onThunder) self.onThunder(strength);
     }, delayMs);
   };
 
@@ -641,7 +663,7 @@
     ctx.fillRect(0, 0, W, horizon + 8);
 
     // 远天落日/朝阳或月色倒影光源
-    var sunX = W * 0.56 - px * 10;
+    var sunX = W * 0.56 + px * 20;
     var sunY = isMorning ? horizon - 38 : (isNight ? 88 : horizon - 18);
     if (isMorning) {
       softBlob(ctx, sunX, sunY, 240, 120, '#ffdfa0', 0.52);
@@ -653,13 +675,13 @@
     // 柔和摄影云层
     var cloudCol = isMorning ? '#ffead2' : (w === 'blizzard' ? '#a6bad2' : '#4a627a');
     for (var ci = 0; ci < 7; ci++) {
-      var cx = ((ci * 165 + t * (2.5 + ci * 0.4) - px * (6 + ci)) % (W + 260)) - 130;
+      var cx = ((ci * 165 + t * (2.5 + ci * 0.4) + px * (18 - ci) + W + 260) % (W + 260)) - 130;
       var cy = 54 + (ci % 3) * 46 - py * 4;
       softBlob(ctx, cx, cy, 125 + (ci % 2) * 55, 22 + (ci % 3) * 8, cloudCol, isNight ? 0.18 : 0.34);
     }
 
     // 2. 远方海岸岬角与微弱旋转暖黄灯塔
-    var capeOffX = -px * 16;
+    var capeOffX = px * 12;
     ctx.fillStyle = isMorning ? '#4e6372' : '#0d1926';
     ctx.beginPath();
     ctx.moveTo(W * 0.68 + capeOffX, horizon + 2);
@@ -725,7 +747,8 @@
       var persp = Math.pow(p, 1.75);
       var wy = horizon + 3 + persp * (H - horizon - 12);
       var waveThick = 0.8 + persp * 3.8;
-      var xShift = Math.sin(t * (1.1 + persp * 1.4) + i * 0.9) * (6 + persp * 18) - px * (12 + persp * 22);
+      // 远端波光跟住光源，近岸的相对位移逐渐接近窗框。
+      var xShift = Math.sin(t * (1.1 + persp * 1.4) + i * 0.9) * (6 + persp * 18) - px * (3 + persp * 14);
 
       // 主反光带碎波（月光/日落银波道更澄亮有层次）
       var spread = 46 + persp * 240;
@@ -737,7 +760,7 @@
       // 两侧广阔海面细涌浪纹
       for (var s = -2; s <= 2; s++) {
         if (s === 0) continue;
-        var sx = sunX + s * spread * 0.95 + Math.sin(t * 0.85 + i + s * 2) * 26 - px * (14 + persp * 20);
+        var sx = sunX + s * spread * 0.95 + Math.sin(t * 0.85 + i + s * 2) * 26 - px * (4 + persp * 14);
         var w2 = 38 + persp * 140;
         ctx.fillStyle = 'rgba(218,236,255,' + (0.075 + persp * 0.085) + ')';
         ctx.fillRect(sx - w2 * 0.5, wy + 1, w2, waveThick * 0.82);
@@ -754,13 +777,13 @@
       ctx.beginPath();
       ctx.moveTo(-20, fy);
       for (var fx = 0; fx <= W + 20; fx += 60) {
-        ctx.lineTo(fx, fy + Math.sin(fx * 0.015 + t * 1.4 + wf) * 6);
+        ctx.lineTo(fx + px * 4, fy + Math.sin(fx * 0.015 + t * 1.4 + wf) * 6);
       }
       ctx.stroke();
     }
 
     // 左侧近景一角湿润深色海岸礁石（增强前中后 2.5D 纵深）
-    var rockX = -px * 28;
+    var rockX = px * 2;
     ctx.fillStyle = '#0c1218';
     ctx.beginPath();
     ctx.moveTo(-30 + rockX, H);
@@ -785,9 +808,10 @@
       var bd = this.birds[bi];
       var fl = Math.sin(t * 5.2 + bd.p) * 3.2;
       ctx.beginPath();
-      ctx.moveTo(bd.x - 7, bd.y + fl);
-      ctx.quadraticCurveTo(bd.x - 2.5, bd.y - 3, bd.x, bd.y);
-      ctx.quadraticCurveTo(bd.x + 2.5, bd.y - 3, bd.x + 7, bd.y + fl);
+      var birdX = bd.x + px * 8;
+      ctx.moveTo(birdX - 7, bd.y + fl);
+      ctx.quadraticCurveTo(birdX - 2.5, bd.y - 3, birdX, bd.y);
+      ctx.quadraticCurveTo(birdX + 2.5, bd.y - 3, birdX + 7, bd.y + fl);
       ctx.stroke();
     }
   };
@@ -826,13 +850,13 @@
 
     // 高空柔光日轮或云间微光
     if (isMorning || w === 'rain' || w === 'snow') {
-      var lx = W * 0.64 - px * 8;
+      var lx = W * 0.64 + px * 20;
       var ly = isMorning ? 156 : 112;
       softBlob(ctx, lx, ly, 240, 140, isMorning ? '#ffe4aa' : '#eef5ff', isMorning ? 0.56 : 0.34);
     }
 
     // 2. 穿透云海露出的两座遥远写实雪山峰尖（极强万米海拔参照感！）
-    var mtX = -px * 9;
+    var mtX = px * 17;
     var mtY = -py * 4;
     ctx.save();
     ctx.translate(mtX, mtY);
@@ -865,7 +889,7 @@
 
     for (var bi = 0; bi < this.cloudBands.length; bi++) {
       var band = this.cloudBands[bi];
-      var bxOff = -px * (10 + band.depth * 26);
+      var bxOff = px * (18 - band.depth * 16);
       var byOff = -py * (4 + band.depth * 10);
       var span = W + 320;
 
@@ -891,12 +915,12 @@
   /* --- 写实风景 D：浩瀚宇宙（调用离屏高清深空星河与冰环行星 + 实时星尘视差闪烁） --- */
   WeatherScene.prototype.drawCosmosBackdrop = function (ctx, W, H, t, px, py) {
     if (this.cosmosLayer) {
-      var ox = -40 - px * 16;
       var oy = -20 - py * 8;
-      ctx.drawImage(this.cosmosLayer, ox, oy);
+      ctx.drawImage(this.cosmosLayer, -40 + px * 20, oy);
+      ctx.drawImage(this.planetLayer, -40 + px * 10, oy);
     }
     // 近景缓慢视差闪烁恒星与深空星尘微粒（带来震撼的 2.5D 深空立体漂浮感）
-    var nearOffX = -px * 30;
+    var nearOffX = px * 4;
     var nearOffY = -py * 14;
     for (var i = 0; i < this.stars.length; i++) {
       var st = this.stars[i];
@@ -909,14 +933,14 @@
     }
   };
 
-  // 只给画里的月光、山色和灯窗补光，不裁切或缩放原画里的湖景。
+  // 天光跟着远山，灯窗、湖面和水中的倒影共用林带的位移。
   WeatherScene.prototype.drawLake = function (ctx) {
     var room = this.room, t = this.t;
     var pane = room.glass;
     var morning = this.weather === 'morning';
     var raining = this.rain.length > 0;
     ctx.save();
-    ctx.translate(-pane[0], -pane[1]);
+    ctx.translate(-pane[0] + this.lakeSkyX, -pane[1]);
     var lights = morning || raining ? room.seasonLights : room.lights;
     if (morning) {
       softBlob(ctx, 1210, 145, 140, 94, '#fff1be', 0.18 + Math.sin(t * 0.65) * 0.05);
@@ -934,6 +958,7 @@
       }
       ctx.globalAlpha = 1;
     }
+    ctx.translate(this.lakeValleyX - this.lakeSkyX, 0);
     for (var j = 0; j < lights.length; j++) {
       var light = lights[j];
       softBlob(ctx, light[0], light[1], 29, 17, '#ffae42', 0.13 + 0.045 * Math.cos(t * 1.8 + j));
@@ -996,7 +1021,7 @@
     else if (sc === 'cosmos') this.drawCosmosBackdrop(ctx, W, H, t, px, py);
 
     // 2. 远天星月、流星与清晨丁达尔阳光（非宇宙模式下叠加天象）
-    var skyOffX = -px * 6;
+    var skyOffX = sc === 'forest' ? this.lakeSkyX / scale : px * 20;
     var skyOffY = -py * 3;
 
     if (sc !== 'cosmos' && sc !== 'forest' && (w === 'clear_night' || w === 'snow')) {
@@ -1119,7 +1144,7 @@
     for (var i = 0; i < this.rain.length; i++) {
       var d = this.rain[i];
       ctx.globalAlpha = d.alpha;
-      var x = d.x - this.parallaxX * d.z * 8 + this.slant * d.y;
+      var x = d.x + this.parallaxX * (10 - d.z * 9) + this.slant * d.y;
       ctx.drawImage(this.sprites.rain, x, d.y, d.width, d.len);
     }
     ctx.restore();
@@ -1157,7 +1182,7 @@
     for (var i = 0; i < this.snow.length; i++) {
       var f = this.snow[i];
       var roll = Math.sin(this.t * f.wob * 2.1 + f.p);
-      var x = f.x - this.parallaxX * (2 + 9 * f.z);
+      var x = f.x + this.parallaxX * (10 - 9 * f.z);
       var height = f.size * (0.83 + 0.17 * roll);
       ctx.globalAlpha = f.alpha * (0.9 + 0.1 * roll);
       ctx.drawImage(f.sprite, x - f.size / 2, f.y - height / 2, f.size, height);
