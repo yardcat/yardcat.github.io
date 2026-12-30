@@ -1723,19 +1723,19 @@
     ],
   };
   const awakenings = {
-    wudang: { name: '星河倒悬', tip: '七截阵落下两道贯穿剑光，十字交锋后重剑砸落。' },
-    shaolin: { name: '金刚伏魔', tip: '神掌将周围小兵吸入掌心，再挑空、震落，击碎护甲。' },
-    tang: { name: '千机夜雨', tip: '针雨扇面深处再射出两批追魂镖，优先集火带毒者。' },
-    emei: { name: '万莲同生', tip: '所有存活队友脚下各开一朵护身莲，近友获盾，敌兵被莲根缠住。' },
-    beggar: { name: '翻江倒海', tip: '随身卷起敌兵，在旋扫终段把他们摔向地面。' },
-    spear: { name: '金乌回日', tip: '火浪从远端倒卷回来，在出枪处再掀起一柱圣火。' },
+    wudang: { name: '星河倒悬', tip: '两剑错身贯穿七截阵，七星聚成重剑，直坠阵心。' },
+    shaolin: { name: '金刚伏魔', tip: '神掌收拢小兵，杖风挑空。金钟落地，震落敌人并破甲。' },
+    tang: { name: '千机夜雨', tip: '针雨两翼先后张开，各射四枚追魂镖。优先追击毒层最深的敌人。' },
+    emei: { name: '万莲同生', tip: '从气血比例最低的队友开始，护身莲逐人绽放，为近友加盾，缠住敌兵。' },
+    beggar: { name: '翻江倒海', tip: '青龙卷起小兵绕身回旋。趁势踏风，带着他们换位，落地时一起摔下。' },
+    spear: { name: '金乌回日', tip: '两翼火浪由外向内依次回卷。金乌从出枪处冲天，挑飞近敌。' },
   };
   const CHAIN = { window: 72, quick: 30, awaken: 90, rank: 2, ultRank: 3, hits: 42 };
   const chainReady = (h, art) => !!art && h.skillRanks[art.first] >= CHAIN.rank && h.skillRanks[art.next] >= CHAIN.rank;
   const airHeight = (e, now) => {
     if (!(e.airEnd > now && now >= e.airStart)) return 0;
     const u = (now - e.airStart) / (e.airEnd - e.airStart);
-    return 4 * u * (1 - u) * (e.light ? .98 : .74);
+    return 4 * u * (1 - u) * (e.light ? .98 : .74) * (e.airForce || 1);
   };
   const chainMotions = ['rise', 'slam', 'cut', 'pull', 'freeze', 'quake', 'ward', 'toxin', 'snare', 'root', 'spring', 'push', 'fire', 'inferno', 'lotus', 'volley'];
   // 减缓英雄升级速度：前期平缓递进，10-12 分钟达到满构筑，避免开局迅速满级。
@@ -4253,7 +4253,8 @@
       }
       const lift = airHeight(e, t);
       const chain = meta?.chain || '';
-      const heavy = !tickDamage && (crit || counter || chain === 'slam' || chain === 'rise' || (!meta?.lightImpact && scale >= 1.8));
+      const heavy = !tickDamage && (crit || counter || chain === 'slam' || chain === 'rise' || chain === 'inferno' ||
+        chain === 'quake' || (!meta?.lightImpact && scale >= 1.8));
       if (!e.prop && !tickDamage) {
         if (!s.series || s.series.until <= s.tick) s.series = { hits: 0, damage: 0 };
         s.series.hits++;
@@ -4266,13 +4267,16 @@
       const length = dist(e, source);
       const dir = source.x <= e.x ? 1 : -1;
       if (!tickDamage && (heavy || !(e.hardHit && e.hurt > t + .06))) {
-        e.hurt = t + .13;
+        // 针镖短促偏身，杖掌压低重心。只改变受击姿态，不延长小兵的硬控时间。
+        e.hurtSpan = chain === 'slam' ? .2 : chain === 'bolt' ? .086 : heavy ? .15 : .112;
+        e.hurt = t + e.hurtSpan;
         e.hardHit = heavy;
+        e.reaction = chain;
         e.recoil = dir;
       }
       this.emit('impact', pos(e), {
         value: effective, crit, down: killingBlow, color: this.hero.color,
-        weapon: this.hero.id, heavy, counter, chain, lift, tickDamage, active: h === s.team[s.active],
+        weapon: this.hero.id, heavy, counter, chain, awake: !!meta?.awake, lift, tickDamage, active: h === s.team[s.active],
         id: e.id, kind: e.kind, boss: e.boss, elite: e.elite, light: e.light, face: e.left ? -1 : 1, dir,
         dx: length ? (e.x - source.x) / length : dir, dy: length ? (e.y - source.y) / length : 0,
       });
@@ -4488,6 +4492,11 @@
     }
     canDash() {
       return !this.ended && live(this.h) && !this.parrying() && (this.pursuitStep() > 0 || this.time >= this.h.dashAt);
+    }
+    carriedWhirl() {
+      if (this.hero.id !== 'beggar' || !this.isManual() || !this.canDash()) return null;
+      return this.s.zones.find(z => z.by === this.h.index && z.carry && z.start > this.s.tick &&
+        this.s.enemies.some(e => live(e) && e.airEnd > this.time && z.carry[e.id]));
     }
     dashTarget(point, stick = null) {
       const s = this.s, h = this.h, range = balance.dashRange + (this.relicCount('blink_talisman') ? 18 : 0);
@@ -4809,6 +4818,7 @@
       const zoneFocus = focused ? (locked?.id || 0) : undefined;
       if (skill.backStep) return this.drunkBack(area.to, power);
       const art = this.chainArt(), cue = this.chainCue();
+      const linking = !!art && cue?.slot === slot;
       const opening = art?.first === slot ? this.captureOpener(areas, skill) : null;
       let healedAlly;
       if (skill.spentEcho) h.schoolEcho = null;
@@ -4903,7 +4913,7 @@
             this.area(pt, 24, 2.1 * this.synPowerMul(), e => { burn(e, 3, t, 2); e.broken = Math.max(e.broken, t + 2.5); }, null, true);
           }
         }
-        this.emit('special', name, pos(h), h.index);
+        if (!linking) this.emit('special', name, pos(h), h.index);
       } else {
         h.cooldowns[slot] = t + skill.cooldown;
         // 【气海无穷】命格：施放小技能额外回 14 点真气
@@ -4929,7 +4939,7 @@
           h.tideSlots = before | (1 << slot);
           if (before !== 7 && h.tideSlots === 7) this.emit('synergy', pos(h), '潮汐已满', '#9ce9d0');
         }
-        this.emit('technique', name, pos(h), h.index);
+        if (!linking) this.emit('technique', name, pos(h), h.index);
       }
       // 装备【巧工】：自身每施放 2 次技能，全场已建工事立即额外齐射一次！
       if (p.gearEffect === 'craftsman' && ((h.skillCastSolo || 0) % 2 === 0 || slot === 3)) {
@@ -4976,7 +4986,8 @@
           this.qimenShock(mineTarget, pt, mineDmg(s.books[6]) * .85);
         }
       }
-      this.pose(slot === 3 ? 'ult' : skill.aimable ? 'skill' : 'guard', slot === 3 ? .54 : .37);
+      this.pose(linking ? (slot === 3 ? 'awaken' : 'link') :
+        slot === 3 ? 'ult' : skill.aimable ? 'skill' : 'guard', slot === 3 ? .54 : .37);
       h.facingUntil = t + .22;
       h.nextCast = t + .5;
 
@@ -5657,7 +5668,7 @@
         if (opening) {
           h.chainCue = { ...opening, slot: art.next, until: s.tick + CHAIN.window };
           if (art.id === 'moon' || art.id === 'throw') this.chainStrike('rise', { to: opening.point, radius: area.arc ? 16 : area.radius }, .38);
-        } else if (cue?.slot === slot) {
+        } else if (linking) {
           const final = slot === 3;
           const quick = !final && this.isManual() && s.tick <= cue.until - CHAIN.window + CHAIN.quick;
           h.chainCue = !final && h.skillRanks[3] >= CHAIN.ultRank ? { slot: 3, until: s.tick + CHAIN.awaken } : null;
@@ -5666,7 +5677,7 @@
             h.ready = Math.min(h.ready, t + .1);
           }
           const title = final ? awakenings[this.hero.id].name : art.name;
-          this.emit('chainCast', pos(h), h.index, title, final, quick, h.left);
+          this.emit('chainCast', pos(h), h.index, title, final, quick, h.left, art.id);
           if (final) this.awaken(areas);
           else this.followThrough(art, cue, area, healedAlly);
         }
@@ -5702,17 +5713,22 @@
     // 所有追击按战斗帧排队。落招时才判定范围，暂停、变速、续守和换人都不会丢失后续段。
     chainStrike(motion, area, scale, delay = 0, extra = {}) {
       const s = this.s;
-      const z = { id: 'chain', motion, area, by: this.h.index, start: s.tick + delay,
+      const z = { id: 'chain', motion, area, by: this.h.index, born: s.tick, start: s.tick + delay,
         gap: 1, count: 1, step: 0, scale, ...extra };
       if (!delay) this.pulse(z);
       if (z.step < z.count) s.zones.push(z);
     }
-    chainVolley(type, from, count, scale, hops = 0, poisoned = false) {
-      const foes = this.s.enemies.filter(e => live(e) && !e.prop && dist(e, from) <= 50)
-        .sort((a, b) => (poisoned ? (b.poison || 0) - (a.poison || 0) : 0) || dist(a, from) - dist(b, from));
-      for (let i = 0; foes.length && i < count && this.s.shots.length < 96; i++) {
-        this.shoot(type, from, foes[i % foes.length], scale, {
-          hops, addLotus: type === 'petal', delay: i * 2, bend: (i % 2 ? -1 : 1) * (8 + i * 2), chain: true,
+    chainVolley(type, from, count, scale, hops = 0, wing = null) {
+      const center = wing?.center || from, poison = e => e.poisonEnd > this.time ? e.poison : 0;
+      const foes = this.s.enemies.filter(e => live(e) && !e.prop && dist(e, center) <= 50)
+        .sort((a, b) => (wing ? poison(b) - poison(a) : 0) || dist(a, center) - dist(b, center));
+      // 两翼分别索敌。带毒者少时允许齐射一人，清空后下一翼重新选敌。
+      const marked = wing && foes.filter(e => poison(e) > 0);
+      const targets = marked?.length ? marked : foes;
+      for (let i = 0; targets.length && i < count && this.s.shots.length < 96; i++) {
+        this.shoot(type, from, targets[i % targets.length], scale, {
+          hops, addLotus: type === 'petal', launchDelay: i * 2, chain: true, awake: !!wing,
+          bend: wing ? wing.side * (i - 1.5) * 5 : (i % 2 ? -1 : 1) * (8 + i * 2),
         });
       }
     }
@@ -5794,42 +5810,75 @@
     awaken(areas) {
       const a = areas[Math.floor(areas.length / 2)], h = this.h;
       const circle = n => ({ to: pos(a.to), radius: a.radius * n });
+      // 起势、落点预览和伤害共用同一条战斗时间轴，倍速、暂停和续守时仍然对拍。
+      const strike = (motion, area, scale, delay, extra) =>
+        this.chainStrike(motion, area, scale, delay, { awake: true, ...extra });
       switch (this.hero.id) {
         case 'wudang':
           for (const [i, angle] of [-.72, .85].entries()) {
-            this.chainStrike('cut', { from: along(a.to, angle, -a.radius * 1.5), to: along(a.to, angle, a.radius * 1.5), radius: 10 }, 1.2, 3 + i * 6);
+            strike('cut', { from: along(a.to, angle, -a.radius * 1.5), to: along(a.to, angle, a.radius * 1.5), radius: 10 }, 1.2, 3 + i * 5);
           }
-          this.chainStrike('slam', circle(1), 1.8, 18);
+          strike('slam', circle(1), 1.8, 18);
           break;
         case 'shaolin':
-          this.chainStrike('pull', circle(1.45), .55, 2);
-          this.chainStrike('rise', circle(1), 1.1, 7);
-          this.chainStrike('slam', circle(1.1), 1.8, 20);
+          strike('pull', circle(1.45), .55, 2);
+          strike('rise', circle(1), 1.1, 7);
+          strike('slam', circle(1.1), 1.8, 22);
           break;
-        case 'tang':
-          this.chainStrike('volley', { to: along(a.to, a.angle, a.radius * .65), radius: 50 }, .76, 3, { count: 2, gap: 9 });
+        case 'tang': {
+          const center = along(a.to, a.angle, a.radius * .65);
+          push(center, 0);
+          for (const side of [-1, 1]) {
+            const to = along(center, a.angle + side * Math.PI / 2, 19);
+            push(to, 0);
+            strike('volley', { from: center, to, radius: 50 }, .76, side < 0 ? 4 : 12, { side });
+          }
           break;
-        case 'emei':
-          for (const m of this.s.team) if (live(m)) this.chainStrike('lotus', { to: pos(m), radius: 23 }, 1.15, 5, { follow: m.index });
+        }
+        case 'emei': {
+          const allies = this.s.team.map((m, i) => ({ m, ratio: m.hp / this.stats[i].max }))
+            .filter(({ m }) => live(m)).sort((x, y) => x.ratio - y.ratio);
+          for (const [i, { m }] of allies.entries()) {
+            const origin = i ? allies[i - 1].m : h;
+            strike('lotus', { to: pos(m), radius: 23 }, 1.15, 4 + i * 4, { follow: m.index, source: origin.index });
+          }
           break;
+        }
         case 'beggar':
-          this.chainStrike('rise', circle(1.08), 1.15, 8, { follow: h.index });
-          this.chainStrike('slam', circle(1.22), 2.2, 23, { follow: h.index });
+          strike('rise', circle(1.08), 1.15, 8, { follow: h.index, side: h.left ? -1 : 1, slamRadius: a.radius * 1.22 });
           break;
         case 'spear':
-          for (const ray of areas) this.chainStrike('fire', { from: pos(ray.to), to: pos(ray.from), radius: ray.radius * .74 }, .69, 7);
-          this.chainStrike('rise', { to: pos(h), radius: 22 }, 1.65, 14);
+          for (const [i, ray] of areas.entries()) {
+            const pair = Math.min(i, areas.length - 1 - i);
+            strike('fire', { from: pos(ray.to), to: pos(ray.from), radius: ray.radius * .74 }, .69, 6 + pair * 3);
+          }
+          strike('rise', { to: pos(h), radius: 22 }, 1.65, 18);
           break;
+      }
+    }
+    // 卷入的只有起手时真正被挑空的小兵。绕身半径逐渐收紧，位置与后续碰撞判定同步。
+    carryWhirl(z) {
+      const u = clamp((this.s.tick - z.born) / (z.start - z.born), 0, 1);
+      for (const e of this.s.enemies) {
+        const caught = z.carry[e.id];
+        if (!caught || !live(e) || !(e.airEnd > this.time)) continue;
+        const radius = caught.radius * (1 - u * .56) + 3 * Math.sin(Math.PI * u);
+        Object.assign(e, along(z.area.to, caught.angle + z.side * u * 5.5, radius));
+        push(e, 0);
       }
     }
     resolveChain(z) {
       const { area, motion, scale } = z, t = this.time, s = this.s, id = this.hero.id;
-      if (motion === 'volley') return this.chainVolley('dart', area.to, 4, scale, 0, true);
+      const carry = z.awake && id === 'beggar' && motion === 'rise' ? {} : null;
+      const origin = z.source === undefined ? null : s.team.find(m => m.index === z.source);
       if (z.foe) {
         const target = s.enemies.find(e => e.id === z.foe && live(e));
         if (target) area.to = pos(target);
       }
-      this.emit('chainHit', motion, { ...area }, this.h.index, z.step);
+      this.emit('chainHit', motion, { ...area }, this.h.index, z.step, {
+        awake: !!z.awake, side: z.side, origin: origin && pos(origin), active: this.h === s.team[s.active],
+      });
+      if (motion === 'volley') return this.chainVolley('dart', area.to, 4, scale, 0, { center: area.from || area.to, side: z.side || 1 });
       if (['ward', 'spring', 'lotus'].includes(motion)) {
         s.team.forEach((m, i) => {
           if (!live(m) || !contains(area, m)) return;
@@ -5847,12 +5896,18 @@
           if (d > 3) Object.assign(e, along(e, aim(e, area.to), Math.min(32, d - 3)));
           push(e, 0);
         }
-        if (movable && motion === 'rise' && !(e.airEnd > t)) {
+        if (movable && motion === 'rise' && (!(e.airEnd > t) || carry)) {
           e.airStart = t;
           e.airEnd = t + .64;
+          e.airForce = carry ? 1.24 : id === 'shaolin' ? 1.33 : id === 'spear' ? 1.14 : 1;
           e.wind = 0;
+          if (carry) carry[e.id] = { angle: aim(area.to, e), radius: dist(area.to, e) };
         }
-        if (motion === 'slam' && movable) e.stun = Math.max(e.stun, t + .4);
+        if (motion === 'slam' && movable) {
+          e.stun = Math.max(e.stun, t + .4);
+          // 落地重击的碎屑、飘字和击杀抛飞要从脚下开始。
+          if (e.airEnd > t) e.airEnd = t;
+        }
         if (motion === 'push' || motion === 'ward') displace(e, area.from || area.to, motion === 'push' ? 14 : 7);
         if (['root', 'lotus', 'snare', 'freeze'].includes(motion) && !e.boss) {
           e.root = Math.max(e.root, t + (motion === 'freeze' ? 1.8 : .62));
@@ -5863,8 +5918,12 @@
         if (id === 'emei' && motion !== 'spring') this.addLotusMark(e, 1);
         if (id === 'beggar') e.expose = Math.max(e.expose || 0, t + 3);
         if (id === 'spear') burn(e, 3, t, 2);
-        this.damage(e, scale, motion === 'cut' || motion === 'toxin', area.from || area.to, -1, false, { chain: motion });
-        if (motion === 'slam' && e.airEnd > t) e.airEnd = t;
+        this.damage(e, scale, motion === 'cut' || motion === 'toxin', area.from || area.to, -1, false,
+          { chain: motion, awake: z.awake });
+      }
+      if (carry) {
+        this.chainStrike('slam', { to: pos(area.to), radius: z.slamRadius }, 2.2, 15,
+          { awake: true, follow: z.follow, side: z.side, carry });
       }
     }
     petalRelay(area, linked) {
@@ -6181,9 +6240,9 @@
       h.ready = t + period;
     }
     shoot(type, from, e, scale, options = {}) {
-      const s = this.s, start = s.tick;
+      const s = this.s, start = s.tick + (options.launchDelay || 0);
       const flight = type === 'dart' || type === 'coin' ? 5 : type === 'petal' ? 7 : 6;
-      if (!options.hops || from === this.h) {
+      if (!options.launchDelay && (!options.hops || from === this.h)) {
         this.emit('launch', pos(from), options.via || pos(e), this.h.index, type);
       }
       // 子母连环镖：所有初次发出的投射物额外弹跳 +1 次！
@@ -6202,7 +6261,7 @@
         push(e, (from.x <= e.x ? 1 : -1) * (type === 'petal' ? 2.5 : type === 'sword' || type === 'star' ? 2.2 : 1.5));
       }
       const meta = { basic: !!shot.basic, extraShot: ['star', 'coin', 'orb'].includes(type) || !!shot.extraShot,
-        lightImpact: shot.lightImpact === true, chain: shot.chain ? 'bolt' : '' };
+        lightImpact: shot.lightImpact === true, chain: shot.chain ? 'bolt' : '', awake: !!shot.awake };
       if (type === 'sword') {
         if (shot.addMark || shot.cold) this.addSwordMark(e, 1);
         if (shot.thirdSword || shot.cold) this.shatter(point);
@@ -6275,6 +6334,7 @@
           const hopMul = this.relicCount('ricochet_pin') ? 1.15 : (type === 'dart' ? .7 : 1);
           this.shoot(type, e, next, scale * hopMul, {
             seen, hops: shot.hops - 1, bounced: true, bend: -shot.bend, detonate: shot.detonate,
+            chain: shot.chain, awake: shot.awake,
             mirror: shot.mirror, addLotus: shot.addLotus, pure: shot.pure, color: shot.color, extraShot: meta.extraShot,
           });
         }
@@ -6289,6 +6349,7 @@
           const ally = s.team.find(h => h.index === zone.follow);
           if (live(ally)) zone.area.to = pos(ally);
         }
+        if (zone.carry) this.carryWhirl(zone);
         if (zone.step >= zone.count || s.tick < zone.start + zone.step * zone.gap) continue;
         const owner = s.team.find(h => h.index === zone.by);
         if (zone.id === 'whirl' && !live(owner)) { zone.step = zone.count; continue; }
@@ -6304,10 +6365,12 @@
       const shots = s.shots;
       s.shots = [];
       for (const shot of shots) {
+        if (s.tick < shot.start) { s.shots.push(shot); continue; }
         let e = s.enemies.find(f => f.id === shot.target && live(f));
         if (!e) e = s.enemies.find(f => live(f) && !shot.seen.includes(f.id) && dist(f, shot.to) < 18);
         if (!e) continue;
         shot.target = e.id; shot.to = pos(e);
+        if (shot.launchDelay && s.tick === shot.start) this.emit('launch', shot.from, shot.to, shot.by, shot.type);
         if (s.tick < shot.end) {
           if (shot.via && !shot.viaFlashed && 2 * (s.tick - shot.start) >= shot.end - shot.start) {
             shot.viaFlashed = true;

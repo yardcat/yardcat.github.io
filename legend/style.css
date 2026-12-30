@@ -327,6 +327,15 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 #duo-flash .face, .pair .face { width: 2.56em; flex: none; border: var(--border); border-radius: 50%; }
 #duo-flash .face+.face, .pair .face+.face { margin-left: -.5em; }
 #duo-flash b { margin-left: .42em; font-size: 1.15em; letter-spacing: .1em; }
+#duo-flash.awakened {
+  background: linear-gradient(108deg,var(--link) 0 12%,#3a2630 32%,#1d1c2b 86%,#49333b);
+  color: #fff0cb; border-color: var(--link); box-shadow: 0 3px #382029,0 0 .68em var(--link);
+  animation: wake-name .22s ease-out;
+}
+@keyframes wake-name {
+  from { transform: translate(-56%,6%) rotate(-6deg) scale(.91); }
+  to { transform: translate(-50%) rotate(-3deg); }
+}
 #xp-fill { background: #75daf4; }
 #skills { right: max(2.1cqw,var(--right)); display: grid; justify-items: end; gap: .46em; }
 #breakthrough {
@@ -386,6 +395,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 }
 #chain-state.live { color: white; background: #13524b; border-color: #7cebd2; }
 #chain-state.quick { background: #7b301b; border-color: #ffdf5e; }
+#chain-state.awake { background: #312033; border-color: var(--hero); color: var(--hero); }
 #chain-state.live::after { content: ''; position: absolute; inset: auto auto 0 0; width: var(--left-time); height: 3px; background: #ffe57b; }
 #casts { gap: clamp(6px,.88cqw,18px); }
 .cast {
@@ -414,6 +424,13 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 .cast.aiming, #dash.aiming { z-index: 1; box-shadow: 0 0 0 3px #fff6bd,0 0 0 6px #067875; }
 .cast.next-cast:not(.aiming) { box-shadow: 0 0 0 2px #ffef8d,0 0 .9em .24em #ed792c,0 3px var(--ink); }
 .cast.next-cast:not(.aiming) .rank { color: #fff6b1; background: #8b3316; }
+.cast.awake { background: radial-gradient(ellipse at 42% 35%,#fffce8 4%,var(--hero) 62%,#58402a); }
+.cast.awake:not(.aiming) {
+  box-shadow: 0 0 0 2px #fff3bd,0 0 .78em .26em var(--hero),0 3px var(--ink);
+  animation: wake-ready .48s ease-out;
+}
+.cast.awake small { padding: .04em .24em; border-radius: .3em; background: #2e2030; color: #fff6c7; }
+@keyframes wake-ready { 0% { filter: brightness(1.62); } 100% { filter: brightness(1); } }
 .cast.aiming i, #dash.aiming i {
   position: absolute; inset: -36%; border: 2px solid #ebfffb; background: #21565740;
   box-shadow: 0 0 0 1.5px #116866; border-radius: 50%; pointer-events: none;

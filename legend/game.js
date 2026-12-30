@@ -152,6 +152,19 @@
         (a.inner===undefined||(!a.from&&!a.arc&&Number.isFinite(a.inner)&&a.inner>=0&&a.inner<a.radius));
       const memberIndex=i=>natural(i)&&s.team.some(h=>h.index===i);
       const owner=item=>memberIndex(item.by);
+      const validChain=z=>{
+        if(!CM.chainMotions.includes(z.motion) || z.foe!==undefined && !natural(z.foe)) return false;
+        if(z.born!==undefined && (!natural(z.born) || z.born>z.start)) return false;
+        if(z.source!==undefined && !memberIndex(z.source)) return false;
+        if(z.side!==undefined && Math.abs(z.side)!==1) return false;
+        if(z.awake && z.motion==='volley' && (!z.area.from || !z.side)) return false;
+        const whirl=heroes[z.by].id==='beggar' && z.awake;
+        if(whirl && z.motion==='rise' && !(z.side && Number.isFinite(z.slamRadius) && z.slamRadius>0)) return false;
+        if(z.carry===undefined) return true;
+        return whirl && z.motion==='slam' && z.start>z.born && z.side && z.carry &&
+          typeof z.carry==='object' && Object.values(z.carry).every(v=>v && Number.isFinite(v.radius) &&
+            v.radius>=0 && v.radius<=z.area.radius && Number.isFinite(v.angle));
+      };
       if (s.series && (![s.series.hits,s.series.until].every(natural) || !Number.isFinite(s.series.damage) || s.series.damage<0)) return null;
       if (s.bestHits!==undefined && !natural(s.bestHits)) return null;
       if (s.shots && !s.shots.every(p=>CM.shotTypes.includes(p.type) && owner(p) && natural(p.target) &&
@@ -162,7 +175,7 @@
         Number.isFinite(z.scale) && (!['wall','wheel','zenChain','rodWheel'].includes(z.id) || position(z.area.from)) &&
         (z.focusId===undefined || natural(z.focusId)) &&
         (z.follow===undefined || ['spring','chain'].includes(z.id) && memberIndex(z.follow)) &&
-        (z.id!=='chain' || (CM.chainMotions.includes(z.motion) && (z.foe===undefined || natural(z.foe)))) &&
+        (z.id==='chain' ? validChain(z) : z.carry===undefined) &&
         (z.id!=='wheel' || (z.seen.every(natural) && (!z.returnTo || position(z.returnTo)) &&
           (z.mistStart===undefined || natural(z.mistStart)))) &&
         (z.id!=='needles' || (Number.isFinite(z.area.angle) && Number.isFinite(z.area.arc))))) return null;
@@ -212,6 +225,7 @@
       if(!s.enemies.every(e=>natural(e.kind)&&foes[e.kind]&&natural(e.id)&&position(e)&&(!e.poison||s.team.some(h=>h.index===e.poisonBy))))return null;
       for (const e of s.enemies) {
         if (e.airEnd!==undefined && (!Number.isFinite(e.airEnd)||!Number.isFinite(e.airStart)||e.airEnd<0)) return null;
+        if (e.airForce!==undefined && !(Number.isFinite(e.airForce)&&e.airForce>0&&e.airForce<=2)) return null;
         if (e.pursuitLock!==undefined && (!Number.isFinite(e.pursuitLock) || e.pursuitLock<0)) return null;
         if (e.huntSealUntil!==undefined && (!Number.isFinite(e.huntSealUntil) || e.huntSealUntil<0)) return null;
         const moves=CM.chiefMoves[e.kind-5], m=e.intent;
@@ -298,6 +312,93 @@
     gain.gain.setValueAtTime(vol,t); gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
     src.connect(filt).connect(gain).connect(master); src.start(t); src.stop(t+dur+.03);
   }
+  // 连招分开处理起势与着力。起手可以落空，钟声、碎甲和震地的重音只在真正打中时触发。
+  function drawWeapon(id,final,quick) {
+    if(!sound)return;
+    const amp=final?1:quick?.79:.61;
+    if(quick) tone(1960,.088,{type:'sine',vol:.044,to:2840});
+    switch(id) {
+      case 'wudang':
+        noise(.19,{freq:1500,to:6200,q:1.8,vol:.11*amp});
+        tone(2150,.29,{type:'sine',to:1510,vol:.06*amp});
+        break;
+      case 'shaolin':
+        noise(.24,{freq:430,to:140,q:.6,vol:.17*amp});
+        tone(148,.26,{to:80,vol:.105*amp});
+        break;
+      case 'tang':
+        for(let j=0;j<3;j++)noise(.05,{freq:6600,to:2700,q:2.8,vol:.16*amp,delay:j*.031});
+        break;
+      case 'emei':
+        noise(.32,{freq:3500,to:850,q:2.1,vol:.084*amp});
+        tone(690,.31,{type:'sine',to:1020,vol:.06*amp});
+        break;
+      case 'beggar':
+        noise(.24,{freq:260,to:1250,q:1.14,vol:.15*amp});
+        tone(177,.116,{to:53,vol:.11*amp,delay:.044});
+        break;
+      case 'spear':
+        noise(.34,{freq:240,to:2700,q:.52,vol:.15*amp});
+        tone(95,.2,{to:230,type:'sawtooth',vol:.067*amp});
+        break;
+    }
+  }
+  function chainContact(hit) {
+    const {weapon,chain,awake,active}=hit;
+    const slam=chain==='slam', rise=chain==='rise';
+    // 同一片剑光扫过十个人只打一遍重拍；多段招式之间留得下更轻的下一拍。
+    if(!gate('contact-'+weapon+'-'+chain,weapon==='tang'?.054:.083))return;
+    const amp=active?1:.45;
+    let stop=0, shakePower=0, dx=hit.dx, dy=hit.dy;
+    switch(weapon) {
+      case 'wudang':
+        noise(slam?.23:.11,{freq:slam?5600:3600,to:650,q:1.36,vol:.14*amp});
+        tone(slam?125:1760,slam?.29:.14,{to:slam?47:960,vol:(slam?.16:.067)*amp});
+        if(slam) tone(2540,.35,{type:'sine',vol:.038*amp,to:1980,delay:.025});
+        stop=slam?43:chain==='cut'?17:10;
+        shakePower=slam?5.1:2.2;
+        break;
+      case 'shaolin':
+        tone(slam?98:140,slam?.31:.16,{to:37,vol:.2*amp});
+        noise(.17,{freq:810,to:96,q:.58,vol:.19*amp});
+        if(slam || chain==='ward') {
+          const ring=awake?.76:.38;
+          tone(314,ring,{type:'sine',to:296,vol:.091*amp});
+          tone(847,ring*.66,{type:'sine',to:814,vol:.04*amp,delay:.014});
+        }
+        stop=slam?(awake?56:42):rise?27:chain==='quake'?19:0;
+        shakePower=slam?6.4:rise?3.9:2.4;
+        break;
+      case 'tang':
+        noise(.065,{freq:5200,to:1160,q:1.7,vol:.127*amp});
+        tone(awake?2590:1840,.08,{to:830,type:'sine',vol:.053*amp});
+        stop=chain==='toxin'?14:0;
+        shakePower=chain==='bolt'?.86:1.65;
+        break;
+      case 'emei':
+        noise(.13,{freq:1950,to:640,q:1.32,vol:.073*amp});
+        tone(chain==='root'?480:930,.16,{type:'sine',to:chain==='root'?216:1250,vol:.047*amp});
+        shakePower=chain==='root'?1.18:0;
+        break;
+      case 'beggar':
+        tone(slam?121:173,.18,{vol:.19*amp,to:42});
+        noise(.11,{vol:.185*amp,freq:900,to:168,q:.68});
+        if(slam)noise(.16,{freq:480,to:84,delay:.052,vol:.17*amp});
+        stop=slam?46:chain==='push'?28:rise?19:0;
+        shakePower=slam?5.8:3.2;
+        break;
+      case 'spear':
+        noise(rise?.32:.18,{vol:.176*amp,freq:1270,to:103,q:.48});
+        tone(rise?228:137,.18,{type:'triangle',vol:.154*amp,to:47});
+        if(rise)noise(.21,{freq:2600,to:630,delay:.034,vol:.1*amp});
+        stop=rise?(awake?44:17):chain==='inferno'?28:0;
+        shakePower=rise&&awake?5.6:2.6;
+        break;
+    }
+    if (slam || rise) { dx=0; dy=slam?1:-1; }
+    if(active && shakePower)impactShake(shakePower,dx,dy);
+    if(active && stop)triggerHitstop(stop);
+  }
   function play(tag,a) {
     switch(tag) {
       case 'click': tone(600,.06,{vol:.04,to:420}); break;
@@ -329,14 +430,7 @@
         tone(140,.19,{vol:.13,to:56});
         tone(1670,.24,{vol:.065,to:1130,delay:.032});
         break;
-      case 'chain': if(gate('chain',.18)) {
-        const [low, high]=a.final?[220,880]:a.quick?[550,1100]:[370,740];
-        noise(.095,{vol:.082,freq:900,to:4200});
-        tone(low,.13,{vol:.056,to:high});
-        tone(high,.24,{vol:.044,type:'sine',delay:.044});
-        if(a.final) tone(110,.28,{vol:.14,to:43,delay:.052});
-      } break;
-      case 'impact': if(gate(a.counter || a.chain==='slam'?'accent':a.heavy?'heavy':'impact',a.heavy ? .075 : .056)) {
+      case 'impact': if(gate(a.counter?'accent':a.heavy?'heavy':'impact',a.heavy ? .075 : .056)) {
         const heavy=a.heavy, w=a.weapon;
         const blunt=w==='shaolin' || w==='beggar';
         const bladeW=w==='wudang' || w==='spear';
@@ -357,11 +451,8 @@
           noise(.075,{vol:heavy ? .13 : .07,freq:2100,to:320,q:.75});
           tone(540,.08,{vol:.045,type:'triangle',to:240});
         }
-        if (a.chain==='slam') {
-          tone(91,.26,{vol:.16,to:31,delay:.023});
-          noise(.16,{vol:.115,freq:560,to:110,delay:.032});
-        } else if(a.counter || a.chain==='rise') {
-          tone(a.counter?2100:440,.11,{vol:.067,to:a.counter?880:1360,delay:.012});
+        if(a.counter) {
+          tone(2100,.11,{vol:.067,to:880,delay:.012});
           noise(.08,{vol:.068,freq:1500,to:3400});
         }
       } break;
@@ -491,13 +582,14 @@
     lastHitstop=now;
     hitstop=Math.max(hitstop,ms/1000/Math.sqrt(speed));
   }
-  function flashArt(faces,name,color) {
+  function flashArt(faces,name,color,awake=false) {
     const flash=$('duo-flash');
     clearTimeout(flashId);
     flash.innerHTML=faces.map(face).join('')+'<b>'+name+'</b>';
     flash.style.setProperty('--link',color);
+    flash.classList.toggle('awakened',awake);
     flash.hidden=false;
-    flashId=setTimeout(()=>flash.hidden=true,1800);
+    flashId=setTimeout(()=>flash.hidden=true,awake?1120:1800);
   }
   function emit(type,...args) {
     switch(type) {
@@ -594,21 +686,35 @@
         const [point,index,title,final,quick]=args;
         const hero=heroes[index];
         if(index===run.s.team[run.s.active].index) {
-          play('chain',{final,quick});
-          if(final) flashArt([hero],'觉醒 · '+title,hero.color);
-          scene.add(run.time,'text',point,(quick?'快接 · ':'')+title,quick?'#fff48f':hero.color,'chain');
+          drawWeapon(hero.id,final,quick);
+          if(final) flashArt([hero],'觉醒 · '+title,hero.color,true);
+          else scene.add(run.time,'text',point,(quick?'快接 · ':'')+title,quick?'#fff48f':hero.color,'chain');
+        }
+        return scene.add(run.time,type,...args);
+      }
+      case 'chainHit': {
+        const [motion,,,,beat]=args;
+        if(beat.active && sound) {
+          if(motion==='lotus' || motion==='spring') {
+            tone(1270,.31,{type:'sine',vol:.052,to:1190});
+            noise(.19,{freq:2150,to:4500,vol:.052,q:1.8});
+          } else if(motion==='volley') {
+            noise(.15,{freq:1350,to:5200,vol:.09,q:1.43});
+          }
         }
         return scene.add(run.time,type,...args);
       }
       case 'impact': {
         const hit=args[1];
         if(hit.tickDamage && !hit.down) return scene.add(run.time,type,...args);
-        play('impact',hit);
+        if(hit.chain) chainContact(hit);
+        else play('impact',hit);
         if(hit.down && hit.boss) { impactShake(7.5,hit.dx,hit.dy); triggerHitstop(46); }
         else if(hit.down && hit.elite) { impactShake(4.8,hit.dx,hit.dy); triggerHitstop(34); }
-        else if(hit.counter || hit.chain==='slam') { impactShake(4.5,hit.dx,hit.dy); triggerHitstop(36); }
-        else if(hit.active && (hit.crit || hit.chain==='rise')) { impactShake(3.1,hit.dx,hit.dy); triggerHitstop(24); }
-        else if(hit.active && (hit.heavy || hit.down || hit.chain)) {
+        else if(hit.chain) return scene.add(run.time,type,...args);
+        else if(hit.counter) { impactShake(4.5,hit.dx,hit.dy); triggerHitstop(36); }
+        else if(hit.active && hit.crit) { impactShake(3.1,hit.dx,hit.dy); triggerHitstop(24); }
+        else if(hit.active && (hit.heavy || hit.down)) {
           impactShake(1.85,hit.dx,hit.dy);
           if (hit.heavy) triggerHitstop(14);
         }
@@ -992,14 +1098,16 @@
     $('party').querySelector('.hire')?.classList.toggle('poor',s.gold<run.fee);
     label('automatic',h.auto?'自动':'手动'); $('automatic').setAttribute('aria-pressed',String(h.auto));
     const follow=run.pursuitStep(), dash=$('dash'), pursuit=$('pursuit');
-    label('dash-label',follow?'追锋':'踏风');
+    const carrying=run.carriedWhirl();
+    label('dash-label',carrying?'带摔':follow?'追锋':'踏风');
     label('cd',follow ? follow+'/'+PURSUIT.followups : h.dashAt>t ? (h.dashAt-t).toFixed(1) : '');
-    dash.classList.toggle('pursuing',!!follow);
+    dash.classList.toggle('pursuing',!!(follow || carrying));
     dash.disabled=!run.canDash();
-    const pursuitLeft=follow ? (h.pursuit.until-t)/PURSUIT.window : 0;
-    pursuit.hidden=!run.canPursue(h) || (!follow && !s.enemies.some(e=>run.pursuitMark(e)));
-    pursuit.classList.toggle('charged',!!follow);
-    label('pursuit-label',follow ? '再踏风 · 穿过下一道剑印' : '踏风穿过剑印可追锋');
+    const pursuitLeft=carrying ? (carrying.start-s.tick)/(carrying.start-carrying.born) :
+      follow ? (h.pursuit.until-t)/PURSUIT.window : 0;
+    pursuit.hidden=!carrying && (!run.canPursue(h) || (!follow && !s.enemies.some(e=>run.pursuitMark(e))));
+    pursuit.classList.toggle('charged',!!(follow || carrying));
+    label('pursuit-label',carrying ? '踏风带摔 · 选落点' : follow ? '再踏风 · 穿过下一道剑印' : '踏风穿过剑印可追锋');
     pursuit.style.setProperty('--pursuit-left',percent(pursuitLeft));
     const parry=$('parry'), remaining=(h.parryReady-s.tick)*STEP;
     parry.disabled=!available;
@@ -1029,13 +1137,15 @@
     const chain=run.chainArt(), cue=run.chainCue(), combo=$('chain-state');
     const next=cue?.slot, final=next===3, ticksLeft=cue ? cue.until-s.tick : 0;
     const availableNext=cue && run.canCast(next) && !specs[next].backStep;
+    const wake=final ? CM.awakenings[run.hero.id] : null;
     const quick=availableNext && !final && run.isManual() && ticksLeft>=CM.CHAIN.window-CM.CHAIN.quick;
     combo.hidden=!h.hp;
     combo.classList.toggle('live',!!cue);
     combo.classList.toggle('quick',!!quick);
+    combo.classList.toggle('awake',!!(wake && availableNext));
     const route=chain ? chain.name+' · '+sequence(chain) : '技能树 · K';
     const nextHint=!availableNext ? final?'待蓄气':'待调息' : final ? '觉醒' : quick ? '快接' : '接招';
-    label('chain-state',cue ? nextHint+' '+castKeys[next]+' · '+specs[next].name+' '+(Math.ceil(ticksLeft*STEP*10)/10).toFixed(1)+'s' : route);
+    label('chain-state',cue ? nextHint+' '+castKeys[next]+' · '+(wake?.name || specs[next].name)+' '+(Math.ceil(ticksLeft*STEP*10)/10).toFixed(1)+'s' : route);
     if (cue) combo.style.setProperty('--left-time',percent(ticksLeft/(final?CM.CHAIN.awaken:CM.CHAIN.window)));
     $('skill-status').hidden=chip.hidden && focus.hidden && tide.hidden && mastery.hidden && combo.hidden;
     if (!focus.hidden) label('focus-qi','聚气 '+Math.ceil((h.focusEnd-s.tick)*STEP)+' 秒');
@@ -1050,9 +1160,11 @@
       const rk=el.querySelector('.rank');
       const rkText='Lv.'+spec.rank;
       if (rk.textContent!==rkText) rk.textContent=rkText;
-      const title=el.querySelector('small');
-      if (title.textContent!==spec.name) title.textContent=spec.name;
-      const help=castKeys[i]+' · '+spec.name+' '+rkText+'　'+skillInfo(run.hero.skills[i],spec);
+      const title=el.querySelector('small'), awakened=i===3 && wake && availableNext;
+      const skillName=awakened ? wake.name : spec.name;
+      el.classList.toggle('awake',!!awakened);
+      if (title.textContent!==skillName) title.textContent=skillName;
+      const help=castKeys[i]+' · '+(awakened ? wake.name+' · '+wake.tip+' ' : '')+spec.name+' '+rkText+'　'+skillInfo(run.hero.skills[i],spec);
       if (el.title!==help) {
         el.title=help;
         el.setAttribute('aria-label',help);
@@ -1085,7 +1197,7 @@
         const destination=run.dashTarget(null,aiming.stick);
         const mark=run.dashMark(run.h,destination);
         preview={destination,mark};
-        label('cast-hint',mark && run.canExecute(mark) ? '松手斩杀' : mark ? '松手追锋' : aiming.stick ? '松手踏风' : '踏风 · 拖动选择方向');
+        label('cast-hint',run.carriedWhirl() ? '松手带摔' : mark && run.canExecute(mark) ? '松手斩杀' : mark ? '松手追锋' : aiming.stick ? '松手踏风' : '踏风 · 拖动选择方向');
       } else {
         const skill=run.skillInfo(aiming.slot), areas=run.aimSkill(aiming.slot,aiming.stick,skill);
         const target=skill.focusIntro && skill.id!=='heal' ? run.focusEnemy(areas) : null;

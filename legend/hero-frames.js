@@ -70,13 +70,29 @@
     drawSword: [[0,0,0,0,21,5,-44,-18,7],[-16,-9,10,0,-8,17,146,-20,13],[-18,-8,11,1,-7,17,140,-22,13],
       [15,13,3,0,31,-1,-12,-21,15],[24,19,-2,4,32,-22,-57,-24,13],[9,10,1,2,24,-10,-76,-17,8]],
   };
+  // 觉醒按接触、转势、收势取姿。脚、袖口和武器拖尾仍从同一个肩腕位置求出。
+  const finishingForms = [
+    // 引剑上举，挥腕令剑坠落
+    [[-12,3,-4,13,12,-24,-109,-23,-4],[-6,5,-8,17,19,-25,-83,-24,9],[19,14,4,0,33,7,18,-24,-13]],
+    // 杖尾落地，沉胯撑住钟劲
+    [[-6,-4,-7,11,11,-23,-106,21,-4],[22,11,9,0,24,7,32,11,-6],[12,6,11,0,19,2,46,8,-12]],
+    // 交腕开匣，空中分向甩镖
+    [[-16,-3,1,12,-8,-13,-91,11,-10],[3,4,-7,19,27,-19,-42,-24,-16],[18,10,-3,10,34,4,16,-25,5]],
+    // 双袖托花，再由内向外推开
+    [[-7,-2,-1,3,7,-18,-64,-8,-19],[-8,1,-6,9,17,-24,-56,-18,-21],[7,8,-4,4,33,-9,-22,-25,-3]],
+    // 低身抄棍，拧腰回扫
+    [[16,6,8,0,24,11,41,-24,1],[-6,10,4,8,9,0,-76,-22,10],[-13,3,-1,12,-12,-7,-164,19,-2]],
+    // 前刺后抽回枪身，挑枪升焰
+    [[23,17,5,0,37,2,-4,-17,7],[-12,-5,7,6,-2,9,-18,17,2],[-10,5,-8,14,23,-22,-64,-21,10]],
+  ];
   const times = [0, .16, .26, CM.CONTACT, .46, .69, 1];
   function pose(index, phase, mode) {
     if (phase < 0 || phase >= 1) return forms[index][0];
     const seq = swordPoses[mode] || forms[index];
     let k = 0;
     while (phase > times[k+1]) k++;
-    const a = seq[k], b = seq[k+1] || seq[0];
+    const frame = n => mode === 'awaken' && n >= 3 && n <= 5 ? finishingForms[index][n-3] : seq[n] || seq[0];
+    const a = frame(k), b = frame(k+1);
     const t = (phase-times[k]) / (times[k+1]-times[k]);
     const mix = k === 2 ? t*t : t*t*(3-2*t);
     return a.map((v, i) => v + (b[i]-v)*mix);
@@ -115,7 +131,7 @@
   }
   function stance(i,phase,mode,stride,time,brace) {
     const frame=pose(i,phase,mode);
-    const release=mode==='ult'?beat(phase,.27,.5,.79):
+    const release=mode==='link'?beat(phase,.16,CM.CONTACT,.61):mode==='ult'?beat(phase,.27,.5,.79):
       mode==='guard' || mode==='skill' ? beat(phase,.19,.38,.85) : 0;
     const accent=mode==='guard'?guards[i]:releases[i];
     const dash=mode==='dash'?beat(phase,.16,CM.CONTACT,.63):0;
@@ -124,7 +140,8 @@
     const coil=beat(phase,.035,.17,.31);
     const [lean,dx,dip,knee,hx,hy,angle,ox,oy]=release
       ?frame.map((v,j)=>v+(accent[j]-v)*release):frame;
-    const hop=mode==='ult'?leaps[i]*beat(phase,.27,.46,.65):dash*8;
+    const hop=mode==='awaken'?leaps[i]*1.28*beat(phase,.23,.5,.85):
+      mode==='ult'?leaps[i]*beat(phase,.27,.46,.65):dash*8;
     const tilt=lean+Math.abs(stride)*9+dash*15-brace*11;
     const lift=dip-hop-Math.abs(stride)*4+Math.sin(time*3+i)*1.35+
       land*(mode==='swing'||swordPoses[mode]?2:6)+brace*5;
@@ -530,7 +547,7 @@
         }
         points.push(end);
         // 细刃心先亮，收招时外层尾迹先断成短段。
-        const boost = (1 + tier * .12) * (mode === 'ult' ? 1.65 : mode === 'skill' ? 1.26 : 1);
+        const boost = (1 + tier * .12) * (mode === 'awaken' ? 1.82 : mode === 'ult' ? 1.65 : mode === 'link' || mode === 'skill' ? 1.26 : 1);
         for (const [width, c] of [[11 * boost, '#35261f55'], [7.4 * boost, color + 'af'], [2.6 * boost, '#ffffff']]) {
           for (let j = 1; j < points.length; j++) {
             if (phase > .46 && j < 5 && j % 2 === 0) continue;
