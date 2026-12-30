@@ -112,8 +112,8 @@
     });
     // 窗景已画入主景，关灯只压暗窗内，避免又盖上一层灰雾。
     var outline = room.edge.concat([room.edge[0]]);
-    world.querySelector('.room-darkness').style.clipPath =
-      'polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ' + polygon(outline, 0, 0) + ')';
+    world.style.setProperty('--room-shadow-cut',
+      'polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ' + polygon(outline, 0, 0) + ')');
     place(world.querySelector('.fire-stage'), room.hearth);
     // 浮尘限制在炉膛和被沿之间，避免经过猫脸。转屏时沿用原来的运动相位。
     var dust = world.querySelector('.dust-motes');

@@ -528,6 +528,7 @@ describe('檐下安全屋（/house）', () => {
 
     for (const file of [
       'style.css', 'core.js', 'audio.js', 'art.js', 'cat.js', 'game.js',
+      'quilt.js', 'assets/cabin-quilt.webp',
       'assets/room-shell.webp', 'assets/cat-sprites.webp', 'assets/blanket-fg.webp',
       'assets/outside-snow.webp', 'assets/outside-rain.webp', 'assets/outside-morning.webp',
     ]) {

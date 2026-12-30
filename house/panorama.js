@@ -169,6 +169,7 @@
     var dirty = true;
     var warmup;
     var seamWidth, seamMask;
+    var quilt = global.CozyQuilt.create(camera, function () { dirty = true; });
     var faces = surfaces.map(function (surface, index) {
       var el = index ? createFace(camera, surface) : front;
       var img = el.firstElementChild;
@@ -178,12 +179,17 @@
 
     // 四面墙首尾相接，只按邻面的平均色调整边缘，不拷贝邻面的物件纹理。
     var walls = faces.slice(0, 4);
+    walls.forEach(function (wall) {
+      wall.edges = document.createElement('div');
+      wall.edges.className = 'wall-edges';
+      wall.el.appendChild(wall.edges);
+    });
     var joins = walls.map(function (left, index) {
       var right = walls[(index + 1) % walls.length];
       return {
         left: left, right: right,
-        leftEdge: createWallEdge(left.el, 'right'),
-        rightEdge: createWallEdge(right.el, 'left'),
+        leftEdge: createWallEdge(left.edges, 'right'),
+        rightEdge: createWallEdge(right.edges, 'left'),
         painted: false
       };
     });
@@ -237,6 +243,7 @@
       });
       faces.forEach(function (face, i) {
         var el = face.el, spec = face.spec;
+        if (i < walls.length) el.style.setProperty('--quilt-cut', global.CozyQuilt.mask(spec.name, room));
         var horizontal = spec.horizontal;
         var depth = horizontal ? halfHeight : radius;
         // 侧墙略微重叠，让茶桌和被褥能逐渐隐入相邻原画。正面维持原坐标，
@@ -249,6 +256,7 @@
           (horizontal ? overlap : 1) + ') translate(-50%, -50%)';
         if (!i) {
           face.src = room.src;
+          el.style.setProperty('--quilt-shadow-cut', global.CozyQuilt.mask('front', room, true));
           return;
         }
         el.style.width = room.width + 'px';
@@ -355,6 +363,7 @@
 
     function project() {
       var f = focal(view);
+      if (quilt) quilt.render(view, width, height, f, room);
       updateVisibility(f);
       if (!front.hidden) view.focus = focusPlane();
       var transform = 'translate(' + width / 2 + 'px,' + height / 2 + 'px) perspective(' + f + 'px)' +
