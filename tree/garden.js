@@ -23,7 +23,7 @@ import { createRiver } from './river.js?v=1.5.0';
 import { createMeadowTexture, plantVerge } from './meadow.js?v=1.1.0';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.23';
-import { createSurvival } from './garden-survival.js?v=2.7.4';
+import { createSurvival } from './garden-survival.js?v=2.8.0';
 import { createFarm } from './garden-farm.js?v=1.21.1';
 import { createFlowerPlacement } from './garden-flowers.js?v=1.2.4';
 import { createEstate } from './garden-estate.js?v=1.2.2';
@@ -798,7 +798,7 @@ const growthBook = createGardenGrowth(scene, document.querySelector('#growth-boo
   plantedAt: () => state?.plantedAt,
   isPreview: () => !document.querySelector('#debug-panel').hidden || !document.querySelector('#debug-reopen').hidden,
 });
-const survival = createSurvival(scene, {
+const survival = createSurvival({
   treasure: () => treasure, shasha: shashaPerformance, guard, critters, groundDepth, announce: growthBook.announce,
   openBook: (target, sub) => growthBook.open(target, sub),
   onRerender: () => growthBook.refreshSurvivalView(),

@@ -8,6 +8,11 @@
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
   function wrap(angle) { return angle - TURN * Math.round(angle / TURN); }
 
+  function smoothstep(value) {
+    var t = clamp(value, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
   // 四面墙各用一张完整原画，顶面和床面共用方形原画。热区直接用原画像素。
   // 顶点的三个二进制位依次表示右、下、后，供视野裁切使用。
   var surfaces = [
@@ -77,6 +82,85 @@
     });
   }
 
+  function createWallEdge(wall, side) {
+    var edge = document.createElement('canvas');
+    edge.className = 'wall-edge wall-edge-' + side;
+    edge.setAttribute('aria-hidden', 'true');
+    edge.hidden = true;
+    wall.appendChild(edge);
+    return edge;
+  }
+
+  function createJoinMask(width, height) {
+    var mask = { width: Math.ceil(width / 3), height: Math.ceil(height / 3) };
+    var alpha = new Uint8Array(mask.width * mask.height);
+    for (var y = 0; y < mask.height; y++) {
+      // 屋顶和被面各留较宽过渡，家具所在的中段只混合很窄的一带。
+      var v = y / (mask.height - 1);
+      var reach = 0.28 + 0.24 * (1 - smoothstep(v / 0.25)) + 0.72 * smoothstep((v - 0.56) / 0.25);
+      for (var x = 0; x < mask.width; x++) {
+        var amount = 1 - smoothstep(x / ((mask.width - 1) * reach));
+        alpha[y * mask.width + x] = Math.round(128 * amount);
+      }
+    }
+    mask.alpha = alpha;
+    return mask;
+  }
+
+  function readWallEdge(edge, img, side, mask, stripWidth) {
+    edge.width = mask.width;
+    edge.height = mask.height;
+    var ctx = edge.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    var sx = 0;
+    if (side === 'right') {
+      // 两边均从墙角向内取样，便于按同一高度比较颜色。
+      ctx.translate(edge.width, 0);
+      ctx.scale(-1, 1);
+      sx = img.naturalWidth - stripWidth;
+    }
+    ctx.drawImage(img, sx, 0, stripWidth, img.naturalHeight, 0, 0, edge.width, edge.height);
+    ctx.resetTransform();
+    var pixels = ctx.getImageData(0, 0, edge.width, edge.height);
+    var colors = new Float32Array(edge.height * 3);
+    for (var y = 0; y < edge.height; y++) {
+      // 比较小区域的平均色，避免把木纹、布纹或花瓶边缘复制到邻墙。
+      for (var row = Math.max(0, y - 3); row <= Math.min(edge.height - 1, y + 3); row++) {
+        var weight = 4 - Math.abs(row - y);
+        var offset = row * edge.width * 4;
+        for (var channel = 0; channel < 3; channel++) {
+          colors[y * 3 + channel] += (pixels.data[offset + channel] * 2 +
+            pixels.data[offset + 4 + channel]) * weight;
+        }
+      }
+      var missingTop = Math.max(0, 3 - y);
+      var missingBottom = Math.max(0, y + 4 - edge.height);
+      var weightSum = 16 - missingTop * (missingTop + 1) / 2 - missingBottom * (missingBottom + 1) / 2;
+      for (var channel = 0; channel < 3; channel++) colors[y * 3 + channel] /= 3 * weightSum;
+    }
+    return { pixels: pixels, colors: colors };
+  }
+
+  function paintWallEdge(edge, own, other, mask) {
+    var data = own.pixels.data;
+    for (var y = 0; y < edge.height; y++) {
+      var rgb = y * 3;
+      var red = other.colors[rgb] - own.colors[rgb];
+      var green = other.colors[rgb + 1] - own.colors[rgb + 1];
+      var blue = other.colors[rgb + 2] - own.colors[rgb + 2];
+      for (var x = 0; x < edge.width; x++) {
+        var idx = y * edge.width + x;
+        var pixel = idx * 4;
+        data[pixel] += red;
+        data[pixel + 1] += green;
+        data[pixel + 2] += blue;
+        data[pixel + 3] = mask.alpha[idx];
+      }
+    }
+    edge.getContext('2d').putImageData(own.pixels, 0, 0);
+    edge.hidden = false;
+  }
+
   function createPanorama(camera, front, resetButton, hint) {
     var room;
     var width, height, radius, halfHeight;
@@ -84,15 +168,51 @@
     var view = Object.assign({}, target);
     var dirty = true;
     var warmup;
+    var seamWidth, seamMask;
     var faces = surfaces.map(function (surface, index) {
       var el = index ? createFace(camera, surface) : front;
-      addDepthLayer(el, el.firstElementChild);
-      return { spec: surface, el: el };
+      var img = el.firstElementChild;
+      addDepthLayer(el, img);
+      return { spec: surface, el: el, img: img };
     });
 
+    // 四面墙首尾相接，只按邻面的平均色调整边缘，不拷贝邻面的物件纹理。
+    var walls = faces.slice(0, 4);
+    var joins = walls.map(function (left, index) {
+      var right = walls[(index + 1) % walls.length];
+      return {
+        left: left, right: right,
+        leftEdge: createWallEdge(left.el, 'right'),
+        rightEdge: createWallEdge(right.el, 'left'),
+        painted: false
+      };
+    });
+
+    function paintReadyJoins() {
+      if (!seamMask) return;
+      joins.forEach(function (join) {
+        if (join.painted) return;
+        var left = join.left.img, right = join.right.img;
+        if (!left.complete || !right.complete || !left.naturalWidth || !right.naturalWidth ||
+            left.getAttribute('src') !== join.left.src || right.getAttribute('src') !== join.right.src) return;
+        join.painted = true;
+        try {
+          var leftColors = readWallEdge(join.leftEdge, left, 'right', seamMask, seamWidth);
+          var rightColors = readWallEdge(join.rightEdge, right, 'left', seamMask, seamWidth);
+          paintWallEdge(join.leftEdge, leftColors, rightColors, seamMask);
+          paintWallEdge(join.rightEdge, rightColors, leftColors, seamMask);
+        } catch (error) {
+          // file:// 打开时部分浏览器禁止读取图片像素，墙面仍可直接显示。
+          if (error.name !== 'SecurityError') throw error;
+        }
+      });
+    }
+    walls.forEach(function (wall) { wall.img.addEventListener('load', paintReadyJoins); });
+
     function load(face, background) {
-      if (!face.src) return;
-      var img = face.el.firstElementChild;
+      // 正面由 room.js 装载，这里只负责其余五个方向。
+      if (face.el === front || !face.src) return;
+      var img = face.img;
       if (img.getAttribute('src') !== face.src) {
         img.fetchPriority = background ? 'low' : 'auto';
         img.src = face.src;
@@ -107,23 +227,35 @@
       // 相邻面向内多覆盖一个像素，避免斜看屋角时露出背景细缝。
       radius = room.width / 2 - 0.8;
       halfHeight = room.height / 2 - 0.8;
+      // 同一机位只生成一次遮罩。拖动只更新透视，不重新处理原画像素。
+      seamWidth = Math.round(room.width * (room.tv ? 0.075 : 0.118));
+      seamMask = createJoinMask(seamWidth, room.height);
+      camera.style.setProperty('--wall-edge-width', (seamWidth / room.width * 100) + '%');
+      joins.forEach(function (join) {
+        join.painted = false;
+        join.leftEdge.hidden = join.rightEdge.hidden = true;
+      });
       faces.forEach(function (face, i) {
         var el = face.el, spec = face.spec;
         var horizontal = spec.horizontal;
         var depth = horizontal ? halfHeight : radius;
-        // 侧墙在相邻的原画上留一段重叠区域，横屏收窄它，避开窗边电视。
-        var overlap = horizontal ? (spec.name === 'duvet' ? 1.22 : 1.09) : (i ? (room.tv ? 1.048 : 1.12) : 1);
+        // 侧墙略微重叠，让茶桌和被褥能逐渐隐入相邻原画。正面维持原坐标，
+        // 窗户、猫和炉火的投影仍跟随 room.js 的标注。
+        var overlap = horizontal ? (spec.name === 'duvet' ? 1.22 : 1.09) : (i ? (room.tv ? 1.09 : 1.13) : 1);
         var lateral = spec.name === 'music' || spec.name === 'reading';
         face.rx = radius * (lateral ? 1 : overlap);
         face.rz = radius * (lateral || horizontal ? overlap : 1);
         face.placement = spec.rotation + ' translateZ(-' + depth + 'px) scale(' + overlap + ',' +
           (horizontal ? overlap : 1) + ') translate(-50%, -50%)';
-        if (!i) return;
+        if (!i) {
+          face.src = room.src;
+          return;
+        }
         el.style.width = room.width + 'px';
         el.style.height = (horizontal ? room.width : room.height) + 'px';
         var suffix = room.tv && !horizontal ? '-wide' : '';
         face.src = 'assets/cabin-' + spec.name + suffix + '.webp?v=5.1.0';
-        if (face.src !== el.firstElementChild.getAttribute('src')) el.classList.remove('ready');
+        if (face.src !== face.img.getAttribute('src')) el.classList.remove('ready');
         spec.actions.forEach(function (action, j) {
           var rect = room.tv && action[3] ? action[3] : action[2];
           var w = horizontal ? 1254 : room.width;
@@ -135,6 +267,7 @@
           style.height = rect[3] / h * 100 + '%';
         });
       });
+      paintReadyJoins();
 
       // 正面先下载。手指转向尚未预取的方向时，直接请求当前可见面。
       clearTimeout(warmup);

@@ -14,14 +14,14 @@
   <link rel="icon" href="data:,">
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
-  <link rel="stylesheet" href="./style.css?v=3.58.0">
-  <link rel="stylesheet" href="./growth.css?v=2.30.0">
-  <script type="module" src="./garden.js?v=3.90.0"></script>
+  <link rel="stylesheet" href="./style.css?v=3.58.1">
+  <link rel="stylesheet" href="./growth.css?v=2.31.0">
+  <script type="module" src="./garden.js?v=3.91.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.90.0" hidden>v3.90.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.91.0" hidden>v3.91.0</span>
     </header>
 
     <div class="garden-layout">
@@ -529,7 +529,7 @@
               <path d="M-29 4-23 6M-15 8l1 3M20 6l-1 3" stroke="#98754f" stroke-width="1.4" opacity=".76"/>
             </g>
           </defs>
-          <g id="yard-house-path" style="display:none">
+          <g id="yard-house-path">
             <use href="#yard-paver" transform="translate(398 16) scale(.46)"/>
             <use href="#yard-paver" transform="translate(412 32) rotate(7) scale(.51)"/>
             <use href="#yard-paver" transform="translate(438 49) rotate(-6) scale(.55)"/>
@@ -1489,12 +1489,6 @@
 
   <dialog id="entertainment-pusher" class="ent-doll-dialog ent-pusher-dialog" aria-label="3D 推筹码">
     <button type="button" id="entertainment-close-pusher" class="ent-doll-close" aria-label="返回小院娱乐" title="返回小院娱乐" autofocus>×</button>
-  </dialog>
-
-  <dialog id="shasha-house-dialog" class="sv-dialog house-dialog" aria-label="沙沙的小房子">
-    <button type="button" id="house-close" aria-label="关闭小房子">×</button>
-    <div id="house-body" class="house-dialog-body"></div>
-    <p id="house-status" class="sv-status" role="status" aria-atomic="true"></p>
   </dialog>
 
   <dialog id="liu-dialog" class="sv-dialog" aria-label="柳随风战备与防卫">

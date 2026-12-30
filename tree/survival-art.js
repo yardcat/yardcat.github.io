@@ -1,4 +1,4 @@
-// 河畔小屋的内外景和家具、院里的防御塔与猛兽。
+// 河畔小屋外景和院里的防御塔、猛兽。
 let svSeq = 0;
 
 const path = (d, fill, w = 0, s = '#6c4d39', extra = '') =>
@@ -7,8 +7,6 @@ const oval = (cx, cy, rx, ry, fill, extra = '') =>
   `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
 const rect = (x, y, w, h, rx, fill, extra = '') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
-const line = (d, s, w = 1.5, extra = '') =>
-  `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra ? ' ' + extra : ''}/>`;
 const grad = (id, stops, x1 = 0, y1 = 0, x2 = 0, y2 = 1) =>
   `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">`
   + stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')
@@ -28,7 +26,7 @@ const svgEl = (viewBox, content, cls = '') => {
   return svg;
 };
 
-// 院中缩略图和外观近景用同一份轮廓，分级屋顶和积雪也共用坐标。
+// 院中小屋和建造卡片共用同一份外观轮廓。
 const sill = 'M69 534 296 585 566 490 724 526 838 486';
 const plan = sill + ' 452 399Z';
 const facade = 'M69 535V373L37 377Q28 376 31 368L160 258 582 128 657 227 662 228V179L657 177V154L685 145 720 151V176L711 180V246L794 261 860 339 856 345 837 340V488L724 528 566 492 296 587Z';
@@ -36,7 +34,7 @@ const foundation = sill + 'V512L724 552 607 527 522 558 485 547 296 612 69 560Z'
 const frontArt = new URL('./yard-art/house-small.webp?v=1', import.meta.url).href;
 
 function cottage(p, art) {
-  // 卡片、院子和全屏小屋可能同时存在，每一份都有自己的 SVG 引用。
+  // 院中小屋和建造卡片可同时显示，各自使用独立的 SVG 引用。
   return `
     <defs>
       <image id="${p}atlas" href="${art}" width="987" height="1593" preserveAspectRatio="none"/>
@@ -80,144 +78,6 @@ export function houseSvg(level = 1) {
   const svg = svgEl('16 108 862 530', cottage('sh' + ++svSeq + '-', frontArt), 'house-art');
   svg.dataset.level = level;
   return svg;
-}
-
-export function addHouseFacade(drawing, atlas) {
-  const shell = svgEl(drawing.getAttribute('viewBox'), cottage('hr-', atlas));
-  shell.querySelector('.hr-facade').before(drawing.querySelector('#hr-inside'));
-  drawing.append(...shell.childNodes);
-}
-
-// 装扮栏和合成台用小图，只有进屋时才加载整张河景。
-export function furnitureSvg(id, cls = '') {
-  const p = `fn${++svSeq}_`;
-  let vb = '0 0 120 120';
-  let defs = '';
-  let body = '';
-
-  if (id === 'furn-painting') {
-    vb = '0 0 120 96';
-    defs = grad(p + 'sk', [[0, '#222f5d'], [.65, '#47568e'], [1, '#847ca8']]);
-    body = `<g transform="skewY(-14.8) translate(0 18)">`
-      + rect(10, 12, 100, 74, 5, '#3d281a24')
-      + rect(6, 6, 104, 76, 5, '#b88454', 'stroke="#785130" stroke-width="2.4"')
-      + rect(14, 14, 88, 60, 3, `url(#${p}sk)`)
-      + oval(78, 31, 9, 9, '#fff2b0')
-      + path('M14 60Q38 40 62 55T102 52V74H14Z', '#2d3f61')
-      + path('M14 66Q46 53 74 64T102 62V74H14Z', '#4d658a')
-      + star(36, 28, .8) + star(52, 40, .5) + star(64, 24, .45)
-      + '</g>';
-  } else if (id === 'furn-window') {
-    vb = '0 0 120 128';
-    defs = grad(p + 'sky', [[0, '#9bd4f7'], [1, '#e1f4ff']]);
-    body = `<g transform="skewY(21.4) translate(0 -20)">`
-      + rect(16, 14, 88, 96, 42, '#f5ece0', 'stroke="#9c826e" stroke-width="2.4"')
-      + rect(24, 22, 72, 80, 34, `url(#${p}sky)`)
-      + path('M24 62A34 34 0 0 1 96 62Z', '#ffd679', 0, '', 'opacity=".58"')
-      + path('M60 22V102M24 62H96', 'none', 4, '#f5ece0')
-      + rect(12, 102, 96, 11, 4, '#d9b594', 'stroke="#8c6748" stroke-width="1.5"')
-      + path('M34 102 38 90H50L54 102Z', '#c9724f')
-      + oval(44, 80, 9, 7, '#6fa55d') + oval(44, 76, 3.2, 3.2, '#ffe88c')
-      + '</g>';
-  } else if (id === 'furn-shelf') {
-    vb = '0 0 130 156';
-    body = oval(65, 144, 52, 10, '#3f281432')
-      + `<g transform="skewY(18) translate(0 -18)">`
-      + path('M18 14H98V136H18Z', '#f6efe4', 1.8, '#b09a86')
-      + path('M98 14L114 8V130L98 136Z', '#dfd2c0', 1.4, '#b09a86')
-      + rect(26, 24, 64, 28, 3, '#cfc0ad')
-      + rect(26, 60, 64, 28, 3, '#cfc0ad')
-      + rect(26, 96, 64, 28, 3, '#cfc0ad')
-      + rect(32, 30, 8, 22, 1.4, '#e8786e') + rect(42, 28, 9, 24, 1.4, '#f2c155')
-      + rect(53, 32, 8, 20, 1.4, '#7eb890') + rect(64, 29, 10, 23, 1.4, '#739cd4')
-      + rect(32, 66, 9, 22, 1.4, '#c48fd1') + rect(44, 68, 8, 20, 1.4, '#f0945d')
-      + rect(56, 65, 11, 23, 1.4, '#86bed9')
-      + rect(30, 102, 26, 20, 3, '#d9b584') + rect(62, 102, 24, 20, 3, '#d9b584')
-      + '</g>';
-  } else if (id === 'furn-hearth') {
-    vb = '0 0 140 150';
-    defs = grad(p + 'br', [[0, '#c87c64'], [1, '#985442']])
-      + rGrad(p + 'fr', [[0, '#fff7bd'], [.45, '#ffaa44'], [1, '#d94d26', 0]]);
-    body = oval(68, 136, 56, 12, '#3a221238')
-      + `<g transform="skewY(18) translate(0 -20)">`
-      + path('M18 30H102V132H18Z', `url(#${p}br)`, 1.8, '#783f30')
-      + path('M102 30L122 22V124L102 132Z', '#7f4435', 1.4, '#633326')
-      + path('M10 22H108L128 14H30Z', '#e9d8c4', 1.6, '#9c7d64')
-      + rect(10, 22, 98, 10, 3, '#b88b68', 'stroke="#78543a" stroke-width="1.4"')
-      + path('M34 130V84a26 26 0 0 1 52 0v46Z', '#3a2622')
-      + oval(60, 110, 22, 18, `url(#${p}fr)`, 'class="hearth-flame"')
-      + path('M46 126Q50 100 60 112Q64 90 73 110Q78 118 72 126Z', '#ff9933', 0, '', 'class="hearth-flame"')
-      + path('M52 126Q56 110 60 116Q65 106 68 126Z', '#ffe87c', 0, '', 'class="hearth-flame"')
-      + rect(28, 6, 8, 16, 2, '#fff7dc') + oval(32, 3, 2.2, 3.6, '#ffcc55')
-      + '</g>';
-  } else if (id === 'furn-rug') {
-    vb = '0 0 280 120';
-    body = `<g transform="rotate(-14 140 60)">`
-      + oval(140, 62, 124, 42, '#4c753b', 'stroke="#8c6f32" stroke-width="3"')
-      + oval(140, 62, 98, 32, '#f5eee4', 'stroke="#e7c964" stroke-width="2" stroke-dasharray="9 6"')
-      + oval(140, 62, 64, 20, '#93a554')
-      + oval(140, 62, 28, 9, '#fff9f2')
-      + '</g>';
-  } else if (id === 'furn-bed') {
-    vb = '0 0 190 132';
-    defs = grad(p + 'qt', [[0, '#c0cb71'], [1, '#90a04b']]);
-    body = oval(95, 112, 82, 18, '#3d241232')
-      + `<g transform="skewY(-14) translate(0 18)">`
-      + rect(18, 22, 146, 48, 10, '#a6744c', 'stroke="#704a2e" stroke-width="1.8"')
-      + rect(28, 32, 52, 24, 10, '#fffaf0', 'stroke="#e0d3be" stroke-width="1.4"')
-      + rect(96, 32, 52, 24, 10, '#fffaf0', 'stroke="#e0d3be" stroke-width="1.4"')
-      + rect(20, 48, 142, 48, 10, `url(#${p}qt)`, 'stroke="#728346" stroke-width="1.6"')
-      + path('M20 62Q56 54 92 62T162 62', 'none', 3, '#fff0e6', 'opacity=".82"')
-      + rect(18, 86, 146, 14, 5, '#966540', 'stroke="#664227" stroke-width="1.6"')
-      + '</g>';
-  } else if (id === 'furn-sofa') {
-    vb = '0 0 182 118';
-    defs = grad(p + 'sf', [[0, '#fffbf4'], [1, '#efe2cc']]);
-    body = oval(90, 102, 76, 14, '#3d241230')
-      + `<g transform="skewY(-10) translate(0 12)">`
-      + path('M22 66Q16 26 48 26Q64 10 88 20Q112 10 128 26Q160 26 154 66Z', `url(#${p}sf)`, 1.8, '#c9b498')
-      + rect(14, 52, 24, 40, 11, '#f5ead6', 'stroke="#c9b498" stroke-width="1.6"')
-      + rect(138, 52, 24, 40, 11, '#f5ead6', 'stroke="#c9b498" stroke-width="1.6"')
-      + rect(30, 54, 116, 34, 11, '#fff7ea', 'stroke="#c9b498" stroke-width="1.6"')
-      + rect(40, 40, 26, 22, 8, '#afb95f', 'transform="rotate(-8 53 51)" stroke="#778e46" stroke-width="1.2"')
-      + rect(110, 40, 26, 22, 8, '#a8c8b6', 'transform="rotate(8 123 51)" stroke="#7b9e8b" stroke-width="1.2"')
-      + '</g>';
-  } else if (id === 'furn-lamp') {
-    vb = '0 0 88 156';
-    defs = rGrad(p + 'gl', [[0, '#fff7c4', .95], [.55, '#ffd773', .4], [1, '#ffd773', 0]]);
-    body = oval(44, 148, 22, 6, '#3b241232')
-      + oval(44, 48, 42, 42, `url(#${p}gl)`, 'class="lamp-glow"')
-      + rect(41, 56, 6, 88, 3, '#b88c4a')
-      + oval(44, 144, 20, 6.5, '#9c7238')
-      + path('M16 56 26 24H62L72 56Z', '#ffe7a6', 1.8, '#c79c52')
-      + line('M34 24 30 56M44 24V56M54 24 58 56', '#e0b86c', 1.3);
-  } else {
-    // 合成台和布置栏共用圆桌缩略图。
-    vb = '0 0 176 128';
-    body = oval(88, 108, 72, 16, '#3a221232')
-      // 后侧小椅
-      + rect(60, 26, 30, 24, 5, '#fffaf2', 'stroke="#c9b8a4" stroke-width="1.6"')
-      + rect(58, 48, 34, 8, 3, '#f2e8da', 'stroke="#c9b8a4" stroke-width="1.4"')
-      // 左侧小椅
-      + rect(20, 48, 24, 34, 5, '#fffaf2', 'stroke="#c9b8a4" stroke-width="1.6"')
-      + rect(24, 72, 28, 10, 4, '#f2e8da', 'stroke="#c9b8a4" stroke-width="1.4"')
-      + rect(24, 82, 6, 22, 2, '#d8c9b5') + rect(44, 82, 6, 22, 2, '#d8c9b5')
-      // 右侧小椅
-      + rect(130, 52, 24, 34, 5, '#fffaf2', 'stroke="#c9b8a4" stroke-width="1.6"')
-      + rect(122, 74, 28, 10, 4, '#f2e8da', 'stroke="#c9b8a4" stroke-width="1.4"')
-      + rect(126, 84, 6, 22, 2, '#d8c9b5') + rect(144, 84, 6, 22, 2, '#d8c9b5')
-      // 中心圆木桌（暖白桌面 + 立体桌柱）
-      + rect(78, 66, 20, 38, 4, '#e5d6c2', 'stroke="#bfa98e" stroke-width="1.4"')
-      + oval(88, 104, 28, 8, '#d4c1aa')
-      + path('M46 60Q88 38 130 60Q88 84 46 60Z', '#fffcf7', 2, '#cbb8a1')
-      + path('M46 60Q88 84 130 60V68Q88 92 46 68Z', '#e9dccc', 1.4, '#cbb8a1')
-      // 桌面小点心与花茶
-      + oval(82, 54, 9, 7, '#f7d89a', 'stroke="#c99c52" stroke-width="1.1"')
-      + oval(98, 58, 6, 5, '#fff6eb', 'stroke="#c9b498" stroke-width="1"')
-      + oval(70, 62, 5, 4, '#b8d4be', 'stroke="#7fa389" stroke-width="1"');
-  }
-
-  return svgEl(vb, `<defs>${defs}</defs>${body}`, cls);
 }
 
 export function towerSvg(id) {

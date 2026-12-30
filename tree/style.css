@@ -558,8 +558,7 @@ h1 { margin-top: .35rem; font: 600 clamp(2.2rem, 5vw, 3.4rem)/1.1 var(--serif); 
   pointer-events: none;
   filter: brightness(calc(1 - var(--night, 0) * .32));
 }
-.scene[data-snow] .yard-stone-path,
-.house-iso-viewport[data-season="winter"] .hr-stones { --stone-face: #edf4f9; --stone-edge: #abb9c8; }
+.scene[data-snow] .yard-stone-path { --stone-face: #edf4f9; --stone-edge: #abb9c8; }
 .wild-sprig {
   --flower-a: #ffa6bd;
   --flower-b: #fff3dc;
