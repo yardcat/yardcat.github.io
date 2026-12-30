@@ -120,6 +120,8 @@ const SURVIVAL_ASSETS = new Set([
 const HOUSE_ASSETS = new Set([
   '/house', '/house/', '/house/index.html', '/house/style.css',
   '/house/core.js', '/house/audio.js', '/house/art.js', '/house/cat.js', '/house/game.js',
+  '/house/room.js', '/house/assets/cabin-bedside.webp', '/house/assets/cabin-wide.webp',
+  '/house/assets/cat-poses.webp', '/house/assets/lake-seasons.webp', '/house/assets/knit.webp',
   '/house/assets/room-shell.webp', '/house/assets/cat-sprites.webp', '/house/assets/blanket-fg.webp',
   '/house/assets/outside-snow.webp', '/house/assets/outside-rain.webp', '/house/assets/outside-morning.webp',
 ]);

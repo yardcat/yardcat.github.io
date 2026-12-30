@@ -1,32 +1,33 @@
-/* 檐下 · 写实狸花猫行为状态机与多位置精灵动画 */
+/* 檐下 · 狸花猫的姿态与落点 */
 (function (global) {
   'use strict';
 
-  // 精灵图 3x2 网格坐标（对应 cat-sprites.webp: 0=sleep, 1=wake, 2=watch, 3=paw, 4=petted, 5=scared）
+  // 六个姿态在原画中的边界不同，按脚底定位，伸懒腰时不会悬空。
+  var FRAMES = {
+    sleep: [6, 45, 552, 329],
+    wake: [559, 0, 563, 413],
+    watch: [93, 414, 395, 511],
+    paw: [579, 416, 506, 509],
+    cozy: [25, 941, 522, 400],
+    scared: [567, 948, 548, 391]
+  };
   var POSE_MAP = {
-    sleep: { col: 0, row: 0, anim: 'cat-anim-sleep', label: '在安稳打盹' },
-    wake: { col: 1, row: 0, anim: 'cat-anim-wake', label: '刚睡醒伸个大懒腰' },
-    watch_rain: { col: 2, row: 0, anim: 'cat-anim-rain', label: '蹲在巨幕窗台看窗外风景' },
-    watch_snow: { col: 0, row: 1, anim: 'cat-anim-snow', label: '在窗台伸爪扑窗外飘雪' },
-    warm_fire: { col: 0, row: 0, anim: 'cat-anim-fire', label: '在毛石壁炉旁蜷成一团烤火' },
-    cozy_bed: { col: 1, row: 1, anim: 'cat-anim-cozy', label: '钻到床尾毛毯边撒娇' },
-    petted: { col: 1, row: 1, anim: 'cat-anim-pet', label: '眯起眼睛呼噜呼噜' },
-    scared: { col: 2, row: 1, anim: 'cat-anim-scared', label: '被雷声吓了一跳，躲到床上' }
+    sleep: { frame: 'sleep', anim: 'sleep', label: '在安稳打盹' },
+    wake: { frame: 'wake', anim: 'wake', label: '刚醒，伸了个懒腰' },
+    watch_rain: { frame: 'watch', anim: 'rain', label: '坐在窗台看风景' },
+    watch_snow: { frame: 'paw', anim: 'snow', label: '在窗台伸爪扑雪' },
+    warm_fire: { frame: 'sleep', anim: 'fire', label: '蜷在壁炉旁烤火' },
+    cozy_bed: { frame: 'cozy', anim: 'cozy', label: '在被窝里撒娇' },
+    petted: { frame: 'cozy', anim: 'pet', label: '眯起眼睛打呼噜' },
+    scared: { frame: 'scared', anim: 'scared', label: '被雷声吓了一跳，躲到了床上' }
   };
-
-  // 1600x900 巨幕全景安全屋中写实狸花猫的 4 个精准站位（避开底部悬浮控制栏）
-  var SPOTS = {
-    bed: { x: 938, y: 526, w: 176, flip: false },
-    window: { x: 526, y: 526, w: 146, flip: false },
-    fire: { x: 256, y: 636, w: 158, flip: true },
-    rug: { x: 640, y: 650, w: 164, flip: false }
-  };
-
   function CozyCat(el, opts) {
     this.el = el;
-    this.flipEl = el.querySelector('.cat-flip');
     this.spriteEl = el.querySelector('.cat-sprite');
-    this.zzzEl = el.querySelector('.cat-zzz');
+    this.spots = opts.spots;
+    this.sheet = new Image();
+    this.sheet.onload = this.applyVisual.bind(this);
+    this.sheet.src = 'assets/cat-poses.webp?v=5.0.0';
     this.purrEl = el.querySelector('.cat-purr');
     this.opts = opts || {};
 
@@ -42,15 +43,13 @@
 
   CozyCat.prototype.setInitial = function (catState, catSpot) {
     if (POSE_MAP[catState]) this.state = catState;
-    if (SPOTS[catSpot]) this.spot = catSpot;
+    if (this.spots[catSpot]) this.spot = catSpot;
     this.applyVisual();
   };
 
   CozyCat.prototype.getAnchor = function () {
-    var s = SPOTS[this.spot] || SPOTS.bed;
-    return [s.x + s.w * 0.5, s.y + s.w * 0.35];
+    return [this.bounds[0] + this.bounds[2] / 2, this.bounds[1] + this.bounds[3] / 2];
   };
-
   CozyCat.prototype.isNearUser = function () {
     return this.spot === 'bed' || this.state === 'cozy_bed' || this.state === 'petted';
   };
@@ -64,39 +63,49 @@
   };
 
   CozyCat.prototype.applyVisual = function () {
-    var pose = POSE_MAP[this.state] || POSE_MAP.sleep;
-    var spot = SPOTS[this.spot] || SPOTS.bed;
-    var h = Math.round(spot.w * (260 / 320));
-
-    this.el.style.left = spot.x + 'px';
-    this.el.style.top = spot.y + 'px';
-    this.el.style.width = spot.w + 'px';
+    var pose = POSE_MAP[this.state];
+    var frame = FRAMES[pose.frame];
+    var spot = this.spots[this.spot];
+    var scale = spot[2] / 552;
+    var w = frame[2] * scale, h = frame[3] * scale;
+    this.bounds = [spot[0] - w / 2, spot[1] - h, w, h];
+    this.el.style.left = this.bounds[0] + 'px';
+    this.el.style.top = this.bounds[1] + 'px';
+    this.el.style.width = w + 'px';
     this.el.style.height = h + 'px';
-
-    // 精灵图 3x2 background-position
-    var px = pose.col === 0 ? '0%' : (pose.col === 1 ? '50%' : '100%');
-    var py = pose.row === 0 ? '0%' : '100%';
-    if (this.spriteEl) {
-      this.spriteEl.style.backgroundPosition = px + ' ' + py;
+    this.el.className = 'cat-actor cat-anim-' + pose.anim + ' spot-' + this.spot;
+    this.el.setAttribute('aria-label', '摸摸狸花猫，' + pose.label);
+    this.purrEl.hidden = this.state !== 'petted';
+    if (this.sheet.naturalWidth) {
+      var canvas = this.spriteEl;
+      canvas.width = frame[2];
+      canvas.height = frame[3];
+      canvas.getContext('2d').drawImage(this.sheet, ...frame, 0, 0, canvas.width, canvas.height);
     }
-    if (this.flipEl) {
-      this.flipEl.style.transform = spot.flip ? 'scaleX(-1)' : '';
-    }
+  };
 
-    this.el.className = 'cat-actor ' + pose.anim + ' spot-' + this.spot;
-    if (this.zzzEl) this.zzzEl.hidden = !(this.state === 'sleep' || this.state === 'warm_fire');
-    if (this.purrEl) this.purrEl.hidden = !(this.state === 'petted' || this.state === 'cozy_bed');
+  CozyCat.prototype.draw = function (ctx) {
+    if (!this.sheet.naturalWidth) return;
+    ctx.save();
+    ctx.shadowColor = 'rgba(39, 13, 24, .66)';
+    ctx.shadowOffsetY = this.bounds[2] * 0.024;
+    ctx.shadowBlur = this.bounds[2] * 0.035;
+    ctx.drawImage(this.spriteEl, ...this.bounds);
+    ctx.restore();
   };
 
   CozyCat.prototype.transition = function (nextState, nextSpot, duration) {
     if (!POSE_MAP[nextState]) return;
+    var moved = nextSpot && this.spots[nextSpot] && nextSpot !== this.spot;
     this.state = nextState;
-    if (nextSpot && SPOTS[nextSpot]) this.spot = nextSpot;
+    if (moved) this.spot = nextSpot;
     if (duration) this.timer = duration;
     this.applyVisual();
+    if (moved && this.el.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.el.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 350, easing: 'ease-out' });
+    }
     if (this.opts.onChange) this.opts.onChange(this.state, this.spot);
   };
-
   CozyCat.prototype.onPet = function () {
     if (this.state !== 'petted') this.prevState = this.state === 'scared' ? 'cozy_bed' : this.state;
     this.overrideTimer = 5.5;

@@ -40,15 +40,6 @@
   }
 
   /* ================= 1. 巨幕万象窗景（852x504：森林 / 海边 / 云海 / 宇宙 × 7 天气） ================= */
-  var FOREST_SNOW_LIGHTS = [
-    { x: 0.445, y: 0.565, r: 16 },
-    { x: 0.635, y: 0.555, r: 18 }
-  ];
-  var FOREST_RAIN_LIGHTS = [
-    { x: 0.592, y: 0.492, r: 16 },
-    { x: 0.638, y: 0.452, r: 15 }
-  ];
-
   function WeatherScene(canvas, callbacks) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -85,16 +76,21 @@
     this.cosmosLayer = null;
 
     this.buildStatic();
-    this.buildCosmosCache();
+    this.lake = new Image();
     this.initParticles();
   }
 
-  WeatherScene.prototype.resizeCanvas = function () {
-    this.dpr = this.powerSaver ? 1.0 : 1.5;
-    this.canvas.width = Math.round(this.W * this.dpr);
-    this.canvas.height = Math.round(this.H * this.dpr);
+  WeatherScene.prototype.setRoom = function (room) {
+    this.room = room;
+    this.resizeCanvas();
   };
 
+  WeatherScene.prototype.resizeCanvas = function () {
+    this.dpr = this.powerSaver ? 1 : 1.5;
+    var glass = this.room && this.room.glass;
+    this.canvas.width = Math.round((glass ? glass[2] : this.W) * this.dpr);
+    this.canvas.height = Math.round((glass ? glass[3] : this.H) * this.dpr);
+  };
   WeatherScene.prototype.setPowerSaver = function (on) {
     var next = !!on;
     if (this.powerSaver === next) return;
@@ -111,6 +107,7 @@
   WeatherScene.prototype.setScenery = function (scenery) {
     if (scenery && scenery !== this.scenery) {
       this.scenery = scenery;
+      if (scenery === 'cosmos' && !this.cosmosLayer) this.buildCosmosCache();
       this.meteors = [];
       this.nextMeteor = scenery === 'cosmos' ? 1.2 : 3.2;
     }
@@ -118,6 +115,9 @@
 
   WeatherScene.prototype.setState = function (weather, phase, snowDepth, scenery) {
     if (scenery) this.setScenery(scenery);
+    if (this.scenery === 'forest' && /^(rain|heavy_rain|thunder|morning)$/.test(weather) && !this.lake.src) {
+      this.lake.src = 'assets/lake-seasons.webp?v=5.0.0';
+    }
     var changed = weather !== this.weather;
     if (weather) this.weather = weather;
     if (phase) this.phase = phase;
@@ -415,8 +415,8 @@
       }
     } else if (this.weather === 'snow' || this.weather === 'blizzard') {
       var blizz = this.weather === 'blizzard';
-      var sFarN = Math.round((blizz ? 195 : 125) * factor);
-      var sNearN = Math.round((blizz ? 140 : 88) * factor);
+      var sFarN = Math.round((blizz ? 340 : 212) * factor);
+      var sNearN = Math.round((blizz ? 158 : 86) * factor);
       for (i = 0; i < sFarN; i++) {
         this.flakesFar.push({
           x: r() * (W + 100) - 50, y: r() * H,
@@ -430,7 +430,7 @@
       for (i = 0; i < sNearN; i++) {
         this.flakesNear.push({
           x: r() * (W + 120) - 60, y: r() * H,
-          r: 1.9 + r() * (blizz ? 3.5 : 2.7),
+          r: 1.5 + r() * (blizz ? 4.4 : 3.1),
           speed: (blizz ? 62 : 24) + r() * (blizz ? 58 : 26),
           wind: (blizz ? 170 : 16) + r() * (blizz ? 105 : 18),
           p: r() * TAU, wob: 0.5 + r() * 1.1,
@@ -461,7 +461,10 @@
       }
     }
     this.bolt = { pts: pts, branch: branch, life: 0.28 };
-    if (this.cb.onLightning) this.cb.onLightning(1.0);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.flash = 0;
+      this.bolt = null;
+    }
     var delayMs = 1300 + Math.random() * 2100;
     var strength = 0.65 + Math.random() * 0.35;
     var self = this;
@@ -870,17 +873,57 @@
     }
   };
 
+  // 雪夜直接使用原画，保留窗框与玻璃的反光。只在雨天和清晨载入另一张图集。
+  WeatherScene.prototype.drawLake = function (ctx, width, height) {
+    var morning = this.weather === 'morning';
+    if (morning || /^(rain|heavy_rain|thunder)$/.test(this.weather)) {
+      if (!this.lake.naturalWidth) return;
+      var sw = this.lake.naturalWidth, sh = this.lake.naturalHeight / 2 - 4;
+      var scale = Math.max(width / sw, height / sh) * 1.045;
+      var x = (width - sw * scale) * 0.6 - this.parallaxX * 10;
+      var y = (height - sh * scale) / 2 - this.parallaxY * 5;
+      ctx.drawImage(this.lake, 0, morning ? sh + 6 : 2, sw, sh, x, y, sw * scale, sh * scale);
+      return;
+    }
+
+    var room = this.room, t = this.t;
+    ctx.save();
+    ctx.translate(-room.glass[0], -room.glass[1]);
+    ctx.globalCompositeOperation = 'screen';
+    // 微光跟随真实的月亮、远处灯窗及其倒影，不在树枝上另画星月。
+    softBlob(ctx, room.moon[0], room.moon[1], 102, 98, '#adcaff', 0.12 + 0.04 * Math.sin(t * 0.7));
+    room.lights.forEach(function (p, i) {
+      softBlob(ctx, p[0], p[1], 31, 21, '#ffbc57', 0.19 + 0.06 * Math.cos(t * 1.8 + i));
+    });
+    var lake = room.reflection;
+    for (var i = 0; i < 20; i++) {
+      var wave = Math.sin(t * 1.65 + i * 7.13);
+      var posX = lake[0] + Math.sin(i * 11) * lake[2] * 0.36 + 3 * wave;
+      var posY = lake[1] + lake[3] * (i / 20) + Math.cos(i + t) * 1.4;
+      ctx.globalAlpha = 0.13 + 0.12 * wave;
+      ctx.fillStyle = i % 3 ? '#ffcf82' : '#fff1cd';
+      ctx.fillRect(posX, posY, (wave + 1.1) * 9, 1.5);
+    }
+    ctx.restore();
+  };
+
   WeatherScene.prototype.draw = function () {
     var ctx = this.ctx, W = this.W, H = this.H, t = this.t;
     var px = this.parallaxX;
     var py = this.parallaxY;
     var w = this.weather;
     var sc = this.scenery;
+    var pane = this.room.glass;
+    var dpr = this.dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, pane[2], pane[3]);
+    if (sc === 'forest') this.drawLake(ctx, pane[2], pane[3]);
 
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-
-    // 1. 按当前窗外世界绘制实时实景底图（森林用底层 35mm 摄影 DOM，海边/云海/宇宙由写实光学引擎实时绘制！）
+    // 保持雪粒、月亮和星球的圆形。竖窗向灯塔和行星偏移，超出玻璃的部分由画布裁掉。
+    var scale = Math.max(pane[2] / W, pane[3] / H);
+    var focus = sc === 'cosmos' ? 0.82 : (sc === 'ocean' ? 0.7 : 0.5);
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale,
+      (pane[2] - W * scale) * focus * dpr, (pane[3] - H * scale) * 0.5 * dpr);
     if (sc === 'ocean') this.drawOceanBackdrop(ctx, W, H, t, px, py);
     else if (sc === 'clouds') this.drawCloudsBackdrop(ctx, W, H, t, px, py);
     else if (sc === 'cosmos') this.drawCosmosBackdrop(ctx, W, H, t, px, py);
@@ -889,7 +932,7 @@
     var skyOffX = -px * 6;
     var skyOffY = -py * 3;
 
-    if (sc !== 'cosmos' && (w === 'clear_night' || w === 'snow')) {
+    if (sc !== 'cosmos' && sc !== 'forest' && (w === 'clear_night' || w === 'snow')) {
       var starMul = w === 'clear_night' ? 0.92 : 0.45;
       for (var i = 0; i < this.stars.length; i++) {
         var st = this.stars[i];
@@ -968,18 +1011,6 @@
       }
     }
 
-    // 3. 森林远方微弱小屋暖灯呼吸
-    if (sc === 'forest' && w !== 'morning') {
-      var midOffX = -px * 16;
-      var midOffY = -py * 7;
-      var list = (w === 'snow' || w === 'blizzard') ? FOREST_SNOW_LIGHTS : FOREST_RAIN_LIGHTS;
-      for (var li = 0; li < list.length; li++) {
-        var lp = list[li];
-        var tw = 0.7 + 0.3 * Math.sin(t * 2.1 + li * 1.9);
-        softBlob(ctx, lp.x * W + midOffX, lp.y * H + midOffY, lp.r, lp.r * 0.85, '#ffd27e', 0.26 * tw);
-      }
-    }
-
     // 4. 大雨/雷雨/暴雪大气薄雾与闪电（宇宙中屏蔽暴雨雾，保持深空通透）
     if (sc !== 'cosmos') {
       if (w === 'heavy_rain' || w === 'thunder') {
@@ -1041,21 +1072,14 @@
         if (this.snowDepth > 0.06) {
           var frost = ctx.createLinearGradient(0, H - 72, 0, H);
           frost.addColorStop(0, 'rgba(232,242,255,0)');
-          frost.addColorStop(1, 'rgba(235,245,255,' + (0.12 + this.snowDepth * 0.22).toFixed(3) + ')');
+          frost.addColorStop(1, 'rgba(235,245,255,' + (0.04 + this.snowDepth * 0.1).toFixed(3) + ')');
           ctx.fillStyle = frost;
           ctx.fillRect(0, H - 72, W, 72);
         }
       }
     }
 
-    // 6. 巨幕窗四边微暗角（自然融入室内厚重石木框架）
-    var vg = ctx.createRadialGradient(W * 0.5, H * 0.48, H * 0.38, W * 0.5, H * 0.5, W * 0.68);
-    vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(4,8,16,0.34)');
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, W, H);
   };
-
   WeatherScene.prototype.drawRainLayer = function (ctx, list, slant) {
     ctx.save();
     ctx.lineCap = 'round';
@@ -1116,17 +1140,22 @@
   WeatherScene.prototype.drawSnowLayer = function (ctx, list, bokeh) {
     for (var i = 0; i < list.length; i++) {
       var f = list[i];
-      if (bokeh && f.r > 2.4) {
-        softBlob(ctx, f.x, f.y, f.r * 2.2, f.r * 2.2, '#ffffff', f.alpha * 0.3);
+      var x = f.x - this.parallaxX * (bokeh ? 13 : 4);
+      var y = f.y - this.parallaxY * (bokeh ? 6 : 2);
+      if (bokeh && f.r > 3.6) {
+        // 近处焦外雪片只有柔软光晕，远景用小而清晰的亮点。
+        softBlob(ctx, x, y, f.r * 2.65, f.r * 2.3, '#d8e8ff', f.alpha * 0.78);
+        softBlob(ctx, x, y, f.r * 1.2, f.r, '#ffffff', f.alpha * 0.45);
+        continue;
       }
-      ctx.fillStyle = 'rgba(252,254,255,' + f.alpha + ')';
+      ctx.fillStyle = 'rgba(241,249,255,' + f.alpha + ')';
       ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, TAU);
+      ctx.arc(x, y, f.r * (bokeh ? 0.86 : 0.73), 0, TAU);
       ctx.fill();
     }
   };
 
-  /* ================= 2. 巨幕起雾玻璃手指画画层（852x504） ================= */
+  /* ================= 2. 玻璃起雾与画画 ================= */
   function GlassFogCanvas(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -1134,14 +1163,25 @@
     this.H = 504;
     canvas.width = this.W;
     canvas.height = this.H;
-    this.fogLevel = 0.20;
-    this.targetFog = 0.20;
+    this.fogLevel = 0;
+    this.targetFog = 0;
     this.brushRadius = 18;
     this.lastPt = null;
     this.refogAcc = 0;
-    this.fillFog(0.18);
   }
 
+  GlassFogCanvas.prototype.resize = function (width, height) {
+    if (this.W === width && this.H === height) return;
+    // 重设画布尺寸会清空像素，横竖屏切换前先留下雾面上的笔迹。
+    var old = document.createElement('canvas');
+    old.width = this.W;
+    old.height = this.H;
+    old.getContext('2d').drawImage(this.canvas, 0, 0);
+    this.canvas.width = this.W = width;
+    this.canvas.height = this.H = height;
+    this.endDraw();
+    this.ctx.drawImage(old, 0, 0, width, height);
+  };
   GlassFogCanvas.prototype.setBrushSize = function (radius) {
     this.brushRadius = clamp(Number(radius) || 18, 8, 36);
   };
@@ -1164,14 +1204,8 @@
   };
 
   GlassFogCanvas.prototype.setWeather = function (weather, scenery) {
-    if (scenery === 'cosmos') { this.targetFog = 0.05; return; }
-    if (weather === 'blizzard') this.targetFog = 0.38;
-    else if (weather === 'snow' || weather === 'heavy_rain' || weather === 'thunder') this.targetFog = 0.24;
-    else if (weather === 'rain') this.targetFog = 0.20;
-    else if (weather === 'morning') this.targetFog = 0.10;
-    else this.targetFog = 0.12;
+    this.targetFog = scenery === 'cosmos' ? 0 : (weather === 'blizzard' ? 0.1 : (/rain|thunder/.test(weather) ? 0.065 : 0));
   };
-
   GlassFogCanvas.prototype.breatheFog = function () {
     this.fogLevel = Math.max(this.fogLevel, 0.56);
     this.fillFog(0.56);
@@ -1229,6 +1263,10 @@
   };
 
   GlassFogCanvas.prototype.update = function (dt) {
+    if (this.fogLevel < 0.01 && !this.targetFog) {
+      if (this.fogLevel) this.clearFog();
+      return;
+    }
     this.refogAcc += dt;
     if (this.refogAcc < 0.4) return;
     var step = this.refogAcc;
@@ -1256,7 +1294,7 @@
     this.fogLevel = lerp(this.fogLevel, target, k);
   };
 
-  /* ================= 3. 真实跃动贝塞尔火舌壁炉（154x204） ================= */
+  /* ================= 3. 炉火和余烬 ================= */
   function FireScene(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -1273,14 +1311,13 @@
     this.boost = 0;
 
     this.tongues = [
-      { ox: -18, w: 19, h: 64, spd: 5.2, ph: 0.4, tilt: -0.14 },
-      { ox: 17, w: 18, h: 58, spd: 4.8, ph: 2.1, tilt: 0.14 },
-      { ox: -6, w: 23, h: 86, spd: 6.1, ph: 1.3, tilt: -0.05 },
-      { ox: 8, w: 21, h: 78, spd: 5.6, ph: 3.7, tilt: 0.06 },
-      { ox: 0, w: 18, h: 96, spd: 6.8, ph: 5.0, tilt: 0.0 }
+      { ox: -39, w: 23, h: 58, spd: 4.5, ph: 2.4, tilt: 0.24 },
+      { ox: 37, w: 24, h: 61, spd: 5.1, ph: 0.2, tilt: -0.22 },
+      { ox: -20, w: 34, h: 95, spd: 4.8, ph: 2.1, tilt: 0.14 },
+      { ox: 17, w: 32, h: 84, spd: 4.3, ph: 3.7, tilt: -0.06 },
+      { ox: -1, w: 40, h: 126, spd: 4.1, ph: 5.0, tilt: 0.03 }
     ];
   }
-
   FireScene.prototype.resizeCanvas = function () {
     this.dpr = this.powerSaver ? 1.25 : 2;
     this.canvas.width = Math.round(this.W * this.dpr);
@@ -1297,7 +1334,7 @@
 
   FireScene.prototype.burstSparks = function () {
     this.boost = 1.0;
-    var baseX = this.W * 0.42;
+    var baseX = this.W * 0.5;
     var baseY = this.H - 42;
     for (var i = 0; i < 20; i++) {
       this.embers.push({
@@ -1316,7 +1353,7 @@
     this.t += dt;
     if (this.boost > 0) this.boost = Math.max(0, this.boost - dt * 0.9);
     var intensity = clamp(this.fire / 100 + this.boost * 0.2, 0, 1.15);
-    var baseX = this.W * 0.42;
+    var baseX = this.W * 0.5;
     var baseY = this.H - 42;
     var rateMul = this.powerSaver ? 0.55 : 1;
 
@@ -1324,15 +1361,15 @@
     this.flicker = clamp(0.14 + Math.min(1, intensity) * (0.68 + wave * 0.24), 0.1, 1);
 
     if (intensity > 0.08) {
-      this.emberAcc += dt * (1.2 + intensity * 5.2) * rateMul;
+      this.emberAcc += dt * (2 + intensity * 13) * rateMul;
       while (this.emberAcc >= 1) {
         this.emberAcc -= 1;
         this.embers.push({
           x: baseX + (Math.random() - 0.5) * 46,
           y: baseY - 6 - Math.random() * 16,
           vx: (Math.random() - 0.5) * 16,
-          vy: -(34 + Math.random() * 54),
-          life: 0, max: 0.85 + Math.random() * 1.2,
+          vy: -(44 + Math.random() * 57),
+          life: 0, max: 1.15 + Math.random() * 1.3,
           r: 0.85 + Math.random() * 1.35, seed: Math.random() * 6
         });
       }
@@ -1357,18 +1394,14 @@
     grad.addColorStop(1, cTop);
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(bx - w * 0.5, by);
-    ctx.bezierCurveTo(
-      bx - w * 0.72, by - h * 0.34,
-      bx - w * 0.25 + sway * 0.6, by - h * 0.72,
-      bx + sway, by - h
-    );
-    ctx.bezierCurveTo(
-      bx + w * 0.32 + sway * 0.5, by - h * 0.66,
-      bx + w * 0.74, by - h * 0.30,
-      bx + w * 0.5, by
-    );
-    ctx.quadraticCurveTo(bx, by + w * 0.36, bx - w * 0.5, by);
+    // 根部连成一片，火尖随上升的热气转向。
+    var bend = Math.sin(this.t * 6 + bx * 0.24) * w * 0.38;
+    ctx.moveTo(bx - w * 0.55, by);
+    ctx.bezierCurveTo(bx - w, by - h * 0.39, bx - w * 0.12 - bend, by - h * 0.4, bx - w * 0.2 - bend, by - h * 0.64);
+    ctx.quadraticCurveTo(bx - w * 0.34 + bend, by - h * 0.77, bx + sway, by - h);
+    ctx.bezierCurveTo(bx + sway + w * 0.08, by - h * 0.74, bx + w * 0.52 - bend, by - h * 0.74, bx + w * 0.3, by - h * 0.46);
+    ctx.quadraticCurveTo(bx + w * 0.92, by - h * 0.21, bx + w * 0.5, by);
+    ctx.quadraticCurveTo(bx, by + w * 0.45, bx - w * 0.55, by);
     ctx.closePath();
     ctx.fill();
   };
@@ -1378,7 +1411,7 @@
     var intensity = clamp(this.fire / 100 + this.boost * 0.18, 0, 1.12);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    var baseX = W * 0.42;
+    var baseX = W * 0.5;
     var baseY = H - 38;
 
     ctx.save();
@@ -1397,35 +1430,40 @@
     }
 
     if (intensity > 0.06) {
-      var scaleH = 0.26 + intensity * 0.88;
-      var scaleW = 0.48 + intensity * 0.58;
-      for (var i = 0; i < this.tongues.length; i++) {
-        var tg = this.tongues[i];
-        var hPulse = 0.84 + 0.18 * Math.sin(t * tg.spd + tg.ph) + 0.08 * Math.cos(t * (tg.spd * 1.7) + tg.ph);
-        var sway = Math.sin(t * (tg.spd * 0.82) + tg.ph) * (9 + intensity * 6) + tg.tilt * 26;
-        var tw = tg.w * scaleW;
-        var th = tg.h * scaleH * hPulse;
-        var bx = baseX + tg.ox * (0.65 + intensity * 0.35);
-        var by = baseY - 4 + Math.abs(tg.ox) * 0.12;
-
-        this.drawTongue(ctx, bx, by, tw * 1.18, th * 1.05, sway * 1.08,
-          'rgba(225,52,10,0.72)', 'rgba(255,112,24,0.58)', 'rgba(255,68,14,0)');
-        this.drawTongue(ctx, bx, by - 1, tw * 0.82, th * 0.82, sway * 0.86,
-          'rgba(255,146,32,0.82)', 'rgba(255,204,76,0.72)', 'rgba(255,168,42,0)');
-        if (i >= 2 && intensity > 0.24) {
-          this.drawTongue(ctx, bx, by - 2, tw * 0.44, th * 0.50, sway * 0.52,
-            'rgba(255,234,154,0.86)', 'rgba(255,248,214,0.75)', 'rgba(255,224,120,0)');
-        }
+      var scaleH = 0.17 + intensity * 1.02;
+      var scaleW = 0.42 + intensity * 0.74;
+      var flames = this.tongues.map(function (tg) {
+        return {
+          x: baseX + tg.ox * (0.7 + intensity * 0.35),
+          y: baseY - 4 - tg.ox * 0.16,
+          w: tg.w * scaleW,
+          h: tg.h * scaleH * (0.96 + 0.11 * Math.sin(t * tg.spd + tg.ph) + 0.07 * Math.cos(t * 8 + tg.ph)),
+          sway: Math.sin(t * tg.spd * 0.82 + tg.ph) * (8 + intensity * 5) + tg.tilt * 32
+        };
+      });
+      ctx.globalCompositeOperation = 'source-over';
+      for (var i = 0; i < flames.length; i++) {
+        var f = flames[i];
+        this.drawTongue(ctx, f.x, f.y, f.w, f.h, f.sway, '#ffbc24', '#ff8011', 'rgba(255,104,8,.76)');
+      }
+      for (var j = 0; j < flames.length; j++) {
+        var inner = flames[j];
+        this.drawTongue(ctx, inner.x, inner.y, inner.w * 0.69, inner.h * 0.72, inner.sway * 0.8,
+          '#ffffc3', '#ffdf44', 'rgba(255,208,48,.87)');
+        this.drawTongue(ctx, inner.x, inner.y, inner.w * 0.4, inner.h * 0.52, inner.sway * 0.52,
+          '#fffde4', '#fff9ad', '#ffec72');
       }
     }
 
+    ctx.globalCompositeOperation = 'lighter';
     for (var m = 0; m < this.embers.length; m++) {
       var e = this.embers[m];
       var ep = e.life / e.max;
-      ctx.globalAlpha = (1 - ep) * 0.96;
-      ctx.fillStyle = ep < 0.42 ? '#fff4c4' : '#ff9432';
+      ctx.globalAlpha = Math.sin(Math.PI * ep);
+      softBlob(ctx, e.x, e.y, 6, 7, '#ff6217', 0.45);
+      ctx.fillStyle = ep < 0.55 ? '#fff4c4' : '#ff9432';
       ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r * (1 - ep * 0.35), 0, TAU);
+      ctx.ellipse(e.x, e.y, e.r * 0.55, e.r * 1.7, Math.sin(t * 4 + e.seed) * 0.48, 0, TAU);
       ctx.fill();
     }
     ctx.restore();
