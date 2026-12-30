@@ -34,6 +34,12 @@
   var viewport = $('#viewport');
   var cameraEl = $('#camera');
   var world = $('#world');
+  var outsideScenery = $('#outsideScenery');
+  var scenerySnow = $('#scenerySnow');
+  var sceneryRain = $('#sceneryRain');
+  var sceneryMorning = $('#sceneryMorning');
+  var roomShellImg = $('#roomShellImg');
+  var panDots = $('#panDots');
   var floatLayer = $('#floatLayer');
   var windowLine = $('#windowLine');
   var catActor = $('#catActor');
@@ -137,6 +143,10 @@
   var viewMode = state.bedView ? 'bed' : 'room'; // 'room' | 'window' | 'bed'
   var localVideoUrl = null;
   var localVideoName = '';
+  var brushSizes = [{ label: '细', r: 8 }, { label: '中', r: 13 }, { label: '粗', r: 20 }];
+  var brushIdx = 1;
+  var catSpriteImg = new Image();
+  catSpriteImg.src = 'assets/cat-sprites.webp?v=2.1.0';
 
   // 睡眠倒计时（毫秒时间戳）
   var sleepTimerMin = 0;
@@ -261,11 +271,25 @@
       'translate3d(' + cam.curTx.toFixed(2) + 'px,' + cam.curTy.toFixed(2) + 'px,0) scale(' + cam.curScale.toFixed(5) + ')';
 
     weatherScene.setParallax(cam.curPx, cam.curPy);
+    if (outsideScenery) {
+      outsideScenery.style.setProperty('--bg-px', (-cam.curPx * 14).toFixed(2) + 'px');
+      outsideScenery.style.setProperty('--bg-py', (-cam.curPy * 6).toFixed(2) + 'px');
+    }
     fgBlanketParallax.style.setProperty('--fg-px', (-cam.curPx * 46).toFixed(1) + 'px');
 
-    // 显示或隐藏竖屏左右滑动轻引导
+    // 显示或隐藏竖屏左右滑动轻引导与 3 点快切导航
+    var showPanNav = cam.canPan && viewMode === 'room' && !introOpen && !sleepPureMode;
+    if (panDots) {
+      panDots.hidden = !showPanNav;
+      if (showPanNav) {
+        var activeIdx = cam.targetPan < -0.34 ? -1 : (cam.targetPan > 0.34 ? 1 : 0);
+        $$('button', panDots).forEach(function (b) {
+          b.classList.toggle('active', Number(b.getAttribute('data-pan')) === activeIdx);
+        });
+      }
+    }
     if (swipeHint) {
-      swipeHint.classList.toggle('show', cam.canPan && !prefs.swipedOnce && viewMode === 'room' && !introOpen && !sleepPureMode);
+      swipeHint.classList.toggle('show', showPanNav && !prefs.swipedOnce);
     }
   }
 
@@ -686,6 +710,39 @@
         fogScene.drawHeart();
         toast('在雾气玻璃上画了一颗爱心，过一会儿水雾又会慢慢盖回来。');
         return;
+      case 'fog-brush':
+        brushIdx = (brushIdx + 1) % brushSizes.length;
+        fogScene.setBrushSize(brushSizes[brushIdx].r);
+        if ($('#wtBrushBtn')) $('#wtBrushBtn').textContent = '画笔 · ' + brushSizes[brushIdx].label;
+        audio.click();
+        return;
+      case 'fog-clear':
+        audio.whoosh();
+        fogScene.clearFog();
+        toast('玻璃擦得干干净净，远处的山林更清晰了。');
+        return;
+      case 'postcard':
+        savePostcard();
+        return;
+      case 'preset':
+        applyPreset(arg);
+        return;
+      case 'cat-call':
+        callCatTo(arg);
+        return;
+      case 'tv-prev':
+        events = C.setTVChannel(state, state.tvOn ? (state.tvChannel <= 1 ? C.TV_CHANNELS.length - 1 : state.tvChannel - 1) : 1);
+        break;
+      case 'tv-next':
+        events = C.setTVChannel(state, state.tvOn ? (state.tvChannel >= C.TV_CHANNELS.length - 1 ? 1 : state.tvChannel + 1) : 1);
+        break;
+      case 'video-toggle':
+        if (localVideoUrl) {
+          if (tvVideo.paused) tvVideo.play().catch(function () {});
+          else tvVideo.pause();
+          refreshSheet();
+        }
+        return;
       case 'local-video':
         localVideoInput.click();
         return;
@@ -748,6 +805,172 @@
     }
     syncUI();
     refreshSheet();
+  }
+
+  /* ---------- 一键治愈声景预设、呼唤小猫与明信片留念 ---------- */
+  function applyPreset(id) {
+    ensureAudio();
+    if (id === 'snow_hearth') {
+      C.setWeather(state, 'snow');
+      C.toggleCurtain(state, true);
+      C.toggleWindowOpen(state, false);
+      C.toggleEternalFire(state, true);
+      C.toggleLamp(state, true);
+      C.toggleBlanket(state, false);
+      C.setTVChannel(state, 1);
+      C.toggleMusic(state, false);
+      audio.setVolumes({ rain: 0.25, fire: 0.65, purr: 0.35, wind: 0.28, thunder: 0.2, tv: 0.32, music: 0.35 });
+      setViewMode('room');
+      toast('已切换：风雪壁炉夜 · 漫天飞雪与海边日落');
+    } else if (id === 'rain_alone') {
+      C.setWeather(state, 'rain');
+      C.toggleCurtain(state, true);
+      C.toggleWindowOpen(state, false);
+      C.toggleEternalFire(state, true);
+      C.toggleLamp(state, true);
+      C.setTVChannel(state, 7);
+      C.toggleMusic(state, true);
+      audio.setVolumes({ rain: 0.80, fire: 0.42, purr: 0.25, wind: 0.22, thunder: 0.15, tv: 0.38, music: 0.42 });
+      setViewMode('room');
+      toast('已切换：听雨独处 · 细雨敲窗与深夜电台');
+    } else if (id === 'thunder_cozy') {
+      C.setWeather(state, 'thunder');
+      C.toggleCurtain(state, true);
+      C.toggleWindowOpen(state, false);
+      C.toggleEternalFire(state, true);
+      C.toggleLamp(state, false);
+      C.toggleBlanket(state, true);
+      C.setTVChannel(state, 1);
+      audio.setVolumes({ rain: 0.85, fire: 0.68, purr: 0.45, wind: 0.48, thunder: 0.52, tv: 0.18, music: 0.2 });
+      setViewMode('bed');
+      toast('已切换：雷雨躲被窝 · 关灯盖好厚毛毯');
+    } else if (id === 'morning_bed') {
+      C.setWeather(state, 'morning');
+      C.toggleCurtain(state, true);
+      C.toggleWindowOpen(state, true);
+      C.toggleLamp(state, true);
+      C.toggleBlanket(state, false);
+      C.setTVChannel(state, 0);
+      C.toggleMusic(state, true);
+      audio.setVolumes({ rain: 0.1, fire: 0.25, purr: 0.32, wind: 0.58, thunder: 0.0, tv: 0.2, music: 0.38 });
+      setViewMode('room');
+      toast('已切换：清晨赖床 · 阳光光斑与远山鸟鸣');
+    }
+    fogScene.setWeather(state.weather);
+    cat.onWeatherChange(state.weather);
+    saveMixer();
+    saveState();
+    syncUI();
+    refreshSheet();
+  }
+
+  function callCatTo(spot) {
+    ensureAudio();
+    audio.purr();
+    if (spot === 'bed') {
+      cat.transition('cozy_bed', 'bed', 36);
+      showCatBubble('蹭蹭，来床尾陪你啦。');
+    } else if (spot === 'window') {
+      var st = (state.weather === 'snow' || state.weather === 'blizzard') ? 'watch_snow' : 'watch_rain';
+      cat.transition(st, 'window', 32);
+      showCatBubble('跳上窗台看看外面～');
+    } else if (spot === 'fire') {
+      cat.transition('warm_fire', 'fire', 34);
+      showCatBubble('壁炉边最暖和了。');
+    }
+    saveState();
+    refreshSheet();
+  }
+
+  function savePostcard() {
+    try {
+      var c = document.createElement('canvas');
+      c.width = ROOM_W;
+      c.height = ROOM_H;
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#0c1320';
+      ctx.fillRect(0, 0, ROOM_W, ROOM_H);
+
+      // 1. 窗外水彩实景 + 动态雨雪 + 雾玻璃画画
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(584, 262, 432, 266);
+      ctx.clip();
+      var bgImg = (state.weather === 'snow' || state.weather === 'blizzard') ? scenerySnow
+        : (state.weather === 'morning' ? sceneryMorning : sceneryRain);
+      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+        ctx.drawImage(bgImg, 584 - 30, 262 - 20, 432 + 60, 266 + 40);
+      }
+      ctx.drawImage($('#weatherCanvas'), 584, 262, 432, 266);
+      ctx.drawImage($('#fogCanvas'), 584, 262, 432, 266);
+      ctx.restore();
+
+      // 2. 手绘安全屋室内主体
+      if (roomShellImg && roomShellImg.complete && roomShellImg.naturalWidth > 0) {
+        ctx.drawImage(roomShellImg, 0, 0, ROOM_W, ROOM_H);
+      }
+
+      // 3. 壁炉火焰与电视屏幕
+      ctx.drawImage($('#fireCanvas'), 1408, 536, 162, 248);
+      ctx.drawImage($('#tvCanvas'), 1128, 431, 115, 107);
+
+      // 4. 关灯氛围或炉火柔光
+      if (!state.lampOn && state.weather !== 'morning') {
+        ctx.fillStyle = 'rgba(6, 10, 20, 0.56)';
+        ctx.fillRect(0, 0, ROOM_W, ROOM_H);
+      }
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      var fg = ctx.createRadialGradient(1480, 680, 20, 1480, 680, 460);
+      fg.addColorStop(0, 'rgba(255,154,68,0.42)');
+      fg.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(960, 320, 640, 580);
+      ctx.restore();
+
+      // 5. 当前位置和姿态的橘白猫
+      if (catSpriteImg.complete && catSpriteImg.naturalWidth > 0) {
+        var cw = catSpriteImg.naturalWidth / 3;
+        var ch = catSpriteImg.naturalHeight / 2;
+        var poseCoords = {
+          sleep: [0, 0], wake: [1, 0], watch_rain: [2, 0], watch_snow: [0, 1],
+          warm_fire: [0, 0], cozy_bed: [1, 1], petted: [1, 1], scared: [2, 1]
+        }[cat.state] || [0, 0];
+        var lx = parseFloat(catActor.style.left) || 404;
+        var ty = parseFloat(catActor.style.top) || 604;
+        var dw = parseFloat(catActor.style.width) || 156;
+        var dh = parseFloat(catActor.style.height) || 127;
+        ctx.save();
+        if (cat.spot === 'fire') {
+          ctx.translate(lx + dw, ty);
+          ctx.scale(-1, 1);
+          ctx.drawImage(catSpriteImg, poseCoords[0] * cw, poseCoords[1] * ch, cw, ch, 0, 0, dw, dh);
+        } else {
+          ctx.drawImage(catSpriteImg, poseCoords[0] * cw, poseCoords[1] * ch, cw, ch, lx, ty, dw, dh);
+        }
+        ctx.restore();
+      }
+
+      // 6. 温柔角落印记
+      ctx.fillStyle = 'rgba(14, 18, 24, 0.56)';
+      ctx.fillRect(ROOM_W - 252, ROOM_H - 48, 228, 30);
+      ctx.fillStyle = '#ffebc8';
+      ctx.font = '15px serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('檐下 · ' + C.formatClock(state.minutes) + ' · ' + C.WEATHER[state.weather].label, ROOM_W - 36, ROOM_H - 28);
+
+      var url = c.toDataURL('image/png');
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'yanxia-' + state.weather + '-' + C.formatClock(state.minutes).replace(':', '') + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      audio.chime('soft');
+      toast('已保存今晚的安全屋明信片。');
+    } catch (e) {
+      toast('本地文件打开模式下浏览器禁止导出图片，通过网址打开即可保存明信片。', 3600);
+    }
   }
 
   /* ---------- 本地视频导入（频道 8） ---------- */
@@ -838,6 +1061,12 @@
 
       return '<p class="s-eyebrow">今晚的声音</p>' +
         '<h2 class="s-title" id="sheetTitle">每一道声响都可以慢慢调</h2>' +
+        '<div class="preset-grid">' +
+        '<button class="preset-btn" data-sheet-act="preset" data-arg="snow_hearth"><b>❄ 风雪壁炉夜</b><small>小雪 · 旺火 · 海边日落</small></button>' +
+        '<button class="preset-btn" data-sheet-act="preset" data-arg="rain_alone"><b>🌧 听雨独处</b><small>细雨 · 深夜电台 · 八音盒</small></button>' +
+        '<button class="preset-btn" data-sheet-act="preset" data-arg="thunder_cozy"><b>⛈ 雷雨躲被窝</b><small>关灯 · 厚毛毯 · 远雷</small></button>' +
+        '<button class="preset-btn" data-sheet-act="preset" data-arg="morning_bed"><b>☀ 清晨赖床</b><small>晨光 · 窗缝 · 山谷鸟鸣</small></button>' +
+        '</div>' +
         '<div class="mixer-list">' + rows + '</div>' +
         '<div class="acoustic-note">声学联动：' + notes.join(' · ') + '</div>' +
         '<div class="btn-row full">' +
@@ -856,10 +1085,18 @@
           '<small>' + (ch === 8 && localVideoName ? ('已选：' + localVideoName.slice(0, 14)) : c.caption.slice(0, 18)) + '</small>' +
           '</button>';
       }
+      var vidBtn = (state.tvOn && state.tvChannel === 8 && localVideoUrl)
+        ? '<button class="ghost-btn" data-sheet-act="video-toggle">' + (tvVideo.paused ? '继续播放视频' : '暂停视频') + '</button>'
+        : '';
       return '<p class="s-eyebrow">复古电视遥控器</p>' +
         '<h2 class="s-title" id="sheetTitle">' + (state.tvOn ? ('正在播放 · ' + C.TV_CHANNELS[state.tvChannel].name) : '电视已关闭') + '</h2>' +
         '<p class="s-desc">电视屏幕的柔光会真实映射到旁边的柜子和地板上，关掉房间灯之后特别舒服。</p>' +
         '<div class="tv-grid">' + list + '</div>' +
+        '<div class="btn-row full">' +
+        '<button class="ghost-btn" data-sheet-act="tv-prev">‹ 上一台</button>' +
+        '<button class="ghost-btn" data-sheet-act="tv-next">下一台 ›</button>' +
+        vidBtn +
+        '</div>' +
         '<div class="btn-row full">' +
         '<button class="primary-btn" data-sheet-act="local-video">选择本地视频播放</button>' +
         '<button class="ghost-btn" data-sheet-act="tv-set" data-arg="' + (state.tvOn ? 0 : 1) + '">' + (state.tvOn ? '关闭电视' : '打开海边日落') + '</button>' +
@@ -918,7 +1155,12 @@
         '<button class="switch-btn' + (prefs.powerSaver ? ' on' : '') + '" data-sheet-act="power-saver">' + (prefs.powerSaver ? '省电中' : '标准 30fps') + '</button></div>' +
         '</div>' +
         '<div class="btn-row full">' +
-        '<button class="ghost-btn" data-sheet-act="cat">摸摸橘白猫</button>' +
+        '<button class="ghost-btn" data-sheet-act="cat-call" data-arg="bed">唤猫上床</button>' +
+        '<button class="ghost-btn" data-sheet-act="cat-call" data-arg="window">唤猫看窗</button>' +
+        '<button class="ghost-btn" data-sheet-act="cat-call" data-arg="fire">唤猫烤火</button>' +
+        '</div>' +
+        '<div class="btn-row full">' +
+        '<button class="ghost-btn" data-sheet-act="postcard">保存小屋明信片</button>' +
         '<button class="ghost-btn" data-sheet-act="read">读一页书</button>' +
         '<button class="ghost-btn" data-sheet-act="journal">安心手账</button>' +
         '<button class="ghost-btn" data-sheet-act="sleep-morning">睡到天亮</button>' +
@@ -1048,6 +1290,14 @@
 
     app.classList.toggle('blanket-wrapped', !!state.blanket);
     app.classList.toggle('lamp-off', !state.lampOn);
+    app.classList.toggle('power-saver', !!prefs.powerSaver);
+
+    // 窗外三套手绘水彩风景平滑交叉切换
+    var isSnowScene = w === 'snow' || w === 'blizzard';
+    var isMorningScene = w === 'morning';
+    if (scenerySnow) scenerySnow.classList.toggle('active', isSnowScene);
+    if (sceneryMorning) sceneryMorning.classList.toggle('active', isMorningScene);
+    if (sceneryRain) sceneryRain.classList.toggle('active', !isSnowScene && !isMorningScene);
 
     // 顶部与底部按钮高亮
     $('#lampBtn').classList.toggle('active', !!state.lampOn);
@@ -1262,6 +1512,15 @@
   /* ---------- 全局点击与快捷键 ---------- */
   document.addEventListener('click', function (ev) {
     if (performance.now() < suppressClickUntil) return;
+    var panBtn = ev.target && ev.target.closest ? ev.target.closest('[data-pan]') : null;
+    if (panBtn) {
+      ensureAudio();
+      wakeUI();
+      cam.targetPan = Number(panBtn.getAttribute('data-pan')) || 0;
+      if (!prefs.swipedOnce) { prefs.swipedOnce = true; savePrefs(); }
+      audio.click();
+      return;
+    }
     var el = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
     if (el) {
       act(el.getAttribute('data-act'));

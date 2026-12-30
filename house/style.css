@@ -25,7 +25,7 @@ button, input { font-family: inherit; color: inherit; }
 button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 
-.app { position: fixed; inset: 0; overflow: hidden; background: #0a0d12; }
+.app { position: fixed; inset: 0; height: 100dvh; overflow: hidden; background: #0a0d12; }
 .viewport {
   position: absolute; inset: 0; overflow: hidden;
   touch-action: none;
@@ -65,11 +65,30 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   z-index: 1;
   background: #081222;
 }
+.outside-scenery {
+  position: absolute; inset: 0; z-index: 0;
+  transform: translate3d(var(--bg-px, 0px), var(--bg-py, 0px), 0) scale(1.16);
+  transform-origin: center center;
+  will-change: transform;
+  transition: filter 1.2s ease;
+}
+.weather-heavy_rain .outside-scenery { filter: brightness(0.84) saturate(0.85) blur(0.6px); }
+.weather-thunder .outside-scenery { filter: brightness(0.68) contrast(1.1) saturate(0.82); }
+.weather-blizzard .outside-scenery { filter: brightness(1.06) contrast(0.92) blur(0.7px); }
+.weather-clear_night .outside-scenery { filter: brightness(0.92) contrast(1.08); }
+.scenery-img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center 58%;
+  opacity: 0; transition: opacity 1.2s ease;
+  pointer-events: none; display: block;
+}
+.scenery-img.active { opacity: 1; }
 #weatherCanvas, #fogCanvas {
   position: absolute; inset: 0;
   width: 100%; height: 100%;
   display: block;
 }
+#weatherCanvas { z-index: 1; pointer-events: none; }
 #fogCanvas {
   z-index: 2;
   pointer-events: none;
@@ -119,7 +138,44 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   display: block;
 }
 
-/* 床头暖黄台灯与壁炉台蜡烛微光 */
+/* 横梁串灯星芒呼吸、床头暖黄台灯、壁炉台蜡烛微光与漂浮暖尘 */
+.string-lights-glow {
+  position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+.string-lights-glow i {
+  position: absolute; width: 34px; height: 34px; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255, 232, 166, 0.72), rgba(255, 190, 92, 0.22) 50%, transparent 78%);
+  mix-blend-mode: screen;
+  animation: fairyPulse 3.6s ease-in-out infinite alternate;
+  animation-delay: var(--d, 0s);
+}
+@keyframes fairyPulse {
+  0% { opacity: 0.42; transform: translate(-50%, -50%) scale(0.86); }
+  100% { opacity: 0.96; transform: translate(-50%, -50%) scale(1.16); }
+}
+.lamp-off .string-lights-glow { opacity: 0.14; }
+.power-saver .string-lights-glow i,
+.power-saver .dust-motes i { animation-play-state: paused; }
+
+.dust-motes {
+  position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden;
+}
+.dust-motes i {
+  position: absolute; width: 4px; height: 4px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 238, 188, 0.85), rgba(255, 210, 128, 0) 70%);
+  opacity: 0;
+  animation: dustDrift var(--dur, 12s) ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+@keyframes dustDrift {
+  0% { opacity: 0; transform: translate(0, 14px) scale(0.7); }
+  25% { opacity: 0.58; }
+  75% { opacity: 0.42; }
+  100% { opacity: 0; transform: translate(22px, -32px) scale(1.15); }
+}
+
 .lamp-halo {
   position: absolute; left: -60px; top: 470px; width: 380px; height: 360px;
   border-radius: 50%; z-index: 4; pointer-events: none;
@@ -332,14 +388,19 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 }
 .cat-sprite {
   position: relative; width: 100%; height: 100%;
-  background-image: url('assets/cat-sprites.webp?v=2.0.0');
+  background-image: url('assets/cat-sprites.webp?v=2.1.0');
   background-size: 300% 200%;
   background-repeat: no-repeat;
   transform-origin: 50% 88%;
   filter: drop-shadow(0 6px 10px rgba(26, 14, 6, 0.34));
   will-change: transform;
+  transition: filter 0.8s ease;
 }
-.lamp-off .cat-sprite { filter: brightness(0.76) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)); }
+.spot-fire .cat-sprite {
+  filter: drop-shadow(4px 4px 14px rgba(255, 138, 52, 0.45)) drop-shadow(0 6px 10px rgba(26, 14, 6, 0.34));
+}
+.lamp-off .cat-sprite { filter: brightness(0.74) sepia(0.14) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.58)); }
+.lamp-off .spot-fire .cat-sprite { filter: brightness(0.88) sepia(0.2) drop-shadow(6px 2px 18px rgba(255, 132, 46, 0.58)); }
 
 /* 猫咪 8 状态专属微动作 */
 .cat-anim-sleep .cat-sprite,
@@ -595,9 +656,33 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 }
 .wt-btns button:hover, .wt-btns button.active { background: rgba(242, 169, 87, 0.34); color: #fff2db; }
 
+/* 竖屏 3 点空间视角快切导航 */
+.pan-dots {
+  position: absolute; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  background: rgba(14, 18, 24, 0.56); border: 1px solid rgba(255, 224, 174, 0.16);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.pan-dots[hidden] { display: none; }
+.pan-dots button {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 7px; border: none; border-radius: 999px;
+  background: transparent; color: rgba(247, 235, 216, 0.6);
+  font-size: 11px; cursor: pointer; transition: all 0.22s ease;
+}
+.pan-dots button i {
+  width: 6px; height: 6px; border-radius: 999px;
+  background: rgba(255, 236, 206, 0.45); transition: all 0.25s ease;
+}
+.pan-dots button.active { color: var(--amber); background: rgba(242, 169, 87, 0.18); }
+.pan-dots button.active i { width: 16px; background: var(--amber); }
+
 /* 竖屏初次滑动轻提示 */
 .swipe-hint {
-  position: absolute; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom));
+  position: absolute; left: 50%; bottom: calc(122px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   padding: 5px 14px; border-radius: 999px;
   background: rgba(12, 16, 22, 0.56);
@@ -729,7 +814,19 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   background: linear-gradient(160deg, rgba(242, 169, 87, 0.28), rgba(242, 169, 87, 0.10));
 }
 
-/* 声音 7 路独立混音台 */
+/* 声音 7 路独立混音台 + 治愈声景预设 */
+.preset-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin: 4px 0 14px;
+}
+.preset-btn {
+  display: flex; flex-direction: column; gap: 2px; padding: 9px 11px; border-radius: 14px;
+  border: 1px solid rgba(255, 224, 174, 0.16); background: rgba(255, 255, 255, 0.05);
+  color: var(--cream); text-align: left; cursor: pointer; transition: all 0.2s;
+}
+.preset-btn:hover { background: rgba(242, 169, 87, 0.18); border-color: rgba(255, 212, 138, 0.45); }
+.preset-btn b { font-size: 13px; color: #fff1d8; }
+.preset-btn small { font-size: 11px; color: var(--text-soft); }
+
 .mixer-list { display: grid; gap: 11px; margin: 10px 0 14px; }
 .mixer-row {
   display: grid; grid-template-columns: 102px 1fr 38px; align-items: center; gap: 10px;

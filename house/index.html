@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0d1117">
 <title>檐下 · 安全屋 · 雨雪之夜</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d2c33'/%3E%3Cpath d='M16 5v3M10 11c0-2.6 2.7-4.5 6-4.5s6 1.9 6 4.5v9c0 2.6-2.7 4.5-6 4.5s-6-1.9-6-4.5v-9Z' fill='%23ffcf7d'/%3E%3Cpath d='M11 26h10' stroke='%23c08a5b' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=2.0.0">
+<link rel="stylesheet" href="style.css?v=2.1.0">
 </head>
 <body>
 <!-- 精简线性图标库 -->
@@ -41,8 +41,13 @@
     <div id="camera" class="camera">
       <div id="world" class="world weather-snow lamp-on">
 
-        <!-- 1~4 层：窗洞后的 2.5D 室外世界（远景天月星 -> 远山 -> 松林村庄 -> 多层雨雪 -> 起雾涂鸦玻璃 -> 动态窗帘） -->
+        <!-- 1~4 层：窗洞后的 2.5D 室外世界（手绘水彩山林实景 -> 动态星月雨雪 -> 起雾涂鸦玻璃 -> 动态窗帘） -->
         <div class="window-opening" id="windowOpening">
+          <div class="outside-scenery" id="outsideScenery" aria-hidden="true">
+            <img class="scenery-img scenery-snow active" id="scenerySnow" src="assets/outside-snow.webp?v=2.1.0" alt="" draggable="false">
+            <img class="scenery-img scenery-rain" id="sceneryRain" src="assets/outside-rain.webp?v=2.1.0" alt="" draggable="false">
+            <img class="scenery-img scenery-morning" id="sceneryMorning" src="assets/outside-morning.webp?v=2.1.0" alt="" draggable="false">
+          </div>
           <canvas id="weatherCanvas"></canvas>
           <canvas id="fogCanvas"></canvas>
           <div class="window-breeze" aria-hidden="true"></div>
@@ -52,9 +57,35 @@
         </div>
 
         <!-- 5 层：高精度手绘安全屋室内主体（窗洞已精准抠透） -->
-        <img class="room-shell" src="assets/room-shell.webp?v=2.0.0" alt="" draggable="false">
+        <img class="room-shell" id="roomShellImg" src="assets/room-shell.webp?v=2.1.0" alt="" draggable="false">
 
-        <!-- 屋内局部微光：串灯呼吸、床头台灯光晕、壁炉台蜡烛跳动 -->
+        <!-- 屋内局部微光：横梁暖黄串灯星芒呼吸、床头台灯光晕、壁炉台蜡烛跳动与漂浮暖尘 -->
+        <div class="string-lights-glow" aria-hidden="true">
+          <i style="left:64px;top:114px;--d:0s"></i>
+          <i style="left:162px;top:92px;--d:-.8s"></i>
+          <i style="left:282px;top:128px;--d:-1.6s"></i>
+          <i style="left:410px;top:102px;--d:-.4s"></i>
+          <i style="left:532px;top:106px;--d:-2.1s"></i>
+          <i style="left:652px;top:128px;--d:-1.1s"></i>
+          <i style="left:756px;top:92px;--d:-.6s"></i>
+          <i style="left:878px;top:104px;--d:-1.9s"></i>
+          <i style="left:1010px;top:128px;--d:-.3s"></i>
+          <i style="left:1132px;top:100px;--d:-1.4s"></i>
+          <i style="left:1254px;top:124px;--d:-2.4s"></i>
+          <i style="left:1372px;top:116px;--d:-.9s"></i>
+          <i style="left:1478px;top:96px;--d:-1.7s"></i>
+          <i style="left:1564px;top:86px;--d:-.2s"></i>
+        </div>
+        <div class="dust-motes" aria-hidden="true">
+          <i style="left:34%;top:56%;--dur:11s;--d:0s"></i>
+          <i style="left:46%;top:64%;--dur:13s;--d:-3s"></i>
+          <i style="left:55%;top:52%;--dur:10s;--d:-5s"></i>
+          <i style="left:64%;top:68%;--dur:14s;--d:-2s"></i>
+          <i style="left:76%;top:62%;--dur:12s;--d:-6s"></i>
+          <i style="left:84%;top:70%;--dur:9.5s;--d:-1.5s"></i>
+          <i style="left:88%;top:58%;--dur:11.5s;--d:-4.2s"></i>
+          <i style="left:28%;top:68%;--dur:13.5s;--d:-7s"></i>
+        </div>
         <div class="lamp-halo" aria-hidden="true"></div>
         <div class="candle-halos" aria-hidden="true">
           <i class="c-glow c1"></i>
@@ -151,7 +182,7 @@
     <!-- 10 层：最前景厚针织毛毯（视差幅度最大，点击毛毯缓缓盖到视野下方） -->
     <div class="fg-blanket-wrap" id="fgBlanketWrap" aria-hidden="true">
       <div class="fg-blanket-parallax" id="fgBlanketParallax">
-        <img class="fg-blanket-img" src="assets/blanket-fg.webp?v=2.0.0" alt="" draggable="false">
+        <img class="fg-blanket-img" src="assets/blanket-fg.webp?v=2.1.0" alt="" draggable="false">
       </div>
       <span class="wrap-note">厚毛毯把你裹得暖暖的 · 声音也变得更柔和了</span>
     </div>
@@ -192,16 +223,25 @@
       <button class="j-mini-btn" data-act="journal" id="taskCountChip">手账 0/8</button>
     </aside>
 
-    <!-- 近距离观景模式工具条（玻璃画画 / 呵气 / 窗帘 / 开窗） -->
+    <!-- 观景模式玻璃涂鸦工具栏 -->
     <div class="window-tools" id="windowTools" hidden>
       <span class="wt-hint">用手指在起雾的玻璃上写字或画画</span>
       <div class="wt-btns">
         <button data-act="fog-breathe">呵气起雾</button>
         <button data-act="fog-heart">画颗爱心</button>
+        <button data-act="fog-brush" id="wtBrushBtn">画笔 · 中</button>
+        <button data-act="fog-clear">擦亮玻璃</button>
         <button data-act="window-open" id="wtOpenBtn">推开窗缝</button>
         <button data-act="curtain" id="wtCurtainBtn">拉上窗帘</button>
-        <button data-act="listen">听一听</button>
+        <button data-act="postcard">存明信片</button>
       </div>
+    </div>
+
+    <!-- 竖屏 3 点空间视角快切导航 -->
+    <div class="pan-dots" id="panDots" hidden aria-label="快速切换房间视角">
+      <button data-pan="-1" aria-label="看向床与书架"><i></i><span>床</span></button>
+      <button data-pan="0" class="active" aria-label="正对观景窗"><i></i><span>窗</span></button>
+      <button data-pan="1" aria-label="看向电视与壁炉"><i></i><span>炉</span></button>
     </div>
 
     <!-- 竖屏左右滑动轻提示 -->
@@ -261,7 +301,7 @@
   <div class="intro-layer" id="intro" hidden>
     <div class="intro-card" role="dialog" aria-modal="true" aria-labelledby="introTitle">
       <div class="intro-thumb">
-        <img src="assets/room-shell.webp?v=2.0.0" alt="檐下安全屋预览">
+        <img src="assets/room-shell.webp?v=2.1.0" alt="檐下安全屋预览">
       </div>
       <p class="intro-eyebrow">一间永远亮着暖灯的 2.5D 安全屋</p>
       <h1 id="introTitle">檐下</h1>
@@ -280,10 +320,10 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 </div>
 
-<script src="core.js?v=2.0.0"></script>
-<script src="audio.js?v=2.0.0"></script>
-<script src="art.js?v=2.0.0"></script>
-<script src="cat.js?v=2.0.0"></script>
-<script src="game.js?v=2.0.0"></script>
+<script src="core.js?v=2.1.0"></script>
+<script src="audio.js?v=2.1.0"></script>
+<script src="art.js?v=2.1.0"></script>
+<script src="cat.js?v=2.1.0"></script>
+<script src="game.js?v=2.1.0"></script>
 </body>
 </html>

@@ -47,6 +47,10 @@
 
     this.crackleAcc = 0;
     this.bubbleAcc = 0;
+    this.dropAcc = 0;
+    this.birdAcc = 0;
+    this.radioAcc = 0;
+    this.radioStep = 0;
     this.applyAcc = 0;
     this.musicTimer = null;
     this.musicStep = 0;
@@ -112,7 +116,11 @@
     this.blanketLP.Q.value = 0.5;
 
     this.master = ctx.createGain();
-    this.master.gain.value = this.enabled ? 0.92 * this.sleepFade : 0;
+    // 首次开声从静音柔和淡入，避免突兀惊扰
+    this.master.gain.setValueAtTime(0.0001, ctx.currentTime);
+    if (this.enabled) {
+      this.master.gain.setTargetAtTime(0.92 * this.sleepFade, ctx.currentTime + 0.03, 0.32);
+    }
 
     var comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
@@ -420,6 +428,110 @@
         this.bubbleAcc = 0;
         this.waterBubble(this.volumes.tv * 0.025);
       }
+    }
+
+    // 雨天偶发细碎水滴轻敲玻璃与屋檐
+    var w = this.env.weather;
+    if ((w === 'rain' || w === 'heavy_rain' || w === 'thunder') && this.volumes.rain > 0.05) {
+      var dropRate = w === 'rain' ? 1.5 : 3.4;
+      this.dropAcc += dt * dropRate * (0.6 + Math.random() * 0.8);
+      if (this.dropAcc >= 1) {
+        this.dropAcc = 0;
+        this.raindropPlink(this.volumes.rain * (w === 'rain' ? 0.022 : 0.032));
+      }
+    }
+
+    // 清晨远山轻柔鸟鸣（随窗帘/开窗滤波实时变化）
+    if (w === 'morning' && this.volumes.wind > 0.04) {
+      this.birdAcc += dt * 0.22;
+      if (this.birdAcc >= 1) {
+        this.birdAcc = -Math.random() * 0.6;
+        this.birdChirp(clamp(this.volumes.wind * 0.045, 0.008, 0.032));
+      }
+    }
+
+    // 深夜电台低保真 Lo-Fi 柔暖电钢和弦
+    if (this.env.tvOn && this.env.tvChannel === 7 && this.volumes.tv > 0.06) {
+      this.radioAcc += dt;
+      if (this.radioAcc >= 3.8) {
+        this.radioAcc = 0;
+        this.radioChord(this.volumes.tv * 0.026);
+      }
+    }
+  };
+
+  CozyAudio.prototype.raindropPlink = function (vol) {
+    if (!this.started || !this.enabled || vol <= 0.001) return;
+    var ctx = this.ctx;
+    var now = ctx.currentTime;
+    var osc = ctx.createOscillator();
+    osc.type = 'sine';
+    var f0 = 1050 + Math.random() * 1450;
+    osc.frequency.setValueAtTime(f0, now);
+    osc.frequency.exponentialRampToValueAtTime(f0 * (1.18 + Math.random() * 0.16), now + 0.036);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(vol, now + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+    osc.connect(g);
+    g.connect(this.outdoorLP);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  };
+
+  CozyAudio.prototype.birdChirp = function (vol) {
+    if (!this.started || !this.enabled || vol <= 0.001) return;
+    var ctx = this.ctx;
+    var now = ctx.currentTime + 0.02;
+    var notes = Math.random() < 0.5 ? [2450, 3100, 2780] : [2680, 3320];
+    for (var i = 0; i < notes.length; i++) {
+      var t0 = now + i * 0.14;
+      var osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(notes[i] * 0.92, t0);
+      osc.frequency.exponentialRampToValueAtTime(notes[i] * 1.08, t0 + 0.055);
+      osc.frequency.exponentialRampToValueAtTime(notes[i] * 0.96, t0 + 0.11);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+      osc.connect(g);
+      g.connect(this.outdoorLP);
+      osc.start(t0);
+      osc.stop(t0 + 0.14);
+    }
+  };
+
+  CozyAudio.prototype.radioChord = function (vol) {
+    if (!this.started || !this.enabled || vol <= 0.001) return;
+    var ctx = this.ctx;
+    var now = ctx.currentTime + 0.02;
+    var prog = [
+      [53, 57, 60, 64],
+      [50, 53, 57, 60],
+      [48, 52, 55, 59],
+      [55, 59, 62, 65]
+    ];
+    var chord = prog[this.radioStep % prog.length];
+    this.radioStep++;
+    for (var i = 0; i < chord.length; i++) {
+      var osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = midi(chord[i]);
+      osc.detune.value = (Math.random() - 0.5) * 6;
+      var lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 680;
+      var g = ctx.createGain();
+      var t0 = now + i * 0.06;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.1);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.tvBus);
+      osc.start(t0);
+      osc.stop(t0 + 3.2);
     }
   };
 

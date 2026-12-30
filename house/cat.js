@@ -17,7 +17,7 @@
   // 1600x900 房间中猫咪的 4 个精准站位
   var SPOTS = {
     bed: { x: 404, y: 604, w: 156, flip: false },
-    window: { x: 702, y: 422, w: 116, flip: false },
+    window: { x: 702, y: 438, w: 116, flip: false },
     rug: { x: 778, y: 696, w: 162, flip: false },
     fire: { x: 1196, y: 704, w: 152, flip: true }
   };

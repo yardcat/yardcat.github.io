@@ -121,6 +121,7 @@ const HOUSE_ASSETS = new Set([
   '/house', '/house/', '/house/index.html', '/house/style.css',
   '/house/core.js', '/house/audio.js', '/house/art.js', '/house/cat.js', '/house/game.js',
   '/house/assets/room-shell.webp', '/house/assets/cat-sprites.webp', '/house/assets/blanket-fg.webp',
+  '/house/assets/outside-snow.webp', '/house/assets/outside-rain.webp', '/house/assets/outside-morning.webp',
 ]);
 // 配置工坊、草稿、备份和设计文档只在本地使用。
 const LEGEND_ASSETS = new Set([
