@@ -7870,9 +7870,9 @@
         const reach = this.p.range, id = this.hero.id;
         const ranged = CM.isRanged(this.hero);
         const anchor = clamp(s.anchorX ?? DEFAULT_ANCHOR_X, ANCHOR_MIN_X, ANCHOR_MAX_X);
-        // 围绕玩家设定的初始/阵线站位巡防迎敌，默认稳守战场正中，调整站位后即时跟随。
-        const guardMaxX = ranged ? Math.min(165, Math.max(anchor + 24, 58)) : Math.min(176, Math.max(anchor + 36, 74));
-        const engageX = Math.min(208, Math.max(anchor + 66, 118));
+        // 人物出场在战场中间，开战后以当前位置动态迎敌，清完敌人或走位后留在原地，不再自动走回原位。
+        const guardMaxX = ranged ? Math.min(182, Math.max(anchor + 24, h.x + 28, 58)) : Math.min(192, Math.max(anchor + 36, h.x + 36, 74));
+        const engageX = Math.min(208, Math.max(anchor + 66, h.x + 66, 118));
         const target = this.target(reach + (h.strikeAt ? 2 : 0));
         const inRange = target && dist(h, target) <= reach;
         const shouldEngage = target && (
@@ -7883,15 +7883,15 @@
         );
         const gap = reach * spacing[id];
         const side = id === 'beggar' ? (h.swings % 2 ? -8 : 8) : id === 'tang' ? (slot % 2 ? 7 : -7) : id === 'emei' ? 6 : 0;
-        const capX = target && foes[target.kind].reach >= reach && target.x <= Math.min(205, engageX + 26) ? Math.min(182, guardMaxX + 28) : guardMaxX;
+        const capX = target && foes[target.kind].reach >= reach && target.x <= Math.min(205, engageX + 26) ? Math.min(196, guardMaxX + 20) : guardMaxX;
         // 迎敌时若目标在右侧，不因保持射程间距或阵位上限而向左倒退。
         const engageXTo = target
           ? (target.x >= h.x ? Math.min(target.x, Math.max(h.x, clamp(target.x - gap, 4, capX))) : clamp(target.x - gap, 4, capX))
-          : anchor;
+          : h.x;
         const to = shouldEngage ? {
           x: engageXTo,
           y: clamp(target.y + side, field.top, field.bottom),
-        } : stand(slot, anchor);
+        } : null;
         const casting = h.facingUntil > t;
         const stick = slot === s.active ? this.moveStick : null;
         if (stick) {
@@ -7907,8 +7907,8 @@
           h.manualHoldUntil = t + 1.15;
         } else if (slot === s.active && (h.manualHoldUntil || 0) > t) {
           // 松开摇杆后的短时稳位：避免刚躲开首领红圈就被自动寻路拉回危险区。
-        } else if (!h.strikeAt && !casting && !inRange) {
-          // 目标已在普攻射程内时原地站定出招，不再往后退。
+        } else if (to && !h.strikeAt && !casting && !inRange) {
+          // 目标已在普攻射程内时原地站定出招；无迎敌目标时留在原地，不再走回初始位置。
           move(h, to, this.p.walk * STEP, 1);
         }
         push(h, 0);

@@ -930,15 +930,28 @@
     notice(state?'继续守关 · '+run.difficulty.name:'左手摇杆走位 · 右手扇形轮盘施招');
     previous=performance.now(); delta=0; frame=requestAnimationFrame(loop);
   }
+  const RING_CIRC=116.24;
+  function setRing(el,ratio) {
+    const pct=Math.max(0,Math.min(100,Math.round(ratio*100)));
+    if (el.dataset.ring===String(pct)) return;
+    el.dataset.ring=String(pct);
+    const fill=el.querySelector('.cd-fill');
+    if (fill) fill.style.strokeDashoffset=(RING_CIRC*(1-pct/100)).toFixed(2);
+  }
   function party() {
     $('party').innerHTML=run.s.team.map((a,i)=>button('focus',`${face(heroes[a.index])}<small class="ally-level"></small><span class="recover"></span><b>${heroes[a.index].school}</b><span class="bar"><i></i></span><em></em>`,'ally'+(run.s.active===i?' chosen':''),i)).join('')+
       (run.fee?button('hire',icon('plus')+'招募<small>'+run.fee+' 两</small>','hire'):'');
-    $('casts').innerHTML=run.hero.skills.map((skill,i)=>{
-      const spec=run.skillInfo(i);
-      const help=castKeys[i]+' · '+spec.name+' Lv.'+spec.rank+'　'+skillInfo(skill,spec);
-      return '<button class="cast" data-cast="'+i+'" data-aim="'+spec.aimable+'" title="'+help+'" aria-label="'+help+'">'+
-        skillIcon(skill.id)+'<span></span><em class="rank">Lv.'+spec.rank+'</em><small>'+spec.name+'</small><kbd>'+castKeys[i]+'</kbd><i aria-hidden="true"></i></button>';
-    }).join('');
+    const castsEl=$('casts');
+    if (castsEl.dataset.hero!==run.hero.id || castsEl.children.length!==run.hero.skills.length) {
+      castsEl.dataset.hero=run.hero.id;
+      castsEl.innerHTML=run.hero.skills.map((skill,i)=>{
+        const spec=run.skillInfo(i);
+        const help=castKeys[i]+' · '+spec.name+' Lv.'+spec.rank+'　'+skillInfo(skill,spec);
+        return '<button class="cast" data-cast="'+i+'" data-aim="'+spec.aimable+'" title="'+help+'" aria-label="'+help+'">'+
+          '<svg class="cd-ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="cd-track" cx="20" cy="20" r="18.5"/><circle class="cd-fill" cx="20" cy="20" r="18.5"/></svg>'+
+          skillIcon(skill.id)+'<span></span><em class="rank">Lv.'+spec.rank+'</em><small>'+spec.name+'</small><kbd>'+castKeys[i]+'</kbd><i aria-hidden="true"></i></button>';
+      }).join('');
+    }
     $('stage').style.setProperty('--hero',run.hero.color);
   }
   function linkState() {
@@ -1021,7 +1034,7 @@
     const canBuyBuild=CM.relicCatalog.some(r=>r.unique && s.shop.includes(r.id) && !run.relicCount(r.id) && s.gold>=Math.round(r.cost*run.shopDiscount));
     const marketBtn=$('market');
     marketBtn.classList.toggle('spare',!!s.adventure || canAdv || canBuildFort || canBuySchool || canBuyBuild || run.canPlaceBounty());
-    label('market-title',s.adventure?'奇遇待选!':fortTotal?'奇遇 · 关防'+fortTotal:'奇遇 · 行商');
+    label('market-title',s.adventure?'奇遇待选!':fortTotal?'江湖 · 关防'+fortTotal:'江湖');
     label('market-state',s.bounty?'悬赏 '+Math.max(0,s.bounty.deadline-t).toFixed(0)+'s':s.adventure?'点击抉择':canBuySchool?'门派遗物在售':canBuyBuild?'构筑遗物在售':canAdv?'寻奇遇 '+advCost+'两':'奇遇 '+(s.adventuresDone||0)+' 次');
     // 顶部万象流派羁绊与万象合流实时徽章条（点击可打开万象流派总览 Y）
     const synList=run.synergySummary();
@@ -1166,8 +1179,9 @@
     label('dash-label',carrying?'带摔':follow?'追锋':'踏风');
     label('cd',follow ? follow+'/'+PURSUIT.followups : dashRemain>0 ? dashRemain.toFixed(1) : '');
     dash.classList.toggle('pursuing',!!(follow || carrying));
-    dash.disabled=!run.canDash();
-    dash.style.setProperty('--ready',percent(follow || carrying || dashRemain<=0 ? 1 : 1-dashRemain/Math.max(.1,run.p.cool)));
+    const dashDisabled=!run.canDash();
+    if (dash.disabled!==dashDisabled) dash.disabled=dashDisabled;
+    setRing(dash,follow || carrying || dashRemain<=0 ? 1 : 1-dashRemain/Math.max(.1,run.p.cool));
     const pursuitLeft=carrying ? (carrying.start-s.tick)/(carrying.start-carrying.born) :
       follow ? (h.pursuit.until-t)/PURSUIT.window : 0;
     pursuit.hidden=!carrying && (!run.canPursue(h) || (!follow && !s.enemies.some(e=>run.pursuitMark(e))));
@@ -1175,10 +1189,11 @@
     label('pursuit-label',carrying ? '踏风带摔 · 选落点' : follow ? '再踏风 · 穿过下一道剑印' : '踏风穿过剑印可追锋');
     pursuit.style.setProperty('--pursuit-left',percent(pursuitLeft));
     const parry=$('parry'), remaining=(h.parryReady-s.tick)*STEP, parryCool=Math.max(.1,PARRY.cooldown*STEP);
-    parry.disabled=!available;
+    const parryDisabled=!available;
+    if (parry.disabled!==parryDisabled) parry.disabled=parryDisabled;
     parry.classList.toggle('timely',!!threat);
     parry.classList.toggle('guarding',guarding);
-    parry.style.setProperty('--ready',percent(guarding || available ? 1 : remaining>0 ? 1-remaining/parryCool : 0));
+    setRing(parry,guarding || available ? 1 : remaining>0 ? 1-remaining/parryCool : 0);
     label('parry-label',guarding ? (h.parryHit?'已挡':'架势') : threat?'招架!':'招架');
     label('parry-cd',guarding||!h.hp?'':remaining>0?(Math.ceil(remaining*10)/10).toFixed(1):h.invuln>t?'护体':'');
     const focus=$('focus-qi');
@@ -1242,9 +1257,10 @@
       }
       if (el.dataset.aim!==String(spec.aimable)) el.dataset.aim=String(spec.aimable);
       el.classList.toggle('school-cast',!!(spec.school || spec.spentEcho));
-      el.disabled=!run.canCast(i);
+      const castDisabled=!run.canCast(i);
+      if (el.disabled!==castDisabled) el.disabled=castDisabled;
       el.classList.toggle('next-cast',follow || i===next && availableNext && (!final || !!wake));
-      el.style.setProperty('--ready',percent(spec.backStep ? 1 : i===3 ? Math.min(1,h.qi/ultReq) : 1-remaining/Math.max(.1,spec.cooldown)));
+      setRing(el,spec.backStep ? 1 : i===3 ? Math.min(1,h.qi/ultReq) : 1-remaining/Math.max(.1,spec.cooldown));
     }
   }
   function cursorAim(spec,point) {
@@ -1419,7 +1435,7 @@
       <div class="build-grid">${cards}</div>
       <div class="fusion-head row spread"><b>✦ 万象合流 · 双流派终极融合 (${fusions.filter(f=>f.active).length}/6)</b><small>任意两派各凑齐 2 件自动觉醒叠加</small></div>
       <div class="fusion-grid">${fusionCards}</div>
-      <div class="buttons row compact-btns">${button('tree','星图与灵珠 (T)','outlined')}${button('armory','兵甲与武功 (W)','outlined')}${button('market','奇遇与行商 (G)','outlined')}${button('close','继续守关','primary')}</div>`,true,false,true);
+      <div class="buttons row compact-btns">${button('tree','星图与灵珠 (T)','outlined')}${button('armory','兵甲与武功 (W)','outlined')}${button('market','江湖 (G)','outlined')}${button('close','继续守关','primary')}</div>`,true,false,true);
   }
   function hire() {
     if(!run.fee)return;
@@ -1649,7 +1665,7 @@
       <button data-do="market-pane" data-key="relic" aria-selected="${marketTab==='relic'}">江湖行商</button>
       <button data-do="market-pane" data-key="school" aria-selected="${marketTab==='school'}">门派遗物</button>
     </div>`;
-    show('market','奇遇 · 关防与行商',`<div class="armory-bar row spread">
+    show('market','江湖 · 奇遇与行商',`<div class="armory-bar row spread">
         ${nav}
         <div class="row resources"><span>银 <b>${s.gold}</b></span><span>灯 <b>${s.oil}/${run.maxOil}</b></span><button class="text-btn mini-syn-btn" data-do="builds">万象流派</button></div>
       </div>${body}`,true,false,true);
@@ -1876,7 +1892,7 @@
         ${button('tree','门派星座 (T)','outlined')}
         ${button('builds','万象流派 (Y)','outlined')}
         ${button('armory','兵甲与武功 (W)','outlined')}
-        ${button('market','奇遇与行商 (G)','outlined')}
+        ${button('market','江湖 (G)','outlined')}
         ${button('codex',run.bookOfferCount?'领取秘籍 (B)':'合招册 (B)','outlined')}
         ${button('report','战斗统计','outlined')}
         ${reduced.matches?'<button class="outlined" disabled>已减弱动态</button>':button('shake','震屏 · '+(shake?'开':'关'),'outlined')}
@@ -1926,10 +1942,10 @@
       <h3>万象流派、双派合流与群侠合壁</h3><p>遗物（34 件含 6 件高险高报【黑市禁宝】）、14 门江湖武功、12 种装备奇门特效、星图单脉（≥5星）、8 颗【天星灵珠】、8 枚【天星命格】、15 组全跨派合招、渡船秘籍与 4 座工事（含【天雷八卦塔】）均带有流派印记。凑齐 2 件或 4 件激活八大流派质变；任意配对的两大流派各达 2 层即自动觉醒<b>6 组【万象合流】双流派终极融合</b>（剑雷风暴、焚城毒焰、暗金刺客、圣盾天罡、冰火剑莲、神机轰雷）！按 <b>Y</b> 随时查看。</p>
       <p>六大门派两两组合皆有专属跨派合招（全 <b>15 组</b>）。凑齐至少 2 组可花费 ${CM.DUAL_LINK_COST} 两解锁<b>【万阵齐鸣】</b>，让四人队最多 6 组合招全部同时生效！</p>
       <p>在星图（T）中，点亮 4 颗星位可免费激活并切换八大规则改写型<b>【天星命格】</b>（含金镖散财、合招宗师），并可将购得或击败第 2/4/6 首领免费获赠的 <b>8 颗天星灵珠</b> 自由镶嵌到任意支脉中，星数越深珠威越盛，5 星觉醒质变！</p>
-      <h3>奇门锦囊与主动道具</h3><p>在「奇遇行商（G）」→「奇门锦囊」可储备<b>霹雳火雷（Z）、冰魄寒玉（X）、狂战烈酒（C）、墨家奇门阵（V）</b>，战中一键施放瞬间破局！</p>
-      <h3>银两成长：刷装备、刷武功与 14 种江湖奇遇</h3><p>在「兵甲（W）」中可刷带<b>奇门特效</b>的五档装备与 14 门全队共享江湖武功，在「奇遇 · 行商（G）」中可寻访 14 种江湖奇遇（含天星灵珠阁、幽冥鬼市）、选购 8 颗星盘灵珠、建造四大工事与 34 件行商/黑市遗物。</p>
+      <h3>奇门锦囊与主动道具</h3><p>在「江湖（G）」→「奇门锦囊」可储备<b>霹雳火雷（Z）、冰魄寒玉（X）、狂战烈酒（C）、墨家奇门阵（V）</b>，战中一键施放瞬间破局！</p>
+      <h3>银两成长：刷装备、刷武功与 14 种江湖奇遇</h3><p>在「兵甲（W）」中可刷带<b>奇门特效</b>的五档装备与 14 门全队共享江湖武功，在「江湖（G）」中可寻访 14 种江湖奇遇（含天星灵珠阁、幽冥鬼市）、选购 8 颗星盘灵珠、建造四大工事与 34 件行商/黑市遗物。</p>
       <p>击败普通兵、精英、首领分别获得 ${CM.balance.troopGold}、${CM.balance.eliteGold}、${CM.balance.chiefGold} 两，每十连斩另得 ${CM.balance.chainGold} 两。首领气血尚有 80% 或更多时可立军令状，26 秒内击败可连本带利收回 1.5 倍押银，持有破釜战鼓时为 2 倍。</p>
-      <h3>快捷键</h3><p>1–4 切人，↑↓←→ 走位，A/S/D/E 技能，Q 踏风，F 招架，Z/X/C/V 奇门锦囊，T 星座，Y 万象流派，W 兵甲，G 奇遇行商，R 招募，B 合招与秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
+      <h3>快捷键</h3><p>1–4 切人，↑↓←→ 走位，A/S/D/E 技能，Q 踏风，F 招架，Z/X/C/V 奇门锦囊，T 星座，Y 万象流派，W 兵甲，G 江湖，R 招募，B 合招与秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
   }
   function action(op,n,stick) {
     if(sound) { audioOn(); ambientStart(); }

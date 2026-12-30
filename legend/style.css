@@ -76,6 +76,7 @@ canvas, .shade, #home, #hud, #overlay { position: absolute; inset: 0; width: 100
   box-shadow: inset 0 3px 0 #ff9b61,inset 0 -5px 0 #cd472f,var(--shadow);
   border-radius: .54em; font-weight: 900;
 }
+.primary:disabled { text-shadow: none; }
 .primary .icon, .text-btn .icon { width: 1.18em; height: 1.18em; stroke-width: 3; }
 button:enabled:active { transform: translateY(2px); box-shadow: none; }
 
@@ -485,10 +486,11 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 #chain-state.awake { background: #312033; border-color: var(--hero); color: var(--hero); }
 #chain-state.live::after { content: ''; position: absolute; inset: auto auto 0 0; width: var(--left-time); height: 3px; background: #ffe57b; }
 
-/* 扇形轮盘坐标舞台：6 颗技能圆键围绕右下大圆精确展开 */
+/* 扇形轮盘坐标舞台：6 颗技能圆键围绕右下大圆精确展开，独立合成层避免移动端与 Canvas 叠绘闪白 */
 .skill-wheel {
   position: relative; width: calc(4.32 * var(--d)); height: calc(3.22 * var(--d));
   pointer-events: none; flex: none;
+  transform: translateZ(0); backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
 .skill-wheel::before {
   content: ''; position: absolute;
@@ -499,20 +501,31 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   mask: linear-gradient(315deg, transparent 48%, #000 54%);
   pointer-events: none;
 }
-#casts { display: contents; }
+/* 用真实绝对定位容器替代 display: contents，彻底消除 iOS/移动端 WebView 子元素更新时的白闪 */
+#casts { position: absolute; inset: 0; pointer-events: none; }
 .cast, .summoner {
-  --ready: 100%; --tint: var(--hero);
+  --tint: var(--hero);
   position: absolute;
   right: calc(var(--cx) - var(--size) / 2);
   bottom: calc(var(--cy) - var(--size) / 2);
   width: var(--size); height: var(--size);
   display: grid; place-content: center; justify-items: center; gap: 1px;
   border-radius: 50%; touch-action: none; -webkit-touch-callout: none; pointer-events: auto;
-  background: radial-gradient(circle closest-side,#ffffdf 0%,transparent 94%), var(--tint);
-  box-shadow: inset 0 3px #ffffffb0, inset 0 -4px #4f3b3135, var(--shadow);
-  transition: transform .1s, box-shadow .13s, filter .13s;
+  background: linear-gradient(155deg, color-mix(in srgb, #fff5d6 32%, var(--tint)) 0%, var(--tint) 76%);
+  box-shadow: inset 0 2px #fff5d688, inset 0 -4px #4f3b3135, var(--shadow);
+  transition: transform .09s ease-out;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
-.cast:enabled:active, .summoner:enabled:active { transform: scale(.91); box-shadow: 0 1px var(--ink); }
+.cast:enabled:active, .summoner:enabled:active { transform: scale(.91); filter: none; box-shadow: 0 1px var(--ink); }
+@media (hover: hover) { .cast:enabled:hover, .summoner:enabled:hover { filter: none; } }
+/* 纯 SVG 冷却/充能外环：替代 conic-gradient，移动端 0 闪白 */
+.cd-ring {
+  position: absolute; inset: -1.5px; width: calc(100% + 3px); height: calc(100% + 3px);
+  transform: rotate(-90deg); pointer-events: none; opacity: 0;
+}
+.cd-track { fill: none; stroke: #4b3124; stroke-width: 3.4; }
+.cd-fill { fill: none; stroke: var(--tint); stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 116.24; stroke-dashoffset: 116.24; }
+.cast:disabled .cd-ring, .summoner:disabled:not(.guarding) .cd-ring { opacity: 1; }
 /* 一环三弧（176° / 134° / 92°）与右下核心大圆 E */
 .cast:nth-child(1) { --size: calc(1.04 * var(--d)); --cx: calc(2.60 * var(--d)); --cy: calc(.86 * var(--d)); }
 .cast:nth-child(2) { --size: calc(1.04 * var(--d)); --cx: calc(2.04 * var(--d)); --cy: calc(2.08 * var(--d)); }
@@ -520,7 +533,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 .cast:nth-child(4) {
   --tint: #ffb536; --size: calc(1.36 * var(--d)); --cx: calc(.74 * var(--d)); --cy: calc(.74 * var(--d));
   border-width: 2.5px;
-  box-shadow: inset 0 4px #fff7c2d0, inset 0 -6px #8c481448, 0 0 0 2px #ffe49466, var(--shadow);
+  box-shadow: inset 0 3px #ffe8a6a6, inset 0 -5px #8c481448, 0 0 0 2px #ffe49455, var(--shadow);
 }
 /* 二环双召唤师技能圆位：踏风 Q（闪现位）与招架 F（守御位） */
 #dash {
@@ -551,43 +564,45 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 }
 .cast:disabled, .summoner:disabled {
   opacity: 1;
-  background: radial-gradient(circle closest-side,#fff0cd 80%,transparent 83%), conic-gradient(var(--tint) var(--ready),#5c3c2d 0);
+  background-color: #d6c29d;
+  background: color-mix(in srgb, var(--tint) 26%, #d2bc98);
+  box-shadow: inset 0 2px #00000018, var(--shadow);
 }
-.cast:disabled .icon, .summoner:disabled:not(.guarding) .icon { opacity: .14; }
+.cast:disabled .icon, .summoner:disabled:not(.guarding) .icon { opacity: .16; }
 .cast span, .summoner span {
   position: absolute; top: 50%; left: 0; width: 100%; transform: translateY(-66%); text-align: center;
   font-weight: 950; font-size: clamp(11px, calc(.29 * var(--size)), 22px); font-variant-numeric: tabular-nums;
-  color: var(--ink); text-shadow: 0 1px #fff8e2;
+  color: var(--ink); text-shadow: 0 1px #f3e1bc;
 }
 #cd:empty, #parry-cd:empty { display: none; }
 #dash.pursuing {
   color: #553117; --tint: #f6c56f;
-  background: radial-gradient(circle at 40% 30%, #fff7c7, #f5bd54 78%);
-  box-shadow: inset 0 2px #fffad8, 0 0 0 2.5px #fff2a6, 0 0 .9em #f3b53e, var(--shadow);
+  background: linear-gradient(155deg, #ffe799, #efa83a 80%);
+  box-shadow: inset 0 2px #fff2b8, 0 0 0 2.5px #ffd875, 0 0 .8em #f3b53e, var(--shadow);
 }
 #dash.pursuing .icon { display: none; }
 #dash.pursuing span { position: static; transform: none; font-size: clamp(11px, calc(.28 * var(--size)), 16px); }
 #parry.timely {
-  --tint: #fff278; background: radial-gradient(circle, #fffce0 0%, #ffd84a 85%);
-  box-shadow: inset 0 0 0 2px white, 0 0 0 3px #fff4a3, 0 0 1.2em .35em #ffba26, var(--shadow);
+  --tint: #ffe26a; background: linear-gradient(155deg, #ffefa0, #f5be36 82%);
+  box-shadow: inset 0 0 0 2px #ffe899, 0 0 0 3px #ffd866, 0 0 1em .28em #ffba26, var(--shadow);
   animation: charge .62s ease-in-out infinite;
 }
 #parry.guarding {
-  color: #173e43; --tint: #8ff6de; background: radial-gradient(circle, #dcfff5 0%, #6ce8cc 85%);
-  box-shadow: inset 0 0 0 2px #fffec2, 0 0 .85em #72f5da, var(--shadow);
+  color: #173e43; --tint: #8ff6de; background: linear-gradient(155deg, #c6fff0, #68e2c6 82%);
+  box-shadow: inset 0 0 0 2px #d8fff0, 0 0 .75em #72f5da, var(--shadow);
 }
-.cast.aiming, #dash.aiming { z-index: 4; box-shadow: 0 0 0 3px #fff6bd, 0 0 0 6px #067875, 0 0 1.1em #3bf0db88; }
-.cast.next-cast:not(.aiming) { box-shadow: 0 0 0 2.5px #ffef8d, 0 0 1em .28em #ed792c, 0 3px var(--ink); }
+.cast.aiming, #dash.aiming { z-index: 4; box-shadow: 0 0 0 3px #ffe899, 0 0 0 6px #067875, 0 0 1em #3bf0db77; }
+.cast.next-cast:not(.aiming) { box-shadow: 0 0 0 2.5px #ffdf78, 0 0 .9em .24em #ed792c, 0 3px var(--ink); }
 .cast.next-cast:not(.aiming) .rank { color: #fff6b1; background: #8b3316; }
-.cast.relic-follow:not(.aiming) { background: radial-gradient(ellipse at 50% 29%,#fffce1,#ffe18c 53%,#db762a); }
+.cast.relic-follow:not(.aiming) { background: linear-gradient(155deg, #ffebb0, #e68a32 82%); }
 .cast.relic-follow .icon { color: #622d1a; }
-.cast.awake { background: radial-gradient(ellipse at 42% 35%,#fffce8 4%,var(--hero) 62%,#58402a); }
+.cast.awake { background: linear-gradient(155deg, color-mix(in srgb, #ffeec2 35%, var(--hero)), var(--hero) 68%, #58402a); }
 .cast.awake:not(.aiming) {
-  box-shadow: 0 0 0 2.5px #fff3bd, 0 0 .9em .3em var(--hero), 0 3px var(--ink);
-  animation: wake-ready .48s ease-out;
+  box-shadow: 0 0 0 2.5px #ffe899, 0 0 .85em .26em var(--hero), 0 3px var(--ink);
+  animation: wake-ready .36s ease-out;
 }
 .cast.awake small { padding: .04em .24em; border-radius: .3em; background: #2e2030; color: #fff6c7; }
-@keyframes wake-ready { 0% { filter: brightness(1.62); } 100% { filter: brightness(1); } }
+@keyframes wake-ready { 0% { transform: scale(1.08); } 100% { transform: scale(1); } }
 .cast.aiming i, #dash.aiming i {
   position: absolute; inset: -42%; border: 2px solid #ebfffb; background: #1c4e4f48;
   box-shadow: 0 0 0 2px #116866, inset 0 0 12px #7cf7e455; border-radius: 50%; pointer-events: none;
@@ -1063,7 +1078,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 .tree-follow p { font-size: .96em; margin: .14em 0; }
 .tree-follow.owned { background: #def1df; color: #15584a; border-color: #308b75; }
 .tree-detail .primary { margin-top: auto; font-size: .92em; }
-.tree-detail .primary:disabled { opacity: 1; background: #e9dabc; color: #6c5741; border-color: #a18462; box-shadow: none; }
+.tree-detail .primary:disabled { opacity: 1; background: #e9dabc; color: #6c5741; border-color: #a18462; box-shadow: none; text-shadow: none; }
 .sc-milestones { display: grid; gap: .16em; font-size: .78em; color: #8c684a; }
 .sc-milestones .done { color: #166651; font-weight: 800; }
 @container (max-width: 720px) { .armory-grid { grid-template-columns: 1fr; } }
