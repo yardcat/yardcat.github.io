@@ -259,6 +259,49 @@
       }
       ctx.restore();
     }
+    // 逐拍点亮路径，保留首领预警和敌人的身影。只预告第一跳，后面的活敌仍在出招时决定。
+    function wakePreview(run,cue,areas,guide,clock) {
+      const art=run.chainArt(), ink=cue.enhanced?'#ffdd81':run.hero.color;
+      run.stylePattern(art,cue,areas,null,true,(motion,a,power,delay)=>{
+        const spark=.45+.55*Math.cos(clock*6-delay*.24)**2;
+        if(motion==='pursue') {
+          const p=guide?.to || a.to;
+          if(guide?.foe) {
+            const turn=Math.atan2(p.y-a.to.y,p.x-a.to.x), len=CM.dist(a.to,p);
+            at(a.to.x,a.to.y,turn,()=>{
+              for(let i=0;i<7;i++) {
+                const u=(i+(clock*2.4)%1)/7;
+                at(len*u,-4*Math.sin(u*Math.PI),0,()=>ribbon(ctx,Math.min(4,len*.1),.84,-.3,'#ffe399'));
+              }
+            });
+          }
+          glow(p.x,p.y,11,6,ink,.38);
+          if(guide) at(p.x,p.y,0,()=>{
+            const color=guide.foe?'#ffda68':'#f1fffa';
+            for(const side of [-1,1]) at(side*(7-spark),0,0,()=>{
+              ctx.scale(side,1);
+              d('M-2-4L1 0-2 4',null,'#4c3024',1.28);
+              d('M-2-4L1 0-2 4',null,color,.68);
+            });
+          });
+          return;
+        }
+        if(motion==='volley') {
+          glint(a.to.x,a.to.y,2.7*spark,.26,ink);
+        } else if(a.from) {
+          const len=CM.dist(a.from,a.to), turn=Math.atan2(a.to.y-a.from.y,a.to.x-a.from.x);
+          at(a.from.x,a.from.y,turn,()=>{
+            ctx.globalAlpha*=.38+.22*spark;
+            ribbon(ctx,len,.81,1.6,ink);
+            const head=len*((clock*.92+1-delay*.013)%1);
+            at(head,0,0,()=>ribbon(ctx,Math.min(8,len-head),1.17,-.55,'#fffbd3'));
+          });
+        } else if(motion!=='pull' && motion!=='freeze') {
+          glow(a.to.x,a.to.y,a.radius*.84,a.radius*.58,ink,.23*spark);
+          glint(a.to.x,a.to.y,spark*2.24,.45,ink);
+        }
+      });
+    }
     function aim(h,skill,areas,target) {
       const spot=skill.shape==='spot' || skill.shape==='step';
       ctx.save();
@@ -1134,11 +1177,60 @@
         }
       });
     }
+    // 同一拍的碎片先抛再落，烟雾留在地面，给下一次落点留出视野。
+    function scatterCore(motion,p,r,t) {
+      const iceHit=motion==='shard', mine=motion==='mine', fade=1-t;
+      const c=iceHit?ice:mine?venom:fire;
+      at(p.x,p.y,0,()=>{
+        glow(0,-2,r*1.28,r*.74,c[1],.78*fade*fade);
+        if(mine) at(0,-3,t*5,()=>dart(1.28*fade*fade));
+        if(!mine && !iceHit) {
+          at(-2,-5,t*3,()=>{
+            ctx.globalAlpha*=fade;
+            d('M-2-7H2V-4Q8-1 5 4L1 3 0 0-2 2-5 1Q-6-2-2-4Z','#b85c28','#582d24',.6);
+            d('M-3-7H3V-5H-3Z','#e4cf85',null);
+          });
+        }
+        for(let j=0;j<10;j++){
+          const angle=j*2.4, u=unit(t*1.26-j%3*.09), fly=pulse(Math.sqrt(u));
+          const range=ease(u*1.43)*r*(.49+.16*(j%4));
+          const dx=Math.cos(angle)*range, dy=Math.sin(angle)*range;
+          if(mine) {
+            glow(dx,dy-3-u*4,9+u*6,7+u*3,j%2?venom[1]:'#58e4b1',.32*fly);
+          } else if(!iceHit && j%2) flame(dx,dy,fly*(.76+.09*(j%3)),Math.cos(angle)*.52);
+          at(dx,dy-fly*(6+3*(j%4)),angle+u*4,()=>{
+            ctx.globalAlpha*=1-u;
+            if(iceHit) crystal((.35+.14*(j%4))*fly);
+            else if(mine && !(j%3)) dart(.75*fly);
+            else ribbon(ctx,range*.68,1.36*fly,-3,c[2]);
+          });
+        }
+        glint(0,-5,6*fade**3,t+.34,c[2]);
+      });
+    }
+    function emberLotus(p,r,t) {
+      const open=ease(.05+t*2.24), fade=1-t;
+      at(p.x,p.y,0,()=>{
+        glow(0,-2,r,r*.8,'#ff624c',.78*fade);
+        for(let j=0;j<8;j++)at(0,0,j*tau/8+t*.47,()=>{
+          ctx.globalAlpha*=fade;
+          at(0,-r*open*.16,.12,()=>{
+            ctx.scale(r*open*.114,r*open*.134);
+            d('M0 0Q-4-2 0-6Q3-2 0 0Z','#eb4252','#882045',.25);
+            d('M0 0Q-2-1 0-4Q1-3 0 0Z','#ffba46',null);
+          });
+          if(j%2) at(0,-r*open*.65,t*3,()=>petal(.95*pulse(t)));
+        });
+        flame(0,0,1.64*pulse(Math.sqrt(t)),.18);
+      });
+    }
     // 追击的兵器与碎屑沿实际判定区生长。前沿快速抵达，外缘的细丝和烟尘慢半拍消散。
     function chainHit(motion,a,index,step,t,beat) {
       const c=palettes[index], p=a.to, r=a.radius, fade=1-t, enter=ease(.15+t*2.5);
       const side=beat.side || (step%2?1:-1);
       if(!beat.active) ctx.globalAlpha*=.73;
+      if(motion==='shard' || motion==='mine' || motion==='wine') return scatterCore(motion,p,r,t);
+      if(motion==='karma') return emberLotus(p,r,t);
       if(motion==='lotus') return bloom(p,r,t,beat.origin);
       if(motion==='volley') {
         at(p.x,p.y-2.2,0,()=>{
@@ -1152,6 +1244,31 @@
         const length=CM.dist(a.from,p);
         at(a.from.x,a.from.y-2.6,angle,()=>{
           const front=length*enter;
+          if(motion==='staff') {
+            const head=length*ease(.23+t*2.2);
+            ribbon(ctx,head,2.4*fade,r*.56,c[1]);
+            ribbon(ctx,head,1.1*fade,-r*.31,c[2]);
+            at(head,0,side*t*6.8,()=>{
+              ctx.globalAlpha*=fade;
+              for(const sign of [-1,1]) at(0,0,sign===1?0:Math.PI,()=>{
+                rim(ctx,r,-1.74,0,2.3*fade,c[1]);
+                rim(ctx,r*.94,-1.1,0,.63,c[2]);
+                line(0,0,r,0,c[0],2.8);
+                line(0,0,r,0,c[1],1.77);
+                for(let j=1;j<=3;j++)line(j*r*.29,-1,j*r*.29,1,c[2],.69);
+              });
+            });
+            return;
+          }
+          if(motion==='phantom') {
+            const head=length*ease(.41+t*3.5);
+            for(const sign of [-1,1]) ribbon(ctx,head,1.04*fade,sign*r*.62,jade[2]);
+            at(head,0,0,()=>{
+              rim(ctx,r,-1.54,1.12,3*fade,jade[1]);
+              rim(ctx,r*.97,-1.42,1.28,.89*fade,jade[2]);
+            });
+            return;
+          }
           if(motion==='cut') {
             // 剑先过，细白的刃口短暂停留，再沿剑痕崩出碎冰。
             const reach=length*ease(.42+t*4.4);
@@ -1167,7 +1284,25 @@
             return;
           }
           if(motion==='fire') {
+            if(beat.awake && beat.style==='cross_wall') {
+              // 横烽整排同时前进，火苗短促交错，避开一条铺满屏幕的实线。
+              for(let j=0;j<9;j++) {
+                const u=unit(t*1.33-j%3*.07), k=pulse(Math.sqrt(u));
+                at(length*(j+.5)/9,r*(.5-ease(u)), -angle,()=>{
+                  flame(0,0,k*(.94+j%3*.27),.26*Math.sin(j*2.4));
+                  glint(2,-17*u,1.32*k,j+u,fire[2]);
+                });
+              }
+              return;
+            }
             const head=length*ease(t*1.92+.08);
+            if(beat.awake && beat.style==='flame_lance') at(head,0,0,()=>{
+              ctx.globalAlpha*=fade;
+              d('M-22-1L-4-1.2-2-3 8 0-2 3-4 1.2-22 1Z','#ff9827','#a13728',.55);
+              d('M-6 0L-2-2 7 0Z','#fff7c0',null);
+              ribbon(ctx,7,1.5,1,'#fffce0');
+              glint(7,0,3*fade,.38,fire[2]);
+            });
             at(head,0,Math.PI,()=>{
               const tail=Math.min(head+3,length*.68);
               ribbon(ctx,tail,r*.94*fade,-r*.53,'#d03014c9');
@@ -1249,7 +1384,7 @@
       });
       if (motion==='rise' && beat.awake && index===5) birdOfFire(p,r,t);
     }
-    return {form,zone,wheel,wheelCatch,shot,aim,school,duration,flame,geometry,chief,chainHit,anticipate,release};
+    return {form,zone,wheel,wheelCatch,shot,aim,wakePreview,school,duration,flame,geometry,chief,chainHit,anticipate,release};
   }
 
   function createScene(ground,canvas) {
@@ -2407,6 +2542,11 @@
         // 接触时即露出锋面，停帧结束才拉开碎屑。暴击仍保留各件兵器的轮廓。
         at(cx,cy,ang,()=>{
           const cutLen=k*strength*(crit?1.12:.89)*(.42+.58*(1-(1-q)**5));
+          if(hit.sweep) at(0,0,-1.18,()=>{
+            ctx.translate(-cutLen*.95,0);
+            ribbon(ctx,cutLen*2.2,cutLen*.14*fade,-cutLen*.36,'#f28b24');
+            ribbon(ctx,cutLen*2.1,cutLen*.06*fade,-cutLen*.37,'#fffbb1');
+          });
           if(weapon==='spear') {
             at(-cutLen*.61,0,0,()=>{
               ribbon(ctx,cutLen*1.92,cutLen*.25*fade,-cutLen*.1,'#ff7828');
@@ -2725,7 +2865,9 @@
           });
           break;
         case 'impact': impact(a,b,t,f.id,groups && !b.boss);break;
-        case 'chainHit': world(()=>arts.chainHit(a,b,c,n,t,f.args[4]));break;
+        case 'chainHit':
+          if(a==='phantom' && !still.matches) ghostFx(b.from,b.to,c,t);
+          world(()=>arts.chainHit(a,b,c,n,t,f.args[4]));break;
         case 'chainCast': {
           const [,,,,quick,left,art]=f.args;
           if(!n)world(()=>arts.release(a,b,quick,left,art,t));
@@ -2952,12 +3094,19 @@
         }
       });
       const cue=run.chainCue();
-      if (cue && cue.slot!==3 && run.isManual()) {
-        const aimed=preview?.skill?.id===run.hero.skills[cue.slot].id ? preview.areas[0] : null;
+      if(cue?.link && run.isManual() && run.h.skillRanks[3]>=CM.CHAIN.ultRank && run.canCast(3)) {
+        const aiming=preview?.skill?.id===run.hero.skills[3].id;
+        if(aiming || !preview) {
+          const areas=aiming ? preview.areas : run.aimSkill(3);
+          world(()=>arts.wakePreview(run,cue,areas,preview?.guide,motion));
+        }
+      }
+      if (cue && (cue.slot!==3 || cue.link) && run.isManual()) {
+        const aimed=preview?.skill?.id===run.hero.skills[cue.slot].id ? preview.areas[Math.floor(preview.areas.length/2)] : null;
         const {point,to}=run.chainAnchor(run.chainArt(),cue,aimed);
         const sx=x(point), sy=y(point), tint=run.hero.color;
-        const quick=cue.until-s.tick>=CM.CHAIN.window-CM.CHAIN.quick;
-        const ink=quick?'#ffe28c':tint;
+        const quick=cue.slot!==3 && cue.until-s.tick>=CM.CHAIN.window-CM.CHAIN.quick;
+        const ink=quick || cue.enhanced?'#ffe28c':tint;
         glow(sx,sy,size*.47,size*.21,ink,.48);
         at(sx,sy,0,()=>{
           ctx.scale(size*.01,size*.01);
@@ -3034,6 +3183,15 @@
       for (const f of effects)if((f.type==='dash' || f.type==='ghost' || f.type==='chainCast') && now>=f.at)effect(f,now);
       paintParticles(now,true);
       for(const item of units)unit(run,item,now,motion,tags,threat);
+      // 金色短芒只提示已满足本门斩杀条件的小兵，仍需让觉醒命中。敌军蓄力预警在它上层。
+      if(cue?.enhanced && run.isManual() && run.sevenStars() && run.canCast(3)) {
+        for(const e of s.enemies) if(e.hp>0 && CM.canSweep(run.hero.id,e,run.time)) {
+          at(x(e),y(e)-size*(e.light?.67:.88),-.56,()=>{
+            ctx.scale(size*.01,size*.01);
+            d('M-12 0L-2-2 0-8 2-2 12 0 2 2 0 8-2 2Z','#ffe678','#6e3a1d',1.2);
+          });
+        }
+      }
       if(s.shots.length || s.zones.length)world(()=>{
         // 敌人离地时只修正可见的弹道终点，技能瞄准和命中仍以脚下投影为准。
         if(!still.matches) for(const p of s.shots) {
@@ -3058,7 +3216,7 @@
       paintParticles(now,false);
       for (const f of effects)if(f.type==='execution' && now>=f.at)effect(f,now);
       if (preview?.destination) dashPreview(run,preview);
-      else if (preview) world(()=>arts.aim(run.h,preview.skill,preview.areas,preview.target));
+      else if (preview && !preview.highlightOnly) world(()=>arts.aim(run.h,preview.skill,preview.areas,preview.target));
       for (const f of effects)if(f.type==='impact')annotation(f,now,groups);
       if(groups)totals(groups);
       for (const f of effects)if(f.type==='text'||f.type==='reward'||f.type==='cleave'||f.type==='synergy')annotation(f,now);
@@ -3142,7 +3300,7 @@
       }
       const f={at,type,args,life:type==='form' ? arts.duration[args[0]] : life[type],id:serial++,rank};
       if(type==='chainHit') {
-        if(args[0]==='cut' || args[0]==='toxin' || args[0]==='fire') f.life=.28;
+        if(['cut','toxin','fire','phantom','staff'].includes(args[0])) f.life=.28;
         else if(args[0]==='lotus') f.life=.72;
         else if(args[4].awake && (args[0]==='slam' || args[0]==='rise' && args[2]===5)) f.life=.58;
       }

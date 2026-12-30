@@ -19,10 +19,40 @@
   const label=(id,v)=>{ if($(id).textContent!==String(v)) $(id).textContent=v; };
   const castKeys=['A','S','D','E'];
   const sequence=art=>castKeys[art.first]+' → '+castKeys[art.next];
-  CM.chainGuide=(hero,h)=>`<details class="attack-lessons"><summary>连招与觉醒 · ${CM.awakenings[hero.id].name}</summary>
-    ${CM.chainArts[hero.id].map((a,i)=>`<p><b>${sequence(a)} · ${a.name}${h?.chainIndex===i?'　已装配':''}</b>　${a.tip}</p>`).join('')}
-    <p><b>接 E · ${CM.awakenings[hero.id].name}</b>　${CM.awakenings[hero.id].tip}</p>
-    <p>战斗中按 K 打开技能树。两招各二阶解锁连招，绝技三阶解锁觉醒。</p></details>`;
+  const signatureNode=4+CM.CHAIN.style;
+  // 四个键的点亮条件和实际消耗分开，遗物看是否拥有，不要求第三招再练到二阶。
+  CM.routeKeys=(a,h,owned)=>{
+    const key=(slot,ready,label)=>`<span class="${ready?'lit':''}"><kbd>${castKeys[slot]}</kbd>${label}</span>`;
+    return `<div class="route-keys">
+      ${key(a.first,h && h.skillRanks[a.first]>=CM.CHAIN.rank,'起手')}
+      ${key(a.next,h && h.skillRanks[a.next]>=CM.CHAIN.rank,'接招')}
+      ${key(a.extra,owned,a.follow)}
+      ${key(3,h && h.skillRanks[3]>=CM.CHAIN.ultRank,'觉醒')}
+    </div>`;
+  };
+  CM.chainGuide=(hero,h,style=h && CM.activeStyle(hero,h.learned,h.schoolStyle))=>{
+    const current=h && CM.chainAt(hero,CM.activeStyle(hero,h.learned,h.schoolStyle),h.chainIndex);
+    return `<details class="attack-lessons"><summary>连招与觉醒 · ${CM.awakeningFor(hero,current).name}</summary>
+      ${CM.chainOptions(hero,style).map(a=>`<p><b>${sequence(a)} · ${a.name}${current===a?'　已装配':''}</b>　${a.tip}</p>`).join('')}
+      <p><b>本门 E · ${CM.awakenings[hero.id].name}</b>　${CM.awakenings[hero.id].tip}</p>
+      ${style?`<p><b>主修 E · ${style.art.wake.name}</b>　${style.art.wake.tip}</p>`:''}
+      <p>按 K 研习两招各二阶，绝技三阶可觉醒。主修连招配专属遗物，接招后还可插入剩下的一招，再接 E。主修脉七星时，专属觉醒刷新前两招。</p></details>`;
+  };
+  // 星图试配、心法节点和行商用相同的按键与成型条件，未主修也能提前看到完整路线。
+  CM.styleGuide=(hero,style,h,stars,active,owned,detail=false)=>{
+    const a=style.art, ready=h && CM.chainReady(h,a), equipped=active && ready && h.chainIndex===CM.CHAIN.style &&
+      CM.activeStyle(hero,h.learned,h.schoolStyle)===style;
+    const missing=h?[a.first,a.next].filter(k=>h.skillRanks[k]<CM.CHAIN.rank).map(k=>castKeys[k]).join('/'):'';
+    const state=equipped?'已装配':missing?missing+' 需二阶':!h?'两招各二阶':active?'可装配':'主修后可用';
+    return `<div class="path-arts">
+      <div class="path-line"><b>${sequence(a)}　${a.name}</b><small>${state}</small></div>
+      ${detail?`<p>${a.tip}</p>`:''}
+      <p class="path-relic${owned?' owned':''}"><b>遗物追式 ${castKeys[a.extra]} · ${a.follow}</b>　${a.echo}</p>
+      <p><b>E · ${a.wake.name}</b>　${a.wake.tip}</p>
+      <div class="path-line path-stars${stars>=CM.CHAIN.stars?' filled':''}"><span>${Math.min(stars,CM.CHAIN.stars)}/${CM.CHAIN.stars}★　觉醒刷新 ${castKeys[a.first]}、${castKeys[a.next]}</span><small>${h && h.skillRanks[3]>=CM.CHAIN.ultRank?'E 已三阶':'E 需三阶'}</small></div>
+      <p><b>七星斩</b>　追式接 E，斩杀已有「${CM.sweepMarks[hero.id].name}」的普通兵。</p>
+    </div>`;
+  };
   const attackLessons={
     wudang:['单发御剑', ['神门十三剑让普攻轮换直刺、弧斩和拔剑。选万剑归一后，第三式可穿甲。','太极云手每第三剑震开寒劲。天罡剑雨会向不同方向发出追剑。']],
     shaolin:['贴身点棍', ['狮子吼每第三棍震地。梵音震岳可改为每两棍震一次。','易筋经把金钟劲反弹给出手的人。步莲伏虎适合主动冲入敌阵。']],
@@ -152,12 +182,20 @@
         (a.inner===undefined||(!a.from&&!a.arc&&Number.isFinite(a.inner)&&a.inner>=0&&a.inner<a.radius));
       const memberIndex=i=>natural(i)&&s.team.some(h=>h.index===i);
       const owner=item=>memberIndex(item.by);
+      const validSweep=z=>!z.sweep || z.awake && heroes[z.by].schoolStyles.some(style=>style.id===z.sweep);
       const validChain=z=>{
         if(!CM.chainMotions.includes(z.motion) || z.foe!==undefined && !natural(z.foe)) return false;
         if(z.born!==undefined && (!natural(z.born) || z.born>z.start)) return false;
         if(z.source!==undefined && !memberIndex(z.source)) return false;
         if(z.side!==undefined && Math.abs(z.side)!==1) return false;
         if(z.awake && z.motion==='volley' && (!z.area.from || !z.side)) return false;
+        if(['phantom','staff'].includes(z.motion) && !z.area.from) return false;
+        if(!validSweep(z)) return false;
+        if(z.motion==='pursue' && (!heroes[z.by].schoolStyles.some(style=>style.id===z.style) ||
+          !Array.isArray(z.seen) || !z.seen.every(natural) || z.seen.length>z.step || z.count>6)) return false;
+        if(z.trail && !position(z.last) || z.reelFrom && !position(z.reelFrom)) return false;
+        if(z.guide && (z.motion!=='pursue' || !natural(z.guide.foe) || !position(z.guide.to))) return false;
+        if(z.petals!==undefined && z.petals!==2) return false;
         const whirl=heroes[z.by].id==='beggar' && z.awake;
         if(whirl && z.motion==='rise' && !(z.side && Number.isFinite(z.slamRadius) && z.slamRadius>0)) return false;
         if(z.carry===undefined) return true;
@@ -165,9 +203,10 @@
           typeof z.carry==='object' && Object.values(z.carry).every(v=>v && Number.isFinite(v.radius) &&
             v.radius>=0 && v.radius<=z.area.radius && Number.isFinite(v.angle));
       };
-      if (s.series && (![s.series.hits,s.series.until].every(natural) || !Number.isFinite(s.series.damage) || s.series.damage<0)) return null;
+      if (s.series && (![s.series.hits,s.series.until,s.series.swept ?? 0].every(natural) ||
+        s.series.swept>s.series.hits || !Number.isFinite(s.series.damage) || s.series.damage<0)) return null;
       if (s.bestHits!==undefined && !natural(s.bestHits)) return null;
-      if (s.shots && !s.shots.every(p=>CM.shotTypes.includes(p.type) && owner(p) && natural(p.target) &&
+      if (s.shots && !s.shots.every(p=>CM.shotTypes.includes(p.type) && owner(p) && validSweep(p) && natural(p.target) &&
         position(p.from) && position(p.to) && natural(p.start) && natural(p.end) && p.end>p.start && Number.isFinite(p.bend) &&
         Number.isFinite(p.scale) && natural(p.hops) && p.seen.every(natural) && (p.via===undefined || position(p.via)))) return null;
       if (s.zones && !s.zones.every(z=>CM.zoneTypes.includes(z.id) && owner(z) && area(z.area) &&
@@ -204,12 +243,29 @@
         if (h.riposteUntil!==undefined && (!Number.isFinite(h.riposteUntil) || h.riposteUntil<0)) return null;
         if (h.tideSlots!==undefined && (!natural(h.tideSlots) || h.tideSlots>7)) return null;
         if (!Number.isInteger(h.index) || !heroes[h.index]) return null;
-        const art=CM.chainArts[heroes[h.index].id][h.chainIndex];
+        const hero=heroes[h.index], style=CM.activeStyle(hero,h.learned,h.schoolStyle);
+        if (h.routeStats!==undefined) {
+          const routes=[...CM.chainArts[hero.id],...hero.schoolStyles.map(item=>item.art)];
+          if (!h.routeStats || typeof h.routeStats!=='object' || Array.isArray(h.routeStats) ||
+              !Object.entries(h.routeStats).every(([id,r])=>routes.some(a=>a.id===id) && r &&
+                [r.links,r.extras,r.wakes,r.swept].every(natural))) return null;
+        }
+        const art=CM.chainAt(hero,style,h.chainIndex);
         if (h.chainIndex!==undefined && h.chainIndex!==-1 && (!natural(h.chainIndex) || !CM.chainReady(h,art))) return null;
         const cue=h.chainCue;
-        if (cue && (!art || !natural(cue.until) || (cue.slot===3 ? h.skillRanks[3]<CM.CHAIN.ultRank :
-          cue.slot!==art.next || !position(cue.point) || !position(cue.from) || !Number.isFinite(cue.angle) ||
-          !memberIndex(cue.ally) || !natural(cue.foe)))) return null;
+        const anchor=a=>a && position(a.point) && position(a.from) && Number.isFinite(a.angle) &&
+          memberIndex(a.ally) && natural(a.foe);
+        if (cue) {
+          if (!art || !natural(cue.until)) return null;
+          if (cue.extra!==undefined || cue.enhanced) {
+            if (!art.wake || cue.slot!==3 || !s.relics[style.relic.id] ||
+                (cue.extra!==undefined && (cue.extra!==art.extra || cue.enhanced))) return null;
+          }
+          if (cue.slot===3) {
+            if (cue.extra===undefined && h.skillRanks[3]<CM.CHAIN.ultRank) return null;
+            if (art.wake && (!anchor(cue) || !anchor(cue.link))) return null;
+          } else if (cue.slot!==art.next || !anchor(cue)) return null;
+        }
         const styles=heroes[h.index].schoolStyles;
         if (h.schoolStyle!==undefined && h.schoolStyle!=='' && !styles.some(style=>style.id===h.schoolStyle)) return null;
         if (h.keystone!==undefined && h.keystone!=='' && !CM.keystoneCatalog.some(k=>k.id===h.keystone)) return null;
@@ -250,7 +306,8 @@
     return natural(n) ? Math.min(n,difficulties.length) : 0;
   }
   let cleared=savedClears();
-  let difficulty=CM.difficultyOf(read('campaign:difficulty')), selected=0, aiming=null, cursor=null;
+  let difficulty=CM.difficultyOf(read('campaign:difficulty')), selected=0, aiming=null, moveJoy=null, cursor=null;
+  const moveKeys=new Set();
   const savedAnchor=read('anchorX');
   let anchorX=typeof savedAnchor==='number' && Number.isFinite(savedAnchor)
     ? Math.max(CM.ANCHOR_MIN_X,Math.min(CM.ANCHOR_MAX_X,savedAnchor))
@@ -355,6 +412,7 @@
         noise(slam?.23:.11,{freq:slam?5600:3600,to:650,q:1.36,vol:.14*amp});
         tone(slam?125:1760,slam?.29:.14,{to:slam?47:960,vol:(slam?.16:.067)*amp});
         if(slam) tone(2540,.35,{type:'sine',vol:.038*amp,to:1980,delay:.025});
+        if(chain==='shard') noise(.16,{freq:7200,to:1620,vol:.095*amp,q:2.1});
         stop=slam?43:chain==='cut'?17:10;
         shakePower=slam?5.1:2.2;
         break;
@@ -372,19 +430,22 @@
       case 'tang':
         noise(.065,{freq:5200,to:1160,q:1.7,vol:.127*amp});
         tone(awake?2590:1840,.08,{to:830,type:'sine',vol:.053*amp});
-        stop=chain==='toxin'?14:0;
-        shakePower=chain==='bolt'?.86:1.65;
+        if(chain==='mine') tone(142,.2,{to:48,vol:.17*amp,delay:.012});
+        stop=chain==='mine'?20:chain==='toxin'?14:0;
+        shakePower=chain==='mine'?3.3:chain==='bolt'?.86:1.65;
         break;
       case 'emei':
         noise(.13,{freq:1950,to:640,q:1.32,vol:.073*amp});
         tone(chain==='root'?480:930,.16,{type:'sine',to:chain==='root'?216:1250,vol:.047*amp});
-        shakePower=chain==='root'?1.18:0;
+        if(chain==='karma') noise(.19,{freq:720,to:135,vol:.12*amp,q:.7});
+        shakePower=chain==='karma'?2.2:chain==='root'?1.18:0;
         break;
       case 'beggar':
         tone(slam?121:173,.18,{vol:.19*amp,to:42});
         noise(.11,{vol:.185*amp,freq:900,to:168,q:.68});
         if(slam)noise(.16,{freq:480,to:84,delay:.052,vol:.17*amp});
-        stop=slam?46:chain==='push'?28:rise?19:0;
+        if(chain==='phantom' || chain==='staff') noise(.1,{freq:1950,to:360,vol:.13*amp,q:1.4});
+        stop=slam?46:chain==='push'?28:rise?19:chain==='phantom'?14:0;
         shakePower=slam?5.8:3.2;
         break;
       case 'spear':
@@ -687,7 +748,7 @@
         const hero=heroes[index];
         if(index===run.s.team[run.s.active].index) {
           drawWeapon(hero.id,final,quick);
-          if(final) flashArt([hero],'觉醒 · '+title,hero.color,true);
+          if(final) flashArt([hero],(args[7]?'七星斩 · ':'觉醒 · ')+title,hero.color,true);
           else scene.add(run.time,'text',point,(quick?'快接 · ':'')+title,quick?'#fff48f':hero.color,'chain');
         }
         return scene.add(run.time,type,...args);
@@ -760,6 +821,7 @@
   document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement)gameFull=false; controls(); });
   function panel(name) {
     cancelAim();
+    resetMoveJoy();
     overlay=name; $('overlay').hidden=!name; $('overlay').replaceChildren(); $('notice').hidden=true;
     for(const el of [$('home'),$('controls'),$('hud')]) el.inert=!!name;
     previous=performance.now();
@@ -865,7 +927,7 @@
     $('home').hidden=true; $('stage').className='playing'; $('hud').hidden=false;
     scene.resize(); controls(); party(); meters(); save(); play('open'); ambientStart();
     if(!document.fullscreenElement) fullscreen(true);
-    notice(state?'继续守关 · '+run.difficulty.name:'默认自动施招 · 右下角可切换手动');
+    notice(state?'继续守关 · '+run.difficulty.name:'左手摇杆走位 · 右手扇形轮盘施招');
     previous=performance.now(); delta=0; frame=requestAnimationFrame(loop);
   }
   function party() {
@@ -907,6 +969,7 @@
     if (!meter.hidden) {
       const hits=series.hits, rank=hits>=40?'S':hits>=20?'A':hits>=10?'B':'C';
       const number=meter.querySelector('b');
+      label('sweep-count',series.swept?'七星斩 ×'+series.swept:'');
       const summary=rank+' · '+Math.round(series.damage)+' 伤害';
       if (number.textContent!==String(hits) || meter.querySelector('small').textContent!==summary) {
         number.textContent=hits;
@@ -1096,23 +1159,26 @@
       el.title=`${heroes[a.index].name} · ${a.level} 级 · 经验 ${a.xp}/${CM.need(a.level)} · ${CM.plans[a.plan]}${ksObj?' · ✦'+ksObj.name:''}　气血 ${Math.ceil(a.hp)} / ${p.max}　防御 ${p.def}　护盾 ${Math.ceil(a.bell+a.shield)}　真气 ${Math.floor(a.qi)}${downTip}`;
     });
     $('party').querySelector('.hire')?.classList.toggle('poor',s.gold<run.fee);
-    label('automatic',h.auto?'自动':'手动'); $('automatic').setAttribute('aria-pressed',String(h.auto));
+    label('automatic',h.auto?'自动施招':'手动施招'); $('automatic').setAttribute('aria-pressed',String(h.auto));
     const follow=run.pursuitStep(), dash=$('dash'), pursuit=$('pursuit');
     const carrying=run.carriedWhirl();
+    const dashRemain=Math.max(0,h.dashAt-t);
     label('dash-label',carrying?'带摔':follow?'追锋':'踏风');
-    label('cd',follow ? follow+'/'+PURSUIT.followups : h.dashAt>t ? (h.dashAt-t).toFixed(1) : '');
+    label('cd',follow ? follow+'/'+PURSUIT.followups : dashRemain>0 ? dashRemain.toFixed(1) : '');
     dash.classList.toggle('pursuing',!!(follow || carrying));
     dash.disabled=!run.canDash();
+    dash.style.setProperty('--ready',percent(follow || carrying || dashRemain<=0 ? 1 : 1-dashRemain/Math.max(.1,run.p.cool)));
     const pursuitLeft=carrying ? (carrying.start-s.tick)/(carrying.start-carrying.born) :
       follow ? (h.pursuit.until-t)/PURSUIT.window : 0;
     pursuit.hidden=!carrying && (!run.canPursue(h) || (!follow && !s.enemies.some(e=>run.pursuitMark(e))));
     pursuit.classList.toggle('charged',!!(follow || carrying));
     label('pursuit-label',carrying ? '踏风带摔 · 选落点' : follow ? '再踏风 · 穿过下一道剑印' : '踏风穿过剑印可追锋');
     pursuit.style.setProperty('--pursuit-left',percent(pursuitLeft));
-    const parry=$('parry'), remaining=(h.parryReady-s.tick)*STEP;
+    const parry=$('parry'), remaining=(h.parryReady-s.tick)*STEP, parryCool=Math.max(.1,PARRY.cooldown*STEP);
     parry.disabled=!available;
     parry.classList.toggle('timely',!!threat);
     parry.classList.toggle('guarding',guarding);
+    parry.style.setProperty('--ready',percent(guarding || available ? 1 : remaining>0 ? 1-remaining/parryCool : 0));
     label('parry-label',guarding ? (h.parryHit?'已挡':'架势') : threat?'招架!':'招架');
     label('parry-cd',guarding||!h.hp?'':remaining>0?(Math.ceil(remaining*10)/10).toFixed(1):h.invuln>t?'护体':'');
     const focus=$('focus-qi');
@@ -1137,15 +1203,19 @@
     const chain=run.chainArt(), cue=run.chainCue(), combo=$('chain-state');
     const next=cue?.slot, final=next===3, ticksLeft=cue ? cue.until-s.tick : 0;
     const availableNext=cue && run.canCast(next) && !specs[next].backStep;
-    const wake=final ? CM.awakenings[run.hero.id] : null;
+    const wake=final && h.skillRanks[3]>=CM.CHAIN.ultRank ? CM.awakeningFor(run.hero,chain) : null;
+    const bonus=cue?.extra;
+    const sweep=cue?.enhanced && run.sevenStars();
     const quick=availableNext && !final && run.isManual() && ticksLeft>=CM.CHAIN.window-CM.CHAIN.quick;
     combo.hidden=!h.hp;
     combo.classList.toggle('live',!!cue);
     combo.classList.toggle('quick',!!quick);
     combo.classList.toggle('awake',!!(wake && availableNext));
     const route=chain ? chain.name+' · '+sequence(chain) : '技能树 · K';
-    const nextHint=!availableNext ? final?'待蓄气':'待调息' : final ? '觉醒' : quick ? '快接' : '接招';
-    label('chain-state',cue ? nextHint+' '+castKeys[next]+' · '+(wake?.name || specs[next].name)+' '+(Math.ceil(ticksLeft*STEP*10)/10).toFixed(1)+'s' : route);
+    const nextHint=!availableNext ? final?'待蓄气':'待调息' : sweep ? '七星斩' : final ? '觉醒' : quick ? '快接' : '接招';
+    const hint=bonus!==undefined ? castKeys[bonus]+' '+chain.follow+(wake && availableNext?' / E 觉醒':'') :
+      nextHint+' '+castKeys[next]+' · '+(wake?.name || specs[next]?.name || '')+(cue?.enhanced?'·极':'');
+    label('chain-state',cue ? hint+' '+(Math.ceil(ticksLeft*STEP*10)/10).toFixed(1)+'s' : route);
     if (cue) combo.style.setProperty('--left-time',percent(ticksLeft/(final?CM.CHAIN.awaken:CM.CHAIN.window)));
     $('skill-status').hidden=chip.hidden && focus.hidden && tide.hidden && mastery.hidden && combo.hidden;
     if (!focus.hidden) label('focus-qi','聚气 '+Math.ceil((h.focusEnd-s.tick)*STEP)+' 秒');
@@ -1153,18 +1223,19 @@
     const ultReq=run.p.keystone==='endless_qi'?75:100;
     for (let i=0;i<casts.length;i++) {
       const el=casts[i], spec=specs[i];
-      const remaining=i===3 ? 0 : Math.max(0,h.cooldowns[i]-t);
+      const follow=i===bonus, remaining=i===3 || follow ? 0 : Math.max(0,h.cooldowns[i]-t);
       const text=spec.backStep?'折返':i===3 ? (h.qi>=ultReq?'':Math.floor(h.qi)+'%') : remaining>0 ? remaining.toFixed(1) : '';
       const meter=el.querySelector('span');
       if (meter.textContent!==text) meter.textContent=text;
       const rk=el.querySelector('.rank');
-      const rkText='Lv.'+spec.rank;
+      const rkText=follow?'追式':i===3 && cue?.enhanced?sweep?'七星斩':'极意':'Lv.'+spec.rank;
       if (rk.textContent!==rkText) rk.textContent=rkText;
       const title=el.querySelector('small'), awakened=i===3 && wake && availableNext;
-      const skillName=awakened ? wake.name : spec.name;
+      const skillName=follow ? chain.follow : awakened ? wake.name : spec.name;
       el.classList.toggle('awake',!!awakened);
+      el.classList.toggle('relic-follow',follow);
       if (title.textContent!==skillName) title.textContent=skillName;
-      const help=castKeys[i]+' · '+(awakened ? wake.name+' · '+wake.tip+' ' : '')+spec.name+' '+rkText+'　'+skillInfo(run.hero.skills[i],spec);
+      const help=castKeys[i]+' · '+(follow ? chain.follow+' · '+chain.echo+' ' : awakened ? wake.name+' · '+wake.tip+' ' : '')+spec.name+' '+rkText+'　'+skillInfo(run.hero.skills[i],spec);
       if (el.title!==help) {
         el.title=help;
         el.setAttribute('aria-label',help);
@@ -1172,9 +1243,14 @@
       if (el.dataset.aim!==String(spec.aimable)) el.dataset.aim=String(spec.aimable);
       el.classList.toggle('school-cast',!!(spec.school || spec.spentEcho));
       el.disabled=!run.canCast(i);
-      el.classList.toggle('next-cast',i===next && availableNext);
+      el.classList.toggle('next-cast',follow || i===next && availableNext && (!final || !!wake));
       el.style.setProperty('--ready',percent(spec.backStep ? 1 : i===3 ? Math.min(1,h.qi/ultReq) : 1-remaining/Math.max(.1,spec.cooldown)));
     }
+  }
+  function cursorAim(spec,point) {
+    const source=spec.source || run.h;
+    const dx=point.x-source.x, dy=point.y-source.y;
+    return {angle:Math.atan2(dy,dx),power:Math.min(1,Math.hypot(dx,dy)/(spec.aimRange || spec.reach))};
   }
   function loop(now) {
     if(!run)return;
@@ -1190,7 +1266,8 @@
       if(checkpoint||Math.floor(before/90)!==Math.floor(run.s.tick/90))save();
     }
     previous=now;
-    if (aiming && !(aiming.dash ? run.canDash() : run.canCast(aiming.slot))) cancelAim();
+    // 拖动追式或觉醒时若错过窗口，取消这次出手，避免退化成普通招式消耗真气或调息。
+    if (aiming && (aiming.cue && aiming.cue!==run.chainCue() || !(aiming.dash ? run.canDash() : run.canCast(aiming.slot)))) cancelAim();
     let preview=null;
     if (aiming && !aiming.cancel) {
       if (aiming.dash) {
@@ -1201,9 +1278,18 @@
       } else {
         const skill=run.skillInfo(aiming.slot), areas=run.aimSkill(aiming.slot,aiming.stick,skill);
         const target=skill.focusIntro && skill.id!=='heal' ? run.focusEnemy(areas) : null;
-        preview={skill,areas,target};
-        if (skill.shape==='ally') label('cast-hint',skill.name+' · 松手选定 '+heroes[areas[0].target].name);
+        const guide=run.chaseAim(skill,aiming.stick);
+        preview={skill,areas,target,guide};
+        if (skill.guide) label('cast-hint',guide?.foe ? '首击锁定 · 松手追击' : '拖向敌人选首击 · 松手自动索敌');
+        else if (skill.shape==='ally') label('cast-hint',skill.name+' · 松手选定 '+heroes[areas[0].target].name);
         else if (skill.focusIntro) label('cast-hint',skill.name+' · '+(target?'已锁定 '+foes[target.kind].name:'落点内锁定一人'));
+      }
+    }
+    if (!overlay && !aiming && cursor && run.isManual() && run.chainCue()?.link && run.canCast(3)) {
+      const skill=run.skillInfo(3);
+      if (skill.aimable) {
+        const stick=cursorAim(skill,cursor);
+        preview={skill,areas:run.aimSkill(3,stick,skill),guide:run.chaseAim(skill,stick),highlightOnly:true};
       }
     }
     if (!overlay) scene.draw(run,now/1000,run.ended?0:Math.min(STEP,delta),preview);
@@ -1233,6 +1319,16 @@
   const count=n=>Math.round(n).toLocaleString('zh-CN');
   function battleReport() {
     const s=run.s, total=s.team.reduce((sum,h)=>sum+h.damage,0);
+    const routes=s.team.flatMap(h=>{
+      const hero=heroes[h.index];
+      return [...CM.chainArts[hero.id],...hero.schoolStyles.map(style=>style.art)]
+        .filter(a=>h.routeStats?.[a.id]).map(a=>({hero,a,...h.routeStats[a.id]}));
+    });
+    const record=routes.length ? `<details class="route-report">
+      <summary>连招战报　觉醒 ${routes.reduce((sum,r)=>sum+r.wakes,0)} 次　七星斩 ${routes.reduce((sum,r)=>sum+r.swept,0)} 人</summary>
+      <table><thead><tr><th>门派 · 连招</th><th>接招</th><th>追式</th><th>觉醒</th><th>七星斩</th></tr></thead>
+      <tbody>${routes.map(r=>`<tr><th>${r.hero.school} · ${r.a.name}</th><td>${r.links}</td><td>${r.a.wake?r.extras:'—'}</td><td>${r.wakes}</td><td>${r.a.wake?r.swept:'—'}</td></tr>`).join('')}</tbody></table>
+      </details>`:'';
     const members=s.team.map(h=>{
       const hero=heroes[h.index], share=total?h.damage/total*100:0;
       return `<article class="mini-contrib">
@@ -1251,12 +1347,13 @@
     const volumes=s.books.reduce((sum,rank)=>sum+rank,0), sets=s.bookUses.reduce((sum,n)=>sum+n,0);
     return `<div class="end-kpi"><span>击败 <b>${s.kills}</b></span><span>首领 <b>${s.bosses}</b></span><span>渡船 <b>${s.docked}</b></span><span>秘籍 <b>${volumes}</b></span><span>最高连击 <b>${s.bestHits||0}</b></span><span>最高连斩 <b>${s.comboBest}</b></span>${sets?`<span>合卷触发 <b>${sets}</b></span>`:''}</div>
       <div class="mini-contribs">${members}</div>
+      ${record}
       <div class="duo-strip">${links}${fusions}</div>`;
   }
-  function tree() {
+  function tree(member=run?.s.active, focusStyle=null) {
     const demo=!run;
     panel('tree');
-    CM.starMap($('overlay'),run||new Run(selected,()=>{},null,openings[selected],difficulty.id,anchorX,openingStyles[selected],openingKeystones[selected]),demo,(drafts,modes,styles,keystones,gems)=>{
+    CM.starMap($('overlay'),run||new Run(selected,()=>{},null,openings[selected],difficulty.id,anchorX,openingStyles[selected],openingKeystones[selected]),demo,(drafts,modes,styles,keystones,gems,jump)=>{
       if(demo && modes) {
         if (modes[0]!==CM.manual) openings[selected]=modes[0];
         openingStyles[selected]=styles[0];
@@ -1283,9 +1380,20 @@
         drafts.forEach((learned,slot)=>run.update(learned,slot,false,modes[slot],styles[slot],keystones?.[slot]));
         run.recalcTeam(true,true);
         save(); party(); meters(); play('pick');
+        if(jump) return showRoute(jump.slot,jump.next);
       }
       panel('');
-    });
+    },member,focusStyle);
+  }
+  function showRoute(slot,next) {
+    const style=run.stats[slot].schoolStyle;
+    if(next==='shop') {
+      marketSlot=slot;
+      market('school');
+      $('overlay').querySelector('.relic-card.current-path')?.scrollIntoView({block:'nearest'});
+    } else {
+      armory(slot,'skills',style?signatureNode:0);
+    }
   }
   // 万象流派图鉴（Y）：一屏纵览 8 大流派进度 + 6 组双流派【万象合流】终极融合！
   function builds() {
@@ -1501,14 +1609,18 @@
         const cost=Math.round(r.cost*run.shopDiscount);
         const learned=member.learned.includes(style.node), ready=!owned && s.gold>=cost;
         const state=owned ? enabled ? '已生效' : '已收纳' : learned ? '心法已点亮' : `心法 · ${hero.nodes[style.node].name}`;
-        return `<div class="relic-card build-relic" style="--rc:${hero.color}">
+        return `<div class="relic-card build-relic${enabled?' current-path':''}" style="--rc:${hero.color}">
           <div class="row spread"><div><strong>${r.name}</strong> ${tagPills(r.tags,synList,!!owned)}</div><small>${state}</small></div>
           <p><b>${style.name}</b> · ${r.tip}</p>
-          <button data-do="buy-school" data-key="${r.id}" class="${ready?'primary':'outlined'}" ${ready?'':'disabled'}>${owned?'已购入':'购入 ('+cost+' 两)'}</button>
+          ${CM.routeKeys(style.art,member,owned)}
+          ${CM.styleGuide(hero,style,member,run.stats[marketSlot].branchCounts[hero.nodes[style.node].branch],enabled,owned)}
+          ${enabled?button('path-skills','查看主修连招','study-link',marketSlot):button('path-map','在星图中查看','study-link',hero.schoolStyles.indexOf(style))}
+          ${owned?'':`<button data-do="buy-school" data-key="${r.id}" class="${ready?'primary':'outlined'}" ${ready?'':'disabled'}>${ready?'购入 ('+cost+' 两)':'还差 '+(cost-s.gold)+' 两'}</button>`}
         </div>`;
       }).join('');
       body=`<div class="row school-shop-members" aria-label="选择门派遗物">${members}</div>
-        <div class="triple-grid">${wares}</div><p class="school-shop-note">购入后，主修对应心法时生效。按 T 可在星图切换三脉主修与天星命格。</p>`;
+        <p class="school-shop-note">按 T 主修心法，按 K 装配对应连招。遗物允许在接招后 3 秒内追式一次，无视该招剩余调息。追式后再接 E，觉醒追加收尾。</p>
+        <div class="triple-grid">${wares}</div>`;
     } else {
       const refreshFee=Math.round(CM.shopRefreshCost(s.shopRefreshes||0)*run.shopDiscount);
       const shopHtml=(s.shop||[]).map((id,idx)=>{
@@ -1555,13 +1667,22 @@
     return armory(active,run.breakthroughIn() ? null : 'weapon');
   }
   function skillTree(h, hero) {
-    const arts=CM.chainArts[hero.id], wake=CM.awakenings[hero.id], equipped=run.chainArt(h);
+    const stats=run.stats[armorySlot], style=stats.schoolStyle;
+    const arts=CM.chainOptions(hero,style), equipped=run.chainArt(h);
     const branch=arts[skillNode-4], ultimate=h.skillRanks[3]>=CM.CHAIN.ultRank;
+    const viewed=branch || equipped, wake=CM.awakeningFor(hero,viewed);
+    const stars=style ? stats.branchCounts[hero.nodes[style.node].branch] : 0;
+    const follow=viewed?.wake ? `<div class="tree-follow${stats.schoolRelic?' owned':''}">
+      <div class="row spread"><b>${style.relic.name}</b>
+        ${stats.schoolRelic?'已获得':button('path-shop','行商 · '+Math.round(style.relic.cost*run.shopDiscount)+' 两','study-link',armorySlot)}</div>
+      ${CM.routeKeys(viewed,h,stats.schoolRelic)}
+      <p>${viewed.echo}</p>
+      <small>${hero.branches[hero.nodes[style.node].branch].name} ${stars}★ · 七星觉醒刷新前两招。追式接 E 可斩杀已有「${CM.sweepMarks[hero.id].name}」的普通兵。</small></div>`:'';
     const specs=hero.skills.map((_,i)=>run.skillInfo(i,h));
     const node=(i,content,cls,title)=>`<button class="tree-node ${cls}" data-do="skill-node" data-key="${i}" aria-pressed="${i===skillNode}" aria-label="${title}">${content}</button>`;
     const base=i=>{
       const spec=specs[i], key=castKeys[i], ready=run.skillUpgrade(armorySlot,i)?.ready;
-      const lit=i===3?equipped && ultimate:spec.rank>=CM.CHAIN.rank;
+      const lit=i===3?CM.chainReady(h,viewed) && ultimate:spec.rank>=CM.CHAIN.rank;
       const label=i===3?wake.name:spec.name;
       const html=`<span class="tree-icon">${skillIcon(spec.id)}<kbd>${key}</kbd></span>
         <span><b>${label}</b><small>${i===3?(lit?'觉醒':'绝技')+' · ':''}${spec.rank} 阶${ready?' ＋':''}</small></span>`;
@@ -1570,18 +1691,18 @@
     const routes=arts.map((a,i)=>{
       const on=equipped===a, unlocked=CM.chainReady(h,a);
       const state=on?'已装配':unlocked?'可切换':[a.first,a.next].filter(k=>h.skillRanks[k]<CM.CHAIN.rank).map(k=>castKeys[k]).join('/')+' 需二阶';
-      return node(i+4,`<kbd>${sequence(a)}</kbd><b>${a.name}</b><small>${state}</small>`,
-        'branch '+(on?'lit equipped':unlocked?'lit':'sealed'),a.name+' '+sequence(a)+' '+state);
+      return node(i+4,`<kbd>${a.wake?'★ ':''}${sequence(a)}</kbd><b>${a.name}</b><small>${state}</small>`,
+        'branch '+(a.wake?'signature ':'')+(on?'lit equipped':unlocked?'lit':'sealed'),(a.wake?'主修 ':'')+a.name+' '+sequence(a)+' '+state);
     }).join('');
     // 三行中心与 SVG 的 50、150、250 对齐，线路由各派实际前置技生成。
     const wires=arts.map((a,i)=>{
-      const x=50+i*100;
+      const x=(i+.5)*300/arts.length;
       const wire=(d,lit,selected)=>`<path d="${d}" class="${lit?'lit':''} ${selected?'selected':''}"/>`;
       return [a.first,a.next].map(k=>{
         const u=50+k*100;
         return wire(`M${u} 50 C${u} 112 ${x} 88 ${x} 150`,h.skillRanks[k]>=CM.CHAIN.rank,
           branch?branch===a:skillNode===k || equipped===a);
-      }).join('')+wire(`M${x} 150 C${x} 218 150 182 150 250`,equipped===a && ultimate,branch?branch===a:equipped===a);
+      }).join('')+wire(`M${x} 150 C${x} 218 150 182 150 250`,equipped===a && ultimate,viewed===a);
     }).join('');
     const jump=i=>button('skill-node',`${castKeys[i]} · ${specs[i].name} <b>${h.skillRanks[i]} 阶</b>`,'study-link',i);
     let detail;
@@ -1591,7 +1712,8 @@
       detail=`<div class="tree-title"><b>${branch.name}</b><small>${on?'已装配':ready?'已习得':'需两招各二阶'}</small></div>
         <div class="tree-pair">${jump(branch.first)}<span>→</span>${jump(branch.next)}</div>
         <p>${branch.tip}</p>
-        <p class="tree-rule">起手后 2.4 秒内接招。手动前 1 秒快接，缩短收招并回 10 点基础真气。</p>
+        <p class="tree-rule">2.4 秒内接招，手动 1 秒内快接回 10 气。${branch.wake?'可在 3 秒内插入遗物追式，无视剩余调息，再留 3 秒接 E。':''}</p>
+        ${follow}
         <div class="tree-wake">${jump(3)}<p>${ultimate?'接招后 3 秒内可用':'绝技三阶后可接'} <b>${wake.name}</b>　${wake.tip}</p></div>
         ${ready ? `<button data-do="choose-chain" data-key="${skillNode-4}" class="primary" ${on?'disabled':''}>${on?'已装配 · '+sequence(branch):'免费切换至 '+branch.name}</button>` :
           button('skill-node','去研习 '+specs[missing].name,'primary',missing)}`;
@@ -1614,30 +1736,32 @@
         <div class="tree-stats">${stats.map(line=>'<span>'+line+'</span>').join('')}</div>
         <p>${spec.focusIntro?'初式锁一人，二阶展开范围。':''}${spec.tip}</p>
         <div class="sc-milestones">${[3,5].map(k=>`<span class="${rank>=k?'done':''}">${rank>=k?'✓':'○'} ${k} 阶 · ${raw['r'+k]}${k===3 && i===hero.breakthrough.slot?' · 突破 '+hero.breakthrough.name:''}</span>`).join('')}</div>
-        ${i===3?`<div class="tree-wake"><b>${wake.name}</b> · 装配连招，绝技三阶。接招后 3 秒内施放。<p>${wake.tip}</p></div>`:`<div class="tree-pair">${links}</div>`}
+        ${i===3?`<div class="tree-wake"><b>${wake.name}</b> · 装配连招，绝技三阶。接招后 3 秒内施放。<p>${wake.tip}</p></div>${follow}`:`<div class="tree-pair">${links}</div>`}
         <button data-do="up-skill" data-key="${i}" class="primary" ${offer?.ready?'':'disabled'}>${train}</button>`;
     }
     return `<div class="skill-tree" style="--school:${hero.color}">
       <div class="tree-board">
-        <div class="tree-caption"><b>${hero.school} · ${h.level} 级</b><span>两招各二阶 · 三选一</span></div>
-        <div class="tree-nodes" role="group" aria-label="技能、连招与觉醒">
+        <div class="tree-caption"><b>${hero.school} · ${h.level} 级</b><span>${style?'★ '+style.name+' · 主修连招':'T 点亮心法，解锁第四条连招'}</span></div>
+        <div class="tree-nodes${style?' has-style':''}" role="group" aria-label="技能、连招与觉醒">
           <svg aria-hidden="true" viewBox="0 0 300 300" preserveAspectRatio="none">${wires}</svg>
           ${base(0)}${base(1)}${base(2)}${routes}${base(3)}
         </div>
-        <div class="tree-foot">${equipped ? sequence(equipped)+'　'+equipped.name+(ultimate?' → E 觉醒':' · 绝技三阶可觉醒'):'首条练成的连招自动装配，之后可免费换招'}</div>
+        <div class="tree-foot">${equipped ? '已装配　'+sequence(equipped)+(equipped.wake && stats.schoolRelic?' → ['+castKeys[equipped.extra]+']':'')+(ultimate?' → E '+CM.awakeningFor(hero,equipped).name:' · 绝技三阶可觉醒'):'首条练成的连招自动装配，之后可免费换招'}</div>
       </div>
       <div class="tree-detail" aria-live="polite">${detail}</div>
     </div>
     <details class="attack-lessons"><summary>被动 · ${hero.passive.name}　经验 ${h.xp}/${CM.need(h.level)}</summary><p>${hero.passive.tip}</p>
       <p>每逢偶数级获得 1 武学点，优先用点，点数用完后可花银两研习。每名侠客单独加点。</p></details>`;
   }
-  function armory(slot = run.s.active, tab = null) {
+  function armory(slot = run.s.active, tab = null, focusNode = null) {
     if (!run) return;
     armorySlot = Math.min(slot, run.s.team.length - 1);
     if (tab) armoryTab = tab;
     const s = run.s, h = s.team[armorySlot], hero = heroes[h.index], p = run.stats[armorySlot], synList = run.synergySummary();
     const art = hero.breakthrough, left = run.breakthroughIn(h);
-    if (armoryTab==='skills' && (tab || overlay!=='armory')) skillNode=h.chainIndex>=0 ? h.chainIndex+4 : art.slot;
+    if (focusNode!==null) skillNode=focusNode;
+    else if (armoryTab==='skills' && (tab || overlay!=='armory' || skillNode===signatureNode && !p.schoolStyle))
+      skillNode=h.chainIndex>=0 ? h.chainIndex+4 : p.schoolStyle ? signatureNode : art.slot;
     const tabs = s.team.map((m, i) => `<button data-do="armory-tab" data-key="${i}" class="${i === armorySlot ? 'selected' : ''}">${face(heroes[m.index])}${heroes[m.index].school}<small>${m.level}级</small>${m.skillPoints ? '<em>+' + m.skillPoints + '</em>' : ''}</button>`).join('');
     let body = '';
     if (armoryTab === 'gear') {
@@ -1777,6 +1901,7 @@
       <h3>开局与普攻演变</h3><p>六派普通攻击均以单体起手。伤害小招的初式只锁一人。将该招练到二阶、侠客升到 ${CM.FAN_OUT_LEVEL} 级或选定神兵，即可打出完整范围。主修改招可提前改变对应招式。</p>
       ${CM.attackGuide(hero)}
       <h3>技能树与手动快接 · K</h3><p>点击技能旁的连招名或按 K。按亮起的下一招，在 2.4 秒内接招。手动模式前 1 秒快接能提前收招，额外回复 10 点基础真气。绝技三阶后，衔接成功再于 3 秒内用 E 觉醒，消耗与平时相同。</p>
+      <p>星图主修心法会在技能树增加一条 ★ 连招。配上本脉专属遗物，接招后可在 3 秒内无视调息追一招，随后还有 3 秒接 E。主修脉满七星，专属觉醒刷新前两招。若先用了追式，这次觉醒还会斩杀已有「${CM.sweepMarks[hero.id].name}」的普通兵，精英和首领免疫七星斩。</p>
       <p>手动直击招式打中正在起手的小兵可截击。浮空时敌人不能行动，仍能追击。精英与首领免疫挑空与截击。右上角的连击累计 1.4 秒内相连的命中，连斩按击败人数单独计算。</p>
       ${CM.chainGuide(hero,run?.h)}
       <h3>门派突破 · ${hero.breakthrough.name}</h3><p>开局有 ${CM.balance.initialQi} 点真气。按 W 选择一条路线突破，${breakthroughGoal(hero)}。只靠神兵突破时，换下该兵器会暂停效果。</p>
@@ -1786,8 +1911,10 @@
       <h3>门派连招与武学成长</h3><p>侠客达到 ${CM.skillLevels.slice(1).join('、')} 级后，分别开放技能第 2、3、4、5 阶。研习优先消耗 1 点武学点，没有点数时可用银两。第 3、5 阶会解锁新效果。自动施招和星图流派都不会替你升级技能。</p>
       ${CM.skillList(run?.hero || heroes[selected], run?.p || CM.attributes(heroes[selected], [], 1), run?.h.skillRanks || [1, 1, 1, 1])}
       <h3>神兵铸造与射程成长</h3><p>初始侠客射程较短，需靠升级、点亮星座星位、锻造神兵与研习武学逐步扩大攻击距离与技能范围。击败首领必得【玄铁】，在「兵甲（W）」中可免费锻造兵器；强化至 +2 阶（精钢）可三选一门派神兵流派，+6 阶触发神兵觉醒！</p>
-      <h3>踏风与手动瞄准</h3><p>按住踏风拖动，松手沿预览路径移动，最远 ${CM.balance.dashRange} 格。也可点战场，或轻点踏风自动选择方向。穿过蓄力中的首领能打断重击。</p>
-      <p>门派技能默认自动施放，点右下角切换。手动时，鼠标移到战场内，按 Q 或方向技能快捷键可朝光标施放。两种模式都能拖动方向技能瞄准，右上可在 1×、2×、3× 速度间切换。</p>
+      <h3>横屏双指操控（手游键位）</h3><p><b>左手摇杆</b>：在左下角任意位置按下并拖动，360° 自由控制当前主控侠客走位、绕背玄甲将、拉扯躲首领红圈或走位接唐门飞轮；松手后稳住片刻再自动迎敌，可与右手技能双指同时操作。键鼠端也可用方向键 ↑↓←→ 走位。</p>
+      <p><b>右手扇形技能轮盘</b>：右下核心大圆为绝技（E），内环三弧依次为 1/2/3 技能（A / S / D），外弧双圆为召唤师技能位「踏风（Q）」与「招架（F）」，左上方圆形徽章为「奇门锦囊（Z/X/C/V）」。轻点方向技自动索敌，按住拖动可精准瞄准，拖入右上红圈松手取消施放。</p>
+      <h3>踏风与手动瞄准</h3><p>按住踏风拖动，松手沿预览路径移动，最远 ${CM.balance.dashRange} 格。也可点击战场空白处，或轻点踏风自动选择方向。穿过蓄力中的首领能打断重击。</p>
+      <p>门派技能默认自动施放，点技能盘上方胶囊切换。手动时，鼠标移到战场内，按 Q 或方向技能快捷键可朝光标施放。两种模式都能拖动方向技能瞄准，右上可在 1×、2×、3× 速度间切换。</p>
       <h3>武当 · 踏风追锋</h3><p>用剑气、剑牢、御剑普攻或成功招架刻下剑印。手动踏风耗掉沿途首个目标的剑印，${PURSUIT.window} 秒内可再踏一次，一轮最多追加 ${PURSUIT.followups} 次。踏空会断开追锋，同一目标隔 ${PURSUIT.lock} 秒才能再借势。也可留剑印给两仪或七截阵引爆。</p>
       <p>脚下剑印变金时可斩杀。普通兵气血至 ${percent(PURSUIT.troop)}、精英至 ${percent(PURSUIT.elite)} 即可收割。首领气血至 ${percent(PURSUIT.chief)} 时须用追加踏风。追加踏风可以破招，护体由普通踏风提供。</p>
       <h3>各派手动招式</h3><p>少林成功招架后，可立即用伏虎反击并震地回血。唐门在飞轮折返前移动可改变返程刃路，接住可疾攻并缩短透骨调息。峨眉可拖动莲心，指定先援护的队友。丐帮可拖动醉步换侧，在落点一扫，再接擒龙或龙掌。明教在火墙旁施放引爆，可消耗一道火墙，让回火沿原路灼伤圈外敌人。</p>
@@ -1802,7 +1929,7 @@
       <h3>奇门锦囊与主动道具</h3><p>在「奇遇行商（G）」→「奇门锦囊」可储备<b>霹雳火雷（Z）、冰魄寒玉（X）、狂战烈酒（C）、墨家奇门阵（V）</b>，战中一键施放瞬间破局！</p>
       <h3>银两成长：刷装备、刷武功与 14 种江湖奇遇</h3><p>在「兵甲（W）」中可刷带<b>奇门特效</b>的五档装备与 14 门全队共享江湖武功，在「奇遇 · 行商（G）」中可寻访 14 种江湖奇遇（含天星灵珠阁、幽冥鬼市）、选购 8 颗星盘灵珠、建造四大工事与 34 件行商/黑市遗物。</p>
       <p>击败普通兵、精英、首领分别获得 ${CM.balance.troopGold}、${CM.balance.eliteGold}、${CM.balance.chiefGold} 两，每十连斩另得 ${CM.balance.chainGold} 两。首领气血尚有 80% 或更多时可立军令状，26 秒内击败可连本带利收回 1.5 倍押银，持有破釜战鼓时为 2 倍。</p>
-      <h3>快捷键</h3><p>1–4 切人，A/S/D/E 技能，Q 踏风，F 招架，Z/X/C/V 奇门锦囊，T 星座，Y 万象流派，W 兵甲，G 奇遇行商，R 招募，B 合招与秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
+      <h3>快捷键</h3><p>1–4 切人，↑↓←→ 走位，A/S/D/E 技能，Q 踏风，F 招架，Z/X/C/V 奇门锦囊，T 星座，Y 万象流派，W 兵甲，G 奇遇行商，R 招募，B 合招与秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
   }
   function action(op,n,stick) {
     if(sound) { audioOn(); ambientStart(); }
@@ -1832,6 +1959,9 @@
       case 'full': return fullscreen();
       case 'close': play('click'); return panel('');
       case 'tree': play('open'); return tree();
+      case 'path-map': play('open'); return tree(marketSlot,heroes[run.s.team[marketSlot].index].schoolStyles[n]);
+      case 'path-skills': play('open'); return showRoute(n,'skills');
+      case 'path-shop': play('open'); return showRoute(n,'shop');
       case 'builds': play('open'); return builds();
       case 'buy-gadget':
         if (run.buyGadget(String(n))) { save(); meters(); play('pick'); market('gadget'); }
@@ -1908,7 +2038,7 @@
         marketSlot=run.s.active;
         const relic=run.p.schoolStyle?.relic;
         play('open');
-        return market(!run.s.adventure && relic && !run.relicCount(relic.id) && run.s.gold>=relic.cost ? 'school' : null);
+        return market(!run.s.adventure && relic && !run.relicCount(relic.id) && run.s.gold>=Math.round(relic.cost*run.shopDiscount) ? 'school' : null);
       }
       case 'market-pane': play('click'); return market(String(n));
       case 'market-member':
@@ -2019,12 +2149,100 @@
     }
     if(run) { meters(); if(checkpoint)save(); }
   }
+  function isTurned() {
+    return getComputedStyle($('stage')).getPropertyValue('--turned').trim()==='1';
+  }
+  function setJoyVisual(nx,ny,active) {
+    const pad=$('move-pad');
+    if (!pad) return;
+    const len=Math.hypot(nx,ny), radius=Math.max(24,pad.clientWidth*.34);
+    pad.classList.toggle('active',active);
+    pad.classList.toggle('moving',active && len>=.08);
+    pad.style.setProperty('--kx',(nx*radius).toFixed(1)+'px');
+    pad.style.setProperty('--ky',(ny*radius).toFixed(1)+'px');
+    if (len>=.08) pad.style.setProperty('--joy-deg',(Math.atan2(ny,nx)*180/Math.PI).toFixed(1)+'deg');
+  }
+  function syncKeyMove() {
+    if (moveJoy) return;
+    const kx=(moveKeys.has('ArrowRight')?1:0)-(moveKeys.has('ArrowLeft')?1:0);
+    const ky=(moveKeys.has('ArrowDown')?1:0)-(moveKeys.has('ArrowUp')?1:0);
+    const len=Math.hypot(kx,ky);
+    const nx=len?kx/len:0, ny=len?ky/len:0;
+    if (run && !overlay) run.setMoveStick(nx,ny);
+    setJoyVisual(nx,ny,!!len && !!run && !overlay);
+  }
+  function resetMoveJoy() {
+    const zone=$('move-zone'), pad=$('move-pad');
+    if (moveJoy) {
+      const {pointer}=moveJoy;
+      moveJoy=null;
+      if (zone?.hasPointerCapture(pointer)) zone.releasePointerCapture(pointer);
+    }
+    moveKeys.clear();
+    if (run) run.setMoveStick(0,0);
+    if (pad) {
+      pad.style.left='';
+      pad.style.bottom='';
+      setJoyVisual(0,0,false);
+    }
+  }
+  function updateMoveJoy(e) {
+    if (moveJoy?.pointer!==e.pointerId) return;
+    const turned=isTurned();
+    const dx=e.clientX-moveJoy.start.x, dy=e.clientY-moveJoy.start.y;
+    // 竖握强制横屏时舞台顺时针旋转 90°，将物理屏幕位移换算到舞台视觉方向。
+    const sx=turned ? dy : dx, sy=turned ? -dx : dy;
+    const distPx=Math.hypot(sx,sy);
+    const maxTravel=Math.max(26,moveJoy.radius*.78);
+    if (distPx<5) {
+      if (run) run.setMoveStick(0,0);
+      setJoyVisual(0,0,true);
+      return;
+    }
+    const power=Math.min(1,(distPx-4)/maxTravel);
+    const nx=(sx/distPx)*power, ny=(sy/distPx)*power;
+    if (run) run.setMoveStick(nx,ny);
+    setJoyVisual(nx,ny,true);
+  }
+  const moveZone=$('move-zone');
+  moveZone.addEventListener('pointerdown',e=>{
+    if (moveJoy || overlay || !run || e.button!==0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (sound) { audioOn(); ambientStart(); }
+    moveZone.setPointerCapture(e.pointerId);
+    const pad=$('move-pad'), rect=moveZone.getBoundingClientRect(), turned=isTurned();
+    const zw=moveZone.clientWidth, zh=moveZone.clientHeight, r=Math.max(32,pad.clientWidth/2);
+    const lx=turned ? e.clientY-rect.top : e.clientX-rect.left;
+    const ly=turned ? rect.right-e.clientX : e.clientY-rect.top;
+    // 动态落点跟随拇指初触位置，边界内钳位防裁切。
+    const cx=Math.max(r,Math.min(zw-r,lx));
+    const cy=Math.max(r,Math.min(zh-r,ly));
+    pad.style.left=cx+'px';
+    pad.style.bottom=(zh-cy)+'px';
+    moveJoy={pointer:e.pointerId,start:{x:e.clientX,y:e.clientY},radius:r};
+    setJoyVisual(0,0,true);
+  });
+  moveZone.addEventListener('pointermove',updateMoveJoy);
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+    moveZone.addEventListener(type,e=>{
+      if (moveJoy?.pointer!==e.pointerId) return;
+      const pad=$('move-pad');
+      moveJoy=null;
+      if (moveZone.hasPointerCapture(e.pointerId)) moveZone.releasePointerCapture(e.pointerId);
+      if (pad) { pad.style.left=''; pad.style.bottom=''; }
+      if (run) run.setMoveStick(0,0);
+      setJoyVisual(0,0,false);
+      syncKeyMove();
+    });
+  }
   function cancelAim() {
     if (!aiming) return;
     const {button,pointer}=aiming;
     aiming=null;
     run.aiming=false;
     button.classList.remove('aiming');
+    $('stage').classList.remove('aim-active');
     $('cancel-cast').hidden=$('cast-hint').hidden=true;
     if (button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
   }
@@ -2035,13 +2253,13 @@
     // 贴屏边拖动时缩短摇杆行程，右下角的落点技向右、向下也能打满射程。
     const roomX=dx ? (dx>0 ? innerWidth-start.x : start.x)*pixels/Math.abs(dx) : Infinity;
     const roomY=dy ? (dy>0 ? innerHeight-start.y : start.y)*pixels/Math.abs(dy) : Infinity;
-    const travel=Math.max(15,Math.min(button.clientWidth*.86,roomX-10,roomY-10));
+    const travel=Math.max(15,Math.min(button.clientWidth*.84,roomX-10,roomY-10));
     aiming.stick=pixels<7 ? null : {
       angle:Math.atan2(end.y-origin.y,end.x-origin.x),
       power:Math.min(1,(pixels-6)/travel),
     };
     // 使用战场角度绘制摇杆，竖屏旋转后的舞台也能对齐瞄准方向。
-    const offset=(aiming.stick?.power || 0)*button.clientWidth*.69;
+    const offset=(aiming.stick?.power || 0)*Math.min(button.clientWidth*.68,48);
     const angle=aiming.stick?.angle || 0;
     button.style.setProperty('--dx',Math.cos(angle)*offset+'px');
     button.style.setProperty('--dy',Math.sin(angle)*offset+'px');
@@ -2050,20 +2268,26 @@
     $('cancel-cast').classList.toggle('over',aiming.cancel);
     const skill=aiming.dash?null:run.skillInfo(aiming.slot);
     const name=aiming.dash?'踏风':skill.name;
-    const prompt=skill?.backStep ? '松手折返' : aiming.stick ? (aiming.dash?'松手踏风':'松手施放') :
+    const prompt=skill?.guide ? '拖向敌人选首击' : skill?.backStep ? '松手折返' : aiming.stick ? (aiming.dash?'松手踏风':'松手施放') :
       skill?.shape==='ally' ? '拖动选择队友' : skill?.school==='carry_mist' ? '拖动选择折返点' :
         skill?.shape==='step' || skill?.shape==='spot' || skill?.school==='cross_wall' ? '拖动选择落点' : '拖动选择方向';
     label('cast-hint',aiming.cancel?'松手取消':name+' · '+prompt);
   }
+  let dragButton=null;
   $('skills').addEventListener('pointerdown',e=>{
     const button=e.target.closest('[data-cast],#dash');
+    if (!aiming) dragButton=null;
     if (aiming || overlay || !run || !button || button.disabled || button.dataset.aim!=='true' || e.button!==0) return;
     e.preventDefault();
     if (sound) { audioOn(); ambientStart(); }
     button.setPointerCapture(e.pointerId);
-    aiming={dash:button.id==='dash',slot:+button.dataset.cast,button,pointer:e.pointerId,origin:scene.point(e),start:{x:e.clientX,y:e.clientY}};
+    const slot=+button.dataset.cast, cue=run.chainCue();
+    const linked=cue && (cue.extra===slot || slot===3 && cue.slot===3 && run.h.skillRanks[3]>=CM.CHAIN.ultRank);
+    dragButton=button;
+    aiming={dash:button.id==='dash',slot,cue:linked?cue:null,button,pointer:e.pointerId,origin:scene.point(e),start:{x:e.clientX,y:e.clientY}};
     run.aiming=true;
     button.classList.add('aiming');
+    $('stage').classList.add('aim-active');
     $('cancel-cast').hidden=$('cast-hint').hidden=false;
     updateAim(e);
     meters();
@@ -2086,7 +2310,7 @@
   const arena=$('arena');
   arena.addEventListener('pointermove',e=>{ if(e.pointerType==='mouse') cursor=scene.point(e); });
   arena.addEventListener('pointerleave',()=>{ cursor=null; });
-  for(const event of ['blur','resize']) window.addEventListener(event,()=>{ cursor=null; cancelAim(); });
+  for(const event of ['blur','resize']) window.addEventListener(event,()=>{ cursor=null; cancelAim(); resetMoveJoy(); });
   // 按下就判定，等手指抬起会丢掉最后几帧的招架机会。
   $('parry').addEventListener('pointerdown',e=>{
     if (!run || overlay || e.button!==0 || !run.canParry()) return;
@@ -2094,12 +2318,12 @@
     action('parry');
   });
   $('stage').addEventListener('click',e=>{
-    if (aiming) return;
+    if (aiming || e.target.closest('#move-zone')) return;
     if(sound){audioOn();ambientStart();}
     const cast=e.target.closest('[data-cast]');
     if (cast) {
-      // 指针瞄准已在抬手时结算，键盘激活和无需瞄准的技能仍走原生按钮。
-      if (!cast.disabled && (cast.dataset.aim!=='true' || !e.detail)) action('cast',+cast.dataset.cast);
+      // 追击结束后 E 可能已变回点按，仍要吞掉这次拖动派生的 click。键盘激活不受影响。
+      if (!cast.disabled && (!e.detail || cast!==dragButton && cast.dataset.aim!=='true')) action('cast',+cast.dataset.cast);
       return;
     }
     const el=e.target.closest('[data-do]');
@@ -2120,8 +2344,17 @@
   $('stage').addEventListener('input',e=>{
     if(e.target.matches('#stance-range,.stance-slider')) setStance(e.target.value,true);
   });
+  document.addEventListener('keyup',e=>{
+    if (moveKeys.delete(e.code)) syncKeyMove();
+  });
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+    if (run && !overlay && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) {
+      e.preventDefault();
+      moveKeys.add(e.code);
+      syncKeyMove();
+      return;
+    }
     if (aiming && e.code!=='KeyF') { if (e.key==='Escape') cancelAim(); return; }
     if(sound){audioOn();ambientStart();}
     if(overlay) {
@@ -2142,9 +2375,7 @@
       const spec=run.skillInfo(slot);
       const destination=point || ((spec.school || spec.source) ? cursor : null);
       if (!destination || !spec.aimable) return action('cast',slot);
-      const source=spec.source || run.h;
-      const dx=destination.x-source.x, dy=destination.y-source.y;
-      return action('cast',slot,{angle:Math.atan2(dy,dx),power:Math.min(1,Math.hypot(dx,dy)/(spec.aimRange || spec.reach))});
+      return action('cast',slot,cursorAim(spec,destination));
     }
     const gadgetKeys = { KeyZ:'bomb', KeyX:'frost', KeyC:'wine', KeyV:'array' };
     if (gadgetKeys[e.code]) { e.preventDefault(); return action('use-gadget', gadgetKeys[e.code]); }

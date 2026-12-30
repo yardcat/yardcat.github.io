@@ -57,9 +57,9 @@
     return ornament + ticks + glyph + watermark;
   }
 
-  function starMap(host, run, preview, finish) {
+  function starMap(host, run, preview, finish, initialSlot = run.s.active, focusStyle = null) {
     const team = run.s.team;
-    let slot = run.s.active, selected = 0, gemBranch = 0;
+    let slot = initialSlot, selected = 0, gemBranch = 0, inspect = focusStyle?.id;
     const totalPoints = (i = slot) => preview ? CM.limit : run.pointsFor(team[i]);
     const modes = team.map(h => h.plan);
     const preferred = team.map(h => h.schoolStyle || '');
@@ -120,11 +120,18 @@
       const mode = modes[slot], core = CM.priorities(h, mode);
       const choice = h.schoolStyles.find(style => style.id === preferred[slot]);
       const used = CM.activeStyle(h, seen, preferred[slot]);
+      const viewed = h.schoolStyles.find(style => style.id === inspect) || choice || used || h.schoolStyles[0];
       const ksObj = CM.keystoneCatalog.find(k => k.id === keystones[slot]) || null;
       const ksActive = ksObj && seen.length >= CM.KEYSTONE_MIN_POINTS;
-      const milestone = mode !== CM.manual && choice && !seen.includes(choice.node) ? h.nodes[choice.node] : core.find(n => !seen.includes(n.id));
-      const cost = milestone ? CM.route(h, seen, milestone.id).length : 0;
-      const projected = cost && total + cost <= maxCap ? CM.recommend(h, total + cost, mode, seen, preferred[slot]).slice(total) : [];
+      // 以实际修行顺序预告下一节点，避免补主修七星时仍显示另一脉的预计等级。
+      const future = CM.recommend(h, maxCap, mode, seen, preferred[slot]).slice(seen.length);
+      const branch = choice && h.nodes[choice.node].branch;
+      const lack = choice ? CM.CHAIN.stars - seen.filter(id => h.nodes[id].branch === branch).length : 0;
+      const toSeven = choice && seen.includes(choice.node) && lack > 0;
+      const milestone = choice && !seen.includes(choice.node) ? h.nodes[choice.node] :
+        toSeven ? h.nodes[future.filter(id => h.nodes[id].branch === branch)[lack - 1]] : core.find(n => !seen.includes(n.id));
+      const cost = milestone ? future.indexOf(milestone.id) + 1 : 0;
+      const projected = future.slice(0, cost);
       const previewSteps = selected ? steps : projected;
       const affected = bought ? [selected] : steps;
       const relicLinks = CM.relicCatalog.filter(r => r.star && run.relicCount(r.id)).flatMap(r => {
@@ -150,7 +157,9 @@
         const key = n.type === 'key', minor = n.type === 'minor', major = n.type === 'major';
         const radius = !n.id ? 46 : key ? 35 : major ? 29 : minor ? 19 : 24;
         const on = active.includes(n.id), available = n.links.some(id => active.includes(id));
-        const title = !n.id ? h.school : key ? h.branches[n.branch].name : n.schoolStyle ? '式' : major ? '心' : n.name[0];
+        const path = n.schoolStyle && h.schoolStyles.find(style => style.node === n.id);
+        const title = !n.id ? h.school : key ? h.branches[n.branch].name : path ? '式' : major ? '心' : n.name[0];
+        const desc = path ? n.desc+' · '+path.art.name+' → '+path.art.wake.name : n.desc;
         // 智能外摆标签：上方星点名称放节点上方，下方星点放下方，彻底避免压住相邻星点。
         const labelAbove = n.y < -80;
         const labelY = labelAbove ? -(radius + 17) : (radius + 21);
@@ -158,8 +167,9 @@
         const branchStarCnt = key && n.branch >= 0 ? seen.filter(id => h.nodes[id].branch === n.branch).length : 0;
         const gemHalo = branchGem ? `<circle r="${radius + 13}" class="gem-orbit${branchStarCnt >= 5 ? ' on' : ''}" style="--gem:${branchGem.color}"/>
           <circle cx="${radius - 4}" cy="${-(radius - 4)}" r="10" class="gem-dot" style="--gem:${branchGem.color}"/>` : '';
-        return `<g role="button" tabindex="0" aria-label="${n.name}，${n.desc}" data-node="${n.id}" transform="translate(${n.x},${n.y})" style="--branch:${colors[n.branch] || h.constellation.accent}" class="star ${n.type} ${on ? 'on' : available ? 'ready' : ''} ${previewSteps.includes(n.id) ? 'path' : ''}">
-          <title>${n.name} · ${n.desc}</title><circle r="${radius + 10}" fill="transparent"/>
+        return `<g role="button" tabindex="0" aria-label="${n.name}，${desc}" data-node="${n.id}" transform="translate(${n.x},${n.y})" style="--branch:${colors[n.branch] || h.constellation.accent}" class="star ${n.type} ${on ? 'on' : available ? 'ready' : ''} ${previewSteps.includes(n.id) ? 'path' : ''}">
+          <title>${n.name} · ${desc}</title><circle r="${radius + 10}" fill="transparent"/>
+          ${path===viewed ? '<path class="path-focus" d="M-47-10L-39 0-47 10M47-10L39 0 47 10"/>' : ''}
           ${gemHalo}
           ${key || major || !n.id ? `<rect class="halo" x="${-.8 * radius}" y="${-.8 * radius}" width="${1.6 * radius}" height="${1.6 * radius}" transform="rotate(45)"/>` : ''}
           <circle r="${radius}" class="gem"/><circle r="${radius - 5}" class="halo"/>
@@ -171,7 +181,7 @@
 
       const p = CM.attributes(h, seen, member.level, member.weaponLevel || 0, member.weaponPath ?? -1, member.weaponSubPath ?? -1, member.gear || null, run.s.martials || null, run.s.adventureMods || null, keystones[slot], team.length, run.synergies, gemDrafts[slot], run.s.relics);
       const pathsHtml = core.map(n => `<button data-focus="${n.id}" class="${seen.includes(n.id) ? 'lit' : ''}">${seen.includes(n.id) ? '✓' : ''}${n.name}</button>`).join(' → ');
-      const targetHtml = projected.length ? `<button class="next-node" data-focus="${milestone.id}">再升 ${cost} 级 · ${milestone.name}</button>` : '';
+      const targetHtml = projected.length ? `<button class="next-node" data-focus="${milestone.id}">再升 ${cost} 级 · ${toSeven ? h.branches[branch].name+'七星' : milestone.name}</button>` : '';
       const keystoneBtns = CM.keystoneCatalog.map(k => {
         const picked = keystones[slot] === k.id;
         const tagsTxt = k.tags.map(tid => synById[tid]?.short || '').join('/');
@@ -213,21 +223,45 @@
         ${curSlotGem ? `<p class="ks-desc" style="--ks:${curSlotGem.color}"><b>${curSlotGem.name}（${h.branches[gemBranch].name}脉 ${curBranchStars}★）</b> ${curSlotGem.perText} · <span class="${curBranchStars >= 5 ? 'gem5-on' : ''}">${curBranchStars >= 5 ? '✓已觉醒：' : '5星解锁：'}${curSlotGem.star5Tip}</span></p>` : '<small class="ks-empty">选择上方支脉槽位，再点灵珠即可免费一键镶嵌或跨脉调换。</small>'}`
         : '<small class="ks-empty">击败第 2/4/6 位首领免费赠珠，或在【奇遇 · 行商(G) → 星盘灵珠】购买！</small>'}
       </section>` : '';
-      const stylesHtml = h.schoolStyles.map(style => {
+      // 点页签只比较手法，点主修按钮才写入草稿，点保存才更改本局。
+      const pathTabs = h.schoolStyles.map(style => {
+        const n = h.nodes[style.node], count = p.branchCounts[n.branch];
+        return `<button data-inspect="${style.id}" aria-pressed="${viewed === style}" style="--route:${colors[n.branch]}">
+          <b>${style.name}</b><small>${style===used?'主修':style===choice?'目标':h.branches[n.branch].name} · ${count}★</small>
+        </button>`;
+      }).join('');
+      const pathDetail = style => {
         const lit = seen.includes(style.node), active = used?.id === style.id;
         const picked = choice?.id === style.id;
         const left = CM.route(h, seen, style.node).length;
         const label = picked ? (lit ? '已主修' : '主修目标') : lit ? '主修此路' : mode === CM.manual ? '选为目标' : '按此修行';
         const relic = style.relic, owned = run.relicCount(relic.id);
+        const stars = p.branchCounts[h.nodes[style.node].branch];
+        const art = style.art, parts = [];
+        if (!active) parts.push(lit ? '切换主修' : '点亮'+h.nodes[style.node].name);
+        if (!preview) {
+          for (const key of [art.first, art.next]) if (member.skillRanks[key] < CM.CHAIN.rank) parts.push('ASD'[key]+' 二阶');
+          if (member.skillRanks[3] < CM.CHAIN.ultRank) parts.push('E 三阶');
+          if (used === run.stats[slot].schoolStyle && active && CM.chainReady(member,art) && member.chainIndex !== CM.CHAIN.style) parts.push('装配连招');
+          if (!owned) parts.push(relic.name);
+        }
+        if (stars < CM.CHAIN.stars) parts.push('补 '+(CM.CHAIN.stars-stars)+' 星');
+        const ready = !parts.length;
         const tagPills = (style.tags || []).map(tid => synById[tid] ? `<span class="syn-mini" style="--sc:${synById[tid].color}">${synById[tid].short}</span>` : '').join('');
         return `<article class="school-path${active ? ' active' : ''}" style="--route:${colors[h.nodes[style.node].branch]}">
-          <div class="row spread"><div><strong>${style.name}</strong> ${tagPills}</div><small>${active ? '当前招式' : lit ? '已习得' : `需 ${left} 点`}</small></div>
+          <div class="row spread"><div><strong>${art.wake.name}</strong> ${tagPills}</div><small>${active ? '当前招式' : lit ? '已习得' : `需 ${left} 点`}</small></div>
+          ${CM.routeKeys(art,preview ? null : member,owned)}
+          <div class="route-track${ready?' full':''}"><div aria-hidden="true">${Array.from({length:CM.CHAIN.stars},(_,i)=>`<i class="${i<stars?'on':''}"></i>`).join('')}</div>
+            <small>${preview ? '试配 · ' : ''}${ready ? (preview ? '本脉已有七星' : '七星斩已成型') : '还需 '+parts.join('、')}</small></div>
+          ${active && !preview ? `<div class="path-links"><button data-route-jump="skills">保存并看连招</button>
+            ${!owned?`<button data-route-jump="shop">保存并去行商 · ${Math.round(relic.cost*run.shopDiscount)} 两</button>`:''}</div>` : ''}
           <p><b>${'ASDE'[style.slot]} · ${style.skillName}</b> ${style.tip}</p>
-          <small class="school-path-relic">${relic.name} ${owned ? '· 已获得' : ''} · ${relic.tip}</small>
+          ${CM.styleGuide(h,style,preview ? null : member,p.branchCounts[h.nodes[style.node].branch],active,owned,true)}
+          <small class="school-path-relic"><b>${relic.name} ${owned ? '· 已获得' : '· 行商可购'}</b> · ${relic.tip}</small>
           <div class="row spread"><button class="text-btn" data-focus="${style.node}">${h.nodes[style.node].name} ${CM.icon('next')}</button>
             <button class="${picked ? 'outlined' : 'primary'}" data-school-style="${style.id}" ${picked ? 'disabled' : ''}>${label}</button></div>
         </article>`;
-      }).join('');
+      };
       const branchBar = h.branches.map((b, i) => {
         const cnt = seen.filter(n => h.nodes[n].branch === i).length;
         const meta = h.branchMeta?.[i];
@@ -249,15 +283,20 @@
         <span class="${selBranchCnt >= 4 ? 'on' : ''}">${selBranchCnt >= 4 ? '✓' : '○'} 4星 · ${selBranchMeta.t4}</span>
         <span class="${selBranchCnt >= 5 ? 'on' : ''}">${selBranchCnt >= 5 ? '✓' : '○'} 5星 · 计入【${selBranchSyn?.name}】羁绊</span>
         <span class="${selBranchCnt >= 7 ? 'on' : ''}">${selBranchCnt >= 7 ? '✓' : '○'} 7星 · ${selBranchMeta.t7}</span>
+        <span class="${selBranchCnt >= CM.CHAIN.stars && used && h.nodes[used.node].branch===node.branch ? 'on' : ''}">主修七星 · 觉醒刷新连招，遗物追式可接七星斩</span>
       </div>` : '';
       info.innerHTML = `<div class="row spread"><h3>${h.name} <small class="star-tag">${h.constellation.title}</small></h3><span class="insight">悟性 ${total - seen.length} / ${total}</span></div>
         ${!preview ? `<div class="row spread insight-row"><small>${member.level} 级 · 经验 ${member.xp}/${CM.need(member.level)}<br>存银 ${run.s.gold} 两 · 顿悟 ${extraBought}/${CM.MAX_EXTRA_INSIGHT}</small>${insightBtn}</div>` : ''}
         <div class="statline">气血 ${p.max} · 防御 ${p.def} · 威力 ${p.atk} · ${p.period.toFixed(2)}s<br>射程 ${p.range} 格 · 范围 ${Math.round(p.areaScale * 100)}% · 调息 ${Math.round(p.cdrFactor * 100)}%</div>
+        <div class="school-paths" aria-label="门派三脉改招流派">
+          <div class="path-tabs" role="group" aria-label="比较三脉连招">${pathTabs}</div>
+          ${pathDetail(viewed)}
+          <small>主修点亮后，两招各二阶自动装配。遗物可追加一式，接 E 强化觉醒。自动修行优先补足指定主修七星。</small>
+        </div>
         ${CM.attackGuide(h)}
-        ${CM.chainGuide(h, preview ? null : member)}
+        ${CM.chainGuide(h, preview ? null : member, used)}
         ${keystoneBox}
         ${gemBox}
-        <div class="school-paths" aria-label="门派三脉改招流派">${stylesHtml}</div>
         <div class="plans">${CM.plans.map((name, i) => `<button data-plan="${i}" aria-pressed="${mode === i}">${name}<small>${goals[i]}</small></button>`).join('')}</div>
         <div class="road">${pathsHtml || '手动保留当前星位，升级后自行分配。'}</div>
         ${targetHtml}
@@ -265,7 +304,10 @@
         <div class="branches">${branchBar}</div>
         <div class="node-info"><small>${symbols[node.type]}${node.id ? ' · ' + h.branches[node.branch].name : ''}${bought ? ' · 已习得' : ''}</small>
         <h3>${node.name}</h3><p>${node.desc}</p>
-        ${inNode ? `<p><b>${inNode.name} · ${inNode.skillName}</b> ${inNode.tip}</p><p>${inNode.relic.name} · ${inNode.relic.tip}</p>` : ''}
+        ${inNode ? `<p><b>${inNode.name} · ${inNode.skillName}</b> ${inNode.tip}</p>
+        ${CM.styleGuide(h,inNode,preview ? null : member,selBranchCnt,used===inNode,run.relicCount(inNode.relic.id),true)}
+        <p>${inNode.relic.name} · ${inNode.relic.tip}</p>
+        ${bought && choice!==inNode ? `<button class="outlined" data-school-style="${inNode.id}">主修${inNode.name}</button>` : ''}` : ''}
         ${branchBonusBox}
         ${relicLinks}
         ${!node.id ? `<div class="passive-box"><b>被动 · ${h.passive.name}</b>　${h.passive.tip}</div>${CM.skillList(h, p, member.skillRanks)}<p>从中央沿星座脉络点亮星位。单脉 4/7 星触发支脉共鸣，5 星计入全队流派羁绊。</p>` :
@@ -277,6 +319,7 @@
       root.querySelectorAll('[data-member]').forEach((el, i) => el.classList.toggle('selected', slot === i));
     }
     function choose(id) {
+      if (hero().nodes[id]?.schoolStyle) inspect = hero().nodes[id].schoolStyle;
       selected = id; draw();
       if (zoom > 1.6) { cx = hero().nodes[id].x; cy = hero().nodes[id].y; view(); }
       scroller.scrollTop = selected ? scroller.scrollHeight : 0;
@@ -295,7 +338,17 @@
       const b = e.target.closest('button');
       if (!b) return;
       CM.play?.('click');
-      if (b.hasAttribute('data-member')) { slot = +b.dataset.member; gemBranch = 0; cx = cy = 0; zoom = 1; view(); choose(0); return; }
+      if (b.hasAttribute('data-member')) { slot = +b.dataset.member; inspect = ''; gemBranch = 0; cx = cy = 0; zoom = 1; view(); choose(0); return; }
+      if (b.hasAttribute('data-inspect')) {
+        inspect = b.dataset.inspect;
+        selected = 0;
+        draw();
+        info.querySelector('[data-inspect][aria-pressed="true"]').focus({preventScroll:true});
+        return;
+      }
+      if (b.hasAttribute('data-route-jump') && !preview) {
+        return finish(drafts, modes, preferred, keystones, gemDrafts, { slot, next: b.dataset.routeJump });
+      }
       if (b.hasAttribute('data-focus')) { zoom = 1; cx = cy = 0; view(); choose(+b.dataset.focus); return; }
       if (b.hasAttribute('data-gem-branch')) { gemBranch = +b.dataset.gemBranch; draw(); return; }
       if (b.hasAttribute('data-socket-gem')) {
@@ -323,7 +376,9 @@
         const keep = mode === CM.manual || (!preview && seen.includes(style.node));
         const next = keep ? seen : CM.recommend(hero(), totalPoints(), mode, [], style.id);
         revise(next, mode, style.id);
+        inspect = style.id;
         CM.play?.('pick');
+        if (next.includes(style.node)) return choose(0);
         return choose(style.node);
       }
       if (b.hasAttribute('data-plan')) {
@@ -352,6 +407,7 @@
           const last = history[slot].pop();
           if (last) {
             drafts[slot] = last.learned; modes[slot] = last.mode; preferred[slot] = last.style; keystones[slot] = last.ks ?? '';
+            inspect = '';
             if (last.allGems) for (let i = 0; i < gemDrafts.length; i++) gemDrafts[i] = last.allGems[i].slice();
           }
           return choose(0);

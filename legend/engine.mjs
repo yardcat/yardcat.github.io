@@ -1266,11 +1266,24 @@
       routes[hero.index] = plans.slice(0, manual).map((_, mode) => buildRoute(hero, mode, [], limit + MAX_EXTRA_INSIGHT));
     }
   }
+  const STYLE_STARS = 7;
   function recommend(hero, budget, plan = defaultPlan(hero), learned = [], preferred = '') {
     if (plan === manual || learned.length >= budget) return learned.slice();
     const style = hero.schoolStyles.find(item => item.id === preferred);
     if (style && !learned.includes(style.node)) {
       learned = [...learned, ...route(hero, learned, style.node).slice(0, budget - learned.length)];
+      if (learned.length === budget) return learned;
+    }
+    // 指定主修时先成就本脉七星，再回到原修行路线。手动配点和未指定主修的方案不受影响。
+    if (style) {
+      const branch = hero.nodes[style.node].branch;
+      const stars = () => learned.filter(id => hero.nodes[id].branch === branch).length;
+      const nodes = hero.nodes.filter(n => n.branch === branch).sort((a, b) => Number(b.type === 'key') - Number(a.type === 'key'));
+      while (stars() < STYLE_STARS && learned.length < budget) {
+        const next = nodes.find(n => !learned.includes(n.id) && n.links.some(id => !id || learned.includes(id)));
+        if (!next) break;
+        learned = [...learned, next.id];
+      }
       if (learned.length === budget) return learned;
     }
     const r = routes[hero.index][plan];
@@ -1440,7 +1453,7 @@
   const skillCost = (rank, discount = 1) => rank >= MAX_SKILL_RANK ? 0 : Math.round((balance.skillCostBase + (rank - 1) * balance.skillCostStep) * discount);
 
   globalThis.ChangMing = {
-    heroes, route, connected, attributes, skillSpec, activeStyle, recommend, priorities, plans, manual, defaultPlan, limit,
+    heroes, route, connected, attributes, skillSpec, activeStyle, recommend, priorities, plans, manual, defaultPlan, limit, STYLE_STARS,
     balance, bonuses, stats, describe, refreshChart, weaponTiers, weaponTierOf, weaponCost, skillCost, skillLevels, insightPoints, hasWeapon,
     MAX_WEAPON_LEVEL, MAX_SKILL_RANK, BREAKTHROUGH_GAP, FAN_OUT_LEVEL, MAX_EXTRA_INSIGHT, MAX_LINK_RANK, MAX_MARTIAL_RANK, isRanged,
     fortDefs, relicCatalog, insightCost, SWITCH_WEAPON_COST, FUSE_WEAPON_COST, DUAL_LINK_COST, linkUpgradeCost,
@@ -1688,7 +1701,7 @@
   const ROUND_TICKS = 12 * 60 * 30;
   const CONTACT = .34;
   const swordForms = ['swordPoint', 'swordArc', 'drawSword'];
-  // 连式和星图独立。只记技能槽，换心法后仍按实战中的起手位置、命中方向和受护人衔接。
+  // 三条本门连式一直可选。第四条随主修心法更换，研习进度仍按技能槽保留。
   const chain = (id, name, first, next, tip) => ({ id, name, first, next, tip });
   const chainArts = {
     wudang: [
@@ -1730,19 +1743,80 @@
     beggar: { name: '翻江倒海', tip: '青龙卷起小兵绕身回旋。趁势踏风，带着他们换位，落地时一起摔下。' },
     spear: { name: '金乌回日', tip: '两翼火浪由外向内依次回卷。金乌从出枪处冲天，挑飞近敌。' },
   };
-  const CHAIN = { window: 72, quick: 30, awaken: 90, rank: 2, ultRank: 3, hits: 42 };
+  // 先读旧印再附新印。单发不能靠自己刚施加的状态斩杀，第二段才可以接上。
+  const sweepMarks = {
+    wudang: { name: '剑印或定身', has: (e, t) => e.swordMark > 0 && e.swordMarkEnd > t || e.root > t },
+    shaolin: { name: '破甲', has: (e, t) => e.broken > t },
+    tang: { name: '中毒', has: (e, t) => e.poison > 0 && e.poisonEnd > t },
+    emei: { name: '落花印或刚花绽', has: (e, t) => e.lotusMark > 0 && e.lotusMarkEnd > t || e.bloomCd > t },
+    beggar: { name: '破绽', has: (e, t) => e.expose > t },
+    spear: { name: '燃烧', has: e => e.burn > 0 },
+  };
+  const canSweep = (id, e, t) => !e.boss && !e.elite && !e.prop && sweepMarks[id].has(e, t);
+  const guidedStyles = new Set(['sword_return', 'mine_mist', 'petal_relay', 'drunk_return', 'fuse_line']);
+  // 遗物追式使用三招中余下的一招。数据也供星图试配、行商和战场提示读取。
+  const styleById = new Map(CM.heroes.flatMap(hero => hero.schoolStyles.map(style => [style.id, style])));
+  function styleChain(id, first, next, name, tip, wake, effect, follow, echo) {
+    const style = styleById.get(id);
+    style.art = { ...chain(id, name, first, next, tip), extra: 3 - first - next,
+      wake: { name: wake, tip: effect + (guidedStyles.has(id) ? '手动可拖 E 指定首击。' : '') }, follow, echo };
+  }
+  styleChain('frost_array', 1, 0, '霜刃开匣', '从寒极阵向两侧绽开三道冰剑，封住阵口。',
+    '千山雪崩', '冰潮从剑牢逐段推向落剑处，每段先冻后碎。', '碎玉', '震碎阵心寒冰。觉醒后再从冰潮尽头追冻残兵。');
+  styleChain('array_yin', 1, 2, '三才归阵', '三方飞剑同时内收，把敌人拖回剑牢。',
+    '周天剑轮', '以原剑牢为轴，六道贯穿剑光依次旋过半周。', '点睛', '从阵心补一记定向穿刺。觉醒后剑轮收束，重剑镇阵。');
+  styleChain('sword_return', 2, 0, '踏影拔剑', 'D 后接 A，剑影从回剑前的位置追到身边，再沿剑锋拔斩。',
+    '飞星逐影', '在敌群间连续五次穿身追斩，优先切入还没斩过的人群。', '藏锋', '从身旁飞剑封住新剑牢。觉醒后剑影沿最后一刀返身贯穿。');
+  styleChain('guardian_bell', 1, 2, '双钟护法', '受护人身边连响两钟，给近友加盾并推开敌兵。',
+    '不动明王', '金钟跟随受护人。先收敌，再连续三次压落，边走边清路。', '叩钟', '伏虎在受护人脚下挑空砸落。觉醒时少林身边也会震出三圈护盾。');
+  styleChain('roar_route', 2, 0, '狮王开路', '沿 D 的推阵方向追出三道地裂，在远端挑空。',
+    '万壑雷音', '三列震波沿开道方向从近到远犁过敌阵。', '回山', '把前方小兵拉回中路。觉醒后远端再掀起逆向震波。');
+  styleChain('zen_charge', 0, 1, '渡江伏魔', '突进起点和落点同时牵敌，沿来路接连震地。',
+    '步步生莲', '脚下连续五次落掌破甲，移动或踏风可改写掌印路径。', '伏浪', '将原路敌兵牵到身边。觉醒时禅杖沿走过的路再扫一次。');
+  styleChain('carry_mist', 1, 2, '双雾引丝', '在雾心与飞轮折返点之间收紧毒丝，两端同时爆毒。',
+    '雾隐千机', '原雾与折返点架起两座镖匣，交替追射带毒敌人。', '并弩', '两端朝透骨方向同时起针。觉醒时双匣之间再织三层毒网。');
+  styleChain('wheel_lance', 2, 0, '折轮破竹', '透骨在飞轮折返点折向，再反穿到身后。',
+    '孔雀开屏', '以折返点为起点，朝透骨方向逐次展开七路穿甲毒针。', '回针', '从毒雾反穿轮心。觉醒时七路针尾各自向轮心回收。');
+  styleChain('mine_mist', 1, 0, '三叠惊雷', '沿透骨方向从雾心依次布下三枚延时毒雷。',
+    '十面埋伏', '五枚毒雷轮流锁定敌群，在活敌脚下连环起爆。', '引信', '飞轮引爆沿途毒线。觉醒时每颗雷再炸出两枚弹射镖。');
+  styleChain('moving_spring', 2, 1, '莲舟渡厄', '莲池携带者带着三轮回春波游走，疗伤并加快出手。',
+    '碧海潮生', '随莲舟连开四次护身莲，每次向敌群飞出两朵弹射花。', '分莲', '在莲舟身旁扎根缠敌。觉醒时峨眉身旁同步开出回春波。');
+  styleChain('petal_relay', 0, 1, '花间递雪', '从莲心选中的落点飞出三朵花，每朵接力弹跳三次。',
+    '落英缤纷', '花种在五处敌群之间接力，逐次缠住近敌并向外传花。', '留香', '甘露处再放两朵飞花。觉醒时每次传花都会留下延迟绽放的莲根。');
+  styleChain('karma_flurry', 2, 0, '红莲引劫', '从甘露池沿拂花方向铺出三朵业火莲，灼烧并刻印。',
+    '焚世霞光', '以原莲池为心，先燃莲心，再向外绽开六瓣业火。', '还愿', '受护人脚下开一朵火莲。觉醒后六瓣合拢，莲心再爆。');
+  styleChain('drunk_return', 2, 0, '醉影夹击', '醉步起点与本体同时出掌，在龙掌前方夹击。可再按 D 折返。',
+    '醉仙过隙', '醉影在敌群间闪身五次，最后一掌从起点扫回本体。', '借影', '起点再出擒拿，将小兵拖到身旁。觉醒每次闪身后补一记落掌。');
+  styleChain('dragon_spot', 1, 2, '擒龙落渊', '在擒拿落点把小兵挑空，随后摔落。醉步可先撤出包围。',
+    '苍龙入海', '从远处擒拿点卷起小兵，带回身边重摔。踏风可改变落点。', '翻鳞', '龙掌从擒拿点震开一路。觉醒重摔后，龙劲追向附近残兵。');
+  styleChain('cyclone_rod', 0, 1, '绞风夺路', '沿飞棒去路来回旋扫，把两端的小兵卷到棒路中央。',
+    '横扫千军', '以飞棒中点为轴，竹杖旋扫五次，最后震碎阵心。', '泼酒', '醉步点燃棒路中央。觉醒时每一棒都在杖尖留下爆燃酒火。');
+  styleChain('cross_wall', 1, 2, '两烽齐发', '横墙两端向前喷出火舌，在墙心同时爆燃。',
+    '烽火连城', '整面横墙连续四次向前推进，逐排点燃敌军。', '穿烽', '枪锋贯穿横墙中线。觉醒时火墙两翼各留下一列延迟火柱。');
+  styleChain('fuse_line', 0, 2, '星火过营', '沿引爆火线穿敌，再从火线尽头寻找两群活敌传火。',
+    '火凤燎原', '火种优先寻找燃烧目标，连续六次转向，飞行路径和落点都会灼伤敌人。', '添薪', '在新火墙上再起三根火柱。觉醒时每次转火都留下复燃余烬。');
+  styleChain('flame_lance', 1, 0, '踏焰穿云', '沿突进路线再过一枪，落点挑飞小兵。',
+    '赤骑破军', '从冲枪起点向绝技方向冲出三列火骑，终点挑空。', '回马', '沿冲枪原路回刺。觉醒时三列火骑从远端折返。');
+  const CHAIN = { window: 72, quick: 30, awaken: 90, rank: 2, ultRank: 3, hits: 42, style: 3, stars: CM.STYLE_STARS };
   const chainReady = (h, art) => !!art && h.skillRanks[art.first] >= CHAIN.rank && h.skillRanks[art.next] >= CHAIN.rank;
+  const chainAt = (hero, style, index) => index === CHAIN.style ? style?.art : chainArts[hero.id][index];
+  const chainOptions = (hero, style) => style ? [...chainArts[hero.id], style.art] : chainArts[hero.id];
+  const awakeningFor = (hero, art) => art?.wake || awakenings[hero.id];
   const airHeight = (e, now) => {
     if (!(e.airEnd > now && now >= e.airStart)) return 0;
     const u = (now - e.airStart) / (e.airEnd - e.airStart);
     return 4 * u * (1 - u) * (e.light ? .98 : .74) * (e.airForce || 1);
   };
-  const chainMotions = ['rise', 'slam', 'cut', 'pull', 'freeze', 'quake', 'ward', 'toxin', 'snare', 'root', 'spring', 'push', 'fire', 'inferno', 'lotus', 'volley'];
+  const chainMotions = ['rise', 'slam', 'cut', 'pull', 'freeze', 'quake', 'ward', 'toxin', 'snare', 'root', 'spring', 'push', 'fire', 'inferno', 'lotus', 'volley',
+    'shard', 'mine', 'karma', 'staff', 'phantom', 'wine', 'pursue'];
   // 减缓英雄升级速度：前期平缓递进，10-12 分钟达到满构筑，避免开局迅速满级。
   const need = level => Math.max(8, Math.round(balance.xpBase + (level - 1) * balance.xpStep + Math.pow(level - 1, 1.8) * balance.xpCurve));
   const closest = (a, b) => a.x - b.x || Math.abs(a.y) - Math.abs(b.y) || a.id - b.id;
   const live = e => !!e && e.hp > 0;
   const activeZone = (z, tick) => tick < z.start + z.gap * z.count;
+  // 预排的连招只占若干帧，不能挤掉火径、酒坛、禅链等常驻地面效果的名额。
+  const roomForZone = (s, limit = 28) => s.zones.length < limit ||
+    s.zones.reduce((n, z) => n + (z.id !== 'chain' ? 1 : 0), 0) < limit;
   const echoOf = (h, id, time) => h.schoolEcho?.id === id && h.schoolEcho.until > time ? h.schoolEcho.point : null;
   const aim = (a, b) => a.x === b.x && a.y === b.y ? (a.left ? Math.PI : 0) : Math.atan2(b.y - a.y, b.x - a.x);
   const along = (a, angle, r) => ({ x: a.x + Math.cos(angle) * r, y: a.y + Math.sin(angle) * r });
@@ -1958,6 +2032,7 @@
         h.taunt ??= 0;
       }
       this.actor = null;
+      this.moveStick = null;
       if (!saved) {
         this.h.plan = opening;
         this.h.schoolStyle = preferred;
@@ -1982,6 +2057,16 @@
       const next = clamp(Math.round(Number(x) || DEFAULT_ANCHOR_X), ANCHOR_MIN_X, ANCHOR_MAX_X);
       this.s.anchorX = next;
       return next;
+    }
+    // 左手虚拟摇杆输入（仅运行期生效，不写入存档），控制当前主控侠客自由走位。
+    setMoveStick(dx, dy) {
+      const len = Math.hypot(dx || 0, dy || 0);
+      if (!Number.isFinite(len) || len < .08) {
+        this.moveStick = null;
+        return;
+      }
+      const power = Math.min(1, len);
+      this.moveStick = { x: (dx / len) * power, y: (dy / len) * power, power };
     }
     relicCount(id) { return this.s.relics?.[id] || 0; }
     martialRank(id) { return this.s.martials?.[id] || 0; }
@@ -2148,6 +2233,11 @@
       if (hero.id === 'spear' && CM.hasWeapon(p, 'crimson_spear') && h.charged) bonusArea += .3;
       const spec = CM.skillSpec(hero, slot, p, rank, bonusArea);
       const style = p.schoolStyle;
+      if (slot === 3 && h.chainIndex === CHAIN.style && this.chainCue(h)?.slot === 3 &&
+          h.skillRanks[3] >= CHAIN.ultRank && guidedStyles.has(style?.id) && this.isManual(h)) {
+        // 团队治疗和自身旋风仍以人物为中心，拖 E 只给觉醒的第一跳指定去向。
+        return { ...spec, aimable: true, guide: true, aimRange: Math.max(spec.reach, 82) };
+      }
       const allyAim = () => this.s.team.reduce((reach, ally) => live(ally) ? Math.max(reach, dist(h, ally)) : reach, 28);
       if (style?.id === 'dragon_spot' && slot === 0) {
         const source = echoOf(h, style.id, this.time);
@@ -2268,23 +2358,31 @@
       const h = this.s.team[slot];
       if (offer.free) h.skillPoints--;
       else this.s.gold -= offer.cost;
+      const style = this.stats[slot].schoolStyle;
+      const learned = chainReady(h, style?.art);
       h.skillRanks[skillSlot]++;
-      if (h.chainIndex < 0) h.chainIndex = chainArts[CM.heroes[h.index].id].findIndex(art => chainReady(h, art));
+      if (!learned && chainReady(h, style?.art)) this.chooseChain(slot, CHAIN.style);
+      else if (h.chainIndex < 0) h.chainIndex = chainArts[CM.heroes[h.index].id].findIndex(art => chainReady(h, art));
       return true;
     }
     chainArt(h = this.h) {
-      const art = chainArts[CM.heroes[h.index].id][h.chainIndex];
+      const art = chainAt(CM.heroes[h.index], this.stats[this.s.team.indexOf(h)].schoolStyle, h.chainIndex);
       return chainReady(h, art) ? art : null;
     }
     chooseChain(slot, index) {
       const h = this.s.team[slot];
-      if (!h || !Number.isInteger(index) || index === h.chainIndex || !chainReady(h, chainArts[CM.heroes[h.index].id][index])) return false;
+      if (!h || !Number.isInteger(index) || index === h.chainIndex ||
+          !chainReady(h, chainAt(CM.heroes[h.index], this.stats[slot].schoolStyle, index))) return false;
       h.chainIndex = index;
       h.chainCue = null;
       return true;
     }
     chainCue(h = this.h) {
       return h.chainCue && live(h) && h.chainCue.until > this.s.tick ? h.chainCue : null;
+    }
+    sevenStars() {
+      const { schoolStyle, branchCounts } = this.p;
+      return !!schoolStyle && branchCounts[this.hero.nodes[schoolStyle.node].branch] >= CHAIN.stars;
     }
     // 星座「顿悟」：花费递增银两为全队突破悟性上限（最多 +8 点，达 26 点）
     buyInsight() {
@@ -3388,7 +3486,7 @@
                   this.damage(e, 1.55 * lp, true, lead, idx, true);
                 }
               }
-              if (s.zones.length < 28) {
+              if (roomForZone(s)) {
                 s.zones.push({ id: 'flameSea', area: { to: pt, radius: 17 }, by: mate.index, start: s.tick, gap: 28, count: 3, scale: .62 * lp, step: 0, rank: 1 });
               }
               break;
@@ -3606,6 +3704,9 @@
       const p = this.stats[slot] = this.attributes(h);
       if (p.schoolStyle?.id !== old.schoolStyle?.id) {
         h.schoolEcho = null;
+        h.chainCue = null;
+        if (chainReady(h, p.schoolStyle?.art)) h.chainIndex = CHAIN.style;
+        else if (h.chainIndex === CHAIN.style) h.chainIndex = chainArts[hero.id].findIndex(art => chainReady(h, art));
         if (old.schoolStyle?.id === 'guardian_bell') for (const ally of this.s.team) ally.schoolWardUntil = 0;
         if (p.schoolStyle) this.emit('synergy', pos(h), p.schoolStyle.name + ' · 成式', hero.color);
       }
@@ -4227,6 +4328,7 @@
     applyHit(e, value, source, crit, scale, link, meta = null) {
       if (!live(e)) return;
       const h = this.h, p = this.p, s = this.s, t = this.time;
+      if (meta?.sweep) value = e.hp;
       // 极影刺杀 2 件：直接斩杀气血降至 20% 以下的普通兵与精英！
       let synExecuted = false;
       if (!e.boss && !e.prop && this.synTier('assassin') >= 1 && (e.hp - value) > 0 && (e.hp - value) <= e.max * .2) {
@@ -4259,6 +4361,12 @@
         if (!s.series || s.series.until <= s.tick) s.series = { hits: 0, damage: 0 };
         s.series.hits++;
         s.series.damage += effective;
+        if (meta?.sweep) {
+          s.series.swept = (s.series.swept || 0) + 1;
+          // 弹射与延迟段按发动时的流派记账，中途切换主修不会让另一条路线拿走斩杀。
+          const record = h.routeStats?.[meta.sweep];
+          if (record) record.swept++;
+        }
         s.series.until = s.tick + CHAIN.hits;
         s.bestHits = Math.max(s.bestHits || 0, s.series.hits);
       }
@@ -4276,7 +4384,7 @@
       }
       this.emit('impact', pos(e), {
         value: effective, crit, down: killingBlow, color: this.hero.color,
-        weapon: this.hero.id, heavy, counter, chain, awake: !!meta?.awake, lift, tickDamage, active: h === s.team[s.active],
+        weapon: this.hero.id, heavy, counter, chain, awake: !!meta?.awake, sweep: !!meta?.sweep, lift, tickDamage, active: h === s.team[s.active],
         id: e.id, kind: e.kind, boss: e.boss, elite: e.elite, light: e.light, face: e.left ? -1 : 1, dir,
         dx: length ? (e.x - source.x) / length : dir, dy: length ? (e.y - source.y) / length : 0,
       });
@@ -4358,7 +4466,7 @@
         }
       }
       // 装备【焦炎】：击杀原地留 3 秒小焦土
-      if (p.gearEffect === 'scorch' && s.zones.length < 28) {
+      if (p.gearEffect === 'scorch' && roomForZone(s)) {
         s.zones.push({ id: 'flameSea', area: { to: pos(e), radius: p.gearMythic ? 17 : 13 }, by: h.index, start: s.tick, gap: 28, count: 3, scale: .52, step: 0, rank: 1 });
       }
       const owner = poisoned && s.team.find(a => a.index === e.poisonBy);
@@ -4535,6 +4643,7 @@
         marked.pursuitLock = t + PURSUIT.lock;
       }
       if (end.x !== h.x) h.left = end.x < h.x;
+      h.manualHoldUntil = Math.max(h.manualHoldUntil || 0, t + .55);
       this.pose('dash', .29);
       this.emit('dash', before, end, h.index, marked || follow ? follow + 1 : 0);
       Object.assign(h, end);
@@ -4549,7 +4658,7 @@
           this.emit('synergy', before, '千影踏风 · 留影', '#b89eff');
         }
         // 少林渡江禅珠：踏风在起点与终点间留下 3 秒佛光禅链
-        if (p.schoolStyle?.id === 'zen_charge' && p.schoolRelic && s.zones.length < 28) {
+        if (p.schoolStyle?.id === 'zen_charge' && p.schoolRelic && roomForZone(s)) {
           s.zones.push({ id: 'zenChain', area: { from: pos(before), to: pos(end), radius: 10 }, by: h.index, start: s.tick, gap: 25, count: 4, scale: .85, step: 0, rank: 1 });
           this.emit('synergy', pos(end), '渡江禅珠 · 佛光链', '#ffcb75');
         }
@@ -4802,9 +4911,23 @@
     canCast(slot) {
       const h = this.h;
       if (this.ended || !live(h) || this.parrying(h)) return false;
+      // 遗物给一次插招机会，过期不改原调息。实际出手后与普通技能一样重新调息。
+      if (this.chainCue(h)?.extra === slot) return true;
       if (slot === 2 && this.p.schoolStyle?.id === 'drunk_return' && echoOf(h, 'drunk_return', this.time)) return true;
       const ultCost = this.p?.keystone === 'endless_qi' ? 75 : 100;
       return slot === 3 ? h.qi >= ultCost : this.time >= h.cooldowns[slot];
+    }
+    chaseAim(spec, stick) {
+      if (!spec.guide || !stick) return null;
+      const point = along(this.h, stick.angle, spec.aimRange * stick.power);
+      push(point, 0);
+      let foe, best = 22;
+      for (const e of this.s.enemies) {
+        if (!live(e) || e.prop || dist(this.h, e) > spec.aimRange) continue;
+        const d = dist(e, point);
+        if (d < best) { foe = e; best = d; }
+      }
+      return { point, foe: foe?.id || 0, to: foe ? pos(foe) : point };
     }
     ultimate(stick) { return this.cast(3, stick); }
     cast(slot, stick = null) {
@@ -4818,8 +4941,11 @@
       const zoneFocus = focused ? (locked?.id || 0) : undefined;
       if (skill.backStep) return this.drunkBack(area.to, power);
       const art = this.chainArt(), cue = this.chainCue();
-      const linking = !!art && cue?.slot === slot;
+      const extra = cue?.extra === slot;
+      const linking = !!art && (extra || cue?.slot === slot && (slot !== 3 || h.skillRanks[3] >= CHAIN.ultRank));
       const opening = art?.first === slot ? this.captureOpener(areas, skill) : null;
+      const linkAim = linking && art.wake && slot !== 3 ? this.captureOpener(areas, skill) : null;
+      const guide = this.chaseAim(skill, stick);
       let healedAlly;
       if (skill.spentEcho) h.schoolEcho = null;
       const tide = this.relicCount('tide_slip'), tidal = tide && slot === 3 && h.tideSlots === 7;
@@ -5159,7 +5285,7 @@
             this.emit('dash', chargeOrigin, dest, h.index);
             Object.assign(h, dest);
             h.invuln = Math.max(h.invuln, t + .45);
-            if (p.schoolRelic && s.zones.length < 28) {
+            if (p.schoolRelic && roomForZone(s)) {
               s.zones.push({ id: 'zenChain', area: { from: chargeOrigin, to: pos(h), radius: 10 }, by: h.index, start: s.tick, gap: 25, count: 4, scale: dmgScale(power * .65), step: 0, rank });
               this.emit('synergy', pos(h), '渡江禅珠 · 佛光链', '#ffcb75');
             }
@@ -5443,7 +5569,7 @@
               }
               this.damage(e, dmgScale(power * .95), false, area.from, -1, false, { direct: true });
             }
-            if (s.zones.length < 28) {
+            if (roomForZone(s)) {
               s.zones.push({ id: 'rodWheel', area: { ...area }, by: h.index, start: s.tick + 12, gap: 14, count: 2, scale: dmgScale(power * .75), step: 0, rank });
             }
             if (hitCount >= 3) {
@@ -5452,7 +5578,7 @@
             }
             // 翠竹酒旗：行云流水或醉意满层时抛出 2 只燃火酒坛！
             const drunkCap = CM.hasWeapon(p, 'jade_rod') ? 7 : 5;
-            if (p.schoolRelic && (h.comboChain >= 1 || (h.passive || 0) >= drunkCap) && s.zones.length < 26) {
+            if (p.schoolRelic && (h.comboChain >= 1 || (h.passive || 0) >= drunkCap) && roomForZone(s, 26)) {
               for (const dy of [-14, 14]) {
                 const jp = { x: clamp(mid.x + (dy > 0 ? 8 : -8), 10, field.right - 8), y: clamp(mid.y + dy, field.top + 4, field.bottom - 4) };
                 s.zones.push({ id: 'wineFire', area: { to: jp, radius: 16 * p.areaScale }, by: h.index, start: s.tick, gap: 25, count: 4, scale: dmgScale(power * .55), step: 0, rank });
@@ -5549,7 +5675,7 @@
             Object.assign(h, dest);
             h.invuln = Math.max(h.invuln, t + .4);
             const crossedFire = s.zones.some(z => (z.id === 'wall' || z.id === 'flameSea') && areasOverlap(area, z.area));
-            if (s.zones.length < 28) {
+            if (roomForZone(s)) {
               s.zones.push({ id: 'wall', area: { from: startPt, to: pos(h), radius: 7.5 }, by: h.index, start: s.tick, gap: 28, count: 3, scale: dmgScale(power * .48), step: 0, rank });
             }
             let pierced = 0;
@@ -5664,23 +5790,46 @@
           break;
         }
       }
-      if (art && live(h)) {
+      // 出招途中击杀升级可能刚好切换主修，旧起手不能交给新连式。
+      if (art && live(h) && art === this.chainArt(h)) {
         if (opening) {
           h.chainCue = { ...opening, slot: art.next, until: s.tick + CHAIN.window };
           if (art.id === 'moon' || art.id === 'throw') this.chainStrike('rise', { to: opening.point, radius: area.arc ? 16 : area.radius }, .38);
         } else if (linking) {
           const final = slot === 3;
-          const quick = !final && this.isManual() && s.tick <= cue.until - CHAIN.window + CHAIN.quick;
-          h.chainCue = !final && h.skillRanks[3] >= CHAIN.ultRank ? { slot: 3, until: s.tick + CHAIN.awaken } : null;
+          const quick = !final && !extra && this.isManual() && s.tick <= cue.until - CHAIN.window + CHAIN.quick;
+          const bonus = !final && !extra && art.wake && p.schoolRelic ? art.extra : undefined;
+          const path = final ? cue : extra ? { ...cue, enhanced: true } :
+            art.wake ? { ...cue, link: linkAim } : {};
+          h.chainCue = !final && (h.skillRanks[3] >= CHAIN.ultRank || bonus !== undefined)
+            ? { ...path, slot: 3, extra: bonus, until: s.tick + CHAIN.awaken } : null;
           if (quick) {
             this.gain(10);
             h.ready = Math.min(h.ready, t + .1);
           }
-          const title = final ? awakenings[this.hero.id].name : art.name;
-          this.emit('chainCast', pos(h), h.index, title, final, quick, h.left, art.id);
-          if (final) this.awaken(areas);
+          const title = final ? awakeningFor(this.hero, art).name : extra ? art.follow : art.name;
+          const seven = final && art.wake && this.sevenStars();
+          const sweep = seven && cue.enhanced ? art.id : undefined;
+          h.routeStats ??= {};
+          const record = h.routeStats[art.id] ??= { links: 0, extras: 0, wakes: 0, swept: 0 };
+          record[final ? 'wakes' : extra ? 'extras' : 'links']++;
+          this.emit('chainCast', pos(h), h.index, title, final, quick, h.left, art.id, !!sweep);
+          if (art.wake) {
+            if (art.id === 'petal_relay' && !final) {
+              if (extra) this.chainVolley('petal', linkAim.point, 2, .74, 2);
+              else this.chainVolley('petal', path.link.point, 3, .68, 3);
+            } else {
+              this.stylePattern(art, path, areas, extra ? linkAim : null, final, (motion, zone, power, delay, opts) =>
+                this.chainStrike(motion, zone, power, delay, { awake: final, sweep, style: art.id, ...opts,
+                  guide: motion === 'pursue' && guide?.foe ? guide : undefined }));
+            }
+            if (seven) {
+              h.cooldowns[art.first] = h.cooldowns[art.next] = t;
+              this.emit('synergy', pos(h), '七星 · ' + art.name + '再起', this.hero.color);
+            }
+          } else if (final) this.awaken(areas);
           else this.followThrough(art, cue, area, healedAlly);
-        }
+        } else if (slot === 3 && cue?.extra !== undefined) h.chainCue = null;
       }
       this.finishSweep(area.from || area.to, this.hero.color, kills);
       return true;
@@ -5689,7 +5838,7 @@
       const a = skill.shape === 'rays' ? areas[Math.floor(areas.length / 2)] : areas[0], h = this.h;
       const foe = this.focusEnemy(areas);
       const from = pos(a.from || h), angle = a.angle ?? (a.from ? aim(a.from, a.to) : aim(h, foe || a.to));
-      const point = pos(['flurry', 'flame'].includes(skill.id) ? foe || along(from, angle, skill.reach * .6) : a.to);
+      const point = pos(['flurry', 'flame'].includes(skill.id) && skill.shape !== 'line' ? foe || along(from, angle, skill.reach * .6) : a.to);
       push(point, 0);
       const ally = this.s.team.find(m => m.index === a.target) || (skill.id === 'heal' && this.weakest()) || h;
       return { from, point, angle, ally: ally.index, foe: foe?.id || 0 };
@@ -5697,16 +5846,39 @@
     // 追式的落点印记与实际结算取同一处。燕返和回轮可在两招之间踏风来改变整条回收路径。
     chainAnchor(art, cue, aimed = null) {
       const h = this.h;
+      if (cue.slot === 3 && cue.link) {
+        const link = cue.link;
+        switch (art.id) {
+          case 'frost_array': return { point: cue.point, to: aimed?.to };
+          case 'carry_mist': return { point: cue.point, to: link.point };
+          case 'wheel_lance': return { point: cue.point, to: along(cue.point, link.angle, 55) };
+          case 'mine_mist': case 'dragon_spot': case 'array_yin': case 'karma_flurry': return { point: cue.point };
+          case 'petal_relay': case 'fuse_line': return { point: link.point };
+          case 'sword_return': case 'drunk_return': return { point: cue.from, to: h };
+          case 'flame_lance': return { point: link.from, to: aimed?.to || link.point };
+          case 'cyclone_rod': return { point: along(cue.from, cue.angle, dist(cue.from, cue.point) / 2) };
+          case 'zen_charge': return { point: h };
+          case 'moving_spring':
+            if (this.p.schoolRelic) return { point: this.s.team.find(m => live(m) && m.index === link.ally) || h };
+            break;
+        }
+      }
       switch (art.id) {
         case 'shadow': return { point: cue.from, to: aimed && along(cue.from, aim(aimed.from, aimed.to), dist(aimed.from, aimed.to)) };
         case 'vortex': return { point: cue.from, to: aimed?.to || h };
         case 'fault': return { point: cue.from, to: along(cue.from, cue.angle, 40) };
-        case 'mountain': case 'temple': case 'twins':
+        case 'mountain': case 'temple': case 'twins': case 'guardian_bell': case 'moving_spring':
           return { point: this.s.team.find(a => live(a) && a.index === cue.ally) || h };
         case 'ember': return { point: this.s.enemies.find(e => live(e) && e.id === cue.foe) || cue.point };
         case 'sheathe': case 'scissors': return { point: cue.point, to: h };
         case 'snare': return { point: cue.point, to: aimed?.to };
         case 'pillar': case 'beacon': return { point: cue.from, to: cue.point };
+        case 'drunk_return': case 'sword_return': case 'zen_charge': case 'cyclone_rod':
+          return { point: cue.from, to: cue.point };
+        case 'carry_mist': case 'flame_lance': case 'mine_mist': case 'wheel_lance':
+          return { point: cue.point, to: aimed?.to };
+        case 'roar_route': return { point: cue.from, to: along(cue.from, cue.angle, 50) };
+        case 'cross_wall': return { point: cue.from, to: cue.point };
         default: return { point: cue.point };
       }
     }
@@ -5718,7 +5890,7 @@
       if (!delay) this.pulse(z);
       if (z.step < z.count) s.zones.push(z);
     }
-    chainVolley(type, from, count, scale, hops = 0, wing = null) {
+    chainVolley(type, from, count, scale, hops = 0, { wing, awake, sweep } = {}) {
       const center = wing?.center || from, poison = e => e.poisonEnd > this.time ? e.poison : 0;
       const foes = this.s.enemies.filter(e => live(e) && !e.prop && dist(e, center) <= 50)
         .sort((a, b) => (wing ? poison(b) - poison(a) : 0) || dist(a, center) - dist(b, center));
@@ -5727,7 +5899,7 @@
       const targets = marked?.length ? marked : foes;
       for (let i = 0; targets.length && i < count && this.s.shots.length < 96; i++) {
         this.shoot(type, from, targets[i % targets.length], scale, {
-          hops, addLotus: type === 'petal', launchDelay: i * 2, chain: true, awake: !!wing,
+          hops, addLotus: type === 'petal', launchDelay: i * 2, chain: true, awake, sweep,
           bend: wing ? wing.side * (i - 1.5) * 5 : (i % 2 ? -1 : 1) * (8 + i * 2),
         });
       }
@@ -5807,6 +5979,224 @@
           break;
       }
     }
+    // 只描述轨迹。施法时排入战斗帧，瞄准时只画落点，预览不能发射弹道或消耗状态。
+    stylePattern(art, cue, areas, extra, awake, hit) {
+      const h = this.h, { from, point, angle, link, enhanced } = cue;
+      const a = areas[Math.floor(areas.length / 2)], end = link.point;
+      const size = Math.min(1.32, this.p.areaScale);
+      const mid = (u, v) => ({ x: (u.x + v.x) / 2, y: (u.y + v.y) / 2 });
+      const offset = (o, dir, n) => along(o, dir + Math.PI / 2, n);
+      const burst = (motion, center, r, power, delay, opts) =>
+        hit(motion, { to: pos(center), radius: r * size }, power, delay, opts);
+      const slash = (motion, u, v, r, power, delay, opts) =>
+        hit(motion, { from: pos(u), to: pos(v), radius: r * size }, power, delay, opts);
+      const chase = (center, count, gap, delay) =>
+        burst('pursue', center, 76, 1, delay, { style: art.id, enhanced, count, gap, seen: [] });
+      const rep = (count, gap, follow) => ({ count, gap, follow });
+      const guard = this.s.team.find(m => live(m) && m.index === cue.ally) || h;
+      const sides = [-1, 1];
+      switch (art.id) {
+        case 'frost_array': {
+          if (extra) burst('shard', point, 26, 1.5, 3);
+          else if (!awake) {
+            burst('freeze', point, 20, .6, 2);
+            for (let i = -1; i <= 1; i++) slash('cut', point, along(point, link.angle + i * .68, 44), 7, .78, 6 + i * 2);
+          } else {
+            const dir = dist(point, a.to) < 6 ? link.angle : aim(point, a.to);
+            const span = clamp(dist(point, a.to), 57, 100);
+            for (let i = 0; i < 4; i++) {
+              const p = along(point, dir, i * span / 3);
+              burst('freeze', p, 21, .65, 2 + i * 5);
+              burst('shard', p, 23, 1.42, 8 + i * 5);
+            }
+            if (enhanced) chase(along(point, dir, span), 3, 6, 26);
+          }
+          break;
+        }
+        case 'array_yin':
+          if (extra) slash('cut', point, along(point, extra.angle, 73), 10, 1.55, 2);
+          else if (!awake) {
+            for (let i = 0; i < 3; i++) slash('cut', along(point, angle + i * Math.PI * 2 / 3, 42), point, 8, .76, 2 + i * 2);
+            burst('pull', point, 34, .65, 8);
+          } else {
+            for (let i = 0; i < 6; i++) {
+              const dir = angle + i * Math.PI / 6;
+              slash('cut', along(point, dir, -53), along(point, dir, 53), 8, .86, 3 + i * 4);
+            }
+            if (enhanced) burst('slam', point, 34, 2.1, 29);
+          }
+          break;
+        case 'sword_return':
+          if (extra) slash('cut', h, extra.point, 11, 1.44, 2);
+          else if (awake) chase(from, 5, 5, 2);
+          else {
+            slash('cut', dist(from, h) < 4 ? along(h, link.angle, -24) : from, h, 10, 1.1, 2);
+            slash('cut', h, along(h, link.angle, 64), 10, 1.42, 6);
+          }
+          break;
+        case 'guardian_bell':
+          if (extra) {
+            burst('rise', guard, 24, .6, 2, { follow: guard.index });
+            burst('slam', guard, 26, 1.25, 13, { follow: guard.index });
+          } else if (awake) {
+            burst('pull', guard, 38, .67, 3, { follow: guard.index });
+            burst('slam', guard, 29, 1.6, 10, rep(3, 13, guard.index));
+            if (enhanced) burst('ward', h, 26, .84, 12, rep(3, 13, h.index));
+          } else burst('ward', guard, 25, .96, 2, rep(2, 14, guard.index));
+          break;
+        case 'roar_route':
+          if (extra) slash('pull', along(from, angle, 70), along(from, angle, 22), 23, 1.22, 3);
+          else if (awake) {
+            for (let i = 0; i < 4; i++) {
+              const p = along(from, angle, 12 + i * 21);
+              burst('quake', p, 17, 1.24, 2 + 5 * i);
+              for (const side of sides) burst('quake', offset(p, angle, side * 24), 16, 1, 5 + 5 * i);
+            }
+            if (enhanced) slash('push', along(from, angle, 85), from, 23, 1.54, 26);
+          } else {
+            for (let i = 0; i < 3; i++) burst(i === 2 ? 'rise' : 'quake', along(from, angle, 16 + i * 18), 17, .96, 2 + i * 4);
+          }
+          break;
+        case 'zen_charge':
+          if (extra) slash('pull', from, h, 18, 1.18, 2);
+          else if (awake) burst('quake', h, 26, 1.08, 3, { ...rep(5, 10, h.index), trail: !!enhanced, last: pos(from) });
+          else {
+            for (const p of [from, point]) burst('pull', p, 22, .56, 2);
+            for (let i = 0; i < 3; i++) burst('quake', [from, mid(from, point), point][i], 16, .85, 5 + 4 * i);
+          }
+          break;
+        case 'carry_mist': {
+          const center = mid(point, end);
+          if (extra) {
+            for (const p of [point, end]) slash('toxin', p, along(p, extra.angle, 64), 9, .93, 2);
+          } else if (awake) {
+            for (const side of sides) slash('volley', center, side < 0 ? point : end, 50, .79, side < 0 ? 3 : 10,
+              { side, ...rep(2, 14) });
+            if (enhanced) slash('snare', point, end, 16, .82, 6, rep(3, 9));
+          } else {
+            slash('snare', point, end, 12, .72, 2, rep(2, 7));
+            for (const p of [point, end]) burst('mine', p, 18, .94, 10);
+          }
+          break;
+        }
+        case 'wheel_lance':
+          if (extra) slash('toxin', extra.point, point, 11, 1.4, 3);
+          else if (awake) {
+            for (let i = -3; i <= 3; i++) {
+              const tip = along(point, link.angle + i * .36, 77);
+              slash('toxin', point, tip, 7, 1.04, 3 + (i + 3) * 2);
+              if (enhanced) slash('toxin', tip, point, 6, .58, 22 + (3 - i) * 2);
+            }
+          } else {
+            slash('toxin', link.from, point, 9, .82, 2);
+            slash('toxin', point, along(h, aim(point, h), 22), 11, 1.37, 7);
+          }
+          break;
+        case 'mine_mist':
+          if (extra) slash('snare', extra.from, extra.point, 13, 1.21, 3);
+          else if (awake) chase(point, 5, 7, 3);
+          else for (let i = 0; i < 3; i++) burst('mine', along(point, link.angle, i * 19), 16, 1.06, 4 + i * 6);
+          break;
+        case 'moving_spring': {
+          // 双蒂莲坠已将莲池转给莲心的目标，连式随之改跟新主人。
+          const carrier = this.p.schoolRelic ? this.s.team.find(m => live(m) && m.index === link.ally) || guard : guard;
+          if (extra) burst('root', carrier, 26, 1.16, 3, { follow: carrier.index });
+          else if (awake) {
+            burst('lotus', carrier, 24, .93, 4, { ...rep(4, 12, carrier.index), petals: 2 });
+            if (enhanced) burst('spring', h, 24, .5, 7, rep(4, 12, h.index));
+          } else burst('spring', carrier, 22, .63, 3, rep(3, 15, carrier.index));
+          break;
+        }
+        case 'petal_relay': chase(end, 5, 7, 3); break;
+        case 'karma_flurry':
+          if (extra) burst('karma', extra.point, 23, 1.46, 2);
+          else if (awake) {
+            burst('karma', point, 24, 1.45, 2);
+            for (let i = 0; i < 6; i++) burst('karma', along(point, link.angle + i * Math.PI / 3, 29), 19, 1.23, 6 + i * 3);
+            if (enhanced) {
+              burst('pull', point, 47, .64, 24);
+              burst('karma', point, 29, 1.8, 30);
+            }
+          } else for (let i = 0; i < 3; i++) burst('karma', along(point, link.angle, i * 16), 15, .94, 3 + i * 5);
+          break;
+        case 'drunk_return':
+          if (extra) slash('pull', from, h, 18, 1.18, 3);
+          else if (awake) {
+            chase(from, 5, 5, 2);
+            slash('phantom', from, h, 14, 1.68, 29, { follow: h.index });
+          } else {
+            const meet = along(h, link.angle, 29);
+            slash('phantom', from, meet, 11, 1.14, 2);
+            slash('phantom', h, meet, 11, 1.14, 5);
+          }
+          break;
+        case 'dragon_spot':
+          if (extra) slash('push', point, along(point, extra.angle, 55), 13, 1.25, 2);
+          else if (awake) {
+            burst('pull', point, 42, .76, 2);
+            burst('rise', point, 30, 1.11, 7, { side: h.left ? -1 : 1, slamRadius: 34 * size, reel: true, enhanced });
+          } else {
+            burst('rise', point, 23, .78, 2);
+            burst('slam', point, 28, 1.43, 14, { side: 1 });
+          }
+          break;
+        case 'cyclone_rod': {
+          const center = mid(from, point);
+          if (extra) burst('wine', center, 24, 1.24, 2, rep(2, 12));
+          else if (awake) {
+            for (let i = 0; i < 5; i++) {
+              const dir = angle + i * Math.PI / 5, tip = along(center, dir, 43);
+              slash('staff', along(center, dir, -43), tip, 12, 1.02, 2 + i * 4);
+              if (enhanced) burst('wine', tip, 19, .98, 6 + i * 4);
+            }
+            burst('slam', center, 27, 1.52, 24, { side: 1 });
+          } else {
+            for (const p of [from, point]) slash('pull', p, center, 14, .63, 2);
+            slash('staff', point, from, 14, 1.12, 7);
+          }
+          break;
+        }
+        case 'cross_wall': {
+          const center = mid(from, point), dir = angle - Math.PI / 2;
+          if (extra) slash('fire', along(center, dir, -25), along(center, dir, 61), 12, 1.39, 2);
+          else if (awake) {
+            for (let i = 0; i < 4; i++) {
+              const u = along(from, dir, i * 18), v = along(point, dir, i * 18);
+              slash('fire', u, v, 13, 1.43, 3 + i * 6);
+              if (enhanced) for (const p of [u, v]) burst('inferno', p, 15, .98, 10 + i * 6);
+            }
+          } else {
+            for (const p of [from, point]) slash('fire', p, along(p, dir, 42), 12, 1.11, 3);
+            burst('inferno', center, 23, 1.14, 3);
+          }
+          break;
+        }
+        case 'fuse_line':
+          if (extra) {
+            for (let i = 0; i < 3; i++) burst('inferno', [extra.from, mid(extra.from, extra.point), extra.point][i], 17, .86, 3 + i * 4);
+          } else if (awake) chase(end, 6, 6, 2);
+          else {
+            slash('fire', link.from, end, 10, 1.06, 2);
+            chase(end, 2, 6, 6);
+          }
+          break;
+        case 'flame_lance':
+          if (extra) slash('fire', end, link.from, 13, 1.5, 2);
+          else if (awake) {
+            const dir = aim(a.from, a.to);
+            for (let i = -1; i <= 1; i++) {
+              const u = offset(link.from, dir, i * 20), v = along(u, dir, 88);
+              slash('fire', u, v, 13, 1.66, 4 + i * 2);
+              if (enhanced) slash('fire', v, u, 12, 1.28, 23 - i * 2);
+            }
+            burst('rise', along(link.from, dir, 77), 27, 1.76, 14);
+          } else {
+            slash('fire', link.from, end, 13, 1.09, 2);
+            burst('rise', end, 22, 1.14, 6);
+          }
+          break;
+      }
+    }
     awaken(areas) {
       const a = areas[Math.floor(areas.length / 2)], h = this.h;
       const circle = n => ({ to: pos(a.to), radius: a.radius * n });
@@ -5856,19 +6246,84 @@
           break;
       }
     }
+    // 每拍重选活敌。优先掠过未命中的一群，场上只剩首领时允许回头集火。
+    pursueStyle(z) {
+      const from = z.area.to, { style, awake, enhanced } = z;
+      const lead = z.step === 1 && z.guide;
+      let target, best = Infinity;
+      for (const e of this.s.enemies) {
+        if (!live(e) || e.prop) continue;
+        if (lead && lead.foe === e.id) { target = e; break; }
+        // 原绝技可能先打倒锁定者，此时优先打同一片敌群，再退回通常的索敌范围。
+        const nearby = lead && dist(e, lead.to);
+        if (lead && nearby <= 22) {
+          if (nearby - 500 < best) { best = nearby - 500; target = e; }
+          continue;
+        }
+        const distance = dist(e, from);
+        if (distance > z.area.radius) continue;
+        const marked = sweepMarks[this.hero.id].has(e, this.time);
+        const score = distance + (z.seen.includes(e.id) ? 200 : 0) + (z.step > 1 && distance < 16 ? 50 : 0) - (marked ? 34 : 0);
+        if (score < best) { best = score; target = e; }
+      }
+      if (!target) return;
+      const to = z.area.to = pos(target), side = z.step % 2 ? 1 : -1;
+      z.seen.push(target.id);
+      const hit = (motion, area, scale, delay = 0) => this.chainStrike(motion, area, scale, delay, { awake, side, sweep: z.sweep });
+      const splash = (motion, radius, scale, delay) => hit(motion, { to, radius }, scale, delay);
+      const dir = dist(from, to) < 4 ? z.step * 2.4 : aim(from, to);
+      switch (style) {
+        case 'sword_return': case 'drunk_return': {
+          const blade = style === 'sword_return', tip = along(to, dir, blade ? 21 : 12);
+          const start = along(from, dir, -12);
+          hit(blade ? 'cut' : 'phantom', { from: start, to: tip, radius: blade ? 10 : 13 }, 1.34);
+          if (enhanced && blade && z.step === z.count) hit('cut', { from: tip, to: along(start, dir, -36), radius: 14 }, 1.85, 5);
+          if (enhanced && !blade) splash('quake', 16, .79, 3);
+          break;
+        }
+        case 'frost_array':
+          splash('freeze', 20, .62);
+          splash('shard', 22, 1.07, 4);
+          break;
+        case 'mine_mist':
+          splash('mine', 21, 1.47);
+          if (enhanced) this.chainVolley('dart', to, 2, .73, 1, z);
+          break;
+        case 'petal_relay':
+          this.emit('schoolTrail', from, to, '#ff9ac8');
+          splash('root', 18, .89);
+          this.chainVolley('petal', to, 2, .69, 2, z);
+          if (enhanced) splash('root', 22, 1.06, 10);
+          break;
+        case 'dragon_spot':
+          hit('push', { from, to: along(to, dir, 14), radius: 13 }, 1.31);
+          break;
+        case 'fuse_line':
+          hit('fire', { from, to, radius: 8 }, .64);
+          splash('inferno', 17, awake ? 1.08 : .73);
+          if (enhanced) splash('inferno', 19, .86, 10);
+          break;
+      }
+    }
     // 卷入的只有起手时真正被挑空的小兵。绕身半径逐渐收紧，位置与后续碰撞判定同步。
     carryWhirl(z) {
       const u = clamp((this.s.tick - z.born) / (z.start - z.born), 0, 1);
+      const center = z.reelFrom ? along(z.reelFrom, aim(z.reelFrom, z.area.to), dist(z.reelFrom, z.area.to) * u) : z.area.to;
       for (const e of this.s.enemies) {
         const caught = z.carry[e.id];
         if (!caught || !live(e) || !(e.airEnd > this.time)) continue;
         const radius = caught.radius * (1 - u * .56) + 3 * Math.sin(Math.PI * u);
-        Object.assign(e, along(z.area.to, caught.angle + z.side * u * 5.5, radius));
+        Object.assign(e, along(center, caught.angle + z.side * u * 5.5, radius));
         push(e, 0);
       }
     }
     resolveChain(z) {
       const { area, motion, scale } = z, t = this.time, s = this.s, id = this.hero.id;
+      if (motion === 'pursue') return this.pursueStyle(z);
+      if (z.trail) {
+        this.chainStrike('staff', { from: z.last, to: pos(area.to), radius: 13 }, .74, 4, { awake: true, sweep: z.sweep });
+        z.last = pos(area.to);
+      }
       const carry = z.awake && id === 'beggar' && motion === 'rise' ? {} : null;
       const origin = z.source === undefined ? null : s.team.find(m => m.index === z.source);
       if (z.foe) {
@@ -5876,9 +6331,11 @@
         if (target) area.to = pos(target);
       }
       this.emit('chainHit', motion, { ...area }, this.h.index, z.step, {
-        awake: !!z.awake, side: z.side, origin: origin && pos(origin), active: this.h === s.team[s.active],
+        awake: !!z.awake, side: z.side, style: z.style, origin: origin && pos(origin), active: this.h === s.team[s.active],
       });
-      if (motion === 'volley') return this.chainVolley('dart', area.to, 4, scale, 0, { center: area.from || area.to, side: z.side || 1 });
+      if (motion === 'volley') return this.chainVolley('dart', area.to, 4, scale, 0,
+        { awake: true, sweep: z.sweep, wing: { center: area.from || area.to, side: z.side || 1 } });
+      if (z.petals) this.chainVolley('petal', area.to, z.petals, .67, 2, z);
       if (['ward', 'spring', 'lotus'].includes(motion)) {
         s.team.forEach((m, i) => {
           if (!live(m) || !contains(area, m)) return;
@@ -5891,6 +6348,8 @@
       for (const e of s.enemies) {
         if (!live(e) || !contains(area, e)) continue;
         const movable = !e.prop && !e.boss && !e.elite && !e.cast;
+        // 收敌、冰封和卷起阶段保留目标，让收尾的碎冰与带摔接管斩杀。
+        const sweep = z.sweep && motion !== 'pull' && motion !== 'freeze' && !carry && canSweep(id, e, t) ? z.sweep : undefined;
         if (movable && motion === 'pull') {
           const d = dist(e, area.to);
           if (d > 3) Object.assign(e, along(e, aim(e, area.to), Math.min(32, d - 3)));
@@ -5912,18 +6371,24 @@
         if (['root', 'lotus', 'snare', 'freeze'].includes(motion) && !e.boss) {
           e.root = Math.max(e.root, t + (motion === 'freeze' ? 1.8 : .62));
         }
-        if (id === 'wudang' && motion === 'cut') this.addSwordMark(e, 1);
+        if (motion === 'karma' || motion === 'wine') burn(e, 3, t, 2);
+        if (motion === 'wine' || motion === 'mine') e.slow = Math.max(e.slow, t + 2);
+        if (id === 'wudang' && (motion === 'cut' || motion === 'shard')) this.addSwordMark(e, 1);
         if (id === 'shaolin') e.broken = Math.max(e.broken, t + 2.5);
-        if (id === 'tang') this.poison(e, 1);
+        if (id === 'tang') this.poison(e, motion === 'mine' ? 2 : 1);
         if (id === 'emei' && motion !== 'spring') this.addLotusMark(e, 1);
         if (id === 'beggar') e.expose = Math.max(e.expose || 0, t + 3);
         if (id === 'spear') burn(e, 3, t, 2);
         this.damage(e, scale, motion === 'cut' || motion === 'toxin', area.from || area.to, -1, false,
-          { chain: motion, awake: z.awake });
+          { chain: motion, awake: z.awake, sweep });
       }
       if (carry) {
         this.chainStrike('slam', { to: pos(area.to), radius: z.slamRadius }, 2.2, 15,
-          { awake: true, follow: z.follow, side: z.side, carry });
+          { awake: true, follow: z.reel ? this.h.index : z.follow, side: z.side, carry,
+            reelFrom: z.reel ? pos(area.to) : undefined, enhanced: z.enhanced, sweep: z.sweep });
+      } else if (z.reelFrom && z.enhanced) {
+        this.chainStrike('pursue', { to: pos(area.to), radius: 76 }, 1, 4,
+          { awake: true, style: 'dragon_spot', count: 3, gap: 6, seen: [], sweep: z.sweep });
       }
     }
     petalRelay(area, linked) {
@@ -6158,7 +6623,8 @@
     autoCast() {
       const s = this.s, h = this.h, id = this.hero.id;
       if (this.time < (h.nextCast || 0) || h.strikeAt) return;
-      if (h.cooldowns.every(due => due > this.time) && !this.canCast(3) && !this.canCast(2)) return;
+      const art = this.chainArt(), cue = this.chainCue();
+      if (cue?.extra === undefined && h.cooldowns.every(due => due > this.time) && !this.canCast(3) && !this.canCast(2)) return;
       const range = this.hero.skills.reduce((max, _, slot) => Math.max(max, this.skillInfo(slot, h).reach), 60);
       const near = s.enemies.filter(e => live(e) && dist(e, h) <= range);
       const hurt = s.team.some((a, i) => live(a) && a.hp < this.stats[i].max * .72);
@@ -6175,8 +6641,7 @@
         beggar: [1, 0, 2, 3],  // 先 S 擒龙聚怪刷A -> A 亢龙连撞 -> D 醉步刷冷 -> E 无狗收割
         spear: [1, 0, 3, 2],   // 先 S 火墙 -> A 炎刃风助火海 -> E 燎原火龙卷 -> D 引爆化身
       };
-      const art = this.chainArt(), cue = this.chainCue();
-      const preferred = cue?.slot ?? (art && h.cooldowns[art.next] <= this.time + 1.6 ? art.first : -1);
+      const preferred = cue?.extra ?? cue?.slot ?? (art && h.cooldowns[art.next] <= this.time + 1.6 ? art.first : -1);
       const order = comboOrders[id].slice();
       if (preferred >= 0) order.unshift(...order.splice(order.indexOf(preferred), 1));
       for (const slot of order) {
@@ -6186,6 +6651,23 @@
         if (spec.backStep) {
           if (near.some(e => dist(h, e) <= 13) && !near.some(e => dist(spec.anchor, e) <= 13)) return this.cast(slot);
           continue;
+        }
+        if (cue?.extra === slot || (cue?.slot === 3 && slot === 3 && art?.wake && near.length)) return this.cast(slot);
+        // 主修连式的第二招可能在自身空场时施放。给起手和觉醒留出接招窗口。
+        if (art?.wake) {
+          if (cue && slot !== cue.slot && cue.slot !== 3) continue;
+          if (cue?.slot === 3 && slot === art.first) continue;
+          if (!cue) {
+            // 两招调息错开时，短暂保留先就绪的那一招，避免自动模式永远单放。
+            const pairWait = Math.max(h.cooldowns[art.first], h.cooldowns[art.next]) - this.time;
+            if (slot === 3 && h.skillRanks[3] >= CHAIN.ultRank && (pairWait <= 2 ||
+                this.p.schoolRelic && this.sevenStars() && !danger && !hurt && !near.some(e => e.x < 24))) continue;
+            if (slot === art.next && pairWait < spec.cooldown && !(hurt && sid === 'heal')) continue;
+            if (slot === art.first) {
+              if (pairWait > 1.6 && pairWait < spec.cooldown && !hurt) continue;
+              if (preferred === slot && near.some(e => dist(e, h) <= Math.max(32, spec.reach, spec.aimRange || 0))) return this.cast(slot);
+            }
+          }
         }
         // 追式可以在远处的剑牢、雾心或队友身边命中，不以自己身边有人为必要条件。
         if (cue?.slot === slot && slot !== 3 && (near.length || hurt)) return this.cast(slot);
@@ -6261,7 +6743,8 @@
         push(e, (from.x <= e.x ? 1 : -1) * (type === 'petal' ? 2.5 : type === 'sword' || type === 'star' ? 2.2 : 1.5));
       }
       const meta = { basic: !!shot.basic, extraShot: ['star', 'coin', 'orb'].includes(type) || !!shot.extraShot,
-        lightImpact: shot.lightImpact === true, chain: shot.chain ? 'bolt' : '', awake: !!shot.awake };
+        lightImpact: shot.lightImpact === true, chain: shot.chain ? 'bolt' : '', awake: !!shot.awake,
+        sweep: shot.sweep && canSweep(this.hero.id, e, t) ? shot.sweep : undefined };
       if (type === 'sword') {
         if (shot.addMark || shot.cold) this.addSwordMark(e, 1);
         if (shot.thirdSword || shot.cold) this.shatter(point);
@@ -6334,7 +6817,7 @@
           const hopMul = this.relicCount('ricochet_pin') ? 1.15 : (type === 'dart' ? .7 : 1);
           this.shoot(type, e, next, scale * hopMul, {
             seen, hops: shot.hops - 1, bounced: true, bend: -shot.bend, detonate: shot.detonate,
-            chain: shot.chain, awake: shot.awake,
+            chain: shot.chain, awake: shot.awake, sweep: shot.sweep,
             mirror: shot.mirror, addLotus: shot.addLotus, pure: shot.pure, color: shot.color, extraShot: meta.extraShot,
           });
         }
@@ -6975,7 +7458,7 @@
           this.procFusion('plague_siege');
           this.poison(target, 2);
           burn(target, 3, t, 2);
-          if (Math.random() < .3 && s.zones.length < 28) {
+          if (Math.random() < .3 && roomForZone(s)) {
             s.zones.push({ id: 'flameSea', area: { to: pos(target), radius: 14 }, by: lead.index, start: s.tick, gap: 28, count: 3, scale: .55, step: 0, rank: 1 });
           }
         }
@@ -7106,7 +7589,7 @@
               onFortHit(target, origin);
               this.qimenShock(target, pt, 1.0);
             }
-            if (s.zones.length < 28) {
+            if (roomForZone(s)) {
               s.zones.push({ id: 'flameSea', area: { to: pos(targets[0]), radius: 16 }, by: lead.index, start: s.tick, gap: 28, count: 3, scale: .6, step: 0, rank: 1 });
             }
           });
@@ -7391,7 +7874,9 @@
         const guardMaxX = ranged ? Math.min(165, Math.max(anchor + 24, 58)) : Math.min(176, Math.max(anchor + 36, 74));
         const engageX = Math.min(208, Math.max(anchor + 66, 118));
         const target = this.target(reach + (h.strikeAt ? 2 : 0));
+        const inRange = target && dist(h, target) <= reach;
         const shouldEngage = target && (
+          inRange ||
           dist(h, target) <= reach + 4 ||
           target.x <= engageX ||
           (target.x <= Math.min(205, engageX + 26) && (foes[target.kind].reach >= 30 || target.boss))
@@ -7399,12 +7884,33 @@
         const gap = reach * spacing[id];
         const side = id === 'beggar' ? (h.swings % 2 ? -8 : 8) : id === 'tang' ? (slot % 2 ? 7 : -7) : id === 'emei' ? 6 : 0;
         const capX = target && foes[target.kind].reach >= reach && target.x <= Math.min(205, engageX + 26) ? Math.min(182, guardMaxX + 28) : guardMaxX;
+        // 迎敌时若目标在右侧，不因保持射程间距或阵位上限而向左倒退。
+        const engageXTo = target
+          ? (target.x >= h.x ? Math.min(target.x, Math.max(h.x, clamp(target.x - gap, 4, capX))) : clamp(target.x - gap, 4, capX))
+          : anchor;
         const to = shouldEngage ? {
-          x: clamp(target.x - gap, 4, capX),
+          x: engageXTo,
           y: clamp(target.y + side, field.top, field.bottom),
         } : stand(slot, anchor);
         const casting = h.facingUntil > t;
-        if (!h.strikeAt && !casting) move(h, to, this.p.walk * STEP, 1);
+        const stick = slot === s.active ? this.moveStick : null;
+        if (stick) {
+          // 手机横屏左手摇杆手动走位：略高于自动巡防速度以便拉扯躲红圈与绕背，松手后原地稳住片刻。
+          const stepLen = this.p.walk * 1.18 * STEP * stick.power;
+          const nx = clamp(h.x + stick.x * stepLen, 4, field.right - 4);
+          const ny = clamp(h.y + stick.y * stepLen, field.top, field.bottom);
+          const moved = Math.hypot(nx - h.x, ny - h.y);
+          h.x = nx;
+          h.y = ny;
+          if (moved > 1e-4) h.walk = (h.walk || 0) + moved * .35;
+          if (!casting && Math.abs(stick.x) > .12) h.left = stick.x < 0;
+          h.manualHoldUntil = t + 1.15;
+        } else if (slot === s.active && (h.manualHoldUntil || 0) > t) {
+          // 松开摇杆后的短时稳位：避免刚躲开首领红圈就被自动寻路拉回危险区。
+        } else if (!h.strikeAt && !casting && !inRange) {
+          // 目标已在普攻射程内时原地站定出招，不再往后退。
+          move(h, to, this.p.walk * STEP, 1);
+        }
         push(h, 0);
         if (h.strikeAt && s.tick >= h.strikeAt) {
           h.strikeAt = 0;
@@ -7412,7 +7918,7 @@
           else h.ready = t + .08;
         }
         if (target) {
-          if (!casting && Math.abs(target.x - h.x) > .4) h.left = target.x < h.x;
+          if (!casting && !stick && Math.abs(target.x - h.x) > .4) h.left = target.x < h.x;
           if (live(target) && !h.strikeAt && dist(h, target) <= reach && t >= h.ready) this.prepare();
         }
       }
@@ -7422,7 +7928,7 @@
   }
   Object.assign(CM, {
     Run, foes, dist, field, MAX_OIL: balance.oil, STEP, CONTACT, need, duos, books, bookSets, bookSetRank, STARTER_KILLS, hasPair,
-    CHAIN, chainArts, chainReady, chainMotions, awakenings, airHeight,
+    CHAIN, chainArts, chainAt, chainOptions, awakeningFor, chainReady, chainMotions, awakenings, sweepMarks, canSweep, airHeight,
     difficulties, difficultyOf, difficultyCurve, ROUND_TICKS, shotTypes, zoneTypes, along, wheelPoint, windupTicks,
     DOCK_TIME: balance.dockTime, FLAG_RADIUS: balance.flagRadius, chiefMoves, chiefTactics, chiefChains,
     chiefChainLabel, chainMoveName, phaseOf, PARRY, PURSUIT, DASH_WIDTH,
