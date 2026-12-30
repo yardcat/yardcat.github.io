@@ -134,10 +134,7 @@
       const projected = future.slice(0, cost);
       const previewSteps = selected ? steps : projected;
       const affected = bought ? [selected] : steps;
-      const relicLinks = CM.relicCatalog.filter(r => r.star && run.relicCount(r.id)).flatMap(r => {
-        const amount = affected.reduce((sum, id) => sum + (h.nodes[id].mods?.[r.star] || 0), 0);
-        return amount ? [`<small class="star-relic" style="--relic:${r.color}">${r.name} · ${CM.describe({[r.star]:bought?-amount:amount})}</small>`] : [];
-      }).join('');
+      const relicLinks = '';
       const active = [0, ...seen];
       const lit = selected ? [0, ...next] : [...active, ...previewSteps];
       badge.textContent = h.school + ' · ' + h.constellation.title + (ksObj ? ' · ✦' + ksObj.name : '');
@@ -193,36 +190,7 @@
         <div class="ks-grid">${keystoneBtns}</div>
         ${ksObj ? `<p class="ks-desc" style="--ks:${ksObj.color}"><b>${ksObj.name} · ${ksObj.tradeoff}</b>　${ksObj.tip}</p>` : '<small class="ks-empty">点击上方任一命格可免费激活或切换，彻底改变输出与生存机制。</small>'}
       </section>`;
-      // 天星灵珠镶嵌面板（每条支脉 1 槽，随支脉已点亮星数成长，5 星激活专属质变并计入流派羁绊）
-      const ownedGems = CM.starGemCatalog.filter(g => run.s.starGems?.[g.id]);
-      const findDraftOwner = gid => {
-        for (let ti = 0; ti < gemDrafts.length; ti++) {
-          const bi = gemDrafts[ti].indexOf(gid);
-          if (bi >= 0) return { slot: ti, branch: bi };
-        }
-        return null;
-      };
-      const curSlotGemId = gemDrafts[slot][gemBranch] || '';
-      const curSlotGem = curSlotGemId ? gemById[curSlotGemId] : null;
-      const curBranchStars = seen.filter(n => h.nodes[n].branch === gemBranch).length;
-      const gemBox = !preview ? `<section class="gem-box" aria-label="天星灵珠镶嵌">
-        <div class="row spread"><strong class="ks-head">天星灵珠 · 支脉镶嵌 (${ownedGems.length}/8)</strong><small>星越深越强 · 5★质变</small></div>
-        <div class="gem-slots">${h.branches.map((b, bi) => {
-          const gid = gemDrafts[slot][bi] || '', gd = gid ? gemById[gid] : null;
-          const cnt = seen.filter(n => h.nodes[n].branch === bi).length;
-          return `<button class="gem-slot${gemBranch === bi ? ' active' : ''}${gd ? ' filled' : ''}" data-gem-branch="${bi}" style="--gem:${gd ? gd.color : colors[bi]}" title="${gd ? gd.name + ' · ' + gd.perText + '\n' + gd.star5Tip : '点击选中此支脉槽位进行镶嵌'}">
-            <b>${b.name}脉 ${cnt}★</b><small>${gd ? '✦' + gd.name.slice(0, 2) + (cnt >= 5 ? '★' : '') : '空槽'}</small></button>`;
-        }).join('')}</div>
-        ${ownedGems.length ? `<div class="gem-bag">${ownedGems.map(g => {
-          const owner = findDraftOwner(g.id);
-          const here = owner && owner.slot === slot && owner.branch === gemBranch;
-          const ownerTxt = owner ? (here ? '已嵌此脉' : CM.heroes[team[owner.slot].index].school + '·' + CM.heroes[team[owner.slot].index].branches[owner.branch].name) : '闲置';
-          return `<button class="gem-chip${here ? ' here' : owner ? ' used' : ''}" data-socket-gem="${g.id}" style="--gem:${g.color}" title="${g.name}（${synById[g.tag]?.name}）\n${g.perText}\n${g.star5Tip}">
-            <b>${g.name}</b><small>${ownerTxt}</small></button>`;
-        }).join('')}${curSlotGem ? `<button class="gem-chip unequip" data-socket-gem="" title="从${h.branches[gemBranch].name}脉卸下灵珠">卸下</button>` : ''}</div>
-        ${curSlotGem ? `<p class="ks-desc" style="--ks:${curSlotGem.color}"><b>${curSlotGem.name}（${h.branches[gemBranch].name}脉 ${curBranchStars}★）</b> ${curSlotGem.perText} · <span class="${curBranchStars >= 5 ? 'gem5-on' : ''}">${curBranchStars >= 5 ? '✓已觉醒：' : '5星解锁：'}${curSlotGem.star5Tip}</span></p>` : '<small class="ks-empty">选择上方支脉槽位，再点灵珠即可免费一键镶嵌或跨脉调换。</small>'}`
-        : '<small class="ks-empty">击败第 2/4/6 位首领免费赠珠，或在【奇遇 · 行商(G) → 星盘灵珠】购买！</small>'}
-      </section>` : '';
+      const gemBox = '';
       // 点页签只比较手法，点主修按钮才写入草稿，点保存才更改本局。
       const pathTabs = h.schoolStyles.map(style => {
         const n = h.nodes[style.node], count = p.branchCounts[n.branch];
@@ -235,29 +203,24 @@
         const picked = choice?.id === style.id;
         const left = CM.route(h, seen, style.node).length;
         const label = picked ? (lit ? '已主修' : '主修目标') : lit ? '主修此路' : mode === CM.manual ? '选为目标' : '按此修行';
-        const relic = style.relic, owned = run.relicCount(relic.id);
-        const stars = p.branchCounts[h.nodes[style.node].branch];
         const art = style.art, parts = [];
         if (!active) parts.push(lit ? '切换主修' : '点亮'+h.nodes[style.node].name);
         if (!preview) {
           for (const key of [art.first, art.next]) if (member.skillRanks[key] < CM.CHAIN.rank) parts.push('ASD'[key]+' 二阶');
           if (member.skillRanks[3] < CM.CHAIN.ultRank) parts.push('E 三阶');
           if (used === run.stats[slot].schoolStyle && active && CM.chainReady(member,art) && member.chainIndex !== CM.CHAIN.style) parts.push('装配连招');
-          if (!owned) parts.push(relic.name);
         }
         if (stars < CM.CHAIN.stars) parts.push('补 '+(CM.CHAIN.stars-stars)+' 星');
         const ready = !parts.length;
         const tagPills = (style.tags || []).map(tid => synById[tid] ? `<span class="syn-mini" style="--sc:${synById[tid].color}">${synById[tid].short}</span>` : '').join('');
         return `<article class="school-path${active ? ' active' : ''}" style="--route:${colors[h.nodes[style.node].branch]}">
           <div class="row spread"><div><strong>${art.wake.name}</strong> ${tagPills}</div><small>${active ? '当前招式' : lit ? '已习得' : `需 ${left} 点`}</small></div>
-          ${CM.routeKeys(art,preview ? null : member,owned)}
+          ${CM.routeKeys(art,preview ? null : member,false)}
           <div class="route-track${ready?' full':''}"><div aria-hidden="true">${Array.from({length:CM.CHAIN.stars},(_,i)=>`<i class="${i<stars?'on':''}"></i>`).join('')}</div>
             <small>${preview ? '试配 · ' : ''}${ready ? (preview ? '本脉已有七星' : '七星斩已成型') : '还需 '+parts.join('、')}</small></div>
-          ${active && !preview ? `<div class="path-links"><button data-route-jump="skills">保存并看连招</button>
-            ${!owned?`<button data-route-jump="shop">保存并去行商 · ${Math.round(relic.cost*run.shopDiscount)} 两</button>`:''}</div>` : ''}
+          ${active && !preview ? `<div class="path-links"><button data-route-jump="skills">保存并看连招</button></div>` : ''}
           <p><b>${'ASDE'[style.slot]} · ${style.skillName}</b> ${style.tip}</p>
-          ${CM.styleGuide(h,style,preview ? null : member,p.branchCounts[h.nodes[style.node].branch],active,owned,true)}
-          <small class="school-path-relic"><b>${relic.name} ${owned ? '· 已获得' : '· 行商可购'}</b> · ${relic.tip}</small>
+          ${CM.styleGuide(h,style,preview ? null : member,p.branchCounts[h.nodes[style.node].branch],active,false,true)}
           <div class="row spread"><button class="text-btn" data-focus="${style.node}">${h.nodes[style.node].name} ${CM.icon('next')}</button>
             <button class="${picked ? 'outlined' : 'primary'}" data-school-style="${style.id}" ${picked ? 'disabled' : ''}>${label}</button></div>
         </article>`;
@@ -283,7 +246,7 @@
         <span class="${selBranchCnt >= 4 ? 'on' : ''}">${selBranchCnt >= 4 ? '✓' : '○'} 4星 · ${selBranchMeta.t4}</span>
         <span class="${selBranchCnt >= 5 ? 'on' : ''}">${selBranchCnt >= 5 ? '✓' : '○'} 5星 · 计入【${selBranchSyn?.name}】羁绊</span>
         <span class="${selBranchCnt >= 7 ? 'on' : ''}">${selBranchCnt >= 7 ? '✓' : '○'} 7星 · ${selBranchMeta.t7}</span>
-        <span class="${selBranchCnt >= CM.CHAIN.stars && used && h.nodes[used.node].branch===node.branch ? 'on' : ''}">主修七星 · 觉醒刷新连招，遗物追式可接七星斩</span>
+        <span class="${selBranchCnt >= CM.CHAIN.stars && used && h.nodes[used.node].branch===node.branch ? 'on' : ''}">主修七星 · 觉醒刷新连招</span>
       </div>` : '';
       info.innerHTML = `<div class="row spread"><h3>${h.name} <small class="star-tag">${h.constellation.title}</small></h3><span class="insight">悟性 ${total - seen.length} / ${total}</span></div>
         ${!preview ? `<div class="row spread insight-row"><small>${member.level} 级 · 经验 ${member.xp}/${CM.need(member.level)}<br>存银 ${run.s.gold} 两 · 顿悟 ${extraBought}/${CM.MAX_EXTRA_INSIGHT}</small>${insightBtn}</div>` : ''}
@@ -291,7 +254,7 @@
         <div class="school-paths" aria-label="门派三脉改招流派">
           <div class="path-tabs" role="group" aria-label="比较三脉连招">${pathTabs}</div>
           ${pathDetail(viewed)}
-          <small>主修点亮后，两招各二阶自动装配。遗物可追加一式，接 E 强化觉醒。自动修行优先补足指定主修七星。</small>
+          <small>主修点亮后，两招各二阶自动装配。自动修行优先补足指定主修七星。</small>
         </div>
         ${CM.attackGuide(h)}
         ${CM.chainGuide(h, preview ? null : member, used)}
@@ -305,8 +268,7 @@
         <div class="node-info"><small>${symbols[node.type]}${node.id ? ' · ' + h.branches[node.branch].name : ''}${bought ? ' · 已习得' : ''}</small>
         <h3>${node.name}</h3><p>${node.desc}</p>
         ${inNode ? `<p><b>${inNode.name} · ${inNode.skillName}</b> ${inNode.tip}</p>
-        ${CM.styleGuide(h,inNode,preview ? null : member,selBranchCnt,used===inNode,run.relicCount(inNode.relic.id),true)}
-        <p>${inNode.relic.name} · ${inNode.relic.tip}</p>
+        ${CM.styleGuide(h,inNode,preview ? null : member,selBranchCnt,used===inNode,false,true)}
         ${bought && choice!==inNode ? `<button class="outlined" data-school-style="${inNode.id}">主修${inNode.name}</button>` : ''}` : ''}
         ${branchBonusBox}
         ${relicLinks}

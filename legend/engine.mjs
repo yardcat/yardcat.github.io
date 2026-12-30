@@ -1473,8 +1473,8 @@
   const dist = (a, b = origin) => Math.hypot(a.x - b.x, a.y - b.y);
   const pos = a => ({ x: a.x, y: a.y });
   const field = { right: 214, top: -37, bottom: 38 };
-  // 侠客最右活动边界（对应画布 X ≈ 1279 / 1600 ≈ 屏幕宽度 80%），避免人物走进最右侧遮挡战斗画面。
-  const HERO_MAX_X = 162;
+  // 侠客最右活动边界（对应画布 X ≈ 1038 / 1600 ≈ 屏幕宽度 64.9%），避免人物超过右侧 65%。
+  const HERO_MAX_X = 123;
   const entryY = () => field.top + Math.random() * (field.bottom - field.top);
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
   const { balance } = CM;
@@ -1583,9 +1583,9 @@
   // 人物初始站位默认位于战场正中（anchorX = 86，约屏宽 50.6%），且支持玩家在大厅和局内自由调节。
   const DEFAULT_ANCHOR_X = 86;
   const ANCHOR_MIN_X = 16;
-  const ANCHOR_MAX_X = 148;
+  const ANCHOR_MAX_X = 122;
   const stand = (i, anchorX = DEFAULT_ANCHOR_X) => ({
-    x: clamp(anchorX + [0, -10, -10, -18][i], 8, 160),
+    x: clamp(anchorX + [0, -10, -10, -18][i], 8, HERO_MAX_X),
     y: [0, -16, 16, 0][i],
   });
   const PARRY = { window:15, cooldown:72, gain:20, duration:90, recovery:4 };
@@ -1927,7 +1927,7 @@
         enemies: [], debuts: 0, gold: balance.gold, forgeStones: 0, extraInsight: 0,
         forts: { barricade: 0, ballista: 0, censer: 0, tower: 0 }, fortTimers: { barricade: 0, ballista: 0, censer: 0, tower: 0 }, towerShots: 0,
         lampLevel: 0, oilBuys: 0, reviveBuys: 0, qiBuys: 0, qiBuyAt: 0,
-        relics: {}, shop: rollShopRelics(), shopRefreshes: 0, bloodStacks: 0, skillCastCount: 0,
+        relics: {}, shop: [], shopRefreshes: 0, bloodStacks: 0, skillCastCount: 0,
         starGems: {}, fusionProcs: {}, loneBannerAt: 10, overdriveThunderAt: 0,
         gearShop: CM.rollGearShop(1, 0), gearRolls: 0,
         martials: {}, martialShop: CM.rollMartialShop(), martialRolls: 0,
@@ -1958,35 +1958,52 @@
       s.anchorX = clamp(Number.isFinite(s.anchorX) ? s.anchorX : startAnchor, ANCHOR_MIN_X, ANCHOR_MAX_X);
       s.troopsResumeAt ??= 0;
       s.forgeStones ??= 0;
-      s.extraInsight ??= 0;
-      s.forts ??= { barricade: 0, ballista: 0, censer: 0, tower: 0 };
-      s.forts.tower ??= 0;
-      s.fortTimers ??= { barricade: 0, ballista: 0, censer: 0, tower: 0 };
-      s.fortTimers.tower ??= 0;
+      s.extraInsight = 0;
+      s.forts = { barricade: 0, ballista: 0, censer: 0, tower: 0 };
+      s.fortTimers = { barricade: 0, ballista: 0, censer: 0, tower: 0 };
       s.towerShots ??= 0;
-      s.lampLevel ??= 0;
-      s.oilBuys ??= 0; s.reviveBuys ??= 0; s.qiBuys ??= 0; s.qiBuyAt ??= 0;
-      s.relics ??= {};
-      if (!Array.isArray(s.shop) || s.shop.length !== 3) s.shop = rollShopRelics(s.relics);
-      s.shopRefreshes ??= 0;
+      s.lampLevel = 0;
+      s.oilBuys = 0; s.reviveBuys = 0; s.qiBuys = 0; s.qiBuyAt = 0; s.bounty = null;
+      s.relics = {};
+      s.shop = [];
+      s.shopRefreshes = 0;
       s.bloodStacks ??= 0;
       s.skillCastCount ??= 0;
-      s.starGems ??= {};
+      s.starGems = {};
       s.fusionProcs ??= {};
       s.loneBannerAt ??= 10;
       s.overdriveThunderAt ??= 0;
-      if (!Array.isArray(s.gearShop) || !s.gearShop.length) s.gearShop = CM.rollGearShop(s.team[0].level, s.gearRolls || 0);
-      s.gearRolls ??= 0;
+      s.gearShop = [];
+      s.gearRolls = 0;
       s.martials ??= {};
       if (!Array.isArray(s.martialShop) || !s.martialShop.length) s.martialShop = CM.rollMartialShop(s.martials);
       s.martialRolls ??= 0;
-      s.adventure ??= null;
-      s.adventuresDone ??= 0;
-      s.adventureMods ??= {};
-      s.adventureLog ??= [];
-      s.lastAdventureId ??= '';
-      s.gadgets ??= { bomb: 0, frost: 0, wine: 0, array: 0 };
-      s.gadgetReady ??= {};
+      s.adventure = null;
+      s.adventuresDone = 0;
+      s.adventureMods = {};
+      s.adventureLog = [];
+      s.lastAdventureId = '';
+      s.gadgets = { bomb: 0, frost: 0, wine: 0, array: 0 };
+      s.gadgetReady = {};
+      // 已移除多人物、合招与门派神兵：旧存档载入时保留当前主控侠客并清空对应字段。
+      if (s.team.length > 1) s.team = [s.team[s.active] || s.team[0]];
+      s.active = 0;
+      s.link = -1;
+      s.dualLink = false;
+      s.forgeStones = 0;
+      for (const ally of s.team) {
+        ally.gems = ['', '', ''];
+        ally.learned = [];
+        ally.keystone = '';
+        ally.schoolStyle = '';
+        ally.plan = CM.manual;
+        ally.skillPoints = 0;
+        ally.weaponLevel = 0;
+        ally.weaponPath = -1;
+        ally.weaponSubPath = -1;
+        ally.gear = null;
+        ally.auto = true;
+      }
       s.frostBoostUntil ??= 0;
       s.wineBoostUntil ??= 0;
       s.phantoms ??= [];
@@ -2040,10 +2057,10 @@
       this.actor = null;
       this.moveStick = null;
       if (!saved) {
-        this.h.plan = opening;
-        this.h.schoolStyle = preferred;
-        this.h.keystone = CM.keystoneCatalog.some(k => k.id === openingKeystone) ? openingKeystone : '';
-        this.h.learned = CM.recommend(CM.heroes[index], this.pointsFor(this.h), opening, [], preferred);
+        this.h.plan = CM.manual;
+        this.h.schoolStyle = '';
+        this.h.keystone = '';
+        this.h.learned = [];
       }
       this.synergies = {};
       this.fusions = {};
@@ -2057,7 +2074,7 @@
     get h() { return this.actor || this.s.team[this.s.active]; }
     get hero() { return CM.heroes[this.h.index]; }
     get p() { return this.stats[this.s.team.indexOf(this.h)]; }
-    get fee() { return balance['hire' + (this.s.team.length + 1)]; }
+    get fee() { return 0; }
     get maxOil() { return Math.max(240, balance.oil + (this.s.lampLevel || 0) * 120 - (this.relicCount('lone_banner') ? 120 : 0)); }
     setAnchor(x) {
       const next = clamp(Math.round(Number(x) || DEFAULT_ANCHOR_X), ANCHOR_MIN_X, ANCHOR_MAX_X);
@@ -2304,85 +2321,18 @@
       return spec;
     }
     openingForm(h = this.h) { return h.level < CM.FAN_OUT_LEVEL && h.weaponPath < 0; }
-    // 锻造武器（优先消耗玄铁，不足则消耗享折扣后的银两）
-    upgradeWeapon(slot = this.s.active, useStone = true) {
-      const h = this.s.team[slot];
-      if (!h || h.weaponLevel >= CM.MAX_WEAPON_LEVEL) return false;
-      const cost = CM.weaponCost(h.weaponLevel, this.forgeDiscount);
-      if (useStone && this.s.forgeStones > 0) {
-        this.s.forgeStones--;
-      } else if (this.s.gold >= cost) {
-        this.s.gold -= cost;
-      } else return false;
-      const oldMax = this.stats[slot].max;
-      h.weaponLevel++;
-      this.stats[slot] = this.attributes(h);
-      if (live(h)) h.hp = Math.min(this.stats[slot].max, h.hp * this.stats[slot].max / oldMax);
-      return true;
-    }
-    chooseWeapon(slot, pathIndex) {
-      const h = this.s.team[slot];
-      if (!h || h.weaponLevel < 2 || !Number.isInteger(pathIndex) || pathIndex < 0 || pathIndex > 2 || h.weaponPath === pathIndex) return false;
-      const fee = h.weaponPath < 0 ? 0 : CM.SWITCH_WEAPON_COST;
-      if (this.s.gold < fee) return false;
-      this.s.gold -= fee;
-      const oldMax = this.stats[slot].max;
-      h.weaponPath = pathIndex;
-      if (h.weaponSubPath === pathIndex) h.weaponSubPath = -1;
-      this.stats[slot] = this.attributes(h);
-      if (live(h)) h.hp = Math.min(this.stats[slot].max, h.hp * this.stats[slot].max / oldMax);
-      return true;
-    }
-    // 神兵双魂融合：满 +6 觉醒后花重金融合第二把门派神兵！
-    fuseWeapon(slot, subIndex) {
-      const h = this.s.team[slot];
-      if (!h || h.weaponPath < 0 || h.weaponLevel < CM.MAX_WEAPON_LEVEL || !Number.isInteger(subIndex) ||
-          subIndex < 0 || subIndex > 2 || subIndex === h.weaponPath || h.weaponSubPath === subIndex) return false;
-      const cost = Math.round(CM.FUSE_WEAPON_COST * this.forgeDiscount);
-      if (this.s.gold < cost) return false;
-      this.s.gold -= cost;
-      const oldMax = this.stats[slot].max;
-      h.weaponSubPath = subIndex;
-      this.stats[slot] = this.attributes(h);
-      if (live(h)) h.hp = Math.min(this.stats[slot].max, h.hp * this.stats[slot].max / oldMax);
-      this.emit('synergy', pos(h), '神兵双魂融合', '#ffd14c');
-      return true;
-    }
-    skillUpgrade(slot, skillSlot) {
-      const h = this.s.team[slot];
-      if (!h || !Number.isInteger(skillSlot) || skillSlot < 0 || skillSlot >= h.skillRanks.length) return null;
-      const rank = h.skillRanks[skillSlot];
-      if (rank >= CM.MAX_SKILL_RANK) return null;
-      const required = CM.skillLevels[rank];
-      const free = h.skillPoints > 0;
-      const cost = free ? 0 : CM.skillCost(rank, this.forgeDiscount);
-      return { required, free, cost, ready: h.level >= required && this.s.gold >= cost };
-    }
-    upgradeSkill(slot, skillSlot) {
-      const offer = this.skillUpgrade(slot, skillSlot);
-      if (!offer?.ready) return false;
-      const h = this.s.team[slot];
-      if (offer.free) h.skillPoints--;
-      else this.s.gold -= offer.cost;
-      const style = this.stats[slot].schoolStyle;
-      const learned = chainReady(h, style?.art);
-      h.skillRanks[skillSlot]++;
-      if (!learned && chainReady(h, style?.art)) this.chooseChain(slot, CHAIN.style);
-      else if (h.chainIndex < 0) h.chainIndex = chainArts[CM.heroes[h.index].id].findIndex(art => chainReady(h, art));
-      return true;
-    }
+    // 已移除门派神兵：锻造、择兵与双魂融合接口保留空实现。
+    upgradeWeapon() { return false; }
+    chooseWeapon() { return false; }
+    fuseWeapon() { return false; }
+    // 已移除技能树：技能研习、武学点发放与切换连招接口保留空实现。
+    skillUpgrade() { return null; }
+    upgradeSkill() { return false; }
     chainArt(h = this.h) {
       const art = chainAt(CM.heroes[h.index], this.stats[this.s.team.indexOf(h)].schoolStyle, h.chainIndex);
       return chainReady(h, art) ? art : null;
     }
-    chooseChain(slot, index) {
-      const h = this.s.team[slot];
-      if (!h || !Number.isInteger(index) || index === h.chainIndex ||
-          !chainReady(h, chainAt(CM.heroes[h.index], this.stats[slot].schoolStyle, index))) return false;
-      h.chainIndex = index;
-      h.chainCue = null;
-      return true;
-    }
+    chooseChain() { return false; }
     chainCue(h = this.h) {
       return h.chainCue && live(h) && h.chainCue.until > this.s.tick ? h.chainCue : null;
     }
@@ -2390,244 +2340,27 @@
       const { schoolStyle, branchCounts } = this.p;
       return !!schoolStyle && branchCounts[this.hero.nodes[schoolStyle.node].branch] >= CHAIN.stars;
     }
-    // 星座「顿悟」：花费递增银两为全队突破悟性上限（最多 +8 点，达 26 点）
-    buyInsight() {
-      const s = this.s, bought = s.extraInsight || 0;
-      const cost = CM.insightCost(bought);
-      if (!cost || bought >= CM.MAX_EXTRA_INSIGHT || s.gold < cost) return false;
-      s.gold -= cost;
-      s.extraInsight = bought + 1;
-      s.team.forEach((ally, slot) => {
-        if (ally.plan !== CM.manual) this.update(ally.learned, slot, true);
-      });
-      this.emit('synergy', pos(this.h), '顿悟 · 全队悟性 +1', '#ffe888');
-      return true;
-    }
-    // 战场工事修建与升阶（火油拒马 / 城头床弩 / 聚灵战鼓台）
-    upgradeFort(id) {
-      const def = CM.fortDefs.find(f => f.id === id);
-      const s = this.s;
-      if (!def || !s.oil) return false;
-      const lv = s.forts[id] || 0;
-      if (lv >= 3) return false;
-      const cost = this.fortCost(id);
-      if (s.gold < cost) return false;
-      s.gold -= cost;
-      s.forts[id] = lv + 1;
-      this.recalcTeam(true);
-      this.emit('ring', { x: def.x, y: def.y }, '#ffca55', 22);
-      this.emit('synergy', { x: def.x, y: def.y }, def.name + ' Lv.' + (lv + 1), '#ffde73');
-      return true;
-    }
-    // 江湖行商：买遗物 / 刷新货架 / 购买与镶嵌天星灵珠
-    buyRelic(shopIndex) {
-      const s = this.s, id = s.shop?.[shopIndex];
-      const def = CM.relicCatalog.find(r => r.id === id);
-      const cost = def ? Math.round(def.cost * this.shopDiscount) : 0;
-      if (!def || s.gold < cost || (def.unique && this.relicCount(id))) return false;
-      s.gold -= cost;
-      s.relics[id] = (s.relics[id] || 0) + 1;
-      this.restockRelic(shopIndex);
-      this.recalcTeam(true);
-      this.emit('synergy', pos(this.h), (def.cursed ? '禁宝 · ' : '得宝 · ') + def.name, def.color);
-      return true;
-    }
-    starGemCost(id) {
-      const def = CM.starGemCatalog.find(g => g.id === id);
-      return def ? Math.round(def.cost * this.shopDiscount) : 0;
-    }
-    gemOwner(gemId) {
-      if (!gemId) return null;
-      for (let slot = 0; slot < this.s.team.length; slot++) {
-        const bi = (this.s.team[slot].gems || []).indexOf(gemId);
-        if (bi >= 0) return { slot, branch: bi };
-      }
-      return null;
-    }
-    autoSocketGem(gemId) {
-      // 优先自动嵌入当前主控侠客点亮星数最多的空槽位，省去繁琐手动操作（星图随时可免费换装）
-      const order = [this.s.active, ...this.s.team.map((_, i) => i).filter(i => i !== this.s.active)];
-      for (const slot of order) {
-        const h = this.s.team[slot], hero = CM.heroes[h.index];
-        const bCounts = [0, 0, 0];
-        for (const nid of h.learned) { const b = hero.nodes[nid]?.branch; if (b >= 0) bCounts[b]++; }
-        const empty = [0, 1, 2].filter(bi => !h.gems[bi]).sort((a, b) => bCounts[b] - bCounts[a]);
-        if (empty.length) { h.gems[empty[0]] = gemId; return { slot, branch: empty[0] }; }
-      }
-      return null;
-    }
-    buyStarGem(id) {
-      const s = this.s, def = CM.starGemCatalog.find(g => g.id === id);
-      if (!def || s.starGems?.[id]) return false;
-      const cost = this.starGemCost(id);
-      if (s.gold < cost) return false;
-      s.gold -= cost;
-      s.starGems[id] = 1;
-      const placed = this.autoSocketGem(id);
-      this.recalcTeam(true);
-      this.emit('synergy', pos(this.h), '灵珠 · ' + def.name, def.color);
-      if (placed) {
-        const hero = CM.heroes[s.team[placed.slot].index];
-        this.emit('message', '已得【' + def.name + '】并自动镶入 ' + hero.school + ' · ' + hero.branches[placed.branch].name + '脉（星图可随时免费换位）');
-      }
-      return true;
-    }
-    grantRandomStarGem() {
-      const s = this.s;
-      const unowned = CM.starGemCatalog.filter(g => !s.starGems?.[g.id]);
-      if (!unowned.length) return null;
-      const def = unowned[Math.floor(Math.random() * unowned.length)];
-      s.starGems[def.id] = 1;
-      const placed = this.autoSocketGem(def.id);
-      this.recalcTeam(true);
-      this.emit('synergy', pos(this.h), '获赠灵珠 · ' + def.name, def.color);
-      return { def, placed };
-    }
-    socketGem(slot, branchIndex, gemId) {
-      const s = this.s, h = s.team[slot];
-      if (!h || branchIndex < 0 || branchIndex > 2) return false;
-      if (gemId && (!s.starGems?.[gemId] || !CM.starGemCatalog.some(g => g.id === gemId))) return false;
-      if (gemId) {
-        for (const ally of s.team) {
-          for (let i = 0; i < 3; i++) if (ally.gems[i] === gemId) ally.gems[i] = '';
-        }
-      }
-      h.gems[branchIndex] = gemId || '';
-      this.recalcTeam(true);
-      return true;
-    }
-    buySchoolRelic(slot, id) {
-      const h = this.s.team[slot];
-      const relic = h && CM.heroes[h.index].schoolStyles.find(style => style.relic.id === id)?.relic;
-      const cost = relic ? Math.round(relic.cost * this.shopDiscount) : 0;
-      if (!relic || this.relicCount(id) || this.s.gold < cost) return false;
-      this.s.gold -= cost;
-      this.s.relics[id] = 1;
-      this.recalcTeam(true);
-      this.emit('synergy', pos(h), '得宝 · ' + relic.name, CM.heroes[h.index].color);
-      return true;
-    }
-    restockRelic(shopIndex) {
-      const s = this.s, exclude = s.shop.filter((_, i) => i !== shopIndex);
-      s.shop[shopIndex] = rollShopRelics(s.relics, exclude, 1)[0];
-    }
-    refreshShop() {
-      const s = this.s, cost = Math.round(CM.shopRefreshCost(s.shopRefreshes || 0) * this.shopDiscount);
-      if (s.gold < cost) return false;
-      s.gold -= cost;
-      if (this.relicCount('treasure_basin')) s.gold += 5;
-      s.shopRefreshes = (s.shopRefreshes || 0) + 1;
-      s.shop = rollShopRelics(s.relics, s.shop);
-      return true;
-    }
-    // ========== 奇门锦囊道具：购买与战场主动释放 ==========
-    gadgetCost(id) {
-      const def = CM.gadgetCatalog.find(g => g.id === id);
-      return def ? Math.round(def.cost * this.shopDiscount) : 0;
-    }
-    buyGadget(id) {
-      const def = CM.gadgetCatalog.find(g => g.id === id), s = this.s;
-      if (!def || !s.oil || (s.gadgets[id] || 0) >= 5) return false;
-      const cost = this.gadgetCost(id);
-      if (s.gold < cost) return false;
-      s.gold -= cost;
-      s.gadgets[id] = (s.gadgets[id] || 0) + 1;
-      this.emit('synergy', pos(this.h), '备齐 · ' + def.name, def.color);
-      return true;
-    }
-    canUseGadget(id) {
-      const s = this.s;
-      return !this.ended && s.oil > 0 && (s.gadgets?.[id] || 0) > 0 && this.time >= (s.gadgetReady?.[id] || 0);
-    }
-    useGadget(id) {
-      const def = CM.gadgetCatalog.find(g => g.id === id), s = this.s, t = this.time;
-      if (!def || !this.canUseGadget(id)) return false;
-      s.gadgets[id]--;
-      s.gadgetReady[id] = t + def.cd;
-      const actor = live(this.h) ? this.h : (s.team.find(live) || s.team[0]);
-      if (!actor) return false;
-      this.as(actor, () => {
-        const kills = s.kills;
-        if (id === 'bomb') {
-          const alive = s.enemies.filter(live).sort((a, b) => (b.boss ? 90 : b.elite ? 40 : 0) - (a.boss ? 90 : a.elite ? 40 : 0) || a.x - b.x);
-          const spots = [];
-          for (const e of alive) {
-            if (spots.every(pt => dist(pt, e) > 18)) spots.push(pos(e));
-            if (spots.length >= 3) break;
-          }
-          while (spots.length < 3) spots.push({ x: clamp(actor.x + 30 + spots.length * 24, 15, field.right - 10), y: (spots.length - 1) * 16 });
-          for (const pt of spots) {
-            this.emit('gadgetFx', 'bomb', pt, 24);
-            this.area(pt, 24, 3.2, e => {
-              e.broken = Math.max(e.broken, t + 4);
-              if (!e.boss) e.stun = Math.max(e.stun, t + 1.8);
-              burn(e, 4, t, 5);
-              this.tryElementFusion(e, 'fire');
-            }, 'ignite', true);
-          }
-          this.emit('synergy', spots[0], '霹雳火雷 · 轰天', def.color);
-          this.emit('sfx', 'thunder');
-        } else if (id === 'frost') {
-          s.frostBoostUntil = Math.max(s.frostBoostUntil || 0, t + 5);
-          this.emit('gadgetFx', 'frost', pos(actor), 90);
-          for (const e of s.enemies) {
-            if (!live(e)) continue;
-            e.slow = Math.max(e.slow, t + 4.5);
-            if (!e.boss) e.root = Math.max(e.root, t + 3.5);
-            else if (e.cast) e.cast += 1.2;
-            this.tryElementFusion(e, 'ice');
-          }
-          this.emit('synergy', pos(actor), '冰魄寒玉 · 冻绝全场', def.color);
-          this.emit('sfx', 'frost');
-        } else if (id === 'wine') {
-          s.wineBoostUntil = Math.max(s.wineBoostUntil || 0, t + 8);
-          this.emit('gadgetFx', 'wine', pos(actor), 42);
-          for (const [i, ally] of s.team.entries()) {
-            if (!live(ally)) continue;
-            this.as(ally, () => {
-              this.gain(40);
-              this.heal(this.stats[i].max * .15, ally);
-            });
-            ally.fast = Math.max(ally.fast || 0, t + 8);
-          }
-          this.emit('synergy', pos(actor), '狂战烈酒 · 全队沸血', def.color);
-          this.emit('sfx', 'level');
-        } else if (id === 'array') {
-          const center = { x: clamp(Math.max(actor.x + 14, s.anchorX + 6), 24, 155), y: clamp(actor.y, -18, 18) };
-          s.zones.push({ id: 'bagua', area: { to: center, radius: 34 }, by: actor.index, start: s.tick, gap: 20, count: 21, scale: 1.5, step: 0, rank: 1 });
-          this.emit('gadgetFx', 'array', center, 34);
-          this.emit('synergy', center, '墨家奇门阵 · 启阵', def.color);
-          this.emit('sfx', 'toll');
-        }
-        this.finishSweep(actor, def.color, kills, def.name);
-      });
-      return true;
-    }
-    // ========== 刷装备：刷新铁匠货摊与买装穿戴（旧装半价折银） ==========
-    refreshGearShop() {
-      const s = this.s, cost = Math.round(CM.gearRollCost(s.gearRolls || 0) * this.shopDiscount);
-      if (s.gold < cost) return false;
-      s.gold -= cost;
-      if (this.relicCount('treasure_basin')) s.gold += 5;
-      s.gearRolls = (s.gearRolls || 0) + 1;
-      s.gearShop = CM.rollGearShop(s.team[0].level, s.gearRolls);
-      return true;
-    }
-    buyGear(slot, offerIdx) {
-      const s = this.s, h = s.team[slot], item = s.gearShop?.[offerIdx];
-      if (!h || !item) return false;
-      const price = Math.round(item.price * this.forgeDiscount);
-      if (s.gold < price) return false;
-      s.gold -= price;
-      const refund = h.gear ? Math.round(h.gear.price * .5) : 0;
-      if (refund) s.gold += refund;
-      // 折价换装按实付银两计算，避免折扣叠加后换装反而赚钱。
-      h.gear = { ...item, price, mods: { ...item.mods }, tags: item.tags ? item.tags.slice() : [] };
-      s.gearShop[offerIdx] = CM.rollGearItem(s.team[0].level, s.gearRolls || 0, 0);
-      this.recalcTeam(true);
-      this.emit('synergy', pos(h), '换装 · ' + item.label + item.name, item.color);
-      return { ok: true, item, refund };
-    }
+    // 已移除星座系统：顿悟与星位加点接口保留空实现避免旧调用报错。
+    buyInsight() { return false; }
+    // 已移除工事/行商/遗物/灵珠/锦囊/奇遇：接口保留空实现避免旧调用报错。
+    upgradeFort() { return false; }
+    buyRelic() { return false; }
+    starGemCost() { return 0; }
+    gemOwner() { return null; }
+    autoSocketGem() { return null; }
+    buyStarGem() { return false; }
+    grantRandomStarGem() { return null; }
+    socketGem() { return false; }
+    buySchoolRelic() { return false; }
+    restockRelic() {}
+    refreshShop() { return false; }
+    gadgetCost() { return 0; }
+    buyGadget() { return false; }
+    canUseGadget() { return false; }
+    useGadget() { return false; }
+    // 已移除刷装备：相关接口保留空实现。
+    refreshGearShop() { return false; }
+    buyGear() { return false; }
     // ========== 刷武功：刷新藏经阁书架与习得/升重江湖绝学 ==========
     refreshMartialShop() {
       const s = this.s, cost = Math.round(CM.martialRollCost(s.martialRolls || 0) * this.shopDiscount);
@@ -2663,10 +2396,7 @@
       }
       this.recalcTeam(true);
     }
-    grantSkillPoint(h) {
-      const remaining = h.skillRanks.reduce((sum, rank) => sum + CM.MAX_SKILL_RANK - rank, 0);
-      if (h.skillPoints < remaining) h.skillPoints++;
-    }
+    grantSkillPoint() {}
     // 只分享入队以后的战果。奇遇的比例经验按各自下一级的需求计算。
     grantExperience(amount, relative = false) {
       if (!(amount > 0) || !Number.isFinite(amount)) return;
@@ -2689,437 +2419,26 @@
         this.emit('level', gains);
       }
     }
-    rollAdventure() {
-      const s = this.s;
-      if (s.adventure || !s.oil || this.ended) return false;
-      const cost = Math.round(CM.adventureCost(s.adventuresDone || 0) * this.shopDiscount);
-      if (s.gold < cost) return false;
-      s.gold -= cost;
-      const pool = CM.adventureCatalog.filter(ev => ev.id !== s.lastAdventureId);
-      const picked = pool[Math.floor(Math.random() * pool.length)] || CM.adventureCatalog[0];
-      s.adventure = picked.id;
-      s.lastAdventureId = picked.id;
-      return picked;
-    }
-    resolveAdventure(choiceIdx) {
-      const s = this.s, id = s.adventure;
-      const ev = CM.adventureCatalog.find(item => item.id === id);
-      if (!ev || !ev.choices[choiceIdx]) return false;
-      s.adventure = null;
-      s.adventuresDone = (s.adventuresDone || 0) + 1;
-      let summary = '';
-      const h = this.h;
-      switch (id) {
-        case 'cliff_master':
-          if (choiceIdx === 0) {
-            if ((s.extraInsight || 0) < CM.MAX_EXTRA_INSIGHT) {
-              s.extraInsight = (s.extraInsight || 0) + 1;
-              s.team.forEach((ally, slot) => { if (ally.plan !== CM.manual) this.update(ally.learned, slot, true); });
-            }
-            this.grantExperience(.6, true);
-            summary = '得高人指点：全队悟性 +1 且修为大增！';
-          } else if (choiceIdx === 1) {
-            const cands = CM.martialCatalog.filter(m => (s.martials[m.id] || 0) < CM.MAX_MARTIAL_RANK);
-            const chosen = cands[Math.floor(Math.random() * cands.length)];
-            if (chosen) {
-              s.martials[chosen.id] = (s.martials[chosen.id] || 0) + 1;
-              this.recalcTeam(true);
-              summary = '获赐武学残卷：《' + chosen.name + '》升至 ' + s.martials[chosen.id] + ' 重！';
-            } else {
-              this.addAdventureMod({ power: 16 });
-              summary = '武功皆臻化境，化为全队威力 +16%！';
-            }
-          } else {
-            this.addAdventureMod({ power: 10, reach: 2 });
-            summary = '习得孤崖剑意：全队永久威力 +10%、射程 +2 格！';
-          }
-          break;
-        case 'sword_tomb':
-          if (choiceIdx === 0) {
-            s.forgeStones = (s.forgeStones || 0) + 2;
-            this.spawn(2, -16); this.spawn(2, 16);
-            summary = '拔出古剑得玄铁 ×2！惊动 2 名铁面卫袭关！';
-          } else if (choiceIdx === 1) {
-            const minR = Math.random() < .42 ? 4 : 3;
-            const item = CM.rollGearItem(h.level + 2, (s.gearRolls || 0) + 5, minR);
-            const refund = h.gear ? h.gear.price : 0;
-            if (refund) s.gold += refund;
-            h.gear = item;
-            this.recalcTeam(true);
-            summary = '匣中得宝：' + CM.heroes[h.index].name + '换上【' + item.label + '】' + item.name + (refund ? '（旧装折银 +' + refund + '两）' : '') + '！';
-          } else {
-            this.addAdventureMod({ crit: 6, pierce: 12 });
-            summary = '英灵庇佑：全队永久会心 +6%、穿透 +12%！';
-          }
-          break;
-        case 'drunk_taoist':
-          if (choiceIdx === 0) {
-            const loss = Math.max(0, Math.min(60, s.oil - 60));
-            s.oil -= loss;
-            this.addAdventureMod({ power: 18, speed: 12 });
-            summary = '痛饮烈火烧（灯油 −' + loss + '）：全队永久威力 +18%、攻速 +12%！';
-          } else if (choiceIdx === 1) {
-            this.addOil(180);
-            s.team.forEach((ally, i) => { if (live(ally)) { ally.hp = this.stats[i].max; ally.qi = 100; } });
-            summary = '烈酒浇灯：城灯 +180 油，全队满血满真气！';
-          } else {
-            s.gadgets.wine = Math.min(5, (s.gadgets.wine || 0) + 2);
-            this.addAdventureMod({ spirit: 18 });
-            summary = '醉道人相赠【狂战烈酒】×2，全队回气 +18%！';
-          }
-          break;
-        case 'merchant_caravan':
-          if (choiceIdx === 0) {
-            const gain = 180 + Math.floor(Math.random() * 161);
-            s.gold += gain;
-            summary = '商队酬谢重金：立得银两 +' + gain + ' 两！';
-          } else if (choiceIdx === 1) {
-            const unowned = CM.relicCatalog.filter(r => !s.relics[r.id]);
-            const pool = unowned.length ? unowned : CM.relicCatalog.filter(r => !r.unique);
-            const r = pool[Math.floor(Math.random() * pool.length)];
-            s.relics[r.id] = (s.relics[r.id] || 0) + 1;
-            if (r.unique && s.shop.includes(r.id)) this.restockRelic(s.shop.indexOf(r.id));
-            this.recalcTeam(true);
-            summary = '获赠异域奇珍：【' + r.name + '】×' + s.relics[r.id] + '！';
-          } else {
-            const unmaxed = CM.fortDefs.filter(f => (s.forts[f.id] || 0) < 3);
-            if (unmaxed.length) {
-              const f = unmaxed[Math.floor(Math.random() * unmaxed.length)];
-              s.forts[f.id] = (s.forts[f.id] || 0) + 1;
-              summary = '商队匠人助筑：【' + f.name + '】免费升至 Lv.' + s.forts[f.id] + '！';
-            } else {
-              s.gold += 260;
-              this.addAdventureMod({ guard: 4 });
-              summary = '工事皆已满阶，获酬银 260 两且全队防御 +4！';
-            }
-          }
-          break;
-        case 'secret_pavilion':
-          if (choiceIdx === 0) {
-            s.team.forEach(ally => this.grantSkillPoint(ally));
-            summary = '拓印宗师残碑 · 武学点 +1，可在兵甲中手动研习。';
-          } else {
-            this.addAdventureMod({ stride: 15, haste: 12, cdr: 6 });
-            summary = '参悟绝世身法：全队永久移速 +15%、踏风调息 -12%、技能调息 -6%！';
-          }
-          break;
-        case 'iron_forge':
-          if (choiceIdx === 0) {
-            if (h.weaponLevel < CM.MAX_WEAPON_LEVEL) {
-              h.weaponLevel++;
-              this.recalcTeam(true);
-              summary = '名匠开炉淬火：' + CM.heroes[h.index].name + '兵器直升 +' + h.weaponLevel + '！';
-              if (h.weaponLevel >= 2 && h.weaponPath < 0) summary += '按 W 免费择兵。';
-            } else {
-              this.addAdventureMod({ power: 16, reach: 3 });
-              summary = '兵器已达 +6，转铸剑意：全队永久威力 +16%、射程 +3 格！';
-            }
-          } else {
-            this.addAdventureMod({ health: 18, guard: 5 });
-            s.team.forEach((ally, i) => { if (live(ally)) this.heal(this.stats[i].max * .4, ally); });
-            summary = '打制玄铁重甲：全队永久气血 +18%、防御 +5 并回血 40%！';
-          }
-          break;
-        case 'herb_king':
-          if (choiceIdx === 0) {
-            s.team.forEach(ally => { if (live(ally)) ally.hp = Math.max(1, Math.round(ally.hp * .7)); });
-            this.addAdventureMod({ power: 20, hunt: 20 });
-            summary = '吞服虎狼丹：全队永久威力 +20%、对精英首领增伤 +20%！';
-          } else {
-            this.addOil(120);
-            this.addAdventureMod({ heal: 4, leech: 4 });
-            summary = '饮下回春露：城灯 +120 油，全队永久回血 +4/秒、击败回血 +4！';
-          }
-          break;
-        case 'tianji_gamble':
-          if (choiceIdx === 0) {
-            if (Math.random() < .65) {
-              s.gold += 350;
-              s.forgeStones = (s.forgeStones || 0) + 1;
-              this.addAdventureMod({ power: 12 });
-              summary = '天机大吉！立得 350 两 + 玄铁 ×1 + 全队威力 +12%！';
-            } else {
-              s.forgeStones = (s.forgeStones || 0) + 1;
-              this.addAdventureMod({ crit: 8 });
-              this.spawn(2, -12); this.spawn(3, 12);
-              summary = '逢凶化吉！敌军精锐趁乱突袭，但仍得玄铁 ×1 + 全队会心 +8%！';
-            }
-          } else {
-            s.gold += 140;
-            this.grantExperience(.75, true);
-            summary = '顺天应人：稳得 140 两银两且全队修为大增！';
-          }
-          break;
-        case 'meteor_furnace':
-          if (choiceIdx === 0) {
-            const minR = Math.random() < .48 ? 4 : 3;
-            const item = CM.rollGearItem(h.level + 3, (s.gearRolls || 0) + 6, minR);
-            const refund = h.gear ? h.gear.price : 0;
-            if (refund) s.gold += refund;
-            h.gear = item;
-            this.recalcTeam(true);
-            summary = '星火重铸：' + CM.heroes[h.index].name + '换上【' + item.label + '】' + item.name + (refund ? '（旧装折银 +' + refund + '两）' : '') + '！';
-          } else {
-            let boosted = 0;
-            for (const ally of s.team) {
-              if (!ally.gear?.mods) continue;
-              boosted++;
-              for (const k of Object.keys(ally.gear.mods)) {
-                ally.gear.mods[k] = k === 'reach'
-                  ? Math.round(ally.gear.mods[k] * 1.28 * 2) / 2
-                  : Math.max(ally.gear.mods[k] + 1, Math.round(ally.gear.mods[k] * 1.28));
-              }
-            }
-            if (boosted) {
-              this.recalcTeam(true);
-              summary = '星辉灌注：全队 ' + boosted + ' 件装备词条永久强化 +28%！';
-            } else {
-              this.addAdventureMod({ power: 12, crit: 6 });
-              summary = '星辉入体：全队永久威力 +12%、会心 +6%！';
-            }
-          }
-          break;
-        case 'mohist_vault':
-          if (choiceIdx === 0) {
-            const pool = CM.relicCatalog.filter(r => r.tags?.includes('siege') && !this.relicCount(r.id));
-            if (pool.length) {
-              const r = pool[Math.floor(Math.random() * pool.length)];
-              s.relics[r.id] = 1;
-              if (r.unique && s.shop.includes(r.id)) this.restockRelic(s.shop.indexOf(r.id));
-              this.recalcTeam(true);
-              summary = '启封墨家秘窟：获赠机关秘宝【' + r.name + '】！';
-            } else {
-              s.gold += 280;
-              summary = '机关秘宝皆已入囊，另获墨家军资 280 两！';
-            }
-          } else {
-            s.gadgets.array = Math.min(5, (s.gadgets.array || 0) + 1);
-            s.gadgets.bomb = Math.min(5, (s.gadgets.bomb || 0) + 2);
-            const unmaxed = CM.fortDefs.filter(f => (s.forts[f.id] || 0) < 3);
-            let fortMsg = '';
-            if (unmaxed.length) {
-              const f = unmaxed[Math.floor(Math.random() * unmaxed.length)];
-              s.forts[f.id] = (s.forts[f.id] || 0) + 1;
-              fortMsg = '，【' + f.name + '】升至 Lv.' + s.forts[f.id];
-            }
-            this.recalcTeam(true);
-            summary = '搬空军械：得【墨家奇门阵】×1、【霹雳火雷】×2' + fortMsg + '！';
-          }
-          break;
-        case 'venom_valley':
-          if (choiceIdx === 0) {
-            const pool = CM.relicCatalog.filter(r => (r.tags?.includes('plaguefire') || r.tags?.includes('thunder')) && !this.relicCount(r.id));
-            const fallback = CM.relicCatalog.filter(r => !r.unique);
-            const r = (pool.length ? pool : fallback)[Math.floor(Math.random() * (pool.length ? pool.length : fallback.length))];
-            s.relics[r.id] = (s.relics[r.id] || 0) + 1;
-            if (r.unique && s.shop.includes(r.id)) this.restockRelic(s.shop.indexOf(r.id));
-            this.recalcTeam(true);
-            summary = '获赠冰火奇珍：【' + r.name + '】！';
-          } else if (choiceIdx === 1) {
-            const loss = Math.max(0, Math.min(45, s.oil - 60));
-            s.oil -= loss;
-            this.addAdventureMod({ power: 14, area: 14, pierce: 16 });
-            summary = '领悟元素共鸣（灯油 −' + loss + '）：全队威力 +14%、范围 +14%、穿透 +16%！';
-          } else {
-            s.gadgets.frost = Math.min(5, (s.gadgets.frost || 0) + 2);
-            s.gadgets.bomb = Math.min(5, (s.gadgets.bomb || 0) + 1);
-            summary = '收下奇门锦囊：【冰魄寒玉】×2 + 【霹雳火雷】×1！';
-          }
-          break;
-        case 'baixiao_scroll':
-          if (choiceIdx === 0) {
-            const topSyn = this.synergySummary().sort((a, b) => b.count - a.count)[0];
-            const pool = CM.relicCatalog.filter(r => r.tags?.includes(topSyn?.id) && !this.relicCount(r.id));
-            const fallback = CM.relicCatalog.filter(r => !this.relicCount(r.id));
-            const list = pool.length ? pool : fallback;
-            if (list.length) {
-              const r = list[Math.floor(Math.random() * list.length)];
-              s.relics[r.id] = 1;
-              if (r.unique && s.shop.includes(r.id)) this.restockRelic(s.shop.indexOf(r.id));
-              this.recalcTeam(true);
-              summary = '百晓生指路【' + (topSyn?.name || '奇门') + '】：定向赐予【' + r.name + '】！';
-            } else {
-              s.gold += 300;
-              summary = '天下奇珍尽入囊中，百晓生赠银 300 两！';
-            }
-          } else {
-            const keys = CM.gadgetCatalog.map(g => g.id);
-            const names = [];
-            for (let i = 0; i < 3; i++) {
-              const gid = keys[Math.floor(Math.random() * keys.length)];
-              s.gadgets[gid] = Math.min(5, (s.gadgets[gid] || 0) + 1);
-              names.push(CM.gadgetCatalog.find(g => g.id === gid).name);
-            }
-            s.gold += 150;
-            summary = '锦囊补给：获银 150 两与 ' + names.join('、') + '！';
-          }
-          break;
-        case 'star_gem_hall':
-          if (choiceIdx === 0) {
-            const got = this.grantRandomStarGem();
-            if (got) {
-              const loc = got.placed ? '（已自动镶入 ' + CM.heroes[s.team[got.placed.slot].index].school + ' 星图）' : '（可在星图随时镶嵌）';
-              summary = '摘得天星灵珠【' + got.def.name + '】' + loc + '！';
-            } else {
-              s.gold += 320;
-              summary = '八颗天星灵珠已尽数入囊，星辉化银 +320 两！';
-            }
-          } else if (choiceIdx === 1) {
-            this.addAdventureMod({ power: 10, spirit: 18, area: 10 });
-            summary = '星辉洗髓：全队永久威力 +10%、回气 +18%、范围 +10%！';
-          } else {
-            if ((s.extraInsight || 0) < CM.MAX_EXTRA_INSIGHT) {
-              s.extraInsight = (s.extraInsight || 0) + 1;
-              s.team.forEach((ally, slot) => { if (ally.plan !== CM.manual) this.update(ally.learned, slot, true); });
-              summary = '拓宽星盘：全队悟性上限永久 +1 点！';
-            } else {
-              s.gold += 260;
-              s.forgeStones = (s.forgeStones || 0) + 1;
-              summary = '悟性已达上限，改赠 260 两银两与玄铁 ×1！';
-            }
-          }
-          break;
-        case 'shadow_market':
-          if (choiceIdx === 0) {
-            const pool = CM.relicCatalog.filter(r => r.cursed && !this.relicCount(r.id));
-            if (pool.length) {
-              const r = pool[Math.floor(Math.random() * pool.length)];
-              s.relics[r.id] = 1;
-              if (s.shop.includes(r.id)) this.restockRelic(s.shop.indexOf(r.id));
-              this.recalcTeam(true);
-              summary = '得黑市禁宝【' + r.name + '】！' + r.tip;
-            } else {
-              s.gold += 340;
-              summary = '六件禁宝皆已执掌，鬼市客献银 340 两！';
-            }
-          } else if (choiceIdx === 1) {
-            const loss = Math.max(0, Math.min(80, s.oil - 80));
-            s.oil -= loss;
-            s.gold += 240;
-            const got = this.grantRandomStarGem();
-            summary = '灯油血契（−' + loss + ' 油）：获 240 两' + (got ? '与天星灵珠【' + got.def.name + '】！' : '（灵珠全满再加 120 两）！');
-            if (!got) s.gold += 120;
-          } else {
-            this.addOil(100);
-            this.addAdventureMod({ guard: 4, heal: 3 });
-            summary = '焚香护城：城灯 +100 油，全队永久防御 +4、每秒回血 +3！';
-          }
-          break;
-      }
-      s.adventureLog = [{ title: ev.title, summary, color: ev.color }, ...(s.adventureLog || [])].slice(0, 6);
-      this.emit('synergy', pos(h), '奇遇 · ' + ev.title, ev.color);
-      this.emit('message', summary);
-      return { ok: true, title: ev.title, summary };
-    }
-    // 应急战术消费：添油、扩建城灯、紧急买活、燃金聚气
-    buyOil() {
-      const s = this.s, cost = CM.oilBuyCost(s.oilBuys || 0);
-      if (!s.oil || s.oil >= this.maxOil || s.gold < cost) return false;
-      s.gold -= cost;
-      s.oilBuys = (s.oilBuys || 0) + 1;
-      this.addOil(120);
-      this.emit('relight', pos(origin), '#ffbe42');
-      this.emit('synergy', pos(origin), '紧急添油 +120', '#ffd463');
-      return true;
-    }
-    upgradeLamp() {
-      const s = this.s, lv = s.lampLevel || 0, cost = CM.lampUpgradeCost(lv);
-      if (!cost || !s.oil || s.gold < cost) return false;
-      s.gold -= cost;
-      s.lampLevel = lv + 1;
-      this.addOil(120);
-      this.emit('relight', pos(origin), '#ffdd6e');
-      this.emit('synergy', pos(origin), '城灯扩建 Lv.' + s.lampLevel, '#ffe885');
-      return true;
-    }
-    buyRevive(slot) {
-      const s = this.s, h = s.team[slot], cost = CM.reviveBuyCost(s.reviveBuys || 0);
-      if (!h || live(h) || !s.oil || s.gold < cost) return false;
-      s.gold -= cost;
-      s.reviveBuys = (s.reviveBuys || 0) + 1;
-      Object.assign(h, stand(slot, s.anchorX), { hp: this.stats[slot].max, invuln: this.time + 2.5, revive: 0 });
-      this.emit('relight', pos(h), '#8cf7b7');
-      this.emit('synergy', pos(h), CM.heroes[h.index].name + ' · 疾速归阵', '#9ef5b8');
-      return true;
-    }
-    buyQi(slot = this.s.active) {
-      const s = this.s, h = s.team[slot], cost = CM.qiBuyCost(s.qiBuys || 0);
-      if (!h || !live(h) || h.qi >= 100 || this.time < (s.qiBuyAt || 0) || s.gold < cost) return false;
-      s.gold -= cost;
-      s.qiBuys = (s.qiBuys || 0) + 1;
-      s.qiBuyAt = this.time + 12;
-      h.qi = 100;
-      this.emit('relight', pos(h), '#ffeb70');
-      this.emit('synergy', pos(h), '燃金聚气 · 真气满盈', '#ffeb70');
-      return true;
-    }
-    // 在战况未定时立军令状，避免等首领只剩一击再押银。
-    activeBossForBounty() {
-      return this.s.enemies.find(e => e.boss && live(e) && e.hp >= e.max * .8);
-    }
-    get bountyMultiplier() { return this.relicCount('war_drum_oath') ? 2 : 1.5; }
-    canPlaceBounty() {
-      const s = this.s, boss = this.activeBossForBounty();
-      const stake = CM.bountyStake(s.bountiesWon || 0);
-      return !!(boss && !s.bounty && s.gold >= stake && !this.ended);
-    }
-    placeBounty() {
-      if (!this.canPlaceBounty()) return false;
-      const s = this.s, boss = this.activeBossForBounty();
-      const stake = CM.bountyStake(s.bountiesWon || 0);
-      const mult = this.bountyMultiplier;
-      s.gold -= stake;
-      s.bounty = {
-        bossId: boss.id, bossName: foes[boss.kind].name, stake, mult,
-        start: this.time, deadline: this.time + 26,
-      };
-      this.emit('synergy', pos(boss), '军令状 · 26秒斩首', '#ffe266');
-      this.emit('message', '已立军令状（押 ' + stake + ' 两）：26 秒内击退' + foes[boss.kind].name + '赢取 ' + Math.round(stake * mult) + ' 两与玄铁！');
-      return true;
-    }
-    // 合招升重与万阵齐鸣解锁（凑齐任意 ≥2 组合招即可全开，4 人队可 6 组合招同时触发！）
-    upgradeLink(index) {
-      const s = this.s, rank = s.linkRanks[index] || 1, cost = CM.linkUpgradeCost(rank);
-      if (!duos[index] || !hasPair(s.team, duos[index]) || !cost || rank >= CM.MAX_LINK_RANK || s.gold < cost) return false;
-      s.gold -= cost;
-      s.linkRanks[index] = rank + 1;
-      this.emit('synergy', pos(this.h), duos[index].name + ' · ' + (rank + 1) + '重', duos[index].color);
-      return true;
-    }
-    unlockDualLink() {
-      const s = this.s;
-      const pairCount = duos.filter(d => hasPair(s.team, d)).length;
-      if (s.dualLink || pairCount < 2 || s.gold < CM.DUAL_LINK_COST) return false;
-      s.gold -= CM.DUAL_LINK_COST;
-      s.dualLink = true;
-      this.recalcTeam(false);
-      this.emit('synergy', pos(this.h), '万阵齐鸣 · 群侠合壁!', '#ffe066');
-      this.emit('message', '已解锁【万阵齐鸣】：队内全部 ' + pairCount + ' 组已凑齐合招同时生效、独立调息！');
-      return true;
-    }
-    recruit(index) {
-      const s = this.s;
-      if (!CM.heroes[index] || !s.oil || !this.fee || s.gold < this.fee || s.team.some(h => h.index === index)) return false;
-      s.gold -= this.fee;
-      const h = member(index, s.team.length, s.anchorX);
-      h.learned = CM.recommend(CM.heroes[index], this.pointsFor(h), h.plan);
-      const p = this.attributes(h);
-      h.hp = p.max;
-      h.invuln = this.time + 2;
-      s.team.push(h);
-      this.stats.push(p);
-      this.recalcTeam(true);
-      if (s.link < 0) {
-        const slot = duos.findIndex(d => hasPair(s.team, d));
-        if (slot >= 0) this.selectLink(slot);
-      }
-      return true;
-    }
+    rollAdventure() { return false; }
+    resolveAdventure() { return false; }
+    // 已移除添油、扩灯、买活、聚气与军令状：接口保留空实现避免旧调用报错。
+    buyOil() { return false; }
+    upgradeLamp() { return false; }
+    buyRevive() { return false; }
+    buyQi() { return false; }
+    activeBossForBounty() { return null; }
+    get bountyMultiplier() { return 1.5; }
+    canPlaceBounty() { return false; }
+    placeBounty() { return false; }
+    // 已移除合招与多人物：相关接口保留空实现。
+    upgradeLink() { return false; }
+    unlockDualLink() { return false; }
+    recruit() { return false; }
     get time() { return this.s.tick * STEP; }
     get cleared() { return this.s.oil > 0 && this.s.tick >= ROUND_TICKS; }
     get ended() { return this.cleared || this.s.oil <= 0; }
     get remaining() { return Math.max(0, ROUND_TICKS - this.s.tick) * STEP; }
-    pointsFor(h) { return CM.insightPoints(h, this.s.extraInsight); }
+    pointsFor() { return 0; }
     get chief() { return 5 + this.s.chiefIndex % 6; }
     get duo() { return duos[this.s.link]; }
     get bookOffer() { return this.s.openingCache || this.s.cargo[0]; }
@@ -3135,17 +2454,7 @@
       return s.dualLink ? true : s.link === idx;
     }
     get together() { return this.duo && this.duo.pair.every(id => live(this.bySchool(id))); }
-    selectLink(index) {
-      const s = this.s;
-      if (!duos[index] || !hasPair(s.team, duos[index]) || s.link === index) return false;
-      s.link = index;
-      if (!s.dualLink) {
-        s.fire = null;
-        for (const h of s.team) h.bell = 0;
-      }
-      this.recalcTeam(false);
-      return true;
-    }
+    selectLink() { return false; }
     // 渡船秘籍：首次免费换选，之后支持花费递增银两继续重摇！
     reroll() {
       const s = this.s, cargo = this.bookOffer;
@@ -3690,42 +2999,7 @@
       const count = this.s.kills - before;
       if (count >= 2) this.emit('cleave', pos(point), color, count, source);
     }
-    update(learned, slot = this.s.active, advance = false, plan = this.s.team[slot]?.plan, preferred = this.s.team[slot]?.schoolStyle, keystone = this.s.team[slot]?.keystone, gems = undefined) {
-      const h = this.s.team[slot];
-      if (!h || !CM.plans[plan] || learned.length > this.pointsFor(h) || !CM.connected(CM.heroes[h.index], learned)) return false;
-      const old = this.stats[slot];
-      const hero = CM.heroes[h.index];
-      h.plan = plan;
-      h.schoolStyle = hero.schoolStyles.some(style => style.id === preferred) ? preferred : '';
-      h.keystone = CM.keystoneCatalog.some(k => k.id === keystone) ? keystone : '';
-      if (Array.isArray(gems) && gems.length === 3) {
-        h.gems = gems.map(gid => (gid && this.s.starGems?.[gid] && CM.starGemCatalog.some(g => g.id === gid)) ? gid : '');
-      }
-      h.learned = CM.recommend(hero, this.pointsFor(h), plan, learned, h.schoolStyle);
-      if (advance && h.learned.length > learned.length) {
-        const node = hero.nodes[h.learned[learned.length]];
-        if (node.skill) this.emit('text', pos(h), '悟得 · ' + node.name, '#ffed87');
-      }
-      this.refreshSynergies(true);
-      const p = this.stats[slot] = this.attributes(h);
-      if (p.schoolStyle?.id !== old.schoolStyle?.id) {
-        h.schoolEcho = null;
-        h.chainCue = null;
-        if (chainReady(h, p.schoolStyle?.art)) h.chainIndex = CHAIN.style;
-        else if (h.chainIndex === CHAIN.style) h.chainIndex = chainArts[hero.id].findIndex(art => chainReady(h, art));
-        if (old.schoolStyle?.id === 'guardian_bell') for (const ally of this.s.team) ally.schoolWardUntil = 0;
-        if (p.schoolStyle) this.emit('synergy', pos(h), p.schoolStyle.name + ' · 成式', hero.color);
-      }
-      if (p.keystone !== old.keystone && p.keystone) {
-        const ks = CM.keystoneCatalog.find(k => k.id === p.keystone);
-        if (ks) this.emit('synergy', pos(h), '命格 · ' + ks.name, ks.color);
-      }
-      const shieldCap = this.synTier('fortress') >= 1 ? .55 : .38;
-      if (live(h)) h.hp = advance ? Math.min(p.max, h.hp + p.max * .15) : h.hp * p.max / old.max;
-      h.bell = Math.min(h.bell, p.max * .32);
-      h.shield = p.keystone === 'blood_asura' ? 0 : Math.min(h.shield, p.max * shieldCap);
-      return true;
-    }
+    update() { return false; }
     procSynergy(id) {
       this.s.synergyProcs[id] = (this.s.synergyProcs[id] || 0) + 1;
     }
@@ -4529,13 +3803,6 @@
           this.emit('message', '军令状大捷！赢得赏银 ' + prize + ' 两、玄铁 +1，全队真气满盈！');
           s.bounty = null;
         }
-        // 第 2 / 4 / 6 位首领击败时免费赠送 1 颗尚未拥有的天星灵珠！
-        if (s.bosses === 2 || s.bosses === 4 || s.bosses === 6) {
-          const gotGem = this.grantRandomStarGem();
-          if (gotGem) {
-            this.emit('message', '斩将馈赠：获天星灵珠【' + gotGem.def.name + '】！（星图 T 可自由换脉）');
-          }
-        }
         // 长明琉璃盏随首领结算发放疗伤与疾攻。
         if (this.relicCount('lotus_lamp')) {
           s.team.forEach((ally, i) => {
@@ -4577,8 +3844,8 @@
       e.poisonEnd = this.time + 4.5;
       this.tryElementFusion(e, 'poison');
     }
-    isManual(h = this.h) {
-      return h === this.s.team[this.s.active] && !h.auto;
+    isManual() {
+      return false;
     }
     canPursue(h = this.h) {
       return CM.heroes[h.index].id === 'wudang' && live(h) && this.isManual(h);
@@ -6882,12 +6149,7 @@
       }
     }
     // 只在满足任一路线时计数。换兵暂停计数，切回、换人和续守都不会重置首击。
-    breakthroughIn(h = this.h) {
-      const art = CM.heroes[h.index].breakthrough;
-      const p = this.stats[this.s.team.indexOf(h)];
-      if (h.skillRanks[art.slot] < 3 && !CM.hasWeapon(p, art.weapon)) return 0;
-      return h.breakthroughLeft ?? 1;
-    }
+    breakthroughIn() { return 0; }
     tryBreakthrough(target, point, angle) {
       const h = this.h, left = this.breakthroughIn(h);
       if (!left) return;
@@ -7878,7 +7140,7 @@
         const reach = this.p.range, id = this.hero.id;
         const ranged = CM.isRanged(this.hero);
         const anchor = clamp(s.anchorX ?? DEFAULT_ANCHOR_X, ANCHOR_MIN_X, ANCHOR_MAX_X);
-        // 人物出场在战场中间，开战后以当前位置动态迎敌，清完敌人或走位后留在原地，且最右不超过屏幕 80%（HERO_MAX_X）。
+        // 人物出场在战场中间，开战后以当前位置动态迎敌，清完敌人或走位后留在原地，且最右不超过屏幕 65%（HERO_MAX_X）。
         const guardMaxX = ranged ? Math.min(HERO_MAX_X, Math.max(anchor + 24, h.x + 28, 58)) : Math.min(HERO_MAX_X, Math.max(anchor + 36, h.x + 36, 74));
         const engageX = Math.min(208, Math.max(anchor + 66, h.x + 66, 118));
         const target = this.target(reach + (h.strikeAt ? 2 : 0));
@@ -7892,7 +7154,7 @@
         const gap = reach * spacing[id];
         const side = id === 'beggar' ? (h.swings % 2 ? -8 : 8) : id === 'tang' ? (slot % 2 ? 7 : -7) : id === 'emei' ? 6 : 0;
         const capX = Math.min(HERO_MAX_X, target && foes[target.kind].reach >= reach && target.x <= Math.min(205, engageX + 26) ? guardMaxX + 20 : guardMaxX);
-        // 迎敌时若目标在右侧，不因保持射程间距或阵位上限而向左倒退，同时严格不超过最右 80% 边界。
+        // 迎敌时若目标在右侧，不因保持射程间距或阵位上限而向左倒退，同时严格不超过最右 65% 边界。
         const engageXTo = target
           ? (target.x >= h.x ? Math.min(HERO_MAX_X, target.x, Math.max(h.x, clamp(target.x - gap, 4, capX))) : clamp(target.x - gap, 4, capX))
           : Math.min(h.x, HERO_MAX_X);
@@ -7903,7 +7165,7 @@
         const casting = h.facingUntil > t;
         const stick = slot === s.active ? this.moveStick : null;
         if (stick) {
-          // 手机横屏左手摇杆手动走位：略高于自动巡防速度以便拉扯躲红圈与绕背，最右不超出屏幕 80%，松手后原地稳住片刻。
+          // 手机横屏左手摇杆手动走位：略高于自动巡防速度以便拉扯躲红圈与绕背，最右不超出屏幕 65%，松手后原地稳住片刻。
           const stepLen = this.p.walk * 1.18 * STEP * stick.power;
           const nx = clamp(h.x + stick.x * stepLen, 4, HERO_MAX_X);
           const ny = clamp(h.y + stick.y * stepLen, field.top, field.bottom);

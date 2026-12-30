@@ -313,7 +313,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   background: var(--ink); color: #ffe796; border-radius: .36em; font-size: .66em; font-weight: 850;
 }
 #level-up {
-  position: absolute; left: max(1.65cqw,var(--left)); top: calc(max(1.8cqh,var(--top)) + 3.85em + clamp(52px, min(15.2cqh, 7cqw), 74px));
+  position: absolute; left: max(1.65cqw,var(--left)); top: calc(max(1.8cqh,var(--top)) + 3.85em);
   display: grid; gap: .26em; max-width: min(32cqw,22em); font-size: .82em; color: #fff6d8;
   pointer-events: none; animation: rise .23s ease-out; z-index: 2;
 }
@@ -389,24 +389,20 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 /* 局内快捷养成条：居中紧贴底边，避开左下摇杆与右下技能轮盘 */
 #tactics {
   position: absolute; left: 46%; bottom: max(1.6cqh,var(--bottom)); transform: translateX(-50%);
-  text-align: center; display: grid; grid-template-columns: repeat(4, clamp(58px, 7.6cqw, 108px)); gap: clamp(4px, .46cqw, 9px);
+  text-align: center; display: grid; grid-template-columns: repeat(2, clamp(72px, 10cqw, 128px)); gap: clamp(3px, .42cqw, 7px) clamp(5px, .6cqw, 10px);
   z-index: 2;
 }
 #tactics .menu-button { min-height: clamp(32px, 7.6cqh, 46px); padding: .22em .3em; font-size: clamp(10px, min(2.6cqh, 1.08cqw), 14px); border-radius: .56em; }
-#build .menu-button { gap: .18em; padding-inline: .24em; white-space: nowrap; }
-#build .menu-button .icon, #armory .icon, #market .icon, #codex .icon { width: 1.12em; height: 1.12em; }
-#build small { display: block; font-size: .72em; font-weight: 850; color: #fff8df; -webkit-text-stroke: 2.6px var(--ink); paint-order: stroke fill; margin: .18em 0 .12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#points { background: var(--gold); border: 1.5px solid; font-size: .74em; font-weight: 900; border-radius: .5em; min-width: 1.4em; line-height: 1.3; padding-inline: .2em; flex: none; }
-.spare #points { background: var(--rust); color: white; }
-#armory, #market { flex-direction: column; gap: .06em; position: relative; }
-#armory { background: linear-gradient(160deg,#fff9dc 15%,var(--tier,#cfd8dc)); }
-#market { background: linear-gradient(160deg,#fff9dc 15%,#f2c47d); }
-#armory .row, #market .row { gap: .16em; }
-#armory small, #market small { font-size: .74em; font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-#armory.spare::after, #market.spare::after { content: ''; position: absolute; right: -.24em; top: -.24em; width: .66em; height: .66em; border-radius: 50%; background: var(--rust); border: 2px solid var(--ink); }
+#build { grid-column: 1 / -1; display: flex; align-items: center; gap: .42em; padding-inline: .15em; }
+#armory .icon, #codex .icon { width: 1.12em; height: 1.12em; }
+#build small { flex: none; font-size: clamp(9.5px, 2.2cqh, 11.5px); font-weight: 850; color: #fff8df; -webkit-text-stroke: 2.6px var(--ink); paint-order: stroke fill; margin: 0; white-space: nowrap; }
+#build .bar { flex: 1; height: .34em; }
+#armory { flex-direction: column; gap: .06em; position: relative; background: linear-gradient(160deg,#fff9dc 15%,var(--tier,#cfd8dc)); }
+#armory .row { gap: .16em; }
+#armory small, #codex small { display: none; }
+#armory.spare::after { content: ''; position: absolute; right: -.24em; top: -.24em; width: .66em; height: .66em; border-radius: 50%; background: var(--rust); border: 2px solid var(--ink); }
 #codex { flex-direction: column; gap: .08em; background: linear-gradient(160deg,#fff9dc 12%,var(--link)); }
 #codex .row { gap: .18em; }
-#codex small { font-size: .74em; font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 #codex.arrived { background: #ffca45; box-shadow: inset 0 3px #fff7bb,inset 0 -4px #efa23b,var(--shadow); }
 #codex.arrived .icon { animation: charge 1s ease-in-out infinite; transform-origin: bottom; }
 #duo-flash {
@@ -435,11 +431,13 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   pointer-events: none; z-index: 2;
 }
 .skill-meta {
-  display: flex; flex-direction: column; align-items: flex-end; gap: .14em;
-  max-width: min(32cqw, 18em); pointer-events: none; transition: opacity .15s;
+  position: absolute; left: max(1.65cqw, var(--left));
+  bottom: calc(max(1.6cqh, var(--bottom)) + clamp(114px, min(32cqh, 16.5cqw), 150px) + clamp(40px, min(11cqh, 5.6cqw), 54px) + 8px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: .14em;
+  max-width: min(34cqw, 19em); pointer-events: none; transition: opacity .15s; z-index: 2;
 }
 #stage.aim-active .skill-meta { opacity: .22; }
-.skill-meta-row { display: flex; align-items: center; justify-content: flex-end; gap: .24em; pointer-events: none; }
+.skill-meta-row { display: flex; align-items: center; justify-content: flex-start; gap: .24em; pointer-events: none; }
 #breakthrough {
   pointer-events: auto; padding: .15em .48em; max-width: min(22cqw, 12em); font-size: clamp(9.5px, 2.25cqh, 11.5px); font-weight: 850;
   color: #ffebbc; background: #3221169e; border: 1px solid #f4bd64b8; border-radius: 1.4em;
@@ -453,7 +451,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   opacity: .84; box-shadow: 0 1.5px var(--ink);
 }
 #automatic[aria-pressed=true] { background: #8be4b6d8; }
-#skill-status { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .14em .22em; max-width: min(30cqw, 17em); }
+#skill-status { display: flex; justify-content: flex-start; flex-wrap: wrap; gap: .14em .22em; max-width: min(32cqw, 18em); }
 #passive-chip {
   pointer-events: none; padding: .11em .44em; border-radius: 1.4em; font-size: clamp(9px, 2.15cqh, 11px); font-weight: 850;
   background: #35271f9c; color: var(--paper); border: 1px solid color-mix(in srgb, var(--hero) 78%, transparent);
@@ -487,39 +485,30 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 #chain-state.awake { background: #312033e6; border-color: var(--hero); color: var(--hero); }
 #chain-state.live::after { content: ''; position: absolute; inset: auto auto 0 0; width: var(--left-time); height: 2.5px; background: #ffe57b; }
 
-/* 扇形轮盘坐标舞台：紧凑通透，独立合成层避免移动端与 Canvas 叠绘闪白 */
+/* 底部横向技能栏：四个门派技能仅作自动施放状态展示（不支持手动释放），踏风 Q 紧邻左侧 */
 .skill-wheel {
-  position: relative; width: calc(3.98 * var(--d)); height: calc(2.92 * var(--d));
+  display: flex; align-items: center; gap: clamp(4px, .5cqw, 8px);
   pointer-events: none; flex: none;
   transform: translateZ(0); backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
-.skill-wheel::before {
-  content: ''; position: absolute;
-  right: calc(.68 * var(--d) - 1.70 * var(--d)); bottom: calc(.68 * var(--d) - 1.70 * var(--d));
-  width: calc(3.40 * var(--d)); height: calc(3.40 * var(--d));
-  border-radius: 50%; border: 1px dashed #fff1cf28;
-  -webkit-mask: linear-gradient(315deg, transparent 48%, #000 54%);
-  mask: linear-gradient(315deg, transparent 48%, #000 54%);
-  pointer-events: none;
-}
-/* 用真实绝对定位容器替代 display: contents，彻底消除 iOS/移动端 WebView 子元素更新时的白闪 */
-#casts { position: absolute; inset: 0; pointer-events: none; }
+.skill-wheel::before { display: none; }
+#casts { display: flex; align-items: center; gap: clamp(4px, .5cqw, 8px); position: static; pointer-events: none; }
 .cast, .summoner {
   --tint: var(--hero);
-  position: absolute;
-  right: calc(var(--cx) - var(--size) / 2);
-  bottom: calc(var(--cy) - var(--size) / 2);
+  position: relative;
   width: var(--size); height: var(--size);
   display: grid; place-content: center; justify-items: center; gap: 1px;
-  border-radius: 50%; touch-action: none; -webkit-touch-callout: none; pointer-events: auto;
-  opacity: .84;
+  border-radius: 50%; touch-action: none; -webkit-touch-callout: none;
+  opacity: .88;
   background: linear-gradient(155deg, color-mix(in srgb, #fff5d6 30%, var(--tint)) 0%, var(--tint) 76%);
   box-shadow: inset 0 2px #fff5d680, inset 0 -3px #4f3b3130, 0 2px 0 var(--ink);
   transition: transform .09s ease-out;
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
-.cast:enabled:active, .summoner:enabled:active { transform: scale(.91); opacity: 1; filter: none; box-shadow: 0 1px var(--ink); }
-@media (hover: hover) { .cast:enabled:hover, .summoner:enabled:hover { opacity: .98; filter: none; } }
+.cast { pointer-events: none; cursor: default; flex: none; }
+.summoner { pointer-events: auto; flex: none; }
+.summoner:enabled:active { transform: scale(.91); opacity: 1; filter: none; box-shadow: 0 1px var(--ink); }
+@media (hover: hover) { .summoner:enabled:hover { opacity: .98; filter: none; } }
 /* 纯 SVG 冷却/充能外环：替代 conic-gradient，移动端 0 闪白 */
 .cd-ring {
   position: absolute; inset: -1.5px; width: calc(100% + 3px); height: calc(100% + 3px);
@@ -527,19 +516,16 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 }
 .cd-track { fill: none; stroke: #4b3124; stroke-width: 3.4; }
 .cd-fill { fill: none; stroke: var(--tint); stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 116.24; stroke-dashoffset: 116.24; }
-.cast:disabled .cd-ring, .summoner:disabled:not(.guarding) .cd-ring { opacity: 1; }
-/* 一环三弧（175° / 134° / 92°）与右下核心大圆 E */
-.cast:nth-child(1) { --size: calc(1.02 * var(--d)); --cx: calc(2.38 * var(--d)); --cy: calc(.80 * var(--d)); }
-.cast:nth-child(2) { --size: calc(1.02 * var(--d)); --cx: calc(1.86 * var(--d)); --cy: calc(1.90 * var(--d)); }
-.cast:nth-child(3) { --size: calc(1.02 * var(--d)); --cx: calc(.72 * var(--d)); --cy: calc(2.38 * var(--d)); }
+.cast.cooling .cd-ring, .summoner:disabled:not(.guarding) .cd-ring { opacity: 1; }
+.cast { --size: calc(.92 * var(--d)); }
 .cast:nth-child(4) {
-  --tint: #ffb536; --size: calc(1.28 * var(--d)); --cx: calc(.68 * var(--d)); --cy: calc(.68 * var(--d));
+  --tint: #ffb536; --size: calc(1.04 * var(--d));
   border-width: 2px;
   box-shadow: inset 0 3px #ffe8a699, inset 0 -4px #8c481442, 0 0 0 1.5px #ffe49448, 0 2px 0 var(--ink);
 }
-/* 二环召唤师技能圆位：踏风 Q（闪现位）与屏幕左侧独立招架圆钮 F */
+/* 踏风 Q 紧邻底部技能栏左侧，招架 F 保留在屏幕左侧摇杆上方 */
 #dash {
-  --tint: #7adcd1; --size: calc(.90 * var(--d)); --cx: calc(3.50 * var(--d)); --cy: calc(.66 * var(--d));
+  --tint: #7adcd1; --size: calc(.86 * var(--d));
 }
 #parry {
   --tint: #ffd984; --size: clamp(40px, min(11cqh, 5.6cqw), 54px);
@@ -557,11 +543,7 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
 }
 .cast:nth-child(4) small { font-size: clamp(8.5px, calc(.152 * var(--size)), 12.5px); letter-spacing: -.03em; }
 .cast.school-cast small { color: #fff6df; background: #383038; border-radius: .28em; padding: .03em .2em; }
-.cast .rank {
-  position: absolute; bottom: -.24em; right: -.2em; padding: .04em .3em; border-radius: .44em;
-  background: var(--ink); color: #ffea88; font: 900 clamp(8px, calc(.17 * var(--d)), 11px)/1.25 var(--sans);
-  font-style: normal; border: 1.5px solid var(--paper); white-space: nowrap;
-}
+.cast .rank { display: none; }
 .cast kbd, .summoner kbd {
   position: absolute; top: -.18em; left: -.22em; background: var(--ink); color: var(--paper);
   border-radius: 50%; font: 850 clamp(9px, calc(.22 * var(--size)), 12px)/1.52 var(--sans); width: 1.52em; text-align: center;
@@ -570,13 +552,13 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   content: ''; position: absolute; right: 5%; top: 5%; width: 0; height: 0; transform: rotate(45deg);
   border: .28em solid transparent; border-bottom: .5em solid var(--ink); border-top: 0;
 }
-.cast:disabled, .summoner:disabled {
+.cast.cooling, .summoner:disabled {
   opacity: .74;
   background-color: #d6c29d;
   background: color-mix(in srgb, var(--tint) 24%, #d2bc98);
   box-shadow: inset 0 2px #00000018, 0 2px 0 var(--ink);
 }
-.cast:disabled .icon, .summoner:disabled:not(.guarding) .icon { opacity: .16; }
+.cast.cooling .icon, .summoner:disabled:not(.guarding) .icon { opacity: .16; }
 .cast span, .summoner span {
   position: absolute; top: 50%; left: 0; width: 100%; transform: translateY(-66%); text-align: center;
   font-weight: 950; font-size: clamp(11px, calc(.29 * var(--size)), 22px); font-variant-numeric: tabular-nums;
@@ -1334,17 +1316,14 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   #danger { top: calc(max(1.8cqh,var(--top)) + 5em); font-size: .86em; }
   #notice { top: calc(max(1.8cqh,var(--top)) + 5.15em); font-size: .88em; max-width: 39%; }
   #party { top: calc(max(1.8cqh,var(--top)) + 3.05em); }
-  #level-up { top: calc(max(1.8cqh,var(--top)) + 3.05em + clamp(48px, min(14.5cqh, 6.8cqw), 68px)); }
+  #level-up { top: calc(max(1.8cqh,var(--top)) + 3.05em); }
   #combos { top: max(11.5cqh,3.2em); font-size: .84em; }
   #selected small { display: none; }
   .hire { gap: 0; font-size: .72em; }
-  #tactics { left: 45.5%; grid-template-columns: repeat(4, clamp(54px, 7.2cqw, 82px)); gap: .26em; }
-  #build .menu-button { min-height: 2.05em; padding: .18em .2em; font-size: .8em; gap: .12em; }
-  #build .menu-button .icon { width: 1em; height: 1em; }
-  #points { font-size: .7em; padding-inline: .14em; }
-  #build small { margin-top: .14em; font-size: .68em; }
-  #armory, #market, #codex { padding: .14em .22em; gap: .04em; font-size: .78em; }
-  #armory .icon, #market .icon, #codex .icon { width: .92em; height: .92em; }
+  #tactics { left: 45.5%; grid-template-columns: repeat(2, clamp(68px, 10cqw, 102px)); gap: 3px .3em; }
+  #build small { font-size: .68em; }
+  #armory, #codex { padding: .14em .22em; gap: .04em; font-size: .78em; }
+  #armory .icon, #codex .icon { width: .92em; height: .92em; }
   .legend { --inset: .9em; --spacing: .56em; }
   .atlas { grid-template-columns: minmax(0,1fr) clamp(19.5em,36cqw,24em); }
   .node-info { margin-top: .5em; padding-top: .5em; }
@@ -1382,7 +1361,8 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   #skills { --d: clamp(36px, min(10.2cqh, 5.2cqw), 44px); gap: .14em; }
   #move-zone { --joy: clamp(86px, min(25cqh, 13.6cqw), 108px); width: clamp(124px, 20cqw, 160px); height: clamp(98px, 28cqh, 124px); }
   #parry { --size: clamp(38px, min(10.5cqh, 5.6cqw), 44px); bottom: calc(max(1.6cqh, var(--bottom)) + clamp(104px, 29.5cqh, 128px)); }
-  #tactics { left: 45%; grid-template-columns: repeat(4, clamp(50px, 6.8cqw, 66px)); gap: 3px; }
+  .skill-meta { bottom: calc(max(1.6cqh, var(--bottom)) + clamp(104px, 29.5cqh, 128px) + clamp(38px, min(10.5cqh, 5.6cqw), 44px) + 6px); }
+  #tactics { left: 45%; grid-template-columns: repeat(2, clamp(64px, 9.5cqw, 86px)); gap: 3px 5px; }
   #automatic { padding: .12em .42em; }
   .atlas { grid-template-columns: minmax(0,1fr) max(17.5em,44%); }
   .members .face { display: none; }
@@ -1417,8 +1397,8 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   .stance-pill { font-size: .82em; padding: .16em .44em; }
   .stance-pill input[type="range"] { width: 3.6em; }
   .rubric { top: 20cqh; }
-  #tactics { left: 45%; grid-template-columns: repeat(4, clamp(50px, 7cqw, 68px)); gap: 3px; }
-  #build .menu-button .icon, #armory .icon, #market .icon, #codex .icon { display: none; }
+  #tactics { left: 45%; grid-template-columns: repeat(2, clamp(64px, 9.5cqw, 88px)); gap: 3px 5px; }
+  #armory .icon, #codex .icon { display: none; }
 }
 @container (max-height: 460px) {
   .paper.fit { padding: .52em .88em; font-size: .86em; }
@@ -1474,7 +1454,8 @@ button:enabled:active { transform: translateY(2px); box-shadow: none; }
   #skills { --d: clamp(34px, min(10cqh, 6.8cqw), 42px); }
   #move-zone { --joy: clamp(80px, 17cqw, 98px); width: clamp(112px, 24cqw, 138px); height: clamp(92px, 24cqh, 114px); }
   #parry { --size: clamp(38px, 8.5cqw, 44px); bottom: calc(max(1.6cqh, var(--bottom)) + 98px); }
-  #tactics { left: 50%; bottom: calc(max(1.6cqh, var(--bottom)) + 148px); grid-template-columns: repeat(4, minmax(50px, 18cqw)); }
+  .skill-meta { bottom: calc(max(1.6cqh, var(--bottom)) + 204px); max-width: 72cqw; }
+  #tactics { left: 50%; bottom: calc(max(1.6cqh, var(--bottom)) + 148px); grid-template-columns: repeat(2, minmax(76px, 34cqw)); }
   .skill-tree { grid-template-columns: 1fr; }
   .volumes { grid-template-columns: 1fr; }
   .scroll { display: grid; grid-template-columns: 1fr auto; text-align: left; gap: .28em; border-top-width: 3px; }
