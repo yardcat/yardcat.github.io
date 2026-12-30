@@ -47,7 +47,7 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   transition: opacity .32s ease-out; pointer-events: none;
 }
 .room-face.ready > img { opacity: 1; }
-.face-reading, .face-door, .face-music {
+.face-reading, .face-music {
   --blend: 5.7%;
   --join-feather: 48%;
   --fade: linear-gradient(90deg, transparent, #000 var(--blend), #000 calc(100% - var(--blend)), transparent);
@@ -88,10 +88,8 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   animation: glimmer 4.2s ease-in-out infinite alternate;
 }
 .face-reading { --light: 76% 40%; }
-.face-door { --light: 33% 30%; }
 .face-music { --light: 32% 43%; }
 .camera.wide-room .face-reading { --light: 73% 35%; }
-.camera.wide-room .face-door { --light: 35% 22%; }
 .camera.wide-room .face-music { --light: 38% 42%; }
 .face-ceiling { --light: 50% 48%; }
 .face-ceiling::before {

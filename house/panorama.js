@@ -12,7 +12,7 @@
     return t * t * (3 - 2 * t);
   }
 
-  // 四面墙各用一张完整原画，顶面和床面共用方形原画。热区直接用原画像素。
+  // 窗前和左右侧墙各用一张原画，顶面和床面使用方形原画。热区直接用原画像素。
   // 顶点的三个二进制位依次表示右、下、后，供视野裁切使用。
   var surfaces = [
     { name: 'front', rotation: '', corners: [0, 1, 2, 3] },
@@ -21,11 +21,6 @@
         ['read', '读一页书', [168, 373, 528, 450], [535, 143, 510, 423]],
         ['lamp', '开关阅读灯', [748, 468, 206, 181], [1133, 241, 208, 158]],
         ['blanket', '盖上或掀开毛毯', [786, 748, 262, 244], [1126, 516, 296, 234]]
-      ] },
-    { name: 'door', rotation: 'rotateY(180deg)', corners: [4, 5, 6, 7],
-      actions: [
-        ['lamp', '开关壁灯', [268, 303, 135, 177], [497, 72, 156, 204]],
-        ['blanket', '盖上或掀开毛毯', [800, 634, 260, 146], [1086, 400, 291, 168]]
       ] },
     { name: 'music', rotation: 'rotateY(90deg)', corners: [0, 2, 4, 6],
       actions: [
@@ -166,7 +161,6 @@
     var target = { x: 0, y: 0, z: 0, focal: 1, yaw: 0, pitch: 0, zoom: 1 };
     var view = Object.assign({}, target);
     var dirty = true;
-    var warmup;
     var seamWidth, seamMask;
     var faces = surfaces.map(function (surface, index) {
       var el = index ? createFace(camera, surface) : front;
@@ -175,10 +169,10 @@
       return { spec: surface, el: el, img: img };
     });
 
-    // 四面墙首尾相接，只按邻面的平均色调整边缘，不拷贝邻面的物件纹理。
-    var walls = faces.slice(0, 4);
-    var joins = walls.map(function (left, index) {
-      var right = walls[(index + 1) % walls.length];
+    // 只柔化窗前与左右侧墙的交界，避免把邻墙的物件纹理拷贝过来。
+    var walls = faces.slice(0, 3);
+    var joins = [[walls[2], walls[0]], [walls[0], walls[1]]].map(function (pair) {
+      var left = pair[0], right = pair[1];
       return {
         left: left, right: right,
         leftEdge: createWallEdge(left.el, 'right'),
@@ -208,12 +202,11 @@
     }
     walls.forEach(function (wall) { wall.img.addEventListener('load', paintReadyJoins); });
 
-    function load(face, background) {
-      // 正面由 room.js 装载，这里只负责其余五个方向。
+    function load(face) {
+      // 正面由 room.js 装载，其他画面只在进入视野时请求。
       if (face.el === front || !face.src) return;
       var img = face.img;
       if (img.getAttribute('src') !== face.src) {
-        img.fetchPriority = background ? 'low' : 'auto';
         img.src = face.src;
       } else if (img.naturalWidth && img.complete && !face.el.classList.contains('ready')) {
         // 快速转回原方向时可能仍是同一张图，不会再次触发 load。
@@ -241,9 +234,8 @@
         // 侧墙略微重叠，让茶桌和被褥能逐渐隐入相邻原画。正面维持原坐标，
         // 窗户、猫和炉火的投影仍跟随 room.js 的标注。
         var overlap = horizontal ? (spec.name === 'duvet' ? 1.22 : 1.09) : (i ? (room.tv ? 1.09 : 1.13) : 1);
-        var lateral = spec.name === 'music' || spec.name === 'reading';
-        face.rx = radius * (lateral ? 1 : overlap);
-        face.rz = radius * (lateral || horizontal ? overlap : 1);
+        face.rx = radius * (horizontal ? overlap : 1);
+        face.rz = radius * overlap;
         face.placement = spec.rotation + ' translateZ(-' + depth + 'px) scale(' + overlap + ',' +
           (horizontal ? overlap : 1) + ') translate(-50%, -50%)';
         if (!i) {
@@ -267,20 +259,6 @@
         });
       });
       paintReadyJoins();
-
-      // 正面先下载。手指转向尚未预取的方向时，直接请求当前可见面。
-      clearTimeout(warmup);
-      var next = 0;
-      var order = [1, 3, 2, 4, 5];
-      function prepare() {
-        if (!front.querySelector('.room-shell').complete) {
-          warmup = setTimeout(prepare, 250);
-          return;
-        }
-        load(faces[order[next++]], true);
-        if (next < order.length) warmup = setTimeout(prepare, 300);
-      }
-      if (!navigator.connection || !navigator.connection.saveData) warmup = setTimeout(prepare, 450);
       dirty = true;
     }
 

@@ -527,15 +527,19 @@ describe('檐下安全屋（/house）', () => {
     assert.match(html, /沪ICP备2026070595号-1/);
 
     for (const file of [
-      'style.css', 'core.js', 'audio.js', 'art.js', 'cat.js', 'game.js',
-      'assets/room-shell.webp', 'assets/cat-sprites.webp', 'assets/blanket-fg.webp',
-      'assets/outside-snow.webp', 'assets/outside-rain.webp', 'assets/outside-morning.webp',
+      'style.css', 'core.js', 'audio.js', 'art.js', 'cat.js', 'game.js', 'room.js', 'panorama.js',
+      'assets/cabin-bedside-pan.webp', 'assets/cabin-wide.webp', 'assets/cabin-ceiling.webp', 'assets/cabin-duvet.webp',
+      'assets/cabin-reading.webp', 'assets/cabin-reading-wide.webp', 'assets/cabin-music.webp', 'assets/cabin-music-wide.webp',
+      'assets/cat-poses.webp', 'assets/lake-seasons.webp', 'assets/knit.webp',
     ]) {
       const res = await fetch(`${BASE}/house/${file}`, { method: 'HEAD' });
       assert.equal(res.status, 200, file);
       if (file.endsWith('.webp')) assert.equal(res.headers.get('content-type'), 'image/webp', file);
     }
-    for (const blocked of ['/house/README.md', '/house/tests/core.test.mjs']) {
+    for (const blocked of [
+      '/house/README.md', '/house/tests/core.test.mjs', '/house/assets/cabin-bedside.webp',
+      '/house/assets/cabin-door.webp', '/house/assets/cabin-door-wide.webp',
+    ]) {
       const res = await fetch(`${BASE}${blocked}`);
       assert.equal(res.status, 404, `${blocked} 不应可访问`);
     }
