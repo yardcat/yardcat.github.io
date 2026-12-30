@@ -512,3 +512,31 @@ describe('避难所（/survival）与排行榜', () => {
     assert.equal(persisted.length, 6);
   });
 });
+
+describe('檐下安全屋（/house）', () => {
+  it('目录跳转、2.5D 静态资源开放，说明文档与测试脚本不对外暴露', async () => {
+    const redirect = await fetch(`${BASE}/house`, { redirect: 'manual' });
+    assert.equal(redirect.status, 301);
+    assert.equal(redirect.headers.get('location'), '/house/');
+
+    const page = await fetch(`${BASE}/house/`);
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get('cache-control'), 'no-cache');
+    const html = await page.text();
+    assert.match(html, /<title>檐下/);
+    assert.match(html, /沪ICP备2026070595号-1/);
+
+    for (const file of [
+      'style.css', 'core.js', 'audio.js', 'art.js', 'cat.js', 'game.js',
+      'assets/room-shell.webp', 'assets/cat-sprites.webp', 'assets/blanket-fg.webp',
+    ]) {
+      const res = await fetch(`${BASE}/house/${file}`, { method: 'HEAD' });
+      assert.equal(res.status, 200, file);
+      if (file.endsWith('.webp')) assert.equal(res.headers.get('content-type'), 'image/webp', file);
+    }
+    for (const blocked of ['/house/README.md', '/house/tests/core.test.mjs']) {
+      const res = await fetch(`${BASE}${blocked}`);
+      assert.equal(res.status, 404, `${blocked} 不应可访问`);
+    }
+  });
+});

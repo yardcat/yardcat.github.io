@@ -117,6 +117,11 @@ const SURVIVAL_ASSETS = new Set([
   '/survival/icons.svg', '/survival/icons-ui.svg', '/survival/rooms.svg',
   '/survival/bunker.svg', '/survival/bunker-cast.svg', '/survival/event-scenes.svg',
 ]);
+const HOUSE_ASSETS = new Set([
+  '/house', '/house/', '/house/index.html', '/house/style.css',
+  '/house/core.js', '/house/audio.js', '/house/art.js', '/house/cat.js', '/house/game.js',
+  '/house/assets/room-shell.webp', '/house/assets/cat-sprites.webp', '/house/assets/blanket-fg.webp',
+]);
 // 配置工坊、草稿、备份和设计文档只在本地使用。
 const LEGEND_ASSETS = new Set([
   '/legend', '/legend/', '/legend/index.html', '/legend/style.css', '/legend/game.js',
@@ -185,6 +190,7 @@ function isPublic(pathname) {
   if (QUEQUE_ASSETS.has(pathname)) return true;
   if (FARM_ASSETS.has(pathname)) return true;
   if (SURVIVAL_ASSETS.has(pathname)) return true;
+  if (HOUSE_ASSETS.has(pathname)) return true;
   if (LEGEND_ASSETS.has(pathname)) return true;
   if (NEWBEE_ASSETS.has(pathname)) return true;
   if (POND_ASSETS.has(pathname)) return true;
