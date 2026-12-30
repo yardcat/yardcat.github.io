@@ -40,25 +40,22 @@
   }
 
   /* ================= 1. 窗外动态大气与多层粒子（透明叠在手绘水彩实景之上） ================= */
-  // 对应 winter_night_mountain_village 的雪村暖灯与路灯归一化坐标，叠加呼吸光晕与炊烟
+  // 对应写实森林实景中极远林间的微弱暖灯闪烁位置（适配竖长通顶落地窗）
   var SNOW_LIGHTS = [
-    { x: 0.365, y: 0.785, r: 22, smoke: true },
-    { x: 0.492, y: 0.758, r: 18, smoke: false },
-    { x: 0.596, y: 0.756, r: 18, smoke: false },
-    { x: 0.678, y: 0.768, r: 26, smoke: true }
+    { x: 0.44, y: 0.56, r: 16, smoke: false },
+    { x: 0.68, y: 0.55, r: 18, smoke: false }
   ];
   var RAIN_LIGHTS = [
-    { x: 0.268, y: 0.742, r: 16, smoke: false },
-    { x: 0.364, y: 0.755, r: 24, smoke: true },
-    { x: 0.654, y: 0.804, r: 26, smoke: true }
+    { x: 0.58, y: 0.49, r: 16, smoke: false },
+    { x: 0.64, y: 0.45, r: 15, smoke: false }
   ];
 
   function WeatherScene(canvas, callbacks) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.cb = callbacks || {};
-    this.W = 460;
-    this.H = 290;
+    this.W = 304;
+    this.H = 716;
     this.dpr = 2;
     this.powerSaver = false;
     this.resizeCanvas();
@@ -126,15 +123,15 @@
     var i;
     for (i = 0; i < 64; i++) {
       this.stars.push({
-        x: -18 + r() * (this.W + 36),
-        y: 6 + r() * 114,
-        r: 0.5 + r() * 1.25,
+        x: -14 + r() * (this.W + 28),
+        y: 12 + r() * 210,
+        r: 0.55 + r() * 1.3,
         p: r() * TAU,
         tw: 0.8 + r() * 2.0
       });
     }
-    for (i = 0; i < 5; i++) {
-      this.birds.push({ x: 40 + i * 86, y: 36 + (i % 3) * 20, speed: 11 + i * 2.5, p: i * 1.6 });
+    for (i = 0; i < 4; i++) {
+      this.birds.push({ x: 20 + i * 72, y: 78 + (i % 3) * 34, speed: 12 + i * 2.5, p: i * 1.6 });
     }
   };
 
@@ -368,17 +365,17 @@
       }
       ctx.globalAlpha = 1;
 
-      var moonX = 342 + skyOffX, moonY = 52 + skyOffY;
-      softBlob(ctx, moonX, moonY, 62, 62, '#ffe9b2', w === 'clear_night' ? 0.28 : 0.22);
+      var moonX = 212 + skyOffX, moonY = 96 + skyOffY;
+      softBlob(ctx, moonX, moonY, 64, 64, '#ffe9b2', w === 'clear_night' ? 0.28 : 0.2);
       ctx.fillStyle = '#fcf4df';
       ctx.beginPath();
-      ctx.arc(moonX, moonY, 14.5, 0, TAU);
+      ctx.arc(moonX, moonY, 15, 0, TAU);
       ctx.fill();
       if (w === 'clear_night') {
         ctx.save();
         ctx.globalCompositeOperation = 'destination-out';
         ctx.beginPath();
-        ctx.arc(moonX + 6.5, moonY - 4.2, 12.5, 0, TAU);
+        ctx.arc(moonX + 6.5, moonY - 4.2, 13, 0, TAU);
         ctx.fill();
         ctx.restore();
       }
@@ -405,16 +402,16 @@
     }
 
     if (w === 'morning') {
-      // 清晨柔暖朝霞光晕 + 斜射阳光光束 + 飞鸟
-      softBlob(ctx, 336 + skyOffX, 92 + skyOffY, 150, 96, '#ffe5a8', 0.36);
+      // 清晨柔暖朝霞光晕 + 斜射穿林光束 + 飞鸟
+      softBlob(ctx, 198 + skyOffX, 150 + skyOffY, 145, 135, '#ffe5a8', 0.34);
       ctx.save();
-      var beam = ctx.createLinearGradient(350, 0, 120, H);
-      beam.addColorStop(0, 'rgba(255,244,205,0.28)');
-      beam.addColorStop(0.65, 'rgba(255,232,175,0.10)');
+      var beam = ctx.createLinearGradient(40, 20, W, H * 0.8);
+      beam.addColorStop(0, 'rgba(255,244,205,0.26)');
+      beam.addColorStop(0.65, 'rgba(255,232,175,0.09)');
       beam.addColorStop(1, 'rgba(255,232,175,0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(240, 0); ctx.lineTo(445, 0); ctx.lineTo(255, H); ctx.lineTo(40, H);
+      ctx.moveTo(0, 0); ctx.lineTo(185, 0); ctx.lineTo(W, H * 0.82); ctx.lineTo(40, H);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = 'rgba(78,66,76,0.52)';
@@ -513,24 +510,13 @@
       this.drawSnowLayer(ctx, this.flakesNear, true);
     }
 
-    // 5. 窗台渐厚蓬松积雪
-    if (this.snowDepth > 0.02 && (w === 'snow' || w === 'blizzard' || this.snowDepth > 0.16)) {
-      var sd = this.snowDepth;
-      var sillH = 7 + sd * 24;
-      ctx.save();
-      var sGrad = ctx.createLinearGradient(0, H - sillH - 6, 0, H);
-      sGrad.addColorStop(0, 'rgba(248,252,255,' + (0.72 + sd * 0.25) + ')');
-      sGrad.addColorStop(1, 'rgba(196,214,240,' + (0.68 + sd * 0.26) + ')');
-      ctx.fillStyle = sGrad;
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      ctx.lineTo(0, H - sillH * 0.72);
-      ctx.bezierCurveTo(95, H - sillH * 1.15, 175, H - sillH * 0.65, 235, H - sillH * 0.95);
-      ctx.bezierCurveTo(305, H - sillH * 1.2, 385, H - sillH * 0.7, W, H - sillH * 0.88);
-      ctx.lineTo(W, H);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+    // 5. 落地窗底部暴雪柔雾积霜（贴合真实落地窗透视，不生硬截断）
+    if (this.snowDepth > 0.05 && (w === 'snow' || w === 'blizzard')) {
+      var frost = ctx.createLinearGradient(0, H - 90, 0, H);
+      frost.addColorStop(0, 'rgba(232,242,255,0)');
+      frost.addColorStop(1, 'rgba(235,245,255,' + (0.14 + this.snowDepth * 0.22).toFixed(3) + ')');
+      ctx.fillStyle = frost;
+      ctx.fillRect(0, H - 90, W, 90);
     }
 
     // 6. 窗洞四边柔和内暗角
@@ -617,16 +603,16 @@
   function GlassFogCanvas(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.W = 460;
-    this.H = 290;
+    this.W = 304;
+    this.H = 716;
     canvas.width = this.W;
     canvas.height = this.H;
-    this.fogLevel = 0.26;
-    this.targetFog = 0.26;
-    this.brushRadius = 13;
+    this.fogLevel = 0.24;
+    this.targetFog = 0.24;
+    this.brushRadius = 15;
     this.lastPt = null;
     this.refogAcc = 0;
-    this.fillFog(0.24);
+    this.fillFog(0.22);
   }
 
   GlassFogCanvas.prototype.setBrushSize = function (radius) {
@@ -704,13 +690,13 @@
 
   GlassFogCanvas.prototype.drawHeart = function () {
     if (this.fogLevel < 0.34) this.breatheFog();
-    var cx = this.W * 0.34;
-    var cy = this.H * 0.48;
-    var scale = 3.2;
-    for (var a = 0; a <= TAU; a += 0.055) {
+    var cx = this.W * 0.50;
+    var cy = this.H * 0.44;
+    var scale = 4.2;
+    for (var a = 0; a <= TAU; a += 0.05) {
       var hx = 16 * Math.pow(Math.sin(a), 3);
       var hy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
-      this.eraseAt(cx + hx * scale, cy + hy * scale, 10);
+      this.eraseAt(cx + hx * scale, cy + hy * scale, 12);
     }
   };
 
@@ -743,12 +729,12 @@
     this.fogLevel = lerp(this.fogLevel, target, k);
   };
 
-  /* ================= 3. 真实跃动贝塞尔火舌壁炉 ================= */
+  /* ================= 3. 真实跃动贝塞尔火舌壁炉（适配毛石壁炉 154x204） ================= */
   function FireScene(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.W = 162;
-    this.H = 248;
+    this.W = 154;
+    this.H = 204;
     this.powerSaver = false;
     this.dpr = 2;
     this.resizeCanvas();
@@ -759,13 +745,13 @@
     this.flicker = 0.75;
     this.boost = 0;
 
-    // 5 股错峰相位的真实火舌配置
+    // 5 股错峰相位的真实火舌配置（自然跃动于毛石壁炉拱膛内）
     this.tongues = [
-      { ox: -22, w: 22, h: 66, spd: 5.2, ph: 0.4, tilt: -0.14 },
-      { ox: 20, w: 21, h: 62, spd: 4.8, ph: 2.1, tilt: 0.14 },
-      { ox: -7, w: 26, h: 88, spd: 6.1, ph: 1.3, tilt: -0.05 },
-      { ox: 9, w: 24, h: 80, spd: 5.6, ph: 3.7, tilt: 0.06 },
-      { ox: 1, w: 20, h: 98, spd: 6.8, ph: 5.0, tilt: 0.0 }
+      { ox: -18, w: 19, h: 64, spd: 5.2, ph: 0.4, tilt: -0.14 },
+      { ox: 17, w: 18, h: 58, spd: 4.8, ph: 2.1, tilt: 0.14 },
+      { ox: -6, w: 23, h: 86, spd: 6.1, ph: 1.3, tilt: -0.05 },
+      { ox: 8, w: 21, h: 78, spd: 5.6, ph: 3.7, tilt: 0.06 },
+      { ox: 0, w: 18, h: 96, spd: 6.8, ph: 5.0, tilt: 0.0 }
     ];
   }
 
@@ -785,7 +771,7 @@
 
   FireScene.prototype.burstSparks = function () {
     this.boost = 1.0;
-    var baseX = this.W * 0.54;
+    var baseX = this.W * 0.42;
     var baseY = this.H - 42;
     for (var i = 0; i < 20; i++) {
       this.embers.push({
@@ -804,7 +790,7 @@
     this.t += dt;
     if (this.boost > 0) this.boost = Math.max(0, this.boost - dt * 0.9);
     var intensity = clamp(this.fire / 100 + this.boost * 0.2, 0, 1.15);
-    var baseX = this.W * 0.54;
+    var baseX = this.W * 0.42;
     var baseY = this.H - 42;
     var rateMul = this.powerSaver ? 0.55 : 1;
 
@@ -866,8 +852,8 @@
     var intensity = clamp(this.fire / 100 + this.boost * 0.18, 0, 1.12);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    var baseX = W * 0.54;
-    var baseY = H - 36;
+    var baseX = W * 0.42;
+    var baseY = H - 38;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -945,8 +931,8 @@
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.video = videoEl || null;
-    this.W = 230;
-    this.H = 214;
+    this.W = 320;
+    this.H = 192;
     canvas.width = this.W;
     canvas.height = this.H;
     this.on = false;
@@ -956,14 +942,14 @@
     this.ambientRGB = [255, 168, 92];
 
     this.fishes = [
-      { x: 40, y: 76, vx: 18, col: '#ff9b52', s: 1.0, p: 0 },
-      { x: 150, y: 122, vx: -14, col: '#ffd466', s: 0.85, p: 1.8 },
-      { x: 96, y: 150, vx: 12, col: '#ff7b8a', s: 0.72, p: 3.1 },
-      { x: 188, y: 64, vx: -20, col: '#9bf2ff', s: 0.78, p: 4.4 }
+      { x: 56, y: 66, vx: 22, col: '#ff9b52', s: 1.0, p: 0 },
+      { x: 210, y: 112, vx: -18, col: '#ffd466', s: 0.88, p: 1.8 },
+      { x: 132, y: 138, vx: 15, col: '#ff7b8a', s: 0.78, p: 3.1 },
+      { x: 268, y: 54, vx: -24, col: '#9bf2ff', s: 0.82, p: 4.4 }
     ];
     this.bubbles = [];
-    for (var i = 0; i < 14; i++) {
-      this.bubbles.push({ x: 24 + Math.random() * 182, y: Math.random() * 214, r: 1.5 + Math.random() * 3.2, vy: 14 + Math.random() * 22, p: Math.random() * TAU });
+    for (var i = 0; i < 16; i++) {
+      this.bubbles.push({ x: 24 + Math.random() * 272, y: Math.random() * 192, r: 1.5 + Math.random() * 3.0, vy: 14 + Math.random() * 22, p: Math.random() * TAU });
     }
   }
 
@@ -1047,8 +1033,8 @@
     ctx.arc(W * 0.5, sunY, 24, 0, TAU);
     ctx.fill();
 
-    softBlob(ctx, 48 + Math.sin(t * 0.14) * 16, 46, 52, 12, '#ffbc8c', 0.45);
-    softBlob(ctx, 182 - Math.sin(t * 0.12) * 14, 58, 48, 10, '#f49a7e', 0.4);
+    softBlob(ctx, 72 + Math.sin(t * 0.14) * 20, 42, 66, 12, '#ffbc8c', 0.45);
+    softBlob(ctx, 252 - Math.sin(t * 0.12) * 18, 52, 62, 10, '#f49a7e', 0.4);
 
     var sea = ctx.createLinearGradient(0, horizon, 0, H);
     sea.addColorStop(0, '#d87a52');
@@ -1100,27 +1086,27 @@
 
     ctx.fillStyle = '#65988a';
     ctx.beginPath();
-    ctx.moveTo(0, H); ctx.lineTo(0, 118);
-    ctx.quadraticCurveTo(70, 82, 140, 114);
-    ctx.quadraticCurveTo(190, 90, W, 112);
+    ctx.moveTo(0, H); ctx.lineTo(0, 108);
+    ctx.quadraticCurveTo(96, 70, 194, 104);
+    ctx.quadraticCurveTo(260, 78, W, 102);
     ctx.lineTo(W, H); ctx.fill();
 
     ctx.fillStyle = '#477b59';
     ctx.beginPath();
-    ctx.moveTo(0, H); ctx.lineTo(0, 146);
-    ctx.quadraticCurveTo(115, 116, W, 142);
+    ctx.moveTo(0, H); ctx.lineTo(0, 134);
+    ctx.quadraticCurveTo(160, 104, W, 130);
     ctx.lineTo(W, H); ctx.fill();
 
     ctx.fillStyle = '#8ccde2';
     ctx.beginPath();
-    ctx.moveTo(116, 132);
-    ctx.quadraticCurveTo(138, 164, 94, H);
-    ctx.lineTo(148, H);
-    ctx.quadraticCurveTo(156, 164, 126, 132);
+    ctx.moveTo(156, 120);
+    ctx.quadraticCurveTo(188, 152, 130, H);
+    ctx.lineTo(202, H);
+    ctx.quadraticCurveTo(214, 152, 170, 120);
     ctx.fill();
     for (var i = 0; i < 6; i++) {
       ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      ctx.fillRect(108 + Math.sin(t * 2 + i) * 10, 146 + i * 11, 14, 1.8);
+      ctx.fillRect(150 + Math.sin(t * 2 + i) * 12, 134 + i * 10, 16, 1.8);
     }
   };
 
@@ -1134,8 +1120,8 @@
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
-    for (var r = 0; r < 4; r++) {
-      var rx = 36 + r * 54 + Math.sin(t * 0.8 + r) * 14;
+    for (var r = 0; r < 5; r++) {
+      var rx = 40 + r * 62 + Math.sin(t * 0.8 + r) * 16;
       var rg = ctx.createLinearGradient(rx, 0, rx - 20, H * 0.78);
       rg.addColorStop(0, 'rgba(170,236,255,0.22)');
       rg.addColorStop(1, 'rgba(120,210,255,0)');
@@ -1150,8 +1136,8 @@
     ctx.strokeStyle = '#2d936c';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
-    for (var w = 0; w < 6; w++) {
-      var wx = 22 + w * 38;
+    for (var w = 0; w < 8; w++) {
+      var wx = 22 + w * 40;
       var sway = Math.sin(t * 1.6 + w) * 8;
       ctx.beginPath();
       ctx.moveTo(wx, H);
@@ -1201,9 +1187,9 @@
     ctx.fillRect(0, 0, W, H);
 
     var cats = [
-      { x: 56, y: 94, col: '#ec9f58', delay: 0 },
-      { x: 115, y: 86, col: '#fff5e4', delay: 0.9 },
-      { x: 174, y: 96, col: '#7d7888', delay: 1.8 }
+      { x: 82, y: 82, col: '#ec9f58', delay: 0 },
+      { x: 160, y: 76, col: '#fff5e4', delay: 0.9 },
+      { x: 238, y: 84, col: '#7d7888', delay: 1.8 }
     ];
     for (var i = 0; i < cats.length; i++) {
       var c = cats[i];
@@ -1253,7 +1239,7 @@
     ctx.fillStyle = '#7c4334';
     ctx.font = 'bold 16px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('CAT TV · 慢猫时光', W / 2, 190);
+    ctx.fillText('CAT TV · 慢猫时光', W / 2, 176);
   };
 
   TVScene.prototype.drawFireplaceTV = function (ctx, W, H, t) {
@@ -1263,14 +1249,14 @@
     ctx.fillRect(0, 0, W, H);
     softBlob(ctx, W / 2, H * 0.68, 108, 92, '#ff7d26', 0.45 + 0.1 * Math.sin(t * 5));
     ctx.fillStyle = '#4c2918';
-    ctx.fillRect(46, 154, 138, 18);
+    ctx.fillRect(76, 142, 168, 18);
     ctx.fillStyle = '#683921';
-    ctx.fillRect(62, 144, 106, 14);
+    ctx.fillRect(96, 132, 128, 14);
     var tongues = [
-      [W * 0.5, 148, 28, 86, '#ff7d28', 0],
-      [W * 0.38, 150, 20, 62, '#ff9836', 1.4],
-      [W * 0.62, 150, 22, 66, '#ff8a2e', 2.6],
-      [W * 0.5, 150, 15, 52, '#ffe18c', 0.7]
+      [W * 0.5, 138, 34, 86, '#ff7d28', 0],
+      [W * 0.37, 140, 24, 62, '#ff9836', 1.4],
+      [W * 0.63, 140, 26, 66, '#ff8a2e', 2.6],
+      [W * 0.5, 140, 18, 52, '#ffe18c', 0.7]
     ];
     for (var i = 0; i < tongues.length; i++) {
       var tg = tongues[i];
@@ -1311,9 +1297,9 @@
     }
 
     ctx.fillStyle = '#7c4332';
-    ctx.fillRect(30, 118, 170, 46);
+    ctx.fillRect(58, 106, 204, 44);
     ctx.fillStyle = '#ffdfa0';
-    for (var w = 0; w < 5; w++) ctx.fillRect(42 + w * 31, 126, 22, 18);
+    for (var w = 0; w < 6; w++) ctx.fillRect(70 + w * 31, 114, 22, 18);
     ctx.fillStyle = '#09090c';
     ctx.fillRect(0, 0, W, 24);
     ctx.fillRect(0, H - 36, W, 36);
@@ -1347,19 +1333,18 @@
     ctx.fillStyle = '#ff8e72';
     ctx.fillRect(W * 0.52 + Math.sin(t * 0.4) * 8, 52, 2.5, 12);
 
-    var bars = 15;
+    var bars = 21;
     for (var i = 0; i < bars; i++) {
-      var bh = 12 + Math.abs(Math.sin(t * 2.6 + i * 0.65) * Math.cos(t * 1.1 - i * 0.3)) * 50;
-      var bx = 28 + i * 12;
-      ctx.fillStyle = 'rgba(255,214,148,' + (0.45 + (bh / 64) * 0.5) + ')';
-      ctx.fillRect(bx, 134 - bh, 7, bh);
+      var bh = 12 + Math.abs(Math.sin(t * 2.6 + i * 0.65) * Math.cos(t * 1.1 - i * 0.3)) * 46;
+      var bx = 34 + i * 12;
+      ctx.fillStyle = 'rgba(255,214,148,' + (0.45 + (bh / 60) * 0.5) + ')';
+      ctx.fillRect(bx, 124 - bh, 7, bh);
     }
 
     var line = RADIO_LINES[Math.floor(t / 5) % RADIO_LINES.length];
     ctx.fillStyle = 'rgba(248,236,214,0.88)';
-    ctx.font = '11px serif';
-    ctx.fillText(line.slice(0, 16), W / 2, 168);
-    if (line.length > 16) ctx.fillText(line.slice(16), W / 2, 186);
+    ctx.font = '12px serif';
+    ctx.fillText(line, W / 2, 162);
   };
 
   TVScene.prototype.drawLocalVideo = function (ctx, W, H, t) {

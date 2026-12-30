@@ -1,4 +1,4 @@
-/* 檐下 · 橘白猫行为状态机与多位置手绘精灵动画 */
+/* 檐下 · 写实狸花猫行为状态机与多位置精灵动画 */
 (function (global) {
   'use strict';
 
@@ -14,12 +14,12 @@
     scared: { col: 2, row: 1, anim: 'cat-anim-scared', label: '被雷声吓了一跳，躲到床上' }
   };
 
-  // 1600x900 房间中猫咪的 4 个精准站位
+  // 1600x900 写实石木小屋中写实狸花猫的 4 个精准站位（避开底部悬浮控制栏）
   var SPOTS = {
-    bed: { x: 404, y: 604, w: 156, flip: false },
-    window: { x: 702, y: 438, w: 116, flip: false },
-    rug: { x: 778, y: 696, w: 162, flip: false },
-    fire: { x: 1196, y: 704, w: 152, flip: true }
+    bed: { x: 928, y: 526, w: 176, flip: false },
+    window: { x: 186, y: 626, w: 164, flip: true },
+    fire: { x: 506, y: 646, w: 162, flip: false },
+    rug: { x: 726, y: 638, w: 168, flip: false }
   };
 
   function CozyCat(el, opts) {
@@ -114,7 +114,7 @@
     if (inBed && Math.random() < 0.78 && this.state !== 'scared') {
       this.overrideTimer = 0;
       this.transition('cozy_bed', 'bed', 32);
-      if (this.opts.onSpeak) this.opts.onSpeak('橘白猫轻轻跳上床，蜷在你身边的毛毯旁。');
+      if (this.opts.onSpeak) this.opts.onSpeak('狸花猫轻轻跳上床，蜷在你身边的厚毛毯上。');
     }
   };
 

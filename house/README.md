@@ -31,12 +31,12 @@
 index.html             全屏 2.5D 分层舞台与暗夜暖光 UI 挂载点
 style.css              2.5D 视差光影、手绘精灵微动、磨砂抽屉样式
 assets/
-  room-shell.webp      1600×900 高清手绘木屋主体（透明窗洞，248 KB）
-  outside-snow.webp    冬夜雪山松林与亮灯小村庄手绘水彩底图（99 KB）
-  outside-rain.webp    静谧雨夜松林亮灯村庄手绘底图（30 KB）
-  outside-morning.webp 清晨朝霞阳光山林村庄手绘水彩底图（96 KB）
-  cat-sprites.webp     橘白猫 3×2 手绘透明精灵图（73 KB）
-  blanket-fg.webp      前景粗针织毛毯透明贴图（77 KB）
+  room-shell.webp      1600×900 电影级写实摄影石木安全屋主体（12 格落地窗与副窗透明抠洞，209 KB）
+  outside-snow.webp    电影级写实冬夜雪松林实景（123 KB）
+  outside-rain.webp    电影级写实雨夜雾林实景（101 KB）
+  outside-morning.webp 电影级写实清晨丁达尔阳光森林实景（209 KB）
+  cat-sprites.webp     写实狸花虎斑猫 3×2 透明摄影精灵图（87 KB）
+  blanket-fg.webp      写实米白与橄榄绿粗针织毛毯前景贴图（93 KB）
 core.js                规则状态核心（无 DOM 依赖，支持 Node 单元测试）
 art.js                 7 天气多层视差、雾玻璃涂鸦、壁炉火焰与 8 频道电视引擎
 cat.js                 橘白猫 8 状态自主生活状态机

@@ -110,7 +110,7 @@
     '呼噜……呼噜……',
     '（它眯起眼睛，尾巴尖轻轻晃了晃）',
     '再摸一下，就一下。',
-    '橘白猫把毛茸茸的脑袋往你手心里蹭了蹭。',
+    '狸花猫把毛茸茸的脑袋往你手心里蹭了蹭。',
     '呼噜声像一台贴在耳边的小暖炉。',
     '它翻了个身，把软乎乎的白肚皮留给你。',
     '今晚不用想别的事，归我管了。',
@@ -516,7 +516,7 @@
   function clickKettle(s) {
     if (s.tea >= 1) return [{ type: 'toast', text: '刚泡好的那杯热茶还冒着气呢。' }];
     if (s.fire <= 18) return [{ type: 'toast', text: '炉火太小了，水壶只是温温的。先添一根柴吧。' }];
-    if (s.kettleHeat < 100) return [{ type: 'toast', text: '铜水壶正在炉边慢慢变热，再等一小会儿。' }];
+    if (s.kettleHeat < 100) return [{ type: 'toast', text: '热水正在壁炉旁慢慢烧热，再等一小会儿。' }];
     var events = [{ type: 'teaPoured' }];
     s.tea = 1;
     s.kettleHeat = 0;
@@ -526,7 +526,7 @@
 
   function drinkTea(s) {
     if (s.tea <= 0) {
-      return [{ type: 'toast', text: '杯子空了，等炉边的铜水壶唱起歌，再泡一杯吧。' }];
+      return [{ type: 'toast', text: '茶杯空了，等炉边的水烧开，再泡一杯热茶吧。' }];
     }
     var events = [];
     s.tea = 0;

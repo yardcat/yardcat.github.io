@@ -38,6 +38,9 @@
   var scenerySnow = $('#scenerySnow');
   var sceneryRain = $('#sceneryRain');
   var sceneryMorning = $('#sceneryMorning');
+  var subScenerySnow = $('#subScenerySnow');
+  var subSceneryRain = $('#subSceneryRain');
+  var subSceneryMorning = $('#subSceneryMorning');
   var roomShellImg = $('#roomShellImg');
   var panDots = $('#panDots');
   var floatLayer = $('#floatLayer');
@@ -143,10 +146,10 @@
   var viewMode = state.bedView ? 'bed' : 'room'; // 'room' | 'window' | 'bed'
   var localVideoUrl = null;
   var localVideoName = '';
-  var brushSizes = [{ label: '细', r: 8 }, { label: '中', r: 13 }, { label: '粗', r: 20 }];
+  var brushSizes = [{ label: '细', r: 9 }, { label: '中', r: 15 }, { label: '粗', r: 23 }];
   var brushIdx = 1;
   var catSpriteImg = new Image();
-  catSpriteImg.src = 'assets/cat-sprites.webp?v=2.1.0';
+  catSpriteImg.src = 'assets/cat-sprites.webp?v=3.0.0';
 
   // 睡眠倒计时（毫秒时间戳）
   var sleepTimerMin = 0;
@@ -188,8 +191,8 @@
   var cam = {
     vw: window.innerWidth,
     vh: window.innerHeight,
-    pan: 0,           // -1(最左床) ~ 0(中窗) ~ +1(最右壁炉)
-    targetPan: 0,
+    pan: -0.58,       // -1(左侧大落地窗) ~ -0.58(大窗+毛石壁炉黄金首帧) ~ +0.85(右壁挂电视与实木大床)
+    targetPan: -0.58,
     pointerX: 0,      // -1..1（桌面鼠标微视差）
     pointerY: 0,
     gyroX: 0,
@@ -209,18 +212,18 @@
     var scale, tx, ty;
 
     if (viewMode === 'window') {
-      // 近距离观景模式：聚焦中央大窗（586..1014, 264..526）
-      var fitW = vw / 520;
-      var fitH = vh / 380;
-      scale = Math.max(baseScale * 1.15, Math.min(fitW, fitH));
-      tx = vw * 0.5 - 800 * scale;
-      ty = vh * 0.47 - 395 * scale;
+      // 近距离观景模式：精准聚焦左侧通顶大落地窗（0..304, 82..798）
+      var fitW = vw / 390;
+      var fitH = vh / 760;
+      scale = Math.max(baseScale * 1.04, Math.min(fitW, fitH));
+      tx = vw * 0.5 - 156 * scale;
+      ty = vh * 0.49 - 442 * scale;
       cam.canPan = false;
     } else if (viewMode === 'bed') {
-      // 躺床视角：柔和靠近左侧床尾与中央大窗
-      scale = baseScale * (vw < vh ? 1.06 : 1.14);
-      tx = vw * 0.5 - 565 * scale;
-      ty = vh * 0.54 - 535 * scale;
+      // 躺床视角：柔和聚焦右侧床尾针织毛毯与壁炉/落地窗远景
+      scale = baseScale * (vw < vh ? 1.06 : 1.12);
+      tx = vw * 0.5 - 920 * scale;
+      ty = vh * 0.52 - 510 * scale;
       cam.canPan = false;
     } else {
       // 默认全景房间：竖屏全屏左右滑，横屏完整呈现略带视差余量
@@ -277,14 +280,14 @@
     }
     fgBlanketParallax.style.setProperty('--fg-px', (-cam.curPx * 46).toFixed(1) + 'px');
 
-    // 显示或隐藏竖屏左右滑动轻引导与 3 点快切导航
+    // 显示或隐藏竖屏左右滑动轻引导与 3 点快切导航（左窗 / 中炉 / 右床）
     var showPanNav = cam.canPan && viewMode === 'room' && !introOpen && !sleepPureMode;
     if (panDots) {
       panDots.hidden = !showPanNav;
       if (showPanNav) {
-        var activeIdx = cam.targetPan < -0.34 ? -1 : (cam.targetPan > 0.34 ? 1 : 0);
+        var activeVal = cam.targetPan < -0.6 ? -1 : (cam.targetPan > 0.35 ? 0.85 : -0.2);
         $$('button', panDots).forEach(function (b) {
-          b.classList.toggle('active', Number(b.getAttribute('data-pan')) === activeIdx);
+          b.classList.toggle('active', Math.abs(Number(b.getAttribute('data-pan')) - activeVal) < 0.05);
         });
       }
     }
@@ -452,8 +455,8 @@
 
   /* ---------- 飘字、气泡、窗边诗句与 Toast ---------- */
   var ANCHORS = {
-    window: [800, 380], fire: [1480, 620], kettle: [1500, 770], blanket: [360, 670],
-    tv: [1186, 480], bed: [340, 640], books: [360, 410], lamp: [64, 620], center: [800, 450]
+    window: [160, 420], fire: [615, 580], kettle: [1520, 740], blanket: [1080, 680],
+    tv: [1242, 380], bed: [1080, 640], books: [840, 440], lamp: [1458, 500], center: [800, 450]
   };
   function scheduleRemove(el, ms) {
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, ms);
@@ -625,7 +628,7 @@
         case 'teaPoured':
           audio.kettle();
           floatAt('kettle', '热茶泡好了', { small: true });
-          toast('铜水壶里的热水冲开茶叶，可以端起来喝一口。');
+          toast('热水冲开茶叶，床头的陶瓷茶杯冒出暖暖热气，端起来喝一口吧。');
           break;
         case 'teaDrunk':
           audio.chime('soft');
@@ -672,7 +675,7 @@
         case 'kettleReady':
           if (!state.carefree) {
             audio.kettle();
-            toast('壁炉边的铜水壶烧开了，点它就能泡热茶。');
+            toast('壁炉边的水烧开了，点床头茶杯就能泡一杯热茶。');
           }
           break;
       }
@@ -891,44 +894,55 @@
       ctx.fillStyle = '#0c1320';
       ctx.fillRect(0, 0, ROOM_W, ROOM_H);
 
-      // 1. 窗外水彩实景 + 动态雨雪 + 雾玻璃画画
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(584, 262, 432, 266);
-      ctx.clip();
+      // 1. 左侧落地大窗与副窗实景 + 动态雨雪 + 雾玻璃画画
       var bgImg = (state.weather === 'snow' || state.weather === 'blizzard') ? scenerySnow
         : (state.weather === 'morning' ? sceneryMorning : sceneryRain);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 82, 304, 716);
+      ctx.clip();
       if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-        ctx.drawImage(bgImg, 584 - 30, 262 - 20, 432 + 60, 266 + 40);
+        var sc = Math.max(360 / bgImg.naturalWidth, 780 / bgImg.naturalHeight);
+        var sw = bgImg.naturalWidth * sc, sh = bgImg.naturalHeight * sc;
+        ctx.drawImage(bgImg, 152 - sw * 0.5, 440 - sh * 0.5, sw, sh);
       }
-      ctx.drawImage($('#weatherCanvas'), 584, 262, 432, 266);
-      ctx.drawImage($('#fogCanvas'), 584, 262, 432, 266);
+      ctx.drawImage($('#weatherCanvas'), 0, 82, 304, 716);
+      ctx.drawImage($('#fogCanvas'), 0, 82, 304, 716);
       ctx.restore();
 
-      // 2. 手绘安全屋室内主体
+      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(714, 294, 32, 186);
+        ctx.clip();
+        ctx.drawImage(bgImg, 660, 280, 240, 200);
+        ctx.restore();
+      }
+
+      // 2. 写实石木安全屋室内主体
       if (roomShellImg && roomShellImg.complete && roomShellImg.naturalWidth > 0) {
         ctx.drawImage(roomShellImg, 0, 0, ROOM_W, ROOM_H);
       }
 
-      // 3. 壁炉火焰与电视屏幕
-      ctx.drawImage($('#fireCanvas'), 1408, 536, 162, 248);
-      ctx.drawImage($('#tvCanvas'), 1128, 431, 115, 107);
+      // 3. 毛石壁炉火焰与壁挂平板电视画面
+      ctx.drawImage($('#fireCanvas'), 540, 500, 154, 204);
+      ctx.drawImage($('#tvCanvas'), 1110, 300, 263, 158);
 
-      // 4. 关灯氛围或炉火柔光
+      // 4. 关灯氛围或壁炉暖橙柔光
       if (!state.lampOn && state.weather !== 'morning') {
         ctx.fillStyle = 'rgba(6, 10, 20, 0.56)';
         ctx.fillRect(0, 0, ROOM_W, ROOM_H);
       }
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
-      var fg = ctx.createRadialGradient(1480, 680, 20, 1480, 680, 460);
-      fg.addColorStop(0, 'rgba(255,154,68,0.42)');
-      fg.addColorStop(1, 'rgba(255,120,40,0)');
+      var fg = ctx.createRadialGradient(615, 620, 20, 615, 620, 440);
+      fg.addColorStop(0, 'rgba(255,148,58,0.44)');
+      fg.addColorStop(1, 'rgba(255,112,34,0)');
       ctx.fillStyle = fg;
-      ctx.fillRect(960, 320, 640, 580);
+      ctx.fillRect(220, 280, 780, 620);
       ctx.restore();
 
-      // 5. 当前位置和姿态的橘白猫
+      // 5. 当前位置和姿态的写实狸花猫
       if (catSpriteImg.complete && catSpriteImg.naturalWidth > 0) {
         var cw = catSpriteImg.naturalWidth / 3;
         var ch = catSpriteImg.naturalHeight / 2;
@@ -936,12 +950,12 @@
           sleep: [0, 0], wake: [1, 0], watch_rain: [2, 0], watch_snow: [0, 1],
           warm_fire: [0, 0], cozy_bed: [1, 1], petted: [1, 1], scared: [2, 1]
         }[cat.state] || [0, 0];
-        var lx = parseFloat(catActor.style.left) || 404;
-        var ty = parseFloat(catActor.style.top) || 604;
-        var dw = parseFloat(catActor.style.width) || 156;
-        var dh = parseFloat(catActor.style.height) || 127;
+        var lx = parseFloat(catActor.style.left) || 928;
+        var ty = parseFloat(catActor.style.top) || 526;
+        var dw = parseFloat(catActor.style.width) || 176;
+        var dh = parseFloat(catActor.style.height) || 143;
         ctx.save();
-        if (cat.spot === 'fire') {
+        if (cat.spot === 'window') {
           ctx.translate(lx + dw, ty);
           ctx.scale(-1, 1);
           ctx.drawImage(catSpriteImg, poseCoords[0] * cw, poseCoords[1] * ch, cw, ch, 0, 0, dw, dh);
@@ -1088,7 +1102,7 @@
       var vidBtn = (state.tvOn && state.tvChannel === 8 && localVideoUrl)
         ? '<button class="ghost-btn" data-sheet-act="video-toggle">' + (tvVideo.paused ? '继续播放视频' : '暂停视频') + '</button>'
         : '';
-      return '<p class="s-eyebrow">复古电视遥控器</p>' +
+      return '<p class="s-eyebrow">壁挂电视遥控器</p>' +
         '<h2 class="s-title" id="sheetTitle">' + (state.tvOn ? ('正在播放 · ' + C.TV_CHANNELS[state.tvChannel].name) : '电视已关闭') + '</h2>' +
         '<p class="s-desc">电视屏幕的柔光会真实映射到旁边的柜子和地板上，关掉房间灯之后特别舒服。</p>' +
         '<div class="tv-grid">' + list + '</div>' +
@@ -1105,16 +1119,16 @@
 
     if (kind === 'fire') {
       var fireTxt = state.eternalFire ? '永久燃烧中' : (state.fire <= 12 ? '仅剩暗红炭火' : ('当前火势 ' + Math.round(state.fire) + '%'));
-      return '<p class="s-eyebrow">石头壁炉</p>' +
+      return '<p class="s-eyebrow">天然毛石壁炉</p>' +
         '<h2 class="s-title" id="sheetTitle">' + fireTxt + '</h2>' +
-        '<p class="s-desc">木柴噼啪作响，跳动的火光会微微照亮整个房间的地板、墙面与毛毯。开启永久燃烧后，睡前挂机也不必操心添柴。</p>' +
+        '<p class="s-desc">木柴噼啪作响，跳动的火光会微微照亮整个房间的地板、石墙与厚毛毯。开启永久燃烧后，睡前挂机也不必操心添柴。</p>' +
         '<div class="toggle-list">' +
         '<div class="toggle-row"><div><b>壁炉永久燃烧</b><small>火势始终保持温暖适中，不会熄灭</small></div>' +
         '<button class="switch-btn' + (state.eternalFire ? ' on' : '') + '" data-sheet-act="eternal-fire">' + (state.eternalFire ? '已开启' : '已关闭') + '</button></div>' +
         '</div>' +
         '<div class="btn-row full">' +
         '<button class="primary-btn" data-sheet-act="fire">添一根木柴</button>' +
-        '<button class="ghost-btn" data-sheet-act="kettle">' + (state.tea > 0 ? '喝一杯热茶' : '看看铜水壶') + '</button>' +
+        '<button class="ghost-btn" data-sheet-act="kettle">' + (state.tea > 0 ? '喝一杯热茶' : '泡一杯床头热茶') + '</button>' +
         '</div>';
     }
 
@@ -1145,7 +1159,7 @@
     if (kind === 'more') {
       return '<p class="s-eyebrow">檐下安全屋 · 设置与生活</p>' +
         '<h2 class="s-title" id="sheetTitle">一切按你舒服的方式来</h2>' +
-        '<p class="s-desc">橘白猫此刻：' + cat.getStatusLabel() + '。</p>' +
+        '<p class="s-desc">狸花猫此刻：' + cat.getStatusLabel() + '。</p>' +
         '<div class="toggle-list">' +
         '<div class="toggle-row"><div><b>「什么都不用做」随心模式</b><small>无任务、无数值焦虑、炉火常燃，纯享陪伴</small></div>' +
         '<button class="switch-btn' + (state.carefree ? ' on' : '') + '" data-sheet-act="carefree">' + (state.carefree ? '已开启' : '手账模式') + '</button></div>' +
@@ -1292,12 +1306,15 @@
     app.classList.toggle('lamp-off', !state.lampOn);
     app.classList.toggle('power-saver', !!prefs.powerSaver);
 
-    // 窗外三套手绘水彩风景平滑交叉切换
+    // 窗外三套写实森林实景平滑交叉切换（主落地窗 + 扶手椅后副窗同步）
     var isSnowScene = w === 'snow' || w === 'blizzard';
     var isMorningScene = w === 'morning';
     if (scenerySnow) scenerySnow.classList.toggle('active', isSnowScene);
     if (sceneryMorning) sceneryMorning.classList.toggle('active', isMorningScene);
     if (sceneryRain) sceneryRain.classList.toggle('active', !isSnowScene && !isMorningScene);
+    if (subScenerySnow) subScenerySnow.classList.toggle('active', isSnowScene);
+    if (subSceneryMorning) subSceneryMorning.classList.toggle('active', isMorningScene);
+    if (subSceneryRain) subSceneryRain.classList.toggle('active', !isSnowScene && !isMorningScene);
 
     // 顶部与底部按钮高亮
     $('#lampBtn').classList.toggle('active', !!state.lampOn);
@@ -1444,8 +1461,8 @@
       lightningFlash.style.opacity = lFlash > 0.01 ? (lFlash * 0.85).toFixed(3) : '0';
     }
 
-    // 空间声学焦点同步（靠近壁炉时柴火声更清晰，猫咪在床边时呼噜声更贴耳）
-    var fireProx = viewMode === 'window' ? 0.35 : (viewMode === 'bed' ? 0.32 : clamp((cam.targetPan + 1) * 0.5, 0, 1));
+    // 空间声学焦点同步（壁炉位于中左 pan ≈ -0.25，越靠近它柴火声越清晰）
+    var fireProx = viewMode === 'window' ? 0.52 : (viewMode === 'bed' ? 0.42 : clamp(1 - Math.abs(cam.targetPan + 0.25) * 0.72, 0.25, 1));
     audio.update(dt, {
       weather: state.weather,
       fire: state.fire,
