@@ -122,7 +122,6 @@ const HOUSE_ASSETS = new Set([
   '/house/core.js', '/house/audio.js', '/house/art.js', '/house/cat.js', '/house/game.js',
   '/house/room.js', '/house/assets/cabin-bedside.webp', '/house/assets/cabin-wide.webp',
   '/house/panorama.js', '/house/assets/cabin-bedside-pan.webp',
-  '/house/quilt.js', '/house/assets/cabin-quilt.webp',
   '/house/assets/cabin-reading.webp', '/house/assets/cabin-reading-wide.webp',
   '/house/assets/cabin-door.webp', '/house/assets/cabin-door-wide.webp',
   '/house/assets/cabin-music.webp', '/house/assets/cabin-music-wide.webp',

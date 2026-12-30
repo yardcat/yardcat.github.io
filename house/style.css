@@ -33,11 +33,6 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 }
 .viewport.dragging, .viewport.dragging * { cursor: grabbing; }
 .camera { position: absolute; inset: 0; }
-.quilt-foreground {
-  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-  transition: filter .85s ease;
-}
-.lamp-off .quilt-foreground { filter: brightness(.64) saturate(.88); }
 /* 每一面都从同一个观察点投影。让发光、滤镜和动画留在各自的平面内。 */
 .room-face, .world {
   position: absolute; left: 0; top: 0; transform-origin: 0 0;
@@ -58,7 +53,6 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   --fade: linear-gradient(90deg, transparent, #000 var(--blend), #000 calc(100% - var(--blend)), transparent);
 }
 .camera.wide-room .room-face { --blend: 4.1%; --join-feather: 55%; }
-.wall-edges { position: absolute; inset: 0; pointer-events: none; }
 .wall-edge {
   position: absolute; top: 0; width: var(--wall-edge-width); height: 100%; pointer-events: none;
 }
@@ -117,41 +111,6 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   background: radial-gradient(closest-side, transparent 75%, #442e4655);
 }
 .face-ceiling::after { box-shadow: inset 0 0 64px 14px #120b0fea; }
-/* 画面只裁掉原图里的被褥。墙、场景物件和热区仍沿用原先的投影。 */
-.has-quilt .world > :where(.room-shell, .depth-falloff, .wall-edges),
-.has-quilt .room-face > :where(img, .depth-falloff, .wall-edges),
-.has-quilt .world::after, .has-quilt .room-face::after {
-  clip-path: var(--quilt-cut, none);
-}
-.has-quilt .world[data-room="cabin-wide"]::before {
-  /* 床边的茶桌、杯子和花瓶原本与被面画在同一张图，单独保留它们的轮廓。 */
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: url("assets/cabin-wide.webp?v=5.0.0") center / 100% 100%;
-  clip-path: polygon(76.3% 100%, 77.8% 91.4%, 76.6% 88.2%, 76.6% 85.1%, 78.1% 82.5%, 81.7% 81.1%,
-    82.1% 80.2%, 83.5% 79.7%, 83.5% 77%, 84.1% 76.1%, 87.9% 76%, 89.4% 77.8%,
-    89.4% 79.6%, 88.8% 81%, 91.3% 79.9%, 96.8% 80.1%, 96.6% 76.4%, 95.8% 75.8%,
-    93.8% 71.6%, 92.9% 68%, 93.6% 64.6%, 95% 64.7%, 95.5% 67.1%, 96.4% 64.4%, 97.2% 66.4%,
-    98.4% 65.2%, 99% 64.6%, 100% 64.2%, 100% 100%);
-}
-.has-quilt .face-duvet > img {
-  -webkit-mask-image: none;
-  mask-image: none;
-  clip-path: polygon(30% 28.7%, 32% 27.1%, 55.7% 23.9%, 60.1% 24%, 62.2% 25.7%, 67.2% 60.9%,
-    66.3% 63.8%, 44.7% 67.8%, 45.3% 73.8%, 43.2% 73.3%, 41.7% 74.6%, 40.3% 67.4%,
-    36.6% 67.8%, 35.6% 66.5%, 30% 30.7%);
-}
-.has-quilt .face-duvet::before {
-  content: ""; display: block; animation: none; mix-blend-mode: normal;
-  background: url("assets/cabin-duvet.webp?v=5.1.0") center / 100% 100%;
-  clip-path: polygon(68.6% 64.9%, 67.7% 61.1%, 68.2% 59%, 70.1% 43.4%, 71.2% 38.9%,
-    72.8% 30.2%, 73.3% 28.4%, 75.6% 28.5%, 76.8% 30.2%, 76.1% 35.2%, 74.9% 40.8%,
-    73.7% 43.2%, 73.5% 47.1%, 70.9% 60.4%, 70.6% 62%);
-}
-.has-quilt .face-duvet:not(.ready)::before,
-.has-quilt .face-duvet .depth-falloff, .has-quilt .face-duvet::after { display: none; }
-.has-quilt .face-duvet { background: none; pointer-events: none; }
-.lamp-off .has-quilt .face-duvet > img, .lamp-off .has-quilt .face-duvet::before,
-.lamp-off .has-quilt .world[data-room="cabin-wide"]::before { filter: brightness(.65); }
 .world {
   transition: opacity .32s ease-out;
   --flicker: .74;
@@ -330,11 +289,9 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
 /* 屋内亮度跟随火势。熄火后压低左侧原有反光，关灯后仍留出炉膛和窗景。 */
 .room-darkness {
   z-index: 2; opacity: 0;
-  clip-path: var(--room-shadow-cut, none);
   background: radial-gradient(ellipse 380px 350px at var(--fire-x) var(--fire-y), #12101b16, #0b0a20a8),
     linear-gradient(#0e102743, #100c1a26);
 }
-.has-quilt .room-darkness { clip-path: var(--quilt-shadow-cut, var(--room-shadow-cut)); }
 .lamp-off .room-darkness { opacity: 1; }
 .lamp-off.weather-morning:not(.scenery-cosmos):not(.curtain-closed) .room-darkness { opacity: .26; }
 .fire-room-glow {
