@@ -646,15 +646,14 @@ svg.icon { width: 1em; height: 1em; flex: none; display: block; }
   border: 1px solid #e9b6768c; scrollbar-color: #a8835e #241819;
   box-shadow: inset 0 1px #fff5de13, 0 16px 56px #100712aa;
   color: var(--cream);
-  transform: translateY(24px); transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.08);
+  /* 滑入距离小于关闭按钮半径，让动画起点的触点在动画结束时仍落在按钮内。 */
+  transform: translateY(8px); transition: transform .22s ease-out;
   -webkit-overflow-scrolling: touch;
 }
 .sheet-backdrop.open .sheet-card { transform: translateY(0); }
 
 @media (min-width: 760px) {
   .sheet-backdrop { align-items: center; }
-  .sheet-card { transform: translateY(14px) scale(0.97); }
-  .sheet-backdrop.open .sheet-card { transform: none; }
 }
 
 .sheet-handle {
