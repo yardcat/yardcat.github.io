@@ -118,7 +118,7 @@ try {
 async function playNewYear(replay = false) {
   // 整场演出只在元旦加载。慢网下模块返回时，服务器可能已把日期校准到次日。
   try {
-    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.0.0');
+    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.1.0');
     if (newYearEntry.hidden) return;
     newYearShow ??= createNewYearShow({
       scene, sceneScroll, river, reducedMotion,
@@ -126,6 +126,7 @@ async function playNewYear(replay = false) {
       greeting: document.querySelector('#new-year-greeting'),
       skip: document.querySelector('#new-year-skip'),
       menu: document.querySelector('#pouch-toggle'),
+      getShashaOutfit: shashaPerformance.outfit,
     });
     newYearShow.play(replay);
   } catch (error) {
