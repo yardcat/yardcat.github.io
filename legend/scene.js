@@ -205,8 +205,8 @@
     const venom=['#542076','#c480fc','#baffef'], pink=['#993864','#ff88b6','#fff5d1'];
     const jade=['#185739','#89dc6d','#eeffab'], fire=['#9f271a','#ff6123','#fff383'];
     const palettes=[ice,gold,venom,pink,jade,fire];
-    const school={quake:1,swing:1,tether:4,sweep:4,ignite:5,thrust:5,blaze:5,prisonField:0,flameSea:5,bagua:0,zenChain:1,wineFire:5,rodWheel:4,
-      swordPoint:0,swordArc:0,drawSword:0,staffTap:1,staffRing:1,bellReturn:1,dartTurn:2,venomSpill:2,lotusRoots:3,
+    const school={quake:1,swing:1,tether:4,sweep:4,ignite:5,thrust:5,blaze:5,prisonField:0,flameSea:5,zenChain:1,wineFire:5,rodWheel:4,
+      swordPoint:0,swordArc:0,drawSword:0,staffRing:1,bellReturn:1,dartTurn:2,venomSpill:2,lotusRoots:3,
       rodTap:4,rodRush:4,rodCrash:4,spearPoint:5,emberSpill:5};
     for (const hero of heroes) for (const skill of hero.skills) school[skill.id]=hero.index;
     const duration={
@@ -214,8 +214,8 @@
       pierce:.50,mist:.84,needles:.44,flurry:.64,heal:.76,spring:.92,lotus:.98,
       dragon:.66,hook:.62,tether:.40,drunk:.66,whirl:.52,flame:.64,wall:.74,fuse:.68,
       ignite:.58,inferno:.82,thrust:.40,blaze:.54,quake:.58,swing:.40,sweep:.42,
-      prisonField:.68,flameSea:.68,bagua:.68,zenChain:.62,wineFire:.62,rodWheel:.52,
-      focusHit:.32,swordPoint:.25,swordArc:.31,drawSword:.29,staffTap:.23,staffRing:.48,bellReturn:.32,dartTurn:.26,
+      prisonField:.68,flameSea:.68,zenChain:.62,wineFire:.62,rodWheel:.52,
+      focusHit:.32,swordPoint:.25,swordArc:.31,drawSword:.29,staffRing:.48,bellReturn:.32,dartTurn:.26,
       venomSpill:.42,lotusRoots:.64,rodTap:.22,rodRush:.28,rodCrash:.44,spearPoint:.24,emberSpill:.42,
     };
     const unit=t=>Math.max(0,Math.min(1,t));
@@ -408,7 +408,7 @@
         }
         return shot({ ...p, via:null, from:t>.5?p.via:from, to:t>.5?to:p.via }, t>.5?(t-.5)*2:t*2);
       }
-      const colors=p.bladeSkill ? bladeLight : type==='sword' || type==='star' ? ice : type==='dart' ? venom : type==='coin' ? gold : type==='orb' ? (p.color==='#ffd166' ? gold : pink) : pink;
+      const colors=type==='sword' || type==='star' ? ice : type==='dart' ? venom : type==='coin' ? gold : type==='orb' ? (p.color==='#ffd166' ? gold : pink) : pink;
       const angle=Math.atan2(to.y-from.y,to.x-from.x), dist=CM.dist(from,to);
       at(from.x,from.y-2.2,angle,()=>{
         const height=q=>4*bend*q*(1-q);
@@ -538,28 +538,13 @@
         const age=(tick-z.start)/z.gap;
         return rootShoots(z.area.to,z.area.radius,Math.max(.2,ease(age+ .26)),unit((z.count-age)*1.45)*.8);
       }
-      if (!['mist','wall','spring','array','prisonField','flameSea','bagua','zenChain','wineFire','rodWheel'].includes(z.id)) return;
+      if (!['mist','wall','spring','array','prisonField','flameSea','zenChain','wineFire','rodWheel'].includes(z.id)) return;
       const a=z.area, p=a.to, r=a.radius, age=Math.max(0,(tick-z.start)/z.gap);
       const c=palettes[school[z.id] ?? 0];
       ctx.save();
       ctx.globalAlpha*=unit(Math.min((z.count-age)*2,.68+age*4));
       wash(a,c,z.id==='mist'?.38:.25);
-      if (z.id==='bagua') {
-        at(p.x,p.y,age*.28,()=>{
-          wake(ctx,r*.98,0,.85,'#8cf0b8cc');
-          wake(ctx,r*.72,1.1,.55,'#eaffd8aa');
-          for(let j=0;j<8;j++) {
-            const ang=j*tau/8;
-            line(Math.cos(ang)*r*.74,Math.sin(ang)*r*.74,Math.cos(ang)*r*.96,Math.sin(ang)*r*.96,'#fff5bc',.6);
-          }
-          at(0,0,-age*.56,()=>{
-            for(let j=0;j<4;j++) {
-              const ang=j*tau/4;
-              at(Math.cos(ang)*r*.52,Math.sin(ang)*r*.52,ang+Math.PI/2,()=>sword(.72));
-            }
-          });
-        });
-      } else if (z.id==='zenChain') {
+      if (z.id==='zenChain') {
         const distance=CM.dist(a.from,p);
         at(a.from.x,a.from.y,Math.atan2(p.y-a.from.y,p.x-a.from.x),()=>{
           line(0,0,distance,0,'#ffd24ccc',1.8);
@@ -795,7 +780,7 @@
       if (a.arc) return fan(id,a,t,step,c);
       if (a.from) return beam(id,a,t,c);
       if (id==='lotusRoots') return rootShoots(p,r,ease(t*2.4),1-t);
-      if (['focusHit','staffTap','rodTap','dartTurn'].includes(id)) {
+      if (['focusHit','rodTap','dartTurn'].includes(id)) {
         at(p.x,p.y-1.9,a.angle || 0,()=>{
           const length=r*(.44+ease(t*2)*.65);
           for (const side of [-1,1]) at(-length*.42,side*length*.17,side*.25,()=>{
@@ -837,11 +822,12 @@
         case 'array': {
           const angle=step*tau/7-.3;
           // 落剑均匀覆盖至 0.90 * r 作用范围边缘
-          const rad=r*(step%2 ? .88 : .52);
+          const rad=a.finalSword ? 0 : r*(step%2 ? .88 : .52);
           const x=p.x+Math.cos(angle)*rad, y=p.y+Math.sin(angle)*rad;
           const px=x+(p.x-x)*(1-k)*.35, py=y-24*(1-k);
-          at(px,py-16,Math.PI/2,()=>ribbon(ctx,16+(y-py),2.25,-.72,'#67e6f4b8'));
-          at(px,py,Math.PI/2,()=>sword(1.52));
+          const swordSize=a.finalSword ? 2.85 : 1.52;
+          at(px,py-16,Math.PI/2,()=>ribbon(ctx,16+(y-py),a.finalSword ? 3.8 : 2.25,-.72,'#67e6f4b8'));
+          at(px,py,Math.PI/2,()=>sword(swordSize));
           if(t>.24) {
             const s=(t-.24)/.76;
             glow(x,y,r*.57,r*.42,ice[1],.58*(1-s));
@@ -1618,7 +1604,7 @@
           const major=['palm','lotus','inferno','array','whirl','needles'].includes(a);
           const point=b.arc ? CM.along(b.to,b.angle,b.radius*.72) :
             b.from ? {x:b.from.x*.35+b.to.x*.65,y:b.from.y*.35+b.to.y*.65} : b.to;
-          const tap=['staffTap','rodTap','spearPoint','focusHit','swordPoint'].includes(a);
+          const tap=['rodTap','spearPoint','focusHit','swordPoint'].includes(a);
           spray(when,point,a==='lotusRoots'?'leaf':elements[school],color,major?9:tap?2:4,b.arc?b.angle:b.from?angle(b.from,b.to):null,major?1.7:tap?.83:1,major);
           if (a==='rodCrash' || a==='staffRing') spray(when,b.to,'stone',null,5,b.angle ?? null,1.08,true,.23);
           if (!tap) light(point,color,major?2.15:1.23,a==='quake'||a==='palm'||a==='rodCrash');
@@ -1646,26 +1632,14 @@
         case 'schoolTrail':
           spray(when,b,'spark',c,4,angle(a,b),1.05,true,.12);
           break;
-        case 'duo':
-          light(b,CM.duos[a].color,2.1);
-          spray(when+.13,b,'spark',CM.duos[a].color,7,null,1.5,true);
-          break;
-        case 'flare':
-          spray(when+.045,b,'ember','#ff8422',f.args[4]?13:6,null,1.24,true);
-          light(b,'#ff7a25',f.args[4]?2.45:1.55,false,.045);
-          break;
-        case 'frost':
-          spray(when,b,'ice','#81f9ff',10,null,1.79,true);
-          light(b,'#6ceaff',2.6);
-          break;
         case 'venom':
           spray(when,a,'poison','#e999ff',4,null,1.42);
           light(a,'#bb72ee',1.42);
           break;
-        case 'toll': case 'thunder':
+        case 'thunder':
           spray(when,a,'stone',null,7,null,1.27,true,.26);
           spray(when,a,'spark','#ffcc44',9,null,1.88,true);
-          light(a,f.type==='toll'?'#ffd145':'#af9bff',2.4,true);
+          light(a,'#af9bff',2.4,true);
           break;
         case 'cleave': case 'burst':
           spray(when,a,'spark',b,8,null,1.6,true);
@@ -1687,10 +1661,6 @@
           if(n!=='hurt')light(a,color,1.26);
           break;
         }
-        case 'fortShot':
-          spray(when,b,'spark',c>=3?'#ff8636':'#ffe477',c>=3?8:4,angle(a,b),1.15);
-          if(c>=3)light(b,'#ff7828',1.6);
-          break;
         case 'synergy':
           spray(when,a,'pixel',c,10,null,1.55,true);
           spray(when,a,'spark',c,6,null,1.35,true);
@@ -1700,28 +1670,13 @@
           spray(when,a,'spark',b,10,-Math.PI*.5,1.6,true);
           light(a,b,1.85);
           break;
-        case 'fusion': {
-          const cols={plaguefire:'#ff7248',iceThunder:'#80f4ff',soulRend:'#ffe278',crimsonCross:'#ff5c8a',spiritNova:'#6ef0e0',qimen:'#ff9e68',iceFire:'#ff9b7a',dragonTiger:'#ffd26b',karmaPillar:'#ff7f8f',thunderTower:'#b8a4ff'};
-          const col=cols[a]||'#ffe066';
-          spray(when,b,a==='plaguefire'||a==='karmaPillar'?'ember':a==='iceThunder'||a==='iceFire'?'ice':'spark',col,12,null,1.75,true);
-          spray(when,b,'pixel',col,7,null,1.4,true);
-          light(b,col,2.35,a==='plaguefire'||a==='qimen'||a==='dragonTiger'||a==='thunderTower');
-          break;
-        }
-        case 'gadgetFx': {
-          const cols={bomb:'#ff7d38',frost:'#7ce8ff',wine:'#ffbe44',array:'#8cf0b8'};
-          const col=cols[a]||'#ffd459';
-          spray(when,b,a==='frost'?'ice':a==='bomb'?'ember':'spark',col,14,null,1.85,true);
-          light(b,col,2.6,a==='bomb');
-          break;
-        }
       }
     }
     const lights=[];
     function gatherLights(now) {
       lights.length=0;
       if(still.matches)return;
-      // 同一片地面只取一次反光，先画绝技与合招，再用剩余名额表现普攻。
+      // 同一片地面只取一次反光，先画绝技，再用剩余名额表现普攻。
       for(const major of [true,false])for(let i=effects.length-1;i>=0 && lights.length<7;i--) {
         const f=effects[i],l=f.light;
         if(!l || now<l.start || major!==(l.r>=1.8))continue;
@@ -2098,9 +2053,7 @@
       const color=ally?heroes[u.index].color:u.boss?'#ffac39':'#ed5330';
       const facing=u.left?-1:1;
       const age=now-(ally?u.pose:u.swing);
-      const pair=ally && !still.matches && effects.find(f=>f.type==='duo' && now>=f.at && now-f.at<.3 &&
-        u.pose+u.span<=f.at && CM.duos[f.args[0]].pair.includes(heroes[u.index].id));
-      const phase=pair ? CM.CONTACT+(now-pair.at)*2.2 : ally && u.span && age>=0 && age<u.span?age/u.span:-1;
+      const phase=ally && u.span && age>=0 && age<u.span?age/u.span:-1;
       const shock=ally?(now-u.hit)/.16:Math.max(0,1-(u.hurt-now)/(u.hurtSpan || .13));
       const recoil=shock>=0 && shock<1 && !still.matches?Math.sin(Math.sqrt(shock)*Math.PI):0;
       const dodge=ally && !still.matches && effects.find(f=>f.type==='defense' && f.args[2]===u.index && f.args[3]==='dodge');
@@ -2138,14 +2091,6 @@
       // 门派专属被动状态光环
       if (ally) {
         const sid=heroes[u.index].id;
-        // 下一击能发动突破时点亮脚下星芒，留出外圈显示首领招架预警。
-        if (run.breakthroughIn(u)===1) {
-          glow(cx,cy,n*.5,n*.17,color,.52);
-          for (let j=0;j<4;j++) {
-            const a=time*1.6+j*tau/4;
-            star(cx+Math.cos(a)*n*.4,cy+Math.sin(a)*n*.13,n*.066,'#fff6ad',a);
-          }
-        }
         if (sid==='wudang' && u.empowered) o(cx,cy-n*.45,n*.5,n*.56,'#7ce3e422','#aaffff',2);
         if (sid==='shaolin' && (u.passive||0)>=100) {
           glow(cx,cy-n*.46,n*.78,n*.78,'#ffd447',.55);
@@ -2198,7 +2143,7 @@
         const sx=1+compression, sy=1-compression*.83;
         ctx.scale(facing*n/100*sx,n/100*sy);
         if (ally) {
-          const mode=guarding?'guard':still.matches?'swing':pair?'ult':u.action;
+          const mode=guarding?'guard':still.matches?'swing':u.action;
           const wTier=CM.weaponTierOf(u.weaponLevel||0);
           const wChoice=u.weaponLevel>=2 && u.weaponPath>=0 ? heroes[u.index].weapons.choices[u.weaponPath] : null;
           const wSub=u.weaponLevel>=6 && u.weaponSubPath>=0 ? heroes[u.index].weapons.choices[u.weaponSubPath] : null;
@@ -2212,7 +2157,6 @@
           actors.soldier(u.kind,gait,hit,charge,part,flinch);
         }
       });
-      if (u.bell>0) bell(cx,cy,n*(1+.04*Math.sin(time*6)),now-u.hit<.56 || u.bellUntil-now<1);
       if (guarding) at(cx,cy-n*.47,0,()=>{
         ctx.scale(facing*n*.01,n*.01);
         d('M15-44Q42-34 55-35Q59 18 15 41Q-4 29-9 13Q8 18 15-44Z','#55ffe74d','#17494d',4);
@@ -2648,73 +2592,6 @@
         ctx.scale(1,ry/rx); wake(ctx,rx,-.3+t*.28,size*.052*(1-t),color+'ba');
       });
     }
-    function flare(from,to,radius,final,t) {
-      const cx=x(to),cy=y(to),v=Math.min(1,t*4.5),bend=-size*.58;
-      trail(from,to,'#ff9b2a',final?12:8,bend,t);
-      const px=x(from)*(1-v)+cx*v,py=y(from)*(1-v)+cy*v+2*v*(1-v)*bend;
-      o(px,py,size*.15,size*.15,'#ffd351','#a84717',2);
-      star(px,py,size*.13,'#fff8dc');
-      if(t<.11)return;
-      const q=(t-.11)/.89,heat=Math.sin(Math.PI*Math.sqrt(q)),n=final?7:4;
-      wave(to,radius,q,'#ffaf36');
-      for(let j=0;j<n;j++) {
-        const angle=j*tau/n+t*.7;
-        const range=size*(final ? .92 : .48)*Math.sqrt(q);
-        at(cx+Math.cos(angle)*range,cy+Math.sin(angle)*range*.78-size*q*.65,.36*Math.cos(angle),()=>{
-          const k=size*heat*(final ? .01 : .0067);
-          ctx.scale(k,k);
-          d('M0 21Q-33 18-18-16L-11-5Q-8-13-8-34L4-61Q3-39 19-16Q31 15 0 21Z','#ff8623','#a5431b',3.4);
-          d('M-3 17Q-15 16-9-8L-1 0L4-26Q24 7-3 17Z','#fff181',null);
-        });
-      }
-    }
-    function toll(p,radius,t) {
-      wave(p,radius,t,'#ffd74d');
-      if(t>.18) wave(p,radius*.88,(t-.18)/.82,'#fff2a2');
-      const cx=x(p),cy=y(p);
-      ctx.save();ctx.globalAlpha*=1-t;
-      bell(cx,cy+size*.12,size*(1.03+.72*t),true);
-      ctx.restore();
-      for(let j=0;j<10;j++){
-        const ang=j*tau/10, r=(.53+1.57*Math.sqrt(t))*size;
-        star(cx+Math.cos(ang)*r,cy+Math.sin(ang)*r*.84,size*.15*(1-t),'#ffd631',ang+t*4);
-      }
-    }
-    function frost(from,point,end,radius,t) {
-      const ax=x(from),ay=y(from),dx=x(end)-ax,dy=y(end)-ay;
-      const angle=Math.atan2(dy,dx),dist=Math.hypot(dx,dy);
-      wave(point,radius,t,'#67eafd');
-      at(ax,ay,angle,()=>{
-        const head=dist*(1-(1-t)**3);
-        // 一笔连续的龙身，龙头沿真实贯穿方向前进，尾部逐渐收细。
-        const curve=s=>Math.sin(s/size*2.4-t*9)*size*.27;
-        ctx.beginPath();
-        for(let j=0;j<=30;j++) {
-          const s=head*j/30;
-          if(!j)ctx.moveTo(0,curve(0));else ctx.lineTo(s,curve(s));
-        }
-        for(const [width,color] of [[.29,'#1f806665'],[.21,'#80e7a1c4'],[.067,'#eaffd1']]) {
-          ctx.lineWidth=size*width*(1-t*.72);ctx.strokeStyle=color;ctx.stroke();
-        }
-        at(head,curve(head),Math.cos(head/size*2.4-t*9)*.33,()=>{
-          const k=size*(.012-.005*t);ctx.scale(k,k);
-          d('M-16-18L-50-43L-31-17L-53-19L-19 0L-36 14L-8 11L7 25L46 17L21 12L51 6L55-11L23-14L12-29Z','#75dfad','#215f55',4);
-          d('M-9-20L-26-53L-13-44L-11-60L4-25M2 17L19 24L-6 35Z','#deffff','#286b6b',3);
-          d('M-3-16L24-11L14-2L3-5Z','#fff8bf',brown,3);
-          o(40,-6,3,3,brown);
-          d('M30 5Q7 3-8 27Q-26 47-50 27',null,'#f1fff0',3.5);
-        });
-      });
-      for(let j=0;j<12;j++) {
-        const side=j%2 ? 1 : -1, a=angle+side*(.82+Math.floor(j/2)*.3);
-        const r=radius*Math.sqrt(t)*(.7+(j%3)*.13);
-        at(x({x:point.x+Math.cos(a)*r}),y({y:point.y+Math.sin(a)*r}),a,()=>{
-          const k=size*.01*(1-.55*t);ctx.scale(k,k);
-          d('M-23 0L-6-10L26 0L-6 10Z','#7deaff','#287c94',3);
-          d('M-18 0L-5-7L20 0Z','#edffff',null);
-        });
-      }
-    }
     function defense(target,source,result,t) {
       const cx=x(target),cy=y(target);
       at(cx,cy,Math.atan2(y(source)-cy,x(source)-cx),()=>{
@@ -2815,34 +2692,6 @@
             star(px,py,size*.136,b,t);
           }
           break;
-        case 'duo':
-          n.forEach((origin,j)=>{
-            const color=CM.duos[a].color,bend=(j?-.77:.44)*size;
-            trail(origin,b,color,6,bend,t);
-            const v=Math.min(1,t*2.7),px=x(origin)*(1-v)+x(b)*v;
-            const py=y(origin)*(1-v)+y(b)*v+2*v*(1-v)*bend;
-            glow(px,py,size*.45,size*.45,color,.93);
-            if(v<1)star(px,py,size*.12,'#fffde0',t*4);
-            star(x(origin),y(origin)-size*.65,size*.26*(1-t),color,j+t*3);
-          });
-          break;
-        case 'flare': flare(a,b,c,f.args[4],t);break;
-        case 'toll': toll(a,b,t);break;
-        case 'frost': frost(a,b,c,n,t);break;
-        case 'fortShot': {
-          // 城头床弩穿甲重矢 / 霹雳火箭
-          const ax=x(a), ay=y(a)-size*.35, bx=x(b), by=y(b)-size*.25;
-          const ang=Math.atan2(by-ay,bx-ax), v=Math.min(1,t*2.4);
-          const px=ax+(bx-ax)*v, py=ay+(by-ay)*v;
-          const col=c>=3?'#ff7b2a':c===2?'#ffe066':'#9cf5ff';
-          line(ax+(bx-ax)*Math.max(0,v-.35),ay+(by-ay)*Math.max(0,v-.35),px,py,col,size*(c>=3?.09:.065));
-          line(ax+(bx-ax)*Math.max(0,v-.22),ay+(by-ay)*Math.max(0,v-.22),px,py,'#fffef0',size*.026);
-          at(px,py,ang,()=>{
-            const k=size*.0085; ctx.scale(k,k);
-            d('M-18-4L8-3L22 0L8 3L-18 4Z',col,brown,3);
-          });
-          break;
-        }
         case 'synergy':
           wave(a,20,t,c);
           break;
@@ -2905,40 +2754,6 @@
             star(x(a)+Math.cos(ang)*r,y(a)+Math.sin(ang)*r*.74,size*.16*(1-t),i%2?b:'#ffef97',ang+t);
           }
           break;
-        case 'fusion': {
-          const cols={plaguefire:'#ff7248',iceThunder:'#80f4ff',soulRend:'#ffe278',crimsonCross:'#ff5c8a',spiritNova:'#6ef0e0',qimen:'#ff9e68',iceFire:'#ff9b7a',dragonTiger:'#ffd26b',karmaPillar:'#ff7f8f',thunderTower:'#b8a4ff'};
-          const col=cols[a]||'#ffe066', cx=x(b), cy=y(b);
-          wave(b,c||20,t,col);
-          if (a==='iceFire') wave(b,(c||20)*.72,Math.min(1,t*1.25),'#7ce8ff');
-          if (a==='thunderTower') wave(b,(c||20)*.82,Math.min(1,t*1.3),'#e6d6ff');
-          if (a==='karmaPillar') {
-            glow(cx,cy-size*.6,size*.48*(1-t*.4),size*1.6*(1-t*.2),col,.75*(1-t));
-            line(cx,cy+size*.1,cx,cy-size*2.2*(1-t*.3),'#fff2cc',size*.18*(1-t));
-          }
-          if (a==='crimsonCross' || a==='soulRend' || a==='dragonTiger') {
-            slash(cx,cy,-.65,size*(1.15+t*.7),col,t);
-            slash(cx,cy,.65,size*(1.15+t*.7),'#fff5c0',t);
-          } else {
-            for (let j=0;j<6;j++) {
-              const ang=j*tau/6+t*2.4, r=size*(.35+t*1.1);
-              star(cx+Math.cos(ang)*r,cy+Math.sin(ang)*r*.7,size*.15*(1-t),j%2?col:'#fff8d6',ang);
-            }
-          }
-          break;
-        }
-        case 'gadgetFx': {
-          const cols={bomb:'#ff7d38',frost:'#7ce8ff',wine:'#ffbe44',array:'#8cf0b8'};
-          const col=cols[a]||'#ffd459';
-          wave(b,c||24,t,col);
-          if (a==='bomb') wave(b,(c||24)*.62,Math.min(1,t*1.4),'#fff299');
-          if (a==='frost') {
-            for (let j=0;j<10;j++) {
-              const ang=j*tau/10+t, rad=size*(.6+t*3.2);
-              star(x(b)+Math.cos(ang)*rad,y(b)+Math.sin(ang)*rad*.62,size*.18*(1-t),'#c8fbff',ang);
-            }
-          }
-          break;
-        }
       }
       ctx.restore();
     }
@@ -2963,96 +2778,6 @@
       breeze(motion);
       harbor(s,now,motion);
       floorLight();
-      // 绘制已建造的四大城关工事及其范围光环（未建时不干扰画面）
-      if (s.forts) {
-        const bLv=s.forts.barricade||0, aLv=s.forts.ballista||0, cLv=s.forts.censer||0, tLv=s.forts.tower||0;
-        if (bLv>0) {
-          const def=CM.fortDefs[0], r=def.radius[bLv-1], fx=x(def), fy=y(def);
-          world(()=>{
-            o(def.x,def.y,r,r,bLv>=2?'#ff6d291a':'#b5824b18',bLv>=2?'#ff9c47aa':'#d9aa6f99',.75);
-          });
-          at(fx,fy,0,()=>{
-            const k=size*.011; ctx.scale(k,k);
-            o(0,4,44,12,'#5d352255');
-            // 交叉拒马原木与铁刺/火盆
-            for (const dx of [-24,0,24]) {
-              line(dx-10,6,dx+10,-28,brown,9); line(dx-10,6,dx+10,-28,'#a3683f',4.5);
-              line(dx+10,6,dx-10,-28,brown,9); line(dx+10,6,dx-10,-28,'#c68550',4.5);
-              if (bLv>=2) d(`M${dx-3}-30L${dx}-42L${dx+3}-30Z`,bLv>=3?'#ffcb47':'#dce7ed',brown,2.4);
-            }
-            line(-34,-12,34,-12,brown,8); line(-34,-12,34,-12,'#8b5634',4);
-            if (bLv>=2) {
-              for (const dx of [-14,14]) {
-                const fl=.7+.18*Math.sin(motion*12+dx);
-                at(dx,-26,0,()=>{ ctx.scale(fl*2.4,fl*2.4); arts.flame(0,0,1,0); });
-              }
-            }
-          });
-          text('拒马 '+bLv+'阶',fx,fy+size*.28,'#ffdf9b',size*.17);
-        }
-        if (aLv>0) {
-          const def=CM.fortDefs[1], fx=x(def), fy=y(def);
-          at(fx,fy,0,()=>{
-            const k=size*.011; ctx.scale(k,k);
-            o(0,4,34,10,'#5d352255');
-            // 高台木架 + 重型床弩弓臂
-            d('M-26 6L-20-20H20L26 6Z','#9c6642',brown,4);
-            d('M-16-20V-32H16V-20Z','#6f4733',brown,3.5);
-            d('M-8-38Q24-44 26-28Q24-12-8-18',null,aLv>=3?'#ffaa38':aLv===2?'#ffe07a':'#d99d59',6);
-            line(-18,-28,36,-28,brown,6);
-            line(-12,-28,32,-28,aLv>=3?'#ff6e2b':'#eef6f8',3);
-            d('M26-34L42-28L26-22Z',aLv>=3?'#ffcb47':'#d9f0f4',brown,2.6);
-          });
-          text('床弩 '+aLv+'阶',fx,fy+size*.28,'#c8f7ff',size*.17);
-        }
-        if (cLv>0) {
-          const def=CM.fortDefs[2], r=def.radius[cLv-1], fx=x(def), fy=y(def);
-          world(()=>{
-            o(def.x,def.y,r,r,'#ffce5216','#ffe27caa',.7);
-            const pulseR=r*((motion*.45)%1);
-            o(def.x,def.y,pulseR,pulseR,null,'#fff2a655',.55);
-          });
-          at(fx,fy,0,()=>{
-            const k=size*.011; ctx.scale(k,k);
-            o(0,4,34,10,'#5d352255');
-            d('M-24 6L-18-12H18L24 6Z','#8c5236',brown,4);
-            // 香炉/战鼓台本体
-            o(0,-24,20,17,cLv>=2?'#e05533':'#55948c',brown,4);
-            o(0,-24,13,11,cLv>=2?'#ffdb73':'#8cd6c7',brown,2.6);
-            if (cLv>=3) star(0,-24,9,'#fff9c2',motion*2);
-            glow(0,-34,26,20,'#ffcf48',.42+.15*Math.sin(motion*6));
-          });
-          text('鼓台 '+cLv+'阶',fx,fy+size*.28,'#ffe990',size*.17);
-        }
-        if (tLv>0) {
-          const def=CM.fortDefs[3], fx=x(def), fy=y(def);
-          world(()=>{
-            if (tLv>=3) o(def.x,def.y,26,26,'#9b7bff16','#c4a0ff88',.6);
-          });
-          at(fx,fy,0,()=>{
-            const k=size*.011; ctx.scale(k,k);
-            o(0,4,30,10,'#5d352255');
-            // 青紫八卦雷塔塔身 + 重檐屋顶 + 悬浮紫电雷球
-            d('M-22 6L-16-14H16L22 6Z','#5e4a7c',brown,3.8);
-            d('M-25-12L0-24L25-12Z','#453766',brown,3.4);
-            d('M-15-20L-11-36H11L15-20Z','#7962a8',brown,3.4);
-            d('M-20-34L0-46L20-34Z','#554380',brown,3.2);
-            const hover=Math.sin(motion*6)*3;
-            glow(0,-54+hover,22+tLv*5,22+tLv*5,'#b89eff',.52+.2*Math.sin(motion*9));
-            o(0,-54+hover,9+tLv*1.6,9+tLv*1.6,tLv>=3?'#fff0a6':'#d4b8ff','#5c3f99',2.4);
-            at(0,-54+hover,motion*(2.4+tLv*.9),()=>{
-              for (let j=0;j<(tLv>=2?4:2);j++) {
-                const ang=j*tau/(tLv>=2?4:2);
-                star(Math.cos(ang)*16,Math.sin(ang)*10,5.5,'#e9dcff',ang);
-              }
-            });
-          });
-          text('雷塔 '+tLv+'阶',fx,fy+size*.28,'#e0c8ff',size*.17);
-        }
-      }
-      if ((s.lampLevel||0)>0) {
-        world(()=>o(0,0,24,24,'#ffaa3016','#ffcf5977',.65));
-      }
       // 场上【星影幻身 / 孤影分身】渲染
       if (s.phantoms?.length) {
         for (const ph of s.phantoms) {
@@ -3220,8 +2945,8 @@
     }
     const life={ impact:.58, text:.72, reward:.88, burst:.46, strike:.27, launch:.2, slashMulti:.34, ring:.4, cleave:.44, dash:.28, ghost:.32, execution:.38, form:.42,
       chainCast:.36, chainHit:.42,
-      line:.17, swords:.23, duo:.35, flare:.4, venom:.34, frost:.58, toll:.6, thunder:.32,
-      defense:.24, siege:.39, chiefStrike:.42, relight:.52, synergy:.78, fortShot:.26, bookArc:.27, schoolTrail:.32, fusion:.48, gadgetFx:.52 };
+      line:.17, swords:.23, venom:.34, thunder:.32,
+      defense:.24, siege:.39, chiefStrike:.42, relight:.52, synergy:.78, bookArc:.27, schoolTrail:.32 };
     const priority={ line:0, ring:0, swords:0, launch:1, strike:1, venom:1, burst:1, defense:1, schoolTrail:1, slashMulti:2, text:2, impact:2 };
     function add(at,type,...args) {
       if (!life[type] || (still.matches && type!=='text' && type!=='impact' && type!=='reward')) return;
@@ -3271,7 +2996,7 @@
         if(chain>=8)return;
         at+=chain*.026;
       }
-      // 先让普通弹道退出，留住合招和击杀反馈。大批杂兵同帧倒地也不会无限添加绘制任务。
+      // 先让普通弹道退出，留住技能和击杀反馈。大批杂兵同帧倒地也不会无限添加绘制任务。
       const rank=type==='chainHit' && args[4].awake ? 4 : priority[type]??3;
       if(effects.length>=148) {
         let remove=-1,lowest=rank+1;

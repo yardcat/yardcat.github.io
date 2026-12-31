@@ -59,9 +59,9 @@
     // 武当提腕挑剑
     [[0,0,0,0,21,5,-44,-18,7],[-12,-5,4,10,8,11,-102,-24,2],[-4,-3,6,7,14,13,-60,-19,-4],
       [13,12,-3,0,34,-6,-13,-26,7],[17,15,-5,2,31,-15,-36,-23,13],[5,5,-2,4,26,-10,-63,-14,9]],
-    // 少林抡棍，落地时压低膝盖
-    [[-3,0,0,0,20,3,-72,-14,8],[-14,-6,3,10,-15,-15,-113,19,-9],[-8,-3,-9,16,13,-22,-79,22,0],
-      [19,7,7,0,25,4,16,12,-1],[13,8,10,0,22,7,18,10,2],[2,1,4,0,23,4,-26,-10,6]],
+    // 少林收棍转腰，木棍从身侧扫到前方，再顺势收回腰间。
+    [[-3,0,0,0,17,6,-32,-14,8],[-11,-6,5,4,-12,11,151,19,-9],[-6,-3,6,7,-2,12,95,22,0],
+      [16,10,4,0,27,6,2,12,-1],[11,12,7,2,21,12,-40,10,2],[2,2,4,0,16,8,-37,-10,6]],
     // 唐门收肩，腾身甩镖
     [[-5,0,0,0,17,4,-24,-17,8],[-21,-5,6,4,-18,-3,-89,22,2],[-12,-3,-4,12,-9,-16,-73,21,4],
       [15,9,-9,13,35,-10,-7,-21,3],[20,12,-4,5,32,0,8,-24,14],[8,5,4,0,18,8,33,-13,9]],
@@ -110,7 +110,7 @@
     return a.map((v, i) => v + (b[i]-v)*mix);
   }
 
-  // 绝技与合招的第二个重拍。挑剑、沉棍、扬镖、展袖、反扫、送令各有落点。
+  // 绝技的第二个重拍。挑剑、沉棍、扬镖、展袖、反扫、送令各有落点。
   const releases = [
     [-9, 9,-5,14, 22,-22,-67,-24,13],
     [15, 9, 9, 0, 27,  6, 12, 18,-8],
@@ -158,11 +158,13 @@
     const tilt=lean+Math.abs(stride)*9+dash*15-brace*11;
     const lift=dip-hop-Math.abs(stride)*4+Math.sin(time*3+i)*1.35+
       land*(mode==='swing'||swordPoses[mode]?2:6)+brace*5;
+    const handX=hx+stride*8+dash*4-brace*7, handY=hy+Math.abs(stride)*3-brace*6;
+    const weaponAngle=(angle+stride*12-dash*9-brace*23)*radians;
     return {
       tilt, dx:dx+dash*8-coil*2, lift, knee:knee+dash*11, hop, push, coil,
-      hx:hx+stride*8+dash*4-brace*7, hy:hy+Math.abs(stride)*3-brace*6,
-      angle:(angle+stride*12-dash*9-brace*23)*radians,
-      ox:ox-stride*9-dash*7+brace*9, oy:oy+stride*4-brace*11,
+      hx:handX, hy:handY, angle:weaponAngle,
+      ox:i===1?handX-22*Math.cos(weaponAngle):ox-stride*9-dash*7+brace*9,
+      oy:i===1?handY-22*Math.sin(weaponAngle):oy+stride*4-brace*11,
       drag:beat(phase,.28,.48,.71)*.33-land*.17+dash*.27
     };
   }
@@ -470,14 +472,12 @@
         }
       } else if (i === 1) {
         const len = staffTip(tier);
-        const metal = tier >= 2 ? accent : '#53626d';
-        d(`M-30 -4H${len - 4}Q${len} -4 ${len} 0Q${len} 4 ${len - 4} 4H-30Q-34 4 -34 0Q-34 -4 -30 -4Z`, '#83949f', '#364149', 2.8);
-        line(-28, -1.5, len - 5, -1.5, '#d4e1e7', 1.6);
-        line(-28, 2.1, len - 5, 2.1, '#5b6b76', 1.25);
-        for (const x of [-29, len - 11]) {
-          d(`M${x} -4H${x + 6}V4H${x}Z`, metal, '#364149', 1.4);
-          line(x + 1.5, -2, x + 4.5, -2, subTint || '#c4d3da', 1.25);
-        }
+        d(`M-33 -3.6Q-15 -4.4 4 -3.8L${len - 2} -3Q${len} -3 ${len} 0Q${len} 3 ${len - 2} 3
+          Q8 3.4 -33 4Q-36 4 -36 0Q-36 -3 -33 -3.6Z`, '#b87543', '#55311f', 2.5);
+        line(-31, -1.45, len - 4, -1.2, '#eabb79', 1.65);
+        d(`M-32 1.4Q-13 2.4 -1 1.5T${len - 4} 1.65`, null, '#8a4c2a', 1.05);
+        o(-22, 0, 4.7, 4.5, skin, '#55311f', 1.35);
+        d('M-25-1L-20-1.4M-25 1.4L-20 1.2', null, '#c98f62', .8);
       } else if (i === 4) {
         const len = tier >= 3 ? 51 : tier >= 2 ? 48 : 45;
         const color = tier >= 2 ? accent : '#8abd53';

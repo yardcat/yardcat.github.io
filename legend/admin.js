@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const CM = globalThis.ChangMing;
-  const { defaults, groups, entries, validate, upgrade } = CM.tuning;
+  const { defaults, groups, entries, validate } = CM.tuning;
   const $ = id => document.getElementById(id);
   const clone = data => JSON.parse(JSON.stringify(data));
   const format = data => JSON.stringify(data,null,2);
@@ -260,7 +260,7 @@
 
   function parse(text) {
     let config;
-    try { config=upgrade(JSON.parse(text.replace(/^\uFEFF/,''))); }
+    try { config=JSON.parse(text.replace(/^\uFEFF/,'')); }
     catch (err) { throw Error('JSON 格式有误。'+err.message); }
     const problems=validate(config);
     if (problems.length) {

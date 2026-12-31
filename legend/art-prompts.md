@@ -55,7 +55,7 @@ Use case: stylized-concept. Production sprite sheet for a hand-drawn Chinese wux
 Match the precise original face, distinct costume layers and palette, slightly elevated right-facing 3/4 camera, dark fine outer ink line, warm mineral paint and shaded folds, crisp detailed painted 2D cel-shaded character art as in the reference. Adult stylized martial artist, heroic compact proportions, about four heads tall. KEEP SAME HEAD SIZE and body scale, lighting and same character model across ALL eight frames. Each frame must be a DIFFERENT anatomical drawing showing a fluid action sequence: weight shifting through legs, waist twisting, shoulders turning, hands performing the move, cloth and hair following with inertia. One attack only. Both boots remain grounded unless specified. First and last sprites share a similar relaxed guard to make the loop continuous. Impact is pose FIVE, bottom left.
 ```
 
-### [少林 · 伏虎铁棍](./art/attack-shaolin.webp)
+### [少林 · 齐眉木棍](./art/attack-shaolin.webp)
 
 ```text
 Use ONLY TOP LEFT Shaolin monk. Muscular bald adult male with short black beard, big dark wooden prayer beads, saffron orange monk cloth sweeping left, one bare shoulder, wide cream trousers and brown wrapped boots; exactly ONE plain long straight golden wooden bo staff grasped in both hands. Clear strong silhouettes for a TWO-HANDED SWEEP.

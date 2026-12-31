@@ -8,10 +8,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import './engine.mjs';
 import './tuning.js';
 
-const { validate, upgrade } = globalThis.ChangMing.tuning;
+const { validate } = globalThis.ChangMing.tuning;
 const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8', '.webp':'image/webp' };
-const entries = new Set(['index.html','style.css','engine.mjs','hero-frames.js','scene.js','ui.js','game.js',
+const entries = new Set(['index.html','style.css','engine.mjs','hero-frames.js','scene.js','game.js',
   'admin.html','admin.css','admin.js','tuning.js']);
 const file = name=>new URL(name,import.meta.url);
 const configFile = file('config.json');
@@ -34,7 +34,7 @@ function snapshot() {
   }
   const state={exists:true,revision:revision(bytes),config:null};
   try {
-    const config=upgrade(JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,'')));
+    const config=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
     const issues=validate(config);
     if (!issues.length) return {...state,config};
     return {...state,error:'本地配置与当前版本不匹配',issues};
@@ -110,7 +110,7 @@ function gamePage(html,url) {
   const payload=JSON.stringify(data).replaceAll('<','\\u003c');
   const label=state.error?'配置无效，使用默认值':token===null?'本机配置':'草稿试玩';
   const scripts='<script id="legend-config" type="application/json" data-slot="'+slot+'" data-label="'+label+'">'+payload+'</script>'+
-    '<script defer src="tuning.js?v=1.7.1"></script>';
+    '<script defer src="tuning.js?v=1.7.3"></script>';
   return html.replace('<!-- legend-local -->',()=>scripts).replace('<title>','<title>'+label+' · ');
 }
 const server = createServer(async (req,res)=>{
