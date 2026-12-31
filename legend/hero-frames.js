@@ -47,7 +47,7 @@
     // 武当提腕挑剑
     [[0,0,0,0,21,5,-44,-18,7],[-12,-5,4,10,8,11,-102,-24,2],[-4,-3,6,7,14,13,-60,-19,-4],
       [13,12,-3,0,34,-6,-13,-26,7],[17,15,-5,2,31,-15,-36,-23,13],[5,5,-2,4,26,-10,-63,-14,9]],
-    // 少林抡杖，落地时压低膝盖
+    // 少林抡棍，落地时压低膝盖
     [[-3,0,0,0,20,3,-72,-14,8],[-14,-6,3,10,-15,-15,-113,19,-9],[-8,-3,-9,16,13,-22,-79,22,0],
       [19,7,7,0,25,4,16,12,-1],[13,8,10,0,22,7,18,10,2],[2,1,4,0,23,4,-26,-10,6]],
     // 唐门收肩，腾身甩镖
@@ -98,7 +98,7 @@
     return a.map((v, i) => v + (b[i]-v)*mix);
   }
 
-  // 绝技与合招的第二个重拍。挑剑、沉杖、扬镖、展袖、反扫、送令各有落点。
+  // 绝技与合招的第二个重拍。挑剑、沉棍、扬镖、展袖、反扫、送令各有落点。
   const releases = [
     [-9, 9,-5,14, 22,-22,-67,-24,13],
     [15, 9, 9, 0, 27,  6, 12, 18,-8],
@@ -116,7 +116,8 @@
     [-8,2, 5,12,14,  7,-52,-25,-13],
     [ 4,3, 2, 1,13,-18,-76,-17,-12],
   ];
-  const tips = [48,45,7,6,45,76];
+  const tips = [48,51,7,6,45,76];
+  const staffTip = tier => tips[1] + tier * 3;
   const leaps = [15,0,22,17,6,9];
   // 步幅和抬脚高度随各派的身法变化，防御门派的支撑脚落得更稳。
   const steps = [[13,8],[9,5],[16,11],[11,10],[15,8],[15,7]];
@@ -154,11 +155,12 @@
     };
   }
   // 取和画人物相同的肩、腕、兵器旋转。反向追击时由外层画布一起镜像。
-  function tip(i,p) {
+  function tip(i,p,tier) {
     const a=p.tilt*radians, b=a+p.angle;
+    const reach = i === 1 ? staffTip(tier) : tips[i];
     return {
-      x:p.dx*.64+p.hx*Math.cos(a)-p.hy*Math.sin(a)+tips[i]*Math.cos(b),
-      y:p.lift-38+p.hx*Math.sin(a)+p.hy*Math.cos(a)+tips[i]*Math.sin(b)
+      x:p.dx*.64+p.hx*Math.cos(a)-p.hy*Math.sin(a)+reach*Math.cos(b),
+      y:p.lift-38+p.hx*Math.sin(a)+p.hy*Math.cos(a)+reach*Math.sin(b)
     };
   }
 
@@ -454,17 +456,22 @@
           o(6, 0, 3.4, 3.4, accent, ink, 1.5);
           d(`M${len-10}-7L${len+4} 0L${len-10} 7`, null, '#fff8c7', 1.8);
         }
-      } else if (i === 1 || i === 4) {
+      } else if (i === 1) {
+        const len = staffTip(tier);
+        const metal = tier >= 2 ? accent : '#b98241';
+        d(`M-30 -4H${len - 4}Q${len} -4 ${len} 0Q${len} 4 ${len - 4} 4H-30Q-34 4 -34 0Q-34 -4 -30 -4Z`, '#b76c31', ink, 2.8);
+        line(-28, -1.3, len - 5, -1.3, '#ffd289', 1.7);
+        for (const x of [-29, len - 11]) {
+          d(`M${x} -4H${x + 6}V4H${x}Z`, metal, ink, 1.4);
+          line(x + 1.5, -2, x + 4.5, -2, subTint || '#fff1bd', 1.25);
+        }
+      } else if (i === 4) {
         const len = tier >= 3 ? 51 : tier >= 2 ? 48 : 45;
-        const color = tier >= 2 ? accent : i === 1 ? '#e69b45' : '#8abd53';
+        const color = tier >= 2 ? accent : '#8abd53';
         line(-21, 0, len, 0, ink, tier >= 2 ? 10.5 : 9);
         line(-21, 0, len, 0, color, tier >= 2 ? 5.2 : 4);
         for (const x of [-18, 16, len - 8]) line(x, -3, x, 3, tier >= 1 ? gold : ink, 2.3);
-        if (i === 1) {
-          o(len - 2, 0, tier >= 2 ? 10 : 8, tier >= 2 ? 9 : 7, tier >= 3 ? '#ffe878' : gold, ink, 2.8);
-          o(len - 2, 0, 3.5, 3.5, tier >= 2 ? accent : '#603322');
-          o(len - 5, 9, 3.5, 4.5, gold, ink, 1.8); o(len + 3, 8, 3.5, 4.5, gold, ink, 1.8);
-        } else if (tier >= 2) {
+        if (tier >= 2) {
           d(`M${len-6}-5L${len+6} 0L${len-6} 5Z`, '#fff6b2', ink, 2);
         }
       } else if (i === 2 && !force) {
@@ -536,14 +543,14 @@
       const contact = CM.CONTACT, color = tint || CM.heroes[i].color;
       const shine = beat(phase, .1, contact, .74);
       if (!shine) return;
-      const end = tip(i, body);
+      const end = tip(i, body, tier);
       ctx.save();
       ctx.globalAlpha *= Math.min(1, shine * 1.25);
       if (phase > .2) {
         const points = [];
         for (let j = 0; j < 10; j++) {
           const t = phase - (10 - j) * .024;
-          points.push(tip(i, stance(i, t, mode, actionStride(step, t), time, brace)));
+          points.push(tip(i, stance(i, t, mode, actionStride(step, t), time, brace), tier));
         }
         points.push(end);
         // 细刃心先亮，收招时外层尾迹先断成短段。

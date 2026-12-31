@@ -69,15 +69,15 @@
       ],
     },
     shaolin: {
-      starter: '齐眉禅棍',
+      starter: '齐眉长棍',
       choices: [
-        { id:'vajra', name:'伏魔金刚杵', tag:'重装反震', tint:'#ffd154',
+        { id:'vajra', name:'伏魔金刚棍', tag:'重装反震', tint:'#ffd154',
           mods:{ health:22, guard:7, area:10 },
           tip:'禅意获取翻倍；护阵期间受击反震周围敌人，满禅意震波扩大 30%。' },
-        { id:'dharma', name:'达摩震岳杖', tag:'破甲巨域', tint:'#ff9f4a',
+        { id:'dharma', name:'达摩震岳棍', tag:'破甲巨域', tint:'#ff9f4a',
           mods:{ reach:5, area:20, power:18 },
           tip:'伏虎与震地范围额外扩大 20%，破甲时间延长 2 秒并减速目标。' },
-        { id:'tin_staff', name:'般若渡厄锡杖', tag:'护城续航', tint:'#fff1a8',
+        { id:'tin_staff', name:'般若渡厄棍', tag:'护城续航', tint:'#fff1a8',
           mods:{ health:16, ward:28, cdr:10 },
           tip:'施放狮吼或如来神掌为城灯添油 15 / 40 点，并给全队附加护盾。' },
       ],
@@ -385,7 +385,7 @@
           ['云路', { speed: 10, stride: 12 }]),
       ]),
     cast('shaolin', '少林', '行岳', '#ffcb75', [440, 10, 20, 1.06, 12, 66],
-      '伏魔杖', '贴身扛阵积攒【金刚禅意】，护阵蓄力、伏虎破甲、狮吼共振连晕、神掌金莲连爆。',
+      '伏虎棍', '贴身扛阵积攒【金刚禅意】，护阵蓄力、伏虎破甲、狮吼共振连晕、神掌金莲连爆。',
       { name:'金刚禅意', tip:'受击、护盾吸收与出招积攒禅意；满 100 点进入金刚怒目，强化下次招式并减伤 20%。' },
       ['如来神掌', '金掌镇地无敌 4 秒；引爆范围内破甲与晕眩目标，各震起一道金莲余波。'], [
         path('金刚', '铁布 金钟 易筋 洗髓 般若 罗汉 不坏', '甲息血甲气血息',
@@ -961,7 +961,7 @@
     ];
   }
 
-  // ========== 刷武功：14 门全队共享可升重（1~5 重）的江湖绝世武功，全面绑定流派印记 ==========
+  // ========== 刷武功：全队共享可升重（1~5 重）的江湖武功，绑定流派印记 ==========
   const MAX_MARTIAL_RANK = 5;
   const martialCatalog = [
     { id:'xianglong', name:'降龙残篇', tier:'上乘', cost:95, color:'#f7c95c', tags:['fortress'],
@@ -1006,6 +1006,30 @@
     { id:'mozi', name:'墨子兼爱剑', tier:'绝世', cost:180, color:'#80e5b8', tags:['siege','wealth'],
       mods:{ guard:3, reach:3, area:12 },
       tip:'每重防御 +3、射程 +3、范围 +12%；城关工事伤害与频率额外提高 18%×重数！' },
+    { id:'fumo_staff', name:'伏魔棍谱', tier:'上乘', cost:105, color:'#ffd166', tags:['fortress'],
+      mods:{ guard:3, area:8 },
+      tip:'每重防御 +3、招式范围 +8%，命中已破甲的敌人时伤害 +8%。' },
+    { id:'liuyun_sword', name:'流云连环剑', tier:'上乘', cost:100, color:'#7ce8ff', tags:['barrage'],
+      mods:{ speed:10, reach:2, area:6 },
+      tip:'每重攻速 +10%、出招距离 +2 格、招式范围 +6%。' },
+    { id:'yinfeng_needle', name:'阴风透骨针', tier:'上乘', cost:110, color:'#ff986b', tags:['plaguefire'],
+      mods:{ power:9, pierce:12, hunt:8 },
+      tip:'每重威力 +9%、穿透 +12%、对精英与首领增伤 +8%。' },
+    { id:'zidian_breath', name:'紫电回风诀', tier:'秘传', cost:130, color:'#c4a0ff', tags:['thunder'],
+      mods:{ cdr:4, speed:10 },
+      tip:'每重调息缩短 4%、攻速 +10%；施放绝技后，踏风剩余调息缩短 0.35 秒×重数。' },
+    { id:'wuying_step', name:'无影步', tier:'上乘', cost:105, color:'#ff7ba9', tags:['assassin'],
+      mods:{ stride:8, dash:18, hunt:8 },
+      tip:'每重移速 +8%、踏风伤害 +18%、对精英与首领增伤 +8%。' },
+    { id:'gongshu_manual', name:'公输攻守录', tier:'秘传', cost:135, color:'#80e5b8', tags:['siege'],
+      mods:{ area:8, reach:2 },
+      tip:'每重招式范围 +8%、出招距离 +2 格，《奇门遁甲》投出的火雷伤害 +12%。' },
+    { id:'shangjing', name:'陶朱行商经', tier:'上乘', cost:100, color:'#ffe052', tags:['wealth'],
+      mods:{ ward:10, leech:2 },
+      tip:'每重连斩补给 +10%、击败回血 +2、敌军掉银 +4%。' },
+    { id:'hunyuan_breath', name:'混元守息诀', tier:'秘传', cost:135, color:'#6ef0e0', tags:['spirit'],
+      mods:{ force:14, spirit:8 },
+      tip:'每重绝技威力 +14%、真气获取 +8%；每次成功招架额外回复 4 点基础真气×重数。' },
   ];
   const martialRollCost = n => 40 + Math.min(8, n) * 12;
   const martialBuyCost = (def, rank = 0, discount = 1) => Math.round(def.cost * (1 + rank * .7) * discount);
@@ -1774,7 +1798,7 @@
   styleChain('roar_route', 2, 0, '狮王开路', '沿 D 的推阵方向追出三道地裂，在远端挑空。',
     '万壑雷音', '三列震波沿开道方向从近到远犁过敌阵。', '回山', '把前方小兵拉回中路。觉醒后远端再掀起逆向震波。');
   styleChain('zen_charge', 0, 1, '渡江伏魔', '突进起点和落点同时牵敌，沿来路接连震地。',
-    '步步生莲', '脚下连续五次落掌破甲，移动或踏风可改写掌印路径。', '伏浪', '将原路敌兵牵到身边。觉醒时禅杖沿走过的路再扫一次。');
+    '步步生莲', '脚下连续五次落掌破甲，移动或踏风可改写掌印路径。', '伏浪', '将原路敌兵牵到身边。觉醒时长棍沿走过的路再扫一次。');
   styleChain('carry_mist', 1, 2, '双雾引丝', '在雾心与飞轮折返点之间收紧毒丝，两端同时爆毒。',
     '雾隐千机', '原雾与折返点架起两座镖匣，交替追射带毒敌人。', '并弩', '两端朝透骨方向同时起针。觉醒时双匣之间再织三层毒网。');
   styleChain('wheel_lance', 2, 0, '折轮破竹', '透骨在飞轮折返点折向，再反穿到身后。',
@@ -2364,7 +2388,7 @@
     // ========== 刷武功：刷新藏经阁书架与习得/升重江湖绝学 ==========
     refreshMartialShop() {
       const s = this.s, cost = Math.round(CM.martialRollCost(s.martialRolls || 0) * this.shopDiscount);
-      if (s.gold < cost) return false;
+      if (!s.martialShop.length || s.gold < cost) return false;
       s.gold -= cost;
       if (this.relicCount('treasure_basin')) s.gold += 5;
       s.martialRolls = (s.martialRolls || 0) + 1;
@@ -2381,8 +2405,9 @@
       if (s.gold < cost) return false;
       s.gold -= cost;
       s.martials[id] = rank + 1;
-      const next = CM.rollMartialShop(s.martials, s.martialShop.filter((_, i) => i !== shopIdx));
-      if (next.length) s.martialShop[shopIdx] = next[0];
+      const otherOffers = s.martialShop.filter((_, i) => i !== shopIdx);
+      const next = CM.rollMartialShop(s.martials, otherOffers).find(id => !otherOffers.includes(id));
+      if (next) s.martialShop[shopIdx] = next;
       else s.martialShop.splice(shopIdx, 1);
       this.recalcTeam(true);
       this.emit('synergy', pos(this.h), '修成 · ' + def.name + ' ' + (rank + 1) + '重', def.color);
@@ -3394,7 +3419,7 @@
           h.parryHit = true;
           h.parries++;
           h.focusEnd = this.s.tick + PARRY.duration;
-          const gained = this.parryGain(PARRY.gain);
+          const gained = this.parryGain(PARRY.gain + 4 * this.martialRank('hunyuan_breath'));
           this.addZen(h, 25);
           if (this.canPursue(h)) this.addSwordMark(e);
           if (this.hero.id === 'shaolin' && this.isManual(h)) {
@@ -3551,6 +3576,7 @@
       }
       if (p.keystone === 'endless_qi' && meta?.basic) buildMul *= .6;
       if (this.synTier('fortress') >= 2 && (h.shield > 0 || h.bell > 0)) buildMul *= 1.22;
+      if (!e.prop && e.broken > t) buildMul *= 1 + .08 * this.martialRank('fumo_staff');
       if (this.relicCount('gu_altar')) {
         let sickCnt = 0;
         for (const f of s.enemies) if (live(f) && ((f.poison > 0 && f.poisonEnd > t) || f.burn > 0)) sickCnt++;
@@ -3599,7 +3625,8 @@
       if (!base && !fortune) return;
       // 各项加成相加，零头攒够一两再入账，避免小额掉落逐次取整放大收益。
       const bonus = (this.synTier('wealth') ? 20 : 0) + (this.relicCount('abacus') ? 20 : 0) +
-        (this.relicCount('greed_box') ? 40 : 0) + this.stats.reduce((sum, stat) => sum + stat.gemGoldBonus, 0);
+        (this.relicCount('greed_box') ? 40 : 0) + 4 * this.martialRank('shangjing') +
+        this.stats.reduce((sum, stat) => sum + stat.gemGoldBonus, 0);
       const extra = (s.goldRemainder || 0) + base * bonus;
       s.gold += base + fortune + Math.floor(extra / 100);
       s.goldRemainder = extra % 100;
@@ -4261,6 +4288,8 @@
         const remainQi = p.keystone === 'endless_qi' ? Math.max(0, h.qi - 75) : 0;
         const returnBonus = p.gearEffect === 'return_qi' ? (p.gearMythic ? 28 : 20) : 0;
         h.qi = Math.min(70, remainQi + 15 * this.relicCount('jade_pendant') + returnBonus);
+        const zidianRank = this.martialRank('zidian_breath');
+        if (zidianRank && h.dashAt > t) h.dashAt = Math.max(t, h.dashAt - .35 * zidianRank);
         if (p.gearEffect === 'return_qi') h.returnQiUntil = t + 4;
         if (tidal) {
           h.tideSlots = 0;
@@ -4380,9 +4409,10 @@
         const mineTarget = s.enemies.find(live);
         if (mineTarget) {
           const pt = pos(mineTarget);
+          const damage = mineDmg(s.books[6]) * (1 + .12 * this.martialRank('gongshu_manual'));
           this.emit('gadgetFx', 'bomb', pt, 18);
-          this.area(pt, 18, mineDmg(s.books[6]), e => { e.broken = Math.max(e.broken, t + 2.5); }, 'ignite', true);
-          this.qimenShock(mineTarget, pt, mineDmg(s.books[6]) * .85);
+          this.area(pt, 18, damage, e => { e.broken = Math.max(e.broken, t + 2.5); }, 'ignite', true);
+          this.qimenShock(mineTarget, pt, damage * .85);
         }
       }
       this.pose(linking ? (slot === 3 ? 'awaken' : 'link') :

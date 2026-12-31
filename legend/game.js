@@ -1375,9 +1375,9 @@
         <button data-do="buy-martial" data-key="${idx}" class="${canBuy ? 'primary' : 'outlined'}" ${canBuy ? '' : 'disabled'}>${rank ? `升至 ${rank + 1}重 (${cost}两)` : `习得 (${cost}两)`}</button>
       </div>`;
     }).join('');
-    const body = `<div class="row spread pane-subbar"><div class="relic-bag compact-bag">${learnedHtml || '<small>14 门江湖绝学，全部计入万象流派羁绊</small>'}</div>
-      <button data-do="roll-martial" class="primary mini-roll" ${s.gold >= martialRollFee ? '' : 'disabled'}>刷新武功 (${martialRollFee}两)</button></div>
-      <div class="triple-grid">${offers || '<small>十四门江湖绝学已全部臻至五重圆满！</small>'}</div>`;
+    const body = `<div class="row spread pane-subbar"><div class="relic-bag compact-bag">${learnedHtml || `<small>${CM.martialCatalog.length} 门江湖武功，均带有流派印记</small>`}</div>
+      <button data-do="roll-martial" class="primary mini-roll" ${offers && s.gold >= martialRollFee ? '' : 'disabled'}>刷新武功 (${martialRollFee}两)</button></div>
+      <div class="triple-grid">${offers || `<small>${CM.martialCatalog.length} 门江湖武功已全部升至五重。</small>`}</div>`;
     show('armory', '武功', `<div class="armory-bar row spread"><div class="row members">${tabs}</div>
       <div class="row resources"><span>银 <b>${s.gold}</b></span></div></div>
       ${body}`, true, false, true);
@@ -1431,8 +1431,8 @@
       <p>挡住第一击立即回 ${PARRY.gain} 点基础真气，随后聚气 ${duration(PARRY.duration)} 秒，每秒额外回 ${PARRY.recovery} 点。一次招架可挡多击，回气只触发一次。再次成功会刷新聚气时间。</p>
       <h3>首领招式</h3><p>左上角显示下一招。红色预警标出危险区，外圈收缩条和首领栏提示出招时机，环形招式中央可躲避。气血降至 ${CM.balance.phase2}% 和 ${CM.balance.phase3}% 时首领会加快出招，${foes[10].name}还会追加火区和幻影。难度 6 起会连续出招，每段重新锁定并独立预警。招架可挡住当前一击，踏风穿过蓄力中的首领可以中止整套连招。点下方首领名字查看变招条件。</p>
       ${chiefs}
-      <h3>万象流派与双派合流</h3><p>14 门江湖武功与渡船秘籍均带有流派印记。凑齐 2 件或 4 件激活八大流派质变；任意配对的两大流派各达 2 层即自动觉醒<b>6 组【万象合流】双流派终极融合</b>！按 <b>Y</b> 随时查看。</p>
-      <h3>银两成长：武功</h3><p>在「武功（W）」中可习得并升重 14 门江湖武功。</p>
+      <h3>万象流派与双派合流</h3><p>江湖武功与渡船秘籍均带有流派印记。凑齐 2 件或 4 件激活八大流派质变；任意配对的两大流派各达 2 层即自动觉醒<b>6 组【万象合流】双流派终极融合</b>！按 <b>Y</b> 随时查看。</p>
+      <h3>银两成长：武功</h3><p>在「武功（W）」中可习得 ${CM.martialCatalog.length} 门江湖武功，每门最高五重。</p>
       <p>击败普通兵、精英、首领分别获得 ${CM.balance.troopGold}、${CM.balance.eliteGold}、${CM.balance.chiefGold} 两，每十连斩另得 ${CM.balance.chainGold} 两。</p>
       <h3>快捷键</h3><p>↑↓←→ 走位，Q 踏风，F 招架，Y 万象流派，W 武功，B 秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
   }
