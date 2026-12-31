@@ -2,8 +2,8 @@ import {
   CRAFT_RECIPES, EDIBLE_EXTRAS, HOUSE_LEVELS, ITEM_SOURCES, REVIVE_COST_COINS,
   SHASHA_LEVEL_XP, SKILL_TASKS, SPELLS, STATION_NAMES,
   SURVIVAL_ITEMS, TASK_BY_ID, WORK_QUEUE_LIMIT, computeStats,
-  isBeijingNight, shashaLevel, skillLevel, workDuration,
-} from './survival-rules.mjs?v=1.4.1';
+  isBeijingNight, nextSleepChangeAt, shashaLevel, skillLevel, workDuration,
+} from './survival-rules.mjs?v=1.4.2';
 import { MATERIALS } from './growth-rules.mjs?v=1.1.0';
 import { GIFT_NAMES, SHOP_COPY, TREASURE_COPY } from './garden-copy.mjs?v=1.10.0';
 import { beastSvg, houseSvg, towerSvg } from './survival-art.js?v=2.5.0';
@@ -83,6 +83,7 @@ export function createSurvival(hooks) {
   let workSkill = 'logging';
   let workReportDismissed = false;
   let workSyncTimer;
+  let sleepTimer;
   let requestedWorkDeadline = 0;
 
   const now = () => Date.now() + clockOffset;
@@ -116,12 +117,32 @@ export function createSurvival(hooks) {
     }
   }
 
+  function guardStatus(sv, resting) {
+    if (sv.activeBeast) return '正在戒备猛兽，随时可以迎战！';
+    return resting ? '守夜休整中，生命缓慢恢复。' : '常驻小院，守护沙沙与伙伴们。';
+  }
+
+  // 跨过作息边界时只更新当前画面，恢复前台时按校准后的时间重算。
+  function syncSleepScene() {
+    clearTimeout(sleepTimer);
+    const sv = snapshot?.growth?.survival;
+    if (!sv || document.hidden) return;
+    const time = now();
+    const resting = sv.houseLevel > 0 && isBeijingNight(time);
+    const sleeping = resting && !sv.activeTask;
+    houseLink.classList.toggle('is-sleeping', sleeping);
+    guardNode?.classList.toggle('is-resting', resting && !sv.activeBeast);
+    shasha?.setSleeping?.(sleeping);
+    const status = liuBody?.querySelector('.sv-guard-status');
+    if (status) status.textContent = guardStatus(sv, resting);
+    if (sv.houseLevel > 0) sleepTimer = setTimeout(syncSleepScene, nextSleepChangeAt(time) - time);
+  }
+
   function syncSceneProps() {
     const sv = snapshot?.growth?.survival;
     if (!sv) return;
     // 建造等级仍影响屋顶外观和休整，入口本身不依赖小院进度。
     houseLink.firstElementChild.dataset.level = sv.houseLevel || 1;
-    houseLink.classList.toggle('is-sleeping', Boolean(sv.houseLevel && sv.sleeping));
 
     // 防御塔
     depthLayer.querySelectorAll('.yard-tower').forEach(n => n.remove());
@@ -166,13 +187,11 @@ export function createSurvival(hooks) {
     if (guardNode) {
       const alert = Boolean(sv.activeBeast);
       guardNode.classList.toggle('is-alert', alert);
-      guardNode.classList.toggle('is-resting', Boolean(!alert && sv.houseLevel > 0 && (sv.sleeping || isBeijingNight(now()))));
       const detail = skill ? `正在${workLabel}` : alert ? `戒备${sv.activeBeast.name}` : '查看战备与防卫';
       guardNode.setAttribute('aria-label', `柳随风，${detail}`);
       if (guardTag) guardTag.textContent = skill ? `柳随风 · ${workLabel}` : alert ? '柳随风 · 迎战' : '护卫 · 柳随风';
     }
     critters?.setEatenPets?.(sv.eatenPets ?? []);
-    shasha?.setSleeping?.(Boolean(!sv.activeTask && sv.houseLevel > 0 && (sv.sleeping || isBeijingNight(now()))));
     guard?.setWork(skill);
   }
 
@@ -648,7 +667,7 @@ export function createSurvival(hooks) {
     const meta = el('div');
     meta.append(
       el('strong', '', '护卫 · 柳随风'),
-      el('small', '', sv.activeBeast ? '正在戒备猛兽，随时可以迎战！' : (sv.houseLevel && (sv.sleeping || isBeijingNight(now())) ? '守夜休整中，生命缓慢恢复。' : '常驻小院，守护沙沙与伙伴们。')),
+      el('small', 'sv-guard-status', guardStatus(sv, sv.houseLevel > 0 && isBeijingNight(now()))),
     );
     head.append(avatar, meta);
     const grid = el('div', 'sv-stats-grid');
@@ -904,6 +923,7 @@ export function createSurvival(hooks) {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) requestedWorkDeadline = 0;
     scheduleWorkSync();
+    syncSleepScene();
   });
   window.addEventListener('online', () => {
     requestedWorkDeadline = 0;
@@ -975,6 +995,7 @@ export function createSurvival(hooks) {
     scheduleWorkSync();
     renderEntry();
     syncSceneProps();
+    syncSleepScene();
     renderCurrent();
   }
 

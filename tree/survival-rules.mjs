@@ -5,10 +5,33 @@ export const HOUR_MS = 3600000;
 export const MINUTE_MS = 60000;
 export const DAY_MS = 86400000;
 
-// 北京时间晚上 21:00–07:00 视为夜间睡觉时段
+const BEIJING_OFFSET = 8 * HOUR_MS;
+const SLEEP_START = 23 * HOUR_MS;
+const SLEEP_END = 8 * HOUR_MS;
+const beijingMidnight = now => Math.floor((now + BEIJING_OFFSET) / DAY_MS) * DAY_MS - BEIJING_OFFSET;
+
+// 按北京时间在 23:00 入睡，次日 08:00 起床。
 export function isBeijingNight(now) {
-  const hour = new Date(now + 8 * HOUR_MS).getUTCHours();
-  return hour >= 21 || hour < 7;
+  const time = now - beijingMidnight(now);
+  return time >= SLEEP_START || time < SLEEP_END;
+}
+
+export function nextSleepChangeAt(now) {
+  const midnight = beijingMidnight(now);
+  const wakeAt = midnight + SLEEP_END;
+  const sleepAt = midnight + SLEEP_START;
+  if (now < wakeAt) return wakeAt;
+  return now < sleepAt ? sleepAt : wakeAt + DAY_MS;
+}
+
+export function sleepDurationBetween(from, to) {
+  // 每个北京自然日有凌晨和深夜两段休息，差值可补算离线跨过的时段。
+  const sleepInDay = time => Math.min(time, SLEEP_END) + Math.max(0, time - SLEEP_START);
+  const fromMidnight = beijingMidnight(from);
+  const toMidnight = beijingMidnight(to);
+  const days = (toMidnight - fromMidnight) / DAY_MS;
+  return days * (DAY_MS - SLEEP_START + SLEEP_END)
+    + sleepInDay(to - toMidnight) - sleepInDay(from - fromMidnight);
 }
 
 // ---------- 1. 统一定价（购买物半价、访客礼物 10–100） ----------

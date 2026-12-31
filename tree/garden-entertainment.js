@@ -1,7 +1,7 @@
 import {
   GOURMET_COST, GOURMET_LIMIT, GOURMET_TIERS, ITEM_BOX_COST, POCKET_COST, POCKET_ITEMS,
   SCRATCH_COST, WHEEL_COST, WHEEL_ROTATE_MS, wheelItems, wheelSlot,
-} from './entertainment-rules.mjs?v=1.3.6';
+} from './entertainment-rules.mjs?v=1.3.7';
 import { CROPS } from './farm-rules.mjs?v=1.10.0';
 import {
   MERCHANT_ROTATE_MS, WHEEL_COST as ESTATE_WHEEL_COST, WHEEL_REFRESH_COST, WHEEL_ROTATE_MS as ESTATE_WHEEL_ROTATE_MS,

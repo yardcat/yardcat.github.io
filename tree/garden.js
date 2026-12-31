@@ -13,7 +13,7 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.14';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.37.5';
+import { mountTreasure } from './treasure.js?v=3.37.6';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.19';
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.5';
 import { createVisitors } from './visitors.js?v=1.8.10';
@@ -23,11 +23,11 @@ import { createRiver } from './river.js?v=1.5.0';
 import { createMeadowTexture, plantVerge } from './meadow.js?v=1.1.0';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.23';
-import { createSurvival } from './garden-survival.js?v=2.8.0';
+import { createSurvival } from './garden-survival.js?v=2.8.1';
 import { createFarm } from './garden-farm.js?v=1.21.1';
 import { createFlowerPlacement } from './garden-flowers.js?v=1.2.4';
 import { createEstate } from './garden-estate.js?v=1.2.2';
-import { createEntertainment } from './garden-entertainment.js?v=1.4.5';
+import { createEntertainment } from './garden-entertainment.js?v=1.4.6';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
 
 const HOUR = 60 * 60 * 1000;

@@ -2,8 +2,7 @@ import {
   BASE_MATERIAL_PRICES, BEAST_INTERVAL_MS, BEAST_FIRST_DELAY_MS, BEAST_SHASHA_XP, BEAST_WINDOW_MS,
   CRAFT_BY_ID, DAY_MS, EDIBLE_EXTRAS, HOUR_MS, HOUSE_LEVELS, REVIVE_COST_COINS,
   ROOM_FLOORS, ROOM_WALLS, SHASHA_LEVEL_XP, SPELLS, SURVIVAL_ITEMS, TASK_BY_ID, WORK_QUEUE_LIMIT,
-  allAlivePets, computeStats, isBeijingNight,
-  pickBeast, skillLevel, workDuration,
+  allAlivePets, computeStats, pickBeast, skillLevel, sleepDurationBetween, workDuration,
 } from '../../tree/survival-rules.mjs';
 import { MATERIALS, PET_IDS, gardenDay } from '../../tree/growth-rules.mjs';
 import { readRoomOutfit } from '../../tree/house-outfit.mjs';
@@ -71,7 +70,6 @@ export function readSurvival(saved, now) {
     unlockedWalls,
     unlockedFloors,
     unlockedRecipes,
-    sleeping: Boolean(s.sleeping),
     eatenPets,
     shashaXp: Number.isSafeInteger(s.shashaXp) ? clamp(s.shashaXp, 0, SHASHA_LEVEL_XP.at(-1)) : 0,
     activeTask,
@@ -101,8 +99,9 @@ export function tickSurvival(state, now) {
   const s = state.growth.survival;
   const stats = computeStats(s);
   const today = gardenDay(now);
-  const night = isBeijingNight(now);
-  const dtHours = Math.max(0, Math.min(72, (now - s.lastTickAt) / HOUR_MS));
+  const housed = s.houseLevel > 0;
+  const since = Math.max(now - 72 * HOUR_MS, Math.min(s.lastTickAt, now));
+  const dtHours = (now - since) / HOUR_MS;
   let changed = false;
 
   // 柳随风法力自然恢复
@@ -114,41 +113,31 @@ export function tickSurvival(state, now) {
     }
   }
 
-  // 沙沙在屋里休息时，柳随风可以休整。采集期间暂停他的体力恢复。
-  if (s.houseLevel > 0 && (night || s.sleeping)) {
-    if (!s.activeTask && !s.sleeping && night) {
-      s.sleeping = true;
-      changed = true;
-    }
-    if (dtHours >= 0.08 && ((!s.activeTask && s.stamina < stats.maxStamina) || s.hp < stats.maxHp)) {
+  // 白天同步时也补结昨晚的休整，只累计落在睡觉时段内的时间。
+  if (housed && ((!s.activeTask && s.stamina < stats.maxStamina) || s.hp < stats.maxHp)) {
+    const restHours = sleepDurationBetween(since, now) / HOUR_MS;
+    if (restHours >= 0.08) {
       const rate = stats.sleepRate || 12;
-      const staminaGain = s.activeTask ? 0 : Math.floor(dtHours * rate);
-      const hpGain = Math.floor(dtHours * Math.max(8, rate * 0.7));
+      const staminaGain = s.activeTask ? 0 : Math.floor(restHours * rate);
+      const hpGain = Math.floor(restHours * Math.max(8, rate * 0.7));
       if (staminaGain > 0 || hpGain > 0) {
         s.stamina = Math.min(stats.maxStamina, s.stamina + staminaGain);
         s.hp = Math.min(stats.maxHp, s.hp + hpGain);
         changed = true;
       }
     }
-    if (s.lastDay !== today) {
-      // 有房子晚上睡觉，跨日免除每日自然体力扣除
-      s.lastDay = today;
-      changed = true;
-    }
-  } else {
-    if (s.sleeping && !night) {
-      s.sleeping = false;
-      changed = true;
-    }
-    // 白天 / 无房子：按北京日期结算每日体力衰减（每天 -35，最多扣到 0）
-    if (today > s.lastDay) {
+  }
+
+  if (today > s.lastDay) {
+    // 午夜在休息时段内，白天首次同步也要补记小屋的跨日保护。
+    if (!housed) {
       const prevMs = Date.parse(s.lastDay + 'T00:00:00Z');
       const curMs = Date.parse(today + 'T00:00:00Z');
       const days = clamp(Math.floor((curMs - prevMs) / DAY_MS), 1, 5);
       s.stamina = Math.max(0, s.stamina - days * 35);
-      s.lastDay = today;
-      changed = true;
     }
+    s.lastDay = today;
+    changed = true;
   }
 
   // 猛兽自动来袭判定
@@ -307,7 +296,6 @@ export function applySurvival(state, item, now) {
     if (s.activeTask) return fail('柳随风正在采集，等这批工作完成后再出发吧。');
     const cost = tasks.reduce((sum, taskId) => sum + TASK_BY_ID[taskId].staminaCost, 0);
     if (s.stamina < cost) return fail(`柳随风体力不足（需要 ${cost}，当前 ${s.stamina}）。`);
-    s.sleeping = false;
     s.stamina -= cost;
     s.taskQueue = tasks.slice(1);
     s.workReport = { completed: 0, xp: 0, gain: {} };
@@ -473,13 +461,6 @@ export function applySurvival(state, item, now) {
     if (isWall) s.roomWall = id;
     else s.roomFloor = id;
     return ok(`已换上${isWall ? '墙纸' : '地板'}「${spec.name}」。`);
-  }
-
-  if (op === 'house-sleep') {
-    if (!s.houseLevel) return fail('先建造一间房子，沙沙才能进屋睡觉哦。');
-    if (s.activeTask) return fail('沙沙正在监工，收工后才能进屋睡觉。');
-    s.sleeping = !s.sleeping;
-    return ok(s.sleeping ? '沙沙睡着了，柳随风也开始休整。' : '沙沙伸了个懒腰醒来了！');
   }
 
   if (op === 'beast-spawn') {
