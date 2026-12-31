@@ -15,13 +15,13 @@
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.58.2">
-  <link rel="stylesheet" href="./growth.css?v=2.31.0">
-  <script type="module" src="./garden.js?v=3.91.1"></script>
+  <link rel="stylesheet" href="./growth.css?v=2.32.0">
+  <script type="module" src="./garden.js?v=3.92.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.91.1" hidden>v3.91.1</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.92.0" hidden>v3.92.0</span>
     </header>
 
     <div class="garden-layout">
@@ -831,6 +831,14 @@
       </section>
       </div>
       <div class="rain-lens" id="rain-lens" aria-hidden="true"></div>
+      <canvas id="new-year-sky" width="1" height="1" aria-hidden="true" hidden></canvas>
+      <span id="new-year-greeting" role="status" aria-atomic="true"></span>
+      <button type="button" id="new-year-skip" aria-label="跳过新年烟花" title="跳过新年烟花" hidden>
+        <span>跳过</span>
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m3 3 5 5-5 5m6-10 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
       <div id="flower-tools" role="group" aria-labelledby="flower-title" hidden>
         <div class="flower-instructions">
           <strong id="flower-title"></strong>
@@ -887,6 +895,10 @@
           <span class="pouch-arrow" aria-hidden="true">⌄</span>
         </button>
         <nav class="pouch-panel quick-menu" id="pouch-panel" aria-label="快捷菜单" hidden>
+          <button class="quick-menu-item" id="menu-new-year" type="button" hidden>
+            <span class="quick-menu-icon" aria-hidden="true">🎆</span>
+            <span>再看新年烟花</span>
+          </button>
           <button class="quick-menu-item" id="menu-open-pouch" type="button">
             <span class="quick-menu-icon" aria-hidden="true">✦</span>
             <span>宝箱与道具</span>

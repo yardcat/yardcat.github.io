@@ -303,6 +303,7 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
   let time = 0;
   let gustAt = -Infinity;
   let rain;
+  let fireworkLights = [];
 
   const hasWater = () => width && height && scene.dataset.season !== 'winter';
 
@@ -333,6 +334,7 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
       drawLightPath(ctx, width, height, time, sky.sunlight, view, weather);
       drawLightPath(ctx, width, height, time, sky.moonlight, view, weather);
     }
+    for (const light of fireworkLights) drawLightPath(ctx, width, height, time, light, view, weather);
     if (weather === 'breeze') drawGust(ctx, width, height, time - gustAt, sky.night, view);
     rain?.draw(dt, view, ctx);
     drawBoats(ctx, width, height, time, sky.period === 'night', view);
@@ -387,6 +389,7 @@ export function createRiver(canvas, scene, sky, bank, sceneView) {
   return {
     resize,
     gust() { if (hasWater()) gustAt = time; },
+    setFireworkLights(lights) { fireworkLights = lights; },
     setRain(effect) {
       rain = effect;
       refresh();

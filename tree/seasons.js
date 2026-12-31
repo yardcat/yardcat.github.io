@@ -23,7 +23,7 @@ export function seasonAt(now) {
   return SEASONS[seasonIndex(now)];
 }
 
-export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {}) {
+export function createSeasons(scene, frame, { onWeatherClick, onRainChange, onNewYearChange } = {}) {
   const weatherBadge = document.querySelector('#weather-badge');
   const weatherBadgeIcon = weatherBadge?.querySelector('.weather-badge-icon');
   const weatherBadgeText = weatherBadge?.querySelector('.weather-badge-text');
@@ -33,7 +33,8 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {
   const fieldLayer = scene.querySelector('.season-field');
   const layer = scene.querySelector('#season-weather-layer');
   let timer;
-  let clockOffset = 0;
+  let clockOffset;
+  let newYear = false;
   let override = null;
   let weatherOverride = null;
   let current;
@@ -209,7 +210,7 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {
 
   function update() {
     clearTimeout(timer);
-    const now = Date.now() + clockOffset;
+    const now = Date.now() + (clockOffset ?? 0);
     const realSeason = seasonAt(now);
     const realId = weatherIdAt(now);
     const day = christmasDay(now);
@@ -218,6 +219,21 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange } = {
     const fallbackBySeason = season.id === 'winter' ? 'snow' : realId === 'snow' ? 'sunny' : realId;
     const weatherId = weatherOverride ?? (override ? fallbackBySeason : realId);
     apply(season, weatherId, realId, day);
+    // 校时、切回页面和天气预览都会走这里，只有跨过元旦边界才切换烟花秀。
+    const beijing = new Date(now + BEIJING_OFFSET);
+    const isNewYear = beijing.getUTCMonth() === 0 && beijing.getUTCDate() === 1;
+    // 首屏先等宝箱校时，以免设备时钟有偏差时误播。断网时仍能按本机推算的北京时间看烟花。
+    if (isNewYear && clockOffset === undefined) {
+      timer = setTimeout(() => {
+        clockOffset = 0;
+        update();
+      }, 1500);
+      return;
+    }
+    if (newYear !== isNewYear) {
+      newYear = isNewYear;
+      onNewYearChange?.(newYear);
+    }
     const toMidnight = DAY - (now + BEIJING_OFFSET) % DAY;
     timer = setTimeout(update, toMidnight + 50);
   }

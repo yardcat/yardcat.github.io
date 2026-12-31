@@ -18,8 +18,8 @@ import { createCampfire, createHotpotMeal, createItemEffects } from './item-effe
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.5';
 import { createVisitors } from './visitors.js?v=1.8.10';
 import { mountGardenDebug } from './debug.js?v=3.5.0';
-import { createSeasons } from './seasons.js?v=1.5.1';
-import { createRiver } from './river.js?v=1.5.0';
+import { createSeasons } from './seasons.js?v=1.6.0';
+import { createRiver } from './river.js?v=1.6.0';
 import { createMeadowTexture, plantVerge } from './meadow.js?v=1.1.0';
 import { createRailway } from './railway.js?v=1.0.2';
 import { createGardenGrowth } from './garden-growth.js?v=1.4.23';
@@ -80,10 +80,17 @@ function applyDisplay(next, readAt = 0) {
 }
 
 const riverCanvas = document.querySelector('#river-motion');
+const newYearEntry = document.querySelector('#menu-new-year');
+let newYearShow;
 let rain;
 const seasons = createSeasons(scene, scene.closest('.scene-frame'), {
   onWeatherClick: text => growthBook?.announce(text),
   onRainChange: updateRain,
+  onNewYearChange(enabled) {
+    newYearEntry.hidden = !enabled;
+    if (enabled) playNewYear();
+    else newYearShow?.stop();
+  },
 });
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), document.querySelector('#ground-leaves'), scene, artwork);
 const sky = createSky(scene, {
@@ -107,6 +114,25 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 try {
   localStorage.removeItem('garden-journal:v1');
 } catch { /* Storage can be disabled. */ }
+
+async function playNewYear(replay = false) {
+  // 整场演出只在元旦加载。慢网下模块返回时，服务器可能已把日期校准到次日。
+  try {
+    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.0.0');
+    if (newYearEntry.hidden) return;
+    newYearShow ??= createNewYearShow({
+      scene, sceneScroll, river, reducedMotion,
+      canvas: document.querySelector('#new-year-sky'),
+      greeting: document.querySelector('#new-year-greeting'),
+      skip: document.querySelector('#new-year-skip'),
+      menu: document.querySelector('#pouch-toggle'),
+    });
+    newYearShow.play(replay);
+  } catch (error) {
+    console.warn('新年烟花加载失败', error);
+    if (replay) growthBook.announce('烟花暂时没能点亮，稍后再试试。');
+  }
+}
 
 async function updateRain(weather) {
   if (weather && !rain) {
@@ -809,6 +835,10 @@ const farm = createFarm(scene, { treasure: () => treasure, announce: growthBook.
 const estate = createEstate(scene, { treasure: () => treasure });
 const entertainment = createEntertainment(scene, { treasure: () => treasure });
 critters.setFields(farm.fields);
+newYearEntry.addEventListener('click', () => {
+  treasure.putAwayTools();
+  playNewYear(true);
+});
 document.querySelector('#menu-open-pouch')?.addEventListener('click', () => treasure.openPouch());
 document.querySelector('#menu-open-guests')?.addEventListener('click', () => growthBook.open('guests', null));
 document.querySelector('#menu-open-survival')?.addEventListener('click', () => survival.openLiu(survival.hasBeast() ? 'defense' : 'magic'));
