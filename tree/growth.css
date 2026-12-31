@@ -14,11 +14,50 @@
   border-radius: 1.9rem;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 72% 42% at 50% 28%, transparent 48%, #03041950 100%),
-    linear-gradient(#06091c, #0b1030 23%, #181636ec 33%, #3321518c 47%, #0b12384d 59%, #03092038 72%, #03081894);
+    radial-gradient(ellipse 82% 53% at 50% 28%, transparent 50%, #03041940 100%),
+    linear-gradient(#06091c, #0b1030 23%, #181636ec 33%, #3321518c 47%, #0c16311a 59.5%, #04172c0d 67%, #07123142 77%, #03081899);
   box-shadow: 0 0 0 150vmax rgba(2, 4, 18, .76);
 }
-.new-year-show:has(.scene:not([data-period="night"])) #new-year-sky { background-color: #04113362; }
+.new-year-show:has(.scene:not([data-period="night"])) #new-year-sky { background-color: #04113354; }
+.new-year-show .river { filter: brightness(1.22) saturate(1.12); }
+.new-year-show .meadow { filter: brightness(.78) saturate(.75); }
+/* 彩光只铺在草坪上，人物、花草和道具依然按各自落地点遮挡光斑。 */
+#new-year-field {
+  display: none;
+  left: 0;
+  top: 44%;
+  width: 100%;
+  height: 36%;
+  opacity: .8;
+  mask-image: linear-gradient(transparent, #000 8%, #000 86%, transparent);
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.new-year-show #new-year-field { display: block; }
+.new-year-watchers {
+  display: none;
+  left: 50%;
+  bottom: 32%;
+  translate: -50% 6%;
+  width: min(calc(var(--shasha-walk-width) * 1.28), 36vw);
+  aspect-ratio: 1;
+}
+.new-year-show.has-watchers .new-year-watchers { display: block; }
+.new-year-watchers::before {
+  content: '';
+  position: absolute;
+  inset: 85% -11% -3%;
+  background: radial-gradient(ellipse, #030919d9 6%, #050d2080 42%, transparent 71%);
+}
+.new-year-watchers img {
+  display: block;
+  width: 100%;
+  filter: brightness(.76) saturate(.82) drop-shadow(0 2px 2px #060b1d66);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .new-year-show.has-watchers .new-year-watchers { animation: new-year-seated .55s ease-out both; }
+  @keyframes new-year-seated { from { opacity: 0; } to { opacity: 1; } }
+}
 #new-year-greeting { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #new-year-skip {
   z-index: 17;
@@ -38,8 +77,9 @@
 #new-year-skip::after { content: ''; position: absolute; inset: -.4rem; }
 #new-year-skip:hover { color: #fff; border-color: #ffebd8a1; }
 .new-year-show :is(.welcome-banner, .barrage-layer, .weather-badge, .weather-sound, .game-hud, .item-pouch, .beast-alert, .rain-lens),
-.new-year-show :is(.critter-bubble, .liu-greeting, .visitor-speech),
-.new-year-show.has-watchers :is(.yard-stone-path, .shasha-walker, .shasha-stage, #swing-rider, .yard-liu-guard, .liu-duet, .visitor[data-guest="liu-suifeng"]) {
+.new-year-show :is(.critter-bubble, .liu-greeting, .visitor-speech, .river-fish-entry),
+.new-year-show :is(.tree-stage, .tree-drop, .yard-swing-svg, .leaf-layer, .leaf-pile, .christmas-tree, .christmas-presents),
+.new-year-show.has-watchers :is(.yard-stone-path, .shasha-walker, .shasha-stage, .yard-liu-guard, .liu-duet, .visitor[data-guest="liu-suifeng"]) {
   visibility: hidden;
 }
 .new-year-show .scene-scroll { display: block; overflow: clip; border-radius: 1.9rem; background: #090f29; }

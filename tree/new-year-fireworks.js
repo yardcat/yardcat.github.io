@@ -1,8 +1,9 @@
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 import { shashaImage } from './shasha-art.js?v=1.2.0';
+import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.0.0';
 
 const TAU = Math.PI * 2;
-const DURATION = 66;
+const DURATION = 84;
 const SKY_LIFT = .23;
 const SHORE = .365 + SKY_LIFT;
 const GOLD = ['#ff9b31', '#ffcf62', '#fff3bb'];
@@ -13,14 +14,25 @@ const BLUE = ['#397dff', '#58cfff', '#d2faff'];
 const SILVER = ['#74abff', '#bceaff', '#fffef6'];
 const SUNSET = ['#ff405b', '#ff9840', '#fff1a0'];
 const AURORA = ['#6350ff', '#55edda', '#fcceff'];
+const COBALT = ['#295bff', '#69adff', '#fff1d0'];
+const BLOSSOM = ['#ff3c92', '#be85ff', '#ffe2b0'];
 const WISH = { at: 3.95, text: '沙沙,新年好', colors: GOLD };
 const YEAR = { at: 4.68, text: '2027', colors: SUNSET };
 const PORTRAIT_AT = 4.26;
 const SCATTER_AT = 10.25;
 const FANS = [
-  [1.12, SUNSET], [10.48, GOLD], [12.46, BLUE], [21.1, SILVER], [25.4, ROSE],
-  [31.05, JADE], [37.7, IRIS], [43.35, SILVER], [49.18, GOLD], [52.95, ROSE],
-  [58.3, SUNSET], [60.45, AURORA], [62.55, GOLD],
+  [1.12, SUNSET], [15.92, BLUE], [25.4, ROSE], [31.05, JADE], [43.35, SILVER],
+  [49.18, GOLD], [52.95, ROSE], [58.3, SUNSET], [68.9, AURORA], [74.6, GOLD],
+];
+const FOUNTAINS = [
+  { at: 10.66, kind: 'harbor', colors: GOLD },
+  { at: 21.84, kind: 'plumes', colors: SILVER },
+  { at: 35.98, kind: 'dome', colors: SUNSET },
+  { at: 44.96, kind: 'harbor', colors: SUNSET },
+  { at: 59.52, kind: 'plumes', colors: SILVER },
+  { at: 65.15, kind: 'harbor', colors: GOLD },
+  { at: 70.32, kind: 'dome', colors: BLOSSOM },
+  { at: 75.74, kind: 'harbor', colors: GOLD },
 ];
 const rand = (min, max) => min + Math.random() * (max - min);
 const clamp = value => Math.max(0, Math.min(1, value));
@@ -30,7 +42,7 @@ const ease = t => t * t * (3 - 2 * t);
 function score() {
   const shells = [];
   function shell(at, x, y, size, shape, colors, flank = false) {
-    shells.push({ at, x, y, size, shape, colors, flank });
+    shells.push({ at, x, y, size, shape, colors, flank, life: TRAIL_LIFE[shape] ?? 3.2 });
   }
   function pair(at, x, y, size, shape, left, right, flank = false) {
     shell(at, x, y, size, shape, left, flank);
@@ -46,38 +58,39 @@ function score() {
   }
 
   // 开场礼花与金字，两侧的花枝只在这段避开祝福。
-  shell(1.18, .5, .282, .266, 'peony', GOLD);
+  shell(1.18, .5, .282, .266, 'chrysanthemum', GOLD);
   pair(1.98, .193, .323, .184, 'peony', ROSE, JADE);
   pair(2.83, .144, .268, .131, 'saturn', BLUE, IRIS);
   pair(5.24, .112, .3, .144, 'flower', ROSE, IRIS, true);
   pair(7.21, .11, .294, .14, 'glitter', JADE, BLUE, true);
   pair(9.08, .112, .27, .142, 'willow', GOLD, GOLD, true);
 
-  // 星轨逐渐收进旋涡，银色星群接住旋臂的尾光。
-  shell(11.62, .5, .278, .268, 'spiral', AURORA);
-  pair(12.42, .149, .35, .139, 'saturn', IRIS, BLUE);
-  pair(13.67, .255, .266, .224, 'glitter', SILVER, JADE);
+  // 三座水上扇花托起一排高低错落的金芯彩菊。
+  pair(11.41, .236, .228, .189, 'chrysanthemum', BLOSSOM, SUNSET);
+  shell(12.1, .5, .161, .136, 'peony', GOLD);
+  pair(12.56, .104, .347, .097, 'crackle', GOLD, SILVER);
+  shell(13.67, .5, .265, .25, 'crossette', JADE);
   chase(14.86, false);
   shell(16.48, .5, .284, .26, 'crystal', SILVER);
 
   // 蓝银瀑布从中间拉开，低空的花束接力点亮河岸。
   pair(19.22, .185, .41, .119, 'flower', BLUE, JADE);
-  shell(21.12, .5, .32, .19, 'glitter', IRIS);
-  pair(22.54, .208, .24, .193, 'willow', JADE, GOLD);
+  shell(21.12, .5, .26, .21, 'crackle', SILVER);
+  pair(22.54, .191, .19, .146, 'willow', JADE, GOLD);
 
-  // 花开引蝶，蝶翼散成两轮反向旋转的彩带。
+  // 花开引蝶，只在蝶翼散尽后留一次旋转的极光。
   shell(23.76, .5, .28, .265, 'flower', ROSE);
   pair(25.16, .18, .332, .157, 'flower', IRIS, SUNSET);
   shell(26.54, .5, .278, .284, 'butterfly', AURORA);
   pair(27.78, .126, .364, .107, 'glitter', ROSE, IRIS);
-  pair(29.49, .248, .268, .223, 'spiral', SUNSET, BLUE);
+  shell(29.37, .5, .278, .239, 'spiral', AURORA);
 
-  // 子母礼花在圆周上二次开花，再沿弧线反向追逐。
-  shell(32.57, .5, .277, .27, 'bouquet', GOLD);
-  pair(34.52, .193, .224, .175, 'saturn', JADE, IRIS);
-  chase(35.67, true);
-  shell(37.28, .5, .282, .27, 'glitter', SILVER);
-  pair(38.79, .219, .269, .182, 'crystal', BLUE, IRIS);
+  // 蓝银长枝交叉后，碎金在高处接力，水面撑起一整座红金穹顶。
+  pair(31.94, .367, .356, .232, 'palm', COBALT, SILVER);
+  shell(33.18, .5, .162, .134, 'chrysanthemum', BLOSSOM);
+  pair(34.48, .175, .255, .159, 'crackle', GOLD, GOLD);
+  pair(36.84, .152, .177, .135, 'peony', ROSE, IRIS);
+  shell(38.46, .5, .215, .174, 'glitter', SILVER);
   shell(40.38, .5, .28, .263, 'heart', ROSE);
   pair(41.74, .175, .328, .149, 'peony', SUNSET, GOLD);
   pair(43.19, .255, .269, .213, 'bouquet', BLUE, ROSE);
@@ -85,17 +98,27 @@ function score() {
   // 银杏叶的叶脉从同一个叶柄向外舒展，随后的金柳落进第二道瀑布。
   shell(45.74, .5, .28, .273, 'ginkgo', GOLD);
   pair(46.96, .127, .323, .128, 'glitter', JADE, GOLD);
-  pair(48.63, .223, .249, .22, 'willow', GOLD, SUNSET);
-  shell(49.98, .5, .269, .245, 'spiral', ROSE);
+  shell(48.21, .5, .238, .296, 'brocade', GOLD);
+  pair(50.3, .146, .27, .126, 'crackle', SUNSET, GOLD);
   pair(52.67, .204, .205, .173, 'flower', BLUE, ROSE);
   shell(55.2, .5, .382, .123, 'saturn', AURORA);
-  pair(57.32, .195, .382, .131, 'glitter', SILVER, GOLD);
+  pair(57.32, .195, .382, .131, 'crossette', SILVER, GOLD);
 
-  // 收尾先从两岸向中央合拢，最后只留金色的长尾。
-  pair(58.98, .205, .257, .19, 'spiral', IRIS, JADE);
-  shell(60.52, .5, .276, .265, 'bouquet', SUNSET);
-  pair(61.91, .156, .314, .164, 'peony', BLUE, ROSE);
-  shell(62.84, .5, .243, .293, 'willow', GOLD);
+  // 银羽之间一高一低两朵彩菊，随后两侧金冠同时垂到水面。
+  shell(59.56, .5, .179, .165, 'chrysanthemum', BLOSSOM);
+  shell(60.11, .5, .39, .142, 'chrysanthemum', BLUE);
+  pair(61.91, .156, .314, .145, 'peony', BLUE, ROSE);
+  pair(63.35, .243, .239, .223, 'brocade', GOLD, GOLD);
+  shell(65.94, .5, .188, .156, 'bouquet', SUNSET);
+  chase(68.02, true);
+
+  // 压轴的多层齐放错开高度，最后七秒不再发射，让金雨自己落尽。
+  shell(70.84, .5, .162, .136, 'crackle', GOLD);
+  pair(71.83, .166, .231, .151, 'chrysanthemum', COBALT, BLOSSOM);
+  shell(73.21, .5, .267, .261, 'crossette', SUNSET);
+  pair(74.69, .182, .252, .17, 'chrysanthemum', GOLD, GOLD);
+  pair(75.58, .306, .163, .135, 'crackle', GOLD, GOLD);
+  shell(76.11, .5, .23, .31, 'brocade', GOLD);
   return shells;
 }
 
@@ -277,30 +300,6 @@ function samplePortrait(image) {
   return { mask, dots };
 }
 
-// 从双人图本身取出朝向天空的轮廓。只在烟花换色时给这道边光着色。
-function makeWatchers(image) {
-  const rim = document.createElement('canvas');
-  rim.width = image.naturalWidth;
-  rim.height = image.naturalHeight;
-  const brush = rim.getContext('2d');
-  brush.drawImage(image, 0, 0);
-  brush.globalCompositeOperation = 'destination-out';
-  brush.drawImage(image, 0, rim.height * .012);
-  brush.globalCompositeOperation = 'source-in';
-  let tint;
-  return {
-    image,
-    rim(color) {
-      if (color !== tint) {
-        tint = color;
-        brush.fillStyle = color;
-        brush.fillRect(0, 0, rim.width, rim.height);
-      }
-      return rim;
-    },
-  };
-}
-
 function makeLight(color, haze) {
   const sprite = document.createElement('canvas');
   sprite.width = sprite.height = haze ? 128 : 32;
@@ -324,16 +323,19 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
   const wish = makeWish(WISH);
   const year = makeWish(YEAR);
   let portrait;
-  let watchers;
+  const watchers = scene.querySelector('.new-year-watchers');
+  const field = scene.querySelector('#new-year-field');
+  const lawn = field.getContext('2d');
+  const mirror = document.createElement('canvas');
+  const reflection = mirror.getContext('2d');
   let outfit;
-  let seatedAt = 0;
   const stars = Array.from({ length: 170 }, () => ({
     x: Math.random(), y: rand(.01, .5), phase: rand(0, TAU), size: rand(.45, 1.45),
   }));
   const streams = Array.from({ length: 128 }, () => ({
     phase: Math.random(), flight: rand(1.23, 1.66), reach: rand(.68, 1), size: rand(.74, 1.32),
   }));
-  let width, height, scale, stacked, shells;
+  let width, height, scale, stacked, shells, trails;
   let elapsed = 0;
   let frameId = 0;
   let playing = false;
@@ -360,18 +362,22 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     }
     load('happy', 'idle', image => { portrait = samplePortrait(image); });
     load('fireworks', selected && 'fireworks', image => {
-      if (!watchers) seatedAt = elapsed;
-      watchers = makeWatchers(image);
+      image.alt = '';
+      watchers.replaceChildren(image);
       if (playing) frame.classList.add('has-watchers');
     });
   }
 
-  function light(x, y, r, color, alpha, haze = false, ry = r) {
-    if (alpha < .012) return;
+  function sprite(color, haze) {
     const key = haze ? color + 'h' : color;
     if (!sprites.has(key)) sprites.set(key, makeLight(color, haze));
+    return sprites.get(key);
+  }
+
+  function light(x, y, r, color, alpha, haze = false, ry = r) {
+    if (alpha < .012) return;
     ctx.globalAlpha = Math.min(1, alpha);
-    ctx.drawImage(sprites.get(key), x - r, y - ry, 2 * r, 2 * ry);
+    ctx.drawImage(sprite(color, haze), x - r, y - ry, 2 * r, 2 * ry);
   }
 
   function glint(x, y, size, color, alpha) {
@@ -398,8 +404,9 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
   }
 
   // 河岸的扇形彗星由内向外依次升起，尾焰在抛物线上渐次熄灭。
-  function fan(age, colors) {
+  function fan(age, colors, reflect) {
     if (age < 0 || age > 1.6) return;
+    for (const origin of [.234, .766]) reflect(width * origin, colors[1], .8 * Math.sin(age / 1.6 * Math.PI));
     for (let i = -4; i <= 4; i++) {
       const t = age - Math.abs(i) * .075;
       if (t < 0 || t > 1.3) continue;
@@ -520,6 +527,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     light(x, y, radius * .74, colors[2], flash * .68, true);
     light(x, height * .49, radius * 1.45, colors[0], .21 * Math.exp(-age * 1.9), true);
     glint(x, y, radius * .37, colors[1], flash);
+    if (TRAIL_LIFE[shape]) return trails.burst(shell, age, x, y, radius);
     if (shape === 'spiral') return spiral(age, x, y, radius, colors);
     if (shape === 'bouquet') satellites(age, x, y, radius, colors);
     shell.sparks ??= makeSparks(shape, colors);
@@ -667,57 +675,87 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     }
   }
 
-  function drawWatchers(time, flash) {
-    if (!watchers) return;
-    const fade = still ? 1 : ease(clamp(Math.min(time - seatedAt, time - .36, DURATION - time - .36) / .62));
+  // 只取刚画好的天空，倒置后按水深分条折射。水纹越靠近岸边越宽，
+  // 人物和地面不参与采样，冰封季节也能看到夜空的反光。
+  function drawMirror(time) {
+    const fade = ease(clamp((Math.min(time, DURATION - time) - .97) * 3));
     if (!fade) return;
-    // 落座点固定在可见草坪，窄屏横向滑动或转屏也能看见两个人和指尖。
-    const size = Math.min(height * .34, width * .68);
-    const cx = width * .5;
-    const x = cx - size / 2;
-    const y = height * .97 - size;
-    const ground = y + size * .93;
-    const pulse = flash ? clamp(flash.strength / 1.55) : 0;
+    reflection.drawImage(canvas, 0, 0, canvas.width, canvas.height * SHORE,
+      0, 0, mirror.width, mirror.height);
+    const top = height * SHORE;
+    const depth = height * .075;
+    const rows = mirror.height;
+    const stripe = depth / rows;
     ctx.save();
-    if (flash) {
-      const cast = cx + (flash.x - .5) * size * .82;
-      light(cast, ground - size * .14, size * 1.06, flash.color, fade * pulse * .22, true, size * .3);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    light(cx, ground, size * .68, '#020719', fade * .96, true, size * .125);
-    ctx.globalAlpha = fade;
-    ctx.drawImage(watchers.image, x, y, size, size);
-    if (flash) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = fade * pulse * .52;
-      ctx.drawImage(watchers.rim(flash.color), x, y, size, size);
-      light(x + size * .16, y + size * .07, size * .11, flash.color, fade * pulse * .18, true);
+    ctx.beginPath();
+    ctx.rect(0, top, width, depth);
+    ctx.clip();
+    for (let i = 0; i < rows; i++) {
+      const p = (i + .5) / rows;
+      const wave = Math.sin(i * 1.72 + time * 2.28) + .55 * Math.sin(i * .47 - time * 3.1);
+      const ripple = Math.sin(i * 4.37 - time * 2.65);
+      const dx = (1.5 + 5.8 * p) * wave * scale;
+      const source = (rows - 1) * (1 - p) + ripple * (1 + p * 2.2);
+      const band = Math.max(0, Math.min(rows - 1, source));
+      ctx.globalAlpha = fade * (.52 + ripple * .2) * clamp((1 - p) * 7);
+      ctx.drawImage(mirror, 0, band, mirror.width, 1, dx, top + i * stripe, width, stripe + .24);
     }
     ctx.restore();
   }
 
+  function lightLandscape(lights, left, fullWidth) {
+    lawn.clearRect(0, 0, field.width, field.height);
+    // 各处的爆点独立照亮水岸。齐放时限制叠加曝光，保留不同花色和草地纹理。
+    const power = lights.reduce((total, item) => total + item.strength, 0);
+    const exposure = 3.6 / Math.max(3.6, power);
+    const radius = field.width * width / fullWidth;
+    for (const { x, color, strength } of lights) {
+      const glow = sprite(color, true);
+      const cx = x * field.width;
+      const intensity = strength * exposure;
+      const r = radius * (.39 + .13 * intensity);
+      lawn.globalAlpha = .42 * intensity;
+      lawn.drawImage(glow, cx - r, -.69 * field.height, r * 2, 1.91 * field.height);
+      lawn.globalAlpha = .21 * intensity;
+      lawn.drawImage(glow, cx - r * .58, -.34 * field.height, r * 1.16, .81 * field.height);
+      light(x * fullWidth - left, height * (SHORE + .037), width * .19, color,
+        .18 * intensity, true, height * .061);
+    }
+    if (!still) {
+      // 连发时最亮的几列光负责水面细波，较弱的余辉已画进整幅倒影。
+      if (lights.length > 5) {
+        lights.sort((a, b) => b.strength - a.strength);
+        lights.length = 5;
+      }
+      river?.setFireworkLights(lights);
+    }
+  }
+
   function draw(time) {
+    if (!width || !height) return;
     ctx.clearRect(0, 0, width, height);
     const lights = [];
-    let flash;
     const left = sceneScroll.scrollLeft;
     const fullWidth = Math.max(1, scene.clientWidth);
     function reflect(x, color, strength) {
       if (strength <= .025) return;
       lights.push({ x: (left + x) / fullWidth, color, strength });
-      if (!flash || strength > flash.strength) flash = { x: x / width, color, strength };
     }
     for (const star of stars) {
       const alpha = .42 + .28 * Math.cos(time * 1.7 + star.phase);
       light(star.x * width, star.y * height, star.size * 1.6 * scale, '#b8d7ff', alpha);
     }
-    for (const [at, colors] of FANS) fan(time - at, colors);
+    for (const [at, colors] of FANS) fan(time - at, colors, reflect);
+    for (const event of FOUNTAINS) {
+      const age = time - event.at;
+      if (age >= 0 && age < 5) trails.fountain(event, age, reflect);
+    }
     waterfall(time - 17.47, SILVER, false, reflect);
     waterfall(time - 53.38, GOLD, true, reflect);
     for (const shell of shells) {
       const age = time - shell.at;
       if (age < -.9) continue;
-      if (age > 3.2) {
+      if (age > shell.life) {
         shell.sparks = null;
         continue;
       }
@@ -733,11 +771,15 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
       rocket(age, launchX, x, y, shell.colors[1]);
       if (age < 0) continue;
       burst(shell, age, x, y, radius);
-      reflect(x, shell.colors[1], 1.55 * clamp(1 - age / 2.24));
+      const burn = clamp(1 - age / (TRAIL_LIFE[shell.shape] ?? 2.24));
+      const intensity = shell.shape === 'brocade' ? 1.24 * burn ** .72 : .93 * burn;
+      reflect(x, shell.colors[1], intensity + .62 * Math.exp(-age * 3));
     }
     drawGreeting(time);
-    drawWatchers(time, flash);
-    if (!still) river?.setFireworkLights(lights);
+    const greetingLight = clamp((time - WISH.at) * 2) * clamp(SCATTER_AT + 1 - time);
+    reflect(width * .5, GOLD[1], greetingLight * .84);
+    drawMirror(time);
+    lightLandscape(lights, left, fullWidth);
   }
 
   function resize() {
@@ -753,6 +795,14 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
+    // 水纹需要横向细节，草地只需低分辨率的柔光。
+    mirror.width = Math.min(960, Math.ceil(width * 1.25));
+    mirror.height = Math.min(84, Math.max(24, Math.ceil(height * .088)));
+    reflection.globalCompositeOperation = 'copy';
+    field.width = Math.min(640, Math.ceil(scene.clientWidth * .5));
+    field.height = Math.min(160, Math.ceil(height * .18));
+    lawn.globalCompositeOperation = 'lighter';
+    trails = createTrails({ ctx, width, shore: height * SHORE, scale, light, glint });
     draw(still ? 6.04 : elapsed);
   }
 
@@ -768,11 +818,12 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     scene.style.translate = '';
     canvas.hidden = true;
     canvas.width = canvas.height = 1;
+    mirror.width = mirror.height = field.width = field.height = 1;
     greeting.textContent = '';
     if (document.activeElement === skip) menu.focus({ preventScroll: true });
     skip.hidden = true;
     shells = null;
-    if (!watchers || !portrait) outfit = undefined;
+    if (!watchers.firstChild || !portrait) outfit = undefined;
   }
 
   function tick(now) {
@@ -798,7 +849,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     if (isPaused()) return;
     if (canvas.hidden) {
       frame.classList.add('new-year-show');
-      frame.classList.toggle('has-watchers', Boolean(watchers));
+      frame.classList.toggle('has-watchers', Boolean(watchers.firstChild));
       canvas.style.opacity = still ? 1 : 0;
       if (still) scene.style.translate = '0 ' + SKY_LIFT * 100 + '%';
       canvas.hidden = skip.hidden = false;
@@ -814,7 +865,9 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     still = reducedMotion.matches;
     shells = score();
     elapsed = 0;
-    seatedAt = 0;
+    // 首次入院默认在中央草坪。重播时在当前视野落座，此后随草坪一起平移。
+    const center = (sceneScroll.scrollLeft + frame.clientWidth / 2) / Math.max(1, scene.clientWidth);
+    watchers.style.left = replay ? clamp(center) * 100 + '%' : '';
     dress();
     syncPause();
     if (replay) skip.focus({ preventScroll: true });

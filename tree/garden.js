@@ -118,7 +118,7 @@ try {
 async function playNewYear(replay = false) {
   // 整场演出只在元旦加载。慢网下模块返回时，服务器可能已把日期校准到次日。
   try {
-    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.2.0');
+    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.3.0');
     if (newYearEntry.hidden) return;
     newYearShow ??= createNewYearShow({
       scene, sceneScroll, river, reducedMotion,
@@ -1209,6 +1209,7 @@ function showRustleWord(event) {
 }
 
 function isTreeAt(clientX, clientY) {
+  if (scene.closest('.new-year-show')) return false;
   const tree = canvas.getBoundingClientRect();
   const x = (clientX - tree.left) / tree.width;
   const y = (clientY - tree.top) / tree.height;
