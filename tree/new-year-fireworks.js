@@ -1,5 +1,5 @@
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
-import { shashaImage } from './shasha-art.js?v=1.1.1';
+import { shashaImage } from './shasha-art.js?v=1.2.0';
 
 const TAU = Math.PI * 2;
 const DURATION = 66;
@@ -277,6 +277,30 @@ function samplePortrait(image) {
   return { mask, dots };
 }
 
+// 从双人图本身取出朝向天空的轮廓。只在烟花换色时给这道边光着色。
+function makeWatchers(image) {
+  const rim = document.createElement('canvas');
+  rim.width = image.naturalWidth;
+  rim.height = image.naturalHeight;
+  const brush = rim.getContext('2d');
+  brush.drawImage(image, 0, 0);
+  brush.globalCompositeOperation = 'destination-out';
+  brush.drawImage(image, 0, rim.height * .012);
+  brush.globalCompositeOperation = 'source-in';
+  let tint;
+  return {
+    image,
+    rim(color) {
+      if (color !== tint) {
+        tint = color;
+        brush.fillStyle = color;
+        brush.fillRect(0, 0, rim.width, rim.height);
+      }
+      return rim;
+    },
+  };
+}
+
 function makeLight(color, haze) {
   const sprite = document.createElement('canvas');
   sprite.width = sprite.height = haze ? 128 : 32;
@@ -300,7 +324,9 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
   const wish = makeWish(WISH);
   const year = makeWish(YEAR);
   let portrait;
-  let portraitImage;
+  let watchers;
+  let outfit;
+  let seatedAt = 0;
   const stars = Array.from({ length: 170 }, () => ({
     x: Math.random(), y: rand(.01, .5), phase: rand(0, TAU), size: rand(.45, 1.45),
   }));
@@ -313,21 +339,31 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
   let playing = false;
   let still = false;
 
-  function loadPortrait() {
-    const source = shashaImage('happy', getShashaOutfit());
-    if (portraitImage?.src === source && portrait) return;
-    const image = new Image();
-    portraitImage = image;
-    image.onload = () => {
-      if (image !== portraitImage) return;
-      portrait = samplePortrait(image);
-      if (playing && still) resize();
-    };
-    image.onerror = () => {
-      image.onerror = null;
-      image.src = shashaImage('idle');
-    };
-    image.src = source;
+  function dress() {
+    if (!playing) return;
+    const selected = getShashaOutfit() ?? '';
+    if (selected === outfit) return;
+    outfit = selected;
+    // 共享装扮可能晚于开场到达。旧请求不能覆盖刚换好的衣服。
+    function load(action, fallback, ready) {
+      const image = new Image();
+      image.onload = () => {
+        if (selected !== outfit) return;
+        ready(image);
+        if (playing && still) resize();
+      };
+      if (fallback) image.onerror = () => {
+        image.onerror = null;
+        if (selected === outfit) image.src = shashaImage(fallback);
+      };
+      image.src = shashaImage(action, selected);
+    }
+    load('happy', 'idle', image => { portrait = samplePortrait(image); });
+    load('fireworks', selected && 'fireworks', image => {
+      if (!watchers) seatedAt = elapsed;
+      watchers = makeWatchers(image);
+      if (playing) frame.classList.add('has-watchers');
+    });
   }
 
   function light(x, y, r, color, alpha, haze = false, ry = r) {
@@ -626,17 +662,50 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
       drawWord(year, time, center + unit * .147, y, unit * .222);
     }
     if (time >= YEAR.at && !greeting.textContent) {
-      greeting.textContent = wish.text + '。' + year.text + ' 和沙沙的笑脸在夜空中亮起。';
+      greeting.textContent = wish.text + '。' + year.text + ' 和沙沙的笑脸在夜空中亮起。'
+        + '柳随风和沙沙背对镜头坐在草坪上，他抬手指向烟花，沙沙靠在他肩上。';
     }
+  }
+
+  function drawWatchers(time, flash) {
+    if (!watchers) return;
+    const fade = still ? 1 : ease(clamp(Math.min(time - seatedAt, time - .36, DURATION - time - .36) / .62));
+    if (!fade) return;
+    // 落座点固定在可见草坪，窄屏横向滑动或转屏也能看见两个人和指尖。
+    const size = Math.min(height * .34, width * .68);
+    const cx = width * .5;
+    const x = cx - size / 2;
+    const y = height * .97 - size;
+    const ground = y + size * .93;
+    const pulse = flash ? clamp(flash.strength / 1.55) : 0;
+    ctx.save();
+    if (flash) {
+      const cast = cx + (flash.x - .5) * size * .82;
+      light(cast, ground - size * .14, size * 1.06, flash.color, fade * pulse * .22, true, size * .3);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    light(cx, ground, size * .68, '#020719', fade * .96, true, size * .125);
+    ctx.globalAlpha = fade;
+    ctx.drawImage(watchers.image, x, y, size, size);
+    if (flash) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = fade * pulse * .52;
+      ctx.drawImage(watchers.rim(flash.color), x, y, size, size);
+      light(x + size * .16, y + size * .07, size * .11, flash.color, fade * pulse * .18, true);
+    }
+    ctx.restore();
   }
 
   function draw(time) {
     ctx.clearRect(0, 0, width, height);
     const lights = [];
+    let flash;
     const left = sceneScroll.scrollLeft;
     const fullWidth = Math.max(1, scene.clientWidth);
     function reflect(x, color, strength) {
-      if (strength > .025) lights.push({ x: (left + x) / fullWidth, color, strength });
+      if (strength <= .025) return;
+      lights.push({ x: (left + x) / fullWidth, color, strength });
+      if (!flash || strength > flash.strength) flash = { x: x / width, color, strength };
     }
     for (const star of stars) {
       const alpha = .42 + .28 * Math.cos(time * 1.7 + star.phase);
@@ -667,6 +736,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
       reflect(x, shell.colors[1], 1.55 * clamp(1 - age / 2.24));
     }
     drawGreeting(time);
+    drawWatchers(time, flash);
     if (!still) river?.setFireworkLights(lights);
   }
 
@@ -694,7 +764,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     frameId = 0;
     sizes.disconnect();
     river?.setFireworkLights([]);
-    frame.classList.remove('new-year-show');
+    frame.classList.remove('new-year-show', 'has-watchers');
     scene.style.translate = '';
     canvas.hidden = true;
     canvas.width = canvas.height = 1;
@@ -702,6 +772,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     if (document.activeElement === skip) menu.focus({ preventScroll: true });
     skip.hidden = true;
     shells = null;
+    if (!watchers || !portrait) outfit = undefined;
   }
 
   function tick(now) {
@@ -727,6 +798,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     if (isPaused()) return;
     if (canvas.hidden) {
       frame.classList.add('new-year-show');
+      frame.classList.toggle('has-watchers', Boolean(watchers));
       canvas.style.opacity = still ? 1 : 0;
       if (still) scene.style.translate = '0 ' + SKY_LIFT * 100 + '%';
       canvas.hidden = skip.hidden = false;
@@ -742,7 +814,8 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     still = reducedMotion.matches;
     shells = score();
     elapsed = 0;
-    loadPortrait();
+    seatedAt = 0;
+    dress();
     syncPause();
     if (replay) skip.focus({ preventScroll: true });
   }
@@ -754,5 +827,5 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
   document.addEventListener('garden:pause', syncPause);
   reducedMotion.addEventListener('change', stop);
   window.addEventListener('pagehide', stop);
-  return { play, stop };
+  return { play, stop, dress };
 }

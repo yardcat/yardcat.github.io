@@ -1,3 +1,4 @@
+const PAIR_ART = { kiss: 'kiss', guardCall: 'call', fireworks: 'fireworks' };
 const ORIGINAL_ART = {
   dance: './shasha-frames/dance.webp?v=3',
   sing: './shasha-frames/sing.webp?v=3',
@@ -22,9 +23,9 @@ export function shashaOutfit(id) {
 
 export function shashaImage(action, outfit = '') {
   const current = shashaOutfit(outfit);
-  // 整点告别只取一张小图，双人动作图集留到使用呼唤道具时再加载。
-  if (action === 'kiss' || action === 'guardCall') {
-    const id = action === 'kiss' ? 'kiss' : 'call';
+  // 告别、呼唤与元旦观景各自按需加载对应装扮的双人图。
+  const id = PAIR_ART[action];
+  if (id) {
     return new URL(`./visitors/guard-${id}${current ? '-hanfu' : ''}.webp?v=1`, import.meta.url).href;
   }
   const path = current

@@ -38,7 +38,8 @@
 #new-year-skip::after { content: ''; position: absolute; inset: -.4rem; }
 #new-year-skip:hover { color: #fff; border-color: #ffebd8a1; }
 .new-year-show :is(.welcome-banner, .barrage-layer, .weather-badge, .weather-sound, .game-hud, .item-pouch, .beast-alert, .rain-lens),
-.new-year-show :is(.critter-bubble, .liu-greeting, .visitor-speech) {
+.new-year-show :is(.critter-bubble, .liu-greeting, .visitor-speech),
+.new-year-show.has-watchers :is(.yard-stone-path, .shasha-walker, .shasha-stage, #swing-rider, .yard-liu-guard, .liu-duet, .visitor[data-guest="liu-suifeng"]) {
   visibility: hidden;
 }
 .new-year-show .scene-scroll { display: block; overflow: clip; border-radius: 1.9rem; background: #090f29; }
@@ -46,6 +47,7 @@
 @media (max-width: 800px), (max-width: 950px) and (pointer: coarse) {
   #new-year-sky, .new-year-show .scene-scroll { border-radius: 0; }
   .new-year-show .scene-scroll { overflow: auto hidden; }
+  .garden-layout:has(.new-year-show) .garden-actions { visibility: hidden; }
 }
 @media (min-width: 801px) and (max-width: 1024px), (max-height: 480px) {
   #new-year-skip span { display: none; }
