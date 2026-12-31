@@ -68,7 +68,6 @@
     const drafts = team.map((h, i) => preview ? CM.recommend(CM.heroes[h.index], totalPoints(i), h.plan, [], preferred[i]) : h.learned.slice());
     const history = team.map(() => []);
     const goals = ['清群与连锁', '会心与破甲', '护身与控场', '逐点修行'];
-    const synById = Object.fromEntries(CM.synergyCatalog.map(item => [item.id, item]));
     const gemById = Object.fromEntries(CM.starGemCatalog.map(item => [item.id, item]));
     let zoom = 1, cx = 0, cy = 0;
     const hero = () => CM.heroes[team[slot].index];
@@ -176,14 +175,13 @@
       }).join('');
       svg.innerHTML = constellationBackdrop(h) + ksHalo + lines + stars;
 
-      const p = CM.attributes(h, seen, member.level, member.weaponLevel || 0, member.weaponPath ?? -1, member.weaponSubPath ?? -1, member.gear || null, run.s.martials || null, run.s.adventureMods || null, keystones[slot], team.length, run.synergies, gemDrafts[slot], run.s.relics);
+      const p = CM.attributes(h, seen, member.level, member.weaponLevel || 0, member.weaponPath ?? -1, member.weaponSubPath ?? -1, member.gear || null, run.s.martials || null, run.s.adventureMods || null, keystones[slot], team.length, gemDrafts[slot], run.s.relics);
       const pathsHtml = core.map(n => `<button data-focus="${n.id}" class="${seen.includes(n.id) ? 'lit' : ''}">${seen.includes(n.id) ? '✓' : ''}${n.name}</button>`).join(' → ');
       const targetHtml = projected.length ? `<button class="next-node" data-focus="${milestone.id}">再升 ${cost} 级 · ${toSeven ? h.branches[branch].name+'七星' : milestone.name}</button>` : '';
       const keystoneBtns = CM.keystoneCatalog.map(k => {
         const picked = keystones[slot] === k.id;
-        const tagsTxt = k.tags.map(tid => synById[tid]?.short || '').join('/');
         return `<button class="ks-btn${picked ? ' active' : ''}" data-keystone="${k.id}" style="--ks:${k.color}" title="${k.tip}">
-          <b>${k.name}</b><small>${tagsTxt}</small></button>`;
+          <b>${k.name}</b></button>`;
       }).join('');
       const keystoneBox = `<section class="keystone-box" aria-label="天星命格">
         <div class="row spread"><strong class="ks-head">天星命格 (8选1 · 改写规则)</strong><small>${seen.length >= CM.KEYSTONE_MIN_POINTS ? (ksObj ? '✦ ' + ksObj.name + '已生效' : '可免费择一激活') : `点亮 ${CM.KEYSTONE_MIN_POINTS} 星生效 (${seen.length}/${CM.KEYSTONE_MIN_POINTS})`}</small></div>
@@ -212,9 +210,8 @@
         }
         if (stars < CM.CHAIN.stars) parts.push('补 '+(CM.CHAIN.stars-stars)+' 星');
         const ready = !parts.length;
-        const tagPills = (style.tags || []).map(tid => synById[tid] ? `<span class="syn-mini" style="--sc:${synById[tid].color}">${synById[tid].short}</span>` : '').join('');
         return `<article class="school-path${active ? ' active' : ''}" style="--route:${colors[h.nodes[style.node].branch]}">
-          <div class="row spread"><div><strong>${art.wake.name}</strong> ${tagPills}</div><small>${active ? '当前招式' : lit ? '已习得' : `需 ${left} 点`}</small></div>
+          <div class="row spread"><div><strong>${art.wake.name}</strong></div><small>${active ? '当前招式' : lit ? '已习得' : `需 ${left} 点`}</small></div>
           ${CM.routeKeys(art,preview ? null : member,false)}
           <div class="route-track${ready?' full':''}"><div aria-hidden="true">${Array.from({length:CM.CHAIN.stars},(_,i)=>`<i class="${i<stars?'on':''}"></i>`).join('')}</div>
             <small>${preview ? '试配 · ' : ''}${ready ? (preview ? '本脉已有七星' : '七星斩已成型') : '还需 '+parts.join('、')}</small></div>
@@ -228,9 +225,8 @@
       const branchBar = h.branches.map((b, i) => {
         const cnt = seen.filter(n => h.nodes[n].branch === i).length;
         const meta = h.branchMeta?.[i];
-        const syn = meta ? synById[meta.tag] : null;
-        const tip = meta ? `${b.name}脉 (${cnt}星)\n4星共鸣：${meta.t4}\n5星流派：计入【${syn?.name}】羁绊 +1\n7星共鸣：${meta.t7}` : '';
-        return `<button data-focus="${i * 10 + 9}" style="--branch:${colors[i]}" title="${tip}">${b.name} ${cnt}${cnt >= 7 ? '★★' : cnt >= 4 ? '★' : ''}<small>${syn ? syn.short : ''}</small></button>`;
+        const tip = meta ? `${b.name}脉 (${cnt}星)\n4星共鸣：${meta.t4}\n7星共鸣：${meta.t7}` : '';
+        return `<button data-focus="${i * 10 + 9}" style="--branch:${colors[i]}" title="${tip}">${b.name} ${cnt}${cnt >= 7 ? '★★' : cnt >= 4 ? '★' : ''}</button>`;
       }).join('');
       const inNode = h.schoolStyles.find(style => style.node === selected);
       const actionText = valid ? bought ? '退回 1 点' : `投入 ${steps.length} 点` : bought ? '请先退回相连支路' : `还差 ${next.length - total} 点`;
@@ -241,10 +237,8 @@
         : `<span class="insight-max">已达顿悟上限 (+${CM.MAX_EXTRA_INSIGHT})</span>`) : '';
       const selBranchMeta = node.id && node.branch >= 0 ? h.branchMeta?.[node.branch] : null;
       const selBranchCnt = selBranchMeta ? seen.filter(n => h.nodes[n].branch === node.branch).length : 0;
-      const selBranchSyn = selBranchMeta ? synById[selBranchMeta.tag] : null;
       const branchBonusBox = selBranchMeta ? `<div class="branch-mile">
         <span class="${selBranchCnt >= 4 ? 'on' : ''}">${selBranchCnt >= 4 ? '✓' : '○'} 4星 · ${selBranchMeta.t4}</span>
-        <span class="${selBranchCnt >= 5 ? 'on' : ''}">${selBranchCnt >= 5 ? '✓' : '○'} 5星 · 计入【${selBranchSyn?.name}】羁绊</span>
         <span class="${selBranchCnt >= 7 ? 'on' : ''}">${selBranchCnt >= 7 ? '✓' : '○'} 7星 · ${selBranchMeta.t7}</span>
         <span class="${selBranchCnt >= CM.CHAIN.stars && used && h.nodes[used.node].branch===node.branch ? 'on' : ''}">主修七星 · 觉醒刷新连招</span>
       </div>` : '';

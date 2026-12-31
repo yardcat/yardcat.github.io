@@ -470,12 +470,13 @@
         }
       } else if (i === 1) {
         const len = staffTip(tier);
-        const metal = tier >= 2 ? accent : '#b98241';
-        d(`M-30 -4H${len - 4}Q${len} -4 ${len} 0Q${len} 4 ${len - 4} 4H-30Q-34 4 -34 0Q-34 -4 -30 -4Z`, '#b76c31', ink, 2.8);
-        line(-28, -1.3, len - 5, -1.3, '#ffd289', 1.7);
+        const metal = tier >= 2 ? accent : '#53626d';
+        d(`M-30 -4H${len - 4}Q${len} -4 ${len} 0Q${len} 4 ${len - 4} 4H-30Q-34 4 -34 0Q-34 -4 -30 -4Z`, '#83949f', '#364149', 2.8);
+        line(-28, -1.5, len - 5, -1.5, '#d4e1e7', 1.6);
+        line(-28, 2.1, len - 5, 2.1, '#5b6b76', 1.25);
         for (const x of [-29, len - 11]) {
-          d(`M${x} -4H${x + 6}V4H${x}Z`, metal, ink, 1.4);
-          line(x + 1.5, -2, x + 4.5, -2, subTint || '#fff1bd', 1.25);
+          d(`M${x} -4H${x + 6}V4H${x}Z`, metal, '#364149', 1.4);
+          line(x + 1.5, -2, x + 4.5, -2, subTint || '#c4d3da', 1.25);
         }
       } else if (i === 4) {
         const len = tier >= 3 ? 51 : tier >= 2 ? 48 : 45;

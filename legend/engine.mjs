@@ -69,9 +69,9 @@
       ],
     },
     shaolin: {
-      starter: '齐眉长棍',
+      starter: '齐眉铁棍',
       choices: [
-        { id:'vajra', name:'伏魔金刚棍', tag:'重装反震', tint:'#ffd154',
+        { id:'vajra', name:'伏魔金刚铁棍', tag:'重装反震', tint:'#ffd154',
           mods:{ health:22, guard:7, area:10 },
           tip:'禅意获取翻倍；护阵期间受击反震周围敌人，满禅意震波扩大 30%。' },
         { id:'dharma', name:'达摩震岳棍', tag:'破甲巨域', tint:'#ff9f4a',
@@ -140,221 +140,149 @@
     },
   };
 
-  const schoolStyle = (id, star, slot, name, skillName, tip, relicName, cost, relicTip, tags = []) => ({
-    id, star, slot, name, skillName, tip, tags, relic: { id: 'school_' + id, name: relicName, cost, tip: relicTip, tags },
+  const schoolStyle = (id, star, slot, name, skillName, tip, relicName, cost, relicTip) => ({
+    id, star, slot, name, skillName, tip, relic: { id: 'school_' + id, name: relicName, cost, tip: relicTip },
   });
   const schoolStyles = {
     wudang: [
       schoolStyle('frost_array','ice',1,'寒极剑牢','寒极阵','S 变为双连冰环剑牢，先吸聚边缘敌人再冻结；圈内敌人受普攻时自动弹射一道寒冰剑气给邻近敌人。',
-        '玄冰太极盘',120,'敌人在剑牢地脉内倒下时，地脉延长 0.6 秒并自动射出一柄寒冰追剑。',['barrage','plaguefire']),
+        '玄冰太极盘',120,'敌人在剑牢地脉内倒下时，地脉延长 0.6 秒并自动射出一柄寒冰追剑。'),
       schoolStyle('array_yin','swordMark',2,'剑牢归元','阵心两仪','先布剑牢，再用 D 从阵心引爆剑印，武当留在原地。附近没有剑牢时仍从身旁出招。',
-        '青磁阵枢',115,'阵心两仪把命中的普通兵牵向阵心，为下一次七截阵聚敌。',['spirit','barrage']),
+        '青磁阵枢',115,'阵心两仪把命中的普通兵牵向阵心，为下一次七截阵聚敌。'),
       schoolStyle('sword_return','ladder',2,'踏影回剑','回锋两仪','普通踏风留下 3.5 秒剑影。期间用 D 回到剑影，再从落点引爆剑印。',
-        '回声剑穗',115,'返剑途中掠过的敌人会被减速并刻上剑印，可以接着从原路追锋。',['assassin','thunder']),
+        '回声剑穗',115,'返剑途中掠过的敌人会被减速并刻上剑印，可以接着从原路追锋。'),
     ],
     shaolin: [
       schoolStyle('guardian_bell','rebound',1,'护友金钟','指护金钟','S 可拖动选定队友，将护阵护盾给对方，少林自己仍会嘲讽附近敌人。',
-        '同心铜铃',125,'护盾目标相距 40 格内时，少林替其挡下第一记直击，并承受原威力的 65%。',['fortress']),
+        '同心铜铃',125,'护盾目标相距 40 格内时，少林替其挡下第一记直击，并承受原威力的 65%。'),
       schoolStyle('roar_route','quake',2,'推阵狮吼','开道狮吼','D 改为向选定方向发出扇形狮吼，将普通敌人推远。先破甲仍可触发共振。',
-        '破阵梵铃',115,'被推出去的敌人会破甲 4 秒，神掌拍中时可以接出金莲。',['fortress','thunder']),
+        '破阵梵铃',115,'被推出去的敌人会破甲 4 秒，神掌拍中时可以接出金莲。'),
       schoolStyle('zen_charge','ferry',0,'步莲伏虎','踏禅伏虎','A 改为向前突进震地，同时触发破甲与禅意回血；击中精英或首领返还一半调息。',
-        '渡江禅珠',120,'踏风或踏禅在起点与终点间留下 3 秒佛光禅链，灼伤减速触碰的敌军并治疗链中队友。',['assassin','fortress']),
+        '渡江禅珠',120,'踏风或踏禅在起点与终点间留下 3 秒佛光禅链，灼伤减速触碰的敌军并治疗链中队友。'),
     ],
     tang: [
       schoolStyle('carry_mist','virulent',2,'借轮移雾','移雾飞轮','拖动 D 选折返点。飞轮去程掠过自己的毒雾，折返时把雾带到那里，方便再用透骨或暴雨引爆。',
-        '引风蝎匣',115,'搬走毒雾后，原地还留一团两跳即散的残雾，可分别封住两处入口。',['plaguefire']),
+        '引风蝎匣',115,'搬走毒雾后，原地还留一团两跳即散的残雾，可分别封住两处入口。'),
       schoolStyle('wheel_lance','fork',0,'借轮穿阵','借轮透骨','飞轮在场时，A 从飞轮当前位置按选定方向发射，可从侧后方贯穿敌阵。',
-        '回机轮轴',115,'接住飞轮后，折返点留机关 4 秒。下一发透骨仍可从那里起针，使用后机关消失。',['barrage','assassin']),
+        '回机轮轴',115,'接住飞轮后，折返点留机关 4 秒。下一发透骨仍可从那里起针，使用后机关消失。'),
       schoolStyle('mine_mist','veil',1,'影梭毒阵','连环毒雷','S 投出连环机关毒雾；每次踏风掠过自家毒雾都会立刻引爆一次毒雾脉冲并延长持续时间。',
-        '暴雨机括',120,'每座毒雾每次脉冲自动朝最靠近城门的 2 名敌人发射穿甲追踪毒针。',['siege','plaguefire']),
+        '暴雨机括',120,'每座毒雾每次脉冲自动朝最靠近城门的 2 名敌人发射穿甲追踪毒针。'),
     ],
     emei: [
       schoolStyle('moving_spring','lotus',2,'随行甘露','随行莲池','D 可指定一名队友，甘露莲池跟着他移动。独自守关时随自己移动。',
-        '双蒂莲坠',120,'对另一名队友使用莲心，可以把仍在场的随行莲池传给他。',['fortress','spirit']),
+        '双蒂莲坠',120,'对另一名队友使用莲心，可以把仍在场的随行莲池传给他。'),
       schoolStyle('petal_relay','petals',1,'接力飞花','传花莲心','S 仍治疗伤员，同时可选一处落花印引绽。起点每有一层印记，飞花就向附近敌人多传一跳，最多三跳。',
-        '落英珠',115,'飞花传至本来就有落花印的敌人时，会立即引绽。可先用拂花铺一条传花路线。',['barrage','thunder']),
+        '落英珠',115,'飞花传至本来就有落花印的敌人时，会立即引绽。可先用拂花铺一条传花路线。'),
       schoolStyle('karma_flurry','shelter',0,'红莲业火','业火拂花','A 化作三路金莲火瓣，命中为城灯添油并点燃敌人；溢出治疗自动转为业火莲弹轰击敌军！',
-        '净世琉璃莲',120,'每次触发【花绽】或溢出治疗时，有 50% 概率在敌群脚下额外盛开一朵微型金莲造成真伤。',['plaguefire','spirit']),
+        '净世琉璃莲',120,'每次触发【花绽】或溢出治疗时，有 50% 概率在敌群脚下额外盛开一朵微型金莲造成真伤。'),
     ],
     beggar: [
       schoolStyle('drunk_return','elude',2,'醉影折返','醉影步','D 换侧后，3 秒内可再按 D 回到起点。折返沿用第一次出招的调息。',
-        '醉仙双履',120,'折返时施展鬼影闪，短暂无敌，沿途扫出的棒风留下破绽，可接龙掌或天下无狗。',['assassin','thunder']),
+        '醉仙双履',120,'折返时施展鬼影闪，短暂无敌，沿途扫出的棒风留下破绽，可接龙掌或天下无狗。'),
       schoolStyle('dragon_spot','sweep',1,'擒龙布阵','抛龙擒拿','S 改为选择远处一个落点，将范围内普通敌人聚到那里。聚到两人仍刷新龙掌。',
-        '牵龙绳扣',120,'擒拿成功后，4 秒内下一记龙掌可以从聚敌点出手，朝任意方向把敌人推出去。',['fortress','spirit']),
+        '牵龙绳扣',120,'擒拿成功后，4 秒内下一记龙掌可以从聚敌点出手，朝任意方向把敌人推出去。'),
       schoolStyle('cyclone_rod','snare',0,'旋风打狗','回旋打狗','A 改为沿直线来回旋卷的青竹飞棒，把沿途普通兵拖向中点并挂破绽，命中 3 人叠 2 层醉意。',
-        '翠竹酒旗',120,'触发【行云流水】或醉意叠满时，自动向周围抛出 2 只燃火酒坛炸开酒火减速区。',['plaguefire','barrage']),
+        '翠竹酒旗',120,'触发【行云流水】或醉意叠满时，自动向周围抛出 2 只燃火酒坛炸开酒火减速区。'),
     ],
     spear: [
       schoolStyle('cross_wall','ember',1,'横烽守道','横烽火墙','S 在选定地点横铺一道火墙，减速穿过的普通兵。',
-        '并炉炬芯',120,'炎枪扫过横墙时，墙的两端各燃起一滩火海。',['plaguefire','siege']),
+        '并炉炬芯',120,'炎枪扫过横墙时，墙的两端各燃起一滩火海。'),
       schoolStyle('fuse_line','fury',2,'引火穿锋','穿锋引爆','D 改为可瞄的贯穿火线。引爆后，从最远的爆点把圣火接给前方一名未着火者。',
-        '烬火令箭',115,'接到圣火的人脚下留下焦土，经过焦土的敌兵也会被点燃。',['plaguefire','assassin']),
+        '烬火令箭',115,'接到圣火的人脚下留下焦土，经过焦土的敌兵也会被点燃。'),
       schoolStyle('flame_lance','cavalry',0,'踏焰冲枪','踏焰长突','A 变为顺枪锋突进的烈焰长冲并在身后留火径，冲过火墙或焦土立即刷新踏风并引发爆燃！',
-        '乾坤赤焰幡',120,'踏风或长突穿过敌人时将圣火传染给沿途全部目标，且每穿透 1 人回复 4 点真气。',['thunder','assassin']),
+        '乾坤赤焰幡',120,'踏风或长突穿过敌人时将圣火传染给沿途全部目标，且每穿透 1 人回复 4 点真气。'),
     ],
   };
-
-  // ========== 八大万象流派羁绊（2 件成型质变，4 件后期疯狂爆发） ==========
-  const synergyCatalog = [
-    { id:'barrage', name:'万剑弹幕', short:'弹幕', color:'#7ce8ff',
-      t2:2, t4:4,
-      desc2:'全队每累计 4 次普攻或技能命中，自动向近敌射出 1 道追踪星刃（120% 穿透威力）。',
-      desc4:'星刃命中后分裂为 2 道折返星刃，每次触发令全队攻速 +15%（可叠 3 层，持续 3 秒）。',
-      summary:'满屏飞剑、弹跳投射与高速分裂齐射流派' },
-    { id:'plaguefire', name:'瘟疫毒火', short:'毒火', color:'#ff8a4c',
-      t2:2, t4:4,
-      desc2:'剧毒与灼烧跳伤加快 30%，且持续毒火伤害可触发会心暴击！',
-      desc4:'带毒或燃烧的敌军倒下时引发【尸爆毒焰】，将异常传染给周围敌军并造成范围真伤！',
-      summary:'剧毒叠层、焦土焚烧与尸爆连锁传染流派' },
-    { id:'thunder', name:'雷霆极速', short:'雷霆', color:'#c4a0ff',
-      t2:2, t4:4,
-      desc2:'全队攻速 +12%、调息 -8%；暴击或施放技能时 35% 概率在目标头顶劈落连锁天雷！',
-      desc4:'每触发 4 次落雷，降下【九天劫雷】重劈场上血量最高敌军，并使全队小技能调息 -1.2 秒！',
-      summary:'极速攻速、超短冷却与天雷链电狂轰流派' },
-    { id:'fortress', name:'金钟反震', short:'铁壁', color:'#ffd166',
-      t2:2, t4:4,
-      desc2:'全队防御 +5、护盾上限提至 55%；护盾吸收伤害时将 120% 伤害反震给周围敌军！',
-      desc4:'每 5 秒为全队补充 10% 气血护盾，护盾存在期间全队威力 +22% 且受击减伤 18%！',
-      summary:'叠盾抗压、受击反震与不死铁壁城防流派' },
-    { id:'assassin', name:'极影刺杀', short:'刺杀', color:'#ff7ba9',
-      t2:2, t4:4,
-      desc2:'会心伤害倍率提升至 2.0 倍，且直接斩杀气血低于 20% 的普通兵与精英！',
-      desc4:'每次斩杀或破招立即刷新踏风、回复 18 点真气，并在目标位置斩出十字猩红剑气！',
-      summary:'超高暴击、残血秒杀与踏风残影收割流派' },
-    { id:'siege', name:'墨家机关', short:'机关', color:'#80e5b8',
-      t2:2, t4:4,
-      desc2:'所有城关工事频率与威力 +25%，并在关前自动部署一座旋转【墨家连弩傀儡】协同齐射！',
-      desc4:'工事命中叠加 4 秒破甲；每 12 秒全工事进入 5 秒【超载狂轰】（双倍射速 + 必爆火环）！',
-      summary:'自动炮台、拒马火海与工事超载阵地流派' },
-    { id:'wealth', name:'金银富甲', short:'富甲', color:'#ffe052',
-      t2:2, t4:4,
-      desc2:'击败掉银 +20%，刷装备、武功、奇遇与锻造花费降低 15%。',
-      desc4:'解锁【一掷千金】：每次施放技能额外向敌群抛射金镖暴雨（每存 100 两 +12% 伤害）！',
-      summary:'储备银两、降低开销，以金镖强化输出' },
-    { id:'spirit', name:'真气天罡', short:'天罡', color:'#6ef0e0',
-      t2:2, t4:4,
-      desc2:'全队基础回气 +30%，合招与绝技范围扩大 20%，绝技威力 +18%！',
-      desc4:'任意侠客施放绝技时，其余存活队友同步回复 22 点真气并绽放一次【共鸣星爆】！',
-      summary:'真气永动、四人绝技接力与双阵合招轰炸流派' },
-  ];
 
   // ========== 八枚星图「天星命格」（规则改写型大奇穴，4 点悟性即解锁，可免费切换） ==========
   const KEYSTONE_MIN_POINTS = 4;
   const keystoneCatalog = [
-    { id:'blood_asura', name:'血祭修罗', tag:'残血狂战', color:'#ff6b6b', tags:['assassin','fortress'],
-      tip:'放弃护盾（所有获盾转为 180% 等量修罗爆破真伤炸向四周）；每秒烧血 1.5%（不致死），每失 1% 血获 +1.2% 威力、+0.9% 攻速，击败回血翻倍！',
+    { id:'blood_asura', name:'血祭修罗', tag:'残血狂战', color:'#ff6b6b', tip:'放弃护盾（所有获盾转为 180% 等量修罗爆破真伤炸向四周）；每秒烧血 1.5%（不致死），每失 1% 血获 +1.2% 威力、+0.9% 攻速，击败回血翻倍！',
       tradeoff:'护盾转爆破 · 压血越残越狂' },
-    { id:'endless_qi', name:'气海无穷', tag:'无限技能', color:'#6ef0e0', tags:['spirit','thunder'],
-      tip:'普攻伤害降 40%，但全小技能调息额外 -28%，每次施放小技能额外回 14 点真气，绝技仅需 75 点真气即可施放！',
+    { id:'endless_qi', name:'气海无穷', tag:'无限技能', color:'#6ef0e0', tip:'普攻伤害降 40%，但全小技能调息额外 -28%，每次施放小技能额外回 14 点真气，绝技仅需 75 点真气即可施放！',
       tradeoff:'弃普攻 · 技能与绝技无缝连发' },
-    { id:'lone_master', name:'孤胆剑尊', tag:'独侠超神', color:'#ffd859', tags:['assassin','barrage'],
-      tip:'队内每少 1 人（相对 4 人），本侠客获 +28% 威力、+30% 气血、+15% 范围、+25% 回气；每 5 秒自动召出【孤影分身】协助齐射！',
+    { id:'lone_master', name:'孤胆剑尊', tag:'独侠超神', color:'#ffd859', tip:'队内每少 1 人（相对 4 人），本侠客获 +28% 威力、+30% 气血、+15% 范围、+25% 回气；每 5 秒自动召出【孤影分身】协助齐射！',
       tradeoff:'单人 / 双人精锐极限养猪流' },
-    { id:'iron_bastion', name:'以守代攻', tag:'重甲核爆', color:'#f2b35e', tags:['fortress','siege'],
-      tip:'基础威力降 20%，但防御值的 280% 直接加为额外威力；每次获盾或受击均向周围发射追踪金钟震弹，受击 50% 概率触发强力反震！',
+    { id:'iron_bastion', name:'以守代攻', tag:'重甲核爆', color:'#f2b35e', tip:'基础威力降 20%，但防御值的 280% 直接加为额外威力；每次获盾或受击均向周围发射追踪金钟震弹，受击 50% 概率触发强力反震！',
       tradeoff:'堆护甲与盾 · 挨打清全屏' },
-    { id:'phantom_step', name:'千影踏风', tag:'分身瞬影', color:'#b89eff', tags:['thunder','assassin'],
-      tip:'踏风冷却再降 32%，每次踏风在起点留下 4 秒【星影幻身】自动发射剑镖并在消失时自爆；每施放 3 次小技能自动刷新踏风！',
+    { id:'phantom_step', name:'千影踏风', tag:'分身瞬影', color:'#b89eff', tip:'踏风冷却再降 32%，每次踏风在起点留下 4 秒【星影幻身】自动发射剑镖并在消失时自爆；每施放 3 次小技能自动刷新踏风！',
       tradeoff:'满场分身齐射 · 无限闪现破招' },
-    { id:'element_fusion', name:'万象元素', tag:'聚变连锁', color:'#ff9654', tags:['plaguefire','barrage'],
-      tip:'异常状态相遇触发剧烈【元素聚变】：毒+火→蚀焰传染爆；冰/缓+雷/暴→三链碎冰雷；破甲+印记→碎魂真伤并回气！',
+    { id:'element_fusion', name:'万象元素', tag:'聚变连锁', color:'#ff9654', tip:'异常状态相遇触发剧烈【元素聚变】：毒+火→蚀焰传染爆；冰/缓+雷/暴→三链碎冰雷；破甲+印记→碎魂真伤并回气！',
       tradeoff:'混搭异常 · 全屏元素连锁聚变' },
-    { id:'gold_rain', name:'金镖散财', tag:'神豪弹幕', color:'#ffe052', tags:['wealth','barrage'],
-      tip:'每存 100 两银两额外获 +8% 威力（上限 +120%），每 3 次普攻自动向敌群撒出 3 枚穿刺金镖！商店/刷装/刷武功花费 +15%。',
+    { id:'gold_rain', name:'金镖散财', tag:'神豪弹幕', color:'#ffe052', tip:'每存 100 两银两额外获 +8% 威力（上限 +120%），每 3 次普攻自动向敌群撒出 3 枚穿刺金镖！商店/刷装/刷武功花费 +15%。',
       tradeoff:'以财压人 · 普攻撒金镖 · 花费略增' },
-    { id:'duo_master', name:'合招宗师', tag:'群侠连壁', color:'#ff9de2', tags:['spirit','thunder'],
-      tip:'全队跨派合招冷却缩短 35%、威力提升 45%；本侠客每次施放小技能有 40% 概率无视条件即刻引爆 1 次已凑齐的跨派合招！',
+    { id:'duo_master', name:'合招宗师', tag:'群侠连壁', color:'#ff9de2', tip:'全队跨派合招冷却缩短 35%、威力提升 45%；本侠客每次施放小技能有 40% 概率无视条件即刻引爆 1 次已凑齐的跨派合招！',
       tradeoff:'合招疾频核爆 · 技能连引群侠' },
   ];
 
-  // ========== 八颗星图「天星灵珠」（镶入星图任意支脉，随该脉点亮星数成长，5 星激活专属质变并计入流派羁绊） ==========
+  // ========== 八颗星图「天星灵珠」（镶入星图任意支脉，随该脉点亮星数成长，5 星激活专属效果） ==========
   const starGemCatalog = [
-    { id:'gem_fire',    name:'焚天赤珠', tag:'plaguefire', color:'#ff7d38', cost:155,
+    { id:'gem_fire',    name:'焚天赤珠', color:'#ff7d38', cost:155,
       perStar:{ power:4 }, perText:'每星威力 +4%、毒火持续伤 +12%',
       star5Tip:'所在支脉 ≥5 星：普攻必定点燃敌军 2 秒圣火！' },
-    { id:'gem_thunder', name:'天雷紫珠', tag:'thunder',    color:'#c4a0ff', cost:155,
+    { id:'gem_thunder', name:'天雷紫珠', color:'#c4a0ff', cost:155,
       perStar:{ speed:5, cdr:2 }, perText:'每星攻速 +5%、调息 -2%',
       star5Tip:'所在支脉 ≥5 星：会心暴击必定劈落 2 链穿透闪电！' },
-    { id:'gem_sword',   name:'万剑青珠', tag:'barrage',    color:'#7ce8ff', cost:155,
+    { id:'gem_sword',   name:'万剑青珠', color:'#7ce8ff', cost:155,
       perStar:{ reach:1.2, area:4 }, perText:'每星射程 +1.2、范围 +4%',
       star5Tip:'所在支脉 ≥5 星：施放小技能额外朝敌群射出 3 柄追踪星刃！' },
-    { id:'gem_shield',  name:'玄武金珠', tag:'fortress',   color:'#ffd166', cost:155,
+    { id:'gem_shield',  name:'玄武金珠', color:'#ffd166', cost:155,
       perStar:{ guard:2, health:5 }, perText:'每星防御 +2、气血 +5%',
       star5Tip:'所在支脉 ≥5 星：每 4 秒自动获得 14% 护盾并反震近敌！' },
-    { id:'gem_blade',   name:'断魂绯珠', tag:'assassin',   color:'#ff7ba9', cost:155,
+    { id:'gem_blade',   name:'断魂绯珠', color:'#ff7ba9', cost:155,
       perStar:{ crit:3, pierce:5 }, perText:'每星会心 +3%、穿透 +5%',
       star5Tip:'所在支脉 ≥5 星：对精英首领增伤 +35%，踏风后下次攻击必暴击！' },
-    { id:'gem_siege',   name:'天工翠珠', tag:'siege',      color:'#80e5b8', cost:155,
+    { id:'gem_siege',   name:'天工翠珠', color:'#80e5b8', cost:155,
       perStar:{ area:3, guard:1 }, perText:'每星范围 +3%、防御 +1、全队工事威力频率 +5%',
       star5Tip:'所在支脉 ≥5 星：每 3 次普攻召出 1 枚追踪神机火雷轰炸敌群！' },
-    { id:'gem_gold',    name:'聚宝黄珠', tag:'wealth',     color:'#ffe052', cost:155,
+    { id:'gem_gold',    name:'聚宝黄珠', color:'#ffe052', cost:155,
       perStar:{ power:3 }, perText:'每星威力 +3%、击败掉银 +3%',
       star5Tip:'所在支脉 ≥5 星：击败敌军 20% 概率向周围爆射 2 枚穿刺金镖！' },
-    { id:'gem_qi',      name:'混元苍珠', tag:'spirit',     color:'#6ef0e0', cost:155,
+    { id:'gem_qi',      name:'混元苍珠', color:'#6ef0e0', cost:155,
       perStar:{ spirit:8, force:9 }, perText:'每星回气 +8%、绝技威力 +9%',
       star5Tip:'所在支脉 ≥5 星：施放绝技额外返还 18 气并令全队小技能调息 -1 秒！' },
   ];
 
-  // ========== 六组「万象合流」双流派终极融合（任意配对的两大流派同时达到 ≥2 层共鸣即自动觉醒） ==========
-  const fusionCatalog = [
-    { id:'storm_blades',    name:'剑雷风暴', pair:['barrage','thunder'], color:'#96d4ff',
-      tip:'追踪星刃命中时 45% 概率在落点劈落穿透天雷并弹跳链电！' },
-    { id:'plague_siege',    name:'焚城毒焰', pair:['plaguefire','siege'], color:'#ff8e52',
-      tip:'城关工事与连弩傀儡命中必叠 2 层剧毒与 2 层圣火，30% 留下毒火焦土！' },
-    { id:'gold_assassin',   name:'暗金刺客', pair:['assassin','wealth'], color:'#ffcf6e',
-      tip:'会心或斩杀掠夺 2 两，全队每 3 秒一次。每存 200 两会心伤害 +12%（上限 +150%）。' },
-    { id:'aegis_spirit',    name:'圣盾天罡', pair:['fortress','spirit'], color:'#78f2de',
-      tip:'护盾吸收伤害的 50% 转化为全队真气；施放绝技瞬间为全队刷满 25% 气血护盾！' },
-    { id:'frostfire_lotus', name:'冰火剑莲', pair:['barrage','plaguefire'], color:'#ff9cd6',
-      tip:'星刃附带寒霜减速与圣火灼烧；命中带毒/火敌军炸开毒火剑花并扩散异常！' },
-    { id:'thunder_siege',   name:'神机轰雷', pair:['siege','thunder'], color:'#b8a4ff',
-      tip:'城关工事开火计入落雷计数且 35% 射出链电；墨家超载期间全场持续降落神雷！' },
-  ];
-
-  // 六派 18 条星图支脉对应的流派归属与 4星 / 7星共鸣加成
-  const branchSynergy = {
+  // 六派 18 条星图支脉的 4 星 / 7 星共鸣加成
+  const branchBonuses = {
     wudang: [
-      { tag:'plaguefire', m4:{ area:12, spirit:16 }, t4:'太极寒域 · 范围+12% 回气+16%', m7:{ power:16, cdr:8 }, t7:'无极生生 · 威力+16% 调息-8%' },
-      { tag:'barrage',    m4:{ crit:10, pierce:16 }, t4:'剑芒贯脉 · 会心+10% 穿透+16%', m7:{ power:20, hunt:18 }, t7:'人剑合一 · 威力+20% 猎杀+18%' },
-      { tag:'thunder',    m4:{ speed:16, haste:12 }, t4:'踏斗步罡 · 攻速+16% 踏风-12%', m7:{ cdr:10, crit:10 }, t7:'天罡疾星 · 调息-10% 会心+10%' },
+      { m4:{ area:12, spirit:16 }, t4:'太极寒域 · 范围+12% 回气+16%', m7:{ power:16, cdr:8 }, t7:'无极生生 · 威力+16% 调息-8%' },
+      { m4:{ crit:10, pierce:16 }, t4:'剑芒贯脉 · 会心+10% 穿透+16%', m7:{ power:20, hunt:18 }, t7:'人剑合一 · 威力+20% 猎杀+18%' },
+      { m4:{ speed:16, haste:12 }, t4:'踏斗步罡 · 攻速+16% 踏风-12%', m7:{ cdr:10, crit:10 }, t7:'天罡疾星 · 调息-10% 会心+10%' },
     ],
     shaolin: [
-      { tag:'fortress',   m4:{ guard:6, health:18 }, t4:'金刚护体 · 防御+6 气血+18%', m7:{ guard:8, heal:5 }, t7:'不坏罗汉 · 防御+8 回血+5/s' },
-      { tag:'thunder',    m4:{ area:16, pierce:18 }, t4:'梵音震荡 · 范围+16% 穿透+18%', m7:{ power:22, speed:14 }, t7:'怒目狮子 · 威力+22% 攻速+14%' },
-      { tag:'spirit',     m4:{ spirit:22, ward:18 }, t4:'渡厄禅心 · 回气+22% 补给+18', m7:{ cdr:10, health:18 }, t7:'慈悲佛海 · 调息-10% 气血+18%' },
+      { m4:{ guard:6, health:18 }, t4:'金刚护体 · 防御+6 气血+18%', m7:{ guard:8, heal:5 }, t7:'不坏罗汉 · 防御+8 回血+5/s' },
+      { m4:{ area:16, pierce:18 }, t4:'梵音震荡 · 范围+16% 穿透+18%', m7:{ power:22, speed:14 }, t7:'怒目狮子 · 威力+22% 攻速+14%' },
+      { m4:{ spirit:22, ward:18 }, t4:'渡厄禅心 · 回气+22% 补给+18', m7:{ cdr:10, health:18 }, t7:'慈悲佛海 · 调息-10% 气血+18%' },
     ],
     tang: [
-      { tag:'plaguefire', m4:{ power:14, area:14 }, t4:'五毒弥漫 · 威力+14% 范围+14%', m7:{ power:22, hunt:18 }, t7:'百蛊同悲 · 威力+22% 猎杀+18%' },
-      { tag:'barrage',    m4:{ speed:18, reach:4 }, t4:'千机连发 · 攻速+18% 射程+4', m7:{ crit:12, pierce:20 }, t7:'追魂暴雨 · 会心+12% 穿透+20%' },
-      { tag:'siege',      m4:{ haste:14, cdr:8 },   t4:'天罗地网 · 踏风-14% 调息-8%', m7:{ speed:18, dash:35 }, t7:'影杀机关 · 攻速+18% 踏风伤+35%' },
+      { m4:{ power:14, area:14 }, t4:'五毒弥漫 · 威力+14% 范围+14%', m7:{ power:22, hunt:18 }, t7:'百蛊同悲 · 威力+22% 猎杀+18%' },
+      { m4:{ speed:18, reach:4 }, t4:'千机连发 · 攻速+18% 射程+4', m7:{ crit:12, pierce:20 }, t7:'追魂暴雨 · 会心+12% 穿透+20%' },
+      { m4:{ haste:14, cdr:8 },   t4:'天罗地网 · 踏风-14% 调息-8%', m7:{ speed:18, dash:35 }, t7:'影杀机关 · 攻速+18% 踏风伤+35%' },
     ],
     emei: [
-      { tag:'fortress',   m4:{ health:18, heal:4 }, t4:'甘露滋养 · 气血+18% 回血+4/s', m7:{ guard:6, cdr:10 }, t7:'青莲常驻 · 防御+6 调息-10%' },
-      { tag:'barrage',    m4:{ speed:16, crit:8 },  t4:'飞花连舞 · 攻速+16% 会心+8%', m7:{ power:20, area:16 }, t7:'满天花雨 · 威力+20% 范围+16%' },
-      { tag:'spirit',     m4:{ spirit:24, force:25 }, t4:'佛光照夜 · 回气+24% 绝技+25%', m7:{ ward:25, power:16 }, t7:'长明普度 · 补给+25 威力+16%' },
+      { m4:{ health:18, heal:4 }, t4:'甘露滋养 · 气血+18% 回血+4/s', m7:{ guard:6, cdr:10 }, t7:'青莲常驻 · 防御+6 调息-10%' },
+      { m4:{ speed:16, crit:8 },  t4:'飞花连舞 · 攻速+16% 会心+8%', m7:{ power:20, area:16 }, t7:'满天花雨 · 威力+20% 范围+16%' },
+      { m4:{ spirit:24, force:25 }, t4:'佛光照夜 · 回气+24% 绝技+25%', m7:{ ward:25, power:16 }, t7:'长明普度 · 补给+25 威力+16%' },
     ],
     beggar: [
-      { tag:'assassin',   m4:{ stride:18, haste:14 }, t4:'醉影惊鸿 · 移速+18% 踏风-14%', m7:{ crit:14, leech:6 }, t7:'逍遥无双 · 会心+14% 吸生+6' },
-      { tag:'fortress',   m4:{ power:16, health:16 }, t4:'龙气护体 · 威力+16% 气血+16%', m7:{ area:20, pierce:20 }, t7:'亢龙有悔 · 范围+20% 穿透+20%' },
-      { tag:'plaguefire', m4:{ speed:16, cdr:8 },   t4:'棒影缠丝 · 攻速+16% 调息-8%', m7:{ power:20, hunt:20 }, t7:'天下无狗 · 威力+20% 猎杀+20%' },
+      { m4:{ stride:18, haste:14 }, t4:'醉影惊鸿 · 移速+18% 踏风-14%', m7:{ crit:14, leech:6 }, t7:'逍遥无双 · 会心+14% 吸生+6' },
+      { m4:{ power:16, health:16 }, t4:'龙气护体 · 威力+16% 气血+16%', m7:{ area:20, pierce:20 }, t7:'亢龙有悔 · 范围+20% 穿透+20%' },
+      { m4:{ speed:16, cdr:8 },   t4:'棒影缠丝 · 攻速+16% 调息-8%', m7:{ power:20, hunt:20 }, t7:'天下无狗 · 威力+20% 猎杀+20%' },
     ],
     spear: [
-      { tag:'plaguefire', m4:{ area:16, force:22 }, t4:'圣火延烧 · 范围+16% 绝技+22%', m7:{ power:22, spirit:20 }, t7:'焚天烈焰 · 威力+22% 回气+20%' },
-      { tag:'assassin',   m4:{ crit:12, hunt:18 },  t4:'怒火破军 · 会心+12% 猎杀+18%', m7:{ pierce:24, power:20 }, t7:'一枪定鼎 · 穿透+24% 威力+20%' },
-      { tag:'thunder',    m4:{ stride:16, dash:40 }, t4:'赤焰奔雷 · 移速+16% 踏风伤+40%', m7:{ haste:16, speed:18 }, t7:'乾坤疾锋 · 踏风-16% 攻速+18%' },
+      { m4:{ area:16, force:22 }, t4:'圣火延烧 · 范围+16% 绝技+22%', m7:{ power:22, spirit:20 }, t7:'焚天烈焰 · 威力+22% 回气+20%' },
+      { m4:{ crit:12, hunt:18 },  t4:'怒火破军 · 会心+12% 猎杀+18%', m7:{ pierce:24, power:20 }, t7:'一枪定鼎 · 穿透+24% 威力+20%' },
+      { m4:{ stride:16, dash:40 }, t4:'赤焰奔雷 · 移速+16% 踏风伤+40%', m7:{ haste:16, speed:18 }, t7:'乾坤疾锋 · 踏风-16% 攻速+18%' },
     ],
   };
 
   // ========== 四大奇门锦囊道具（战场可随时一键触发的战术秘宝） ==========
   const gadgetCatalog = [
-    { id:'bomb',  key:'Z', name:'霹雳火雷', cost:65, cd:8, color:'#ff7d38', tags:['siege','plaguefire'],
-      tip:'向敌群最密集处轰落 3 颗霹雳火雷，大范围破甲、晕眩 1.8 秒并叠满圣火！' },
-    { id:'frost', key:'X', name:'冰魄寒玉', cost:70, cd:10, color:'#7ce8ff', tags:['assassin','thunder'],
-      tip:'瞬间冻结全场普通与精英 3.5 秒（削减首领蓄力 1.2 秒），全队 5 秒内暴击 +35%！' },
-    { id:'wine',  key:'C', name:'狂战烈酒', cost:75, cd:12, color:'#ffbe44', tags:['spirit','thunder'],
-      tip:'全队沸血 8 秒：攻速 +45%、小技能冷却流转翻倍、全队立回 40 点真气！' },
-    { id:'array', key:'V', name:'墨家奇门阵', cost:85, cd:14, color:'#8cf0b8', tags:['siege','barrage'],
-      tip:'在战场中央部署 14 秒【八卦剑阵】，自动向四周狂射星刃并持续给阵内队友加盾！' },
+    { id:'bomb',  key:'Z', name:'霹雳火雷', cost:65, cd:8, color:'#ff7d38', tip:'向敌群最密集处轰落 3 颗霹雳火雷，大范围破甲、晕眩 1.8 秒并叠满圣火！' },
+    { id:'frost', key:'X', name:'冰魄寒玉', cost:70, cd:10, color:'#7ce8ff', tip:'瞬间冻结全场普通与精英 3.5 秒（削减首领蓄力 1.2 秒），全队 5 秒内暴击 +35%！' },
+    { id:'wine',  key:'C', name:'狂战烈酒', cost:75, cd:12, color:'#ffbe44', tip:'全队沸血 8 秒：攻速 +45%、小技能冷却流转翻倍、全队立回 40 点真气！' },
+    { id:'array', key:'V', name:'墨家奇门阵', cost:85, cd:14, color:'#8cf0b8', tip:'在战场中央部署 14 秒【八卦剑阵】，自动向四周狂射星刃并持续给阵内队友加盾！' },
   ];
 
   function path(name, nodes, traits, special, apex, crossing) {
@@ -385,7 +313,7 @@
           ['云路', { speed: 10, stride: 12 }]),
       ]),
     cast('shaolin', '少林', '行岳', '#ffcb75', [440, 10, 20, 1.06, 12, 66],
-      '伏虎棍', '贴身扛阵积攒【金刚禅意】，护阵蓄力、伏虎破甲、狮吼共振连晕、神掌金莲连爆。',
+      '伏虎铁棍', '贴身扛阵积攒【金刚禅意】，护阵蓄力、伏虎破甲、狮吼共振连晕、神掌金莲连爆。',
       { name:'金刚禅意', tip:'受击、护盾吸收与出招积攒禅意；满 100 点进入金刚怒目，强化下次招式并减伤 20%。' },
       ['如来神掌', '金掌镇地无敌 4 秒；引爆范围内破甲与晕眩目标，各震起一道金莲余波。'], [
         path('金刚', '铁布 金钟 易筋 洗髓 般若 罗汉 不坏', '甲息血甲气血息',
@@ -794,7 +722,7 @@
     hero.nodes = nodes;
     hero.edges = edges;
     hero.index = index;
-    hero.branchMeta = branchSynergy[hero.id];
+    hero.branchMeta = branchBonuses[hero.id];
     hero.schoolStyles = schoolStyles[hero.id].map(style => {
       const node = nodes.find(n => n.skill === style.star);
       node.schoolStyle = style.id;
@@ -895,20 +823,20 @@
     ['crit', 6], ['pierce', 12], ['cdr', 5], ['health', 12],
     ['guard', 3], ['leech', 3], ['spirit', 14], ['hunt', 14],
   ];
-  // ========== 装备奇门特效词缀（珍品及以上必带，绝世强效，且计入对应流派羁绊） ==========
+  // ========== 装备奇门特效词缀（珍品及以上必带，绝世强效） ==========
   const gearEffects = [
-    { id:'sword_rain', name:'剑雨', tag:'barrage', tip:'每 3 次普攻追加 2 柄追踪飞剑（绝世增至 3 柄）。' },
-    { id:'far_pierce', name:'穿云', tag:'barrage', tip:'命中距离越远增伤越高（最高 +40%，绝世 +55%）。' },
-    { id:'miasma',     name:'瘴毒', tag:'plaguefire', tip:'普攻与技能 35% 概率额外叠加 1 层剧毒（绝世 55%）。' },
-    { id:'scorch',     name:'焦炎', tag:'plaguefire', tip:'击败敌军原地留 3 秒小焦土灼烧经过者（绝世范围更大）。' },
-    { id:'arc_crit',   name:'疾雷', tag:'thunder', tip:'会心暴击时劈落闪电并缩短小技能调息 0.4 秒（绝世 0.65 秒）。' },
-    { id:'wind_flow',  name:'流风', tag:'thunder', tip:'每次施放小技能后 3 秒内攻速与移速 +20%（绝世 +32%）。' },
-    { id:'mountain',   name:'镇岳', tag:'fortress', tip:'每 6 秒自动获 12% 护盾，受击反震周围（绝世 18% 护盾）。' },
-    { id:'vitality',   name:'生生', tag:'fortress', tip:'治疗与护盾效率 +30%，溢出治疗化作光弹打击敌人。' },
-    { id:'execute_edge', name:'绝影', tag:'assassin', tip:'对满血(>80%)或残血(<30%)敌军必暴击且增伤 35%（绝世 50%）。' },
-    { id:'craftsman',  name:'巧工', tag:'siege', tip:'自身每施放 2 次技能，使全场已建工事立即额外齐射一次！' },
-    { id:'fortune',    name:'招财', tag:'wealth', tip:'击败普通兵额外 +1 两、精英和首领 +2 两。存银越高会心越高（最高 +25%）。' },
-    { id:'return_qi',  name:'归元', tag:'spirit', tip:'施放绝技后 4 秒威力 +35%，并立即返还 20 点真气（绝世 28 点）。' },
+    { id:'sword_rain', name:'剑雨', tip:'每 3 次普攻追加 2 柄追踪飞剑（绝世增至 3 柄）。' },
+    { id:'far_pierce', name:'穿云', tip:'命中距离越远增伤越高（最高 +40%，绝世 +55%）。' },
+    { id:'miasma',     name:'瘴毒', tip:'普攻与技能 35% 概率额外叠加 1 层剧毒（绝世 55%）。' },
+    { id:'scorch',     name:'焦炎', tip:'击败敌军原地留 3 秒小焦土灼烧经过者（绝世范围更大）。' },
+    { id:'arc_crit',   name:'疾雷', tip:'会心暴击时劈落闪电并缩短小技能调息 0.4 秒（绝世 0.65 秒）。' },
+    { id:'wind_flow',  name:'流风', tip:'每次施放小技能后 3 秒内攻速与移速 +20%（绝世 +32%）。' },
+    { id:'mountain',   name:'镇岳', tip:'每 6 秒自动获 12% 护盾，受击反震周围（绝世 18% 护盾）。' },
+    { id:'vitality',   name:'生生', tip:'治疗与护盾效率 +30%，溢出治疗化作光弹打击敌人。' },
+    { id:'execute_edge', name:'绝影', tip:'对满血(>80%)或残血(<30%)敌军必暴击且增伤 35%（绝世 50%）。' },
+    { id:'craftsman',  name:'巧工', tip:'自身每施放 2 次技能，使全场已建工事立即额外齐射一次！' },
+    { id:'fortune',    name:'招财', tip:'击败普通兵额外 +1 两、精英和首领 +2 两。存银越高会心越高（最高 +25%）。' },
+    { id:'return_qi',  name:'归元', tip:'施放绝技后 4 秒威力 +35%，并立即返还 20 点真气（绝世 28 点）。' },
   ];
   const gearRollCost = n => 30 + Math.min(8, n) * 10;
   let gearUid = 1;
@@ -943,13 +871,13 @@
     }
     const pre = gearPrefixes[rarity][Math.floor(Math.random() * gearPrefixes[rarity].length)];
     const part = gearParts[Math.floor(Math.random() * gearParts.length)];
-    // 珍品及以上装备必带奇门特效与对应流派印记！良品有 35% 概率带特效。
+    // 珍品及以上装备必带奇门特效！良品有 35% 概率带特效。
     const fx = (rarity >= 2 || (rarity === 1 && Math.random() < .35))
       ? gearEffects[Math.floor(Math.random() * gearEffects.length)] : null;
     return {
       id: 'g' + (++gearUid) + '_' + Math.floor(Math.random() * 999),
       name: (fx ? fx.name + '·' : '') + pre + part, rarity, label: def.label, color: def.color,
-      price: def.price, mods, effect: fx ? fx.id : '', tags: fx ? [fx.tag] : [],
+      price: def.price, mods, effect: fx ? fx.id : '',
     };
   }
   function rollGearShop(level = 1, rolls = 0) {
@@ -961,74 +889,52 @@
     ];
   }
 
-  // ========== 刷武功：全队共享可升重（1~5 重）的江湖武功，绑定流派印记 ==========
+  // ========== 刷武功：全队共享可升重（1~5 重）的江湖武功 ==========
   const MAX_MARTIAL_RANK = 5;
   const martialCatalog = [
-    { id:'xianglong', name:'降龙残篇', tier:'上乘', cost:95, color:'#f7c95c', tags:['fortress'],
-      mods:{ power:12, reach:2, area:8 },
+    { id:'xianglong', name:'降龙残篇', tier:'上乘', cost:95, color:'#f7c95c', mods:{ power:12, reach:2, area:8 },
       tip:'每重全队威力 +12%、出招距离 +2 格、招式范围 +8%。' },
-    { id:'lingbo', name:'凌波微步', tier:'秘传', cost:125, color:'#8ef5a8', tags:['assassin','thunder'],
-      mods:{ stride:16, haste:10 },
+    { id:'lingbo', name:'凌波微步', tier:'秘传', cost:125, color:'#8ef5a8', mods:{ stride:16, haste:10 },
       tip:'每重移速 +16%、踏风调息 -10%；每次踏风为全队套上护盾。' },
-    { id:'xixing', name:'吸星大法', tier:'秘传', cost:135, color:'#9ab8ff', tags:['spirit','fortress'],
-      mods:{ leech:4, spirit:14 },
+    { id:'xixing', name:'吸星大法', tier:'秘传', cost:135, color:'#9ab8ff', mods:{ leech:4, spirit:14 },
       tip:'每重击败回血 +4、回气 +14%；每次施放技能额外为自身套上 4% 护盾。' },
-    { id:'qiankun', name:'乾坤大挪移', tier:'秘传', cost:140, color:'#ff8a6b', tags:['fortress','spirit'],
-      mods:{ area:14, force:24 },
+    { id:'qiankun', name:'乾坤大挪移', tier:'秘传', cost:140, color:'#ff8a6b', mods:{ area:14, force:24 },
       tip:'每重招式范围 +14%、绝技威力 +24%，全队受击减伤 +6%（至多 30%）。' },
-    { id:'kuihua', name:'葵花宝典', tier:'秘传', cost:150, color:'#ff8ec7', tags:['assassin','thunder'],
-      mods:{ speed:22, crit:8, health:-6 },
+    { id:'kuihua', name:'葵花宝典', tier:'秘传', cost:150, color:'#ff8ec7', mods:{ speed:22, crit:8, health:-6 },
       tip:'每重攻速 +22%、会心 +8%（气血上限 -6%），以身法换极致爆发！' },
-    { id:'jiuyang', name:'九阳神功', tier:'绝世', cost:185, color:'#ffaa44', tags:['fortress','plaguefire'],
-      mods:{ health:18, guard:4, heal:4 },
+    { id:'jiuyang', name:'九阳神功', tier:'绝世', cost:185, color:'#ffaa44', mods:{ health:18, guard:4, heal:4 },
       tip:'每重全队气血 +18%、防御 +4、每秒回血 +4，钢筋铁骨稳镇雄关。' },
-    { id:'jiuyin', name:'九阴真经', tier:'绝世', cost:190, color:'#d58bff', tags:['assassin','plaguefire'],
-      mods:{ power:16, crit:6, pierce:12 },
+    { id:'jiuyin', name:'九阴真经', tier:'绝世', cost:190, color:'#d58bff', mods:{ power:16, crit:6, pierce:12 },
       tip:'每重全队威力 +16%、会心 +6%、穿透 +12%，刚柔并济横扫敌阵。' },
-    { id:'beiming', name:'北冥神功', tier:'绝世', cost:195, color:'#6ee7ff', tags:['spirit'],
-      mods:{ spirit:28, cdr:7 },
+    { id:'beiming', name:'北冥神功', tier:'绝世', cost:195, color:'#6ee7ff', mods:{ spirit:28, cdr:7 },
       tip:'每重回气 +28%、调息 -7%；施放绝技时额外回复 10%×重数 气血。' },
-    { id:'xiaowuxiang', name:'小无相功', tier:'绝世', cost:205, color:'#78f5d5', tags:['barrage','spirit'],
-      mods:{ power:10, speed:10, area:10 },
+    { id:'xiaowuxiang', name:'小无相功', tier:'绝世', cost:205, color:'#78f5d5', mods:{ power:10, speed:10, area:10 },
       tip:'每重威力/攻速/范围各 +10%；每次施招自动追加一道无相穿甲剑气！' },
-    { id:'dugu', name:'独孤九剑', tier:'绝世', cost:210, color:'#ffe066', tags:['barrage','assassin'],
-      mods:{ speed:16, reach:3, hunt:18 },
+    { id:'dugu', name:'独孤九剑', tier:'绝世', cost:210, color:'#ffe066', mods:{ speed:16, reach:3, hunt:18 },
       tip:'每重攻速 +16%、出招距离 +3 格、对精英与首领增伤 +18%。' },
-    { id:'taixuan', name:'太玄经', tier:'绝世', cost:215, color:'#7ce3e4', tags:['barrage','thunder'],
-      mods:{ power:14, cdr:6, crit:6 },
+    { id:'taixuan', name:'太玄经', tier:'绝世', cost:215, color:'#7ce3e4', mods:{ power:14, cdr:6, crit:6 },
       tip:'每重威力 +14%、调息 -6%、会心 +6%；每次施放绝技向全场召出 3×重数 道太玄飞剑！' },
-    { id:'huagong', name:'化功大法', tier:'秘传', cost:155, color:'#c98cff', tags:['plaguefire'],
-      mods:{ power:12, pierce:14, area:10 },
+    { id:'huagong', name:'化功大法', tier:'秘传', cost:155, color:'#c98cff', mods:{ power:12, pierce:14, area:10 },
       tip:'每重威力 +12%、穿透 +14%；全队普攻 22% 概率施加剧毒与 2 秒破甲！' },
-    { id:'zhemei', name:'天山折梅手', tier:'秘传', cost:160, color:'#ffd46e', tags:['wealth','assassin'],
-      mods:{ speed:14, crit:7, ward:14 },
+    { id:'zhemei', name:'天山折梅手', tier:'秘传', cost:160, color:'#ffd46e', mods:{ speed:14, crit:7, ward:14 },
       tip:'每重攻速 +14%、会心 +7%。会心时有 25% 概率摘取等同重数的银两，全队每 3 秒至多一次。' },
-    { id:'mozi', name:'墨子兼爱剑', tier:'绝世', cost:180, color:'#80e5b8', tags:['siege','wealth'],
-      mods:{ guard:3, reach:3, area:12 },
+    { id:'mozi', name:'墨子兼爱剑', tier:'绝世', cost:180, color:'#80e5b8', mods:{ guard:3, reach:3, area:12 },
       tip:'每重防御 +3、射程 +3、范围 +12%；城关工事伤害与频率额外提高 18%×重数！' },
-    { id:'fumo_staff', name:'伏魔棍谱', tier:'上乘', cost:105, color:'#ffd166', tags:['fortress'],
-      mods:{ guard:3, area:8 },
+    { id:'fumo_staff', name:'伏魔棍谱', tier:'上乘', cost:105, color:'#ffd166', mods:{ guard:3, area:8 },
       tip:'每重防御 +3、招式范围 +8%，命中已破甲的敌人时伤害 +8%。' },
-    { id:'liuyun_sword', name:'流云连环剑', tier:'上乘', cost:100, color:'#7ce8ff', tags:['barrage'],
-      mods:{ speed:10, reach:2, area:6 },
+    { id:'liuyun_sword', name:'流云连环剑', tier:'上乘', cost:100, color:'#7ce8ff', mods:{ speed:10, reach:2, area:6 },
       tip:'每重攻速 +10%、出招距离 +2 格、招式范围 +6%。' },
-    { id:'yinfeng_needle', name:'阴风透骨针', tier:'上乘', cost:110, color:'#ff986b', tags:['plaguefire'],
-      mods:{ power:9, pierce:12, hunt:8 },
+    { id:'yinfeng_needle', name:'阴风透骨针', tier:'上乘', cost:110, color:'#ff986b', mods:{ power:9, pierce:12, hunt:8 },
       tip:'每重威力 +9%、穿透 +12%、对精英与首领增伤 +8%。' },
-    { id:'zidian_breath', name:'紫电回风诀', tier:'秘传', cost:130, color:'#c4a0ff', tags:['thunder'],
-      mods:{ cdr:4, speed:10 },
+    { id:'zidian_breath', name:'紫电回风诀', tier:'秘传', cost:130, color:'#c4a0ff', mods:{ cdr:4, speed:10 },
       tip:'每重调息缩短 4%、攻速 +10%；施放绝技后，踏风剩余调息缩短 0.35 秒×重数。' },
-    { id:'wuying_step', name:'无影步', tier:'上乘', cost:105, color:'#ff7ba9', tags:['assassin'],
-      mods:{ stride:8, dash:18, hunt:8 },
+    { id:'wuying_step', name:'无影步', tier:'上乘', cost:105, color:'#ff7ba9', mods:{ stride:8, dash:18, hunt:8 },
       tip:'每重移速 +8%、踏风伤害 +18%、对精英与首领增伤 +8%。' },
-    { id:'gongshu_manual', name:'公输攻守录', tier:'秘传', cost:135, color:'#80e5b8', tags:['siege'],
-      mods:{ area:8, reach:2 },
+    { id:'gongshu_manual', name:'公输攻守录', tier:'秘传', cost:135, color:'#80e5b8', mods:{ area:8, reach:2 },
       tip:'每重招式范围 +8%、出招距离 +2 格，《奇门遁甲》投出的火雷伤害 +12%。' },
-    { id:'shangjing', name:'陶朱行商经', tier:'上乘', cost:100, color:'#ffe052', tags:['wealth'],
-      mods:{ ward:10, leech:2 },
+    { id:'shangjing', name:'陶朱行商经', tier:'上乘', cost:100, color:'#ffe052', mods:{ ward:10, leech:2 },
       tip:'每重连斩补给 +10%、击败回血 +2、敌军掉银 +4%。' },
-    { id:'hunyuan_breath', name:'混元守息诀', tier:'秘传', cost:135, color:'#6ef0e0', tags:['spirit'],
-      mods:{ force:14, spirit:8 },
+    { id:'hunyuan_breath', name:'混元守息诀', tier:'秘传', cost:135, color:'#6ef0e0', mods:{ force:14, spirit:8 },
       tip:'每重绝技威力 +14%、真气获取 +8%；每次成功招架额外回复 4 点基础真气×重数。' },
   ];
   const martialRollCost = n => 40 + Math.min(8, n) * 12;
@@ -1170,92 +1076,53 @@
 
   // 四大城关工事（固定四角阵位，可 3 阶升级，直接把银两转化为地形策略与阵地火力）
   const fortDefs = [
-    { id:'barricade', name:'火油拒马', tag:'前排阻滞', x:56, y:0, costs:[90,180,320], tags:['siege','plaguefire'],
-      radius:[22,27,32], slow:[.35,.45,.55], dps:[14,28,48],
+    { id:'barricade', name:'火油拒马', tag:'前排阻滞', x:56, y:0, costs:[90,180,320], radius:[22,27,32], slow:[.35,.45,.55], dps:[14,28,48],
       tip:'中路要冲：大幅减速途经敌人并反刺破甲；2 级引燃灼烧，3 级周期震出火环击退冲锋。' },
-    { id:'ballista', name:'城头床弩', tag:'远程狙击', x:12, y:-25, costs:[110,210,360], tags:['siege','barrage'],
-      period:[2.2,1.65,1.25], dmg:[44,82,135],
+    { id:'ballista', name:'城头床弩', tag:'远程狙击', x:12, y:-25, costs:[110,210,360], period:[2.2,1.65,1.25], dmg:[44,82,135],
       tip:'北翼高台：优先点杀火弩手、战鼓使与首领；2 级双矢破甲，3 级命中炸出霹雳火圈。' },
-    { id:'censer', name:'聚灵战鼓台', tag:'阵地光环', x:30, y:21, costs:[100,190,340], tags:['siege','spirit'],
-      radius:[34,42,50], haste:[15,25,35], qi:[2,3.5,5],
+    { id:'censer', name:'聚灵战鼓台', tag:'阵地光环', x:30, y:21, costs:[100,190,340], radius:[34,42,50], haste:[15,25,35], qi:[2,3.5,5],
       tip:'南翼阵台：光环内侠客攻速、回气与调息全面加速；3 级每 6 秒击鼓为全队疗伤加盾。' },
-    { id:'tower', name:'天雷八卦塔', tag:'链电雷狱', x:66, y:-23, costs:[115,215,365], tags:['siege','thunder'],
-      period:[2.4,1.8,1.35], dmg:[42,78,128], chains:[2,4,5],
+    { id:'tower', name:'天雷八卦塔', tag:'链电雷狱', x:66, y:-23, costs:[115,215,365], period:[2.4,1.8,1.35], dmg:[42,78,128], chains:[2,4,5],
       tip:'北翼前哨：周期劈落连锁天雷并减速敌人；2 级 4 跳破甲并计入九天劫雷；3 级每 3 击展雷狱定身并全队回 6 气！' },
   ];
 
-  // 江湖行商遗物（28 件，全部带有流派印记，改变招式运转的核心遗物每局唯一）。
+  // 江湖行商遗物（28 件，改变招式运转的核心遗物每局唯一）。
   const relicCatalog = [
-    { id:'abacus', name:'金算盘', tag:'积银增威', cost:160, color:'#ffd24d', unique:true, tags:['wealth'],
-      tip:'每存 500 两全队威力 +6%（最高 +36%），击败掉银 +20%。' },
-    { id:'fire_gourd', name:'火油葫芦', tag:'全队灼烧', cost:180, color:'#ff7d38', tags:['plaguefire'],
-      tip:'全队普攻与技能 30% 概率点燃目标 2 秒；对燃烧敌人伤害提高 15%。' },
-    { id:'jade_pendant', name:'吸星玉佩', tag:'极速回气', cost:190, color:'#7ce3e4', tags:['spirit'],
-      tip:'全队击败敌人额外回气 +2 点；施放绝技后立即返还 15 点真气。' },
-    { id:'ice_mirror', name:'玄冰护心镜', tag:'守御反控', cost:170, color:'#8ee8ff', tags:['fortress'],
-      tip:'招架判定窗口延长 0.25 秒；全队受击时 25% 概率冻结周围敌军 1 秒。' },
-    { id:'venom_bell', name:'五毒铜铃', tag:'异常增伤', cost:185, color:'#d8a0ff', tags:['plaguefire'],
-      tip:'全队对减速、定身、破甲或带毒目标造成的伤害额外提高 16%。' },
-    { id:'wind_boots', name:'追风履', tag:'身法暴击', cost:165, color:'#9ef279', tags:['assassin','thunder'],
-      tip:'全队移速 +15%、踏风冷却 -15%；踏风后 3 秒内会心几率提高 20%。' },
-    { id:'blood_seal', name:'修罗血印', tag:'连斩成长', cost:210, color:'#ff6d6d', tags:['assassin'],
-      tip:'每十连斩永久提高全队 3% 威力（至多 +30%），并立即回复全队 4% 气血。' },
-    { id:'thunder_drum', name:'惊雷战鼓', tag:'技能连锁', cost:200, color:'#b8a4ff', tags:['thunder'],
-      tip:'全队每累计施放 5 次门派技能，自动在敌群引落天雷造成 220% 范围真伤。' },
-    { id:'lotus_lamp', name:'长明琉璃盏', tag:'城灯续航', cost:195, color:'#ffbb55', tags:['fortress'],
-      tip:'城灯添油效率提高 30%。每击退一位首领，全队存活侠客恢复 15% 气血并疾攻 4 秒。' },
-    { id:'iron_manual', name:'百炼谱', tag:'铸兵折扣', cost:175, color:'#9ad5ca', tags:['wealth','fortress'],
-      tip:'全队防御 +4；今后锻造兵器与研习武学的银两消耗降低 20%。' },
-    { id:'combo_jade', name:'连环双鱼佩', tag:'合招强化', cost:220, color:'#ff9ac8', tags:['spirit'],
-      tip:'双人合招冷却缩短 22%，合招造成的伤害额外提高 25%。' },
-    { id:'dragon_banner', name:'镇关虎符', tag:'工事增幅', cost:215, color:'#f2a65a', tags:['siege'],
-      tip:'火油拒马、城头床弩与聚灵战鼓台的威力、频率与光环效果全面提高 35%。' },
-    { id:'tide_slip', name:'潮汐玉简', tag:'轮转绝技', cost:135, color:'#9ce9d0', unique:true, star:'cdr', tags:['spirit','thunder'],
-      tip:'每位侠客施展过 A、S、D 后，下一次绝技威力和治疗增强 36%，调息缩短属性再提高这次增幅，至多额外 24%。施放后回 16 点基础真气。' },
-    { id:'iron_echo', name:'赤铜护心', tag:'守御反震', cost:145, color:'#edac76', unique:true, star:'guard', tags:['fortress'],
-      tip:'护盾或金钟耗尽时震伤附近敌人并短晕小兵。防御越高，反震越重。每位侠客间隔 2.4 秒。' },
-    { id:'hunt_order', name:'断锋军符', tag:'破招斩将', cost:145, color:'#f6c379', unique:true, star:'hunt', tags:['assassin'],
-      tip:'打断首领或挡住其直击时刻下 4 秒军符。全队对带符首领增伤 22%，攻击者的猎杀属性可将增幅提高到 36%。' },
-    { id:'siege_scroll', name:'烽弩图', tag:'连斩城防', cost:125, color:'#d4a975', unique:true, tags:['siege'],
-      tip:'建造城头床弩后，每十连斩装填一次齐射。齐射提前开火并多打两名敌人，间隔至少 2.5 秒。' },
-    // ========== 新增 12 件流派构筑核心遗物 ==========
-    { id:'sword_box', name:'万剑归宗匣', tag:'弹幕风暴', cost:185, color:'#7ce8ff', unique:true, star:'speed', tags:['barrage','spirit'],
-      tip:'全队每累计 6 次普攻自动朝敌群齐射 4 柄扇形追踪飞剑，攻速越高触发越频繁！' },
-    { id:'ricochet_pin', name:'子母连环镖', tag:'投射弹跳', cost:175, color:'#9ef5e8', unique:true, star:'reach', tags:['barrage','assassin'],
-      tip:'所有飞剑、毒镖、飞花与星刃额外弹跳 +1 次，每次弹跳伤害提升 15%！' },
-    { id:'gu_worm', name:'蛊王金蚕', tag:'永续瘟疫', cost:195, color:'#c98cff', unique:true, star:'area', tags:['plaguefire'],
-      tip:'敌军身上的剧毒与圣火不再消退至 0（保底留 1 层），每 3 秒向周围未中毒者传染 1 层毒火！' },
-    { id:'frost_fire_orb', name:'寒焰双生珠', tag:'冰火相激', cost:190, color:'#ff9e68', unique:true, star:'power', tags:['plaguefire','thunder'],
-      tip:'点燃敌军同时施加 2 秒寒霜减速；减速或定身敌军同时施加 2 秒圣火，轻松自闭环触发元素聚变！' },
-    { id:'storm_flag', name:'九霄引雷旗', tag:'控场引雷', cost:185, color:'#c4a0ff', unique:true, star:'cdr', tags:['thunder'],
-      tip:'敌军被减速、晕眩或破甲时，30% 概率劈落一道穿透天雷并向邻近 2 人传导链电！' },
-    { id:'blink_talisman', name:'缩地成寸符', tag:'自动踏风', cost:175, color:'#9ff598', unique:true, star:'haste', tags:['assassin','thunder'],
-      tip:'踏风距离 +18 格；自动模式下主控侠客每 7 秒自动智能踏风（优先打断首领或穿梭敌群）！' },
-    { id:'xuanwu_plate', name:'玄武重甲', tag:'护盾震波', cost:190, color:'#ffd166', unique:true, star:'health', tags:['fortress'],
-      tip:'全队防御 +8；每 4 秒将自然回血与溢出治疗的 150% 化为护盾，带盾时每 2 秒向四周震出气浪！' },
-    { id:'relic_beads', name:'舍利佛珠', tag:'受击回气', cost:180, color:'#ffe896', unique:true, star:'spirit', tags:['fortress','spirit'],
-      tip:'任意队友受击或格挡，全队回复 2 点真气；城灯受损时自动震退近城小兵并回油 25 点（12 秒冷）！' },
-    { id:'mohist_blueprint', name:'墨家机关图', tag:'神机火雷', cost:180, color:'#80e5b8', unique:true, tags:['siege'],
-      tip:'城关工事建造成本降 25%；每 4.5 秒从已建工事射出 1 枚追踪【神机火雷】飞向敌群爆破！' },
-    { id:'fire_cart', name:'火龙出水车', tag:'城头火炮', cost:205, color:'#ff7442', unique:true, tags:['siege','plaguefire'],
-      tip:'每 5 秒从雁回关城头齐射 5 枚火龙火箭轰炸敌阵，并在落点留 3 秒灼烧焦土！' },
-    { id:'treasure_basin', name:'聚宝铜盆', tag:'存银生息', cost:170, color:'#ffe052', unique:true, tags:['wealth'],
-      tip:'每 20 秒获得存银的 3%（最多 35 两）。刷新行商、装备或武功返还 5 两。' },
-    { id:'tiangang_stone', name:'天罡共鸣石', tag:'绝技幻影', cost:200, color:'#6ef0e0', unique:true, star:'force', tags:['spirit','barrage'],
-      tip:'任意侠客施放绝技时，额外召出 1 道随机门派大招虚影余波（天剑/金掌/毒针/火浪）协同轰炸！' },
+    { id:'abacus', name:'金算盘', tag:'积银增威', cost:160, color:'#ffd24d', unique:true, tip:'每存 500 两全队威力 +6%（最高 +36%），击败掉银 +20%。' },
+    { id:'fire_gourd', name:'火油葫芦', tag:'全队灼烧', cost:180, color:'#ff7d38', tip:'全队普攻与技能 30% 概率点燃目标 2 秒；对燃烧敌人伤害提高 15%。' },
+    { id:'jade_pendant', name:'吸星玉佩', tag:'极速回气', cost:190, color:'#7ce3e4', tip:'全队击败敌人额外回气 +2 点；施放绝技后立即返还 15 点真气。' },
+    { id:'ice_mirror', name:'玄冰护心镜', tag:'守御反控', cost:170, color:'#8ee8ff', tip:'招架判定窗口延长 0.25 秒；全队受击时 25% 概率冻结周围敌军 1 秒。' },
+    { id:'venom_bell', name:'五毒铜铃', tag:'异常增伤', cost:185, color:'#d8a0ff', tip:'全队对减速、定身、破甲或带毒目标造成的伤害额外提高 16%。' },
+    { id:'wind_boots', name:'追风履', tag:'身法暴击', cost:165, color:'#9ef279', tip:'全队移速 +15%、踏风冷却 -15%；踏风后 3 秒内会心几率提高 20%。' },
+    { id:'blood_seal', name:'修罗血印', tag:'连斩成长', cost:210, color:'#ff6d6d', tip:'每十连斩永久提高全队 3% 威力（至多 +30%），并立即回复全队 4% 气血。' },
+    { id:'thunder_drum', name:'惊雷战鼓', tag:'技能连锁', cost:200, color:'#b8a4ff', tip:'全队每累计施放 5 次门派技能，自动在敌群引落天雷造成 220% 范围真伤。' },
+    { id:'lotus_lamp', name:'长明琉璃盏', tag:'城灯续航', cost:195, color:'#ffbb55', tip:'城灯添油效率提高 30%。每击退一位首领，全队存活侠客恢复 15% 气血并疾攻 4 秒。' },
+    { id:'iron_manual', name:'百炼谱', tag:'铸兵折扣', cost:175, color:'#9ad5ca', tip:'全队防御 +4；今后锻造兵器与研习武学的银两消耗降低 20%。' },
+    { id:'combo_jade', name:'连环双鱼佩', tag:'合招强化', cost:220, color:'#ff9ac8', tip:'双人合招冷却缩短 22%，合招造成的伤害额外提高 25%。' },
+    { id:'dragon_banner', name:'镇关虎符', tag:'工事增幅', cost:215, color:'#f2a65a', tip:'火油拒马、城头床弩与聚灵战鼓台的威力、频率与光环效果全面提高 35%。' },
+    { id:'tide_slip', name:'潮汐玉简', tag:'轮转绝技', cost:135, color:'#9ce9d0', unique:true, star:'cdr', tip:'每位侠客施展过 A、S、D 后，下一次绝技威力和治疗增强 36%，调息缩短属性再提高这次增幅，至多额外 24%。施放后回 16 点基础真气。' },
+    { id:'iron_echo', name:'赤铜护心', tag:'守御反震', cost:145, color:'#edac76', unique:true, star:'guard', tip:'护盾或金钟耗尽时震伤附近敌人并短晕小兵。防御越高，反震越重。每位侠客间隔 2.4 秒。' },
+    { id:'hunt_order', name:'断锋军符', tag:'破招斩将', cost:145, color:'#f6c379', unique:true, star:'hunt', tip:'打断首领或挡住其直击时刻下 4 秒军符。全队对带符首领增伤 22%，攻击者的猎杀属性可将增幅提高到 36%。' },
+    { id:'siege_scroll', name:'烽弩图', tag:'连斩城防', cost:125, color:'#d4a975', unique:true, tip:'建造城头床弩后，每十连斩装填一次齐射。齐射提前开火并多打两名敌人，间隔至少 2.5 秒。' },
+    { id:'sword_box', name:'万剑归宗匣', tag:'弹幕风暴', cost:185, color:'#7ce8ff', unique:true, star:'speed', tip:'全队每累计 6 次普攻自动朝敌群齐射 4 柄扇形追踪飞剑，攻速越高触发越频繁！' },
+    { id:'ricochet_pin', name:'子母连环镖', tag:'投射弹跳', cost:175, color:'#9ef5e8', unique:true, star:'reach', tip:'所有飞剑、毒镖、飞花与星刃额外弹跳 +1 次，每次弹跳伤害提升 15%！' },
+    { id:'gu_worm', name:'蛊王金蚕', tag:'永续瘟疫', cost:195, color:'#c98cff', unique:true, star:'area', tip:'敌军身上的剧毒与圣火不再消退至 0（保底留 1 层），每 3 秒向周围未中毒者传染 1 层毒火！' },
+    { id:'frost_fire_orb', name:'寒焰双生珠', tag:'冰火相激', cost:190, color:'#ff9e68', unique:true, star:'power', tip:'点燃敌军同时施加 2 秒寒霜减速；减速或定身敌军同时施加 2 秒圣火，轻松自闭环触发元素聚变！' },
+    { id:'storm_flag', name:'九霄引雷旗', tag:'控场引雷', cost:185, color:'#c4a0ff', unique:true, star:'cdr', tip:'敌军被减速、晕眩或破甲时，30% 概率劈落一道穿透天雷并向邻近 2 人传导链电！' },
+    { id:'blink_talisman', name:'缩地成寸符', tag:'自动踏风', cost:175, color:'#9ff598', unique:true, star:'haste', tip:'踏风距离 +18 格；自动模式下主控侠客每 7 秒自动智能踏风（优先打断首领或穿梭敌群）！' },
+    { id:'xuanwu_plate', name:'玄武重甲', tag:'护盾震波', cost:190, color:'#ffd166', unique:true, star:'health', tip:'全队防御 +8；每 4 秒将自然回血与溢出治疗的 150% 化为护盾，带盾时每 2 秒向四周震出气浪！' },
+    { id:'relic_beads', name:'舍利佛珠', tag:'受击回气', cost:180, color:'#ffe896', unique:true, star:'spirit', tip:'任意队友受击或格挡，全队回复 2 点真气；城灯受损时自动震退近城小兵并回油 25 点（12 秒冷）！' },
+    { id:'mohist_blueprint', name:'墨家机关图', tag:'神机火雷', cost:180, color:'#80e5b8', unique:true, tip:'城关工事建造成本降 25%；每 4.5 秒从已建工事射出 1 枚追踪【神机火雷】飞向敌群爆破！' },
+    { id:'fire_cart', name:'火龙出水车', tag:'城头火炮', cost:205, color:'#ff7442', unique:true, tip:'每 5 秒从雁回关城头齐射 5 枚火龙火箭轰炸敌阵，并在落点留 3 秒灼烧焦土！' },
+    { id:'treasure_basin', name:'聚宝铜盆', tag:'存银生息', cost:170, color:'#ffe052', unique:true, tip:'每 20 秒获得存银的 3%（最多 35 两）。刷新行商、装备或武功返还 5 两。' },
+    { id:'tiangang_stone', name:'天罡共鸣石', tag:'绝技幻影', cost:200, color:'#6ef0e0', unique:true, star:'force', tip:'任意侠客施放绝技时，额外召出 1 道随机门派大招虚影余波（天剑/金掌/毒针/火浪）协同轰炸！' },
     // ========== 六件高风险高收益「黑市禁宝」（伴随代价但收益逆天，每局唯一） ==========
-    { id:'cursed_blade', name:'血契魔刃', tag:'黑市禁宝', cost:155, color:'#ff4d6d', unique:true, cursed:true, tags:['assassin','plaguefire'],
-      tip:'【禁宝】代价：全队气血上限 -20%。收益：全队威力 +45%、会心 +15%、击败回血 +6！' },
-    { id:'greed_box', name:'贪婪魔匣', tag:'黑市禁宝', cost:145, color:'#ffaa33', unique:true, cursed:true, tags:['wealth'],
-      tip:'【禁宝】代价：敌军移速 +15%、伤害 +12%。收益：击败掉银 +40%。' },
-    { id:'thunder_shackle', name:'狂雷枷锁', tag:'黑市禁宝', cost:150, color:'#a87bff', unique:true, cursed:true, tags:['thunder','spirit'],
-      tip:'【禁宝】代价：全队普攻间隔延长 30%。收益：小技能与绝技威力 +55%、全队调息 -18%！' },
-    { id:'lone_banner', name:'孤城绝旗', tag:'黑市禁宝', cost:150, color:'#ff7f50', unique:true, cursed:true, tags:['fortress','siege'],
-      tip:'【禁宝】代价：城灯上限 -120（保底 240）。收益：防御 +12、工事威力射速 +60%、城灯每 10 秒震退近敌！' },
-    { id:'gu_altar', name:'万蛊血坛', tag:'黑市禁宝', cost:155, color:'#e056fd', unique:true, cursed:true, tags:['plaguefire','barrage'],
-      tip:'【禁宝】代价：自然与脱战回血归零。收益：场上每名带毒/火敌军给全队 +4% 威力（至多 +80%）与 +3% 攻速（至多 +60%）！' },
-    { id:'war_drum_oath', name:'破釜战鼓', tag:'黑市禁宝', cost:150, color:'#ff6b6b', unique:true, cursed:true, tags:['spirit','assassin'],
-      tip:'【禁宝】代价：护盾获取减半。收益：军令状连本带利返还 2 倍、对精英首领增伤 +45%、首领登场全队立满真气！' },
+    { id:'cursed_blade', name:'血契魔刃', tag:'黑市禁宝', cost:155, color:'#ff4d6d', unique:true, cursed:true, tip:'【禁宝】代价：全队气血上限 -20%。收益：全队威力 +45%、会心 +15%、击败回血 +6！' },
+    { id:'greed_box', name:'贪婪魔匣', tag:'黑市禁宝', cost:145, color:'#ffaa33', unique:true, cursed:true, tip:'【禁宝】代价：敌军移速 +15%、伤害 +12%。收益：击败掉银 +40%。' },
+    { id:'thunder_shackle', name:'狂雷枷锁', tag:'黑市禁宝', cost:150, color:'#a87bff', unique:true, cursed:true, tip:'【禁宝】代价：全队普攻间隔延长 30%。收益：小技能与绝技威力 +55%、全队调息 -18%！' },
+    { id:'lone_banner', name:'孤城绝旗', tag:'黑市禁宝', cost:150, color:'#ff7f50', unique:true, cursed:true, tip:'【禁宝】代价：城灯上限 -120（保底 240）。收益：防御 +12、工事威力射速 +60%、城灯每 10 秒震退近敌！' },
+    { id:'gu_altar', name:'万蛊血坛', tag:'黑市禁宝', cost:155, color:'#e056fd', unique:true, cursed:true, tip:'【禁宝】代价：自然与脱战回血归零。收益：场上每名带毒/火敌军给全队 +4% 威力（至多 +80%）与 +3% 攻速（至多 +60%）！' },
+    { id:'war_drum_oath', name:'破釜战鼓', tag:'黑市禁宝', cost:150, color:'#ff6b6b', unique:true, cursed:true, tip:'【禁宝】代价：护盾获取减半。收益：军令状连本带利返还 2 倍、对精英首领增伤 +45%、首领登场全队立满真气！' },
   ];
 
   const hasWeapon = (p, id) => p.weaponId === id || p.weaponSubId === id;
@@ -1317,7 +1184,7 @@
   const isRanged = hero => ['wudang', 'tang', 'emei'].includes(hero.id);
 
   // 合并星图、支脉共鸣、天星灵珠、天星命格、英雄等级、主副双魂神兵、随身随机装备、江湖武功、黑市禁宝与奇遇增益计算实时属性。
-  function attributes(hero, learned, level, weaponLevel = 0, weaponPath = -1, weaponSubPath = -1, gear = null, martials = null, advMods = null, keystone = '', teamSize = 1, synergies = null, gems = null, relics = null) {
+  function attributes(hero, learned, level, weaponLevel = 0, weaponPath = -1, weaponSubPath = -1, gear = null, martials = null, advMods = null, keystone = '', teamSize = 1, gems = null, relics = null) {
     const p = Object.fromEntries(Object.keys(stats).map(k => [k, 0]));
     p.crit = 5;
     const branchCounts = [0, 0, 0];
@@ -1383,12 +1250,6 @@
       if (relics.lone_banner) { p.guard += 12; }
       if (relics.war_drum_oath) { p.hunt += 45; }
     }
-    // 流派羁绊静态加成
-    if (synergies) {
-      if (synergies.thunder >= 1) { p.speed += 12; p.cdr += 8; }
-      if (synergies.fortress >= 1) { p.guard += 5; }
-      if (synergies.spirit >= 1) { p.spirit += 30; p.area += 10; p.force += 18; }
-    }
     const tier = weaponTiers[weaponTierOf(weaponLevel)];
     const ranged = isRanged(hero);
     p.power += Math.round(weaponLevel * 5.5) + tier.atk;
@@ -1400,11 +1261,10 @@
       const mult = weaponLevel >= 6 ? 1.25 : 1;
       for (const [k, v] of Object.entries(chosen.mods)) p[k] += Math.round(v * mult);
       p.weaponId = chosen.id;
-      p.weaponTier = weaponTierOf(weaponLevel);
     } else {
       p.weaponId = '';
-      p.weaponTier = weaponTierOf(weaponLevel);
     }
+    p.weaponTier = weaponTierOf(weaponLevel);
     // 双魂融合副神兵（+6 觉醒后可融合第二把神兵：全效机制 + 75% 词条属性）
     const sub = weaponLevel >= 6 && weaponSubPath >= 0 && weaponSubPath !== weaponPath ? hero.weapons.choices[weaponSubPath] : null;
     if (sub) {
@@ -1485,8 +1345,8 @@
     gearRarities, gearEffects, gearRollCost, rollGearItem, rollGearShop,
     martialCatalog, martialRollCost, martialBuyCost, rollMartialShop,
     adventureCatalog, adventureCost,
-    synergyCatalog, keystoneCatalog, KEYSTONE_MIN_POINTS, branchSynergy, gadgetCatalog,
-    starGemCatalog, fusionCatalog,
+    keystoneCatalog, KEYSTONE_MIN_POINTS, gadgetCatalog,
+    starGemCatalog,
   };
 })();
 
@@ -1502,52 +1362,37 @@
   const entryY = () => field.top + Math.random() * (field.bottom - field.top);
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
   const { balance } = CM;
-  // 全 15 组跨派合招（六大门派两两组合 C(6,2)=15，任意双人搭档皆有专属合招与流派印记！）
+  // 全 15 组跨派合招（六大门派两两组合 C(6,2)=15，任意双人搭档皆有专属合招！）
   const duos = [
-    { id:'fire', name:'毒火燎原', pair:['tang','spear'], color:'#ff9636', cooldown:1.35, power:1, tags:['plaguefire'],
-      tip:'圣火碰毒或带毒者倒下时引燃毒火，优先沿带毒目标连跳，末击爆燃。',
+    { id:'fire', name:'毒火燎原', pair:['tang','spear'], color:'#ff9636', cooldown:1.35, power:1, tip:'圣火碰毒或带毒者倒下时引燃毒火，优先沿带毒目标连跳，末击爆燃。',
       focus:'毒火首个活目标多受 120% 威力伤害，最多跳两次。' },
-    { id:'bell', name:'金钟护灯', pair:['shaolin','emei'], color:'#ffce48', cooldown:0.8, power:1, tags:['fortress','spirit'],
-      tip:'峨眉疗伤也治疗少林，溢出化为金钟。破盾、震地或蓄满后遇敌反震。',
+    { id:'bell', name:'金钟护灯', pair:['shaolin','emei'], color:'#ffce48', cooldown:0.8, power:1, tip:'峨眉疗伤也治疗少林，溢出化为金钟。破盾、震地或蓄满后遇敌反震。',
       focus:'反震击碎敌人护甲，持续 3 秒。' },
-    { id:'frost', name:'霜龙破阵', pair:['wudang','beggar'], color:'#73e8ff', cooldown:1.25, power:1, tags:['barrage','thunder'],
-      tip:'武当第三剑结霜，或丐帮扫中定身敌人，龙劲贯穿并向两侧溅出碎冰。',
+    { id:'frost', name:'霜龙破阵', pair:['wudang','beggar'], color:'#73e8ff', cooldown:1.25, power:1, tip:'武当第三剑结霜，或丐帮扫中定身敌人，龙劲贯穿并向两侧溅出碎冰。',
       focus:'碎冰聚成一剑，追击离城最近的存活敌人。' },
-    { id:'sword_rain_duo', name:'剑雨梨花', pair:['wudang','tang'], color:'#a7d4ff', cooldown:1.45, power:1, tags:['barrage','plaguefire'],
-      tip:'武当剑印遇剧毒时天降漫天淬毒剑雨，穿甲连击并叠毒定身。',
+    { id:'sword_rain_duo', name:'剑雨梨花', pair:['wudang','tang'], color:'#a7d4ff', cooldown:1.45, power:1, tip:'武当剑印遇剧毒时天降漫天淬毒剑雨，穿甲连击并叠毒定身。',
       focus:'淬毒剑雨额外追加两柄追踪剑斩向近城敌军。' },
-    { id:'taiji_lotus', name:'太极红莲', pair:['wudang','emei'], color:'#a8f5e8', cooldown:1.5, power:1, tags:['spirit','fortress'],
-      tip:'剑印或剑阵遇落花印绽开青白太极红莲，真伤清群并为全队回血回 8 气。',
+    { id:'taiji_lotus', name:'太极红莲', pair:['wudang','emei'], color:'#a8f5e8', cooldown:1.5, power:1, tip:'剑印或剑阵遇落花印绽开青白太极红莲，真伤清群并为全队回血回 8 气。',
       focus:'太极莲绽额外为血量最低队友套上护盾。' },
-    { id:'ice_fire', name:'冰火两仪', pair:['wudang','spear'], color:'#ff9b7a', cooldown:1.4, power:1, tags:['plaguefire','thunder'],
-      tip:'寒冰或剑印遇圣火引爆阴阳冰火漩涡，冻结普通敌军并施加 4 秒灼烧。',
+    { id:'ice_fire', name:'冰火两仪', pair:['wudang','spear'], color:'#ff9b7a', cooldown:1.4, power:1, tip:'寒冰或剑印遇圣火引爆阴阳冰火漩涡，冻结普通敌军并施加 4 秒灼烧。',
       focus:'漩涡中心额外触发一道穿透真伤震爆。' },
-    { id:'vajra_prison', name:'金刚剑狱', pair:['wudang','shaolin'], color:'#ffe07d', cooldown:1.55, power:1, tags:['fortress','assassin'],
-      tip:'少林破甲或震地遇飞剑降八方金刚剑柱，群晕破甲并返还少林 35 禅意。',
+    { id:'vajra_prison', name:'金刚剑狱', pair:['wudang','shaolin'], color:'#ffe07d', cooldown:1.55, power:1, tip:'少林破甲或震地遇飞剑降八方金刚剑柱，群晕破甲并返还少林 35 禅意。',
       focus:'剑柱持续压制敌军并延长破甲 3 秒。' },
-    { id:'dragon_tiger', name:'降龙伏虎', pair:['shaolin','beggar'], color:'#ffd26b', cooldown:1.35, power:1, tags:['fortress','assassin'],
-      tip:'少林破甲遇丐帮破绽或击退轰出龙虎震岳波，附带少林防御加成重创群敌。',
+    { id:'dragon_tiger', name:'降龙伏虎', pair:['shaolin','beggar'], color:'#ffd26b', cooldown:1.35, power:1, tip:'少林破甲遇丐帮破绽或击退轰出龙虎震岳波，附带少林防御加成重创群敌。',
       focus:'龙虎气浪震晕普通兵并给丐帮叠 1 层醉意。' },
-    { id:'zen_venom', name:'禅毒破魔', pair:['shaolin','tang'], color:'#d9a4ff', cooldown:1.45, power:1, tags:['plaguefire','fortress'],
-      tip:'少林破甲或护阵遇剧毒震散毒瘴护罩，大范围破甲扩毒并赐少林 16% 护盾。',
+    { id:'zen_venom', name:'禅毒破魔', pair:['shaolin','tang'], color:'#d9a4ff', cooldown:1.45, power:1, tip:'少林破甲或护阵遇剧毒震散毒瘴护罩，大范围破甲扩毒并赐少林 16% 护盾。',
       focus:'毒瘴爆散额外削弱附近敌军护甲 4 秒。' },
-    { id:'buddha_flame', name:'佛焰焚天', pair:['shaolin','spear'], color:'#ff9e44', cooldown:1.45, power:1, tags:['plaguefire','fortress'],
-      tip:'少林破甲或震地遇圣火燃起不动明王烈焰金轮，灼烧群敌并令明教立燃战意。',
+    { id:'buddha_flame', name:'佛焰焚天', pair:['shaolin','spear'], color:'#ff9e44', cooldown:1.45, power:1, tip:'少林破甲或震地遇圣火燃起不动明王烈焰金轮，灼烧群敌并令明教立燃战意。',
       focus:'烈焰金轮落地同时为全队回复 6 点真气。' },
-    { id:'drunk_needles', name:'梨花醉雨', pair:['tang','beggar'], color:'#c4e878', cooldown:1.3, power:1, tags:['barrage','assassin'],
-      tip:'丐帮破绽或醉意遇剧毒疾射必暴扇形淬毒暴雨针，并给丐帮再叠 2 层醉意。',
+    { id:'drunk_needles', name:'梨花醉雨', pair:['tang','beggar'], color:'#c4e878', cooldown:1.3, power:1, tip:'丐帮破绽或醉意遇剧毒疾射必暴扇形淬毒暴雨针，并给丐帮再叠 2 层醉意。',
       focus:'暴雨毒针必定暴击且无视敌军护甲。' },
-    { id:'lotus_miasma', name:'落英瘴海', pair:['tang','emei'], color:'#f29ae6', cooldown:1.5, power:1, tags:['plaguefire','spirit'],
-      tip:'剧毒遇落花印绽开曼陀罗毒莲，范围扩毒真伤同时疗伤全队并添灯油 10 点。',
+    { id:'lotus_miasma', name:'落英瘴海', pair:['tang','emei'], color:'#f29ae6', cooldown:1.5, power:1, tip:'剧毒遇落花印绽开曼陀罗毒莲，范围扩毒真伤同时疗伤全队并添灯油 10 点。',
       focus:'毒莲绽放额外引爆目标身上落花印。' },
-    { id:'drunk_petals', name:'醉花荫下', pair:['emei','beggar'], color:'#ffb3c6', cooldown:1.55, power:1, tags:['thunder','spirit'],
-      tip:'丐帮醉意或连招遇落花印掀飞花飓风，全队疾攻 3 秒、小技能减冷 1.5 秒。',
+    { id:'drunk_petals', name:'醉花荫下', pair:['emei','beggar'], color:'#ffb3c6', cooldown:1.55, power:1, tip:'丐帮醉意或连招遇落花印掀飞花飓风，全队疾攻 3 秒、小技能减冷 1.5 秒。',
       focus:'飞花飓风同时引爆周围敌军落花印。' },
-    { id:'karma_flame', name:'业火慈航', pair:['emei','spear'], color:'#ff7f8f', cooldown:1.45, power:1, tags:['plaguefire','spirit'],
-      tip:'圣火遇落花印降下红莲业火光柱，焚烧近敌、城灯添油 18 点并疗伤全队。',
+    { id:'karma_flame', name:'业火慈航', pair:['emei','spear'], color:'#ff7f8f', cooldown:1.45, power:1, tip:'圣火遇落花印降下红莲业火光柱，焚烧近敌、城灯添油 18 点并疗伤全队。',
       focus:'红莲业火额外为全队叠加一层护盾。' },
-    { id:'fire_dragon', name:'火龙醉天', pair:['beggar','spear'], color:'#ff793b', cooldown:1.4, power:1, tags:['plaguefire','thunder'],
-      tip:'丐帮醉意或击退点燃圣火，喷出三路必暴醉火游龙贯穿敌阵并留 3 秒焦土。',
+    { id:'fire_dragon', name:'火龙醉天', pair:['beggar','spear'], color:'#ff793b', cooldown:1.4, power:1, tip:'丐帮醉意或击退点燃圣火，喷出三路必暴醉火游龙贯穿敌阵并留 3 秒焦土。',
       focus:'醉火游龙必定暴击并延长目标圣火灼烧。' },
   ];
   const spread = r => books[0].value * r / (r + 3);
@@ -1563,20 +1408,20 @@
   const elemGain = r => Math.round(books[7].value * Math.sqrt(r));
   const pct = n => Math.round(n * 1000) / 10 + '%';
   const books = [
-    { name:'引火诀', value:24, kind:'扩散', tags:['plaguefire'], tip:r => `招式范围提高 ${Math.round(spread(r) * 1.1)}%，余劲、传火与金钟半径增加 ${Math.round(spread(r) * 10) / 10} 格。` },
-    { name:'回风剑谱', value:1.15, kind:'追击', tags:['barrage'], tip:r => `每第三击发出两道 ${pct(pursuit(r))} 威力的追剑，优先拦截近城敌人。` },
-    { name:'凝焰诀', value:12, kind:'破敌', tags:['assassin'], tip:(r, duo) => `对精英和首领增伤 ${hunt(r)}%，合招增强 ${pct(linkGain(r))}。${duo?.focus || '依主合招改变招式。'}` },
-    { name:'惊雷步', value:1.75, kind:'踏风', tags:['thunder'], tip:r => `踏风落地引雷，造成 ${pct(lightning(r))} 范围伤害。踏风冷却缩短 ${pct(dashCut(r))}。` },
-    { name:'余烬护体', value:0.35, kind:'护身', tags:['fortress'], tip:r => `合招或绝技给气血比例最低的存活侠客加 ${pct(ward(r))} 护盾，最多积存 38%。` },
-    { name:'长明灯心', value:14, kind:'续航', tags:['spirit'], tip:r => `每十连斩，全队存活侠客恢复 ${pct(recovery(r))} 气血，关灯添油 ${oil(r)} 点。` },
-    { name:'奇门遁甲', value:1.4, kind:'机关', tags:['siege'], tip:r => `工事伤害与频率提高 ${Math.round(14 * Math.sqrt(r))}%，每施放 4 次技能投出 ${pct(mineDmg(r))} 威力的追踪奇门火雷。` },
-    { name:'混元真诀', value:14, kind:'元素', tags:['plaguefire','thunder'], tip:r => `异常状态与暴击伤害提高 ${elemGain(r)}%，触发毒火或控制时 25% 概率附加额外破甲或寒霜。` },
+    { name:'引火诀', value:24, kind:'扩散', tip:r => `招式范围提高 ${Math.round(spread(r) * 1.1)}%，余劲、传火与金钟半径增加 ${Math.round(spread(r) * 10) / 10} 格。` },
+    { name:'回风剑谱', value:1.15, kind:'追击', tip:r => `每第三击发出两道 ${pct(pursuit(r))} 威力的追剑，优先拦截近城敌人。` },
+    { name:'凝焰诀', value:12, kind:'破敌', tip:(r, duo) => `对精英和首领增伤 ${hunt(r)}%，合招增强 ${pct(linkGain(r))}。${duo?.focus || '依主合招改变招式。'}` },
+    { name:'惊雷步', value:1.75, kind:'踏风', tip:r => `踏风落地引雷，造成 ${pct(lightning(r))} 范围伤害。踏风冷却缩短 ${pct(dashCut(r))}。` },
+    { name:'余烬护体', value:0.35, kind:'护身', tip:r => `合招或绝技给气血比例最低的存活侠客加 ${pct(ward(r))} 护盾，最多积存 38%。` },
+    { name:'长明灯心', value:14, kind:'续航', tip:r => `每十连斩，全队存活侠客恢复 ${pct(recovery(r))} 气血，关灯添油 ${oil(r)} 点。` },
+    { name:'奇门遁甲', value:1.4, kind:'机关', tip:r => `工事伤害与频率提高 ${Math.round(14 * Math.sqrt(r))}%，每施放 4 次技能投出 ${pct(mineDmg(r))} 威力的追踪奇门火雷。` },
+    { name:'混元真诀', value:14, kind:'元素', tip:r => `异常状态与暴击伤害提高 ${elemGain(r)}%，触发毒火或控制时 25% 概率附加额外破甲或寒霜。` },
   ];
   const bookSets = [
     { name:'回风剑雨', color:'#8ee6d6', stages:['追剑命中后，各向近敌分出最多 2 道飞剑。', '每把追剑最多分出 4 道飞剑，分剑威力提升。'] },
     { name:'雷火破军', color:'#d0b6ff', stages:['普通踏风穿过精英或首领，落雷连击附近最多 3 人。', '落雷连击扩大至 5 人，并破甲 2.5 秒。'] },
     { name:'长明同耀', color:'#ffe09b', stages:['每十连斩，存活侠客各获 12% 气血护盾和 12 点基础真气。', '护盾升至 19%，基础真气升至 18 点，小技能调息缩短 1.2 秒。'] },
-    { name:'奇门星爆', color:'#ff9e68', stages:['奇门火雷与工事命中引爆敌军毒火与印记，造成范围元素冲击。', '元素冲击向周围连锁弹射 2 次，且全队流派羁绊触发威力提升 25%。'] },
+    { name:'奇门星爆', color:'#ff9e68', stages:['奇门火雷与工事命中引爆敌军毒火与印记，造成范围元素冲击。', '元素冲击向周围连锁弹射 2 次，并增强额外投射、落雷与元素冲击伤害。'] },
   ];
   const STARTER_KILLS = 12;
   const bookSetRank = (ranks, set) => Math.min(2, ranks[set * 2] || 0, ranks[set * 2 + 1] || 0);
@@ -1952,15 +1797,15 @@
         forts: { barricade: 0, ballista: 0, censer: 0, tower: 0 }, fortTimers: { barricade: 0, ballista: 0, censer: 0, tower: 0 }, towerShots: 0,
         lampLevel: 0, oilBuys: 0, reviveBuys: 0, qiBuys: 0, qiBuyAt: 0,
         relics: {}, shop: [], shopRefreshes: 0, bloodStacks: 0, skillCastCount: 0,
-        starGems: {}, fusionProcs: {}, loneBannerAt: 10, overdriveThunderAt: 0,
+        starGems: {}, loneBannerAt: 10,
         gearShop: CM.rollGearShop(1, 0), gearRolls: 0,
         martials: {}, martialShop: CM.rollMartialShop(), martialRolls: 0,
         adventure: null, adventuresDone: 0, adventureMods: {}, adventureLog: [], lastAdventureId: '',
         gadgets: { bomb: 0, frost: 0, wine: 0, array: 0 }, gadgetReady: {},
         frostBoostUntil: 0, wineBoostUntil: 0, phantoms: [],
-        turretAt: 0, overdriveAt: 12, overdriveUntil: 0, interestAt: 20, fireCartAt: 5, mohistMineAt: 4.5,
-        barrageHits: 0, barrageBuffStacks: 0, barrageBuffUntil: 0, thunderCount: 0, swordBoxSwings: 0,
-        fortShieldAt: 5, xuanwuAt: 4, beadsCd: 0, guSpreadAt: 3, synergyProcs: {},
+        interestAt: 20, fireCartAt: 5, mohistMineAt: 4.5,
+        swordBoxSwings: 0,
+        xuanwuAt: 4, beadsCd: 0, guSpreadAt: 3,
         dualLink: false, linkRanks: duos.map(() => 1), linkAts: duos.map(() => 0),
         bounty: null, bountiesWon: 0,
         combo: 0, comboAt: -9, comboBest: 0,
@@ -1994,9 +1839,9 @@
       s.bloodStacks ??= 0;
       s.skillCastCount ??= 0;
       s.starGems = {};
-      s.fusionProcs ??= {};
+
       s.loneBannerAt ??= 10;
-      s.overdriveThunderAt ??= 0;
+
       s.gearShop = [];
       s.gearRolls = 0;
       s.martials ??= {};
@@ -2031,12 +1876,10 @@
       s.frostBoostUntil ??= 0;
       s.wineBoostUntil ??= 0;
       s.phantoms ??= [];
-      s.turretAt ??= 0; s.overdriveAt ??= 12; s.overdriveUntil ??= 0;
       s.interestAt ??= 20; s.fireCartAt ??= 5; s.mohistMineAt ??= 4.5;
-      s.barrageHits ??= 0; s.barrageBuffStacks ??= 0; s.barrageBuffUntil ??= 0;
-      s.thunderCount ??= 0; s.swordBoxSwings ??= 0;
-      s.fortShieldAt ??= 5; s.xuanwuAt ??= 4; s.beadsCd ??= 0; s.guSpreadAt ??= 3;
-      s.synergyProcs ??= {};
+      s.swordBoxSwings ??= 0;
+      s.xuanwuAt ??= 4; s.beadsCd ??= 0; s.guSpreadAt ??= 3;
+
       s.dualLink ??= false;
       s.linkRanks ??= duos.map(() => 1);
       while (s.linkRanks.length < duos.length) s.linkRanks.push(1);
@@ -2086,9 +1929,6 @@
         this.h.keystone = '';
         this.h.learned = [];
       }
-      this.synergies = {};
-      this.fusions = {};
-      this.refreshSynergies(false);
       this.stats = this.s.team.map(h => this.attributes(h));
       if (!saved) {
         this.h.hp = this.p.max;
@@ -2117,105 +1957,11 @@
     }
     relicCount(id) { return this.s.relics?.[id] || 0; }
     martialRank(id) { return this.s.martials?.[id] || 0; }
-    synTier(id) { return this.synergies?.[id] || 0; }
-    hasFusion(id) { return !!this.fusions?.[id]; }
-    procFusion(id) { this.s.fusionProcs[id] = (this.s.fusionProcs[id] || 0) + 1; }
     hasTeamKeystone(id) {
       return this.s.team.some((m, i) => live(m) && (this.stats?.[i]?.keystone === id || (m.keystone === id && m.learned.length >= CM.KEYSTONE_MIN_POINTS)));
     }
-    // 汇总全队 8 大万象流派印记层数与来源，支撑实时羁绊与万象合流激活。
-    synergySummary() {
-      const s = this.s;
-      const counts = Object.fromEntries(CM.synergyCatalog.map(syn => [syn.id, 0]));
-      const sources = Object.fromEntries(CM.synergyCatalog.map(syn => [syn.id, []]));
-      const add = (tags, label) => {
-        if (!tags?.length) return;
-        for (const tag of tags) if (counts[tag] !== undefined) {
-          counts[tag]++;
-          sources[tag].push(label);
-        }
-      };
-      // 1. 行商遗物（含黑市禁宝）
-      for (const r of CM.relicCatalog) if (this.relicCount(r.id)) add(r.tags, r.name);
-      // 2. 江湖绝世武功
-      for (const m of CM.martialCatalog) if (this.martialRank(m.id)) add(m.tags, '《' + m.name + '》');
-      // 3. 渡船秘籍
-      books.forEach((b, i) => { if (s.books[i] > 0) add(b.tags, b.name); });
-      // 4. 已建城关工事（含天雷八卦塔）
-      for (const f of CM.fortDefs) if ((s.forts?.[f.id] || 0) > 0) add(f.tags, f.name);
-      // 5. 各侠客：装备奇门特效 + 天星命格 + 主修改招 + 星图单脉 ≥ 5 星 + 已镶嵌天星灵珠
-      for (const h of s.team) {
-        const hero = CM.heroes[h.index];
-        if (h.gear?.tags?.length) add(h.gear.tags, hero.school + '·' + h.gear.name);
-        if (h.learned.length >= CM.KEYSTONE_MIN_POINTS && h.keystone) {
-          const ks = CM.keystoneCatalog.find(k => k.id === h.keystone);
-          if (ks) add(ks.tags, hero.school + '·' + ks.name);
-        }
-        const style = CM.activeStyle(hero, h.learned, h.schoolStyle);
-        if (style) {
-          add(style.tags, hero.school + '·' + style.name);
-          if (this.relicCount(style.relic.id)) add(style.relic.tags, style.relic.name);
-        }
-        const bCounts = [0, 0, 0];
-        for (const nid of h.learned) { const b = hero.nodes[nid]?.branch; if (b >= 0) bCounts[b]++; }
-        hero.branchMeta?.forEach((meta, bi) => {
-          if (bCounts[bi] >= 5) add([meta.tag], hero.school + '·' + hero.branches[bi].name + '脉');
-        });
-        if (Array.isArray(h.gems)) {
-          h.gems.forEach((gid, bi) => {
-            if (!gid) return;
-            const gdef = CM.starGemCatalog.find(g => g.id === gid);
-            if (gdef) add([gdef.tag], hero.school + '·' + gdef.name + (bCounts[bi] >= 5 ? '★' : ''));
-          });
-        }
-      }
-      // 6. 当前已启用的跨派合招（万阵齐鸣时所有已凑齐合招全部贡献流派印记！）
-      duos.forEach((d, i) => {
-        if (!hasPair(s.team, d)) return;
-        if (s.dualLink || s.link === i) add(d.tags, '合招·' + d.name);
-      });
-      return CM.synergyCatalog.map(def => {
-        const count = counts[def.id];
-        const tier = count >= def.t4 ? 2 : count >= def.t2 ? 1 : 0;
-        return { ...def, count, tier, sources: sources[def.id], procs: s.synergyProcs?.[def.id] || 0 };
-      });
-    }
-    fusionSummary() {
-      return CM.fusionCatalog.map(def => ({
-        ...def,
-        active: (this.synergies?.[def.pair[0]] || 0) >= 1 && (this.synergies?.[def.pair[1]] || 0) >= 1,
-        procs: this.s.fusionProcs?.[def.id] || 0,
-      }));
-    }
-    refreshSynergies(announce = true) {
-      const prev = this.synergies || {};
-      const prevFusions = this.fusions || {};
-      const list = this.synergySummary();
-      const next = {};
-      for (const item of list) {
-        next[item.id] = item.tier;
-        if (announce && item.tier > (prev[item.id] || 0) && this.s.team[0]) {
-          this.emit('synergy', pos(this.h), item.name + (item.tier === 2 ? ' · 圆满(4)' : ' · 共鸣(2)'), item.color);
-          this.emit('message', '流派达成【' + item.name + ' ' + (item.tier === 2 ? '四件圆满' : '二件共鸣') + '】：' + (item.tier === 2 ? item.desc4 : item.desc2));
-        }
-      }
-      this.synergies = next;
-      const nextFusions = {};
-      for (const f of CM.fusionCatalog) {
-        const on = (next[f.pair[0]] || 0) >= 1 && (next[f.pair[1]] || 0) >= 1;
-        nextFusions[f.id] = on;
-        if (announce && on && !prevFusions[f.id] && this.s.team[0]) {
-          this.emit('synergy', pos(this.h), '万象合流 · ' + f.name + '!', f.color);
-          this.emit('message', '双流派融合觉醒【' + f.name + '】：' + f.tip);
-        }
-      }
-      this.fusions = nextFusions;
-      return list;
-    }
     get shopDiscount() {
-      const wealth = this.synTier('wealth') >= 1 ? .85 : 1;
-      const goldRainTax = this.hasTeamKeystone('gold_rain') ? 1.15 : 1;
-      return wealth * goldRainTax;
+      return this.hasTeamKeystone('gold_rain') ? 1.15 : 1;
     }
     get forgeDiscount() { return Math.pow(.8, Math.min(3, this.relicCount('iron_manual'))) * this.shopDiscount; }
     fortCost(id) {
@@ -2225,9 +1971,8 @@
       const blueprint = this.relicCount('mohist_blueprint') ? .75 : 1;
       return Math.round(def.costs[lv] * blueprint * this.shopDiscount);
     }
-    recalcTeam(healRatio = true, announce = true) {
+    recalcTeam(healRatio = true) {
       const s = this.s;
-      this.refreshSynergies(announce);
       const prevMax = this.stats.map(st => st?.max || 1);
       this.stats = s.team.map(h => this.attributes(h));
       s.oil = Math.min(s.oil, this.maxOil);
@@ -2242,7 +1987,7 @@
         hero, h.learned, h.level,
         h.weaponLevel || 0, h.weaponPath ?? -1, h.weaponSubPath ?? -1,
         h.gear || null, s.martials || null, s.adventureMods || null,
-        h.keystone || '', s.team.length, this.synergies,
+        h.keystone || '', s.team.length,
         h.gems || null, s.relics || null
       );
       p.schoolStyle = CM.activeStyle(hero, h.learned, h.schoolStyle);
@@ -2345,18 +2090,10 @@
       return spec;
     }
     openingForm(h = this.h) { return h.level < CM.FAN_OUT_LEVEL && h.weaponPath < 0; }
-    // 已移除门派神兵：锻造、择兵与双魂融合接口保留空实现。
-    upgradeWeapon() { return false; }
-    chooseWeapon() { return false; }
-    fuseWeapon() { return false; }
-    // 已移除技能树：技能研习、武学点发放与切换连招接口保留空实现。
-    skillUpgrade() { return null; }
-    upgradeSkill() { return false; }
     chainArt(h = this.h) {
       const art = chainAt(CM.heroes[h.index], this.stats[this.s.team.indexOf(h)].schoolStyle, h.chainIndex);
       return chainReady(h, art) ? art : null;
     }
-    chooseChain() { return false; }
     chainCue(h = this.h) {
       return h.chainCue && live(h) && h.chainCue.until > this.s.tick ? h.chainCue : null;
     }
@@ -2364,27 +2101,7 @@
       const { schoolStyle, branchCounts } = this.p;
       return !!schoolStyle && branchCounts[this.hero.nodes[schoolStyle.node].branch] >= CHAIN.stars;
     }
-    // 已移除星座系统：顿悟与星位加点接口保留空实现避免旧调用报错。
     buyInsight() { return false; }
-    // 已移除工事/行商/遗物/灵珠/锦囊/奇遇：接口保留空实现避免旧调用报错。
-    upgradeFort() { return false; }
-    buyRelic() { return false; }
-    starGemCost() { return 0; }
-    gemOwner() { return null; }
-    autoSocketGem() { return null; }
-    buyStarGem() { return false; }
-    grantRandomStarGem() { return null; }
-    socketGem() { return false; }
-    buySchoolRelic() { return false; }
-    restockRelic() {}
-    refreshShop() { return false; }
-    gadgetCost() { return 0; }
-    buyGadget() { return false; }
-    canUseGadget() { return false; }
-    useGadget() { return false; }
-    // 已移除刷装备：相关接口保留空实现。
-    refreshGearShop() { return false; }
-    buyGear() { return false; }
     // ========== 刷武功：刷新藏经阁书架与习得/升重江湖绝学 ==========
     refreshMartialShop() {
       const s = this.s, cost = Math.round(CM.martialRollCost(s.martialRolls || 0) * this.shopDiscount);
@@ -2421,7 +2138,6 @@
       }
       this.recalcTeam(true);
     }
-    grantSkillPoint() {}
     // 只分享入队以后的战果。奇遇的比例经验按各自下一级的需求计算。
     grantExperience(amount, relative = false) {
       if (!(amount > 0) || !Number.isFinite(amount)) return;
@@ -2433,32 +2149,15 @@
         while (h.xp >= need(h.level)) {
           h.xp -= need(h.level);
           h.level++;
-          if (h.level % 2 === 0) this.grantSkillPoint(h);
-          this.update(h.learned, slot, true);
         }
         gains.push({ slot, before, points: h.skillPoints - points });
       });
       if (gains.length) {
-        // 有人点亮支脉时，其他人的羁绊属性也要同步生效。
         this.recalcTeam();
         this.emit('level', gains);
       }
     }
-    rollAdventure() { return false; }
-    resolveAdventure() { return false; }
-    // 已移除添油、扩灯、买活、聚气与军令状：接口保留空实现避免旧调用报错。
-    buyOil() { return false; }
-    upgradeLamp() { return false; }
-    buyRevive() { return false; }
-    buyQi() { return false; }
-    activeBossForBounty() { return null; }
     get bountyMultiplier() { return 1.5; }
-    canPlaceBounty() { return false; }
-    placeBounty() { return false; }
-    // 已移除合招与多人物：相关接口保留空实现。
-    upgradeLink() { return false; }
-    unlockDualLink() { return false; }
-    recruit() { return false; }
     get time() { return this.s.tick * STEP; }
     get cleared() { return this.s.oil > 0 && this.s.tick >= ROUND_TICKS; }
     get ended() { return this.cleared || this.s.oil <= 0; }
@@ -2479,7 +2178,6 @@
       return s.dualLink ? true : s.link === idx;
     }
     get together() { return this.duo && this.duo.pair.every(id => live(this.bySchool(id))); }
-    selectLink() { return false; }
     // 渡船秘籍：首次免费换选，之后支持花费递增银两继续重摇！
     reroll() {
       const s = this.s, cargo = this.bookOffer;
@@ -3024,19 +2722,15 @@
       const count = this.s.kills - before;
       if (count >= 2) this.emit('cleave', pos(point), color, count, source);
     }
-    update() { return false; }
-    procSynergy(id) {
-      this.s.synergyProcs[id] = (this.s.synergyProcs[id] || 0) + 1;
-    }
-    synPowerMul() {
+    qimenPowerMul() {
       return bookSetRank(this.s.books, 3) >= 2 ? 1.25 : 1;
     }
-    // 统一触发落雷 + 链电 + 雷霆极速 4 件九天劫雷计数
+    // 统一结算落雷和后续链电。
     triggerThunder(target, scale = 1.4, source = this.h, chain = 0) {
       if (!live(target) || this._inThunder) return;
       this._inThunder = true;
       try {
-        const s = this.s, pt = pos(target), boost = this.synPowerMul();
+        const s = this.s, pt = pos(target), boost = this.qimenPowerMul();
         this.emit('thunder', pt);
         this.damage(target, scale * boost, true, source);
         this.tryElementFusion(target, 'thunder');
@@ -3049,20 +2743,6 @@
             this.damage(foe, scale * .68 * boost, true, prev);
             this.tryElementFusion(foe, 'thunder');
             prev = pos(foe);
-          }
-        }
-        if (this.synTier('thunder') >= 1) {
-          this.procSynergy('thunder');
-          s.thunderCount = (s.thunderCount || 0) + 1;
-          if (this.synTier('thunder') >= 2 && s.thunderCount >= 4) {
-            s.thunderCount = 0;
-            const biggest = s.enemies.filter(live).sort((a, b) => b.hp - a.hp)[0];
-            if (biggest) {
-              this.emit('thunder', pos(biggest));
-              this.emit('synergy', pos(biggest), '九天劫雷 · 全队冷缩', '#d8b4ff');
-              this.area(biggest, 24, 2.8 * boost, e => { e.broken = Math.max(e.broken, this.time + 3); }, null, true);
-              for (const ally of s.team) if (live(ally)) ally.cooldowns = ally.cooldowns.map(d => Math.max(this.time, d - 1.2));
-            }
           }
         }
       } finally { this._inThunder = false; }
@@ -3102,7 +2782,7 @@
           const near = this.s.enemies.filter(f => live(f) && dist(f, pt) <= 22).slice(0, 5);
           for (const f of near) {
             if (f !== e) { this.poison(f, 1); burn(f, 2.5, t, 1); }
-            this.damage(f, 1.45 * this.synPowerMul(), true, pt);
+            this.damage(f, 1.45 * this.qimenPowerMul(), true, pt);
           }
         } else if ((trigger === 'ice' || trigger === 'thunder' || trigger === 'crit') && hasIce && (trigger === 'thunder' || trigger === 'crit')) {
           e.fusionCd = t + .65;
@@ -3113,7 +2793,7 @@
           const near = this.s.enemies.filter(f => live(f) && dist(f, pt) <= 32).sort((a, b) => dist(a, pt) - dist(b, pt)).slice(0, 3);
           for (const f of near) {
             this.emit('bookArc', prev, pos(f), '#80f4ff');
-            this.damage(f, 1.35 * this.synPowerMul(), true, prev);
+            this.damage(f, 1.35 * this.qimenPowerMul(), true, prev);
             prev = pos(f);
           }
         } else if (hasBreak && hasMark) {
@@ -3408,7 +3088,6 @@
       if (this.hero.id === 'beggar' && h.fast > t && (h.skillRanks[3] || 1) >= 3) reduction *= .65;
       const qkRank = this.martialRank('qiankun');
       if (qkRank) reduction *= Math.max(.7, 1 - qkRank * .06);
-      if (this.synTier('fortress') >= 2 && (h.shield > 0 || h.bell > 0)) reduction *= .82;
       const greedMul = this.relicCount('greed_box') ? 1.12 : 1;
       // 防御只能削去部分原始威力，招架、减伤与护盾仍能继续抵消这一击。
       const afterArmor = Math.max(amount - p.def, amount * (e.boss ? .65 : .35));
@@ -3425,12 +3104,6 @@
           if (this.hero.id === 'shaolin' && this.isManual(h)) {
             h.cooldowns[0] = t;
             h.riposteUntil = t + 2.4;
-          }
-          if (this.synTier('assassin') >= 2) {
-            h.dashAt = t;
-            this.gain(18);
-            this.procSynergy('assassin');
-            this.emit('synergy', pos(h), '极影破招 · 瞬踏满气', '#ff7ba9');
           }
           this.emit('parry', pos(h), pos(e), h.index, gained);
           this.markChief(e);
@@ -3477,18 +3150,6 @@
       // 舍利佛珠：受击或格挡全队回 2 点真气
       if (this.relicCount('relic_beads')) {
         for (const ally of this.s.team) if (live(ally)) this.as(ally, () => this.gain(2));
-      }
-      // 万象合流【圣盾天罡】：护盾吸收伤害的 50% 转化为全队真气
-      if ((shield + absorbed) > 0 && this.hasFusion('aegis_spirit')) {
-        this.procFusion('aegis_spirit');
-        const qiConvert = Math.min(20, Math.max(2, Math.round((shield + absorbed) * .5 / 12)));
-        for (const ally of this.s.team) if (live(ally)) this.as(ally, () => this.gain(qiConvert));
-      }
-      // 金钟反震 2 件：护盾吸收伤害时 120% 反震周围敌军
-      if (live(h) && (shield > 0 || absorbed > 0) && this.synTier('fortress') >= 1) {
-        this.procSynergy('fortress');
-        const reflectScale = Math.max(.55, (shield + absorbed) * 1.2 / Math.max(1, p.atk)) * this.synPowerMul();
-        this.area(h, 22, reflectScale, null, 'roar', true);
       }
       // 装备【镇岳】受击反震 & 命格【以守代攻】受击 50% 强力反震 + 金钟震弹
       if (live(h) && p.gearEffect === 'mountain') {
@@ -3538,7 +3199,7 @@
         this.emit('message', this.hero.name + '负伤 · ' + balance.revive + ' 秒后归阵');
       }
     }
-    // 计算伤害：整合天星命格、8 大流派羁绊、装备奇门特效、武功与遗物协同。
+    // 计算命格、装备、武功和遗物对伤害的影响。
     damage(e, scale, pure = false, source = this.h, link = -1, forceCrit = false, meta = null) {
       if (!live(e)) return;
       const h = this.h, p = this.p, s = this.s, t = this.time;
@@ -3575,7 +3236,6 @@
         buildMul *= 1 + Math.min(1.2, Math.floor(s.gold / 100) * .08);
       }
       if (p.keystone === 'endless_qi' && meta?.basic) buildMul *= .6;
-      if (this.synTier('fortress') >= 2 && (h.shield > 0 || h.bell > 0)) buildMul *= 1.22;
       if (!e.prop && e.broken > t) buildMul *= 1 + .08 * this.martialRank('fumo_staff');
       if (this.relicCount('gu_altar')) {
         let sickCnt = 0;
@@ -3597,8 +3257,7 @@
       const debuffed = e.slow > t || e.root > t || e.broken > t || (e.poison > 0 && e.poisonEnd > t) || e.burn > 0;
       const venomMul = venomBell && debuffed ? 1 + .16 * venomBell : 1;
       const elemBookMul = s.books[7] > 0 && (debuffed || crit) ? 1 + elemGain(s.books[7]) / 100 : 1;
-      let critMult = this.synTier('assassin') >= 1 ? 2.0 : balance.critPower;
-      if (this.hasFusion('gold_assassin')) critMult += Math.min(1.5, Math.floor(s.gold / 200) * .12);
+      const critMult = balance.critPower;
       if (meta?.basic && p.gem5?.gem_fire) {
         burn(e, 2, t, 1);
         this.tryElementFusion(e, 'fire');
@@ -3624,7 +3283,7 @@
       const fortune = p.gearEffect !== 'fortune' || e.light ? 0 : e.elite || e.boss ? 2 : 1;
       if (!base && !fortune) return;
       // 各项加成相加，零头攒够一两再入账，避免小额掉落逐次取整放大收益。
-      const bonus = (this.synTier('wealth') ? 20 : 0) + (this.relicCount('abacus') ? 20 : 0) +
+      const bonus = (this.relicCount('abacus') ? 20 : 0) +
         (this.relicCount('greed_box') ? 40 : 0) + 4 * this.martialRank('shangjing') +
         this.stats.reduce((sum, stat) => sum + stat.gemGoldBonus, 0);
       const extra = (s.goldRemainder || 0) + base * bonus;
@@ -3636,12 +3295,6 @@
       if (!live(e)) return;
       const h = this.h, p = this.p, s = this.s, t = this.time;
       if (meta?.sweep) value = e.hp;
-      // 极影刺杀 2 件：直接斩杀气血降至 20% 以下的普通兵与精英！
-      let synExecuted = false;
-      if (!e.boss && !e.prop && this.synTier('assassin') >= 1 && (e.hp - value) > 0 && (e.hp - value) <= e.max * .2) {
-        value = e.hp;
-        synExecuted = true;
-      }
       const effective = Math.min(value, e.hp), contribution = s.links[link];
       h.damage += effective;
       if (contribution) contribution.damage += effective;
@@ -3696,24 +3349,7 @@
         dx: length ? (e.x - source.x) / length : dir, dy: length ? (e.y - source.y) / length : 0,
       });
       if (e.prop) return;
-      // 命中触发类流派：万剑弹幕星刃、雷霆极速暴击雷、疾雷装备、天山折梅手摘银、元素聚变
-      if (this.synTier('barrage') >= 1 && !meta?.extraShot) {
-        s.barrageHits = (s.barrageHits || 0) + 1;
-        if (s.barrageHits >= 4) {
-          s.barrageHits = 0;
-          this.procSynergy('barrage');
-          if (this.synTier('barrage') >= 2) {
-            s.barrageBuffStacks = Math.min(3, (s.barrageBuffStacks || 0) + 1);
-            s.barrageBuffUntil = t + 3;
-          }
-          this.fireExtraShot('star', h, 1, 1.2 * this.synPowerMul(), { splitStar: this.synTier('barrage') >= 2 });
-        }
-      }
-      if ((crit || synExecuted) && this.hasFusion('gold_assassin') && t >= (s.lootReady || 0)) {
-        s.lootReady = t + 3;
-        this.procFusion('gold_assassin');
-        s.gold += 2;
-      }
+      // 会心命中还可触发武功、装备与元素效果。
       if (crit) {
         const zmRank = this.martialRank('zhemei');
         if (zmRank && t >= (s.zhemeiReady || 0) && Math.random() < .25) {
@@ -3728,8 +3364,6 @@
           const cut = p.gearMythic ? .65 : .4;
           h.cooldowns = h.cooldowns.map(d => Math.max(t, d - cut));
           this.triggerThunder(e, 1.05, h, 1);
-        } else if (this.synTier('thunder') >= 1 && live(e) && Math.random() < .35) {
-          this.triggerThunder(e, 1.1, h, 1);
         }
         if (live(e)) this.tryElementFusion(e, 'crit');
       }
@@ -3749,19 +3383,8 @@
       // 自动检测全部 12 组新跨派合招的自然状态触发条件
       if (live(e) && link < 0) this.tryCrossDuosOnHit(e);
       const poisoned = e.poison > 0 && e.poisonEnd > t;
-      const burning = e.burn > 0;
       if (poisoned && (!live(e) || this.hero.id === 'spear')) this.ignite(e);
       if (!killingBlow) return;
-      if (synExecuted) {
-        this.procSynergy('assassin');
-        this.emit('execution', pos(e), source, h.index);
-        if (this.synTier('assassin') >= 2) {
-          h.dashAt = t;
-          this.gain(18);
-          this.emit('fusion', 'crimsonCross', pos(e), 18);
-          this.area(e, 18, 1.5 * this.synPowerMul(), null, null, true);
-        }
-      }
       // 玄冰太极盘（武当寒极剑牢专属遗物）：地脉内击杀延长地脉并自动射冻伤追剑
       const wudang = this.bySchool('wudang');
       if (wudang && this.stats[s.team.indexOf(wudang)]?.schoolStyle?.id === 'frost_array' && this.stats[s.team.indexOf(wudang)]?.schoolRelic) {
@@ -3778,7 +3401,6 @@
       }
       const owner = poisoned && s.team.find(a => a.index === e.poisonBy);
       const explode = owner && this.stats[s.team.indexOf(owner)].plague;
-      const hadPlagueFire = poisoned || burning;
       e.poison = 0;
       s.kills++;
       h.kills++;
@@ -3786,7 +3408,7 @@
       this.awardKillGold(e, p);
       // 聚宝黄珠 5 星：击败敌军 20% 概率爆射 2 枚穿刺金镖
       if (p.gem5?.gem_gold && Math.random() < .2) {
-        this.fireExtraShot('coin', e, 2, 1.05 * this.synPowerMul());
+        this.fireExtraShot('coin', e, 2, 1.05 * this.qimenPowerMul());
       }
       if (t - (s.comboAt ?? -9) < 2.5) s.combo = (s.combo || 0) + 1; else s.combo = 1;
       s.comboAt = t;
@@ -3800,20 +3422,6 @@
       this.heal(p.leech * (p.keystone === 'blood_asura' ? 2 : 1));
       this.gain((e.boss ? balance.chiefQi : e.light ? balance.lightQi : balance.troopQi) + 2 * this.relicCount('jade_pendant'));
       if (!e.light) this.grantExperience(e.boss ? 9 : e.elite ? 3 : 1);
-      // 瘟疫毒火 4 件：带毒或燃烧敌军倒下引发【尸爆毒焰】传染周围！
-      if (hadPlagueFire && this.synTier('plaguefire') >= 2 && !this._inCorpse) {
-        this._inCorpse = true;
-        try {
-          this.procSynergy('plaguefire');
-          const r = 20 + this.radiusBonus * .4;
-          this.emit('fusion', 'plaguefire', pos(e), r);
-          for (const f of s.enemies) if (live(f) && dist(f, e) <= r) {
-            if (poisoned) this.poison(f, 2);
-            if (burning) burn(f, 3, t, 2);
-            this.damage(f, 1.35 * this.synPowerMul(), true, e, -1, false, { extraShot: true });
-          }
-        } finally { this._inCorpse = false; }
-      }
       if (e.boss) {
         s.bosses++;
         s.forgeStones = (s.forgeStones || 0) + 1;
@@ -3839,10 +3447,15 @@
           });
           this.emit('synergy', pos(this.h), '琉璃盏 · 胜势', '#ffce6e');
         }
+        const lowest = Math.min(...s.books);
+        const candidates = books.map((_, id) => id).filter(id => s.books[id] === lowest);
+        const reward = candidates[Math.floor(Math.random() * candidates.length)];
+        s.books[reward]++;
+        this.recalcTeam();
         const start = s.voyages.length ? Math.max(t, s.voyages.at(-1).start + .9) : t;
-        s.voyages.push({ ...bookOffer(s.bosses, s.books), start });
+        s.voyages.push({ no: s.bosses, start, awarded: true });
         this.clearSummons(e);
-        this.emit('sail', s.bosses);
+        this.emit('bossBook', reward, s.books[reward]);
       }
       if (explode) this.as(owner, () => {
         const r = 24 * this.p.areaScale * (CM.hasWeapon(this.p, 'peacock') ? 1.35 : 1);
@@ -3865,7 +3478,7 @@
       if (!live(e)) return;
       const cap = CM.hasWeapon(this.p, 'peacock') ? 7 : 5;
       if (e.poisonEnd <= this.time) e.poison = 0;
-      if (!e.poison) e.poisonAt = this.time + (this.synTier('plaguefire') >= 1 ? .52 : .75);
+      if (!e.poison) e.poisonAt = this.time + (.75);
       e.poisonBy = this.h.index;
       e.poison = Math.min(cap, e.poison + n);
       e.poisonEnd = this.time + 4.5;
@@ -4007,11 +3620,6 @@
           this.gain(balance.breakQi);
           this.emit('interrupt', pos(e), Math.floor(h.qi) - previousQi);
           this.markChief(e);
-          if (this.synTier('assassin') >= 2) {
-            h.dashAt = t;
-            this.gain(18);
-            this.procSynergy('assassin');
-          }
         }
         if (execute && e === marked) {
           this.applyHit(e, e.hp, before, false, 3, -1);
@@ -4104,7 +3712,7 @@
         }
         return;
       }
-      const cap = this.synTier('fortress') >= 1 ? .55 : .38;
+      const cap = .38;
       ally.shield = Math.min(ap.max * cap, ally.shield + gainShield);
       // 【以守代攻】命格：每次获盾向附近发射追踪金钟震弹
       if (ap.keystone === 'iron_bastion' && gainShield > 2) {
@@ -4305,29 +3913,11 @@
           this.fireExtraShot('star', h, Math.min(12, txRank * 3), 1.15, { color: '#7ce3e4' });
           this.emit('synergy', pos(h), '太玄剑海 ×' + Math.min(12, txRank * 3), '#7ce3e4');
         }
-        // 真气天罡 4 件：施放绝技令其余存活队友立回 22 气并绽放共鸣星爆！
-        if (this.synTier('spirit') >= 2) {
-          this.procSynergy('spirit');
-          for (const ally of s.team) if (live(ally) && ally !== h) {
-            this.as(ally, () => {
-              this.gain(22);
-              this.emit('fusion', 'spiritNova', pos(ally), 24);
-              this.area(ally, 24, 1.45 * this.synPowerMul(), null, null, true);
-            });
-          }
-          this.emit('synergy', pos(h), '真气天罡 · 绝技共鸣', '#6ef0e0');
-        }
         // 混元苍珠 5 星：施放绝技额外返 18 气并令全队小技能调息 -1 秒
         if (p.gem5?.gem_qi) {
           h.qi = Math.min(85, h.qi + 18);
           for (const ally of s.team) if (live(ally)) ally.cooldowns = ally.cooldowns.map(d => Math.max(t, d - 1));
           this.emit('synergy', pos(h), '混元苍珠 · 返气缩冷', '#6ef0e0');
-        }
-        // 万象合流【圣盾天罡】：施放绝技瞬间给全队刷满 25% 护盾
-        if (this.hasFusion('aegis_spirit')) {
-          this.procFusion('aegis_spirit');
-          for (const ally of s.team) if (live(ally)) this.protect(ally, .25);
-          this.emit('synergy', pos(h), '圣盾天罡 · 全队铁壁', '#78f2de');
         }
         // 天罡共鸣石：随机在敌群位置召唤 1 道大招虚影余波协同轰炸！
         if (this.relicCount('tiangang_stone')) {
@@ -4338,7 +3928,7 @@
             const pickForm = forms[Math.floor(Math.random() * forms.length)];
             this.emit('form', pickForm, { to: pt, radius: 24 });
             this.emit('synergy', pt, '天罡共鸣 · 幻影大招', '#6ef0e0');
-            this.area(pt, 24, 2.1 * this.synPowerMul(), e => { burn(e, 3, t, 2); e.broken = Math.max(e.broken, t + 2.5); }, null, true);
+            this.area(pt, 24, 2.1 * this.qimenPowerMul(), e => { burn(e, 3, t, 2); e.broken = Math.max(e.broken, t + 2.5); }, null, true);
           }
         }
         if (!linking) this.emit('special', name, pos(h), h.index);
@@ -4356,7 +3946,7 @@
         }
         // 万剑青珠 5 星：施放小技能额外射出 3 柄追踪星刃
         if (p.gem5?.gem_sword) {
-          this.fireExtraShot('star', h, 3, 1.05 * this.synPowerMul(), { color: '#7ce8ff', splitStar: this.synTier('barrage') >= 2 });
+          this.fireExtraShot('star', h, 3, 1.05 * this.qimenPowerMul(), { color: '#7ce8ff' });
         }
         // 【合招宗师】命格：每次施放小技能 40% 概率无视条件立即引爆 1 组已凑齐跨派合招！
         if (p.keystone === 'duo_master' && Math.random() < .4) {
@@ -4375,17 +3965,6 @@
         s.fortTimers.barricade = Math.min(s.fortTimers.barricade || 0, t);
         s.fortTimers.tower = Math.min(s.fortTimers.tower || 0, t);
         if (s.forts.ballista || s.forts.barricade || s.forts.tower) this.emit('synergy', pos(h), '巧工 · 工事即刻齐射', '#80e5b8');
-      }
-      // 金银富甲 4 件【一掷千金】：每次施放技能额外向敌群抛射金镖暴雨！
-      if (this.synTier('wealth') >= 2) {
-        this.procSynergy('wealth');
-        const goldMul = 1 + Math.min(3, Math.floor(s.gold / 100) * .12);
-        this.fireExtraShot('coin', h, 3, .85 * goldMul * this.synPowerMul());
-      }
-      // 雷霆极速 2 件：施放技能 35% 概率在敌群劈落连锁天雷
-      if (this.synTier('thunder') >= 1 && Math.random() < .35) {
-        const zt = s.enemies.find(live);
-        if (zt) this.triggerThunder(zt, 1.15, h, 1);
       }
       // 江湖武功特技联动：吸星大法施招加盾、小无相功追加无相剑气
       const xxRank = this.martialRank('xixing');
@@ -4477,8 +4056,8 @@
               const extraTargets = s.enemies.filter(f => live(f) && f !== e && dist(f, e) <= 44 * p.areaScale)
                 .sort((a, b) => dist(a, e) - dist(b, e)).slice(0, splitCount);
               if (extraTargets.length) {
-                if (splitCountTriggered === 1) this.emit('synergy', pos(e), '剑牢分光', '#7ce3e4');
-                for (const f of extraTargets) this.shoot('sword', e, f, power * .72, { addMark: true, bend: -9 });
+                if (splitCountTriggered === 1) this.emit('synergy', pos(e), '剑牢分光', '#ffb54a');
+                for (const f of extraTargets) this.shoot('sword', e, f, power * .72, { addMark: true, bladeSkill: true, bend: -9 });
               }
             }
           });
@@ -5829,7 +5408,7 @@
       if (id === 'bagua') {
         // 墨家奇门阵：每跳朝周围 3 名敌军射出穿透星刃，并给阵内队友持续加盾！
         this.emit('ring', pos(area.to), '#8cf0b8', area.radius);
-        this.fireExtraShot('star', area.to, 3, scale * this.synPowerMul(), { color: '#8cf0b8' });
+        this.fireExtraShot('star', area.to, 3, scale * this.qimenPowerMul(), { color: '#8cf0b8' });
         for (const ally of this.s.team) if (live(ally) && dist(ally, area.to) <= area.radius) {
           this.protect(ally, .05);
         }
@@ -6008,7 +5587,6 @@
       if (this.hero.id === 'spear' && (h.fireAvatar || 0) > t) speedMul *= .76;
       if ((s.wineBoostUntil || 0) > t) speedMul *= .68;
       if ((h.windFlowUntil || 0) > t) speedMul *= p.gearMythic ? .76 : .83;
-      if ((s.barrageBuffUntil || 0) > t && s.barrageBuffStacks) speedMul *= 1 / (1 + s.barrageBuffStacks * .15);
       if (p.keystone === 'blood_asura') {
         const lostPct = Math.max(0, Math.min(95, (1 - h.hp / Math.max(1, p.max)) * 100));
         speedMul *= 1 / (1 + lostPct * .009);
@@ -6079,36 +5657,7 @@
         }
       } else if (type === 'star' || type === 'coin' || type === 'orb') {
         if (shot.addLotus) this.addLotusMark(e, 1);
-        const hadStatus = (e.poison > 0 && e.poisonEnd > t) || e.burn > 0;
-        if (type === 'star' && this.hasFusion('frostfire_lotus')) {
-          e.slow = Math.max(e.slow, t + 2);
-          burn(e, 2, t, 1);
-          this.tryElementFusion(e, 'fire');
-        }
         this.damage(e, scale, true, from, -1, false, meta);
-        // 万象合流【剑雷风暴】：星刃命中 45% 劈落链电
-        if (type === 'star' && live(e) && this.hasFusion('storm_blades') && Math.random() < .45) {
-          this.procFusion('storm_blades');
-          this.triggerThunder(e, 1.15, h, 2);
-        }
-        // 万象合流【冰火剑莲】：星刃命中带毒/火敌军炸开毒火剑花并扩散异常
-        if (type === 'star' && hadStatus && this.hasFusion('frostfire_lotus') && !this._inCrossDuo) {
-          this.procFusion('frostfire_lotus');
-          this._inCrossDuo = true;
-          try {
-            this.emit('fusion', 'iceFire', point, 16);
-            for (const f of this.s.enemies) if (live(f) && dist(f, point) <= 16) {
-              this.poison(f, 1);
-              burn(f, 2, t, 1);
-              this.damage(f, .95 * this.synPowerMul(), true, point, -1, false, { extraShot: true });
-            }
-          } finally { this._inCrossDuo = false; }
-        }
-        // 万剑弹幕 4 件：追踪星刃命中分裂为 2 道折返星刃！
-        if (type === 'star' && shot.splitStar && this.s.shots.length < 72) {
-          const splits = this.s.enemies.filter(f => live(f) && f !== e && dist(f, e) <= 38).slice(0, 2);
-          for (const f of splits) this.shoot('star', e, f, scale * .68, { bounced: true, splitStar: false, extraShot: true, color: '#7ce8ff' });
-        }
       } else {
         if (shot.addLotus) this.addLotusMark(e, 1);
         if (shot.mirror) this.emit('form', 'flurry', sector(point, aim(from, e), 14 * this.p.areaScale, 1.1));
@@ -6455,14 +6004,14 @@
       if (p.gem5?.gem_siege && h.swings % 3 === 0 && live(target)) {
         const pt = pos(target);
         this.emit('gadgetFx', 'bomb', pt, 16);
-        this.area(pt, 16, 1.45 * this.synPowerMul(), f => { f.broken = Math.max(f.broken, t + 2.5); burn(f, 2, t, 1); }, 'ignite', true);
+        this.area(pt, 16, 1.45 * this.qimenPowerMul(), f => { f.broken = Math.max(f.broken, t + 2.5); burn(f, 2, t, 1); }, 'ignite', true);
       }
       // 遗物【万剑归宗匣】：全队每累计 6 次普攻自动齐射 4 柄追踪飞剑！
       if (this.relicCount('sword_box')) {
         s.swordBoxSwings = (s.swordBoxSwings || 0) + 1;
         if (s.swordBoxSwings >= 6) {
           s.swordBoxSwings = 0;
-          this.fireExtraShot('star', h, 4, 1.05 * this.synPowerMul(), { color: '#7ce8ff', splitStar: this.synTier('barrage') >= 2 });
+          this.fireExtraShot('star', h, 4, 1.05 * this.qimenPowerMul(), { color: '#7ce8ff' });
         }
       }
       this.finishSweep(start, this.hero.color, kills);
@@ -6647,10 +6196,13 @@
     arrivals() {
       const s = this.s, t = this.time;
       while (s.voyages.length && s.voyages[0].start + balance.dockTime <= t) {
-        const { no, options, rerolled, picksLeft = 1, paidRerolls = 0, boughtExtra = false } = s.voyages.shift();
+        const voyage = s.voyages.shift();
         s.docked++;
-        s.cargo.push({ no, options, rerolled, picksLeft, paidRerolls, boughtExtra, picked: [] });
-        this.emit('boat', no);
+        if (!voyage.awarded) {
+          const { no, options, rerolled, picksLeft = 1, paidRerolls = 0, boughtExtra = false } = voyage;
+          s.cargo.push({ no, options, rerolled, picksLeft, paidRerolls, boughtExtra, picked: [] });
+          this.emit('boat', no);
+        }
       }
       if (!s.fires.length) return;
       s.fires = s.fires.filter(f => f.end > t && s.enemies.some(e => live(e) && e.id === f.owner));
@@ -6673,26 +6225,23 @@
       if (e.poisonEnd <= t) e.poison = this.relicCount('gu_worm') && e.poison > 0 ? 1 : 0;
       if ((e.swordMarkEnd || 0) <= t) e.swordMark = 0;
       if ((e.lotusMarkEnd || 0) <= t) e.lotusMark = 0;
-      const plagueFast = this.synTier('plaguefire') >= 1;
       if (e.poison && t >= e.poisonAt) {
         const owner = s.team.find(h => h.index === e.poisonBy) || s.team[0];
-        e.poisonAt += plagueFast ? .52 : .75;
+        e.poisonAt += .75;
         if (owner) this.as(owner, () => {
           const wp = (CM.hasWeapon(this.p, 'peacock') ? 1.4 : 1) * (1 + (this.p.gemBurnMul || 0));
-          const dotCrit = plagueFast && Math.random() < (this.p.crit + 10) / 100;
-          this.damage(e, e.poison * (this.p.virulent ? .45 : .25) * wp, true, owner, -1, dotCrit, { extraShot: true, periodic: true });
+          this.damage(e, e.poison * (this.p.virulent ? .45 : .25) * wp, true, owner, -1, false, { extraShot: true, periodic: true });
         });
       }
       if (live(e) && e.burn && t >= (e.burnAt || 0)) {
         const owner = this.bySchool('spear') || s.team[0];
         e.burn = this.relicCount('gu_worm') ? Math.max(1, e.burn - 1) : Math.max(0, e.burn - 1);
         if (!e.burn) e.burnStacks = 0;
-        e.burnAt = t + (plagueFast ? .7 : 1);
+        e.burnAt = t + 1;
         if (owner) this.as(owner, () => {
           const stacks = Math.max(1, e.burnStacks || 1);
           const wp = (CM.hasWeapon(this.p, 'sacred_order') ? 1.45 : 1) * (1 + (this.p.gemBurnMul || 0));
-          const dotCrit = plagueFast && Math.random() < (this.p.crit + 10) / 100;
-          this.damage(e, (this.p.inferno ? 1.25 : .42) * (1 + (stacks - 1) * .28) * wp, true, owner, -1, dotCrit, { extraShot: true, periodic: true });
+          this.damage(e, (this.p.inferno ? 1.25 : .42) * (1 + (stacks - 1) * .28) * wp, true, owner, -1, false, { extraShot: true, periodic: true });
         });
       }
       if (!live(e) || e.stun > t || e.airEnd > t) { e.wind = 0; return; }
@@ -6732,51 +6281,16 @@
         }
       }
     }
-    // 战场四大工事运转、墨家机关流派傀儡与超载、以及城头火龙车/神机火雷/天雷八卦塔/万象合流/禁宝节拍。
+    // 结算战场工事和可自动触发的遗物。
     stepFortifications() {
       const s = this.s, t = this.time;
       const lead = s.team[0];
       if (!lead) return;
-      const siegeTier = this.synTier('siege');
-      // 墨家机关 4 件：每 12 秒全工事进入 5 秒【超载狂轰】状态！
-      if (siegeTier >= 2 && t >= (s.overdriveAt || 12)) {
-        s.overdriveAt = t + 12;
-        s.overdriveUntil = t + 5;
-        this.procSynergy('siege');
-        this.emit('synergy', { x: 42, y: 0 }, '墨家超载 · 狂轰5秒!', '#80e5b8');
-      }
-      const overdrive = siegeTier >= 2 && t < (s.overdriveUntil || 0);
       const bookFort = s.books[6] ? .14 * Math.sqrt(s.books[6]) : 0;
       const moziBoost = .18 * this.martialRank('mozi');
       const gemSiege = s.team.reduce((sum, _, i) => sum + (this.stats[i]?.gemSiegeBonus || 0), 0);
       const loneBannerBoost = this.relicCount('lone_banner') ? .6 : 0;
-      const fortBoost = (1 + .35 * this.relicCount('dragon_banner') + (siegeTier >= 1 ? .25 : 0) + bookFort + moziBoost + gemSiege + loneBannerBoost) * (overdrive ? 1.85 : 1);
-      // 工事命中合流钩子：焚城毒焰（叠2毒2火并30%留焦土）& 神机轰雷（计入落雷计数并35%链电）
-      const onFortHit = (target, pt) => {
-        if (!live(target)) return;
-        if (this.hasFusion('plague_siege')) {
-          this.procFusion('plague_siege');
-          this.poison(target, 2);
-          burn(target, 3, t, 2);
-          if (Math.random() < .3 && roomForZone(s)) {
-            s.zones.push({ id: 'flameSea', area: { to: pos(target), radius: 14 }, by: lead.index, start: s.tick, gap: 28, count: 3, scale: .55, step: 0, rank: 1 });
-          }
-        }
-        if (this.hasFusion('thunder_siege') && Math.random() < .35) {
-          this.procFusion('thunder_siege');
-          this.triggerThunder(target, 1.05, lead, 1);
-        }
-      };
-      // 万象合流【神机轰雷】：墨家超载期间每秒在敌群降落神雷！
-      if (overdrive && this.hasFusion('thunder_siege') && t >= (s.overdriveThunderAt || 0)) {
-        s.overdriveThunderAt = t + 1;
-        const alive = s.enemies.filter(live);
-        if (alive.length) {
-          const zt = alive[Math.floor(Math.random() * alive.length)];
-          this.procFusion('thunder_siege');
-          this.as(lead, () => this.triggerThunder(zt, 1.65, lead, 2));
-        }
-      }
+      const fortBoost = 1 + .35 * this.relicCount('dragon_banner') + bookFort + moziBoost + gemSiege + loneBannerBoost;
       // 黑市禁宝【孤城绝旗】：城灯每 10 秒自动震退近城敌人
       if (this.relicCount('lone_banner') && t >= (s.loneBannerAt || 10)) {
         s.loneBannerAt = t + 10;
@@ -6820,12 +6334,6 @@
           });
         }
       }
-      // 金钟反震 4 件：每 5 秒为全队补充 10% 护盾
-      if (this.synTier('fortress') >= 2 && t >= (s.fortShieldAt || 5)) {
-        s.fortShieldAt = t + 5;
-        this.procSynergy('fortress');
-        for (const ally of s.team) if (live(ally)) this.protect(ally, .1);
-      }
       // 玄武重甲：每 4 秒将回血化盾，且每 2 秒带盾侠客震出冲击波
       if (this.relicCount('xuanwu_plate') && t >= (s.xuanwuAt || 4)) {
         s.xuanwuAt = t + 2;
@@ -6837,39 +6345,19 @@
           }
         }
       }
-      // 墨家机关 2 件：旋转【墨家连弩傀儡】（自动发射穿透双箭）
-      if (siegeTier >= 1 && t >= (s.turretAt || 0)) {
-        const pt = { x: 42, y: -14 };
-        const targets = s.enemies.filter(e => live(e) && dist(e, pt) <= 160).sort(closest).slice(0, overdrive ? 3 : 2);
-        if (targets.length) {
-          s.turretAt = t + (overdrive ? .68 : 1.25);
-          this.procSynergy('siege');
-          const scale = (1.1 + lead.level * .06) * this.synPowerMul() * (overdrive ? 1.35 : 1);
-          this.as(lead, () => {
-            for (const target of targets) {
-              this.emit('fortShot', pt, pos(target), overdrive ? 3 : 2);
-              if (siegeTier >= 2) target.broken = Math.max(target.broken, t + 4);
-              this.damage(target, scale, true, pt, -1, overdrive);
-              onFortHit(target, pt);
-              this.qimenShock(target, pt, scale * .85);
-            }
-          });
-        }
-      }
       // 墨家机关图：每 4.5 秒发射 1 枚追踪【神机火雷】爆破敌群
       const anyFort = (s.forts?.barricade || 0) + (s.forts?.ballista || 0) + (s.forts?.censer || 0) + (s.forts?.tower || 0) > 0;
       if (this.relicCount('mohist_blueprint') && anyFort && t >= (s.mohistMineAt || 4.5)) {
         const target = s.enemies.find(live);
         if (target) {
-          s.mohistMineAt = t + (overdrive ? 2.6 : 4.5);
+          s.mohistMineAt = t + 4.5;
           const pt = pos(target);
           this.as(lead, () => {
             this.emit('gadgetFx', 'bomb', pt, 19);
-            this.area(pt, 19, 1.85 * this.synPowerMul(), e => {
+            this.area(pt, 19, 1.85 * this.qimenPowerMul(), e => {
               e.broken = Math.max(e.broken, t + 3);
               burn(e, 3, t, 2);
             }, 'ignite', true);
-            onFortHit(target, pt);
             this.qimenShock(target, pt, 1.35);
           });
         }
@@ -6878,15 +6366,14 @@
       if (this.relicCount('fire_cart') && t >= (s.fireCartAt || 5)) {
         const targets = s.enemies.filter(live).sort((a, b) => a.x - b.x).slice(0, 5);
         if (targets.length) {
-          s.fireCartAt = t + (overdrive ? 3.2 : 5);
+          s.fireCartAt = t + 5;
           this.as(lead, () => {
             for (const target of targets) {
               const pt = pos(target);
               this.emit('fortShot', { x: 8, y: 12 }, pt, 3);
               burn(target, 3.5, t, 2);
-              this.damage(target, 1.35 * this.synPowerMul(), true, origin, -1, overdrive);
+              this.damage(target, 1.35 * this.qimenPowerMul(), true, origin, -1, false);
               this.tryElementFusion(target, 'fire');
-              onFortHit(target, origin);
               this.qimenShock(target, pt, 1.0);
             }
             if (roomForZone(s)) {
@@ -6923,15 +6410,13 @@
             this.as(lead, () => {
               for (const e of inside) {
                 e.slow = Math.max(e.slow, t + 1.3);
-                e.broken = Math.max(e.broken, t + (siegeTier >= 2 ? 4 : 2));
-                if (bLv >= 2 || overdrive) burn(e, 2.5, t, 1);
-                if ((bLv >= 3 || overdrive) && s.tick % 90 === 0) displace(e, pt, 10);
-                this.damage(e, scale, bLv >= 2, pt, -1, overdrive);
-                onFortHit(e, pt);
-                if (siegeTier >= 2) this.qimenShock(e, pt, scale * .7);
+                e.broken = Math.max(e.broken, t + 2);
+                if (bLv >= 2) burn(e, 2.5, t, 1);
+                if ((bLv >= 3) && s.tick % 90 === 0) displace(e, pt, 10);
+                this.damage(e, scale, bLv >= 2, pt, -1, false);
               }
             });
-            if ((bLv >= 3 || overdrive) && s.tick % 90 === 0) this.emit('form', 'ignite', { to: pt, radius: r });
+            if ((bLv >= 3) && s.tick % 90 === 0) this.emit('form', 'ignite', { to: pt, radius: r });
           }
         }
       }
@@ -6950,18 +6435,17 @@
             s.fortTimers.volley = t + 2.5;
             this.emit('synergy', pt, '烽弩图 · 城头齐射', '#f3c777');
           }
-          const shotCount = (aLv >= 2 ? 2 : 1) + (volley ? 2 : 0) + (overdrive ? 1 : 0);
+          const shotCount = (aLv >= 2 ? 2 : 1) + (volley ? 2 : 0);
           const scale = (def.dmg[aLv - 1] * fortBoost) / Math.max(1, this.stats[0].atk) * (1 + (lead.level - 1) * .13);
           this.as(lead, () => {
             let fired = 0;
             for (const target of pool) {
               if (!live(target)) continue;
-              this.emit('fortShot', pt, pos(target), overdrive ? 3 : aLv);
-              if (aLv >= 2 || siegeTier >= 2) target.broken = Math.max(target.broken, t + 4);
-              this.damage(target, scale, true, pt, -1, overdrive);
-              onFortHit(target, pt);
+              this.emit('fortShot', pt, pos(target), aLv);
+              if (aLv >= 2) target.broken = Math.max(target.broken, t + 4);
+              this.damage(target, scale, true, pt, -1, false);
               this.qimenShock(target, pt, scale * .75);
-              if (aLv >= 3 || overdrive) {
+              if (aLv >= 3) {
                 this.emit('form', 'ignite', { to: pos(target), radius: 16 });
                 for (const f of s.enemies) if (live(f) && f !== target && dist(f, target) <= 16) this.damage(f, scale * .6, true, target);
               }
@@ -7003,25 +6487,24 @@
           s.fortTimers.tower = t + def.period[tLv - 1] / fortBoost;
           s.towerShots = (s.towerShots || 0) + 1;
           const main = pool[0];
-          const chains = def.chains[tLv - 1] + (overdrive ? 1 : 0);
+          const chains = def.chains[tLv - 1];
           const scale = (def.dmg[tLv - 1] * fortBoost) / Math.max(1, this.stats[0].atk) * (1 + (lead.level - 1) * .13);
           this.as(lead, () => {
             this.emit('bookArc', pt, pos(main), '#b8a4ff');
             main.slow = Math.max(main.slow, t + 2);
-            if (tLv >= 2 || siegeTier >= 2) main.broken = Math.max(main.broken, t + 3.5);
+            if (tLv >= 2) main.broken = Math.max(main.broken, t + 3.5);
             if (tLv >= 2) this.triggerThunder(main, scale, lead, chains - 1);
             else {
               this.emit('thunder', pos(main));
-              this.damage(main, scale, true, pt, -1, overdrive);
+              this.damage(main, scale, true, pt, -1, false);
               let prev = pos(main);
               for (const hop of pool.slice(1, chains)) {
                 this.emit('bookArc', prev, pos(hop), '#b8a4ff');
                 hop.slow = Math.max(hop.slow, t + 1.8);
-                this.damage(hop, scale * .72, true, prev, -1, overdrive);
+                this.damage(hop, scale * .72, true, prev, -1, false);
                 prev = pos(hop);
               }
             }
-            onFortHit(main, pt);
             this.qimenShock(main, pt, scale * .75);
             // Lv3 每第 3 次展开雷狱磁场定身并给全队回复 6 点真气
             if (tLv >= 3 && s.towerShots % 3 === 0) {
@@ -7124,7 +6607,7 @@
           if (t >= ph.end) {
             this.as(owner, () => {
               this.emit('fusion', 'spiritNova', ph, 18);
-              this.area(ph, 18, 1.35 * this.synPowerMul(), null, null, true);
+              this.area(ph, 18, 1.35 * this.qimenPowerMul(), null, null, true);
             });
             continue;
           }
@@ -7132,7 +6615,7 @@
             ph.nextShot = t + .65;
             const foe = s.enemies.filter(live).sort((a, b) => dist(a, ph) - dist(b, ph))[0];
             if (foe && dist(foe, ph) <= 92) {
-              this.as(owner, () => this.fireExtraShot('star', ph, 1, .95 * this.synPowerMul(), { color: CM.heroes[owner.index].color }));
+              this.as(owner, () => this.fireExtraShot('star', ph, 1, .95 * this.qimenPowerMul(), { color: CM.heroes[owner.index].color }));
             }
           }
           keep.push(ph);

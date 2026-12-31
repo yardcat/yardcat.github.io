@@ -201,6 +201,7 @@
   function createSkillArt(ctx,glow) {
     const {shape:d,oval:o,line,at}=CM.pens(ctx);
     const ice=['#215889','#55dcf3','#eaffff'], gold=['#934922','#ffbb27','#fff9b3'];
+    const bladeLight=['#a64a29','#ffb54a','#fff3c2'];
     const venom=['#542076','#c480fc','#baffef'], pink=['#993864','#ff88b6','#fff5d1'];
     const jade=['#185739','#89dc6d','#eeffab'], fire=['#9f271a','#ff6123','#fff383'];
     const palettes=[ice,gold,venom,pink,jade,fire];
@@ -240,29 +241,32 @@
         }
       }
     }
-    // 在真实范围内铺一层鲜明散光并勾出清晰亮边，确保手机小屏一眼看清招式轮廓与落点。
+    // 光雾跟随出手方向和落点，自然淡出，避免把伤害判定的轮廓直接画在地上。
     function wash(a,c,alpha) {
       if (alpha<=0) return;
-      ctx.save();
-      geometry(a); ctx.clip('evenodd');
       const {from,to,radius:r}=a;
       if (from) {
+        const length=CM.dist(from,to);
         at(from.x,from.y,Math.atan2(to.y-from.y,to.x-from.x),()=>{
-          const g=ctx.createLinearGradient(0,-r,0,r);
-          g.addColorStop(0,c[1]+'18'); g.addColorStop(.52,c[1]); g.addColorStop(1,c[1]+'18');
-          ctx.globalAlpha*=Math.min(1,alpha*1.38);
-          ctx.fillStyle=g; ctx.fillRect(-r,-r,CM.dist(from,to)+2*r,2*r);
+          glow(length*.48,0,length*.58+r*.42,r*1.08,c[1],alpha*.84);
+          glow(length*.72,r*.13,length*.29+r*.5,r*.74,c[1],alpha*.35);
         });
+      } else if (a.arc) {
+        at(to.x,to.y,a.angle,()=>{
+          for (const side of [-1,0,1]) at(0,0,side*a.arc*.56,()=>{
+            glow(r*(side===0?.49:.62),0,r*.46,r*.26,c[1],alpha*(side===0?.66:.42));
+          });
+        });
+      } else if (a.inner) {
+        const mid=(r+a.inner)*.5, spread=(r-a.inner)*.66;
+        for (let i=0;i<6;i++) {
+          const angle=i*tau/6;
+          glow(to.x+Math.cos(angle)*mid,to.y+Math.sin(angle)*mid,spread,spread,c[1],alpha*.62);
+        }
       } else {
-        const center=a.arc?CM.along(to,a.angle,r*.62):to;
-        glow(center.x,center.y,r*1.28,r*1.18,c[1],Math.min(1,alpha*1.35));
+        glow(to.x,to.y,r*1.12,r*.9,c[1],alpha);
+        glow(to.x+r*.22,to.y-r*.16,r*.63,r*.61,c[1],alpha*.28);
       }
-      ctx.restore();
-      ctx.save();
-      geometry(a);
-      ctx.globalAlpha*=Math.min(1,alpha*1.45);
-      ctx.strokeStyle=c[2]; ctx.lineWidth=.95; ctx.stroke();
-      ctx.restore();
     }
     // 逐拍点亮路径，保留首领预警和敌人的身影。只预告第一跳，后面的活敌仍在出招时决定。
     function wakePreview(run,cue,areas,guide,clock) {
@@ -324,10 +328,7 @@
         return;
       }
       if (spot) {
-        const reach=skill.aimRange || skill.reach;
-        ctx.setLineDash([2.4,2.5]);
-        o(h.x,h.y,reach,reach,null,'#297f8388',.38);
-        line(h.x,h.y,areas[0].to.x,areas[0].to.y,'#effff2d6',.52);
+        line(h.x,h.y,areas[0].to.x,areas[0].to.y,'#effff288',.52);
       }
       if (areas[0].pivot) {
         const {pivot}=areas[0];
@@ -337,17 +338,12 @@
         o(pivot.x,pivot.y,1.4,1.4,'#fff5cd');
       }
       for (const a of areas) {
-        geometry(a);
-        ctx.fillStyle=target?'#15e3df10':'#15e3df24'; ctx.fill('evenodd');
-        ctx.setLineDash([3.8,1.25]);
-        ctx.strokeStyle='#145f67';ctx.lineWidth=.46;ctx.stroke();
-        ctx.setLineDash([]);
+        wash(a,skill.id==='blade'?bladeLight:palettes[school[skill.id] ?? 0],target?.15:.24);
         if (spot) {
           at(a.to.x,a.to.y,0,()=>{
             for(let j=0;j<4;j++) {
               ctx.rotate(Math.PI/2);
               line(1.8,0,4.2,0,'#eaffed',.62);
-              line(a.radius-2,0,a.radius+.7,0,'#efffdf',.55);
             }
             o(0,0,.67,.67,'#fff');
           });
@@ -369,11 +365,11 @@
       });
       ctx.restore();
     }
-    function sword(n=1) {
+    function sword(n=1,colors=ice) {
       ctx.scale(n,n);
-      d('M-5-1L3-1.48L7 0L3 1.48L-5 1Z','#76eaff',ice[0],.46);
+      d('M-5-1L3-1.48L7 0L3 1.48L-5 1Z',colors===ice?'#76eaff':colors[1],colors[0],.46);
       d('M-4-.75L3-1L6 0H-4Z','#fff',null);
-      d('M-4-2.6V2.6M-4 0H-7',null,ice[0],1.3);
+      d('M-4-2.6V2.6M-4 0H-7',null,colors[0],1.3);
       d('M-4-2.6V2.6M-4 0H-7',null,'#ffe09a',.63);
     }
     function dart(n=1) {
@@ -412,7 +408,7 @@
         }
         return shot({ ...p, via:null, from:t>.5?p.via:from, to:t>.5?to:p.via }, t>.5?(t-.5)*2:t*2);
       }
-      const colors=type==='sword' || type==='star' ? ice : type==='dart' ? venom : type==='coin' ? gold : type==='orb' ? (p.color==='#ffd166' ? gold : pink) : pink;
+      const colors=p.bladeSkill ? bladeLight : type==='sword' || type==='star' ? ice : type==='dart' ? venom : type==='coin' ? gold : type==='orb' ? (p.color==='#ffd166' ? gold : pink) : pink;
       const angle=Math.atan2(to.y-from.y,to.x-from.x), dist=CM.dist(from,to);
       at(from.x,from.y-2.2,angle,()=>{
         const height=q=>4*bend*q*(1-q);
@@ -434,7 +430,7 @@
           else glint(x,y,1.5-j*.31,q*4,colors[2]);
         }
         at(px,py,headAng,()=>{
-          if (type==='sword') sword(p.basic ? (p.pure ? 1.35 : 1) : (p.pure ? 1.72 : 1.22));
+          if (type==='sword') sword(p.basic ? (p.pure ? 1.35 : 1) : (p.pure ? 1.72 : 1.22),colors);
           else if (type==='star') {
             ctx.scale(1.15,1.15);
             d('M-5 0L0-2.6L7 0L0 2.6Z',p.color || '#7ce8ff',ice[0],.4);
@@ -771,7 +767,7 @@
             at(px*start,sgn*r*.62,sgn*.04,()=>ribbon(ctx,px*(.95-start),r*.22,sgn*r*.35,c[1]+'ba'));
           }
           glow(px,0,r*1.5,r*.95,c[1],.68*(1-t));
-          if(swordWave) at(px,0,0,()=>sword(Math.max(1.45,r*.25)));
+          if(swordWave) at(px,0,0,()=>sword(Math.max(1.45,r*.25),c));
           else { needle(px,0); at(px*.66,r*.24,t*7,()=>dart(Math.max(1.05,r*.22))); }
         } else if(id==='fuse') {
           ribbon(ctx,px+r*.72,r*.45,-r*.36,'#ff8c38ec');
@@ -795,7 +791,7 @@
       });
     }
     function form(id,a,step=0,t) {
-      const c=palettes[a.by ?? school[id]], p=a.to, r=a.radius;
+      const c=id==='blade'?bladeLight:palettes[a.by ?? school[id]], p=a.to, r=a.radius;
       if (a.arc) return fan(id,a,t,step,c);
       if (a.from) return beam(id,a,t,c);
       if (id==='lotusRoots') return rootShoots(p,r,ease(t*2.4),1-t);
@@ -2049,28 +2045,21 @@
       const bright=mark && run.canExecute(mark) ? '#fff1bc' : '#bdfff1';
       world(()=>{
         if(carried) {
-          // 只标摔落边沿，敌人脚下留空，能看清落点能否覆盖下一批敌兵。
+          // 摔落点用散光和三道风痕提示，留出敌人的身影。
           const r=carried.area.radius;
           at(end.x,end.y,0,()=>{
-            glow(0,0,r,r,'#8ad885',.26);
-            for(let i=0;i<6;i++)at(0,0,i*tau/6,()=>{
-              rim(ctx,r,-.28,.28,1.19,'#176452');
-              rim(ctx,r,-.14,.25,.54,'#eeffc3');
-            });
+            glow(0,0,r*1.1,r*.8,'#8ad885',.3);
+            wake(ctx,r*.82,.31,.95,'#eeffc3a0');
           });
         }
-        const range=CM.balance.dashRange;
-        ctx.setLineDash([2.4,2.8]);
-        o(h.x,h.y,range,range,null,'#256c747c',.38);
-        ctx.setLineDash([]);
-        if (CM.dist(h,end)>.15) {
+        const length=CM.dist(h,end);
+        if (length>.15) {
+          const angle=Math.atan2(end.y-h.y,end.x-h.x);
           if (run.canPursue()) {
-            arts.geometry({from:h,to:end,radius:CM.DASH_WIDTH});
-            ctx.fillStyle=mark?'#edd88534':'#50cadb24'; ctx.fill();
+            at(h.x,h.y,angle,()=>glow(length*.5,0,length*.6,CM.DASH_WIDTH,mark?'#edd885':'#50cadb',.38));
           }
           line(h.x,h.y,end.x,end.y,mark?'#8a6734':'#2b6971',.84);
           line(h.x,h.y,end.x,end.y,bright,.47);
-          const angle=Math.atan2(end.y-h.y,end.x-h.x);
           at(end.x,end.y,angle,()=>d('M-3.7-2.5L0 0-3.7 2.5',null,bright,.68));
         }
         o(end.x,end.y,.75,.75,bright);
@@ -2815,7 +2804,6 @@
         case 'siege': siege(a,b,c,t);break;
         case 'chiefStrike':
           for(const area of a) {
-            danger(area,'#ff7843',(1-t)*.29,true);
             const drawn=world(()=>arts.chief(area,c,t));
             if (!drawn) siege(area.from||area.to,area.to,b,t);
           }
@@ -3064,22 +3052,6 @@
       }
       if ((s.lampLevel||0)>0) {
         world(()=>o(0,0,24,24,'#ffaa3016','#ffcf5977',.65));
-      }
-      // 墨家机关 2 件激活的【墨家连弩傀儡】（位于城前要冲 {x:42,y:-14}）
-      if (run.synTier?.('siege') >= 1) {
-        const pt={x:42,y:-14}, tx=x(pt), ty=y(pt), over=run.synTier('siege')>=2 && now<(s.overdriveUntil||0);
-        at(tx,ty,0,()=>{
-          const k=size*.0105; ctx.scale(k,k);
-          o(0,4,28,9,'#5d352255');
-          if (over) glow(0,-16,44,34,'#80f5b8',.55+.2*Math.sin(motion*12));
-          d('M-20 4L-14-18H14L20 4Z',over?'#4eb88a':'#6d9684',brown,3.6);
-          o(0,-24,14,14,over?'#ffdf66':'#9ae3c0',brown,3.4);
-          at(0,-24,motion*(over?4.2:1.6),()=>{
-            line(-18,0,18,0,brown,5); line(-15,0,15,0,'#fff5c8',2.2);
-            line(0,-18,0,18,brown,5); line(0,-15,0,15,'#fff5c8',2.2);
-          });
-        });
-        text(over?'傀儡·超载!':'连弩傀儡',tx,ty+size*.26,over?'#9affc4':'#c8f7df',size*.16);
       }
       // 场上【星影幻身 / 孤影分身】渲染
       if (s.phantoms?.length) {

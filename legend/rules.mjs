@@ -11,7 +11,7 @@ const hero = (school, name, art, move, power, interval, hits, desc, paths) =>
   ({ school, name, art, move, power, interval, hits, desc, paths });
 
 const heroes = {
-  shaolin: hero('少林', '行岳', 0, '伏虎棍', 24, 1.6, 3, '长棍横扫，同路最多击中 {hits} 人。', [
+  shaolin: hero('少林', '行岳', 0, '伏虎铁棍', 24, 1.6, 3, '铁棍横扫，同路最多击中 {hits} 人。', [
     branch('金钟护关', '守御', 'block', 2, '每波拦下守区内前 {v} 名触火的小兵，免去伤害。'),
     branch('降魔震地', '破甲', 'quake', 3, '每第三棍震击三路，命中者护甲失效 {v} 秒。'),
   ]),

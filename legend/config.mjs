@@ -1,4 +1,4 @@
-import { DEFAULTS, LANES, countEnemies, DIRECTIONS, budget } from './rules.mjs?v=1.4.0';
+import { DEFAULTS, LANES, countEnemies, DIRECTIONS, budget } from './rules.mjs?v=1.4.1';
 
 // 策划只能选择游戏已实现的招式和兵种，不在配置中执行脚本。
 const object = x => !!x && typeof x === 'object' && !Array.isArray(x);

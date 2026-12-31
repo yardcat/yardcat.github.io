@@ -72,19 +72,6 @@
   const fill=(node,n)=>{node.style.width=Math.max(0,Math.min(100,n*100))+'%';};
   // 沿用原存档键，旧局的共享等级由 Run 在续守时转为个人修为。
   const storage=CM.configSlot ? 'changming:workshop:'+CM.configSlot+':' : 'changming:8:';
-  const synById=Object.fromEntries(CM.synergyCatalog.map(item=>[item.id,item]));
-  const gearFxById=Object.fromEntries(CM.gearEffects.map(item=>[item.id,item]));
-  function tagPills(tags, synList, ownedAlready=false) {
-    if (!tags?.length) return '';
-    return tags.map(tid=>{
-      const def=synById[tid];
-      if (!def) return '';
-      const cur=synList?.find(item=>item.id===tid);
-      const n=cur?.count||0;
-      const nextStep=!ownedAlready && (n===def.t2-1 || n===def.t4-1);
-      return `<span class="syn-mini${nextStep?' forming':''}" style="--sc:${def.color}" title="${def.name}（当前 ${n} 层）· ${def.summary}">${def.short}${cur?` ${n}`:''}${nextStep?'✦':''}</span>`;
-    }).join('');
-  }
   const previewing=CM.configSlot?.startsWith('preview-');
   const storageTarget=()=>previewing ? sessionStorage : localStorage;
   const shapeName={line:'直线',fan:'扇形',spot:'落点',rays:'三路',self:'自身',ally:'援护',team:'全队',step:'换侧'};
@@ -168,8 +155,8 @@
       if (s.forts?.tower!==undefined && (!natural(s.forts.tower) || s.forts.tower>3)) return null;
       if (s.starGems!==undefined && (!s.starGems || typeof s.starGems!=='object' || Array.isArray(s.starGems))) return null;
       if (!natural(s.bosses) || !natural(s.docked) || s.docked+s.voyages.length!==s.bosses ||
-        !s.voyages.every((c,i)=>validCargo(c)&&c.no===s.docked+i+1&&Number.isFinite(c.start)) ||
-        !s.cargo.every((c,i)=>validCargo(c)&&c.no===s.docked-s.cargo.length+i+1)) return null;
+        !s.voyages.every((c,i)=>(c.awarded===true||validCargo(c))&&c.no===s.docked+i+1&&Number.isFinite(c.start)) ||
+        !s.cargo.every((c,i)=>validCargo(c)&&natural(c.no)&&c.no>(s.cargo[i-1]?.no||0)&&c.no<=s.docked)) return null;
       if (s.cargo.length>s.docked) return null;
       if (s.extraInsight!==undefined && (!natural(s.extraInsight)||s.extraInsight>CM.MAX_EXTRA_INSIGHT)) return null;
       if (s.links.length!==duos.length || !s.links.every(v=>natural(v.damage)&&natural(v.kills)&&v.absorbed>=0&&Number.isFinite(v.absorbed)))return null;
@@ -312,7 +299,6 @@
   const record=()=>records[difficulty.level-1];
   const stanceName=x=>x<=44?'靠左':x>=112?'靠前':'中间';
   let run=null, overlay='', speed=1, frame=0, previous=0, delta=0, sound=read('sound')!==false;
-  let armorySlot=0, armoryTab='gear', codexTab='team';
   let skillNode=0;
   let noticeId, flashId, levelId, failed=false, gameFull=false, checkpoint=false, shake=read('shake')!==false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -652,9 +638,10 @@
         checkpoint=true;
         play('lamp');
         return notice('渡船靠岸 · 点下方船灯选秘籍，可暂存');
-      case 'sail':
+      case 'bossBook':
         checkpoint=true;
-        return notice('第 '+args[0]+' 艘渡船启航 · 获玄铁 +1（可铸神兵）');
+        play('pick');
+        return notice('击败首领 · 习得「'+books[args[0]].name+'」 · '+args[1]+' 重');
       case 'openingCache':
         checkpoint=true;
         play('pick');
@@ -1002,18 +989,6 @@
     armoryBtn.style.setProperty('--tier','#cfd8dc');
     label('weapon-title','武功');
     label('weapon-state',martialTotal?'武功 '+martialTotal+'重':'武功');
-    // 顶部万象流派羁绊与万象合流实时徽章条（点击可打开万象流派总览 Y）
-    const synList=run.synergySummary();
-    const activeFusions=run.fusionSummary().filter(f=>f.active);
-    const activeSyns=synList.filter(item=>item.count>0).sort((a,b)=>b.tier-a.tier||b.count-a.count).slice(0,activeFusions.length?4:5);
-    const synSig=activeFusions.map(f=>f.id).join('+')+'|'+activeSyns.map(a=>a.id+':'+a.count+':'+a.tier).join(',');
-    const synBar=$('synergy-bar');
-    if (synBar && synBar.dataset.sig!==synSig) {
-      synBar.dataset.sig=synSig;
-      const fusionPills=activeFusions.slice(0,2).map(f=>`<button class="syn-pill fusion" data-do="builds" style="--sc:${f.color}" title="万象合流【${f.name}】· ${f.tip}"><b>✦${f.name}</b></button>`).join('');
-      const synPills=activeSyns.map(item=>`<button class="syn-pill${item.tier>=2?' max':item.tier===1?' on':''}" data-do="builds" style="--sc:${item.color}" title="${item.name}（${item.count} 层）· 点击查看万象流派 (Y)"><b>${item.short}</b><span>${item.count}${item.tier>=2?'✦':''}</span></button>`).join('');
-      synBar.innerHTML=(fusionPills+synPills) || `<button class="syn-pill idle" data-do="builds" title="查看八大万象流派羁绊与万象合流指南 (Y)">✦ 万象流派</button>`;
-    }
     // 门派专属被动状态胶囊（精简文案，减少右侧画面遮挡）
     const chip=$('passive-chip'), sid=run.hero.id;
     let chipText='', chipHot=false;
@@ -1064,7 +1039,7 @@
       $('codex-icon').setAttribute('href',pending&&!opening?'#i-boat':'#i-book');
       label('duo-title',pending?'秘籍 ×'+pending:'秘籍');
     }
-    const incoming=s.voyages[0];
+    const incoming=s.voyages.find(voyage=>!voyage.awarded);
     label('duo-state',opening?'开卷三选一':pending?'渡船靠岸':
       incoming?'靠岸 '+Math.max(1,Math.ceil(incoming.start+CM.DOCK_TIME-t))+' 秒':'秘籍');
     fill($('xp-fill'),h.xp/CM.need(h.level));
@@ -1272,45 +1247,13 @@
         <div class="mc-nums"><span>出 <b>${count(h.damage)}</b></span><span>斩 <b>${h.kills}</b></span><span>疗 <b>${count(h.healing)}</b></span><span>承伤 <b>${count(h.taken)}</b></span><span>挡 <b>${count(h.blocked+h.parryBlock)}</b></span></div>
       </article>`;
     }).join('');
-    const fusions=run.fusionSummary().filter(f=>f.active).map(f=>`<span class="duo-chip fusion-chip" style="--dc:${f.color}">✦${f.name}${f.procs?' ×'+f.procs:''}</span>`).join('');
     const volumes=s.books.reduce((sum,rank)=>sum+rank,0), sets=s.bookUses.reduce((sum,n)=>sum+n,0);
     return `<div class="end-kpi"><span>击败 <b>${s.kills}</b></span><span>首领 <b>${s.bosses}</b></span><span>渡船 <b>${s.docked}</b></span><span>秘籍 <b>${volumes}</b></span><span>最高连击 <b>${s.bestHits||0}</b></span><span>最高连斩 <b>${s.comboBest}</b></span>${sets?`<span>合卷触发 <b>${sets}</b></span>`:''}</div>
       <div class="mini-contribs">${members}</div>
-      ${record}
-      ${fusions?`<div class="duo-strip">${fusions}</div>`:''}`;
+      ${record}`;
   }
-  function showRoute(slot) {
-    armory(slot,'skills',0);
-  }
-  // 万象流派图鉴（Y）：一屏纵览 8 大流派进度 + 6 组双流派【万象合流】终极融合！
-  function builds() {
-    if (!run) return;
-    const list=run.synergySummary().sort((a,b)=>b.tier-a.tier||b.count-a.count);
-    const fusions=run.fusionSummary();
-    const cards=list.map(item=>`<article class="build-card${item.tier>=2?' max':item.tier===1?' on':''}" style="--sc:${item.color}">
-      <div class="row spread"><strong>${item.name}</strong><span class="lv-pill">${item.count} / ${item.t4}${item.tier>=2?' ✦圆满':item.tier===1?' ✦共鸣':''}</span></div>
-      <p class="${item.tier>=1?'lit':''}"><b>(2)</b> ${item.desc2}</p>
-      <p class="${item.tier>=2?'lit':''}"><b>(4)</b> ${item.desc4}</p>
-      <small class="build-src">${item.sources.length ? '已集：'+item.sources.slice(0,4).join(' · ')+(item.sources.length>4?'…':'') : item.summary}${item.procs?` · 触发 ${item.procs} 次`:''}</small>
-    </article>`).join('');
-    const fusionCards=fusions.map(f=>{
-      const pairNames=f.pair.map(pid=>synById[pid]?.short||pid).join('2 + ')+'2';
-      return `<article class="fusion-card${f.active?' on':''}" style="--fc:${f.color}">
-        <div class="row spread"><strong>${f.active?'✦ ':''}${f.name}</strong><small>${f.active?(f.procs?'触发 '+f.procs+'次':'已觉醒'):pairNames}</small></div>
-        <p>${f.tip}</p>
-      </article>`;
-    }).join('');
-    show('builds','万象流派与双派合流',`<div class="fit-note row spread">
-      <span>武功与渡船秘籍均可叠流派！</span>
-      <small>两派各达 2 层即觉醒【万象合流】</small></div>
-      <div class="build-grid">${cards}</div>
-      <div class="fusion-head row spread"><b>✦ 万象合流 · 双流派终极融合 (${fusions.filter(f=>f.active).length}/6)</b><small>任意两派各凑齐 2 件自动觉醒叠加</small></div>
-      <div class="fusion-grid">${fusionCards}</div>
-      <div class="buttons row compact-btns">${button('armory','武功 (W)','outlined')}${button('close','继续守关','primary')}</div>`,true,false,true);
-  }
-  // 渡船秘籍与合卷面板（B）：已移除合招与多人物招募。
   function codex(ledger=false) {
-    const s=run.s, cargo=run.bookOffer, synList=run.synergySummary();
+    const s=run.s, cargo=run.bookOffer;
     const learnedChips=books.map((book,i)=>s.books[i]?`<span class="relic-chip" style="--rc:#ffcf59" title="${book.tip(s.books[i],null)}">${book.name} ${s.books[i]}重</span>`:'').join('');
     if(cargo&&!ledger) {
       const picksLeft=cargo.picksLeft ?? 1, picked=cargo.picked || [];
@@ -1321,9 +1264,8 @@
         const pairing=unlock?`${next===2?'升为二阶':'即刻成套'} · ${set.name}`:
           current?`${set.name} · ${current===2?'二阶':'已成套'}`:`${set.name} · 搭${books[id^1].name}`;
         const tag=taken?'已收入':rank>1?'升至 '+rank+' 重':'习得';
-        const pills=tagPills(book.tags,synList,s.books[id]>0);
         return `<button data-do="study" data-key="${id}" class="scroll book-${id}${taken?' taken':''}${unlock?' forming':''}" ${taken?'disabled':''}>
-          <small>${book.kind} ${pills}</small><strong>${book.name}</strong><span>${book.tip(rank,null)}</span>
+          <small>${book.kind}</small><strong>${book.name}</strong><span>${book.tip(rank,null)}</span>
           <small class="scroll-set" title="${set.stages[Math.max(0,next-1)]}">${pairing}${unlock?`<em>${set.stages[next-1]}</em>`:''}</small><b>${tag}</b></button>`;
       }).join('');
       const rerollCost=CM.cargoRerollCost(cargo.paidRerolls||0);
@@ -1354,8 +1296,7 @@
   }
   function armory() {
     if (!run) return;
-    armorySlot = 0;
-    const s = run.s, h = s.team[0], hero = heroes[h.index], synList = run.synergySummary();
+    const s = run.s, h = s.team[0], hero = heroes[h.index];
     const tabs = `<span class="row"><b>${hero.school} · ${hero.name}</b> <small>${h.level} 级</small></span>`;
     const martialRollFee = Math.round(CM.martialRollCost(s.martialRolls || 0) * run.shopDiscount);
     const learnedHtml = Object.entries(s.martials || {}).filter(([, r]) => r > 0).map(([id, r]) => {
@@ -1370,12 +1311,11 @@
       const canBuy = rank < CM.MAX_MARTIAL_RANK && s.gold >= cost;
       return `<div class="martial-card" style="--mc:${m.color}">
         <div class="row spread"><div><span class="rarity-pill">${m.tier}</span> <strong>《${m.name}》</strong>${rank ? ` <span class="lv-pill">${rank}重</span>` : ''}</div><b class="gear-price">${cost}两</b></div>
-        <div class="row" style="gap:.25em;margin-top:.22em">${tagPills(m.tags, synList, rank > 0)}</div>
         <p>${m.tip}</p>
         <button data-do="buy-martial" data-key="${idx}" class="${canBuy ? 'primary' : 'outlined'}" ${canBuy ? '' : 'disabled'}>${rank ? `升至 ${rank + 1}重 (${cost}两)` : `习得 (${cost}两)`}</button>
       </div>`;
     }).join('');
-    const body = `<div class="row spread pane-subbar"><div class="relic-bag compact-bag">${learnedHtml || `<small>${CM.martialCatalog.length} 门江湖武功，均带有流派印记</small>`}</div>
+    const body = `<div class="row spread pane-subbar"><div class="relic-bag compact-bag">${learnedHtml || `<small>${CM.martialCatalog.length} 门江湖武功</small>`}</div>
       <button data-do="roll-martial" class="primary mini-roll" ${offers && s.gold >= martialRollFee ? '' : 'disabled'}>刷新武功 (${martialRollFee}两)</button></div>
       <div class="triple-grid">${offers || `<small>${CM.martialCatalog.length} 门江湖武功已全部升至五重。</small>`}</div>`;
     show('armory', '武功', `<div class="armory-bar row spread"><div class="row members">${tabs}</div>
@@ -1392,9 +1332,6 @@
       ${stanceControlHtml(run.s.anchorX)}
       <div class="pause-grid">
         ${button('close','继续守关','primary')}
-        ${button('builds','万象流派 (Y)','outlined')}
-        ${button('armory','武功 (W)','outlined')}
-        ${button('codex',run.bookOfferCount?'领取秘籍 (B)':'秘籍册 (B)','outlined')}
         ${button('report','战斗统计','outlined')}
         ${reduced.matches?'<button class="outlined" disabled>已减弱动态</button>':button('shake','震屏 · '+(shake?'开':'关'),'outlined')}
         ${button('home','保存并返回','outlined')}
@@ -1431,10 +1368,9 @@
       <p>挡住第一击立即回 ${PARRY.gain} 点基础真气，随后聚气 ${duration(PARRY.duration)} 秒，每秒额外回 ${PARRY.recovery} 点。一次招架可挡多击，回气只触发一次。再次成功会刷新聚气时间。</p>
       <h3>首领招式</h3><p>左上角显示下一招。红色预警标出危险区，外圈收缩条和首领栏提示出招时机，环形招式中央可躲避。气血降至 ${CM.balance.phase2}% 和 ${CM.balance.phase3}% 时首领会加快出招，${foes[10].name}还会追加火区和幻影。难度 6 起会连续出招，每段重新锁定并独立预警。招架可挡住当前一击，踏风穿过蓄力中的首领可以中止整套连招。点下方首领名字查看变招条件。</p>
       ${chiefs}
-      <h3>万象流派与双派合流</h3><p>江湖武功与渡船秘籍均带有流派印记。凑齐 2 件或 4 件激活八大流派质变；任意配对的两大流派各达 2 层即自动觉醒<b>6 组【万象合流】双流派终极融合</b>！按 <b>Y</b> 随时查看。</p>
       <h3>银两成长：武功</h3><p>在「武功（W）」中可习得 ${CM.martialCatalog.length} 门江湖武功，每门最高五重。</p>
       <p>击败普通兵、精英、首领分别获得 ${CM.balance.troopGold}、${CM.balance.eliteGold}、${CM.balance.chiefGold} 两，每十连斩另得 ${CM.balance.chainGold} 两。</p>
-      <h3>快捷键</h3><p>↑↓←→ 走位，Q 踏风，F 招架，Y 万象流派，W 武功，B 秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
+      <h3>快捷键</h3><p>↑↓←→ 走位，Q 踏风，F 招架，W 武功，B 秘籍，空格暂停，Esc 返回。</p></div>${button('close','知道了','primary')}`,true);
   }
   function action(op,n,stick) {
     if(sound) { audioOn(); ambientStart(); }
@@ -1463,7 +1399,6 @@
       case 'sound': sound=!sound;write('sound',sound); if(sound){audioOn();ambientStart();play('click');} else ambientStop(); return controls();
       case 'full': return fullscreen();
       case 'close': play('click'); return panel('');
-      case 'builds': play('open'); return builds();
       case 'armory': play('open'); return openArmory();
       case 'roll-martial':
         if (run.refreshMartialShop()) { save(); meters(); play('click'); armory(); }
@@ -1708,7 +1643,7 @@
       return;
     }
     if(!run)return;
-    const key={KeyQ:'dash',KeyF:'parry',KeyY:'builds',KeyW:'armory',KeyB:'codex',Space:'pause',Escape:'pause'}[e.code];
+    const key={KeyQ:'dash',KeyF:'parry',KeyW:'armory',KeyB:'codex',Space:'pause',Escape:'pause'}[e.code];
     if(key){e.preventDefault();action(key,key==='dash' ? cursor : undefined);}
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&run?.s.oil&&!overlay)pause();});
