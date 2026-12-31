@@ -135,6 +135,8 @@ const LEGEND_ASSETS = new Set([
   '/legend/art/attack-emei.webp', '/legend/art/attack-beggar.webp', '/legend/art/attack-spear.webp',
   '/legend/art/pass.webp', '/legend/art/title.webp', '/legend/art/court.webp',
   '/legend/art/faces.webp', '/legend/art/heroes.webp', '/legend/art/army.webp', '/legend/art/dawn.webp',
+  '/legend/art/avatar-wudang.webp', '/legend/art/avatar-mingjiao.webp',
+  '/legend/art/fighter-wudang.webp', '/legend/art/fighter-mingjiao.webp',
 ]);
 const NEWBEE_ASSETS = new Set([
   '/newbee', '/newbee/', '/newbee/index.html',

@@ -1,10 +1,22 @@
-// 战场、选人和小头像共用同一份线稿。脚底为原点，朝右，100 单位约为一身高。
+// 侠客的整身图集和线稿共用落脚点。脚底为原点，朝右，100 单位约为一身高。
 (() => {
   'use strict';
   const CM = globalThis.ChangMing;
   const ink = '#35261f', milk = '#fff1c9', gold = '#ffc44b', skin = '#ffce91';
   const paths = new Map();
   const tau = 2 * Math.PI;
+  // 每格的落脚点对齐在 (170, 336)，打击高光使用出手帧的兵刃末端。
+  const spriteWidth = 512, spriteHeight = 352, spriteScale = 5 / 16;
+  const heroSprites = new Map([
+    [0, { school: 'wudang', tip: { x: 54, y: -78 } }],
+    [5, { school: 'mingjiao', tip: { x: 104, y: -44 } }],
+  ]);
+  for (const art of heroSprites.values()) {
+    art.image = new Image();
+    art.image.src = `art/fighter-${art.school}.webp?v=2`;
+    art.portrait = `art/avatar-${art.school}.webp?v=2`;
+  }
+
   function pathFor(data) {
     if (!paths.has(data)) paths.set(data, new Path2D(data));
     return paths.get(data);
@@ -539,6 +551,13 @@
         line(-4,2,6,2,milk,2);
       });
     }
+    function bladeFlash(end, phase, shine, tier, color) {
+      at(end.x, end.y, phase * 8, () => {
+        const s = (.4 + shine * .47) * (1 + tier * .12);
+        ctx.scale(s, s);
+        d('M0-18L4-4L15 0L4 4L0 18L-4 4L-15 0L-4-4Z', '#ffffff', color, 2.8);
+      });
+    }
     function blade(i, phase, mode, time, brace, body, step, tier = 0, tint = null) {
       const contact = CM.CONTACT, color = tint || CM.heroes[i].color;
       const shine = beat(phase, .1, contact, .74);
@@ -563,13 +582,33 @@
           }
         }
       }
-      at(end.x, end.y, phase * 8, () => {
-        const s = (.4 + shine * .47) * (1 + tier * .12);
-        ctx.scale(s, s);
-        d('M0-18L4-4L15 0L4 4L0 18L-4 4L-15 0L-4-4Z', '#ffffff', color, 2.8);
-      });
+      bladeFlash(end, phase, shine, tier, color);
       ctx.restore();
     }
+
+    function spriteHero(art, i, phase, mode, action, step, body, fx, tier, tint) {
+      let frame = 0;
+      if (action && mode === 'guard') frame = 3;
+      else if (action && phase >= .12 && phase < .83) {
+        frame = phase < CM.CONTACT - .04 ? 1 : phase < .56 ? 2 : 3;
+      }
+      const shift = body.dx * .35 + step * 1.5;
+      const hop = -body.hop * .65 - Math.abs(step) * 2.2;
+      const lean = (body.tilt * .23 + step * 4) * radians;
+      at(shift, hop, lean, () => {
+        ctx.drawImage(art.image, (frame % 2) * spriteWidth, Math.floor(frame / 2) * spriteHeight,
+          spriteWidth, spriteHeight, -170 * spriteScale, -336 * spriteScale,
+          spriteWidth * spriteScale, spriteHeight * spriteScale);
+        if (fx && frame === 2) {
+          const shine = beat(phase, CM.CONTACT - .04, CM.CONTACT, .53);
+          if (shine) {
+            ctx.globalAlpha *= shine;
+            bladeFlash(art.tip, phase, shine, tier, tint || CM.heroes[i].color);
+          }
+        }
+      });
+    }
+
     function hero(i, phase, gait, moving, time, mode, fx = false, brace = 0, weaponTier = 0, weaponTint = null, weaponSubTint = null) {
       const [cloth, dark, , trim] = fabrics[i];
       const action = phase >= 0 && phase < 1;
@@ -577,6 +616,11 @@
       const stride = actionStride(step, phase);
       const force = action && phase > .24 && phase < .58;
       const body = stance(i, phase, mode, stride, time, brace);
+      const art = heroSprites.get(i);
+      if (art?.image.naturalWidth) {
+        spriteHero(art, i, phase, mode, action, stride, body, fx, weaponTier, weaponSubTint || weaponTint);
+        return;
+      }
       const { tilt, dx, lift, knee, hop, push, coil, hx, hy, angle, ox, oy, drag } = body;
       const [reach, rise] = steps[i];
       const swing = Math.sin(time * 4 + i) * .09 + stride * .2 + tilt * .012 + drag;
@@ -750,6 +794,8 @@
   const faces = new Map();
   function portrait(hero) {
     const i = hero.index;
+    const art = heroSprites.get(i);
+    if (art) return art.portrait;
     if (!faces.has(i)) {
       const ctx = tile(180,180);
       const grad = ctx.createRadialGradient(90, 78, 14, 90, 90, 118);
