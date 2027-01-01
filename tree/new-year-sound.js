@@ -9,18 +9,26 @@ function soundScore({ shells, fountains, greeting }) {
     cues.push({ at, name, pan: (x - .5) * 1.5, level, rate, span, offset });
   }
   function crackle(at, x, seconds, volume) {
-    const rate = seconds > 5 ? 6.06 / seconds : rand(.92, 1.12);
-    add(at, 'crackle', x, volume, rate, seconds, rand(0, Math.max(0, 6.06 - seconds * rate)));
+    // 长金雨分段接续，保留细碎爆响的原始速度，越接近尾声越轻。
+    const count = Math.ceil(seconds / 5.25);
+    const step = seconds / count;
+    for (let i = 0; i < count; i++) {
+      const rate = rand(.94, 1.07);
+      const span = step + (i + 1 < count ? .09 : 0);
+      const gain = volume * (1 - .48 * i / count);
+      add(at + step * i, 'crackle', x, gain, rate, span, rand(0, Math.max(0, 6.06 - span * rate)));
+    }
   }
   for (const { at, x, shape, size, life, flight } of shells) {
     const power = Math.min(1, size / .26);
     const heavy = shape === 'brocade' || shape === 'crackle' || shape === 'bouquet';
-    const volume = shape === 'curtain' ? power * .54 : power;
+    const volume = shape === 'curtain' ? power * .54 : shape === 'dandelion' ? power * .69 : power;
     add(at - flight, 'launch', x, .19 * volume, rand(.93, 1.06), flight);
     add(at, heavy ? 'thunder' : 'burst', x, .64 * volume, rand(.86, 1.13) + (1 - power) * .42);
-    if (shape === 'brocade') crackle(at + .56, x, life - .68, .76 * power);
-    else if (shape === 'curtain') crackle(at + .24, x, life - .54, .12);
-    else if (shape === 'willow' || shape === 'glitter') crackle(at + .45, x, 2, .41 * power);
+    if (shape === 'brocade') crackle(at + .56, x, life - .86, .64 * power);
+    else if (shape === 'curtain') crackle(at + .24, x, life - .54, .065);
+    else if (shape === 'dandelion') crackle(at + 1.18, x, 4.1, .22 * power);
+    else if (shape === 'willow' || shape === 'glitter') crackle(at + .45, x, life - 1.08, .41 * power);
     else if (shape === 'crackle' || shape === 'crossette') crackle(at + .57, x, 1.62, .57 * power);
     else if (shape === 'bouquet') {
       add(at + .78, 'burst', x - .08, .23, 1.36);
@@ -32,7 +40,17 @@ function soundScore({ shells, fountains, greeting }) {
     add(at, 'burst', x, .35, rand(1, 1.28));
     crackle(at + .15, x, 1.27, .25);
   }
-  for (const { at, kind } of fountains) {
+  for (const { at, kind, base, life, power } of fountains) {
+    if (kind === 'waterfall') {
+      crackle(at + .15, .32, life - .63, .29);
+      crackle(at + .42, .68, life - .77, .29);
+      continue;
+    }
+    if (kind === 'flame') {
+      add(at, 'thunder', base, .135 * power, rand(1.19, 1.38), .62);
+      crackle(at + .09, base, 1.74, .16 * power);
+      continue;
+    }
     if (kind === 'fan') {
       crackle(at, .5, 1.5, .24);
       continue;

@@ -1,12 +1,12 @@
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 import { shashaImage } from './shasha-art.js?v=1.2.0';
-import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.3.0';
+import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.4.0';
 import { flightTime, liftPoint, travel } from './new-year-flight.js?v=1.0.0';
-import { createFireworkSound } from './new-year-sound.js?v=1.1.0';
-import { createSmoke } from './new-year-smoke.js?v=1.1.0';
+import { createFireworkSound } from './new-year-sound.js?v=1.2.0';
+import { createSmoke } from './new-year-smoke.js?v=1.2.0';
 
 const TAU = Math.PI * 2;
-const DURATION = 94;
+const DURATION = 132;
 const SKY_LIFT = .23;
 const SHORE = .365 + SKY_LIFT;
 const GOLD = ['#ff9b31', '#ffcf62', '#fff3bb'];
@@ -23,147 +23,136 @@ const WISH = { at: 3.95, text: '沙沙,新年好', colors: GOLD };
 const YEAR = { at: 4.68, text: '2027', colors: SUNSET };
 const PORTRAIT_AT = 4.26;
 const SCATTER_AT = 8.95;
-const FANS = [
-  [1.12, SUNSET], [15.92, BLUE], [25.4, ROSE], [31.05, JADE], [43.35, SILVER],
-  [49.18, GOLD], [52.95, ROSE], [58.3, SUNSET], [68.15, IRIS], [78.9, AURORA], [84.6, GOLD],
-];
-const FOUNTAINS = [
-  { at: 10.66, kind: 'harbor', colors: GOLD },
-  { at: 21.84, kind: 'plumes', colors: SILVER },
-  { at: 35.98, kind: 'dome', colors: SUNSET },
-  { at: 44.96, kind: 'harbor', colors: SUNSET },
-  { at: 59.52, kind: 'plumes', colors: SILVER },
-  { at: 75.15, kind: 'harbor', colors: GOLD },
-  { at: 80.32, kind: 'dome', colors: BLOSSOM },
-  { at: 85.74, kind: 'harbor', colors: GOLD },
-];
 const rand = (min, max) => min + Math.random() * (max - min);
 const pick = values => values[Math.floor(Math.random() * values.length)];
 const clamp = value => Math.max(0, Math.min(1, value));
 const ease = t => t * t * (3 - 2 * t);
 
-// 谱子记录开花时刻和相对画幅的位置。只在临近开花时生成粒子，避免开场就备齐整分钟的火星。
-function score(standalone) {
-  // 两个入口按北京时间共用当天的花型、节拍、配色和风向。单颗火星的细节仍逐场随机。
-  let seed = Math.floor((Date.now() + 8 * 3600000) / 86400000);
-  function random() {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  }
-  const rand = (min, max) => min + random() * (max - min);
-  const pick = values => values[Math.floor(random() * values.length)];
+// 每次点燃重新编排两轮，每轮都包含金冠、火焰、瀑布和蒲公英。
+// 这一场里的音效、光照和烟气共用相同的事件，旋转手机也不重抽节目。
+function score(standalone, previousFirst) {
   const shells = [];
+  const fountains = [];
+  const palette = [JADE, BLUE, IRIS, ROSE, COBALT, BLOSSOM, AURORA];
+  const warm = () => pick([GOLD, GOLD, GOLD, SUNSET, SILVER]);
+  const color = () => pick(palette);
+  const jet = (at, kind, colors) => fountains.push({ at, kind, colors });
   function shell(at, x, y, size, shape, colors, flank = false) {
-    // 变化只在开演时抽一次，开场祝福和压轴保持原来的构图与节拍。
-    if (at > 11 && at < 80 && shape !== 'comet') {
-      at += rand(-.07, .07);
-      if (x !== .5) x += rand(-.016, .016);
-      y += rand(-.012, .012);
-      size *= rand(.95, 1.035);
-    }
     const flight = Math.min(at - .035, flightTime(SHORE - y));
     shells.push({ at, x, y, size, shape, colors, flank, flight, life: TRAIL_LIFE[shape],
       tilt: rand(-.62, .62), launch: rand(-.046, .046) });
   }
   function pair(at, x, y, size, shape, left, right, flank = false) {
-    if (at > 11 && random() < .5) [left, right] = [right, left];
-    shell(at, x, y, size, shape, left, flank);
-    shell(at + .18, 1 - x, y, size, shape, right, flank);
+    const reverse = Math.random() < .5;
+    const delay = rand(.085, .38);
+    shell(at, reverse ? 1 - x : x, y, size, shape, left, flank);
+    shell(at + delay, reverse ? x : 1 - x, y + rand(-.018, .018), size * rand(.93, 1.03), shape, right, flank);
   }
-  function chase(at, reverse) {
-    const colors = [ROSE, SUNSET, GOLD, JADE, BLUE, IRIS, SILVER];
-    colors.forEach((palette, i) => {
-      const x = .09 + .82 * i / (colors.length - 1);
-      shell(at + .19 * i, reverse ? 1 - x : x, .358 - Math.sin(x * Math.PI) * .22,
-        .096, 'comet', palette);
-    });
-  }
-
-  // 左右两组低空弹错时开花，金雨来自每一朵真实升起的花，随风叠成帘幕。
-  function cascade(at, colors, inward) {
-    for (let i = 0; i < 7; i++) {
-      const offset = Math.abs(i - 3);
-      shell(at + (inward ? 3 - offset : offset) * .38 + rand(0, .16),
-        .095 + .135 * i, .182 + .036 * offset, .132, 'curtain', colors);
+  function chase(at) {
+    const reverse = Math.random() < .5;
+    const count = pick([5, 7, 9]);
+    const step = rand(.15, .23);
+    const tint = color();
+    for (let i = 0; i < count; i++) {
+      const x = .09 + .82 * i / (count - 1);
+      shell(at + step * i, reverse ? 1 - x : x, .36 - Math.sin(x * Math.PI) * .22,
+        .094, 'comet', i % 2 ? tint : GOLD);
     }
   }
 
-  // 开场礼花与金字，两侧的花枝只在这段避开祝福。
-  shell(1.57, .5, .282, .266, 'chrysanthemum', GOLD);
-  pair(1.98, .193, .323, .184, 'peony', ROSE, JADE);
-  pair(2.83, .144, .268, .131, 'saturn', BLUE, IRIS);
-  pair(5.24, .112, .3, .144, 'pistil', ROSE, IRIS, true);
-  pair(7.21, .11, .294, .14, 'glitter', JADE, BLUE, true);
+  // 开场就能看出差别。祝福和年份仍在两翼的小花之间亮起。
+  jet(rand(.8, 1.3), 'fan', warm());
+  shell(1.61, .5, .282, .266, pick(['chrysanthemum', 'peony', 'pistil']), GOLD);
+  pair(2.02, .19, .32, .175, pick(['saturn', 'peony', 'glitter']), color(), warm());
+  pair(2.95, .136, .28, .125, 'crackle', warm(), color());
+  pair(5.24, .112, .3, .144, pick(['pistil', 'peony']), color(), GOLD, true);
+  pair(7.21, .11, .294, .14, 'glitter', warm(), color(), true);
   pair(9.08, .112, .27, .142, 'willow', GOLD, GOLD, true);
 
-  // 三座水上扇花托起一排高低错落的金芯彩菊。
-  pair(11.41, .236, .228, .189, 'chrysanthemum', BLOSSOM, SUNSET);
-  shell(12.1, .5, .161, .136, 'peony', GOLD);
-  pair(12.56, .104, .347, .097, 'crackle', GOLD, SILVER);
-  shell(13.67, .5, .265, .25, 'crossette', pick([JADE, SUNSET, BLOSSOM]));
-  const reverse = random() < .5;
-  chase(14.86, reverse);
-  shell(16.48, .5, .284, .26, 'chrysanthemum', SILVER);
+  function golden(at, second) {
+    jet(at, pick(['harbor', 'plumes']), GOLD);
+    shell(at + .93, .5, .244, .283, 'brocade', GOLD);
+    pair(at + rand(2, 2.65), .163, .32, .146, 'crackle', GOLD, warm());
+    pair(at + 4.73, .235, .194, .164, second ? 'ghost' : 'pistil', color(), color());
+    jet(at + 5.5, 'dome', warm());
+    shell(at + 6.23, .5, .213, .152, second ? 'spinners' : 'bouquet', color());
+    pair(at + 8.55, .234, .299, .202, 'willow', GOLD, GOLD);
+    chase(at + 10.2);
+  }
+  function falls(at, second) {
+    const colors = second ? GOLD : pick([SILVER, GOLD]);
+    const inward = Math.random() < .5;
+    // 空中的小弹沿着弧顶先后开花，引燃整道帘幕。
+    const event = { at: at + .92, kind: 'waterfall', colors, life: 9.7,
+      inward, arc: rand(.055, .122), crest: rand(.083, .123), sweep: rand(.95, 1.42) };
+    fountains.push(event);
+    for (let i = -3; i <= 3; i++) {
+      const u = i / 3;
+      const delay = (inward ? 1 - Math.abs(u) : Math.abs(u)) * event.sweep;
+      shell(event.at + delay, .5 + .418 * u, event.crest + event.arc * u * u, .094, 'curtain', colors);
+    }
+    pair(at + 4.2, .216, .327, .129, pick(['glitter', 'peony']), color(), color());
+    jet(at + 6.62, 'fan', GOLD);
+    shell(at + 8.48, .5, .265, .232, second ? 'palm' : 'crossette', warm());
+    pair(at + 10.75, .26, .217, .174, 'chrysanthemum', GOLD, color());
+  }
+  function flames(at, second) {
+    const bases = second ? [.13, .31, .5, .69, .87] : [.185, .5, .815];
+    const reverse = Math.random() < .5;
+    // 每个喷口分三轮点火，第三轮齐喷。声响和烟气按同一组点火时刻触发。
+    for (let wave = 0; wave < 3; wave++) {
+      const baseTime = at + wave * 2.44;
+      const spacing = wave === 2 ? .037 : rand(.13, .24);
+      bases.forEach((base, i) => {
+        const index = reverse === (wave === 0) ? i : bases.length - 1 - i;
+        fountains.push({ kind: 'flame', at: baseTime + index * spacing, base,
+          colors: SUNSET, life: 2.62, rise: rand(.18, .26) * (base === .5 ? 1.38 : 1),
+          phase: rand(0, TAU), power: wave === 2 ? 1.18 : 1 });
+      });
+    }
+    pair(at + 1.07, .249, .224, .184, 'palm', SUNSET, GOLD);
+    shell(at + 3.52, .5, .208, .196, second ? 'crackle' : 'bouquet', SUNSET);
+    pair(at + 5.66, .165, .233, .135, pick(['peony', 'saturn']), GOLD, SUNSET);
+    shell(at + 7.02, .5, .243, .286, 'brocade', GOLD);
+    pair(at + 9.16, .153, .24, .147, 'glitter', color(), GOLD);
+    jet(at + 10.67, 'plumes', warm());
+    shell(at + 11.09, .5, .32, .174, 'crossette', color());
+  }
+  function seeds(at, second) {
+    const rim = pick([SILVER, GOLD, BLOSSOM]);
+    shell(at + .72, .5, .254, .235, 'dandelion', rim);
+    pair(at + 2.7, .139, .36, .103, 'glitter', GOLD, GOLD);
+    jet(at + 4.32, 'fan', warm());
+    pair(at + 5.67, .236, .212, .158, 'dandelion', GOLD, rim);
+    shell(at + 7.59, .5, .348, .162, second ? 'saturn' : 'ghost', color());
+    jet(at + 9.3, 'harbor', GOLD);
+    shell(at + 10.24, .5, .239, .257, pick(['pistil', 'willow', 'chrysanthemum']), GOLD);
+    pair(at + 11.81, .18, .253, .152, 'peony', GOLD, color());
+  }
 
-  // 蓝银瀑布从中间拉开，低空的花束接力点亮河岸。
-  cascade(17.47, SILVER, false);
-  pair(19.22, .185, .41, .119, pick(['comet', 'peony']), BLUE, JADE);
-  shell(21.12, .5, .26, .21, 'crackle', SILVER);
-  pair(22.54, .191, .19, .146, 'willow', JADE, GOLD);
+  let last = previousFirst;
+  let first;
+  for (let round = 0; round < 2; round++) {
+    const remaining = [golden, falls, flames, seeds];
+    for (let slot = 0; slot < 4; slot++) {
+      const candidates = remaining.filter(act => act.name !== last);
+      const act = pick(candidates.length ? candidates : remaining);
+      remaining.splice(remaining.indexOf(act), 1);
+      first ??= act.name;
+      last = act.name;
+      act(10.72 + 13 * (round * 4 + slot) + rand(-.26, .26), round === 1);
+    }
+  }
 
-  // 双层花芯、交错的彩带与带旋转火尾的落星。
-  shell(23.76, .5, .28, .265, 'pistil', ROSE);
-  pair(25.16, .18, .332, .157, 'peony', IRIS, SUNSET);
-  shell(26.54, .5, .278, .284, 'bouquet', AURORA);
-  pair(27.78, .126, .364, .107, 'glitter', ROSE, IRIS);
-  shell(29.37, .5, .278, .239, 'spinners', AURORA);
-
-  // 蓝银长枝交叉后，碎金在高处接力，水面撑起一整座红金穹顶。
-  pair(31.94, .367, .356, .232, 'palm', COBALT, SILVER);
-  shell(33.18, .5, .162, .134, 'chrysanthemum', BLOSSOM);
-  pair(34.48, .175, .255, .159, 'crackle', GOLD, GOLD);
-  pair(36.84, .152, .177, .135, pick(['peony', 'saturn', 'chrysanthemum']), ROSE, IRIS);
-  shell(38.46, .5, .215, .174, 'glitter', SILVER);
-  shell(40.38, .5, .28, .263, 'pistil', ROSE);
-  pair(41.74, .175, .328, .149, 'peony', SUNSET, GOLD);
-  pair(43.19, .255, .269, .213, 'bouquet', BLUE, ROSE);
-
-  // 金色棕榈向上舒展，垂柳过后第二道瀑布由两翼合拢。
-  shell(45.74, .5, .35, .235, 'palm', GOLD);
-  pair(46.96, .127, .323, .128, 'glitter', JADE, GOLD);
-  shell(48.21, .5, .238, .296, 'brocade', GOLD);
-  pair(50.3, .146, .27, .126, 'crackle', SUNSET, GOLD);
-  pair(52.67, .204, .205, .173, pick(['peony', 'pistil', 'glitter']), BLUE, ROSE);
-  cascade(53.38, GOLD, true);
-  shell(55.2, .5, .382, .123, 'saturn', AURORA);
-  pair(57.32, .195, .382, .131, 'crossette', SILVER, GOLD);
-
-  // 银羽之间一高一低两朵彩菊，随后是冰蓝垂柳、双星与变色花芯。
-  shell(59.56, .5, .179, .165, 'chrysanthemum', BLOSSOM);
-  shell(60.11, .5, .39, .142, 'chrysanthemum', BLUE);
-  pair(61.91, .156, .314, .145, 'peony', BLUE, ROSE);
-  shell(62.98, .5, .235, .243, 'willow', pick([BLUE, AURORA, IRIS]));
-  pair(64.19, .17, .234, .146, 'pistil', GOLD, ROSE);
-  shell(66.51, .5, .281, .264, 'ghost', pick([BLOSSOM, AURORA, SUNSET]));
-  pair(68.56, .234, .245, .194, 'saturn', IRIS, JADE);
-  shell(70.59, .5, .257, .237, 'crossette', pick([GOLD, JADE, BLOSSOM]));
-  pair(73.35, .243, .239, .223, 'brocade', GOLD, GOLD);
-  shell(75.94, .5, .188, .156, 'bouquet', SUNSET);
-  chase(78.02, !reverse);
-
-  // 压轴的多层齐放错开高度，最后七秒不再发射，让金雨自己落尽。
-  shell(80.84, .5, .162, .136, 'crackle', GOLD);
-  pair(81.83, .166, .231, .151, 'chrysanthemum', COBALT, BLOSSOM);
-  shell(83.21, .5, .267, .261, 'crossette', SUNSET);
-  pair(84.69, .182, .252, .17, 'chrysanthemum', GOLD, GOLD);
-  pair(85.58, .306, .163, .135, 'crackle', GOLD, GOLD);
-  shell(86.11, .5, .23, .31, 'brocade', GOLD);
+  // 压轴最后十二秒交给金色长尾，自然燃尽后再收场。
+  jet(114.7, 'dome', GOLD);
+  pair(115.16, .179, .278, .168, 'chrysanthemum', color(), GOLD);
+  shell(116.2, .5, .16, .134, 'crackle', GOLD);
+  pair(117.52, .244, .25, .21, 'brocade', GOLD, GOLD);
+  jet(118.77, 'harbor', GOLD);
+  shell(119.92, .5, .242, .31, 'brocade', GOLD);
   return {
-    shells, fountains: [
-      ...FOUNTAINS.map(event => ({ ...event })),
-      ...FANS.map(([at, colors]) => ({ at, colors, kind: 'fan' })),
-    ],
-    wind: pick([-1, 1]) * rand(.013, .026),
+    first, shells, fountains, wind: pick([-1, 1]) * rand(.012, .022),
     greeting: standalone
       ? [[WISH.at, .5, flightTime(SHORE - .187)], [YEAR.at, .5, flightTime(SHORE - .387)]]
       : [[WISH.at, .35, flightTime(SHORE - .146)], [PORTRAIT_AT, .47, flightTime(SHORE - .32)],
@@ -302,6 +291,7 @@ export function createNewYearShow({
     if (strength > .017) lights.push({ x, y, r, color, strength });
   }
   let width, height, scale, stacked, program, trails;
+  let previousFirst;
   let elapsed = 0;
   let frameId = 0;
   let playing = false;
@@ -599,7 +589,7 @@ export function createNewYearShow({
     }
     for (const event of program.fountains) {
       const age = time - event.at;
-      if (age >= 0 && age < 5.4) trails.fountain(event, age, emit);
+      if (age >= 0 && age < (event.life ?? 5.4)) trails.fountain(event, age, emit);
     }
     for (const shell of program.shells) {
       const age = time - shell.at;
@@ -632,6 +622,8 @@ export function createNewYearShow({
     width = frame.clientWidth;
     height = frame.clientHeight;
     if (!width || !height) return;
+    // 与初次进入小院的镜头一致。人物始终在中央草坪，右岸的点火位置不影响座位。
+    if (!standalone) sceneScroll.scrollLeft = (sceneScroll.scrollWidth - sceneScroll.clientWidth) / 2;
     stacked = width < height * .92;
     scale = Math.max(.8, Math.min(1.6, height / 465, width / 420));
     const dpr = Math.min(2.5, Math.max(1.5, devicePixelRatio), Math.sqrt(2200000 / (width * height)));
@@ -723,14 +715,10 @@ export function createNewYearShow({
     playing = true;
     // 减弱动态效果时自动开场只展示静态祝福，主动点燃才播放整场。
     still = reducedMotion.matches && !replay;
-    program = score(standalone);
+    program = score(standalone, previousFirst);
+    previousFirst = program.first;
     if (!still) audio.start(program, replay);
     elapsed = 0;
-    // 小院在当前视野落座，横向逛到右岸时人物也能留在画面里。
-    if (!standalone) {
-      const center = (sceneScroll.scrollLeft + frame.clientWidth / 2) / Math.max(1, scene.clientWidth);
-      watchers.style.left = clamp(center) * 100 + '%';
-    }
     dress();
     syncPause();
     if (replay) skip.focus({ preventScroll: true });

@@ -62,7 +62,8 @@ export function createSmoke(sprite) {
     for (const shell of program.shells) {
       const age = time - shell.at;
       const { flight } = shell;
-      if (age < -flight || age > 8) continue;
+      const life = Math.min(11.6, 4.3 + shell.life * .62);
+      if (age < -flight || age > life) continue;
       const { x, y, radius, launchX } = shell.position;
       // 和弹头使用同一条升空曲线，每缕烟只从弹头经过该处才开始计时。
       if (age < 2.3) {
@@ -77,7 +78,6 @@ export function createSmoke(sprite) {
         }
       }
       if (age < 0) continue;
-      const life = Math.min(8, 4.3 + shell.life * .62);
       const fade = clamp(age * 13) * clamp(1 - age / life) ** 1.36;
       const spread = radius * (1 - Math.exp(-age * 1.42));
       for (let i = 0; i < 7; i++) {
@@ -106,8 +106,17 @@ export function createSmoke(sprite) {
         puff(i, px, shore - t * r * .28, r * (.26 + t * .54), .52 * clamp(1 - t / 3.2), .57);
       }
     }
-    for (const { at, kind } of program.fountains) {
+    for (const { at, kind, base, life } of program.fountains) {
       const age = time - at;
+      if (kind === 'waterfall') {
+        // 帘顶的烟来自引燃帘幕的七枚小弹，底部只留下落火掠水的薄烟。
+        for (const point of [.21, .5, .79]) bank(age - 2.65, point, life - 3.6);
+        continue;
+      }
+      if (kind === 'flame') {
+        bank(age, base, 1.63);
+        continue;
+      }
       if (age < 0 || age > 6) continue;
       const origins = kind === 'fan' ? [.234, .766] : kind === 'harbor' ? [.16, .5, .84] : kind === 'plumes' ? [.405, .595] : [.5];
       for (const base of origins) bank(age, base, kind === 'fan' ? 1.1 : 2.45);

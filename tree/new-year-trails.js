@@ -1,4 +1,5 @@
 import { GRAVITY, travel } from './new-year-flight.js?v=1.0.0';
+import { createSpecials } from './new-year-specials.js?v=1.0.0';
 
 const TAU = 2 * Math.PI;
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -7,13 +8,13 @@ const GOLD = ['#ff9336', '#ffbf54', '#ffdc83', '#fff0bc'];
 
 // 各型星体的最长燃烧时间，连同尾火预留在同一条演出时间轴上。
 export const TRAIL_LIFE = {
-  brocade: 7.4, curtain: 5.8, willow: 4.5, palm: 4.4, chrysanthemum: 3.4,
+  brocade: 11.6, curtain: 7.55, willow: 6.25, palm: 4.4, chrysanthemum: 3.4, dandelion: 6.96,
   crossette: 2.95, crackle: 3.05, bouquet: 3.15, spinners: 3.4,
   pistil: 2.7, saturn: 2.5, peony: 2.36, ghost: 3.2, glitter: 3.26, comet: 1.5,
 };
 
 const counts = {
-  brocade: 174, curtain: 52, willow: 112, palm: 65, chrysanthemum: 155,
+  brocade: 186, curtain: 38, willow: 112, palm: 65, chrysanthemum: 155,
   peony: 206, pistil: 242, saturn: 194, ghost: 233, glitter: 213, comet: 58,
   crossette: 19, crackle: 14, bouquet: 10, spinners: 7,
 };
@@ -99,10 +100,21 @@ function makeStars({ shape, colors, tilt, life }) {
     } else if (gold) {
       vy *= vy > 0 ? .64 : 1.08;
     }
-    const tail = long ? rand(.6, gold ? 1.25 : .95)
+    const tail = gold ? rand(1.05, 1.85) : long ? rand(.71, 1.1)
       : shape === 'chrysanthemum' ? rand(.38, .64) : multiple ? .35 : rand(.12, .25);
-    const duration = (life - tail * .55) * rand(long ? .75 : .65, 1);
+    const duration = (life - tail - .06) * rand(gold ? .83 : long ? .75 : .65, 1);
     const point = star(vx * k, vy * k, vz * k, k, duration, tail, color, palm || multiple ? 1.24 : 1);
+    if (gold || rain || willow) {
+      // 先完整撑开花冠，再让轻小的金屑受更大阻力。保持两段轨迹衔接处的速度连续。
+      point.open = rand(.78, 1.08);
+      point.openTravel = travel(point.open, k);
+      point.driftDrag = gold ? rand(3.25, 4.26) : rain ? rand(2.42, 3.1) : rand(2.03, 2.65);
+      const reach = point.openTravel + (1 - k * point.openTravel) / point.driftDrag;
+      point.vx = vx / reach;
+      point.vy = vy / reach;
+      point.vz = vz / reach;
+      point.gold = gold;
+    }
     point.strobe = shape === 'glitter';
     point.ghost = shape === 'ghost';
     point.born = core ? rand(.17, .27) : rand(0, .05);
@@ -149,6 +161,7 @@ function makeJets(kind, colors) {
 }
 
 export function createTrails({ width, height, shore, scale, wind, light, glint }) {
+  const specials = createSpecials({ width, height, shore, scale, wind, light, glint });
   const gravity = height * GRAVITY;
   const focal = Math.max(1, height * 2.9);
   const spot = {};
@@ -156,7 +169,15 @@ export function createTrails({ width, height, shore, scale, wind, light, glint }
 
   function locate(s, age, x, y, rx, ry) {
     const dt = age - s.born;
-    const r = travel(dt, s.drag);
+    let r, fall;
+    if (s.driftDrag && dt > s.open) {
+      const rest = dt - s.open;
+      const drift = travel(rest, s.driftDrag);
+      r = s.openTravel + (1 - s.drag * s.openTravel) * drift;
+      fall = (s.open - s.openTravel) / s.drag + s.openTravel * drift + (rest - drift) / s.driftDrag;
+    } else {
+      r = travel(dt, s.drag);
+    }
     const inherited = s.parent ? travel(age, s.drag) : 0;
     const t = s.parent ? age : dt;
     const lost = t - (s.parent ? inherited : r);
@@ -165,13 +186,13 @@ export function createTrails({ width, height, shore, scale, wind, light, glint }
     const dz = s.vz * r + (s.parent ? s.parent.vz * inherited : 0);
     const depth = focal / (focal + dz * ry);
     spot.x = x + (rx * dx + wind * lost) * depth;
-    spot.y = y + (ry * dy + gravity * lost / s.drag) * depth;
+    spot.y = y + (ry * dy + gravity * (fall ?? lost / s.drag)) * depth;
     spot.depth = depth;
   }
 
   // 碎屑的出生位置取自母星过去的轨迹。出生时刻固定，不按帧号重排火星。
   function embers(s, age, x, y, rx, ry, color, strength, size) {
-    const step = s.tail > .55 ? .054 : .041;
+    const step = s.tail > 1 ? .079 : s.tail > .55 ? .054 : .041;
     const first = Math.max(0, Math.floor((age - s.born - s.tail) / step));
     const end = Math.min(s.life, age - s.born) / step;
     for (let j = first; j < end; j++) {
@@ -190,6 +211,9 @@ export function createTrails({ width, height, shore, scale, wind, light, glint }
       const opacity = strength * heat * flicker * clamp((s.life - born) * 3);
       light(px, py, size * (.95 + 1.92 * heat) * spot.depth,
         heat < .26 ? '#ff8933' : color, opacity);
+      if (s.gold && flicker > .993 && heat > .28) {
+        glint(px, py, size * 3.43, '#ffdf82', opacity * .87);
+      }
     }
   }
 
@@ -218,7 +242,7 @@ export function createTrails({ width, height, shore, scale, wind, light, glint }
       }
       if (s.tail >= .17 || t < .72) embers(s, age, cx, y, rx, radius, s.color, .86, size);
       if (py >= shore || t >= s.life) continue;
-      const fade = s.explodes ? 1 : clamp((s.life - t) / Math.min(.72, s.life * .37));
+      const fade = s.explodes ? 1 : clamp((s.life - t) / (s.gold ? 1.63 : Math.min(.72, s.life * .37)));
       const alpha = fade * pulse * (.69 + .31 * heat) * clamp((shore - py) / (4 * scale));
       const r = size * (2.63 + heat * .94);
       light(px, py, r, s.tip ?? color, alpha);
@@ -252,11 +276,14 @@ export function createTrails({ width, height, shore, scale, wind, light, glint }
       glint(x, y, Math.min(radius * .22, 24 * scale), '#fff5dd', flash);
       emit(x, y, radius * 2, tint, flash * 1.32);
     }
+    if (shell.shape === 'dandelion') return specials.dandelion(shell, age, emit);
     shell.sparks ??= makeStars(shell);
     render(shell.sparks, age, x, y, radius, tint, emit);
   }
 
   function fountain(event, age, emit) {
+    if (event.kind === 'waterfall') return specials.waterfall(event, age, emit);
+    if (event.kind === 'flame') return specials.flame(event, age, emit);
     event.jets ??= makeJets(event.kind, event.colors);
     render(event.jets, age, 0, shore, height, event.colors[1], emit, true);
   }
