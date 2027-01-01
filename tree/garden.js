@@ -124,7 +124,7 @@ async function launchFireworks(consume, message) {
     treasure.putAwayTools();
     // 在点击手势内解锁声音，模块和扣款请求可能要等一会儿。
     try { getAudioContext().resume().catch(() => {}); } catch { /* 支持无声播放 */ }
-    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.10.0');
+    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.10.1');
     newYearShow ??= createNewYearShow({
       scene, sceneScroll, river, reducedMotion, getAudioContext,
       sound: document.querySelector('#new-year-sound'),

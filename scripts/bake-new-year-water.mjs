@@ -1,4 +1,4 @@
-// Node >= 22.7。一次性安装 npm install --prefix /tmp/yard-water-bake @napi-rs/canvas@0.1.80
+// Node >= 22.7。一次性安装 npm install --prefix /tmp/yard-water-bake @napi-rs/canvas@0.1.80 sharp@0.33.5
 // NODE_PATH=/tmp/yard-water-bake/node_modules node scripts/bake-new-year-water.mjs
 // 调整喷泉轨迹或喷雾后重新导出，并更新 new-year-water.js 内的素材版本。
 import { createRequire } from 'node:module';
@@ -8,7 +8,9 @@ import { createSmoke } from '../tree/new-year-smoke.js';
 import { createSpecials } from '../tree/new-year-specials.js';
 import { makeWater, TILE, WATER } from '../tree/new-year-water.js';
 
-const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas');
+const require = createRequire(import.meta.url);
+const { createCanvas } = require('@napi-rs/canvas');
+const sharp = require('sharp');
 globalThis.document = { createElement: () => createCanvas(1, 1) };
 const output = new URL('../tree/yard-art/fireworks/water/', import.meta.url);
 await mkdir(output, { recursive: true });
@@ -44,16 +46,13 @@ const effects = createSpecials({ width, height: sceneHeight, shore, waterline, w
 for (const style of Object.keys(WATER)) {
   const event = makeWater(0, style, true);
   for (let i = 0; i < event.life; i++) {
-    // 黑色在主画布的 lighter 模式下完全透出背景，避免单独存储透明通道。
-    tiles.fillStyle = '#000';
-    tiles.fillRect(0, 0, sheet.width, sheet.height);
+    // lighter 也会累加透明度。两层画布都要清为透明，才能露出下方独立绘制的夜景。
+    tiles.clearRect(0, 0, sheet.width, sheet.height);
     for (let frame = 0; frame < fps; frame++) {
       const age = i + (frame + .5) / fps;
       if (age >= event.life) break;
       ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, width, sceneHeight);
+      ctx.clearRect(0, 0, width, sceneHeight);
       ctx.globalCompositeOperation = 'lighter';
       effects.water(event, age, () => {});
       smoke.mist(ctx, event, age, wind, waterline);
@@ -61,7 +60,11 @@ for (const style of Object.keys(WATER)) {
       tiles.drawImage(canvas, 0, waterline - line, width, height,
         frame % columns * width, Math.floor(frame / columns) * height, width, height);
     }
-    const data = await sheet.encode('webp', 77);
+    // 保留透明边缘，压缩水雾中密集的半透明噪点。手机端直接解码，无需逐帧抠色。
+    const pixels = tiles.getImageData(0, 0, sheet.width, sheet.height);
+    const data = await sharp(pixels.data, {
+      raw: { width: sheet.width, height: sheet.height, channels: 4 },
+    }).webp({ quality: 68, alphaQuality: 30, effort: 5 }).toBuffer();
     await writeFile(new URL(style + '-' + i + '.webp', output), data);
     console.log(style, i, Math.round(data.length / 1024), 'KiB');
   }

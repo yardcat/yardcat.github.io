@@ -4,7 +4,7 @@ import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.7.0';
 import { flightTime, liftPoint, travel } from './new-year-flight.js?v=1.0.0';
 import { createFireworkSound } from './new-year-sound.js?v=1.4.0';
 import { createSmoke } from './new-year-smoke.js?v=1.5.0';
-import { makeWater, createWaterPlayer } from './new-year-water.js?v=1.0.0';
+import { makeWater, createWaterPlayer } from './new-year-water.js?v=1.0.1';
 
 const TAU = Math.PI * 2;
 const DURATION = 90;

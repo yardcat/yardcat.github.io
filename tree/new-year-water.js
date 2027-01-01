@@ -55,7 +55,7 @@ export function createWaterPlayer(fountains) {
   // 趁两段水景之间提前下载压缩文件。解码后的大图最多同时留两张。
   function load(sheet) {
     sheet.controller = new AbortController();
-    const url = new URL('./yard-art/fireworks/water/' + sheet.path + '?v=1', import.meta.url);
+    const url = new URL('./yard-art/fireworks/water/' + sheet.path + '?v=2', import.meta.url);
     sheet.blob = fetch(url, { signal: sheet.controller.signal })
       .then(response => response.ok ? response.blob() : null).catch(() => null);
   }
