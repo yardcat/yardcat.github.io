@@ -219,17 +219,9 @@ export function createSeasons(scene, frame, { onWeatherClick, onRainChange, onNe
     const fallbackBySeason = season.id === 'winter' ? 'snow' : realId === 'snow' ? 'sunny' : realId;
     const weatherId = weatherOverride ?? (override ? fallbackBySeason : realId);
     apply(season, weatherId, realId, day);
-    // 校时、切回页面和天气预览都会走这里，只有跨过元旦边界才切换烟花秀。
+    // 元旦只额外显示手动燃放入口。
     const beijing = new Date(now + BEIJING_OFFSET);
     const isNewYear = beijing.getUTCMonth() === 0 && beijing.getUTCDate() === 1;
-    // 首屏先等宝箱校时，以免设备时钟有偏差时误播。断网时仍能按本机推算的北京时间看烟花。
-    if (isNewYear && clockOffset === undefined) {
-      timer = setTimeout(() => {
-        clockOffset = 0;
-        update();
-      }, 1500);
-      return;
-    }
     if (newYear !== isNewYear) {
       newYear = isNewYear;
       onNewYearChange?.(newYear);

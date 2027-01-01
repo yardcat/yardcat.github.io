@@ -7,25 +7,24 @@ import { createLiuGuard } from './liu-guard.js?v=1.4.2';
 import { createCritters } from './animals.js?v=3.10.0';
 import { createSky } from './sky.js?v=3.1.7';
 import { createFx } from './fx.js?v=3.3.0';
-import { createFireworks } from './fireworks.js?v=3.6.1';
 import { requestGarden, requestFeed, requestId, requestTreasure, createChimeIdentity } from './shared-garden.js?v=3.5.5';
 import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.14';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.38.0';
-import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.19';
+import { mountTreasure } from './treasure.js?v=3.38.1';
+import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.20';
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.5';
 import { createVisitors } from './visitors.js?v=1.8.10';
 import { mountGardenDebug } from './debug.js?v=3.5.0';
-import { createSeasons } from './seasons.js?v=1.6.0';
+import { createSeasons } from './seasons.js?v=1.6.1';
 import { createRiver } from './river.js?v=1.6.0';
 import { createMeadowTexture, plantVerge } from './meadow.js?v=1.1.0';
 import { createRailway } from './railway.js?v=1.0.2';
-import { createGardenGrowth } from './garden-growth.js?v=1.4.23';
+import { createGardenGrowth } from './garden-growth.js?v=1.4.24';
 import { createSurvival } from './garden-survival.js?v=2.8.1';
 import { createFarm } from './garden-farm.js?v=1.21.1';
-import { createFlowerPlacement } from './garden-flowers.js?v=1.2.4';
+import { createFlowerPlacement } from './garden-flowers.js?v=1.2.5';
 import { createEstate } from './garden-estate.js?v=1.2.2';
 import { createEntertainment } from './garden-entertainment.js?v=1.4.6';
 // 麻将的 dial 和逻辑都改到首次开牌桌时再 import，见 ensureMahjong()。
@@ -89,10 +88,8 @@ const seasons = createSeasons(scene, scene.closest('.scene-frame'), {
   onWeatherClick: text => growthBook?.announce(text),
   onRainChange: updateRain,
   onNewYearChange(enabled) {
+    // 日期只控制元旦快捷菜单，进入小院、校时和跨日都不触发演出。
     newYearEntry.hidden = !enabled;
-    if (enabled) playNewYear();
-    // 过了零点，已付费点燃的烟花仍会正常放完。
-    else if (!newYearShow?.manual) newYearShow?.stop();
   },
 });
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), document.querySelector('#ground-leaves'), scene, artwork);
@@ -111,24 +108,23 @@ createMeadowTexture(document.querySelector('#meadow-texture'), scene);
 const verge = plantVerge(depthLayer, document.querySelector('#wild-sprig'));
 createRailway(document.querySelector('#railway'));
 const fx = createFx(document.querySelector('#fx-layer'), scene, sky, sceneView, verge);
-const fireworks = createFireworks(document.querySelector('#firework-layer'), scene);
 const identity = createChimeIdentity();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 try {
   localStorage.removeItem('garden-journal:v1');
 } catch { /* Storage can be disabled. */ }
 
-async function playNewYear(manual = false) {
-  if (launching || newYearShow?.playing) return;
+async function launchFireworks(consume, message) {
+  if (launching || newYearShow?.playing) {
+    if (message) message.textContent = '烟花已经点燃了。';
+    return false;
+  }
   launching = fireworkLaunch.disabled = newYearEntry.disabled = true;
   try {
-    if (manual) {
-      treasure.putAwayTools();
-      // 在点击手势内解锁声音，模块和扣款请求可能要等一会儿。
-      try { getAudioContext().resume().catch(() => {}); } catch { /* 支持无声播放 */ }
-    }
-    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.5.1');
-    if (!manual && newYearEntry.hidden) return;
+    treasure.putAwayTools();
+    // 在点击手势内解锁声音，模块和扣款请求可能要等一会儿。
+    try { getAudioContext().resume().catch(() => {}); } catch { /* 支持无声播放 */ }
+    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.6.0');
     newYearShow ??= createNewYearShow({
       scene, sceneScroll, river, reducedMotion, getAudioContext,
       sound: document.querySelector('#new-year-sound'),
@@ -138,12 +134,16 @@ async function playNewYear(manual = false) {
       menu: document.querySelector('#pouch-toggle'),
       getShashaOutfit: shashaPerformance.outfit,
     });
-    // 先准备好画布与演出模块，只有发起扣款的页面播放一场。
-    if (manual && !await treasure.payForFireworks()) return;
-    newYearShow.play(manual);
+    // 先备好演出。河岸按次扣款，已购道具只扣库存，解锁的故事不重复消费。
+    if (consume && !await consume()) return false;
+    newYearShow.play(true);
+    return true;
   } catch (error) {
     console.warn('新年烟花加载失败', error);
-    if (manual) growthBook.announce('烟花暂时没能点亮，稍后再试试。');
+    const text = '烟花暂时没能点亮，稍后再试试。';
+    if (message) message.textContent = text;
+    else growthBook.announce(text);
+    return false;
   } finally {
     launching = fireworkLaunch.disabled = newYearEntry.disabled = false;
   }
@@ -758,7 +758,7 @@ const guard = createLiuGuard(scene, {
   scroller: sceneScroll, shasha: shashaPerformance, sky, groundDepth, fx, reducedMotion, getAudioContext,
 });
 const useItem = createItemEffects(scene, {
-  fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire,
+  watchFireworks: () => launchFireworks(), critters, fx, sky, leaves, fishJump, reducedMotion, campfire,
   shasha: shashaPerformance,
   callGuard: guard.call,
 });
@@ -836,7 +836,7 @@ function previewOutfit(group, value) {
 const growthBook = createGardenGrowth(scene, document.querySelector('#growth-book'), {
   treasure: () => treasure, survival: () => survival, visitors: () => visitors,
   shasha: shashaPerformance, critters, fx, isTreeAt,
-  garden: () => state, sky, fireworks, playChime, ripple, playRustle, summon: () => visitors.summonLiu(true),
+  garden: () => state, sky, watchFireworks: () => launchFireworks(), playChime, ripple, playRustle, summon: () => visitors.summonLiu(true),
   plantedAt: () => state?.plantedAt,
   isPreview: () => !document.querySelector('#debug-panel').hidden || !document.querySelector('#debug-reopen').hidden,
 });
@@ -851,8 +851,11 @@ const farm = createFarm(scene, { treasure: () => treasure, announce: growthBook.
 const estate = createEstate(scene, { treasure: () => treasure });
 const entertainment = createEntertainment(scene, { treasure: () => treasure });
 critters.setFields(farm.fields);
-newYearEntry.addEventListener('click', () => playNewYear(true));
-fireworkLaunch.addEventListener('click', () => playNewYear(true));
+function buyFireworksShow() {
+  return launchFireworks(treasure.payForFireworks);
+}
+newYearEntry.addEventListener('click', buyFireworksShow);
+fireworkLaunch.addEventListener('click', buyFireworksShow);
 document.querySelector('#menu-open-pouch')?.addEventListener('click', () => treasure.openPouch());
 document.querySelector('#menu-open-guests')?.addEventListener('click', () => growthBook.open('guests', null));
 document.querySelector('#menu-open-survival')?.addEventListener('click', () => survival.openLiu(survival.hasBeast() ? 'defense' : 'magic'));
@@ -916,7 +919,7 @@ const treasure = mountTreasure(scene, isTreeAt, {
     const box = scene.getBoundingClientRect();
     fx.burst(rect.left + rect.width / 2 - box.left, rect.top + rect.height / 2 - box.top, 'star', 14, '#ffdc72');
   },
-  useItem,
+  useItem, launchFireworks,
   openShashaMatch,
   openMahjong: async options => (await ensureMahjong()).open(options),
   // 麻将模块没加载时返回 null 表示「不确定」，让 treasure 沿用服务端快照里的 mahjongActive。

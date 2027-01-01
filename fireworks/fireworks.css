@@ -13,9 +13,9 @@ body {
   overflow: hidden;
   isolation: isolate;
   background:
-    radial-gradient(ellipse 53% 34% at 50% 60%, #ee99835c, transparent 92%),
+    radial-gradient(ellipse 53% 18% at 50% 59.5%, #ffad7740, transparent 92%),
     radial-gradient(ellipse 95% 83% at 50% 56%, transparent 44%, #020514 94%),
-    linear-gradient(#05091c, #0b1837 28%, #242957 46%, #765479 59.5%, #25426a 59.6%, #102344 75%, #050b1a);
+    linear-gradient(#030614, #080f24 28%, #151f3e 46%, #564461 59.5%, #1d3454 59.6%, #0b1933 75%, #040916);
 }
 #shore { pointer-events: none; }
 #new-year-field {

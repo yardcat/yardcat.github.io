@@ -1,8 +1,9 @@
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 import { shashaImage } from './shasha-art.js?v=1.2.0';
-import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.2.0';
-import { createFireworkSound, FLIGHT } from './new-year-sound.js?v=1.0.0';
-import { createSmoke } from './new-year-smoke.js?v=1.0.0';
+import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.3.0';
+import { flightTime, liftPoint, travel } from './new-year-flight.js?v=1.0.0';
+import { createFireworkSound } from './new-year-sound.js?v=1.1.0';
+import { createSmoke } from './new-year-smoke.js?v=1.1.0';
 
 const TAU = Math.PI * 2;
 const DURATION = 94;
@@ -21,12 +22,11 @@ const BLOSSOM = ['#ff3c92', '#be85ff', '#ffe2b0'];
 const WISH = { at: 3.95, text: '沙沙,新年好', colors: GOLD };
 const YEAR = { at: 4.68, text: '2027', colors: SUNSET };
 const PORTRAIT_AT = 4.26;
-const SCATTER_AT = 10.25;
+const SCATTER_AT = 8.95;
 const FANS = [
   [1.12, SUNSET], [15.92, BLUE], [25.4, ROSE], [31.05, JADE], [43.35, SILVER],
   [49.18, GOLD], [52.95, ROSE], [58.3, SUNSET], [68.15, IRIS], [78.9, AURORA], [84.6, GOLD],
 ];
-const FALLS = [[17.47, SILVER, false], [53.38, GOLD, true]];
 const FOUNTAINS = [
   { at: 10.66, kind: 'harbor', colors: GOLD },
   { at: 21.84, kind: 'plumes', colors: SILVER },
@@ -44,6 +44,14 @@ const ease = t => t * t * (3 - 2 * t);
 
 // 谱子记录开花时刻和相对画幅的位置。只在临近开花时生成粒子，避免开场就备齐整分钟的火星。
 function score(standalone) {
+  // 两个入口按北京时间共用当天的花型、节拍、配色和风向。单颗火星的细节仍逐场随机。
+  let seed = Math.floor((Date.now() + 8 * 3600000) / 86400000);
+  function random() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const rand = (min, max) => min + random() * (max - min);
+  const pick = values => values[Math.floor(random() * values.length)];
   const shells = [];
   function shell(at, x, y, size, shape, colors, flank = false) {
     // 变化只在开演时抽一次，开场祝福和压轴保持原来的构图与节拍。
@@ -53,10 +61,12 @@ function score(standalone) {
       y += rand(-.012, .012);
       size *= rand(.95, 1.035);
     }
-    shells.push({ at, x, y, size, shape, colors, flank, life: TRAIL_LIFE[shape] ?? 3.2 });
+    const flight = Math.min(at - .035, flightTime(SHORE - y));
+    shells.push({ at, x, y, size, shape, colors, flank, flight, life: TRAIL_LIFE[shape],
+      tilt: rand(-.62, .62), launch: rand(-.046, .046) });
   }
   function pair(at, x, y, size, shape, left, right, flank = false) {
-    if (at > 11 && Math.random() < .5) [left, right] = [right, left];
+    if (at > 11 && random() < .5) [left, right] = [right, left];
     shell(at, x, y, size, shape, left, flank);
     shell(at + .18, 1 - x, y, size, shape, right, flank);
   }
@@ -69,11 +79,20 @@ function score(standalone) {
     });
   }
 
+  // 左右两组低空弹错时开花，金雨来自每一朵真实升起的花，随风叠成帘幕。
+  function cascade(at, colors, inward) {
+    for (let i = 0; i < 7; i++) {
+      const offset = Math.abs(i - 3);
+      shell(at + (inward ? 3 - offset : offset) * .38 + rand(0, .16),
+        .095 + .135 * i, .182 + .036 * offset, .132, 'curtain', colors);
+    }
+  }
+
   // 开场礼花与金字，两侧的花枝只在这段避开祝福。
-  shell(1.18, .5, .282, .266, 'chrysanthemum', GOLD);
+  shell(1.57, .5, .282, .266, 'chrysanthemum', GOLD);
   pair(1.98, .193, .323, .184, 'peony', ROSE, JADE);
   pair(2.83, .144, .268, .131, 'saturn', BLUE, IRIS);
-  pair(5.24, .112, .3, .144, 'flower', ROSE, IRIS, true);
+  pair(5.24, .112, .3, .144, 'pistil', ROSE, IRIS, true);
   pair(7.21, .11, .294, .14, 'glitter', JADE, BLUE, true);
   pair(9.08, .112, .27, .142, 'willow', GOLD, GOLD, true);
 
@@ -82,50 +101,52 @@ function score(standalone) {
   shell(12.1, .5, .161, .136, 'peony', GOLD);
   pair(12.56, .104, .347, .097, 'crackle', GOLD, SILVER);
   shell(13.67, .5, .265, .25, 'crossette', pick([JADE, SUNSET, BLOSSOM]));
-  const reverse = Math.random() < .5;
+  const reverse = random() < .5;
   chase(14.86, reverse);
-  shell(16.48, .5, .284, .26, 'crystal', SILVER);
+  shell(16.48, .5, .284, .26, 'chrysanthemum', SILVER);
 
   // 蓝银瀑布从中间拉开，低空的花束接力点亮河岸。
-  pair(19.22, .185, .41, .119, pick(['flower', 'star', 'peony']), BLUE, JADE);
+  cascade(17.47, SILVER, false);
+  pair(19.22, .185, .41, .119, pick(['comet', 'peony']), BLUE, JADE);
   shell(21.12, .5, .26, .21, 'crackle', SILVER);
   pair(22.54, .191, .19, .146, 'willow', JADE, GOLD);
 
-  // 花开引蝶，只在蝶翼散尽后留一次旋转的极光。
-  shell(23.76, .5, .28, .265, 'flower', ROSE);
-  pair(25.16, .18, .332, .157, 'flower', IRIS, SUNSET);
-  shell(26.54, .5, .278, .284, 'butterfly', AURORA);
+  // 双层花芯、交错的彩带与带旋转火尾的落星。
+  shell(23.76, .5, .28, .265, 'pistil', ROSE);
+  pair(25.16, .18, .332, .157, 'peony', IRIS, SUNSET);
+  shell(26.54, .5, .278, .284, 'bouquet', AURORA);
   pair(27.78, .126, .364, .107, 'glitter', ROSE, IRIS);
-  shell(29.37, .5, .278, .239, 'spiral', AURORA);
+  shell(29.37, .5, .278, .239, 'spinners', AURORA);
 
   // 蓝银长枝交叉后，碎金在高处接力，水面撑起一整座红金穹顶。
   pair(31.94, .367, .356, .232, 'palm', COBALT, SILVER);
   shell(33.18, .5, .162, .134, 'chrysanthemum', BLOSSOM);
   pair(34.48, .175, .255, .159, 'crackle', GOLD, GOLD);
-  pair(36.84, .152, .177, .135, pick(['peony', 'rings', 'chrysanthemum']), ROSE, IRIS);
+  pair(36.84, .152, .177, .135, pick(['peony', 'saturn', 'chrysanthemum']), ROSE, IRIS);
   shell(38.46, .5, .215, .174, 'glitter', SILVER);
-  shell(40.38, .5, .28, .263, 'heart', ROSE);
+  shell(40.38, .5, .28, .263, 'pistil', ROSE);
   pair(41.74, .175, .328, .149, 'peony', SUNSET, GOLD);
   pair(43.19, .255, .269, .213, 'bouquet', BLUE, ROSE);
 
-  // 银杏叶的叶脉从同一个叶柄向外舒展，随后的金柳落进第二道瀑布。
-  shell(45.74, .5, .28, .273, 'ginkgo', GOLD);
+  // 金色棕榈向上舒展，垂柳过后第二道瀑布由两翼合拢。
+  shell(45.74, .5, .35, .235, 'palm', GOLD);
   pair(46.96, .127, .323, .128, 'glitter', JADE, GOLD);
   shell(48.21, .5, .238, .296, 'brocade', GOLD);
   pair(50.3, .146, .27, .126, 'crackle', SUNSET, GOLD);
-  pair(52.67, .204, .205, .173, pick(['flower', 'crystal', 'star']), BLUE, ROSE);
+  pair(52.67, .204, .205, .173, pick(['peony', 'pistil', 'glitter']), BLUE, ROSE);
+  cascade(53.38, GOLD, true);
   shell(55.2, .5, .382, .123, 'saturn', AURORA);
   pair(57.32, .195, .382, .131, 'crossette', SILVER, GOLD);
 
-  // 银羽之间一高一低两朵彩菊，随后是冰蓝水母、双星与游鱼。
+  // 银羽之间一高一低两朵彩菊，随后是冰蓝垂柳、双星与变色花芯。
   shell(59.56, .5, .179, .165, 'chrysanthemum', BLOSSOM);
   shell(60.11, .5, .39, .142, 'chrysanthemum', BLUE);
   pair(61.91, .156, .314, .145, 'peony', BLUE, ROSE);
-  shell(62.98, .5, .235, .243, 'jellyfish', pick([BLUE, AURORA, IRIS]));
-  pair(64.19, .17, .234, .146, 'star', GOLD, ROSE);
+  shell(62.98, .5, .235, .243, 'willow', pick([BLUE, AURORA, IRIS]));
+  pair(64.19, .17, .234, .146, 'pistil', GOLD, ROSE);
   shell(66.51, .5, .281, .264, 'ghost', pick([BLOSSOM, AURORA, SUNSET]));
-  pair(68.56, .234, .245, .194, 'rings', IRIS, JADE);
-  shell(70.59, .5, .257, .237, 'fish', pick([GOLD, JADE, BLOSSOM]));
+  pair(68.56, .234, .245, .194, 'saturn', IRIS, JADE);
+  shell(70.59, .5, .257, .237, 'crossette', pick([GOLD, JADE, BLOSSOM]));
   pair(73.35, .243, .239, .223, 'brocade', GOLD, GOLD);
   shell(75.94, .5, .188, .156, 'bouquet', SUNSET);
   chase(78.02, !reverse);
@@ -138,139 +159,16 @@ function score(standalone) {
   pair(85.58, .306, .163, .135, 'crackle', GOLD, GOLD);
   shell(86.11, .5, .23, .31, 'brocade', GOLD);
   return {
-    shells, fans: FANS, falls: FALLS, fountains: FOUNTAINS.map(event => ({ ...event })),
+    shells, fountains: [
+      ...FOUNTAINS.map(event => ({ ...event })),
+      ...FANS.map(([at, colors]) => ({ at, colors, kind: 'fan' })),
+    ],
     wind: pick([-1, 1]) * rand(.013, .026),
-    greeting: standalone ? [[WISH.at, .5], [YEAR.at, .5]]
-      : [[WISH.at, .35], [PORTRAIT_AT, .47], [YEAR.at, .64]],
+    greeting: standalone
+      ? [[WISH.at, .5, flightTime(SHORE - .187)], [YEAR.at, .5, flightTime(SHORE - .387)]]
+      : [[WISH.at, .35, flightTime(SHORE - .146)], [PORTRAIT_AT, .47, flightTime(SHORE - .32)],
+        [YEAR.at, .64, flightTime(SHORE - .371)]],
   };
-}
-
-const SPARK_COUNTS = {
-  peony: 230, saturn: 174, heart: 210, flower: 198, willow: 120,
-  star: 220, rings: 252, ghost: 336,
-  comet: 64, glitter: 236, crystal: 288, butterfly: 300, ginkgo: 288, bouquet: 168,
-};
-
-function makeSparks(shape, colors) {
-  const sparks = [];
-  const count = SPARK_COUNTS[shape];
-  const longLived = ['butterfly', 'ginkgo', 'crystal', 'glitter', 'willow', 'star', 'rings', 'ghost'].includes(shape);
-  for (let i = 0; i < count; i++) {
-    const angle = TAU * i / count;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    let x = cos;
-    let y = sin;
-    let color = colors[i % 5 === 0 ? 2 : i % 2];
-    if (shape === 'star') {
-      // 两条星形轮廓共用十个交替的内外顶点，沿每条边均匀布火。
-      const side = Math.floor(i / 22);
-      const a = side * Math.PI / 5 - Math.PI / 2;
-      const b = a + Math.PI / 5;
-      const t = Math.floor(i % 22 / 2) / 11;
-      const outer = side % 2 ? .46 : 1;
-      const inner = side % 2 ? 1 : .46;
-      const size = i % 2 ? 1 : .65;
-      x = (Math.cos(a) * outer * (1 - t) + Math.cos(b) * inner * t) * size;
-      y = (Math.sin(a) * outer * (1 - t) + Math.sin(b) * inner * t) * size;
-      color = i % 2 ? colors[1] : GOLD[2];
-    } else if (shape === 'rings') {
-      // 两个倾斜的环在花心相扣，中央一簇短金星。
-      const side = i % 3 - 1;
-      const span = rand(.12, .29);
-      x = side ? side * .31 + cos * .69 : cos * span;
-      y = side ? sin * .47 + side * cos * .39 : sin * span;
-      color = side === 0 ? GOLD[2] : side > 0 ? colors[1] : GOLD[1];
-    } else if (shape === 'ginkgo') {
-      // 扇叶有中缝和波状叶缘，最里面的一圈沿放射状叶脉排列。
-      const u = i / count * 2 - 1;
-      const theta = u * 1.32;
-      const rim = 1 - .21 * Math.exp(-Math.abs(u) * 18) + .042 * Math.sin(theta * 31);
-      const vein = Math.round(theta * 11) / 11;
-      const length = i % 2 ? rim : rand(.05, rim);
-      const bearing = i % 2 ? theta : vein;
-      x = Math.sin(bearing) * length;
-      y = .55 - Math.cos(bearing) * length * 1.32;
-      color = i % 2 ? GOLD[2] : GOLD[0];
-      if (i % 15 === 0) {
-        x = -.12 * u * u;
-        y = .54 + u * u * .35;
-        color = JADE[1];
-      }
-    } else if (shape === 'butterfly') {
-      // 同一个参数描出左右两翼，翅内的第二圈随外缘一起展开。
-      const side = i % 2 ? 1 : -1;
-      const wing = i % 4 < 2 ? 1 : .68;
-      const t = (Math.floor(i / 4) - 10) / 65 * TAU;
-      const lobe = Math.sin(t);
-      const breadth = Math.abs(lobe) * (lobe > 0 ? .96 : .71);
-      x = side * (.035 + wing * breadth);
-      y = -wing * lobe * (.54 + .54 * Math.cos(t));
-      color = i % 4 < 2 ? colors[1] : ROSE[1];
-      if (i < 40) {
-        x = side * .028;
-        y = .38 - i * .021;
-        if (i > 28) x += side * .002 * (i - 28) ** 2;
-        color = GOLD[1];
-      }
-    } else if (shape === 'crystal') {
-      // 雪晶的六条主枝分岔，末梢用银白色勾亮。
-      const axis = Math.floor(i / 48) * TAU / 6;
-      const j = i % 48;
-      const tip = j < 24 ? (j + 1) / 24 : .46 + .25 * Math.floor((j - 24) / 12);
-      const branch = j < 24 ? 0 : (j % 6 + 1) * .042;
-      const fork = axis + (j % 12 < 6 ? -.88 : .88);
-      x = Math.sin(axis) * tip + Math.sin(fork) * branch;
-      y = -Math.cos(axis) * tip - Math.cos(fork) * branch;
-      if (branch || tip > .9) color = colors[2];
-    } else if (shape === 'heart') {
-      x = sin ** 3;
-      y = -(13 * cos - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle)) / 16 - .14;
-      if (i % 3 === 0) {
-        x *= .72;
-        y *= .72;
-        color = colors[1];
-      }
-    } else if (shape === 'saturn' && i % 2 === 0) {
-      x = cos + sin * .08;
-      y = sin * .23 - cos * .32;
-      color = GOLD[i % 6 === 0 ? 2 : 1];
-    } else if (shape === 'flower') {
-      const petal = .67 + .32 * Math.cos(angle * 6);
-      const reach = i % 3 === 0 ? rand(.12, .32) : petal;
-      x *= reach;
-      y *= reach;
-      if (i % 3 === 0) color = GOLD[i % 2];
-    } else if (shape === 'willow') {
-      x *= rand(.42, 1.15);
-      y = -rand(.24, 1.04) * (1 - x * x * .56);
-    } else if (shape === 'comet') {
-      // 追逐的彗星在顶点裂成八束长短交错的光芒。
-      const ray = angle * 8 + (i % 8 - 3.5) * .023;
-      const reach = .34 + Math.floor(i / 8) * .096;
-      x = Math.cos(ray) * reach;
-      y = Math.sin(ray) * reach;
-    } else if (shape === 'bouquet') {
-      const reach = i % 3 ? .63 : rand(.1, .38);
-      x *= reach;
-      y *= reach;
-      if (i % 3 === 0) color = GOLD[1];
-    } else {
-      // 将球面上的星体投影到画布，外缘密、花心疏。
-      const reach = shape === 'ghost' ? (i % 3 === 0 ? .6 : 1) * rand(.92, 1.02)
-        : Math.sqrt(1 - rand(-1, 1) ** 2) * (shape === 'saturn' ? .56 : 1);
-      x *= reach;
-      y *= reach;
-      if (reach < .48 && shape === 'peony') color = GOLD[2];
-    }
-    const gravity = shape === 'willow' ? rand(.22, .32) : rand(.042, .075);
-    sparks.push({
-      x, y, color, phase: rand(0, TAU), size: rand(.72, 1.38),
-      gravity: longLived && shape !== 'willow' ? gravity * .48 : gravity,
-      life: longLived ? rand(2.04, 2.86) : rand(1.38, 2.04),
-    });
-  }
-  return sparks;
 }
 
 // 逐字采样，保留中文字的细笔画，逗号单独占窄格。每粒火星都能从爆点飞到自己的位置。
@@ -377,14 +275,14 @@ function makeLight(color, haze) {
 
 export function createNewYearShow({
   scene, sceneScroll, river, reducedMotion, canvas, greeting, skip, menu, getShashaOutfit, getAudioContext, sound,
-  standalone = false, wishText = WISH.text,
+  standalone = false, wishText = WISH.text, shoreMask,
 }) {
   const frame = canvas.parentElement;
   const audio = createFireworkSound(getAudioContext, sound);
   const ctx = canvas.getContext('2d');
   const frames = createFrameClock(60);
   const sprites = new Map();
-  const smoke = createSmoke(sprite, FLIGHT);
+  const smoke = createSmoke(sprite);
   const wish = makeWish({ ...WISH, text: wishText });
   const year = makeWish(YEAR);
   let portrait;
@@ -398,14 +296,15 @@ export function createNewYearShow({
   const stars = Array.from({ length: 170 }, () => ({
     x: Math.random(), y: rand(.01, .5), phase: rand(0, TAU), size: rand(.45, 1.45),
   }));
-  const streams = Array.from({ length: 128 }, () => ({
-    phase: Math.random(), flight: rand(1.23, 1.66), reach: rand(.68, 1), size: rand(.74, 1.32),
-  }));
+  const head = {};
+  const lights = [];
+  function emit(x, y, r, color, strength) {
+    if (strength > .017) lights.push({ x, y, r, color, strength });
+  }
   let width, height, scale, stacked, program, trails;
   let elapsed = 0;
   let frameId = 0;
   let playing = false;
-  let manual = false;
   let still = false;
 
   function dress() {
@@ -449,230 +348,65 @@ export function createNewYearShow({
 
   function glint(x, y, size, color, alpha) {
     if (alpha < .012) return;
-    light(x, y, size * 1.4, color, alpha);
-    ctx.fillStyle = '#fff9ed';
-    ctx.globalAlpha = alpha;
-    ctx.fillRect(x - .4, y - size, .8, size * 2);
-    ctx.fillRect(x - size * .75, y - .4, size * 1.5, .8);
+    // 少量镜头泛光，避免每个亮点都呈十字形。
+    light(x, y, size * 2.45, color, alpha * .19, true);
+    light(x, y, size * 1.17, color, alpha);
+    light(x, y, size * .47, '#fff6dc', alpha);
   }
 
-  function rocket(age, from, x, y, color) {
-    const t = 1 + age / FLIGHT;
-    if (t < 0 || t > 1.45) return;
-    for (let i = 0; i < 32; i++) {
-      const p = t - (i + (i ? .36 * Math.sin(i * 7 + x) : 0)) * .014;
-      if (p < 0 || p > 1) continue;
-      const tail = 1 - i / 32;
-      const px = from + (x - from) * p + Math.sin(i * 8 + x) * (1 - tail) * 7 * scale;
-      const py = y + (height * SHORE - y) * (1 - p) * (1 - .64 * p);
-      light(px, py, scale * (1.3 + tail * 1.9), GOLD[i % 3], tail * tail * (.73 + .27 * Math.cos(i * 17 + age * 23)));
-      if (i === 0) glint(px, py, scale * 6, color, .98);
-    }
-  }
-
-  // 河岸的扇形彗星由内向外依次升起，尾焰在抛物线上渐次熄灭。
-  function fan(age, colors, reflect) {
-    if (age < 0 || age > 1.6) return;
-    for (const origin of [.234, .766]) reflect(width * origin, colors[1], .8 * Math.sin(age / 1.6 * Math.PI));
-    for (let i = -4; i <= 4; i++) {
-      const t = age - Math.abs(i) * .075;
-      if (t < 0 || t > 1.3) continue;
-      const distance = Math.min(width * .22, height * .31) * i / 4;
-      const rise = height * (.226 - Math.abs(i) * .022) * (1 + Math.sin(i * 31) * .063);
-      for (let j = 0; j < 34; j++) {
-        const phase = j * 5.19 + i * 13;
-        const p = t - .016 * (j + (j ? .36 * Math.cos(phase) : 0));
-        if (p <= 0) break;
-        const y = height * SHORE - rise * (1 - (1 - p * 1.38) ** 2);
-        const alpha = clamp((1.3 - t) * 1.9);
-        for (const origin of [.234, .766]) {
-          const x = width * origin + distance * p;
-          if (j === 0) light(x, y, scale * 4.2, colors[2], alpha);
-          else trails.ember(x, y, j / 34, phase + origin * 31, scale, colors[j % 3], alpha, rise * .12);
-        }
+  function rocket(age, flight, from, x, y) {
+    if (age < -flight || age > .41) return;
+    const wind = program.breeze;
+    for (let i = 0; i < 26; i++) {
+      const lag = i * .016;
+      const t = age - lag;
+      if (t < -flight) break;
+      if (t > 0) continue;
+      liftPoint(head, t, flight, from, x, y, height * SHORE, wind);
+      const fade = 1 - lag / .42;
+      const drift = lag - travel(lag, 4.8);
+      const px = head.x + wind * drift + Math.sin(i * 7.71 + x) * lag * 8 * scale;
+      const py = head.y + height * .03 * drift;
+      if (i === 0) {
+        glint(px, py, scale * 4.8, GOLD[2], .97);
+        emit(px, py, 26 * scale, GOLD[1], .33);
+      } else {
+        light(px, py, scale * (.97 + fade * 1.94), GOLD[i % 3], fade * fade * (.73 + .27 * Math.cos(i * 17 + age * 23)));
       }
-    }
-  }
-
-  // 旋转的喷口连续向外抛出三股星粒。每一粒离开后沿当时的方向飞行，旧粒子自然排成螺旋。
-  function spiral(age, x, y, radius, colors) {
-    const spin = x > width / 2 ? -1 : 1;
-    const glow = clamp((2.4 - age) * 1.8);
-    light(x, y, radius * 1.26, colors[0], glow * .28, true);
-    glint(x, y, scale * 10, colors[2], glow);
-    const last = Math.min(132, Math.floor(age * 72));
-    const first = Math.max(0, Math.ceil((age - 1.32) * 72));
-    for (let arm = 0; arm < 3; arm++) {
-      const color = colors[arm];
-      for (let i = first; i <= last; i++) {
-        const born = i / 72;
-        const t = (age - born) / 1.32;
-        const angle = arm * TAU / 3 + spin * born * 5.4;
-        const reach = radius * t * (1.27 - .27 * t);
-        const px = x + Math.cos(angle) * reach;
-        const py = y + Math.sin(angle) * reach + radius * .091 * t * t;
-        const fade = clamp((1 - t) * 4.4);
-        const size = scale * (3.7 - t * 1.3);
-        light(px, py, size * 1.9, color, fade * .28);
-        light(px, py, size, color, fade);
-        const drift = radius * t * .094;
-        light(px + drift * Math.sin(i * 77), py + drift * Math.cos(i * 33), size * .64, color, fade * .8);
-        if (i % 16 === 0) glint(px, py, size * 1.63, colors[2], fade * .82);
-      }
-    }
-  }
-
-  // 母弹先张成一圈，子弹到达圆周后才向各自的四周开花。
-  function satellites(age, x, y, radius, colors) {
-    for (let i = 0; i < 10; i++) {
-      const t = age - .78 - (i % 2) * .21;
-      if (t < 0 || t > 1.53) continue;
-      const angle = TAU * i / 10;
-      const cx = x + radius * .6 * Math.sin(angle);
-      const cy = y + radius * (.6 * Math.cos(angle) + .038 + t * t * .069);
-      const color = i % 2 ? colors[1] : GOLD[2];
-      const reach = radius * .36 * (1 - Math.exp(-t * 3.25));
-      const fade = clamp((1.53 - t) * 1.48);
-      light(cx, cy, radius * .43, color, .56 * Math.exp(-t * 4), true);
-      for (let k = 0; k < 32; k++) {
-        const a = angle + TAU * k / 32;
-        const r = reach * (k % 2 ? 1 : .62);
-        const px = cx + r * Math.cos(a);
-        const py = cy + r * Math.sin(a);
-        light(px, py, scale * 2.85, color, fade);
-        if (k % 8 === 0) glint(px, py, scale * 3.2, color, fade);
-      }
-    }
-  }
-
-  // 瀑布沿弧线逐段点燃。每缕有独立的落差和下落周期，越靠近河面，尾光拉得越长。
-  function waterfall(age, colors, inward, reflect) {
-    if (age < 0 || age > 6.65) return;
-    const strength = clamp(age * .7) * clamp((6.65 - age) * .72);
-    for (const x of [.154, .39, .61, .846]) reflect(width * x, colors[1], strength);
-    const count = Math.min(streams.length, Math.ceil(width / 5));
-    for (let i = 0; i < count; i++) {
-      const stream = streams[i];
-      const u = (i + .5) / count * 2 - 1;
-      const sweep = inward ? 1 - Math.abs(u) : Math.abs(u);
-      const t = age - sweep * 1.06;
-      if (t < 0) continue;
-      const x = width * (.5 + u * .46);
-      const curve = inward ? Math.cos(u * Math.PI * 2) : -Math.cos(u * Math.PI);
-      const top = height * (.151 + .043 * curve + u * u * .046);
-      const drop = (height * (SHORE - .01) - top) * stream.reach;
-      const color = colors[i % 3];
-      const ignition = clamp((3.92 - t) * 2);
-      light(x, top, scale * 4.2, color, ignition * .82);
-      if (i % 5 === 0) {
-        light(x, top, height * .096, colors[0], ignition * .13, true);
-        glint(x, top, scale * 7, colors[2], ignition * clamp(1 - t * 2));
-      }
-      for (let j = 0; j < 10; j++) {
-        const p = (t / stream.flight + stream.phase + j / 10) % 1;
-        const born = t - p * stream.flight;
-        if (born < 0 || born > 3.92) continue;
-        const sway = Math.sin(age * 2.1 + u * 4 + j) * .022 + u * .032;
-        const px = x + drop * p * sway;
-        const py = top + drop * p * (.12 + .88 * p);
-        const size = scale * stream.size;
-        const alpha = clamp((1 - p) * 3) * (.66 + .28 * Math.sin(t * 9 + j * 7 + i));
-        const tail = 1.5 + p * drop * .032;
-        light(px, py - tail * .51, size * 1.52, color, alpha * .41, false, tail);
-        light(px + size * Math.cos(i + j * 3), py - tail * 1.6, size * 1.75, color, alpha * .55);
-        light(px, py, size * 2.67, color, alpha);
-        if ((i + j) % 23 === 0) glint(px, py, size * 4.4, colors[2], alpha);
-      }
-    }
-  }
-
-  function burst(shell, age, x, y, radius) {
-    const { colors, shape } = shell;
-    const willow = shape === 'willow';
-    const flash = Math.exp(-age * 6);
-    const drag = willow ? 1.85 : 3.35;
-    const reach = 1 - Math.exp(-age * drag);
-    light(x, y, radius * (1 + reach * .9), colors[0], .37 * Math.exp(-age * 1.45), true);
-    light(x, y, radius * .74, colors[2], flash * .68, true);
-    light(x, height * .49, radius * 1.45, colors[0], .21 * Math.exp(-age * 1.9), true);
-    glint(x, y, radius * .37, colors[1], flash);
-    if (TRAIL_LIFE[shape]) return trails.burst(shell, age, x, y, radius);
-    if (shape === 'spiral') return spiral(age, x, y, radius, colors);
-    if (shape === 'bouquet') satellites(age, x, y, radius, colors);
-    shell.sparks ??= makeSparks(shape, colors);
-    const tail = willow ? .89 : shape === 'peony' ? .27 : .155;
-    const crumbs = willow ? 13 : shape === 'peony' ? 6 : 4;
-    const midReach = 1 - Math.exp(-Math.max(0, age - tail / 2) * drag);
-    for (const spark of shell.sparks) {
-      const remaining = spark.life - age + (shape === 'heart' ? .38 : 0);
-      if (remaining <= 0) continue;
-      const vx = spark.x * radius;
-      const vy = spark.y * radius;
-      const gravity = spark.gravity * radius;
-      const px = x + vx * reach;
-      const py = y + vy * reach + gravity * age * age;
-      const fade = clamp(remaining * 1.58) * clamp((height * SHORE - py) / (radius * .23));
-      const size = scale * spark.size;
-      if (shape === 'ghost') {
-        // 先开一朵金菊，明灭间由左到右变色，再反向扫过一遍。
-        const change = age - .24 * spark.x;
-        const first = clamp((.73 - change) * 5);
-        const second = clamp((change - .82) * 6) * clamp((1.65 - change) * 4);
-        const last = clamp((age + .27 * spark.x - 1.58) * 5);
-        const color = first ? GOLD[1] : second ? colors[0] : colors[1];
-        const power = fade * Math.max(first, second, last);
-        light(px, py, size * 3.62, color, power);
-        if (first) light(x + vx * midReach, y + vy * midReach, size * 2, GOLD[2], power * .65);
-        if (spark.size > 1.25 && second) glint(px, py, size * 4, colors[2], power * .72);
-        continue;
-      }
-      // 每颗星用不同的相位和频率闪烁，亮点在星团里游走。
-      if (shape === 'glitter' && age > .36) {
-        const blink = (.5 + .5 * Math.cos(age * (4 + spark.phase) + 17 * spark.phase)) ** 6;
-        light(px, py, size * 3.4, spark.color, (.24 + .76 * blink) * fade);
-        if (blink > .18) glint(px, py, size * (3 + blink * 4), colors[2], blink * fade);
-        continue;
-      }
-      const flicker = .76 + .24 * Math.sin(age * 23 + spark.phase);
-      if (willow || age < .84) {
-        const warmth = fade * (willow ? 1 : clamp((.84 - age) * 2));
-        for (let j = 0; j < crumbs; j++) {
-          const lag = (j + .1 + spark.phase / TAU * .88) / crumbs;
-          const t = age - lag * tail;
-          if (t < 0) break;
-          const r = 1 - Math.exp(-t * drag);
-          trails.ember(x + vx * r, y + vy * r + gravity * t * t, lag, spark.phase + j * 2.77,
-            size, willow && j % 4 === 0 ? GOLD[2] : spark.color, warmth, size * (willow ? 11 : 3));
-        }
-      }
-      light(px, py, size * 3.15, spark.color, fade * flicker);
-      if (flicker > .994 && spark.size > 1.15) glint(px, py, size * 4, spark.color, fade * .82);
     }
   }
 
   function drawWord(word, time, cx, y, em) {
+    const flight = flightTime(SHORE - y / height);
+    const lineAge = Math.max(0, time - word.at);
+    const drift = lineAge - travel(lineAge, 2.6);
+    const baseY = y;
+    // 祝福是特制的造型烟花，字形在可读的几秒里也随风下沉，外层余烬先脱落。
+    y += height * .008 * drift;
     for (const letter of word.letters) {
       const age = time - letter.at;
-      if (age < -FLIGHT) continue;
-      const x = cx + (letter.offset - word.width / 2) * em;
-      rocket(age, width * .5 + (x - width / 2) * .35, x, y, word.colors[1]);
+      if (age < -flight) continue;
+      const origin = cx + (letter.offset - word.width / 2) * em;
+      rocket(age, flight, origin + (width * .5 - origin) * .12, origin, baseY);
       if (age < 0) continue;
+      const x = origin + program.breeze * drift * .48;
       const hold = ease(clamp((age - .28) * 2.3)) * clamp((SCATTER_AT + .3 - time) * 3);
       const pulse = Math.exp(-age * 6);
       light(x, y, em * .98, word.colors[0], .15 * hold + .25 * pulse, true);
       light(x, y, em * .56, word.colors[2], pulse);
+      emit(x, y, em * 1.2, word.colors[1], .31 * hold + .58 * pulse);
       if (hold > 0) {
         const span = em * letter.mask.width / 112;
-        ctx.globalAlpha = hold * .4;
+        ctx.globalAlpha = hold * .28;
         ctx.drawImage(letter.mask, x - span / 2, y - span / 2, span, span);
       }
       for (const dot of letter.dots) {
         const t = age - dot.delay;
         if (t < 0) continue;
         const spread = 1 - (1 - clamp(t * 1.9)) ** 3;
-        const fall = clamp((time - SCATTER_AT - dot.delay) / .93);
-        const px = x + (dot.x * spread + dot.dx * fall) * em;
-        const py = y + (dot.y * spread + dot.dy * fall * fall) * em;
+        const fall = clamp((time - SCATTER_AT - dot.delay + .21 * Math.sin(dot.phase)) / 1.15);
+        const px = x + (dot.x * spread + dot.dx * (fall * .53 + .014 * t)) * em;
+        const py = y + (dot.y * spread + dot.dy * (.004 * t + fall * fall)) * em;
         const twinkle = .73 + .27 * Math.sin(t * 11 + dot.phase);
         const alpha = clamp(t * 6) * (1 - fall) * twinkle;
         light(px, py, em * .032 * dot.size, dot.color, alpha);
@@ -688,10 +422,14 @@ export function createNewYearShow({
 
   function drawPortrait(time, x, y, radius) {
     const age = time - PORTRAIT_AT;
-    rocket(age, width * .5, x, y, GOLD[1]);
+    rocket(age, flightTime(SHORE - y / height), width * .5, x, y);
     if (!portrait || age < 0) return;
+    const drift = age - travel(age, 2.6);
+    x += program.breeze * drift * .48;
+    y += height * .008 * drift;
     const release = clamp((time - SCATTER_AT) / 1.1);
     const glow = ease(clamp(age * 2.4)) * (1 - release);
+    emit(x, y, radius * 1.4, GOLD[1], glow * .54);
     light(x, y, radius * 1.46, IRIS[0], glow * .19, true);
     light(x, y, radius * .95, GOLD[1], Math.exp(-age * 6));
     // 同一个爆心先抽出放射状金线，随后内层火星定在笑脸上，最外层碎星继续下坠。
@@ -730,7 +468,7 @@ export function createNewYearShow({
   }
 
   function drawGreeting(time) {
-    if (time < WISH.at - .9 || time > SCATTER_AT + 1.2) return;
+    if (time < WISH.at - 2.1 || time > SCATTER_AT + 1.65) return;
     const center = width / 2;
     const unit = Math.min(height, width * .62);
     const titleSize = Math.min(height * (stacked ? .12 : .144), width * (stacked ? .88 : .58) / wish.width);
@@ -753,108 +491,140 @@ export function createNewYearShow({
     }
   }
 
-  // 只取刚画好的天空，倒置后按水深分条折射。水纹越靠近岸边越宽，
-  // 人物和地面不参与采样，冰封季节也能看到夜空的反光。
+  // 倒影先取水面以上的实景，再按局部波面的倾斜量取样。近处波峰更宽，反光也更散。
   function drawMirror(time) {
-    const fade = ease(clamp((Math.min(time, DURATION - time) - .97) * 3));
-    if (!fade) return;
+    if (!standalone && time < .94) return;
     reflection.drawImage(canvas, 0, 0, canvas.width, canvas.height * SHORE,
       0, 0, mirror.width, mirror.height);
     const top = height * SHORE;
     const depth = standalone ? height - top : height * .075;
     const rows = mirror.height;
     const stripe = depth / rows;
+    const pieces = standalone ? Math.min(8, Math.ceil(width / 176) + 2) : 2;
+    const ratio = mirror.width / width;
+    const fade = standalone ? 1 : ease(clamp((Math.min(time, DURATION - time) - .94) * 3));
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, top, width, depth);
     ctx.clip();
     for (let i = 0; i < rows; i++) {
       const p = (i + .5) / rows;
-      const wave = Math.sin(i * 1.72 + time * 2.28) + .55 * Math.sin(i * .47 - time * 3.1);
-      const ripple = Math.sin(i * 4.37 - time * 2.65);
-      const dx = (1.5 + 5.8 * p) * wave * scale;
-      const source = (rows - 1) * (1 - p) + ripple * (1 + p * 2.2);
-      const band = Math.max(0, Math.min(rows - 1, source));
-      ctx.globalAlpha = fade * (.52 + ripple * .2) * clamp((1 - p) * 7);
-      ctx.drawImage(mirror, 0, band, mirror.width, 1, dx, top + i * stripe, width, stripe + .24);
+      const v = i * (2 - .66 * p);
+      const y = top + i * stripe;
+      const horizon = (rows - 1) * (1 - p * (standalone ? depth / top : 1));
+      const strength = fade * (standalone ? .49 - .22 * p : .57 * clamp((1 - p) * 7));
+      let start = 0;
+      for (let j = 0; j < pieces; j++) {
+        const end = j === pieces - 1 ? width
+          : width * (j + 1 + .31 * Math.sin(i * 7.23 + j * 11.31)) / pieces;
+        const q = (start + end) / (2 * width);
+        const a = Math.sin(1.17 * v + q * 17 - time * 2.23);
+        const b = Math.sin(.37 * v - q * 9 + time * 1.67);
+        const c = Math.sin(4.91 * v + q * 36 + time * 3.14);
+        const dy = (a + .68 * b + .38 * c) * (1.3 + p * rows * .042);
+        const dx = (b + c * .46) * scale * (1.6 + 11 * p);
+        const source = Math.max(0, Math.min(rows - 1, horizon + dy));
+        ctx.globalAlpha = strength * (.82 + .31 * c + .26 * a);
+        ctx.drawImage(mirror, (start + dx) * ratio, source, (end - start) * ratio, 1,
+          start, y, end - start + .15, stripe + .2);
+        start = end;
+      }
     }
     ctx.restore();
   }
 
-  function lightLandscape(lights, left, fullWidth) {
-    lawn.clearRect(0, 0, field.width, field.height);
-    // 各处的爆点独立照亮水岸。齐放时限制叠加曝光，保留不同花色和草地纹理。
-    const power = lights.reduce((total, item) => total + item.strength, 0);
-    const exposure = 3.6 / Math.max(3.6, power);
-    const radius = field.width * width / fullWidth;
-    for (const { x, color, strength } of lights) {
-      const glow = sprite(color, true);
-      const cx = x * field.width;
-      const intensity = strength * exposure;
-      const r = radius * (.39 + .13 * intensity);
-      lawn.globalAlpha = .42 * intensity;
-      lawn.drawImage(glow, cx - r, -.69 * field.height, r * 2, 1.91 * field.height);
-      lawn.globalAlpha = .21 * intensity;
-      lawn.drawImage(glow, cx - r * .58, -.34 * field.height, r * 1.16, .81 * field.height);
-      light(x * fullWidth - left, height * (SHORE + .037), width * .19, color,
-        .18 * intensity, true, height * .061);
+  // 斜对着爆点的细小波面反出狭长的光斑，波峰移动时各自明灭。
+  function highlights(time, lamp, intensity) {
+    const top = height * SHORE;
+    const depth = height - top;
+    const center = (top - lamp.y) / depth;
+    const span = Math.max(.12, lamp.r / depth);
+    for (let i = 0; i < 74; i++) {
+      const p = (i + .5 + .38 * Math.sin(i * 6.26 + time * 1.8)) / 74;
+      const tilt = Math.sin(i * 22.36 + time * 2.18) + Math.sin(i * 8.6 - time * 1.46) * .34;
+      const distance = (p - center) / (span + .32);
+      const brightness = (.52 + .48 * Math.sin(i * 5.13 + time * 3.46)) ** 3;
+      const alpha = intensity * brightness * .42 / (1 + distance * distance * 4);
+      if (alpha < .022) continue;
+      const drift = tilt * (lamp.r * .22 + p * scale * 18);
+      light(lamp.x + drift, top + depth * p, scale * (4 + p * (13 + 9 * brightness)),
+        lamp.color, alpha, false, scale * (.69 + p * 1.24));
     }
-    if (!still) {
-      // 连发时最亮的几列光负责水面细波，较弱的余辉已画进整幅倒影。
-      if (lights.length > 5) {
-        lights.sort((a, b) => b.strength - a.strength);
-        lights.length = 5;
+  }
+
+  function lightLandscape(time) {
+    const left = sceneScroll.scrollLeft;
+    const fullWidth = Math.max(1, scene.clientWidth);
+    lawn.clearRect(0, 0, field.width, field.height);
+    const power = lights.reduce((sum, lamp) => sum + lamp.strength, 0);
+    const exposure = 3.2 / Math.max(3.2, power);
+    const radius = field.width * width / fullWidth;
+    const riverLights = [];
+    for (const lamp of lights) {
+      const { x, y, color, strength } = lamp;
+      const glow = sprite(color, true);
+      const center = (left + x) / fullWidth;
+      const cx = center * field.width;
+      const altitude = (height * SHORE - y) / height;
+      const intensity = strength * exposure / (1 + altitude * altitude * 3.2);
+      const r = radius * (standalone ? .059 + .37 * lamp.r / width : .22 + altitude * .52);
+      lawn.globalAlpha = Math.min(.52, .44 * intensity);
+      lawn.drawImage(glow, cx - r, -.69 * field.height, r * 2, 1.91 * field.height);
+      lawn.globalAlpha = .19 * intensity;
+      lawn.drawImage(glow, cx - r * .58, -.34 * field.height, r * 1.16, .81 * field.height);
+      if (standalone) {
+        if (intensity > .055) highlights(time, lamp, intensity);
+      } else {
+        light(x, height * (SHORE + .037), width * .19, color, .18 * intensity, true, height * .061);
+        riverLights.push({ x: center, color, strength: intensity });
       }
-      river?.setFireworkLights(lights);
+    }
+    if (!still && river) {
+      riverLights.sort((a, b) => b.strength - a.strength);
+      river.setFireworkLights(riverLights.slice(0, 5));
     }
   }
 
   function draw(time) {
     if (!width || !height) return;
     ctx.clearRect(0, 0, width, height);
-    const lights = [];
-    const left = sceneScroll.scrollLeft;
-    const fullWidth = Math.max(1, scene.clientWidth);
-    function reflect(x, color, strength) {
-      if (strength <= .025) return;
-      lights.push({ x: (left + x) / fullWidth, color, strength });
-    }
+    lights.length = 0;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, height * SHORE);
+    ctx.clip();
     for (const star of stars) {
       const alpha = .42 + .28 * Math.cos(time * 1.7 + star.phase);
       light(star.x * width, star.y * height, star.size * 1.6 * scale, '#b8d7ff', alpha);
     }
-    const greetingLight = clamp((time - WISH.at) * 2) * clamp(SCATTER_AT + 1 - time);
-    for (const shell of program.shells) {
-      const age = time - shell.at;
-      shell.tint = shell.shape === 'ghost' && age < 1.6
-        ? (age < .78 ? GOLD[1] : shell.colors[0]) : shell.colors[1];
-    }
-    smoke.draw(ctx, time, program, .85 - .51 * greetingLight);
-    for (const [at, colors] of program.fans) fan(time - at, colors, reflect);
     for (const event of program.fountains) {
       const age = time - event.at;
-      if (age >= 0 && age < 5) trails.fountain(event, age, reflect);
+      if (age >= 0 && age < 5.4) trails.fountain(event, age, emit);
     }
-    for (const [at, colors, inward] of program.falls) waterfall(time - at, colors, inward, reflect);
     for (const shell of program.shells) {
       const age = time - shell.at;
-      if (age < -FLIGHT) continue;
+      if (age < -shell.flight) continue;
       if (age > shell.life) {
         shell.sparks = null;
         continue;
       }
-      const { x, y, radius, launchX } = shell.position;
-      rocket(age, launchX, x, y, shell.colors[1]);
-      if (age < 0) continue;
-      burst(shell, age, x, y, radius);
-      const burn = clamp(1 - age / (TRAIL_LIFE[shell.shape] ?? 2.24));
-      const intensity = shell.shape === 'brocade' ? 1.24 * burn ** .72 : .93 * burn;
-      reflect(x, shell.tint, intensity + .62 * Math.exp(-age * 3));
+      const { x, y, launchX } = shell.position;
+      rocket(age, shell.flight, launchX, x, y);
+      if (age >= 0) trails.burst(shell, age, emit);
     }
     drawGreeting(time);
-    reflect(width * .5, GOLD[1], greetingLight * .84);
+    const greetingLight = clamp((time - WISH.at) * 2) * clamp(SCATTER_AT + 1 - time);
+    smoke.draw(ctx, time, program, lights, .91 - .45 * greetingLight);
+
+    // 对岸山体在烟花前方，先遮去被山脊挡住的光，再把可见的夜空映进水里。
+    if (shoreMask?.width) {
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.drawImage(shoreMask, 0, height * (SHORE - .16), width, height * .16);
+    }
+    ctx.restore();
     drawMirror(time);
-    lightLandscape(lights, left, fullWidth);
+    lightLandscape(time);
   }
 
   function resize() {
@@ -872,12 +642,13 @@ export function createNewYearShow({
     ctx.lineCap = 'round';
     // 水纹需要横向细节，草地只需低分辨率的柔光。
     mirror.width = Math.min(960, Math.ceil(width * 1.25));
-    mirror.height = standalone ? Math.min(256, Math.ceil(height * .32)) : Math.min(84, Math.max(24, Math.ceil(height * .088)));
+    mirror.height = standalone ? Math.min(188, Math.ceil(height * .235)) : Math.min(84, Math.max(24, Math.ceil(height * .088)));
     reflection.globalCompositeOperation = 'copy';
     field.width = Math.min(640, Math.ceil(scene.clientWidth * .5));
     field.height = Math.min(160, Math.ceil(height * .18));
     lawn.globalCompositeOperation = 'lighter';
     smoke.resize(width, height * SHORE);
+    program.breeze = program.wind * Math.min(width, height);
     // 爆点与烟雾共用屏幕坐标。祝福出现时两侧各留一条独立花道。
     for (const shell of program.shells) {
       const limit = shell.flank ? .096 : shell.x === .5 ? .456 : .222;
@@ -885,10 +656,10 @@ export function createNewYearShow({
       const margin = radius * 1.05 + 3;
       const x = Math.max(margin, Math.min(width - margin, width * shell.x));
       const y = height * (stacked && shell.flank ? .315 : shell.y);
-      const launchX = shell.flank ? x : width * (.5 + (shell.x - .5) * .65);
+      const launchX = x + (width * .5 - x) * .075 + shell.launch * Math.min(width, height);
       shell.position = { x, y, radius, launchX };
     }
-    trails = createTrails({ ctx, width, shore: height * SHORE, scale, light, glint });
+    trails = createTrails({ width, height, shore: height * SHORE, scale, wind: program.breeze, light, glint });
     draw(still ? 6.04 : elapsed);
   }
 
@@ -949,16 +720,17 @@ export function createNewYearShow({
 
   function play(replay = false) {
     if (playing) return;
-    manual = replay;
     playing = true;
     // 减弱动态效果时自动开场只展示静态祝福，主动点燃才播放整场。
-    still = reducedMotion.matches && !manual;
+    still = reducedMotion.matches && !replay;
     program = score(standalone);
     if (!still) audio.start(program, replay);
     elapsed = 0;
-    // 首次入院默认在中央草坪。重播时在当前视野落座，此后随草坪一起平移。
-    const center = (sceneScroll.scrollLeft + frame.clientWidth / 2) / Math.max(1, scene.clientWidth);
-    if (!standalone) watchers.style.left = replay ? clamp(center) * 100 + '%' : '';
+    // 小院在当前视野落座，横向逛到右岸时人物也能留在画面里。
+    if (!standalone) {
+      const center = (sceneScroll.scrollLeft + frame.clientWidth / 2) / Math.max(1, scene.clientWidth);
+      watchers.style.left = clamp(center) * 100 + '%';
+    }
     dress();
     syncPause();
     if (replay) skip.focus({ preventScroll: true });
@@ -971,5 +743,5 @@ export function createNewYearShow({
   document.addEventListener(standalone ? 'visibilitychange' : 'garden:pause', syncPause);
   reducedMotion.addEventListener('change', stop);
   window.addEventListener('pagehide', stop);
-  return { play, stop, dress, get playing() { return playing; }, get manual() { return manual; } };
+  return { play, stop, dress, get playing() { return playing; } };
 }

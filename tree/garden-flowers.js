@@ -7,7 +7,7 @@ import { SHOP_COPY } from './garden-copy.mjs?v=1.10.0';
 const OBSTACLES = [
   '.yard-farm-plot', '.yard-ranch-pen', '.yard-kitchen-stall', '.yard-shasha-house', '.yard-tower',
   '.yard-decor', '.basking-stone', '.campfire', '.christmas-tree', '.christmas-presents', '.winter-snowman',
-  '.yard-plot', '.yard-doll', '.tree-drop',
+  '.yard-plot', '.yard-doll', '.tree-drop', '#firework-launch',
 ].join(', ');
 
 function drawVase(node, { vase, stems }) {

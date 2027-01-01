@@ -118,7 +118,7 @@ export function createJourney(ui, album) {
     if (id === 'liu-suifeng' && index === 3) dialog.append(button('和沙沙看烟花', () => {
       dialog.close();
       ui.book.close();
-      ui.fireworks.launch(5);
+      ui.watchFireworks();
     }));
     if (id === 'liu-suifeng' && index === 5 && visible(ui.growth, 'swing')) dialog.append(button('去荡秋千', () => {
       dialog.close();

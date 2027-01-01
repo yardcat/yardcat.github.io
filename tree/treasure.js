@@ -888,6 +888,16 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
     if (fromPouch) message.textContent = `正在使用${item.name}…`;
     else setFeedback(`正在使用${item.name}…`);
     button.disabled = true;
+    if (item.id === 'fireworks') {
+      // 详情和道具栏共用演出锁，播放模块加载成功后才消耗已购买的一份烟花。
+      const played = await hooks.launchFireworks(async () => {
+        if (!await change('use', item.id, message)) return false;
+        if (chest.open) chest.close();
+        return true;
+      }, message);
+      if (!played) button.disabled = false;
+      return;
+    }
     const result = await change('use', item.id, message);
     if (!result) {
       button.disabled = false;

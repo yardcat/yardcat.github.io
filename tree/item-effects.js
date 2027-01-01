@@ -118,7 +118,7 @@ export function createCampfire(scene, say, openMeal) {
   return { sync, preview };
 }
 
-export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire, shasha, callGuard }) {
+export function createItemEffects(scene, { watchFireworks, critters, fx, sky, leaves, fishJump, reducedMotion, campfire, shasha, callGuard }) {
   const toys = scene.querySelector('.yard-toys');
   const cup = scene.querySelector('#milk-tea');
   const cupLabel = scene.querySelector('#milk-tea-sips');
@@ -199,10 +199,7 @@ export function createItemEffects(scene, { fireworks, critters, fx, sky, leaves,
       fx.burst(width * .5, height * .66, 'note', 9, '#ffe4a9');
       say(...ITEM_EFFECT_COPY.ramen);
     },
-    fireworks(say) {
-      fireworks.launch(5);
-      say(...ITEM_EFFECT_COPY.fireworks);
-    },
+    fireworks: watchFireworks,
     dogfood(say) {
       critters.cheer('dog');
       say(...ITEM_EFFECT_COPY.dogfood);

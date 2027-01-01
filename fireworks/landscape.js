@@ -1,5 +1,5 @@
 // 远山、灯火和水纹只在画幅变化时重绘。动态的烟雾、火光和倒影由演出画布叠加。
-export function paintLandscape(canvas) {
+export function paintLandscape(canvas, shoreMask) {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   if (!w || !h) return;
@@ -8,7 +8,13 @@ export function paintLandscape(canvas) {
   canvas.height = Math.round(h * dpr);
   const ctx = canvas.getContext('2d');
   ctx.scale(canvas.width / w, canvas.height / h);
+  // 只缓存山脊所在的窄带，演出画布用它裁掉山后的火光和烟。
+  shoreMask.width = canvas.width;
+  shoreMask.height = Math.ceil(.16 * canvas.height);
+  const mask = shoreMask.getContext('2d');
+  mask.scale(shoreMask.width / w, shoreMask.height / (.16 * h));
   const shore = h * .595;
+  mask.translate(0, .16 * h - shore);
   const water = h - shore;
   const unit = Math.max(.67, Math.min(1.45, w / 840, h / 600));
   let seed = 2027;
@@ -35,28 +41,30 @@ export function paintLandscape(canvas) {
   }
 
   // 每一层山脊先确定大轮廓，再在相邻山峰间逐级细分岩石的起伏。
-  function ridge(points, color) {
+  function ridge(points, color, shadow) {
+    const path = new Path2D();
     function rock(x1, y1, x2, y2, jitter) {
-      if (x2 - x1 < 1.8) return ctx.lineTo(x2, y2);
+      if (x2 - x1 < 1.8) return path.lineTo(x2, y2);
       const x = (x1 + x2) / 2;
       const y = (y1 + y2) / 2 + (random() - .5) * jitter;
       rock(x1, y1, x, y, jitter * .64);
       rock(x, y, x2, y2, jitter * .64);
     }
     const step = w / (points.length - 1);
-    ctx.beginPath();
-    ctx.moveTo(0, shore);
-    ctx.lineTo(0, shore - points[0] * h);
+    path.moveTo(0, shore);
+    path.lineTo(0, shore - points[0] * h);
     for (let i = 1; i < points.length; i++) {
       rock((i - 1) * step, shore - points[i - 1] * h, i * step, shore - points[i] * h, h * .018);
     }
-    ctx.lineTo(w, shore);
+    path.lineTo(w, shore);
     ctx.fillStyle = color;
-    ctx.fill();
+    ctx.fill(path);
+    mask.globalAlpha = shadow;
+    mask.fill(path);
   }
-  ridge([.104,.138,.082,.105,.054,.071,.037,.028,.065,.052,.09,.075,.123,.098], '#3b345be8');
-  ridge([.103,.084,.059,.044,.066,.042,.02,.016,.036,.054,.077,.061,.09], '#222749');
-  ridge([.058,.05,.021,.029,.018,.012,.016,.029,.023,.04,.05], '#0c142c');
+  ridge([.104,.138,.082,.105,.054,.071,.037,.028,.065,.052,.09,.075,.123,.098], '#252941ec', .17);
+  ridge([.103,.084,.059,.044,.066,.042,.02,.016,.036,.054,.077,.061,.09], '#151f38', .56);
+  ridge([.058,.05,.021,.029,.018,.012,.016,.029,.023,.04,.05], '#090f21', 1);
 
   // 河面上横向碎波，靠近观众的波纹更宽、更稀。
   for (let i = 0; i < w * 1.7; i++) {

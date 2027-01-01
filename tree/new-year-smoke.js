@@ -1,3 +1,5 @@
+import { liftPoint } from './new-year-flight.js?v=1.0.0';
+
 const clamp = value => Math.min(1, Math.max(0, value));
 const smooth = u => u * u * (3 - 2 * u);
 
@@ -26,13 +28,13 @@ function makePuff() {
   for (let i = 0; i < density.length; i++) {
     const r = Math.hypot(i % side - side / 2, Math.floor(i / side) - side / 2) * 2 / side;
     const haze = clamp(1.1 - r * 1.3 + density[i] * .86) * clamp(3 - 3 * r);
-    pixels.data.set([126, 133, 156, 255 * haze], 4 * i);
+    pixels.data.set([44, 51, 69, 255 * haze], 4 * i);
   }
   brush.putImageData(pixels, 0, 0);
   return image;
 }
 
-export function createSmoke(sprite, flight) {
+export function createSmoke(sprite) {
   const puffs = Array.from({ length: 3 }, makePuff);
   const layer = document.createElement('canvas');
   const ctx = layer.getContext('2d');
@@ -52,13 +54,14 @@ export function createSmoke(sprite, flight) {
     ctx.drawImage(puffs[i % puffs.length], x - r, y - r * aspect, 2 * r, 2 * r * aspect);
   }
 
-  function draw(target, time, program, opacity) {
+  const rocket = {};
+  function draw(target, time, program, lights, opacity) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, width, shore);
-    const wind = program.wind * Math.min(width, shore * 1.6);
-    const lamps = [];
+    const wind = program.breeze;
     for (const shell of program.shells) {
       const age = time - shell.at;
+      const { flight } = shell;
       if (age < -flight || age > 8) continue;
       const { x, y, radius, launchX } = shell.position;
       // 和弹头使用同一条升空曲线，每缕烟只从弹头经过该处才开始计时。
@@ -67,20 +70,15 @@ export function createSmoke(sprite, flight) {
           const p = i / 16;
           const t = age + flight * (1 - p);
           if (t < 0) break;
-          const px = launchX + (x - launchX) * p + wind * t + Math.sin(shell.at + i) * t * 4;
-          const py = y + (shore - y) * (1 - p) * (1 - .64 * p) - t * shore * .026;
-          puff(i, px, py, (5 + radius * (.06 + .24 * t)), .23 * clamp(1 - t / 2.3), 1.45);
+          liftPoint(rocket, -flight * (1 - p), flight, launchX, x, y, shore, wind);
+          const px = rocket.x + wind * t + Math.sin(shell.at + i) * t * 3;
+          const py = rocket.y - t * shore * .026;
+          puff(i, px, py, 4 + radius * (.04 + .17 * t), .23 * clamp(1 - t / 2.3), 1.36);
         }
       }
-      if (age < 0) {
-        const p = 1 + age / flight;
-        const px = launchX + (x - launchX) * p;
-        const py = y + (shore - y) * (1 - p) * (1 - .64 * p);
-        lamps.push({ x: px, y: py, r: radius * .48, color: '#ffbf69', energy: .77 });
-        continue;
-      }
-      const life = shell.shape === 'brocade' ? 8 : 5.9;
-      const fade = clamp(age * 5) * clamp(1 - age / life) ** 1.5;
+      if (age < 0) continue;
+      const life = Math.min(8, 4.3 + shell.life * .62);
+      const fade = clamp(age * 13) * clamp(1 - age / life) ** 1.36;
       const spread = radius * (1 - Math.exp(-age * 1.42));
       for (let i = 0; i < 7; i++) {
         const angle = shell.at + i * 2.4;
@@ -89,11 +87,15 @@ export function createSmoke(sprite, flight) {
         const py = y + spread * .48 * Math.sin(angle) - age * shore * (.019 + .008 * Math.cos(angle));
         puff(i, px, py, r, .45 * fade);
       }
-      const energy = .86 * Math.exp(-age * 1.35) + .47 * clamp(1 - age / shell.life);
-      if (energy > .03) lamps.push({ x, y, r: radius * 2.24, color: shell.tint, energy });
     }
 
-    function bank(age, base, color, duration) {
+    // 长尾的燃烧中心持续产生稀薄烟雾，亮度压低后还能看见后方的星火。
+    for (const lamp of lights) {
+      if (lamp.strength < .15) continue;
+      puff(2, lamp.x, lamp.y, lamp.r * .59, Math.min(.32, lamp.strength * .27));
+    }
+
+    function bank(age, base, duration) {
       if (age < 0 || age > duration + 3.2) return;
       const x = width * base;
       const r = Math.min(width * .17, shore * .28);
@@ -103,28 +105,27 @@ export function createSmoke(sprite, flight) {
         const px = x + t * wind + r * .29 * Math.sin(i * 57);
         puff(i, px, shore - t * r * .28, r * (.26 + t * .54), .52 * clamp(1 - t / 3.2), .57);
       }
-      lamps.push({ x, y: shore, r: r * 2, color, energy: .85 * clamp(duration + .6 - age) });
     }
-    for (const { at, kind, colors } of program.fountains) {
-      const origins = kind === 'harbor' ? [.16, .5, .84] : kind === 'plumes' ? [.405, .595] : [.5];
-      for (const base of origins) bank(time - at, base, colors[1], 2.45);
+    for (const { at, kind } of program.fountains) {
+      const age = time - at;
+      if (age < 0 || age > 6) continue;
+      const origins = kind === 'fan' ? [.234, .766] : kind === 'harbor' ? [.16, .5, .84] : kind === 'plumes' ? [.405, .595] : [.5];
+      for (const base of origins) bank(age, base, kind === 'fan' ? 1.1 : 2.45);
     }
-    for (const [at, colors] of program.fans) {
-      bank(time - at, .234, colors[1], .85);
-      bank(time - at, .766, colors[1], .85);
-    }
-    for (const [at, colors] of program.falls) {
-      for (const base of [.18, .5, .82]) bank(time - at - 1, base, colors[1], 4.2);
-    }
-    // 先合成所有残烟，再用此刻的爆点照亮它，前一朵留下的灰烟也会被后来的花染色。
-    ctx.globalCompositeOperation = 'source-atop';
-    for (const { x, y, r, color, energy } of lamps) {
-      ctx.globalAlpha = clamp(energy);
-      ctx.drawImage(sprite(color, true), x - r, y - r, 2 * r, 2 * r);
-    }
+
+    // 未受光的烟会遮暗身后的火星，迎光面由周围仍在燃烧的星群染色。
     target.save();
     target.globalCompositeOperation = 'source-over';
-    target.globalAlpha = opacity;
+    target.globalAlpha = .31 * opacity;
+    target.drawImage(layer, 0, 0, width, shore);
+    ctx.globalCompositeOperation = 'source-atop';
+    for (const { x, y, r, color, strength } of lights) {
+      const span = r * 1.24;
+      ctx.globalAlpha = 1 - Math.exp(-strength * 1.38);
+      ctx.drawImage(sprite(color, true), x - span, y - span, 2 * span, 2 * span);
+    }
+    target.globalCompositeOperation = 'lighter';
+    target.globalAlpha = .62 * opacity;
     target.drawImage(layer, 0, 0, width, shore);
     target.restore();
   }

@@ -1,10 +1,9 @@
 const SETTING = 'garden-new-year-sound:v1';
 const TRACKS = ['launch', 'burst', 'thunder', 'crackle'];
-export const FLIGHT = .88;
 const rand = (low, high) => low + (high - low) * Math.random();
 
 // 与画面共用本轮抽好的发射时刻和位置。短促的噼啪声从长录音的不同位置截取。
-function soundScore({ shells, fans, fountains, falls, greeting }) {
+function soundScore({ shells, fountains, greeting }) {
   const cues = [];
   function add(at, name, x, level, rate = 1, span = Infinity, offset = 0) {
     cues.push({ at, name, pan: (x - .5) * 1.5, level, rate, span, offset });
@@ -13,12 +12,14 @@ function soundScore({ shells, fans, fountains, falls, greeting }) {
     const rate = seconds > 5 ? 6.06 / seconds : rand(.92, 1.12);
     add(at, 'crackle', x, volume, rate, seconds, rand(0, Math.max(0, 6.06 - seconds * rate)));
   }
-  for (const { at, x, shape, size, life } of shells) {
+  for (const { at, x, shape, size, life, flight } of shells) {
     const power = Math.min(1, size / .26);
     const heavy = shape === 'brocade' || shape === 'crackle' || shape === 'bouquet';
-    add(at - FLIGHT, 'launch', x, .19 * power, rand(1, 1.1));
-    add(at, heavy ? 'thunder' : 'burst', x, .64 * power, rand(.86, 1.13) + (1 - power) * .42);
+    const volume = shape === 'curtain' ? power * .54 : power;
+    add(at - flight, 'launch', x, .19 * volume, rand(.93, 1.06), flight);
+    add(at, heavy ? 'thunder' : 'burst', x, .64 * volume, rand(.86, 1.13) + (1 - power) * .42);
     if (shape === 'brocade') crackle(at + .56, x, life - .68, .76 * power);
+    else if (shape === 'curtain') crackle(at + .24, x, life - .54, .12);
     else if (shape === 'willow' || shape === 'glitter') crackle(at + .45, x, 2, .41 * power);
     else if (shape === 'crackle' || shape === 'crossette') crackle(at + .57, x, 1.62, .57 * power);
     else if (shape === 'bouquet') {
@@ -26,17 +27,19 @@ function soundScore({ shells, fans, fountains, falls, greeting }) {
       add(at + .99, 'burst', x + .08, .21, 1.51);
     }
   }
-  for (const [at, x] of greeting) {
-    add(at - FLIGHT, 'launch', x, .15, 1.04);
+  for (const [at, x, flight] of greeting) {
+    add(at - flight, 'launch', x, .15, 1.04, flight);
     add(at, 'burst', x, .35, rand(1, 1.28));
     crackle(at + .15, x, 1.27, .25);
   }
-  for (const [at] of fans) crackle(at, .5, 1.32, .24);
   for (const { at, kind } of fountains) {
+    if (kind === 'fan') {
+      crackle(at, .5, 1.5, .24);
+      continue;
+    }
     add(at, 'thunder', .5, kind === 'dome' ? .5 : .32, rand(.85, 1.1));
     crackle(at + .14, .5, kind === 'dome' ? 3.7 : 2.58, .42);
   }
-  for (const [at] of falls) crackle(at + .12, .5, 6.13, .53);
   return cues.sort((a, b) => a.at - b.at);
 }
 
