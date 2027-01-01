@@ -5,6 +5,53 @@
 .quick-menu a.quick-menu-item { text-decoration: none; }
 .quick-menu svg.quick-menu-icon { width: 100%; }
 
+/* 引线和价签留在树下，价签不参与地面深度排序。 */
+#firework-launch {
+  left: 49%;
+  bottom: 40%;
+  width: clamp(44px, 4.7cqw, 64px);
+  aspect-ratio: 1;
+  translate: -50% 0;
+  appearance: none;
+  overflow: visible;
+  border: 0;
+  padding: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#firework-launch svg { display: block; width: 100%; filter: drop-shadow(0 1px 2px #51232655); }
+#firework-launch .fuse { filter: drop-shadow(0 0 3px #ffad27); }
+#firework-launch span {
+  position: absolute;
+  top: 97%;
+  left: 50%;
+  translate: -50%;
+  padding: 2px 7px;
+  border: 1px solid #ffdf9b99;
+  border-radius: 20px;
+  background: #56202ddb;
+  box-shadow: 0 1px 3px #2f142b38;
+  color: #fff1bc;
+  font: 600 11px/1.35 system-ui, sans-serif;
+  white-space: nowrap;
+}
+#firework-launch:is(:hover, :focus-visible) span { background: #97243b; color: white; }
+#firework-launch:disabled { cursor: wait; opacity: .66; }
+.scene[data-christmas] #firework-launch { bottom: 35%; }
+.scene.is-digging #firework-launch { pointer-events: none; }
+.scene:has(#flower-surface:not([hidden])) #firework-launch,
+.new-year-show #firework-launch { visibility: hidden; }
+.new-year-show .flower-place-entry { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #firework-launch .fuse { animation: spark-fuse 1.3s ease-in-out infinite alternate; }
+  @keyframes spark-fuse { 0%, 67% { opacity: .65; } 55%, 100% { opacity: 1; filter: drop-shadow(0 0 5px #ffcf4f) brightness(1.28); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  #firework-launch span::before, #menu-new-year span:last-child::before { content: "动态"; }
+}
+
 /* 元旦烟花固定在可见画幅，横向逛小院时整句祝福都留在屏幕里。 */
 #new-year-sky {
   inset: 0;

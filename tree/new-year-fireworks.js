@@ -1,6 +1,6 @@
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 import { shashaImage } from './shasha-art.js?v=1.2.0';
-import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.1.0';
+import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.2.0';
 import { createFireworkSound, FLIGHT } from './new-year-sound.js?v=1.0.0';
 import { createSmoke } from './new-year-smoke.js?v=1.0.0';
 
@@ -43,7 +43,7 @@ const clamp = value => Math.max(0, Math.min(1, value));
 const ease = t => t * t * (3 - 2 * t);
 
 // 谱子记录开花时刻和相对画幅的位置。只在临近开花时生成粒子，避免开场就备齐整分钟的火星。
-function score() {
+function score(standalone) {
   const shells = [];
   function shell(at, x, y, size, shape, colors, flank = false) {
     // 变化只在开演时抽一次，开场祝福和压轴保持原来的构图与节拍。
@@ -140,7 +140,8 @@ function score() {
   return {
     shells, fans: FANS, falls: FALLS, fountains: FOUNTAINS.map(event => ({ ...event })),
     wind: pick([-1, 1]) * rand(.013, .026),
-    greeting: [[WISH.at, .35], [PORTRAIT_AT, .47], [YEAR.at, .64]],
+    greeting: standalone ? [[WISH.at, .5], [YEAR.at, .5]]
+      : [[WISH.at, .35], [PORTRAIT_AT, .47], [YEAR.at, .64]],
   };
 }
 
@@ -374,14 +375,17 @@ function makeLight(color, haze) {
   return sprite;
 }
 
-export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, canvas, greeting, skip, menu, getShashaOutfit, getAudioContext, sound }) {
+export function createNewYearShow({
+  scene, sceneScroll, river, reducedMotion, canvas, greeting, skip, menu, getShashaOutfit, getAudioContext, sound,
+  standalone = false, wishText = WISH.text,
+}) {
   const frame = canvas.parentElement;
   const audio = createFireworkSound(getAudioContext, sound);
   const ctx = canvas.getContext('2d');
   const frames = createFrameClock(60);
   const sprites = new Map();
   const smoke = createSmoke(sprite, FLIGHT);
-  const wish = makeWish(WISH);
+  const wish = makeWish({ ...WISH, text: wishText });
   const year = makeWish(YEAR);
   let portrait;
   const watchers = scene.querySelector('.new-year-watchers');
@@ -389,6 +393,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
   const lawn = field.getContext('2d');
   const mirror = document.createElement('canvas');
   const reflection = mirror.getContext('2d');
+  if (!ctx || !lawn || !reflection) throw new Error('无法创建烟花画布');
   let outfit;
   const stars = Array.from({ length: 170 }, () => ({
     x: Math.random(), y: rand(.01, .5), phase: rand(0, TAU), size: rand(.45, 1.45),
@@ -400,10 +405,11 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
   let elapsed = 0;
   let frameId = 0;
   let playing = false;
+  let manual = false;
   let still = false;
 
   function dress() {
-    if (!playing) return;
+    if (standalone || !playing) return;
     const selected = getShashaOutfit() ?? '';
     if (selected === outfit) return;
     outfit = selected;
@@ -454,12 +460,12 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     const t = 1 + age / FLIGHT;
     if (t < 0 || t > 1.45) return;
     for (let i = 0; i < 32; i++) {
-      const p = t - i * .014;
+      const p = t - (i + (i ? .36 * Math.sin(i * 7 + x) : 0)) * .014;
       if (p < 0 || p > 1) continue;
       const tail = 1 - i / 32;
-      const px = from + (x - from) * p + Math.sin(i * 8 + x) * (1 - tail) * 3;
+      const px = from + (x - from) * p + Math.sin(i * 8 + x) * (1 - tail) * 7 * scale;
       const py = y + (height * SHORE - y) * (1 - p) * (1 - .64 * p);
-      light(px, py, scale * (1.3 + tail * 1.9), GOLD[i % 3], tail * tail);
+      light(px, py, scale * (1.3 + tail * 1.9), GOLD[i % 3], tail * tail * (.73 + .27 * Math.cos(i * 17 + age * 23)));
       if (i === 0) glint(px, py, scale * 6, color, .98);
     }
   }
@@ -472,16 +478,17 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
       const t = age - Math.abs(i) * .075;
       if (t < 0 || t > 1.3) continue;
       const distance = Math.min(width * .22, height * .31) * i / 4;
-      const rise = height * (.226 - Math.abs(i) * .022);
+      const rise = height * (.226 - Math.abs(i) * .022) * (1 + Math.sin(i * 31) * .063);
       for (let j = 0; j < 34; j++) {
-        const p = t - .016 * j;
+        const phase = j * 5.19 + i * 13;
+        const p = t - .016 * (j + (j ? .36 * Math.cos(phase) : 0));
         if (p <= 0) break;
         const y = height * SHORE - rise * (1 - (1 - p * 1.38) ** 2);
-        const dx = distance * p + Math.sin(j * 37 + i) * j * .06;
-        const alpha = clamp((1.3 - t) * 1.9) * (1 - j / 34);
+        const alpha = clamp((1.3 - t) * 1.9);
         for (const origin of [.234, .766]) {
-          const x = width * origin + dx;
-          light(x, y, scale * (j ? 1.85 : 4), colors[j % 3], alpha * .85);
+          const x = width * origin + distance * p;
+          if (j === 0) light(x, y, scale * 4.2, colors[2], alpha);
+          else trails.ember(x, y, j / 34, phase + origin * 31, scale, colors[j % 3], alpha, rise * .12);
         }
       }
     }
@@ -570,9 +577,10 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
         const py = top + drop * p * (.12 + .88 * p);
         const size = scale * stream.size;
         const alpha = clamp((1 - p) * 3) * (.66 + .28 * Math.sin(t * 9 + j * 7 + i));
-        const tail = 1.5 + p * drop * .058;
-        light(px, py - tail, size * 1.31, color, alpha * .69, false, tail * 1.6);
-        light(px, py, size * 2.15, color, alpha);
+        const tail = 1.5 + p * drop * .032;
+        light(px, py - tail * .51, size * 1.52, color, alpha * .41, false, tail);
+        light(px + size * Math.cos(i + j * 3), py - tail * 1.6, size * 1.75, color, alpha * .55);
+        light(px, py, size * 2.67, color, alpha);
         if ((i + j) % 23 === 0) glint(px, py, size * 4.4, colors[2], alpha);
       }
     }
@@ -592,11 +600,9 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     if (shape === 'spiral') return spiral(age, x, y, radius, colors);
     if (shape === 'bouquet') satellites(age, x, y, radius, colors);
     shell.sparks ??= makeSparks(shape, colors);
-    const tail = { willow: .87, peony: .33 }[shape] ?? .135;
-    const oldAge = Math.max(0, age - tail);
-    const oldReach = 1 - Math.exp(-oldAge * drag);
-    const midAge = (oldAge + age) / 2;
-    const midReach = 1 - Math.exp(-midAge * drag);
+    const tail = willow ? .89 : shape === 'peony' ? .27 : .155;
+    const crumbs = willow ? 13 : shape === 'peony' ? 6 : 4;
+    const midReach = 1 - Math.exp(-Math.max(0, age - tail / 2) * drag);
     for (const spark of shell.sparks) {
       const remaining = spark.life - age + (shape === 'heart' ? .38 : 0);
       if (remaining <= 0) continue;
@@ -628,28 +634,16 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
         continue;
       }
       const flicker = .76 + .24 * Math.sin(age * 23 + spark.phase);
-      const startX = x + vx * oldReach;
-      const startY = y + vy * oldReach + gravity * oldAge * oldAge;
-      const bendX = x + vx * midReach;
-      const bendY = y + vy * midReach + gravity * midAge * midAge;
-      ctx.strokeStyle = spark.color;
-      ctx.lineWidth = size * .78;
-      ctx.globalAlpha = fade * flicker * (willow ? .31 : .42);
-      ctx.beginPath();
-      ctx.moveTo(startX, startY);
-      ctx.quadraticCurveTo(2 * bendX - (startX + px) / 2, 2 * bendY - (startY + py) / 2, px, py);
-      ctx.stroke();
-      if (willow) {
-        for (let j = 1; j < 8; j++) {
-          const t = age - (j + spark.phase / TAU) * tail / 8;
+      if (willow || age < .84) {
+        const warmth = fade * (willow ? 1 : clamp((.84 - age) * 2));
+        for (let j = 0; j < crumbs; j++) {
+          const lag = (j + .1 + spark.phase / TAU * .88) / crumbs;
+          const t = age - lag * tail;
           if (t < 0) break;
           const r = 1 - Math.exp(-t * drag);
-          const shimmer = .64 + .36 * Math.sin(age * 14 + spark.phase * j);
-          light(x + vx * r, y + vy * r + gravity * t * t, size * 2, spark.color, fade * shimmer * (1 - j / 9));
+          trails.ember(x + vx * r, y + vy * r + gravity * t * t, lag, spark.phase + j * 2.77,
+            size, willow && j % 4 === 0 ? GOLD[2] : spark.color, warmth, size * (willow ? 11 : 3));
         }
-      } else if (age < .68) {
-        light(bendX, bendY, size * 2.05, spark.color, .6 * fade * flicker);
-        light(startX, startY, size * 1.42, GOLD[1], .32 * fade * (1 - flicker));
       }
       light(px, py, size * 3.15, spark.color, fade * flicker);
       if (flicker > .994 && spark.size > 1.15) glint(px, py, size * 4, spark.color, fade * .82);
@@ -740,8 +734,10 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     const center = width / 2;
     const unit = Math.min(height, width * .62);
     const titleSize = Math.min(height * (stacked ? .12 : .144), width * (stacked ? .88 : .58) / wish.width);
-    drawWord(wish, time, center, height * .146, titleSize);
-    if (stacked) {
+    drawWord(wish, time, center, height * (standalone ? .187 : .146), titleSize);
+    if (standalone) {
+      drawWord(year, time, center, height * .387, Math.min(height * .208, width * .218));
+    } else if (stacked) {
       const radius = Math.min(width * .206, height * .088);
       drawPortrait(time, center, height * .314, radius);
       drawWord(year, time, center, height * .49, Math.min(height * .135, width * .285));
@@ -751,8 +747,9 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
       drawWord(year, time, center + unit * .147, y, unit * .222);
     }
     if (time >= YEAR.at && !greeting.textContent) {
-      greeting.textContent = wish.text + '。' + year.text + ' 和沙沙的笑脸在夜空中亮起。'
-        + '柳随风和沙沙背对镜头坐在草坪上，他抬手指向烟花，沙沙靠在他肩上。';
+      greeting.textContent = standalone ? wish.text + '！' + year.text + ' 在夜空中亮起。'
+        : wish.text + '。' + year.text + ' 和沙沙的笑脸在夜空中亮起。'
+          + '柳随风和沙沙背对镜头坐在草坪上，他抬手指向烟花，沙沙靠在他肩上。';
     }
   }
 
@@ -764,7 +761,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     reflection.drawImage(canvas, 0, 0, canvas.width, canvas.height * SHORE,
       0, 0, mirror.width, mirror.height);
     const top = height * SHORE;
-    const depth = height * .075;
+    const depth = height * (standalone ? .215 : .075);
     const rows = mirror.height;
     const stripe = depth / rows;
     ctx.save();
@@ -875,7 +872,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     ctx.lineCap = 'round';
     // 水纹需要横向细节，草地只需低分辨率的柔光。
     mirror.width = Math.min(960, Math.ceil(width * 1.25));
-    mirror.height = Math.min(84, Math.max(24, Math.ceil(height * .088)));
+    mirror.height = standalone ? Math.min(156, Math.ceil(height * .18)) : Math.min(84, Math.max(24, Math.ceil(height * .088)));
     reflection.globalCompositeOperation = 'copy';
     field.width = Math.min(640, Math.ceil(scene.clientWidth * .5));
     field.height = Math.min(160, Math.ceil(height * .18));
@@ -904,7 +901,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     sizes.disconnect();
     river?.setFireworkLights([]);
     frame.classList.remove('new-year-show', 'has-watchers');
-    scene.style.translate = '';
+    if (!standalone) scene.style.translate = '';
     canvas.hidden = true;
     canvas.width = canvas.height = 1;
     mirror.width = mirror.height = field.width = field.height = 1;
@@ -928,7 +925,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
       // 先暗下天空再抬高视角，白天也看不到原画顶边。
       const amount = Math.min(elapsed, DURATION - elapsed);
       canvas.style.opacity = ease(clamp(amount * 2));
-      scene.style.translate = '0 ' + SKY_LIFT * 100 * ease(clamp((amount - .43) / .57)) + '%';
+      if (!standalone) scene.style.translate = '0 ' + SKY_LIFT * 100 * ease(clamp((amount - .43) / .57)) + '%';
     }
     draw(elapsed);
   }
@@ -942,7 +939,7 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
       frame.classList.add('new-year-show');
       frame.classList.toggle('has-watchers', Boolean(watchers.firstChild));
       canvas.style.opacity = still ? 1 : 0;
-      if (still) scene.style.translate = '0 ' + SKY_LIFT * 100 + '%';
+      if (still && !standalone) scene.style.translate = '0 ' + SKY_LIFT * 100 + '%';
       canvas.hidden = skip.hidden = false;
       sizes.observe(frame);
       resize();
@@ -950,16 +947,18 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
     frameId = requestAnimationFrame(tick);
   }
 
-  function play(replay) {
-    if (playing || !ctx) return;
+  function play(replay = false) {
+    if (playing) return;
+    manual = replay;
     playing = true;
-    still = reducedMotion.matches;
-    program = score();
+    // 减弱动态效果时自动开场只展示静态祝福，主动点燃才播放整场。
+    still = reducedMotion.matches && !manual;
+    program = score(standalone);
     if (!still) audio.start(program, replay);
     elapsed = 0;
     // 首次入院默认在中央草坪。重播时在当前视野落座，此后随草坪一起平移。
     const center = (sceneScroll.scrollLeft + frame.clientWidth / 2) / Math.max(1, scene.clientWidth);
-    watchers.style.left = replay ? clamp(center) * 100 + '%' : '';
+    if (!standalone) watchers.style.left = replay ? clamp(center) * 100 + '%' : '';
     dress();
     syncPause();
     if (replay) skip.focus({ preventScroll: true });
@@ -969,8 +968,8 @@ export function createNewYearShow({ scene, sceneScroll, river, reducedMotion, ca
   document.addEventListener('keydown', event => {
     if (playing && event.key === 'Escape' && !isPaused()) stop();
   });
-  document.addEventListener('garden:pause', syncPause);
+  document.addEventListener(standalone ? 'visibilitychange' : 'garden:pause', syncPause);
   reducedMotion.addEventListener('change', stop);
   window.addEventListener('pagehide', stop);
-  return { play, stop, dress };
+  return { play, stop, dress, get playing() { return playing; }, get manual() { return manual; } };
 }

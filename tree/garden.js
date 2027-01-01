@@ -13,7 +13,7 @@ import { createBarrage } from './barrage.js?v=3.4.12';
 import { chimeArt, chimeImage, CHIME_STYLES, isChimeShape } from './chime-art.js?v=2.9.14';
 import { createFeed, readCache, writeCache } from './feed.js?v=3.3.0';
 import { bindCharacterLimit } from './character-limit.js?v=3.0.3';
-import { mountTreasure } from './treasure.js?v=3.37.6';
+import { mountTreasure } from './treasure.js?v=3.38.0';
 import { createCampfire, createHotpotMeal, createItemEffects } from './item-effects.js?v=1.9.19';
 import { createShashaPerformance } from './shasha-performance.js?v=1.8.5';
 import { createVisitors } from './visitors.js?v=1.8.10';
@@ -81,7 +81,9 @@ function applyDisplay(next, readAt = 0) {
 
 const riverCanvas = document.querySelector('#river-motion');
 const newYearEntry = document.querySelector('#menu-new-year');
+const fireworkLaunch = document.querySelector('#firework-launch');
 let newYearShow;
+let launching = false;
 let rain;
 const seasons = createSeasons(scene, scene.closest('.scene-frame'), {
   onWeatherClick: text => growthBook?.announce(text),
@@ -89,7 +91,8 @@ const seasons = createSeasons(scene, scene.closest('.scene-frame'), {
   onNewYearChange(enabled) {
     newYearEntry.hidden = !enabled;
     if (enabled) playNewYear();
-    else newYearShow?.stop();
+    // 过了零点，已付费点燃的烟花仍会正常放完。
+    else if (!newYearShow?.manual) newYearShow?.stop();
   },
 });
 const leaves = createLeafLayer(document.querySelector('#leaf-layer'), document.querySelector('#ground-leaves'), scene, artwork);
@@ -115,13 +118,17 @@ try {
   localStorage.removeItem('garden-journal:v1');
 } catch { /* Storage can be disabled. */ }
 
-async function playNewYear(replay = false) {
-  // 已载入的场次直接响应菜单点击，让浏览器在这次手势内解锁声音。
-  if (newYearShow && !newYearEntry.hidden) return newYearShow.play(replay);
-  // 整场演出只在元旦加载。慢网下模块返回时，服务器可能已把日期校准到次日。
+async function playNewYear(manual = false) {
+  if (launching || newYearShow?.playing) return;
+  launching = fireworkLaunch.disabled = newYearEntry.disabled = true;
   try {
-    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.4.0');
-    if (newYearEntry.hidden) return;
+    if (manual) {
+      treasure.putAwayTools();
+      // 在点击手势内解锁声音，模块和扣款请求可能要等一会儿。
+      try { getAudioContext().resume().catch(() => {}); } catch { /* 支持无声播放 */ }
+    }
+    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.5.0');
+    if (!manual && newYearEntry.hidden) return;
     newYearShow ??= createNewYearShow({
       scene, sceneScroll, river, reducedMotion, getAudioContext,
       sound: document.querySelector('#new-year-sound'),
@@ -131,10 +138,14 @@ async function playNewYear(replay = false) {
       menu: document.querySelector('#pouch-toggle'),
       getShashaOutfit: shashaPerformance.outfit,
     });
-    newYearShow.play(replay);
+    // 先准备好画布与演出模块，只有发起扣款的页面播放一场。
+    if (manual && !await treasure.payForFireworks()) return;
+    newYearShow.play(manual);
   } catch (error) {
     console.warn('新年烟花加载失败', error);
-    if (replay) growthBook.announce('烟花暂时没能点亮，稍后再试试。');
+    if (manual) growthBook.announce('烟花暂时没能点亮，稍后再试试。');
+  } finally {
+    launching = fireworkLaunch.disabled = newYearEntry.disabled = false;
   }
 }
 
@@ -840,10 +851,8 @@ const farm = createFarm(scene, { treasure: () => treasure, announce: growthBook.
 const estate = createEstate(scene, { treasure: () => treasure });
 const entertainment = createEntertainment(scene, { treasure: () => treasure });
 critters.setFields(farm.fields);
-newYearEntry.addEventListener('click', () => {
-  treasure.putAwayTools();
-  playNewYear(true);
-});
+newYearEntry.addEventListener('click', () => playNewYear(true));
+fireworkLaunch.addEventListener('click', () => playNewYear(true));
 document.querySelector('#menu-open-pouch')?.addEventListener('click', () => treasure.openPouch());
 document.querySelector('#menu-open-guests')?.addEventListener('click', () => growthBook.open('guests', null));
 document.querySelector('#menu-open-survival')?.addEventListener('click', () => survival.openLiu(survival.hasBeast() ? 'defense' : 'magic'));

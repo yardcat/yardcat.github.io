@@ -109,19 +109,33 @@ function makeJets(kind, colors) {
       }
     }
   }
+  for (const jet of jets) {
+    jet.phase = rand(0, TAU);
+    jet.delay += rand(0, .075);
+    jet.flight *= rand(.93, 1.07);
+    jet.rise *= rand(.94, 1.05);
+    // 一部分扇花在顶点附近二次绽放，余下的火星继续落回水面。
+    if (Math.random() < (kind === 'plumes' ? .07 : .16)) {
+      jet.split = rand(.39, .61);
+      jet.buds = Array.from({ length: 22 }, () => {
+        const angle = rand(0, TAU);
+        const speed = rand(.025, .104);
+        return { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed, life: rand(.38, .92) };
+      });
+    }
+  }
   return jets;
 }
 
 export function createTrails({ ctx, width, shore, scale, light, glint }) {
-  // 同一条弧线先铺一层细光晕，再画清晰的亮芯。
-  function stroke(color, weight, opacity) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = weight * 3.4;
-    ctx.globalAlpha = opacity * .13;
-    ctx.stroke();
-    ctx.lineWidth = weight;
-    ctx.globalAlpha = opacity;
-    ctx.stroke();
+  // 每颗母星一路抛出独立的余烬。以出生时刻固定散射方向，低帧率下火星也不会跳位置。
+  function ember(x, y, lag, phase, size, color, opacity, drop) {
+    const jitter = Math.sin(phase * 73.19);
+    const heat = 1 - lag;
+    const flicker = .57 + .43 * Math.sin(phase * 17 + 12 * lag);
+    const drift = size * lag * (3.5 + 5.5 * lag);
+    light(x + jitter * drift, y + drop * lag * lag + Math.cos(phase * 19) * drift * .65,
+      size * (.85 + 1.65 * heat + .75 * flicker), color, opacity * heat * (.18 + .86 * flicker));
   }
 
   function rays(shell, age, x, y, radius) {
@@ -130,41 +144,36 @@ export function createTrails({ ctx, width, shore, scale, light, glint }) {
     shell.sparks ??= makeRays(shell.shape, shell.colors);
     const terminalSpeed = willow ? (shore - y + radius * .94) / 5.9
       : palm ? (shore - y + radius * .78) / 2.95 : radius * .165;
-    const trail = willow ? 1.28 + age * .15 : palm ? 1.5 : .96;
-    const steps = willow ? 14 : 9;
     for (const ray of shell.sparks) {
       const t = age - ray.delay;
       if (t <= 0 || t >= ray.life) continue;
-      const start = Math.max(0, t - trail);
       const gravity = terminalSpeed * ray.fall;
       const opacity = clamp((ray.life - t) / (willow ? 1.32 : .72));
       const pulse = .76 + .24 * Math.sin(t * 12 + ray.phase);
       const size = scale * ray.size;
-      let px, py;
-      ctx.beginPath();
-      for (let i = 0; i <= steps; i++) {
-        const s = start + (t - start) * i / steps;
-        // 线性空气阻力的解析轨迹。横向速度逐渐耗尽，竖向速度趋近匀速下落。
+      const trail = (willow ? 1.24 + t * .104 : palm ? .88 : .54) * (.89 + .15 * Math.cos(ray.phase));
+      const interval = willow ? .065 : palm ? .048 : .04;
+      const wind = .03 + Math.sin(ray.phase) * .014;
+      // 火头受空气阻力减速，逐渐转为下落。尾部脱离后还会横向散开并加速下沉。
+      const first = Math.max(0, Math.floor((t - trail) / interval));
+      for (let i = first; ; i++) {
+        const born = (i + .15 + .14 * ray.phase + .12 * Math.sin(i * 13 + ray.phase)) * interval;
+        const head = born >= t;
+        const s = head ? t : born;
         const reach = 1 - Math.exp(-s * ray.drag);
         const fall = s - reach / ray.drag;
-        px = x + radius * (ray.vx * reach + fall * (.03 + Math.sin(ray.phase) * .014));
-        py = y + radius * ray.vy * reach + gravity * fall;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-        if (willow && i % 2 && py < shore) {
-          const spark = .5 + .5 * Math.sin(15 * age + ray.phase * i);
-          const drift = size * (t - s) * 1.8;
-          light(px + drift * Math.cos(i + ray.phase), py + drift * 2, size * (1.1 + 1.4 * spark),
-            HONEY[3], opacity * (.24 + .7 * spark) * i / steps);
+        const px = x + radius * (ray.vx * reach + fall * wind);
+        const py = y + radius * ray.vy * reach + gravity * fall;
+        if (head) {
+          light(px, py, size * (willow ? 4.1 : 3.64), ray.color, opacity * pulse);
+          if (pulse > .983) glint(px, py, size * 4.3, shell.colors[2], opacity * .82);
+          break;
         }
+        const lag = (t - s) / trail;
+        if (lag >= 1 || py > shore) continue;
+        ember(px, py, lag, ray.phase + i * 2.87, size, willow && i % 4 === 0 ? HONEY[3] : ray.color,
+          opacity, radius * (willow ? .14 : .05));
       }
-      // 头部触水后仍让尾巴烧尽，岸线以下由统一的裁切区域遮住。
-      const afterglow = opacity * clamp(1 + (shore - py) / (gravity * trail));
-      if (afterglow < .01) continue;
-      stroke(ray.color, size * (palm ? .82 : .98), afterglow * pulse * (willow ? .56 : .8));
-      if (py > shore) continue;
-      light(px, py, size * (willow ? 3.3 : 2.5), ray.color, opacity * pulse);
-      if (pulse > .983) glint(px, py, size * 4.3, shell.colors[2], opacity * .82);
     }
   }
 
@@ -178,11 +187,13 @@ export function createTrails({ ctx, width, shore, scale, light, glint }) {
       const cx = x + star.x * radius * reach;
       const cy = y + (star.y * reach + age * age * .044) * radius;
       if (t < 0) {
-        const tail = 1 - (1 - clamp((age - .32) / star.split)) ** 2;
-        ctx.beginPath();
-        ctx.moveTo(x + star.x * radius * tail, y + star.y * radius * tail);
-        ctx.lineTo(cx, cy);
-        stroke(star.color, scale * 1.32, .68);
+        for (let i = 1; i < 14; i++) {
+          const past = age - i * .026;
+          if (past <= 0) break;
+          const tail = 1 - (1 - past / star.split) ** 2;
+          ember(x + star.x * radius * tail, y + (star.y * tail + past * past * .044) * radius,
+            i / 14, star.split * 33 + i, scale * 1.16, star.color, 1, scale * 5);
+        }
         light(cx, cy, scale * 5, star.color, 1);
         continue;
       }
@@ -193,11 +204,13 @@ export function createTrails({ ctx, width, shore, scale, light, glint }) {
         const px = cx + travel * part.x;
         const py = cy + travel * part.y;
         if (cross) {
-          const tail = radius * (1 - Math.exp(-Math.max(0, t - .42) * 2.7));
-          ctx.beginPath();
-          ctx.moveTo(cx + tail * part.x, cy + tail * part.y);
-          ctx.lineTo(px, py);
-          stroke(star.color, scale, fade * .82);
+          for (let i = 1; i < 10; i++) {
+            const past = t - i * .035;
+            if (past <= 0) break;
+            const tail = radius * (1 - Math.exp(-past * 2.7));
+            ember(cx + tail * part.x, cy + tail * part.y, i / 10, part.phase + i,
+              scale, star.color, fade, scale * 4);
+          }
           light(px, py, scale * 3.6, shell.colors[2], fade);
         } else {
           const blink = .5 + .5 * Math.sin(t * 19 + part.phase);
@@ -229,17 +242,14 @@ export function createTrails({ ctx, width, shore, scale, light, glint }) {
       const t = clamp((age - .2 - .27 * Math.abs(u)) / 1.72);
       if (!t) continue;
       const drop = radius * t * (1.05 - u * u * .56 + .16 * Math.sin(i * 5));
-      ctx.beginPath();
-      for (let j = 0; j <= 15; j++) {
-        const p = j / 15;
+      for (let j = 0; j <= 24; j++) {
+        const p = (j + .31 * Math.sin(j * 31 + i)) / 24;
         const wave = Math.sin(p * 7 - age * 3 + i * .4);
         const px = x + span * (u * (1 - p * .32) + p * .115 * wave);
         const py = cy + span * .14 * Math.sqrt(1 - u * u) + drop * p;
-        if (j === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-        if (j % 3 === 0) light(px, py, scale * (j === 15 ? 3.3 : 1.94), colors[2], fade * (.65 + wave * .32));
+        const shimmer = .59 + .41 * Math.sin(i * 11 + j * 5 + age * 14);
+        light(px, py, scale * (j === 24 ? 4.3 : 1.4 + shimmer * 1.5), colors[j % 3], fade * shimmer);
       }
-      stroke(colors[i % 2 ? 1 : 0], scale * .8, fade * t * .72);
     }
   }
 
@@ -255,19 +265,17 @@ export function createTrails({ ctx, width, shore, scale, light, glint }) {
     for (const spark of shell.sparks) {
       if (age > spark.life) continue;
       const fade = clamp((spark.life - age) * 1.6);
-      ctx.beginPath();
       for (let i = 0; i <= 14; i++) {
         const t = Math.max(0, age - (14 - i) * .038);
+        if (!t) continue;
         const jet = Math.max(0, t - spark.delay);
         const reach = .48 * (1 - Math.exp(-t * 4)) + .49 * (1 - Math.exp(-jet));
         const bend = spark.turn * Math.sin(jet * spark.speed + spark.phase) * clamp(jet);
         const px = x + radius * (spark.dx * reach - spark.dy * bend);
         const py = y + radius * (spark.dy * reach + spark.dx * bend + t * t * .06);
-        if (!i) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-        if (i % 2 === 0) light(px, py, scale * (i === 14 ? 4.7 : 2.4), spark.color, fade * i / 14);
+        if (i === 14) light(px, py, scale * 4.7, spark.color, fade);
+        else ember(px, py, 1 - i / 14, spark.phase + i, scale, spark.color, fade, scale * 7);
       }
-      stroke(spark.color, scale, fade * .63);
     }
   }
 
@@ -300,33 +308,45 @@ export function createTrails({ ctx, width, shore, scale, light, glint }) {
     for (const jet of event.jets) {
       const t = (age - jet.delay) / jet.flight;
       const end = dome ? 1 : feather ? .62 : .81;
-      const tail = dome ? .75 : feather ? .44 : .59;
+      const tail = dome ? .39 : feather ? .31 : .35;
       if (t <= 0 || t >= end + tail) continue;
-      const start = Math.max(0, t - tail);
-      const stop = Math.min(t, end);
       const x = width * jet.base;
       const dx = width * jet.range;
       const rise = shore * jet.rise;
-      const headX = x + dx * stop;
-      const headY = shore - 4 * rise * stop * (1 - stop);
-      const startY = shore - 4 * rise * start * (1 - start);
-      const fade = clamp(1 - (t - end) / tail);
-      // 二次曲线恰好截取抛物线的一段，帧率下降时弧线仍然连续。
-      ctx.beginPath();
-      ctx.moveTo(x + dx * start, startY);
-      ctx.quadraticCurveTo(x + dx * (start + stop) / 2,
-        startY - 2 * rise * (1 - 2 * start) * (stop - start), headX, headY);
-      stroke(jet.color, scale * (dome ? .72 : feather ? .64 : 1.2), fade * (feather ? .42 : .76));
-      if (t <= end) light(headX, headY, scale * (dome ? 3.2 : 4), jet.tip, fade);
-      for (let j = 1; j < 7; j++) {
-        const p = t - j * (feather ? .047 : .03);
-        if (p <= 0 || p > end) continue;
-        const drift = Math.sin(dx + j * 7) * scale * j * .43;
-        light(x + dx * p + drift, shore - 4 * rise * p * (1 - p) + scale * j * j * .14,
-          scale * (2.3 - .14 * j), jet.tip, fade * (1 - j / 7) * .82);
+      if (t <= end) {
+        const headX = x + dx * t;
+        const headY = shore - 4 * rise * t * (1 - t);
+        const flicker = .81 + .19 * Math.sin(jet.phase + age * 21);
+        light(headX, headY, scale * (dome ? 3.8 : 4.4), jet.tip, flicker);
+        if (flicker > .988) glint(headX, headY, scale * 5, jet.color, .77);
+      }
+      // 每段只保留仍在燃烧的碎屑，羽束尾部逐渐变细、发散。
+      const start = Math.max(0, Math.floor((t - tail) * 62));
+      const stop = Math.min(t, end);
+      for (let j = start; j < stop * 62; j++) {
+        const phase = jet.phase + j * 3.43;
+        const p = (j + .5 + .48 * Math.sin(phase)) / 62;
+        if (p > stop || p <= t - tail) continue;
+        const lag = (t - p) / tail;
+        const px = x + dx * p;
+        const py = shore - 4 * rise * p * (1 - p);
+        ember(px, py, lag, phase, scale, j % 4 ? jet.color : jet.tip, .97, rise * .115);
+      }
+      if (!jet.buds) continue;
+      const dt = (t - jet.split) * jet.flight;
+      if (dt < 0 || dt > .92) continue;
+      const cx = x + dx * (jet.split + dt * .074);
+      const cy = shore - 4 * rise * jet.split * (1 - jet.split) + shore * .136 * dt * dt;
+      const reach = Math.min(shore, width * .68) * (1 - Math.exp(-dt * 5.2));
+      light(cx, cy, scale * 26, jet.tip, .7 * Math.exp(-dt * 10), true);
+      for (const bud of jet.buds) {
+        if (dt >= bud.life) continue;
+        const heat = 1 - dt / bud.life;
+        light(cx + reach * bud.x, cy + reach * bud.y, scale * (1.48 + 1.87 * heat),
+          heat > .68 ? jet.tip : jet.color, heat);
       }
     }
   }
 
-  return { burst, fountain };
+  return { burst, fountain, ember };
 }

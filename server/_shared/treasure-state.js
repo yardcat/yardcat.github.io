@@ -238,7 +238,7 @@ function visitPage(row, before) {
 async function operateTreasure(store, input) {
   const { action, revision, item, before, visitorHistory } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'claim-visitor', 'claim-stocking', 'claim-christmas-gift', 'claim-tree-drop', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'entertainment', 'fishing', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'launch-fireworks', 'claim-visitor', 'claim-stocking', 'claim-christmas-gift', 'claim-tree-drop', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'entertainment', 'fishing', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
   if (action === 'doll-grab' && !validGrab(item)) return fail(400, '请重新瞄准玩偶。');
   if (action !== 'sync' && action !== 'visits' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'visits' && before !== undefined && (!Number.isSafeInteger(before) || before < 0)) return fail(400, '无效的访客记录页码。');
@@ -413,6 +413,10 @@ async function operateTreasure(store, input) {
       return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
     }
     return reply(200, { ...values, revision: previous + 1 }, { growthEvent: fishEvent });
+  } else if (action === 'launch-fireworks') {
+    // 树下直接燃放一场，不经过道具栏。扣款与版本更新共用一次写入。
+    if (state.coins < shop.fireworks) return reply(409, state, { error: `放烟花需要 ${shop.fireworks} 沙币，先去挖点宝物吧。` });
+    state.coins -= shop.fireworks;
   } else if (action === 'buy') {
     if (item === 'hotpot' && !state.campfireUntil) return reply(409, state, { error: '要先点燃火堆，才能买火锅。' });
     if (item === 'hotpot' && state.hotpotUntil) return reply(409, state, { error: '火堆上已经有一锅啦，点它就能开饭。' });

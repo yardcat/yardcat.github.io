@@ -1,0 +1,128 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  overflow: hidden;
+  color: #ffe5ae;
+  background: #05091d;
+  font-family: system-ui, "PingFang SC", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+#night, #shore, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#night {
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 53% 34% at 50% 60%, #ee99835c, transparent 92%),
+    radial-gradient(ellipse 95% 83% at 50% 56%, transparent 44%, #020514 94%),
+    linear-gradient(#05091c, #0b1837 28%, #242957 46%, #765479 59.5%, #25426a 59.6%, #06132b 81%, #050b1a);
+}
+#shore { pointer-events: none; }
+#new-year-field {
+  top: 80%;
+  height: 20%;
+  mix-blend-mode: screen;
+  opacity: .67;
+  mask-image: linear-gradient(transparent, black 13%, transparent 98%);
+}
+#new-year-sky { pointer-events: none; }
+.new-year-watchers {
+  position: absolute;
+  left: 50%;
+  bottom: max(6%, 1.75rem);
+  translate: -50%;
+  width: min(21vh, 32vw);
+  z-index: 1;
+}
+.new-year-watchers img {
+  display: block;
+  width: 100%;
+  filter: brightness(.63) saturate(.76) drop-shadow(0 4px 3px #04081d);
+}
+.new-year-watchers::before {
+  content: "";
+  position: absolute;
+  inset: 89% -24% -7%;
+  background: radial-gradient(ellipse, #010515, #01051699 39%, transparent 71%);
+}
+#new-year-greeting { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+button {
+  appearance: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 42px;
+  color: #ffefce;
+  font: inherit;
+  font-size: .875rem;
+  border: 1px solid #ffda984d;
+  border-radius: 3rem;
+  background: #0b102d6b;
+  padding: .5rem 1rem;
+  touch-action: manipulation;
+}
+button:hover, button:focus-visible { background: #48334999; border-color: #ffca8acd; }
+button svg { stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.control { position: absolute; top: calc(.9rem + env(safe-area-inset-top)); z-index: 2; }
+#sound { left: calc(.95rem + env(safe-area-inset-left)); }
+#skip { right: calc(.95rem + env(safe-area-inset-right)); }
+#sound[aria-pressed="true"] .quiet, #sound[aria-pressed="false"] .audible { display: none; }
+.encore {
+  position: absolute;
+  top: 28%;
+  width: 100%;
+  translate: 0 -50%;
+  text-align: center;
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  text-shadow: 0 1px 28px #ff993580;
+}
+#night:not(.ready) .encore, .new-year-show .encore { display: none; }
+.encore p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  margin: 0;
+  letter-spacing: .36em;
+  font-size: clamp(15px, 2.8vmin, 26px);
+  color: #ffc67f;
+}
+.encore p::before, .encore p::after {
+  content: "";
+  width: 3.5em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffcd7799);
+}
+.encore p::after { rotate: 180deg; }
+h1 {
+  margin: .27em 0 .56em;
+  padding-left: .16em;
+  font-size: clamp(32px, 11vmin, 100px);
+  font-weight: 600;
+  letter-spacing: .16em;
+  color: #ffecc4;
+}
+#replay { padding-inline: 1.5rem; font-family: system-ui, sans-serif; border-color: #ffc68599; }
+@media (prefers-reduced-motion: reduce) {
+  #replay span { display: none; }
+  #replay::after { content: "播放动态烟花"; }
+}
+.beian {
+  position: absolute;
+  bottom: max(.4rem, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50%;
+  font-size: 11px;
+  color: #c5cef494;
+  text-decoration: none;
+  white-space: nowrap;
+}
+@media (max-height: 480px) {
+  .control { top: max(.4rem, env(safe-area-inset-top)); font-size: .78rem; min-height: 34px; padding: .25rem .68rem; }
+  #sound[aria-pressed="true"] span { display: none; }
+  .encore { top: 30%; }
+  .beian { left: auto; right: .7rem; translate: none; }
+  .new-year-watchers { bottom: 4%; }
+}

@@ -276,15 +276,22 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
       if (result.growthEvent) hooks.onGrowthEvent?.(result.growthEvent);
       return result;
     } catch (error) {
-      reportError(error);
+      if (action === 'launch-fireworks' && error.snapshot?.treasure) accept(error.snapshot);
+      else reportError(error);
       if (action === 'claim-tree-drop' && error.snapshot?.treasure) accept(error.snapshot);
       if (action === 'growth' || action === 'survival') hooks.onGrowthError?.(error.message);
-      else if (action === 'dig' || action.startsWith('claim-')) showCaption(error.message);
+      else if (action === 'dig' || action === 'launch-fireworks' || action.startsWith('claim-')) showCaption(error.message);
       else if (message === feedback) setFeedback(error.message);
       else message.textContent = error.message;
     } finally {
       changing = false;
     }
+  }
+
+  async function payForFireworks() {
+    if (!saved && !await sync()) return showCaption(storageWarning.textContent);
+    if (changing) return showCaption('等一下，宝箱正在更新');
+    return Boolean(await change('launch-fireworks'));
   }
 
   function grow(item) {
@@ -1316,5 +1323,5 @@ export function mountTreasure(scene, isTreeAt, hooks = {}) {
   }
 
   syncThrottled();
-  return { sync, syncThrottled, grow, survive, farm, estate, entertainment, fishing, putAwayTools, openPouch, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
+  return { sync, syncThrottled, grow, survive, farm, estate, entertainment, fishing, putAwayTools, payForFireworks, openPouch, findGood, claimVisitor, previewItem, showCaption, openShop, refreshMahjong, applySnapshot: accept, catalog: { goods: CATALOG_GOODS, loot: LOOT, treasureIcon: icon, goodsIcon } };
 }
