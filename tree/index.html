@@ -16,12 +16,12 @@
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.58.2">
   <link rel="stylesheet" href="./growth.css?v=2.37.0">
-  <script type="module" src="./garden.js?v=3.99.0"></script>
+  <script type="module" src="./garden.js?v=3.100.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.99.0" hidden>v3.99.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.100.0" hidden>v3.100.0</span>
     </header>
 
     <div class="garden-layout">
@@ -606,7 +606,7 @@
 
         <div class="scene-depth" id="scene-depth">
           <button type="button" id="tree-drop" class="garden-prop tree-drop" aria-label="捡起落宝" hidden><span aria-hidden="true"></span></button>
-          <button type="button" id="firework-launch" class="garden-prop" aria-label="放一场烟花，花费 10 沙币" title="放一场烟花 · 10 沙币">
+          <button type="button" id="firework-launch" class="garden-prop" aria-label="放一场烟花，花费 20 沙币" title="放一场烟花 · 20 沙币">
             <svg viewBox="0 0 64 64" aria-hidden="true">
               <defs>
                 <linearGradient id="paper-red">
@@ -631,7 +631,7 @@
                 <circle cx="25" cy="10" r="1.8"/><circle cx="50" cy="4" r="1.5"/><circle cx="53" cy="15" r="2"/>
               </g>
             </svg>
-            <span>烟花 · 10 沙币</span>
+            <span>烟花 · 20 沙币</span>
           </button>
           <svg class="garden-prop yard-swing-svg" id="yard-swing" data-ground=".96" viewBox="-60 -28 120 110" aria-hidden="true">
             <g id="swing-plank" transform="translate(-22 64) rotate(-6)" style="display:none">
@@ -933,7 +933,7 @@
         <nav class="pouch-panel quick-menu" id="pouch-panel" aria-label="快捷菜单" hidden>
           <button class="quick-menu-item" id="menu-new-year" type="button" hidden>
             <span class="quick-menu-icon" aria-hidden="true">🎆</span>
-            <span>烟花 · 10 沙币</span>
+            <span>烟花 · 20 沙币</span>
           </button>
           <button class="quick-menu-item" id="menu-open-pouch" type="button">
             <span class="quick-menu-icon" aria-hidden="true">✦</span>

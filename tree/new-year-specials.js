@@ -4,168 +4,159 @@ const TAU = Math.PI * 2;
 const clamp = t => Math.max(0, Math.min(1, t));
 const rand = (a, b) => a + (b - a) * Math.random();
 
-// 随机参数附在本场的事件上。横竖屏切换只重新投影，火星不会跳回起点。
-function seedHeads() {
-  return Array.from({ length: 116 }, (_, i) => {
-    const angle = i * 2.39996 + rand(-.042, .042);
-    const z = 1 - (i + Math.random()) / 58;
-    const length = Math.sqrt(1 - z * z) * rand(.88, 1.03);
-    return {
-      x: length * Math.cos(angle), y: length * Math.sin(angle),
-      phase: rand(0, TAU), scale: (1 - z * .23) * rand(.73, 1.13),
-      release: rand(1.14, 3.1), lift: rand(-.11, .36), speed: rand(.59, 1.64),
-      life: rand(4.45, 6.72), delay: rand(0, .14),
+// 在画幅外也布几束，起风后两边仍有落金。每束里的星点独立点燃、闪烁和熄灭。
+function makeStreams(event, count) {
+  const streams = [];
+  for (let i = 0; i < count; i++) {
+    const u = 2.32 * ((i + rand(.08, .92)) / count - .5);
+    const layer = i % 5 < 2 ? 0 : i % 5 === 4 ? 2 : 1;
+    const delay = event.sweep * Math.min(1, Math.abs(u)) + rand(0, .38);
+    const phase = rand(0, TAU);
+    const stream = {
+      u, layer, delay, phase, drift: rand(-.029, .029),
+      weight: rand(.79, 1.21) * [.7, 1, 1.29][layer],
+      drops: [],
     };
-  });
-}
-
-function makeStreams() {
-  return Array.from({ length: 112 }, (_, i) => ({
-    u: (i + rand(.08, .92)) / 56 - 1,
-    phase: rand(0, TAU), flight: rand(2.21, 3.35), interval: rand(.15, .27),
-    reach: rand(.76, 1.03), weight: rand(.67, 1.24),
-  }));
-}
-
-export function createSpecials({ width, height, shore, scale, wind, light, glint }) {
-  // 蒲公英先展开球状绒冠，细小的伞毛从花心逐束脱离，各自随风飘远。
-  function dandelion(shell, age, emit) {
-    const { x, y, radius } = shell.position;
-    const { colors } = shell;
-    shell.sparks ??= seedHeads();
-    const core = clamp(age * 4) * clamp((3.12 - age) * .78);
-    const centerX = x + wind * (age - travel(age, 1.8)) * .58;
-    const centerY = y + height * .012 * (age - travel(age, 2.5));
-    light(centerX, centerY, radius * .34, '#ffb943', core * .56, true);
-    glint(centerX, centerY, radius * .089, '#ffdb78', core);
-    let sum = 0, sumX = 0, sumY = 0;
-    for (const seed of shell.sparks) {
-      const t = age - seed.delay;
-      if (t < 0 || t >= seed.life) continue;
-      const reach = radius * (1 - Math.exp(-t * 3.1));
-      const detached = Math.max(0, t - seed.release);
-      const flutter = Math.sin(seed.phase + detached * 2.67);
-      const drift = detached - travel(detached, 1.65);
-      const dx = wind * drift * seed.speed + radius * .029 * detached * flutter;
-      const dy = radius * (drift * seed.lift + .034 * detached * detached + .026 * detached * Math.cos(seed.phase + detached * 2));
-      const px = centerX + reach * seed.x + dx;
-      const py = centerY + reach * seed.y + dy;
-      const size = scale * seed.scale;
-      const glow = clamp(t * 5) * clamp((seed.life - t) * 1.05) * (.8 + .2 * Math.sin(t * 9 + seed.phase));
-      const stem = glow * clamp((seed.release - t + .17) * 2.6);
-      if (stem > 0) {
-        for (let j = 1; j <= 7; j++) {
-          const p = (j + .38 * Math.sin(seed.phase * 4 + j)) / 8;
-          light(centerX + seed.x * reach * p, centerY + seed.y * reach * p,
-            size * (1.18 + p), j < 3 ? '#ffcf64' : colors[1], stem * (.28 + .37 * p));
-        }
-      }
-      const turn = Math.atan2(seed.y, seed.x) + flutter * clamp(detached) * .85;
-      const tuft = Math.min(radius * .072, 8 * size) * clamp(t * 2.6);
-      light(px, py, size * 2.9, '#fff3cf', glow);
-      for (let j = -2; j <= 2; j++) {
-        const a = turn + j * .53;
-        light(px + tuft * Math.cos(a), py + tuft * Math.sin(a), size * 1.97,
-          j ? colors[2] : '#fff9df', .84 * glow);
-      }
-      if (detached > 0) {
-        light(px - 1.4 * tuft * Math.cos(turn), py - 1.4 * tuft * Math.sin(turn),
-          size * 2.17, '#ffb653', glow * clamp(detached * 3));
-      }
-      sum += glow;
-      sumX += px * glow;
-      sumY += py * glow;
+    // 远处金粉细密而缓慢，中层串成光帘，近处较亮的金穗带有断续的尾火。
+    const spacing = rand(.24, .35) * (layer === 2 ? 1.32 : 1);
+    const speed = [8.15, 7.24, 6.55][layer] * rand(.94, 1.05);
+    const stop = event.life - speed - rand(.05, .97);
+    for (let born = delay; born < stop; born += spacing * rand(.66, 1.36)) {
+      const seed = rand(0, TAU);
+      stream.drops.push({
+        born, seed, flight: Math.min(speed * rand(.88, 1.09), event.life - born),
+        start: rand(-.066, .026), offset: rand(-.013, .013),
+        drift: rand(-.021, .021), rate: rand(5.8, 13.5),
+        color: layer === 0 ? '#ffac39' : event.colors[Math.random() < .23 ? 2 : 1],
+      });
     }
-    if (sum > 0) emit(sumX / sum, sumY / sum, radius * 1.48, colors[1], sum / 127);
+    streams.push(stream);
   }
+  return streams;
+}
 
-  // 横跨夜空的弧形火瀑。帘顶分段点亮，每条流束都有独立的落差、疏密与余辉。
+export function createSpecials({ width, height, shore, scale, wind, light, glint, waterline, waterDepth }) {
   function waterfall(event, age, emit) {
-    const { arc, crest, inward, colors, sweep } = event;
-    event.streams ??= makeStreams();
-    const burn = event.life - sweep - 3.36;
+    // 以时间直接求位置，掉帧时雨幕也能在最后一秒前落完。
+    event.streams ??= makeStreams(event, Math.min(236, Math.round(98 + width * .088)));
+    const fade = clamp((event.life - age) / 1.12);
+    const drift = Math.min(width, shore);
     for (const stream of event.streams) {
-      const { u, phase, flight, interval, weight } = stream;
-      const t = age - sweep * (inward ? 1 - Math.abs(u) : Math.abs(u));
-      if (t < 0 || t > burn + flight) continue;
-      const x = width * (.5 + .432 * u);
-      const y = height * (crest + arc * u * u + .004 * Math.cos(phase));
-      const drop = (shore - y) * stream.reach;
-      const ignition = clamp((burn - t) * 2.6);
-      light(x, y, scale * 6.2, colors[1], .49 * ignition);
-      glint(x, y, scale * 6.6, colors[2], clamp(1 - t * 2.3));
-      const first = Math.max(0, Math.floor((t - flight) / interval));
-      for (let j = first; j * interval < Math.min(t, burn); j++) {
-        const seed = phase + j * 11.42;
-        const born = (j + .49 + .43 * Math.cos(seed)) * interval;
-        const lag = t - born;
-        if (born > burn || lag < 0 || lag > flight) continue;
-        const p = lag / flight;
-        const windage = wind * (lag - travel(lag, 1.44));
-        const px = x + windage + drop * p * (.018 * Math.sin(seed) + .015 * u);
-        const py = y + drop * p * (.18 + .82 * p);
-        const shimmer = .67 + .33 * Math.sin(seed * 5.12 + lag * 13);
-        const alpha = clamp((1 - p) * 5) * shimmer;
-        const size = scale * weight;
-        const trail = Math.min(12 * scale, drop * (.006 + .034 * p));
-        const color = colors[j % 3];
-        light(px, py - trail * .63, size * 1.35, color, alpha * .52, false, trail);
-        light(px, py, size * (2.42 + shimmer), color, alpha);
-        if (j % 3 === 0) {
-          light(px + Math.sin(seed) * trail * .52, py - trail * 1.64, size * 1.85, colors[2], alpha * .79);
-          if (shimmer > .986) glint(px, py, size * 4, colors[2], alpha);
+      const { u, layer, phase, delay, weight } = stream;
+      if (age < delay) continue;
+      const x = width * (.5 + u * .5);
+      const size = scale * weight;
+      const crest = clamp((age - delay) * 3.6) * clamp((event.life - age - 7.5) * .53);
+      if (crest && layer === 1) {
+        const y = shore * (.012 + .029 * u * u + .015 * Math.sin(age * 2 + phase));
+        light(x, y, width * .023, '#ffb02c', crest * .13, true, shore * .116);
+      }
+      for (const drop of stream.drops) {
+        const t = age - drop.born;
+        if (t < 0) break;
+        const p = t / drop.flight;
+        if (p >= 1) continue;
+        const progress = p * (.56 + .44 * p);
+        const y = shore * (drop.start + (1.03 - drop.start) * progress);
+        if (y < -8 || y > shore) continue;
+        const sway = Math.sin(phase + p * 5.4 + age * .73) * .012;
+        const dx = drop.offset + p * (stream.drift + drop.drift + sway);
+        const px = x + drift * dx + wind * (t - travel(t, 1.25)) * (.48 + .14 * layer);
+        if (px < -12 || px > width + 12) continue;
+        const pulse = .5 + .5 * Math.cos(drop.seed + t * drop.rate);
+        const alpha = fade * clamp(t * 3.5) * clamp((1 - p) * 9) * (.44 + .56 * pulse);
+        const r = size * (2.25 + pulse * .9);
+        if (layer) {
+          const tail = Math.min(scale * 14, shore * (.009 + .018 * p)) * weight;
+          light(px, y - tail * .75, size * 1.28, '#ffaf35', alpha * .46, false, tail);
+          if (layer === 2) {
+            light(px - wind * .12, y - tail * 1.43, size * 1.56, '#ffcb62', alpha * .71);
+            light(px, y, r * 2.45, '#ff9623', alpha * .16, true);
+          }
         }
+        light(px, y, r, drop.color, alpha * (layer ? 1 : .72));
+        if (pulse > .991 && layer && drop.seed > 3.7) glint(px, y, r * 1.59, '#fff2bc', alpha);
       }
     }
-    for (let i = -2; i <= 2; i++) {
-      const u = i / 2.5;
-      const t = age - sweep * (inward ? 1 - Math.abs(u) : Math.abs(u));
-      const fade = clamp(t * 2) * clamp((burn + 2.8 - t) * .53);
-      const y = height * (crest + arc * u * u);
-      const drift = clamp((t - burn) / 3);
-      emit(width * (.5 + .43 * u) + wind * drift, y + (shore - y) * (.18 * clamp(t / 2) + .53 * drift),
-        Math.min(width * .235, height * .32), colors[1], .48 * fade);
+    // 让烟层受光位置与水面的反光随雨幕一同下沉，最后仅剩岸边的碎光。
+    for (let i = -3; i <= 3; i++) {
+      const u = i / 3.25;
+      const t = age - Math.abs(u) * event.sweep;
+      const fall = .43 * clamp(t / 7.2) + .49 * clamp((age - event.life + 7.8) / 7.8);
+      const energy = clamp(t * 1.5) * clamp((event.life - age) / 3.1);
+      const x = width * (.5 + u * .48);
+      const y = shore * (.044 + fall);
+      light(x, y, width * .179, '#ffa636', .084 * energy, true, shore * .61);
+      emit(x, y, Math.min(width * .241, shore * .56), '#ffc254', .76 * energy);
     }
   }
 
-  // 岸上焰柱由白热焰心、绕流的橙红外焰和被热气卷起的碎金组成。
-  function flame(event, age, emit) {
-    const { base, rise, phase, power } = event;
-    const x = width * base;
-    const fire = clamp(age * 5) * clamp((1.86 - age) * 1.29);
-    const reach = height * rise * power;
-    const span = Math.min(width * .047, reach * .18);
-    if (fire > 0) {
-      const flare = .92 + .06 * Math.sin(age * 18 + phase) + .04 * Math.sin(phase * 11 + 31 * age);
-      const h = reach * fire * flare;
-      light(x, shore - h * .29, span * 2.3, '#ff3710', fire * .42, true, h * .83);
-      for (let strand = -2; strand <= 2; strand++) {
-        const offset = phase + strand * 2.67;
-        const length = h * (1 - .148 * Math.abs(strand) + .08 * Math.sin(offset + age * 14));
-        for (let j = 0; j < 25; j++) {
-          const p = j / 25;
-          const curl = Math.sin(p * 7 - age * 9 + offset) + .41 * Math.sin(17 * p - age * 14);
-          const px = x + wind * p * .41 + span * (strand * (.21 + p * .37) + curl * p * .58);
-          const py = shore - length * p;
-          const r = span * (.75 - .64 * p) * (.94 + .17 * Math.sin(offset + p * 11 - age * 7));
-          const color = p > .68 ? '#ff2309' : strand || p > .43 ? '#ff650c' : '#ffde7a';
-          light(px, py, r, color, fire * (.42 - .17 * p), true, r * 1.4 + h * .049);
-          if (!strand) light(px, py, r * .55, '#fff0b2', fire * .81 * (1 - p), true, r * 1.53);
+  // 由喷出时刻的水压决定这一滴水的最高点和落点，后续水压变化不会扯动空中的水滴。
+  function water(event, age, emit) {
+    const span = Math.min(width * .092, height * .17);
+    const g = height * 1.14;
+    const end = event.life - 2.18;
+    for (let i = 0; i < event.colors.length; i++) {
+      const x = width * (.14 + .18 * i);
+      const color = event.colors[i];
+      const phase = event.phase + i * 1.15;
+      const start = .34 + .31 * i;
+      const fade = clamp((age - start) * 2.4) * clamp((end + 1.16 - age) * 1.12);
+      if (!fade) continue;
+      let high = 0;
+      // 中间一道高柱，侧面四道扇形水束。小水滴在最高点散开，落水处溅起白沫。
+      for (let nozzle = -2; nozzle <= 2; nozzle++) {
+        const side = Math.abs(nozzle);
+        const step = side ? .0125 : .008;
+        const last = Math.floor(Math.min(age, end) / step);
+        const first = Math.ceil(Math.max(start, age - 1.65) / step);
+        for (let j = last; j >= first; j--) {
+          const born = j * step;
+          const t = age - born;
+          const seed = 7.47 * j + phase + nozzle * 2.49;
+          const rise = clamp((born - start) * 1.9) * clamp((end - born) * 1.45);
+          const crest = .71 + .2 * Math.sin(2.16 * born + phase) + .09 * Math.cos(3.79 * born - phase);
+          const pressure = rise * (.52 + .48 * crest) * (1 + .036 * Math.sin(seed * 9.6));
+          const top = height * (i === 2 ? .318 : .239) * (1 - side * .31) * pressure ** 2;
+          const speed = Math.sqrt(2 * g * top);
+          const altitude = t * (speed - .5 * g * t);
+          if (altitude < 0) continue;
+          high = Math.max(high, altitude);
+          const turn = .38 * Math.sin(born * 1.41 + phase) + .13 * Math.sin(seed);
+          const px = x + t * (span * (nozzle * .62 + turn) + wind * t);
+          const py = waterline - altitude;
+          const fall = clamp(1 - altitude / Math.max(1, top));
+          const size = scale * (side ? 1.34 : 1.83);
+          const bright = (.61 + .39 * Math.cos(seed * 3.1)) * fade;
+          const streak = Math.abs(speed - g * t) * step;
+          light(px, py, size * 1.48, color, .38 * fade, false, size * 1.97 + streak);
+          light(px, py, size * .89, '#ccf9ff', bright * .69, false, size + .59 * streak);
+          if (j % 3 === 0) {
+            light(px + 8 * scale * t * Math.sin(seed * 6), py + 7 * scale * Math.cos(seed * 2) * t,
+              size * 1.42, color, .7 * bright);
+          }
+          if (fall > .85 && t > speed / g) {
+            light(px, waterline, size * 5.6, color, .38 * fade, false, size * 1.3);
+            light(px + Math.sin(seed) * scale * 5, waterline - 3 * scale * Math.abs(Math.cos(seed)),
+              size, '#e1faff', bright);
+          }
         }
       }
-      emit(x, shore - h * .44, reach * .84, '#ff6616', .86 * fire);
-    }
-    for (let i = 0; i < 112; i++) {
-      const a = i * 2.39996 + phase;
-      const t = age - i / 95;
-      if (t < 0 || t > 1.43) continue;
-      const p = t / 1.43;
-      const px = x + wind * t + span * (Math.sin(a * 7) * 2.9 + Math.sin(a + t * 6) * .43) * p;
-      const py = shore - reach * ((1.06 + .49 * Math.sin(a * 11)) * (1 - Math.exp(-3.4 * t)) - .32 * p * p);
-      const flicker = .73 + .27 * Math.cos(a + age * 18);
-      light(px, py, scale * (1.65 + flicker * 1.43), p > .69 ? '#ff610c' : '#ffda67', flicker * clamp((1 - p) * 2));
+      light(x, waterline - high * .22, span * .67, color, .29 * fade, true, high * .69 + scale * 4);
+      light(x, waterline, span * .69, color, .91 * fade, true, scale * 7);
+      emit(x, waterline - high * .23, span * 1.38, color, fade * .94);
+      // 水下彩灯的倒影随波峰明灭，一直延伸到近岸。
+      const depth = (shore + waterDepth - waterline) * .86;
+      for (let j = 1; j <= 42; j++) {
+        const p = j / 42;
+        const wave = Math.sin(age * 3.31 + j * 17.24 + phase);
+        const ripple = Math.cos(j * 5.51 - age * 4.7);
+        const dx = span * (wave + .44 * ripple) * (.12 + .48 * p);
+        light(x + dx, waterline + depth * p, span * (.22 + p * .44), color,
+          fade * (.35 + .21 * ripple) * (1 - p), false, scale * (1.2 + p));
+      }
     }
   }
 
-  return { dandelion, waterfall, flame };
+  return { waterfall, water };
 }

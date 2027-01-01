@@ -65,7 +65,7 @@ const weightOf = stars => RARITY_SHARE[stars] / tierSize.get(stars);
 const totalWeight = [...tierSize].reduce((sum, [stars]) => sum + RARITY_SHARE[stars], 0);
 // 空花瓶和道具都放在 goods，摆进小院时由农场操作连同花枝一起转出。
 const shop = {
-  fireworks: 10,
+  fireworks: 20,
   dogfood: 3,
   megaphone: 6,
   microphone: 10,
@@ -414,7 +414,7 @@ async function operateTreasure(store, input) {
     }
     return reply(200, { ...values, revision: previous + 1 }, { growthEvent: fishEvent });
   } else if (action === 'launch-fireworks') {
-    // 树下直接燃放一场，不经过道具栏。扣款与版本更新共用一次写入。
+    // 河岸直接燃放一场，不经过道具栏。扣款与版本更新共用一次写入。
     if (state.coins < shop.fireworks) return reply(409, state, { error: `放烟花需要 ${shop.fireworks} 沙币，先去挖点宝物吧。` });
     state.coins -= shop.fireworks;
   } else if (action === 'buy') {

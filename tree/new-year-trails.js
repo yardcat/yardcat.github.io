@@ -1,5 +1,5 @@
 import { GRAVITY, travel } from './new-year-flight.js?v=1.0.0';
-import { createSpecials } from './new-year-specials.js?v=1.0.0';
+import { createSpecials } from './new-year-specials.js?v=1.1.0';
 
 const TAU = 2 * Math.PI;
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -8,7 +8,7 @@ const GOLD = ['#ff9336', '#ffbf54', '#ffdc83', '#fff0bc'];
 
 // 各型星体的最长燃烧时间，连同尾火预留在同一条演出时间轴上。
 export const TRAIL_LIFE = {
-  brocade: 11.6, curtain: 7.55, willow: 6.25, palm: 4.4, chrysanthemum: 3.4, dandelion: 6.96,
+  brocade: 11.6, curtain: 7.55, willow: 6.25, palm: 4.4, chrysanthemum: 3.4,
   crossette: 2.95, crackle: 3.05, bouquet: 3.15, spinners: 3.4,
   pistil: 2.7, saturn: 2.5, peony: 2.36, ghost: 3.2, glitter: 3.26, comet: 1.5,
 };
@@ -53,9 +53,9 @@ function split(stars, parent, shape, colors, i) {
   }
 }
 
-function makeStars({ shape, colors, tilt, life }) {
+function makeStars({ shape, colors, tilt, life, gold: golden }) {
   const stars = [];
-  const count = counts[shape];
+  const count = Math.round(counts[shape] * (golden ? 1.34 : 1));
   const gold = shape === 'brocade';
   const rain = shape === 'curtain';
   const willow = shape === 'willow';
@@ -160,8 +160,9 @@ function makeJets(kind, colors) {
   return jets;
 }
 
-export function createTrails({ width, height, shore, scale, wind, light, glint }) {
-  const specials = createSpecials({ width, height, shore, scale, wind, light, glint });
+export function createTrails(options) {
+  const { width, height, shore, scale, wind, light, glint } = options;
+  const specials = createSpecials(options);
   const gravity = height * GRAVITY;
   const focal = Math.max(1, height * 2.9);
   const spot = {};
@@ -276,16 +277,14 @@ export function createTrails({ width, height, shore, scale, wind, light, glint }
       glint(x, y, Math.min(radius * .22, 24 * scale), '#fff5dd', flash);
       emit(x, y, radius * 2, tint, flash * 1.32);
     }
-    if (shell.shape === 'dandelion') return specials.dandelion(shell, age, emit);
     shell.sparks ??= makeStars(shell);
     render(shell.sparks, age, x, y, radius, tint, emit);
   }
 
   function fountain(event, age, emit) {
     if (event.kind === 'waterfall') return specials.waterfall(event, age, emit);
-    if (event.kind === 'flame') return specials.flame(event, age, emit);
     event.jets ??= makeJets(event.kind, event.colors);
     render(event.jets, age, 0, shore, height, event.colors[1], emit, true);
   }
-  return { burst, fountain };
+  return { burst, fountain, water: specials.water };
 }

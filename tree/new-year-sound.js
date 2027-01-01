@@ -22,12 +22,11 @@ function soundScore({ shells, fountains, greeting }) {
   for (const { at, x, shape, size, life, flight } of shells) {
     const power = Math.min(1, size / .26);
     const heavy = shape === 'brocade' || shape === 'crackle' || shape === 'bouquet';
-    const volume = shape === 'curtain' ? power * .54 : shape === 'dandelion' ? power * .69 : power;
+    const volume = shape === 'curtain' ? power * .54 : power;
     add(at - flight, 'launch', x, .19 * volume, rand(.93, 1.06), flight);
     add(at, heavy ? 'thunder' : 'burst', x, .64 * volume, rand(.86, 1.13) + (1 - power) * .42);
     if (shape === 'brocade') crackle(at + .56, x, life - .86, .64 * power);
     else if (shape === 'curtain') crackle(at + .24, x, life - .54, .065);
-    else if (shape === 'dandelion') crackle(at + 1.18, x, 4.1, .22 * power);
     else if (shape === 'willow' || shape === 'glitter') crackle(at + .45, x, life - 1.08, .41 * power);
     else if (shape === 'crackle' || shape === 'crossette') crackle(at + .57, x, 1.62, .57 * power);
     else if (shape === 'bouquet') {
@@ -40,15 +39,14 @@ function soundScore({ shells, fountains, greeting }) {
     add(at, 'burst', x, .35, rand(1, 1.28));
     crackle(at + .15, x, 1.27, .25);
   }
-  for (const { at, kind, base, life, power } of fountains) {
+  for (const { at, kind, life } of fountains) {
     if (kind === 'waterfall') {
       crackle(at + .15, .32, life - .63, .29);
       crackle(at + .42, .68, life - .77, .29);
       continue;
     }
-    if (kind === 'flame') {
-      add(at, 'thunder', base, .135 * power, rand(1.19, 1.38), .62);
-      crackle(at + .09, base, 1.74, .16 * power);
+    if (kind === 'water') {
+      add(at, 'spray', .5, .21, 1, life);
       continue;
     }
     if (kind === 'fan') {
@@ -59,6 +57,24 @@ function soundScore({ shells, fountains, greeting }) {
     crackle(at + .14, .5, kind === 'dome' ? 3.7 : 2.58, .42);
   }
   return cues.sort((a, b) => a.at - b.at);
+}
+
+// 低频水流叠加细碎的喷雾声，随水柱的起落变化。
+function sprayBuffer(ctx) {
+  const buffer = ctx.createBuffer(2, ctx.sampleRate * 11.5, ctx.sampleRate);
+  for (let channel = 0; channel < 2; channel++) {
+    const data = buffer.getChannelData(channel);
+    let flow = 0, spray = 0;
+    for (let i = 0; i < data.length; i++) {
+      const t = i / ctx.sampleRate;
+      const noise = Math.random() * 2 - 1;
+      flow += .042 * (noise - flow);
+      spray += .35 * (noise - spray);
+      const pressure = Math.min(1, t * .86, (buffer.duration - t) * .54);
+      data[i] = pressure * (.78 + .13 * Math.sin(2.16 * t + channel * 2)) * (flow * 1.36 + spray * .28);
+    }
+  }
+  return buffer;
 }
 
 export function createFireworkSound(getAudioContext, button) {
@@ -120,6 +136,7 @@ export function createFireworkSound(getAudioContext, button) {
       }
       if (gesture && ctx.state !== 'running') ctx.resume().catch(display);
       for (const name of TRACKS) load(name);
+      if (!buffers.has('spray')) buffers.set('spray', sprayBuffer(ctx));
     } catch {
       button.hidden = true;
     }

@@ -106,15 +106,12 @@ export function createSmoke(sprite) {
         puff(i, px, shore - t * r * .28, r * (.26 + t * .54), .52 * clamp(1 - t / 3.2), .57);
       }
     }
-    for (const { at, kind, base, life } of program.fountains) {
+    for (const { at, kind, life } of program.fountains) {
       const age = time - at;
+      if (kind === 'water') continue;
       if (kind === 'waterfall') {
-        // 帘顶的烟来自引燃帘幕的七枚小弹，底部只留下落火掠水的薄烟。
-        for (const point of [.21, .5, .79]) bank(age - 2.65, point, life - 3.6);
-        continue;
-      }
-      if (kind === 'flame') {
-        bank(age, base, 1.63);
+        // 金雨飘至岸边后才出现薄烟，收场前消散。
+        for (const point of [.16, .5, .84]) bank(age - 5.6, point, life - 8.8);
         continue;
       }
       if (age < 0 || age > 6) continue;
@@ -138,5 +135,43 @@ export function createSmoke(sprite) {
     target.drawImage(layer, 0, 0, width, shore);
     target.restore();
   }
-  return { draw, resize };
+  // 共用烟气的噪声纹理和临时画布。干冰雾在喷口短暂上涌，随后下沉并贴水扩散。
+  function mist(target, event, age, wind, line) {
+    const end = event.life - 2.85;
+    const h = shore * .16;
+    const base = h * .78;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, width, h + 2);
+    for (let i = 0; i < event.colors.length; i++) {
+      const x = width * (.14 + i * .18);
+      const t = age - .19 * i;
+      for (let j = 0; j * .15 <= Math.min(t, end - .19 * i); j++) {
+        const lag = t - j * .15;
+        if (lag > 2.85) continue;
+        const p = lag / 2.85;
+        const strength = clamp(lag * 5) * (1 - p) ** 1.35;
+        const phase = event.phase + i * 9.4 + j * 3.74;
+        const sway = Math.sin(phase) * Math.min(width * .143, h * 2.4);
+        const cx = x + wind * lag * .86 + sway * p;
+        const cy = base - h * (.39 + .13 * Math.cos(phase)) * lag * 6 * Math.exp(-lag * 4.2)
+          + h * .052 * Math.cos(phase + 4 * lag);
+        const r = Math.min(width * .22, h * 2.74) * (.12 + p);
+        puff(i + j, cx, cy, r, strength * .63, h * (.21 + .11 * p) / r);
+      }
+    }
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = '#bcd7e6';
+    ctx.globalAlpha = .74;
+    ctx.fillRect(0, 0, width, h);
+    for (let i = 0; i < event.colors.length; i++) {
+      ctx.globalAlpha = .76 + .13 * Math.sin(age * 2.16 + i * 1.15);
+      ctx.drawImage(sprite(event.colors[i], true), width * (i * .18 - .019), 0, width * .318, h * 1.52);
+    }
+    target.save();
+    target.globalCompositeOperation = 'source-over';
+    target.globalAlpha = .84;
+    target.drawImage(layer, 0, 0, layer.width, layer.height * h / shore, 0, line - base, width, h);
+    target.restore();
+  }
+  return { draw, resize, mist };
 }
