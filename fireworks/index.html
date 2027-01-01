@@ -6,14 +6,13 @@
   <meta name="theme-color" content="#05091d">
   <title>欢欢新年好 · 2027</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./fireworks.css?v=1.0.0">
+  <link rel="stylesheet" href="./fireworks.css?v=1.0.1">
 </head>
 <body>
   <main id="night" aria-label="2027 新年烟花">
     <div id="shore" aria-hidden="true">
       <canvas id="landscape"></canvas>
       <canvas id="new-year-field" width="1" height="1"></canvas>
-      <div class="new-year-watchers"><img src="../tree/visitors/guard-fireworks.webp?v=1" alt=""></div>
     </div>
     <canvas id="new-year-sky" width="1" height="1" aria-hidden="true" hidden></canvas>
     <span id="new-year-greeting" role="status" aria-atomic="true"></span>
@@ -39,8 +38,8 @@
     <a class="beian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a>
   </main>
   <script type="module">
-    import { createNewYearShow } from '../tree/new-year-fireworks.js?v=1.5.0';
-    import { paintLandscape } from './landscape.js?v=1.0.0';
+    import { createNewYearShow } from '../tree/new-year-fireworks.js?v=1.5.1';
+    import { paintLandscape } from './landscape.js?v=1.0.1';
 
     const scene = document.querySelector('#shore');
     const menu = document.querySelector('#replay');

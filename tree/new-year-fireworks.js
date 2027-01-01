@@ -761,7 +761,7 @@ export function createNewYearShow({
     reflection.drawImage(canvas, 0, 0, canvas.width, canvas.height * SHORE,
       0, 0, mirror.width, mirror.height);
     const top = height * SHORE;
-    const depth = height * (standalone ? .215 : .075);
+    const depth = standalone ? height - top : height * .075;
     const rows = mirror.height;
     const stripe = depth / rows;
     ctx.save();
@@ -872,7 +872,7 @@ export function createNewYearShow({
     ctx.lineCap = 'round';
     // 水纹需要横向细节，草地只需低分辨率的柔光。
     mirror.width = Math.min(960, Math.ceil(width * 1.25));
-    mirror.height = standalone ? Math.min(156, Math.ceil(height * .18)) : Math.min(84, Math.max(24, Math.ceil(height * .088)));
+    mirror.height = standalone ? Math.min(256, Math.ceil(height * .32)) : Math.min(84, Math.max(24, Math.ceil(height * .088)));
     reflection.globalCompositeOperation = 'copy';
     field.width = Math.min(640, Math.ceil(scene.clientWidth * .5));
     field.height = Math.min(160, Math.ceil(height * .18));
@@ -910,7 +910,7 @@ export function createNewYearShow({
     audio.stop();
     skip.hidden = true;
     program = null;
-    if (!watchers.firstChild || !portrait) outfit = undefined;
+    if (!watchers?.firstChild || !portrait) outfit = undefined;
   }
 
   function tick(now) {
@@ -937,7 +937,7 @@ export function createNewYearShow({
     if (isPaused()) return audio.pause();
     if (canvas.hidden) {
       frame.classList.add('new-year-show');
-      frame.classList.toggle('has-watchers', Boolean(watchers.firstChild));
+      frame.classList.toggle('has-watchers', Boolean(watchers?.firstChild));
       canvas.style.opacity = still ? 1 : 0;
       if (still && !standalone) scene.style.translate = '0 ' + SKY_LIFT * 100 + '%';
       canvas.hidden = skip.hidden = false;

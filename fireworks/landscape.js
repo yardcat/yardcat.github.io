@@ -1,4 +1,4 @@
-// 山、灯火和岸边草丛只在画幅变化时重绘。动态的烟雾、火光和倒影由演出画布叠加。
+// 远山、灯火和水纹只在画幅变化时重绘。动态的烟雾、火光和倒影由演出画布叠加。
 export function paintLandscape(canvas) {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
@@ -9,7 +9,7 @@ export function paintLandscape(canvas) {
   const ctx = canvas.getContext('2d');
   ctx.scale(canvas.width / w, canvas.height / h);
   const shore = h * .595;
-  const water = h * .215;
+  const water = h - shore;
   const unit = Math.max(.67, Math.min(1.45, w / 840, h / 600));
   let seed = 2027;
   function random() {
@@ -59,7 +59,7 @@ export function paintLandscape(canvas) {
   ridge([.058,.05,.021,.029,.018,.012,.016,.029,.023,.04,.05], '#0c142c');
 
   // 河面上横向碎波，靠近观众的波纹更宽、更稀。
-  for (let i = 0; i < w * .95; i++) {
+  for (let i = 0; i < w * 1.7; i++) {
     const p = random() ** 1.7;
     ctx.fillStyle = i % 3 ? '#a9dcff18' : '#02082a33';
     ctx.fillRect(random() * w, shore + p * water, (.22 + random()) * (4 + p * 43), .4 + p * 1.2);
@@ -75,7 +75,7 @@ export function paintLandscape(canvas) {
     for (let j = 0; j < n; j++) {
       ctx.fillRect(x + j * 4 * unit, y - random() * 3 * unit, .65 + random() * unit * 1.85, unit);
     }
-    const distance = (.07 + random() ** 2 * .74) * water;
+    const distance = (.04 + random() ** 2 * .49) * water;
     for (let j = 0; j < 23; j++) {
       const p = random();
       ctx.globalAlpha = (1 - p) * random() * .47;
@@ -83,32 +83,5 @@ export function paintLandscape(canvas) {
         unit * (1 + random() * (3 + p * 11)), unit * .92);
     }
     ctx.globalAlpha = 1;
-  }
-
-  const edge = x => h * (.812 - .039 * (x / w * 2 - 1) ** 2) + 1.6 * Math.sin(x / w * 21);
-  const grass = ctx.createLinearGradient(0, .79 * h, 0, h);
-  grass.addColorStop(0, '#152846');
-  grass.addColorStop(.31, '#101d32');
-  grass.addColorStop(1, '#030716');
-  ctx.fillStyle = grass;
-  ctx.beginPath();
-  ctx.moveTo(0, h);
-  for (let x = 0; x <= w; x++) ctx.lineTo(x, edge(x));
-  ctx.lineTo(w, h);
-  ctx.fill();
-  for (let i = 0; i < w * 3.3; i++) {
-    const x = random() * w;
-    const p = random() ** 2.8;
-    const y = edge(x) + h * .22 * p;
-    const tall = Math.abs(2 * x / w - 1) ** 4;
-    const length = unit * (1 + random() * (5 + p * 11 + tall * 28));
-    const bend = (random() - .42) * length;
-    ctx.fillStyle = i % 4 ? '#040d20ba' : '#33456085';
-    ctx.beginPath();
-    ctx.moveTo(x - unit, y);
-    ctx.quadraticCurveTo(x, y - length * .55, x + bend, y - length);
-    ctx.lineTo(x + unit, y);
-    ctx.fill();
-    if (random() < .009) glow(x + bend, y - length, unit * (1 + random() * 3), '#ffc96eaf');
   }
 }

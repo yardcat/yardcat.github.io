@@ -127,7 +127,7 @@ async function playNewYear(manual = false) {
       // 在点击手势内解锁声音，模块和扣款请求可能要等一会儿。
       try { getAudioContext().resume().catch(() => {}); } catch { /* 支持无声播放 */ }
     }
-    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.5.0');
+    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.5.1');
     if (!manual && newYearEntry.hidden) return;
     newYearShow ??= createNewYearShow({
       scene, sceneScroll, river, reducedMotion, getAudioContext,
