@@ -39,14 +39,17 @@ function soundScore({ shells, fountains, greeting }) {
     add(at, 'burst', x, .35, rand(1, 1.28));
     crackle(at + .15, x, 1.27, .25);
   }
-  for (const { at, kind, life } of fountains) {
+  for (const { at, kind, life, pulses } of fountains) {
     if (kind === 'waterfall') {
       crackle(at + .15, .32, life - .63, .29);
       crackle(at + .42, .68, life - .77, .29);
       continue;
     }
     if (kind === 'water') {
-      add(at, 'spray', .5, .21, 1, life);
+      add(at, 'spray', .5, .18, 1, life);
+      for (const pulse of pulses) {
+        add(at + pulse.at, 'hiss', pulse.x, .135 * pulse.power, rand(.91, 1.1), .64);
+      }
       continue;
     }
     if (kind === 'fan') {
@@ -73,6 +76,22 @@ function sprayBuffer(ctx) {
       const pressure = Math.min(1, t * .86, (buffer.duration - t) * .54);
       data[i] = pressure * (.78 + .13 * Math.sin(2.16 * t + channel * 2)) * (flow * 1.36 + spray * .28);
     }
+  }
+  return buffer;
+}
+
+// 高压阀刚打开时有一次急促的嘶声，随雾团散开快速衰减。
+function hissBuffer(ctx) {
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .74), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let high = 0, low = 0;
+  for (let i = 0; i < data.length; i++) {
+    const t = i / ctx.sampleRate;
+    const noise = Math.random() * 2 - 1;
+    high += .62 * (noise - high);
+    low += .14 * (noise - low);
+    const pressure = Math.min(1, t * 64) * Math.exp(-t * 4.2);
+    data[i] = (high - low) * pressure;
   }
   return buffer;
 }
@@ -137,6 +156,7 @@ export function createFireworkSound(getAudioContext, button) {
       if (gesture && ctx.state !== 'running') ctx.resume().catch(display);
       for (const name of TRACKS) load(name);
       if (!buffers.has('spray')) buffers.set('spray', sprayBuffer(ctx));
+      if (!buffers.has('hiss')) buffers.set('hiss', hissBuffer(ctx));
     } catch {
       button.hidden = true;
     }

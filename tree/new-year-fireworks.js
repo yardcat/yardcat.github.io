@@ -1,9 +1,9 @@
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 import { shashaImage } from './shasha-art.js?v=1.2.0';
-import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.5.0';
+import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.6.0';
 import { flightTime, liftPoint, travel } from './new-year-flight.js?v=1.0.0';
-import { createFireworkSound } from './new-year-sound.js?v=1.3.0';
-import { createSmoke } from './new-year-smoke.js?v=1.3.0';
+import { createFireworkSound } from './new-year-sound.js?v=1.4.0';
+import { createSmoke } from './new-year-smoke.js?v=1.4.0';
 
 const TAU = Math.PI * 2;
 const DURATION = 90;
@@ -37,6 +37,31 @@ function score(standalone, previousFirst) {
   const warm = () => pick([GOLD, GOLD, GOLD, GOLD, SUNSET, SILVER]);
   const color = () => pick(palette);
   const jet = (at, kind, colors) => fountains.push({ at, kind, colors });
+  // 水景各随一段烟花，喷口位置、起喷顺序和干冰脉冲同时交给水柱、雾和声音。
+  function water(at, style, life, count) {
+    const palette = ['#26ddff', '#9d76ff', '#ff4aab', '#ffca51', '#32ffd4'];
+    const reverse = Math.random() < .5;
+    if (reverse) palette.reverse();
+    const offset = Math.floor(Math.random() * palette.length);
+    const pulses = [];
+    const outlets = Array.from({ length: count }, (_, index) => {
+      const u = index / (count - 1);
+      const side = u * 2 - 1;
+      const order = reverse ? 1 - u : u;
+      const delay = style === 'wave' ? order * 1.17 : style === 'arch' ? .58 * (1 - Math.abs(side))
+        : style === 'cross' ? index % 2 * .37 : .65 * Math.abs(side);
+      const x = .115 + .77 * u;
+      const color = palette[(index + offset) % palette.length];
+      const hits = style === 'cross'
+        ? [delay, 3.42 + .54 * order, 7.27 + .31 * Math.abs(side)]
+        : [delay, life * .48 + .51 * (1 - order)];
+      for (const hit of hits) {
+        pulses.push({ at: hit, x, color, power: rand(.78, 1.06), tilt: side * .35 + rand(-.16, .16) });
+      }
+      return { x, side, order, color, delay, index };
+    });
+    fountains.push({ at, kind: 'water', style, life, outlets, pulses, phase: rand(0, TAU) });
+  }
   function shell(at, x, y, size, shape, colors, flank = false) {
     const flight = Math.min(at - .035, flightTime(SHORE - y));
     shells.push({ at, x, y, size, shape, colors, gold: colors === GOLD, flank, flight, life: TRAIL_LIFE[shape],
@@ -71,6 +96,7 @@ function score(standalone, previousFirst) {
 
   // 五个不同的段落不放回抽取。每种标志性的花型只在自己的段落出现。
   function crowns(at) {
+    water(at + .96, 'fan', 8.5, 5);
     shell(at + .56, .5, .245, .282, 'brocade', GOLD);
     pair(at + rand(2.08, 2.54), .16, .335, .116, 'crackle', GOLD, warm());
     shell(at + 4.61, .5, .32, .162, 'ghost', pick([IRIS, BLOSSOM, JADE]));
@@ -78,15 +104,13 @@ function score(standalone, previousFirst) {
     shell(at + 9.29, .5, .174, .135, 'pistil', color());
   }
   function waterShow(at) {
-    // 水幕独占这一段的低空，五组灯柱依次升起，在水面留出冷雾和倒影。
-    const colors = ['#26ddff', '#896bff', '#ff4aab', '#ffcb57', '#30ffd1'];
-    if (Math.random() < .5) colors.reverse();
-    fountains.push({ at, kind: 'water', life: 11.5, colors, phase: rand(0, TAU) });
+    water(at, 'cross', 11.2, 6);
     pair(at + 1.22, .235, .212, .143, 'peony', color(), GOLD);
     shell(at + 5.21, .5, .149, .135, 'bouquet', GOLD);
     pair(at + 8.49, .159, .238, .122, 'glitter', SILVER, GOLD);
   }
   function orbit(at) {
+    water(at + 1.72, 'sway', 8.85, 5);
     const hue = pick([COBALT, IRIS, AURORA]);
     pair(at + .51, .26, .248, .215, 'saturn', hue, GOLD);
     shell(at + 2.87, .5, .26, .23, 'spinners', hue);
@@ -95,6 +119,7 @@ function score(standalone, previousFirst) {
     pair(at + 9.12, .281, .222, .186, 'peony', color(), GOLD);
   }
   function pursuit(at) {
+    water(at, 'wave', 7.28, 9);
     chase(at + .4);
     shell(at + 2.68, .5, .28, .264, 'pistil', GOLD);
     const direction = pick([-1, 1]);
@@ -108,6 +133,7 @@ function score(standalone, previousFirst) {
     shell(at + 8.87, .5, .202, .181, 'chrysanthemum', warm());
   }
   function plumes(at) {
+    water(at + 1.63, 'arch', 7.68, 7);
     jet(at, 'plumes', SILVER);
     shell(at + 1.18, .5, .31, .215, 'palm', GOLD);
     pair(at + 3.89, .218, .23, .176, 'pistil', BLUE, SILVER);
@@ -606,7 +632,10 @@ export function createNewYearShow({
     // 水柱在远山前，先画进倒影取样，再把低雾和水花覆在水面上。
     if (water) trails.water(water, time - water.at, emit);
     drawMirror(time);
-    if (water) smoke.mist(ctx, water, time - water.at, program.breeze, waterline());
+    if (water) {
+      smoke.mist(ctx, water, time - water.at, program.breeze, waterline());
+      trails.splashes(ctx);
+    }
     lightLandscape(time);
   }
 

@@ -91,72 +91,137 @@ export function createSpecials({ width, height, shore, scale, wind, light, glint
     }
   }
 
-  // 由喷出时刻的水压决定这一滴水的最高点和落点，后续水压变化不会扯动空中的水滴。
+  const impacts = [];
+  const span = Math.min(width * .092, height * .17);
+  const depth = shore + waterDepth - waterline;
+  const gravity = height * 1.14;
+
+  // 每滴水只在离开喷口时取一次水压和角度。落点也沿同一条抛物线求出。
   function water(event, age, emit) {
-    const span = Math.min(width * .092, height * .17);
-    const g = height * 1.14;
-    const end = event.life - 2.18;
-    for (let i = 0; i < event.colors.length; i++) {
-      const x = width * (.14 + .18 * i);
-      const color = event.colors[i];
-      const phase = event.phase + i * 1.15;
-      const start = .34 + .31 * i;
-      const fade = clamp((age - start) * 2.4) * clamp((end + 1.16 - age) * 1.12);
+    impacts.length = 0;
+    const { style, outlets, phase, life } = event;
+    const end = life - 1.56;
+    const arms = style === 'fan' ? 2 : 1;
+    const spacing = width * .77 / (outlets.length - 1);
+    for (const { x, side, index, delay, order, color } of outlets) {
+      const start = delay + .09;
+      const fade = clamp((age - delay) * 4) * clamp((life - age) * 1.45);
       if (!fade) continue;
+      const base = width * x;
+      const angle = phase + index * 1.15;
       let high = 0;
-      // 中间一道高柱，侧面四道扇形水束。小水滴在最高点散开，落水处溅起白沫。
-      for (let nozzle = -2; nozzle <= 2; nozzle++) {
-        const side = Math.abs(nozzle);
-        const step = side ? .0125 : .008;
+      for (let arm = -arms; arm <= arms; arm++) {
+        const outer = Math.abs(arm);
+        const step = outer ? .016 : .011;
         const last = Math.floor(Math.min(age, end) / step);
-        const first = Math.ceil(Math.max(start, age - 1.65) / step);
+        const first = Math.ceil(Math.max(start, age - 2.22) / step);
         for (let j = last; j >= first; j--) {
           const born = j * step;
           const t = age - born;
-          const seed = 7.47 * j + phase + nozzle * 2.49;
-          const rise = clamp((born - start) * 1.9) * clamp((end - born) * 1.45);
-          const crest = .71 + .2 * Math.sin(2.16 * born + phase) + .09 * Math.cos(3.79 * born - phase);
-          const pressure = rise * (.52 + .48 * crest) * (1 + .036 * Math.sin(seed * 9.6));
-          const top = height * (i === 2 ? .318 : .239) * (1 - side * .31) * pressure ** 2;
-          const speed = Math.sqrt(2 * g * top);
-          const altitude = t * (speed - .5 * g * t);
-          if (altitude < 0) continue;
-          high = Math.max(high, altitude);
-          const turn = .38 * Math.sin(born * 1.41 + phase) + .13 * Math.sin(seed);
-          const px = x + t * (span * (nozzle * .62 + turn) + wind * t);
-          const py = waterline - altitude;
-          const fall = clamp(1 - altitude / Math.max(1, top));
-          const size = scale * (side ? 1.34 : 1.83);
-          const bright = (.61 + .39 * Math.cos(seed * 3.1)) * fade;
-          const streak = Math.abs(speed - g * t) * step;
-          light(px, py, size * 1.48, color, .38 * fade, false, size * 1.97 + streak);
-          light(px, py, size * .89, '#ccf9ff', bright * .69, false, size + .59 * streak);
-          if (j % 3 === 0) {
-            light(px + 8 * scale * t * Math.sin(seed * 6), py + 7 * scale * Math.cos(seed * 2) * t,
-              size * 1.42, color, .7 * bright);
+          const seed = 7.47 * j + angle + arm * 2.49;
+          const pressure = clamp((born - start) * 2.5) * clamp((end - born) * 1.85);
+          if (pressure < .04) continue;
+          const beat = Math.sin(born * 2.36 + phase);
+          let rise, range;
+          if (style === 'fan') {
+            // 从中央高柱向两翼逐层压低，扇面随水压开合。
+            rise = (.218 + .043 * beat) * (1 - outer * .31);
+            range = spacing * arm * (.22 - .042 * beat);
+          } else if (style === 'cross') {
+            const direction = index % 2 ? -1 : 1;
+            rise = (.193 + .047 * Math.sin(2.17 * born + index + phase)) * (1 - outer * .21);
+            range = spacing * direction * (1.06 + arm * .19 + .12 * beat);
+          } else if (style === 'sway') {
+            const swing = Math.sin(born * 1.96 + order * 4.1 + phase);
+            rise = (.247 - .073 * swing ** 2) * (1 - outer * .32);
+            range = spacing * (.44 * swing + arm * .105);
+          } else if (style === 'wave') {
+            const crest = .5 + .5 * Math.cos((born - order * 1.17) * 3.64);
+            rise = (.058 + .224 * crest ** 2) * (1 - outer * .38);
+            range = spacing * (.19 * arm + .08 * beat);
+          } else {
+            // 高低三层水拱由两岸向中间合拢。
+            rise = (.095 + .16 * Math.abs(side) + .027 * beat) * (1 - outer * .24);
+            range = width * (-side * (.328 + .029 * beat) + .028 * arm);
           }
-          if (fall > .85 && t > speed / g) {
-            light(px, waterline, size * 5.6, color, .38 * fade, false, size * 1.3);
-            light(px + Math.sin(seed) * scale * 5, waterline - 3 * scale * Math.abs(Math.cos(seed)),
-              size, '#e1faff', bright);
+          const top = height * rise * pressure ** 2 * (1 + .041 * Math.sin(seed * 9.6));
+          const flight = Math.sqrt(8 * top / gravity);
+          const after = t - flight;
+          if (after >= .61) continue;
+          const drift = range * pressure + span * .065 * Math.cos(seed * 4.3);
+          const px = base + drift * Math.min(1, t / flight) + wind * Math.min(t, flight) ** 2 * .42;
+          if (after >= 0) {
+            // 取一部分真实落点生成水花，同一滴水在低帧率下也只会激起一圈波纹。
+            if ((j + arm * 3) % (outer ? 19 : 12) === 0) {
+              impacts.push({ px, color, after, seed, power: fade * Math.sqrt(top / (height * .29)) });
+            }
+            continue;
+          }
+          const altitude = .5 * gravity * t * (flight - t);
+          const py = waterline - altitude;
+          high = Math.max(high, altitude);
+          const size = scale * (outer ? 1.38 : 1.94);
+          const bright = fade * (.64 + .36 * Math.cos(seed * 3.1));
+          const streak = gravity * Math.abs(flight * .5 - t) * step;
+          const spread = Math.abs(drift) / flight * step;
+          light(px, py, size * 1.68 + spread, color, .46 * fade, false, size * 2 + streak);
+          light(px, py, size + spread * .45, '#ccf9ff', bright * .64, false, size + .63 * streak);
+          if (j % 3 === 0) {
+            const drift = 10 * scale * t;
+            light(px + drift * Math.sin(seed * 6), py - drift * Math.abs(Math.cos(seed * 2)),
+              size * 1.4, color, .73 * bright);
           }
         }
       }
-      light(x, waterline - high * .22, span * .67, color, .29 * fade, true, high * .69 + scale * 4);
-      light(x, waterline, span * .69, color, .91 * fade, true, scale * 7);
-      emit(x, waterline - high * .23, span * 1.38, color, fade * .94);
+      light(base, waterline - high * .22, span * .67, color, .29 * fade, true, high * .69 + scale * 4);
+      light(base, waterline, span * .69, color, .91 * fade, true, scale * 7);
+      emit(base, waterline - high * .23, span * 1.38, color, fade * .94);
       // 水下彩灯的倒影随波峰明灭，一直延伸到近岸。
-      const depth = (shore + waterDepth - waterline) * .86;
       for (let j = 1; j <= 42; j++) {
         const p = j / 42;
-        const wave = Math.sin(age * 3.31 + j * 17.24 + phase);
+        const wave = Math.sin(age * 3.31 + j * 17.24 + angle);
         const ripple = Math.cos(j * 5.51 - age * 4.7);
         const dx = span * (wave + .44 * ripple) * (.12 + .48 * p);
-        light(x + dx, waterline + depth * p, span * (.22 + p * .44), color,
+        light(base + dx, waterline + depth * .86 * p, span * (.22 + p * .44), color,
           fade * (.35 + .21 * ripple) * (1 - p), false, scale * (1.2 + p));
       }
     }
   }
 
-  return { waterfall, water };
+  // 雾层前的反溅和断续波纹。飞沫的二次落水比水柱更低、更散。
+  function splashes(ctx) {
+    ctx.save();
+    ctx.lineWidth = .82 * scale;
+    for (const { px, color, after, seed, power } of impacts) {
+      const fade = power * (1 - after / .61);
+      if (fade < .025) continue;
+      const y = waterline + scale * (1.6 + 1.6 * Math.sin(seed));
+      const crown = Math.sin(seed * 2.4) > 0;
+      light(px, y, scale * (8 + after * 23), color, .57 * fade, false, scale * 2.3);
+      for (let i = 0; i < (crown ? 7 : 4); i++) {
+        const phase = seed + i * 2.4;
+        const flight = (.18 + .13 * power) * (.87 + .29 * Math.cos(phase));
+        if (after >= flight) continue;
+        const dx = scale * after * (crown ? 64 : 104) * Math.sin(phase);
+        const dy = .5 * gravity * after * (flight - after);
+        light(px + dx, y - dy, 1.56 * scale, i % 2 ? '#ecfdff' : color, .92 * fade);
+      }
+      ctx.strokeStyle = color;
+      for (let ring = 0; ring < (crown ? 2 : 1); ring++) {
+        const t = after - ring * .115;
+        if (t < 0) continue;
+        const rx = scale * (2 + 27 * Math.sqrt(t)) * (.66 + .51 * power);
+        const ry = Math.min(rx * .21, depth * .28);
+        ctx.globalAlpha = .47 * fade * (1 - ring * .42);
+        ctx.beginPath();
+        ctx.ellipse(px, y, rx, ry, 0, seed, seed + TAU * .46);
+        ctx.moveTo(px - rx * Math.cos(seed), y - ry * Math.sin(seed));
+        ctx.ellipse(px, y, rx, ry, 0, seed + Math.PI, seed + TAU * .88);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  return { waterfall, water, splashes };
 }

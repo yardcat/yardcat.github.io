@@ -1,5 +1,5 @@
 import { GRAVITY, travel } from './new-year-flight.js?v=1.0.0';
-import { createSpecials } from './new-year-specials.js?v=1.1.0';
+import { createSpecials } from './new-year-specials.js?v=1.2.0';
 
 const TAU = 2 * Math.PI;
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -286,5 +286,5 @@ export function createTrails(options) {
     event.jets ??= makeJets(event.kind, event.colors);
     render(event.jets, age, 0, shore, height, event.colors[1], emit, true);
   }
-  return { burst, fountain, water: specials.water };
+  return { burst, fountain, water: specials.water, splashes: specials.splashes };
 }

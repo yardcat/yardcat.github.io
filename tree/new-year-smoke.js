@@ -135,43 +135,70 @@ export function createSmoke(sprite) {
     target.drawImage(layer, 0, 0, width, shore);
     target.restore();
   }
-  // 共用烟气的噪声纹理和临时画布。干冰雾在喷口短暂上涌，随后下沉并贴水扩散。
+
+  // 干冰脉冲持续约半秒。先从窄喷口冲出，失速后卷成团，下沉到水面再铺开。
   function mist(target, event, age, wind, line) {
-    const end = event.life - 2.85;
-    const h = shore * .16;
-    const base = h * .78;
+    const h = shore * .46;
+    const base = h * .84;
+    const radius = Math.min(width * .069, h * .24);
+    const fade = clamp((event.life - age) * 2);
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, width, h + 2);
-    for (let i = 0; i < event.colors.length; i++) {
-      const x = width * (.14 + i * .18);
-      const t = age - .19 * i;
-      for (let j = 0; j * .15 <= Math.min(t, end - .19 * i); j++) {
-        const lag = t - j * .15;
-        if (lag > 2.85) continue;
-        const p = lag / 2.85;
-        const strength = clamp(lag * 5) * (1 - p) ** 1.35;
-        const phase = event.phase + i * 9.4 + j * 3.74;
-        const sway = Math.sin(phase) * Math.min(width * .143, h * 2.4);
-        const cx = x + wind * lag * .86 + sway * p;
-        const cy = base - h * (.39 + .13 * Math.cos(phase)) * lag * 6 * Math.exp(-lag * 4.2)
-          + h * .052 * Math.cos(phase + 4 * lag);
-        const r = Math.min(width * .22, h * 2.74) * (.12 + p);
-        puff(i + j, cx, cy, r, strength * .63, h * (.21 + .11 * p) / r);
+    for (const pulse of event.pulses) {
+      const lag = age - pulse.at;
+      if (lag < 0 || lag > 3.05) continue;
+      const x = width * pulse.x;
+      for (let j = 0; j <= 18; j++) {
+        const t = lag - j * .028;
+        if (t <= 0 || t >= 2.54) continue;
+        const phase = event.phase + x * .1 + j * 2.37;
+        const u = t / .37;
+        const lift = h * .54 * pulse.power * (1 - j * .017) * u * Math.exp(1 - u);
+        const spread = clamp(t * 1.45);
+        const drift = wind * t * .83 + radius * Math.sin(phase + t * 2.8) * spread * (.49 + .57 * t);
+        const cx = x + pulse.tilt * lift + drift;
+        const cy = base - lift + spread * h * .035 * Math.cos(phase + t * 5);
+        const r = radius * (.16 + .78 * spread + .43 * t);
+        const ry = h * (.093 + .092 * spread) / (1 + t * t * 1.58);
+        const alpha = .61 * clamp(t * 28) * (1 - t / 2.54) ** 1.28;
+        puff(j, cx, cy, r, alpha, ry / r);
+        if (j % 3 === 0 && t > .42) {
+          const roll = clamp((t - .42) * 1.47);
+          const reach = radius * roll * (1.3 + t);
+          puff(j + 1, x + wind * t + Math.sin(phase) * reach, base - h * .024,
+            r * 1.32, alpha * roll * 1.48, h * .082 / r);
+        }
       }
     }
+    // 白雾上缘保持冷白，水面灯光只染亮下半截。
     ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = '#bcd7e6';
-    ctx.globalAlpha = .74;
+    ctx.fillStyle = '#def4ff';
+    ctx.globalAlpha = .93;
     ctx.fillRect(0, 0, width, h);
-    for (let i = 0; i < event.colors.length; i++) {
-      ctx.globalAlpha = .76 + .13 * Math.sin(age * 2.16 + i * 1.15);
-      ctx.drawImage(sprite(event.colors[i], true), width * (i * .18 - .019), 0, width * .318, h * 1.52);
+    for (const { x, color } of event.outlets) {
+      ctx.globalAlpha = .69;
+      ctx.drawImage(sprite(color, true), width * x - radius * 2.5, base - h * .58, radius * 5, h * 1.16);
     }
     target.save();
     target.globalCompositeOperation = 'source-over';
-    target.globalAlpha = .84;
+    target.globalAlpha = .86 * fade;
     target.drawImage(layer, 0, 0, layer.width, layer.height * h / shore, 0, line - base, width, h);
+
+    // 喷口处短而亮的雾芯随阀门开启向上延展。
+    target.globalCompositeOperation = 'lighter';
+    for (const { x, at, tilt, power } of event.pulses) {
+      const t = age - at;
+      if (t <= 0 || t >= .64) continue;
+      const length = h * .21 * power * clamp(t * 10);
+      target.globalAlpha = .81 * clamp(t * 25) * clamp((.64 - t) * 6);
+      target.save();
+      target.translate(x * width, line);
+      target.rotate(Math.atan(tilt));
+      target.drawImage(sprite('#b9eeff', true), -radius * .23, -length, radius * .46, length * 1.15);
+      target.restore();
+    }
     target.restore();
   }
+
   return { draw, resize, mist };
 }
