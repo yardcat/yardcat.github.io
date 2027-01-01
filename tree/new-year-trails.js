@@ -1,5 +1,6 @@
 import { GRAVITY, travel } from './new-year-flight.js?v=1.0.0';
-import { createSpecials } from './new-year-specials.js?v=1.3.0';
+import { createSpecials, prepareRain } from './new-year-specials.js?v=1.4.0';
+export { prepareRain };
 
 const TAU = 2 * Math.PI;
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -161,7 +162,7 @@ function makeJets(kind, colors) {
 }
 
 export function createTrails(options) {
-  const { width, height, shore, scale, wind, light, glint, detail } = options;
+  const { width, height, shore, scale, wind, light, glint } = options;
   const specials = createSpecials(options);
   const gravity = height * GRAVITY;
   const focal = Math.max(1, height * 2.9);
@@ -222,11 +223,8 @@ export function createTrails(options) {
       const lag = age - s.born - point.born;
       if (lag < 0 || lag >= s.tail || !point.fade) continue;
       const heat = 1 - lag / s.tail;
-      // 先省掉远离星头的暗点，保留爆点、每条主轨迹与整段尾迹的长度。
-      const sparse = detail.level && heat < (detail.level === 1 ? .45 : .78);
-      if (sparse && (j + Math.floor(s.phase * 9)) % 2) continue;
       const flicker = .65 + .35 * Math.sin(point.phase + lag * 16);
-      const opacity = strength * heat * flicker * point.fade * (sparse ? 1.5 : 1);
+      const opacity = strength * heat * flicker * point.fade;
       if (opacity < .012) continue;
       const lost = lag - travel(lag, 4.8);
       const py = point.y + gravity / 4.8 * lost + point.vy * size * lag;

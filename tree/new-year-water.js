@@ -55,7 +55,7 @@ export function createWaterPlayer(fountains) {
   // 趁两段水景之间提前下载压缩文件。解码后的大图最多同时留两张。
   function load(sheet) {
     sheet.controller = new AbortController();
-    const url = new URL('./yard-art/fireworks/water/' + sheet.path + '?v=2', import.meta.url);
+    const url = new URL('./yard-art/fireworks/water/' + sheet.path + '?v=3', import.meta.url);
     sheet.blob = fetch(url, { signal: sheet.controller.signal })
       .then(response => response.ok ? response.blob() : null).catch(() => null);
   }
@@ -79,10 +79,13 @@ export function createWaterPlayer(fountains) {
           URL.revokeObjectURL(url);
         }
       }
-      if (signal.aborted || image.width !== columns * width || image.height !== fps / columns * height) {
+      const tileHeight = image.height / (fps / columns);
+      if (signal.aborted || image.width !== columns * width || !Number.isInteger(tileHeight)
+        || tileHeight < 8 || tileHeight > height) {
         image.close?.();
         return;
       }
+      sheet.tileHeight = tileHeight;
       sheet.image = image;
     } catch { /* 解码失败时由实时水景接管。 */ }
   }
@@ -109,14 +112,15 @@ export function createWaterPlayer(fountains) {
     // 主画布使用加色混合，流畅时按播放时间插值，忙时只取一帧。
     const following = frame + 1 < fps ? current : next?.start === current.end ? next : null;
     const blend = !level && following?.image ? position - frame : 0;
-    const top = waterline - line * scale;
+    const bottom = waterline + (height - line) * scale;
     for (let i = 0; i <= (blend > .01 ? 1 : 0); i++) {
+      const { image, tileHeight } = i ? following : current;
       const index = (frame + i) % fps;
       const x = index % columns * width;
-      const y = Math.floor(index / columns) * height;
+      const y = Math.floor(index / columns) * tileHeight;
       ctx.globalAlpha = i ? blend : 1 - blend;
-      ctx.drawImage(i ? following.image : current.image, x + .5, y + .5, width - 1, height - 1,
-        0, top, w, height * scale);
+      ctx.drawImage(image, x + .5, y + .5, width - 1, tileHeight - 1,
+        0, bottom - tileHeight * scale, w, tileHeight * scale);
     }
     ctx.globalAlpha = 1;
     return true;

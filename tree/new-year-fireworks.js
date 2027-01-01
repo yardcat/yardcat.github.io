@@ -1,10 +1,12 @@
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 import { shashaImage } from './shasha-art.js?v=1.2.0';
-import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.7.0';
+import { createTrails, prepareRain, TRAIL_LIFE } from './new-year-trails.js?v=1.8.0';
+import { createParticleLayer } from './new-year-particles.js?v=1.0.0';
+import { createReflection } from './new-year-reflection.js?v=1.0.0';
 import { flightTime, liftPoint, travel } from './new-year-flight.js?v=1.0.0';
 import { createFireworkSound } from './new-year-sound.js?v=1.4.0';
-import { createSmoke } from './new-year-smoke.js?v=1.5.0';
-import { makeWater, createWaterPlayer } from './new-year-water.js?v=1.0.1';
+import { createSmoke } from './new-year-smoke.js?v=1.6.0';
+import { makeWater, createWaterPlayer } from './new-year-water.js?v=1.1.0';
 
 const TAU = Math.PI * 2;
 const DURATION = 90;
@@ -261,7 +263,7 @@ export function createNewYearShow({
   const ctx = canvas.getContext('2d');
   const frames = createFrameClock(60);
   // 统计实际画出的帧。持续拥堵才减少次要采样，连续流畅几秒后逐级恢复。
-  const detail = { level: 0 };
+  const detail = { mobile: false, level: 0 };
   let pressure = 0, windowTime = 0, painted = 0, smoothWindows = 0;
   function trackFrames(dt) {
     if (dt <= 0) return;
@@ -285,9 +287,8 @@ export function createNewYearShow({
   const watchers = scene.querySelector('.new-year-watchers');
   const field = scene.querySelector('#new-year-field');
   const lawn = field.getContext('2d');
-  const mirror = document.createElement('canvas');
-  const reflection = mirror.getContext('2d');
-  if (!ctx || !lawn || !reflection) throw new Error('无法创建烟花画布');
+  const reflection = createReflection(canvas, standalone);
+  if (!ctx || !lawn) throw new Error('无法创建烟花画布');
   let outfit;
   const stars = Array.from({ length: 170 }, () => ({
     x: Math.random(), y: rand(.01, .5), phase: rand(0, TAU), size: rand(.45, 1.45),
@@ -299,6 +300,9 @@ export function createNewYearShow({
   }
   let width, height, scale, stacked, program, trails;
   let previousFirst, waterPlayer;
+  let particles, preparingRain;
+  let batching = false;
+  let previousTime = -1;
   let elapsed = 0;
   let frameId = 0;
   let playing = false;
@@ -343,6 +347,7 @@ export function createNewYearShow({
 
   function light(x, y, r, color, alpha, haze = false, ry = r) {
     if (alpha < .012 || x + r <= 0 || x - r >= width || y + ry <= 0 || y - ry >= height) return;
+    if (batching) return particles.add(x, y, r, color, Math.min(1, alpha), haze, ry);
     ctx.globalAlpha = Math.min(1, alpha);
     ctx.drawImage(sprite(color, haze), x - r, y - ry, 2 * r, 2 * ry);
   }
@@ -492,54 +497,6 @@ export function createNewYearShow({
     }
   }
 
-  // 倒影先取水面以上的实景，再按局部波面的倾斜量取样。近处波峰更宽，反光也更散。
-  let mirrorSample = -Infinity;
-  function drawMirror(time) {
-    if (!standalone && time < .94) return;
-    // 水波每帧推进。负载高时复用最近一次天空取样，避免反复缩放整张主画布。
-    const level = detail.level;
-    if (!level || time - mirrorSample >= (level === 1 ? .032 : .048)) {
-      reflection.drawImage(canvas, 0, 0, canvas.width, canvas.height * SHORE,
-        0, 0, mirror.width, mirror.height);
-      mirrorSample = time;
-    }
-    const top = height * SHORE;
-    const depth = waterDepth();
-    const rows = Math.ceil(mirror.height * (level === 2 ? .58 : level === 1 ? .8 : 1));
-    const stripe = depth / rows;
-    const pieces = standalone ? Math.min(8 - 2 * level, Math.ceil(width / 176) + 2) : 2;
-    const ratio = mirror.width / width;
-    const fade = standalone ? 1 : ease(clamp((Math.min(time, DURATION - time) - .94) * 3));
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, top, width, depth);
-    ctx.clip();
-    for (let i = 0; i < rows; i++) {
-      const p = (i + .5) / rows;
-      const v = ((i + .5) * mirror.height / rows - .5) * (2 - .66 * p);
-      const y = top + i * stripe;
-      const horizon = (mirror.height - 1) * (1 - p * (standalone ? depth / top : 1));
-      const strength = fade * (standalone ? .49 - .22 * p : .57 * clamp((1 - p) * 7));
-      let start = 0;
-      for (let j = 0; j < pieces; j++) {
-        const end = j === pieces - 1 ? width
-          : width * (j + 1 + .31 * Math.sin(i * 7.23 + j * 11.31)) / pieces;
-        const q = (start + end) / (2 * width);
-        const a = Math.sin(1.17 * v + q * 17 - time * 2.23);
-        const b = Math.sin(.37 * v - q * 9 + time * 1.67);
-        const c = Math.sin(4.91 * v + q * 36 + time * 3.14);
-        const dy = (a + .68 * b + .38 * c) * (1.3 + p * mirror.height * .042);
-        const dx = (b + c * .46) * scale * (1.6 + 11 * p);
-        const source = Math.max(0, Math.min(mirror.height - 1, horizon + dy));
-        ctx.globalAlpha = strength * (.82 + .31 * c + .26 * a);
-        ctx.drawImage(mirror, (start + dx) * ratio, source, (end - start) * ratio, 1,
-          start, y, end - start + .15, stripe + .2);
-        start = end;
-      }
-    }
-    ctx.restore();
-  }
-
   // 斜对着爆点的细小波面反出狭长的光斑，波峰移动时各自明灭。
   function highlights(time, lamp, intensity) {
     const top = height * SHORE;
@@ -596,7 +553,9 @@ export function createNewYearShow({
     if (!width || !height) return;
     const water = program.fountains.find(event => event.kind === 'water'
       && time >= event.at && time < event.at + event.life);
-    detail.level = water ? pressure : 0;
+    detail.level = pressure;
+    let flash = program.greeting.some(([at]) => at > previousTime && at <= time);
+    batching = particles?.begin() ?? false;
     ctx.clearRect(0, 0, width, height);
     lights.length = 0;
     ctx.save();
@@ -621,11 +580,25 @@ export function createNewYearShow({
       }
       const { x, y, launchX } = shell.position;
       rocket(age, shell.flight, launchX, x, y);
+      if (age >= 0 && shell.at > previousTime) flash = true;
       if (age >= 0) trails.burst(shell, age, emit);
     }
     drawGreeting(time);
+    // 文字底稿和粒子都使用加色混合。整批光点先合入天空，随后再叠烟层和山体遮罩。
+    if (batching) {
+      batching = false;
+      let complete;
+      try { complete = particles.composite(ctx); } catch { complete = false; }
+      if (!complete) {
+        // 显存不足或驱动拒绝合成时，用同一批星体在当前时刻重画，不重排节目。
+        ctx.restore();
+        particles = null;
+        return draw(time);
+      }
+    }
+    previousTime = time;
     const greetingLight = clamp((time - WISH.at) * 2) * clamp(SCATTER_AT + 1 - time);
-    smoke.draw(ctx, time, program, lights, .91 - .45 * greetingLight);
+    smoke.draw(ctx, time, program, lights, .91 - .45 * greetingLight, detail, flash);
 
     // 对岸山体在烟花前方，先遮去被山脊挡住的光，再把可见的夜空映进水里。
     if (shoreMask?.width) {
@@ -637,7 +610,8 @@ export function createNewYearShow({
     // 水柱在远山前，先画进倒影取样，再把低雾和水花覆在水面上。
     const baked = waterPlayer?.draw(ctx, time, width, height, waterline(), detail.level);
     if (water) trails.water(water, time - water.at, emit, baked);
-    drawMirror(time);
+    const fade = standalone ? 1 : ease(clamp((Math.min(time, DURATION - time) - .94) * 3));
+    reflection.draw(ctx, time, detail, flash, fade);
     if (water && !baked) {
       smoke.mist(ctx, water, time - water.at, program.breeze, waterline(), detail.level);
       trails.splashes(ctx);
@@ -669,15 +643,13 @@ export function createNewYearShow({
     ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
-    // 水纹需要横向细节，草地只需低分辨率的柔光。
-    mirror.width = Math.min(960, Math.ceil(width * 1.25));
-    mirror.height = standalone ? Math.min(188, Math.ceil(height * .235)) : Math.min(84, Math.max(24, Math.ceil(height * .088)));
-    reflection.globalCompositeOperation = 'copy';
-    mirrorSample = -Infinity;
+    const skyPixels = Math.ceil(canvas.height * SHORE);
+    particles?.resize(width, height * skyPixels / canvas.height, canvas.width, skyPixels);
+    reflection.resize(width, height, height * SHORE, waterDepth(), scale);
     field.width = Math.min(640, Math.ceil(scene.clientWidth * .5));
     field.height = Math.min(160, Math.ceil(height * .18));
     lawn.globalCompositeOperation = 'lighter';
-    smoke.resize(width, height * SHORE);
+    smoke.resize(width, height * SHORE, detail.mobile);
     program.breeze = program.wind * Math.min(width, height);
     // 爆点与烟雾共用屏幕坐标。祝福出现时两侧各留一条独立花道。
     for (const shell of program.shells) {
@@ -706,13 +678,17 @@ export function createNewYearShow({
     if (!standalone) scene.style.translate = '';
     canvas.hidden = true;
     canvas.width = canvas.height = 1;
-    mirror.width = mirror.height = field.width = field.height = 1;
+    reflection.release();
+    smoke.resize(1, 1);
+    field.width = field.height = 1;
     greeting.textContent = '';
     if (document.activeElement === skip || document.activeElement === sound) menu.focus({ preventScroll: true });
     audio.stop();
     skip.hidden = true;
     program = null;
     trails = null;
+    preparingRain = null;
+    particles?.resize(1, 1, 1, 1);
     waterPlayer?.dispose();
     waterPlayer = null;
     if (!watchers?.firstChild || !portrait) outfit = undefined;
@@ -734,6 +710,10 @@ export function createNewYearShow({
       if (!standalone) scene.style.translate = '0 ' + SKY_LIFT * 100 * ease(clamp((amount - .43) / .57)) + '%';
     }
     draw(elapsed);
+    // 压轴开始前分散计算，暂停、跳过时无需保留后台任务。
+    if (preparingRain && width && elapsed > 30 && prepareRain(preparingRain, width, 1)) {
+      preparingRain = null;
+    }
   }
 
   function syncPause() {
@@ -760,7 +740,13 @@ export function createNewYearShow({
     still = reducedMotion.matches && !replay;
     pressure = windowTime = painted = smoothWindows = 0;
     const mobile = !still && matchMedia('(pointer: coarse), (max-width: 760px)').matches;
+    detail.mobile = mobile;
+    previousTime = -1;
     program = score(standalone, previousFirst, mobile);
+    preparingRain = program.fountains.find(event => event.kind === 'waterfall');
+    if (!still && particles === undefined) {
+      try { particles = createParticleLayer(sprite); } catch { particles = null; }
+    }
     if (mobile) waterPlayer = createWaterPlayer(program.fountains);
     previousFirst = program.first;
     if (!still) audio.start(program, replay);

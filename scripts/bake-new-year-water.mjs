@@ -43,6 +43,33 @@ smoke.resize(width, shore);
 const effects = createSpecials({ width, height: sceneHeight, shore, waterline, waterDepth: waterline - shore,
   scale: width / 420, wind, light, detail: { level: 0 } });
 
+// 同一秒的所有帧只裁掉共同的透明上边缘。底边始终不变，播放器可从图高还原原点。
+async function packSheet() {
+  const stride = sheet.width * 4;
+  const rows = fps / columns;
+  const { data } = tiles.getImageData(0, 0, sheet.width, sheet.height);
+  let top = height;
+  for (let row = 0; row < rows; row++) {
+    const start = row * height * stride;
+    for (let i = 3; i < top * stride; i += 4) {
+      if (!data[start + i]) continue;
+      top = Math.floor(i / stride);
+      break;
+    }
+  }
+  const crop = Math.max(0, Math.floor((top - 2) / 8) * 8);
+  const bytes = (height - crop) * stride;
+  if (crop) {
+    for (let row = 0; row < rows; row++) {
+      const src = (row * height + crop) * stride;
+      data.copyWithin(row * bytes, src, src + bytes);
+    }
+  }
+  return sharp(data.subarray(0, rows * bytes), {
+    raw: { width: sheet.width, height: rows * (height - crop), channels: 4 },
+  }).webp({ quality: 62, alphaQuality: 28, effort: 6 }).toBuffer();
+}
+
 for (const style of Object.keys(WATER)) {
   const event = makeWater(0, style, true);
   for (let i = 0; i < event.life; i++) {
@@ -61,10 +88,7 @@ for (const style of Object.keys(WATER)) {
         frame % columns * width, Math.floor(frame / columns) * height, width, height);
     }
     // 保留透明边缘，压缩水雾中密集的半透明噪点。手机端直接解码，无需逐帧抠色。
-    const pixels = tiles.getImageData(0, 0, sheet.width, sheet.height);
-    const data = await sharp(pixels.data, {
-      raw: { width: sheet.width, height: sheet.height, channels: 4 },
-    }).webp({ quality: 68, alphaQuality: 30, effort: 5 }).toBuffer();
+    const data = await packSheet();
     await writeFile(new URL(style + '-' + i + '.webp', output), data);
     console.log(style, i, Math.round(data.length / 1024), 'KiB');
   }

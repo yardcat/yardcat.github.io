@@ -38,24 +38,30 @@ export function createSmoke(sprite) {
   const puffs = Array.from({ length: 3 }, makePuff);
   const layer = document.createElement('canvas');
   const ctx = layer.getContext('2d');
-  let width, shore;
-  function resize(w, h) {
+  // 独立保存烟团密度。烟团缓慢扩散，照在上面的光仍随烟花逐帧变化。
+  const lit = document.createElement('canvas');
+  const tint = lit.getContext('2d');
+  let width, shore, nextDensity;
+  function resize(w, h, mobile = false) {
     width = w;
     shore = h;
-    const ratio = Math.min(.8, 680 / w, 440 / h);
-    layer.width = Math.ceil(w * ratio);
-    layer.height = Math.ceil(h * ratio);
-    ctx.setTransform(layer.width / w, 0, 0, layer.height / h, 0, 0);
+    nextDensity = 0;
+    const ratio = mobile ? Math.min(.68, 540 / w, 360 / h) : Math.min(.8, 680 / w, 440 / h);
+    layer.width = lit.width = Math.ceil(w * ratio);
+    layer.height = lit.height = Math.ceil(h * ratio);
+    for (const brush of [ctx, tint]) {
+      brush.setTransform(layer.width / w, 0, 0, layer.height / h, 0, 0);
+    }
   }
 
-  function puff(i, x, y, r, alpha, aspect = .82) {
+  function puff(i, x, y, r, alpha, aspect = .82, brush = ctx) {
     if (alpha < .008 || r < .5) return;
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(puffs[i % puffs.length], x - r, y - r * aspect, 2 * r, 2 * r * aspect);
+    brush.globalAlpha = alpha;
+    brush.drawImage(puffs[i % puffs.length], x - r, y - r * aspect, 2 * r, 2 * r * aspect);
   }
 
   const rocket = {};
-  function draw(target, time, program, lights, opacity) {
+  function density(time, program, lights) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, width, shore);
     const wind = program.breeze;
@@ -118,27 +124,40 @@ export function createSmoke(sprite) {
       const origins = kind === 'fan' ? [.234, .766] : kind === 'harbor' ? [.16, .5, .84] : kind === 'plumes' ? [.405, .595] : [.5];
       for (const base of origins) bank(age, base, kind === 'fan' ? 1.1 : 2.45);
     }
+  }
 
+  function draw(target, time, program, lights, opacity, detail, flash) {
+    if (flash || time + .001 >= nextDensity) {
+      density(time, program, lights);
+      const fps = detail.level === 2 ? 20 : detail.level ? 24 : detail.mobile ? 30 : 60;
+      const step = 1 / fps;
+      nextDensity = (flash || time - nextDensity >= step ? time : nextDensity) + step;
+    }
     // 未受光的烟会遮暗身后的火星，迎光面由周围仍在燃烧的星群染色。
     target.save();
     target.globalCompositeOperation = 'source-over';
     target.globalAlpha = .31 * opacity;
     target.drawImage(layer, 0, 0, width, shore);
-    ctx.globalCompositeOperation = 'source-atop';
+    tint.globalAlpha = 1;
+    tint.globalCompositeOperation = 'copy';
+    tint.drawImage(layer, 0, 0, width, shore);
+    tint.globalCompositeOperation = 'source-atop';
     for (const { x, y, r, color, strength } of lights) {
       const span = r * 1.24;
-      ctx.globalAlpha = 1 - Math.exp(-strength * 1.38);
-      ctx.drawImage(sprite(color, true), x - span, y - span, 2 * span, 2 * span);
+      tint.globalAlpha = 1 - Math.exp(-strength * 1.38);
+      tint.drawImage(sprite(color, true), x - span, y - span, 2 * span, 2 * span);
     }
     target.globalCompositeOperation = 'lighter';
     target.globalAlpha = .62 * opacity;
-    target.drawImage(layer, 0, 0, width, shore);
+    target.drawImage(lit, 0, 0, width, shore);
     target.restore();
   }
 
   // 干冰脉冲持续约半秒。先从窄喷口冲出，失速后卷成团，下沉到水面再铺开。
   function mist(target, event, age, wind, line, level = 0) {
     if (!event.pulses.some(pulse => age >= pulse.at && age - pulse.at <= 3.05)) return;
+    // 复用已经合入天空的着色缓冲区，不改动下一帧还要用的烟团密度。
+    const ctx = tint;
     const step = level ? 2 : 1;
     const h = shore * .46;
     const base = h * .84;
@@ -163,12 +182,12 @@ export function createSmoke(sprite) {
         const r = radius * (.16 + .78 * spread + .43 * t);
         const ry = h * (.093 + .092 * spread) / (1 + t * t * 1.58);
         const alpha = (level ? .89 : .61) * clamp(t * 28) * (1 - t / 2.54) ** 1.28;
-        puff(j, cx, cy, r, alpha, ry / r);
+        puff(j, cx, cy, r, alpha, ry / r, ctx);
         if (j % 3 === 0 && t > .42) {
           const roll = clamp((t - .42) * 1.47);
           const reach = radius * roll * (1.3 + t);
           puff(j + 1, x + wind * t + Math.sin(phase) * reach, base - h * .024,
-            r * 1.32, alpha * roll * 1.48, h * .082 / r);
+            r * 1.32, alpha * roll * 1.48, h * .082 / r, ctx);
         }
       }
     }
@@ -184,7 +203,7 @@ export function createSmoke(sprite) {
     target.save();
     target.globalCompositeOperation = 'source-over';
     target.globalAlpha = .86 * fade;
-    target.drawImage(layer, 0, 0, layer.width, layer.height * h / shore, 0, line - base, width, h);
+    target.drawImage(lit, 0, 0, lit.width, lit.height * h / shore, 0, line - base, width, h);
 
     // 喷口处短而亮的雾芯随阀门开启向上延展。
     target.globalCompositeOperation = 'lighter';

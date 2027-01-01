@@ -4,10 +4,32 @@ const TAU = Math.PI * 2;
 const clamp = t => Math.max(0, Math.min(1, t));
 const rand = (a, b) => a + (b - a) * Math.random();
 
-// 在画幅外也布几束，起风后两边仍有落金。每束里的星点独立点燃、闪烁和熄灭。
-function makeStreams(event, count) {
-  const streams = [];
-  for (let i = 0; i < count; i++) {
+// 提前按寿命采样摆动和风阻，用相对坐标保存，转屏无需重算。亮度仍按当前时刻精确闪烁。
+const STEPS = 64;
+function preparePaths(stream) {
+  const paths = new Float32Array(stream.drops.length * (STEPS + 1) * 2);
+  let base = 0;
+  for (const drop of stream.drops) {
+    drop.path = base;
+    drop.invFlight = 1 / drop.flight;
+    drop.fall = 1.03 - drop.start;
+    for (let j = 0; j <= STEPS; j++) {
+      const p = j / STEPS;
+      const t = drop.flight * p;
+      const sway = Math.sin(stream.phase + p * 5.4 + (t + drop.born) * .73) * .012;
+      paths[base++] = drop.offset + p * (stream.drift + drop.drift + sway);
+      paths[base++] = (t - travel(t, 1.25)) * (.48 + .14 * stream.layer);
+    }
+  }
+  stream.paths = paths;
+}
+
+// 每帧准备几束，避免压轴点火时集中分配。直接跳到压轴时一次补齐。
+export function prepareRain(event, width, batch = Infinity) {
+  const count = event.count ??= Math.min(236, Math.round(98 + width * .088));
+  const streams = event.streams ??= [];
+  const end = Math.min(count, streams.length + batch);
+  for (let i = streams.length; i < end; i++) {
     const u = 2.32 * ((i + rand(.08, .92)) / count - .5);
     const layer = i % 5 < 2 ? 0 : i % 5 === 4 ? 2 : 1;
     const delay = event.sweep * Math.min(1, Math.abs(u)) + rand(0, .38);
@@ -30,19 +52,20 @@ function makeStreams(event, count) {
         color: layer === 0 ? '#ffac39' : event.colors[Math.random() < .23 ? 2 : 1],
       });
     }
+    preparePaths(stream);
     streams.push(stream);
   }
-  return streams;
+  return streams.length === count;
 }
 
 export function createSpecials({ width, height, shore, scale, wind, light, glint, waterline, waterDepth, detail }) {
   function waterfall(event, age, emit) {
     // 以时间直接求位置，掉帧时雨幕也能在最后一秒前落完。
-    event.streams ??= makeStreams(event, Math.min(236, Math.round(98 + width * .088)));
+    if (!event.streams || event.streams.length < event.count) prepareRain(event, width);
     const fade = clamp((event.life - age) / 1.12);
     const drift = Math.min(width, shore);
     for (const stream of event.streams) {
-      const { u, layer, phase, delay, weight } = stream;
+      const { u, layer, phase, delay, weight, paths } = stream;
       if (age < delay) continue;
       const x = width * (.5 + u * .5);
       const size = scale * weight;
@@ -54,14 +77,18 @@ export function createSpecials({ width, height, shore, scale, wind, light, glint
       for (const drop of stream.drops) {
         const t = age - drop.born;
         if (t < 0) break;
-        const p = t / drop.flight;
+        const p = t * drop.invFlight;
         if (p >= 1) continue;
         const progress = p * (.56 + .44 * p);
-        const y = shore * (drop.start + (1.03 - drop.start) * progress);
+        const y = shore * (drop.start + drop.fall * progress);
         if (y < -8 || y > shore) continue;
-        const sway = Math.sin(phase + p * 5.4 + age * .73) * .012;
-        const dx = drop.offset + p * (stream.drift + drop.drift + sway);
-        const px = x + drift * dx + wind * (t - travel(t, 1.25)) * (.48 + .14 * layer);
+        const sample = p * STEPS;
+        const k = Math.min(STEPS - 1, Math.floor(sample));
+        const i = drop.path + k * 2;
+        const f = sample - k;
+        const dx = paths[i] + (paths[i + 2] - paths[i]) * f;
+        const windTime = paths[i + 1] + (paths[i + 3] - paths[i + 1]) * f;
+        const px = x + drift * dx + wind * windTime;
         if (px < -12 || px > width + 12) continue;
         const pulse = .5 + .5 * Math.cos(drop.seed + t * drop.rate);
         const alpha = fade * clamp(t * 3.5) * clamp((1 - p) * 9) * (.44 + .56 * pulse);
