@@ -1,9 +1,10 @@
 import { createFrameClock, isPaused } from './scene-motion.js?v=1.0.0';
 import { shashaImage } from './shasha-art.js?v=1.2.0';
-import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.6.0';
+import { createTrails, TRAIL_LIFE } from './new-year-trails.js?v=1.7.0';
 import { flightTime, liftPoint, travel } from './new-year-flight.js?v=1.0.0';
 import { createFireworkSound } from './new-year-sound.js?v=1.4.0';
-import { createSmoke } from './new-year-smoke.js?v=1.4.0';
+import { createSmoke } from './new-year-smoke.js?v=1.5.0';
+import { makeWater, createWaterPlayer } from './new-year-water.js?v=1.0.0';
 
 const TAU = Math.PI * 2;
 const DURATION = 90;
@@ -30,38 +31,14 @@ const ease = t => t * t * (3 - 2 * t);
 
 // 每次点燃重新编排中场，开场保留祝福，压轴固定为满天金雨。
 // 这一场里的音效、光照和烟气共用相同的事件，旋转手机也不重抽节目。
-function score(standalone, previousFirst) {
+function score(standalone, previousFirst, mobile) {
   const shells = [];
   const fountains = [];
   const palette = [JADE, BLUE, IRIS, ROSE, COBALT, BLOSSOM, AURORA];
   const warm = () => pick([GOLD, GOLD, GOLD, GOLD, SUNSET, SILVER]);
   const color = () => pick(palette);
   const jet = (at, kind, colors) => fountains.push({ at, kind, colors });
-  // 水景各随一段烟花，喷口位置、起喷顺序和干冰脉冲同时交给水柱、雾和声音。
-  function water(at, style, life, count) {
-    const palette = ['#26ddff', '#9d76ff', '#ff4aab', '#ffca51', '#32ffd4'];
-    const reverse = Math.random() < .5;
-    if (reverse) palette.reverse();
-    const offset = Math.floor(Math.random() * palette.length);
-    const pulses = [];
-    const outlets = Array.from({ length: count }, (_, index) => {
-      const u = index / (count - 1);
-      const side = u * 2 - 1;
-      const order = reverse ? 1 - u : u;
-      const delay = style === 'wave' ? order * 1.17 : style === 'arch' ? .58 * (1 - Math.abs(side))
-        : style === 'cross' ? index % 2 * .37 : .65 * Math.abs(side);
-      const x = .115 + .77 * u;
-      const color = palette[(index + offset) % palette.length];
-      const hits = style === 'cross'
-        ? [delay, 3.42 + .54 * order, 7.27 + .31 * Math.abs(side)]
-        : [delay, life * .48 + .51 * (1 - order)];
-      for (const hit of hits) {
-        pulses.push({ at: hit, x, color, power: rand(.78, 1.06), tilt: side * .35 + rand(-.16, .16) });
-      }
-      return { x, side, order, color, delay, index };
-    });
-    fountains.push({ at, kind: 'water', style, life, outlets, pulses, phase: rand(0, TAU) });
-  }
+  const water = (at, style) => fountains.push(makeWater(at, style, mobile));
   function shell(at, x, y, size, shape, colors, flank = false) {
     const flight = Math.min(at - .035, flightTime(SHORE - y));
     shells.push({ at, x, y, size, shape, colors, gold: colors === GOLD, flank, flight, life: TRAIL_LIFE[shape],
@@ -96,7 +73,7 @@ function score(standalone, previousFirst) {
 
   // 五个不同的段落不放回抽取。每种标志性的花型只在自己的段落出现。
   function crowns(at) {
-    water(at + .96, 'fan', 8.5, 5);
+    water(at + .96, 'fan');
     shell(at + .56, .5, .245, .282, 'brocade', GOLD);
     pair(at + rand(2.08, 2.54), .16, .335, .116, 'crackle', GOLD, warm());
     shell(at + 4.61, .5, .32, .162, 'ghost', pick([IRIS, BLOSSOM, JADE]));
@@ -104,13 +81,13 @@ function score(standalone, previousFirst) {
     shell(at + 9.29, .5, .174, .135, 'pistil', color());
   }
   function waterShow(at) {
-    water(at, 'cross', 11.2, 6);
+    water(at, 'cross');
     pair(at + 1.22, .235, .212, .143, 'peony', color(), GOLD);
     shell(at + 5.21, .5, .149, .135, 'bouquet', GOLD);
     pair(at + 8.49, .159, .238, .122, 'glitter', SILVER, GOLD);
   }
   function orbit(at) {
-    water(at + 1.72, 'sway', 8.85, 5);
+    water(at + 1.72, 'sway');
     const hue = pick([COBALT, IRIS, AURORA]);
     pair(at + .51, .26, .248, .215, 'saturn', hue, GOLD);
     shell(at + 2.87, .5, .26, .23, 'spinners', hue);
@@ -119,7 +96,7 @@ function score(standalone, previousFirst) {
     pair(at + 9.12, .281, .222, .186, 'peony', color(), GOLD);
   }
   function pursuit(at) {
-    water(at, 'wave', 7.28, 9);
+    water(at, 'wave');
     chase(at + .4);
     shell(at + 2.68, .5, .28, .264, 'pistil', GOLD);
     const direction = pick([-1, 1]);
@@ -133,7 +110,7 @@ function score(standalone, previousFirst) {
     shell(at + 8.87, .5, .202, .181, 'chrysanthemum', warm());
   }
   function plumes(at) {
-    water(at + 1.63, 'arch', 7.68, 7);
+    water(at + 1.63, 'arch');
     jet(at, 'plumes', SILVER);
     shell(at + 1.18, .5, .31, .215, 'palm', GOLD);
     pair(at + 3.89, .218, .23, .176, 'pistil', BLUE, SILVER);
@@ -165,7 +142,7 @@ function score(standalone, previousFirst) {
       .091, 'curtain', GOLD);
   }
   return {
-    first, shells, fountains, wind: pick([-1, 1]) * rand(.012, .022),
+    first, shells, fountains, wind: mobile ? .014 : pick([-1, 1]) * rand(.012, .022),
     greeting: standalone
       ? [[WISH.at, .5, flightTime(SHORE - .187)], [YEAR.at, .5, flightTime(SHORE - .387)]]
       : [[WISH.at, .35, flightTime(SHORE - .146)], [PORTRAIT_AT, .47, flightTime(SHORE - .32)],
@@ -260,7 +237,7 @@ function samplePortrait(image) {
   return { dots, rays };
 }
 
-function makeLight(color, haze) {
+export function makeLight(color, haze) {
   const sprite = document.createElement('canvas');
   sprite.width = sprite.height = haze ? 128 : 32;
   const r = sprite.width / 2;
@@ -283,6 +260,23 @@ export function createNewYearShow({
   const audio = createFireworkSound(getAudioContext, sound);
   const ctx = canvas.getContext('2d');
   const frames = createFrameClock(60);
+  // 统计实际画出的帧。持续拥堵才减少次要采样，连续流畅几秒后逐级恢复。
+  const detail = { level: 0 };
+  let pressure = 0, windowTime = 0, painted = 0, smoothWindows = 0;
+  function trackFrames(dt) {
+    if (dt <= 0) return;
+    windowTime += Math.min(dt, .12);
+    painted++;
+    if (windowTime < .55) return;
+    const fps = painted / windowTime;
+    smoothWindows = fps >= 55 ? smoothWindows + 1 : 0;
+    if (fps < 48) pressure = Math.min(2, pressure + 1);
+    if (smoothWindows >= 5) {
+      pressure = Math.max(0, pressure - 1);
+      smoothWindows = 0;
+    }
+    painted = windowTime = 0;
+  }
   const sprites = new Map();
   const smoke = createSmoke(sprite);
   const wish = makeWish({ ...WISH, text: wishText });
@@ -304,7 +298,7 @@ export function createNewYearShow({
     if (strength > .017) lights.push({ x, y, r, color, strength });
   }
   let width, height, scale, stacked, program, trails;
-  let previousFirst;
+  let previousFirst, waterPlayer;
   let elapsed = 0;
   let frameId = 0;
   let playing = false;
@@ -339,12 +333,16 @@ export function createNewYearShow({
 
   function sprite(color, haze) {
     const key = haze ? color + 'h' : color;
-    if (!sprites.has(key)) sprites.set(key, makeLight(color, haze));
-    return sprites.get(key);
+    let image = sprites.get(key);
+    if (!image) {
+      image = makeLight(color, haze);
+      sprites.set(key, image);
+    }
+    return image;
   }
 
   function light(x, y, r, color, alpha, haze = false, ry = r) {
-    if (alpha < .012) return;
+    if (alpha < .012 || x + r <= 0 || x - r >= width || y + ry <= 0 || y - ry >= height) return;
     ctx.globalAlpha = Math.min(1, alpha);
     ctx.drawImage(sprite(color, haze), x - r, y - ry, 2 * r, 2 * ry);
   }
@@ -495,15 +493,21 @@ export function createNewYearShow({
   }
 
   // 倒影先取水面以上的实景，再按局部波面的倾斜量取样。近处波峰更宽，反光也更散。
+  let mirrorSample = -Infinity;
   function drawMirror(time) {
     if (!standalone && time < .94) return;
-    reflection.drawImage(canvas, 0, 0, canvas.width, canvas.height * SHORE,
-      0, 0, mirror.width, mirror.height);
+    // 水波每帧推进。负载高时复用最近一次天空取样，避免反复缩放整张主画布。
+    const level = detail.level;
+    if (!level || time - mirrorSample >= (level === 1 ? .032 : .048)) {
+      reflection.drawImage(canvas, 0, 0, canvas.width, canvas.height * SHORE,
+        0, 0, mirror.width, mirror.height);
+      mirrorSample = time;
+    }
     const top = height * SHORE;
     const depth = waterDepth();
-    const rows = mirror.height;
+    const rows = Math.ceil(mirror.height * (level === 2 ? .58 : level === 1 ? .8 : 1));
     const stripe = depth / rows;
-    const pieces = standalone ? Math.min(8, Math.ceil(width / 176) + 2) : 2;
+    const pieces = standalone ? Math.min(8 - 2 * level, Math.ceil(width / 176) + 2) : 2;
     const ratio = mirror.width / width;
     const fade = standalone ? 1 : ease(clamp((Math.min(time, DURATION - time) - .94) * 3));
     ctx.save();
@@ -512,9 +516,9 @@ export function createNewYearShow({
     ctx.clip();
     for (let i = 0; i < rows; i++) {
       const p = (i + .5) / rows;
-      const v = i * (2 - .66 * p);
+      const v = ((i + .5) * mirror.height / rows - .5) * (2 - .66 * p);
       const y = top + i * stripe;
-      const horizon = (rows - 1) * (1 - p * (standalone ? depth / top : 1));
+      const horizon = (mirror.height - 1) * (1 - p * (standalone ? depth / top : 1));
       const strength = fade * (standalone ? .49 - .22 * p : .57 * clamp((1 - p) * 7));
       let start = 0;
       for (let j = 0; j < pieces; j++) {
@@ -524,9 +528,9 @@ export function createNewYearShow({
         const a = Math.sin(1.17 * v + q * 17 - time * 2.23);
         const b = Math.sin(.37 * v - q * 9 + time * 1.67);
         const c = Math.sin(4.91 * v + q * 36 + time * 3.14);
-        const dy = (a + .68 * b + .38 * c) * (1.3 + p * rows * .042);
+        const dy = (a + .68 * b + .38 * c) * (1.3 + p * mirror.height * .042);
         const dx = (b + c * .46) * scale * (1.6 + 11 * p);
-        const source = Math.max(0, Math.min(rows - 1, horizon + dy));
+        const source = Math.max(0, Math.min(mirror.height - 1, horizon + dy));
         ctx.globalAlpha = strength * (.82 + .31 * c + .26 * a);
         ctx.drawImage(mirror, (start + dx) * ratio, source, (end - start) * ratio, 1,
           start, y, end - start + .15, stripe + .2);
@@ -590,6 +594,9 @@ export function createNewYearShow({
 
   function draw(time) {
     if (!width || !height) return;
+    const water = program.fountains.find(event => event.kind === 'water'
+      && time >= event.at && time < event.at + event.life);
+    detail.level = water ? pressure : 0;
     ctx.clearRect(0, 0, width, height);
     lights.length = 0;
     ctx.save();
@@ -600,12 +607,10 @@ export function createNewYearShow({
       const alpha = .42 + .28 * Math.cos(time * 1.7 + star.phase);
       light(star.x * width, star.y * height, star.size * 1.6 * scale, '#b8d7ff', alpha);
     }
-    let water;
     for (const event of program.fountains) {
       const age = time - event.at;
-      if (age < 0 || age >= (event.life ?? 5.4)) continue;
-      if (event.kind === 'water') water = event;
-      else trails.fountain(event, age, emit);
+      if (event.kind === 'water' || age < 0 || age >= (event.life ?? 5.4)) continue;
+      trails.fountain(event, age, emit);
     }
     for (const shell of program.shells) {
       const age = time - shell.at;
@@ -630,10 +635,11 @@ export function createNewYearShow({
     }
     ctx.restore();
     // 水柱在远山前，先画进倒影取样，再把低雾和水花覆在水面上。
-    if (water) trails.water(water, time - water.at, emit);
+    const baked = waterPlayer?.draw(ctx, time, width, height, waterline(), detail.level);
+    if (water) trails.water(water, time - water.at, emit, baked);
     drawMirror(time);
-    if (water) {
-      smoke.mist(ctx, water, time - water.at, program.breeze, waterline());
+    if (water && !baked) {
+      smoke.mist(ctx, water, time - water.at, program.breeze, waterline(), detail.level);
       trails.splashes(ctx);
     }
     lightLandscape(time);
@@ -656,7 +662,8 @@ export function createNewYearShow({
     if (!standalone) sceneScroll.scrollLeft = (sceneScroll.scrollWidth - sceneScroll.clientWidth) / 2;
     stacked = width < height * .92;
     scale = Math.max(.8, Math.min(1.6, height / 465, width / 420));
-    const dpr = Math.min(2.5, Math.max(1.5, devicePixelRatio), Math.sqrt(2200000 / (width * height)));
+    const dpr = Math.min(waterPlayer ? 2 : 2.5, Math.max(1.5, devicePixelRatio),
+      Math.sqrt((waterPlayer ? 1500000 : 2200000) / (width * height)));
     canvas.width = Math.ceil(width * dpr);
     canvas.height = Math.ceil(height * dpr);
     ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
@@ -666,6 +673,7 @@ export function createNewYearShow({
     mirror.width = Math.min(960, Math.ceil(width * 1.25));
     mirror.height = standalone ? Math.min(188, Math.ceil(height * .235)) : Math.min(84, Math.max(24, Math.ceil(height * .088)));
     reflection.globalCompositeOperation = 'copy';
+    mirrorSample = -Infinity;
     field.width = Math.min(640, Math.ceil(scene.clientWidth * .5));
     field.height = Math.min(160, Math.ceil(height * .18));
     lawn.globalCompositeOperation = 'lighter';
@@ -682,7 +690,7 @@ export function createNewYearShow({
       shell.position = { x, y, radius, launchX };
     }
     trails = createTrails({ width, height, shore: height * SHORE, scale, wind: program.breeze,
-      light, glint, waterline: waterline(), waterDepth: waterDepth() });
+      light, glint, detail, waterline: waterline(), waterDepth: waterDepth() });
     draw(still ? 6.04 : elapsed);
   }
 
@@ -704,6 +712,9 @@ export function createNewYearShow({
     audio.stop();
     skip.hidden = true;
     program = null;
+    trails = null;
+    waterPlayer?.dispose();
+    waterPlayer = null;
     if (!watchers?.firstChild || !portrait) outfit = undefined;
   }
 
@@ -714,6 +725,7 @@ export function createNewYearShow({
     elapsed += dt;
     if (elapsed >= (still ? 8 : DURATION)) return stop();
     if (still) return;
+    trackFrames(dt);
     audio.tick(elapsed);
     if (elapsed < 1.25 || elapsed > DURATION - 1) {
       // 先暗下天空再抬高视角，白天也看不到原画顶边。
@@ -746,7 +758,10 @@ export function createNewYearShow({
     playing = true;
     // 减弱动态效果时自动开场只展示静态祝福，主动点燃才播放整场。
     still = reducedMotion.matches && !replay;
-    program = score(standalone, previousFirst);
+    pressure = windowTime = painted = smoothWindows = 0;
+    const mobile = !still && matchMedia('(pointer: coarse), (max-width: 760px)').matches;
+    program = score(standalone, previousFirst, mobile);
+    if (mobile) waterPlayer = createWaterPlayer(program.fountains);
     previousFirst = program.first;
     if (!still) audio.start(program, replay);
     elapsed = 0;

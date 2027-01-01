@@ -35,7 +35,7 @@ function makeStreams(event, count) {
   return streams;
 }
 
-export function createSpecials({ width, height, shore, scale, wind, light, glint, waterline, waterDepth }) {
+export function createSpecials({ width, height, shore, scale, wind, light, glint, waterline, waterDepth, detail }) {
   function waterfall(event, age, emit) {
     // 以时间直接求位置，掉帧时雨幕也能在最后一秒前落完。
     event.streams ??= makeStreams(event, Math.min(236, Math.round(98 + width * .088)));
@@ -92,98 +92,141 @@ export function createSpecials({ width, height, shore, scale, wind, light, glint
   }
 
   const impacts = [];
+  let impactCount = 0;
+  const streams = new WeakMap();
   const span = Math.min(width * .092, height * .17);
   const depth = shore + waterDepth - waterline;
   const gravity = height * 1.14;
 
-  // 每滴水只在离开喷口时取一次水压和角度。落点也沿同一条抛物线求出。
-  function water(event, age, emit) {
-    impacts.length = 0;
-    const { style, outlets, phase, life } = event;
-    const end = life - 1.56;
-    const arms = style === 'fan' ? 2 : 1;
+  // 实时绘制的水柱也只在每滴水离开喷口时求一次初速。
+  function launch(drop, event, outlet, j, arm, step, spacing) {
+    const { phase, style } = event;
+    const { side, index, delay, order } = outlet;
+    const outer = Math.abs(arm);
+    const born = j * step;
+    const seed = 7.47 * j + phase + index * 1.15 + arm * 2.49;
+    const pressure = clamp((born - delay - .09) * 2.5) * clamp((event.life - 1.56 - born) * 1.85);
+    drop.j = j;
+    if (pressure < .04) {
+      drop.flight = 0;
+      return;
+    }
+    const beat = Math.sin(born * 2.36 + phase);
+    let rise, range;
+    if (style === 'fan') {
+      // 从中央高柱向两翼逐层压低，扇面随水压开合。
+      rise = (.218 + .043 * beat) * (1 - outer * .31);
+      range = spacing * arm * (.22 - .042 * beat);
+    } else if (style === 'cross') {
+      const direction = index % 2 ? -1 : 1;
+      rise = (.193 + .047 * Math.sin(2.17 * born + index + phase)) * (1 - outer * .21);
+      range = spacing * direction * (1.06 + arm * .19 + .12 * beat);
+    } else if (style === 'sway') {
+      const swing = Math.sin(born * 1.96 + order * 4.1 + phase);
+      rise = (.247 - .073 * swing ** 2) * (1 - outer * .32);
+      range = spacing * (.44 * swing + arm * .105);
+    } else if (style === 'wave') {
+      const crest = .5 + .5 * Math.cos((born - order * 1.17) * 3.64);
+      rise = (.058 + .224 * crest ** 2) * (1 - outer * .38);
+      range = spacing * (.19 * arm + .08 * beat);
+    } else {
+      // 高低三层水拱由两岸向中间合拢。
+      rise = (.095 + .16 * Math.abs(side) + .027 * beat) * (1 - outer * .24);
+      range = width * (-side * (.328 + .029 * beat) + .028 * arm);
+    }
+    const top = height * rise * pressure ** 2 * (1 + .041 * Math.sin(seed * 9.6));
+    drop.flight = Math.sqrt(8 * top / gravity);
+    drop.vx = (range * pressure + span * .065 * Math.cos(seed * 4.3)) / drop.flight;
+    drop.seed = seed;
+    drop.bright = .64 + .36 * Math.cos(seed * 3.1);
+    drop.dx = 10 * scale * Math.sin(seed * 6);
+    drop.dy = 10 * scale * Math.abs(Math.cos(seed * 2));
+    drop.splash = (j + arm * 3) % (outer ? 19 : 12) === 0 ? Math.sqrt(top / (height * .29)) : 0;
+  }
+
+  function jets(event, age, outlet, base, fade, spacing) {
+    const { delay, color } = outlet;
+    const arms = event.style === 'fan' ? 2 : 1;
+    const end = event.life - 1.56;
+    const level = detail.level;
+    let high = 0;
+    let pools = streams.get(outlet);
+    if (!pools) {
+      pools = [];
+      streams.set(outlet, pools);
+    }
+    for (let arm = -arms; arm <= arms; arm++) {
+      const outer = Math.abs(arm);
+      const step = outer ? .016 : .011;
+      const size = scale * (outer ? 1.38 : 1.94);
+      const last = Math.floor(Math.min(age, end) / step);
+      const first = Math.ceil(Math.max(delay + .09, age - 2.22) / step);
+      // 只保留飞行和落水期间的水滴。按发射编号采样，帧率变化时水滴不会来回跳动。
+      const pool = pools[arm + arms] ??= new Array(Math.ceil(2.22 / step) + 1);
+      const stride = level === 2 || (outer && level === 1) ? 2 : 1;
+      const exposure = step * (stride === 1 ? 1 : 1.68);
+      for (let j = last - last % stride; j >= first; j -= stride) {
+        const drop = pool[j % pool.length] ??= {};
+        if (drop.j !== j) launch(drop, event, outlet, j, arm, step, spacing);
+        const { flight, vx } = drop;
+        const t = age - j * step;
+        const after = t - flight;
+        if (!flight || after >= .61) continue;
+        if (after >= 0) {
+          if (drop.splash) {
+            const hit = impacts[impactCount++] ??= {};
+            hit.px = base + flight * (vx + wind * flight * .42);
+            hit.color = color;
+            hit.after = after;
+            hit.seed = drop.seed;
+            hit.power = fade * drop.splash;
+          }
+          continue;
+        }
+        const px = base + t * (vx + wind * t * .42);
+        const altitude = .5 * gravity * t * (flight - t);
+        const py = waterline - altitude;
+        high = Math.max(high, altitude);
+        const bright = fade * drop.bright;
+        const streak = gravity * Math.abs(flight * .5 - t) * exposure;
+        const spread = Math.abs(vx) * exposure;
+        light(px, py, size * 1.68 + spread, color, (stride === 1 ? .46 : .68) * fade, false, size * 2 + streak);
+        if (level < 2 || !outer) {
+          light(px, py, size + spread * .45, '#ccf9ff', bright * .64, false, size + .63 * streak);
+        }
+        if (level < 2 && j % (level ? 6 : 3) === 0) {
+          light(px + drop.dx * t, py - drop.dy * t, size * 1.4, color, .73 * bright);
+        }
+      }
+    }
+    light(base, waterline - high * .22, span * .67, color, .29 * fade, true, high * .69 + scale * 4);
+    light(base, waterline, span * .69, color, .91 * fade, true, scale * 7);
+    return high;
+  }
+
+  function water(event, age, emit, baked = false) {
+    impactCount = 0;
+    const { outlets, phase, life } = event;
     const spacing = width * .77 / (outlets.length - 1);
-    for (const { x, side, index, delay, order, color } of outlets) {
-      const start = delay + .09;
+    for (const outlet of outlets) {
+      const { x, index, delay, color } = outlet;
       const fade = clamp((age - delay) * 4) * clamp((life - age) * 1.45);
       if (!fade) continue;
       const base = width * x;
       const angle = phase + index * 1.15;
-      let high = 0;
-      for (let arm = -arms; arm <= arms; arm++) {
-        const outer = Math.abs(arm);
-        const step = outer ? .016 : .011;
-        const last = Math.floor(Math.min(age, end) / step);
-        const first = Math.ceil(Math.max(start, age - 2.22) / step);
-        for (let j = last; j >= first; j--) {
-          const born = j * step;
-          const t = age - born;
-          const seed = 7.47 * j + angle + arm * 2.49;
-          const pressure = clamp((born - start) * 2.5) * clamp((end - born) * 1.85);
-          if (pressure < .04) continue;
-          const beat = Math.sin(born * 2.36 + phase);
-          let rise, range;
-          if (style === 'fan') {
-            // 从中央高柱向两翼逐层压低，扇面随水压开合。
-            rise = (.218 + .043 * beat) * (1 - outer * .31);
-            range = spacing * arm * (.22 - .042 * beat);
-          } else if (style === 'cross') {
-            const direction = index % 2 ? -1 : 1;
-            rise = (.193 + .047 * Math.sin(2.17 * born + index + phase)) * (1 - outer * .21);
-            range = spacing * direction * (1.06 + arm * .19 + .12 * beat);
-          } else if (style === 'sway') {
-            const swing = Math.sin(born * 1.96 + order * 4.1 + phase);
-            rise = (.247 - .073 * swing ** 2) * (1 - outer * .32);
-            range = spacing * (.44 * swing + arm * .105);
-          } else if (style === 'wave') {
-            const crest = .5 + .5 * Math.cos((born - order * 1.17) * 3.64);
-            rise = (.058 + .224 * crest ** 2) * (1 - outer * .38);
-            range = spacing * (.19 * arm + .08 * beat);
-          } else {
-            // 高低三层水拱由两岸向中间合拢。
-            rise = (.095 + .16 * Math.abs(side) + .027 * beat) * (1 - outer * .24);
-            range = width * (-side * (.328 + .029 * beat) + .028 * arm);
-          }
-          const top = height * rise * pressure ** 2 * (1 + .041 * Math.sin(seed * 9.6));
-          const flight = Math.sqrt(8 * top / gravity);
-          const after = t - flight;
-          if (after >= .61) continue;
-          const drift = range * pressure + span * .065 * Math.cos(seed * 4.3);
-          const px = base + drift * Math.min(1, t / flight) + wind * Math.min(t, flight) ** 2 * .42;
-          if (after >= 0) {
-            // 取一部分真实落点生成水花，同一滴水在低帧率下也只会激起一圈波纹。
-            if ((j + arm * 3) % (outer ? 19 : 12) === 0) {
-              impacts.push({ px, color, after, seed, power: fade * Math.sqrt(top / (height * .29)) });
-            }
-            continue;
-          }
-          const altitude = .5 * gravity * t * (flight - t);
-          const py = waterline - altitude;
-          high = Math.max(high, altitude);
-          const size = scale * (outer ? 1.38 : 1.94);
-          const bright = fade * (.64 + .36 * Math.cos(seed * 3.1));
-          const streak = gravity * Math.abs(flight * .5 - t) * step;
-          const spread = Math.abs(drift) / flight * step;
-          light(px, py, size * 1.68 + spread, color, .46 * fade, false, size * 2 + streak);
-          light(px, py, size + spread * .45, '#ccf9ff', bright * .64, false, size + .63 * streak);
-          if (j % 3 === 0) {
-            const drift = 10 * scale * t;
-            light(px + drift * Math.sin(seed * 6), py - drift * Math.abs(Math.cos(seed * 2)),
-              size * 1.4, color, .73 * bright);
-          }
-        }
-      }
-      light(base, waterline - high * .22, span * .67, color, .29 * fade, true, high * .69 + scale * 4);
-      light(base, waterline, span * .69, color, .91 * fade, true, scale * 7);
+      // 预绘时跳过水柱和落点，保留随页面河岸深度变化的倒影和环境光。
+      const high = baked ? height * .18 * fade : jets(event, age, outlet, base, fade, spacing);
+      if (depth <= 0) continue;
       emit(base, waterline - high * .23, span * 1.38, color, fade * .94);
       // 水下彩灯的倒影随波峰明灭，一直延伸到近岸。
-      for (let j = 1; j <= 42; j++) {
-        const p = j / 42;
+      const samples = 42 - detail.level * 10;
+      for (let j = 1; j <= samples; j++) {
+        const p = j / samples;
         const wave = Math.sin(age * 3.31 + j * 17.24 + angle);
         const ripple = Math.cos(j * 5.51 - age * 4.7);
         const dx = span * (wave + .44 * ripple) * (.12 + .48 * p);
         light(base + dx, waterline + depth * .86 * p, span * (.22 + p * .44), color,
-          fade * (.35 + .21 * ripple) * (1 - p), false, scale * (1.2 + p));
+          fade * (.35 + .21 * ripple) * (1 - p), false, scale * (1.2 + p) * (42 / samples));
       }
     }
   }
@@ -192,13 +235,14 @@ export function createSpecials({ width, height, shore, scale, wind, light, glint
   function splashes(ctx) {
     ctx.save();
     ctx.lineWidth = .82 * scale;
-    for (const { px, color, after, seed, power } of impacts) {
+    for (let n = 0; n < impactCount; n++) {
+      const { px, color, after, seed, power } = impacts[n];
       const fade = power * (1 - after / .61);
       if (fade < .025) continue;
       const y = waterline + scale * (1.6 + 1.6 * Math.sin(seed));
       const crown = Math.sin(seed * 2.4) > 0;
       light(px, y, scale * (8 + after * 23), color, .57 * fade, false, scale * 2.3);
-      for (let i = 0; i < (crown ? 7 : 4); i++) {
+      for (let i = 0; after < .39 && i < (crown ? 7 : 4); i += detail.level === 2 ? 2 : 1) {
         const phase = seed + i * 2.4;
         const flight = (.18 + .13 * power) * (.87 + .29 * Math.cos(phase));
         if (after >= flight) continue;
@@ -207,7 +251,7 @@ export function createSpecials({ width, height, shore, scale, wind, light, glint
         light(px + dx, y - dy, 1.56 * scale, i % 2 ? '#ecfdff' : color, .92 * fade);
       }
       ctx.strokeStyle = color;
-      for (let ring = 0; ring < (crown ? 2 : 1); ring++) {
+      for (let ring = 0; ring < (crown && !detail.level ? 2 : 1); ring++) {
         const t = after - ring * .115;
         if (t < 0) continue;
         const rx = scale * (2 + 27 * Math.sqrt(t)) * (.66 + .51 * power);

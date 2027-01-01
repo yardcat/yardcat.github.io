@@ -137,7 +137,9 @@ export function createSmoke(sprite) {
   }
 
   // 干冰脉冲持续约半秒。先从窄喷口冲出，失速后卷成团，下沉到水面再铺开。
-  function mist(target, event, age, wind, line) {
+  function mist(target, event, age, wind, line, level = 0) {
+    if (!event.pulses.some(pulse => age >= pulse.at && age - pulse.at <= 3.05)) return;
+    const step = level ? 2 : 1;
     const h = shore * .46;
     const base = h * .84;
     const radius = Math.min(width * .069, h * .24);
@@ -148,7 +150,7 @@ export function createSmoke(sprite) {
       const lag = age - pulse.at;
       if (lag < 0 || lag > 3.05) continue;
       const x = width * pulse.x;
-      for (let j = 0; j <= 18; j++) {
+      for (let j = 0; j <= 18; j += step) {
         const t = lag - j * .028;
         if (t <= 0 || t >= 2.54) continue;
         const phase = event.phase + x * .1 + j * 2.37;
@@ -160,7 +162,7 @@ export function createSmoke(sprite) {
         const cy = base - lift + spread * h * .035 * Math.cos(phase + t * 5);
         const r = radius * (.16 + .78 * spread + .43 * t);
         const ry = h * (.093 + .092 * spread) / (1 + t * t * 1.58);
-        const alpha = .61 * clamp(t * 28) * (1 - t / 2.54) ** 1.28;
+        const alpha = (level ? .89 : .61) * clamp(t * 28) * (1 - t / 2.54) ** 1.28;
         puff(j, cx, cy, r, alpha, ry / r);
         if (j % 3 === 0 && t > .42) {
           const roll = clamp((t - .42) * 1.47);
