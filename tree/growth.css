@@ -59,10 +59,13 @@
   @keyframes new-year-seated { from { opacity: 0; } to { opacity: 1; } }
 }
 #new-year-greeting { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#new-year-skip {
+#new-year-sound { left: var(--scene-left-inset, .9rem); }
+#new-year-skip { right: var(--scene-right-inset, .9rem); }
+#new-year-sound[aria-pressed="true"] .quiet,
+#new-year-sound[aria-pressed="false"] .audible { display: none; }
+#new-year-skip, #new-year-sound {
   z-index: 17;
   top: calc(.75rem + env(safe-area-inset-top));
-  right: var(--scene-right-inset, .9rem);
   display: inline-flex;
   align-items: center;
   gap: .28rem;
@@ -74,8 +77,8 @@
   color: #fff1ddcf;
   font-size: .76rem;
 }
-#new-year-skip::after { content: ''; position: absolute; inset: -.4rem; }
-#new-year-skip:hover { color: #fff; border-color: #ffebd8a1; }
+#new-year-skip::after, #new-year-sound::after { content: ''; position: absolute; inset: -.4rem; }
+#new-year-skip:hover, #new-year-sound:hover { color: #fff; border-color: #ffebd8a1; }
 .new-year-show :is(.welcome-banner, .barrage-layer, .weather-badge, .weather-sound, .game-hud, .item-pouch, .beast-alert, .rain-lens),
 .new-year-show :is(.critter-bubble, .liu-greeting, .visitor-speech, .river-fish-entry),
 .new-year-show :is(.tree-stage, .tree-drop, .yard-swing-svg, .leaf-layer, .leaf-pile, .christmas-tree, .christmas-presents),
@@ -90,7 +93,7 @@
   .garden-layout:has(.new-year-show) .garden-actions { visibility: hidden; }
 }
 @media (min-width: 801px) and (max-width: 1024px), (max-height: 480px) {
-  #new-year-skip span { display: none; }
+  #new-year-skip span, #new-year-sound[aria-pressed="true"] span { display: none; }
 }
 
 #treasure-craft {

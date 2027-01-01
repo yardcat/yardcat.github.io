@@ -15,13 +15,13 @@
   <!-- 站点和 /api 同源，不需要给独立后端域名做 preconnect。
        动物图集也不做 preload —— 实测在慢网下它会跟样式表抢带宽，反而把首屏推后 400ms。 -->
   <link rel="stylesheet" href="./style.css?v=3.58.2">
-  <link rel="stylesheet" href="./growth.css?v=2.34.0">
-  <script type="module" src="./garden.js?v=3.95.0"></script>
+  <link rel="stylesheet" href="./growth.css?v=2.35.0">
+  <script type="module" src="./garden.js?v=3.96.0"></script>
 </head>
 <body>
   <main class="garden">
     <header class="garden-header">
-      <span class="version" id="version-badge" aria-label="当前版本 3.95.0" hidden>v3.95.0</span>
+      <span class="version" id="version-badge" aria-label="当前版本 3.96.0" hidden>v3.96.0</span>
     </header>
 
     <div class="garden-layout">
@@ -835,6 +835,14 @@
       <div class="rain-lens" id="rain-lens" aria-hidden="true"></div>
       <canvas id="new-year-sky" width="1" height="1" aria-hidden="true" hidden></canvas>
       <span id="new-year-greeting" role="status" aria-atomic="true"></span>
+      <button type="button" id="new-year-sound" aria-pressed="false" aria-label="烟花音效" hidden>
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 7h3l5-4v14l-5-4H2z"/>
+          <path class="audible" d="M13 7q3 3 0 6m3-9q5 6 0 12"/>
+          <path class="quiet" d="m13 8 5 5m0-5-5 5"/>
+        </svg>
+        <span>开启音效</span>
+      </button>
       <button type="button" id="new-year-skip" aria-label="跳过新年烟花" title="跳过新年烟花" hidden>
         <span>跳过</span>
         <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">

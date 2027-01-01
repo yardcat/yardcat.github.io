@@ -116,12 +116,15 @@ try {
 } catch { /* Storage can be disabled. */ }
 
 async function playNewYear(replay = false) {
+  // 已载入的场次直接响应菜单点击，让浏览器在这次手势内解锁声音。
+  if (newYearShow && !newYearEntry.hidden) return newYearShow.play(replay);
   // 整场演出只在元旦加载。慢网下模块返回时，服务器可能已把日期校准到次日。
   try {
-    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.3.0');
+    const { createNewYearShow } = await import('./new-year-fireworks.js?v=1.4.0');
     if (newYearEntry.hidden) return;
     newYearShow ??= createNewYearShow({
-      scene, sceneScroll, river, reducedMotion,
+      scene, sceneScroll, river, reducedMotion, getAudioContext,
+      sound: document.querySelector('#new-year-sound'),
       canvas: document.querySelector('#new-year-sky'),
       greeting: document.querySelector('#new-year-greeting'),
       skip: document.querySelector('#new-year-skip'),

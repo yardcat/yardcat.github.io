@@ -6,6 +6,7 @@ const HONEY = ['#ff922d', '#ffc35d', '#ffdf94', '#fff2c2'];
 // 计时从空中炸开算起，和升空、倒影、余火共用同一条时间轴。
 export const TRAIL_LIFE = {
   brocade: 7.4, chrysanthemum: 3.3, palm: 4.4, crossette: 2.8, crackle: 3.1,
+  jellyfish: 4.05, fish: 3.58,
 };
 
 function makeRays(shape, colors) {
@@ -207,12 +208,77 @@ export function createTrails({ ctx, width, shore, scale, light, glint }) {
     }
   }
 
+  function jellyfish(shell, age, x, y, radius) {
+    const { colors } = shell;
+    const spread = 1 - Math.exp(-age * 2.45);
+    const span = radius * spread;
+    const cy = y + radius * (.049 * age * age - .05 * spread);
+    const fade = clamp((4 - age) * .92);
+    // 伞盖上缘和倾斜的下缘分别点燃，伞下的长须受同一阵风影响。
+    for (let i = 0; i < 104; i++) {
+      const a = TAU * i / 104;
+      const px = x + span * Math.cos(a);
+      const py = cy - span * Math.sin(a) * (i < 52 ? .72 : .15);
+      const twinkle = .77 + .23 * Math.sin(i * 5 + age * 10);
+      light(px, py, scale * 3.44, colors[i < 52 ? 1 : 2], fade * twinkle);
+      if (i < 52) light(px, cy - (cy - py) * .78, scale * 2.38, colors[0], fade * twinkle);
+      if (i % 8 === 0) glint(px, py, scale * 5, colors[2], fade * twinkle);
+    }
+    for (let i = -8; i <= 8; i++) {
+      const u = i / 9;
+      const t = clamp((age - .2 - .27 * Math.abs(u)) / 1.72);
+      if (!t) continue;
+      const drop = radius * t * (1.05 - u * u * .56 + .16 * Math.sin(i * 5));
+      ctx.beginPath();
+      for (let j = 0; j <= 15; j++) {
+        const p = j / 15;
+        const wave = Math.sin(p * 7 - age * 3 + i * .4);
+        const px = x + span * (u * (1 - p * .32) + p * .115 * wave);
+        const py = cy + span * .14 * Math.sqrt(1 - u * u) + drop * p;
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+        if (j % 3 === 0) light(px, py, scale * (j === 15 ? 3.3 : 1.94), colors[2], fade * (.65 + wave * .32));
+      }
+      stroke(colors[i % 2 ? 1 : 0], scale * .8, fade * t * .72);
+    }
+  }
+
+  function fish(shell, age, x, y, radius) {
+    // 游星先随母弹放射，延时点火后沿不同的弯道飞散。
+    shell.sparks ??= Array.from({ length: 44 }, (_, i) => {
+      const a = i * TAU / 44;
+      return {
+        dx: Math.cos(a), dy: Math.sin(a), turn: rand(.13, .36), phase: rand(0, TAU),
+        speed: rand(3, 5), delay: rand(.23, .58), life: rand(2.15, 3.54), color: shell.colors[i % 3],
+      };
+    });
+    for (const spark of shell.sparks) {
+      if (age > spark.life) continue;
+      const fade = clamp((spark.life - age) * 1.6);
+      ctx.beginPath();
+      for (let i = 0; i <= 14; i++) {
+        const t = Math.max(0, age - (14 - i) * .038);
+        const jet = Math.max(0, t - spark.delay);
+        const reach = .48 * (1 - Math.exp(-t * 4)) + .49 * (1 - Math.exp(-jet));
+        const bend = spark.turn * Math.sin(jet * spark.speed + spark.phase) * clamp(jet);
+        const px = x + radius * (spark.dx * reach - spark.dy * bend);
+        const py = y + radius * (spark.dy * reach + spark.dx * bend + t * t * .06);
+        if (!i) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+        if (i % 2 === 0) light(px, py, scale * (i === 14 ? 4.7 : 2.4), spark.color, fade * i / 14);
+      }
+      stroke(spark.color, scale, fade * .63);
+    }
+  }
+
   function burst(shell, age, x, y, radius) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, width, shore);
     ctx.clip();
     if (shell.shape === 'crackle' || shell.shape === 'crossette') clusters(shell, age, x, y, radius);
+    else if (shell.shape === 'jellyfish') jellyfish(shell, age, x, y, radius);
+    else if (shell.shape === 'fish') fish(shell, age, x, y, radius);
     else rays(shell, age, x, y, radius);
     ctx.restore();
   }
