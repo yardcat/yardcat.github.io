@@ -126,7 +126,7 @@
 #new-year-skip::after, #new-year-sound::after { content: ''; position: absolute; inset: -.4rem; }
 #new-year-skip:hover, #new-year-sound:hover { color: #fff; border-color: #ffebd8a1; }
 .new-year-show :is(.welcome-banner, .barrage-layer, .weather-badge, .weather-sound, .game-hud, .item-pouch, .beast-alert, .rain-lens),
-.new-year-show :is(.critter-bubble, .liu-greeting, .visitor-speech, .river-fish-entry),
+.new-year-show :is(.critter-bubble, .liu-greeting, .visitor-speech, .river-fish-entry, .river-net-entry),
 .new-year-show :is(.tree-stage, .tree-drop, .yard-swing-svg, .leaf-layer, .leaf-pile, .christmas-tree, .christmas-presents),
 .new-year-show.has-watchers :is(.yard-stone-path, .shasha-walker, .shasha-stage, .yard-liu-guard, .liu-duet, .visitor[data-guest="liu-suifeng"]) {
   visibility: hidden;
@@ -1819,6 +1819,47 @@ button.yard-figure:is(:hover, :focus-visible) { filter: drop-shadow(0 0 .24rem #
 }
 
 .sv-badge.is-farm { background: linear-gradient(150deg, #6dc45f, #2f8b4e); }
+
+/* 河岸边渔网捕鱼入口（跳转 /tree_fish 捕鱼达人）。 */
+.river-net-entry {
+  position: absolute;
+  z-index: 7;
+  left: 63.5%;
+  bottom: 54.6%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: .08rem;
+  width: clamp(2.9rem, 5.4cqw, 4.2rem);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: none;
+  cursor: pointer;
+  pointer-events: auto;
+  filter: drop-shadow(0 2px 4px rgba(18, 40, 48, .35));
+  transition: transform .18s ease, filter .18s ease;
+}
+.river-net-entry svg { display: block; width: 100%; height: auto; overflow: visible; }
+.river-net-entry:is(:hover, :focus-visible) { transform: translateY(-2px); filter: drop-shadow(0 0 .35rem #ffe8a6); }
+.river-net-entry:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: .45rem; }
+.scene.is-digging .river-net-entry { pointer-events: none; }
+.river-net-label {
+  padding: .08rem .38rem;
+  border-radius: 999px;
+  background: rgba(255, 250, 236, .9);
+  color: #6b4119;
+  font: 700 .66rem/1.2 -apple-system, BlinkMacSystemFont, system-ui, 'PingFang SC', sans-serif;
+  box-shadow: 0 2px 6px rgba(18, 40, 48, .22);
+}
+.garden-page[data-period="night"] .river-net-label { background: rgba(22, 42, 68, .82); color: #ffe7b0; }
+.net-entry-ice, .net-entry-hole { display: none; }
+.scene[data-season="winter"] .net-entry-ice,
+.scene[data-season="winter"] .net-entry-hole { display: inline; }
+.scene[data-season="winter"] .net-entry-ripple { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .net-entry-ripple { transform-origin: 42px 45px; animation: fish-entry-bob 3.1s ease-in-out infinite; }
+}
 
 /* 河岸边垂钓入口与弹窗（垂钓小游戏 + 鱼图鉴 + 玻璃鱼缸）。 */
 .river-fish-entry {

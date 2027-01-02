@@ -13,6 +13,7 @@ import { KITCHEN_FINE, readKitchen } from '../../tree/kitchen-rules.mjs';
 import { applyEstate } from './estate-state.js';
 import { applyEntertainment } from './entertainment-state.js';
 import { applyFishing } from './fishing-state.js';
+import { applyTreeFish, publicTreeFish, recentTreeFishResult } from './tree-fish-state.js';
 import { DOLL_ITEMS } from '../../tree/doll-rules.mjs';
 import { playDoll, stockMachine, validGrab } from './doll-state.js';
 import { buildSellPrices, isBeijingNight } from '../../tree/survival-rules.mjs';
@@ -238,7 +239,7 @@ function visitPage(row, before) {
 async function operateTreasure(store, input) {
   const { action, revision, item, before, visitorHistory } = input ?? {};
   const fail = (status, error, extra) => ({ status, body: { error, ...extra } });
-  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'launch-fireworks', 'claim-visitor', 'claim-stocking', 'claim-christmas-gift', 'claim-tree-drop', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'entertainment', 'fishing', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
+  if (!['sync', 'visits', 'dig', 'sell', 'sell-set', 'sell-good', 'sell-skin', 'sell-material', 'buy', 'use', 'launch-fireworks', 'claim-visitor', 'claim-stocking', 'claim-christmas-gift', 'claim-tree-drop', 'buy-skin', 'equip-skin', 'growth', 'survival', 'farm', 'estate', 'entertainment', 'fishing', 'tree-fish', 'doll-grab'].includes(action)) return fail(400, '不支持这项宝箱操作。');
   if (action === 'doll-grab' && !validGrab(item)) return fail(400, '请重新瞄准玩偶。');
   if (action !== 'sync' && action !== 'visits' && (!Number.isSafeInteger(revision) || revision < 0)) return fail(400, '缺少宝箱版本。');
   if (action === 'visits' && before !== undefined && (!Number.isSafeInteger(before) || before < 0)) return fail(400, '无效的访客记录页码。');
@@ -257,6 +258,7 @@ async function operateTreasure(store, input) {
   if (action === 'estate' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少小院操作。');
   if (action === 'entertainment' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少娱乐操作。');
   if (action === 'fishing' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少垂钓操作。');
+  if (action === 'tree-fish' && (!item || typeof item !== 'object' || typeof item.op !== 'string')) return fail(400, '缺少捕鱼操作。');
   if (action === 'buy-skin' || action === 'equip-skin') {
     if (typeof item !== 'string' || !(Object.hasOwn(skinShop, item) || (action === 'equip-skin' && Object.hasOwn(defaultOutfits, item)))) {
       return fail(400, '没有这套穿搭。');
@@ -287,6 +289,7 @@ async function operateTreasure(store, input) {
   if (!row) return fail(503, '暂时没能记下来访，请稍后再试。');
   if (action === 'visits') return { status: 200, body: visitPage(row, before) };
   const withDoll = input.withDoll === true || action === 'doll-grab';
+  const withTreeFish = input.withTreeFish === true || action === 'tree-fish';
   // 首次进机房才备货。普通小院同步无需带回 22 只玩偶的位置，也不会反复洗牌。
   if (action === 'sync' && withDoll && !row.state.dollMachine) {
     const values = { ...row.state, dollMachine: stockMachine() };
@@ -301,7 +304,7 @@ async function operateTreasure(store, input) {
   const sellPrices = buildSellPrices({ itemPrices: prices, shop, skinShop });
   const reply = (status, current, extra) => {
     // 普通宝箱快照和错误响应都不会带出牌堆、续局凭证或结算账本。
-    const { visitorLog = [], mahjong, shashaMatch, dollMachine, fishingCasts, ...treasure } = current;
+    const { visitorLog = [], mahjong, shashaMatch, dollMachine, fishingCasts, treeFish, treeFishRecent, ...treasure } = current;
     treasure.growth = publicGrowth(current.growth, gardenDay(now));
     const survival = treasure.growth.survival;
     treasure.growth.survival = { ...survival, sleeping: survival.houseLevel > 0 && !survival.activeTask && isBeijingNight(now) };
@@ -318,6 +321,7 @@ async function operateTreasure(store, input) {
     if (visitorHistory !== 'paged') treasure.visitorLog = visitorLog.slice(0, VISIT_PAGE_SIZE);
     return { status, body: { treasure, prices, sellPrices, treasureSets, shop, skinShop, serverTime: now, visitor,
       machine: withDoll && dollMachine ? { turn: dollMachine.turn, pile: dollMachine.pile } : undefined,
+      treeFish: withTreeFish ? publicTreeFish(treeFish) : undefined,
       mahjongActive: Boolean(mahjong?.localTickets?.some(ticket => isSupportedRulesVersion(ticket.rulesVersion))),
       shashaMatchActive: Boolean(shashaMatch?.active?.length),
       visitSummary: { latestSlot: visitorLog[0]?.slot ?? slot, pending, pendingCount }, nextVisitAt: hourStart + HOUR, ...extra } };
@@ -330,6 +334,10 @@ async function operateTreasure(store, input) {
       return reply(409, state, { code: 'stock_changed', error: '机柜已更新，请重新瞄准。' });
     }
     return reply(200, state, { grab: result });
+  }
+  if (action === 'tree-fish') {
+    const cached = recentTreeFishResult(state, item);
+    if (cached) return reply(200, state, { treeFishResult: cached });
   }
   const conflict = '宝箱已更新，请再试一次。';
   // code 让前端认出这是版本冲突，可以自动拉最新版本重试；别的 409 是真做不了。
@@ -413,6 +421,14 @@ async function operateTreasure(store, input) {
       return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
     }
     return reply(200, { ...values, revision: previous + 1 }, { growthEvent: fishEvent });
+  } else if (action === 'tree-fish') {
+    const { result: tfResult, error: tfErr, code: tfCode } = applyTreeFish(state, item);
+    if (tfErr) return reply(409, snapshot(row, now), { error: tfErr, ...(tfCode ? { code: tfCode } : {}) });
+    const { revision: previous, ...values } = state;
+    if (!await store.save(SHARED_OWNER, previous, values)) {
+      return reply(409, snapshot(await store.read(SHARED_OWNER), Date.now()), { error: conflict, code: 'conflict' });
+    }
+    return reply(200, { ...values, revision: previous + 1 }, { treeFishResult: tfResult });
   } else if (action === 'launch-fireworks') {
     // 河岸直接燃放一场，不经过道具栏。扣款与版本更新共用一次写入。
     if (state.coins < shop.fireworks) return reply(409, state, { error: `放烟花需要 ${shop.fireworks} 沙币，先去挖点宝物吧。` });

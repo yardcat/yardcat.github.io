@@ -87,6 +87,11 @@ const DOLL_ASSETS = new Set([
   '/doll/scene.js', '/doll/model.js', '/doll/machine.js', '/doll/dolls.js',
   '/doll/claw.js', '/doll/physics.mjs', '/doll/sound.js', '/doll/arcade.webp',
 ]);
+const TREE_FISH_ASSETS = new Set([
+  '/tree_fish', '/tree_fish/', '/tree_fish/index.html',
+  '/tree_fish/style.css', '/tree_fish/rules.mjs',
+  '/tree_fish/art.js', '/tree_fish/sound.js', '/tree_fish/game.js',
+]);
 const TD_ASSETS = new Set([
   '/td', '/td/', '/td/index.html', '/td/style.css', '/td/game.js',
   '/td/rules.mjs', '/td/battle.mjs', '/td/score.mjs', '/td/scene.js', '/td/records.js',
@@ -191,6 +196,7 @@ const MAHJONG_ASSETS = new Set([
 function isPublic(pathname) {
   if (['/', '/index.html', '/majiang/index.html'].includes(pathname)) return true;
   if (DOLL_ASSETS.has(pathname)) return true;
+  if (TREE_FISH_ASSETS.has(pathname)) return true;
   if (TD_ASSETS.has(pathname)) return true;
   if (QUEQUE_ASSETS.has(pathname)) return true;
   if (FARM_ASSETS.has(pathname)) return true;
@@ -259,7 +265,7 @@ async function serveStatic(req, res, pathname, headOnly) {
     return;
   }
   // 短入口的页面通过 <base> 从各自的目录加载相对资源。
-  if (relative === '/td' || relative === '/doll') relative += '/';
+  if (relative === '/td' || relative === '/doll' || relative === '/tree_fish') relative += '/';
   if (relative.endsWith('/')) relative += 'index.html';
 
   const full = path.join(ROOT, relative);

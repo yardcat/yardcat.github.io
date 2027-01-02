@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <script>
+    if (location.hostname === 'yardcat.github.io') {
+      location.replace('http://8.156.79.45:8080/tree_fish' + location.search + location.hash);
+    }
+  </script>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#082436">
+  <title>沙沙捕鱼达人</title>
+  <base href="/tree_fish/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230d4e68' stroke='%23ffd86b' stroke-width='3'/%3E%3Cpath d='M16 32Q28 16 44 28L54 20Q50 32 54 44L44 36Q28 48 16 32Z' fill='%23ffb647'/%3E%3Ccircle cx='25' cy='29' r='2.6' fill='%23102636'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css?v=1.0.0">
+</head>
+<body>
+  <main class="shell">
+    <h1 class="sr">沙沙捕鱼达人</h1>
+
+    <header class="hud-top">
+      <div class="hud-left">
+        <a id="home-link" class="hud-btn hud-home" href="/tree/" aria-label="返回沙沙小院" title="返回沙沙小院">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 19 8 12l7-7"/>
+          </svg>
+          <span>回小院</span>
+        </a>
+        <div class="hud-pill hud-coins" id="coin-pill" aria-label="沙币余额">
+          <span class="coin-mark" aria-hidden="true">沙</span>
+          <strong id="coins-value">—</strong>
+          <small>沙币</small>
+        </div>
+        <div class="hud-pill hud-nets" id="net-pill" aria-label="当前渔网数量">
+          <svg class="net-mark" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M6 8l12 8M6 16l12-8M12 3v18M3 12h18"/>
+          </svg>
+          <strong id="nets-value">—</strong>
+          <small>网</small>
+          <button type="button" id="open-shop" class="pill-action">买渔网</button>
+        </div>
+      </div>
+
+      <nav class="hud-tools" aria-label="捕鱼工具">
+        <button type="button" id="open-dex" class="hud-btn" aria-haspopup="dialog" aria-controls="dex-dialog" title="鱼群图鉴与倍率">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 12q7-8 14-1l4-4q-2 5 0 10l-4-4q-7 7-14-1Z"/>
+            <circle cx="8.5" cy="11" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <span>图鉴</span>
+        </button>
+        <button type="button" id="toggle-sound" class="hud-btn" aria-pressed="true" aria-label="切换音效" title="切换音效">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+            <path class="sound-on" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/>
+            <path class="sound-off" d="m16 9 6 6m0-6-6 6"/>
+          </svg>
+        </button>
+        <button type="button" id="open-help" class="hud-btn" aria-haspopup="dialog" aria-controls="help-dialog" aria-label="玩法说明" title="玩法说明">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"/>
+            <path d="M9.2 9.2a2.8 2.8 0 1 1 4.4 2.3c-.9.7-1.6 1.2-1.6 2.3m0 3.2v.1"/>
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <section class="arena" id="arena" aria-label="捕鱼水域">
+      <canvas id="ocean" tabindex="0" aria-label="捕鱼海湾，点击或按住水面发射渔网，方向键切网，空格发射"></canvas>
+      <div class="banner" id="banner" role="status" aria-live="polite" hidden></div>
+      <div class="jackpot" id="jackpot" aria-hidden="true" hidden></div>
+      <button type="button" class="no-net-cta" id="no-net-cta" hidden>
+        <span>渔网不够啦 · 用沙币买渔网</span>
+      </button>
+      <div class="status-toast" id="toast" role="status" aria-live="polite" hidden></div>
+      <div class="loading" id="loading" role="status">
+        <div class="loading-card">
+          <span class="loading-spinner" aria-hidden="true"></span>
+          <p id="loading-text">正在潜入沙沙的深海渔场…</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="dock" aria-label="渔网炮台控制">
+      <div class="tier-control">
+        <button type="button" id="tier-down" class="step-btn" aria-label="降低渔网等级" title="降低渔网等级 (-)">−</button>
+        <div class="tier-tabs" id="tier-tabs" role="radiogroup" aria-label="选择渔网规格"></div>
+        <button type="button" id="tier-up" class="step-btn" aria-label="提升渔网等级" title="提升渔网等级 (+)">+</button>
+      </div>
+      <div class="dock-right">
+        <button type="button" id="toggle-auto" class="dock-btn" aria-pressed="false" title="自动连发渔网">
+          <span class="auto-dot" aria-hidden="true"></span>
+          <span>自动连发</span>
+        </button>
+        <button type="button" id="quick-buy" class="dock-btn dock-buy" aria-haspopup="dialog" aria-controls="shop-dialog">
+          <span>买渔网</span>
+        </button>
+      </div>
+    </section>
+
+    <footer class="beian">
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026070595号-1</a>
+    </footer>
+  </main>
+
+  <dialog id="shop-dialog" class="modal" aria-labelledby="shop-title">
+    <header class="modal-head">
+      <div>
+        <h2 id="shop-title">渔网铺 · 购买渔网</h2>
+        <p class="modal-sub">1 沙币 = 1 张渔网，高倍大网消耗更多渔网并带来更高倍数沙币回报。</p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="关闭渔网铺">×</button>
+    </header>
+    <div class="shop-wallet">
+      <div><span>小院沙币</span><strong id="shop-coins">—</strong></div>
+      <div><span>当前渔网</span><strong id="shop-nets">—</strong></div>
+    </div>
+    <div class="pack-grid" id="pack-grid"></div>
+    <div class="shop-tier-guide" id="shop-tier-guide"></div>
+    <div class="shop-refund">
+      <p>玩完可以留着渔网下次再用，也可以随时 1:1 退回为小院沙币。</p>
+      <button type="button" id="refund-nets" class="ghost-btn">退回闲置渔网</button>
+    </div>
+    <p class="modal-status" id="shop-status" role="status"></p>
+  </dialog>
+
+  <dialog id="dex-dialog" class="modal modal-wide" aria-labelledby="dex-title">
+    <header class="modal-head">
+      <div>
+        <h2 id="dex-title">海湾鱼群图鉴</h2>
+        <p class="modal-sub">捕获沙币 = 所用渔网消耗 × 鱼种倍率</p>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="关闭图鉴">×</button>
+    </header>
+    <dl class="dex-stats" id="dex-stats"></dl>
+    <ul class="dex-grid" id="dex-grid"></ul>
+  </dialog>
+
+  <dialog id="help-dialog" class="modal" aria-labelledby="help-title">
+    <header class="modal-head">
+      <h2 id="help-title">怎么玩</h2>
+      <button type="button" class="modal-close" data-close aria-label="关闭说明">×</button>
+    </header>
+    <ol class="help-list">
+      <li><b>用沙币买渔网：</b>点上方「买渔网」用小院沙币购入渔网（1 沙币 = 1 张渔网）。闲置渔网保存在云端，也可随时 1:1 退回沙币。</li>
+      <li><b>瞄准撒网：</b>点击或按住水面任意位置即可发射渔网，拖动可连续扫射；也可打开「自动连发」轻松捕鱼。</li>
+      <li><b>切换五档渔网：</b>底部可切换轻纱小网（1网）到龙王神网（20网）。越高级的渔网网面越大、捕获上限越高，捕获沙币按渔网消耗倍率翻倍。</li>
+      <li><b>鱼潮与珍稀海鱼：</b>每隔片刻会迎来「鱼潮来袭」，还有 50 倍霸王金鲨与 100 倍龙宫金龙巡游海域！</li>
+      <li><b>与小院互通：</b>赚到的沙币直接汇入沙沙小院的共享宝箱，随时点左上角「回小院」返回。</li>
+    </ol>
+    <p class="help-keys">键盘快捷：1–5 或左右键切换渔网，空格发射，B 打开渔网铺。</p>
+  </dialog>
+
+  <script type="module" src="./game.js?v=1.0.0"></script>
+</body>
+</html>
